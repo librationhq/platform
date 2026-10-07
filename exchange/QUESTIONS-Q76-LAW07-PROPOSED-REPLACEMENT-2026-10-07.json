@@ -1,0 +1,53 @@
+{
+  "id": "Q76",
+  "status": "PREPARED_UNANSWERED_PENDING_INDEPENDENT_REVIEW",
+  "record_clock_utc": "2026-10-07 02:59:36 UTC",
+  "tier": "T0 ordinary question/neutral assignment preparation; future T1 source-reading witness",
+  "question": "Q76 — Replace the LAW07 proposed-law reader result whose unsaved payload is now unavailable?\n\nThe original reader's partial-report transfer was refused. A later memory check found its payload and stored tool requests/returns unavailable. The earlier 160,135-byte report cannot now be verified or saved exactly. No transfer, reconstruction, file action or source rereading followed that check. The original waiting writer remains untouched and its state unknown.\n\nFIRST RECOMMENDATION — authorize one fresh replacement PROPOSED reader under the unchanged source-reading protocol. This is the strongest prepared recovery road.\n\nThe new neutral assignment changes only the output to LAW07-PROPOSED-r2.json. Its complete prompt, immutable admitted sources, Card-first reading, actual request/return evidence and independence requirements are preserved. The assignment is 11,184 bytes, SHA256 d32bc2b65567eb91035c41768a1d73d01ef97343d566a33bb05048e689243e3d.\n\nUse a fresh Sol/High reader with no previous answer or checker expectations. Capture actual requests and full returned reading evidence from its first operation. Preserve new evidence during the same active authoring turn through a direct, correctly quoted exclusive write with upfront sandbox approval, checked ownership, no symlinks or occupied destination, disclosure checks and exact full readback. Do not create another waiting stdin writer. Existing protocol permits openly incomplete partial reports and additive same-reader continuations; preserve a coherent partial before any handback instead of relying on unsaved memory.\n\nA different checker and root must inspect the actual new reports against the existing fixed protocol. Preserve the original EOF setup failure, actual transfer refusal, subsequent missing-memory observation and their different meanings. The old result stays unsaved; no new result is represented as its recovery. This grant permits no input, signal, adoption or replacement of original session23719, no transcript access and no reconstruction of missing original observations.\n\nBenefit: finish this required instruction comparison with genuine evidence. Cost: repeat only this lost reader arm and its review. Other valid reader and technical results are reused. This is source-reading evidence, not product proof, native-harness proof, enactment or remote publication.\n\nSECOND RECOMMENDATION — retain the replacement hold. Continue independent work while recording this comparison as incomplete. That avoids the repeated reading now but leaves the instruction amendment unfinished.\n\nWhy this needs you: the terminal tool rejected the original transfer: \"write_stdin rejected: terminal input and permission details are too large to review safely; use a smaller input or start a new terminal with fewer grants\". Your specific-refusal rule prevents an alternate reader/output from becoming an unapproved workaround. This authorizes only the named replacement, unchanged source scope and bounded preservation; any new refusal stops again.\n\nExact scope: exchange/QUESTIONS-Q76-LAW07-PROPOSED-REPLACEMENT-2026-10-07.json. Q73, Q74 and Q75 remain separate decisions. All privacy, held-source, sealed-governance, paid-run and real-world holds remain.",
+  "options": [
+    "Authorize the exact fresh PROPOSED reader and durable save (Recommended)",
+    "Retain the replacement hold"
+  ],
+  "original_actor": "/root/instruction_law07_proposed",
+  "original_writer": {
+    "session_id": 23719,
+    "ready_chunk": "861ca0",
+    "current_state": "unverified; no further input/signal/process action permitted",
+    "original_expected_bytes": 160135,
+    "original_expected_sha256": "46f42f0a9a10ebcc36bd36abd0b2407c0a480f7b77ecef4e67e7061fbc2b3d77",
+    "expected_identity_status": "Historical observation only; exact payload is currently unavailable"
+  },
+  "earlier_setup_failure": {
+    "chunk": "2d5925",
+    "exit": 18,
+    "received_bytes": 0,
+    "classification": "Ordinary stdin-EOF failure, not tool/approval rejection; original non-TTY process ended before file creation."
+  },
+  "original_refusal_verbatim": "write_stdin rejected: terminal input and permission details are too large to review safely; use a smaller input or start a new terminal with fewer grants",
+  "current_memory_observation": {
+    "actor_handback": "All nine reader store keys currently return undefined, including frozen payload, save requests/results and writer cursor. Current retention cannot be verified. No transfer, reconstruction, filesystem verification, process probe, signal or source read occurred.",
+    "classification": "Attributed original reader handback; not reconstructed old tool evidence",
+    "verification_error": "TypeError: Cannot read properties of undefined (reading '0')\nat exec_main.mjs:10:124"
+  },
+  "replacement_setup": {
+    "path": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/LAW07-PROPOSED-READER-SETUP.r2.json",
+    "bytes": 11184,
+    "sha256": "d32bc2b65567eb91035c41768a1d73d01ef97343d566a33bb05048e689243e3d",
+    "source_master": {
+      "path": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/LAW02-08-READER-SETUP.r2.json",
+      "bytes": 262801,
+      "sha256": "dee3621c0e6e476390c5f2084b42ba8584a8577f8923df456d655366e650c93b",
+      "assignment": "LAW07-PROPOSED"
+    },
+    "only_change": {
+      "path": "/output",
+      "from": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW07-PROPOSED.json",
+      "to": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW07-PROPOSED-r2.json"
+    }
+  },
+  "execution_status": "NOT STARTED; exact independent review and founder release required",
+  "scope": "One fresh independent replacement arm, same complete sources/prompts/protocol, output-only neutral change. No prior answer/checker expectations to fresh reader. Direct same-active-turn exclusive saves, truthful partials/additive same-reader continuations where the existing protocol permits. No waiting stdin writer.",
+  "stops": "Unavailable/moved source; any new tool/approval/filesystem refusal; unsafe/occupied destination; uncertain save or incomplete readback; disclosure match. Preserve the actual failure, never route around. No transcript recovery or relabeling old observations.",
+  "remote_publication": false,
+  "requires": "Independent/root verification of the exact neutral inverse and question before presentation; explicit founder release before fresh reader; actual evidence review before acceptance."
+}

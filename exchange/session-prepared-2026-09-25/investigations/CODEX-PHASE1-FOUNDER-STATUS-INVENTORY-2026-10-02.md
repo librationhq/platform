@@ -963,3 +963,22 @@ Concrete reuse: LAW06 same-original-reader continuation preserves finished sourc
 #### 2026-10-07 02:11:50 UTC — instruction evidence and owner update
 
 LAW06 CURRENT completed all original required reading across preserved same-reader continuations and saved its complete answer; independent result review is pending. LAW06 PROPOSED's first attempt is incomplete and missing its full initial setup return, so it remains unaccepted. The independently reviewed replacement changes only output and adds an explicit capture-before-display instruction. Active owner is instruction_law06_proposed_r2. LAW05 proposed remains active. The exact 39-file local checkpoint retains successes, failures and partial evidence without promoting them; no main, remote or floor-completion claim follows.
+
+
+## 2026-10-07 03:09:43 UTC — current delivery map
+
+| Capability and benefit | Current stage | Owner and independent review | Next condition | Preservation |
+|---|---|---|---|---|
+| Shared repository instructions: let authorized work finish with clear safeguards | Inactive r3; structural/consumer evidence retained; LAW01/02/04/06 pairs qualified; LAW03 PROPOSED and LAW05 CURRENT qualify individually | Root accountable; distinct proposal/witness authors; original/fresh readers; instruction_reader_results_r3_door; instruction_remaining_controls_plan prepares only missing operational coverage | Q73 replacement, Q75 exact CURRENT save, Q76 PROPOSED replacement await founder. LAW05 lost unsaved payload needs truthful replacement. LAW08 reading, remaining actual controls, formal review and exact seating remain | Verified local40-file checkpoint198550c4; later records uncommitted here; no continuation push |
+| Installed notification-authority store: refuse unauthorized or stale effects at the database boundary | Native56 accepted on4ca108ee; fixed15 stops at cleanM3 after four qualified comparisons | Distinct product/witness makers, independent result/repair door, root | Q74 exact comparison correction pending, then immutable successor qualification and required recheck; full gates/landing/reproduction still owed | Frozen local source and owner-private evidence; all five comparison resources retired; no new main/backup |
+
+The immediate rework is evidence preservation: two refused transfers and lost volatile reader data. No previously qualified reading is repeated. LAW06's missing terminal-return join is resolved; full expanded final-save command remains unavailable and is disclosed. See the matching root-review entry for exact identities, refusals and pending writer ownership. Root did not turn a source-reading result into product, floor, enactment or clone acceptance.
+
+Main remains locally clean; no new merge or fresh remote check. Native/paid/provider/real-world activity has not been started. The only new independent assignment resolves the exact remaining omission/restoration coverage and stops at its finite plan. Cost work remains parked.
+
+
+### 2026-10-07 03:12:21 UTC — execution-scope clarification
+
+The preceding no-native-activity statement refers only to this new reader-recovery and remaining-controls preparation. Earlier installed native56 and partial fixed15 executions remain observed evidence at their recorded scopes. No new recovery transfer or remaining-control programme has run.
+
+The one remaining-controls plan is now saved at W/REMAINING-OMISSION-RESTORATION-PLAN.r1.md, 32023 / 36f59e4ee736faddc7482d92e3f28a89e9247321aafd6282f04757f88f9a1809. Its next step is independent/root plan qualification; it is not an accepted or executed programme. Q73–Q76 remain unanswered at this clock observation.

@@ -1,0 +1,15 @@
+{
+  "id": "Q75",
+  "status": "ADDITIVE_PRE_USE_INVOCATION_CLARIFICATION",
+  "record_clock_utc": "2026-10-07 03:03:43 UTC",
+  "original": {
+    "path": "exchange/QUESTIONS-Q75-LAW07-CURRENT-SAVE-RECOVERY-2026-10-07.json",
+    "bytes": 12801,
+    "sha256": "240e02a3c4ffca372564e67c29b756ac69214cf45f2300fb62ee71088bfca19a"
+  },
+  "finding": "Independent review found that the future footer template uses assert, which optimization flags or inherited PYTHONOPTIMIZE could disable. No footer process/input/file action has run.",
+  "replacement_invocation_requirements": "For the new footer only: bind the selected existing interpreter and run it with -I -S -u and no optimization flags; properly POSIX single-quote the exact template body after the four actual reviewed substitutions. Explicit shell=/bin/sh, login=false, tty=true, sandbox_permissions=require_escalated. Preserve/qualify the full actual launch request and matching ready result before any footer input. -I ignores Python environment optimization/path/home settings; -S avoids site-startup hooks. No acquisition, new interpreter, source-body change or runtime probe is proposed.",
+  "unchanged": "Original writer52042 remains unchanged and must actually complete with matching expected prefix receipt, independently/root checked file, before this footer. All prefix transport, footer input/hash, single append/readback, immutable reading-pair/answer, stop and founder-review requirements remain. No assertion-skipping invocation is permitted.",
+  "ui_clarification": "Additional reviewed condition for Q75: the one new footer command must use the selected existing interpreter with -I -S -u and no optimization flags, explicit /bin/sh with login=false, and the exact quoted reviewed body. Retain and inspect its full actual launch request and matching READY before input. This prevents environment settings from disabling its guards. It neither changes nor restarts the original prefix writer.",
+  "authority": "Proposal only. This clarification and the original packet form one exact proposed scope; neither has a founder answer or execution result."
+}

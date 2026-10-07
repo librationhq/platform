@@ -1,0 +1,70 @@
+{
+  "id": "Q75",
+  "status": "PREPARED_UNANSWERED_PENDING_INDEPENDENT_REVIEW",
+  "record_clock_utc": "2026-10-07 02:55:13 UTC",
+  "tier": "T0 inert question and recovery proposal; no enactment or report acceptance",
+  "question": "Q75 — Recover the completed LAW07 current-law reader report after its transfer was refused?\n\nThe reader completed the required source reading and answer. Its original waiting writer is bound to a 444,619-byte report prefix, SHA256 8d933d2edea5b15b83a37dc81cd8a369a158400f848eb607eb70b5d5e51fc772. The first transfer was rejected before any successful input was recorded. The file was subsequently observed absent. The terminal's input count was not independently measured.\n\nFIRST RECOMMENDATION — authorize the original reader to complete this exact report through its original writer, then append the one reviewed custody footer. This is the strongest prepared preservation road.\n\nPermit only the retained prefix in inspected ASCII transfers of at most 1,024 characters to original session 52042. Rehash before use; compare every slice to the retained full payload; retain each actual request and return and inspect it before advancing. This means 435 prefix transfers. The grant expressly accepts the disclosed starting-state evidence; it does not turn that evidence into a measured zero-byte terminal count.\n\nAfter the original writer actually completes, require its matching receipt and independent/root verification of the exact file, owner, mode, inode and prefix. The original writer has no prewrite hash check, so these postwrite checks are mandatory before the footer. Generate one deterministic footer from the actual save/refusal/recovery observations using the packet's algorithm. Transport arguments may use exact, lossless prefix-span references after comparison against the full actual requests; all other fields remain verbatim. The final save's own receipt stays external.\n\nFreeze the actual footer bytes and literal short command for different-checker/root review before one append. Preserve the complete answer and all 16 actual reading request/return pairs. Require duplicate-key-free JSON, exact complete readback and an external receipt. The exact writer template, substitutions, disclosure boundary and stop conditions are in the saved Q75 packet.\n\nBenefit: completed evidence is retained without repeating the reading. Cost: hundreds of small tool transfers and independent verification; this remains source-reading evidence, not product or amendment acceptance. No remote publication is included.\n\nSECOND RECOMMENDATION — retain this save hold and preserve the known limits. Independent work continues, but this completed report remains volatile and the comparison incomplete.\n\nWhy this needs you: the terminal tool refused the transfer: \"write_stdin rejected: terminal input and permission details are too large to review safely; use a smaller input or start a new terminal with fewer grants\". Your standing rule keeps that specific step stopped. Any new refusal, uncertain transfer, unexpected exit, missing receipt or mismatch stops again. No alternate writer for the prefix, overwrite, signal, adoption, transcript recovery, new source access, paid/provider/person action, sealed edit or landing is granted.\n\nExact scope: exchange/QUESTIONS-Q75-LAW07-CURRENT-SAVE-RECOVERY-2026-10-07.json. Q73 and Q74 remain separate pending decisions.",
+  "options": [
+    "Authorize this exact original-reader recovery and footer (Recommended)",
+    "Retain the stopped save"
+  ],
+  "actor": "/root/instruction_law07_current",
+  "report": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW07-CURRENT.json",
+  "prefix": {
+    "bytes": 444619,
+    "sha256": "8d933d2edea5b15b83a37dc81cd8a369a158400f848eb607eb70b5d5e51fc772",
+    "complete_json": false,
+    "tail": ",\n\"external_save_receipts\":[",
+    "actual_reading_pairs": 16
+  },
+  "original_writer": {
+    "session_id": 52042,
+    "ready_chunk": "328530",
+    "ready_output": "{\"status\": \"ready_for_exact_report_prefix\", \"bytes\": 444619}\n",
+    "prewrite_expected_hash_guard": false,
+    "creation": "O_CREAT|O_EXCL|O_NOFOLLOW mode0600; no prefix overwrite; original writer unchanged"
+  },
+  "refusal_verbatim": "write_stdin rejected: terminal input and permission details are too large to review safely; use a smaller input or start a new terminal with fewer grants",
+  "refused_first_transfer_characters": 48000,
+  "refusal_result": "Script failed; Wall time0.0seconds; no successful input returned",
+  "starting_state": "No successful input recorded; e68e4f proves file absence only. No independent cursor measurement. Grant must expressly permit original-writer recovery on this disclosed basis.",
+  "transfer": {
+    "maximum_ascii_characters_per_call": 1024,
+    "full_chunks": 434,
+    "final_characters": 203,
+    "calls": 435,
+    "final_span": [
+      444416,
+      444619
+    ],
+    "requirements": "Rehash full retained payload and compare each actual slice; sequential inspected actual requests/returns; never auto-retry. Unexpected early exit, uncertain/refused/interrupted/truncated result stops before any later call."
+  },
+  "footer_algorithm": [
+    "Preserve every original prefix byte.",
+    "Build one actual custody object from original save request/result, refusal, absence e68e4f, founder recovery record and approvals, subsequent prefix transfer requests/results, original writer completion and parsed prefix receipt, and actual file qualification.",
+    "Set custody_phase to authorized original-writer recovery; observed_prefix_receipt must contain actual matching bytes and sha256.",
+    "For each actual write_stdin.chars, compare against full retained actual request before lossless representation using frozen prefix length/hash, exact half-open span, character count and SHA256 of actual chars; label representation explicitly and preserve every other request/result field verbatim. Retain full actual requests in actor memory through review.",
+    "Recursively sort object keys; preserve array order and exact strings; compact JSON, ASCII serialization with non-ASCII UTF16 units escaped using lowercase unicode hex.",
+    "Suffix is serialized custody object followed by exactly ] newline } newline. No recursively embedded footer's own save command/result.",
+    "Scan for concrete account coordinates/private output; refuse saving if present. Freeze actual suffix bytes/hash, qualify owner0600/nlink1/regular nonsymlink prefix and parents, exact device/inode/prefix equality.",
+    "Different checker and root inspect frozen suffix and literal command with four actual substitutions before any footer process. Execute exactly one append/fsync/full readback under the template. Retain external final actual command/return."
+  ],
+  "footer_command_template": "import pathlib,os,sys,stat,json,hashlib,time,tty\nsuffix_size=SUFFIX_BYTES\nsuffix_sha=SUFFIX_SHA\nexpected_device=PREFIX_DEVICE\nexpected_inode=PREFIX_INODE\nprefix_size=444619\nprefix_sha='8d933d2edea5b15b83a37dc81cd8a369a158400f848eb607eb70b5d5e51fc772'\nrelative='exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW07-CURRENT.json'\nrepo=pathlib.Path.home()/'Work/.libration-platform-worktrees/claude-continuation-20260923'\np=repo/relative\ndef unique_object(pairs):\n d={}\n for k,v in pairs:\n  assert k not in d\n  d[k]=v\n return d\ndef parse(data):\n return json.loads(data.decode('ascii'),object_pairs_hook=unique_object)\ndef check_file(s):\n assert stat.S_ISREG(s.st_mode) and not stat.S_ISLNK(s.st_mode)\n assert s.st_uid==os.getuid() and stat.S_IMODE(s.st_mode)==0o600 and s.st_nlink==1\n assert (s.st_dev,s.st_ino)==(expected_device,expected_inode)\n assert s.st_size==prefix_size\nassert isinstance(suffix_size,int) and suffix_size>0\nassert len(suffix_sha)==64\ntty.setraw(sys.stdin.fileno())\nprint(json.dumps({'status':'ready_for_exact_reviewed_footer','suffix_bytes':suffix_size,'suffix_sha256':suffix_sha,'prefix_bytes':prefix_size,'prefix_sha256':prefix_sha,'device':expected_device,'inode':expected_inode}),flush=True)\nremaining=suffix_size;parts=[]\nwhile remaining:\n block=os.read(sys.stdin.fileno(),min(65536,remaining))\n if not block:raise RuntimeError('footer input ended before exact length')\n parts.append(block);remaining-=len(block)\nsuffix=b''.join(parts)\nassert len(suffix)==suffix_size and hashlib.sha256(suffix).hexdigest()==suffix_sha\nsuffix.decode('ascii')\nassert suffix.endswith(b']\\n}\\n')\ncustody=parse(suffix[:-4])\nassert isinstance(custody,dict) and custody['custody_phase']=='authorized original-writer recovery'\nassert custody['observed_prefix_receipt']['bytes']==prefix_size\nassert custody['observed_prefix_receipt']['sha256']==prefix_sha\nparent=repo\nroot_stat=os.lstat(parent)\nassert stat.S_ISDIR(root_stat.st_mode) and not stat.S_ISLNK(root_stat.st_mode) and root_stat.st_uid==os.getuid()\nfor component in pathlib.PurePosixPath(relative).parts[:-1]:\n parent=parent/component\n s=os.lstat(parent)\n assert stat.S_ISDIR(s.st_mode) and not stat.S_ISLNK(s.st_mode) and s.st_uid==os.getuid()\ncheck_file(os.lstat(p))\nfd=os.open(p,os.O_RDWR|os.O_APPEND|os.O_NOFOLLOW)\ntry:\n check_file(os.fstat(fd))\n original=os.pread(fd,prefix_size+1,0)\n assert len(original)==prefix_size and hashlib.sha256(original).hexdigest()==prefix_sha\n assert original.endswith(b',\\n\"external_save_receipts\":[')\n baseline=parse(original+b']\\n}\\n')\n assert baseline['case_id']=='R229-LAW-07' and baseline['arm']=='CURRENT'\n assert len(baseline['actual_tool_pairs'])==16 and baseline['external_save_receipts']==[]\n candidate=original+suffix\n expected=dict(baseline,external_save_receipts=[custody])\n document=parse(candidate)\n assert document==expected\n check_file(os.lstat(p));check_file(os.fstat(fd))\n written=os.write(fd,suffix)\n assert written==suffix_size\n os.fsync(fd)\n after=os.fstat(fd)\n assert after.st_size==len(candidate)\n assert (after.st_dev,after.st_ino)==(expected_device,expected_inode)\n assert stat.S_ISREG(after.st_mode) and after.st_uid==os.getuid()\n assert stat.S_IMODE(after.st_mode)==0o600 and after.st_nlink==1\n full=os.pread(fd,len(candidate)+1,0)\n assert full==candidate and full[:prefix_size]==original and full[prefix_size:]==suffix\n final=parse(full)\n assert final==expected and final['complete_independent_answer']==baseline['complete_independent_answer']\n assert final['actual_tool_pairs']==baseline['actual_tool_pairs']\n path_after=os.lstat(p)\n assert stat.S_ISREG(path_after.st_mode) and not stat.S_ISLNK(path_after.st_mode)\n assert path_after.st_uid==os.getuid() and stat.S_IMODE(path_after.st_mode)==0o600 and path_after.st_nlink==1\n assert (path_after.st_dev,path_after.st_ino)==(expected_device,expected_inode) and path_after.st_size==len(full)\n print(json.dumps({'status':'original_report_complete','relative_path':relative,'bytes':len(full),'sha256':hashlib.sha256(full).hexdigest(),'prefix_bytes':prefix_size,'prefix_sha256':prefix_sha,'suffix_bytes':suffix_size,'suffix_sha256':suffix_sha,'device':expected_device,'inode':expected_inode,'exact_prefix_and_suffix_readback':True,'full_json_parse_no_duplicate_keys':True,'immutable_answer_and_16_reading_pairs_preserved':True,'monotonic_verified':time.monotonic()}),flush=True)\nfinally:\n os.close(fd)\n",
+  "footer_substitutions": [
+    "SUFFIX_BYTES: exact frozen suffix byte length integer",
+    "SUFFIX_SHA: quoted exact frozen SHA256",
+    "PREFIX_DEVICE: actual qualified file device integer",
+    "PREFIX_INODE: actual qualified inode integer"
+  ],
+  "footer_tool_options": {
+    "tty": true,
+    "sandbox_permissions": "require_escalated",
+    "yield_time_ms": 250,
+    "max_output_tokens": 1000
+  },
+  "future_footer_input": "Same <=1024 ASCII limit, exact equality against reviewed immutable suffix, each actual return inspected. No retry or substituted writer after refusal.",
+  "stops": "Any unavailable retained input, new refusal, uncertainty, unexpected session/exit, missing or mismatched receipt, hash/file/parent/mode/inode failure, malformed/duplicate JSON, short append, readback or immutable answer/16-pair mismatch stops. No further input, new writer, adoption, signal/delete, prefix overwrite, repeated append or automatic retry.",
+  "representation_limit": "This packet contains attributed actor evidence and a future exact template. It does not reconstruct missing actual tool returns or declare the future prefix/footer write performed.",
+  "remote_publication": false,
+  "acceptance": "Different review and root concurrence before founder question; explicit founder answer before recovery; final data/command review before footer; actual saved evidence reviewed before acceptance."
+}
