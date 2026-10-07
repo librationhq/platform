@@ -1035,3 +1035,15 @@ Q75, Q76 and Q77 remain answered within their exact scopes. Q75's original objec
 Checkpoint f11ac0ac9c8d1a1bcde63c83711dfe438be24973 has tree f16889537257ce645e8c03b783852ce4db47eea1 and preserves exactly 113 ordinary changed files. Commit/index/working equality was checked in 6d07ee at 05:54:23 UTC. Main was clean at a2eed0dfb42a3416b5ef437168285d245d555c81 at that check; no later remote verification is claimed. Keep the five excluded files, private evidence and held continuation ancestry out of publication.
 
 These continuity appends are T0, off-cliff ordinary records. They grant no authority. No enactment, product/floor completion, main landing, native-harness result, operational restoration or stranger-clone reproduction is established. The next local checkpoint preserves only inspected ordinary records; its actual identity must be read from Git after the commit.
+
+### 2026-10-07T06:49:38.817499+00:00 — source review proceeds; Q79 retention changed
+
+### Primary now advancing: independent adversarial source/design review
+
+The inactive instruction migration is frozen at f579531707b0990b4f2fa367235dfb19ba8bf978. Fresh instruction_astra_source_review_r1 is running under the already answered R271, requested Astra/Ultra with no effective-setting claim. Its complete 15,911-byte brief is independently qualified and binds all 34 targets, the separate historical copy, pre-change law, prior findings and missing evidence. The review will return concrete source/design findings; it cannot close the complete arc or enact the proposal while required evidence is absent.
+
+Root removed an unnecessary scheduling dependency after checking Q71 and E16.2/E17.1: the remaining reader cases need not finish before this review begins. This does not waive those cases or any required final review. Exact source checks, assignment and author-attributed initial progress are in the same-timestamp root-review entry. Do not duplicate this review.
+
+Q79 remains unanswered. Its original reader is reachable but now reports all required report/capture objects absent. The existing first option's single conditional replacement is the prepared road; the original retry is no longer viable. The additive availability record preserves that change without reconstructing missing evidence. Q73 and Q78 remain the other instruction-reader decisions. The authority-store secondary remains at 4ca108ee, with its Q74 witness repair held. QG and LED have no record-supported ready landing within existing authority; no third unit was started.
+
+Latest committed checkpoint is f579531707b0990b4f2fa367235dfb19ba8bf978. This brief and subsequent ordinary records are local work awaiting the next exact checkpoint; the fresh review report lives in the current task repository and its completed identity is not yet known. No new product/main, enacted instruction, floor or clone-reproduction result. All publication and specific action holds remain.

@@ -1,0 +1,16 @@
+{
+  "question_id": "Q79",
+  "kind": "additive availability correction; selected scopes unchanged",
+  "status": "UNANSWERED",
+  "prior_question": {
+    "path": "exchange/QUESTIONS-Q79-LAW08-PROPOSED-REPORT-LIFECYCLE-2026-10-07.json",
+    "bytes": 11523,
+    "sha256": "6b852c85f3330f8df992cc023f701ff1c55333eab04bb2263ba0777babbb758d"
+  },
+  "actor": "/root/instruction_law08_proposed_r2",
+  "observed_answer_verbatim": "This handle is reachable, but all five original prerequisites are absent from current stores: report bytes, actual save request, exact exception and both read pairs.\n\nThe check stopped. No reconstruction, source read, file action or retry occurred.",
+  "meaning": "The earlier availability statement was true only as an attributed earlier observation, not a guarantee. The original-report retry now lacks its required retained objects. The existing first recommendation already includes ONE conditional fresh replacement in exactly this event; that scope is unchanged and remains unapproved. The narrower second option cannot restore the missing original report and retains the replacement hold.",
+  "limits": "No original bytes were reconstructed; no fallback setup or replacement was created; no old writer was operated. Both specific refusals and every existing exclusion remain. No new decision, expanded grant, publication or accepted result is asserted.",
+  "answer": null,
+  "record_clock_utc": "2026-10-07T06:49:38.817499+00:00"
+}

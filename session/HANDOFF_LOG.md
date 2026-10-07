@@ -2138,3 +2138,7 @@ Exact reports, identities and decisive source reads are in the matching latest s
 ### 2026-10-07 06:24:14 UTC — Q79 pending; stopped reader preservation
 
 Current restore instructions are in the same-timestamp delivery-map and exchange/HANDOFF-2026-10-01-usage-limit-stop.md entries. The reviewed Q79 form is presented, unanswered; both new automatic refusals remain stopped. Q73/Q74/Q78 also await decisions. Prior checkpoint f11ac0ac9c8d1a1bcde63c83711dfe438be24973 preserves 113 ordinary changed files locally. Current new ordinary records still need the next exact local commit; held ancestry must not be pushed. No new product, native run, main landing, amendment, floor or reproduction result.
+
+### 2026-10-07T06:49:38.817499+00:00 — source review proceeds; Q79 retention changed
+
+The same-timestamp delivery-map and root-review entries record the active R271 fresh adversarial source/design review, its frozen subject, exact brief and limits. Reconcile instruction_astra_source_review_r1 before reassignment. Q79's original objects are now reported absent; its prepared conditional replacement and Q73/Q74/Q78 remain pending. Latest committed C checkpoint f579531 is local only. No stopped action, main change, amendment or complete acceptance occurred.
