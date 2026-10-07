@@ -1183,3 +1183,16 @@ UID/STICKY r3 full bounded witness lifecycles are independently accepted, includ
 ### 2026-10-07 20:32:48 UTC — GID control closed; existing fault controls next
 
 The exact GID r5 witness lifecycle is independently accepted, including native special-mode refusal, unchanged product state and separate actual cleanup of its two owned homes/61 objects. Source r13 and all four GID r5 review reports are preserved locally. See this timestamp in exchange/session-prepared-2026-09-25/doors/CODEX-INSTRUCTION-ROOT-REVIEW-2026-10-07.md for identities, actual receipts, ownership, retained failures and limits. No runtime is active; old failed fixtures remain held. Next is the existing CURE_ACQUIRE_PARTIAL modeled control's exact command qualification; all five modeled controls remain unrun. Q74/Q81/Q82/Q83, sealed amendment, gates/main/reproduction remain outstanding. No publication or main update occurred; continuation ancestry stays held. Discretionary scheduling caps are removed; the current harness advertises4 slots including root, without a verified higher capacity. Other grants/holds remain exact.
+
+### 2026-10-07 21:36:32 UTC — current delivery map
+
+This clock precedes saving. Q74/Q81/Q82/Q83 are answered; the exact authority record and all result limitations are linked in the same-timestamp root review.
+
+| Capability and value | Current stage | Owner / independent checker | Evidence and next acceptance condition | Backup |
+| --- | --- | --- | --- | --- |
+| Notification authority: refuse stale or unauthorized notice authority | Exact M3 comparison correction committed at ae188a07; native56 applicability being independently confirmed | Store successor source/preparation reviewer; separate instruction_a3_review_oct8 command/result checker; root operation owner | Product/native inputs unchanged; complete fresh full15 qualification and actual outcomes/retirement still owed | Clean isolated local branch; no new push/main |
+| Shared repository instructions: permit authorized work while preserving safeguards | Q81 and Q82 each executed once and returned fixed failure; redesign remains unaccepted | Independent respective reviewers finished their failed-inspection records; root owns disposition | Actual failures and private custody preserved; no retry. A2/A3 acceptance still incomplete | Ordinary T/C copies equal; private raw evidence local |
+| Instruction reading witness | One fresh neutral LAW07 CURRENT-r3 reader active | law07_current_r3_oct8; later different checker/root | Early partial durable; correct ordinary capture representation, then complete source reading, unedited answer and actual custody | Local named witness family; no publication |
+| Materializer fault controls | Acquire inner observations passed; outer custody/post-parent incomplete. Four remaining cases prepared/unrun | Root retains bounded operation ownership | Preserve actual gaps; no acceptance/cleanup/rerun inferred | Existing private evidence local; prior accepted GID lifecycle checkpoint retained |
+
+No new Phase1 row, floor, main integration or reproduction completion is claimed. Store-before-sender ordering and serialized fictional resources remain. All specific holds remain; founder is not blocking the currently authorized store preparation or reader continuation.

@@ -1,0 +1,77 @@
+{
+  "schema": "founder-answer-reference-only",
+  "record_clock_utc": "2026-10-07 21:04:16 UTC",
+  "time_basis": "Clock observation before authoring; local date is 2026-10-08 in Asia/Calcutta. This is not a filesystem save timestamp.",
+  "authority": "Direct live founder selections in this conversation. Displayed questions, exact original packets and reviewed additive corrections govern together. No earlier answer is reopened.",
+  "presentation": {
+    "question_tool_call": "call_4c414f74595c451fb1e6130df76c151e",
+    "actor_custody_packet": {
+      "path": "exchange/QUESTIONS-Q74-Q81-Q82-ACTOR-CUSTODY-AMENDMENT-2026-10-07.json",
+      "bytes": 13851,
+      "sha256": "297f12d8e5e174d4f096de64e467c49490d7ecc57459b9b18c16695027c0ce5e"
+    },
+    "correction": {
+      "path": "exchange/QUESTIONS-Q74-Q81-Q82-ACTOR-CUSTODY-CORRECTION-2026-10-07.json",
+      "bytes": 2103,
+      "sha256": "96f3b41ec5626d4292320a6fbc240fe47079e3d12e81ea3a847a9c5f691e12f0"
+    },
+    "door": {
+      "path": "exchange/CODEX-Q74-Q81-Q82-ACTOR-CUSTODY-PRESENTATION-DOOR-2026-10-07.md",
+      "bytes": 8354,
+      "sha256": "ee7848ddff36ab5cbb7338aa3415f7c04244014c153e496259a086067b6401d3"
+    },
+    "q83_packet": {
+      "path": "exchange/QUESTIONS-Q83-LAW07-CURRENT-CUSTODY-REPLACEMENT-2026-10-07.json",
+      "bytes": 10941,
+      "sha256": "ebe17e82cd337364c9dc9bbfa6cf7cd4a394e8f5aca0e3a91661511e454416ac"
+    },
+    "q83_door": {
+      "path": "exchange/CODEX-Q83-PROPOSAL-INDEPENDENT-DOOR-2026-10-07.md",
+      "bytes": 7694,
+      "sha256": "a35cb7c010c214bbeb3eaa7b320faaf5c541721f16441c94933c44546127ee51"
+    },
+    "presentation_note": "The form adds Q83's benefit and cost explanation without changing its operative scope; typographic punctuation and spacing differ from stored titles."
+  },
+  "answers": [
+    {
+      "question_id": "Q74",
+      "ruling": "R274",
+      "answer_verbatim": "Authorize the exact correction, qualified successor and bounded recheck (Recommended)",
+      "actor": "/root/store_m3_successor_oct8",
+      "role": "Qualified successor witness maker for exact patch only; distinct from original product and native-witness authors. Separate acceptance required.",
+      "question_item_id": "[\"request_user_input_async\",\"call_4c414f74595c451fb1e6130df76c151e\",0]",
+      "status": "AUTHORIZED_NOT_EXECUTED_BY_THIS_RECORD"
+    },
+    {
+      "question_id": "Q81",
+      "ruling": "R281",
+      "answer_verbatim": "Authorize the qualified independent checker and bounded review (Recommended)",
+      "actor": "/root/instruction_a3_review_oct8",
+      "role": "Fresh independent Sol/High reviewer; authored none of the corrected product, witness, inspector or root proposal/operation.",
+      "question_item_id": "[\"request_user_input_async\",\"call_4c414f74595c451fb1e6130df76c151e\",1]",
+      "status": "AUTHORIZED_NOT_EXECUTED_BY_THIS_RECORD"
+    },
+    {
+      "question_id": "Q82",
+      "ruling": "R282",
+      "answer_verbatim": "Authorize the qualified independent checker and bounded inspection (Recommended)",
+      "actor": "/root/instruction_a2_review_oct8",
+      "role": "Fresh independent Sol/High reviewer; distinct from proposal, controller and inspector authors.",
+      "question_item_id": "[\"request_user_input_async\",\"call_4c414f74595c451fb1e6130df76c151e\",2]",
+      "status": "AUTHORIZED_NOT_EXECUTED_BY_THIS_RECORD"
+    },
+    {
+      "question_id": "Q83",
+      "ruling": "R283",
+      "answer_verbatim": "Authorize one fresh CURRENT-r3 reader and complete durable custody (Recommended)",
+      "actor": "/root/law07_current_r3_oct8",
+      "role": "Fresh neutral Sol/High reader with fork_turns none. Receives only unchanged neutral setup, capture clarification and approved scope, with no prior answer or expectations.",
+      "question_item_id": "[\"request_user_input_async\",\"call_4c414f74595c451fb1e6130df76c151e\",3]",
+      "status": "AUTHORIZED_NOT_EXECUTED_BY_THIS_RECORD"
+    }
+  ],
+  "operating_instruction": "No founder-imposed numerical cap on useful agent concurrency. Actual supported harness capacity, resource serialization, independent authorship and specific authority boundaries still bind.",
+  "operative_limits": "Only the four selected scopes are released. Preserve prior refusals and historical custody gaps; never reconstruct unavailable evidence. New execution still requires exact source, command, ownership, custody and review qualification. No real-person/provider/account, paid-run, sealed amendment, broader source/publication, main landing or future-refusal authority is created.",
+  "work_manifest": "One new ordinary reference-only answer/assignment record. T0; no person/provider/activation cliff. No product, test, sealed source or acceptance state changed.",
+  "execution_status": "Actors nominated before work; assignments and execution remain prospective at this record save. Q83 is queued until its neutral setup is checked. No remote backup is claimed."
+}

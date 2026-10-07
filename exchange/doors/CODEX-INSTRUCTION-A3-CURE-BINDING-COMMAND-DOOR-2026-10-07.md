@@ -61,3 +61,29 @@ Automatic approval review rejected my proposed read-only capture-inspection comm
 No retry, alternate actor/path, indirect execution, private output or cleanup follows. A narrower no-emission inspection needs competent explicit scope resolution before this checker resumes. Complete raw evidence remains in original custody; no result acceptance or restoration claim is added. The source/command and earlier baseline records survive unchanged.
 
 Only this coordinate-free rejection/stop was appended, preserving the entire9052/4a731841fd349c4aa776396e5b535e9c6e74354d9c4dbe7a09bc492cff7a8eac prefix with complete readback. No runtime/test, private-capture action, source change, archive copy, cleanup, Git mutation or publication occurred. Existing holds and refusals remain.
+
+## R281/Q81 successor inspection outcome — 2026-10-08
+
+**STOP: the sole approved independent inspector returned inspection_complete=false, exit 2. Independent corrected A3 acceptance remains incomplete.** No internal assertion, mutation, restoration, buffer or cleanup predicate receives passing credit from this output. The fixed result does not identify the failed predicate.
+
+Reviewer /root/instruction_a3_review_oct8 authored none of the corrected product, witness, inspector or root proposal/operation. The founder nominated this successor in R281 through exchange/ANSWERS-Q74-Q81-Q82-Q83-RELEASES-2026-10-08.json, 4956 bytes / SHA256 7e6b4bae83c477bc67b98852d9243d97f458ea717edb06446f6df4e44ba3dac0. Q81's exact original terms and the reviewed actor/custody amendment and correction govern together. T2 retained private evidence inspection; the append-only custody/proof records engage the proof-log integrity cliff under this bounded ceremony. Unrelated canon authority remains report-only.
+
+The source review in exchange/CODEX-Q81-INSPECTION-PROPOSAL-DOOR-2026-10-07.md is reused at its source-only scope. Actual complete inspector read a5af9e and pinned source qualification 9ef0ef/bda7e2 bind exchange/INSTRUCTION-A3-CURE-RESULT-INSPECTION-Q81.r2.py.proposed, exactly 12500 bytes / SHA256 681128930f8cd7a8a8d31ec23a37c3f6d749a19f223c899f9ab353fc3439c85b. The cached interpreter and canonical shell qualified in 07c230. Original private capsule/run ownership and modes, the three exact original capture pins and owned regular single-link0600 files, and absent new custody destination qualified in bda7e2. Both ordinary door prefixes qualified in 8d3f43.
+
+Root's final literal-request/current-input check 54e48c and the distinct prelaunch checker /root/instruction_inspection_prelaunch_oct8's corrected inert check c77da5 preceded dispatch. I received and inspected that checker's complete actual repaired request/return before dispatch. Its failed inert check 39c2f3 was not an inspector launch; its actual result was truncated and the full failed pair had not reached this reviewer at custody save. No readiness or inspector credit follows from that failed check.
+
+Exactly one approved clean isolated inspector request executed: 571985, exit2. The complete actual returned output was the fixed line:
+
+```json
+{"inspection_complete":false}
+```
+
+No private stderr, traceback, command, coordinate or capture metadata was emitted by this result. No second invocation, test rerun, fixture read/action, cleanup, substitution or new investigation followed. The inspector's fixed false boundary prevents disclosure and supplies no failed-predicate diagnosis.
+
+The approved existing corrected-run custody now contains the exclusively created owner-only INDEPENDENT-INSPECTION-CUSTODY-Q81.json. It preserves the four complete actual current machine-qualification request/return pairs, the complete actual sole inspector request/return, original three capture identities and observed metadata, source/root/prelaunch references, and the exact rendered refusal copied with attribution from the original pinned Q81 packet. The original rejected request raw bytes are unavailable/unverified in this session; they were not reconstructed. The permitted historical gap remains open. The failed inert-check transfer gap is stated explicitly at save.
+
+Actual final custody save receipt fa507d, exit0, reported only these fixed fields: custody_exclusively_saved=true; owner_only_regular_single_link=true; complete_request_return_readback_verified=true; original_three_captures_unchanged=true. Root's separate inspection of the saved custody and external retention of the final save pair remain required before acceptance or a local checkpoint.
+
+The earlier corrected source/command preflight and root-verified product result survive at their original scopes. The original diagnostic-emitting inspection stays refused. No full-amendment acceptance, installed regression/gate/CI, A1/A2, Phase1, whole-diff/pre-change review, main integration, reproduction or publication follows from this failed independent inspection. Existing decisions and holds survive. No product/sealed edit, acquisition, provider/paid/person/account action, commit, push or main action occurred.
+
+This successor's dated append preserves the entire original10846/c8bbe5eb9c4fff728dc855885cd5537fd603533f44cf3b30a77efdeafc8f8008 prefix and its original attribution. The continuation copy must contain this exact append after the same qualified prefix; its separate save/readback receipt is external to this appended text.
