@@ -1,0 +1,53 @@
+# Instruction current checkpoint door — 2026-10-07
+
+Verdict: PASS for ordinary checkpoint integrity and disclosure of the exact fifteen-file subject at 2026-10-07T09:13:10.870471+00:00. No blocking discrepancy found. This does not accept the authors’ original source/runtime work, grant the checkpoint operation, or establish product/amendment acceptance.
+
+Checker: /root/instruction_checkpoint_current_door, assigned Sol/High; effective serving settings are not independently observable. Distinct from all fifteen subject authors. T2, effect cliff off; report-only. Root remains accountable operator. No nested agents.
+
+C HEAD independently observed and rechecked: 803c65e1fba34fd3c11be0fe5fa45dc762a64683. The subject is the fifteen intended changed paths below; this review does not inventory every other changed/untracked path or judge the stale product checkout.
+
+Checks actually performed: read each new file completely; for the five existing records read the complete additions with the final 1,800 HEAD bytes as admitted context, and compared the entire HEAD object byte-for-byte as a current-file prefix. Measured all fifteen current byte lengths and SHA256 values, all five HEAD lengths/hashes, regular nonsymlink file roles, and absence of each new path at HEAD. Rechecked HEAD and every subject identity before report creation. All Git observations used --no-optional-locks and core.fsmonitor=false. No Git state mutation.
+
+The five A2 witness files equal their exact CURRENT_TASK/exchange/instruction-observational-git-regression-20261007 sources byte-for-byte. BINDINGS artifact identities join the three copied source files. Q80 parses as UNANSWERED_PROPOSAL and names eleven selected package files, one separate review and one metadata pointer: thirteen proposed destination files. Its inverse remains excluded. Other cited source/buffer/command identities are author disclosures; their original operands were not opened by this checkpoint checker.
+
+Disclosure findings: the A3 original adverse baseline is distinguished from the corrected root observation. Dispatch d86c0d exit0 and full-buffer predicates24f112 are expressly root observations, consistent with the dispatch brief; this checker did not read runtime captures to verify them. Independent corrected-result inspection remains rejected before execution and unaccepted. The original wrapper/reason and display-helper limitations survive. Q81 is preparation only, with no alternate reviewer/route claimed. Q80 remains presented/unanswered, and its full-copy refusal remains stopped. Its narrower archive remains prospective and explicitly incomplete.
+
+A1/A2 empirical programmes remain unrun; A2’s 39-launch ceiling and helper/locator reasoning are source-derived planning, not measured process counts or grants. The A2 source-door appendix corrects its earlier overbroad no-native-execution claim and preserves the locator warning/selection limits. A3 cure and 25-file carrier remain CURRENT_TASK local-only; sealed proposal inactive, store Q74 held, reader decisions and final amendment/gates/integration/reproduction duties remain open. Main a2eed0df clean at07:16UTC is marked as the last root observation, with no fresh remote equality claim.
+
+Within the complete additions/new records read, no credential, concrete private run/account coordinate, raw private capture body, or full private command/trace export was observed. Ordinary relative artifact pointers, hashes, symbolic roles, public fixture data and bounded diagnostic disclosures remain distinct from original private evidence. No embedded private reference was followed.
+
+Exact inventory (paths relative to C; SHA256 is the complete current file):
+
+| # | Path | Current bytes | Current SHA256 | Kind |
+| --- | --- | ---: | --- | --- |
+| 1 | exchange/session-prepared-2026-09-25/doors/CODEX-INSTRUCTION-ROOT-REVIEW-2026-10-07.md | 71480 | 25354267e441a2cac07c734fcdf13ea8c1c4bb009acb45d603241e3c534d05a8 | append +7329 |
+| 2 | exchange/session-prepared-2026-09-25/investigations/CODEX-PHASE1-FOUNDER-STATUS-INVENTORY-2026-10-02.md | 188997 | 0fe94bf685baf130e96ddc929936988e771565ec5d55c3ee8f53ca5a2f8f662f | append +2706 |
+| 3 | exchange/DOCKET-2026-09-26.md | 1201222 | 9fc0c749ad859d4ffa53c5159157b4fda516e2bf960e831c316e6d41ae939190 | append +790 |
+| 4 | exchange/HANDOFF-2026-10-01-usage-limit-stop.md | 519982 | 2478f9133c801b459680915d6b4167776e171cf78dbdcc92e8f4ceea2379049f | append +1931 |
+| 5 | session/HANDOFF_LOG.md | 271655 | 3af111c3b43bcade094613c48c521d779d39cd1e19cc95e7bccb230e391596c3 | append +694 |
+| 6 | exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/observational-git-r1/SOURCE.diff | 9878 | 1d2b2cb760b44a28fc37b88b6cf8faf50eecd33714aa6e5437994fced7b7ec67 | new |
+| 7 | exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/observational-git-r1/test_observational_git.py.proposed | 3646 | 95e0e234865f002d97e3247a7598f03fb2b7687308017bb16b75a55209d4d42f | new |
+| 8 | exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/observational-git-r1/run_observational_git.py.proposed | 24268 | 7495d2e5cf88d386d432fd76cc98afaac546dd7009325f52b6b3a7c7c8c6e925 | new |
+| 9 | exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/observational-git-r1/BINDINGS.json | 13735 | 2c191571463c91a1018cc53a0d44aa4e9c9e08ee9248a17392966930531c618f | new |
+| 10 | exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/observational-git-r1/HANDOFF.md | 7771 | bb38799102a2ae29648d4321fb46f3b613ba74c88cce0efd70cb94bf363bc692 | new |
+| 11 | exchange/doors/CODEX-INSTRUCTION-DESTINATION-SCAN-SOURCE-DOOR-2026-10-07.md | 24523 | 43d066ca647a8c79760ed2359a43ab33442b381e6b0c88bc0d7334c91e037980 | new |
+| 12 | exchange/doors/CODEX-INSTRUCTION-OBSERVATIONAL-GIT-SOURCE-DOOR-2026-10-07.md | 14804 | 3f83b0ce4c397741e8f80b772663ed01812e0c8f7aef80ebca681c8b58a8fbe3 | new |
+| 13 | exchange/QUESTIONS-Q80-INSTRUCTION-CURE-PARTIAL-PRESERVATION-2026-10-07.json | 8741 | f26379a0aec404327febd5474243030d82d757c51b39c8ee827252610fa9028e | new |
+| 14 | exchange/doors/CODEX-INSTRUCTION-A3-CURE-BINDING-COMMAND-DOOR-2026-10-07.md | 10846 | c8bbe5eb9c4fff728dc855885cd5537fd603533f44cf3b30a77efdeafc8f8008 | new |
+| 15 | exchange/doors/CODEX-INSTRUCTION-A2-RUNTIME-QUALIFICATION-REMAINDER-2026-10-07.md | 5713 | 6370466954d6ab77486852a190620da9917274a066dad798297c0036b41f5952 | new |
+
+Verified HEAD prefixes:
+
+| # | HEAD bytes | HEAD SHA256 | Exact prefix |
+| --- | ---: | --- | --- |
+| 1 | 64151 | 620434a1e198583ef065b3ed261291267f012b099c16d435a3f73d5a704ae4a0 | yes |
+| 2 | 186291 | 41a7d59a1008479ed1e124832aff59af14bc17e132bb6f118bccf090959cd68b | yes |
+| 3 | 1200432 | f5ec776539fe3ad07b9d84f8c53866b7ea05f07a0dc2127e9b4af74deb415b5e | yes |
+| 4 | 518051 | b82bbb8443c34fee30124134471e27ec2c6805fb67f3bcfc0b98d96b37cb0e8c | yes |
+| 5 | 270961 | 3a124e09eadc5fbe0f979b8378f4ddd644bd27c78705f8df226d1d66142b8dd6 | yes |
+
+Boundaries: no C mutation, commit, stage, push, remote/source acquisition, private evidence/configuration/vault read, fixture/resource/runtime/test execution, product/sealed/canon edit, or publication. All five excluded files were untouched: Q68 non-R2; act1 sender attempt-r1 RESULT; attempt-r2 RESULT; fixture-transport design; and ACT1-M3-repair independent door. No broad content scan. No tool refusal occurred in this checker’s steps. A long initial current-task governance display was truncated; it supplied no subject-content completeness claim.
+
+Only this ordinary CURRENT_TASK exchange report is written. It is not a C sixteenth subject. Stop after exclusive owner0600 save and complete readback; next action belongs to root: use this exact integrity verdict with current identities while retaining Q80/Q81 and all existing holds.
+
+Boundary precision: runtime/test execution above means the proposed fixture/regression programmes. Read-only native Git observations and Python inspection/report-save helpers did execute. No candidate source was imported, evaluated, compiled or run.

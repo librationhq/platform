@@ -2166,3 +2166,13 @@ Resume from verified local c4d5928 and this entry plus the sole delivery-map/roo
 
 Next is different source review, actual command/runtime/custody qualification, then meaningful regression failure, distinct product maker's coordinated repair, independent verification and the still-required amendment/landing sequence. Missing reader cases remain pending Q73/Q78/Q79; store remains Q74-held. Do not operate old writers, reconstruct missing payloads, transfer actor grants or push C. Existing accepted evidence remains scoped. Local-only reports and unfinished source are not remotely recoverable merely because this entry names them.
 
+
+
+### 2026-10-07T09:08:44.980980+00:00 — continuity save: corrected A3 root pass; independent review held
+
+Resume from 803c65e1fba34fd3c11be0fe5fa45dc762a64683 plus the subsequent exact ordinary checkpoint when verified, and the same-time root-review / sole delivery-map entries. Reconcile live actors before reassignment: instruction_witness_plan_door owns the blocked corrected-A3 result inspection and inactive Q81 inspector correction; instruction_reader_results_r4_door reviews that inspection source only; instruction_cure_maker_r1's finite A2 runtime handback is complete. Preserve their authorship; no one independently accepts their own artifact.
+
+Next: finish exact Q81 no-private-content-emission proposal and ask the founder. No corrected private capture may be read by an alternate reviewer to evade the rejected step. Root already verified the actual corrected run; independent acceptance remains outstanding. Q80 partial cure-copy proposal remains unanswered. Original twelve-file cure and 25-file carrier remain in CURRENT_TASK exchange packages, local-only; original failed baseline fixture remains held. Private command/result custody remains at its existing owned locations, discoverable through the original operator's qualified records; no raw private coordinates are copied here.
+
+Continue A2's already finite command qualification using its saved remainder, not another investigation. A1 one-leaf materialization witness is still unrun. Q73/Q78/Q79 reader decisions and Q74 store hold remain; Q75-Q77 stay answered. Do not operate writers 21892, 52042 or 23719; do not reconstruct lost reports. Preserve all five established exclusions without reading, hashing or staging them, and do not push held continuation ancestry. No instruction enactment, full amendment/gates, main advance, floor completion or runtime stranger-clone claim. These ordinary records preserve progress; they do not cure those gaps.
+

@@ -1,0 +1,406 @@
+"""INACTIVE source proposal. Root/different-checker command and grant owed."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import shlex
+import socket
+import stat
+import subprocess
+import sys
+import threading
+import traceback
+import types
+import unittest
+
+SELF = "run_observational_git.py.proposed"
+WITNESS = "test_observational_git.py.proposed"
+PHASES = ("OPTIONAL_REFRESH_SENSITIVITY", "FSMONITOR_SENSITIVITY", "status-prose", "status-json", "resume-prose", "resume-json")
+MEASURED = PHASES[2:]
+SENSITIVITY_QUERY = ("status", "--porcelain", "--untracked-files=all")
+CURRENT_QUERIES = {
+    ("status", "--porcelain", "--untracked-files=all"),
+    ("branch", "--show-current"),
+    ("rev-parse", "--git-dir"),
+    ("rev-parse", "HEAD"),
+    ("rev-parse", "--verify", "HEAD^{commit}"),
+    ("rev-parse", "--abbrev-ref", "@{upstream}"),
+    ("ls-tree", "-r", "--name-only", "HEAD"),
+    ("ls-tree", "-r", "--name-only", "HEAD", "db/migrations"),
+    ("remote",),
+}
+CONSTRUCTION = {("init", "-q", "-b", "main"), ("config", "maintenance.auto", "false"), ("config", "gc.auto", "0"), ("add", "-A"), ("commit", "-qm", "one")}
+PROCESSES = []
+ATTEMPTS = []
+CAPTURES = []
+REFUSALS = []
+UNCERTAIN = []
+BOOT = None
+W = None
+RESULT_PATH = None
+BINDING = None
+
+
+def pin(body):
+    return {"bytes": len(body), "sha256": hashlib.sha256(body).hexdigest()}
+
+
+def unique(rows):
+    answer = {}
+    for k, v in rows:
+        if k in answer:
+            raise ValueError("duplicate nomination field")
+        answer[k] = v
+    return answer
+
+
+def metadata(path):
+    s = os.lstat(path)
+    return {k: getattr(s, "st_" + k) for k in ("dev", "ino", "mode", "uid", "gid", "nlink", "size", "mtime_ns", "ctime_ns")}
+
+
+def ancestors(path):
+    for parent in (path, *path.parents):
+        s = parent.lstat()
+        if not stat.S_ISDIR(s.st_mode) or stat.S_ISLNK(s.st_mode) or s.st_uid not in (0, os.getuid()):
+            raise ValueError("unsafe directory ancestry")
+
+
+def fixed_read(path, expected, owned=False, expected_metadata=None):
+    if not path.is_absolute() or path.resolve() != path:
+        raise ValueError("canonical fixed source required")
+    ancestors(path.parent)
+    before = metadata(path)
+    if not stat.S_ISREG(before["mode"]) or (owned and (before["uid"] != os.getuid() or before["nlink"] != 1 or stat.S_IMODE(before["mode"]) != 0o600)):
+        raise ValueError("fixed source role mismatch")
+    if expected_metadata is not None and before != expected_metadata:
+        raise ValueError("runtime metadata differs from frozen qualification")
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    with os.fdopen(fd, "rb") as f:
+        opened = os.fstat(f.fileno())
+        if (opened.st_dev, opened.st_ino) != (before["dev"], before["ino"]):
+            raise ValueError("opened source identity changed")
+        body = f.read()
+    if metadata(path) != before or pin(body) != expected:
+        raise ValueError("source bytes/metadata drift")
+    return body
+
+
+def private_dir(path, empty=False):
+    ancestors(path)
+    s = path.lstat()
+    if path.resolve() != path or s.st_uid != os.getuid() or stat.S_IMODE(s.st_mode) != 0o700:
+        raise ValueError("owned0700 directory required")
+    if empty and any(path.iterdir()):
+        raise ValueError("fresh empty directory required")
+
+
+def environment(run):
+    return {"PATH": "/usr/bin:/bin", "LC_ALL": "C", "LANG": "C", "TZ": "UTC", "TMPDIR": str(run / "tmp"), "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null", "GIT_TERMINAL_PROMPT": "0"}
+
+
+def command_for(runtime, package, base, candidates, suppliers, run, binding_sha, qualification_sha):
+    values = " ".join(k + "=" + shlex.quote(v) for k, v in environment(run).items())
+    argv = " ".join(shlex.quote(str(x)) for x in (runtime, "-I", "-S", "-B", package / SELF, package, base, candidates, suppliers, run, binding_sha, qualification_sha))
+    return "umask 077\nset -C\nexec /usr/bin/env -i " + values + " " + argv + " </dev/null >stdout.bin 2>stderr.bin\n"
+
+
+def output_once(data):
+    encoded = (json.dumps(data, sort_keys=True, indent=2) + "\n").encode()
+    fd = os.open(RESULT_PATH, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, "wb") as f:
+        f.write(encoded); f.flush(); os.fsync(f.fileno())
+    if RESULT_PATH.read_bytes() != encoded:
+        raise RuntimeError("result full readback failed")
+    print(json.dumps(data, sort_keys=True), flush=True)
+
+
+def hold(reason, details=None):
+    # One incomplete receipt, then passive same-controller custody, no signals.
+    if RESULT_PATH is not None and not os.path.lexists(RESULT_PATH):
+        output_once({"status": "HELD_INCOMPLETE", "complete": False, "reason": reason, "details": details, "attempts": ATTEMPTS, "captures": CAPTURES, "uncertain": UNCERTAIN, "refusals": REFUSALS, "observations": [] if W is None else W.observations(), "cleanup": "NOT_ATTEMPTED"})
+    print("Custody held; no retry, adoption, signal or cleanup: " + reason, file=sys.stderr, flush=True)
+    threading.Event().wait()
+    raise RuntimeError("unresolved custody wait returned")
+
+
+def main():
+    global BOOT, W, RESULT_PATH, BINDING
+    if len(sys.argv) != 8 or not (sys.flags.isolated and sys.flags.no_site and sys.flags.no_user_site and sys.flags.dont_write_bytecode):
+        raise ValueError("exact isolated no-site/no-bytecode entry required")
+    package, base, candidates, suppliers, run = map(Path, sys.argv[1:6])
+    binding_sha, qualification_sha = sys.argv[6:8]
+    for path in (package, base, candidates, suppliers, run):
+        private_dir(path)
+    if Path.cwd() != run or Path(__file__).resolve() != package / SELF:
+        raise ValueError("fixed entry/cwd mismatch")
+    for name in ("tmp", "fixtures", "empty-hooks", "empty-template"):
+        private_dir(run / name, empty=True)
+    RESULT_PATH = run / "RESULT.json"
+    if os.path.lexists(RESULT_PATH):
+        raise ValueError("occupied result")
+    for name in ("COMMAND.txt", "stdout.bin", "stderr.bin"):
+        s = (run / name).lstat()
+        if not stat.S_ISREG(s.st_mode) or s.st_uid != os.getuid() or s.st_nlink != 1 or stat.S_IMODE(s.st_mode) != 0o600:
+            raise ValueError("command/capture custody mismatch")
+    env = environment(run)
+    if any(os.environ.get(k) != v for k, v in env.items()) or set(os.environ) - set(env) - {"__CF_USER_TEXT_ENCODING"}:
+        raise ValueError("clean programme environment differs")
+    binding_raw = (package / "BINDINGS.json").read_bytes()
+    if pin(binding_raw)["sha256"] != binding_sha:
+        raise ValueError("binding digest differs from actual command")
+    BINDING = json.loads(binding_raw, object_pairs_hook=unique)
+    # Root's separately reviewed capsule is a prerequisite, not computed authority.
+    qraw = (run / "QUALIFICATION.json").read_bytes()
+    if pin(qraw)["sha256"] != qualification_sha:
+        raise ValueError("qualification digest differs")
+    fixed_read(package / "BINDINGS.json", pin(binding_raw), True)
+    fixed_read(run / "QUALIFICATION.json", pin(qraw), True)
+    q = json.loads(qraw, object_pairs_hook=unique)
+    if set(q) != {"status", "execution_grant_reference", "different_checker_reference", "root_reference", "runtime_roles", "descendant_retirement_basis", "schedule_reference"} or q["status"] != "QUALIFIED_FOR_SEPARATE_ONCE_RUN" or any(not q[k] for k in ("execution_grant_reference", "different_checker_reference", "root_reference", "schedule_reference")):
+        raise ValueError("external grant/source/command/numerical qualification missing")
+    if q["descendant_retirement_basis"] != BINDING["descendant_retirement_basis"]:
+        raise ValueError("exact harmless synchronous-helper retirement basis unqualified")
+    if set(q["runtime_roles"]) != {"python", "git_shim", "selected_native_git", "shell"}:
+        raise ValueError("fixed runtime roles missing")
+    runtime_inputs = []
+    for role, row in q["runtime_roles"].items():
+        if set(row) != {"path", "pin", "metadata"}:
+            raise ValueError("runtime role shape differs")
+        path = Path(row["path"])
+        if role == "python" and (path != Path(sys.executable) or row["pin"] != BINDING["runtime_nominees"]["python"]):
+            raise ValueError("actual pinned interpreter role mismatch")
+        if role == "git_shim" and (path != Path("/usr/bin/git") or row["pin"] != BINDING["runtime_nominees"]["git_shim"]):
+            raise ValueError("fixed Git shim role mismatch")
+        if role == "shell" and path != Path("/bin/sh"):
+            raise ValueError("sole helper shell differs")
+        fixed_read(path, row["pin"], expected_metadata=row["metadata"])
+        runtime_inputs.append((path, row))
+    for name, expected in BINDING["artifacts"].items():
+        fixed_read(package / name, expected, True)
+    saved = (run / "COMMAND.txt").read_bytes()
+    if saved != command_for(Path(sys.executable), package, base, candidates, suppliers, run, binding_sha, qualification_sha).encode():
+        raise ValueError("saved full literal command differs")
+    supplier_inputs = []
+    for name, expected in BINDING["suppliers"].items():
+        supplier_inputs.append((suppliers / name, expected))
+    supplier_bodies = {path.name: fixed_read(path, expected, True) for path, expected in supplier_inputs}
+    BOOT = types.ModuleType("observational_boot_support")
+    BOOT.__file__ = str(suppliers / "run_source_fixture_controls.r3.py.proposed")
+    exec(compile(supplier_bodies["run_source_fixture_controls.r3.py.proposed"], BOOT.__file__, "exec", dont_inherit=True), BOOT.__dict__)
+    old = json.loads(supplier_bodies["SOURCE-FIXTURE-BINDINGS-r3.json"], object_pairs_hook=unique)
+    if old != BINDING["source_binding"]:
+        raise ValueError("old source nomination changed")
+    inputs = []
+    bases = {}
+    for name, expected in old["base_files"].items():
+        bases[name] = fixed_read(base / name, expected, True); inputs.append((base / name, expected))
+    bodies = {target: bases[source] for target, source in old["direct_base_targets"].items()}
+    for row in old["candidate_files"]:
+        path = candidates / row["candidate"]
+        raw = fixed_read(path, row["candidate_identity"], True); inputs.append((path, row["candidate_identity"]))
+        body = raw if row["format"] == "postimage" else BOOT.apply_literal_patch(bases[row["target"]], raw)
+        if pin(body) != {k: row["postimage"][k] for k in ("bytes", "sha256")}:
+            raise ValueError("fixed reconstructed postimage differs")
+        bodies[row["target"]] = body
+    if len(bases) != 7 or len(old["candidate_files"]) != 13 or len(bodies) != 16:
+        raise ValueError("unchanged sixteen-body source set missing")
+    target = "packages/spine/tests/test_session_tool.py"
+    if pin(bodies[target]) != BINDING["test_delta"]["preimage"]:
+        raise ValueError("test delta exact preimage missing")
+    bodies[target] = BOOT.apply_literal_patch(bodies[target], (package / "SOURCE.diff").read_bytes())
+    if pin(bodies[target]) != BINDING["test_delta"]["postimage"]:
+        raise ValueError("additive test subject differs")
+    source_pins = {k: pin(v) for k, v in bodies.items()}
+    W = types.ModuleType("observational_git_witness")
+    W.__file__ = str(package / WITNESS)
+    witness_body = (package / WITNESS).read_bytes()
+    original_popen = subprocess.Popen
+    original_connect, original_connect_ex = socket.socket.connect, socket.socket.connect_ex
+
+    def refuse(message):
+        REFUSALS.append(message)
+        raise BOOT.NativeScopeRefusal(message)
+
+    def no_network(*args, **kwargs):
+        return refuse("no network scope")
+
+    def fixture_role(cwd, phase):
+        if not cwd.is_relative_to(run / "fixtures") or cwd.resolve() != cwd:
+            return refuse("native cwd outside owned fixtures")
+        ancestors(cwd)
+        s = cwd.lstat()
+        if s.st_uid != os.getuid():
+            return refuse("native fixture ownership differs")
+        if phase is None:
+            return
+        if W.TEST_HOME is None or cwd.parent != W.TEST_HOME:
+            return refuse("observation outside nominated real test home")
+        name = "r" if phase == PHASES[0] else "monitor-sensitivity" if phase == PHASES[1] else phase
+        if cwd.name != name:
+            return refuse("phase/cwd role mismatch")
+        expected = W.BASE_CONFIG
+        if phase != PHASES[0]:
+            helper = cwd / ".git/observational-fsmonitor"
+            marker = cwd / ".git/observational-fsmonitor-called"
+            body = ("#!/bin/sh\n" + "printf 'CALLED\\n' >> " + shlex.quote(str(marker)) + "\n" + "printf 'witness-token\\000a.txt\\000'\n").encode()
+            h = helper.lstat()
+            if not stat.S_ISREG(h.st_mode) or h.st_uid != os.getuid() or h.st_nlink != 1 or stat.S_IMODE(h.st_mode) != 0o700:
+                return refuse("sole owned helper custody differs")
+            fixed_read(helper, pin(body), expected_metadata=metadata(helper))
+            quoted = '"' + str(helper).replace('\\', '\\\\').replace('"', '\\"') + '"'
+            expected += ("\n[core]\n\tfsmonitor = " + quoted + "\n\tfsmonitorHookVersion = 2\n").encode()
+        if (cwd / ".git/config").read_bytes() != expected:
+            return refuse("only exact owned local fixture configuration permitted")
+        hooks = cwd / ".git/hooks"
+        if os.path.lexists(hooks) and (hooks.is_symlink() or not hooks.is_dir() or any(hooks.iterdir())):
+            return refuse("nonempty/unsafe fixture hooks")
+
+    def retain(*args, **kwargs):
+        argv = args[0] if args else kwargs.get("args")
+        phase = W.phase() if hasattr(W, "phase") else None
+        if phase is not None and phase not in PHASES:
+            return refuse("unnominated observation phase")
+        cwd = Path(kwargs.get("cwd", run)).resolve()
+        fixture_role(cwd, phase)
+        if not isinstance(argv, (list, tuple)) or not argv or str(argv[0]) not in ("git", "/usr/bin/git"):
+            return refuse("only fixed Git native launch permitted")
+        requested = [str(v) for v in argv]
+        tail = tuple(requested[1:])
+        if kwargs.get("shell") or kwargs.get("env") is not None or set(kwargs) - {"args", "cwd", "stdout", "stderr", "env", "stdin"}:
+            return refuse("unqualified native shell/options/environment")
+        if kwargs.get("stdout") != subprocess.PIPE or kwargs.get("stderr") != subprocess.PIPE:
+            return refuse("complete original native pipes required")
+        if phase is None:
+            prefix = ("-c", "user.email=t@example.edu", "-c", "user.name=t")
+            if tail[:4] != prefix or tail[4:] not in CONSTRUCTION:
+                return refuse("closed fixture construction tuple differs")
+            effective = ["/usr/bin/git", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=" + str(run / "empty-hooks"), "-c", "commit.gpgSign=false", "-c", "tag.gpgSign=false", "-c", "maintenance.auto=false", "-c", "gc.auto=0", *requested[1:]]
+            if tail[4] == "init":
+                effective.append("--template=" + str(run / "empty-template"))
+        else:
+            allowed = {SENSITIVITY_QUERY} if phase in PHASES[:2] else CURRENT_QUERIES
+            if tail not in allowed:
+                return refuse("frozen current-source observation tuple differs")
+            if phase == "resume-json" and tail not in {SENSITIVITY_QUERY, ("rev-parse", "HEAD"), ("branch", "--show-current"), ("rev-parse", "--git-dir"), ("remote",)}:
+                return refuse("JSON resume query closure differs")
+            # Identity selection only; no missing policy is supplied to candidate.
+            effective = ["/usr/bin/git", *requested[1:]]
+        row = {"phase": "CONSTRUCTION" if phase is None else phase, "requested_argv": requested, "effective_argv": effective, "cwd": str(cwd), "requested_environment": None, "effective_inherited_environment": dict(os.environ), "pid": None, "creation": "UNOBSERVED"}
+        ATTEMPTS.append(row)
+        kwargs.setdefault("stdin", subprocess.DEVNULL)
+        if args:
+            args = (effective, *args[1:])
+        else:
+            kwargs["args"] = effective
+        try:
+            process = original_popen(*args, **kwargs)
+        except BaseException as error:
+            row["creation"] = "UNCERTAIN"
+            row["exception"] = {"type": type(error).__name__, "message": str(error)}
+            UNCERTAIN.append("native creation exception; no nonexistent-child assumption")
+            raise
+        PROCESSES.append(process)
+        row.update(pid=process.pid, creation="ORIGINAL_OBJECT_RETAINED")
+        original_communicate = process.communicate
+        def communicate(*a, **k):
+            index = len(CAPTURES)
+            cap = {"attempt": ATTEMPTS.index(row), "pid": process.pid, "phase": row["phase"], "communicate_request": {"positional_input": BOOT.capture(a[0]) if a else None, "kwargs": dict(k)}, "status": "PENDING"}
+            CAPTURES.append(cap)
+            try:
+                if len(a) > 1 or (a and a[0] is not None) or set(k) - {"input", "timeout"} or k.get("input") is not None:
+                    return refuse("no native Git input/new communication API")
+                if phase is not None and k.get("timeout") not in (60, None):
+                    return refuse("retained60-second sh request changed")
+                if phase is None and k.get("timeout") is not None:
+                    return refuse("construction wait request changed")
+                returned = original_communicate(*a, **k)
+                if not isinstance(returned, tuple) or len(returned) != 2 or any(type(v) is not bytes for v in returned):
+                    raise RuntimeError("complete original native byte streams missing")
+                cap.update(status="COMPLETE", returncode=process.returncode, stdout=BOOT.capture(returned[0]), stderr=BOOT.capture(returned[1]))
+                return returned
+            except BaseException as error:
+                cap.update(status="ERROR_INCOMPLETE", exception={"type": type(error).__name__, "message": str(error)}, stdout_partial=BOOT.capture(getattr(error, "output", None)), stderr_partial=BOOT.capture(getattr(error, "stderr", None)))
+                UNCERTAIN.append("native communication/capture exception; custody retained")
+                raise
+        process.communicate = communicate
+        return process
+
+    result = None
+    def construct(*a, **k):
+        nonlocal result
+        result = BOOT.Result(*a, **k)
+        return result
+    subprocess.Popen = retain
+    socket.socket.connect, socket.socket.connect_ex = no_network, no_network
+    escaped = None
+    try:
+        exec(compile(witness_body, W.__file__, "exec", dont_inherit=True), W.__dict__)
+        suite = W.build_suite(bodies, source_pins, str(run / "fixtures"), supplier_bodies["test_source_fixture_controls.r3.py.proposed"], BINDING["suppliers"]["test_source_fixture_controls.r3.py.proposed"])
+        if [t.id() for t in suite] != [W.SELECTOR]:
+            raise ValueError("one direct method selection only")
+        returned = unittest.TextTestRunner(stream=sys.stderr, verbosity=2, failfast=True, resultclass=construct).run(suite)
+        if returned is not result:
+            raise RuntimeError("original Result object changed")
+    except BaseException:
+        escaped = traceback.format_exc()
+    if UNCERTAIN:
+        hold("native creation/capture uncertainty", escaped)
+    try:
+        for process in PROCESSES:
+            if process.poll() is None:
+                process.wait()  # original-object passive retirement; no new timeout/signal
+            if process.poll() is None:
+                hold("original native object not retired")
+    except BaseException:
+        hold("original native retirement observation failed", traceback.format_exc())
+    observations = W.observations() if hasattr(W, "observations") else []
+    joins = []
+    try:
+        for observation in observations:
+            if observation["context"] not in MEASURED:
+                continue
+            for call in observation["calls"]:
+                matching = [i for i, row in enumerate(ATTEMPTS) if row["phase"] == observation["context"] and row["requested_argv"] == call["argv"] and row["cwd"] == call["requested_kwargs"].get("cwd")]
+                if len(matching) != 1:
+                    raise RuntimeError("actual sh call/native attempt join missing or ambiguous")
+                matches = [c for c in CAPTURES if c["attempt"] == matching[0] and c["status"] == "COMPLETE"]
+                if len(matches) != 1 or call["return"] is None:
+                    raise RuntimeError("actual sh return/native capture join missing")
+                native = matches[0]
+                exact = {"rc": native["returncode"], "stdout": bytes.fromhex(native["stdout"]["hex"]).decode("utf-8", "replace"), "stderr": bytes.fromhex(native["stderr"]["hex"]).decode("utf-8", "replace")}
+                if call["return"] != exact:
+                    raise RuntimeError("retained original helper triple differs from raw native streams")
+                joins.append({"context": observation["context"], "attempt": matching[0], "pid": native["pid"], "return_equal": True})
+        for path, expected in inputs + supplier_inputs:
+            fixed_read(path, expected, True)
+        for path, row in runtime_inputs:
+            fixed_read(path, row["pin"], expected_metadata=row["metadata"])
+        for name, expected in BINDING["artifacts"].items():
+            fixed_read(package / name, expected, True)
+        fixed_read(package / "BINDINGS.json", pin(binding_raw), True)
+        fixed_read(run / "QUALIFICATION.json", pin(qraw), True)
+    except BaseException:
+        hold("source/runtime/native-return postjoin failed", traceback.format_exc())
+    # Sole helper has two shell builtins, no fork/background/exec. Qualified Git
+    # synchronous callback + terminal complete pipes is the declared narrow basis;
+    # there is no separately observed helper PID or universal descendant claim.
+    try:
+        cleanup = W.close_fixture(True)
+        if any((run / "fixtures").iterdir()):
+            raise RuntimeError("named fixture home not empty")
+    except BaseException:
+        hold("named cleanup/restoration failed", traceback.format_exc())
+    subprocess.Popen = original_popen
+    socket.socket.connect, socket.socket.connect_ex = original_connect, original_connect_ex
+    contexts = [] if result is None else result.contexts
+    sensitivity = [o for o in observations if o["context"] in PHASES[:2]]
+    measured = [o for o in observations if o["context"] in MEASURED]
+    complete = bool(result is not None and result.testsRun == 1 and result.wasSuccessful() and not result.skipped and escaped is None and not REFUSALS and len(sensitivity) == 2 and [o["context"] for o in sensitivity] == list(PHASES[:2]) and [o["context"] for o in measured] == list(MEASURED) and [r["parameters"] for r in contexts] == [{"context": n} for n in MEASURED] and all(r["status"] == "pass" for r in contexts) and all(c["status"] == "COMPLETE" for c in CAPTURES))
+    data = {"status": "UNADJUDICATED_OBSERVATIONAL_GIT_RESULT", "complete": complete, "testsRun": 0 if result is None else result.testsRun, "events": [] if result is None else result.events, "contexts": contexts, "failures": [] if result is None else [{"id": t.id(), "traceback": s} for t, s in result.failures], "errors": [] if result is None else [{"id": t.id(), "traceback": s} for t, s in result.errors], "skips": [] if result is None else [(t.id(), s) for t, s in result.skipped], "escaped": escaped, "observations": observations, "attempts": ATTEMPTS, "captures": CAPTURES, "native_return_joins": joins, "refusals": REFUSALS, "native_originals_retired": True, "named_cleanup": cleanup, "source_pins": source_pins, "binding_pin": pin(binding_raw), "command_pin": pin(saved), "qualification_pin": pin(qraw), "descendant_retirement_basis": q["descendant_retirement_basis"], "helper_pid_telemetry": None, "limits": "one method/four measured contexts/two sensitivity observations only; no product cure, universal no-writes/host cleanup, formal arc, enactment, gates or main acceptance"}
+    output_once(data)
+    return 0 if complete else 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

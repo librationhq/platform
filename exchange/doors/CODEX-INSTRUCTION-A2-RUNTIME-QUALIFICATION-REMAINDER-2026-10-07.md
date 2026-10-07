@@ -1,0 +1,28 @@
+# A2 runtime qualification remainder — 2026-10-07
+
+UNRUN / NO EXECUTION GRANT. Ordinary T2 handback, effect cliff off. Author /root/instruction_cure_maker_r1 authored neither the A2 witness nor its runner. This preserves completed findings for root's separate command preparation; it creates no policy, authority or acceptance. The author's frozen A3/A4 product receives no acceptance here.
+
+Source scope: the complete five-file package exchange/instruction-observational-git-regression-20261007 and the complete existing source door below. The accepted graph/source review was reused; only relevant template/query suppliers were traced. Governing main a2eed0dfb42a3416b5ef437168285d245d555c81; frozen candidate f579531707b0990b4f2fa367235dfb19ba8bf978.
+
+| Source | Bytes | SHA256 |
+| --- | ---: | --- |
+| HANDOFF.md | 7771 | bb38799102a2ae29648d4321fb46f3b613ba74c88cce0efd70cb94bf363bc692 |
+| BINDINGS.json | 13735 | 2c191571463c91a1018cc53a0d44aa4e9c9e08ee9248a17392966930531c618f |
+| run_observational_git.py.proposed | 24268 | 7495d2e5cf88d386d432fd76cc98afaac546dd7009325f52b6b3a7c7c8c6e925 |
+| test_observational_git.py.proposed | 3646 | 95e0e234865f002d97e3247a7598f03fb2b7687308017bb16b75a55209d4d42f |
+| SOURCE.diff | 9878 | 1d2b2cb760b44a28fc37b88b6cf8faf50eecd33714aa6e5437994fced7b7ec67 |
+| CODEX-INSTRUCTION-OBSERVATIONAL-GIT-SOURCE-DOOR-2026-10-07.md | 14804 | 3f83b0ce4c397741e8f80b772663ed01812e0c8f7aef80ebca681c8b58a8fbe3 |
+
+The finite programme is one direct method, two sensitivities and four measured contexts. template_repo constructs once; make_repo copies it for six logical test repositories. Construction therefore has five Git launches TOTAL: init -q -b main; config maintenance.auto false; config gc.auto 0; add -A; commit -qm one. The runner's exact construction protections remain unchanged.
+
+Observation bound: two sensitivity status queries, at most nine distinct admitted query tuples for each of status-prose/status-json/resume-prose, and at most five for resume-json: 2 + 3*9 + 5 = 34. With construction, the conservative qualified-source bound is 39 original Git Popen objects, sequential. The nine tails are branch --show-current; the two ls-tree tails in BINDINGS; remote; the four rev-parse tails in BINDINGS; and status --porcelain --untracked-files=all. JSON resume admits only status, rev-parse HEAD, branch, rev-parse --git-dir and remote. Duplicate measured joins produce incomplete custody. This is a source-derived ceiling, not an observed run count, universal descendant count or new dispatcher permission. Failfast may leave tails unrun.
+
+The existing sh timeout of 60 seconds applies to observations. Constructors retain their untimed waits. The 120-second seal child remains unlaunched and transfers no grant. There is no finite aggregate completion guarantee; timeout/creation/capture uncertainty follows the existing hold path.
+
+The narrow helper retirement basis is sufficient without helper PID telemetry or a builtin/process probe: qualify exact owned helper bytes/config/mode, version-2 response, clean environment and the fixed shell. Its two printf builtins contain no function, background job, substitution or external command. Apple's [published shell manual](https://raw.githubusercontent.com/apple-oss-distributions/shell_cmds/main/sh/sh.1) identifies printf as builtin. [Git fsmonitor source](https://raw.githubusercontent.com/git/git/master/fsmonitor.c) captures the callback; [Git process handling](https://raw.githubusercontent.com/git/git/master/run-command.c) drains the callback pipe and finish_command waits for its child. Normal completion of qualified Git therefore follows completion of this exact synchronous helper. This is a documented semantic inference, not observed helper PID or per-launch-image telemetry. Require original Git terminal status and complete original streams with no custody uncertainty before cleanup; a timeout earns no such credit.
+
+The prior source-door locator establishes installed selection and nominated file identities only. It used cache bypass and lacked the final owned RUN/TMP environment; its preserved warnings are neither refusal nor programme evidence. [Apple's command-line tools reference](https://developer.apple.com/library/archive/technotes/tn2339/_index.html) documents developer-tool shim selection. The remaining concrete command-stage requirement is exactly ONE separately qualified ordinary cache-using xcrun --find git observation under the final exact clean environment immediately before dispatch, joined to the nominated native Git path/pin. Reuse the existing selector record; no second selector, version, helper, builtin or process probe is required. Root records the controlled interval without toolchain/selection changes and retains the runner's existing runtime checks before and after. This qualifies the serving route under that stable interval; it does not claim observed per-launch effective images. No locator is executed or granted by this handback.
+
+Root and a different checker must bind that evidence, the sole helper contract, schedule, actual runtime metadata and once-run grant into the exact documentary capsule and full literal command. No candidate policy suppression is inserted. Complete actual returns, source/runtime joins and partial-context classification remain owed.
+
+Only completed admitted source/document inspection is preserved here. No new investigation, fixture/helper/programme/locator probe, private configuration/capture read, acquisition, runtime action, source/Git mutation, cleanup or publication was performed for this save. Existing holds, including Q80, remain untouched. STOP after exclusive save and full readback; no operation is armed.

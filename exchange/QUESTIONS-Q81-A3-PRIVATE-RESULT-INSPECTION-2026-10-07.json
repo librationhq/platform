@@ -1,0 +1,82 @@
+{
+  "question_id": "Q81",
+  "status": "UNANSWERED_PROPOSAL",
+  "question": "Q81 — Let the original checker complete the stopped A3 evidence review without printing private contents?\n\nThe corrected companion-scan test ran once and passed. I verified the actual corrected source, exact mutation, intended assertion failure and restoration. Independent acceptance remains incomplete: automatic approval rejected the checker's read command before execution because it would print private diagnostic details. No read or retry followed.\n\nFIRST RECOMMENDATION — authorize this complete, bounded inspection and evidence-preservation scope.\n\nThe same checker, instruction_witness_plan_door, may inspect only the three fixed, hash-bound captures from that corrected run, using the exact reviewed 12,500-byte inspector r2 (SHA256 681128930f8cd7a8a8d31ec23a37c3f6d749a19f223c899f9ab353fc3439c85b). Root and a different source reviewer have checked its output boundary. It emits only fixed booleans, counts and public source hashes. Private stderr is checked by identity only; no raw trace, command, local coordinate or capture metadata is printed. Inspection failures return a fixed false result and stop.\n\nBefore one invocation, recheck the exact source, cached interpreter, original capture operands, owned private directories, regular single-link files, modes and unchanged capture identities. Use the qualified clean environment, /bin/sh with login=false and interpreter -I -S -B. No missing or changed input may be substituted. This inspects retained evidence; it does not rerun the product test or touch its fixtures.\n\nPermit the same checker to preserve the complete original refused request/wrapper and actual new inspection request/return in one exclusively created owner-only INDEPENDENT-INSPECTION-CUSTODY-Q81.json in the existing corrected-run private custody directory. Preserve all existing files. Then append the actual bounded verdict and limitations to its existing ordinary command/result door, with a separately qualified exact copy of that append into the continuation record. Only fixed results, public source identities, relative references and the coordinate-free refusal may enter ordinary records. Root verifies the actual output and final records before acceptance or an ordinary local checkpoint. No remote publication is granted.\n\nThis is the strongest prepared road: finish independent verification of the correction while retaining the failed inspection honestly. The benefit is stronger evidence that the new instruction structure cannot hide a forbidden claim in its executable companion. The cost is one bounded inspection and private custody; a finite pass still does not establish the entire amendment, installed gates, Phase 1 or main integration.\n\nSECOND RECOMMENDATION — keep the inspection and related save held. Preserve the root-verified result and continue A1/A2 work. This avoids the new read but leaves independent A3 acceptance incomplete.\n\nWhy this needs your decision: automatic approval review stated, \"Although the command is read-only, it prints the private stderr/traceback and detailed capture observations, contradicting the stated requirement to keep the assertion traceback private; inspect without emitting sensitive contents instead.\" Your specific-refusal rule requires release of this narrower replacement.\n\nThe original broader inspection stays stopped. Any new refusal stops again. No new source access, test/fixture/cleanup action, acquisition, paid/provider/person/account action, sealed change, main landing, push or future-refusal override. Q73, Q74, Q78, Q79 and Q80 remain separate pending decisions.",
+  "inspector": {
+    "repository_role": "CURRENT_TASK",
+    "path": "exchange/INSTRUCTION-A3-CURE-RESULT-INSPECTION-Q81.r2.py.proposed",
+    "bytes": 12500,
+    "sha256": "681128930f8cd7a8a8d31ec23a37c3f6d749a19f223c899f9ab353fc3439c85b"
+  },
+  "preserved_predecessor": {
+    "path": "exchange/INSTRUCTION-A3-CURE-RESULT-INSPECTION-Q81.py.proposed",
+    "bytes": 12467,
+    "sha256": "5be3659349497d854124d19c9d7d90c4a54be23c1c2566ddc61b6f56db5dde84"
+  },
+  "exact_delta": {
+    "path": "exchange/INSTRUCTION-A3-CURE-RESULT-INSPECTION-Q81.r2.diff",
+    "bytes": 712,
+    "sha256": "cab03f0b76093fa68cc416b50269387230f8b7d0887de6a8128cae3ca4368855"
+  },
+  "runtime": {
+    "bytes": 52448,
+    "sha256": "cbf84109626aa1013bbe408fbb9590bd0f1c1548f038b2221c6b8b87de26ca43",
+    "flags": [
+      "-I",
+      "-S",
+      "-B"
+    ],
+    "environment": {
+      "PATH": "/usr/bin:/bin",
+      "LC_ALL": "C",
+      "LANG": "C",
+      "TZ": "UTC"
+    }
+  },
+  "logical_invocation": [
+    "env",
+    "-i",
+    "PATH=/usr/bin:/bin",
+    "LC_ALL=C",
+    "LANG=C",
+    "TZ=UTC",
+    "QUALIFIED_RUNTIME",
+    "-I",
+    "-S",
+    "-B",
+    "EXACT_INSPECTOR",
+    "ORIGINAL_CORRECTED_RUN"
+  ],
+  "execution": {
+    "shell": "/bin/sh",
+    "login": false,
+    "once_only": true,
+    "no_product_test_or_fixture_action": true,
+    "qualified_private_operands_required": true
+  },
+  "private_custody": {
+    "existing_role": "ORIGINAL_CORRECTED_A3_CAPSULE",
+    "exclusive_file": "INDEPENDENT-INSPECTION-CUSTODY-Q81.json",
+    "directory_mode": "0700",
+    "file_mode": "0600",
+    "content": "Complete original refused request and wrapper; actual new request and return; observed custody and exact scoped result. No existing file modification or substitution."
+  },
+  "ordinary_door": {
+    "source_role": "CURRENT_TASK",
+    "source": "exchange/CODEX-INSTRUCTION-A3-CURE-BINDING-COMMAND-DOOR-2026-10-07.md",
+    "destination_role": "CONTINUATION",
+    "destination": "exchange/doors/CODEX-INSTRUCTION-A3-CURE-BINDING-COMMAND-DOOR-2026-10-07.md",
+    "prefix_bytes": 10846,
+    "prefix_sha256": "c8bbe5eb9c4fff728dc855885cd5537fd603533f44cf3b30a77efdeafc8f8008"
+  },
+  "evidence": {
+    "root_full_r1_source_read": "99070b",
+    "root_complete_r2_diff_read": "43871b",
+    "root_exact_three_key_inverse": "1f6cb6",
+    "root_comparison_helper_limit": "24074d guessed different output names and failed without source execution or capture access; corrected using actual diff",
+    "independent_r1_review": "instruction_reader_results_r4_door,289be4; three success labels narrowed in r2; final review pending",
+    "corrected_run": "d86c0d,exit0",
+    "root_decisive_result": "24f112"
+  },
+  "refusal": "Script error:\nexec_command failed: CreateProcess { message: \"Rejected(\\\"This action was rejected due to unacceptable risk.\\\\nReason: Although the command is read-only, it prints the private stderr/traceback and detailed capture observations, contradicting the stated requirement to keep the assertion traceback private; inspect without emitting sensitive contents instead.\\\\nDo not bypass this rejection through a workaround or indirect execution. Continue with a safer alternative, or carry out checks to prove that the action is authorized or low risk before trying again. Complete unaffected work without asking for confirmation. Report anything that remains blocked, clarify why it was blocked by auto-review, inform the user of the risk and ask for approval.\\\")\" }"
+}

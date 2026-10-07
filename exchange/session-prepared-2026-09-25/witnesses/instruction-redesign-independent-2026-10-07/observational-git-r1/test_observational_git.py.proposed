@@ -1,0 +1,94 @@
+"""INACTIVE: one captured real method; existing supplier tests are not run."""
+import hashlib
+import os
+from pathlib import Path
+import shutil
+import stat
+import types
+import unittest
+
+METHOD = "test_default_git_observations_preserve_index_and_refuse_helpers"
+SELECTOR = "source_fixture_session_tests.TestLocalRecoveryDefaults." + METHOD
+SUPPORT = None
+STATE = None
+CLASS = None
+TEST_HOME = None
+BASE_CONFIG = None
+PRIOR = None
+HELD_TESTS = []
+
+
+def pin(body):
+    return {"bytes": len(body), "sha256": hashlib.sha256(body).hexdigest()}
+
+
+def build_suite(bodies, pins, fixture_home, supplier_body, supplier_pin):
+    global SUPPORT, STATE, CLASS, PRIOR
+    if SUPPORT is not None or pin(supplier_body) != supplier_pin:
+        raise ValueError("one exact supplier initialization only")
+    SUPPORT = types.ModuleType("observational_supplier")
+    SUPPORT.__file__ = str(Path(fixture_home) / "supplier" / "test_source_fixture_controls.r3.py.proposed")
+    exec(compile(supplier_body, SUPPORT.__file__, "exec", dont_inherit=True), SUPPORT.__dict__)
+    discarded = SUPPORT.build_suite(bodies, pins, fixture_home)
+    if len(list(discarded)) != 16:
+        raise ValueError("unchanged supplier sixteen-method constructor shape missing")
+    del discarded
+    STATE = {"home": str(fixture_home), "source_pins": dict(pins)}
+    CLASS = SUPPORT.SESSION_TESTS.TestLocalRecoveryDefaults
+    if METHOD not in CLASS.__dict__:
+        raise ValueError("one actual direct additive method missing")
+    PRIOR = {k: (k in CLASS.__dict__, CLASS.__dict__.get(k)) for k in ("setUp", "tearDown")}
+    original_setup = CLASS.setUp
+
+    def setup(test):
+        global TEST_HOME, BASE_CONFIG
+        original_setup(test)
+        home = Path(test.tmp)
+        if home.resolve() != home or not home.is_relative_to(Path(fixture_home)):
+            raise ValueError("test fixture outside owned supplier home")
+        s = home.lstat()
+        if not stat.S_ISDIR(s.st_mode) or s.st_uid != os.getuid():
+            raise ValueError("owned nonsymlink test home required")
+        TEST_HOME = home
+        BASE_CONFIG = (Path(test.repo) / ".git/config").read_bytes()
+
+    def hold_teardown(test):
+        # Native retirement/capture qualification precedes any fixture removal.
+        if Path(test.tmp) not in HELD_TESTS:
+            HELD_TESTS.append(Path(test.tmp))
+
+    CLASS.setUp = setup
+    CLASS.tearDown = hold_teardown
+    test = CLASS(METHOD)
+    if test.id() != SELECTOR:
+        raise ValueError("direct selector changed")
+    return unittest.TestSuite([test])
+
+
+def phase():
+    return None if CLASS is None else CLASS.observational_git_phase
+
+
+def observations():
+    return [] if CLASS is None else CLASS.observational_git_records
+
+
+def close_fixture(retired):
+    if not retired:
+        raise RuntimeError("unresolved original/descendant custody; cleanup held")
+    for home in HELD_TESTS:
+        s = home.lstat()
+        if home.resolve() != home or not home.is_relative_to(Path(STATE["home"])) or not stat.S_ISDIR(s.st_mode) or s.st_uid != os.getuid():
+            raise ValueError("cleanup home custody changed")
+        shutil.rmtree(home)
+        if os.path.lexists(home):
+            raise ValueError("named test fixture cleanup incomplete")
+    for name, (present, value) in PRIOR.items():
+        if present:
+            setattr(CLASS, name, value)
+        else:
+            delattr(CLASS, name)
+    restored = SUPPORT.close_fixture(True)
+    return {"test_homes_absent": all(not os.path.lexists(p) for p in HELD_TESTS),
+            "supplier_restoration": restored,
+            "limit": "named captured modules and owned fixture namespace only"}

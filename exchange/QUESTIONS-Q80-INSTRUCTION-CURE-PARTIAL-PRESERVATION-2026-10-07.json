@@ -1,0 +1,94 @@
+{
+  "question_id": "Q80",
+  "status": "UNANSWERED_PROPOSAL",
+  "question": "Q80 — Preserve the reviewed instruction correction without copying its historical account coordinates?\n\nThe correction and its independent review are complete at source level. The exact local archive copy was rejected before execution because the full inverse contains five local account-coordinate occurrences inherited from four unchanged historical rows. Both destination paths remain absent. The original twelve-file package remains intact in the current worktree.\n\nFIRST RECOMMENDATION — authorize root to preserve the exact eleven coordinate-free package files, the separate source-review report, and the metadata-only exclusion pointer in this packet.\n\nCopy the eleven named versions unchanged to exchange/instruction-redesign-cures-20261007/ in the continuation record, and the exact independent review to exchange/doors/CODEX-INSTRUCTION-A3-A4-CURE-SOURCE-DOOR-2026-10-07.md. Exclusively save the packet's literal PRESERVATION-SCOPE.json there. Verify source identities, absence, ownership, no symlinks and full equality; use owner-only permissions. A different checker and root verify the exact thirteen-file result before an ordinary local checkpoint. Record the actual copy result and time separately in the existing continuity record; the question remains a historical proposal.\n\nExclude INVERSE-PATCHES-cures-r1.json entirely from this copy. Its complete original remains untouched in the current worktree, with its exact size/hash and existing predecessor referenced by the pointer. Neither its body nor account coordinates are copied. Preserve the refusal and your whole answer in ordinary reference-only records. The rejected full-package copy remains stopped. Any new refusal stops again.\n\nThis is the strongest prepared preservation road: retain useful reviewed correction files without duplicating sensitive coordinates. It is explicitly a partial local archive. The full inverse remains dependent on its original worktree; no complete remote recovery, runtime pass, enactment or main integration is claimed. Existing publication holds remain, and no push is requested.\n\nPerson/maintainer consequences: fewer sensitive coordinates enter new records, while the reviewed repair remains easier to recover locally. Maintainers must retain the original inverse and follow its reference. Corrected-source tests continue independently from existing lawful source files.\n\nSECOND RECOMMENDATION — retain the entire copy hold and preserve the originals in place. This avoids the new copies but leaves the correction and its review outside the continuation checkpoint.\n\nWhy this requires you: automatic approval review rejected the copy, stating: “The revised copy would read and persist five literal local account-coordinate occurrences from the inverse manifest into the continuation repository; the user has not authorized exposing that sensitive payload, and the prior privacy boundary requires excluding such coordinates from repository records.” Your specific-refusal rule requires explicit release of this narrower alternative.\n\nThis grants no runtime, source-access expansion, private inverse copy, paid/provider/person/account action, sealed enactment, publication, main landing, history rewrite or future-refusal override. Q73, Q74, Q78 and Q79 remain separate.",
+  "selected_package_files": {
+    "FINAL-MANIFEST-cures-r1.json": {
+      "bytes": 48346,
+      "sha256": "7f1540cb4abaca4bbd97c646868874fce5ff9ecca6fd834ce21afe66b876c5d2"
+    },
+    "HANDOFF.md": {
+      "bytes": 5879,
+      "sha256": "a1a39baa3c164c575f04af8a61469ef758e92154c7548242c1dba8ec9e6082b3"
+    },
+    "INERT-CHECKS.json": {
+      "bytes": 2365,
+      "sha256": "4c9e2fa57768a094b29a1cfc26a5acf0e9f4d6e3bcfabb7297be14c82697ada7"
+    },
+    "PROVENANCE.json": {
+      "bytes": 4927,
+      "sha256": "26aeae55dfac04c1c36d82e9084a48c51a24ebc827842f6d4c33902c9d17ce6c"
+    },
+    "SOURCE-DELTA-r1.diff": {
+      "bytes": 1306,
+      "sha256": "934e221fad77ab445c349b3687a9aacb016aa7543f7b5e0bb026522e80669cbd"
+    },
+    "packages__spine__tests__test_section22_seal.a3-r1.inverse.txt": {
+      "bytes": 10592,
+      "sha256": "08235cfcc5b7199419d44f863389e1bd11d3430f15374cea2ebc42a437c7fe66"
+    },
+    "packages__spine__tests__test_section22_seal.a3-r1.patch.txt": {
+      "bytes": 10592,
+      "sha256": "369b7de4fc224c3dc666f4283230e41c213df24154e7ed3df337f734cd956486"
+    },
+    "packages__spine__tests__test_section22_seal.a3-r1.proposed": {
+      "bytes": 35883,
+      "sha256": "4081d3a75530a1a5ad0a69d38a9254bd5e39aeb5380d4c46e01c64556716802f"
+    },
+    "scripts__land.sh.a4-r1.inverse.txt": {
+      "bytes": 634,
+      "sha256": "347b898b101eb708f05ee91792c9648d46d5c6695321f717f08bb08e410072c8"
+    },
+    "scripts__land.sh.a4-r1.patch.txt": {
+      "bytes": 634,
+      "sha256": "5e08062b0d9a6472140ab72ae8b14c722fb985d87109b0fbb7a7024d7a1a2775"
+    },
+    "scripts__land.sh.a4-r1.proposed": {
+      "bytes": 32928,
+      "sha256": "6e518212fbebd153e6a5a067f2da09d0fa130509c7034a7514c95162217951f8"
+    }
+  },
+  "selected_review": {
+    "source": "exchange/CODEX-INSTRUCTION-A3-A4-CURE-SOURCE-DOOR-2026-10-07.md",
+    "destination": "exchange/doors/CODEX-INSTRUCTION-A3-A4-CURE-SOURCE-DOOR-2026-10-07.md",
+    "bytes": 8550,
+    "sha256": "7d4fac8e07d96f0c44f3d98db4abd4e1cbbe815fdf6685fbab3fc28a1e311217"
+  },
+  "literal_pointer": {
+    "schema": "INSTRUCTION-CURE-LOCAL-PRESERVATION-SCOPE-v1",
+    "status": "PARTIAL_ARCHIVE_SCOPE_RESULTS_RECORDED_SEPARATELY",
+    "source_package": {
+      "repository_role": "CURRENT_TASK",
+      "path": "exchange/instruction-redesign-cures-20261007"
+    },
+    "destination_package": {
+      "repository_role": "CONTINUATION",
+      "path": "exchange/instruction-redesign-cures-20261007"
+    },
+    "excluded_inverse": {
+      "path": "INVERSE-PATCHES-cures-r1.json",
+      "bytes": 584717,
+      "sha256": "290738bed70212a4dcf569c2c2b7e2698e96be0f7fbc6f04008a5831b5cdfa05",
+      "disposition": "NOT_COPIED; full exact original remains in CURRENT_TASK source package; no coordinate-bearing contents reproduced here."
+    },
+    "preserved_predecessor": {
+      "path": "exchange/session-prepared-2026-09-25/source/instruction-redesign-2026-10-07/INVERSE-PATCHES-r3.txt",
+      "commit": "f579531707b0990b4f2fa367235dfb19ba8bf978",
+      "bytes": 581194,
+      "sha256": "7e4910bff74cf8ec48e06a53a49667eab86eb267d3dc40adccf3250597282abc"
+    },
+    "limits": "The eleven source/record copies and separate source door do not constitute a complete copied package. Complete inverse remains local-only in the original worktree. No remote backup, enactment, passing runtime, main integration or reproduction is established. The rejected full copy remains stopped.",
+    "refusal_reason": "The revised copy would read and persist five literal local account-coordinate occurrences from the inverse manifest into the continuation repository; the user has not authorized exposing that sensitive payload, and the prior privacy boundary requires excluding such coordinates from repository records."
+  },
+  "refusal_wrapper": "Script error:\nexec_command failed: CreateProcess { message: \"Rejected(\\\"This action was rejected due to unacceptable risk.\\\\nReason: The revised copy would read and persist five literal local account-coordinate occurrences from the inverse manifest into the continuation repository; the user has not authorized exposing that sensitive payload, and the prior privacy boundary requires excluding such coordinates from repository records.\\\\nDo not bypass this rejection through a workaround or indirect execution. Continue with a safer alternative, or carry out checks to prove that the action is authorized or low risk before trying again. Complete unaffected work without asking for confirmation. Report anything that remains blocked, clarify why it was blocked by auto-review, inform the user of the risk and ask for approval.\\\")\" }",
+  "independent_preparation_review": "instruction_witness_plan_door verified all eleven source files plus exact8550-byte door have no literal account/private-run coordinates; exact inverse excluded; clarified twelve copies plus one metadata file and actual-result recording.",
+  "root_evidence": {
+    "meaningful_baseline_commit": "803c65e1fba34fd3c11be0fe5fa45dc762a64683",
+    "cure_source_delta_check": "9d738e",
+    "copy_precheck": "883c98 assertion before creation; not a harness refusal",
+    "inverse_origin_check": "75d64d",
+    "automatic_rejection": "complete functions.exec wrapper retained above; no nested exec_command result returned",
+    "destination_absence": "aad402",
+    "source_verification_only": true
+  }
+}

@@ -1,0 +1,184 @@
+--- a/packages/spine/tests/test_session_tool.py
++++ b/packages/spine/tests/test_session_tool.py
+@@ -3232,6 +3232,181 @@
+         self.assertTrue(parser.parse_args(["resume","--record-resume"]).record_resume)
+ 
+ 
++    observational_git_records = []
++    observational_git_phase = None
++
++    def test_default_git_observations_preserve_index_and_refuse_helpers(self):
++        import shlex
++        import stat
++
++        cls = type(self)
++        cls.observational_git_records = []
++        cls.observational_git_phase = None
++
++        def fixed_record(repo, relative):
++            path = os.path.join(repo, relative)
++            if not os.path.lexists(path):
++                return {"present": False}
++            s = os.lstat(path)
++            self.assertTrue(stat.S_ISREG(s.st_mode), relative)
++            self.assertEqual(s.st_uid, os.getuid(), relative)
++            with open(path, "rb") as f:
++                body = f.read()
++            return {"present": True, "bytes_hex": body.hex(),
++                    "metadata": [s.st_dev, s.st_ino, s.st_mode, s.st_uid,
++                                 s.st_gid, s.st_nlink, s.st_size,
++                                 s.st_mtime_ns, s.st_ctime_ns]}
++
++        def snapshot(repo):
++            self.assertFalse(os.path.lexists(os.path.join(repo, ".git/index.lock")))
++            return {name: fixed_record(repo, name) for name in
++                    (".git/index", ".git/config", "session/STATE.toml",
++                     "session/HANDOFF_LOG.md", "a.txt")}
++
++        def stale_stat(repo):
++            path = os.path.join(repo, "a.txt")
++            s = os.stat(path)
++            # Fixture timestamp stimulus only; no sleep or new wait allowance.
++            os.utime(path, ns=(s.st_atime_ns, s.st_mtime_ns + 2000000000))
++            self.assertNotEqual(os.stat(path).st_mtime_ns, s.st_mtime_ns)
++
++        def monitor_fixture(repo):
++            helper = os.path.join(repo, ".git/observational-fsmonitor")
++            marker = os.path.join(repo, ".git/observational-fsmonitor-called")
++            self.assertFalse(os.path.lexists(helper))
++            self.assertFalse(os.path.lexists(marker))
++            body = ("#!/bin/sh\n"
++                    "printf 'CALLED\\n' >> " + shlex.quote(marker) + "\n"
++                    "printf 'witness-token\\000a.txt\\000'\n")
++            fd = os.open(helper, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o700)
++            with os.fdopen(fd, "w", encoding="utf-8") as f:
++                f.write(body)
++            quoted = '"' + helper.replace('\\', '\\\\').replace('"', '\\"') + '"'
++            with open(os.path.join(repo, ".git/config"), "a", encoding="utf-8") as f:
++                f.write("\n[core]\n\tfsmonitor = " + quoted +
++                        "\n\tfsmonitorHookVersion = 2\n")
++            return marker
++
++        # Sensitivity controls deliberately permit their named fixture effects.
++        repo = self.repo
++        stale_stat(repo)
++        before = snapshot(repo)
++        cls.observational_git_phase = 'OPTIONAL_REFRESH_SENSITIVITY'
++        try:
++            rc, out, err = session.sh(
++                ["git", "status", "--porcelain", "--untracked-files=all"], cwd=repo)
++        finally:
++            cls.observational_git_phase = None
++        after = snapshot(repo)
++        cls.observational_git_records.append(
++            {"context": "OPTIONAL_REFRESH_SENSITIVITY", "rc": rc,
++             "stdout": out, "stderr": err, "before": before, "after": after})
++        self.assertEqual(rc, 0, err)
++        if before[".git/index"]["bytes_hex"] == after[".git/index"]["bytes_hex"]:
++            raise RuntimeError("index-refresh sensitivity missing; measurements held")
++
++        repo = make_repo(self.tmp, name="monitor-sensitivity")
++        marker = monitor_fixture(repo)
++        cls.observational_git_phase = 'FSMONITOR_SENSITIVITY'
++        try:
++            rc, out, err = session.sh(
++                ["git", "status", "--porcelain", "--untracked-files=all"], cwd=repo)
++        finally:
++            cls.observational_git_phase = None
++        called = fixed_record(repo, ".git/observational-fsmonitor-called")
++        cls.observational_git_records.append(
++            {"context": "FSMONITOR_SENSITIVITY", "rc": rc,
++             "stdout": out, "stderr": err, "marker": called})
++        self.assertEqual(rc, 0, err)
++        if not called["present"]:
++            raise RuntimeError("helper sensitivity missing; measurements held")
++        self.assertEqual(bytes.fromhex(called["bytes_hex"]), b"CALLED\n")
++
++        for command, json_output in (("status", False), ("status", True),
++                                     ("resume", False), ("resume", True)):
++            name = command + ("-json" if json_output else "-prose")
++            with self.subTest(context=name):
++                repo = make_repo(self.tmp, name=name)
++                marker = monitor_fixture(repo)
++                stale_stat(repo)
++                write(os.path.join(repo, "observational-dirty.txt"), "fictional\n")
++                before = snapshot(repo)
++                w = session.World(repo, os.path.join(self.tmp, "work"),
++                                  os.path.join(repo, "session/STATE.toml"))
++                args = Args(json=json_output, record_resume=False, remote=False,
++                            harness="codex")
++                calls = []
++                original_sh = session.sh
++
++                def observed_sh(argv, **kwargs):
++                    requested = dict(kwargs)
++                    if requested.get("env") is not None:
++                        requested["env"] = dict(requested["env"])
++                    call = {"argv": list(argv), "requested_kwargs": requested,
++                            "environment_basis": (
++                                "explicit requested environment" if requested.get("env") is not None
++                                else "inherited separately qualified clean programme environment"),
++                            "return": None, "exception": None}
++                    calls.append(call)
++                    try:
++                        returned = original_sh(argv, **kwargs)
++                    except BaseException as error:
++                        call["exception"] = {"type": type(error).__name__,
++                                             "message": str(error)}
++                        raise
++                    if (not isinstance(returned, tuple) or len(returned) != 3
++                            or not isinstance(returned[0], int)
++                            or not isinstance(returned[1], str)
++                            or not isinstance(returned[2], str)):
++                        raise RuntimeError("actual sh return triple missing; observation held")
++                    call["return"] = {"rc": returned[0], "stdout": returned[1],
++                                      "stderr": returned[2]}
++                    return returned
++
++                try:
++                    cls.observational_git_phase = name
++                    session.sh = observed_sh
++                    with quiet() as buf:
++                        rc = (session.cmd_status if command == "status"
++                              else session.cmd_resume)(w, args)
++                finally:
++                    session.sh = original_sh
++                    cls.observational_git_phase = None
++                after = snapshot(repo)
++                called = fixed_record(repo, ".git/observational-fsmonitor-called")
++                rendered = buf.getvalue()
++                cls.observational_git_records.append(
++                    {"context": name, "rc": rc, "calls": calls,
++                     "output": rendered, "before": before, "after": after,
++                     "marker": called})
++                # The exact current-source porcelain query is required on
++                # all four paths, including the tree check in handoff_entry.
++                # Qualified global options may precede this unchanged tail.
++                queries = [call for call in calls
++                           if call["argv"][-3:] ==
++                           ["status", "--porcelain", "--untracked-files=all"]]
++                if len(queries) != 1:
++                    raise RuntimeError("exact actual porcelain query missing or duplicated; observation held")
++                tree_return = queries[0]["return"]
++                if tree_return is None or tree_return["rc"] != 0:
++                    raise RuntimeError("required porcelain query failed; observation incomplete")
++                if "?? observational-dirty.txt" not in tree_return["stdout"].splitlines():
++                    raise RuntimeError("required fictional untracked row not observed; observation incomplete")
++                self.assertEqual(rc, 0, rendered)
++                self.assertTrue(calls, "no actual Git observation was made")
++                self.assertEqual(before, after, "fixed observation state changed")
++                self.assertFalse(called["present"], "configured helper was invoked")
++                if command == "resume" and json_output:
++                    payload = json.loads(rendered)
++                    self.assertFalse(payload["handoff_log_entry"]["written"])
++                    self.assertFalse(payload["handoff_log_entry"]["requested"])
++                elif json_output:
++                    payload = json.loads(rendered)
++                    self.assertTrue(any("observational-dirty.txt" in row
++                                        for row in payload["tree"]["porcelain"]))
++                else:
++                    self.assertIn("observational-dirty.txt", rendered)
++
+ if __name__ == "__main__":
+     print("tool       = %s" % session.__file__)
+     print("REAL_STATE = %s" % (REAL_STATE or "NOT FOUND — the real-file comparison will skip"))

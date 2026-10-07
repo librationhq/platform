@@ -1056,3 +1056,18 @@ Next completion: independently demonstrate the named failures before product rep
 
 Secondary store remains Q74-held; Q73/Q78/Q79 remain the instruction-reader decisions. Q75-Q77 are answered within scope; lost original data is not reconstructed. No new founder decision. c4d5928f00e0d56ad0d56521ad123634b01e6570 is the verified seven-record local checkpoint; new reports/appends await their next exact local checkpoint. Publication hold persists. Local main a2eed0df was rechecked with no tracked changes at07:16UTC; remote equality was not refreshed. No new main capability, floor or integrated clone claim.
 
+
+
+### 2026-10-07T09:08:44.980980+00:00 — current delivery map: instruction correction through acceptance
+
+| Capability / person benefit | Acceptance stage and evidence | Owner / different checker | Dependency and next action | Preservation |
+| --- | --- | --- | --- | --- |
+| Shared repository instructions; dependable delegated work without eroding safeguards | Inactive r3. A3 missing-companion defect independently witnessed; corrected A3 root-verified targeted pass. A4 exact display correction source-reviewed. Neither is amendment acceptance. | Product: instruction_cure_maker_r1. Witness/carrier: instruction_reader_results_r4_door. Source/command/result checker: instruction_witness_plan_door. Root decisive verification. | Independent result inspection stopped; qualify and present Q81. A1 and A2 still require actual evidence and repairs where indicated. Reader gaps and fresh final formal review remain. | C HEAD before current records 803c65e; witness preserved. Twelve-file cure and 25-file carrier remain local-only in CURRENT_TASK. Raw captures remain private. Partial cure archive awaits Q80. |
+| Notification-authority store; refuse unauthorized or stale notification effects | Implemented 4ca108ee; Q74 witness correction held. No installed pass asserted. | Existing recorded ownership preserved. | Q74; do not restart or make sender closure a store prerequisite. | Existing scope and checkpoint unchanged. |
+
+Exact source identities, execution observations, limitations and refusals are in the same-time entry of exchange/session-prepared-2026-09-25/doors/CODEX-INSTRUCTION-ROOT-REVIEW-2026-10-07.md and its named independent doors. Q73/Q74/Q78/Q79/Q80 are unanswered; Q81 is preparation only at this timestamp. No inferred permission or repeated settled question.
+
+Observed stage events: A3 source/witness checkpoint 803c65e was recorded at 07:58:20 UTC; corrected-run preparation 08:39:54 UTC; fresh preflight 08:45:09 UTC; dispatch d86c0d exit 0. Review-complete time for corrected execution is absent because acceptance is still stopped. Material waiting: authority for the specific inspection and partial-copy refusals; remaining work also includes A1/A2 implementation/evidence and reader evidence. No invented duration or delivery percentage.
+
+Local main was last directly checked at 07:16 UTC as clean a2eed0dfb42a3416b5ef437168285d245d555c81; no fresh remote comparison. No new main capability, acceptance floor or clone-reproduction result. Existing publication, privacy, source-access, paid and real-world holds stand. Next concrete completion is independent adjudication of corrected A3, while A2 finite runtime qualification proceeds independently after this checkpoint.
+

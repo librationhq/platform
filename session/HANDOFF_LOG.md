@@ -2147,3 +2147,9 @@ The same-timestamp delivery-map and root-review entries record the active R271 f
 
 The same-time delivery-map/root-review records completed NOT CLEAN Astra review and two independent inactive witness source assignments. Reconcile their live handles before reassignment. Latest verified local checkpoint c4d5928; subsequent reports await exact checkpoint. No runtime/product/main/enactment/publication result. Q73/Q74/Q78/Q79 remain pending; all prior answers and holds retain scope.
 
+
+
+### 2026-10-07T09:08:44.980980+00:00 — corrected A3 evidence and precise stop preservation
+
+Same-time root-review, delivery-map and handoff entries now distinguish the meaningful original A3 failure, inactive source correction, once-only corrected run/root verification and still-held independent inspection. Q80 partial local archive is pending; Q81 is being prepared. A1/A2 and store remain incomplete at their exact prior scopes. C source checkpoint before these records: 803c65e1fba34fd3c11be0fe5fa45dc762a64683. New records require independent exact-set review/local commit; no push, main, enactment or platform acceptance. Do not repeat completed evidence or operate held resources.
+
