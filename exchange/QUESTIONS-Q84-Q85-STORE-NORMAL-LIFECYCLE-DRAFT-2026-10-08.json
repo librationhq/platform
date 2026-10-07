@@ -1,0 +1,79 @@
+{
+  "status": "DRAFT_FOR_INDEPENDENT_REVIEW_NOT_AUTHORITY",
+  "source_commit": "ae188a076aec68aea7eb1e5820cb55734fb2d236",
+  "source_tree": "c28bfbce9cc8bc214c5db08013352fcc4bc18d1d",
+  "normal_basis": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+  "questions": [
+    {
+      "id": "Q84",
+      "text": "Q84 — Authorize the reviewed store normal-integration lifecycle?\n\nThe store's 56 installed tests and corrected 15 fault comparisons are independently accepted at their recorded fictional scope. Normal test entry, portable execution, full gates, main landing and clone reproduction remain incomplete. The corrected design has independent plan approval; it is not executable acceptance.\n\nFIRST RECOMMENDATION — authorize the following complete, bounded lifecycle. This is the most ambitious prepared road to bringing the store into main.\n\n1. Permit qualified, explicitly named makers and separate witness authors/checkers to implement the normal native56 entry, its support/data interface and necessary existing controller/caller binding changes. Preserve the original assertions, all 56 selectors, all 15 comparisons and their meanings. A different checker and root review each actual candidate. This expressly releases the delegated write boundary for the named store scope and its ordinary records/local commits; it does not transfer unrelated actor-specific grants.\n\n2. Keep native56 in the real normal test path. Keep full15 separately qualified, with independent/root56 acceptance before explicit15 dispatch. Recheck affected proof when product, fixture, runtime, source or assertions change. No stale-result substitute, automatic retry or automatic human-acceptance projection. The unchanged 1800-second oracle deadline covers the whole shard command, including other tests; qualification must address complete-shard fit, cancellation and original-owned cleanup.\n\n3. Permit closed portable profiles for the already qualified local runtime and Linux/Python3.12 normal-gate environment. The bounded supplier recipe is the existing local cache; the interpreter supplied by the unchanged CI setup; official CPython distribution metadata/artifacts when needed for that same version family; the seven fixed dependency versions listed in the packet from official PyPI; and official PostgreSQL18.6 image metadata/content. Resolve and independently qualify actual immutable artifact identities before acquisition/use; no mutable-image execution, arbitrary package, new model/provider or unreviewed supplier. Preserve controller AND child identity/version/module checks, six complete authority-input meanings and provenance, original records and fail-closed currentness. New representations require independent equivalence review.\n\n4. Prospectively permit the exact gate-policy correction for activation.global_source_epoch: recognize only that schema-qualified singleton as global, with independent shape, runtime-grant and undeclared-neighbour refusal evidence. Preserve every other RLS predicate and protection. This is an explicit reserved change to the existing gate classification, not ordinary test growth. Required current-law formal review must precede its effect; permit a fresh Astra reviewer at the highest supported effort for this store gate-policy arc, with requested/effective settings disclosed. This does not authorize a constitution, sealed workflow, oracle or pin edit. If one is actually needed, present its exact amendment separately.\n\n5. Permit independently qualified local normal/full gates, unchanged PR/main CI and normal reviewed landing for this store composition. Admit only the packet's named 44 held automated-reader paths and five held consumer groups for this purpose at the frozen source basis or independently verified unchanged blobs. Keep manual held-content restrictions. Accept the existing CI diagnostic exposure described below. Preserve both required landing sign-offs, all gates, clean combined-revision checks, sole migration ordering, store-before-sender, clean local-main synchronization and actual clean-checkout reproduction.\n\n6. Permit only the existing eight named full-gate fixtures plus one store-owned fixture at a time, under the existing numerical maxima, fresh ownership and private-capture requirements. Each actual invocation must bind its exact source, dependencies, command, environment, resources and stricter normal deadline before execution. Occupied resources are never adopted or removed. Unexpected results/refusals stop the affected step; no automatic retry.\n\n7. Permit the original proposal author to exclusively save its complete corrected 19,174-byte proposal and bounded same-assignment updates at the named ordinary destination, with different/root readback. The earlier timing-note append remains stopped and need not be retried. Permit reviewed coordinate-free store source/records to be backed up and landed through an authorized clean-base branch with preserved provenance; held continuation ancestry and raw private evidence remain excluded. Every actual outgoing payload needs independent disclosure review before push.\n\nPerson benefit: tested authority protection becomes part of the reproducible platform, reducing the risk of unauthorized or stale notifications. Costs: implementation/review and local/CI resources. The unchanged privacy scanner normally omits matched personal values, but existing CI can expose unexpected exception text/source context before review. This option explicitly accepts that diagnostic behaviour only for these named public-source checks. Unexpected failures do not earn acceptance.\n\nSECOND RECOMMENDATION — authorize only the named ordinary source/record preparation and local commits, retaining new acquisition, runtime, gate-policy, held-reader, CI/landing and publication holds. The same capability remains required, but completion needs further founder decisions and cannot reach main under that narrower choice.\n\nAll specific private/vault/transcript/secret, held SQL-execution, paid-run, real-person/provider/account, activation/deployment and future-refusal restrictions remain. No direct-main/force/admin/auto merge, weakened assertion, increased timeout or general source-access permission. The later refused fetch is a separate Q85 decision.\n\nEvidence: frozen store ae188a076aec68aea7eb1e5820cb55734fb2d236; final independent plan door 24,720 bytes / SHA256 7ce0503043d1419cda50e21f4a47029d2fcc923d8ecc5d2029cfafb9c76fb4e3. The proposal identity is author-reported and remains UNSAVED pending this release. Runtime readiness and all normal/main/clone claims remain unproved."
+    },
+    {
+      "id": "Q85",
+      "text": "Q85 — Release the later stopped fetch needed to qualify current main?\n\nQ70 was answered. A later status helper nevertheless attempted another fetch without upfront sandbox approval and received FETCH_HEAD “Operation not permitted” (nested exit255). The helper's parent returned0; that did not make the fetch successful. This later refusal remains stopped. No new remote-main claim is being made.\n\nFIRST RECOMMENDATION — authorize root to make one explicit normal fetch in the established continuation repository, with upfront sandbox approval:\n\n/usr/bin/git --no-optional-locks -c core.fsmonitor=false fetch --no-tags --no-prune --recurse-submodules=no origin\n\nRequire fresh local origin/mapping verification, exclusively owned private capture of the actual command and complete return, and inspection before dependent work. Then inspect fetched identities and divergence. This explicitly releases the later failed fetch; it does not retry the status helper or transfer permission to another actor. Any new refusal stops again.\n\nThis is the strongest prepared road: integration uses the actual GitHub state and can identify work already landed or conflicting migrations. Cost: one connection to the authorized repository and local tracking/FETCH_HEAD writes. No push, merge, prune, submodule recursion, product edit or held-content publication follows from the fetch itself.\n\nSECOND RECOMMENDATION — retain the fetch hold and continue source work against the named local revisions. That avoids this operation but leaves present remote-main and landing applicability unverified.\n\nThe prior failed step is documented in exchange/CODEX-STORE-M3-R274-SUCCESSOR-HANDBACK-2026-10-08.md. Last verified local main is a2eed0dfb42a3416b5ef437168285d245d555c81. No full original parent stream or before-state was preserved, so this release does not claim the earlier attempt changed nothing. All other source/privacy/sealed/paid/real-world/publication holds remain."
+    }
+  ],
+  "ordinary_scope": [
+    "packages/spine/tests/test_notification_activation_store.py",
+    "packages/spine/tests/notification_activation_store_support.py",
+    "packages/spine/tests/notification_activation_store_data/",
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/native/operate.py",
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/native/case_caller.py",
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/contrasts/operate.py",
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/contrasts/case_caller.py",
+    "existing package binding, source/authority manifests, README/HANDOFF and necessary truthful records",
+    "exchange/CODEX-ACT1-STORE-NORMAL-ENTRY-PROPOSAL-2026-10-08.md",
+    "existing independent normal-entry door and delivery-map/ruling appends"
+  ],
+  "reserved_scope": [
+    "db/apply_harness.py: exact activation.global_source_epoch GLOBALS classification and required protective checks; no other exemption"
+  ],
+  "dependencies": {
+    "psycopg": "3.3.4",
+    "psycopg_binary": "3.3.4",
+    "pydantic": "2.13.5",
+    "pydantic_core": "2.46.5",
+    "annotated_types": "0.8.0",
+    "typing_inspection": "0.4.4",
+    "typing_extensions": "4.16.0"
+  },
+  "held_reader_annex": {
+    "path": "exchange/session-prepared-2026-09-25/doors/CODEX-DL1-HELD-READER-METADATA-ANNEX-2026-10-03.md",
+    "bytes": 10509,
+    "sha256": "d904f4d8de5dd549ff3c582fec8f03970db438d76df57b9ec8b3c4871792ce27",
+    "purpose": "Reuse its exact43 named paths and landed counterpart as metadata only; proposed new store purpose, not borrowed DL1 authority; target blob identities and applicability remain to be qualified before reads."
+  },
+  "held_consumers": [
+    "packages/spine/api/app.py",
+    "packages/spine/understand/router.py",
+    "packages/spine/proof/verify.py",
+    "verifier/verify_libration_export.py",
+    "tools/archmap.py (path must be verified; no admission from this draft)"
+  ],
+  "full_gate_fixtures": [
+    {
+      "names": "spine-intake-test-pg-1 through spine-intake-test-pg-6",
+      "ports": "5502 through 5507"
+    },
+    {
+      "name": "spine-scratch-pg",
+      "host_port": null
+    },
+    {
+      "name": "spine-intake-test-pg-4805",
+      "port": 10306
+    }
+  ],
+  "store_fixtures": "One exclusively owned fictional store fixture at a time using existing R269/PS171 source-bound naming/loopback/retirement maxima; actual operands qualified before use.",
+  "proposal": {
+    "bytes": 19174,
+    "sha256": "9e8f01531b6075ff5b659d64667a657f11bba280c3c12f7cd51268c940de92c5",
+    "identity_basis": "Author-reported; complete text delivered to root/checker; UNSAVED; no independent persisted-byte verification."
+  },
+  "independent_door": {
+    "path": "exchange/CODEX-ACT1-STORE-NORMAL-ENTRY-INDEPENDENT-DOOR-2026-10-08.md",
+    "bytes": 24720,
+    "sha256": "7ce0503043d1419cda50e21f4a47029d2fcc923d8ecc5d2029cfafb9c76fb4e3"
+  },
+  "exclusions": "No sealed/workflow/oracle edit, numerical increase, held SQL execution, private/vault/transcript/secret access, paid/model/provider/person/account/activation/deployment act, future refusal override, direct-main/force/admin/auto merge, or held continuation/raw-private publication. Prior refused timing append stays stopped."
+}

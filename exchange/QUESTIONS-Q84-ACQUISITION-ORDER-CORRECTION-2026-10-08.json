@@ -1,0 +1,12 @@
+{
+  "status": "ADDITIVE_QUESTION_CORRECTION_NOT_AUTHORITY",
+  "base": {
+    "path": "exchange/QUESTIONS-Q84-Q85-STORE-NORMAL-LIFECYCLE-2026-10-08.json",
+    "bytes": 24493,
+    "sha256": "fa45fa43d1c35a849ad5c89910430b2a72f577e48b76fa4e9bad33bf38884774"
+  },
+  "question": "Q84",
+  "replace_exact_once": "Resolve and independently qualify actual immutable artifact identities before acquisition/use;",
+  "with_exact": "Before acquisition, qualify approved suppliers and expected immutable artifact references. Verify acquired bytes against those references before installation; independently qualify the resulting runtime, installed inventory and receipt identities before test/gate dispatch;",
+  "reason": "Separate pre-acquisition supplier/reference qualification from acquired-byte verification and post-installation runtime/receipt qualification. No future runtime is called qualified before it exists. All other Q84 and Q85 terms unchanged. This is the question to be presented, not an approval or acquisition."
+}

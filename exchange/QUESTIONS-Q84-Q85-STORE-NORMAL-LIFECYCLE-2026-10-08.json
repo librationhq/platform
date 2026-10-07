@@ -1,0 +1,394 @@
+{
+  "status": "FINAL_CANDIDATE_FOR_INDEPENDENT_REVIEW_NOT_AUTHORITY",
+  "source_commit": "ae188a076aec68aea7eb1e5820cb55734fb2d236",
+  "source_tree": "c28bfbce9cc8bc214c5db08013352fcc4bc18d1d",
+  "normal_basis": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+  "questions": [
+    {
+      "id": "Q84",
+      "text": "Q84 — Authorize the reviewed store normal-integration lifecycle?\n\nThe store's 56 installed tests and corrected 15 fault comparisons are independently accepted at their recorded fictional scope. Normal test entry, portable execution, full gates, main landing and clone reproduction remain incomplete. The corrected design has independent plan approval; it is not executable acceptance.\n\nFIRST RECOMMENDATION — authorize the following complete, bounded lifecycle. This is the most ambitious prepared road to bringing the store into main.\n\n1. Permit qualified, explicitly named makers and separate witness authors/checkers to implement the normal native56 entry, its support/data interface, separately authored normal-entry/catalogue witnesses and necessary existing controller/caller binding changes. Existing product repairs remain confined to migration0129 and the two activation Python files, require an independently observed meaningful failure first, and preserve the contract. Preserve the original assertions, all 56 selectors, all 15 comparisons and their meanings. A different checker and root review each actual candidate. This expressly releases the delegated write boundary for the named store scope and its ordinary records/local commits; it does not transfer unrelated actor-specific grants.\n\n2. Keep native56 in the real normal test path. Keep full15 separately qualified, with independent/root56 acceptance before explicit15 dispatch. Recheck affected proof when product, fixture, runtime, source or assertions change. No stale-result substitute, automatic retry or automatic human-acceptance projection. The unchanged 1800-second oracle deadline covers the whole shard command, including other tests; qualification must address complete-shard fit, cancellation and original-owned cleanup.\n\n3. Permit closed portable profiles for the already qualified local runtime and Linux/Python3.12 normal-gate environment. The bounded supplier recipe is the existing local cache; the interpreter supplied by the unchanged CI setup; official CPython distribution metadata/artifacts when needed for that same version family; the seven fixed dependency versions listed in the packet from official PyPI; and the pgvector project's pgvector/pgvector image metadata/content compatible with the existing pg18 gate and PostgreSQL18.6 installed programme, including the required vector extension. A plain PostgreSQL image is not an equivalent supplier. Preserve the unchanged CI toolchain/locked web install; local full-gate inputs must already be independently qualified. Resolve and independently qualify actual immutable artifact identities before acquisition/use; no mutable-image execution, arbitrary package, new model/provider or unreviewed supplier. Preserve controller AND child identity/version/module checks, six complete authority-input meanings and provenance, original records and fail-closed currentness. New representations require independent equivalence review.\n\n4. Prospectively permit the exact gate-policy correction for activation.global_source_epoch: recognize only that schema-qualified singleton as global, with independent shape, runtime-grant and undeclared-neighbour refusal evidence. Preserve every other RLS predicate and protection. This is an explicit reserved change to the existing gate classification, not ordinary test growth. Required current-law formal review must precede its effect; permit a fresh Astra reviewer at the highest supported effort for this store gate-policy arc, with requested/effective settings disclosed. This does not authorize a constitution, sealed workflow, oracle or pin edit. If one is actually needed, present its exact amendment separately.\n\n5. Permit independently qualified local normal/full gates, unchanged PR/main CI and normal reviewed landing for this store composition. Admit only the packet's named 44 held automated-reader paths and five held consumer groups for this purpose at the frozen source basis or independently verified unchanged blobs. Keep manual held-content restrictions. Accept the existing CI diagnostic exposure described below. Preserve both required landing sign-offs, all gates, clean combined-revision checks, sole migration ordering, store-before-sender, clean local-main synchronization and actual clean-checkout reproduction.\n\n6. Permit only the existing eight named full-gate fixtures plus one store-owned fixture at a time, under the existing numerical maxima, fresh ownership and private-capture requirements. Each actual invocation must bind its exact source, dependencies, command, environment, resources and stricter normal deadline before execution. Pre-existing or foreign resources are never adopted or removed. The unchanged normal runner may reset only this invocation's freshly owned named fixtures between tests; qualify that ownership and capture lifecycle before running it. Unexpected results/refusals stop the affected step; no automatic retry.\n\n7. Permit the original proposal author to exclusively save its complete corrected 19,174-byte proposal and bounded same-assignment updates at the named ordinary destination, with different/root readback. The earlier timing-note append remains stopped and need not be retried. Permit reviewed coordinate-free store source/records to be backed up and landed through an authorized clean-base branch with preserved provenance; held continuation ancestry and raw private evidence remain excluded. Every actual outgoing payload needs independent disclosure review before push.\n\nPerson benefit: tested authority protection becomes part of the reproducible platform, reducing the risk of unauthorized or stale notifications. Costs: implementation/review and local/CI resources. The unchanged privacy scanner normally omits matched personal values, but existing CI can expose unexpected exception text/source context before review. This option explicitly accepts that diagnostic behaviour only for these named public-source checks. Unexpected failures do not earn acceptance.\n\nSECOND RECOMMENDATION — authorize only the named ordinary source/record preparation and local commits, retaining new acquisition, runtime, gate-policy, held-reader, CI/landing and publication holds. The same capability remains required, but completion needs further founder decisions and cannot reach main under that narrower choice.\n\nQualified store caches, the six nominated authority inputs and owned private captures are permitted only for the bounded inspection/custody operations above. The expressly named internal Astra review is permitted. All unrelated private/vault/transcript/secret, held SQL-execution, external paid/model/provider, real-person/account, activation/deployment and future-refusal restrictions remain. No direct-main/force/admin/auto merge, weakened assertion, increased timeout or general source-access permission. The later refused fetch is a separate Q85 decision.\n\nEvidence: frozen store ae188a076aec68aea7eb1e5820cb55734fb2d236; final independent plan door 24,720 bytes / SHA256 7ce0503043d1419cda50e21f4a47029d2fcc923d8ecc5d2029cfafb9c76fb4e3. The proposal identity is author-reported and remains UNSAVED pending this release. Runtime readiness and all normal/main/clone claims remain unproved."
+    },
+    {
+      "id": "Q85",
+      "text": "Q85 — Release the later stopped fetch needed to qualify current main?\n\nQ70 was answered. A later status helper nevertheless attempted another fetch without upfront sandbox approval and received FETCH_HEAD “Operation not permitted” (nested exit255). The helper's parent returned0; that did not make the fetch successful. This later refusal remains stopped. No new remote-main claim is being made.\n\nFIRST RECOMMENDATION — authorize root to make one explicit normal fetch in the established continuation repository, with upfront sandbox approval:\n\n/usr/bin/git --no-optional-locks -c core.fsmonitor=false fetch --no-tags --no-prune --recurse-submodules=no origin\n\nRequire fresh local origin/mapping verification, exclusively owned private capture of the actual command and complete return, and inspection before dependent work. Then inspect fetched identities and divergence. This explicitly releases the later failed fetch; it does not retry the status helper or transfer permission to another actor. Any new refusal stops again.\n\nThis is the strongest prepared road: integration uses the actual GitHub state and can identify work already landed or conflicting migrations. Cost: one connection to the authorized repository and local tracking/FETCH_HEAD writes. No push, merge, prune, submodule recursion, product edit or held-content publication follows from the fetch itself.\n\nSECOND RECOMMENDATION — retain the fetch hold and continue source work against the named local revisions. That avoids this operation but leaves present remote-main and landing applicability unverified.\n\nThe prior failed step is documented in exchange/CODEX-STORE-M3-R274-SUCCESSOR-HANDBACK-2026-10-08.md. Last verified local main is a2eed0dfb42a3416b5ef437168285d245d555c81. No full original parent stream or before-state was preserved, so this release does not claim the earlier attempt changed nothing. All other source/privacy/sealed/paid/real-world/publication holds remain."
+    }
+  ],
+  "ordinary_scope": [
+    "packages/spine/tests/test_notification_activation_store.py",
+    "packages/spine/tests/notification_activation_store_support.py",
+    "packages/spine/tests/test_notification_activation_store_support.py",
+    "packages/spine/tests/test_notification_activation_store_catalog.py",
+    "packages/spine/tests/notification_activation_store_data/",
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/native/operate.py",
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/native/case_caller.py",
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/contrasts/operate.py",
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/contrasts/case_caller.py",
+    "existing package binding, source/authority manifests, README/HANDOFF and necessary truthful records",
+    "exchange/CODEX-ACT1-STORE-NORMAL-ENTRY-PROPOSAL-2026-10-08.md",
+    "existing independent normal-entry door and delivery-map/ruling appends",
+    "db/migrations/0129_notification_activation_store.sql (existing failure-driven repair only, no new contract)",
+    "packages/spine/activation/authority.py (existing failure-driven repair only)",
+    "packages/spine/activation/__init__.py (existing failure-driven repair only)",
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/normal-entry-witnesses/ (independent finite interface/catalogue/fault/restoration evidence only)"
+  ],
+  "reserved_scope": [
+    "db/apply_harness.py: exact activation.global_source_epoch GLOBALS classification and required protective checks; no other exemption"
+  ],
+  "dependencies": {
+    "psycopg": "3.3.4",
+    "psycopg_binary": "3.3.4",
+    "pydantic": "2.13.5",
+    "pydantic_core": "2.46.5",
+    "annotated_types": "0.8.0",
+    "typing_inspection": "0.4.4",
+    "typing_extensions": "4.16.0"
+  },
+  "held_reader_annex": {
+    "path": "exchange/session-prepared-2026-09-25/doors/CODEX-DL1-HELD-READER-METADATA-ANNEX-2026-10-03.md",
+    "bytes": 10509,
+    "sha256": "d904f4d8de5dd549ff3c582fec8f03970db438d76df57b9ec8b3c4871792ce27",
+    "purpose": "Reuse its exact43 named paths and landed counterpart as metadata only; proposed new store purpose, not borrowed DL1 authority; target blob identities and applicability remain to be qualified before reads."
+  },
+  "held_consumers": [
+    "packages/spine/api/app.py",
+    "packages/spine/understand/router.py",
+    "packages/spine/proof/verify.py",
+    "verifier/verify_libration_export.py",
+    "tools/archmap.py"
+  ],
+  "full_gate_fixtures": [
+    {
+      "names": "spine-intake-test-pg-1 through spine-intake-test-pg-6",
+      "ports": "5502 through 5507"
+    },
+    {
+      "name": "spine-scratch-pg",
+      "host_port": null
+    },
+    {
+      "name": "spine-intake-test-pg-4805",
+      "port": 10306
+    }
+  ],
+  "store_fixtures": "One exclusively owned fictional store fixture at a time using existing R269/PS171 source-bound naming/loopback/retirement maxima; actual operands qualified before use.",
+  "proposal": {
+    "bytes": 19174,
+    "sha256": "9e8f01531b6075ff5b659d64667a657f11bba280c3c12f7cd51268c940de92c5",
+    "identity_basis": "Author-reported; complete text delivered to root/checker; UNSAVED; no independent persisted-byte verification."
+  },
+  "independent_door": {
+    "path": "exchange/CODEX-ACT1-STORE-NORMAL-ENTRY-INDEPENDENT-DOOR-2026-10-08.md",
+    "bytes": 24720,
+    "sha256": "7ce0503043d1419cda50e21f4a47029d2fcc923d8ecc5d2029cfafb9c76fb4e3"
+  },
+  "exclusions": "No sealed/workflow/oracle/pin edit, increased numerical limit, held SQL execution, unrelated private/vault/transcript/secret access, external paid/model/provider/real-person/account/activation/deployment action, future-refusal override, direct-main/force/admin/auto merge, held continuation ancestry or raw-private publication. Explicit bounded internal Astra review and nominated cache/authority/capture inspection are exceptions only as stated. Prior refused timing append stays stopped.",
+  "predecessor": {
+    "path": "exchange/QUESTIONS-Q84-Q85-STORE-NORMAL-LIFECYCLE-DRAFT-2026-10-08.json",
+    "bytes": 12003,
+    "sha256": "46796a821391b0ba8f44d1a377131e82cbf0e9b7b85ad9d1a4f74c524b6cb423",
+    "disposition": "Preserved unchanged; corrected image supplier, witness/repair scope, owned-resource reset language and exclusions below."
+  },
+  "held_inputs": {
+    "automated_readers": 44,
+    "basis": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+    "consumers": 5,
+    "inventory_kind": "Git tree metadata only; no held blob read or hash",
+    "rows": [
+      {
+        "git_blob": "de46a1464f193bc5df993bfcf5c8dd92b4230b04",
+        "mode": "100644",
+        "path": "evals/records/the-47-mind-outputs-2026-08-29.sql",
+        "purpose": "automated-reader-only"
+      },
+      {
+        "git_blob": "0ecb0acdb2609e7b37f393e5a4777399a4f53835",
+        "mode": "100644",
+        "path": "exchange/founder-lane/DIRECTED_DRAFTS.md",
+        "purpose": "automated-reader-only"
+      },
+      {
+        "git_blob": "d605912e2d1432528b52174b421da5f306333f2c",
+        "mode": "100644",
+        "path": "exchange/founder-lane/DIRECTED_FLOORS.md",
+        "purpose": "automated-reader-only"
+      },
+      {
+        "git_blob": "8c57bbb7fa24c0396f026808742468a5de715b97",
+        "mode": "100644",
+        "path": "exchange/founder-lane/EXAM1_INDEPENDENT.md",
+        "purpose": "automated-reader-only"
+      },
+      {
+        "git_blob": "c892c5ebb67480f4fbe810b723abe70541a07740",
+        "mode": "100644",
+        "path": "exchange/founder-lane/EXAM2_HORIZON.md",
+        "purpose": "automated-reader-only"
+      },
+      {
+        "git_blob": "68974da6bd662c1f8e27355ab0cfcf6bdcbbbb68",
+        "mode": "100644",
+        "path": "exchange/sealed-lane/DIRECTED_DRAFTS.md",
+        "purpose": "automated-reader-only"
+      },
+      {
+        "git_blob": "34595b3358e47107c2337a3d78d76c7afd636724",
+        "mode": "100644",
+        "path": "exchange/sealed-lane/DIRECTED_FLOORS.md",
+        "purpose": "automated-reader-only"
+      },
+      {
+        "git_blob": "f15728bd93c904b5fc48cca13f0fc8885cdeaaab",
+        "mode": "100644",
+        "path": "exchange/sealed-lane/EXAM1_INDEPENDENT.md",
+        "purpose": "automated-reader-only"
+      },
+      {
+        "git_blob": "89e8cb82ce7779e2c2b850d719a695096810893f",
+        "mode": "100644",
+        "path": "exchange/sealed-lane/EXAM2_HORIZON.md",
+        "purpose": "automated-reader-only"
+      },
+      {
+        "git_blob": "ef1c17fde662f125a319559fb3671252fec9542f",
+        "mode": "100644",
+        "path": "exchange/sealed-lane/ORIENTATION.md",
+        "purpose": "automated-reader-only"
+      },
+      {
+        "git_blob": "8f34157f6b589c0c2cd9f24358ec700eeb0e089c",
+        "mode": "100644",
+        "path": "sheets/A45_NOTICE_TEMPLATES_v2.md",
+        "purpose": "automated-reader-only"
+      },
+      {
+        "git_blob": "bd4c2fd7d5d54fcbc390bd933b9e1229c6716522",
+        "mode": "100644",
+        "path": "sheets/AMBER_WORKSHEET.md",
+        "purpose": "automated-reader-only"
+      },
+      {
+        "git_blob": "159b33ec88b1a8cf6f9e250d583fe460266efece",
+        "mode": "100644",
+        "path": "sheets/BOOK_DELTAS_2_FOR_RATIFICATION.md",
+        "purpose": "automated-reader-only"
+      },
+      {
+        "git_blob": "839cb4ac00d1cf95e2888898e5048b2536dabab4",
+        "mode": "100644",
+        "path": "sheets/BOOK_DELTAS_3_FOR_RATIFICATION.md",
+        "purpose": "automated-reader-only"
+      },
+      {
+        "git_blob": "7df055e6d1983c9d7259f5d4d4eaf6bb8601f006",
+        "mode": "100644",
+        "path": "sheets/BOOK_DELTAS_FOR_RATIFICATION.md",
+        "purpose": "automated-reader-only"
+      },
+      {
+        "git_blob": "657f233a426cb0f465b9ac797d28cb72921fff3f",
+        "mode": "100644",
+        "path": "sheets/BOOK_I_QUESTIONS_SHEET_Q13.md",
+        "purpose": "automated-reader-only"
+      },
+      {
+        "git_blob": "b163d522be587e432f610a3c3501d2465094e47a",
+        "mode": "100644",
+        "path": "sheets/CEREMONY_DIFFS.md",
+        "purpose": "automated-reader-only"
+      },
+      {
+        "git_blob": "69bb17c8b949a8457e08df03c451e39c7e40bc9a",
+        "mode": "100644",
+        "path": "sheets/DEPLOY_COUNCIL.md",
+        "purpose": "automated-reader-only"
+      },
+      {
+        "git_blob": "c294abb454649f6d977351741f2b10000227895c",
+        "mode": "100644",
+        "path": "sheets/DEPLOY_RUNBOOK.md",
+        "purpose": "automated-reader-only"
+      },
+      {
+        "git_blob": "da61f2c14d58e0e5944ffdd4fea2fa351a0f69f0",
+        "mode": "100644",
+        "path": "sheets/DISPATCH_LANE.md",
+        "purpose": "automated-reader-only"
+      },
+      {
+        "git_blob": "3ca5a7ebe3d8467d74171a93ba48b7fc80fac37d",
+        "mode": "100644",
+        "path": "sheets/FM16_FOLDIN_SHEET_Q10.md",
+        "purpose": "automated-reader-only"
+      },
+      {
+        "git_blob": "2b4c8c3da3fabef5ffc5e7f551a879bfffce9340",
+        "mode": "100644",
+        "path": "sheets/GATE_A_REVIEW_SHEET.md",
+        "purpose": "automated-reader-only"
+      },
+      {
+        "git_blob": "84951b55a0dce7e66a4f7565b00c941058fca4e4",
+        "mode": "100644",
+        "path": "sheets/GATE_B_CHECKLIST.md",
+        "purpose": "automated-reader-only"
+      },
+      {
+        "git_blob": "5359db84a7413d84d8f860b17017fc79a786d946",
+        "mode": "100644",
+        "path": "sheets/HOLDS_LANE_SENTENCES_FOR_RATIFICATION.md",
+        "purpose": "automated-reader-only"
+      },
+      {
+        "git_blob": "99af248b906a07ec95d678736b0ae837855e3514",
+        "mode": "100644",
+        "path": "sheets/MEASURES_SHEET_Q14.md",
+        "purpose": "automated-reader-only"
+      },
+      {
+        "git_blob": "747239b1714a03c0f2bf1a7eab811986cd677654",
+        "mode": "100644",
+        "path": "sheets/PAGE_LANE.md",
+        "purpose": "automated-reader-only"
+      },
+      {
+        "git_blob": "795a8991bed7706a56857ffc53cecb366edeeac1",
+        "mode": "100644",
+        "path": "sheets/Q2_CONSEQUENCES_BRIEF.md",
+        "purpose": "automated-reader-only"
+      },
+      {
+        "git_blob": "102697ffc0f079669bb1f622367a9d4c6001e49d",
+        "mode": "100644",
+        "path": "sheets/README.md",
+        "purpose": "automated-reader-only"
+      },
+      {
+        "git_blob": "4cba80fc06576e4750670790dcc915c77ddbd6df",
+        "mode": "100644",
+        "path": "sheets/ROAD_WALK_HANDOFF_2026-08-29.md",
+        "purpose": "automated-reader-only"
+      },
+      {
+        "git_blob": "c699fd34bdb6c4c35b572cf21f25b88429144ff1",
+        "mode": "100644",
+        "path": "sheets/SEND_RAIL_REGISTRATIONS.md",
+        "purpose": "automated-reader-only"
+      },
+      {
+        "git_blob": "4345f69eaf99e90b4442f3675300a7e4d827e20c",
+        "mode": "100644",
+        "path": "sheets/SENTENCES_FOR_RATIFICATION_2026-08-29.md",
+        "purpose": "automated-reader-only"
+      },
+      {
+        "git_blob": "fda01b516c46959e2db9b61b15b6890df3986b34",
+        "mode": "100644",
+        "path": "sheets/SESSION_CONTINUITY_LAW_FOR_RATIFICATION.md",
+        "purpose": "automated-reader-only"
+      },
+      {
+        "git_blob": "f827b6f5f84ccca181f3d3c9c5fa5e06fb51cdf6",
+        "mode": "100644",
+        "path": "sheets/SITTING1_RIDER_SEED_PENDING.md",
+        "purpose": "automated-reader-only"
+      },
+      {
+        "git_blob": "906f07df830f95d8047866cc3c01126a93fe641e",
+        "mode": "100644",
+        "path": "sheets/THE_CONNECTION_TEST_FOR_RATIFICATION.md",
+        "purpose": "automated-reader-only"
+      },
+      {
+        "git_blob": "9795052ec41082cc8f9a6b9a828c948956f4a2ea",
+        "mode": "100644",
+        "path": "sheets/THE_HOUR_COUNCIL.md",
+        "purpose": "automated-reader-only"
+      },
+      {
+        "git_blob": "a362175f31697146f728a4414bb21ba61fdae69c",
+        "mode": "100644",
+        "path": "sheets/THE_ROAD_SITTINGS.md",
+        "purpose": "automated-reader-only"
+      },
+      {
+        "git_blob": "2511322b01dcd04ca532b68064e3b378d67d96a9",
+        "mode": "100644",
+        "path": "sheets/THE_RULING_SITTING.md",
+        "purpose": "automated-reader-only"
+      },
+      {
+        "git_blob": "f223a88a50016c2fd6a313df9ff1eb61f8a74d55",
+        "mode": "100644",
+        "path": "sheets/THE_STOP_COUNCIL.md",
+        "purpose": "automated-reader-only"
+      },
+      {
+        "git_blob": "61b3522283c08f83501efb8d05fa237fc7b30f6e",
+        "mode": "100644",
+        "path": "sheets/TRANCHE_2_REVIEW_SHEET.md",
+        "purpose": "automated-reader-only"
+      },
+      {
+        "git_blob": "f9dbd7e494aae4d3980cc6d895f38b65246dffa0",
+        "mode": "100644",
+        "path": "sheets/VAULT_51_ALIGNMENT_CANDIDATE.md",
+        "purpose": "automated-reader-only"
+      },
+      {
+        "git_blob": "cf4878995ef5d1745be0f57cdb650f70c4542413",
+        "mode": "100644",
+        "path": "sheets/VAULT_CURES_SHEET_Q12.md",
+        "purpose": "automated-reader-only"
+      },
+      {
+        "git_blob": "9092a3cbd2da1607d938b0004d16eb15b1e47633",
+        "mode": "100644",
+        "path": "sheets/VERIFIER_PUBLICATION.md",
+        "purpose": "automated-reader-only"
+      },
+      {
+        "git_blob": "a300c64e490f72a8c0b1ebb22f9827426f82e475",
+        "mode": "100644",
+        "path": "sheets/WORDS_SHEET_Q9_Q16.md",
+        "purpose": "automated-reader-only"
+      },
+      {
+        "git_blob": "233e11d312406cc1957cfb4d5982b506a2d27d59",
+        "mode": "100644",
+        "path": "evidence/doors/r16-part8-2026-09-30/BYPASS-4725.md",
+        "purpose": "automated-reader-only"
+      },
+      {
+        "git_blob": "9315abc14cc0a5f6a623e70751bdd88066a68c84",
+        "mode": "100644",
+        "path": "packages/spine/api/app.py",
+        "purpose": "normal-gate-consumer"
+      },
+      {
+        "git_blob": "c90063ec6567d444a3491550063700809b5fbece",
+        "mode": "100644",
+        "path": "packages/spine/understand/router.py",
+        "purpose": "normal-gate-consumer"
+      },
+      {
+        "git_blob": "038882d9bf97c03563752123702a79a18e4be141",
+        "mode": "100644",
+        "path": "packages/spine/proof/verify.py",
+        "purpose": "normal-gate-consumer"
+      },
+      {
+        "git_blob": "cb01f8978afdd3fed7f1e395d2a69ac09c088eef",
+        "mode": "100644",
+        "path": "verifier/verify_libration_export.py",
+        "purpose": "normal-gate-consumer"
+      },
+      {
+        "git_blob": "4baebae24c9869bbacfb3038cf4b9fe6a5febf3f",
+        "mode": "100644",
+        "path": "tools/archmap.py",
+        "purpose": "normal-gate-consumer"
+      }
+    ]
+  },
+  "resource_reset_boundary": "Existing normal eight fixture identities may be recreated only within their fresh-owned invocation; never adopt/remove pre-existing or foreign resources. Separate store fixtures remain one-at-a-time under existing maxima."
+}
