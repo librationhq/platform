@@ -1,0 +1,41 @@
+{
+  "schema": "external-actual-save-custody",
+  "subject": "LAW07-PROPOSED-r2",
+  "status": "PRESERVED_UNACCEPTED",
+  "source_actor": "/root/instruction_law07_proposed_r2",
+  "actual_request_representation": {
+    "command": {
+      "encoding": "literal_prefix + ECMAScript JSON.stringify(exact UTF8 operand string including final LF) + literal_suffix; inspection only",
+      "literal_prefix": "python3 - <<'PY'\nfrom pathlib import Path\nimport os,stat,hashlib,json\nc=Path.home()/'Work/.libration-platform-worktrees/claude-continuation-20260923'\nrel='exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW07-PROPOSED-r2.json'\np=c/rel\nq=Path.home()\nst=q.lstat();assert stat.S_ISDIR(st.st_mode) and not stat.S_ISLNK(st.st_mode) and st.st_uid==os.geteuid()\nfor segment in ('Work','.libration-platform-worktrees','claude-continuation-20260923'):\n q=q/segment\n st=q.lstat();assert stat.S_ISDIR(st.st_mode) and not stat.S_ISLNK(st.st_mode) and st.st_uid==os.geteuid()\nassert q==c\nfor segment in p.parent.relative_to(c).parts:\n q=q/segment\n if not q.exists():q.mkdir(mode=0o700)\n st=q.lstat();assert stat.S_ISDIR(st.st_mode) and not stat.S_ISLNK(st.st_mode) and st.st_uid==os.geteuid()\nb=",
+      "operand": {
+        "path": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW07-PROPOSED-r2.json",
+        "bytes": 88141,
+        "sha256": "eb36fc3ce8a031bc3b928c8725346e8a66672608885faf2991bf3980e900adfa",
+        "span_0based_half_open": [
+          0,
+          88141
+        ]
+      },
+      "literal_suffix": "\nb=b.encode('utf-8')\nassert str(Path.home()).encode() not in b\nfd=os.open(p,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)\nwith os.fdopen(fd,'wb') as f:f.write(b);f.flush();os.fsync(f.fileno())\nr=p.read_bytes();assert r==b\nst=p.lstat();assert stat.S_ISREG(st.st_mode) and st.st_uid==os.geteuid() and stat.S_IMODE(st.st_mode)==0o600\nprint(json.dumps({'output':rel,'bytes':len(r),'sha256':hashlib.sha256(r).hexdigest(),'exclusive':True,'mode':'0600','readback_exact':True,'account_coordinate_check':'absent'}))\nPY",
+      "actual_command_bytes": 94894,
+      "actual_command_sha256": "4cbb0096873f2fc3a6b6d908c223e9bfbf050f74e5a5818661c5ce0437b1bef9"
+    },
+    "other_actual_fields": {
+      "sandbox_permissions": "require_escalated",
+      "justification": "May I save the exact complete fresh LAW07 PROPOSED witness in the founder Q76 authorized continuation report destination?",
+      "max_output_tokens": 1500
+    },
+    "absent_workdir": true
+  },
+  "actual_complete_return": {
+    "chunk_id": "4f2a19",
+    "wall_time_seconds": 7.709e-06,
+    "exit_code": 0,
+    "original_token_count": 82,
+    "output": "{\"output\": \"exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW07-PROPOSED-r2.json\", \"bytes\": 88141, \"sha256\": \"eb36fc3ce8a031bc3b928c8725346e8a66672608885faf2991bf3980e900adfa\", \"exclusive\": true, \"mode\": \"0600\", \"readback_exact\": true, \"account_coordinate_check\": \"absent\"}\n"
+  },
+  "original_actor_attestation": "Actual request, payload and return still retained; exact command expansion compared byte-for-byte before representation and reverified after handback. No new source read or write used for the retention/pin confirmation.",
+  "limits": "This preserves the actor's actual structured command/return through declared lossless representation and root verification of its expansion. Wire serialization is unobserved. This receipt does not include its own future save or establish witness acceptance, native loading, formal review, enactment, product/floor completion, main landing or publication.",
+  "root_expansion_matches_actual_pin": true,
+  "record_clock_utc": "2026-10-07T05:24:00.083683+00:00"
+}

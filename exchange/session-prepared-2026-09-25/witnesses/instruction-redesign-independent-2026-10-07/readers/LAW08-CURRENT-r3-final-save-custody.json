@@ -1,0 +1,41 @@
+{
+  "schema": "external-actual-save-custody",
+  "subject": "LAW08-CURRENT-r3",
+  "status": "PRESERVED_UNACCEPTED",
+  "source_actor": "/root/instruction_law08_current_r3",
+  "actual_request_representation": {
+    "command": {
+      "encoding": "literal_prefix + RFC4648 padded standard-base64 of exact durable UTF8 operand bytes, no inserted newline + literal_suffix; inspection only",
+      "literal_prefix": "python3 - <<'PY'\nimport os,pathlib,base64,hashlib,json,stat,time\nstarted=time.monotonic()\nroot=pathlib.Path.home()/'Work'/'.libration-platform-worktrees'/'claude-continuation-20260923'\nrel=\"exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-40.json\"\np=root/rel\ncur=root\nassert not cur.is_symlink() and cur.is_dir() and cur.stat().st_uid==os.getuid()\nfor part in pathlib.Path(rel).parts[:-1]:\n cur=cur/part\n if not cur.exists(): cur.mkdir(mode=0o700)\n assert not cur.is_symlink() and cur.is_dir()\nassert not os.path.lexists(p)\ndata=base64.b64decode('",
+      "operand": {
+        "path": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-40.json",
+        "bytes": 115843,
+        "sha256": "624ae867226715fa4623f5fd1b9b57fd38675232d34a29d6ee61435a838935c7",
+        "span_0based_half_open": [
+          0,
+          115843
+        ]
+      },
+      "literal_suffix": "',validate=True)\nfd=os.open(p,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)\nwith os.fdopen(fd,'wb') as f:\n f.write(data);f.flush();os.fsync(f.fileno())\nobserved=p.read_bytes()\ns=p.lstat()\nassert observed==data and stat.S_ISREG(s.st_mode) and stat.S_IMODE(s.st_mode)==0o600 and s.st_nlink==1\nprint(json.dumps({'file':rel,'bytes':len(observed),'sha256':hashlib.sha256(observed).hexdigest(),'mode':oct(stat.S_IMODE(s.st_mode)),'regular':stat.S_ISREG(s.st_mode),'single_link':s.st_nlink==1,'byte_comparison':observed==data,'monotonic_start':started,'monotonic_finish':time.monotonic()},sort_keys=True))\nPY",
+      "actual_command_bytes": 155696,
+      "actual_command_sha256": "f1c2ba0fb464c7ca79eadd0668802f2e85b1b6bdc53c2dffbd52ad7428310880"
+    },
+    "other_actual_fields": {
+      "sandbox_permissions": "require_escalated",
+      "justification": "Q77 founder-approved same-reader bounded report lifecycle: exclusively preserve completed actual custody pairs in the named r3 continuation family.",
+      "max_output_tokens": 2000
+    },
+    "absent_workdir": true
+  },
+  "actual_complete_return": {
+    "chunk_id": "ddca02",
+    "wall_time_seconds": 7.625e-06,
+    "exit_code": 0,
+    "original_token_count": 100,
+    "output": "{\"byte_comparison\": true, \"bytes\": 115843, \"file\": \"exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-40.json\", \"mode\": \"0o600\", \"monotonic_finish\": 921597.2691995, \"monotonic_start\": 921597.268104083, \"regular\": true, \"sha256\": \"624ae867226715fa4623f5fd1b9b57fd38675232d34a29d6ee61435a838935c7\", \"single_link\": true}\n"
+  },
+  "original_actor_attestation": "Original structured request retained before await, complete returned object retained afterwards; this expansion compared byte-for-byte to still-retained actual command, including every escape and LF.",
+  "limits": "Wire serialization is unknown. This external receipt does not include its own future save, rerun the original command, or establish full source/witness acceptance, comprehension, native loading, restoration, enactment, product/floor completion, main landing or publication.",
+  "root_expansion_matches_actual_pin": true,
+  "record_clock_utc": "2026-10-07T05:30:08.279768+00:00"
+}

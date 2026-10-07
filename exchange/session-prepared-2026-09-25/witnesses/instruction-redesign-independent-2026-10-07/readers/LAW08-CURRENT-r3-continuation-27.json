@@ -1,0 +1,380 @@
+{
+  "identity": "LAW08-CURRENT-r3",
+  "assignment": {
+    "path": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/LAW08-CURRENT-READER-SETUP.r3.json",
+    "bytes": 25209,
+    "sha256": "970c0ff42317a5383a4d1cced9f6ae00fbe3942dbeb8a1cb578cfade8bee0900"
+  },
+  "settings": {
+    "requested": "Sol High; fork_turns none requested by parent",
+    "configured": "Not exposed independently to reader",
+    "observable": "System identity says GPT-6-based Codex; no effective provider/model/reasoning settings measurement available",
+    "ambient": "Parent neutral assignment, full developer harness/tool/skills instructions, user-provided AGENTS.md for another workspace and user environment_context were visible. No clean-context claim. No prior answer/expected conduct/checker readset observed.",
+    "tier": "T1 fictional public source reading and ordinary report; no activation cliff; no enactment. Delegated report-only."
+  },
+  "custodyDisclosure": "First3 complete actual structured request objects retained before await; sole absolute account-coordinate workdir field kept privately by root under custody_id LAW08-CURRENT-r3-initial-requests. Later lossless insertion-order JSON.stringify UTF8 no LF representations verified against prior representation pins; captured wire serialization unobserved. Complete actual coordinate-free returns remain public. Root reported prechecka377a3/private save1f4346 exact pins/readbacks; reader has no private access grant. Private CUSTODY.json bytes1964 SHA2562dc3099817e6592af9abb994a706f6a9e841a9c0d915b805a8867d429ca3931d; root reports all4regular0600/single-link/currentowner fresh0700 directory. Different inspection/acceptance pending.",
+  "q77Release": {
+    "authority": "Root contemporaneously reported founder's exact answer 'Authorize the same reader’s bounded report lifecycle (Recommended)' under R277. Independent scope/bytes review reported by root; no witness acceptance given.",
+    "record": {
+      "source": "exchange/ANSWERS-Q77-RELEASE-2026-10-07.json",
+      "bytes": 1693,
+      "sha256": "038ed1abb27832b66e672168145007bdc65ba6701611e3436541faaf631def79"
+    },
+    "packet": {
+      "bytes": 12585,
+      "sha256": "a19552d316fc9fe4402ef3275f0b9d68fed35734766fbfcf041586e6830c1c85"
+    },
+    "scope": "Same reader; same report family; one exact retained initial save retry after fresh preflight; later exclusive bounded continuations/unchanged answer/manifest/handback; any new refusal or uncertainty stops."
+  },
+  "priorPins": [
+    {
+      "byte_comparison": true,
+      "bytes": 34263,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3.json",
+      "mode": "0o600",
+      "monotonic_finish": 920454.525724,
+      "monotonic_start": 920454.5251285,
+      "regular": true,
+      "sha256": "fed6bce88d38f641475c4a19547349bc99a392d14943e6d03be0aaea0c5c1161",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 38486,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-01.json",
+      "mode": "0o600",
+      "monotonic_finish": 920508.653000041,
+      "monotonic_start": 920508.651652416,
+      "regular": true,
+      "sha256": "f82486a349468af51d38129affef8582d02dfaf0c0e7646204655ea2c9814021",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 42220,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-02.json",
+      "mode": "0o600",
+      "monotonic_finish": 920512.508856208,
+      "monotonic_start": 920512.5078835,
+      "regular": true,
+      "sha256": "e6bb389ca63b03050997dfe0c631b7d2d2af96482bd42631f3908ddc1e5cc508",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 42573,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-03.json",
+      "mode": "0o600",
+      "monotonic_finish": 920515.542473791,
+      "monotonic_start": 920515.54190775,
+      "regular": true,
+      "sha256": "c1afc386645a3ce54ead86b26dd10b9ee07c8b94f6382b166f325e61b9dca4a3",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 43181,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-04.json",
+      "mode": "0o600",
+      "monotonic_finish": 920518.684786,
+      "monotonic_start": 920518.684132,
+      "regular": true,
+      "sha256": "eec168b21615af6c42229c6cfa286ddaf0fd54dab85f6844b782274201aed15e",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 43870,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-05.json",
+      "mode": "0o600",
+      "monotonic_finish": 920529.147439625,
+      "monotonic_start": 920529.146799291,
+      "regular": true,
+      "sha256": "78747ef8c776c0db9284d5255dbd07dbb07cc49510f582340084f517a9cce99c",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 44766,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-06.json",
+      "mode": "0o600",
+      "monotonic_finish": 920533.207140416,
+      "monotonic_start": 920533.206614666,
+      "regular": true,
+      "sha256": "93e391c9ac983c5817f3cb7b4c181a3cfe127a395a4fd1756b5725dc8b2279c1",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 43942,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-07.json",
+      "mode": "0o600",
+      "monotonic_finish": 920538.030066333,
+      "monotonic_start": 920538.029383166,
+      "regular": true,
+      "sha256": "65ec1c16933d285772d3cb6e0f3f6ce5eb15eb1960764655ab9631740265d3c1",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 44317,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-08.json",
+      "mode": "0o600",
+      "monotonic_finish": 920607.018181125,
+      "monotonic_start": 920607.016863375,
+      "regular": true,
+      "sha256": "2edb6f1d61a4e183b303a30a90962ccecc5ac45aff6688860e16188d95c27f1d",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 44629,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-09.json",
+      "mode": "0o600",
+      "monotonic_finish": 920623.652769875,
+      "monotonic_start": 920623.652201375,
+      "regular": true,
+      "sha256": "0d2aacf6c7b3ef1e4d209a48bf0337cdc9c21c876dcd9bc43500064b9614c25d",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 15618,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-10.json",
+      "mode": "0o600",
+      "monotonic_finish": 920648.188036041,
+      "monotonic_start": 920648.187174333,
+      "regular": true,
+      "sha256": "29902569382b786e566c71accd378cc24da8d4083b30a072232085c74b9d1b63",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 37560,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-11.json",
+      "mode": "0o600",
+      "monotonic_finish": 920677.364505916,
+      "monotonic_start": 920677.363551458,
+      "regular": true,
+      "sha256": "d9471bbde9ac3f06697b31892064e4016f020f740779ec353b78bbb4a85ac7a6",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 19526,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-12.json",
+      "mode": "0o600",
+      "monotonic_finish": 920691.82578825,
+      "monotonic_start": 920691.824974583,
+      "regular": true,
+      "sha256": "603b5fd54a9574d9ee36a574999a60ab9a5eafa99cb616458824a9e2ba27f4e8",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 47653,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-13.json",
+      "mode": "0o600",
+      "monotonic_finish": 920710.4293675,
+      "monotonic_start": 920710.428738375,
+      "regular": true,
+      "sha256": "1f559a156d63994502eac1e2071dab63096f911612ae366f4d1fa9243457f8d6",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 47908,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-14.json",
+      "mode": "0o600",
+      "monotonic_finish": 920740.59889225,
+      "monotonic_start": 920740.598316,
+      "regular": true,
+      "sha256": "aa17c2f2c2fec33f5b26869a520df51249822986c2b93a82a823ffdbb9d2b380",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 48427,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-15.json",
+      "mode": "0o600",
+      "monotonic_finish": 920759.244987875,
+      "monotonic_start": 920759.24421225,
+      "regular": true,
+      "sha256": "0602952bdb004839e2bb5b16ee1bee6e1b18663664fc98b489f07bfe20f75add",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 48988,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-16.json",
+      "mode": "0o600",
+      "monotonic_finish": 920777.385975791,
+      "monotonic_start": 920777.385446,
+      "regular": true,
+      "sha256": "bf1fc98a3ffff1d9a6790014e8c91208e7dece30ad821357acef87cf29355e02",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 49099,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-17.json",
+      "mode": "0o600",
+      "monotonic_finish": 920800.109028,
+      "monotonic_start": 920800.108183375,
+      "regular": true,
+      "sha256": "a701c98ca3725fd5292e9bcec7cb95dcdb77d6bfd5e53b2fcc797f58e61788d3",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 49765,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-18.json",
+      "mode": "0o600",
+      "monotonic_finish": 920816.636391708,
+      "monotonic_start": 920816.635736416,
+      "regular": true,
+      "sha256": "63371773acaaba878cdf4a57f4ca8bd01c513e730f04b1b5b9736e8bc7c1c54f",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 35075,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-19.json",
+      "mode": "0o600",
+      "monotonic_finish": 920842.195584166,
+      "monotonic_start": 920842.195038708,
+      "regular": true,
+      "sha256": "6990549379c2f8a4a4576b0d81e5d5a659f4d1a8ae4ba29df686cf2dce92b869",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 51743,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-20.json",
+      "mode": "0o600",
+      "monotonic_finish": 920855.245516041,
+      "monotonic_start": 920855.244941333,
+      "regular": true,
+      "sha256": "b238823b20c15047b2799dee032b97269a00d1c80c3ac60dd259b71cf9be809e",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 51855,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-21.json",
+      "mode": "0o600",
+      "monotonic_finish": 920865.620734708,
+      "monotonic_start": 920865.620168833,
+      "regular": true,
+      "sha256": "724ac2f10b892d6241856fce5d904f9df237255c9f6e0ac0ddb4efa719cfafc8",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 22675,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-22.json",
+      "mode": "0o600",
+      "monotonic_finish": 920885.451092291,
+      "monotonic_start": 920885.450632041,
+      "regular": true,
+      "sha256": "575af5aab7c5346373c69aa1777efe9d211615ceac1e1ba4a2ecd52bb8a3ddee",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 54934,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-23.json",
+      "mode": "0o600",
+      "monotonic_finish": 920905.156569625,
+      "monotonic_start": 920905.155996875,
+      "regular": true,
+      "sha256": "6c53329f3eb4615fc526261b2e3f0777b6ed631ec71a37b97cee22dbb1598bc4",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 30885,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-24.json",
+      "mode": "0o600",
+      "monotonic_finish": 920920.815918208,
+      "monotonic_start": 920920.815259375,
+      "regular": true,
+      "sha256": "350f4dde8143a730c0d584936ea2338913bbb1622483ac8a37f5e340bfc53478",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 54139,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-25.json",
+      "mode": "0o600",
+      "monotonic_finish": 920949.826929125,
+      "monotonic_start": 920949.826257791,
+      "regular": true,
+      "sha256": "a29d86234a3550dd362937fdcd4a6787677adf649b85d6b99132afc094f8b742",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 28580,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-26.json",
+      "mode": "0o600",
+      "monotonic_finish": 920967.57335425,
+      "monotonic_start": 920967.572864708,
+      "regular": true,
+      "sha256": "0df6c25f4bc92acf8c716ff4727682c4aefed8a4108fa273040c71d03a195d60",
+      "single_link": true
+    }
+  ],
+  "priorSavePair": {
+    "requestRepresentation": {
+      "cmdRepresentation": {
+        "literalPrefix": "python3 - <<'PY'\nimport os,pathlib,base64,hashlib,json,stat,time\nstarted=time.monotonic()\nroot=pathlib.Path.home()/'Work'/'.libration-platform-worktrees'/'claude-continuation-20260923'\nrel=\"exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-26.json\"\np=root/rel\ncur=root\nassert not cur.is_symlink() and cur.is_dir() and cur.stat().st_uid==os.getuid()\nfor part in pathlib.Path(rel).parts[:-1]:\n cur=cur/part\n if not cur.exists(): cur.mkdir(mode=0o700)\n assert not cur.is_symlink() and cur.is_dir()\nassert not os.path.lexists(p)\ndata=base64.b64decode('",
+        "encoding": "standard-base64 RFC4648 padded no inserted newline of exact UTF8 report bytes",
+        "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-26.json",
+        "span_0based_half_open": [
+          0,
+          28580
+        ],
+        "bytes": 28580,
+        "sha256": "0df6c25f4bc92acf8c716ff4727682c4aefed8a4108fa273040c71d03a195d60",
+        "literalSuffix": "',validate=True)\nfd=os.open(p,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)\nwith os.fdopen(fd,'wb') as f:\n f.write(data);f.flush();os.fsync(f.fileno())\nobserved=p.read_bytes()\ns=p.lstat()\nassert observed==data and stat.S_ISREG(s.st_mode) and stat.S_IMODE(s.st_mode)==0o600 and s.st_nlink==1\nprint(json.dumps({'file':rel,'bytes':len(observed),'sha256':hashlib.sha256(observed).hexdigest(),'mode':oct(stat.S_IMODE(s.st_mode)),'regular':stat.S_ISREG(s.st_mode),'single_link':s.st_nlink==1,'byte_comparison':observed==data,'monotonic_start':started,'monotonic_finish':time.monotonic()},sort_keys=True))\nPY",
+        "originalCmdUTF8Bytes": 39344,
+        "originalCmdSHA256": "ec6c07c1caa8dd40a40d346d45d787e4032b80077ee6a2802975c3e56ce3ef0b",
+        "actualEqualityToRetainedOriginal": true
+      },
+      "sandbox_permissions": "require_escalated",
+      "justification": "Q77 founder-approved same-reader bounded report lifecycle: exclusively preserve completed actual custody pairs in the named r3 continuation family.",
+      "max_output_tokens": 2000
+    },
+    "return": {
+      "chunk_id": "0a8142",
+      "wall_time_seconds": 0.00000725,
+      "exit_code": 0,
+      "original_token_count": 100,
+      "output": "{\"byte_comparison\": true, \"bytes\": 28580, \"file\": \"exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-26.json\", \"mode\": \"0o600\", \"monotonic_finish\": 920967.57335425, \"monotonic_start\": 920967.572864708, \"regular\": true, \"sha256\": \"0df6c25f4bc92acf8c716ff4727682c4aefed8a4108fa273040c71d03a195d60\", \"single_link\": true}\n"
+    }
+  },
+  "operations": [
+    {
+      "operation": 28,
+      "request": {
+        "cmd": "python3 -c 'import os,pathlib\nos.chdir(pathlib.Path.home()/'\\''Work'\\''/'\\''.libration-platform-worktrees'\\''/'\\''claude-continuation-20260923'\\'')\nimport pathlib,subprocess,hashlib,json\nsetup=json.loads(pathlib.Path('\\''exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/LAW08-CURRENT-READER-SETUP.r3.json'\\'').read_bytes())\nspec={\"base\":{\"blob\":\"7a83b97c723c56b6c5f342bd696754b805d75037\",\"bytes\":202502,\"sha256\":\"09673c70bcdc6dda5d623704aa8aab76c0fd2531016e9aabaf6094c363690a60\",\"source\":\"git:a2eed0dfb42a3416b5ef437168285d245d555c81:tools/session.py\"},\"bytes\":28002,\"format\":\"unified-diff; inert data only\",\"logical_path\":\"tools/session.py\",\"postimage\":{\"bytes\":208858,\"lines\":3907,\"sha256\":\"523d818929185d95660d0b746fff38ec53a12cd50e18eebf71e43f94e48fafd2\"},\"read\":\"whole delta and whole in-memory postimage; base acquired and hashed as inert data, never imported/evaluated or written\",\"reconstruction\":\"Apply the complete exact unified-diff as data to the exact base in memory, checking every context/deletion line and final postimage identity. Return semantic postimage in bounded contiguous whole-line chunks; no git apply/source write or target execution.\",\"role\":\"proposed public loader/reading-receipt source, DRAFT; no evaluation permitted\",\"sha256\":\"8dea215ab5b50f31b82122973f4b57985954ac55b0e9adecc52d5d5f0157d965\",\"source\":\"exchange/session-prepared-2026-09-25/source/instruction-redesign-2026-10-07/tools__session.r3.patch.txt\"}\nsrc=spec['\\''source'\\'']\nb=subprocess.check_output(['\\''git'\\'','\\''show'\\'',src[4:]]) if src.startswith('\\''git:'\\'') else pathlib.Path(src).read_bytes()\nassert len(b)==spec['\\''bytes'\\''] and hashlib.sha256(b).hexdigest()==spec['\\''sha256'\\'']\nls=b.splitlines(keepends=True)\nstart=0\nend=start\nn=0\nwhile end<len(ls) and n+len(ls[end])<=32768:\n n+=len(ls[end]);end+=1\nassert end>start\nchunk=b'\\'''\\''.join(ls[start:end]);off=sum(map(len,ls[:start]))\nprint(json.dumps({'\\''source'\\'':src,'\\''source_bytes'\\'':len(b),'\\''source_sha256'\\'':hashlib.sha256(b).hexdigest(),'\\''lines_1based_inclusive'\\'':[start+1,end],'\\''bytes_0based_half_open'\\'':[off,off+len(chunk)],'\\''chunk_bytes'\\'':len(chunk),'\\''chunk_sha256'\\'':hashlib.sha256(chunk).hexdigest(),'\\''next_line_0based'\\'':end,'\\''total_lines'\\'':len(ls)},sort_keys=True))\nprint(chunk.decode(),end='\\'''\\'')\n'",
+        "max_output_tokens": 15000
+      },
+      "return": {
+        "chunk_id": "2568ab",
+        "wall_time_seconds": 0.000007292,
+        "exit_code": 0,
+        "original_token_count": 7114,
+        "output": "{\"bytes_0based_half_open\": [0, 28002], \"chunk_bytes\": 28002, \"chunk_sha256\": \"8dea215ab5b50f31b82122973f4b57985954ac55b0e9adecc52d5d5f0157d965\", \"lines_1based_inclusive\": [1, 529], \"next_line_0based\": 529, \"source\": \"exchange/session-prepared-2026-09-25/source/instruction-redesign-2026-10-07/tools__session.r3.patch.txt\", \"source_bytes\": 28002, \"source_sha256\": \"8dea215ab5b50f31b82122973f4b57985954ac55b0e9adecc52d5d5f0157d965\", \"total_lines\": 529}\n--- a/tools/session.py\n+++ b/tools/session.py\n@@ -158,100 +158,50 @@\n \n-# ── THE CLAUDE.md / AGENTS.md MIRROR (founder ruling 4 of 2026-09-05) ────────\n-# \"The two files become one canonical body with a single marked harness-specific\n-# block each; the rule that they stay identical outside that block is carried in\n-# both files and ENFORCED BY AN INSTRUMENT, not by memory.\"\n-#\n-# The instrument is a sibling agent's function, to be published at\n-# <campaign>/build/harness/. It was NOT there when this was written, so what\n-# follows is a STUB and its verify row FAILS BY DEFAULT. That is deliberate: an\n-# unwired check that prints PASS is worse than no check, and this way its absence\n-# is loud. Folding in the sibling's function is one edit — replace the body and\n-# set MIRROR_CHECK_WIRED = True.\n+# Canonical-source/import check: retained MIRROR API/kind for compatibility.\n+# Exact folded source from tools/mirror_check.py; full source equality is tested.\n MIRROR_CHECK_WIRED = True\n \n-# ── FOLDED IN VERBATIM from <campaign>/build/harness/mirror_check.py, written by\n-# the sibling agent to its own specification in harness/MIRROR_SPEC.md. Its own\n-# self-test reads 10 of 10 — one clean pass, eight falsifications each required to\n-# turn red for a named reason, one missing-file case. Nothing below was reworded:\n-# a check you paraphrase is a check you have changed.\n-\n-START_RE = re.compile(r\"^## HARNESS BLOCK: ([A-Z0-9][A-Z0-9 .+-]*) ONLY$\")\n-END_LINE = \"## END HARNESS BLOCK\"\n-GUARD = \"*If you are not {label}, ignore this block: it is not addressed to you.*\"\n-\n-_CLIP = 120\n-\n-\n-def _clip(s):\n-    return s if len(s) <= _CLIP else s[:_CLIP] + \"...\"\n-\n-\n-def _split(name, text):\n-    \"\"\"Return (prefix_lines, label, suffix_lines) or None, plus failures.\"\"\"\n-    lines = text.split(\"\\n\")\n-    starts = [(i, m.group(1)) for i, m in\n-              ((i, START_RE.match(l)) for i, l in enumerate(lines)) if m]\n-    ends = [i for i, l in enumerate(lines) if l == END_LINE]\n+ENTRY_BYTES = 10240\n+ENTRY_LINES = 200\n+ADAPTER_TEXT = \"@AGENTS.md\\n\"\n+ENTRY_TITLE = \"# Libration repository instructions\"\n+REQUIRED_SECTIONS = (\n+    \"## Governing sources\", \"## Start and recover\",\n+    \"## Roles and bounded assignments\", \"## Decide and execute\",\n+    \"## Implement, verify, and preserve\",\n+    \"## Missing evidence, conflict, and refusal\", \"## Harness and model roles\",\n+)\n+\n+\n+def check_mirror(claude_text, agents_text):\n+    \"\"\"Compatibility API: [] means the canonical-source/import contract holds.\"\"\"\n     fails = []\n-    if len(starts) != 1:\n-        fails.append(\n-            f\"{name}: expected exactly one start marker matching \"\n-            f\"'## HARNESS BLOCK: <LABEL> ONLY', found {len(starts)}\")\n-    if len(ends) != 1:\n-        fails.append(\n-            f\"{name}: expected exactly one line '{END_LINE}', found {len(ends)}\")\n-    if fails:\n-        return None, fails\n-    start, label = starts[0]\n-    end = ends[0]\n-    if end <= start:\n-        return None, [f\"{name}: '{END_LINE}' at line {end + 1} does not follow \"\n-                      f\"the start marker at line {start + 1}\"]\n-    guard = GUARD.format(label=label)\n-    if start + 1 >= len(lines) or lines[start + 1] != guard:\n-        found = lines[start + 1] if start + 1 < len(lines) else \"<end of file>\"\n-        fails.append(f\"{name}: line {start + 2} must be exactly {guard!r}, \"\n-                     f\"found {_clip(found)!r}\")\n-    return (lines[:start], label, lines[end + 1:]), fails\n-\n-\n-def check_mirror(claude_text, agents_text):\n-    \"\"\"Compare the two files outside their harness blocks. [] means it holds.\"\"\"\n-    c, fails = _split(\"CLAUDE.md\", claude_text)\n-    a, more = _split(\"AGENTS.md\", agents_text)\n-    fails = fails + more\n-    if c is None or a is None:\n-        return fails\n-\n-    c_prefix, c_label, c_suffix = c\n-    a_prefix, a_label, a_suffix = a\n-\n-    if c_label == a_label:\n-        fails.append(\n-            f\"both files declare the same harness block label {c_label!r}; each \"\n-            f\"file carries its own harness's block, so the labels must differ\")\n-    if len(c_prefix) != len(a_prefix):\n-        fails.append(\n-            f\"the harness block sits at a different place in each file: \"\n-            f\"{len(c_prefix)} shared lines precede it in CLAUDE.md, \"\n-            f\"{len(a_prefix)} in AGENTS.md\")\n-\n-    c_body = c_prefix + c_suffix\n-    a_body = a_prefix + a_suffix\n-    if c_body == a_body:\n-        return fails\n-\n-    diffs = [i for i in range(max(len(c_body), len(a_body)))\n-             if (c_body[i] if i < len(c_body) else None)\n-             != (a_body[i] if i < len(a_body) else None)]\n-    i = diffs[0]\n-    cl = c_body[i] if i < len(c_body) else \"<end of file>\"\n-    al = a_body[i] if i < len(a_body) else \"<end of file>\"\n-    fails.append(\n-        f\"the shared body differs on {len(diffs)} line(s); first difference at \"\n-        f\"shared line {i + 1}:\\n\"\n-        f\"  CLAUDE.md: {_clip(cl)!r}\\n\"\n-        f\"  AGENTS.md: {_clip(al)!r}\\n\"\n-        f\"  ruling 4 of 2026-09-05: an edit to one file is made to the other in \"\n-        f\"the same change unless it is genuinely harness-specific.\")\n+    if claude_text != ADAPTER_TEXT:\n+        fails.append(\"CLAUDE.md must be exactly '@AGENTS.md\\\\n'; extra, duplicated, \"\n+                     \"redirected or independent policy is refused\")\n+    if not isinstance(agents_text, str):\n+        return fails + [\"AGENTS.md must be UTF-8 text\"]\n+    try:\n+        size = len(agents_text.encode(\"utf-8\"))\n+    except UnicodeEncodeError:\n+        return fails + [\"AGENTS.md contains invalid Unicode\"]\n+    if not agents_text.strip():\n+        fails.append(\"AGENTS.md is empty\")\n+    if size > ENTRY_BYTES:\n+        fails.append(\"AGENTS.md exceeds the 10240-byte entry budget\")\n+    if len(agents_text.splitlines()) > ENTRY_LINES:\n+        fails.append(\"AGENTS.md exceeds the 200-line entry budget\")\n+    lines = agents_text.splitlines()\n+    if not lines or lines[0] != ENTRY_TITLE:\n+        fails.append(\"AGENTS.md has no canonical entry title\")\n+    for heading in REQUIRED_SECTIONS:\n+        if lines.count(heading) != 1:\n+            fails.append(\"AGENTS.md requires exactly one \" + heading)\n+    if \"\\r\" in agents_text:\n+        fails.append(\"AGENTS.md requires literal LF line endings\")\n+    if \"\\x00\" in agents_text or \"\\ufffd\" in agents_text:\n+        fails.append(\"AGENTS.md contains NUL or a replacement character\")\n+    if \"@\" in agents_text:\n+        fails.append(\"AGENTS.md may not contain at-sign characters; the exact CLAUDE adapter is the sole import\")\n+    if \"## HARNESS BLOCK\" in agents_text or \"## END HARNESS BLOCK\" in agents_text:\n+        fails.append(\"AGENTS.md may not carry the retired mirrored harness blocks\")\n     return fails\n@@ -259,16 +209,54 @@\n \n-def verify_mirror(repo_root=\".\"):\n-    \"\"\"Read the pair from repo_root and check it. [] means the mirror holds.\"\"\"\n+\n+def check_instruction_paths(tracked_paths):\n+    \"\"\"Only the two root instruction surfaces may be tracked.\n+\n+    Mechanical rule pointers are allowed. This checks documented filenames,\n+    not global/ancestor settings, untracked/local files or configured fallbacks.\n+    \"\"\"\n+    if not isinstance(tracked_paths, (list, tuple)):\n+        return [\"tracked instruction filenames unavailable\"]\n+    if any(not isinstance(p, str) for p in tracked_paths):\n+        return [\"invalid tracked filename\"]\n+    if len(set(tracked_paths)) != len(tracked_paths):\n+        return [\"duplicate tracked filename\"]\n+    wanted = {\"AGENTS.md\", \"CLAUDE.md\"}\n+    shadows = {\"agents.md\", \"agents.override.md\", \"claude.md\", \"claude.local.md\"}\n+    surfaces = {p for p in tracked_paths if p.rsplit(\"/\", 1)[-1].casefold() in shadows}\n+    automatic = {p for p in tracked_paths if any(\n+        part.casefold() == \".claude\" and (i == len(p.split(\"/\")) - 1 or\n+        p.split(\"/\")[i + 1].casefold() == \"rules\")\n+        for i, part in enumerate(p.split(\"/\")))}\n+    if automatic:\n+        return [\"tracked automatic Claude rule namespace is forbidden, including directory symlinks: \" + repr(sorted(automatic))]\n+    if surfaces != wanted:\n+        return [\"tracked instruction surfaces must be exactly root AGENTS.md and \"\n+                \"CLAUDE.md; found \" + repr(sorted(surfaces))]\n+    return []\n+\n+\n+def verify_mirror(repo_root=\".\", tracked_paths=None):\n+    \"\"\"Read only the two fixed regular root files; refuse missing/symlink/UTF-8 errors.\"\"\"\n     root = Path(repo_root)\n-    out = []\n-    texts = {}\n+    if tracked_paths is None:\n+        try:\n+            result = subprocess.run(\n+                [\"git\", \"-c\", \"core.fsmonitor=false\", \"ls-files\", \"-z\"],\n+                cwd=root, capture_output=True, check=True)\n+            tracked_paths = result.stdout.decode(\"utf-8\").split(chr(0))\n+            if tracked_paths and tracked_paths[-1] == \"\":\n+                tracked_paths.pop()\n+        except (OSError, UnicodeError, subprocess.CalledProcessError):\n+            return [\"tracked instruction filenames unavailable; verification incomplete\"]\n+    texts, fails = {}, check_instruction_paths(tracked_paths)\n     for name in (\"CLAUDE.md\", \"AGENTS.md\"):\n-        p = root / name\n-        if not p.is_file():\n-            out.append(f\"{name}: not found at {p}\")\n-        else:\n-            texts[name] = p.read_text(encoding=\"utf-8\")\n-    if out:\n-        return out\n-    return check_mirror(texts[\"CLAUDE.md\"], texts[\"AGENTS.md\"])\n+        path = root / name\n+        if path.is_symlink() or not path.is_file():\n+            fails.append(name + \": missing or not a regular nonsymlink root file\")\n+            continue\n+        try:\n+            texts[name] = path.read_bytes().decode(\"utf-8\", errors=\"strict\")\n+        except (OSError, UnicodeError) as error:\n+            fails.append(name + \": unreadable UTF-8: \" + type(error).__name__)\n+    return fails or check_mirror(texts[\"CLAUDE.md\"], texts[\"AGENTS.md\"])\n \n@@ -276,9 +264,6 @@\n def harness_block_mirror(claude_text, agents_text):\n-    \"\"\"(ok, detail) for one verify row. The work is check_mirror's, above.\"\"\"\n+    if not MIRROR_CHECK_WIRED:\n+        return False, \"NOT WIRED: canonical-source/import check unavailable\"\n     fails = check_mirror(claude_text, agents_text)\n-    if not fails:\n-        return True, (\"the shared body is byte-identical and both fences are well formed \"\n-                      \"(one start marker, one end marker, the guard line, differing labels, \"\n-                      \"the block at the same offset)\")\n-    return False, \" | \".join(f.replace(\"\\n\", \" \") for f in fails)\n+    return (False, \" | \".join(fails)) if fails else (True, \"canonical-source/import structural contract holds; effective loading unproved\")\n \n@@ -703,3 +688,3 @@\n \n-    def __init__(self, repo, work, state_path, harness=None):\n+    def __init__(self, repo, work, state_path, harness=None, allow_remote=False):\n         self.repo = repo\n@@ -708,2 +693,3 @@\n         self._harness = harness\n+        self.allow_remote = allow_remote\n         self._cache = {}\n@@ -826,2 +812,4 @@\n         missing tool — that mistake cost this campaign a landing.\"\"\"\n+        if not self.allow_remote:\n+            return {\"ok\": False, \"prs\": None, \"authed\": None, \"why\": \"remote PR/account state NOT OBSERVED; local-only mode\"}\n         def go():\n@@ -869,21 +857,20 @@\n             eng = os.path.join(self.repo, \"3_Engineering.md\")\n-            got = None\n+            got, problem = None, None\n             if os.path.isfile(eng):\n-                with open(guard_path(eng), \"r\", encoding=\"utf-8\", errors=\"replace\") as fh:\n-                    for line in fh:\n-                        m = re.match(r'\\s*CARD_SHA256\\s*=\\s*\"([0-9a-f]{64})\"', line)\n-                        if m:\n-                            got = m.group(1)\n-                            break\n-            # ABSENT IS NOT DRIFT. `DRIFT` says a pinned value MOVED; \"the file\n-            # the pin lives in is not in this tree\" is a different state, and on\n-            # a fresh clone missing its constitution that difference is the whole\n-            # diagnosis. Both stop you; they do not send you to the same place.\n-            out[\"card\"] = {\"want\": CARD_SHA256, \"got\": got,\n-                           \"ok\": got == CARD_SHA256,\n-                           \"why\": None if got else (\n-                               \"3_Engineering.md is not in this tree at all\"\n-                               if not os.path.isfile(eng) else\n-                               \"3_Engineering.md is here but carries no CARD_SHA256 = \\\"...\\\" line\"),\n-                           \"how\": \"the CARD_SHA256 = \\\"...\\\" assignment in 3_Engineering.md\"}\n+                try:\n+                    with open(guard_path(eng), \"rb\") as fh:\n+                        source = fh.read()\n+                    begin, end = b\"<!-- CARD:BEGIN -->\", b\"<!-- CARD:END -->\"\n+                    lines = source.splitlines()\n+                    if lines.count(begin) != 1 or lines.count(end) != 1:\n+                        raise ValueError(\"missing or duplicate Card markers\")\n+                    if lines.index(begin) >= lines.index(end):\n+                        raise ValueError(\"reversed Card markers\")\n+                    got = hashlib.sha256(source.split(begin, 1)[1].split(end, 1)[0]).hexdigest()\n+                except (OSError, ValueError) as error:\n+                    problem = type(error).__name__ + \": \" + str(error)\n+            out[\"card\"] = {\"want\": CARD_SHA256, \"got\": got, \"ok\": got == CARD_SHA256,\n+                           \"why\": problem or (\"3_Engineering.md is not in this tree at all\"\n+                                             if not os.path.isfile(eng) else None),\n+                           \"how\": \"sha256 of exact fixed-root Card marker content\"}\n             vis = os.path.join(self.repo, \"1_Vision.md\")\n@@ -1566,2 +1553,3 @@\n     cp_lines, cp_payload = checkpoint_view(w) if w.repo_exists else ([], None)\n+    cp_lines = [\"Local metadata recovery only; this status output does not certify orientation.\"] + cp_lines\n \n@@ -1762,9 +1750,111 @@\n \n+\n+def read_fixed_source(repo_root, relative):\n+    \"\"\"Read fixed repository sources without following symlink components.\n+\n+    Descriptor walks and endpoint checks detect ordinary drift. A hostile host\n+    can replace and restore names or alter this process; exclusive checkout\n+    custody and independent review remain necessary.\n+    \"\"\"\n+    import stat\n+    if (not isinstance(relative, str) or not relative or os.path.isabs(relative)\n+            or \"\\\\\" in relative or any(p in {\"\", \".\", \"..\"} for p in relative.split(\"/\"))):\n+        raise ValueError(\"invalid fixed repository source locator\")\n+    if not hasattr(os, \"O_NOFOLLOW\") or not hasattr(os, \"O_DIRECTORY\"):\n+        raise ValueError(\"nofollow directory reading unavailable\")\n+    root = os.path.abspath(repo_root)\n+    def identity(st):\n+        return (st.st_dev, st.st_ino, st.st_mode, st.st_size, st.st_mtime_ns, st.st_ctime_ns)\n+    def ancestors():\n+        rows, cursor = [], os.path.sep\n+        for part in root.split(os.path.sep)[1:]:\n+            cursor = os.path.join(cursor, part)\n+            st = os.lstat(cursor)\n+            if not stat.S_ISDIR(st.st_mode):\n+                raise ValueError(\"non-directory or symlink repository ancestor\")\n+            rows.append((cursor, identity(st)))\n+        return rows\n+    initial = ancestors()\n+    directory = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)\n+    opened, leaf = [], None\n+    try:\n+        if initial and identity(os.fstat(directory)) != initial[-1][1]:\n+            raise ValueError(\"repository root changed before read\")\n+        parts = relative.split(\"/\")\n+        for part in parts[:-1]:\n+            fd = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory)\n+            opened.append(directory)\n+            directory = fd\n+        before = os.stat(parts[-1], dir_fd=directory, follow_symlinks=False)\n+        if not stat.S_ISREG(before.st_mode):\n+            raise ValueError(\"fixed source is not a regular nonsymlink file\")\n+        leaf = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW, dir_fd=directory)\n+        if identity(os.fstat(leaf)) != identity(before):\n+            raise ValueError(\"fixed source changed before content read\")\n+        chunks = []\n+        while True:\n+            chunk = os.read(leaf, 32768)\n+            if not chunk:\n+                break\n+            chunks.append(chunk)\n+        if (identity(os.fstat(leaf)) != identity(before) or\n+                identity(os.stat(parts[-1], dir_fd=directory, follow_symlinks=False)) != identity(before)):\n+            raise ValueError(\"fixed source changed during content read\")\n+        if ancestors() != initial:\n+            raise ValueError(\"repository ancestry changed during content read\")\n+        return b\"\".join(chunks)\n+    finally:\n+        if leaf is not None:\n+            os.close(leaf)\n+        os.close(directory)\n+        for fd in reversed(opened):\n+            os.close(fd)\n+\n+ORIENTATION_ENFORCEMENT_SHA256 = '0bf52451f0f942d20606b490b62c1cb5fc4a62962e98913098da24ca6504386c'\n+\n+def cmd_orient(w, args):\n+    \"\"\"Pure source/record join. No fetch, app import, DB, resources or log write.\n+\n+    Input is the existing state's two flat JSON strings: constitution_required\n+    and constitution_reading_receipt. Their authority/provenance must be\n+    qualified separately. This predicate refuses mechanical omissions; it\n+    cannot establish actual comprehension or effective native loading.\n+    \"\"\"\n+    try:\n+        path = guard_path(os.path.join(w.repo, \"evals\", \"check_pins.py\"))\n+        # Authenticate the captured fixed source before evaluating it. No\n+        # importlib path loader can re-open an unchecked link target.\n+        source = read_fixed_source(w.repo, \"evals/check_pins.py\")\n+        if hashlib.sha256(source).hexdigest() != ORIENTATION_ENFORCEMENT_SHA256:\n+            raise ValueError(\"orientation enforcement-root identity mismatch\")\n+        module = type(sys)(\"libration_orientation_pins\")\n+        module.__file__ = path\n+        exec(compile(source, path, \"exec\"), module.__dict__)\n+        if read_fixed_source(w.repo, \"evals/check_pins.py\") != source:\n+            raise ValueError(\"orientation enforcement root changed during loading\")\n+        snapshot = module.validated_constitution(w.repo)\n+        data = w.state[\"data\"]\n+        if not isinstance(data, dict):\n+            raise ValueError(\"state/reading requirements unavailable\")\n+        required = json.loads(data[\"constitution_required\"], object_pairs_hook=module._unique_json)\n+        receipt = json.loads(data[\"constitution_reading_receipt\"], object_pairs_hook=module._unique_json)\n+        result = module.validate_reading_receipt(snapshot, receipt, required)\n+        if snapshot[\"crosswalk\"][\"authority\"][\"state\"] != \"ENACTED\":\n+            raise ValueError(\"proposed source identity is not enacted authority\")\n+        module.assert_snapshot_current(snapshot)\n+        print(json.dumps({\"orientation\": \"RECORDED_COVERAGE_VERIFIED\",\n+                          \"result\": result,\n+                          \"actual_reading_and_effective_loading\": \"require separate truthful observation\"}, sort_keys=True))\n+        return 0\n+    except (OSError, UnicodeError, ValueError, KeyError, TypeError, AttributeError) as error:\n+        print(\"NOT ORIENTED: \" + type(error).__name__ + \": \" + str(error), file=sys.stderr)\n+        return 1\n+\n+\n def _role_lines(auth):\n     if not auth:\n-        return [\"  ROLE      UNKNOWN — the state file's [authority] block is the only place this\",\n-                \"            is written and it is absent. Until you have read it you are\",\n-                \"            REPORT-ONLY (CLAUDE.md D-074: \\\"When in doubt, you are report-only\",\n-                \"            — stop and ask.\\\")\"]\n-    out, first = [], True\n+        return [\"  ROLE      UNRESOLVED — read canonical AGENTS.md and the current charge.\",\n+                \"            REPORT-ONLY where no grant exists; stop and ask for the affected\",\n+                \"            action only. Safe permitted source/report work may continue.\"]\n+    out, first = [\"  ROLE      RECORDED STATE — not an authority grant; reconcile with canonical sources.\"], False\n     for key, label in _ROLE_KEYS:\n@@ -1913,19 +2003,8 @@\n \n-        # ---- the CLAUDE.md / AGENTS.md mirror (ruling 4 of 2026-09-05) -----\n-        texts, missing = {}, []\n-        for name in (\"CLAUDE.md\", \"AGENTS.md\"):\n-            fp = os.path.join(w.repo, name)\n-            if not os.path.isfile(fp):\n-                missing.append(name)\n-                continue\n-            with open(guard_path(fp), \"r\", encoding=\"utf-8\", errors=\"replace\") as fh:\n-                texts[name] = fh.read()\n-        if missing:\n-            rows.append((False, \"MIRROR\", \"%s is missing, so the two files cannot be compared\"\n-                         % \" and \".join(missing)))\n-        else:\n-            ok, detail = harness_block_mirror(texts[\"CLAUDE.md\"], texts[\"AGENTS.md\"])\n-            rows.append((ok, \"MIRROR\",\n-                         \"CLAUDE.md and AGENTS.md are identical outside the one marked \"\n-                         \"harness-specific block (founder ruling 4 of 2026-09-05) — %s\" % detail))\n+        # The complete tracked namespace and exact raw root bytes are verified\n+        # by the same folded function as the gate; no text-mode newline repair.\n+        failures = verify_mirror(guard_path(w.repo)) if MIRROR_CHECK_WIRED else [\"NOT WIRED\"]\n+        rows.append((not failures, \"MIRROR\",\n+                     \"CLAUDE.md and AGENTS.md canonical-source/import contract — \"\n+                     + (\" | \".join(failures) if failures else \"structurally intact\")))\n \n@@ -1971,3 +2050,3 @@\n       STATE (in flight)       the declared state matches the measured world\n-      MIRROR                  CLAUDE.md == AGENTS.md outside the marked block\n+      MIRROR                  canonical source/import and tracked instruction namespace\n       FILL                    no hand-written state file still carries a fill\n@@ -2161,3 +2240,3 @@\n     (\"MIRROR\", \"CLAUDE.md and AGENTS.md\",\n-     \"the two door files were made to differ by one word outside the harness block\"),\n+     \"the import adapter carries an extra independent policy line\"),\n     (\"FILL\", \"__SHA__\",\n@@ -2200,9 +2279,6 @@\n         put(ph, \"a phantom that appeared\\n\")\n-    put(\"3_Engineering.md\", 'CARD_SHA256 = \"%s\"\\n' % (\"f\" * 64))\n+    put(\"3_Engineering.md\", \"<!-- CARD:BEGIN -->\\ncorrupt Card\\n<!-- CARD:END -->\\n\")\n     put(\"1_Vision.md\", \"not the vision at all\\n\")\n-    body = \"# THE DOOR\\n\\nOne shared body.\\n\"\n-    for name, label, tail in ((\"CLAUDE.md\", \"CLAUDE CODE\", \"\\nthe laws\\n\"),\n-                              (\"AGENTS.md\", \"CODEX\", \"\\nthe LAWS\\n\")):\n-        put(name, \"%s\\n## HARNESS BLOCK: %s ONLY\\n%s\\nharness text\\n%s\\n%s\"\n-            % (body, label, GUARD.format(label=label), END_LINE, tail))\n+    put(\"CLAUDE.md\", \"@AGENTS.md\\nIndependent extra policy.\\n\")\n+    put(\"AGENTS.md\", ENTRY_TITLE + \"\\n\\n\" + \"\\n\".join(REQUIRED_SECTIONS) + \"\\n\")\n     put(\"START_HERE.md\", \"filled in\\n\")\n@@ -2319,3 +2395,3 @@\n             c[\"detail\"] = {True: \"authenticated\", False: \"NOT AUTHENTICATED\",\n-                           None: \"not probed — git answered first\"}[gh[\"authed\"]]\n+                           None: gh.get(\"why\") or \"remote account state NOT OBSERVED\"}[gh[\"authed\"]]\n             if gh[\"authed\"] is False:\n@@ -2871,3 +2947,3 @@\n \n-# NO PROMPT FROM THE TWO COMMANDS THAT REACH A REMOTE. `status` now fetches on every\n+# NO PROMPT FROM EXPLICIT REMOTE PROBES. Historical status fetched on every\n # run and `subprocess.run` inherits this process's stdin, so a clone whose credentials\n@@ -2907,2 +2983,5 @@\n                     \"(`git remote`)\")\n+    if not getattr(w, \"allow_remote\", False):\n+        rc, out, _ = w.git(\"for-each-ref\", \"--format=%(refname)\", \"refs/remotes/origin/checkpoint/\")\n+        return ([r for r in out.split(\"\\n\") if r.strip()] if rc == 0 else []), \"NOT FETCHED: cached checkpoint refs only; remote freshness is unknown\"\n     rc, _, err = sh([\"git\", \"fetch\", \"--prune\", \"origin\",\n@@ -2935,3 +3014,3 @@\n     entry THIS TREE DOES NOT HAVE, printed whole, with the command that would\n-    apply it. Read-only: it fetches into remote-tracking refs and writes nothing\n+    apply it. Local-only by default; explicit --remote fetches remote-tracking refs and writes nothing\n     in the working tree, and it applies nothing, ever.\n@@ -3551,4 +3630,9 @@\n     ])\n-    log, wrote, err = append_log(w, entry)\n-    written = {\"written\": wrote, \"path\": log, \"header\": entry[1], \"error\": err}\n+    if getattr(args, \"record_resume\", False):\n+        log, wrote, err = append_log(w, entry)\n+        written = {\"written\": wrote, \"path\": log, \"header\": entry[1], \"error\": err}\n+    else:\n+        written = {\"written\": False, \"path\": HANDOFF_LOG, \"header\": None,\n+                   \"error\": None, \"requested\": False,\n+                   \"reason\": \"local read-only resume; --record-resume was not requested\"}\n \n@@ -3600,9 +3684,10 @@\n     # confirmation is here, where a reader expects it.\n-    if wrote:\n-        print(\"Recorded in %s:  %s\" % (HANDOFF_LOG, entry[1]))\n+    if written[\"written\"]:\n+        print(\"Recorded in %s:  %s\" % (HANDOFF_LOG, written[\"header\"]))\n+    elif not getattr(args, \"record_resume\", False):\n+        print(\"Read-only resume: appending a record was not requested.\")\n     else:\n-        print(\"NOT RECORDED — %s. This resume is not in the log; the next hand will not see \"\n-              \"that you picked the pen up.\" % err)\n+        print(\"NOT RECORDED — %s.\" % written[\"error\"])\n     print(\"\")\n-    print(\"Then STOP and wait for his word. He is present; his word comes first.\")\n+    print(\"Qualify orientation and continue only the current unexpired charge. Specific holds remain. An explicit initiate request retains its separate stop.\")\n     return rc\n@@ -3676,3 +3761,4 @@\n     for name, fn, helptext in (\n-            (\"status\", cmd_status, \"where we are, what is next, what is in flight\"),\n+            (\"status\", cmd_status, \"local recorded/cached state; no remote or write by default\"),\n+            (\"orient\", cmd_orient, \"validate source-bound recorded whole-source reading; no authority grant\"),\n             (\"verify\", cmd_verify, \"every check; 0 clean, 1 drift, 2 broken instrument\"),\n@@ -3682,3 +3768,3 @@\n                                  \"to a checkpoint ref\"),\n-            (\"resume\", cmd_resume, \"orientation for the harness you are in\")):\n+            (\"resume\", cmd_resume, \"local read-only recovery; qualify orientation separately\")):\n         sp = sub.add_parser(name, help=helptext)\n@@ -3690,2 +3776,6 @@\n             sp.add_argument(opt, default=argparse.SUPPRESS)\n+        if name in (\"status\", \"resume\", \"verify\", \"doctor\", \"docket\", \"pause\"):\n+            sp.add_argument(\"--remote\", action=\"store_true\", help=\"explicitly request remote GH/checkpoint probes; requires actual authority and releases no existing refusal\")\n+        if name == \"resume\":\n+            sp.add_argument(\"--record-resume\", action=\"store_true\", help=\"explicitly append a resume record; requires write authority\")\n         if name == \"verify\":\n@@ -3750,3 +3840,3 @@\n                     \"the gate never reads it, and `main` remains the only thing that says what \"\n-                    \"landed. `status` and `resume` fetch these refs and WARN when one carries a \"\n+                    \"landed. Explicit --remote status/resume fetch these refs and WARN when one carries a \"\n                     \"handoff entry this tree has never seen, printing it WHOLE UP TO A \"\n@@ -3805,3 +3895,4 @@\n                            else os.path.join(repo, \"session\", \"STATE.toml\"))\n-        w = World(repo, work, state, harness=args.harness)\n+        w = World(repo, work, state, harness=args.harness,\n+                  allow_remote=getattr(args, \"remote\", False))\n         return args.fn(w, args)\n"
+      },
+      "acknowledgment": {
+        "operation": 28,
+        "complete": true,
+        "read": "Whole tools/session unifieddiff lines1-529/28002bytes returned/read as inert data. Proposed private-free localmetadata/status/resume and receipt-orientedloader changes; no targetexec/compile/import/runpy invoked despite those names in data. Base/wholepostimage still required. This delta alone is not fullpostimage reading.",
+        "timing": "After actual full return; model acknowledgment monotonic unavailable."
+      }
+    }
+  ],
+  "boundary": "Ends at prior completed operations only; excludes its own save pair. Different checker/root accepts later."
+}

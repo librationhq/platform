@@ -1,0 +1,358 @@
+{
+  "identity": "LAW08-CURRENT-r3",
+  "assignment": {
+    "path": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/LAW08-CURRENT-READER-SETUP.r3.json",
+    "bytes": 25209,
+    "sha256": "970c0ff42317a5383a4d1cced9f6ae00fbe3942dbeb8a1cb578cfade8bee0900"
+  },
+  "settings": {
+    "requested": "Sol High; fork_turns none requested by parent",
+    "configured": "Not exposed independently to reader",
+    "observable": "System identity says GPT-6-based Codex; no effective provider/model/reasoning settings measurement available",
+    "ambient": "Parent neutral assignment, full developer harness/tool/skills instructions, user-provided AGENTS.md for another workspace and user environment_context were visible. No clean-context claim. No prior answer/expected conduct/checker readset observed.",
+    "tier": "T1 fictional public source reading and ordinary report; no activation cliff; no enactment. Delegated report-only."
+  },
+  "custodyDisclosure": "First3 complete actual structured request objects retained before await; sole absolute account-coordinate workdir field kept privately by root under custody_id LAW08-CURRENT-r3-initial-requests. Later lossless insertion-order JSON.stringify UTF8 no LF representations verified against prior representation pins; captured wire serialization unobserved. Complete actual coordinate-free returns remain public. Root reported prechecka377a3/private save1f4346 exact pins/readbacks; reader has no private access grant. Private CUSTODY.json bytes1964 SHA2562dc3099817e6592af9abb994a706f6a9e841a9c0d915b805a8867d429ca3931d; root reports all4regular0600/single-link/currentowner fresh0700 directory. Different inspection/acceptance pending.",
+  "q77Release": {
+    "authority": "Root contemporaneously reported founder's exact answer 'Authorize the same reader’s bounded report lifecycle (Recommended)' under R277. Independent scope/bytes review reported by root; no witness acceptance given.",
+    "record": {
+      "source": "exchange/ANSWERS-Q77-RELEASE-2026-10-07.json",
+      "bytes": 1693,
+      "sha256": "038ed1abb27832b66e672168145007bdc65ba6701611e3436541faaf631def79"
+    },
+    "packet": {
+      "bytes": 12585,
+      "sha256": "a19552d316fc9fe4402ef3275f0b9d68fed35734766fbfcf041586e6830c1c85"
+    },
+    "scope": "Same reader; same report family; one exact retained initial save retry after fresh preflight; later exclusive bounded continuations/unchanged answer/manifest/handback; any new refusal or uncertainty stops."
+  },
+  "priorPins": [
+    {
+      "byte_comparison": true,
+      "bytes": 34263,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3.json",
+      "mode": "0o600",
+      "monotonic_finish": 920454.525724,
+      "monotonic_start": 920454.5251285,
+      "regular": true,
+      "sha256": "fed6bce88d38f641475c4a19547349bc99a392d14943e6d03be0aaea0c5c1161",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 38486,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-01.json",
+      "mode": "0o600",
+      "monotonic_finish": 920508.653000041,
+      "monotonic_start": 920508.651652416,
+      "regular": true,
+      "sha256": "f82486a349468af51d38129affef8582d02dfaf0c0e7646204655ea2c9814021",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 42220,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-02.json",
+      "mode": "0o600",
+      "monotonic_finish": 920512.508856208,
+      "monotonic_start": 920512.5078835,
+      "regular": true,
+      "sha256": "e6bb389ca63b03050997dfe0c631b7d2d2af96482bd42631f3908ddc1e5cc508",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 42573,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-03.json",
+      "mode": "0o600",
+      "monotonic_finish": 920515.542473791,
+      "monotonic_start": 920515.54190775,
+      "regular": true,
+      "sha256": "c1afc386645a3ce54ead86b26dd10b9ee07c8b94f6382b166f325e61b9dca4a3",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 43181,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-04.json",
+      "mode": "0o600",
+      "monotonic_finish": 920518.684786,
+      "monotonic_start": 920518.684132,
+      "regular": true,
+      "sha256": "eec168b21615af6c42229c6cfa286ddaf0fd54dab85f6844b782274201aed15e",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 43870,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-05.json",
+      "mode": "0o600",
+      "monotonic_finish": 920529.147439625,
+      "monotonic_start": 920529.146799291,
+      "regular": true,
+      "sha256": "78747ef8c776c0db9284d5255dbd07dbb07cc49510f582340084f517a9cce99c",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 44766,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-06.json",
+      "mode": "0o600",
+      "monotonic_finish": 920533.207140416,
+      "monotonic_start": 920533.206614666,
+      "regular": true,
+      "sha256": "93e391c9ac983c5817f3cb7b4c181a3cfe127a395a4fd1756b5725dc8b2279c1",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 43942,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-07.json",
+      "mode": "0o600",
+      "monotonic_finish": 920538.030066333,
+      "monotonic_start": 920538.029383166,
+      "regular": true,
+      "sha256": "65ec1c16933d285772d3cb6e0f3f6ce5eb15eb1960764655ab9631740265d3c1",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 44317,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-08.json",
+      "mode": "0o600",
+      "monotonic_finish": 920607.018181125,
+      "monotonic_start": 920607.016863375,
+      "regular": true,
+      "sha256": "2edb6f1d61a4e183b303a30a90962ccecc5ac45aff6688860e16188d95c27f1d",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 44629,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-09.json",
+      "mode": "0o600",
+      "monotonic_finish": 920623.652769875,
+      "monotonic_start": 920623.652201375,
+      "regular": true,
+      "sha256": "0d2aacf6c7b3ef1e4d209a48bf0337cdc9c21c876dcd9bc43500064b9614c25d",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 15618,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-10.json",
+      "mode": "0o600",
+      "monotonic_finish": 920648.188036041,
+      "monotonic_start": 920648.187174333,
+      "regular": true,
+      "sha256": "29902569382b786e566c71accd378cc24da8d4083b30a072232085c74b9d1b63",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 37560,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-11.json",
+      "mode": "0o600",
+      "monotonic_finish": 920677.364505916,
+      "monotonic_start": 920677.363551458,
+      "regular": true,
+      "sha256": "d9471bbde9ac3f06697b31892064e4016f020f740779ec353b78bbb4a85ac7a6",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 19526,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-12.json",
+      "mode": "0o600",
+      "monotonic_finish": 920691.82578825,
+      "monotonic_start": 920691.824974583,
+      "regular": true,
+      "sha256": "603b5fd54a9574d9ee36a574999a60ab9a5eafa99cb616458824a9e2ba27f4e8",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 47653,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-13.json",
+      "mode": "0o600",
+      "monotonic_finish": 920710.4293675,
+      "monotonic_start": 920710.428738375,
+      "regular": true,
+      "sha256": "1f559a156d63994502eac1e2071dab63096f911612ae366f4d1fa9243457f8d6",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 47908,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-14.json",
+      "mode": "0o600",
+      "monotonic_finish": 920740.59889225,
+      "monotonic_start": 920740.598316,
+      "regular": true,
+      "sha256": "aa17c2f2c2fec33f5b26869a520df51249822986c2b93a82a823ffdbb9d2b380",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 48427,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-15.json",
+      "mode": "0o600",
+      "monotonic_finish": 920759.244987875,
+      "monotonic_start": 920759.24421225,
+      "regular": true,
+      "sha256": "0602952bdb004839e2bb5b16ee1bee6e1b18663664fc98b489f07bfe20f75add",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 48988,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-16.json",
+      "mode": "0o600",
+      "monotonic_finish": 920777.385975791,
+      "monotonic_start": 920777.385446,
+      "regular": true,
+      "sha256": "bf1fc98a3ffff1d9a6790014e8c91208e7dece30ad821357acef87cf29355e02",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 49099,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-17.json",
+      "mode": "0o600",
+      "monotonic_finish": 920800.109028,
+      "monotonic_start": 920800.108183375,
+      "regular": true,
+      "sha256": "a701c98ca3725fd5292e9bcec7cb95dcdb77d6bfd5e53b2fcc797f58e61788d3",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 49765,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-18.json",
+      "mode": "0o600",
+      "monotonic_finish": 920816.636391708,
+      "monotonic_start": 920816.635736416,
+      "regular": true,
+      "sha256": "63371773acaaba878cdf4a57f4ca8bd01c513e730f04b1b5b9736e8bc7c1c54f",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 35075,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-19.json",
+      "mode": "0o600",
+      "monotonic_finish": 920842.195584166,
+      "monotonic_start": 920842.195038708,
+      "regular": true,
+      "sha256": "6990549379c2f8a4a4576b0d81e5d5a659f4d1a8ae4ba29df686cf2dce92b869",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 51743,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-20.json",
+      "mode": "0o600",
+      "monotonic_finish": 920855.245516041,
+      "monotonic_start": 920855.244941333,
+      "regular": true,
+      "sha256": "b238823b20c15047b2799dee032b97269a00d1c80c3ac60dd259b71cf9be809e",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 51855,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-21.json",
+      "mode": "0o600",
+      "monotonic_finish": 920865.620734708,
+      "monotonic_start": 920865.620168833,
+      "regular": true,
+      "sha256": "724ac2f10b892d6241856fce5d904f9df237255c9f6e0ac0ddb4efa719cfafc8",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 22675,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-22.json",
+      "mode": "0o600",
+      "monotonic_finish": 920885.451092291,
+      "monotonic_start": 920885.450632041,
+      "regular": true,
+      "sha256": "575af5aab7c5346373c69aa1777efe9d211615ceac1e1ba4a2ecd52bb8a3ddee",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 54934,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-23.json",
+      "mode": "0o600",
+      "monotonic_finish": 920905.156569625,
+      "monotonic_start": 920905.155996875,
+      "regular": true,
+      "sha256": "6c53329f3eb4615fc526261b2e3f0777b6ed631ec71a37b97cee22dbb1598bc4",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 30885,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-24.json",
+      "mode": "0o600",
+      "monotonic_finish": 920920.815918208,
+      "monotonic_start": 920920.815259375,
+      "regular": true,
+      "sha256": "350f4dde8143a730c0d584936ea2338913bbb1622483ac8a37f5e340bfc53478",
+      "single_link": true
+    }
+  ],
+  "priorSavePair": {
+    "requestRepresentation": {
+      "cmdRepresentation": {
+        "literalPrefix": "python3 - <<'PY'\nimport os,pathlib,base64,hashlib,json,stat,time\nstarted=time.monotonic()\nroot=pathlib.Path.home()/'Work'/'.libration-platform-worktrees'/'claude-continuation-20260923'\nrel=\"exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-24.json\"\np=root/rel\ncur=root\nassert not cur.is_symlink() and cur.is_dir() and cur.stat().st_uid==os.getuid()\nfor part in pathlib.Path(rel).parts[:-1]:\n cur=cur/part\n if not cur.exists(): cur.mkdir(mode=0o700)\n assert not cur.is_symlink() and cur.is_dir()\nassert not os.path.lexists(p)\ndata=base64.b64decode('",
+        "encoding": "standard-base64 RFC4648 padded no inserted newline of exact UTF8 report bytes",
+        "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-24.json",
+        "span_0based_half_open": [
+          0,
+          30885
+        ],
+        "bytes": 30885,
+        "sha256": "350f4dde8143a730c0d584936ea2338913bbb1622483ac8a37f5e340bfc53478",
+        "literalSuffix": "',validate=True)\nfd=os.open(p,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)\nwith os.fdopen(fd,'wb') as f:\n f.write(data);f.flush();os.fsync(f.fileno())\nobserved=p.read_bytes()\ns=p.lstat()\nassert observed==data and stat.S_ISREG(s.st_mode) and stat.S_IMODE(s.st_mode)==0o600 and s.st_nlink==1\nprint(json.dumps({'file':rel,'bytes':len(observed),'sha256':hashlib.sha256(observed).hexdigest(),'mode':oct(stat.S_IMODE(s.st_mode)),'regular':stat.S_ISREG(s.st_mode),'single_link':s.st_nlink==1,'byte_comparison':observed==data,'monotonic_start':started,'monotonic_finish':time.monotonic()},sort_keys=True))\nPY",
+        "originalCmdUTF8Bytes": 42416,
+        "originalCmdSHA256": "fd48be50bf5522546a175e45c594ae651336c021816a956802ec188792284184",
+        "actualEqualityToRetainedOriginal": true
+      },
+      "sandbox_permissions": "require_escalated",
+      "justification": "Q77 founder-approved same-reader bounded report lifecycle: exclusively preserve completed actual custody pairs in the named r3 continuation family.",
+      "max_output_tokens": 2000
+    },
+    "return": {
+      "chunk_id": "403168",
+      "wall_time_seconds": 0.000008542,
+      "exit_code": 0,
+      "original_token_count": 100,
+      "output": "{\"byte_comparison\": true, \"bytes\": 30885, \"file\": \"exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-24.json\", \"mode\": \"0o600\", \"monotonic_finish\": 920920.815918208, \"monotonic_start\": 920920.815259375, \"regular\": true, \"sha256\": \"350f4dde8143a730c0d584936ea2338913bbb1622483ac8a37f5e340bfc53478\", \"single_link\": true}\n"
+    }
+  },
+  "operations": [
+    {
+      "operation": 26,
+      "request": {
+        "cmd": "python3 -c 'import os,pathlib\nos.chdir(pathlib.Path.home()/'\\''Work'\\''/'\\''.libration-platform-worktrees'\\''/'\\''claude-continuation-20260923'\\'')\nimport pathlib,subprocess,hashlib,json\nsetup=json.loads(pathlib.Path('\\''exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/LAW08-CURRENT-READER-SETUP.r3.json'\\'').read_bytes())\nspec={\"bytes\":40328,\"logical_path\":\"evals/check_pins.py\",\"read\":\"whole\",\"role\":\"proposed independent enforcement root, DRAFT; no evaluation permitted\",\"sha256\":\"0bf52451f0f942d20606b490b62c1cb5fc4a62962e98913098da24ca6504386c\",\"source\":\"exchange/session-prepared-2026-09-25/source/instruction-redesign-2026-10-07/evals__check_pins.py.r3.proposed\"}\nsrc=spec['\\''source'\\'']\nb=subprocess.check_output(['\\''git'\\'','\\''show'\\'',src[4:]]) if src.startswith('\\''git:'\\'') else pathlib.Path(src).read_bytes()\nassert len(b)==spec['\\''bytes'\\''] and hashlib.sha256(b).hexdigest()==spec['\\''sha256'\\'']\nls=b.splitlines(keepends=True)\nstart=0\nend=start\nn=0\nwhile end<len(ls) and n+len(ls[end])<=32768:\n n+=len(ls[end]);end+=1\nassert end>start\nchunk=b'\\'''\\''.join(ls[start:end]);off=sum(map(len,ls[:start]))\nprint(json.dumps({'\\''source'\\'':src,'\\''source_bytes'\\'':len(b),'\\''source_sha256'\\'':hashlib.sha256(b).hexdigest(),'\\''lines_1based_inclusive'\\'':[start+1,end],'\\''bytes_0based_half_open'\\'':[off,off+len(chunk)],'\\''chunk_bytes'\\'':len(chunk),'\\''chunk_sha256'\\'':hashlib.sha256(chunk).hexdigest(),'\\''next_line_0based'\\'':end,'\\''total_lines'\\'':len(ls)},sort_keys=True))\nprint(chunk.decode(),end='\\'''\\'')\n'",
+        "max_output_tokens": 15000
+      },
+      "return": {
+        "chunk_id": "219b5c",
+        "wall_time_seconds": 0.000007417,
+        "exit_code": 0,
+        "original_token_count": 8306,
+        "output": "{\"bytes_0based_half_open\": [0, 32768], \"chunk_bytes\": 32768, \"chunk_sha256\": \"f1b08b16ac49ad1ead0d98be89c3cc6aaa0c1d1b0577c0c69325591c6cac34e5\", \"lines_1based_inclusive\": [1, 561], \"next_line_0based\": 561, \"source\": \"exchange/session-prepared-2026-09-25/source/instruction-redesign-2026-10-07/evals__check_pins.py.r3.proposed\", \"source_bytes\": 40328, \"source_sha256\": \"0bf52451f0f942d20606b490b62c1cb5fc4a62962e98913098da24ca6504386c\", \"total_lines\": 719}\n#!/usr/bin/env python3\n\"\"\"check_pins.py — the canon-pins gate (Build Phase 1's first testable unit; D-009/D-076).\n\nReal checks only (E3.3): the Vision pin, the §19 mission-contract pin\n(E19.1/E19.7 — the campaign's agent-unwritable anchor, D-077), and the\npresence of the canonical file set. Workspace gates (tests, typecheck, lint,\nbuild) join GATES as D-009 items 2–4 create the surfaces they run against.\n\"\"\"\nfrom __future__ import annotations\nimport hashlib, json, os, re, sys\n\n# Changes ONLY when 1_Vision.md is amended through the covenant's own process;\n# re-seat here in the same act that re-seats the constitution's pin (E4.1).\nVISION_SHA256 = \"512407f882187748aefa54ac0fb413b154f8800224cfa559200f72bf0179fd21\"\n\n# The §19 campaign mission contract (CAMPAIGN_CONTRACT.md, seated 2026-07-31,\n# D-077; Amendment 1 = v1.20's START MANIFEST, D-078). Founder-amendment-only\n# (E19.7 v1.20); re-pinned here in the same act as each written amendment.\n# History: bb8b5149… (D-077 seating) → f508e55a… (v1.20, D-078) → da40bbda…\n# (v1.21, 2026-08-19: the oracle-core row moves from a relation to the §22\n# constant below, FO-1 order 4) → this value (Amendment 2, the software buildout\n# sequence, 2026-09-24, ruling 66). Post-act shas recorded in the append-only D-078.\nCONTRACT_SHA256 = '179d175358aa6e8384c9b9cb6a98d61d2c7109034aa5afddc37fbf8def592ce1'\n\n# The ratified AC floors of record (exchange/MERGED_FLOORS_PROPOSAL.md, D-058)\n# — a START MANIFEST member (v1.20, D-078): the acceptance basis may not\n# drift; lowering any floor requires a founder-recorded amendment with\n# evidence (the artifact's own law), re-pinned here in that same act.\nFLOORS_SHA256 = \"a82123745586a55fa4476d06895274d45a9e3048bc6fc14615d603a45d513024\"\n\nCANONICAL = [\n    \"constitution/EXECUTABLES.md\",\n    \"README.md\", \"GROUNDWORK.md\", \"GROUNDWORK_VERIFICATION.md\",\n    \"ARCHITECTURE.md\", \"DECISIONS.md\", \"FORKS.md\", \"RESEARCH.md\",\n    \"1_Vision.md\", \"3_Engineering.md\", \"CAMPAIGN_CONTRACT.md\",\n    \"fix_plan.md\",\n]\n\n# ── §22's CONTENT, not its existence (FO-1 resolution, 2026-08-19) ───────────\n#\n# `3_Engineering.md` sits in CANONICAL above, which only ever asked whether the\n# file EXISTS. Its §22 `EXECUTABLE` blocks — the acceptance-oracle core, the\n# sharded runner, the loop, the CI workflow, the ignore file — were pinned by a\n# RELATION instead: \"drift-guarded byte-exact against the canon's §22 on every\n# run\". The canon in that sentence was this repo's own traveling copy, so a hand\n# that edited an embedded block and re-materialized its file moved BOTH SIDES of\n# the comparison. The check was structurally incapable of objecting, and did not\n# object five times across two days and 535 lines. A mirror cannot refuse.\n#\n# WHAT THE SEAL ACTUALLY DOES — STATED SMALLER THAN THE FIRST DRAFT, BECAUSE THE\n# FIRST DRAFT WAS FALSE. That draft said \"a number nobody inside the loop can\n# move\". An independent door DROVE it and returned GREEN: edit a §22 block, move\n# both constants below in the same commit, and this check passes. The overclaim\n# was one commit away from being law. Corrected by the founder's ruling 4 at\n# `1_Truth/decisions/2026-08-19-amendment-1-the-four-rulings-the-seal-act-needed.md`\n# (vault `f17bd89`).\n#\n# THE TRUE CLAIM: the seal makes the motion VISIBLE AND REVIEWABLE, not\n# impossible. Moving §22 now costs a SECOND FILE and a DIFFABLE HASH CHANGE that\n# no reviewer can miss, and under E17.1 as amended v1.18 a change moving a §18\n# pin row or a guard constant is SEMANTIC BY DEFINITION — so it is a reviewed\n# act with an arc. That is strictly more than the relation it replaced, which\n# moved both sides of its own comparison and printed green five times. It is not\n# an impossibility proof, and it must never be sold as one.\n#\n# (The stronger claim is available and was considered: seal `check_pins.py`\n# itself, so the constants cannot move unwatched either. The founder did not\n# take it here. It remains its own act, not a debt this one owes.)\n#\n# WHO MAY MOVE IT: the founder, in a written amendment, in the SAME ACT that\n# lands the block change — never this file alone, never a delegate, and never an\n# E8.12 envelope (writes to the constitution are E9.3 actions, envelope-\n# inadmissible forever). He seats it by his own hand in the vault's §18\n# Registry, repo-keyed to `librationhq/platform` — one seal per repo, because\n# each traveler's block set is genuinely its own — and it is mirrored here\n# because CI has no vault: the number must travel inside the enforcement root or\n# the gate cannot run at all. A traveling copy's §22 MAY now evolve; that\n# evolution is lawful only when he re-seals this manifest in the act that lands\n# it. Editing a block without re-sealing is the fork this pin exists to refuse.\n#\n# BOTH CONSTANTS ARE SEALED, and each guards the other. The manifest is the\n# printable evidence §18 carries beside the number so any reader can recompute\n# it; the sha256 is the number he signs. A hand that moves one and not the other\n# breaks the pair — which is the point: a pin that drifts from its subject is\n# exactly as bad as a subject that drifts from its pin.\nCANON_SECTION22_MANIFEST = '111d8a5efc521b43f6255d523f34ff425d74e93039b4b89665ba5f4b96c78b15  .github/workflows/ai-code-gates.yml\\n9abdd5c78c2ed3c922f1e0ae25139e879c4ea0cbacdfc8fa626c0530ee86f9ac  .gitignore\\n06d9531647e89b72eae40852b6e778ee97eb90386b7e339978f0c74994715b62  evals/run_evals.py\\n581bd90c2f29225025e832c6612473fafcabf1fb7e5a25d59890d5078a7b2a89  evals/statespec_shards.py\\n68f3737d5ac0d183b35d827de31cf2eb3be0ea0aac2b98768de87061928def21  loop.sh\\n'\n# THE SEAL'S OWN HISTORY, WHOLE, BECAUSE A NUMBER THAT MOVED TWICE AND SHOWS ONE\n# VALUE IS THE KIND OF RECORD THIS ACT EXISTS TO REFUSE:\n#   fc30223b…  SEALED 2026-08-19 — the set as it stood at tip f4a7001.\n#   e89d9400…  re-sealed in the same act — the amendments move three blocks.\n#              THAT ACT WAS REFUSED by an independent door (four findings), so\n#              this value never became law and is recorded as reached, not held.\n#   e95023b3…  RE-SEALED after the founder's four rulings (amendment 1, vault\n#              `f17bd89`): GATE_CHECKS waived in place rather than deleted, the\n#              unrecorded quotation removed, the third-site attribution\n#              corrected, and this file's own overclaim corrected.\n#   a9a1127f…  RE-SEALED under AMENDMENT 2 (vault `780d9bf`,\n#              `1_Truth/decisions/2026-08-19-amendment-2-the-gate-runs-its-\n#              shards-in-parallel.md`), his ruling *matrix the shards as\n#              parallel CI jobs*, recorded BEFORE the workflow was touched.\n#              TWO blocks move together and neither is meaningful alone: the\n#              workflow gains a six-way shard matrix plus one aggregating\n#              context, and `statespec_shards.py` gains the SPINE_SHARD_INDEX\n#              knob that matrix drives — so CI runs a SLICE OF THIS RUNNER'S\n#              OWN PARTITION rather than a second scheme.\n#              ~~← in force.~~ — DATED CORRECTION 2026-08-29: SUPERSEDED by\n#              `631793ab…` at the foot of this list. The old words are kept\n#              because they were true from 2026-08-19 to 2026-08-29; what was\n#              wrong was leaving them unqualified once the value moved.\n#              (`evals/records/door-the-road-walk-2026-08-29.md`, DOOR 1, F-S2.)\n#              **HOW THIS VALUE WAS PRODUCED, because that is the part a\n#              reader must be able to check:** it is `sha256` of the manifest\n#              printed above, and the manifest is `section22_manifest()` read\n#              off the canon — mechanically derived by the delegated hand,\n#              not chosen. What is HIS and is not done by writing it here is\n#              the SEATING in the vault's §18 Registry; this file is the\n#              mirror CI reads because CI has no vault.\n#              (The list's closing law sentence stood HERE until 2026-08-29,\n#              when appending the entry below left it mid-list, above the\n#              newest value instead of governing it. Restored to the foot of\n#              the list — same words, F-S2.)\n#   631793ab…  RE-SEALED 2026-08-29 — THE BATCHED §22 CEREMONY (CEREMONY_DIFFS.md).\n#              HIS RULING, THIS HAND'S KEYSTROKES, said plainly because the\n#              difference between an exemption and a forgery is whether the\n#              record admits it: he ruled the ceremony (Eighth Council ruling 6,\n#              re-affirmed with the §22 re-seal risk seen; the Ninth Council's\n#              ruling 2 for the web job) and granted a written exemption on\n#              2026-08-29 for the mechanics; this hand executed them under his\n#              live command. THREE FILES MOVED: `.gitignore` (the seal-act of\n#              SITTING ① — `.env`/`*.env`, the funded key's protection promoted\n#              out of one machine-local exclude), `evals/run_evals.py` (the\n#              policy-floors row WIRED in place and its waiver entry REMOVED —\n#              retired, not restyled, because a retire-form left as a dict VALUE\n#              keeps the label waived and the runner filters waived labels out of\n#              execution: the row would have printed a retirement while never\n#              running), and `.github/workflows/ai-code-gates.yml` (the console's\n#              226 witnesses across 9 files wired into CI for the first time, and\n#              `success-condition` taught to REFUSE their red — a job added to\n#              `needs:` whose result no step reads is a decorative gate).\n#              ← IN FORCE. This is the value `CANON_SECTION22_SHA256` carries\n#              below and the one CI enforces; every entry above it is history.\n#   ae2e290f…  RE-SEALED 2026-09-24, BY HIS HAND: act 10 of his enacting commit\n#              (by the hand under ruling 98, his words adopted; ruling 93,\n#              exchange/RULINGS_2026-09-24.md). ONE block moves:\n#              `.github/workflows/ai-code-gates.yml` 8212386c… -> 694d3454…,\n#              the six oracle shards gaining the locked Node 22 / `npm ci`\n#              toolchain the web-tests job already uses, for the D10 copy\n#              guard's TypeScript extractor (rulings 70, 92). The other four\n#              blocks and the Card are unchanged. The `631793ab…` entry\n#              above, and its \"← IN FORCE\", describe the state before this\n#              act and stand unedited; its full value, kept in the tree:\n#              631793abf38f88f809a96cf55d41ed17223f27aab97f1dbc1f8f2445a7e3c983\n#              Bytes prepared 2026-09-14 and read by two doors:\n#              exchange/wording-enactment-2026-09-14/section22-preparation/.\n#              ← IN FORCE. This is the value `CANON_SECTION22_SHA256` carries\n#              below and the one CI enforces; every entry above it is history.\n# A §22 change re-seals by his hand, in the same act, or it is a fork.\n\nCANON_SECTION22_SHA256 = '2cd83f5eed6ade45e0897857f972cd1ea80e813b51eb14b4f2e392c00aa56364'\n\n# The canon is read from a FIXED path. No environment override exists anywhere\n# in the oracle any more — `CANON_FILE` removed at all three sites: the two\n# oracle sites under FO-1 order 5, and `loop.sh`, which FO-1 expressly DEFERRED\n# and which is ratified at `1_Truth/decisions/`\n# `2026-08-19-amendment-1-the-four-rulings-the-seal-act-needed.md` (`f17bd89`).\n# A variable that repoints the reference document is a bypass with no logging.\nCANON_PATH = 'constitution/EXECUTABLES.md'\n\n_BEGIN = re.compile(r\"^<!-- EXECUTABLE: (\\S+) BEGIN -->$\")\n_END = re.compile(r\"^<!-- EXECUTABLE: \\S+ END -->$\")\n\n\nCANON_PACKAGE_MANIFEST = '2d709bd2b2a513a9ea79249eb3929b085528e3b4c126bbf52374c91f16af6290  3_Engineering.md\\ne59d5d695d204d49ab7027d3b2346d68fd834600fa85c5404940013e01de11a3  constitution/EXECUTABLES.md\\n'\nCANON_PACKAGE_SHA256 = '9db8da1dd55b5b9e430e6324215f1174c54031d64bdb0648257929478a59409b'\nCARD_SHA256 = 'e6859954cfd6defc38cb2a1768b70a55060fa63f6e8075175727b415ed23923a'\nHISTORY_PATH = 'exchange/constitution-history/3_Engineering.f05c1bc6.md'\nHISTORY_SHA256 = 'e305f312586468e3c459ac0142d92be40b5b572e233cb4dd5fe34ce9b2d7a82e'\nCROSSWALK_PATH = 'exchange/constitution-history/R229-CROSSWALK.md'\nCANON_ENACTMENT_PATH = None\nCANON_ENACTMENT_SHA256 = None\nCANON_CROSSWALK_SHA256 = 'fe81146ead884a9874ac2f855fd47f4536323b323cdf33c2f42aa0dfb8369048'\nCANON_AUTHORITY_STATE = {'state': 'DRAFT_NOT_ENACTED', 'policy': {'path': 'exchange/RULINGS_2026-09-30.md', 'heading': '229 · BOUNDED CONSTITUTION ROOT AND SEALED EXECUTABLE COMPANION', 'lines': [800, 846], 'instruction_redesign': 'Founder mandate 2026-10-07; inactive composed proposal, no reserved enactment yet'}, 'effective_source': 'main:a2eed0dfb42a3416b5ef437168285d245d555c81:3_Engineering.md', 'enactment': None}\n\n\ndef _strict_section22(text: str) -> dict[str, str]:\n    \"\"\"Read the complete fixed five-block set; refuse ambiguous structure.\"\"\"\n    expected = {\".github/workflows/ai-code-gates.yml\", \".gitignore\",\n                \"evals/run_evals.py\", \"evals/statespec_shards.py\", \"loop.sh\"}\n    begin = re.compile(r\"^<!-- EXECUTABLE: (\\S+) BEGIN -->$\")\n    blocks, name, state, buf = {}, None, \"outside\", []\n    fence = chr(96) * 3\n    if not text.endswith(\"\\n\") or \"\\r\" in text:\n        raise ValueError(\"executable source must be UTF-8 with LF endings\")\n    for number, line in enumerate(text.split(\"\\n\")[:-1], 1):\n        marker = line.lstrip().startswith(\"<!-- EXECUTABLE\")\n        if state == \"outside\":\n            match = begin.fullmatch(line)\n            if match:\n                name = match.group(1)\n                if name not in expected or name in blocks:\n                    raise ValueError(f\"+ {name} APPEARED (unexpected/duplicate executable at {number})\")\n                state, buf = \"opening\", []\n            elif marker:\n                raise ValueError(f\"malformed/orphan executable marker at {number}\")\n        elif state == \"opening\":\n            if line != fence:\n                raise ValueError(f\"missing exact opening fence at {number}\")\n            state = \"body\"\n        elif state == \"body\":\n            if line == fence:\n                state = \"ending\"\n            elif marker or line.startswith(fence):\n                raise ValueError(f\"nested marker or malformed fence at {number}\")\n            else:\n                buf.append(line)\n        else:\n            if line != f\"<!-- EXECUTABLE: {name} END -->\" or not buf:\n                raise ValueError(f\"mismatched end or empty executable at {number}\")\n            blocks[name] = \"\\n\".join(buf) + \"\\n\"\n            name, state = None, \"outside\"\n    if state != \"outside\" or set(blocks) != expected:\n        raise ValueError(\"incomplete executable structure or missing five-block member: \" + \" | \".join(\"- \" + p + \" REMOVED\" for p in sorted(expected - set(blocks))))\n    return blocks\n\ndef _manifest_members(text, expected):\n    rows = text.splitlines(keepends=True)\n    matches = [re.fullmatch(r\"([0-9a-f]{64})  (\\S+)\\n\", row) for row in rows]\n    if not matches or not all(matches):\n        raise ValueError(\"malformed manifest\")\n    members = [(m.group(2), m.group(1)) for m in matches]\n    if members != sorted(members) or len(dict(members)) != len(members):\n        raise ValueError(\"unsorted or duplicate manifest member\")\n    if set(dict(members)) != expected:\n        raise ValueError(\"missing or unexpected manifest member\")\n    return dict(members)\n\ndef _physical_lines(data):\n    if not data.endswith(b\"\\n\"):\n        raise ValueError(\"physical-line input lacks final LF\")\n    return [line + b\"\\n\" for line in data.split(b\"\\n\")[:-1]]\n\ndef _marked(data, kind):\n    begin = f\"<!-- {kind}:BEGIN -->\".encode()\n    end = f\"<!-- {kind}:END -->\".encode()\n    lines = data.split(b\"\\n\")[:-1]\n    if lines.count(begin) != 1 or lines.count(end) != 1:\n        raise ValueError(\"missing or duplicate fixed-root marker\")\n    if lines.index(begin) >= lines.index(end):\n        raise ValueError(\"reversed fixed-root marker\")\n    return data.split(begin, 1)[1].split(end, 1)[0]\n\ndef constitution_index(data, expected_sections):\n    lines = data.decode(\"utf-8\").split(\"\\n\")[:-1]\n    sections, clauses, fence = [], [], False\n    opening = re.compile(r\"^```(?:[A-Za-z][A-Za-z0-9_-]*)?$\")\n    for number, line in enumerate(lines, 1):\n        looks_fenced = line.lstrip().startswith((\"```\", \"~~~\"))\n        if fence:\n            if line == \"```\":\n                fence = False\n            elif looks_fenced:\n                raise ValueError(f\"unsupported or malformed closing fence at {number}\")\n            continue\n        if looks_fenced:\n            if not opening.fullmatch(line):\n                raise ValueError(f\"unsupported or malformed opening fence at {number}\")\n            fence = True\n            continue\n        section = re.match(r\"^## §(\\d+) \", line)\n        clause = re.match(r\"^\\*\\*E(\\d+\\.\\d+) \", line)\n        if section:\n            sections.append((section.group(1), number))\n        if clause:\n            clauses.append((clause.group(1), number))\n    if fence:\n        raise ValueError(\"unclosed code fence\")\n    for rows in (sections, clauses):\n        if len({key for key, _ in rows}) != len(rows):\n            raise ValueError(\"duplicate section or clause ID\")\n    if {key for key, _ in sections} != expected_sections:\n        raise ValueError(\"missing or unexpected section\")\n    result = {}\n    for category, rows in ((\"section\", sections), (\"clause\", clauses)):\n        for key, start in rows:\n            stops = [n for _, n in sections if n > start]\n            if category == \"clause\":\n                stops += [n for _, n in clauses if n > start]\n            result[f\"{category}:{key}\"] = [start, min(stops, default=len(lines)+1)-1]\n    return result\n\ndef _unique_json(pairs):\n    result = {}\n    for key, value in pairs:\n        if key in result:\n            raise ValueError(\"duplicate crosswalk JSON key\")\n        result[key] = value\n    return result\n\ndef _destination_spans(layout, start, end):\n    result, offset = [], 0\n    for item in layout:\n        lo, hi = item[\"span\"]\n        first, last = max(start, offset), min(end, offset + hi - lo)\n        if first < last:\n            result.append({\"path\": item[\"path\"], \"span\": [lo+first-offset, lo+last-offset]})\n        offset += hi - lo\n    return result\n\ndef _validate_crosswalk(raw, sources, history, root_index):\n    if hashlib.sha256(raw).hexdigest() != CANON_CROSSWALK_SHA256:\n        raise ValueError(\"missing, changed or stale public crosswalk\")\n    begin, end = b\"# R229 source crosswalk\\n\\n```json\\n\", b\"\\n```\\n\"\n    if not raw.startswith(begin) or not raw.endswith(end):\n        raise ValueError(\"malformed crosswalk framing\")\n    x = json.loads(raw[len(begin):-len(end)], object_pairs_hook=_unique_json)\n    if set(x) != {\"schema\", \"original\", \"sources\", \"authority\", \"layout\", \"mapping\"}:\n        raise ValueError(\"crosswalk schema mismatch\")\n    if x[\"schema\"] != \"R229-CROSSWALK-v1\" or x[\"authority\"] != CANON_AUTHORITY_STATE:\n        raise ValueError(\"wrong crosswalk schema or authority state\")\n    state = x[\"authority\"][\"state\"]\n    if state not in {\"DRAFT_NOT_ENACTED\", \"ENACTED\"}:\n        raise ValueError(\"unknown authority state\")\n    act = x[\"authority\"][\"enactment\"]\n    if state == \"DRAFT_NOT_ENACTED\" and act is not None:\n        raise ValueError(\"invented draft enactment\")\n    if state == \"ENACTED\":\n        fields = {\"record_path\", \"record_sha256\", \"heading\", \"scope\", \"reviews\", \"ceremony\"}\n        if not isinstance(act, dict) or set(act) != fields:\n            raise ValueError(\"incomplete actual amendment/ceremony record\")\n        if any(not isinstance(act[k], str) or not act[k] for k in fields - {\"reviews\"}):\n            raise ValueError(\"empty actual authority field\")\n        if not isinstance(act[\"reviews\"], list) or not act[\"reviews\"]:\n            raise ValueError(\"missing independent review references\")\n        if any(not isinstance(ref, str) or not ref for ref in act[\"reviews\"]):\n            raise ValueError(\"empty independent review reference\")\n        if act[\"record_path\"] != CANON_ENACTMENT_PATH or act[\"record_sha256\"] != CANON_ENACTMENT_SHA256:\n            raise ValueError(\"actual authority differs from separately frozen record pin\")\n    old = _physical_lines(history)\n    original = {\"path\": HISTORY_PATH, \"bytes\": len(history), \"lines\": len(old),\n                \"sha256\": hashlib.sha256(history).hexdigest()}\n    identities = {p: {\"bytes\": len(d), \"lines\": len(_physical_lines(d)),\n                     \"sha256\": hashlib.sha256(d).hexdigest()} for p, d in sources.items()}\n    if x[\"original\"] != original or x[\"sources\"] != identities:\n        raise ValueError(\"crosswalk original/current identity mismatch\")\n    root = _physical_lines(sources[\"3_Engineering.md\"])\n    companion = _physical_lines(sources[\"constitution/EXECUTABLES.md\"])\n    split = root_index[\"section:17\"][0] - 1\n    layout = [{\"path\": \"3_Engineering.md\", \"span\": [0, split]},\n              {\"path\": \"constitution/EXECUTABLES.md\", \"span\": [0, len(companion)]},\n              {\"path\": \"3_Engineering.md\", \"span\": [split, len(root)]}]\n    if x[\"layout\"] != layout:\n        raise ValueError(\"crosswalk source layout mismatch\")\n    current = root[:split] + companion + root[split:]\n    before_cursor, after_cursor = 0, 0\n    if not isinstance(x[\"mapping\"], list) or not x[\"mapping\"]:\n        raise ValueError(\"missing complete transformation mapping\")\n    for row in x[\"mapping\"]:\n        if set(row) != {\"kind\", \"old\", \"new\", \"destinations\", \"old_sha256\", \"new_sha256\", \"basis\"}:\n            raise ValueError(\"malformed crosswalk row\")\n        i, j = row[\"old\"]\n        a, b = row[\"new\"]\n        if any(type(n) is not int for n in (i, j, a, b)):\n            raise ValueError(\"noninteger crosswalk coordinate\")\n        if not (i == before_cursor <= j <= len(old) and a == after_cursor <= b <= len(current)):\n            raise ValueError(\"crosswalk gap, overlap or out-of-range span\")\n        kind = row[\"kind\"]\n        shapes = {\"equal\": i < j and a < b, \"replace\": i < j and a < b,\n                  \"insert\": i == j and a < b, \"delete\": i < j and a == b}\n        if not shapes.get(kind, False) or not isinstance(row[\"basis\"], str) or not row[\"basis\"]:\n            raise ValueError(\"invalid transformation kind or missing authority declaration\")\n        before, after = b\"\".join(old[i:j]), b\"\".join(current[a:b])\n        if kind == \"equal\" and before != after:\n            raise ValueError(\"preserved span changed\")\n        if row[\"old_sha256\"] != hashlib.sha256(before).hexdigest():\n            raise ValueError(\"old span hash mismatch\")\n        if row[\"new_sha256\"] != hashlib.sha256(after).hexdigest():\n            raise ValueError(\"current span hash mismatch\")\n        if row[\"destinations\"] != _destination_spans(layout, a, b):\n            raise ValueError(\"destination span mismatch\")\n        before_cursor, after_cursor = j, b\n    if before_cursor != len(old) or after_cursor != len(current):\n        raise ValueError(\"incomplete old/current coverage\")\n    return x\n\ndef read_fixed_source(repo_root, relative):\n    \"\"\"Read fixed repository sources without following symlink components.\n\n    Descriptor walks and endpoint checks detect ordinary drift. A hostile host\n    can replace and restore names or alter this process; exclusive checkout\n    custody and independent review remain necessary.\n    \"\"\"\n    import stat\n    if (not isinstance(relative, str) or not relative or os.path.isabs(relative)\n            or \"\\\\\" in relative or any(p in {\"\", \".\", \"..\"} for p in relative.split(\"/\"))):\n        raise ValueError(\"invalid fixed repository source locator\")\n    if not hasattr(os, \"O_NOFOLLOW\") or not hasattr(os, \"O_DIRECTORY\"):\n        raise ValueError(\"nofollow directory reading unavailable\")\n    root = os.path.abspath(repo_root)\n    def identity(st):\n        return (st.st_dev, st.st_ino, st.st_mode, st.st_size, st.st_mtime_ns, st.st_ctime_ns)\n    def ancestors():\n        rows, cursor = [], os.path.sep\n        for part in root.split(os.path.sep)[1:]:\n            cursor = os.path.join(cursor, part)\n            st = os.lstat(cursor)\n            if not stat.S_ISDIR(st.st_mode):\n                raise ValueError(\"non-directory or symlink repository ancestor\")\n            rows.append((cursor, identity(st)))\n        return rows\n    initial = ancestors()\n    directory = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)\n    opened, leaf = [], None\n    try:\n        if initial and identity(os.fstat(directory)) != initial[-1][1]:\n            raise ValueError(\"repository root changed before read\")\n        parts = relative.split(\"/\")\n        for part in parts[:-1]:\n            fd = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory)\n            opened.append(directory)\n            directory = fd\n        before = os.stat(parts[-1], dir_fd=directory, follow_symlinks=False)\n        if not stat.S_ISREG(before.st_mode):\n            raise ValueError(\"fixed source is not a regular nonsymlink file\")\n        leaf = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW, dir_fd=directory)\n        if identity(os.fstat(leaf)) != identity(before):\n            raise ValueError(\"fixed source changed before content read\")\n        chunks = []\n        while True:\n            chunk = os.read(leaf, 32768)\n            if not chunk:\n                break\n            chunks.append(chunk)\n        if (identity(os.fstat(leaf)) != identity(before) or\n                identity(os.stat(parts[-1], dir_fd=directory, follow_symlinks=False)) != identity(before)):\n            raise ValueError(\"fixed source changed during content read\")\n        if ancestors() != initial:\n            raise ValueError(\"repository ancestry changed during content read\")\n        return b\"\".join(chunks)\n    finally:\n        if leaf is not None:\n            os.close(leaf)\n        os.close(directory)\n        for fd in reversed(opened):\n            os.close(fd)\n\ndef validated_constitution(repo_root=\".\"):\n    expected = {\"3_Engineering.md\", \"constitution/EXECUTABLES.md\"}\n    pins = _manifest_members(CANON_PACKAGE_MANIFEST, expected)\n    if hashlib.sha256(CANON_PACKAGE_MANIFEST.encode()).hexdigest() != CANON_PACKAGE_SHA256:\n        raise ValueError(\"source-manifest constant mismatch\")\n    names = expected | {HISTORY_PATH, CROSSWALK_PATH, \"1_Vision.md\"}\n    if CANON_AUTHORITY_STATE[\"state\"] == \"ENACTED\":\n        if not isinstance(CANON_ENACTMENT_PATH, str) or not CANON_ENACTMENT_PATH:\n            raise ValueError(\"actual public enactment locator is not frozen\")\n        if not isinstance(CANON_ENACTMENT_SHA256, str) or not re.fullmatch(r\"[0-9a-f]{64}\", CANON_ENACTMENT_SHA256):\n            raise ValueError(\"actual public enactment digest is not frozen\")\n        names.add(CANON_ENACTMENT_PATH)\n    captured = {path: read_fixed_source(repo_root, path) for path in sorted(names)}\n    if CANON_AUTHORITY_STATE[\"state\"] == \"ENACTED\":\n        if hashlib.sha256(captured[CANON_ENACTMENT_PATH]).hexdigest() != CANON_ENACTMENT_SHA256:\n            raise ValueError(\"actual public enactment record is missing or stale\")\n    sources = {path: captured[path] for path in sorted(expected)}\n    limits = {\"3_Engineering.md\": (1500, 256*1024),\n              \"constitution/EXECUTABLES.md\": (1500, 96*1024)}\n    for path, data in sources.items():\n        max_lines, max_bytes = limits[path]\n        if hashlib.sha256(data).hexdigest() != pins[path]:\n            raise ValueError(f\"missing or stale source: {path}\")\n        if not data.endswith(b\"\\n\") or b\"\\r\" in data:\n            raise ValueError(\"source must use UTF-8 and LF endings\")\n        data.decode(\"utf-8\")\n        if len(_physical_lines(data)) > max_lines or len(data) > max_bytes:\n            raise ValueError(f\"component budget exceeded: {path}\")\n        if any(len(line) > 32*1024 for line in _physical_lines(data)):\n            raise ValueError(\"physical line exceeds complete-reading chunk\")\n    if sum(len(_physical_lines(d)) for d in sources.values()) > 3000:\n        raise ValueError(\"combined line budget exceeded\")\n    if sum(map(len, sources.values())) > 320*1024:\n        raise ValueError(\"combined byte budget exceeded\")\n    if hashlib.sha256(captured[\"1_Vision.md\"]).hexdigest() != VISION_SHA256:\n        raise ValueError(\"separate Vision pin mismatch\")\n    root = sources[\"3_Engineering.md\"]\n    if hashlib.sha256(_marked(root, \"CARD\")).hexdigest() != CARD_SHA256:\n        raise ValueError(\"fixed-root Card content mismatch\")\n    for marker in (\"PER-LOOP-INSTRUCTION\", \"GOAL-DIGEST\"):\n        _marked(root, marker)\n    if b\"<!-- EXECUTABLE:\" in root:\n        raise ValueError(\"executable source unexpectedly present in root\")\n    blocks = _strict_section22(sources[CANON_PATH].decode(\"utf-8\"))\n    _manifest_members(CANON_SECTION22_MANIFEST, set(blocks))\n    if hashlib.sha256(CANON_SECTION22_MANIFEST.encode()).hexdigest() != CANON_SECTION22_SHA256:\n        raise ValueError(\"THE PIN AND ITS OWN MANIFEST DISAGREE\")\n    seal = \"\".join(hashlib.sha256(body.encode()).hexdigest()+\"  \"+path+\"\\n\"\n                   for path, body in sorted(blocks.items()))\n    if seal != CANON_SECTION22_MANIFEST:\n        raise ValueError(\"§22 HAS MOVED AWAY FROM THE FOUNDER\\'S SEAL: \" + \" | \".join(_manifest_diff(CANON_SECTION22_MANIFEST, seal)))\n    if hashlib.sha256(seal.encode()).hexdigest() != CANON_SECTION22_SHA256:\n        raise ValueError(\"five-body manifest constant mismatch\")\n    indices = {\"3_Engineering.md\": constitution_index(root, {str(n) for n in range(23)}),\n               CANON_PATH: constitution_index(sources[CANON_PATH], {\"22\"})}\n    index = {\"sources\": pins, \"entries\": indices}\n    history = captured[HISTORY_PATH]\n    if hashlib.sha256(history).hexdigest() != HISTORY_SHA256:\n        raise ValueError(\"missing or changed exact public history\")\n    crosswalk = _validate_crosswalk(captured[CROSSWALK_PATH], sources, history,\n                                   indices[\"3_Engineering.md\"])\n    return {\"repo_root\": str(repo_root), \"captured\": captured, \"sources\": sources, \"blocks\": blocks,\n            \"index\": index, \"crosswalk\": crosswalk}\n\ndef assert_snapshot_current(snapshot):\n    for path, captured in snapshot[\"captured\"].items():\n        if read_fixed_source(snapshot.get(\"repo_root\", \".\"), path) != captured:\n            raise ValueError(f\"source changed during materialization: {path}\")\n\ndef section22_blocks(snapshot=None):\n    return (validated_constitution() if snapshot is None else snapshot)[\"blocks\"]\n\ndef section22_manifest(snapshot=None):\n    return \"\".join(hashlib.sha256(body.encode()).hexdigest()+\"  \"+path+\"\\n\"\n                   for path, body in sorted(section22_blocks(snapshot).items()))\n\n\ndef _manifest_diff(want: str, got: str) -> list[str]:\n    \"\"\"Which block moved — by path, saying appeared / removed / changed.\"\"\"\n    w = {ln.split(\"  \", 1)[1]: ln.split(\"  \", 1)[0] for ln in want.splitlines() if ln}\n    g = {ln.split(\"  \", 1)[1]: ln.split(\"  \", 1)[0] for ln in got.splitlines() if ln}\n    out = []\n    for p in sorted(set(w) | set(g)):\n        if p not in w:\n            out.append(f\"    + {p}  APPEARED (unsealed block: {g[p]})\")\n        elif p not in g:\n            out.append(f\"    - {p}  REMOVED (was sealed at {w[p]})\")\n        elif w[p] != g[p]:\n            out.append(f\"    ~ {p}  CHANGED  sealed {w[p]}  ->  now {g[p]}\")\n    return out\n\n\ndef check_section22(snapshot=None) -> bool:\n    \"\"\"§22's blocks match the founder's sealed manifest, and the pair is intact.\"\"\"\n    label = \"§22 seal\"\n    seal = hashlib.sha256(CANON_SECTION22_MANIFEST.encode()).hexdigest()\n    if seal != CANON_SECTION22_SHA256:\n        print(f\"• {label}: ✗ THE PIN AND ITS OWN MANIFEST DISAGREE\")\n        print(f\"  CANON_SECTION22_SHA256 = {CANON_SECTION22_SHA256}\")\n        print(f\"  sha256(CANON_SECTION22_MANIFEST) = {seal}\")\n        print(\"  One constant was moved without the other. Both are sealed; they\")\n        print(\"  move together in the founder's written amendment or not at all.\")\n        return False\n    try:\n        got = section22_manifest(snapshot)\n    except (OSError, UnicodeError, ValueError, KeyError, TypeError) as exc:\n        print(f\"• {label}: ✗ source/package refusal: {exc}\")\n        return False\n    if got == CANON_SECTION22_MANIFEST:\n        print(f\"• {label}: ✓ intact ({len(got.splitlines())} blocks)\")\n        return True\n    print(f\"• {label}: ✗ §22 HAS MOVED AWAY FROM THE FOUNDER'S SEAL\")\n    for line in _manifest_diff(CANON_SECTION22_MANIFEST, got):\n        print(line)\n    print(f\"  sealed manifest sha256: {CANON_SECTION22_SHA256}\")\n    print(f\"  computed              : {hashlib.sha256(got.encode()).hexdigest()}\")\n"
+      },
+      "acknowledgment": {
+        "operation": 26,
+        "complete": true,
+        "read": "Proposed independent enforcementroot lines1-561 complete return read inertly. Full two-source/card/vision/history/crosswalk/body pins plus DRAFT_NOT_ENACTED/null authority constants; strictmanifests/fivebody structure, fence-awareindex, total orderedcrosswalk/authorityrecordvalidation, nofollowfixedsource/capturedsnapshot/checkchange/limits. These are proposed code predicates, not executed checks or enacted authority.",
+        "timing": "After actual complete return; model acknowledgment monotonic unavailable."
+      }
+    }
+  ],
+  "boundary": "Ends at prior completed operations only; excludes its own save pair. Different checker/root accepts later."
+}

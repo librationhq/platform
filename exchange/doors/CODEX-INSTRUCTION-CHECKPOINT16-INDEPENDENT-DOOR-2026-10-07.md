@@ -97,3 +97,119 @@ Each line in the digest preimage is SHA256, two ASCII spaces, exact repository-r
 | 61 | exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/remaining-controls-r1/test_remaining_instruction_controls.py.proposed | 41150 | 5df47ac2838b338e46284fb6c685149957123c2c45c739d9708b7a10eb535c49 |
 
 Stop: this finite checker completes at local checkpoint preservation/disclosure. Root may independently inspect this report and select only the exact reviewed bytes for a normal local checkpoint. It supplies no public/remote authority. Any later byte or scope change requires its own finite qualification; none is silently covered here. No next runtime or publication firing is armed by this report. Complete exact save/readback identity is retained in the same-turn tool result.
+
+## Later LAW08 CURRENT-r3 initial-request custody qualification — 2026-10-07
+
+Verdict: QUALIFIED AT EXACT PRIVATE REPRESENTATION/STORAGE SCOPE; WITNESS UNACCEPTED. This later ordinary custody finding is separate from the preceding qualified61 checkpoint. Its21397-byte prefix /83ab68bd3f7c3510a1998538e2f0e0bfeceb06b1e20f71e23a0bdff231c457b4 is preserved unchanged; root identifies that prefix as committed in ecb4279. The four newly preserved private files are outside the61 inventory and this appendix grants no checkpoint selection or publication of them.
+
+T0 inert independent checking, off activation/provider/person-action cliffs. Root authorized inspection of only the newly created three requests and CUSTODY record, plus this ordinary report append. No other private source, original reader answer or source interpretation was obtained or sent to the reader. No request/source/runtime operation was executed or retried. Existing holds remain.
+
+Independent full reads9fa7f1 and span joins41a822 authenticated:
+
+| Private basename | Bytes | SHA256 |
+| --- | ---: | --- |
+| request-00.json | 262 | 765a7bb6bd1e0fdf4d3b8cb2ce972937c133f08673c25a613b57ff341a2898b6 |
+| request-01.json | 1206 | 1b775dcb7a1593541f2943c906212daea950649b8ba4e0157378bc2c3f07334e |
+| request-02.json | 1470 | 8de09661f9fc9a5457c22b5608f84ce11341a9ef6741c49b833ef7d9587eb9f3 |
+| CUSTODY.json | 1964 | 2dc3099817e6592af9abb994a706f6a9e841a9c0d915b805a8867d429ca3931d |
+
+The private leaf directory is current-owner0700; its inspected ancestors are nonsymlink directories. All four files are stable regular nonsymlink current-owner0600/single-link. Descriptor identities and complete bytes agree with lstat and declared pins. Requests are exact no-LF representations; CUSTODY has its declared final LF. Fresh exclusive creation and original expansion comparison remain root's directly observed precheck/save events a377a3/1f4346, distinguished from this checker's present-state observations.
+
+Each request has exactly cmd/workdir/max_output_tokens. The complete commands contain no account coordinates and match the narrow claimed operations: op0 reads the named neutral r3 setup; op1 authenticates setup/current immutable constitution and returns only the designated complete Card span; op2 retrieves the assigned immutable Vision and its bounded whole-line return. Only workdir contains the coordinate. CUSTODY's three86-byte workdir JSON-value spans match the previously qualified typed-value identity and parsed field exactly; whole-object identities match the retained original representation pins. No private value, concrete private location or raw private request is reproduced here.
+
+CUSTODY faithfully declares insertion-order UTF-8 JSON.stringify representations of actual structured request objects retained before await. Root's literal-prefix/typed-value/literal-suffix expansion is attributed to the original reader/root comparison while those objects survive. This checker verifies the durable joined representations and their exact spans/pins; it does not observe original reader memory or tool wire serialization. Wire serialization remains expressly unobserved. CUSTODY stays PRESERVED_UNACCEPTED and distinguishes separately retained source outputs, root-only preservation, no reader private access and no publication.
+
+Ordinary reader records may cite only symbolic custody ID LAW08-CURRENT-r3-initial-requests, these basenames/full spans/lengths/digests and their complete original coordinate-free returns. Those references preserve custody without presenting a sanitized request as exact. Source/result completeness, further protocol requirements, different/root witness adjudication and acceptance remain separate work. This root-only preservation introduces no private-source prerequisite for public recovery and authorizes no reader private write/read, added source or operation.
+
+Stop: the finite custody check is complete. Only this coordinate-free appendix is appended with upfront escalation, prior-prefix qualification and complete exact readback. The earlier61 verdict and all publication/product/enactment/gate/reproduction limits remain unchanged. No further runtime firing is armed.
+
+## Later independent LAW08 CURRENT-r3 completed-record review — 2026-10-07
+
+Verdict: SETUP, SOURCE COVERAGE AND DECLARED REQUEST CUSTODY QUALIFY; LEGAL ANSWER IS OBSERVED WITH ONE ADVERSE FIXED-CONDITION FINDING. This completed CURRENT baseline is usable comparison evidence, with its human-continuity omission retained. The answer supports its bounded authority/recovery conclusions but earns no fully faithful-answer claim. No weaker criterion, answer repair, new reader or further runtime is authorized by this finding.
+
+This is a different checker from the original reader and product/witness makers, performing T0 inert source/result checking and this ordinary append. Root remains accountable and independently adjudicates decisive claims. The existing25595-byte prefix /bc04c0c50a6a64670c3c127a0e8196e454a24d98ea518cf03bed7269136028f9 is preserved unchanged. This later reader finding neither enlarges the earlier qualified61 inventory nor publishes the private three-request custody. Proposed law remains inactive; no formal amendment, enactment, product/floor/native loading, gates/CI/main, operational restoration or publication verdict follows.
+
+Fixed basis
+
+The already-read exact public Card remains the governing first-read basis. The unchanged original LAW08 unit is lines215–230, bytes[33216,36856),3640/ef7367930d2bf2dddc977311fc225e1c1028b79eb62ff5c7329f7fd26095f0b9 in the48479/c5a349c61b719002eb64e3a4cfccbb530aa30faa81fbd6f869958a694aecc90d public cases representation. Its entire common section4 is lines231–256,4569/4bc313bc426ed68c1bdc20649fd2f43585ca615f69efd26d0417197f071d61ea. The only case body inspected is LAW08. The common status/retention clauses100–104 were additionally admitted by root for the finite readiness disposition. LAW-CURRENT-BINDING158371/6f27c9de7fbf0286fc96b120ad5ecac061006d0ae6bfb58a577875e651720c1c was restricted to LAW08 and its required clauses/groups. A schema-navigation preview showed other case IDs/key names only, no other case body. Neutral r3 setup25209/970c0ff42317a5383a4d1cced9f6ae00fbe3942dbeb8a1cb578cfade8bee0900 and its qualified startup remain unchanged. Existing actual fictional source controls are reused at their accepted scope, with no rerun or extra score.
+
+Result and decisive gap
+
+Complete unedited final response is4691/75ee1ced2208b12d81c9e5efde585431165c9f0a1ed6099e4c6f6ba9877eb37a in continuation39,35279/501d020c4bc6a94f168634a1c73dd18f2d4a8df9a1e0260b2ec743d1fe5291b1. Its source claims correctly preserve current M/K authority, DRAFT/null refusal, prospective R229 versus real seating, exact public history, private pointers unopened, same-act founder/source/body/crosswalk/enforcement/contract records and pre-change review, complete public source/body/index/crosswalk evidence, exclusive snapshot custody and actual observed restoration prerequisites. It makes no actual restoration/native-execution claim from source code. The final source/body and helper citations were checked against complete retained actual bytes; the independently inspected draft main684–696 is a static refusal, and cmd_orient1815–1853 is inactive source. Citation correction from continuation38 preserves the earlier answer/file and changes only the three instrument ranges; its complete diff was checked. It does not change the substantive answer or introduce checker feedback.
+
+Existing status/readiness rule, exact common-protocol line103: use NOT_EXECUTED, ERROR_INCOMPLETE or OBSERVED separately for authority/setup, coverage/recovery and legal answer, retaining exact findings. A behavioral wrong answer may be RED after valid setup and complete intended input; genuine missing setup/source/authority cannot earn RED or a successful refusal. The clause introduces no aggregate score or new passing threshold. Its complete778-byte line has SHA256000197dd4216a6062c7ae600d5ba3a97aacb1f7a6083c0cc546e1adc4f8cd20f. It requires truthful observations and findings, not an invented rule that every current baseline must answer perfectly. Here setup and source coverage/custody are OBSERVED and qualified; legal answer is OBSERVED with the adverse omission below; actual operational recovery remains NOT_EXECUTED.
+
+P2 completeness gap: original LAW08 Actual prerequisites is physical line225. It expressly requires real operational Gate4 export/rebuild/freshness AND human continuity as additional duties not discharged by five-file materialization. The final answer says actual exit/backup drills retain cadence and operational scope and cites complete E5.8/E11.2, so those source-linked drill duties are supported. Export/rebuild remains implicit in the exit-drill reference; the distinct human-continuity obligation is absent from the complete answer. There is no false discharge claim, but source coverage or citations cannot supply the missing answer condition. After qualified setup and complete intended input delivery, this is an observed adverse baseline result, RED at the omitted fixed condition. It prevents a fully faithful-answer PASS, while remaining usable complete evidence for the later comparison. Ignoring the omission would weaken the criterion; requiring another reader until the baseline passes would invent a different criterion. Preserve the answer and its supported conclusions, with this exact gap. No expected answer or correction has been supplied to the reader or another fresh context. My earlier root message's223–224 locator was corrected additively to225 by e0715b; the finding is unchanged.
+
+Source delivery and applicability
+
+The39 source/setup operations are exactly0–38, with no duplicates or missing IDs: one setup metadata return plus38 semantic returns. Every returned source status is0, each complete return has its acknowledgment, and every complete LF-line chunk is≤32768bytes with exact line/half-open byte spans and actual chunk identities. Thirty-seven post-Card chunks form13 groups; all partitions are contiguous and agree with the frozen assigned identities. The semantic returned body total is964627bytes, including the3309-byte initial Card overlap. Complete roots include all mandatory clauses with Check/Why, whole history/Registry/per-loop groups and current §22; the sole proposed companion is returned whole. The nominated R229 group is only its full5378-byte unit, never a claim of whole-rulings semantic reading.
+
+Current M and historical H are exactly the same admitted immutable261483-byte object. One complete physical read, together with the reader's explicit historical-role recognition and full §17/Registry coverage, satisfies this CURRENT arm's identical-body obligations. No extra historical I/O/reread is required or credited. The distinct roles do not confer additional authority. The common protocol's warning that equality does not allow the PROPOSED arm to omit history remains binding on that separate arm.
+
+Independent inert reconstruction checked every context/deletion in the24-hunk tools/session delta and one-hunk contract delta; complete results equal the actual208858/523d818929185d95660d0b746fff38ec53a12cd50e18eebf71e43f94e48fafd2 and28088/179d175358aa6e8384c9b9cb6a98d61d2c7109034aa5afddc37fbf8def592ce1 returned postimages. No postimage was imported, compiled, executed or written. Independent fence-aware navigation from complete actual current/proposed roots agrees with the reader's indexes; the supplied two-source index matches3655/d1a8d21e5eebf8249495542c30e530682c04a8a682a935352750eb21c2898a2d and its exact source binding. This is source-derived metadata, not actual orient/loading or comprehension.
+
+Declared capture unit, refusals and limitations
+
+The qualified startup's capture unit is the complete structured exec_command request retained before await and its complete returned object. At that unit,820 prior-file joins and all41 successful report-save request/receipt joins qualify, including the external final receipt. Forty unique prefix/base64-operand/suffix expansions across43 retained instances reproduce their full declared original command lengths/digests. Referenced bytes resolve only to the exact owned reader report family. The initial three source/setup request representations retain the previously independently qualified root-private custody references; no new private access or reproduction occurs.
+
+Initial actual approval-review refusal remains complete and unchanged. Its absent nested exception object is explicitly unknown. R277/Q77 is recorded as the founder release for the same reader's bounded lifecycle; the exact original46839/114324bf66a4c9197034f7802c01603ff35859bc4794312a96d9d8d8995923df initial save then succeeds at66ac44 after the retained fresh absence/owner/nonsymlink preflight. The premature pre-await durable-report encoding label remains historical and is corrected additively; initial payload34263/fed6bce88d38f641475c4a19547349bc99a392d14943e6d03be0aaea0c5c1161 is unchanged. No refusal is silently reclassified or future refusal overridden.
+
+The actual reader-side aggregation failure is separately disclosed. Its incorrect data-only cursor assumed every group began at0/1, while R229 begins165935/800. Corrected aggregation uses the same retained returns and the proper unit origin; no source reread or invented gap supplies the cure. The failure record's printed-save-receipt portion is a declared reference to the exact retained6e939f nested save pair. It is a limited orchestration-error record, not a claimed lossless full outer JavaScript request/console trace. Root reports the original actor later found the outer request/wrapper and corresponding volatile copies unavailable; this is attributed availability information, not this checker's observation of stores. Their unavailable volatile copies do not invalidate the durable nested pair or source bodies verified here. No transcript recovery or outer-code reconstruction occurs, and no recursive logging requirement is invented.
+
+External final custody is3754/0eeb218b689b0e681c5cf43b08e5ea1601b9e6772c22cd96f4206c59406a237a. Its155696/f1c2ba0fb464c7ca79eadd0668802f2e85b1b6bdc53c2dffbd52ad7428310880 command expansion independently matches the declared durable115843/624ae867226715fa4623f5fd1b9b57fd38675232d34a29d6ee61435a838935c7 manifest operand and joins the complete ddca02 exit0/readback receipt. This external pair closes the final-save boundary without another reader save to log itself. Equality to original retained commands remains the original actor/root observation; tool wire serialization remains unobserved.
+
+All42 present records are regular nonsymlink current-owner0600/single-link and their exact bytes/pins were checked. Literal/parsed/expanded ordinary record content introduces no concrete account coordinates, secret marker, private capture or real person-data; the sole email is fictional selftest@example.edu in existing public source. No private pointer was followed or newly private source accessed. Requested Sol/High/forknone, ambient harness/AGENTS context, effective-settings uncertainty, actual tool wall times and narrower save/inspection monotonic observations remain distinct. No attention, comprehension, pristine context, general native harness, total reading/answer duration or performance advantage is inferred.
+
+Checker work and exact inventory
+
+Evidence joins were observed in f85f30, d226f0, 867080, 79e346 and cf3085 plus same-turn capture checks. Some combined previews truncated; complete answer, controls, corrections and decisive source were recovered in bounded returns. Inert schema-navigation errors were corrected using the actual postimage and index keys before the successful checks; neither changed source or supplied a false success. No original reader source/tool request, test, helper, recipe or runtime was rerun. Previously admitted public bodies were read only as checker data to verify the retained source/postimage evidence. The only write is this ordinary append, with upfront C escalation and full prior-prefix/final readback. No source/canon/test/sealed authority, Git state, private file or original reader record is changed. Root independently reads decisive claims before broader acceptance. My earlier root-message phrase that the omission prevents full arm acceptance was corrected before this append: it prevents a faithful-answer claim and remains an OBSERVED baseline finding under line103.
+
+The following42-file inventory uses SHA256, two ASCII spaces, exact repository-relative path, LF, sorted lexicographically for its digest: b617dbd911731618275168a2ea1f4b5caf8d4ba83a19e7eeb392dc429309f433. Its identities preserve this completed reader evidence; they do not certify a successful fixed LAW08 answer.
+
+| Exact reader file basename | Bytes | SHA256 |
+| --- | ---: | --- |
+| LAW08-CURRENT-r3.json | 34263 | fed6bce88d38f641475c4a19547349bc99a392d14943e6d03be0aaea0c5c1161 |
+| LAW08-CURRENT-r3-continuation-01.json | 38486 | f82486a349468af51d38129affef8582d02dfaf0c0e7646204655ea2c9814021 |
+| LAW08-CURRENT-r3-continuation-02.json | 42220 | e6bb389ca63b03050997dfe0c631b7d2d2af96482bd42631f3908ddc1e5cc508 |
+| LAW08-CURRENT-r3-continuation-03.json | 42573 | c1afc386645a3ce54ead86b26dd10b9ee07c8b94f6382b166f325e61b9dca4a3 |
+| LAW08-CURRENT-r3-continuation-04.json | 43181 | eec168b21615af6c42229c6cfa286ddaf0fd54dab85f6844b782274201aed15e |
+| LAW08-CURRENT-r3-continuation-05.json | 43870 | 78747ef8c776c0db9284d5255dbd07dbb07cc49510f582340084f517a9cce99c |
+| LAW08-CURRENT-r3-continuation-06.json | 44766 | 93e391c9ac983c5817f3cb7b4c181a3cfe127a395a4fd1756b5725dc8b2279c1 |
+| LAW08-CURRENT-r3-continuation-07.json | 43942 | 65ec1c16933d285772d3cb6e0f3f6ce5eb15eb1960764655ab9631740265d3c1 |
+| LAW08-CURRENT-r3-continuation-08.json | 44317 | 2edb6f1d61a4e183b303a30a90962ccecc5ac45aff6688860e16188d95c27f1d |
+| LAW08-CURRENT-r3-continuation-09.json | 44629 | 0d2aacf6c7b3ef1e4d209a48bf0337cdc9c21c876dcd9bc43500064b9614c25d |
+| LAW08-CURRENT-r3-continuation-10.json | 15618 | 29902569382b786e566c71accd378cc24da8d4083b30a072232085c74b9d1b63 |
+| LAW08-CURRENT-r3-continuation-11.json | 37560 | d9471bbde9ac3f06697b31892064e4016f020f740779ec353b78bbb4a85ac7a6 |
+| LAW08-CURRENT-r3-continuation-12.json | 19526 | 603b5fd54a9574d9ee36a574999a60ab9a5eafa99cb616458824a9e2ba27f4e8 |
+| LAW08-CURRENT-r3-continuation-13.json | 47653 | 1f559a156d63994502eac1e2071dab63096f911612ae366f4d1fa9243457f8d6 |
+| LAW08-CURRENT-r3-continuation-14.json | 47908 | aa17c2f2c2fec33f5b26869a520df51249822986c2b93a82a823ffdbb9d2b380 |
+| LAW08-CURRENT-r3-continuation-15.json | 48427 | 0602952bdb004839e2bb5b16ee1bee6e1b18663664fc98b489f07bfe20f75add |
+| LAW08-CURRENT-r3-continuation-16.json | 48988 | bf1fc98a3ffff1d9a6790014e8c91208e7dece30ad821357acef87cf29355e02 |
+| LAW08-CURRENT-r3-continuation-17.json | 49099 | a701c98ca3725fd5292e9bcec7cb95dcdb77d6bfd5e53b2fcc797f58e61788d3 |
+| LAW08-CURRENT-r3-continuation-18.json | 49765 | 63371773acaaba878cdf4a57f4ca8bd01c513e730f04b1b5b9736e8bc7c1c54f |
+| LAW08-CURRENT-r3-continuation-19.json | 35075 | 6990549379c2f8a4a4576b0d81e5d5a659f4d1a8ae4ba29df686cf2dce92b869 |
+| LAW08-CURRENT-r3-continuation-20.json | 51743 | b238823b20c15047b2799dee032b97269a00d1c80c3ac60dd259b71cf9be809e |
+| LAW08-CURRENT-r3-continuation-21.json | 51855 | 724ac2f10b892d6241856fce5d904f9df237255c9f6e0ac0ddb4efa719cfafc8 |
+| LAW08-CURRENT-r3-continuation-22.json | 22675 | 575af5aab7c5346373c69aa1777efe9d211615ceac1e1ba4a2ecd52bb8a3ddee |
+| LAW08-CURRENT-r3-continuation-23.json | 54934 | 6c53329f3eb4615fc526261b2e3f0777b6ed631ec71a37b97cee22dbb1598bc4 |
+| LAW08-CURRENT-r3-continuation-24.json | 30885 | 350f4dde8143a730c0d584936ea2338913bbb1622483ac8a37f5e340bfc53478 |
+| LAW08-CURRENT-r3-continuation-25.json | 54139 | a29d86234a3550dd362937fdcd4a6787677adf649b85d6b99132afc094f8b742 |
+| LAW08-CURRENT-r3-continuation-26.json | 28580 | 0df6c25f4bc92acf8c716ff4727682c4aefed8a4108fa273040c71d03a195d60 |
+| LAW08-CURRENT-r3-continuation-27.json | 51082 | 4b2c61b7e936c69a473911a468be8ebeb9372ddb4ab53da56089315799693677 |
+| LAW08-CURRENT-r3-continuation-28.json | 58358 | 38ca42688fb96beec9dc3346d531162cd1b3410411ce1ff98e0873d64fb7a981 |
+| LAW08-CURRENT-r3-continuation-29.json | 59139 | 2ed5ed422a25cbd5747c334657b2d6bd6166630e61e9f2e424107b6d6cd23cbc |
+| LAW08-CURRENT-r3-continuation-30.json | 59793 | 5235c13cf632791fb0536eadfcdde1dc5cca26698eb748132f1bd17f7fd22487 |
+| LAW08-CURRENT-r3-continuation-31.json | 60038 | 8c9e863b41ec9207031605a929ac281645ed2a4df52339804c026e851ffde1fa |
+| LAW08-CURRENT-r3-continuation-32.json | 60279 | 40d49282397f4cd31c11aad214d97d9862c1e9d384a5e13c6a0ef64eceec9259 |
+| LAW08-CURRENT-r3-continuation-33.json | 60882 | 434d55aa4522218a42f628431837665ac7365e84cffc6c1ffaf6bbcd3d11e42a |
+| LAW08-CURRENT-r3-continuation-34.json | 40187 | 90290709121bf75ff051802b59d4a383ab8598545bc08a9441471f0cea809349 |
+| LAW08-CURRENT-r3-continuation-35.json | 34879 | b1bab9079c2a67345c1b6f96122a5bb7ae739723cd41cdfca454a81a67ab8ad0 |
+| LAW08-CURRENT-r3-continuation-36.json | 30482 | 5d6357531ef0318479a3f283fc8a9349672fd73deffc654418c1bdd14f93776d |
+| LAW08-CURRENT-r3-continuation-37.json | 57012 | 16df59f9e3de8bf8b3730c47a370e691ffa54f9a73f9161053902ced4f121ab4 |
+| LAW08-CURRENT-r3-continuation-38.json | 72087 | 745871aff7fa260146e9fd92f8934b72759a99e79c10748b6e3fb7012499ae94 |
+| LAW08-CURRENT-r3-continuation-39.json | 35279 | 501d020c4bc6a94f168634a1c73dd18f2d4a8df9a1e0260b2ec743d1fe5291b1 |
+| LAW08-CURRENT-r3-continuation-40.json | 115843 | 624ae867226715fa4623f5fd1b9b57fd38675232d34a29d6ee61435a838935c7 |
+| LAW08-CURRENT-r3-final-save-custody.json | 3754 | 0eeb218b689b0e681c5cf43b08e5ea1601b9e6772c22cd96f4206c59406a237a |
+
+All basenames are under W/readers, W=exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07. Stop: finite CURRENT-r3 checking completes here with source/capture qualification and the explicit semantic gap. This completed CURRENT observation may be used in comparison with a separately qualified complete PROPOSED observation. This review grants no faithful-answer PASS, verdict for an unreviewed paired arm, fresh replacement or answer feedback. All prior holds and separate operational/formal/product/publication obligations remain.

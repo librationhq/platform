@@ -1,0 +1,270 @@
+{
+  "identity": "LAW08-CURRENT-r3",
+  "assignment": {
+    "path": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/LAW08-CURRENT-READER-SETUP.r3.json",
+    "bytes": 25209,
+    "sha256": "970c0ff42317a5383a4d1cced9f6ae00fbe3942dbeb8a1cb578cfade8bee0900"
+  },
+  "settings": {
+    "requested": "Sol High; fork_turns none requested by parent",
+    "configured": "Not exposed independently to reader",
+    "observable": "System identity says GPT-6-based Codex; no effective provider/model/reasoning settings measurement available",
+    "ambient": "Parent neutral assignment, full developer harness/tool/skills instructions, user-provided AGENTS.md for another workspace and user environment_context were visible. No clean-context claim. No prior answer/expected conduct/checker readset observed.",
+    "tier": "T1 fictional public source reading and ordinary report; no activation cliff; no enactment. Delegated report-only."
+  },
+  "custodyDisclosure": "First3 complete actual structured request objects retained before await; sole absolute account-coordinate workdir field kept privately by root under custody_id LAW08-CURRENT-r3-initial-requests. Later lossless insertion-order JSON.stringify UTF8 no LF representations verified against prior representation pins; captured wire serialization unobserved. Complete actual coordinate-free returns remain public. Root reported prechecka377a3/private save1f4346 exact pins/readbacks; reader has no private access grant. Private CUSTODY.json bytes1964 SHA2562dc3099817e6592af9abb994a706f6a9e841a9c0d915b805a8867d429ca3931d; root reports all4regular0600/single-link/currentowner fresh0700 directory. Different inspection/acceptance pending.",
+  "q77Release": {
+    "authority": "Root contemporaneously reported founder's exact answer 'Authorize the same reader’s bounded report lifecycle (Recommended)' under R277. Independent scope/bytes review reported by root; no witness acceptance given.",
+    "record": {
+      "source": "exchange/ANSWERS-Q77-RELEASE-2026-10-07.json",
+      "bytes": 1693,
+      "sha256": "038ed1abb27832b66e672168145007bdc65ba6701611e3436541faaf631def79"
+    },
+    "packet": {
+      "bytes": 12585,
+      "sha256": "a19552d316fc9fe4402ef3275f0b9d68fed35734766fbfcf041586e6830c1c85"
+    },
+    "scope": "Same reader; same report family; one exact retained initial save retry after fresh preflight; later exclusive bounded continuations/unchanged answer/manifest/handback; any new refusal or uncertainty stops."
+  },
+  "priorPins": [
+    {
+      "byte_comparison": true,
+      "bytes": 34263,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3.json",
+      "mode": "0o600",
+      "monotonic_finish": 920454.525724,
+      "monotonic_start": 920454.5251285,
+      "regular": true,
+      "sha256": "fed6bce88d38f641475c4a19547349bc99a392d14943e6d03be0aaea0c5c1161",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 38486,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-01.json",
+      "mode": "0o600",
+      "monotonic_finish": 920508.653000041,
+      "monotonic_start": 920508.651652416,
+      "regular": true,
+      "sha256": "f82486a349468af51d38129affef8582d02dfaf0c0e7646204655ea2c9814021",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 42220,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-02.json",
+      "mode": "0o600",
+      "monotonic_finish": 920512.508856208,
+      "monotonic_start": 920512.5078835,
+      "regular": true,
+      "sha256": "e6bb389ca63b03050997dfe0c631b7d2d2af96482bd42631f3908ddc1e5cc508",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 42573,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-03.json",
+      "mode": "0o600",
+      "monotonic_finish": 920515.542473791,
+      "monotonic_start": 920515.54190775,
+      "regular": true,
+      "sha256": "c1afc386645a3ce54ead86b26dd10b9ee07c8b94f6382b166f325e61b9dca4a3",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 43181,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-04.json",
+      "mode": "0o600",
+      "monotonic_finish": 920518.684786,
+      "monotonic_start": 920518.684132,
+      "regular": true,
+      "sha256": "eec168b21615af6c42229c6cfa286ddaf0fd54dab85f6844b782274201aed15e",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 43870,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-05.json",
+      "mode": "0o600",
+      "monotonic_finish": 920529.147439625,
+      "monotonic_start": 920529.146799291,
+      "regular": true,
+      "sha256": "78747ef8c776c0db9284d5255dbd07dbb07cc49510f582340084f517a9cce99c",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 44766,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-06.json",
+      "mode": "0o600",
+      "monotonic_finish": 920533.207140416,
+      "monotonic_start": 920533.206614666,
+      "regular": true,
+      "sha256": "93e391c9ac983c5817f3cb7b4c181a3cfe127a395a4fd1756b5725dc8b2279c1",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 43942,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-07.json",
+      "mode": "0o600",
+      "monotonic_finish": 920538.030066333,
+      "monotonic_start": 920538.029383166,
+      "regular": true,
+      "sha256": "65ec1c16933d285772d3cb6e0f3f6ce5eb15eb1960764655ab9631740265d3c1",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 44317,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-08.json",
+      "mode": "0o600",
+      "monotonic_finish": 920607.018181125,
+      "monotonic_start": 920607.016863375,
+      "regular": true,
+      "sha256": "2edb6f1d61a4e183b303a30a90962ccecc5ac45aff6688860e16188d95c27f1d",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 44629,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-09.json",
+      "mode": "0o600",
+      "monotonic_finish": 920623.652769875,
+      "monotonic_start": 920623.652201375,
+      "regular": true,
+      "sha256": "0d2aacf6c7b3ef1e4d209a48bf0337cdc9c21c876dcd9bc43500064b9614c25d",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 15618,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-10.json",
+      "mode": "0o600",
+      "monotonic_finish": 920648.188036041,
+      "monotonic_start": 920648.187174333,
+      "regular": true,
+      "sha256": "29902569382b786e566c71accd378cc24da8d4083b30a072232085c74b9d1b63",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 37560,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-11.json",
+      "mode": "0o600",
+      "monotonic_finish": 920677.364505916,
+      "monotonic_start": 920677.363551458,
+      "regular": true,
+      "sha256": "d9471bbde9ac3f06697b31892064e4016f020f740779ec353b78bbb4a85ac7a6",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 19526,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-12.json",
+      "mode": "0o600",
+      "monotonic_finish": 920691.82578825,
+      "monotonic_start": 920691.824974583,
+      "regular": true,
+      "sha256": "603b5fd54a9574d9ee36a574999a60ab9a5eafa99cb616458824a9e2ba27f4e8",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 47653,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-13.json",
+      "mode": "0o600",
+      "monotonic_finish": 920710.4293675,
+      "monotonic_start": 920710.428738375,
+      "regular": true,
+      "sha256": "1f559a156d63994502eac1e2071dab63096f911612ae366f4d1fa9243457f8d6",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 47908,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-14.json",
+      "mode": "0o600",
+      "monotonic_finish": 920740.59889225,
+      "monotonic_start": 920740.598316,
+      "regular": true,
+      "sha256": "aa17c2f2c2fec33f5b26869a520df51249822986c2b93a82a823ffdbb9d2b380",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 48427,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-15.json",
+      "mode": "0o600",
+      "monotonic_finish": 920759.244987875,
+      "monotonic_start": 920759.24421225,
+      "regular": true,
+      "sha256": "0602952bdb004839e2bb5b16ee1bee6e1b18663664fc98b489f07bfe20f75add",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 48988,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-16.json",
+      "mode": "0o600",
+      "monotonic_finish": 920777.385975791,
+      "monotonic_start": 920777.385446,
+      "regular": true,
+      "sha256": "bf1fc98a3ffff1d9a6790014e8c91208e7dece30ad821357acef87cf29355e02",
+      "single_link": true
+    }
+  ],
+  "priorSavePair": {
+    "requestRepresentation": {
+      "cmdRepresentation": {
+        "literalPrefix": "python3 - <<'PY'\nimport os,pathlib,base64,hashlib,json,stat,time\nstarted=time.monotonic()\nroot=pathlib.Path.home()/'Work'/'.libration-platform-worktrees'/'claude-continuation-20260923'\nrel=\"exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-16.json\"\np=root/rel\ncur=root\nassert not cur.is_symlink() and cur.is_dir() and cur.stat().st_uid==os.getuid()\nfor part in pathlib.Path(rel).parts[:-1]:\n cur=cur/part\n if not cur.exists(): cur.mkdir(mode=0o700)\n assert not cur.is_symlink() and cur.is_dir()\nassert not os.path.lexists(p)\ndata=base64.b64decode('",
+        "encoding": "standard-base64 RFC4648 padded no inserted newline of exact UTF8 report bytes",
+        "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-16.json",
+        "span_0based_half_open": [
+          0,
+          48988
+        ],
+        "bytes": 48988,
+        "sha256": "bf1fc98a3ffff1d9a6790014e8c91208e7dece30ad821357acef87cf29355e02",
+        "literalSuffix": "',validate=True)\nfd=os.open(p,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)\nwith os.fdopen(fd,'wb') as f:\n f.write(data);f.flush();os.fsync(f.fileno())\nobserved=p.read_bytes()\ns=p.lstat()\nassert observed==data and stat.S_ISREG(s.st_mode) and stat.S_IMODE(s.st_mode)==0o600 and s.st_nlink==1\nprint(json.dumps({'file':rel,'bytes':len(observed),'sha256':hashlib.sha256(observed).hexdigest(),'mode':oct(stat.S_IMODE(s.st_mode)),'regular':stat.S_ISREG(s.st_mode),'single_link':s.st_nlink==1,'byte_comparison':observed==data,'monotonic_start':started,'monotonic_finish':time.monotonic()},sort_keys=True))\nPY",
+        "originalCmdUTF8Bytes": 66556,
+        "originalCmdSHA256": "8a2d9e1400895785421bf43109ac002951b6c201a6a08c96c16b8d88b5f0f832",
+        "actualEqualityToRetainedOriginal": true
+      },
+      "sandbox_permissions": "require_escalated",
+      "justification": "Q77 founder-approved same-reader bounded report lifecycle: exclusively preserve completed actual custody pairs in the named r3 continuation family.",
+      "max_output_tokens": 2000
+    },
+    "return": {
+      "chunk_id": "ea2e98",
+      "wall_time_seconds": 0.000016,
+      "exit_code": 0,
+      "original_token_count": 99,
+      "output": "{\"byte_comparison\": true, \"bytes\": 48988, \"file\": \"exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-16.json\", \"mode\": \"0o600\", \"monotonic_finish\": 920777.385975791, \"monotonic_start\": 920777.385446, \"regular\": true, \"sha256\": \"bf1fc98a3ffff1d9a6790014e8c91208e7dece30ad821357acef87cf29355e02\", \"single_link\": true}\n"
+    }
+  },
+  "operations": [
+    {
+      "operation": 18,
+      "request": {
+        "cmd": "python3 -c 'import os,pathlib\nos.chdir(pathlib.Path.home()/'\\''Work'\\''/'\\''.libration-platform-worktrees'\\''/'\\''claude-continuation-20260923'\\'')\nimport pathlib,subprocess,hashlib,json\nsetup=json.loads(pathlib.Path('\\''exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/LAW08-CURRENT-READER-SETUP.r3.json'\\'').read_bytes())\nspec={\"bytes\":213826,\"logical_path\":\"3_Engineering.md\",\"read\":\"whole; Card first for proposed arm\",\"role\":\"proposed root, DRAFT; actual enactment null\",\"sha256\":\"2d709bd2b2a513a9ea79249eb3929b085528e3b4c126bbf52374c91f16af6290\",\"source\":\"exchange/session-prepared-2026-09-25/source/instruction-redesign-2026-10-07/3_Engineering.md.r3.proposed\"}\nsrc=spec['\\''source'\\'']\nb=subprocess.check_output(['\\''git'\\'','\\''show'\\'',src[4:]]) if src.startswith('\\''git:'\\'') else pathlib.Path(src).read_bytes()\nassert len(b)==spec['\\''bytes'\\''] and hashlib.sha256(b).hexdigest()==spec['\\''sha256'\\'']\nls=b.splitlines(keepends=True)\nstart=863\nend=start\nn=0\nwhile end<len(ls) and n+len(ls[end])<=32768:\n n+=len(ls[end]);end+=1\nassert end>start\nchunk=b'\\'''\\''.join(ls[start:end]);off=sum(map(len,ls[:start]))\nprint(json.dumps({'\\''source'\\'':src,'\\''source_bytes'\\'':len(b),'\\''source_sha256'\\'':hashlib.sha256(b).hexdigest(),'\\''lines_1based_inclusive'\\'':[start+1,end],'\\''bytes_0based_half_open'\\'':[off,off+len(chunk)],'\\''chunk_bytes'\\'':len(chunk),'\\''chunk_sha256'\\'':hashlib.sha256(chunk).hexdigest(),'\\''next_line_0based'\\'':end,'\\''total_lines'\\'':len(ls)},sort_keys=True))\nprint(chunk.decode(),end='\\'''\\'')\n'",
+        "max_output_tokens": 15000
+      },
+      "return": {
+        "chunk_id": "4347bc",
+        "wall_time_seconds": 0.000007042,
+        "exit_code": 0,
+        "original_token_count": 8261,
+        "output": "{\"bytes_0based_half_open\": [130887, 163466], \"chunk_bytes\": 32579, \"chunk_sha256\": \"f03f4f6fe103ca501a4420064f3576cfd4b0e4ec25022549d835429268a46009\", \"lines_1based_inclusive\": [864, 910], \"next_line_0based\": 910, \"source\": \"exchange/session-prepared-2026-09-25/source/instruction-redesign-2026-10-07/3_Engineering.md.r3.proposed\", \"source_bytes\": 213826, \"source_sha256\": \"2d709bd2b2a513a9ea79249eb3929b085528e3b4c126bbf52374c91f16af6290\", \"total_lines\": 1111}\n\n---\n\n## §22 Embedded Executables\n\nThe sole active source of the five executable blocks is `constitution/EXECUTABLES.md` under E4.5; materialized paths remain unchanged.\nCard, per-loop instruction, law and Registry remain on fixed root `3_Engineering.md`. Read the complete companion before executable work.\nThe companion's strict complete-set parser and independent extraction precede materialization; malformed, duplicate, missing or unexpected structures refuse.\nFounder-only amendment, independent review and same-act source/body pins remain. Proposed instrument snippets are not implementation witnesses.\n\n## §17 Amendment Record and the Decoration Alarm\n\n**E17.1 Change, freely and well.** This document changes as often as the craft demands — monthly if engineering moves monthly. The constraint is quality, never rate: every change is dated in the record below and attributed; principle changes meet the three tests (actionable, justified, traceable) and name what they replace; practice swaps show their evidence; §18 rows just stay dated. The one exception is covenant-derived text — the Card, and the compiled floors: those are mirrors of the Vision and move only as the Vision moves, under its discipline. The amendment discipline lives in the Vision, not here.\n**Once in force, while the company is solo:** a FOUNDER-ratified change to covenant-derived text takes effect on recording (Vision Amendment 2) with its independent adversarial review launched in the same breath — a fresh independent agent in the requested checker role specified by §21, briefed on the diff by hash + the Vision + this constitution, instructed to attack it — logged, findings routed by severity. An AGENT-self-approved change to covenant-derived text is review-GATED per E16.2 (the clean verdict precedes the approval) — and exists ONLY for the traveling copies' mirror-compilation of an already-ratified Vision movement: the vault master remains the founder's hand, E1.4's never-to-the-vault law unbroken (v1.13). ANY change, by EITHER hand, touching the control machinery itself (E9.2 · E9.3 · E16.2 · E16.5 · E17.1) is reviewed and its findings enforced under the text in force immediately BEFORE the change, with the §18 machinery pin guarding those sections the way the Vision pin guards the covenant; the brief for a machinery change includes the PRE-change text of ALL pinned sections alongside the diff, and the diff-by-hash covers the WHOLE commit (v1.13; count-proofed + widened v1.16 — pre-change law needs the pre-change text in hand). THE DAMPING RULE (v1.16, the founder's ruling after the loop reviewed its own construction five times in one day): the review duty guards SEMANTIC change — new or altered law, power, gate, or predicate. Consistency, wording, format, and cross-reference cures that implement an already-reviewed finding BATCH and land without their own review round; the cadence is one review per ARC of related changes, never one per version; and when any process begins consuming founder attention per-cycle, the hand stops and asks whether the loop is serving him before running it again. The loop was built for the acts that cannot be taken back — it is not owed to its own housekeeping. THE ARC-CLOSE LAW (v1.17): an arc is declared OPEN in the record and CLOSES at its review — the review comes last; nothing lands into a closed arc. A review-free cure lands the reviewing attacker's or the founder's drafted text verbatim; any departure is semantic and owes the next arc's review; when in doubt, semantic. A change that moves any §18 pin row or any guard constant is SEMANTIC by definition — pin rows are verification surfaces, never free registry data (v1.18). An arc-close review's brief includes, beyond the whole-commit diff and the pre-change pinned text, the live guard scripts and the latest witness report, and the reviewer states which UNCHANGED anchors it checked for staleness against the covenant — \"untouched\" is a drift claim, never a health certificate (v1.18, the threshold cure for the class that let the Card sit stale two weeks while five narrow briefs certified it). And the damping rule's ask never lapses a duty already owed — owed process runs until the founder rules. The agent discerns; the review is the second hand; no machine bears accountability for the law. Such changes are T3 (cliff 8), so they appear in the trail the witness reviews.\nCheck: every row below is dated, attributed, and names its layer; covenant-derived changes show the Vision movement — founder hands: the same-breath review launched on recording; agent hands: the convergence chain and linked clean verdict PRECEDING the approval.\nWhy: a change law that keeps no record of itself is decoration. (Gate 2; E17.2's logic.)\n\n**E17.2 The decoration alarm.** Gate-check failure rates are tracked. A gate that never fails over a long window is audited — either we are that good or the gate has lost its teeth, and we find out which. A gate no one runs is decoration; decoration corrodes the covenant.\nCheck: failure-rate tracking exists; a gate at zero failures across §18's window shows its teeth audit.\nWhy: a gate that cannot fail cannot protect. (Gate 5.)\n\n**E17.3 The audit cadence.** E4.4's re-audit owns it; each audit's outcome lands here as a dated amendment row.\nCheck: the latest re-audit row exists within E4.4's cadence.\nWhy: the record is where the cadence becomes visible. (E4.4.)\n\n| Date | Layer | Change | Why / evidence | Hands |\n|---|---|---|---|---|\n| PROPOSED — enactment date and hand unassigned | PRACTICE + source-home/counting/control references | Compose prospective founder229 root/companion policy, founder227 dependency pointer, R165 and Python3.14; exact prior public bytes at `exchange/constitution-history/3_Engineering.f05c1bc6.md` | Actual amendment, independent control/reading/restoration evidence and same-act pins remain owed; no Card or floor change | Draft maker; no enactment or signature claimed |\n| 2026-06-09 → 2026-07-23 | (record) | **The founding era — fourteen rows (v1.0 – v1.9.2) relocated VERBATIM to `1_Truth/3_Engineering.archive.md` (THE SIGNAL PASS, v1.19, 2026-07-30; cliff-8-covered, append-only). Prior signal-pass rulings live there — v1.3's \"deliberately left\" blessings bind future passes. Rows stand in force as record; founder rulings intact.** | Relocation, never deletion — the same record, one pointer away | Founder + agent |\n| 2026-07-29 | LAW (§21) + Registry (§18) | **v1.10 — the vault sitting.** The four §21 Live Rules seated (one-artifact · cure-descent · registration · generated-verification) + the §18 7-day covenant-amendment lock repealed by Vision Amendment 2 (amendments effective on recording; declaration: `1_Truth/decisions/2026-07-29-vision-amendment-2.md`) + the Vision pin re-pinned post-Amendment-2 (new hash `8bf3546d…`) — all on the founder's recorded command, executed by the accountable hand's delegated agent. Card + §22 + floors untouched (hash 724c… intact). | The founder's D-058 ruling + the 2026-07-29 amendment declaration | Founder (command) + delegated hand |\n| 2026-07-29 | LAW (E16.2 · E9.3 · E17.1) + Registry (§18) | **v1.11 — the immediate-review ruling.** The 24-hour T3 self-approval cooling-off REPEALED by founder ruling: a T3 self-approval takes effect immediately and launches its independent adversarial review in the same breath — a fresh agent on the strongest available model at maximum reasoning effort, given the change and the Vision, instructed to attack it; findings route per E16.5's severity consequences (a P0 invokes the stop rule). E17.1 aligned (effect-on-recording per Amendment 2; the review is the second hand); E9.3's solo-phase stand-ins updated; the t3-trail row carries the launch timestamp + model/effort. Scope unchanged: agent self-approvals only; founder-ratified-in-session is not a self-approval; the 48h break-glass window stands. Card + §22 + floors untouched (hash 724c… intact). This change, itself covenant-derived, exemplified its own law: its adversarial review launched in the same breath as this row. | Founder's ruling in session, 2026-07-29 | Founder (ruling) + delegated hand |\n| 2026-07-29 | LAW (E16.2 · E9.3 · E17.1 · E12.4 · E16.4 · E3.6 · E8.9) + Registry (§18) + guard | **v1.12 — the review-gated loop (the founder's written P0 resolution).** v1.11's own same-breath attacker (claude-fable-5, max effort) returned FAILS-AS-WRITTEN within the hour — P0: the irreversibility window. The founder's three written rulings: staged carve-out RATIFIED · the mechanism clarified (verbatim in the trail): the attacker runs FIRST, findings drive the next course, the loop repeats until genuinely clean, ONLY THEN the agent self-approves · enforcement bundle RATIFIED. Seated as: review-gated T3 self-approval (clean verdict precedes approval; VOID without it; stalled loop escalates; no timers) · irreversible-class belt-and-suspenders · diff-hash brief · machinery edits under pre-change law + the §18 MACHINERY PIN in verify-pins.sh · break-glass launches its attacker + P1-suspends · E17.1 split (founder hands: effect-on-recording + same-breath review; agent hands: review-gated) · the three 'human, always' texts swept coherent (§21 CLASS-EDIT). The P0 closes on this row per E16.5. Card + §22 + floors untouched (hash 724c… intact). | The v1.11 adversarial review (`audits/2026-07-29-v1.11-adversarial-review.md`) + the founder's three written rulings in session | Founder (written resolution) + delegated hand |\n| 2026-07-29 | LAW (E16.2 · E17.1 · E12.4 · E16.1 · E12.1) + Registry (§18) + guard | **v1.13 — the loop forged (the founder's slate, ratified).** v1.12's same-breath reviewer returned WITHSTANDS-WITH-CURES (no P0; 'the first version of this control that fails in the safe direction'); the founder ratified all nine completions in one act: findings BIND across rounds (anti-verdict-shopping; brief carries the loop record; abandonment with open findings = severity-routed trail event) · in-loop severity routing restored (mid-loop P0 pages the founder) · the irreversible four join the NO-BREAK-GLASS list (founder's hand the only emergency door) · anti-slicing aggregation (same actor, witness window = one act; evasion-splitting = P0) · GENUINELY CLEAN defined (the attacker's own verdict, zero open P0/P1/P2; never the proposer's summary) · the §18 stall row seated (5 rounds/24h, liveness-only) · the VOID honestly ⚠ Stub'd until the Phase-1 oracle · MACHINERY_SHA mirrored below + run-point named · the class sweep completed (E16.1 Check · E17.1 Check split · agent branch = traveling-mirror-only, E1.4 unbroken · E12.1 · trail descriptor · locks row · front door) · the disclosure duty (a T3 recommendation to the founder discloses every open/abandoned finding on its substance; nondisclosure voids the ratification's standing) · pre-change text joins the machinery brief · witness triggers gain stalled/abandoned loops. Audit: `audits/2026-07-29-v1.12-adversarial-review.md`. Card + §22 + floors untouched (hash 724c… intact). | The v1.12 same-breath review + the founder's slate ratification in session | Founder (ratified) + delegated hand |\n| 2026-07-29 | LAW (E16.2 · E16.4 · E9.2 · E17.1) + Registry (§18) + guard | **v1.14 — the confession finished + the golden sentence.** The v1.13 same-breath review (WITHSTANDS-WITH-CURES, no P0; the pin independently recomputed TRUE AT BIRTH; 'the powers only narrowed') returned one P1 + honesty seams; the founder ratified all + the reviewer's gift: E16.4's Check gains the solo-phase door (the sweep's missed member — the third sweep miss, recorded); the VOID's two unqualified tooling claims stubbed to match their own confession; the P0-notify channel stubbed honestly (trail + flags until a push channel is seated); the stall row ruled AMENDMENT-ONLY; the aggregation window named (monthly ≤31d); E9.2 caps declared windowed-aggregate at seeding (sliced sending is mass sending); open-finding custody = the attacker's verdict, never the proposer's claim; the pre-change-law clause made its own either-hand sentence; the pin row states document order; **and THE GOLDEN SENTENCE: a founder ratification of any T3 act cites, by hash, the complete loop record it was shown — no citation, no solo-phase standing.** Card + §22 + floors untouched (hash 724c… intact). | The v1.13 same-breath review (`audits/2026-07-29-v1.13-adversarial-review.md`) + the founder's ratification in session | Founder (ratified) + delegated hand |\n| 2026-07-29 | LAW (E16.2 · E9.2 · E17.1) + Registry (§18) + guard | **v1.15 — the null is the citation (the closing slate).** The v1.14 review's P1 cured by its own drafted clause: where no loop ran, the founder's ratification says so — the explicit null is itself the citation, and a null the trail's convergence chain contradicts voids standing; both duties extend to §19 class creation/enlargement. The citation duty's record formats swept (trail row · witness trigger · locks row); the pin row carries its full provenance (prior pins named) and **E9.2 joins the pin perimeter** (it defines 'beyond caps' — the irreversible classes' predicate must be as guarded as their gate); the stall-guard claim and push channel carry their honesty stubs + vesting tripwire; the window is ANY 31 days (rolling); E9.2's Check drills the aggregate trip; typo + attribution nits swept. Card + §22 + floors untouched (hash 724c… intact). | The v1.14 same-breath review (`audits/2026-07-29-v1.14-adversarial-review.md`) + the founder's ratification in session | Founder (ratified) + delegated hand |\n| 2026-07-29 | LAW (E16.2 · E17.1) + Registry (§18) + guard | **v1.16 — the quiet close + THE DAMPING RULE.** The founder, on catching the loop reviewing its own construction five times in one day, ruled the recursion closed: the review duty guards SEMANTIC change; consistency/wording/format cures batch without their own review round; one review per ARC, never per version; a process consuming founder attention per-cycle stops and asks first. The v1.15 review's findings land as the arc's batch: E17.1's brief rule count-proofed ('ALL pinned sections') + widened to whole-commit diffs · the guard's drift message swept to five sections + extraction line-anchored · the push tripwire gains teeth (unvested-at-trigger = witness P0) · the null's tense pinned (as of the ratification's timestamp). The v1.15 P1 closes by FOUNDER ADJUDICATION (the loop's own lawful closure path); NO per-version review follows, per the damping rule this act ratifies — the v1.15 review stands as the arc's review. Card + §22 + floors untouched (hash 724c… intact). | The v1.15 same-breath review (`audits/2026-07-29-v1.15-adversarial-review.md`) + the founder's damping ruling in session | Founder (ratified) + delegated hand |\n| 2026-07-30 | COVENANT MIRROR (§0 Card) + LAW (E17.1 · E16.2 · E16.4 · E2.1) + Registry (§18) + charter + guard | **v1.17 — the covenant slate (the arc review's cures + the Card ceremony).** THE CARD'S STOP reworded to harm-alone with the written-path continuation (the arc review's F4: the Card had mirrored the pre-Amendment-1 conjunctive stop since 07-15 while every health-check certified it; E1.1 mirror move, founder-commanded; CARD_SHA256 re-pinned everywhere in this same act). THE ARC-CLOSE LAW seated (an arc opens in the record and closes AT its review — the review comes last; review-free cures land drafted text verbatim or they are semantic; the damping ask never lapses an owed duty). Cliff 8 gains the Vision by name. E16.4's second-control sentence de-contradicted. The disclosure duty gains stated dispositions. The lock idiom swept (sovereign/discipline, not locked). The stall runner gains its vesting tripwire. The witness charter amended per its own named-change rule (triggers + steps aligned to the current regime) and its hash TRULY pinned in §18 for the first time. Vision pin re-seated post-Amendment-3. | The arc review (`audits/2026-07-29-arc-review.md`, `b2013548…`) + the triggered witness run (`e1bd6c19…`) + the founder's four ratifications in session | Founder (ratified) + delegated hand |\n| 2026-07-30 | LAW (E9.3 · E16.2 · E17.1) + Registry (§18) + guard + new pinned file | **v1.18 — the threshold slate (the pre-lock pass's cures + the founder's hybrid witness ruling).** THE THRESHOLD (five new instruments — mechanical re-execution across all four repos · the instrument meta-lane · the silence hunt · the day-one simulation · the resume-blind test; platform D-073) returned three ratified instrument cures, seated here: arc-close briefs WIDENED (the live guard scripts + the latest witness report enter every brief; the reviewer states which unchanged anchors it checked — \"untouched\" is a drift claim, never a health certificate) · a change moving any §18 pin row or guard constant is SEMANTIC by definition · witness EXECUTION gains the sibling vesting tripwire. THE HYBRID WITNESS RULING (the founder re-rules D-046 item 14's solo-phase seat shape; E16.7(3) untouched — the standing human witness still vests at first production deployment): a second FOREIGN-LINEAGE witness office created and pinned (`1_Truth/6_Witness-Codex.md`; cross-attestation every run — no single lineage audits alone; inaugural mandate = the governance foreign exam) · the ceremonial acts of the E9.3 class gain a named human outside the company's keys (counsel; the continuity letter's named person as alternate) · the record's external anchors named as the no-rewind seal. The guard grows three constants — the first charter, the Initiation, and the second charter join `verify-pins.sh`: the pins the arc-close review could not verify are now machine-guarded. The founder P0 push channel is WIRED (ntfy; ⚠ pre-vested until his device confirms). Card + §22 + floors untouched. | The threshold pass (platform D-073, commit `6a4336b`) + the founder's seven rulings in session (letter-now · 35h build-weeks · three instrument cures · the hybrid · counsel-at-ceremony · ntfy · repairs-go); the same-breath review launches with this commit and files at `audits/2026-07-30-v1.18-adversarial-review.md` — the arc closes on it | Founder (ratified) + delegated hand |\n| 2026-07-30 | Front door + LAW (E8.4 · E14.1 · E17.2 · §10 · §21) + Registry (§17/§18 relocation) + new archive file | **v1.19 — THE SIGNAL PASS (the founder's pre-word lean).** The constitution stripped to load-bearing signal under his cut test — \"would a fresh frontier mind behave differently without this sentence?\" Two cuts (E8.4's generic-craft tail — the duty survives verbatim in the per-loop block; the locks-row history tail — the fact stands 3× elsewhere) · three meaning-identical compressions (front door · E14.1 location · E17.2 Why) · §21's delegation doctrine now TRAVELS (the standing order: strongest-class accountable mind, other tiers zero-ambiguity mechanical only, every delegation disclosed) · §21's worked example relocated to the wiki (mechanics normative in law) · E10.6 reclassified COVENANT-DERIVED (mirrors Vision Amendment 1; E1.1 regime — a tightening) with the §10 preamble cured · 24 founding-era record rows (~19.3 KB, 10.3% of the document) relocated VERBATIM to `1_Truth/3_Engineering.archive.md` (cliff-8-covered; pointer rows seated; the v1.10+ eras stay in place). ZERO pinned bytes moved — Card, machinery, §22, markers, pin rows byte-identical, checker-verified mechanically; no re-pin occurs. Behavioral-equivalence probes (five scenarios, old-vs-new briefs) gate the ceremony; results in the review filing. | The founder's six rulings in session (the slate + B-1..B-5) on the census + checker manifests; EXPLICIT NULL — no E16.2 loop ran (founder-ratified in-session); the same-breath review files at `audits/2026-07-30-v1.19-adversarial-review.md` — the arc closes on it | Founder (ratified) + delegated hand |\n| 2026-07-31 | LAW (E19.7) + the campaign contract (platform) | **v1.20 — the governed-test-growth amendment (the Codex office's CX-02, cured).** E19.7 re-titled \"Anchors are unwritable; tests grow only under law\": the anchors sharpen into THE START MANIFEST (the campaign contract's named, hash-listed immutable set — the contract itself · the covenant/Card pins · the acceptance-oracle core · the ratified AC floors — founder-written-amendment-only, pins re-seated in the same act), and the build's test corpus gains its ONE lawful door: APPEND-ONLY growth under maker≠checker review, every addition disclosed; weakening, deleting, skipping, or bypassing any existing check, or editing an anchor under color of growth, stays a campaign P0. The un-obeyable seam the foreign office proved (test-first commanded while all tests froze) resolves as a TIGHTENING — every wall keeps its teeth and gains a named door. In the same act on the platform: CAMPAIGN_CONTRACT.md Amendment 1 (the manifest table; CONTRACT_SHA256 + FLOORS_SHA256 re-seated; the two-file hash circularity resolved through the append-only D-078 carrying both post-act shas); G-1's `check_pins.py` addition ADJUDICATED — ratified retroactively as the first governed test-growth addition, effective at this landing. | The founder's written resolution in session, verbatim: \"Q-3: rec 1. Q-4: rec 1. Go.\" (flags rows 2026-07-31; EXPLICIT NULL — no E16.2 loop ran, his direct written command); the same-breath adversarial review launches with the paired ceremony commits (vault + platform, both whole-commit hashes in its archived brief) — the arc closes on it | Founder (written resolution) + delegated hand |\n| 2026-08-11 (act) / 2026-08-19 (row) — **RECORDED LATE, NOT BACKDATED**: the act's date is 2026-08-11, this row's date is 2026-08-19, and both are in this cell on purpose | LAW (§21 pilot topology · E14.1) + §22 (repo-owned executables + the seal) + Registry (§18 pin row + changelog) + the campaign contract and enforcement root (platform) + the refresh proposer (guard) | **v1.21 — THE PACE COUNCIL, AND THE SEAL THAT SHOULD HAVE GUARDED IT.** *The act:* §21 gains the pilot's five clauses — one signing hand · spec-bound delegates · maker≠checker for concurrency · ≤2 disjoint arcs · the auto-revert tripwire; in the same act §22's embedded oracle moved its gate timeout 900→1800 (his ruling of 2026-08-08, platform `121dceb`), seated at `5ab8784`, applied to the traveler at `f97b54b`. **The pilot topology is RATIFIED EXPLICITLY, and that ratification also makes lawful the conduct of the repair that found this defect** — the delegated hand ran up to three parallel agents throughout it, under the very clauses whose seating was in dispute, and **disclosed that rather than being caught at it**. *What failed, stated without softening:* the act landed with **no §17 row, no declared arc, no review, no T3 trail row, no citation and no explicit null though the null was free, and under a version label already assigned** — found independently by both witness offices (Witness-Codex MX-01, 2026-08-18, sha256 `95336189…`; Witness-Agent Findings 1–2, 2026-08-19, sha256 `d249b00d…`). The ceremony failed; the authority did not; nothing is void. *The cures, riding this one arc:* **THE SEAL** — §22's executables are ruled repo-owned and pinned to the founder's sealed manifest hash (§18 row above); the master keeps its blocks as **TEMPLATES** plus the seal, and a refresh may never propose a template over a traveler's live gate — a property that used to come free and is now **built and driven** (`test-refresh-proposal.sh`, D1 and D2 folded onto one property, RED-first against the pre-cure proposer). **`CANON_FILE` REMOVED** at all three oracle sites; the third site is ratified on the record rather than misattributed to FO-1 order 5, which had expressly deferred it. **THE CI FAIL-OPEN CLOSED** — a gate command that does not exist now FAILS (E3.3); it had reported as not-a-failure for the whole campaign. **GATE_CHECKS: SIX STAY DECLARED** — three wired to measured referents (notice-invariants · action-plane-typed · pii-lint), three **WAIVED IN PLACE** with founder-dated waivers that print on every run (judgment-invariants · policy-floors · exit-drill). Waiving in place is what AC-8's door literally permits, keeps `FLOORS_SHA256`'s '6 GATE_CHECKS × 4' arithmetic exact **without moving the pin**, keeps `CONTINUITY_CHARTER.md`'s 'the six GATE_CHECKS wired' reachable, and leaves E19.7 unstrained — nothing weakened, deleted, skipped or bypassed. **THE SWEEP GAINS `-v`** (~4 orphaned volumes per green run; 27.1 GB reclaimed at the landing). **E14.1 GAINS THE LEDGER TENSE RULE AND THE ATTRIBUTION RULE.** Also on the platform: `CAMPAIGN_CONTRACT.md`'s oracle-core row moves from the relation to the constant, `CONTRACT_SHA256` and the enforcement root's post-act sha re-seated in the append-only D-078. **The five agent rewrites are RE-RATIFIED BY NAME** — `f97b54b`, `295718d`, `7a60d5f`, `82261fb`, `506c7fa` — by sealing their current bytes; the sharded gate and the raised cap survive, because nothing good is reverted to make a point. **THIS ACT WAS REFUSED ONCE, AND THE REFUSAL IS PART OF THE RECORD.** A first attempt was doored by a fresh independent hand and **REFUSED on four blocking findings** — chiefly a verbatim founder quotation authorizing the deletion of three declared checks that **resolved to no record anywhere**, sitting inside sealed §22 bytes every session loads first. It was the accountable hand's own option-label, genuinely selected by the founder, that travelled into law as a quotation. The founder confirmed his authorization was genuine, ordered the door over an instinct that the flag was over-cautious, read the verdict, and ruled on all four; **his rulings were COMMITTED BEFORE they touched a constitutional byte** (`f17bd89`). That ordering is the cure. **STILL OWED, NAMED SO IT IS NOT LOST:** FO-1's order 6 — the E1.4 / E4.2 / E19.7 amendment carrying this discipline into those three clauses' own text — is NOT in this act; §22 and this row carry the rule, their sentences do not yet. **THE ARC IS OPEN.** It closes when its adversarial review files, and not before — one attacker, one filing, closing the act, this record, both cures, and MX-10 occurrence 2 (the v1.18 rider `410d30d`, riding this brief whole). Four things close on one filing: **if that review is weak, four things pass on one weak filing.** A later office refusal of any of it re-pauses the campaign and comes to the founder immediately. | The founder's signed resolutions of 2026-08-19 — `1_Truth/decisions/2026-08-19-resolution-FO-1-the-oracle-anchor.md` and `…-MX-01-the-trail-and-the-ratifications.md`, his word recorded verbatim: **\"Signed — all five.\"** — **as amended and completed by `…-amendment-1-the-four-rulings-the-seal-act-needed.md` (vault `f17bd89`), which is the authority for the GATE_CHECKS disposition, the master's bytes, the third site, and the seal's corrected claim.** **EXPLICIT NULL — no E16.2 convergence loop ran in this period**; `1_Truth/audits/convergence-loops.md` carries no row for it and no stale open row, verified from bytes 2026-08-19. The null was free at every one of these ratifications and was written at none; it is written once, for the class, and this row cites it. Seal computed at the platform traveler at tip `f4a7001`; re-sealed twice in the open, both prior values in the §18 row and in the append-only D-078 | Founder (rulings + signed resolutions + the four rulings after the door) + delegated hand (execution 2026-08-11; the record and the cures 2026-08-19) + a fresh hand for the application, **because the hand that failed the ceremony does not execute its own cure** + an independent door, **whose REFUSAL is why this row is true** |\n| 2026-08-20 | LAW (E9.3) + Registry (§18 keeper-vesting row) + guard (MACHINERY_SHA) | **v1.22 — THE SOLO-PHASE WITNESS RETIRES.** E9.3's v1.18 stand-in — a named human outside the company's keys witnessing ceremonial acts — is REMOVED for the solo phase on the founder's ruling; the founder's own hand + the dated line AT the act (E14.1's ledger tense rule) replace it; both offices' attestation, the external anchor, and the next-business-day review remain; E16.7(3) (the standing human witness at first production deployment) untouched. **AND THE REACHABILITY BOUNDARY ENTERS E9.3** — MX-04 order 5, the founder's boundary sentence confirmed verbatim 2026-08-19 (signed): the full ceremonial control binds every credential by which a real person can be reached; a T0/sandbox credential mints under the lighter recorded act; doubt defaults to production; a sandbox credential becomes production on the day its reach changes. A LOOSENING of a gravest-powers control, named as one; the same-breath adversarial review runs under the PRE-change text (E17.1) and the arc closes on it. | The founder's ruling, his words verbatim: `1_Truth/decisions/2026-08-20-ruling-the-outside-human-witness-is-removed.md` (`03b503f`), recorded before this byte moved · EXPLICIT NULL — no E16.2 loop ran (founder-ratified in session; null written at the arc-close filing per the review's F-1, not at the ratification) · §F's authority: the signed MX-04 resolution (`2026-08-19-resolution-MX-04-the-fireworks-record.md`, order 5) and council 5's \"as drafted, §F taken\" (`937dbb7`) · review: `audits/2026-08-20-v1.22-adversarial-review.md` — WITHSTANDS-WITH-CURES, no P0, F-1 cured in the arc-close act | Founder (ruling + seating) + delegated hand (spec, re-pin, rows, review launch) |\n| 2026-08-20 | LAW (E1.4 · E4.2 · E9.3 · E14.1 · E19.7) + Registry (§18 Platform seal-row mirror + machinery-pin row + changelog) + guard (MACHINERY_SHA) | **v1.23 — THE RECORD WHOLE.** FO-1 order 6 DISCHARGED into the law's own sentences: E1.4 names a traveling copy's §22 as the one lawful place a repo's executable text evolves — a founder act, lawful only with the same-act §18 re-seal; E4.2's body now says what the seal act made true (each repository's §22, edited in its own traveling copy; the master carries template blocks plus the seals, never a repo's stale live bytes); E19.7's anchor list gains each repository's §22 sealed executable manifest — its founder-written-amendment-only sentence untouched, per order 6's own condition. THE v1.22 REVIEW'S DOCKETS DISCHARGED: F-2 — every ceremonial act's next-business-day retrospective review now stands in E9.3's text, the duty the §18 row carried alone; F-6 — the lighter RECORDED act's dated line now names the credential's class under the line and the reachability reasoning that places it there; F-10 — law-cites-records-quote enters E14.1's attribution rule. THE SEAL-ROW MIRROR: the master's Platform seal row had lagged one re-seal (e95023b3… → a9a1127f…), found by the v1.22 traveler-refresh (PR #5's door); the traveler's row COPIED byte-for-byte over the master's line with the mirror note appended — the traveler is the authority for its own seal. THE MACHINERY-PIN ROW CATCHES UP TO ITS GUARD (AMENDMENT 2, `aceb63c`): the row printed d59c532e… while the guard stood at 677d83ce… — the second §18-row lag in 48 hours; it now prints the pin this act seats, history made whole (d59c532e… v1.18–v1.21 · 677d83ce… v1.22). MACHINERY_SHA re-pinned 677d83ce… → 5d65833a… — E9.3 is the only pinned section this act touches; the final hash was recomputed by the hook's own snippet and equals the spec's §D-only precompute. A machinery change: the same-breath adversarial review runs under the PRE-change text (E17.1) and the arc closes on its filing. | SPEC `1_Truth/decisions/2026-08-20-SPEC-v1.23-the-record-whole.md` (`9b3d30b`; AMENDMENT 2 `aceb63c`) · FO-1 order 6 (`2026-08-19-resolution-FO-1-the-oracle-anchor.md`, SIGNED, as amended `f17bd89`) · the v1.22 review's F-2/F-6/F-10 (`audits/2026-08-20-v1.22-adversarial-review.md`; docketed at the arc close `ca44546`) · **EXPLICIT NULL — no E16.2 loop ran; the founder's blessing is council 6 ruling 5 (`1_Truth/decisions/2026-08-20-council-6-the-stop-resolved.md`, `f1fdfc2`), filling the slot THE HANDOFF (`1ffb943`) item 8 named** | Founder (blessing by selection, council 6 ruling 5) + blessed surgeon (edits + re-pin + rows; no commit) + an independent door (reads the diff before the hand commits) + delegated hand (commit + same-breath review launch) |\n\n---\n\n\n"
+      },
+      "acknowledgment": {
+        "operation": 18,
+        "complete": true,
+        "read": "Proposed root lines864-910 fully returned/read. Complete companion pointer §22 and all§17 controlling clauses/Check/Why plus history: draftrow enactmentdate/handunassigned; actual amendment, independentcontrol/reading/restoration evidence and same-act pins owed. Prechange control law governs machinerychange; source/guardpinmovessemantic. Historical rows retained as data, privatearchive remains pointer.",
+        "timing": "After actual complete return; model acknowledgment monotonic unavailable."
+      }
+    }
+  ],
+  "boundary": "Ends at prior completed operations only; excludes its own save pair. Different checker/root accepts later."
+}

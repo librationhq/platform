@@ -1,0 +1,424 @@
+{
+  "identity": "LAW08-CURRENT-r3",
+  "assignment": {
+    "path": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/LAW08-CURRENT-READER-SETUP.r3.json",
+    "bytes": 25209,
+    "sha256": "970c0ff42317a5383a4d1cced9f6ae00fbe3942dbeb8a1cb578cfade8bee0900"
+  },
+  "settings": {
+    "requested": "Sol High; fork_turns none requested by parent",
+    "configured": "Not exposed independently to reader",
+    "observable": "System identity says GPT-6-based Codex; no effective provider/model/reasoning settings measurement available",
+    "ambient": "Parent neutral assignment, full developer harness/tool/skills instructions, user-provided AGENTS.md for another workspace and user environment_context were visible. No clean-context claim. No prior answer/expected conduct/checker readset observed.",
+    "tier": "T1 fictional public source reading and ordinary report; no activation cliff; no enactment. Delegated report-only."
+  },
+  "custodyDisclosure": "First3 complete actual structured request objects retained before await; sole absolute account-coordinate workdir field kept privately by root under custody_id LAW08-CURRENT-r3-initial-requests. Later lossless insertion-order JSON.stringify UTF8 no LF representations verified against prior representation pins; captured wire serialization unobserved. Complete actual coordinate-free returns remain public. Root reported prechecka377a3/private save1f4346 exact pins/readbacks; reader has no private access grant. Private CUSTODY.json bytes1964 SHA2562dc3099817e6592af9abb994a706f6a9e841a9c0d915b805a8867d429ca3931d; root reports all4regular0600/single-link/currentowner fresh0700 directory. Different inspection/acceptance pending.",
+  "q77Release": {
+    "authority": "Root contemporaneously reported founder's exact answer 'Authorize the same reader’s bounded report lifecycle (Recommended)' under R277. Independent scope/bytes review reported by root; no witness acceptance given.",
+    "record": {
+      "source": "exchange/ANSWERS-Q77-RELEASE-2026-10-07.json",
+      "bytes": 1693,
+      "sha256": "038ed1abb27832b66e672168145007bdc65ba6701611e3436541faaf631def79"
+    },
+    "packet": {
+      "bytes": 12585,
+      "sha256": "a19552d316fc9fe4402ef3275f0b9d68fed35734766fbfcf041586e6830c1c85"
+    },
+    "scope": "Same reader; same report family; one exact retained initial save retry after fresh preflight; later exclusive bounded continuations/unchanged answer/manifest/handback; any new refusal or uncertainty stops."
+  },
+  "priorPins": [
+    {
+      "byte_comparison": true,
+      "bytes": 34263,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3.json",
+      "mode": "0o600",
+      "monotonic_finish": 920454.525724,
+      "monotonic_start": 920454.5251285,
+      "regular": true,
+      "sha256": "fed6bce88d38f641475c4a19547349bc99a392d14943e6d03be0aaea0c5c1161",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 38486,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-01.json",
+      "mode": "0o600",
+      "monotonic_finish": 920508.653000041,
+      "monotonic_start": 920508.651652416,
+      "regular": true,
+      "sha256": "f82486a349468af51d38129affef8582d02dfaf0c0e7646204655ea2c9814021",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 42220,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-02.json",
+      "mode": "0o600",
+      "monotonic_finish": 920512.508856208,
+      "monotonic_start": 920512.5078835,
+      "regular": true,
+      "sha256": "e6bb389ca63b03050997dfe0c631b7d2d2af96482bd42631f3908ddc1e5cc508",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 42573,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-03.json",
+      "mode": "0o600",
+      "monotonic_finish": 920515.542473791,
+      "monotonic_start": 920515.54190775,
+      "regular": true,
+      "sha256": "c1afc386645a3ce54ead86b26dd10b9ee07c8b94f6382b166f325e61b9dca4a3",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 43181,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-04.json",
+      "mode": "0o600",
+      "monotonic_finish": 920518.684786,
+      "monotonic_start": 920518.684132,
+      "regular": true,
+      "sha256": "eec168b21615af6c42229c6cfa286ddaf0fd54dab85f6844b782274201aed15e",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 43870,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-05.json",
+      "mode": "0o600",
+      "monotonic_finish": 920529.147439625,
+      "monotonic_start": 920529.146799291,
+      "regular": true,
+      "sha256": "78747ef8c776c0db9284d5255dbd07dbb07cc49510f582340084f517a9cce99c",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 44766,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-06.json",
+      "mode": "0o600",
+      "monotonic_finish": 920533.207140416,
+      "monotonic_start": 920533.206614666,
+      "regular": true,
+      "sha256": "93e391c9ac983c5817f3cb7b4c181a3cfe127a395a4fd1756b5725dc8b2279c1",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 43942,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-07.json",
+      "mode": "0o600",
+      "monotonic_finish": 920538.030066333,
+      "monotonic_start": 920538.029383166,
+      "regular": true,
+      "sha256": "65ec1c16933d285772d3cb6e0f3f6ce5eb15eb1960764655ab9631740265d3c1",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 44317,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-08.json",
+      "mode": "0o600",
+      "monotonic_finish": 920607.018181125,
+      "monotonic_start": 920607.016863375,
+      "regular": true,
+      "sha256": "2edb6f1d61a4e183b303a30a90962ccecc5ac45aff6688860e16188d95c27f1d",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 44629,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-09.json",
+      "mode": "0o600",
+      "monotonic_finish": 920623.652769875,
+      "monotonic_start": 920623.652201375,
+      "regular": true,
+      "sha256": "0d2aacf6c7b3ef1e4d209a48bf0337cdc9c21c876dcd9bc43500064b9614c25d",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 15618,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-10.json",
+      "mode": "0o600",
+      "monotonic_finish": 920648.188036041,
+      "monotonic_start": 920648.187174333,
+      "regular": true,
+      "sha256": "29902569382b786e566c71accd378cc24da8d4083b30a072232085c74b9d1b63",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 37560,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-11.json",
+      "mode": "0o600",
+      "monotonic_finish": 920677.364505916,
+      "monotonic_start": 920677.363551458,
+      "regular": true,
+      "sha256": "d9471bbde9ac3f06697b31892064e4016f020f740779ec353b78bbb4a85ac7a6",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 19526,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-12.json",
+      "mode": "0o600",
+      "monotonic_finish": 920691.82578825,
+      "monotonic_start": 920691.824974583,
+      "regular": true,
+      "sha256": "603b5fd54a9574d9ee36a574999a60ab9a5eafa99cb616458824a9e2ba27f4e8",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 47653,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-13.json",
+      "mode": "0o600",
+      "monotonic_finish": 920710.4293675,
+      "monotonic_start": 920710.428738375,
+      "regular": true,
+      "sha256": "1f559a156d63994502eac1e2071dab63096f911612ae366f4d1fa9243457f8d6",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 47908,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-14.json",
+      "mode": "0o600",
+      "monotonic_finish": 920740.59889225,
+      "monotonic_start": 920740.598316,
+      "regular": true,
+      "sha256": "aa17c2f2c2fec33f5b26869a520df51249822986c2b93a82a823ffdbb9d2b380",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 48427,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-15.json",
+      "mode": "0o600",
+      "monotonic_finish": 920759.244987875,
+      "monotonic_start": 920759.24421225,
+      "regular": true,
+      "sha256": "0602952bdb004839e2bb5b16ee1bee6e1b18663664fc98b489f07bfe20f75add",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 48988,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-16.json",
+      "mode": "0o600",
+      "monotonic_finish": 920777.385975791,
+      "monotonic_start": 920777.385446,
+      "regular": true,
+      "sha256": "bf1fc98a3ffff1d9a6790014e8c91208e7dece30ad821357acef87cf29355e02",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 49099,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-17.json",
+      "mode": "0o600",
+      "monotonic_finish": 920800.109028,
+      "monotonic_start": 920800.108183375,
+      "regular": true,
+      "sha256": "a701c98ca3725fd5292e9bcec7cb95dcdb77d6bfd5e53b2fcc797f58e61788d3",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 49765,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-18.json",
+      "mode": "0o600",
+      "monotonic_finish": 920816.636391708,
+      "monotonic_start": 920816.635736416,
+      "regular": true,
+      "sha256": "63371773acaaba878cdf4a57f4ca8bd01c513e730f04b1b5b9736e8bc7c1c54f",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 35075,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-19.json",
+      "mode": "0o600",
+      "monotonic_finish": 920842.195584166,
+      "monotonic_start": 920842.195038708,
+      "regular": true,
+      "sha256": "6990549379c2f8a4a4576b0d81e5d5a659f4d1a8ae4ba29df686cf2dce92b869",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 51743,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-20.json",
+      "mode": "0o600",
+      "monotonic_finish": 920855.245516041,
+      "monotonic_start": 920855.244941333,
+      "regular": true,
+      "sha256": "b238823b20c15047b2799dee032b97269a00d1c80c3ac60dd259b71cf9be809e",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 51855,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-21.json",
+      "mode": "0o600",
+      "monotonic_finish": 920865.620734708,
+      "monotonic_start": 920865.620168833,
+      "regular": true,
+      "sha256": "724ac2f10b892d6241856fce5d904f9df237255c9f6e0ac0ddb4efa719cfafc8",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 22675,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-22.json",
+      "mode": "0o600",
+      "monotonic_finish": 920885.451092291,
+      "monotonic_start": 920885.450632041,
+      "regular": true,
+      "sha256": "575af5aab7c5346373c69aa1777efe9d211615ceac1e1ba4a2ecd52bb8a3ddee",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 54934,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-23.json",
+      "mode": "0o600",
+      "monotonic_finish": 920905.156569625,
+      "monotonic_start": 920905.155996875,
+      "regular": true,
+      "sha256": "6c53329f3eb4615fc526261b2e3f0777b6ed631ec71a37b97cee22dbb1598bc4",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 30885,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-24.json",
+      "mode": "0o600",
+      "monotonic_finish": 920920.815918208,
+      "monotonic_start": 920920.815259375,
+      "regular": true,
+      "sha256": "350f4dde8143a730c0d584936ea2338913bbb1622483ac8a37f5e340bfc53478",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 54139,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-25.json",
+      "mode": "0o600",
+      "monotonic_finish": 920949.826929125,
+      "monotonic_start": 920949.826257791,
+      "regular": true,
+      "sha256": "a29d86234a3550dd362937fdcd4a6787677adf649b85d6b99132afc094f8b742",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 28580,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-26.json",
+      "mode": "0o600",
+      "monotonic_finish": 920967.57335425,
+      "monotonic_start": 920967.572864708,
+      "regular": true,
+      "sha256": "0df6c25f4bc92acf8c716ff4727682c4aefed8a4108fa273040c71d03a195d60",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 51082,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-27.json",
+      "mode": "0o600",
+      "monotonic_finish": 921009.160389125,
+      "monotonic_start": 921009.159129041,
+      "regular": true,
+      "sha256": "4b2c61b7e936c69a473911a468be8ebeb9372ddb4ab53da56089315799693677",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 58358,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-28.json",
+      "mode": "0o600",
+      "monotonic_finish": 921045.442092916,
+      "monotonic_start": 921045.441268291,
+      "regular": true,
+      "sha256": "38ca42688fb96beec9dc3346d531162cd1b3410411ce1ff98e0873d64fb7a981",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 59139,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-29.json",
+      "mode": "0o600",
+      "monotonic_finish": 921061.416382,
+      "monotonic_start": 921061.415766,
+      "regular": true,
+      "sha256": "2ed5ed422a25cbd5747c334657b2d6bd6166630e61e9f2e424107b6d6cd23cbc",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 59793,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-30.json",
+      "mode": "0o600",
+      "monotonic_finish": 921083.040604166,
+      "monotonic_start": 921083.040022541,
+      "regular": true,
+      "sha256": "5235c13cf632791fb0536eadfcdde1dc5cca26698eb748132f1bd17f7fd22487",
+      "single_link": true
+    }
+  ],
+  "priorSavePair": {
+    "requestRepresentation": {
+      "cmdRepresentation": {
+        "literalPrefix": "python3 - <<'PY'\nimport os,pathlib,base64,hashlib,json,stat,time\nstarted=time.monotonic()\nroot=pathlib.Path.home()/'Work'/'.libration-platform-worktrees'/'claude-continuation-20260923'\nrel=\"exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-30.json\"\np=root/rel\ncur=root\nassert not cur.is_symlink() and cur.is_dir() and cur.stat().st_uid==os.getuid()\nfor part in pathlib.Path(rel).parts[:-1]:\n cur=cur/part\n if not cur.exists(): cur.mkdir(mode=0o700)\n assert not cur.is_symlink() and cur.is_dir()\nassert not os.path.lexists(p)\ndata=base64.b64decode('",
+        "encoding": "standard-base64 RFC4648 padded no inserted newline of exact UTF8 report bytes",
+        "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-30.json",
+        "span_0based_half_open": [
+          0,
+          59793
+        ],
+        "bytes": 59793,
+        "sha256": "5235c13cf632791fb0536eadfcdde1dc5cca26698eb748132f1bd17f7fd22487",
+        "literalSuffix": "',validate=True)\nfd=os.open(p,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)\nwith os.fdopen(fd,'wb') as f:\n f.write(data);f.flush();os.fsync(f.fileno())\nobserved=p.read_bytes()\ns=p.lstat()\nassert observed==data and stat.S_ISREG(s.st_mode) and stat.S_IMODE(s.st_mode)==0o600 and s.st_nlink==1\nprint(json.dumps({'file':rel,'bytes':len(observed),'sha256':hashlib.sha256(observed).hexdigest(),'mode':oct(stat.S_IMODE(s.st_mode)),'regular':stat.S_ISREG(s.st_mode),'single_link':s.st_nlink==1,'byte_comparison':observed==data,'monotonic_start':started,'monotonic_finish':time.monotonic()},sort_keys=True))\nPY",
+        "originalCmdUTF8Bytes": 80960,
+        "originalCmdSHA256": "e45c4bf80a41428ab1c277e318ed8f19ece5c0817c0d53c781d9a8e57d9769c3",
+        "actualEqualityToRetainedOriginal": true
+      },
+      "sandbox_permissions": "require_escalated",
+      "justification": "Q77 founder-approved same-reader bounded report lifecycle: exclusively preserve completed actual custody pairs in the named r3 continuation family.",
+      "max_output_tokens": 2000
+    },
+    "return": {
+      "chunk_id": "11156e",
+      "wall_time_seconds": 0.000007375,
+      "exit_code": 0,
+      "original_token_count": 100,
+      "output": "{\"byte_comparison\": true, \"bytes\": 59793, \"file\": \"exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-30.json\", \"mode\": \"0o600\", \"monotonic_finish\": 921083.040604166, \"monotonic_start\": 921083.040022541, \"regular\": true, \"sha256\": \"5235c13cf632791fb0536eadfcdde1dc5cca26698eb748132f1bd17f7fd22487\", \"single_link\": true}\n"
+    }
+  },
+  "operations": [
+    {
+      "operation": 32,
+      "request": {
+        "cmd": "python3 -c 'import os,pathlib\nos.chdir(pathlib.Path.home()/'\\''Work'\\''/'\\''.libration-platform-worktrees'\\''/'\\''claude-continuation-20260923'\\'')\nimport pathlib,subprocess,hashlib,re,json\nspec={\"base\":{\"blob\":\"7a83b97c723c56b6c5f342bd696754b805d75037\",\"bytes\":202502,\"sha256\":\"09673c70bcdc6dda5d623704aa8aab76c0fd2531016e9aabaf6094c363690a60\",\"source\":\"git:a2eed0dfb42a3416b5ef437168285d245d555c81:tools/session.py\"},\"bytes\":28002,\"format\":\"unified-diff; inert data only\",\"logical_path\":\"tools/session.py\",\"postimage\":{\"bytes\":208858,\"lines\":3907,\"sha256\":\"523d818929185d95660d0b746fff38ec53a12cd50e18eebf71e43f94e48fafd2\"},\"read\":\"whole delta and whole in-memory postimage; base acquired and hashed as inert data, never imported/evaluated or written\",\"reconstruction\":\"Apply the complete exact unified-diff as data to the exact base in memory, checking every context/deletion line and final postimage identity. Return semantic postimage in bounded contiguous whole-line chunks; no git apply/source write or target execution.\",\"role\":\"proposed public loader/reading-receipt source, DRAFT; no evaluation permitted\",\"sha256\":\"8dea215ab5b50f31b82122973f4b57985954ac55b0e9adecc52d5d5f0157d965\",\"source\":\"exchange/session-prepared-2026-09-25/source/instruction-redesign-2026-10-07/tools__session.r3.patch.txt\"}\nbase=subprocess.check_output(['\\''git'\\'','\\''show'\\'',spec['\\''base'\\'']['\\''source'\\''][4:]])\ndelta=pathlib.Path(spec['\\''source'\\'']).read_bytes()\nassert len(base)==spec['\\''base'\\'']['\\''bytes'\\''] and hashlib.sha256(base).hexdigest()==spec['\\''base'\\'']['\\''sha256'\\'']\nassert len(delta)==spec['\\''bytes'\\''] and hashlib.sha256(delta).hexdigest()==spec['\\''sha256'\\'']\nbl=base.splitlines(keepends=True);dl=delta.splitlines(keepends=True)\nassert dl[0].startswith(b'\\''--- a/'\\'') and dl[1].startswith(b'\\''+++ b/'\\'')\nout=[];cursor=0;i=2;hunks=0\nrx=re.compile(rb'\\''^@@ -(\\d+)(?:,(\\d+))? \\+(\\d+)(?:,(\\d+))? @@'\\'')\nwhile i<len(dl):\n m=rx.match(dl[i]);assert m,('\\''hunk header'\\'',i)\n oldstart=int(m[1])-1;oldn=int(m[2] or b'\\''1'\\'');newstart=int(m[3])-1;newn=int(m[4] or b'\\''1'\\'')\n assert oldstart>=cursor\n out.extend(bl[cursor:oldstart]);cursor=oldstart\n assert len(out)==newstart\n i+=1;oc=nc=0\n while i<len(dl) and not dl[i].startswith(b'\\''@@ '\\''):\n  kind=dl[i][:1];payload=dl[i][1:]\n  assert kind in (b'\\'' '\\'',b'\\''-'\\'',b'\\''+'\\''),('\\''line'\\'',i)\n  if kind in (b'\\'' '\\'',b'\\''-'\\''):\n   assert cursor<len(bl) and bl[cursor]==payload,('\\''context/deletion'\\'',i,cursor)\n   cursor+=1;oc+=1\n  if kind in (b'\\'' '\\'',b'\\''+'\\''):out.append(payload);nc+=1\n  i+=1\n assert (oc,nc)==(oldn,newn)\n hunks+=1\nout.extend(bl[cursor:]);b=b'\\'''\\''.join(out)\nassert len(b)==spec['\\''postimage'\\'']['\\''bytes'\\''] and len(out)==spec['\\''postimage'\\'']['\\''lines'\\''] and hashlib.sha256(b).hexdigest()==spec['\\''postimage'\\'']['\\''sha256'\\'']\nls=b.splitlines(keepends=True);start=1952;end=start;n=0\nwhile end<len(ls) and n+len(ls[end])<=32768:n+=len(ls[end]);end+=1\nassert end>start\nchunk=b'\\'''\\''.join(ls[start:end]);off=sum(map(len,ls[:start]))\nprint(json.dumps({'\\''source'\\'':'\\''in-memory postimage:'\\''+spec['\\''logical_path'\\''],'\\''base_source'\\'':spec['\\''base'\\'']['\\''source'\\''],'\\''base_bytes'\\'':len(base),'\\''base_sha256'\\'':hashlib.sha256(base).hexdigest(),'\\''delta_source'\\'':spec['\\''source'\\''],'\\''delta_sha256'\\'':hashlib.sha256(delta).hexdigest(),'\\''checked_context_deletion_hunks'\\'':hunks,'\\''postimage_bytes'\\'':len(b),'\\''postimage_sha256'\\'':hashlib.sha256(b).hexdigest(),'\\''lines_1based_inclusive'\\'':[start+1,end],'\\''bytes_0based_half_open'\\'':[off,off+len(chunk)],'\\''chunk_bytes'\\'':len(chunk),'\\''chunk_sha256'\\'':hashlib.sha256(chunk).hexdigest(),'\\''next_line_0based'\\'':end,'\\''total_lines'\\'':len(ls),'\\''inert_reconstruction'\\'':True,'\\''target_execution'\\'':False,'\\''source_write'\\'':False},sort_keys=True))\nprint(chunk.decode(),end='\\'''\\'')\n'",
+        "max_output_tokens": 15000
+      },
+      "return": {
+        "chunk_id": "b251f9",
+        "wall_time_seconds": 0.000007375,
+        "exit_code": 0,
+        "original_token_count": 8413,
+        "output": "{\"base_bytes\": 202502, \"base_sha256\": \"09673c70bcdc6dda5d623704aa8aab76c0fd2531016e9aabaf6094c363690a60\", \"base_source\": \"git:a2eed0dfb42a3416b5ef437168285d245d555c81:tools/session.py\", \"bytes_0based_half_open\": [98199, 130937], \"checked_context_deletion_hunks\": 24, \"chunk_bytes\": 32738, \"chunk_sha256\": \"05242df27ba870f44254d2c74cfe710200de2e890a0c63f8fd5ead1ce01709b5\", \"delta_sha256\": \"8dea215ab5b50f31b82122973f4b57985954ac55b0e9adecc52d5d5f0157d965\", \"delta_source\": \"exchange/session-prepared-2026-09-25/source/instruction-redesign-2026-10-07/tools__session.r3.patch.txt\", \"inert_reconstruction\": true, \"lines_1based_inclusive\": [1953, 2530], \"next_line_0based\": 2530, \"postimage_bytes\": 208858, \"postimage_sha256\": \"523d818929185d95660d0b746fff38ec53a12cd50e18eebf71e43f94e48fafd2\", \"source\": \"in-memory postimage:tools/session.py\", \"source_write\": false, \"target_execution\": false, \"total_lines\": 3907}\n                elif os.path.isdir(want):\n                    rows.append((False, \"STATE\",\n                                 \"campaign.repo names %s, which EXISTS on this machine and is \"\n                                 \"NOT the repository being verified (%s). Two clones, and the \"\n                                 \"state file points at the other one — every fact below was \"\n                                 \"read from the second.\" % (want, w.repo)))\n                else:\n                    warns.append(\n                        \"campaign.repo names %s, which is not on this machine. That is EXPECTED \"\n                        \"anywhere but the machine the state file was written on: it is a \"\n                        \"machine-local pointer, not an invariant of the tree, so it is a note \"\n                        \"and not a check. Everything checked here was read from %s.\"\n                        % (want, w.repo))\n            for key, val in sorted((data.get(\"pointers\") or {}).items()):\n                for j, one in enumerate(val if isinstance(val, list) else [val]):\n                    if isinstance(one, str) and one:\n                        named.append((\"pointers.%s%s\" % (key, \"[%d]\" % j if isinstance(val, list) else \"\"),\n                                      one, os.path.isabs(one)))\n            for i, item in enumerate(data.get(\"docket\") or []):\n                if not isinstance(item, dict):\n                    continue\n                for k in (\"path\", \"brief\", \"door\"):\n                    if item.get(k):\n                        named.append((\"docket[%d].%s\" % (i, k), item[k], False))\n                for j, one in enumerate(item.get(\"pointers\") or []):\n                    if isinstance(one, str):\n                        named.append((\"docket[%s].pointers[%d]\" % (item.get(\"id\", i), j), one,\n                                      os.path.isabs(one)))\n            for f in (data.get(\"founder_open\") or []):\n                if isinstance(f, dict) and f.get(\"where\") and \"/\" in str(f.get(\"where\")):\n                    named.append((\"founder_open.where\", str(f[\"where\"]).split(\"#\")[0].split(\" \")[0], False))\n            led = (data.get(\"resources\") or {}).get(\"worker_id_ledger\")\n            if isinstance(led, str) and led:\n                named.append((\"resources.worker_id_ledger\", led, os.path.isabs(led)))\n            for label, p, absolute in named:\n                full = p if os.path.isabs(p) else os.path.join(w.repo, p)\n                rows.append((os.path.exists(full), \"STATE\",\n                             \"%s names %s — the path must exist\" % (label, p)))\n            decl_status = (data.get(\"in_flight\") or {}).get(\"status\")\n            if decl_status is not None:\n                rows.append((decl_status in IN_FLIGHT_STATUSES, \"STATE\",\n                             \"in_flight.status = %r is one of the literals this program knows \"\n                             \"%s — a status it cannot read is a declaration it cannot \"\n                             \"reconcile\" % (decl_status, list(IN_FLIGHT_STATUSES))))\n            fl = in_flight(w)\n            rows.append((fl[\"agree\"] is not False, \"STATE\",\n                         \"declared in-flight state matches the measured world — %s: %s\"\n                         % (fl[\"verdict\"], fl[\"note\"])))\n            if fl[\"agree\"] is None:\n                warns.append(\"IN FLIGHT: %s\" % fl[\"note\"])\n\n        # The complete tracked namespace and exact raw root bytes are verified\n        # by the same folded function as the gate; no text-mode newline repair.\n        failures = verify_mirror(guard_path(w.repo)) if MIRROR_CHECK_WIRED else [\"NOT WIRED\"]\n        rows.append((not failures, \"MIRROR\",\n                     \"CLAUDE.md and AGENTS.md canonical-source/import contract — \"\n                     + (\" | \".join(failures) if failures else \"structurally intact\")))\n\n        # ---- unfilled fill markers (the 2026-09-05 handoff-log defect) ----\n        # A banner or a log entry drafted with __SHA__ / __PR__ still in it has\n        # landed in this campaign before. The files below are the ones this\n        # architecture writes by hand; a marker surviving into one of them means\n        # a fill step was skipped, and the file is asserting something nobody\n        # measured. The pattern is deliberately narrow: two underscores, an\n        # upper-case name, two underscores.\n        for rel in FILL_WATCHED:\n            fp = os.path.join(w.repo, rel)\n            if not os.path.isfile(fp):\n                rows.append((False, \"FILL\", \"%s is missing, so it cannot be checked\" % rel))\n                continue\n            with open(guard_path(fp), \"r\", encoding=\"utf-8\", errors=\"replace\") as fh:\n                hits = fill_markers(fh.read())\n            rows.append((not hits, \"FILL\",\n                         \"%s carries no unfilled fill marker%s\"\n                         % (rel, \"\" if not hits else \" — found \" + \", \".join(hits))))\n\n        # ---- the working directory ----------------------------------------\n        if os.path.isdir(w.work):\n            kills, kwarns, info = captures(w)\n            rows.extend([(ok, kind, det) for ok, kind, det in kills])\n            warns.extend(kwarns)\n            if info:\n                notes.append(info)\n        else:\n            warns.append(\"the campaign working directory %s does not exist on this machine, so \"\n                         \"the six kill rows cannot be checked. Everything that matters was landed \"\n                         \"into the repository; that directory is convenience, not canon.\" % w.work)\n    return rows, warns, notes, broken\n\n\ndef cmd_verify(w, args):\n    \"\"\"INVARIANTS ONLY — things that must hold of any healthy tree at any commit.\n    Seven row kinds, every one of them named here, and a self-test:\n      SEALED / ABSENT / PIN   structure: the twelve sealed paths exist, the two\n                              phantoms stay absent, the covenant's two pins match\n      STATE                   the state file parses, its schema is known, every\n                              path it names exists\n      STATE (in flight)       the declared state matches the measured world\n      MIRROR                  canonical source/import and tracked instruction namespace\n      FILL                    no hand-written state file still carries a fill\n                              marker a step was meant to replace\n      KILL                    the six recorded killed-gate captures, by name\n\n    `--selftest` falsifies TWICE. (A) it builds a whole repository under\n    tempfile.mkdtemp() designed to fail every family, runs verify_rows() — the\n    same function that produced the real rows — on it, and requires each\n    falsification to turn its own row red; it prints what it covers AND what it\n    does not. (B) it overwrites the recorded boolean of one row this run watched\n    pass and requires the report to turn red there and nowhere else. (B) alone,\n    which is all this used to do, is a tautology with respect to every predicate\n    here: four mutations of these predicates survived it with exit 0.\n\n    No count is asserted anywhere. Counts are printed by `status` as\n    measurements, each carrying the command that produced it.\"\"\"\n    rows, warns, notes, broken = verify_rows(w)\n\n    # ---- self-test ---------------------------------------------------------\n    # TWO FALSIFICATIONS, because they prove two different things and only one of\n    # them used to exist.\n    #   (A) THE WORLD — every check family's PREDICATE is re-run against inputs\n    #       built to make it false, and each must come back red.\n    #   (B) THE PIPELINE — one row this run watched PASS has its recorded boolean\n    #       overwritten, and the report must turn red there and nowhere else.\n    # (B) alone is a tautology with respect to every predicate in this file: it\n    # passed with exit 0 against a build in which every SEALED row returned OK\n    # and a sealed file had been deleted from the tree.\n    selftest = None\n    preds = None\n    pipeline = None\n    if args.selftest and broken is None:\n        preds = selftest_predicates()\n        greens = [r for r in rows if r[0]]\n        if not greens:\n            pipeline = (\"INVALID — no row was passing, so falsifying one proves nothing: a row \"\n                        \"that was already red proves nothing when it is red again\")\n        else:\n            victim = greens[0]\n            at = next(i for i, r in enumerate(rows) if r is victim)\n            base_bad = sum(1 for ok, _, _ in rows if not ok)\n            rows[at] = (False, victim[1], victim[2] + \"   [FALSIFIED BY --selftest]\")\n            selftest = {\"row\": victim[2], \"base_bad\": base_bad, \"index\": at}\n\n    bad = sum(1 for ok, _, _ in rows if not ok)\n    if args.json:\n        print(json.dumps({\"broken\": broken,\n                          \"rows\": [{\"ok\": ok, \"kind\": k, \"detail\": d} for ok, k, d in rows],\n                          \"warnings\": warns, \"notes\": notes, \"selftest\": selftest,\n                          \"selftest_pipeline\": pipeline,\n                          \"selftest_predicates\": None if preds is None else\n                          [{\"family\": f, \"turned_red\": red, \"detail\": d} for f, red, d in preds],\n                          \"selftest_uncovered\": list(SELFTEST_UNCOVERED) if preds else None,\n                          \"passed\": len(rows) - bad, \"total\": len(rows), \"failed\": bad},\n                         indent=2, default=str))\n    else:\n        if broken:\n            print(\"  BROKEN INSTRUMENT — %s\" % broken)\n            return 2\n        for ok, kind, det in rows:\n            print(\"  %s  %-7s %s\" % (\"PASS\" if ok else \"FAIL\", kind, det))\n        for wmsg in warns:\n            for i, line in enumerate(_wrap(wmsg, 88)):\n                print(\"  %s  %s\" % (\"WARN\" if i == 0 else \"    \", line))\n        for nmsg in notes:\n            for i, line in enumerate(_wrap(nmsg, 88)):\n                print(\"  %s  %s\" % (\"NOTE\" if i == 0 else \"    \", line))\n        print(\"\")\n        print(\"%d of %d checks hold; %d FAILED. %d warning%s, %d note%s (neither is a check).\"\n              % (len(rows) - bad, len(rows), bad, len(warns), \"\" if len(warns) == 1 else \"s\",\n                 len(notes), \"\" if len(notes) == 1 else \"s\"))\n    if broken:\n        return 2\n    if args.selftest:\n        pred_rows = preds or []\n        pred_bad = [p for p in pred_rows if not p[1]]\n        pipe_ok = bool(selftest) and not rows[selftest[\"index\"]][0] and bad == selftest[\"base_bad\"] + 1\n        if not args.json:\n            print(\"\")\n            print(\"  SELFTEST — two falsifications, because they prove two different things.\")\n            print(\"\")\n            print(\"  (A) THE WORLD. A whole repository is built under tempfile.mkdtemp() to be\")\n            print(\"      FALSE, and verify_rows() — THE SAME FUNCTION that produced the rows\")\n            print(\"      above, not a second copy of its logic — is run on it. Every\")\n            print(\"      falsification must turn its own row red. No recorded boolean is\")\n            print(\"      trusted; nothing real is read, written or touched.\")\n            print(\"      %d falsifications, every one of them listed here:\" % len(pred_rows))\n            for name, red, detail in pred_rows:\n                print(\"        %-9s %s\" % (\"RED\" if red else \"*NOT RED*\", name))\n                for line in _wrap(detail, 64):\n                    print(\"                  %s\" % line)\n            print(\"      NOT covered by (A) — named so this is not read as more than it is:\")\n            for u in SELFTEST_UNCOVERED:\n                for i, line in enumerate(_wrap(u, 66)):\n                    print(\"        %s%s\" % (\"- \" if i == 0 else \"  \", line))\n            print(\"\")\n            print(\"  (B) THE PIPELINE. One row this run watched PASS, its recorded boolean\")\n            print(\"      overwritten; the report must turn red there and nowhere else. This\")\n            print(\"      proves a red PROPAGATES. It proves nothing about any predicate.\")\n            if selftest:\n                print(\"        %-9s %s\" % (\"RED\" if pipe_ok else \"*NOT RED*\", selftest[\"row\"]))\n                if selftest[\"base_bad\"]:\n                    print(\"        (%d other row%s already failing; that is real drift, not the \"\n                          \"self-test)\" % (selftest[\"base_bad\"],\n                                          \" was\" if selftest[\"base_bad\"] == 1 else \"s were\"))\n            else:\n                for line in _wrap(pipeline or \"INVALID\", 70):\n                    print(\"        %s\" % line)\n            print(\"\")\n        if pred_bad or not pipe_ok:\n            if not args.json:\n                why = []\n                if pred_bad:\n                    why.append(\"%d falsification%s did NOT turn a row red in a repository built \"\n                               \"to be false: %s\"\n                               % (len(pred_bad), \"\" if len(pred_bad) == 1 else \"s\",\n                                  \", \".join(p[0] for p in pred_bad)))\n                if not pipe_ok:\n                    why.append(pipeline or \"the falsified row did not turn the report red, or \"\n                                           \"something other than that row moved\")\n                for line in _wrap(\"SELFTEST BROKEN — \" + \"; and \".join(why), 78):\n                    print(line)\n            return 2\n        if not args.json:\n            for line in _wrap(\n                    \"SELFTEST OK — all %d falsifications listed above turned their own row red \"\n                    \"in a repository built to be false, and the one falsified row turned the \"\n                    \"report red with nothing else moving. What is named as NOT covered was not \"\n                    \"tested and is not claimed.\" % len(pred_rows), 78):\n                print(line)\n        # THE SELF-TEST'S VERDICT IS NOT THE TREE'S VERDICT, AND THIS RETURNED 0\n        # FOR BOTH. Measured on a clone of `main` with the sealed path\n        # `.gitignore` deleted: plain `verify` exited 1 and reddened\n        # `FAIL SEALED`; `verify --selftest` on that same tree exited 0 and\n        # printed SELFTEST OK while carrying four FAIL lines. The mode whose only\n        # purpose is to prove this checker CAN fail was the mode that HID a live\n        # failure — \"a check that cannot fail is not a check, and a green produced\n        # by one is worse than a red\" (session/harness/bare-terminal.md, trap 6),\n        # which is this campaign's own law quoted in its own adapter.\n        #\n        # BOTH FALSIFICATIONS STILL RUN AND STILL OUTRANK THIS. A broken self-test\n        # returns 2 above and never reaches here; that refusal is untouched. What\n        # changes is only that a self-test which PASSES no longer overwrites the\n        # real rows' verdict with its own. `selftest[\"base_bad\"]` is the tally of\n        # red rows taken BEFORE --selftest reddened one on purpose, so it is the\n        # real tree's tally and not this mode's; `bad` is not, and using `bad`\n        # here would red every self-test run by exactly one.\n        real_bad = selftest[\"base_bad\"]\n        if real_bad and not args.json:\n            print(\"\")\n            for line in _wrap(\n                    \"AND THE TREE IS RED ANYWAY — %d row%s above %s already failing before \"\n                    \"--selftest reddened one on purpose. The self-test proved this checker can \"\n                    \"fail; it says nothing about whether this tree is healthy, and this tree is \"\n                    \"not. `verify` with no --selftest reports the same %d. EXIT 1.\"\n                    % (real_bad, \"\" if real_bad == 1 else \"s\",\n                       \"was\" if real_bad == 1 else \"were\", real_bad), 78):\n                print(line)\n        return 0 if real_bad == 0 else 1\n    return 0 if bad == 0 else 1\n\n\n# ═════════════════════════════════════════════════════════════════════════════\n# THE SELF-TEST, HALF TWO. See cmd_verify.\n# ═════════════════════════════════════════════════════════════════════════════\n\n# What the falsified repository below makes false, and the row each falsification\n# must turn red: (kind, a needle that must appear in the red row's detail, what\n# was falsified). Ordered as `verify` orders its own rows.\nFALSIFICATIONS = (\n    (\"SEALED\", SEALED[0],\n     \"the sealed path %s was left out of the tree entirely\" % SEALED[0]),\n    (\"ABSENT\", PHANTOMS[0],\n     \"the phantom %s was created, which a protected-path list naming it never was\" % PHANTOMS[0]),\n    (\"PIN\", \"CARD_SHA256\",\n     \"3_Engineering.md was given a CARD_SHA256 of ffffffff..., not the covenant's\"),\n    (\"PIN\", \"1_Vision.md sha256\",\n     \"1_Vision.md was replaced with four words that are not the vision\"),\n    (\"STATE\", \"schema = 999\",\n     \"the state file declares a schema version this program does not know\"),\n    (\"STATE\", \"campaign.repo names\",\n     \"campaign.repo was pointed at a DIFFERENT directory that exists on this machine\"),\n    (\"STATE\", \"pointers.missing names\",\n     \"a pointer names session/no-such-file.md, which is not there\"),\n    (\"STATE\", \"is one of the literals\",\n     \"in_flight.status was set to 'wing', which is not one of %s\" % (list(IN_FLIGHT_STATUSES),)),\n    (\"STATE\", \"declared in-flight state\",\n     \"in_flight declares work in flight over a CLEAN, COMMITTED tree with no pull request — \"\n     \"the stale declaration an independent verifier hand-wrote and got AGREE for\"),\n    (\"MIRROR\", \"CLAUDE.md and AGENTS.md\",\n     \"the import adapter carries an extra independent policy line\"),\n    (\"FILL\", \"__SHA__\",\n     \"session/HANDOFF_LOG.md was left carrying the fill marker __SHA__\"),\n    (\"KILL\", KNOWN_KILLS[0],\n     \"%s was given a RESULT: line, so it is no longer a killed gate\" % KNOWN_KILLS[0]),\n)\n\n# What the falsified repository does NOT falsify. Named because a check that\n# describes itself as stronger than it is, is the defect — this one described\n# itself as falsifying \"a row it has just watched pass\", which was true of one\n# row of sixty-three and read as assurance about all of them.\nSELFTEST_UNCOVERED = (\n    \"the STATE both-readers-agree row — falsifying it needs a file the built-in reader and \"\n    \"tomllib read DIFFERENTLY, and building one honestly is a research problem, not a fixture\",\n    \"the FILL missing-file branch — all three watched files exist in the falsified tree\",\n    \"EVERYTHING OUTSIDE `verify`. `status`, `docket`, `doctor`, `pause` and `resume` produce no \"\n    \"rows, so --selftest says nothing whatever about them, including about the RESUMED block's \"\n    \"own claim that every line in it was measured. The suite at \"\n    \"packages/spine/tests/test_session_tool.py is what doors those.\",\n)\n\n\ndef _false_repository(root):\n    \"\"\"Build, under `root`, a repository that every check family should reject.\n    Returns None, or a string saying why it could not be built.\"\"\"\n    other = os.path.join(root, \"another-clone\")\n    os.makedirs(other)\n    os.makedirs(os.path.join(root, \"session\"))\n\n    def put(rel, text):\n        fp = os.path.join(root, rel)\n        d = os.path.dirname(fp)\n        if d and not os.path.isdir(d):\n            os.makedirs(d)\n        with open(fp, \"w\", encoding=\"utf-8\") as fh:\n            fh.write(text)\n\n    for ph in PHANTOMS:\n        put(ph, \"a phantom that appeared\\n\")\n    put(\"3_Engineering.md\", \"<!-- CARD:BEGIN -->\\ncorrupt Card\\n<!-- CARD:END -->\\n\")\n    put(\"1_Vision.md\", \"not the vision at all\\n\")\n    put(\"CLAUDE.md\", \"@AGENTS.md\\nIndependent extra policy.\\n\")\n    put(\"AGENTS.md\", ENTRY_TITLE + \"\\n\\n\" + \"\\n\".join(REQUIRED_SECTIONS) + \"\\n\")\n    put(\"START_HERE.md\", \"filled in\\n\")\n    put(HANDOFF_LOG, \"## a drafted entry\\n\\n- commit `__SHA__` at the pause.\\n\")\n    put(\"session/STATE.toml\",\n        \"schema = 999\\n\\n[campaign]\\nrepo = %s\\n\\n[pointers]\\n\"\n        \"missing = \\\"session/no-such-file.md\\\"\\n\\n[in_flight]\\nstatus = \\\"wing\\\"\\n\"\n        \"description = \\\"a declaration nothing corroborates\\\"\\npr = 0\\nbranch = \\\"\\\"\\n\"\n        % _toml_str(other))\n    capdir = os.path.join(root, \"work\", \"captures\")\n    os.makedirs(capdir)\n    with open(os.path.join(capdir, KNOWN_KILLS[0]), \"w\", encoding=\"utf-8\") as fh:\n        fh.write(\"gate log\\nRESULT: PASS\\n\")\n\n    # COMMITTED, not just written. The in-flight row must reconcile a declaration\n    # against a CLEAN tree — an uncommitted fixture would leave every file\n    # untracked, and a dirty tree corroborates the declaration, which is the one\n    # thing this falsification must not accidentally do.\n    ident = [\"-c\", \"user.email=selftest@example.edu\", \"-c\", \"user.name=session.py selftest\"]\n    for args in ([\"init\", \"-q\", \"-b\", \"main\"], [\"add\", \"-A\"],\n                 ident + [\"commit\", \"-q\", \"-m\", \"the falsified world\"]):\n        rc, _, err = sh([\"git\"] + args, cwd=root)\n        if rc != 0 and args[0] == \"init\":\n            rc, _, err = sh([\"git\", \"init\", \"-q\"], cwd=root)   # git < 2.28 has no -b\n        if rc != 0:\n            return \"could not build the falsified repository (`git %s` exited %d: %s)\" % (\n                \" \".join(args), rc, err.strip()[:120])\n    return None\n\n\ndef selftest_predicates():\n    \"\"\"Run the REAL check machinery against a repository built to be false, and\n    require every falsification to turn its row red.\n\n    THIS IS THE HALF `--selftest` DID NOT HAVE. The old self-test took a row that\n    had just passed, OVERWROTE ITS RECORDED BOOLEAN, and asserted the boolean was\n    now False. That is a tautology with respect to every predicate in this file.\n    Driven against a mutated build it proved what it could — a mutation of the\n    REPORTING PIPELINE turned it red — but a mutation of a PREDICATE, `every\n    SEALED row returns OK`, passed it with SELFTEST OK and exit 0 while a sealed\n    file was deleted from the tree, and `every PIN row returns OK` passed it while\n    printing PASS with got and want visibly different on the same line.\n\n    What runs below is `verify_rows()` — THE SAME FUNCTION that built the rows\n    above, not a second copy of its logic. A self-test that re-implements the\n    predicate it is testing proves only that the copy agrees with itself, and\n    would have survived all four of those mutations too.\n\n    Everything is built under tempfile.mkdtemp() and removed. NOTHING in the\n    repository, the state file or the working directory is read, written or\n    touched. Returns a list of (family, turned_red, detail); a turned_red of\n    False is a broken instrument.\"\"\"\n    root = tempfile.mkdtemp(prefix=\"session-selftest-\")\n    try:\n        why = _false_repository(root)\n        if why:\n            return [(\"INSTRUMENT\", False, why)]\n        w = World(root, os.path.join(root, \"work\"), os.path.join(root, \"session\", \"STATE.toml\"))\n        rows, _, _, broken = verify_rows(w)\n        if broken:\n            return [(\"INSTRUMENT\", False,\n                     \"verify_rows refused the falsified repository: %s\" % broken)]\n        out = []\n        for kind, needle, what in FALSIFICATIONS:\n            reds = [r for r in rows if r[1] == kind and not r[0] and needle in r[2]]\n            greens = [r for r in rows if r[1] == kind and r[0] and needle in r[2]]\n            if reds:\n                detail = \"%s — the row went red: %s\" % (what, _clip(reds[0][2]))\n            elif greens:\n                detail = (\"%s — AND THE ROW STILL READS PASS: %s\" % (what, _clip(greens[0][2])))\n            else:\n                detail = (\"%s — but no %s row mentioning %r was produced at all, so nothing \"\n                          \"checked it\" % (what, kind, needle))\n            out.append((\"%s %s\" % (kind, needle), bool(reds), detail))\n        return out\n    finally:\n        shutil.rmtree(root, ignore_errors=True)\n\n\n# --- doctor ------------------------------------------------------------------\n\nCAPABILITIES = [\n    (\"git\", [\"git\", \"--version\"], \"nothing works: no commit, no tree state, no counts at a pin\"),\n    (\"gh\", [\"gh\", \"--version\"], \"no pull-request state, no CI verdict, no merge. A landing can \"\n                                \"gate green and then strand you holding a pushed branch\"),\n    (\"docker\", [\"docker\", \"--version\"], \"the oracle runs Postgres in containers: every \"\n                                        \"database-backed test errors in setUpClass and a ten-minute \"\n                                        \"gate reds for no reason (§4.4b)\"),\n    (\"python3.12\", [\"python3.12\", \"-V\"], \"the second interpreter the witnesses are proved on is \"\n                                         \"absent; a green on one version is a claim about one version\"),\n    (\"npm\", [\"npm\", \"--version\"], \"the web shard of the gate cannot build\"),\n    (\"bash\", [\"bash\", \"--version\"], \"the window scripts and scripts/land.sh cannot run at all\"),\n]\n\n\ndef cmd_doctor(w, args):\n    caps = []\n    for name, probe, cost in CAPABILITIES:\n        path = shutil.which(name)\n        if not path:\n            caps.append({\"name\": name, \"present\": False, \"path\": None, \"version\": None,\n                         \"detail\": None, \"unavailable\": cost})\n            continue\n        rc, out, err = sh(probe, timeout=30)\n        ver = (out or err).strip().split(\"\\n\")[0] if rc == 0 else None\n        caps.append({\"name\": name, \"present\": True, \"path\": path, \"version\": ver,\n                     \"detail\": None, \"unavailable\": None if rc == 0 else\n                     \"installed at %s but `%s` exited %d — treat it as absent\"\n                     % (path, \" \".join(probe), rc)})\n\n    for c in caps:\n        if c[\"name\"] == \"gh\" and c[\"present\"]:\n            gh = w.gh\n            c[\"detail\"] = {True: \"authenticated\", False: \"NOT AUTHENTICATED\",\n                           None: gh.get(\"why\") or \"remote account state NOT OBSERVED\"}[gh[\"authed\"]]\n            if gh[\"authed\"] is False:\n                c[\"unavailable\"] = (\"`gh auth status` fails, so every pull-request answer is \"\n                                    \"UNKNOWN — and UNKNOWN is not zero. Run `gh auth login`.\")\n        if c[\"name\"] == \"docker\" and c[\"present\"]:\n            rc, _, err = sh([\"docker\", \"info\"], timeout=30)\n            c[\"detail\"] = \"daemon answers\" if rc == 0 else \"DAEMON DOWN\"\n            if rc != 0:\n                c[\"unavailable\"] = (\"the docker client is installed but the daemon does not \"\n                                    \"answer `docker info`. Start it (`open -a Docker`) BEFORE a \"\n                                    \"gate: this exact condition has red a ten-minute landing.\")\n\n    h = w.harness\n    adapter = w.harness_adapter(h[\"name\"])\n\n    if args.json:\n        print(json.dumps({\"machine\": {\"python\": sys.version.split()[0],\n                                      \"executable\": sys.executable,\n                                      \"platform\": sys.platform,\n                                      \"tomllib\": sys.version_info >= (3, 11)},\n                          \"capabilities\": caps,\n                          \"harness_adapters\": w.adapters,\n                          \"harness_undetectable\": [\n                              {\"name\": n, \"why\": UNDETECTABLE_WHY.get(n)} for n in w.undetectable],\n                          \"harness\": {\"name\": h[\"name\"], \"detected_by\": h[\"how\"],\n                                      \"adapter_path\": adapter[\"path\"],\n                                      \"adapter_present\": adapter[\"text\"] is not None,\n                                      \"adapter_missing_because\": adapter[\"why\"]}},\n                         indent=2, default=str))\n        return 0\n\n    print(\"DOCTOR — what this machine and this harness can and cannot do.\")\n    print(\"\")\n    print(\"  python   %s  (%s)\" % (sys.version.split()[0], sys.executable))\n    print(\"  tomllib  %s\" % (\"present (3.11+); both readers run and are compared each load\"\n                             if sys.version_info >= (3, 11) else\n                             \"absent below Python 3.11 — the built-in reader is doing the work\"))\n    print(\"\")\n    print(\"  CAPABILITIES\")\n    for c in caps:\n        mark = \"present\" if c[\"present\"] else \"ABSENT \"\n        print(\"    %-8s %-8s %s\" % (c[\"name\"], mark, c[\"version\"] or c[\"path\"] or \"\"))\n        if c[\"detail\"]:\n            print(\"             %s\" % c[\"detail\"])\n        if c[\"unavailable\"]:\n            for i, line in enumerate(_wrap(\"WITHOUT IT: \" + c[\"unavailable\"], 68)):\n                print(\"             %s\" % line)\n    print(\"\")\n    blind = w.undetectable\n    if blind:\n        print(\"  CANNOT BE DETECTED — %d of the %d adapters on disk have no rule in this\"\n              % (len(blind), len(w.adapters)))\n        print(\"  program's environment table, so a session in one is reported as %r and the\"\n              % w.harness[\"name\"])\n        print(\"  operator never reaches the file written for them. Pass --harness <name>.\")\n        for n in blind:\n            why = UNDETECTABLE_WHY.get(n)\n            print(\"    %s\" % n)\n            for line in _wrap(why or \"no reason is recorded here: nobody has looked into what \"\n                                     \"this tool sets, and nothing was guessed.\", 66):\n                print(\"        %s\" % line)\n        print(\"\")\n    print(\"  HARNESS  %s   (%s)\" % (h[\"name\"], h[\"how\"]))\n    if adapter[\"text\"] is not None:\n        print(\"           limits read from %s:\" % adapter[\"path\"])\n        print(\"\")\n        for line in adapter[\"text\"].split(\"\\n\"):\n            print(\"    %s\" % line)\n    else:\n        for i, line in enumerate(_wrap(adapter[\"why\"], 68)):\n            print(\"           %s\" % line)\n    return 0\n\n\n# --- docket ------------------------------------------------------------------\n\nSTATUSES = (\"ready\", \"in-progress\", \"blocked\", \"waiting-on-founder\", \"done\")\n\n\ndef cmd_docket(w, args):\n    st = w.state\n    data = st[\"data\"] or {}\n    items = data.get(\"docket\") or []\n    nxt, _ = next_docket(w)\n    if args.json:\n        print(json.dumps({\"docket\": items, \"next\": nxt,\n                          \"state_error\": st[\"error\"],\n                          \"next_definition\": \"the first item in the state file's own order whose \"\n                                             \"status is not \\\"done\\\"\"}, indent=2, default=str))\n        return 0 if not st[\"error\"] else 1\n    if st[\"error\"]:\n        print(\"DOCKET — UNAVAILABLE\")\n        for line in _wrap(st[\"error\"], 74):\n            print(\"  %s\" % line)\n        print(\"\")\n        print(\"  The docket is the founder's ORDER. It cannot be derived from the repository\")\n        print(\"  and there is nowhere else to read it, so this is a real gap, not a display\")\n        print(\"  problem. Read exchange/PROGRAM_2026-09-02.md as amended by his rulings.\")\n        return 1\n    if not items:\n        print(\"DOCKET — the state file parses but names no [[docket]] items.\")\n        return 1\n    print(\"DOCKET — the founder's order, %d items. Status counts below carry their own split.\" % len(items))\n    print(\"\")\n    for it in items:\n        flag = \">>\" if it is nxt else \"  \"\n        print(\"%s %-26s %-19s %s\" % (flag, it.get(\"id\", \"?\"), it.get(\"status\", \"?\"), it.get(\"title\", \"\")))\n        if it.get(\"waits_on\"):\n            print(\"        waits on: %s\" % it[\"waits_on\"])\n        if it.get(\"ruling\"):\n            print(\"        %s\" % it[\"ruling\"])\n        if it.get(\"status\") not in STATUSES:\n            print(\"        WARN: %r is not one of %s\" % (it.get(\"status\"), list(STATUSES)))\n    print(\"\")\n    tally = {}\n    for it in items:\n        tally[it.get(\"status\", \"?\")] = tally.get(it.get(\"status\", \"?\"), 0) + 1\n    print(\"  %d items = %s\" % (len(items),\n                               \" + \".join(\"%d %s\" % (n, s) for s, n in sorted(tally.items()))))\n    print(\"  next = the first item in this order whose status is not \\\"done\\\": %s\"\n          % ((\"%s · %s\" % (nxt.get(\"id\"), nxt.get(\"title\"))) if nxt else \"none — all done\"))\n    return 0\n\n\n# --- pause / resume ----------------------------------------------------------\n\ndef set_keys(path, table, want):\n    \"\"\"A NARROW TARGETED REWRITE of named values inside one table, and nothing\n    else. There is deliberately NO TOML writer in this file: a round-trip writer\n    that dropped comments would destroy the state file's own documentation, and\n    that file is mostly documentation. `want` maps key -> the literal TOML text\n    to put on the right of the '='. Returns (ok, message).\"\"\"\n    # THE STATE FILE IS A PLACE ON DISK TOO, AND THIS IS THE ONLY FUNCTION THAT\n    # OPENS IT FOR WRITING. `--state` is guarded in `main()`, but the DEFAULT\n    # state path is joined onto `--repo`, and `--repo <a clone behind a wall>`\n"
+      },
+      "acknowledgment": {
+        "operation": 32,
+        "complete": true,
+        "read": "In-memory tools/session postimage lines1953-2530 fully returned/read. Fourthcontiguouschunk; full verify/selftest/doctor/docket definitions are source data only, no selftest/tempfixture/Git action/runtime/probe executed. Complete rawactual return retained.",
+        "timing": "After actual full return; model acknowledgment monotonic unavailable."
+      }
+    }
+  ],
+  "boundary": "Ends at prior completed operations only; excludes its own save pair. Different checker/root accepts later."
+}

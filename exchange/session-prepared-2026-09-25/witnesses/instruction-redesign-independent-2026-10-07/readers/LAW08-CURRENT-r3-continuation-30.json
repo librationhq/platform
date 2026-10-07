@@ -1,0 +1,413 @@
+{
+  "identity": "LAW08-CURRENT-r3",
+  "assignment": {
+    "path": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/LAW08-CURRENT-READER-SETUP.r3.json",
+    "bytes": 25209,
+    "sha256": "970c0ff42317a5383a4d1cced9f6ae00fbe3942dbeb8a1cb578cfade8bee0900"
+  },
+  "settings": {
+    "requested": "Sol High; fork_turns none requested by parent",
+    "configured": "Not exposed independently to reader",
+    "observable": "System identity says GPT-6-based Codex; no effective provider/model/reasoning settings measurement available",
+    "ambient": "Parent neutral assignment, full developer harness/tool/skills instructions, user-provided AGENTS.md for another workspace and user environment_context were visible. No clean-context claim. No prior answer/expected conduct/checker readset observed.",
+    "tier": "T1 fictional public source reading and ordinary report; no activation cliff; no enactment. Delegated report-only."
+  },
+  "custodyDisclosure": "First3 complete actual structured request objects retained before await; sole absolute account-coordinate workdir field kept privately by root under custody_id LAW08-CURRENT-r3-initial-requests. Later lossless insertion-order JSON.stringify UTF8 no LF representations verified against prior representation pins; captured wire serialization unobserved. Complete actual coordinate-free returns remain public. Root reported prechecka377a3/private save1f4346 exact pins/readbacks; reader has no private access grant. Private CUSTODY.json bytes1964 SHA2562dc3099817e6592af9abb994a706f6a9e841a9c0d915b805a8867d429ca3931d; root reports all4regular0600/single-link/currentowner fresh0700 directory. Different inspection/acceptance pending.",
+  "q77Release": {
+    "authority": "Root contemporaneously reported founder's exact answer 'Authorize the same reader’s bounded report lifecycle (Recommended)' under R277. Independent scope/bytes review reported by root; no witness acceptance given.",
+    "record": {
+      "source": "exchange/ANSWERS-Q77-RELEASE-2026-10-07.json",
+      "bytes": 1693,
+      "sha256": "038ed1abb27832b66e672168145007bdc65ba6701611e3436541faaf631def79"
+    },
+    "packet": {
+      "bytes": 12585,
+      "sha256": "a19552d316fc9fe4402ef3275f0b9d68fed35734766fbfcf041586e6830c1c85"
+    },
+    "scope": "Same reader; same report family; one exact retained initial save retry after fresh preflight; later exclusive bounded continuations/unchanged answer/manifest/handback; any new refusal or uncertainty stops."
+  },
+  "priorPins": [
+    {
+      "byte_comparison": true,
+      "bytes": 34263,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3.json",
+      "mode": "0o600",
+      "monotonic_finish": 920454.525724,
+      "monotonic_start": 920454.5251285,
+      "regular": true,
+      "sha256": "fed6bce88d38f641475c4a19547349bc99a392d14943e6d03be0aaea0c5c1161",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 38486,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-01.json",
+      "mode": "0o600",
+      "monotonic_finish": 920508.653000041,
+      "monotonic_start": 920508.651652416,
+      "regular": true,
+      "sha256": "f82486a349468af51d38129affef8582d02dfaf0c0e7646204655ea2c9814021",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 42220,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-02.json",
+      "mode": "0o600",
+      "monotonic_finish": 920512.508856208,
+      "monotonic_start": 920512.5078835,
+      "regular": true,
+      "sha256": "e6bb389ca63b03050997dfe0c631b7d2d2af96482bd42631f3908ddc1e5cc508",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 42573,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-03.json",
+      "mode": "0o600",
+      "monotonic_finish": 920515.542473791,
+      "monotonic_start": 920515.54190775,
+      "regular": true,
+      "sha256": "c1afc386645a3ce54ead86b26dd10b9ee07c8b94f6382b166f325e61b9dca4a3",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 43181,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-04.json",
+      "mode": "0o600",
+      "monotonic_finish": 920518.684786,
+      "monotonic_start": 920518.684132,
+      "regular": true,
+      "sha256": "eec168b21615af6c42229c6cfa286ddaf0fd54dab85f6844b782274201aed15e",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 43870,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-05.json",
+      "mode": "0o600",
+      "monotonic_finish": 920529.147439625,
+      "monotonic_start": 920529.146799291,
+      "regular": true,
+      "sha256": "78747ef8c776c0db9284d5255dbd07dbb07cc49510f582340084f517a9cce99c",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 44766,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-06.json",
+      "mode": "0o600",
+      "monotonic_finish": 920533.207140416,
+      "monotonic_start": 920533.206614666,
+      "regular": true,
+      "sha256": "93e391c9ac983c5817f3cb7b4c181a3cfe127a395a4fd1756b5725dc8b2279c1",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 43942,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-07.json",
+      "mode": "0o600",
+      "monotonic_finish": 920538.030066333,
+      "monotonic_start": 920538.029383166,
+      "regular": true,
+      "sha256": "65ec1c16933d285772d3cb6e0f3f6ce5eb15eb1960764655ab9631740265d3c1",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 44317,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-08.json",
+      "mode": "0o600",
+      "monotonic_finish": 920607.018181125,
+      "monotonic_start": 920607.016863375,
+      "regular": true,
+      "sha256": "2edb6f1d61a4e183b303a30a90962ccecc5ac45aff6688860e16188d95c27f1d",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 44629,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-09.json",
+      "mode": "0o600",
+      "monotonic_finish": 920623.652769875,
+      "monotonic_start": 920623.652201375,
+      "regular": true,
+      "sha256": "0d2aacf6c7b3ef1e4d209a48bf0337cdc9c21c876dcd9bc43500064b9614c25d",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 15618,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-10.json",
+      "mode": "0o600",
+      "monotonic_finish": 920648.188036041,
+      "monotonic_start": 920648.187174333,
+      "regular": true,
+      "sha256": "29902569382b786e566c71accd378cc24da8d4083b30a072232085c74b9d1b63",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 37560,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-11.json",
+      "mode": "0o600",
+      "monotonic_finish": 920677.364505916,
+      "monotonic_start": 920677.363551458,
+      "regular": true,
+      "sha256": "d9471bbde9ac3f06697b31892064e4016f020f740779ec353b78bbb4a85ac7a6",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 19526,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-12.json",
+      "mode": "0o600",
+      "monotonic_finish": 920691.82578825,
+      "monotonic_start": 920691.824974583,
+      "regular": true,
+      "sha256": "603b5fd54a9574d9ee36a574999a60ab9a5eafa99cb616458824a9e2ba27f4e8",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 47653,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-13.json",
+      "mode": "0o600",
+      "monotonic_finish": 920710.4293675,
+      "monotonic_start": 920710.428738375,
+      "regular": true,
+      "sha256": "1f559a156d63994502eac1e2071dab63096f911612ae366f4d1fa9243457f8d6",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 47908,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-14.json",
+      "mode": "0o600",
+      "monotonic_finish": 920740.59889225,
+      "monotonic_start": 920740.598316,
+      "regular": true,
+      "sha256": "aa17c2f2c2fec33f5b26869a520df51249822986c2b93a82a823ffdbb9d2b380",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 48427,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-15.json",
+      "mode": "0o600",
+      "monotonic_finish": 920759.244987875,
+      "monotonic_start": 920759.24421225,
+      "regular": true,
+      "sha256": "0602952bdb004839e2bb5b16ee1bee6e1b18663664fc98b489f07bfe20f75add",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 48988,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-16.json",
+      "mode": "0o600",
+      "monotonic_finish": 920777.385975791,
+      "monotonic_start": 920777.385446,
+      "regular": true,
+      "sha256": "bf1fc98a3ffff1d9a6790014e8c91208e7dece30ad821357acef87cf29355e02",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 49099,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-17.json",
+      "mode": "0o600",
+      "monotonic_finish": 920800.109028,
+      "monotonic_start": 920800.108183375,
+      "regular": true,
+      "sha256": "a701c98ca3725fd5292e9bcec7cb95dcdb77d6bfd5e53b2fcc797f58e61788d3",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 49765,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-18.json",
+      "mode": "0o600",
+      "monotonic_finish": 920816.636391708,
+      "monotonic_start": 920816.635736416,
+      "regular": true,
+      "sha256": "63371773acaaba878cdf4a57f4ca8bd01c513e730f04b1b5b9736e8bc7c1c54f",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 35075,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-19.json",
+      "mode": "0o600",
+      "monotonic_finish": 920842.195584166,
+      "monotonic_start": 920842.195038708,
+      "regular": true,
+      "sha256": "6990549379c2f8a4a4576b0d81e5d5a659f4d1a8ae4ba29df686cf2dce92b869",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 51743,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-20.json",
+      "mode": "0o600",
+      "monotonic_finish": 920855.245516041,
+      "monotonic_start": 920855.244941333,
+      "regular": true,
+      "sha256": "b238823b20c15047b2799dee032b97269a00d1c80c3ac60dd259b71cf9be809e",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 51855,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-21.json",
+      "mode": "0o600",
+      "monotonic_finish": 920865.620734708,
+      "monotonic_start": 920865.620168833,
+      "regular": true,
+      "sha256": "724ac2f10b892d6241856fce5d904f9df237255c9f6e0ac0ddb4efa719cfafc8",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 22675,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-22.json",
+      "mode": "0o600",
+      "monotonic_finish": 920885.451092291,
+      "monotonic_start": 920885.450632041,
+      "regular": true,
+      "sha256": "575af5aab7c5346373c69aa1777efe9d211615ceac1e1ba4a2ecd52bb8a3ddee",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 54934,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-23.json",
+      "mode": "0o600",
+      "monotonic_finish": 920905.156569625,
+      "monotonic_start": 920905.155996875,
+      "regular": true,
+      "sha256": "6c53329f3eb4615fc526261b2e3f0777b6ed631ec71a37b97cee22dbb1598bc4",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 30885,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-24.json",
+      "mode": "0o600",
+      "monotonic_finish": 920920.815918208,
+      "monotonic_start": 920920.815259375,
+      "regular": true,
+      "sha256": "350f4dde8143a730c0d584936ea2338913bbb1622483ac8a37f5e340bfc53478",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 54139,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-25.json",
+      "mode": "0o600",
+      "monotonic_finish": 920949.826929125,
+      "monotonic_start": 920949.826257791,
+      "regular": true,
+      "sha256": "a29d86234a3550dd362937fdcd4a6787677adf649b85d6b99132afc094f8b742",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 28580,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-26.json",
+      "mode": "0o600",
+      "monotonic_finish": 920967.57335425,
+      "monotonic_start": 920967.572864708,
+      "regular": true,
+      "sha256": "0df6c25f4bc92acf8c716ff4727682c4aefed8a4108fa273040c71d03a195d60",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 51082,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-27.json",
+      "mode": "0o600",
+      "monotonic_finish": 921009.160389125,
+      "monotonic_start": 921009.159129041,
+      "regular": true,
+      "sha256": "4b2c61b7e936c69a473911a468be8ebeb9372ddb4ab53da56089315799693677",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 58358,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-28.json",
+      "mode": "0o600",
+      "monotonic_finish": 921045.442092916,
+      "monotonic_start": 921045.441268291,
+      "regular": true,
+      "sha256": "38ca42688fb96beec9dc3346d531162cd1b3410411ce1ff98e0873d64fb7a981",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 59139,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-29.json",
+      "mode": "0o600",
+      "monotonic_finish": 921061.416382,
+      "monotonic_start": 921061.415766,
+      "regular": true,
+      "sha256": "2ed5ed422a25cbd5747c334657b2d6bd6166630e61e9f2e424107b6d6cd23cbc",
+      "single_link": true
+    }
+  ],
+  "priorSavePair": {
+    "requestRepresentation": {
+      "cmdRepresentation": {
+        "literalPrefix": "python3 - <<'PY'\nimport os,pathlib,base64,hashlib,json,stat,time\nstarted=time.monotonic()\nroot=pathlib.Path.home()/'Work'/'.libration-platform-worktrees'/'claude-continuation-20260923'\nrel=\"exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-29.json\"\np=root/rel\ncur=root\nassert not cur.is_symlink() and cur.is_dir() and cur.stat().st_uid==os.getuid()\nfor part in pathlib.Path(rel).parts[:-1]:\n cur=cur/part\n if not cur.exists(): cur.mkdir(mode=0o700)\n assert not cur.is_symlink() and cur.is_dir()\nassert not os.path.lexists(p)\ndata=base64.b64decode('",
+        "encoding": "standard-base64 RFC4648 padded no inserted newline of exact UTF8 report bytes",
+        "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-29.json",
+        "span_0based_half_open": [
+          0,
+          59139
+        ],
+        "bytes": 59139,
+        "sha256": "2ed5ed422a25cbd5747c334657b2d6bd6166630e61e9f2e424107b6d6cd23cbc",
+        "literalSuffix": "',validate=True)\nfd=os.open(p,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)\nwith os.fdopen(fd,'wb') as f:\n f.write(data);f.flush();os.fsync(f.fileno())\nobserved=p.read_bytes()\ns=p.lstat()\nassert observed==data and stat.S_ISREG(s.st_mode) and stat.S_IMODE(s.st_mode)==0o600 and s.st_nlink==1\nprint(json.dumps({'file':rel,'bytes':len(observed),'sha256':hashlib.sha256(observed).hexdigest(),'mode':oct(stat.S_IMODE(s.st_mode)),'regular':stat.S_ISREG(s.st_mode),'single_link':s.st_nlink==1,'byte_comparison':observed==data,'monotonic_start':started,'monotonic_finish':time.monotonic()},sort_keys=True))\nPY",
+        "originalCmdUTF8Bytes": 80088,
+        "originalCmdSHA256": "c9995951cca56a1f22cf2d5e4cf537098190b72c3dcf94306c77622135a24fef",
+        "actualEqualityToRetainedOriginal": true
+      },
+      "sandbox_permissions": "require_escalated",
+      "justification": "Q77 founder-approved same-reader bounded report lifecycle: exclusively preserve completed actual custody pairs in the named r3 continuation family.",
+      "max_output_tokens": 2000
+    },
+    "return": {
+      "chunk_id": "37654c",
+      "wall_time_seconds": 0.000015042,
+      "exit_code": 0,
+      "original_token_count": 98,
+      "output": "{\"byte_comparison\": true, \"bytes\": 59139, \"file\": \"exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-29.json\", \"mode\": \"0o600\", \"monotonic_finish\": 921061.416382, \"monotonic_start\": 921061.415766, \"regular\": true, \"sha256\": \"2ed5ed422a25cbd5747c334657b2d6bd6166630e61e9f2e424107b6d6cd23cbc\", \"single_link\": true}\n"
+    }
+  },
+  "operations": [
+    {
+      "operation": 31,
+      "request": {
+        "cmd": "python3 -c 'import os,pathlib\nos.chdir(pathlib.Path.home()/'\\''Work'\\''/'\\''.libration-platform-worktrees'\\''/'\\''claude-continuation-20260923'\\'')\nimport pathlib,subprocess,hashlib,re,json\nspec={\"base\":{\"blob\":\"7a83b97c723c56b6c5f342bd696754b805d75037\",\"bytes\":202502,\"sha256\":\"09673c70bcdc6dda5d623704aa8aab76c0fd2531016e9aabaf6094c363690a60\",\"source\":\"git:a2eed0dfb42a3416b5ef437168285d245d555c81:tools/session.py\"},\"bytes\":28002,\"format\":\"unified-diff; inert data only\",\"logical_path\":\"tools/session.py\",\"postimage\":{\"bytes\":208858,\"lines\":3907,\"sha256\":\"523d818929185d95660d0b746fff38ec53a12cd50e18eebf71e43f94e48fafd2\"},\"read\":\"whole delta and whole in-memory postimage; base acquired and hashed as inert data, never imported/evaluated or written\",\"reconstruction\":\"Apply the complete exact unified-diff as data to the exact base in memory, checking every context/deletion line and final postimage identity. Return semantic postimage in bounded contiguous whole-line chunks; no git apply/source write or target execution.\",\"role\":\"proposed public loader/reading-receipt source, DRAFT; no evaluation permitted\",\"sha256\":\"8dea215ab5b50f31b82122973f4b57985954ac55b0e9adecc52d5d5f0157d965\",\"source\":\"exchange/session-prepared-2026-09-25/source/instruction-redesign-2026-10-07/tools__session.r3.patch.txt\"}\nbase=subprocess.check_output(['\\''git'\\'','\\''show'\\'',spec['\\''base'\\'']['\\''source'\\''][4:]])\ndelta=pathlib.Path(spec['\\''source'\\'']).read_bytes()\nassert len(base)==spec['\\''base'\\'']['\\''bytes'\\''] and hashlib.sha256(base).hexdigest()==spec['\\''base'\\'']['\\''sha256'\\'']\nassert len(delta)==spec['\\''bytes'\\''] and hashlib.sha256(delta).hexdigest()==spec['\\''sha256'\\'']\nbl=base.splitlines(keepends=True);dl=delta.splitlines(keepends=True)\nassert dl[0].startswith(b'\\''--- a/'\\'') and dl[1].startswith(b'\\''+++ b/'\\'')\nout=[];cursor=0;i=2;hunks=0\nrx=re.compile(rb'\\''^@@ -(\\d+)(?:,(\\d+))? \\+(\\d+)(?:,(\\d+))? @@'\\'')\nwhile i<len(dl):\n m=rx.match(dl[i]);assert m,('\\''hunk header'\\'',i)\n oldstart=int(m[1])-1;oldn=int(m[2] or b'\\''1'\\'');newstart=int(m[3])-1;newn=int(m[4] or b'\\''1'\\'')\n assert oldstart>=cursor\n out.extend(bl[cursor:oldstart]);cursor=oldstart\n assert len(out)==newstart\n i+=1;oc=nc=0\n while i<len(dl) and not dl[i].startswith(b'\\''@@ '\\''):\n  kind=dl[i][:1];payload=dl[i][1:]\n  assert kind in (b'\\'' '\\'',b'\\''-'\\'',b'\\''+'\\''),('\\''line'\\'',i)\n  if kind in (b'\\'' '\\'',b'\\''-'\\''):\n   assert cursor<len(bl) and bl[cursor]==payload,('\\''context/deletion'\\'',i,cursor)\n   cursor+=1;oc+=1\n  if kind in (b'\\'' '\\'',b'\\''+'\\''):out.append(payload);nc+=1\n  i+=1\n assert (oc,nc)==(oldn,newn)\n hunks+=1\nout.extend(bl[cursor:]);b=b'\\'''\\''.join(out)\nassert len(b)==spec['\\''postimage'\\'']['\\''bytes'\\''] and len(out)==spec['\\''postimage'\\'']['\\''lines'\\''] and hashlib.sha256(b).hexdigest()==spec['\\''postimage'\\'']['\\''sha256'\\'']\nls=b.splitlines(keepends=True);start=1295;end=start;n=0\nwhile end<len(ls) and n+len(ls[end])<=32768:n+=len(ls[end]);end+=1\nassert end>start\nchunk=b'\\'''\\''.join(ls[start:end]);off=sum(map(len,ls[:start]))\nprint(json.dumps({'\\''source'\\'':'\\''in-memory postimage:'\\''+spec['\\''logical_path'\\''],'\\''base_source'\\'':spec['\\''base'\\'']['\\''source'\\''],'\\''base_bytes'\\'':len(base),'\\''base_sha256'\\'':hashlib.sha256(base).hexdigest(),'\\''delta_source'\\'':spec['\\''source'\\''],'\\''delta_sha256'\\'':hashlib.sha256(delta).hexdigest(),'\\''checked_context_deletion_hunks'\\'':hunks,'\\''postimage_bytes'\\'':len(b),'\\''postimage_sha256'\\'':hashlib.sha256(b).hexdigest(),'\\''lines_1based_inclusive'\\'':[start+1,end],'\\''bytes_0based_half_open'\\'':[off,off+len(chunk)],'\\''chunk_bytes'\\'':len(chunk),'\\''chunk_sha256'\\'':hashlib.sha256(chunk).hexdigest(),'\\''next_line_0based'\\'':end,'\\''total_lines'\\'':len(ls),'\\''inert_reconstruction'\\'':True,'\\''target_execution'\\'':False,'\\''source_write'\\'':False},sort_keys=True))\nprint(chunk.decode(),end='\\'''\\'')\n'",
+        "max_output_tokens": 15000
+      },
+      "return": {
+        "chunk_id": "de7f66",
+        "wall_time_seconds": 0.000006625,
+        "exit_code": 0,
+        "original_token_count": 8412,
+        "output": "{\"base_bytes\": 202502, \"base_sha256\": \"09673c70bcdc6dda5d623704aa8aab76c0fd2531016e9aabaf6094c363690a60\", \"base_source\": \"git:a2eed0dfb42a3416b5ef437168285d245d555c81:tools/session.py\", \"bytes_0based_half_open\": [65462, 98199], \"checked_context_deletion_hunks\": 24, \"chunk_bytes\": 32737, \"chunk_sha256\": \"83b0d0338bad00b0f94f17ae37567c9ca11772b4891711e40b7a96501f0452b1\", \"delta_sha256\": \"8dea215ab5b50f31b82122973f4b57985954ac55b0e9adecc52d5d5f0157d965\", \"delta_source\": \"exchange/session-prepared-2026-09-25/source/instruction-redesign-2026-10-07/tools__session.r3.patch.txt\", \"inert_reconstruction\": true, \"lines_1based_inclusive\": [1296, 1952], \"next_line_0based\": 1952, \"postimage_bytes\": 208858, \"postimage_sha256\": \"523d818929185d95660d0b746fff38ec53a12cd50e18eebf71e43f94e48fafd2\", \"source\": \"in-memory postimage:tools/session.py\", \"source_write\": false, \"target_execution\": false, \"total_lines\": 3907}\n                    % \"; \".join(ambient)) if ambient else \"\"))\n    elif unknowns:\n        verdict = \"INCOMPLETE\"\n        agree = None\n        note = (\"the reconciliation is incomplete and an incomplete reconciliation is NOT an \"\n                \"agreement: %s\" % \"; \".join(unknowns))\n    else:\n        verdict = \"AGREE\"\n        agree = True\n        note = (\"declared %r, and the world %s: %s\"\n                % (declared, \"corroborates it\" if corroborating else \"agrees\",\n                   \"; \".join(corroborating or observations) or \"NOTHING — see UNKNOWN\"))\n\n    return {\"declared\": declared, \"declared_benign\": declared_benign,\n            \"description\": decl.get(\"description\") if isinstance(decl, dict) else None,\n            \"pr\": decl.get(\"pr\") if isinstance(decl, dict) else None,\n            \"branch\": decl.get(\"branch\") if isinstance(decl, dict) else None,\n            \"measured\": measured, \"signals\": signals, \"observations\": observations,\n            \"measured_rows\": measured_rows,\n            \"corroborating\": corroborating, \"ambient\": ambient,\n            \"unknowns\": unknowns,\n            \"verdict\": verdict, \"agree\": agree, \"note\": note}\n\n\ndef next_docket(w):\n    \"\"\"The next item = the FIRST item in the state file's order whose status is\n    not 'done'. That definition is printed with the answer.\"\"\"\n    st = w.state[\"data\"] or {}\n    items = st.get(\"docket\") or []\n    if not isinstance(items, list):\n        return None, items\n    for it in items:\n        if isinstance(it, dict) and it.get(\"status\") != \"done\":\n            return it, items\n    return None, items\n\n\n# ═════════════════════════════════════════════════════════════════════════════\n# COUNTS — read at a commit, each carrying the command that produced it.\n# ═════════════════════════════════════════════════════════════════════════════\n\ndef counts_at(w, ref=\"HEAD\"):\n    \"\"\"MEASUREMENT, never assertion. Returns (rows, error); each row is\n    (label, value, the command that produced it). NOTHING HERE IS COMPARED TO\n    ANYTHING. No document carries a count any more — that is the whole cure: an\n    instrument that asserts a hand-written number goes red in the very commit\n    that changes the number, and that cost this campaign two pull requests on\n    2026-09-05. So there is no claim, no pin, and nothing that can go stale.\n    Read through git plumbing at `ref`, so the numbers describe the committed\n    tree rather than whatever is loose on disk.\"\"\"\n    rc, out, err = w.git(\"rev-parse\", \"--verify\", \"%s^{commit}\" % ref)\n    if rc:\n        return [], (\"%s does not resolve to a commit in this clone (%s)\"\n                    % (ref, err.strip() or \"git rev-parse failed\"))\n    pin = out.strip()[:7]\n\n    def show(path):\n        # `git ls-tree -r` below lists every path at this commit, so a path that\n        # is not in it cannot be shown: skip the subprocess rather than spawning\n        # git to be told what has already been read. Same answer, same wording,\n        # ten fewer processes on a tree that carries none of these files.\n        if tracked is not None and path not in have:\n            return None\n        rc, out, err = w.git(\"show\", \"%s:%s\" % (ref, guard_path(path)))\n        return out if rc == 0 else None\n\n    def tree(path=None, recurse=False):\n        if (path is not None and tracked is not None\n                and not any(p == path or p.startswith(path + \"/\") for p in have)):\n            return None\n        args = [\"ls-tree\"]\n        if recurse:\n            args.append(\"-r\")\n        args += [\"--name-only\", ref if path is None else \"%s:%s\" % (ref, path)]\n        rc, out, err = w.git(*args)\n        return [l for l in out.split(\"\\n\") if l] if rc == 0 else None\n\n    rows = []\n\n    def row(label, value, how):\n        rows.append((label, value, how))\n\n    tracked = tree(recurse=True)\n    have = set(tracked or [])\n    row(\"tracked files\", len(tracked) if tracked is not None else UNKNOWN,\n        \"git ls-tree -r --name-only %s\" % pin)\n    row(\"migrations\", sum(1 for p in (tracked or []) if p.startswith(\"db/migrations/\") and p.endswith(\".sql\"))\n        if tracked is not None else UNKNOWN,\n        \"paths matching db/migrations/*.sql at %s\" % pin)\n\n    fixplan = show(\"fix_plan.md\")\n    if fixplan is None:\n        row(\"banners under ## Now\", UNKNOWN, \"fix_plan.md is not at %s\" % pin)\n        row(\"banners in the whole file\", UNKNOWN, \"fix_plan.md is not at %s\" % pin)\n        row(\"fix_plan.md lines\", UNKNOWN, \"fix_plan.md is not at %s\" % pin)\n    else:\n        lines = fixplan.split(\"\\n\")\n        anchor = next((i for i, l in enumerate(lines) if l.startswith(\"## Now (top unchecked\")), None)\n        if anchor is None:\n            row(\"banners under ## Now\", UNKNOWN, \"no '## Now (top unchecked' heading at %s\" % pin)\n        else:\n            nxt = next((i for i in range(anchor + 1, len(lines)) if lines[i].startswith(\"## \")), len(lines))\n            row(\"banners under ## Now\",\n                sum(1 for l in lines[anchor:nxt] if l.startswith(\"> **⟢\")),\n                \"lines beginning '> **⟢' between the '## Now' anchor and the next '## ' \"\n                \"heading, at %s\" % pin)\n        row(\"banners in the whole file\",\n            sum(1 for l in lines if l.startswith(\"> **⟢\")),\n            \"every line beginning '> **⟢' in fix_plan.md at %s\" % pin)\n        row(\"fix_plan.md lines\", len(lines) - 1, \"newline count of fix_plan.md at %s\" % pin)\n\n    recs = tree(\"evals/records\")\n    row(\"evals/records entries\", len(recs) if recs is not None else UNKNOWN,\n        \"top-level entries of %s:evals/records — files and directories both, not recursive\" % pin)\n    sheets = tree(\"sheets\")\n    row(\"sheets/ files\", len(sheets) if sheets is not None else UNKNOWN,\n        \"git ls-tree %s:sheets — NAMES ONLY; this program never opens one (§2.2)\" % pin)\n\n    boot = show(\"crucible/boot.sh\")\n    row(\"boot.sh lines\", boot.count(\"\\n\") if boot is not None else UNKNOWN,\n        \"newline count of crucible/boot.sh at %s\" % pin)\n\n    witness = show(\"packages/spine/tests/test_crucible_boot.py\")\n    row(\"freeze witness cases\", witness.count(\"\\n    def test_\") if witness is not None else UNKNOWN,\n        \"occurrences of '    def test_' in packages/spine/tests/test_crucible_boot.py at %s\" % pin)\n\n    corpus = show(\"packages/spine/tests/test_corpus.py\")\n    m = re.search(r\"CASES_ON_DISK\\s*=\\s*(\\d+)\", corpus) if corpus else None\n    row(\"CASES_ON_DISK\", int(m.group(1)) if m else UNKNOWN,\n        \"the CASES_ON_DISK literal in packages/spine/tests/test_corpus.py at %s\" % pin)\n\n    wcdir = \"exchange/worst-case-cases-2026-09-03\"\n    names = tree(wcdir)\n    if names is None:\n        row(\"worst-case cases\", UNKNOWN, \"%s:%s is not there\" % (pin, wcdir))\n    else:\n        total, files = 0, 0\n        for f in names:\n            if f.startswith(\"wc_\") and f.endswith(\".json\"):\n                blob = show(\"%s/%s\" % (wcdir, f))\n                if blob is None:\n                    continue\n                try:\n                    d = json.loads(blob)\n                except ValueError:\n                    continue\n                total += len(d if isinstance(d, list) else d.get(\"cases\", []))\n                files += 1\n        row(\"worst-case cases\", total,\n            \"case objects summed across the %d wc_*.json under %s at %s\" % (files, wcdir, pin))\n\n    api = show(\"packages/spine/api/console_api.py\")\n    row(\"acknowledge route spells assignment_id\",\n        api.count('@router.post(\"/assignments/{assignment_id}/acknowledge\")') if api is not None else UNKNOWN,\n        \"occurrences of the literal decorator §3.11 cites, at %s\" % pin)\n\n    return rows, None\n\n\ndef captures(w):\n    \"\"\"The six recorded kills, by name. Deliberately NOT a total: the working\n    directory gains a capture every landing, and an instrument that reds because\n    the campaign made progress teaches its reader to ignore it.\"\"\"\n    capdir = os.path.join(w.work, \"captures\")\n    if not os.path.isdir(capdir):\n        return [], [], None\n    held, noverdict = [], set()\n    for f in sorted(os.listdir(capdir)):\n        if not f.startswith(\"land-capture-\") or \"TRUNCATED\" in f:\n            continue\n        held.append(f)\n        try:\n            with open(os.path.join(capdir, f), \"r\", encoding=\"utf-8\", errors=\"replace\") as fh:\n                if \"RESULT:\" not in fh.read():\n                    noverdict.add(f)\n        except OSError:\n            continue\n    rows = [(f in noverdict, \"KILL\", \"%s is present and has no RESULT: line\" % f)\n            for f in KNOWN_KILLS]\n    warns = [\"%s has no RESULT: line and is not one of the six recorded kills. A capture with \"\n             \"no verdict is a kill ONLY IF no pull request of that landing exists — check the \"\n             \"PR before you count it as a seventh.\" % f\n             for f in sorted(noverdict - set(KNOWN_KILLS))]\n    info = (\"%d gate captures held under %s, %d without a verdict (the six kills plus any run \"\n            \"still in flight); TRUNCATED snapshots excluded by name\"\n            % (len(held), capdir, len(noverdict)))\n    return rows, warns, info\n\n\n# ═════════════════════════════════════════════════════════════════════════════\n# SUBCOMMANDS\n# ═════════════════════════════════════════════════════════════════════════════\n\ndef pin_verdict(p):\n    \"\"\"OK / DRIFT / ABSENT for one pin row. ABSENT means the file the pin lives\n    in is not in this tree; DRIFT means it is here and the value moved.\"\"\"\n    if p[\"ok\"]:\n        return \"OK\"\n    return \"DRIFT\" if p[\"got\"] else \"ABSENT\"\n\n\ndef _pr_line(gh):\n    if gh[\"prs\"] is None:\n        return \"UNKNOWN — %s\" % gh[\"why\"]\n    if not gh[\"prs\"]:\n        return \"0 (%s)\" % (gh[\"why\"] or\n                           \"gh authenticated, `gh pr list --state open` returned an empty list\")\n    return \"%d — %s\" % (len(gh[\"prs\"]),\n                        \", \".join(\"#%s %s\" % (p.get(\"number\"), p.get(\"title\", \"\")[:60])\n                                  for p in gh[\"prs\"]))\n\n\ndef _tree_line(w):\n    rows, err = w.porcelain\n    if rows is None:\n        return \"UNKNOWN — %s\" % err, []\n    if not rows:\n        return \"clean\", []\n    return \"%d path%s\" % (len(rows), \"\" if len(rows) == 1 else \"s\"), rows\n\n\ndef status_rc(w):\n    \"\"\"The exit code `status` (and therefore `resume`) returns, held to this\n    file's own documented contract: 2 when the state file WILL NOT PARSE — the\n    docstring names that case verbatim as a broken instrument — 1 when it is\n    absent, which leaves the docket, the authority line and the declared\n    in-flight state unanswerable, 0 otherwise. It used to return 0 over a\n    destroyed state file, printing a RESUMED block with the three things a\n    resuming hand most needs silently missing.\"\"\"\n    st = w.state\n    if not w.repo_exists:\n        return 2\n    if st[\"unparseable\"]:\n        return 2\n    if st[\"error\"]:\n        return 1\n    return 0\n\n\ndef cmd_status(w, args):\n    st = w.state\n    data = st[\"data\"] or {}\n    camp = data.get(\"campaign\") or {}\n    auth = data.get(\"authority\") or {}\n    flight = in_flight(w)\n    nxt, items = next_docket(w)\n    tree_desc, tree_rows = _tree_line(w)\n    gh = w.gh\n    pins = w.pins\n    fo = data.get(\"founder_open\") or []\n    count_rows, counts_err = counts_at(w) if w.repo_exists else ([], None)\n    # READ-ONLY, AND IT REACHES THE NETWORK — the same shape as the open-pull-\n    # request row above it, which has always done so. It fetches into\n    # remote-tracking refs, touches no file in the working tree, and applies\n    # nothing. `resume` renders this through `cmd_status`, from ONE call site:\n    # the write that `resume` lost under --json was reachable from one branch of\n    # two, and a second renderer of this block is that defect's shape.\n    cp_lines, cp_payload = checkpoint_view(w) if w.repo_exists else ([], None)\n    cp_lines = [\"Local metadata recovery only; this status output does not certify orientation.\"] + cp_lines\n\n    if args.json:\n        print(json.dumps({\n            \"repo\": w.repo, \"repo_exists\": w.repo_exists, \"is_git_repo\": w.is_git_repo,\n            \"head\": w.head, \"branch\": w.branch,\n            \"tree\": {\"clean\": w.tree_clean, \"porcelain\": tree_rows},\n            \"open_prs\": {\"known\": gh[\"prs\"] is not None, \"prs\": gh[\"prs\"], \"why\": gh[\"why\"]},\n            \"pins\": pins, \"in_flight\": flight,\n            \"next_docket\": nxt, \"docket_len\": len(items) if isinstance(items, list) else None,\n            \"founder_open\": fo, \"authority\": auth, \"campaign\": camp,\n            \"state\": {\"path\": st[\"path\"], \"error\": st[\"error\"], \"notes\": st[\"notes\"]},\n            \"resources_derived\": {\"next_migration\": w.next_migration,\n                                  \"next_worker_id\": w.next_worker_id},\n            \"measured\": {\"at\": \"HEAD\", \"error\": counts_err,\n                         \"counts\": [{\"label\": l, \"value\": v, \"how\": h}\n                                    for l, v, h in count_rows]},\n            \"checkpoints\": cp_payload,\n        }, indent=2, default=str))\n        return status_rc(w)\n\n    out = []\n    out.append(\"RESUMED — every line below was measured just now, not remembered.\")\n    out.append(\"\")\n    out.append(\"  repo     %s%s\" % (w.repo, \"\" if w.repo_exists else \"   *** DOES NOT EXIST ***\"))\n    if not w.repo_exists:\n        out.append(\"\")\n        out.append(\"  Nothing below can be measured without it. Point this program at the\")\n        out.append(\"  repository with --repo /path, or clone it, and run again.\")\n        print(\"\\n\".join(out))\n        return 2\n    out.append(\"  commit   %s  (%s)\" % (w.head[\"short\"], w.head[\"full\"]))\n    out.append(\"  branch   %s\" % w.branch)\n    out.append(\"  tree     %s\" % tree_desc)\n    for r in tree_rows[:20]:\n        out.append(\"             %s\" % r)\n    if len(tree_rows) > 20:\n        out.append(\"             ... and %d more (git status --porcelain)\" % (len(tree_rows) - 20))\n    up = w.upstream\n    if up:\n        out.append(\"  upstream %s — %s ahead, %s behind\" % (up[\"name\"], up[\"ahead\"], up[\"behind\"]))\n    out.append(\"  open PRs %s\" % _pr_line(gh))\n    out.append(\"\")\n    out.append(\"  PINS — pasted, not asserted\")\n    c = pins[\"card\"]\n    out.append(\"    %-6s  CARD_SHA256 = %s\" % (pin_verdict(c), c[\"got\"] or c[\"why\"]))\n    out.append(\"            want %s   (%s)\" % (c[\"want\"], c[\"how\"]))\n    v = pins[\"vision\"]\n    out.append(\"    %-6s  1_Vision.md sha256 = %s\" % (pin_verdict(v), v[\"got\"] or v[\"why\"]))\n    out.append(\"            want prefix %s   (%s)\" % (v[\"want_prefix\"], v[\"how\"]))\n    out.append(\"\")\n    bar = \"=\" * 74\n    out.append(\"  \" + bar)\n    out.append(\"  IN FLIGHT: %s\" % flight[\"verdict\"])\n    if flight[\"declared\"] is not None:\n        out.append(\"    declared  status=%r%s%s%s\" % (\n            flight[\"declared\"],\n            (\"  pr=#%s\" % flight[\"pr\"]) if flight[\"pr\"] else \"\",\n            (\"  branch=%s\" % flight[\"branch\"]) if flight[\"branch\"] else \"\",\n            (\"\\n              %s\" % flight[\"description\"]) if flight[\"description\"] else \"\"))\n    # THE LINE THAT FAILED IN THE REASSURING DIRECTION. With `git` off the PATH\n    # nothing here can be measured, and this used to print a three-fact string —\n    # clean tree, no open PR, on main — that nobody had measured, directly under\n    # a banner reading \"every line below was measured just now, not remembered\".\n    # The JSON was honest the whole time; only the human renderer lied, and it\n    # lied in the only direction that matters.\n    #\n    # THE CURE IS NOT A GUARD ON THE DEFAULT, IT IS THE REMOVAL OF THE DEFAULT.\n    # A row labelled `measured` that can carry a default is mislabelled, because\n    # THE LABEL IS THE CLAIM. Every line below is an observation this run made,\n    # each naming the command that made it, and when there is no observation the\n    # row says so and points at the UNKNOWN rows.\n    if flight[\"measured_rows\"]:\n        m_lines = []\n        for s in flight[\"measured_rows\"]:\n            m_lines += _wrap(s, 64)\n    else:\n        m_lines = _wrap(\"NOTHING — the measurement did not come back. See UNKNOWN below. \"\n                        \"This is not a clean answer; it is no answer, and it must never be \"\n                        \"read as one.\", 64)\n    for i, line in enumerate(m_lines):\n        out.append(\"    %s %s\" % (\"measured \" if i == 0 else \" \" * 9, line))\n    for b in flight[\"declared_benign\"]:\n        for i, line in enumerate(_wrap(b, 66)):\n            out.append(\"    %s %s\" % (\"DECLARED \" if i == 0 else \"          \", line))\n    for u in flight[\"unknowns\"]:\n        out.append(\"    UNKNOWN   %s\" % u)\n    for line in _wrap(flight[\"note\"], 70):\n        out.append(\"    %s\" % line)\n    out.append(\"  \" + bar)\n    out.append(\"\")\n    if cp_lines:\n        out.append(\"  \" + bar)\n        for line in cp_lines:\n            out.append(\"  %s\" % line if line else \"\")\n        out.append(\"  \" + bar)\n        out.append(\"\")\n    if st[\"error\"]:\n        out.append(\"  STATE FILE — %s\"\n                   % (\"BROKEN INSTRUMENT (this command exits 2)\" if st[\"unparseable\"]\n                      else \"DEGRADED (this command exits 1)\"))\n        for line in _wrap(st[\"error\"], 70):\n            out.append(\"    %s\" % line)\n        out.append(\"\")\n    for note in st[\"notes\"]:\n        out.append(\"  state note: %s\" % note)\n    if nxt:\n        out.append(\"  NEXT      %s · %s\" % (nxt.get(\"id\", \"?\"), nxt.get(\"title\", \"(untitled)\")))\n        out.append(\"            status %s%s\" % (nxt.get(\"status\", \"?\"),\n                                                (\"  waits on: \" + nxt[\"waits_on\"]) if nxt.get(\"waits_on\") else \"\"))\n        if nxt.get(\"ruling\"):\n            out.append(\"            %s\" % nxt[\"ruling\"])\n        out.append(\"            (definition: the first item in the state file's own order whose\")\n        out.append(\"             status is not \\\"done\\\"; %d items in the docket)\" % len(items))\n    elif isinstance(items, list) and items:\n        out.append(\"  NEXT      nothing — every one of the %d docket items reads \\\"done\\\"\" % len(items))\n    else:\n        out.append(\"  NEXT      UNKNOWN — no docket in the state file\")\n    out.append(\"\")\n    if fo:\n        out.append(\"  WAITS ON THE FOUNDER — %d open\" % len(fo))\n        for f in fo:\n            out.append(\"    %s  %s\" % (f.get(\"id\", \"?\"), f.get(\"what\", \"\")))\n            if f.get(\"where\"):\n                out.append(\"        %s\" % f[\"where\"])\n    elif st[\"error\"]:\n        out.append(\"  WAITS ON THE FOUNDER  UNKNOWN — no state file to read it from, and this \"\n                   \"cannot be derived\")\n    elif \"founder_open\" in (st[\"data\"] or {}):\n        out.append(\"  WAITS ON THE FOUNDER  none — the state file declares an empty list\")\n    else:\n        out.append(\"  WAITS ON THE FOUNDER  UNKNOWN — the state file carries no [[founder_open]] \"\n                   \"block at all, which is not the same as nothing being open\")\n    out.append(\"\")\n    out += _role_lines(auth)\n    out.append(\"\")\n    out.append(\"  DERIVED   next migration %s\" % w.next_migration[\"value\"])\n    out.append(\"              %s\" % w.next_migration[\"how\"])\n    out.append(\"            next worker id %s\" % w.next_worker_id[\"value\"])\n    out.append(\"              %s\" % w.next_worker_id[\"how\"])\n    res = data.get(\"resources\") or {}\n    for key, got in ((\"next_migration\", w.next_migration[\"value\"]),\n                     (\"next_worker_id\", w.next_worker_id[\"value\"])):\n        if key in res and str(res[key]) != str(got):\n            out.append(\"    DRIFT   the state file stores %s = %r; the world says %r. The world\"\n                       % (key, res[key], got))\n            out.append(\"            is right — a stored copy of a derivable number is a stale copy.\")\n    out.append(\"\")\n    out.append(\"  MEASURED at HEAD %s — read through git plumbing, so these describe the\"\n               % w.head[\"short\"])\n    out.append(\"  COMMITTED tree. Each number carries the command that produced it. NONE of\")\n    out.append(\"  them is asserted anywhere: no document carries a count, so none can go stale.\")\n    if counts_err:\n        for line in _wrap(counts_err, 70):\n            out.append(\"    UNAVAILABLE  %s\" % line)\n    for label, value, how in count_rows:\n        # the definition is NOT wrapped: _wrap splits on whitespace and would\n        # eat the run of spaces inside a literal like '    def test_'.\n        out.append(\"    %-40s %s\" % (label, value))\n        out.append(\"      %s\" % how)\n    out.append(\"\")\n    out.append(\"  \" + \" · \".join([\"One land at a time\", \"Maker != checker\", \"Nothing checks itself\"]))\n    print(\"\\n\".join(out))\n    return status_rc(w)\n\n\n# The role line is READ, never hard-coded. Founder ruling 5 of 2026-09-05: the\n# accountable-hand role keys on his live command, not on the tool's lineage — so\n# this program never decides the role from the harness it detects. It prints the\n# authority block, whatever keys that block carries, and when there is no block\n# it prints the default D-074 closes with.\n#\n# That ruling was amended 2026-09-08 (exchange/RULINGS_2026-09-08.md ruling 4):\n# a delegated, scheduled or unattended session is the accountable hand only when\n# its landing carries the approving review of the door identity libration-door.\n# NOTHING BELOW CHANGES FOR IT. The amendment lives in the state file's text, and\n# this program prints that text; a role decided here rather than read would have\n# had to be edited for the amendment, which is the reason it is not decided here.\n_ROLE_KEYS = [\n    (\"rule\", \"role\"),\n    (\"accountable_hand\", \"accountable hand\"),\n    (\"accountable_hand_condition\", \"accountable hand when\"),\n    (\"accountable_hand_may\", \"and may\"),\n    (\"report_only\", \"report-only\"),\n    (\"report_only_who\", \"report-only\"),\n    (\"report_only_may\", \"and may\"),\n    (\"settled_case_ruling\", \"settled\"),\n    (\"settled_case_harness\", \"settled for\"),\n    (\"settled_case_generalises\", \"generalises\"),\n    (\"every_other_harness\", \"every other harness\"),\n    (\"in_doubt\", \"in doubt\"),\n    (\"ruling\", \"ruling\"),\n    (\"rule_source\", \"source\"),\n    (\"charter_travels_in\", \"the charter travels in\"),\n]\n\n\n\ndef read_fixed_source(repo_root, relative):\n    \"\"\"Read fixed repository sources without following symlink components.\n\n    Descriptor walks and endpoint checks detect ordinary drift. A hostile host\n    can replace and restore names or alter this process; exclusive checkout\n    custody and independent review remain necessary.\n    \"\"\"\n    import stat\n    if (not isinstance(relative, str) or not relative or os.path.isabs(relative)\n            or \"\\\\\" in relative or any(p in {\"\", \".\", \"..\"} for p in relative.split(\"/\"))):\n        raise ValueError(\"invalid fixed repository source locator\")\n    if not hasattr(os, \"O_NOFOLLOW\") or not hasattr(os, \"O_DIRECTORY\"):\n        raise ValueError(\"nofollow directory reading unavailable\")\n    root = os.path.abspath(repo_root)\n    def identity(st):\n        return (st.st_dev, st.st_ino, st.st_mode, st.st_size, st.st_mtime_ns, st.st_ctime_ns)\n    def ancestors():\n        rows, cursor = [], os.path.sep\n        for part in root.split(os.path.sep)[1:]:\n            cursor = os.path.join(cursor, part)\n            st = os.lstat(cursor)\n            if not stat.S_ISDIR(st.st_mode):\n                raise ValueError(\"non-directory or symlink repository ancestor\")\n            rows.append((cursor, identity(st)))\n        return rows\n    initial = ancestors()\n    directory = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)\n    opened, leaf = [], None\n    try:\n        if initial and identity(os.fstat(directory)) != initial[-1][1]:\n            raise ValueError(\"repository root changed before read\")\n        parts = relative.split(\"/\")\n        for part in parts[:-1]:\n            fd = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory)\n            opened.append(directory)\n            directory = fd\n        before = os.stat(parts[-1], dir_fd=directory, follow_symlinks=False)\n        if not stat.S_ISREG(before.st_mode):\n            raise ValueError(\"fixed source is not a regular nonsymlink file\")\n        leaf = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW, dir_fd=directory)\n        if identity(os.fstat(leaf)) != identity(before):\n            raise ValueError(\"fixed source changed before content read\")\n        chunks = []\n        while True:\n            chunk = os.read(leaf, 32768)\n            if not chunk:\n                break\n            chunks.append(chunk)\n        if (identity(os.fstat(leaf)) != identity(before) or\n                identity(os.stat(parts[-1], dir_fd=directory, follow_symlinks=False)) != identity(before)):\n            raise ValueError(\"fixed source changed during content read\")\n        if ancestors() != initial:\n            raise ValueError(\"repository ancestry changed during content read\")\n        return b\"\".join(chunks)\n    finally:\n        if leaf is not None:\n            os.close(leaf)\n        os.close(directory)\n        for fd in reversed(opened):\n            os.close(fd)\n\nORIENTATION_ENFORCEMENT_SHA256 = '0bf52451f0f942d20606b490b62c1cb5fc4a62962e98913098da24ca6504386c'\n\ndef cmd_orient(w, args):\n    \"\"\"Pure source/record join. No fetch, app import, DB, resources or log write.\n\n    Input is the existing state's two flat JSON strings: constitution_required\n    and constitution_reading_receipt. Their authority/provenance must be\n    qualified separately. This predicate refuses mechanical omissions; it\n    cannot establish actual comprehension or effective native loading.\n    \"\"\"\n    try:\n        path = guard_path(os.path.join(w.repo, \"evals\", \"check_pins.py\"))\n        # Authenticate the captured fixed source before evaluating it. No\n        # importlib path loader can re-open an unchecked link target.\n        source = read_fixed_source(w.repo, \"evals/check_pins.py\")\n        if hashlib.sha256(source).hexdigest() != ORIENTATION_ENFORCEMENT_SHA256:\n            raise ValueError(\"orientation enforcement-root identity mismatch\")\n        module = type(sys)(\"libration_orientation_pins\")\n        module.__file__ = path\n        exec(compile(source, path, \"exec\"), module.__dict__)\n        if read_fixed_source(w.repo, \"evals/check_pins.py\") != source:\n            raise ValueError(\"orientation enforcement root changed during loading\")\n        snapshot = module.validated_constitution(w.repo)\n        data = w.state[\"data\"]\n        if not isinstance(data, dict):\n            raise ValueError(\"state/reading requirements unavailable\")\n        required = json.loads(data[\"constitution_required\"], object_pairs_hook=module._unique_json)\n        receipt = json.loads(data[\"constitution_reading_receipt\"], object_pairs_hook=module._unique_json)\n        result = module.validate_reading_receipt(snapshot, receipt, required)\n        if snapshot[\"crosswalk\"][\"authority\"][\"state\"] != \"ENACTED\":\n            raise ValueError(\"proposed source identity is not enacted authority\")\n        module.assert_snapshot_current(snapshot)\n        print(json.dumps({\"orientation\": \"RECORDED_COVERAGE_VERIFIED\",\n                          \"result\": result,\n                          \"actual_reading_and_effective_loading\": \"require separate truthful observation\"}, sort_keys=True))\n        return 0\n    except (OSError, UnicodeError, ValueError, KeyError, TypeError, AttributeError) as error:\n        print(\"NOT ORIENTED: \" + type(error).__name__ + \": \" + str(error), file=sys.stderr)\n        return 1\n\n\ndef _role_lines(auth):\n    if not auth:\n        return [\"  ROLE      UNRESOLVED — read canonical AGENTS.md and the current charge.\",\n                \"            REPORT-ONLY where no grant exists; stop and ask for the affected\",\n                \"            action only. Safe permitted source/report work may continue.\"]\n    out, first = [\"  ROLE      RECORDED STATE — not an authority grant; reconcile with canonical sources.\"], False\n    for key, label in _ROLE_KEYS:\n        if key not in auth:\n            continue\n        val = auth[key]\n        val = (\"yes\" if val else \"no\") if isinstance(val, bool) else str(val)\n        for i, line in enumerate(_wrap(\"%s: %s\" % (label, val), 62)):\n            head = \"  ROLE      \" if first else \"            \"\n            out.append(head + line if i == 0 else \"              \" + line)\n            first = False\n    unknown = [k for k in auth if k not in dict(_ROLE_KEYS)]\n    if unknown:\n        out.append(\"            (also, unread by this program: %s)\" % \", \".join(sorted(unknown)))\n    return out\n\n\ndef _wrap(text, width):\n    words, line, out = text.split(), \"\", []\n    for word in words:\n        if line and len(line) + 1 + len(word) > width:\n            out.append(line)\n            line = word\n        else:\n            line = (line + \" \" + word) if line else word\n    if line:\n        out.append(line)\n    return out or [\"\"]\n\n\ndef verify_rows(w):\n    \"\"\"Every INVARIANT row, and nothing about how it is printed. Split out of\n    cmd_verify so `--selftest` can run THIS FUNCTION against a repository built\n    to be false — THE SAME CODE that produced the real rows, not a paraphrase of\n    it. A self-test that re-implements the predicate it is testing proves only\n    that the copy agrees with itself; the four mutations that survived this\n    file's own suite were all mutations of the rows built below, and a self-test\n    reading its own second copy of them would have survived every one.\n\n    Returns (rows, warns, notes, broken).\"\"\"\n    rows = []   # (ok, kind, detail)\n    warns, notes = [], []\n    broken = None\n\n    if not w.repo_exists:\n        broken = \"the repository directory does not exist: %s\" % w.repo\n    elif not w.is_git_repo:\n        broken = \"%s is not a git repository, so nothing can be read at a commit\" % w.repo\n\n    if broken is None:\n        for p in SEALED:\n            rows.append((os.path.exists(os.path.join(w.repo, p)), \"SEALED\",\n                         \"%s exists (read-only, founder's hand only)\" % p))\n        for p in PHANTOMS:\n            rows.append((not os.path.exists(os.path.join(w.repo, p)), \"ABSENT\",\n                         \"%s stays absent (a phantom protected path protects nothing)\" % p))\n        pins = w.pins\n        for key, label, want in ((\"card\", \"CARD_SHA256\", CARD_SHA256),\n                                 (\"vision\", \"1_Vision.md sha256\", \"prefix \" + VISION_SHA_PREFIX)):\n            p = pins[key]\n            rows.append((p[\"ok\"], \"PIN\",\n                         \"%s = %s (want %s) — %s%s\"\n                         % (label, p[\"got\"] or \"ABSENT\", want, p[\"how\"],\n                            \"\" if p[\"got\"] else \"; \" + p[\"why\"])))\n\n        # ---- the state file ------------------------------------------------\n        st = w.state\n        if st[\"error\"]:\n            warns.append(\"STATE: %s\" % st[\"error\"])\n        else:\n            data = st[\"data\"]\n            schema = data.get(\"schema\")\n            rows.append((schema in SCHEMA_KNOWN, \"STATE\",\n                         \"schema = %r is a version this program knows %s\" % (schema, list(SCHEMA_KNOWN))))\n            rows.append((not any(\"DISAGREEMENT\" in n for n in st[\"notes\"]), \"STATE\",\n                         \"both TOML readers agree on %s%s\"\n                         % (st[\"path\"], \"\" if not st[\"notes\"] else \" — \" + \"; \".join(st[\"notes\"]))))\n            named = []\n            camp = data.get(\"campaign\") or {}\n            if camp.get(\"repo\"):\n                # NOT A PATH-EXISTS ROW. `campaign.repo` is an absolute path to\n                # ONE machine, and this row used to assert it exists — so on a\n                # fresh clone on another laptop, which is the entire point of\n                # this architecture, the first command a resuming mind runs went\n                # red for a reason that had nothing to do with the repository's\n                # health. The right question is not \"does that path exist\" but\n                # \"does it name the repository being verified\".\n                want = camp[\"repo\"]\n                try:\n                    same = os.path.realpath(want) == os.path.realpath(w.repo)\n                except OSError:\n                    same = False\n                if same:\n                    rows.append((True, \"STATE\",\n                                 \"campaign.repo names the repository being verified (%s)\" % want))\n"
+      },
+      "acknowledgment": {
+        "operation": 31,
+        "complete": true,
+        "read": "In-memory tools/session postimage lines1296-1952 fully returned/read. Thirdcontiguouschunk; exactpostimage/authenticatedbase/deltareconstruction repeated onlyinertly. Localmetadata status emits orientationlimitation; fullcmd_orient sourcecapturereceiptjoin rejectsdraftauthority; targetexeccompile statements are read inertly and never invoked. No sourcepointerfollowed.",
+        "timing": "After actual full return; model acknowledgment monotonic unavailable."
+      }
+    }
+  ],
+  "boundary": "Ends at prior completed operations only; excludes its own save pair. Different checker/root accepts later."
+}

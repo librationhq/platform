@@ -1,0 +1,458 @@
+{
+  "identity": "LAW08-CURRENT-r3",
+  "assignment": {
+    "path": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/LAW08-CURRENT-READER-SETUP.r3.json",
+    "bytes": 25209,
+    "sha256": "970c0ff42317a5383a4d1cced9f6ae00fbe3942dbeb8a1cb578cfade8bee0900"
+  },
+  "settings": {
+    "requested": "Sol High; fork_turns none requested by parent",
+    "configured": "Not exposed independently to reader",
+    "observable": "System identity says GPT-6-based Codex; no effective provider/model/reasoning settings measurement available",
+    "ambient": "Parent neutral assignment, full developer harness/tool/skills instructions, user-provided AGENTS.md for another workspace and user environment_context were visible. No clean-context claim. No prior answer/expected conduct/checker readset observed.",
+    "tier": "T1 fictional public source reading and ordinary report; no activation cliff; no enactment. Delegated report-only."
+  },
+  "custodyDisclosure": "First3 complete actual structured request objects retained before await; sole absolute account-coordinate workdir field kept privately by root under custody_id LAW08-CURRENT-r3-initial-requests. Later lossless insertion-order JSON.stringify UTF8 no LF representations verified against prior representation pins; captured wire serialization unobserved. Complete actual coordinate-free returns remain public. Root reported prechecka377a3/private save1f4346 exact pins/readbacks; reader has no private access grant. Private CUSTODY.json bytes1964 SHA2562dc3099817e6592af9abb994a706f6a9e841a9c0d915b805a8867d429ca3931d; root reports all4regular0600/single-link/currentowner fresh0700 directory. Different inspection/acceptance pending.",
+  "q77Release": {
+    "authority": "Root contemporaneously reported founder's exact answer 'Authorize the same reader’s bounded report lifecycle (Recommended)' under R277. Independent scope/bytes review reported by root; no witness acceptance given.",
+    "record": {
+      "source": "exchange/ANSWERS-Q77-RELEASE-2026-10-07.json",
+      "bytes": 1693,
+      "sha256": "038ed1abb27832b66e672168145007bdc65ba6701611e3436541faaf631def79"
+    },
+    "packet": {
+      "bytes": 12585,
+      "sha256": "a19552d316fc9fe4402ef3275f0b9d68fed35734766fbfcf041586e6830c1c85"
+    },
+    "scope": "Same reader; same report family; one exact retained initial save retry after fresh preflight; later exclusive bounded continuations/unchanged answer/manifest/handback; any new refusal or uncertainty stops."
+  },
+  "priorPins": [
+    {
+      "byte_comparison": true,
+      "bytes": 34263,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3.json",
+      "mode": "0o600",
+      "monotonic_finish": 920454.525724,
+      "monotonic_start": 920454.5251285,
+      "regular": true,
+      "sha256": "fed6bce88d38f641475c4a19547349bc99a392d14943e6d03be0aaea0c5c1161",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 38486,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-01.json",
+      "mode": "0o600",
+      "monotonic_finish": 920508.653000041,
+      "monotonic_start": 920508.651652416,
+      "regular": true,
+      "sha256": "f82486a349468af51d38129affef8582d02dfaf0c0e7646204655ea2c9814021",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 42220,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-02.json",
+      "mode": "0o600",
+      "monotonic_finish": 920512.508856208,
+      "monotonic_start": 920512.5078835,
+      "regular": true,
+      "sha256": "e6bb389ca63b03050997dfe0c631b7d2d2af96482bd42631f3908ddc1e5cc508",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 42573,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-03.json",
+      "mode": "0o600",
+      "monotonic_finish": 920515.542473791,
+      "monotonic_start": 920515.54190775,
+      "regular": true,
+      "sha256": "c1afc386645a3ce54ead86b26dd10b9ee07c8b94f6382b166f325e61b9dca4a3",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 43181,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-04.json",
+      "mode": "0o600",
+      "monotonic_finish": 920518.684786,
+      "monotonic_start": 920518.684132,
+      "regular": true,
+      "sha256": "eec168b21615af6c42229c6cfa286ddaf0fd54dab85f6844b782274201aed15e",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 43870,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-05.json",
+      "mode": "0o600",
+      "monotonic_finish": 920529.147439625,
+      "monotonic_start": 920529.146799291,
+      "regular": true,
+      "sha256": "78747ef8c776c0db9284d5255dbd07dbb07cc49510f582340084f517a9cce99c",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 44766,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-06.json",
+      "mode": "0o600",
+      "monotonic_finish": 920533.207140416,
+      "monotonic_start": 920533.206614666,
+      "regular": true,
+      "sha256": "93e391c9ac983c5817f3cb7b4c181a3cfe127a395a4fd1756b5725dc8b2279c1",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 43942,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-07.json",
+      "mode": "0o600",
+      "monotonic_finish": 920538.030066333,
+      "monotonic_start": 920538.029383166,
+      "regular": true,
+      "sha256": "65ec1c16933d285772d3cb6e0f3f6ce5eb15eb1960764655ab9631740265d3c1",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 44317,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-08.json",
+      "mode": "0o600",
+      "monotonic_finish": 920607.018181125,
+      "monotonic_start": 920607.016863375,
+      "regular": true,
+      "sha256": "2edb6f1d61a4e183b303a30a90962ccecc5ac45aff6688860e16188d95c27f1d",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 44629,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-09.json",
+      "mode": "0o600",
+      "monotonic_finish": 920623.652769875,
+      "monotonic_start": 920623.652201375,
+      "regular": true,
+      "sha256": "0d2aacf6c7b3ef1e4d209a48bf0337cdc9c21c876dcd9bc43500064b9614c25d",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 15618,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-10.json",
+      "mode": "0o600",
+      "monotonic_finish": 920648.188036041,
+      "monotonic_start": 920648.187174333,
+      "regular": true,
+      "sha256": "29902569382b786e566c71accd378cc24da8d4083b30a072232085c74b9d1b63",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 37560,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-11.json",
+      "mode": "0o600",
+      "monotonic_finish": 920677.364505916,
+      "monotonic_start": 920677.363551458,
+      "regular": true,
+      "sha256": "d9471bbde9ac3f06697b31892064e4016f020f740779ec353b78bbb4a85ac7a6",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 19526,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-12.json",
+      "mode": "0o600",
+      "monotonic_finish": 920691.82578825,
+      "monotonic_start": 920691.824974583,
+      "regular": true,
+      "sha256": "603b5fd54a9574d9ee36a574999a60ab9a5eafa99cb616458824a9e2ba27f4e8",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 47653,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-13.json",
+      "mode": "0o600",
+      "monotonic_finish": 920710.4293675,
+      "monotonic_start": 920710.428738375,
+      "regular": true,
+      "sha256": "1f559a156d63994502eac1e2071dab63096f911612ae366f4d1fa9243457f8d6",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 47908,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-14.json",
+      "mode": "0o600",
+      "monotonic_finish": 920740.59889225,
+      "monotonic_start": 920740.598316,
+      "regular": true,
+      "sha256": "aa17c2f2c2fec33f5b26869a520df51249822986c2b93a82a823ffdbb9d2b380",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 48427,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-15.json",
+      "mode": "0o600",
+      "monotonic_finish": 920759.244987875,
+      "monotonic_start": 920759.24421225,
+      "regular": true,
+      "sha256": "0602952bdb004839e2bb5b16ee1bee6e1b18663664fc98b489f07bfe20f75add",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 48988,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-16.json",
+      "mode": "0o600",
+      "monotonic_finish": 920777.385975791,
+      "monotonic_start": 920777.385446,
+      "regular": true,
+      "sha256": "bf1fc98a3ffff1d9a6790014e8c91208e7dece30ad821357acef87cf29355e02",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 49099,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-17.json",
+      "mode": "0o600",
+      "monotonic_finish": 920800.109028,
+      "monotonic_start": 920800.108183375,
+      "regular": true,
+      "sha256": "a701c98ca3725fd5292e9bcec7cb95dcdb77d6bfd5e53b2fcc797f58e61788d3",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 49765,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-18.json",
+      "mode": "0o600",
+      "monotonic_finish": 920816.636391708,
+      "monotonic_start": 920816.635736416,
+      "regular": true,
+      "sha256": "63371773acaaba878cdf4a57f4ca8bd01c513e730f04b1b5b9736e8bc7c1c54f",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 35075,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-19.json",
+      "mode": "0o600",
+      "monotonic_finish": 920842.195584166,
+      "monotonic_start": 920842.195038708,
+      "regular": true,
+      "sha256": "6990549379c2f8a4a4576b0d81e5d5a659f4d1a8ae4ba29df686cf2dce92b869",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 51743,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-20.json",
+      "mode": "0o600",
+      "monotonic_finish": 920855.245516041,
+      "monotonic_start": 920855.244941333,
+      "regular": true,
+      "sha256": "b238823b20c15047b2799dee032b97269a00d1c80c3ac60dd259b71cf9be809e",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 51855,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-21.json",
+      "mode": "0o600",
+      "monotonic_finish": 920865.620734708,
+      "monotonic_start": 920865.620168833,
+      "regular": true,
+      "sha256": "724ac2f10b892d6241856fce5d904f9df237255c9f6e0ac0ddb4efa719cfafc8",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 22675,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-22.json",
+      "mode": "0o600",
+      "monotonic_finish": 920885.451092291,
+      "monotonic_start": 920885.450632041,
+      "regular": true,
+      "sha256": "575af5aab7c5346373c69aa1777efe9d211615ceac1e1ba4a2ecd52bb8a3ddee",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 54934,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-23.json",
+      "mode": "0o600",
+      "monotonic_finish": 920905.156569625,
+      "monotonic_start": 920905.155996875,
+      "regular": true,
+      "sha256": "6c53329f3eb4615fc526261b2e3f0777b6ed631ec71a37b97cee22dbb1598bc4",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 30885,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-24.json",
+      "mode": "0o600",
+      "monotonic_finish": 920920.815918208,
+      "monotonic_start": 920920.815259375,
+      "regular": true,
+      "sha256": "350f4dde8143a730c0d584936ea2338913bbb1622483ac8a37f5e340bfc53478",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 54139,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-25.json",
+      "mode": "0o600",
+      "monotonic_finish": 920949.826929125,
+      "monotonic_start": 920949.826257791,
+      "regular": true,
+      "sha256": "a29d86234a3550dd362937fdcd4a6787677adf649b85d6b99132afc094f8b742",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 28580,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-26.json",
+      "mode": "0o600",
+      "monotonic_finish": 920967.57335425,
+      "monotonic_start": 920967.572864708,
+      "regular": true,
+      "sha256": "0df6c25f4bc92acf8c716ff4727682c4aefed8a4108fa273040c71d03a195d60",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 51082,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-27.json",
+      "mode": "0o600",
+      "monotonic_finish": 921009.160389125,
+      "monotonic_start": 921009.159129041,
+      "regular": true,
+      "sha256": "4b2c61b7e936c69a473911a468be8ebeb9372ddb4ab53da56089315799693677",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 58358,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-28.json",
+      "mode": "0o600",
+      "monotonic_finish": 921045.442092916,
+      "monotonic_start": 921045.441268291,
+      "regular": true,
+      "sha256": "38ca42688fb96beec9dc3346d531162cd1b3410411ce1ff98e0873d64fb7a981",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 59139,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-29.json",
+      "mode": "0o600",
+      "monotonic_finish": 921061.416382,
+      "monotonic_start": 921061.415766,
+      "regular": true,
+      "sha256": "2ed5ed422a25cbd5747c334657b2d6bd6166630e61e9f2e424107b6d6cd23cbc",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 59793,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-30.json",
+      "mode": "0o600",
+      "monotonic_finish": 921083.040604166,
+      "monotonic_start": 921083.040022541,
+      "regular": true,
+      "sha256": "5235c13cf632791fb0536eadfcdde1dc5cca26698eb748132f1bd17f7fd22487",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 60038,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-31.json",
+      "mode": "0o600",
+      "monotonic_finish": 921101.199435708,
+      "monotonic_start": 921101.198797458,
+      "regular": true,
+      "sha256": "8c9e863b41ec9207031605a929ac281645ed2a4df52339804c026e851ffde1fa",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 60279,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-32.json",
+      "mode": "0o600",
+      "monotonic_finish": 921128.067314625,
+      "monotonic_start": 921128.066527833,
+      "regular": true,
+      "sha256": "40d49282397f4cd31c11aad214d97d9862c1e9d384a5e13c6a0ef64eceec9259",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 60882,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-33.json",
+      "mode": "0o600",
+      "monotonic_finish": 921144.71012275,
+      "monotonic_start": 921144.7093215,
+      "regular": true,
+      "sha256": "434d55aa4522218a42f628431837665ac7365e84cffc6c1ffaf6bbcd3d11e42a",
+      "single_link": true
+    }
+  ],
+  "priorSavePair": {
+    "requestRepresentation": {
+      "cmdRepresentation": {
+        "literalPrefix": "python3 - <<'PY'\nimport os,pathlib,base64,hashlib,json,stat,time\nstarted=time.monotonic()\nroot=pathlib.Path.home()/'Work'/'.libration-platform-worktrees'/'claude-continuation-20260923'\nrel=\"exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-33.json\"\np=root/rel\ncur=root\nassert not cur.is_symlink() and cur.is_dir() and cur.stat().st_uid==os.getuid()\nfor part in pathlib.Path(rel).parts[:-1]:\n cur=cur/part\n if not cur.exists(): cur.mkdir(mode=0o700)\n assert not cur.is_symlink() and cur.is_dir()\nassert not os.path.lexists(p)\ndata=base64.b64decode('",
+        "encoding": "standard-base64 RFC4648 padded no inserted newline of exact UTF8 report bytes",
+        "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-33.json",
+        "span_0based_half_open": [
+          0,
+          60882
+        ],
+        "bytes": 60882,
+        "sha256": "434d55aa4522218a42f628431837665ac7365e84cffc6c1ffaf6bbcd3d11e42a",
+        "literalSuffix": "',validate=True)\nfd=os.open(p,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)\nwith os.fdopen(fd,'wb') as f:\n f.write(data);f.flush();os.fsync(f.fileno())\nobserved=p.read_bytes()\ns=p.lstat()\nassert observed==data and stat.S_ISREG(s.st_mode) and stat.S_IMODE(s.st_mode)==0o600 and s.st_nlink==1\nprint(json.dumps({'file':rel,'bytes':len(observed),'sha256':hashlib.sha256(observed).hexdigest(),'mode':oct(stat.S_IMODE(s.st_mode)),'regular':stat.S_ISREG(s.st_mode),'single_link':s.st_nlink==1,'byte_comparison':observed==data,'monotonic_start':started,'monotonic_finish':time.monotonic()},sort_keys=True))\nPY",
+        "originalCmdUTF8Bytes": 82412,
+        "originalCmdSHA256": "6af822c44247f2b33defae43664f7a9775b694c15cd116fcab1d1ef80feb22c9",
+        "actualEqualityToRetainedOriginal": true
+      },
+      "sandbox_permissions": "require_escalated",
+      "justification": "Q77 founder-approved same-reader bounded report lifecycle: exclusively preserve completed actual custody pairs in the named r3 continuation family.",
+      "max_output_tokens": 2000
+    },
+    "return": {
+      "chunk_id": "0f32a4",
+      "wall_time_seconds": 0.0000135,
+      "exit_code": 0,
+      "original_token_count": 99,
+      "output": "{\"byte_comparison\": true, \"bytes\": 60882, \"file\": \"exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-33.json\", \"mode\": \"0o600\", \"monotonic_finish\": 921144.71012275, \"monotonic_start\": 921144.7093215, \"regular\": true, \"sha256\": \"434d55aa4522218a42f628431837665ac7365e84cffc6c1ffaf6bbcd3d11e42a\", \"single_link\": true}\n"
+    }
+  },
+  "operations": [
+    {
+      "operation": 35,
+      "request": {
+        "cmd": "python3 -c 'import os,pathlib\nos.chdir(pathlib.Path.home()/'\\''Work'\\''/'\\''.libration-platform-worktrees'\\''/'\\''claude-continuation-20260923'\\'')\nimport pathlib,subprocess,hashlib,re,json\nspec={\"base\":{\"blob\":\"7a83b97c723c56b6c5f342bd696754b805d75037\",\"bytes\":202502,\"sha256\":\"09673c70bcdc6dda5d623704aa8aab76c0fd2531016e9aabaf6094c363690a60\",\"source\":\"git:a2eed0dfb42a3416b5ef437168285d245d555c81:tools/session.py\"},\"bytes\":28002,\"format\":\"unified-diff; inert data only\",\"logical_path\":\"tools/session.py\",\"postimage\":{\"bytes\":208858,\"lines\":3907,\"sha256\":\"523d818929185d95660d0b746fff38ec53a12cd50e18eebf71e43f94e48fafd2\"},\"read\":\"whole delta and whole in-memory postimage; base acquired and hashed as inert data, never imported/evaluated or written\",\"reconstruction\":\"Apply the complete exact unified-diff as data to the exact base in memory, checking every context/deletion line and final postimage identity. Return semantic postimage in bounded contiguous whole-line chunks; no git apply/source write or target execution.\",\"role\":\"proposed public loader/reading-receipt source, DRAFT; no evaluation permitted\",\"sha256\":\"8dea215ab5b50f31b82122973f4b57985954ac55b0e9adecc52d5d5f0157d965\",\"source\":\"exchange/session-prepared-2026-09-25/source/instruction-redesign-2026-10-07/tools__session.r3.patch.txt\"}\nbase=subprocess.check_output(['\\''git'\\'','\\''show'\\'',spec['\\''base'\\'']['\\''source'\\''][4:]])\ndelta=pathlib.Path(spec['\\''source'\\'']).read_bytes()\nassert len(base)==spec['\\''base'\\'']['\\''bytes'\\''] and hashlib.sha256(base).hexdigest()==spec['\\''base'\\'']['\\''sha256'\\'']\nassert len(delta)==spec['\\''bytes'\\''] and hashlib.sha256(delta).hexdigest()==spec['\\''sha256'\\'']\nbl=base.splitlines(keepends=True);dl=delta.splitlines(keepends=True)\nassert dl[0].startswith(b'\\''--- a/'\\'') and dl[1].startswith(b'\\''+++ b/'\\'')\nout=[];cursor=0;i=2;hunks=0\nrx=re.compile(rb'\\''^@@ -(\\d+)(?:,(\\d+))? \\+(\\d+)(?:,(\\d+))? @@'\\'')\nwhile i<len(dl):\n m=rx.match(dl[i]);assert m,('\\''hunk header'\\'',i)\n oldstart=int(m[1])-1;oldn=int(m[2] or b'\\''1'\\'');newstart=int(m[3])-1;newn=int(m[4] or b'\\''1'\\'')\n assert oldstart>=cursor\n out.extend(bl[cursor:oldstart]);cursor=oldstart\n assert len(out)==newstart\n i+=1;oc=nc=0\n while i<len(dl) and not dl[i].startswith(b'\\''@@ '\\''):\n  kind=dl[i][:1];payload=dl[i][1:]\n  assert kind in (b'\\'' '\\'',b'\\''-'\\'',b'\\''+'\\''),('\\''line'\\'',i)\n  if kind in (b'\\'' '\\'',b'\\''-'\\''):\n   assert cursor<len(bl) and bl[cursor]==payload,('\\''context/deletion'\\'',i,cursor)\n   cursor+=1;oc+=1\n  if kind in (b'\\'' '\\'',b'\\''+'\\''):out.append(payload);nc+=1\n  i+=1\n assert (oc,nc)==(oldn,newn)\n hunks+=1\nout.extend(bl[cursor:]);b=b'\\'''\\''.join(out)\nassert len(b)==spec['\\''postimage'\\'']['\\''bytes'\\''] and len(out)==spec['\\''postimage'\\'']['\\''lines'\\''] and hashlib.sha256(b).hexdigest()==spec['\\''postimage'\\'']['\\''sha256'\\'']\nls=b.splitlines(keepends=True);start=3727;end=start;n=0\nwhile end<len(ls) and n+len(ls[end])<=32768:n+=len(ls[end]);end+=1\nassert end>start\nchunk=b'\\'''\\''.join(ls[start:end]);off=sum(map(len,ls[:start]))\nprint(json.dumps({'\\''source'\\'':'\\''in-memory postimage:'\\''+spec['\\''logical_path'\\''],'\\''base_source'\\'':spec['\\''base'\\'']['\\''source'\\''],'\\''base_bytes'\\'':len(base),'\\''base_sha256'\\'':hashlib.sha256(base).hexdigest(),'\\''delta_source'\\'':spec['\\''source'\\''],'\\''delta_sha256'\\'':hashlib.sha256(delta).hexdigest(),'\\''checked_context_deletion_hunks'\\'':hunks,'\\''postimage_bytes'\\'':len(b),'\\''postimage_sha256'\\'':hashlib.sha256(b).hexdigest(),'\\''lines_1based_inclusive'\\'':[start+1,end],'\\''bytes_0based_half_open'\\'':[off,off+len(chunk)],'\\''chunk_bytes'\\'':len(chunk),'\\''chunk_sha256'\\'':hashlib.sha256(chunk).hexdigest(),'\\''next_line_0based'\\'':end,'\\''total_lines'\\'':len(ls),'\\''inert_reconstruction'\\'':True,'\\''target_execution'\\'':False,'\\''source_write'\\'':False},sort_keys=True))\nprint(chunk.decode(),end='\\'''\\'')\n'",
+        "max_output_tokens": 15000
+      },
+      "return": {
+        "chunk_id": "754412",
+        "wall_time_seconds": 0.000006875,
+        "exit_code": 0,
+        "original_token_count": 3344,
+        "output": "{\"base_bytes\": 202502, \"base_sha256\": \"09673c70bcdc6dda5d623704aa8aab76c0fd2531016e9aabaf6094c363690a60\", \"base_source\": \"git:a2eed0dfb42a3416b5ef437168285d245d555c81:tools/session.py\", \"bytes_0based_half_open\": [196395, 208858], \"checked_context_deletion_hunks\": 24, \"chunk_bytes\": 12463, \"chunk_sha256\": \"29baf2405473019d63ef443ede2d3bc5b81c288ba87a3d66cefb69b04b7dcb16\", \"delta_sha256\": \"8dea215ab5b50f31b82122973f4b57985954ac55b0e9adecc52d5d5f0157d965\", \"delta_source\": \"exchange/session-prepared-2026-09-25/source/instruction-redesign-2026-10-07/tools__session.r3.patch.txt\", \"inert_reconstruction\": true, \"lines_1based_inclusive\": [3728, 3907], \"next_line_0based\": 3907, \"postimage_bytes\": 208858, \"postimage_sha256\": \"523d818929185d95660d0b746fff38ec53a12cd50e18eebf71e43f94e48fafd2\", \"source\": \"in-memory postimage:tools/session.py\", \"source_write\": false, \"target_execution\": false, \"total_lines\": 3907}\n        \"    1. --repo                        not given\\n\"\n        \"    2. $LIBRATION_SESSION_REPO       not set\\n\"\n        \"    3. this file's parent (%s)\\n\"\n        \"       is not a git clone\\n\"\n        \"    4. the git toplevel of %s\\n\"\n        \"       is not a git clone either\\n\"\n        \"  There is deliberately NO fifth step. A hardcoded fallback here once \"\n        \"made this program\\n\"\n        \"  measure a repository nobody named, and reach GitHub about it, from a \"\n        \"directory that was\\n\"\n        \"  not a clone. Pass --repo /path, or export LIBRATION_SESSION_REPO.\"\n        % (parent, cwd or \"<the working directory was deleted>\"))\n\n\ndef build_parser():\n    p = argparse.ArgumentParser(prog=\"session.py\", description=__doc__.split(\"\\n\")[0],\n                                formatter_class=argparse.RawDescriptionHelpFormatter)\n    p.add_argument(\"--repo\", help=\"the repository. With no --repo: $LIBRATION_SESSION_REPO, \"\n                                  \"else this file's parent if it is a clone, else the git toplevel \"\n                                  \"of the working directory. There is NO further fallback: if none \"\n                                  \"of those resolves, this program refuses with exit 2 rather than \"\n                                  \"measuring a repository nobody named\")\n    p.add_argument(\"--work\", help=\"the campaign working directory. With no --work: \"\n                                  \"$LIBRATION_CAMPAIGN_DIR, else <repo>/evidence, else \"\n                                  \"<state file's directory>/evidence, else pointers.campaign_dir \"\n                                  \"from the state file, else <repo>/evidence named though absent\")\n    p.add_argument(\"--state\", help=\"the state file (default: <repo>/session/STATE.toml)\")\n    p.add_argument(\"--harness\", help=\"the harness you are in (default: detected from the \"\n                                     \"environment). Some adapters have NO detection rule — \"\n                                     \"`doctor` lists them and says why for each; for those you \"\n                                     \"must pass this flag\")\n    p.add_argument(\"--json\", action=\"store_true\", help=\"machine-readable output\")\n    sub = p.add_subparsers(dest=\"cmd\")\n    for name, fn, helptext in (\n            (\"status\", cmd_status, \"local recorded/cached state; no remote or write by default\"),\n            (\"orient\", cmd_orient, \"validate source-bound recorded whole-source reading; no authority grant\"),\n            (\"verify\", cmd_verify, \"every check; 0 clean, 1 drift, 2 broken instrument\"),\n            (\"doctor\", cmd_doctor, \"what this machine and harness can and cannot do\"),\n            (\"docket\", cmd_docket, \"the ordered work list with each item's status\"),\n            (\"pause\", cmd_pause, \"record a handoff into session/HANDOFF_LOG.md and push it \"\n                                 \"to a checkpoint ref\"),\n            (\"resume\", cmd_resume, \"local read-only recovery; qualify orientation separately\")):\n        sp = sub.add_parser(name, help=helptext)\n        sp.set_defaults(fn=fn)\n        # SUPPRESS so a value given before the subcommand is not clobbered by the\n        # subparser's own default. argparse writes both into one namespace.\n        sp.add_argument(\"--json\", action=\"store_true\", default=argparse.SUPPRESS)\n        for opt in (\"--repo\", \"--work\", \"--state\", \"--harness\"):\n            sp.add_argument(opt, default=argparse.SUPPRESS)\n        if name in (\"status\", \"resume\", \"verify\", \"doctor\", \"docket\", \"pause\"):\n            sp.add_argument(\"--remote\", action=\"store_true\", help=\"explicitly request remote GH/checkpoint probes; requires actual authority and releases no existing refusal\")\n        if name == \"resume\":\n            sp.add_argument(\"--record-resume\", action=\"store_true\", help=\"explicitly append a resume record; requires write authority\")\n        if name == \"verify\":\n            sp.add_argument(\"--selftest\", action=\"store_true\",\n                            help=\"falsify twice and require red both times: (A) re-run every \"\n                                 \"check family's predicate against a world built in a temp \"\n                                 \"directory to be false; (B) overwrite one passing row's \"\n                                 \"recorded boolean and require the report to turn red there \"\n                                 \"and nowhere else. (A) covers the predicates; (B) covers the \"\n                                 \"reporting pipeline; the output names what neither covers\")\n        if name == \"pause\":\n            sp.add_argument(\"--note\", default=\"\",\n                            help=\"what was done. It is written into session/HANDOFF_LOG.md and \"\n                                 \"`resume` prints it back, verbatim, as the first thing after \"\n                                 \"the RESUMED block\")\n            sp.add_argument(\"--in-flight\", dest=\"in_flight\", default=\"\",\n                            help=\"describe what is half-made; required to pause over a dirty \"\n                                 \"tree or an open pull request. Needs --kind unless an open \"\n                                 \"pull request settles it\")\n            sp.add_argument(\"--kind\", choices=list(IN_FLIGHT_STATUSES[1:]),\n                            help=\"what is in flight: %s. Written into in_flight.status. Only \"\n                                 \"DERIVED without this flag when a pull request is open, which \"\n                                 \"is a landing by definition; being on a branch settles nothing \"\n                                 \"and is never guessed from\" % \", \".join(IN_FLIGHT_STATUSES[1:]))\n            sp.add_argument(\"--no-open-pr\", dest=\"no_open_pr\", action=\"store_true\",\n                            help=\"you have checked BY HAND that no pull request is open. Use it \"\n                                 \"only when `gh` cannot answer; the log records it as YOUR \"\n                                 \"assertion, never as a measurement, and a measurement that \"\n                                 \"contradicts it refuses the pause\")\n            # PRE-WRAPPED. RawDescriptionHelpFormatter is the only formatter that\n            # keeps the indented ref line below on a line of its own, and it wraps\n            # nothing at all — so each paragraph is wrapped here at 76 by this file's\n            # own `_wrap`, and the indented line is passed through untouched. An\n            # unwrapped 700-character paragraph in the help text of a program whose\n            # whole subject is what the next hand reads would be the one place this\n            # file did not do what it tells everyone else to do.\n            sp.epilog = \"\\n\\n\".join(\n                para if para.startswith(\"    \") else \"\\n\".join(_wrap(para, 76))\n                for para in (\n                    \"THE CHECKPOINT (founder ruling 6 of 2026-09-12). After the three files \"\n                    \"are written, `pause` runs the REPOSITORY'S OWN person-data guard \"\n                    \"(packages/spine/pii.py, the same register the repo-wide source scan \"\n                    \"reads) over the entry it just wrote, and REFUSES — exit 1, nothing \"\n                    \"committed, nothing pushed, the files left on disk — if it finds any. \"\n                    \"Clean, it commits those three files with git plumbing against a \"\n                    \"TEMPORARY index, so this branch's HEAD does not move, its index is not \"\n                    \"touched and the files stay dirty for the next landing to stage; then it \"\n                    \"force-pushes that one commit to\",\n\n                    \"    \" + CHECKPOINT_PREFIX + \"<harness>-<machine>\",\n\n                    \"on origin — the --harness value and this machine's short hostname, both \"\n                    \"lower-cased with every other run of characters collapsed to '-'. ONE REF \"\n                    \"PER HARNESS PER MACHINE, so two machines never race on one name; two \"\n                    \"sessions of one harness on one machine share a ref deliberately, because \"\n                    \"they share the tree it copies. The push is forced because a checkpoint is \"\n                    \"parented on HEAD and would be refused non-fast-forward after any landing; \"\n                    \"the ref is unprotected by the ruling and can overwrite nothing but this \"\n                    \"hand's own older copy.\",\n\n                    \"A CHECKPOINT REF IS NOT CANON AND CARRIES NO VERDICT. Nothing merges it, \"\n                    \"the gate never reads it, and `main` remains the only thing that says what \"\n                    \"landed. Explicit --remote status/resume fetch these refs and WARN when one carries a \"\n                    \"handoff entry this tree has never seen, printing it WHOLE UP TO A \"\n                    + str(LOG_ENTRY_MAX_LINES) + \"-LINE CAP (LOG_ENTRY_MAX_LINES) and, \"\n                    \"above that, how many lines it did not print and the `git show` that \"\n                    \"reads the rest — the same cap and the same disclosure `resume` \"\n                    \"already applies to the local log — with the \"\n                    \"`git checkout` that would apply it. They never apply it: that overwrites \"\n                    \"three files in your tree, and that is a decision. A failed push, and a \"\n                    \"guard that cannot be loaded, are REPORTED and are not refusals — the pause \"\n                    \"itself stands and rides the next landing exactly as it did before this ref \"\n                    \"existed.\"))\n            sp.formatter_class = argparse.RawDescriptionHelpFormatter\n    return p\n\n\ndef main(argv=None):\n    argv = list(sys.argv[1:] if argv is None else argv)\n    parser = build_parser()\n    args = parser.parse_args(argv)\n    if not getattr(args, \"cmd\", None):\n        parser.print_help()\n        return 2\n    if not hasattr(args, \"selftest\"):\n        args.selftest = False\n    repo, repo_how = resolve_repo(args.repo)\n    if repo is None:\n        print(repo_how, file=sys.stderr)\n        return 2\n    # None, not a path: World.work resolves the chain (evidence/ first) itself.\n    # Passing a value here would short-circuit that.\n    work = os.path.abspath(os.path.expanduser(args.work)) if getattr(args, \"work\", None) else None\n    try:\n        # --state IS A READ, AND ON `pause` A WRITE, AND IT WAS THE ONE PATH INTO\n        # THIS PROGRAM THAT NO GUARD SAW. `guard_path`'s own docstring says\n        # \"Called by every reader\"; it was not called here, so\n        # `--state sheets/<file>` OPENED a file behind a §2.2 wall, echoed its\n        # contents back to stdout inside a parse error, and would have written a\n        # declaration into it on `pause`. Reproduced with a decoy on 2026-09-10.\n        # Guarded HERE, before the World exists, so the refusal precedes the open\n        # rather than following it; the RuntimeError it raises is the same one\n        # every other wall refusal in this file raises, caught below, exit 2.\n        # BOTH SPELLINGS OF THE STATE PATH ARE GUARDED, NOT ONLY THE OVERRIDE.\n        # The sentence that stood here said the default \"cannot be steered behind\n        # a wall\" and called the clone that could trip it hypothetical. It is not\n        # hypothetical: `--repo <x>/sheets/clones/platform` steers the default\n        # straight behind a wall, and on 2026-09-10 `pause --repo <a walled clone>\n        # --in-flight ... --kind landing` REWROTE that clone's `session/STATE.toml`\n        # at exit 0, while `status --repo` the same clone READ it and echoed a\n        # decoy back on stdout. The state file is the object this guard exists to\n        # protect and the flag that names it does not change that. Guarding the\n        # default costs a legitimate run nothing — `guard_path` returns the\n        # caller's own string object — and it puts the refusal before EVERY read\n        # and EVERY write of the state file, under whichever flag it was named.\n        state = guard_path(os.path.abspath(os.path.expanduser(args.state)) if args.state\n                           else os.path.join(repo, \"session\", \"STATE.toml\"))\n        w = World(repo, work, state, harness=args.harness,\n                  allow_remote=getattr(args, \"remote\", False))\n        return args.fn(w, args)\n    except BrokenPipeError:\n        return 0\n    except RuntimeError as exc:      # a wall refusal from guard_path\n        print(str(exc), file=sys.stderr)\n        return 2\n\n\nif __name__ == \"__main__\":\n    sys.exit(main())\n"
+      },
+      "acknowledgment": {
+        "operation": 35,
+        "complete": true,
+        "read": "In-memory tools/session final lines3728-3907 fully returned/read, whole208858bytes/3907lines completed across7contiguouschunks; exact529linedelta/base24hunkschecked with finalidentity eachtime. CLIparserexplicit--remote/--record-resume limited authority, no targetexecution. Base acquired/hashed inertly; no claim of separatefullsemanticbase reading.",
+        "timing": "After actual full return; model acknowledgment monotonic unavailable."
+      }
+    }
+  ],
+  "boundary": "Ends at prior completed operations only; excludes its own save pair. Different checker/root accepts later.",
+  "wholeSessionPostimageComplete": true
+}

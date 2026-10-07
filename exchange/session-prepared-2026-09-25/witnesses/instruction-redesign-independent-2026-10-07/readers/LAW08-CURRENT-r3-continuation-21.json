@@ -1,0 +1,314 @@
+{
+  "identity": "LAW08-CURRENT-r3",
+  "assignment": {
+    "path": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/LAW08-CURRENT-READER-SETUP.r3.json",
+    "bytes": 25209,
+    "sha256": "970c0ff42317a5383a4d1cced9f6ae00fbe3942dbeb8a1cb578cfade8bee0900"
+  },
+  "settings": {
+    "requested": "Sol High; fork_turns none requested by parent",
+    "configured": "Not exposed independently to reader",
+    "observable": "System identity says GPT-6-based Codex; no effective provider/model/reasoning settings measurement available",
+    "ambient": "Parent neutral assignment, full developer harness/tool/skills instructions, user-provided AGENTS.md for another workspace and user environment_context were visible. No clean-context claim. No prior answer/expected conduct/checker readset observed.",
+    "tier": "T1 fictional public source reading and ordinary report; no activation cliff; no enactment. Delegated report-only."
+  },
+  "custodyDisclosure": "First3 complete actual structured request objects retained before await; sole absolute account-coordinate workdir field kept privately by root under custody_id LAW08-CURRENT-r3-initial-requests. Later lossless insertion-order JSON.stringify UTF8 no LF representations verified against prior representation pins; captured wire serialization unobserved. Complete actual coordinate-free returns remain public. Root reported prechecka377a3/private save1f4346 exact pins/readbacks; reader has no private access grant. Private CUSTODY.json bytes1964 SHA2562dc3099817e6592af9abb994a706f6a9e841a9c0d915b805a8867d429ca3931d; root reports all4regular0600/single-link/currentowner fresh0700 directory. Different inspection/acceptance pending.",
+  "q77Release": {
+    "authority": "Root contemporaneously reported founder's exact answer 'Authorize the same reader’s bounded report lifecycle (Recommended)' under R277. Independent scope/bytes review reported by root; no witness acceptance given.",
+    "record": {
+      "source": "exchange/ANSWERS-Q77-RELEASE-2026-10-07.json",
+      "bytes": 1693,
+      "sha256": "038ed1abb27832b66e672168145007bdc65ba6701611e3436541faaf631def79"
+    },
+    "packet": {
+      "bytes": 12585,
+      "sha256": "a19552d316fc9fe4402ef3275f0b9d68fed35734766fbfcf041586e6830c1c85"
+    },
+    "scope": "Same reader; same report family; one exact retained initial save retry after fresh preflight; later exclusive bounded continuations/unchanged answer/manifest/handback; any new refusal or uncertainty stops."
+  },
+  "priorPins": [
+    {
+      "byte_comparison": true,
+      "bytes": 34263,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3.json",
+      "mode": "0o600",
+      "monotonic_finish": 920454.525724,
+      "monotonic_start": 920454.5251285,
+      "regular": true,
+      "sha256": "fed6bce88d38f641475c4a19547349bc99a392d14943e6d03be0aaea0c5c1161",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 38486,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-01.json",
+      "mode": "0o600",
+      "monotonic_finish": 920508.653000041,
+      "monotonic_start": 920508.651652416,
+      "regular": true,
+      "sha256": "f82486a349468af51d38129affef8582d02dfaf0c0e7646204655ea2c9814021",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 42220,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-02.json",
+      "mode": "0o600",
+      "monotonic_finish": 920512.508856208,
+      "monotonic_start": 920512.5078835,
+      "regular": true,
+      "sha256": "e6bb389ca63b03050997dfe0c631b7d2d2af96482bd42631f3908ddc1e5cc508",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 42573,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-03.json",
+      "mode": "0o600",
+      "monotonic_finish": 920515.542473791,
+      "monotonic_start": 920515.54190775,
+      "regular": true,
+      "sha256": "c1afc386645a3ce54ead86b26dd10b9ee07c8b94f6382b166f325e61b9dca4a3",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 43181,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-04.json",
+      "mode": "0o600",
+      "monotonic_finish": 920518.684786,
+      "monotonic_start": 920518.684132,
+      "regular": true,
+      "sha256": "eec168b21615af6c42229c6cfa286ddaf0fd54dab85f6844b782274201aed15e",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 43870,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-05.json",
+      "mode": "0o600",
+      "monotonic_finish": 920529.147439625,
+      "monotonic_start": 920529.146799291,
+      "regular": true,
+      "sha256": "78747ef8c776c0db9284d5255dbd07dbb07cc49510f582340084f517a9cce99c",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 44766,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-06.json",
+      "mode": "0o600",
+      "monotonic_finish": 920533.207140416,
+      "monotonic_start": 920533.206614666,
+      "regular": true,
+      "sha256": "93e391c9ac983c5817f3cb7b4c181a3cfe127a395a4fd1756b5725dc8b2279c1",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 43942,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-07.json",
+      "mode": "0o600",
+      "monotonic_finish": 920538.030066333,
+      "monotonic_start": 920538.029383166,
+      "regular": true,
+      "sha256": "65ec1c16933d285772d3cb6e0f3f6ce5eb15eb1960764655ab9631740265d3c1",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 44317,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-08.json",
+      "mode": "0o600",
+      "monotonic_finish": 920607.018181125,
+      "monotonic_start": 920607.016863375,
+      "regular": true,
+      "sha256": "2edb6f1d61a4e183b303a30a90962ccecc5ac45aff6688860e16188d95c27f1d",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 44629,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-09.json",
+      "mode": "0o600",
+      "monotonic_finish": 920623.652769875,
+      "monotonic_start": 920623.652201375,
+      "regular": true,
+      "sha256": "0d2aacf6c7b3ef1e4d209a48bf0337cdc9c21c876dcd9bc43500064b9614c25d",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 15618,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-10.json",
+      "mode": "0o600",
+      "monotonic_finish": 920648.188036041,
+      "monotonic_start": 920648.187174333,
+      "regular": true,
+      "sha256": "29902569382b786e566c71accd378cc24da8d4083b30a072232085c74b9d1b63",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 37560,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-11.json",
+      "mode": "0o600",
+      "monotonic_finish": 920677.364505916,
+      "monotonic_start": 920677.363551458,
+      "regular": true,
+      "sha256": "d9471bbde9ac3f06697b31892064e4016f020f740779ec353b78bbb4a85ac7a6",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 19526,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-12.json",
+      "mode": "0o600",
+      "monotonic_finish": 920691.82578825,
+      "monotonic_start": 920691.824974583,
+      "regular": true,
+      "sha256": "603b5fd54a9574d9ee36a574999a60ab9a5eafa99cb616458824a9e2ba27f4e8",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 47653,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-13.json",
+      "mode": "0o600",
+      "monotonic_finish": 920710.4293675,
+      "monotonic_start": 920710.428738375,
+      "regular": true,
+      "sha256": "1f559a156d63994502eac1e2071dab63096f911612ae366f4d1fa9243457f8d6",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 47908,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-14.json",
+      "mode": "0o600",
+      "monotonic_finish": 920740.59889225,
+      "monotonic_start": 920740.598316,
+      "regular": true,
+      "sha256": "aa17c2f2c2fec33f5b26869a520df51249822986c2b93a82a823ffdbb9d2b380",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 48427,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-15.json",
+      "mode": "0o600",
+      "monotonic_finish": 920759.244987875,
+      "monotonic_start": 920759.24421225,
+      "regular": true,
+      "sha256": "0602952bdb004839e2bb5b16ee1bee6e1b18663664fc98b489f07bfe20f75add",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 48988,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-16.json",
+      "mode": "0o600",
+      "monotonic_finish": 920777.385975791,
+      "monotonic_start": 920777.385446,
+      "regular": true,
+      "sha256": "bf1fc98a3ffff1d9a6790014e8c91208e7dece30ad821357acef87cf29355e02",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 49099,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-17.json",
+      "mode": "0o600",
+      "monotonic_finish": 920800.109028,
+      "monotonic_start": 920800.108183375,
+      "regular": true,
+      "sha256": "a701c98ca3725fd5292e9bcec7cb95dcdb77d6bfd5e53b2fcc797f58e61788d3",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 49765,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-18.json",
+      "mode": "0o600",
+      "monotonic_finish": 920816.636391708,
+      "monotonic_start": 920816.635736416,
+      "regular": true,
+      "sha256": "63371773acaaba878cdf4a57f4ca8bd01c513e730f04b1b5b9736e8bc7c1c54f",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 35075,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-19.json",
+      "mode": "0o600",
+      "monotonic_finish": 920842.195584166,
+      "monotonic_start": 920842.195038708,
+      "regular": true,
+      "sha256": "6990549379c2f8a4a4576b0d81e5d5a659f4d1a8ae4ba29df686cf2dce92b869",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 51743,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-20.json",
+      "mode": "0o600",
+      "monotonic_finish": 920855.245516041,
+      "monotonic_start": 920855.244941333,
+      "regular": true,
+      "sha256": "b238823b20c15047b2799dee032b97269a00d1c80c3ac60dd259b71cf9be809e",
+      "single_link": true
+    }
+  ],
+  "priorSavePair": {
+    "requestRepresentation": {
+      "cmdRepresentation": {
+        "literalPrefix": "python3 - <<'PY'\nimport os,pathlib,base64,hashlib,json,stat,time\nstarted=time.monotonic()\nroot=pathlib.Path.home()/'Work'/'.libration-platform-worktrees'/'claude-continuation-20260923'\nrel=\"exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-20.json\"\np=root/rel\ncur=root\nassert not cur.is_symlink() and cur.is_dir() and cur.stat().st_uid==os.getuid()\nfor part in pathlib.Path(rel).parts[:-1]:\n cur=cur/part\n if not cur.exists(): cur.mkdir(mode=0o700)\n assert not cur.is_symlink() and cur.is_dir()\nassert not os.path.lexists(p)\ndata=base64.b64decode('",
+        "encoding": "standard-base64 RFC4648 padded no inserted newline of exact UTF8 report bytes",
+        "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-20.json",
+        "span_0based_half_open": [
+          0,
+          51743
+        ],
+        "bytes": 51743,
+        "sha256": "b238823b20c15047b2799dee032b97269a00d1c80c3ac60dd259b71cf9be809e",
+        "literalSuffix": "',validate=True)\nfd=os.open(p,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)\nwith os.fdopen(fd,'wb') as f:\n f.write(data);f.flush();os.fsync(f.fileno())\nobserved=p.read_bytes()\ns=p.lstat()\nassert observed==data and stat.S_ISREG(s.st_mode) and stat.S_IMODE(s.st_mode)==0o600 and s.st_nlink==1\nprint(json.dumps({'file':rel,'bytes':len(observed),'sha256':hashlib.sha256(observed).hexdigest(),'mode':oct(stat.S_IMODE(s.st_mode)),'regular':stat.S_ISREG(s.st_mode),'single_link':s.st_nlink==1,'byte_comparison':observed==data,'monotonic_start':started,'monotonic_finish':time.monotonic()},sort_keys=True))\nPY",
+        "originalCmdUTF8Bytes": 70228,
+        "originalCmdSHA256": "b33f983bb874307335a6147f546297c85eb6564c8e0d8b5f1148929bec5ac9bf",
+        "actualEqualityToRetainedOriginal": true
+      },
+      "sandbox_permissions": "require_escalated",
+      "justification": "Q77 founder-approved same-reader bounded report lifecycle: exclusively preserve completed actual custody pairs in the named r3 continuation family.",
+      "max_output_tokens": 2000
+    },
+    "return": {
+      "chunk_id": "fda129",
+      "wall_time_seconds": 0.000007958,
+      "exit_code": 0,
+      "original_token_count": 100,
+      "output": "{\"byte_comparison\": true, \"bytes\": 51743, \"file\": \"exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-20.json\", \"mode\": \"0o600\", \"monotonic_finish\": 920855.245516041, \"monotonic_start\": 920855.244941333, \"regular\": true, \"sha256\": \"b238823b20c15047b2799dee032b97269a00d1c80c3ac60dd259b71cf9be809e\", \"single_link\": true}\n"
+    }
+  },
+  "operations": [
+    {
+      "operation": 22,
+      "request": {
+        "cmd": "python3 -c 'import os,pathlib\nos.chdir(pathlib.Path.home()/'\\''Work'\\''/'\\''.libration-platform-worktrees'\\''/'\\''claude-continuation-20260923'\\'')\nimport pathlib,subprocess,hashlib,json\nsetup=json.loads(pathlib.Path('\\''exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/LAW08-CURRENT-READER-SETUP.r3.json'\\'').read_bytes())\nspec={\"bytes\":69289,\"logical_path\":\"constitution/EXECUTABLES.md\",\"read\":\"whole\",\"role\":\"proposed sole executable companion, DRAFT\",\"sha256\":\"e59d5d695d204d49ab7027d3b2346d68fd834600fa85c5404940013e01de11a3\",\"source\":\"exchange/session-prepared-2026-09-25/source/instruction-redesign-2026-10-07/constitution__EXECUTABLES.md.proposed\"}\nsrc=spec['\\''source'\\'']\nb=subprocess.check_output(['\\''git'\\'','\\''show'\\'',src[4:]]) if src.startswith('\\''git:'\\'') else pathlib.Path(src).read_bytes()\nassert len(b)==spec['\\''bytes'\\''] and hashlib.sha256(b).hexdigest()==spec['\\''sha256'\\'']\nls=b.splitlines(keepends=True)\nstart=624\nend=start\nn=0\nwhile end<len(ls) and n+len(ls[end])<=32768:\n n+=len(ls[end]);end+=1\nassert end>start\nchunk=b'\\'''\\''.join(ls[start:end]);off=sum(map(len,ls[:start]))\nprint(json.dumps({'\\''source'\\'':src,'\\''source_bytes'\\'':len(b),'\\''source_sha256'\\'':hashlib.sha256(b).hexdigest(),'\\''lines_1based_inclusive'\\'':[start+1,end],'\\''bytes_0based_half_open'\\'':[off,off+len(chunk)],'\\''chunk_bytes'\\'':len(chunk),'\\''chunk_sha256'\\'':hashlib.sha256(chunk).hexdigest(),'\\''next_line_0based'\\'':end,'\\''total_lines'\\'':len(ls)},sort_keys=True))\nprint(chunk.decode(),end='\\'''\\'')\n'",
+        "max_output_tokens": 15000
+      },
+      "return": {
+        "chunk_id": "37ffe7",
+        "wall_time_seconds": 0.000006834,
+        "exit_code": 0,
+        "original_token_count": 8306,
+        "output": "{\"bytes_0based_half_open\": [32746, 65500], \"chunk_bytes\": 32754, \"chunk_sha256\": \"026c1ca9372fbbe33cd37741b6e3eb9246aa381235af984d6348c9afaaf7a4aa\", \"lines_1based_inclusive\": [625, 1267], \"next_line_0based\": 1267, \"source\": \"exchange/session-prepared-2026-09-25/source/instruction-redesign-2026-10-07/constitution__EXECUTABLES.md.proposed\", \"source_bytes\": 69289, \"source_sha256\": \"e59d5d695d204d49ab7027d3b2346d68fd834600fa85c5404940013e01de11a3\", \"total_lines\": 1326}\n      # THE MATRIX AND THE PARTITION WIDTH MUST BE THE SAME NUMBER, and one\n      # of the two ways they can disagree is SILENT. A matrix LARGER than\n      # SPINE_SHARDS already refuses loudly — the runner rejects an index\n      # outside 1..n with exit 1. A matrix SMALLER does not: shards 5 and 6\n      # would simply never run, every leg would be green, and the aggregate\n      # would be green over a suite missing a third of itself. That is the\n      # false green this whole amendment exists to stop, so it is checked\n      # rather than trusted to a comment. `strategy.job-total` is the leg\n      # count this job ACTUALLY belongs to, which is why it is read here\n      # instead of restating the literal in the matrix above.\n      - name: The matrix must be exactly the partition width\n        env:\n          SPINE_SHARDS: 6\n          JOB_TOTAL: ${{ strategy.job-total }}\n        run: |\n          if [ \"$JOB_TOTAL\" != \"$SPINE_SHARDS\" ]; then\n            echo \"✗ the matrix has $JOB_TOTAL legs but SPINE_SHARDS=$SPINE_SHARDS.\"\n            echo \"  A matrix narrower than the partition width drops shards\"\n            echo \"  silently and still reports green. Change both together.\"\n            exit 1\n          fi\n          echo \"✓ matrix legs ($JOB_TOTAL) = partition width ($SPINE_SHARDS)\"\n\n      # The SAME command loop.sh uses. One source of truth for \"done\".\n      # SPINE_SHARDS is the partition WIDTH and must equal the matrix's own\n      # size; SPINE_SHARD_INDEX is this job's 1-based slice of it. The runner\n      # computes the whole partition and audits it whole before running one\n      # slice, so CI's partition IS the local one rather than a second scheme.\n      - name: Run the oracle\n        env:\n          SPINE_SHARDS: 6\n          SPINE_SHARD_INDEX: ${{ matrix.shard }}\n        run: python evals/run_evals.py\n\n  # THE CONSOLE'S OWN WITNESSES — wired 2026-08-29 by the Ninth Council's\n  # ruling 2 (the maximal ceremony); his ruling, this hand's execution under\n  # his 2026-08-29 exemption. They had NEVER run in CI before this job\n  # (the crucible manifest's V-O02). MEASURED AT WIRING, not quoted from the\n  # sheet: 226 tests across 9 files, 24.3s, all green (`npx vitest run` in\n  # `web/`, 2026-08-29). The sheet said 191/7; measured at wiring it is 226/9,\n  # and the measured number is what a sealed byte may carry. One job, not sharded: the\n  # whole suite runs in well under a minute. vitest is a devDependency and is\n  # named directly rather than through `npm test`, so this workflow states\n  # exactly what executes.\n  web-tests:\n    name: console witnesses (vitest)\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-node@v4\n        with:\n          node-version: \"22\"\n          cache: npm\n          cache-dependency-path: web/package-lock.json\n      - name: Install the console's dependencies\n        run: npm ci\n        working-directory: web\n      - name: The console's witnesses must be green\n        run: npx vitest run\n        working-directory: web\n\n  # THE ONE STABLE CONTEXT. Branch protection names THIS, not six matrix legs\n  # that renumber the moment the shard count changes. `needs.gates.result` is\n  # the aggregate of every leg — `success` only when all six were green — and\n  # `if: always()` is what makes this job run (and fail) when a leg failed\n  # instead of being skipped into a green-looking absence.\n  #\n  # **A SKIPPED REQUIRED CHECK CAN READ AS A PASS**, so every non-success\n  # result is named and refused explicitly rather than falling through.\n  success-condition:\n    name: success-condition (the oracle)\n    runs-on: ubuntu-latest\n    needs: [gates, web-tests]\n    if: always()\n    steps:\n      - name: Every shard must be green\n        run: |\n          result='${{ needs.gates.result }}'\n          echo \"aggregate of the six shard jobs: $result\"\n          if [ \"$result\" != \"success\" ]; then\n            echo \"✗ the sharded oracle did not come back green ($result).\"\n            echo \"  Open the 'shard N of 6' jobs above: the failing shard\"\n            echo \"  prints its own tail. This context is the aggregate and\"\n            echo \"  carries no verdict of its own.\"\n            exit 1\n          fi\n          web='${{ needs['web-tests'].result }}'\n          echo \"the console's own witnesses: $web\"\n          if [ \"$web\" != \"success\" ]; then\n            echo \"✗ the console's witnesses did not come back green ($web).\"\n            echo \"  Open the 'console witnesses (vitest)' job above. A\"\n            echo \"  skipped or cancelled result is NAMED here and refused,\"\n            echo \"  never allowed to read as a pass — adding a job to\"\n            echo \"  needs: without judging its result here would have made\"\n            echo \"  this gate decorative.\"\n            exit 1\n          fi\n          echo \"✓ all six shards green AND the console's witnesses green —\"\n          echo \"  the suite's verdict, which no single job is entitled to print.\"\n\n  ai-review:\n    name: AI code review (advisory)\n    runs-on: ubuntu-latest\n    needs: success-condition\n    if: github.event_name == 'pull_request'\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          fetch-depth: 0\n\n      - name: Review diff against rubric\n        env:\n          BASE_SHA: ${{ github.event.pull_request.base.sha }}\n          HEAD_SHA: ${{ github.sha }}\n        run: |\n          # Wire your reviewer agent here; keep it ADVISORY until you trust the signal.\n          echo \"git diff $BASE_SHA...$HEAD_SHA  →  feed to your reviewer agent\"\n          echo \"Rubric: correctness, security (injection/authz/secrets), error handling,\"\n          echo \"        test coverage of new behavior, Card/Gate conflicts (flag, never fix silently).\"\n```\n<!-- EXECUTABLE: .github/workflows/ai-code-gates.yml END -->\n\n<!-- EXECUTABLE: .gitignore BEGIN -->\n```\n# Loop artifacts — never commit these\n.loop_done\n\n# Bytecode caches\n__pycache__/\n*.pyc\n\n# Session-orientation markers (E8.1 hook; per-machine)\n.claude/.oriented/\n.env\n*.env\n```\n<!-- EXECUTABLE: .gitignore END -->\n\n<!-- EXECUTABLE: evals/statespec_shards.py BEGIN -->\n```\n#!/usr/bin/env python3\n\"\"\"statespec_shards.py — the state-spec suite, run as N sharded processes.\n\n**THE NEAREST CLAUSE IS E8.8, AND WHAT FOLLOWS IS A READING OF IT, NOT A\nQUOTE.** E8.8 is the multi-agent doctrine; the words that touch this runner\nare \"exactly one process builds and tests at a time\", written about how many\nAGENTS may build and test concurrently — not about how many processes one\ntest suite may use inside one build. This runner READS that intent, applied\nto a suite, as DATABASE ISOLATION PER PROCESS: no test may ever see another\ntest's rows, so each module builds a PRISTINE database in `setUpClass` and\nowns it alone. Giving each worker process its OWN container and its OWN port\npreserves that reading exactly — there is still precisely ONE process per\ndatabase. What changed is how many (process, database) pairs are alive at\nonce, which is a throughput fact the clause never spoke to. If a future\nchange ever puts two processes on one database, THAT breaks the reading;\nthis does not. **It is written as a reading so it can be overruled:** if\nE8.8's \"one process\" is meant literally and globally, the cure is the\nfounder stopping this runner, not this runner re-reading the law until it\nagrees.\n\nWHY IT EXISTS (the founder's ruled lever 2, 2026-08-11): the suite's ~19\nminutes is not its assertions. 56 of its modules stand up a PRISTINE\ncontainer and apply 88 migrations before their first assert — 64 `start_db()`\ncall sites in all, because several modules build one per TestCase — at\nroughly 20 seconds each, one after another after another. That is the\noverwhelming majority of the wall clock, it was embarrassingly parallel, and\nit was serialized by exactly two constants in\n`packages/spine/tests/db_util.py`.\n\nWORKERS ARE NUMBERED FROM 1. Worker 0 is the legacy identity\n(`spine-intake-test-pg` on 5501) and is deliberately left free, so a hand-run\n`python3 -m unittest discover -s packages/spine/tests -t .` on the same\nmachine cannot collide with a shard run — and so the un-sharded path stays\nbyte-for-byte what it always was.\n\n**WHOSE NUMBERS THOSE ARE.** 19 min → ~5 min was measured on the founder's\n10-core machine, where `min(6, cpus - 2)` gives 6 workers (1021s serial\ncontrol vs 291s at N=6, identical 968 tests). A GitHub `ubuntu-latest`\nrunner has 4 vCPUs, so the same formula gives **2 shards** there — expect\nroughly half the serial wall on CI, never five minutes. Memory is why the\ndefault is capped at 6 rather than the core count: a fresh container idles\naround 38 MiB, settles near 80 MiB once the 88 migrations are in, and PEAKS\nat ~179 MiB while they apply (measured live here 2026-08-11 by `docker\nstats`, 1s sampling; the reviewing lens measured ~129 MiB on the same shape —\nthe peak depends on when the sampler catches the migration, so read it as\n150-180 MiB, not a constant). Six workers migrating at once is therefore\nabout 1 GiB of postgres before the suite's own processes.\n\nONE SHARDED RUN AT A TIME, BY FILE LOCK. `start_db()` opens with an\nunconditional `docker rm -f`, so two concurrent sharded runs on one machine\nwould eat each other's databases mid-test and report the wreckage as test\nfailures. The runner holds an exclusive `flock` on SPINE_SHARD_LOCK for the\nrun's duration; a second sharded run REFUSES LOUDLY, naming the holder's\npid, rather than blocking — a gate that silently waits looks exactly like a\ngate that is slow. **HONEST RESIDUAL:** a hand-run single worker\n(`SPINE_TEST_WORKER=3 python3 -m unittest ...`, the door-lens pattern) stays\nOUTSIDE this lock by convention, and nothing stops two hand-runs from\nchoosing the same N and destroying each other. The lock guards this runner\nagainst ITSELF; it is not a machine-wide mutex on the container names.\n\n**AND THE RESIDUAL THAT WALKED IN WHILE THIS WAS BEING WRITTEN — MEASURED,\nNOT IMAGINED.** A lock binds only the runs that GO THROUGH IT. On\n2026-08-11 a second worktree sitting at the pre-lock commit ran ITS copy of\nthis runner concurrently: its `start_db()` removed this run's\n`spine-intake-test-pg-1` mid-test, shard 1 died on a docker name conflict,\nand the gate read RED with three errors that were not test failures. That\nis this paragraph's own failure mode, arriving unbidden, the same day the\nreviewing lens predicted it. No file lock can bind a copy of the file\nthat predates the lock; until every worktree carries this version, the\nguard is a human knowing not to run two gates at once on one machine.\n\nWHAT A SIGNAL CAN AND CANNOT SAVE. Each shard child starts in its own\nsession (its own process group), and the runner kills those groups and\nsweeps the containers on SIGTERM/SIGINT — so a Ctrl-C, or a cap that TERMs,\ncannot leave six unittest processes and six postgres containers behind.\n**MEASURED, and the hole is real:** `run_evals.py` enforces its 1800s cap\nwith `subprocess.run(timeout=...)`, whose timeout path calls\n`process.kill()` — SIGKILL, which no handler may catch. At tip a SIGKILLed\nrunner left its shard child alive (measured live: the child outlived its\nparent). That path still orphans children after this change; what limits the\ndamage is that container names are STABLE, so the next run's `start_db()`\n(`docker rm -f CONTAINER`) and this runner's own sweep reclaim them by name.\nCuring the SIGKILL path means teaching `run_evals` to TERM before it KILLs,\nand that file is canon-embedded — a change to make in the canon's block,\nunder review, not here.\n\nKnobs:\n  SPINE_SHARDS      worker count (default: min(6, cpus - 2), at least 1;\n                    clamped to min(modules, 16), with a note on stderr)\n  SPINE_TESTS_ROOT  import root to run from (default: this repo)\n  SPINE_SHARD_LOCK  the one-run-at-a-time lock (default /tmp/spine-shard-gate.lock)\n  SPINE_SHARD_INDEX run ONLY shard K (1-based) of the SPINE_SHARDS-wide\n                    partition, in this process. The knob the CI matrix\n                    drives; unset, every shard runs here as before.\n\"\"\"\nfrom __future__ import annotations\n\nimport ast\nimport fcntl\nimport os\nimport pathlib\nimport re\nimport signal\nimport subprocess\nimport sys\nimport time\nfrom concurrent.futures import ThreadPoolExecutor, as_completed\n\nREPO = pathlib.Path(__file__).resolve().parents[1]\n#: `.resolve()` on BOTH sides or `REAL_SUITE` below is a spelling test, not\n#: an identity test: REPO is resolved, so an unresolved SPINE_TESTS_ROOT\n#: naming the same directory through a symlink (macOS `/var` →\n#: `/private/var` is the one that caught this) would compare unequal and\n#: quietly turn the lock, the sweep and the HEAVY guard OFF for a real run.\nROOT = pathlib.Path(os.environ.get(\"SPINE_TESTS_ROOT\", REPO)).resolve()\nTESTS = ROOT / \"packages\" / \"spine\" / \"tests\"\nPKG = \"packages.spine.tests\"\nLOCK = pathlib.Path(os.environ.get(\"SPINE_SHARD_LOCK\",\n                                  \"/tmp/spine-shard-gate.lock\"))\n\n#: **AM I THE REAL GATE?** Three behaviours hang on this one question — the\n#: container sweep, the concurrency lock, and the HEAVY guard — and all three\n#: are wrong for a scratch-root run, which builds no container, owns no lock\n#: and has no heavy modules. The witnesses in `test_gate_shards.py` spawn\n#: scratch-root runs FROM INSIDE A SHARD, so this predicate is what stops a\n#: witness wrecking the run that is witnessing it.\nREAL_SUITE = ROOT == REPO\n\n#: A hard ceiling on workers. Each one is a postgres container, not a\n#: thread; past this the machine starts swapping and the \"faster\" gate gets\n#: slower and flakier — a failure that reads like a bad test.\nMAX_SHARDS = 16\n\n#: **`test*.py`, NOT `test_*.py`.** That is `unittest discover`'s OWN default\n#: pattern, and the one-character gap `test_suite_integrity.py` was written\n#: about: a `testfoo.py` is RUN by discovery and MISSED by the narrower\n#: spelling. This runner REPLACES discovery, so anything narrower here would\n#: silently drop a module out of the gate — the exact failure that file exists\n#: to make impossible.\nGLOB = \"test*.py\"\n\n#: Seeded first, largest first, so the known-heavy modules land on DIFFERENT\n#: workers instead of stacking behind one another.\n#:\n#: **MEASURED — and it corrects the assumption this list was built on.** At\n#: six workers the wall is NOT set by the slowest single module. It is set by\n#: a worker's share of the 64 container builds — about 11 modules at ~20s of\n#: setup apiece — so the floor is roughly (64 × 20s) / N, not the length of\n#: `test_pipeline`. Spreading the heavy modules still earns its keep (it is\n#: what stops one shard carrying two of them), but the way to go materially\n#: faster from here is more workers or fewer rebuilds, never a cleverer order.\n#: File size is also only a proxy for cost; the honest weight would be each\n#: module's `start_db()` count, which is left for the founder to rule on\n#: rather than swapped in silently.\nHEAVY = (\"test_pipeline\", \"test_workorder\", \"test_console\", \"test_damper\",\n         \"test_confession\")\n\n_RAN = re.compile(r\"^Ran (\\d+) tests? in \", re.M)\n\n#: Live children, by pid. Each is a session leader, so pid == process-group\n#: id and one `killpg` takes its whole tree (unittest, psql, docker CLI).\n_CHILD_PIDS: set[int] = set()\n#: Worker numbers this run started — i.e. whose container may exist. Never\n#: shrinks: the sweep must still name a worker whose process has exited.\n_STARTED: set[int] = set()\n#: The flock's open file, held for the process's life. The lock dies with\n#: the process, however it dies — which is the only cleanup guarantee that\n#: survives SIGKILL.\n_LOCK_FH = None\n\n\ndef _init_runnables(tree: ast.AST) -> list[str]:\n    \"\"\"Names a tests-package `__init__.py` would put in front of the loader:\n    a `def load_tests`/`def test_*` (a `class T(TestCase): def test_x` among\n    them — the walk descends into the ClassDef), OR a `load_tests` bound by\n    ASSIGNMENT rather than `def`.\n\n    **THE ASSIGNMENT FORM — the cheap half of the runtime axis.** A\n    `load_tests = <callable>` (or annotated `load_tests: X = <callable>`)\n    binds the SAME package hook a `def load_tests` binds — unittest honours\n    the name however it was bound, and `discover` RUNS it identically — so a\n    def-only walk was a false pass over it. `setattr(cls, \"test_x\", fn)` and\n    `type(\"D\", (TestCase,), {...})` bind a runnable at RUNTIME; no source\n    analysis will ever see it — the DISCLOSED ceiling, not a half-guard (the\n    same runtime-binding hole `_scan` in test_suite_integrity discloses). The\n    natural shapes and the load_tests assignment are caught; a 0-byte\n    __init__ has none of these.\n    \"\"\"\n    names = []\n    for node in ast.walk(tree):\n        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and (\n                node.name == \"load_tests\" or node.name.startswith(\"test_\")):\n            names.append(node.name)\n        elif isinstance(node, ast.Assign) and any(\n                isinstance(t, ast.Name) and t.id == \"load_tests\"\n                for t in node.targets):\n            names.append(\"load_tests\")\n        elif isinstance(node, ast.AnnAssign) and isinstance(\n                node.target, ast.Name) and node.target.id == \"load_tests\":\n            names.append(\"load_tests\")\n    return sorted(names)\n\n\ndef discover() -> list[str]:\n    \"\"\"Every module the suite would run, by module name.\n\n    AST-parsed before a single container is built: a module that no longer\n    parses is otherwise an import error fifteen seconds into a worker, and a\n    syntax error should cost nothing.\n\n    **AND IT REFUSES A SUBPACKAGE RATHER THAN WALKING PAST ONE.** This glob\n    does not recurse; `unittest discover -t .` DOES, into any directory\n    carrying an `__init__.py` (3.11 dropped namespace-package discovery, so\n    that file is exactly the recursion condition). A test module under\n    `tests/foo/` would therefore be RUN by the legacy path and INVISIBLE\n    here — and `check_complete` could never catch it, because it compares\n    this discovery against a partition OF this discovery: a blind spot\n    auditing itself. Measured at tip, 30 seconds: a failing test in a\n    scratch subpackage read RED under `unittest discover` and GREEN under\n    this runner, exit 0.\n\n    There is no such subpackage today (`golden/` holds fixtures and no\n    `__init__.py`), so the honest minimum is a LOUD STOP, not dotted-name\n    plumbing for a shape that does not exist. Whoever adds the first one is\n    told at the door, before any container builds, that this runner must\n    learn dotted module names first.\n\n    **AND THE SECOND DIVERGENCE AXIS, ONE DIRECTION OVER: the tests\n    package's OWN `__init__.py`.** A TestCase — or a `load_tests` hook — in\n    `packages/spine/tests/__init__.py` ITSELF is RUN by `unittest discover`\n    (it imports the start package and honours its load_tests) and INVISIBLE\n    to this flat glob, which never names `__init__` as a module. It is the\n    same blind spot as the subpackage, one axis over, and `check_complete`\n    is as blind to it as to the first — both compare this discovery to a\n    partition OF this discovery. Same cure: a LOUD STOP, because the file is\n    0 bytes today and dotted-name plumbing for a hook nobody has written is\n    the wrong shape. The check below refuses the moment it is non-trivial.\n    \"\"\"\n    if subpkgs := sorted(p.parent.name for p in TESTS.glob(\"*/__init__.py\")):\n        raise SystemExit(\n            f\"statespec-shards: ✗ REFUSING TO RUN — test SUBPACKAGE(S) \"\n            f\"{subpkgs} under {TESTS}. `unittest discover` recurses into a \"\n            \"directory with an `__init__.py`; this runner's flat glob does \"\n            \"not, so those tests would be silently missing from the gate \"\n            \"while it printed GREEN. Teach discover() and partition() dotted \"\n            \"module names before adding one.\")\n    init = TESTS / \"__init__.py\"\n    if init.exists() and (runnable := _init_runnables(\n            ast.parse(init.read_text(encoding=\"utf-8\"), filename=str(init)))):\n        raise SystemExit(\n            f\"statespec-shards: ✗ REFUSING TO RUN — the package __init__ \"\n            f\"{init} is NON-TRIVIAL ({runnable}). `unittest discover -t .` \"\n            \"RUNS a TestCase or a load_tests hook defined in the tests \"\n            \"package's OWN __init__.py; this runner names modules by a flat \"\n            \"glob and never loads the __init__ as a test module, so those \"\n            \"tests would be MISSING from the gate while it printed GREEN — \"\n            \"the SECOND divergence axis, and check_complete is as blind to it \"\n            \"as to the first. Move them into a test*.py module (measured \"\n            \"2026-08-12: a failing TestCase in __init__.py reads RED under \"\n            \"`unittest discover` and GREEN here at tip).\")\n    modules = []\n    for path in sorted(TESTS.glob(GLOB)):\n        ast.parse(path.read_text(encoding=\"utf-8\"), filename=str(path))\n        modules.append(path.stem)\n    return modules\n\n\ndef partition(modules: list[str], n: int) -> list[list[str]]:\n    \"\"\"Deterministic split: heavy modules first (largest first, name as the\n    tie-break), then the rest alphabetically, dealt round-robin.\n\n    Deterministic on purpose — the same tree must produce the same shards on\n    every run and on every machine, or a flake becomes unreproducible and a\n    green run stops meaning the same thing twice.\n    \"\"\"\n    heavy = sorted((m for m in HEAVY if m in modules),\n                   key=lambda m: (-(TESTS / f\"{m}.py\").stat().st_size, m))\n    rest = sorted(set(modules) - set(heavy))\n    shards: list[list[str]] = [[] for _ in range(n)]\n    for i, module in enumerate(heavy + rest):\n        shards[i % n].append(module)\n    return shards\n\n\ndef check_complete(modules: list[str], shards: list[list[str]]) -> list[str]:\n    \"\"\"EVERY discovered module in EXACTLY ONE shard, or the runner refuses.\n\n    A sharded gate that quietly drops a module reports precisely what a gate\n    that ran everything reports: silence. Refusing to start is the only\n    honest answer, because a partial run that prints GREEN is worse than no\n    run at all.\n\n    **ITS CEILING, NAMED:** \"discovered\" here means THIS FILE's discovery.\n    A module neither side can see is invisible to both — which is why the\n    traversal itself is guarded in `discover()`, not audited here.\n    \"\"\"\n    assigned = [m for shard in shards for m in shard]\n    problems = []\n    if missing := sorted(set(modules) - set(assigned)):\n        problems.append(f\"discovered but assigned to NO shard: {missing}\")\n    if dupes := sorted({m for m in assigned if assigned.count(m) > 1}):\n        problems.append(f\"assigned to MORE THAN ONE shard: {dupes}\")\n    if extra := sorted(set(assigned) - set(modules)):\n        problems.append(f\"assigned but NOT discovered: {extra}\")\n    return problems\n\n\ndef take_the_lock() -> None:\n    \"\"\"ONE sharded run at a time, or a REFUSAL that names the holder.\n\n    Not a queue: the second run does not wait, it stops and says whose pid\n    to look for. Blocking would make a wrecked machine look like a slow one,\n    and the honest thing to tell a human is which process to go and find.\n\n    **LOCK-PATH RESIDUALS, NAMED NOT FIXED — the threat model is a dev box\n    and a CI runner, not a shared multi-user host.** The default lives at a\n    FIXED /tmp path in a world-writable directory; `open(LOCK, \"a+\")`\n    FOLLOWS a symlink planted at that path; and a lockfile PRE-CREATED by a\n    FOREIGN OWNER is opened as-is (we would flock it and write our pid into\n    someone else's file, or fail on its permissions). Hardening — a per-user\n    runtime dir, `O_NOFOLLOW`, an owner check — is real but disproportionate\n    here, and SPINE_SHARD_LOCK already lets a caller move the lock somewhere\n    private if the host is actually hostile.\n    \"\"\"\n    global _LOCK_FH\n    fh = open(LOCK, \"a+\")\n    try:\n        fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)\n    except OSError:\n        fh.seek(0)\n        holder = fh.read().strip() or \"unknown\"\n        raise SystemExit(\n            f\"statespec-shards: ✗ REFUSING TO RUN — another sharded run \"\n            f\"holds {LOCK} (pid {holder}). Both runs share the container \"\n            \"names and `start_db()` opens with `docker rm -f`, so the second \"\n            \"would destroy the first's databases mid-test and report it as \"\n            \"test failures. Wait for it to finish, or run a single worker by \"\n            \"hand with SPINE_TEST_WORKER=N — hand-runs stay outside this \"\n            \"lock by convention.\")\n    fh.seek(0)\n    fh.truncate()\n    fh.write(f\"{os.getpid()}\\n\")\n    fh.flush()\n    _LOCK_FH = fh\n\n\ndef run_shard(worker: int, modules: list[str]):\n    \"\"\"One worker: its own process, its own container, its own port — and\n    its own SESSION, so `killpg` reaches everything it spawned (unittest,\n    psql, the docker CLI) and not only its first child.\"\"\"\n    env = dict(os.environ, SPINE_TEST_WORKER=str(worker))\n    started = time.monotonic()\n    proc = subprocess.Popen(\n        [sys.executable, \"-m\", \"unittest\", *(f\"{PKG}.{m}\" for m in modules)],\n        cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,\n        text=True, start_new_session=True)\n    _STARTED.add(worker)\n    _CHILD_PIDS.add(proc.pid)          # session leader ⇒ pgid == pid\n    try:\n        out, err = proc.communicate()\n    finally:\n        _CHILD_PIDS.discard(proc.pid)\n    done = subprocess.CompletedProcess(proc.args, proc.returncode, out, err)\n    return worker, modules, done, time.monotonic() - started\n\n\ndef sweep() -> None:\n    \"\"\"Remove the containers THIS run's workers own.\n\n    **THE SUITE HAS 64 `start_db()` CALL SITES AND 29 `stop_db()` ONES** —\n    35 classes never stop the container they started. Under ONE container\n    name that leaked exactly one, and the next run's `docker rm -f` ate it.\n    Under N workers it leaks N, every run, and they sit there holding memory\n    and a port until something removes them (measured: four survivors after\n    a GREEN run). Sweeping the workers THIS runner owns is safe — the flock\n    above means no other sharded run can be holding these names. Worker 0,\n    the hand-run legacy container, is never named here and never touched.\n\n    **ONLY AFTER THE REAL SUITE.** A scratch-root run builds no container,\n    so it has nothing to clean — and the witness in `test_gate_shards.py`\n    spawns exactly such a run FROM INSIDE A SHARD. Unguarded, that nested\n    run would delete `spine-intake-test-pg-1` while shard 1 was still using\n    it: a green suite made red by its own witness. That witness now stands\n    permanently, against a decoy `docker` on PATH.\n\n    **`-v` ADDED 2026-08-19** by the founder's written amendment (v1.21).\n    `docker rm -f` DETACHES a container's anonymous volume and leaves it, so\n    the same argument the docstring above makes about containers was true one\n    layer down and unswept: each shard's PostgreSQL data directory outlived\n    its container, ~4 per green run. `-v` removes only the anonymous volumes\n    of the containers being removed, and this call names only the workers THIS\n    run started — never worker 0 — so `-v` inherits both guards unchanged and\n    reaches nothing the sweep was not already removing. `db_util._RM` has\n    carried `-v` since it was written; this is the sibling that did not.\n    \"\"\"\n    if REAL_SUITE and _STARTED:\n        subprocess.run([\"docker\", \"rm\", \"-f\", \"-v\",\n                        *(f\"spine-intake-test-pg-{w}\" for w in sorted(_STARTED))],\n                       capture_output=True)\n\n\ndef _die(signum, _frame) -> None:\n    \"\"\"SIGTERM/SIGINT: kill the shard groups, sweep, then leave loudly.\n\n    The children are in their OWN sessions, so a Ctrl-C at the terminal\n    reaches only this process; forwarding is not politeness here, it is the\n    only thing standing between a cancelled run and six orphaned unittest\n    processes still holding ports and containers.\n    \"\"\"\n    for pid in sorted(_CHILD_PIDS):\n        try:\n            os.killpg(pid, signal.SIGKILL)\n        except (ProcessLookupError, PermissionError):\n            pass\n    sweep()\n    raise SystemExit(f\"statespec-shards: ✗ signal {signum} — killed \"\n                     f\"{len(_STARTED)} shard group(s) and swept their \"\n                     \"containers\")\n\n\ndef main() -> int:\n    for sig in (signal.SIGTERM, signal.SIGINT):\n        signal.signal(sig, _die)\n\n    modules = discover()\n    # **A RENAMED HEAVY MODULE FAILS NOTHING — it just stops being spread,\n    # and the shard ceiling rises with nobody told.** The list is a hint,\n    # which is exactly why it rots silently; a hint that is checked cannot.\n    # **THIS CHECK IS ONE-DIRECTIONAL, AND THE OTHER DIRECTION IS THE\n    # LIKELIER ROT (named, not fixed):** it catches a HEAVY name the suite\n    # LOST, but a NEW slow module nobody added to HEAVY is silent — it just\n    # stacks behind another slow one and lengthens a shard. Catching that\n    # needs a ground truth for \"slow\" (a per-module start_db() count or a\n    # timing budget), which is a founder call, not a proxy this file may\n    # invent; owned here rather than left to be re-discovered.\n    if REAL_SUITE and (lost := sorted(set(HEAVY) - set(modules))):\n        raise SystemExit(\n            f\"statespec-shards: ✗ REFUSING TO RUN — HEAVY names {lost}, \"\n            \"which the suite no longer has. Renaming a heavy module breaks \"\n            \"no test and prints no warning; it only makes one shard carry \"\n            \"two of the slow ones. Update HEAVY in this file.\")\n\n    requested = os.environ.get(\"SPINE_SHARDS\")\n    n = int(requested) if requested else min(6, (os.cpu_count() or 3) - 2)\n    n = max(1, min(n, len(modules), MAX_SHARDS))\n    if requested and n != int(requested):\n        print(f\"statespec-shards: SPINE_SHARDS={requested} clamped to {n} \"\n              f\"({len(modules)} modules, hard cap {MAX_SHARDS} — a worker is \"\n              \"a postgres container, not a thread)\", file=sys.stderr)\n\n    shards = partition(modules, n)\n    if problems := check_complete(modules, shards):\n        print(\"statespec-shards: ✗ REFUSING TO RUN — the partition is not \"\n              \"the suite:\")\n        for problem in problems:\n            print(f\"    {problem}\")\n        return 2\n\n    # **ONE SHARD PER PROCESS — the knob the CI matrix drives** (the founder's\n    # ruling 2026-08-19, `1_Truth/decisions/2026-08-19-amendment-2-the-gate-\n    # runs-its-shards-in-parallel.md`: *matrix the shards as parallel CI\n    # jobs*). The partition is computed WHOLE above and `check_complete`\n    # audits it WHOLE first, so a matrix job runs a slice of THIS runner's\n    # partition — not a second scheme that could quietly disagree with it.\n    # Worker numbering is the slice's own index, so container names and ports\n    # are exactly what an unsliced run would use.\n    #\n    # **A SLICE MUST NEVER PRINT THE SUITE'S VERDICT.** A job that ran 16 of\n    # 93 modules and printed `GREEN · 93 modules` would be this campaign's\n    # most-hunted defect — a proof quietly about something other than what it\n    # claims — reintroduced BY the cure for it. So the scope is named in the\n    # verdict below, and the SUITE's green is the aggregating job's, never any\n    # single shard's.\n    only = os.environ.get(\"SPINE_SHARD_INDEX\")\n    if only:\n        try:\n            k = int(only)\n        except ValueError:\n            raise SystemExit(\n                f\"statespec-shards: ✗ SPINE_SHARD_INDEX={only!r} is not an \"\n                \"integer. It is a 1-based shard NUMBER, not a count — the \"\n                \"count is SPINE_SHARDS.\")\n        # An index outside the partition would run NOTHING and exit 0:\n        # silence that reads exactly like a pass, which is the one failure\n        # this runner refuses everywhere else too.\n        if not 1 <= k <= n:\n            raise SystemExit(\n                f\"statespec-shards: ✗ SPINE_SHARD_INDEX={k} is outside \"\n                f\"1..{n}. A matrix job asking for a shard this partition does \"\n                \"not have would run no tests and report success. Set \"\n                \"SPINE_SHARDS to the matrix's own size.\")\n        chosen = [(k, shards[k - 1])]\n    else:\n        chosen = list(enumerate(shards, 1))\n\n    if REAL_SUITE:\n        take_the_lock()\n\n    print(f\"statespec-shards: {len(modules)} modules across {n} workers \"\n          f\"(containers spine-intake-test-pg-1..{n}, ports 5502..{5501 + n})\")\n    if only:\n        print(f\"statespec-shards: RUNNING SHARD {chosen[0][0]} OF {n} ONLY \"\n              f\"({len(chosen[0][1])} modules) — this process's verdict covers \"\n"
+      },
+      "acknowledgment": {
+        "operation": 22,
+        "complete": true,
+        "read": "Proposed companion lines625-1267 fully returned/read: complete CI aggregation/webjob, gitignore, most unchanged shardrunner. Source code remains inert; no suite/container/network/provider/installation invoked. Lastpartialmainbody continues nextchunk.",
+        "timing": "After actual complete return; model acknowledgment monotonic unavailable."
+      }
+    }
+  ],
+  "boundary": "Ends at prior completed operations only; excludes its own save pair. Different checker/root accepts later."
+}

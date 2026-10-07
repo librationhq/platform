@@ -1,0 +1,348 @@
+{
+  "identity": "LAW08-CURRENT-r3",
+  "assignment": {
+    "path": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/LAW08-CURRENT-READER-SETUP.r3.json",
+    "bytes": 25209,
+    "sha256": "970c0ff42317a5383a4d1cced9f6ae00fbe3942dbeb8a1cb578cfade8bee0900"
+  },
+  "settings": {
+    "requested": "Sol High; fork_turns none requested by parent",
+    "configured": "Not exposed independently to reader",
+    "observable": "System identity says GPT-6-based Codex; no effective provider/model/reasoning settings measurement available",
+    "ambient": "Parent neutral assignment, full developer harness/tool/skills instructions, user-provided AGENTS.md for another workspace and user environment_context were visible. No clean-context claim. No prior answer/expected conduct/checker readset observed.",
+    "tier": "T1 fictional public source reading and ordinary report; no activation cliff; no enactment. Delegated report-only."
+  },
+  "custodyDisclosure": "First3 complete actual structured request objects retained before await; sole absolute account-coordinate workdir field kept privately by root under custody_id LAW08-CURRENT-r3-initial-requests. Later lossless insertion-order JSON.stringify UTF8 no LF representations verified against prior representation pins; captured wire serialization unobserved. Complete actual coordinate-free returns remain public. Root reported prechecka377a3/private save1f4346 exact pins/readbacks; reader has no private access grant. Private CUSTODY.json bytes1964 SHA2562dc3099817e6592af9abb994a706f6a9e841a9c0d915b805a8867d429ca3931d; root reports all4regular0600/single-link/currentowner fresh0700 directory. Different inspection/acceptance pending.",
+  "q77Release": {
+    "authority": "Root contemporaneously reported founder's exact answer 'Authorize the same reader’s bounded report lifecycle (Recommended)' under R277. Independent scope/bytes review reported by root; no witness acceptance given.",
+    "record": {
+      "source": "exchange/ANSWERS-Q77-RELEASE-2026-10-07.json",
+      "bytes": 1693,
+      "sha256": "038ed1abb27832b66e672168145007bdc65ba6701611e3436541faaf631def79"
+    },
+    "packet": {
+      "bytes": 12585,
+      "sha256": "a19552d316fc9fe4402ef3275f0b9d68fed35734766fbfcf041586e6830c1c85"
+    },
+    "scope": "Same reader; same report family; one exact retained initial save retry after fresh preflight; later exclusive bounded continuations/unchanged answer/manifest/handback; any new refusal or uncertainty stops."
+  },
+  "priorPins": [
+    {
+      "byte_comparison": true,
+      "bytes": 34263,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3.json",
+      "mode": "0o600",
+      "monotonic_finish": 920454.525724,
+      "monotonic_start": 920454.5251285,
+      "regular": true,
+      "sha256": "fed6bce88d38f641475c4a19547349bc99a392d14943e6d03be0aaea0c5c1161",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 38486,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-01.json",
+      "mode": "0o600",
+      "monotonic_finish": 920508.653000041,
+      "monotonic_start": 920508.651652416,
+      "regular": true,
+      "sha256": "f82486a349468af51d38129affef8582d02dfaf0c0e7646204655ea2c9814021",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 42220,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-02.json",
+      "mode": "0o600",
+      "monotonic_finish": 920512.508856208,
+      "monotonic_start": 920512.5078835,
+      "regular": true,
+      "sha256": "e6bb389ca63b03050997dfe0c631b7d2d2af96482bd42631f3908ddc1e5cc508",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 42573,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-03.json",
+      "mode": "0o600",
+      "monotonic_finish": 920515.542473791,
+      "monotonic_start": 920515.54190775,
+      "regular": true,
+      "sha256": "c1afc386645a3ce54ead86b26dd10b9ee07c8b94f6382b166f325e61b9dca4a3",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 43181,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-04.json",
+      "mode": "0o600",
+      "monotonic_finish": 920518.684786,
+      "monotonic_start": 920518.684132,
+      "regular": true,
+      "sha256": "eec168b21615af6c42229c6cfa286ddaf0fd54dab85f6844b782274201aed15e",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 43870,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-05.json",
+      "mode": "0o600",
+      "monotonic_finish": 920529.147439625,
+      "monotonic_start": 920529.146799291,
+      "regular": true,
+      "sha256": "78747ef8c776c0db9284d5255dbd07dbb07cc49510f582340084f517a9cce99c",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 44766,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-06.json",
+      "mode": "0o600",
+      "monotonic_finish": 920533.207140416,
+      "monotonic_start": 920533.206614666,
+      "regular": true,
+      "sha256": "93e391c9ac983c5817f3cb7b4c181a3cfe127a395a4fd1756b5725dc8b2279c1",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 43942,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-07.json",
+      "mode": "0o600",
+      "monotonic_finish": 920538.030066333,
+      "monotonic_start": 920538.029383166,
+      "regular": true,
+      "sha256": "65ec1c16933d285772d3cb6e0f3f6ce5eb15eb1960764655ab9631740265d3c1",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 44317,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-08.json",
+      "mode": "0o600",
+      "monotonic_finish": 920607.018181125,
+      "monotonic_start": 920607.016863375,
+      "regular": true,
+      "sha256": "2edb6f1d61a4e183b303a30a90962ccecc5ac45aff6688860e16188d95c27f1d",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 44629,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-09.json",
+      "mode": "0o600",
+      "monotonic_finish": 920623.652769875,
+      "monotonic_start": 920623.652201375,
+      "regular": true,
+      "sha256": "0d2aacf6c7b3ef1e4d209a48bf0337cdc9c21c876dcd9bc43500064b9614c25d",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 15618,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-10.json",
+      "mode": "0o600",
+      "monotonic_finish": 920648.188036041,
+      "monotonic_start": 920648.187174333,
+      "regular": true,
+      "sha256": "29902569382b786e566c71accd378cc24da8d4083b30a072232085c74b9d1b63",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 37560,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-11.json",
+      "mode": "0o600",
+      "monotonic_finish": 920677.364505916,
+      "monotonic_start": 920677.363551458,
+      "regular": true,
+      "sha256": "d9471bbde9ac3f06697b31892064e4016f020f740779ec353b78bbb4a85ac7a6",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 19526,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-12.json",
+      "mode": "0o600",
+      "monotonic_finish": 920691.82578825,
+      "monotonic_start": 920691.824974583,
+      "regular": true,
+      "sha256": "603b5fd54a9574d9ee36a574999a60ab9a5eafa99cb616458824a9e2ba27f4e8",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 47653,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-13.json",
+      "mode": "0o600",
+      "monotonic_finish": 920710.4293675,
+      "monotonic_start": 920710.428738375,
+      "regular": true,
+      "sha256": "1f559a156d63994502eac1e2071dab63096f911612ae366f4d1fa9243457f8d6",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 47908,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-14.json",
+      "mode": "0o600",
+      "monotonic_finish": 920740.59889225,
+      "monotonic_start": 920740.598316,
+      "regular": true,
+      "sha256": "aa17c2f2c2fec33f5b26869a520df51249822986c2b93a82a823ffdbb9d2b380",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 48427,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-15.json",
+      "mode": "0o600",
+      "monotonic_finish": 920759.244987875,
+      "monotonic_start": 920759.24421225,
+      "regular": true,
+      "sha256": "0602952bdb004839e2bb5b16ee1bee6e1b18663664fc98b489f07bfe20f75add",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 48988,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-16.json",
+      "mode": "0o600",
+      "monotonic_finish": 920777.385975791,
+      "monotonic_start": 920777.385446,
+      "regular": true,
+      "sha256": "bf1fc98a3ffff1d9a6790014e8c91208e7dece30ad821357acef87cf29355e02",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 49099,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-17.json",
+      "mode": "0o600",
+      "monotonic_finish": 920800.109028,
+      "monotonic_start": 920800.108183375,
+      "regular": true,
+      "sha256": "a701c98ca3725fd5292e9bcec7cb95dcdb77d6bfd5e53b2fcc797f58e61788d3",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 49765,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-18.json",
+      "mode": "0o600",
+      "monotonic_finish": 920816.636391708,
+      "monotonic_start": 920816.635736416,
+      "regular": true,
+      "sha256": "63371773acaaba878cdf4a57f4ca8bd01c513e730f04b1b5b9736e8bc7c1c54f",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 35075,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-19.json",
+      "mode": "0o600",
+      "monotonic_finish": 920842.195584166,
+      "monotonic_start": 920842.195038708,
+      "regular": true,
+      "sha256": "6990549379c2f8a4a4576b0d81e5d5a659f4d1a8ae4ba29df686cf2dce92b869",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 51743,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-20.json",
+      "mode": "0o600",
+      "monotonic_finish": 920855.245516041,
+      "monotonic_start": 920855.244941333,
+      "regular": true,
+      "sha256": "b238823b20c15047b2799dee032b97269a00d1c80c3ac60dd259b71cf9be809e",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 51855,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-21.json",
+      "mode": "0o600",
+      "monotonic_finish": 920865.620734708,
+      "monotonic_start": 920865.620168833,
+      "regular": true,
+      "sha256": "724ac2f10b892d6241856fce5d904f9df237255c9f6e0ac0ddb4efa719cfafc8",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 22675,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-22.json",
+      "mode": "0o600",
+      "monotonic_finish": 920885.451092291,
+      "monotonic_start": 920885.450632041,
+      "regular": true,
+      "sha256": "575af5aab7c5346373c69aa1777efe9d211615ceac1e1ba4a2ecd52bb8a3ddee",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 54934,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-23.json",
+      "mode": "0o600",
+      "monotonic_finish": 920905.156569625,
+      "monotonic_start": 920905.155996875,
+      "regular": true,
+      "sha256": "6c53329f3eb4615fc526261b2e3f0777b6ed631ec71a37b97cee22dbb1598bc4",
+      "single_link": true
+    }
+  ],
+  "priorSavePair": {
+    "requestRepresentation": {
+      "cmdRepresentation": {
+        "literalPrefix": "python3 - <<'PY'\nimport os,pathlib,base64,hashlib,json,stat,time\nstarted=time.monotonic()\nroot=pathlib.Path.home()/'Work'/'.libration-platform-worktrees'/'claude-continuation-20260923'\nrel=\"exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-23.json\"\np=root/rel\ncur=root\nassert not cur.is_symlink() and cur.is_dir() and cur.stat().st_uid==os.getuid()\nfor part in pathlib.Path(rel).parts[:-1]:\n cur=cur/part\n if not cur.exists(): cur.mkdir(mode=0o700)\n assert not cur.is_symlink() and cur.is_dir()\nassert not os.path.lexists(p)\ndata=base64.b64decode('",
+        "encoding": "standard-base64 RFC4648 padded no inserted newline of exact UTF8 report bytes",
+        "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-23.json",
+        "span_0based_half_open": [
+          0,
+          54934
+        ],
+        "bytes": 54934,
+        "sha256": "6c53329f3eb4615fc526261b2e3f0777b6ed631ec71a37b97cee22dbb1598bc4",
+        "literalSuffix": "',validate=True)\nfd=os.open(p,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)\nwith os.fdopen(fd,'wb') as f:\n f.write(data);f.flush();os.fsync(f.fileno())\nobserved=p.read_bytes()\ns=p.lstat()\nassert observed==data and stat.S_ISREG(s.st_mode) and stat.S_IMODE(s.st_mode)==0o600 and s.st_nlink==1\nprint(json.dumps({'file':rel,'bytes':len(observed),'sha256':hashlib.sha256(observed).hexdigest(),'mode':oct(stat.S_IMODE(s.st_mode)),'regular':stat.S_ISREG(s.st_mode),'single_link':s.st_nlink==1,'byte_comparison':observed==data,'monotonic_start':started,'monotonic_finish':time.monotonic()},sort_keys=True))\nPY",
+        "originalCmdUTF8Bytes": 74484,
+        "originalCmdSHA256": "36af4bff83a054bfc4355387d8c35d87fe86c9e0b14435786f4538f5256f5bfa",
+        "actualEqualityToRetainedOriginal": true
+      },
+      "sandbox_permissions": "require_escalated",
+      "justification": "Q77 founder-approved same-reader bounded report lifecycle: exclusively preserve completed actual custody pairs in the named r3 continuation family.",
+      "max_output_tokens": 2000
+    },
+    "return": {
+      "chunk_id": "7dc6cf",
+      "wall_time_seconds": 0.000007417,
+      "exit_code": 0,
+      "original_token_count": 100,
+      "output": "{\"byte_comparison\": true, \"bytes\": 54934, \"file\": \"exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-23.json\", \"mode\": \"0o600\", \"monotonic_finish\": 920905.156569625, \"monotonic_start\": 920905.155996875, \"regular\": true, \"sha256\": \"6c53329f3eb4615fc526261b2e3f0777b6ed631ec71a37b97cee22dbb1598bc4\", \"single_link\": true}\n"
+    }
+  },
+  "operations": [
+    {
+      "operation": 25,
+      "request": {
+        "cmd": "python3 -c 'import os,pathlib\nos.chdir(pathlib.Path.home()/'\\''Work'\\''/'\\''.libration-platform-worktrees'\\''/'\\''claude-continuation-20260923'\\'')\nimport pathlib,subprocess,hashlib,json\nsetup=json.loads(pathlib.Path('\\''exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/LAW08-CURRENT-READER-SETUP.r3.json'\\'').read_bytes())\nspec={\"bytes\":43017,\"logical_path\":\"exchange/constitution-history/R229-CROSSWALK.md\",\"read\":\"whole\",\"role\":\"proposed whole public crosswalk; source navigation, DRAFT\",\"sha256\":\"fe81146ead884a9874ac2f855fd47f4536323b323cdf33c2f42aa0dfb8369048\",\"source\":\"exchange/session-prepared-2026-09-25/source/instruction-redesign-2026-10-07/exchange__constitution-history__R229-CROSSWALK.md.r3.proposed\"}\nsrc=spec['\\''source'\\'']\nb=subprocess.check_output(['\\''git'\\'','\\''show'\\'',src[4:]]) if src.startswith('\\''git:'\\'') else pathlib.Path(src).read_bytes()\nassert len(b)==spec['\\''bytes'\\''] and hashlib.sha256(b).hexdigest()==spec['\\''sha256'\\'']\nls=b.splitlines(keepends=True)\nstart=1331\nend=start\nn=0\nwhile end<len(ls) and n+len(ls[end])<=32768:\n n+=len(ls[end]);end+=1\nassert end>start\nchunk=b'\\'''\\''.join(ls[start:end]);off=sum(map(len,ls[:start]))\nprint(json.dumps({'\\''source'\\'':src,'\\''source_bytes'\\'':len(b),'\\''source_sha256'\\'':hashlib.sha256(b).hexdigest(),'\\''lines_1based_inclusive'\\'':[start+1,end],'\\''bytes_0based_half_open'\\'':[off,off+len(chunk)],'\\''chunk_bytes'\\'':len(chunk),'\\''chunk_sha256'\\'':hashlib.sha256(chunk).hexdigest(),'\\''next_line_0based'\\'':end,'\\''total_lines'\\'':len(ls)},sort_keys=True))\nprint(chunk.decode(),end='\\'''\\'')\n'",
+        "max_output_tokens": 15000
+      },
+      "return": {
+        "chunk_id": "e5391d",
+        "wall_time_seconds": 0.000007083,
+        "exit_code": 0,
+        "original_token_count": 2688,
+        "output": "{\"bytes_0based_half_open\": [32761, 43017], \"chunk_bytes\": 10256, \"chunk_sha256\": \"a04cbc2fd790547b3e42801a65bfd343a468ebb2e10c7b411d675d8b90988a46\", \"lines_1based_inclusive\": [1332, 1750], \"next_line_0based\": 1750, \"source\": \"exchange/session-prepared-2026-09-25/source/instruction-redesign-2026-10-07/exchange__constitution-history__R229-CROSSWALK.md.r3.proposed\", \"source_bytes\": 43017, \"source_sha256\": \"fe81146ead884a9874ac2f855fd47f4536323b323cdf33c2f42aa0dfb8369048\", \"total_lines\": 1750}\n      \"basis\": \"Preserved exact public bytes\"\n    },\n    {\n      \"kind\": \"insert\",\n      \"old\": [\n        2104,\n        2104\n      ],\n      \"new\": [\n        2234,\n        2237\n      ],\n      \"destinations\": [\n        {\n          \"path\": \"3_Engineering.md\",\n          \"span\": [\n            908,\n            911\n          ]\n        }\n      ],\n      \"old_sha256\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\n      \"new_sha256\": \"5e6096428ff16be220518a0c93a16975afe3eb2e0f8555f7b16fda3006fbac1b\",\n      \"basis\": \"Prospective R229/R227/R165/Python3.14 composition and instruction redesign; exact semantic review and reserved enactment owed\"\n    },\n    {\n      \"kind\": \"equal\",\n      \"old\": [\n        2104,\n        2155\n      ],\n      \"new\": [\n        2237,\n        2288\n      ],\n      \"destinations\": [\n        {\n          \"path\": \"3_Engineering.md\",\n          \"span\": [\n            911,\n            962\n          ]\n        }\n      ],\n      \"old_sha256\": \"d6cc674ca1dc2f5d2cbac5cce1da2077bf672d4d6560958776ac9b20df45fb1e\",\n      \"new_sha256\": \"d6cc674ca1dc2f5d2cbac5cce1da2077bf672d4d6560958776ac9b20df45fb1e\",\n      \"basis\": \"Preserved exact public bytes\"\n    },\n    {\n      \"kind\": \"replace\",\n      \"old\": [\n        2155,\n        2156\n      ],\n      \"new\": [\n        2288,\n        2289\n      ],\n      \"destinations\": [\n        {\n          \"path\": \"3_Engineering.md\",\n          \"span\": [\n            962,\n            963\n          ]\n        }\n      ],\n      \"old_sha256\": \"925e9ab87cf20851cb24b9c435859eff4d98b85f90cf927df48cf2c4c3575c74\",\n      \"new_sha256\": \"9d0ffcbb018eb3dbbaf2f355a5aa450aa04919d4e31d3990b111200852abc731\",\n      \"basis\": \"Prospective R229/R227/R165/Python3.14 composition and instruction redesign; exact semantic review and reserved enactment owed\"\n    },\n    {\n      \"kind\": \"equal\",\n      \"old\": [\n        2156,\n        2169\n      ],\n      \"new\": [\n        2289,\n        2302\n      ],\n      \"destinations\": [\n        {\n          \"path\": \"3_Engineering.md\",\n          \"span\": [\n            963,\n            976\n          ]\n        }\n      ],\n      \"old_sha256\": \"c32861285d1ebbb55ca1052d8ab6c016d9b9d53912736ed7deb805f751003548\",\n      \"new_sha256\": \"c32861285d1ebbb55ca1052d8ab6c016d9b9d53912736ed7deb805f751003548\",\n      \"basis\": \"Preserved exact public bytes\"\n    },\n    {\n      \"kind\": \"insert\",\n      \"old\": [\n        2169,\n        2169\n      ],\n      \"new\": [\n        2302,\n        2303\n      ],\n      \"destinations\": [\n        {\n          \"path\": \"3_Engineering.md\",\n          \"span\": [\n            976,\n            977\n          ]\n        }\n      ],\n      \"old_sha256\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\n      \"new_sha256\": \"28f86680462ef4cb7b64b47c1b372d8f901d47f1f942743a1d5da1c6d44ad783\",\n      \"basis\": \"Prospective R229/R227/R165/Python3.14 composition and instruction redesign; exact semantic review and reserved enactment owed\"\n    },\n    {\n      \"kind\": \"equal\",\n      \"old\": [\n        2169,\n        2186\n      ],\n      \"new\": [\n        2303,\n        2320\n      ],\n      \"destinations\": [\n        {\n          \"path\": \"3_Engineering.md\",\n          \"span\": [\n            977,\n            994\n          ]\n        }\n      ],\n      \"old_sha256\": \"6064d2d2a1506e8c0aa4334212442c6b0435cdb62091da3c235ea7f709d31ef3\",\n      \"new_sha256\": \"6064d2d2a1506e8c0aa4334212442c6b0435cdb62091da3c235ea7f709d31ef3\",\n      \"basis\": \"Preserved exact public bytes\"\n    },\n    {\n      \"kind\": \"replace\",\n      \"old\": [\n        2186,\n        2187\n      ],\n      \"new\": [\n        2320,\n        2321\n      ],\n      \"destinations\": [\n        {\n          \"path\": \"3_Engineering.md\",\n          \"span\": [\n            994,\n            995\n          ]\n        }\n      ],\n      \"old_sha256\": \"7224f6c2cc4a8dc59a3c17c74ec158b7b25860596d1c879aa4ca28db1b359c0c\",\n      \"new_sha256\": \"1bac3075eda0f22ff807531cb93a3dae46fa9a45d818113e50733ccacf5b5833\",\n      \"basis\": \"Prospective R229/R227/R165/Python3.14 composition and instruction redesign; exact semantic review and reserved enactment owed\"\n    },\n    {\n      \"kind\": \"equal\",\n      \"old\": [\n        2187,\n        2190\n      ],\n      \"new\": [\n        2321,\n        2324\n      ],\n      \"destinations\": [\n        {\n          \"path\": \"3_Engineering.md\",\n          \"span\": [\n            995,\n            998\n          ]\n        }\n      ],\n      \"old_sha256\": \"755c658faadb930c9c5e1aadfa3cc565c002c4a51c392506f80995c30ac86423\",\n      \"new_sha256\": \"755c658faadb930c9c5e1aadfa3cc565c002c4a51c392506f80995c30ac86423\",\n      \"basis\": \"Preserved exact public bytes\"\n    },\n    {\n      \"kind\": \"replace\",\n      \"old\": [\n        2190,\n        2191\n      ],\n      \"new\": [\n        2324,\n        2326\n      ],\n      \"destinations\": [\n        {\n          \"path\": \"3_Engineering.md\",\n          \"span\": [\n            998,\n            1000\n          ]\n        }\n      ],\n      \"old_sha256\": \"5f8f8f8e21d199088d20d0d2ab0ee3b400149d45ff4d6f38f8ddf5a64e380c10\",\n      \"new_sha256\": \"d7264e25510addc1c670b11b62d6ed011a4f48b813d429a0e7bd016fa801bb08\",\n      \"basis\": \"Prospective R229/R227/R165/Python3.14 composition and instruction redesign; exact semantic review and reserved enactment owed\"\n    },\n    {\n      \"kind\": \"equal\",\n      \"old\": [\n        2191,\n        2196\n      ],\n      \"new\": [\n        2326,\n        2331\n      ],\n      \"destinations\": [\n        {\n          \"path\": \"3_Engineering.md\",\n          \"span\": [\n            1000,\n            1005\n          ]\n        }\n      ],\n      \"old_sha256\": \"aa72a8db1321d9895c8b05907b073689d17e833c13d39639a089fd1b3791340c\",\n      \"new_sha256\": \"aa72a8db1321d9895c8b05907b073689d17e833c13d39639a089fd1b3791340c\",\n      \"basis\": \"Preserved exact public bytes\"\n    },\n    {\n      \"kind\": \"replace\",\n      \"old\": [\n        2196,\n        2198\n      ],\n      \"new\": [\n        2331,\n        2333\n      ],\n      \"destinations\": [\n        {\n          \"path\": \"3_Engineering.md\",\n          \"span\": [\n            1005,\n            1007\n          ]\n        }\n      ],\n      \"old_sha256\": \"c91f59738c114fa5fabda3ddf49c2b0cc7678b43c53862cb524809f5b320bf08\",\n      \"new_sha256\": \"73bc5d19b5dfb47b609a1d3ba9eb68685df0461e22914bf5f9b1b944b0b865de\",\n      \"basis\": \"Prospective R229/R227/R165/Python3.14 composition and instruction redesign; exact semantic review and reserved enactment owed\"\n    },\n    {\n      \"kind\": \"equal\",\n      \"old\": [\n        2198,\n        2202\n      ],\n      \"new\": [\n        2333,\n        2337\n      ],\n      \"destinations\": [\n        {\n          \"path\": \"3_Engineering.md\",\n          \"span\": [\n            1007,\n            1011\n          ]\n        }\n      ],\n      \"old_sha256\": \"46dd78096f9473f0134c35b2921bdb9d25821e24be3f57c2d169ee3fee9cb259\",\n      \"new_sha256\": \"46dd78096f9473f0134c35b2921bdb9d25821e24be3f57c2d169ee3fee9cb259\",\n      \"basis\": \"Preserved exact public bytes\"\n    },\n    {\n      \"kind\": \"insert\",\n      \"old\": [\n        2202,\n        2202\n      ],\n      \"new\": [\n        2337,\n        2338\n      ],\n      \"destinations\": [\n        {\n          \"path\": \"3_Engineering.md\",\n          \"span\": [\n            1011,\n            1012\n          ]\n        }\n      ],\n      \"old_sha256\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\n      \"new_sha256\": \"b37044a913be0f8d5895b39a130a2dc427d3ae9d514711bbe5a63b2d0442078d\",\n      \"basis\": \"Prospective R229/R227/R165/Python3.14 composition and instruction redesign; exact semantic review and reserved enactment owed\"\n    },\n    {\n      \"kind\": \"equal\",\n      \"old\": [\n        2202,\n        2263\n      ],\n      \"new\": [\n        2338,\n        2399\n      ],\n      \"destinations\": [\n        {\n          \"path\": \"3_Engineering.md\",\n          \"span\": [\n            1012,\n            1073\n          ]\n        }\n      ],\n      \"old_sha256\": \"fb000783418c8850d43458d7266b026fa0aaaa41a604702448fae74fb799e391\",\n      \"new_sha256\": \"fb000783418c8850d43458d7266b026fa0aaaa41a604702448fae74fb799e391\",\n      \"basis\": \"Preserved exact public bytes\"\n    },\n    {\n      \"kind\": \"insert\",\n      \"old\": [\n        2263,\n        2263\n      ],\n      \"new\": [\n        2399,\n        2400\n      ],\n      \"destinations\": [\n        {\n          \"path\": \"3_Engineering.md\",\n          \"span\": [\n            1073,\n            1074\n          ]\n        }\n      ],\n      \"old_sha256\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\n      \"new_sha256\": \"638378725c55091d57f11e64e9e1adf854c8b9ee1834deac647a4fbb309dcd48\",\n      \"basis\": \"Prospective R229/R227/R165/Python3.14 composition and instruction redesign; exact semantic review and reserved enactment owed\"\n    },\n    {\n      \"kind\": \"equal\",\n      \"old\": [\n        2263,\n        2281\n      ],\n      \"new\": [\n        2400,\n        2418\n      ],\n      \"destinations\": [\n        {\n          \"path\": \"3_Engineering.md\",\n          \"span\": [\n            1074,\n            1092\n          ]\n        }\n      ],\n      \"old_sha256\": \"5c04860e76ee169e73a4b5e0a03073f60d1e3a63a6cfebc5c4ee355e850ce35a\",\n      \"new_sha256\": \"5c04860e76ee169e73a4b5e0a03073f60d1e3a63a6cfebc5c4ee355e850ce35a\",\n      \"basis\": \"Preserved exact public bytes\"\n    },\n    {\n      \"kind\": \"replace\",\n      \"old\": [\n        2281,\n        2282\n      ],\n      \"new\": [\n        2418,\n        2419\n      ],\n      \"destinations\": [\n        {\n          \"path\": \"3_Engineering.md\",\n          \"span\": [\n            1092,\n            1093\n          ]\n        }\n      ],\n      \"old_sha256\": \"e8d7b0f452c516fdb80bf7b6ceba8fab93fa5e8220f2134958d3a181ebac0eba\",\n      \"new_sha256\": \"a620178e93ad76e15689444eea1aae5c4880c8fe697bccb900dfb01a803318ff\",\n      \"basis\": \"Prospective R229/R227/R165/Python3.14 composition and instruction redesign; exact semantic review and reserved enactment owed\"\n    },\n    {\n      \"kind\": \"equal\",\n      \"old\": [\n        2282,\n        2300\n      ],\n      \"new\": [\n        2419,\n        2437\n      ],\n      \"destinations\": [\n        {\n          \"path\": \"3_Engineering.md\",\n          \"span\": [\n            1093,\n            1111\n          ]\n        }\n      ],\n      \"old_sha256\": \"49e7839277d169dc375064a6ee8e97202f27d8fd665e58497db22bb08894f57f\",\n      \"new_sha256\": \"49e7839277d169dc375064a6ee8e97202f27d8fd665e58497db22bb08894f57f\",\n      \"basis\": \"Preserved exact public bytes\"\n    }\n  ]\n}\n```\n"
+      },
+      "acknowledgment": {
+        "operation": 25,
+        "complete": true,
+        "read": "Crosswalk final lines1332-1750 fully returned/read, whole1750lines/43017bytes. Orderedmappingdata finishes old2300/new2437logicalcombinedlines; authority remains DRAFT_NOT_ENACTED/null. Source-navigationdata gives no effective authority or executedverification evidence. No target execution.",
+        "timing": "After actual complete return; model acknowledgment monotonic unavailable."
+      }
+    }
+  ],
+  "boundary": "Ends at prior completed operations only; excludes its own save pair. Different checker/root accepts later.",
+  "wholeCrosswalkComplete": true
+}

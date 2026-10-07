@@ -1,0 +1,79 @@
+{
+  "id": "Q78",
+  "status": "PREPARED_INDEPENDENTLY_REVIEWED_UNANSWERED",
+  "tier": "T0 ordinary neutral proposal; future T1 source-reading witness, off activation cliffs",
+  "question": "Q78 — Replace the LAW07 current-law reader result whose exact recovery is now unavailable?\n\nYou approved Q75’s original-writer recovery. At its first retention check after that approval, the original reader reported all nine required stores unavailable, including the 444,619-byte prefix and all 16 reading request/return pairs. It stopped before any transfer. No input, file action, source reread, process probe, signal or reconstruction followed. The old writer’s present state remains unverified.\n\nFIRST RECOMMENDATION — authorize one fresh CURRENT replacement under the unchanged reading protocol, with durable partial saves during its active turn. This is the strongest prepared road: complete this comparison using new observations while preserving the old loss honestly.\n\nThe neutral assignment changes only the output to LAW07-CURRENT-r2.json: 10,398 bytes, SHA256 eeb73c46d53269e023f3f0a2164888461f77db67a04dbd00a67a8eb565a351e0. Its original prompt, immutable admitted sources, complete reading requirements, Card-first order and independence conditions remain unchanged.\n\nUse a fresh Sol/High reader with no prior answer or checker expectations. Capture each actual request before execution and its complete return afterwards, starting with the assignment read. Use the already established direct, correctly quoted exclusive saves in the continuation worktree’s named LAW07-CURRENT-r2 report family, with upfront sandbox approval, checked ownership, non-symlink parents, absent destinations, private file permissions, disclosure checks and exact readback. This expressly permits that delegated report destination.\n\nSave a coherent partial promptly and preserve subsequent observations in bounded same-reader continuations, the unedited answer and custody manifest. Preserve the final save request and return externally; no report must contain its own future save. Do not create a waiting stdin writer or rely on agent memory across a handback. These are custody measures within the unchanged evidence protocol, not a reduced reading or acceptance requirement.\n\nA different checker and root inspect the complete new result before acceptance. Retain the original transfer refusal, Q75 approval and failed retention prerequisite as distinct facts. The new report is a replacement observation, never a reconstruction of the old result.\n\nNo input, signal, probe, adoption, termination or replacement of original writer52042 is authorized. Q75’s now-unavailable payload must not be inferred or recreated. No transcript recovery, new source access, import/runtime/test execution, paid/provider/person/account action, sealed amendment, main landing, remote publication or future-refusal override is granted. Any new refusal stops again.\n\nBenefit: maintainers receive a comparison supported by actual retained evidence. Cost: repeat this one lost reader arm and its independent review. Other valid source and technical evidence is reused. This proves no product capability or enacted amendment. The active Q76 and Q77 readers continue independently.\n\nSECOND RECOMMENDATION — retain the replacement hold. Preserve the existing accepted evidence and the recorded loss; this comparison remains incomplete. This avoids another reading run now but leaves a required part of the instruction proposal’s evidence unfinished.\n\nWhy this requires your decision: Q75 released only exact recovery through the original writer and expressly excluded new source reading or a replacement. Its prerequisite is now unavailable. The original tool refusal still cannot be bypassed through a new reader or output without your specific release. Q73 and Q74 remain separate pending decisions.",
+  "options": [
+    "Authorize the fresh CURRENT reader and durable report lifecycle (Recommended)",
+    "Retain the replacement hold"
+  ],
+  "previous_authority": {
+    "ruling": "R275",
+    "record": "exchange/ANSWERS-Q75-Q76-RELEASES-2026-10-07.json",
+    "bytes": 2722,
+    "sha256": "3ee80f0d4df0f1a2b5b2f0d6dec7e068085c5bcc07f986c1141519f99921edf2",
+    "question": "exchange/QUESTIONS-Q75-LAW07-CURRENT-SAVE-RECOVERY-2026-10-07.json",
+    "clarification": "exchange/QUESTIONS-Q75-INVOCATION-CLARIFICATION-2026-10-07.json",
+    "scope": "Exact original-reader recovery/footer; no fresh reader or source reread."
+  },
+  "unavailable_original": {
+    "actor": "/root/instruction_law07_current",
+    "writer_session_id": 52042,
+    "writer_state": "UNVERIFIED; no input, probe, signal, adoption, termination or replacement",
+    "historical_prefix_bytes": 444619,
+    "historical_prefix_sha256": "8d933d2edea5b15b83a37dc81cd8a369a158400f848eb607eb70b5d5e51fc772",
+    "identity_status": "Historical expectation only; exact current retained payload unavailable according to original actor",
+    "original_refusal_verbatim": "write_stdin rejected: terminal input and permission details are too large to review safely; use a smaller input or start a new terminal with fewer grants",
+    "new_actor_handback_verbatim": "LAW07-CURRENT recovery stopped at its FIRST retention check in this newly authorized turn. All nine required original stores now return undefined: prefix, report, original save request/result, refusal, 16 actual reading pairs, absence observation, transfer records and r4 plan. The code checked undefined before dereferencing and exited immediately. No byte was sent to session52042; no filesystem/process/source operation or reconstruction was attempted. The prior-turn availability/rehash cannot establish this turn's availability. Q75's exact-original-save prerequisite is now lost for this actor too.",
+    "observation_limit": "This is original-actor attribution, not root-measured memory or writer state. No new tool refusal, recovered report, independent zero-cursor measurement or actual transfer is claimed."
+  },
+  "replacement_setup": {
+    "path": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/LAW07-CURRENT-READER-SETUP.r2.json",
+    "bytes": 10398,
+    "sha256": "eeb73c46d53269e023f3f0a2164888461f77db67a04dbd00a67a8eb565a351e0",
+    "source_master": {
+      "path": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/LAW02-08-READER-SETUP.r2.json",
+      "bytes": 262801,
+      "sha256": "dee3621c0e6e476390c5f2084b42ba8584a8577f8923df456d655366e650c93b",
+      "assignment": "R229-LAW-07 / CURRENT"
+    },
+    "only_change": "/output: readers/LAW07-CURRENT.json becomes readers/LAW07-CURRENT-r2.json within the same witness directory; no other field changes.",
+    "original_selected_canonical_bytes": 10395,
+    "original_selected_canonical_sha256": "b26cc2c82a63e1451273b34bef3ca4dd1ac0e38dc75f6ddc9cd52c12605c371e"
+  },
+  "scope": {
+    "reader": "One fresh internal Sol/High reader, fork_turns none; requested/effective/ambient distinctions disclosed; no prior answer or checker expectations.",
+    "worktree_basename": "claude-continuation-20260923",
+    "report_family_prefix": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW07-CURRENT-r2",
+    "records": "Exclusive incomplete partials, same-reader continuations, unedited answer, custody manifest/handback; final actual save request and return external. No source or authority manifest change.",
+    "preservation": "Full existing protocol; direct same-active-turn bounded saves, upfront escalation, current ownership, nonsymlink parents, absent output, private file permissions, disclosure checks and complete readback; no waiting stdin writer or memory-only handback.",
+    "stops": "Any moved/unavailable source, occupied/unsafe path, refusal, uncertain result, disclosure match or readback failure stops. No automatic retry or alternate recovery.",
+    "exclusions": [
+      "Original-writer operation",
+      "Missing-observation reconstruction",
+      "Transcript, private, vault or secret access",
+      "New source scope",
+      "Runtime or test execution",
+      "Paid, provider, person or account action",
+      "Sealed amendment",
+      "Main landing",
+      "Remote publication",
+      "Future-refusal override"
+    ]
+  },
+  "independent_review": {
+    "reviewer": "/root/instruction_checkpoint16_door",
+    "observation": "de7670",
+    "verdict": "READY AT NEUTRAL SETUP/SCOPE; no material defect found. Complete single-assignment read, exact master/candidate identity, only-output byte inverse and object equality; owned regular0600 single-link, no concrete coordinates. New loss remains actor-attributed; old writer unverified. No prior answer, new source body, write, run, reader dispatch or reader feedback."
+  },
+  "root_preparation": {
+    "inert_full_assignment_read": "8500fa",
+    "exclusive_neutral_save": "30eeb4",
+    "assembly_failure": "An earlier local JS disclosure preflight stopped before any exec_command/save because slash-joined category prose matched a bare path-substring check. That prose is clarified here; a boundary-aware local predicate distinguishes concrete coordinates from category labels. No repository scanner or required gate was changed.",
+    "reader_dispatch": "NOT STARTED; actual founder selection required."
+  },
+  "other_decisions": "Q73 and Q74 remain unanswered. Q76 and Q77 are separately approved and active.",
+  "remote_publication": false,
+  "decision": null,
+  "record_clock_utc": "2026-10-07T05:18:04.926874+00:00"
+}

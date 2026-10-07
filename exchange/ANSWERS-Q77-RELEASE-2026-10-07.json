@@ -1,0 +1,26 @@
+{
+  "schema": "founder-answer-reference-only",
+  "question_id": "Q77",
+  "ruling": "R277",
+  "source_record": {
+    "path": "exchange/QUESTIONS-Q77-LAW08-CURRENT-R3-REPORT-LIFECYCLE-2026-10-07.json",
+    "bytes": 12585,
+    "sha256": "a19552d316fc9fe4402ef3275f0b9d68fed35734766fbfcf041586e6830c1c85"
+  },
+  "answer_verbatim": "Authorize the same reader’s bounded report lifecycle (Recommended)",
+  "selected_option": "Authorize the same reader’s bounded report lifecycle (Recommended)",
+  "meaning": "Authorize only the same original LAW08 CURRENT-r3 reader's bounded report lifecycle in the established continuation worktree, under every condition of the exact saved question and displayed selection form. This includes the exact initial retry once after fresh qualification, preservation of the nine existing observations, unchanged remaining reading/capture and same-family custody records, with different/root review. No new source, private-reader access, runtime, remote publication, enacted amendment or future-refusal authority.",
+  "initial_payload": {
+    "bytes": 34263,
+    "sha256": "fed6bce88d38f641475c4a19547349bc99a392d14943e6d03be0aaea0c5c1161"
+  },
+  "original_command": {
+    "bytes": 46839,
+    "sha256": "114324bf66a4c9197034f7802c01603ff35859bc4794312a96d9d8d8995923df"
+  },
+  "actor": "/root/instruction_law08_current_r3",
+  "authority": "Direct live founder selection in this conversation; the saved question and displayed form retain the complete operative scope.",
+  "status": "AUTHORIZED_NOT_EXECUTED_BY_THIS_RECORD",
+  "other_questions": "Q73, Q74, Q75 and Q76 remain separate unanswered decisions.",
+  "record_clock_utc": "2026-10-07T05:03:32.076032+00:00"
+}

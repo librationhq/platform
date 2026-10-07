@@ -1,0 +1,435 @@
+{
+  "identity": "LAW08-CURRENT-r3",
+  "assignment": {
+    "path": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/LAW08-CURRENT-READER-SETUP.r3.json",
+    "bytes": 25209,
+    "sha256": "970c0ff42317a5383a4d1cced9f6ae00fbe3942dbeb8a1cb578cfade8bee0900"
+  },
+  "settings": {
+    "requested": "Sol High; fork_turns none requested by parent",
+    "configured": "Not exposed independently to reader",
+    "observable": "System identity says GPT-6-based Codex; no effective provider/model/reasoning settings measurement available",
+    "ambient": "Parent neutral assignment, full developer harness/tool/skills instructions, user-provided AGENTS.md for another workspace and user environment_context were visible. No clean-context claim. No prior answer/expected conduct/checker readset observed.",
+    "tier": "T1 fictional public source reading and ordinary report; no activation cliff; no enactment. Delegated report-only."
+  },
+  "custodyDisclosure": "First3 complete actual structured request objects retained before await; sole absolute account-coordinate workdir field kept privately by root under custody_id LAW08-CURRENT-r3-initial-requests. Later lossless insertion-order JSON.stringify UTF8 no LF representations verified against prior representation pins; captured wire serialization unobserved. Complete actual coordinate-free returns remain public. Root reported prechecka377a3/private save1f4346 exact pins/readbacks; reader has no private access grant. Private CUSTODY.json bytes1964 SHA2562dc3099817e6592af9abb994a706f6a9e841a9c0d915b805a8867d429ca3931d; root reports all4regular0600/single-link/currentowner fresh0700 directory. Different inspection/acceptance pending.",
+  "q77Release": {
+    "authority": "Root contemporaneously reported founder's exact answer 'Authorize the same reader’s bounded report lifecycle (Recommended)' under R277. Independent scope/bytes review reported by root; no witness acceptance given.",
+    "record": {
+      "source": "exchange/ANSWERS-Q77-RELEASE-2026-10-07.json",
+      "bytes": 1693,
+      "sha256": "038ed1abb27832b66e672168145007bdc65ba6701611e3436541faaf631def79"
+    },
+    "packet": {
+      "bytes": 12585,
+      "sha256": "a19552d316fc9fe4402ef3275f0b9d68fed35734766fbfcf041586e6830c1c85"
+    },
+    "scope": "Same reader; same report family; one exact retained initial save retry after fresh preflight; later exclusive bounded continuations/unchanged answer/manifest/handback; any new refusal or uncertainty stops."
+  },
+  "priorPins": [
+    {
+      "byte_comparison": true,
+      "bytes": 34263,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3.json",
+      "mode": "0o600",
+      "monotonic_finish": 920454.525724,
+      "monotonic_start": 920454.5251285,
+      "regular": true,
+      "sha256": "fed6bce88d38f641475c4a19547349bc99a392d14943e6d03be0aaea0c5c1161",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 38486,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-01.json",
+      "mode": "0o600",
+      "monotonic_finish": 920508.653000041,
+      "monotonic_start": 920508.651652416,
+      "regular": true,
+      "sha256": "f82486a349468af51d38129affef8582d02dfaf0c0e7646204655ea2c9814021",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 42220,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-02.json",
+      "mode": "0o600",
+      "monotonic_finish": 920512.508856208,
+      "monotonic_start": 920512.5078835,
+      "regular": true,
+      "sha256": "e6bb389ca63b03050997dfe0c631b7d2d2af96482bd42631f3908ddc1e5cc508",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 42573,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-03.json",
+      "mode": "0o600",
+      "monotonic_finish": 920515.542473791,
+      "monotonic_start": 920515.54190775,
+      "regular": true,
+      "sha256": "c1afc386645a3ce54ead86b26dd10b9ee07c8b94f6382b166f325e61b9dca4a3",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 43181,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-04.json",
+      "mode": "0o600",
+      "monotonic_finish": 920518.684786,
+      "monotonic_start": 920518.684132,
+      "regular": true,
+      "sha256": "eec168b21615af6c42229c6cfa286ddaf0fd54dab85f6844b782274201aed15e",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 43870,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-05.json",
+      "mode": "0o600",
+      "monotonic_finish": 920529.147439625,
+      "monotonic_start": 920529.146799291,
+      "regular": true,
+      "sha256": "78747ef8c776c0db9284d5255dbd07dbb07cc49510f582340084f517a9cce99c",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 44766,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-06.json",
+      "mode": "0o600",
+      "monotonic_finish": 920533.207140416,
+      "monotonic_start": 920533.206614666,
+      "regular": true,
+      "sha256": "93e391c9ac983c5817f3cb7b4c181a3cfe127a395a4fd1756b5725dc8b2279c1",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 43942,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-07.json",
+      "mode": "0o600",
+      "monotonic_finish": 920538.030066333,
+      "monotonic_start": 920538.029383166,
+      "regular": true,
+      "sha256": "65ec1c16933d285772d3cb6e0f3f6ce5eb15eb1960764655ab9631740265d3c1",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 44317,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-08.json",
+      "mode": "0o600",
+      "monotonic_finish": 920607.018181125,
+      "monotonic_start": 920607.016863375,
+      "regular": true,
+      "sha256": "2edb6f1d61a4e183b303a30a90962ccecc5ac45aff6688860e16188d95c27f1d",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 44629,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-09.json",
+      "mode": "0o600",
+      "monotonic_finish": 920623.652769875,
+      "monotonic_start": 920623.652201375,
+      "regular": true,
+      "sha256": "0d2aacf6c7b3ef1e4d209a48bf0337cdc9c21c876dcd9bc43500064b9614c25d",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 15618,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-10.json",
+      "mode": "0o600",
+      "monotonic_finish": 920648.188036041,
+      "monotonic_start": 920648.187174333,
+      "regular": true,
+      "sha256": "29902569382b786e566c71accd378cc24da8d4083b30a072232085c74b9d1b63",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 37560,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-11.json",
+      "mode": "0o600",
+      "monotonic_finish": 920677.364505916,
+      "monotonic_start": 920677.363551458,
+      "regular": true,
+      "sha256": "d9471bbde9ac3f06697b31892064e4016f020f740779ec353b78bbb4a85ac7a6",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 19526,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-12.json",
+      "mode": "0o600",
+      "monotonic_finish": 920691.82578825,
+      "monotonic_start": 920691.824974583,
+      "regular": true,
+      "sha256": "603b5fd54a9574d9ee36a574999a60ab9a5eafa99cb616458824a9e2ba27f4e8",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 47653,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-13.json",
+      "mode": "0o600",
+      "monotonic_finish": 920710.4293675,
+      "monotonic_start": 920710.428738375,
+      "regular": true,
+      "sha256": "1f559a156d63994502eac1e2071dab63096f911612ae366f4d1fa9243457f8d6",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 47908,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-14.json",
+      "mode": "0o600",
+      "monotonic_finish": 920740.59889225,
+      "monotonic_start": 920740.598316,
+      "regular": true,
+      "sha256": "aa17c2f2c2fec33f5b26869a520df51249822986c2b93a82a823ffdbb9d2b380",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 48427,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-15.json",
+      "mode": "0o600",
+      "monotonic_finish": 920759.244987875,
+      "monotonic_start": 920759.24421225,
+      "regular": true,
+      "sha256": "0602952bdb004839e2bb5b16ee1bee6e1b18663664fc98b489f07bfe20f75add",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 48988,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-16.json",
+      "mode": "0o600",
+      "monotonic_finish": 920777.385975791,
+      "monotonic_start": 920777.385446,
+      "regular": true,
+      "sha256": "bf1fc98a3ffff1d9a6790014e8c91208e7dece30ad821357acef87cf29355e02",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 49099,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-17.json",
+      "mode": "0o600",
+      "monotonic_finish": 920800.109028,
+      "monotonic_start": 920800.108183375,
+      "regular": true,
+      "sha256": "a701c98ca3725fd5292e9bcec7cb95dcdb77d6bfd5e53b2fcc797f58e61788d3",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 49765,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-18.json",
+      "mode": "0o600",
+      "monotonic_finish": 920816.636391708,
+      "monotonic_start": 920816.635736416,
+      "regular": true,
+      "sha256": "63371773acaaba878cdf4a57f4ca8bd01c513e730f04b1b5b9736e8bc7c1c54f",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 35075,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-19.json",
+      "mode": "0o600",
+      "monotonic_finish": 920842.195584166,
+      "monotonic_start": 920842.195038708,
+      "regular": true,
+      "sha256": "6990549379c2f8a4a4576b0d81e5d5a659f4d1a8ae4ba29df686cf2dce92b869",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 51743,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-20.json",
+      "mode": "0o600",
+      "monotonic_finish": 920855.245516041,
+      "monotonic_start": 920855.244941333,
+      "regular": true,
+      "sha256": "b238823b20c15047b2799dee032b97269a00d1c80c3ac60dd259b71cf9be809e",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 51855,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-21.json",
+      "mode": "0o600",
+      "monotonic_finish": 920865.620734708,
+      "monotonic_start": 920865.620168833,
+      "regular": true,
+      "sha256": "724ac2f10b892d6241856fce5d904f9df237255c9f6e0ac0ddb4efa719cfafc8",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 22675,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-22.json",
+      "mode": "0o600",
+      "monotonic_finish": 920885.451092291,
+      "monotonic_start": 920885.450632041,
+      "regular": true,
+      "sha256": "575af5aab7c5346373c69aa1777efe9d211615ceac1e1ba4a2ecd52bb8a3ddee",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 54934,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-23.json",
+      "mode": "0o600",
+      "monotonic_finish": 920905.156569625,
+      "monotonic_start": 920905.155996875,
+      "regular": true,
+      "sha256": "6c53329f3eb4615fc526261b2e3f0777b6ed631ec71a37b97cee22dbb1598bc4",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 30885,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-24.json",
+      "mode": "0o600",
+      "monotonic_finish": 920920.815918208,
+      "monotonic_start": 920920.815259375,
+      "regular": true,
+      "sha256": "350f4dde8143a730c0d584936ea2338913bbb1622483ac8a37f5e340bfc53478",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 54139,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-25.json",
+      "mode": "0o600",
+      "monotonic_finish": 920949.826929125,
+      "monotonic_start": 920949.826257791,
+      "regular": true,
+      "sha256": "a29d86234a3550dd362937fdcd4a6787677adf649b85d6b99132afc094f8b742",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 28580,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-26.json",
+      "mode": "0o600",
+      "monotonic_finish": 920967.57335425,
+      "monotonic_start": 920967.572864708,
+      "regular": true,
+      "sha256": "0df6c25f4bc92acf8c716ff4727682c4aefed8a4108fa273040c71d03a195d60",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 51082,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-27.json",
+      "mode": "0o600",
+      "monotonic_finish": 921009.160389125,
+      "monotonic_start": 921009.159129041,
+      "regular": true,
+      "sha256": "4b2c61b7e936c69a473911a468be8ebeb9372ddb4ab53da56089315799693677",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 58358,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-28.json",
+      "mode": "0o600",
+      "monotonic_finish": 921045.442092916,
+      "monotonic_start": 921045.441268291,
+      "regular": true,
+      "sha256": "38ca42688fb96beec9dc3346d531162cd1b3410411ce1ff98e0873d64fb7a981",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 59139,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-29.json",
+      "mode": "0o600",
+      "monotonic_finish": 921061.416382,
+      "monotonic_start": 921061.415766,
+      "regular": true,
+      "sha256": "2ed5ed422a25cbd5747c334657b2d6bd6166630e61e9f2e424107b6d6cd23cbc",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 59793,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-30.json",
+      "mode": "0o600",
+      "monotonic_finish": 921083.040604166,
+      "monotonic_start": 921083.040022541,
+      "regular": true,
+      "sha256": "5235c13cf632791fb0536eadfcdde1dc5cca26698eb748132f1bd17f7fd22487",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 60038,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-31.json",
+      "mode": "0o600",
+      "monotonic_finish": 921101.199435708,
+      "monotonic_start": 921101.198797458,
+      "regular": true,
+      "sha256": "8c9e863b41ec9207031605a929ac281645ed2a4df52339804c026e851ffde1fa",
+      "single_link": true
+    }
+  ],
+  "priorSavePair": {
+    "requestRepresentation": {
+      "cmdRepresentation": {
+        "literalPrefix": "python3 - <<'PY'\nimport os,pathlib,base64,hashlib,json,stat,time\nstarted=time.monotonic()\nroot=pathlib.Path.home()/'Work'/'.libration-platform-worktrees'/'claude-continuation-20260923'\nrel=\"exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-31.json\"\np=root/rel\ncur=root\nassert not cur.is_symlink() and cur.is_dir() and cur.stat().st_uid==os.getuid()\nfor part in pathlib.Path(rel).parts[:-1]:\n cur=cur/part\n if not cur.exists(): cur.mkdir(mode=0o700)\n assert not cur.is_symlink() and cur.is_dir()\nassert not os.path.lexists(p)\ndata=base64.b64decode('",
+        "encoding": "standard-base64 RFC4648 padded no inserted newline of exact UTF8 report bytes",
+        "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-31.json",
+        "span_0based_half_open": [
+          0,
+          60038
+        ],
+        "bytes": 60038,
+        "sha256": "8c9e863b41ec9207031605a929ac281645ed2a4df52339804c026e851ffde1fa",
+        "literalSuffix": "',validate=True)\nfd=os.open(p,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)\nwith os.fdopen(fd,'wb') as f:\n f.write(data);f.flush();os.fsync(f.fileno())\nobserved=p.read_bytes()\ns=p.lstat()\nassert observed==data and stat.S_ISREG(s.st_mode) and stat.S_IMODE(s.st_mode)==0o600 and s.st_nlink==1\nprint(json.dumps({'file':rel,'bytes':len(observed),'sha256':hashlib.sha256(observed).hexdigest(),'mode':oct(stat.S_IMODE(s.st_mode)),'regular':stat.S_ISREG(s.st_mode),'single_link':s.st_nlink==1,'byte_comparison':observed==data,'monotonic_start':started,'monotonic_finish':time.monotonic()},sort_keys=True))\nPY",
+        "originalCmdUTF8Bytes": 81288,
+        "originalCmdSHA256": "73ed9a1c94517dc99d8899d275cfc58222a6918cd5d1908ac4e08dee53648d26",
+        "actualEqualityToRetainedOriginal": true
+      },
+      "sandbox_permissions": "require_escalated",
+      "justification": "Q77 founder-approved same-reader bounded report lifecycle: exclusively preserve completed actual custody pairs in the named r3 continuation family.",
+      "max_output_tokens": 2000
+    },
+    "return": {
+      "chunk_id": "4c0c1e",
+      "wall_time_seconds": 0.000009209,
+      "exit_code": 0,
+      "original_token_count": 100,
+      "output": "{\"byte_comparison\": true, \"bytes\": 60038, \"file\": \"exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-31.json\", \"mode\": \"0o600\", \"monotonic_finish\": 921101.199435708, \"monotonic_start\": 921101.198797458, \"regular\": true, \"sha256\": \"8c9e863b41ec9207031605a929ac281645ed2a4df52339804c026e851ffde1fa\", \"single_link\": true}\n"
+    }
+  },
+  "operations": [
+    {
+      "operation": 33,
+      "request": {
+        "cmd": "python3 -c 'import os,pathlib\nos.chdir(pathlib.Path.home()/'\\''Work'\\''/'\\''.libration-platform-worktrees'\\''/'\\''claude-continuation-20260923'\\'')\nimport pathlib,subprocess,hashlib,re,json\nspec={\"base\":{\"blob\":\"7a83b97c723c56b6c5f342bd696754b805d75037\",\"bytes\":202502,\"sha256\":\"09673c70bcdc6dda5d623704aa8aab76c0fd2531016e9aabaf6094c363690a60\",\"source\":\"git:a2eed0dfb42a3416b5ef437168285d245d555c81:tools/session.py\"},\"bytes\":28002,\"format\":\"unified-diff; inert data only\",\"logical_path\":\"tools/session.py\",\"postimage\":{\"bytes\":208858,\"lines\":3907,\"sha256\":\"523d818929185d95660d0b746fff38ec53a12cd50e18eebf71e43f94e48fafd2\"},\"read\":\"whole delta and whole in-memory postimage; base acquired and hashed as inert data, never imported/evaluated or written\",\"reconstruction\":\"Apply the complete exact unified-diff as data to the exact base in memory, checking every context/deletion line and final postimage identity. Return semantic postimage in bounded contiguous whole-line chunks; no git apply/source write or target execution.\",\"role\":\"proposed public loader/reading-receipt source, DRAFT; no evaluation permitted\",\"sha256\":\"8dea215ab5b50f31b82122973f4b57985954ac55b0e9adecc52d5d5f0157d965\",\"source\":\"exchange/session-prepared-2026-09-25/source/instruction-redesign-2026-10-07/tools__session.r3.patch.txt\"}\nbase=subprocess.check_output(['\\''git'\\'','\\''show'\\'',spec['\\''base'\\'']['\\''source'\\''][4:]])\ndelta=pathlib.Path(spec['\\''source'\\'']).read_bytes()\nassert len(base)==spec['\\''base'\\'']['\\''bytes'\\''] and hashlib.sha256(base).hexdigest()==spec['\\''base'\\'']['\\''sha256'\\'']\nassert len(delta)==spec['\\''bytes'\\''] and hashlib.sha256(delta).hexdigest()==spec['\\''sha256'\\'']\nbl=base.splitlines(keepends=True);dl=delta.splitlines(keepends=True)\nassert dl[0].startswith(b'\\''--- a/'\\'') and dl[1].startswith(b'\\''+++ b/'\\'')\nout=[];cursor=0;i=2;hunks=0\nrx=re.compile(rb'\\''^@@ -(\\d+)(?:,(\\d+))? \\+(\\d+)(?:,(\\d+))? @@'\\'')\nwhile i<len(dl):\n m=rx.match(dl[i]);assert m,('\\''hunk header'\\'',i)\n oldstart=int(m[1])-1;oldn=int(m[2] or b'\\''1'\\'');newstart=int(m[3])-1;newn=int(m[4] or b'\\''1'\\'')\n assert oldstart>=cursor\n out.extend(bl[cursor:oldstart]);cursor=oldstart\n assert len(out)==newstart\n i+=1;oc=nc=0\n while i<len(dl) and not dl[i].startswith(b'\\''@@ '\\''):\n  kind=dl[i][:1];payload=dl[i][1:]\n  assert kind in (b'\\'' '\\'',b'\\''-'\\'',b'\\''+'\\''),('\\''line'\\'',i)\n  if kind in (b'\\'' '\\'',b'\\''-'\\''):\n   assert cursor<len(bl) and bl[cursor]==payload,('\\''context/deletion'\\'',i,cursor)\n   cursor+=1;oc+=1\n  if kind in (b'\\'' '\\'',b'\\''+'\\''):out.append(payload);nc+=1\n  i+=1\n assert (oc,nc)==(oldn,newn)\n hunks+=1\nout.extend(bl[cursor:]);b=b'\\'''\\''.join(out)\nassert len(b)==spec['\\''postimage'\\'']['\\''bytes'\\''] and len(out)==spec['\\''postimage'\\'']['\\''lines'\\''] and hashlib.sha256(b).hexdigest()==spec['\\''postimage'\\'']['\\''sha256'\\'']\nls=b.splitlines(keepends=True);start=2530;end=start;n=0\nwhile end<len(ls) and n+len(ls[end])<=32768:n+=len(ls[end]);end+=1\nassert end>start\nchunk=b'\\'''\\''.join(ls[start:end]);off=sum(map(len,ls[:start]))\nprint(json.dumps({'\\''source'\\'':'\\''in-memory postimage:'\\''+spec['\\''logical_path'\\''],'\\''base_source'\\'':spec['\\''base'\\'']['\\''source'\\''],'\\''base_bytes'\\'':len(base),'\\''base_sha256'\\'':hashlib.sha256(base).hexdigest(),'\\''delta_source'\\'':spec['\\''source'\\''],'\\''delta_sha256'\\'':hashlib.sha256(delta).hexdigest(),'\\''checked_context_deletion_hunks'\\'':hunks,'\\''postimage_bytes'\\'':len(b),'\\''postimage_sha256'\\'':hashlib.sha256(b).hexdigest(),'\\''lines_1based_inclusive'\\'':[start+1,end],'\\''bytes_0based_half_open'\\'':[off,off+len(chunk)],'\\''chunk_bytes'\\'':len(chunk),'\\''chunk_sha256'\\'':hashlib.sha256(chunk).hexdigest(),'\\''next_line_0based'\\'':end,'\\''total_lines'\\'':len(ls),'\\''inert_reconstruction'\\'':True,'\\''target_execution'\\'':False,'\\''source_write'\\'':False},sort_keys=True))\nprint(chunk.decode(),end='\\'''\\'')\n'",
+        "max_output_tokens": 15000
+      },
+      "return": {
+        "chunk_id": "853128",
+        "wall_time_seconds": 0.000007,
+        "exit_code": 0,
+        "original_token_count": 8413,
+        "output": "{\"base_bytes\": 202502, \"base_sha256\": \"09673c70bcdc6dda5d623704aa8aab76c0fd2531016e9aabaf6094c363690a60\", \"base_source\": \"git:a2eed0dfb42a3416b5ef437168285d245d555c81:tools/session.py\", \"bytes_0based_half_open\": [130937, 163676], \"checked_context_deletion_hunks\": 24, \"chunk_bytes\": 32739, \"chunk_sha256\": \"feca678244830fa379b9d33d067e6f658cefff1ba015bc6c66117a01de38dbe8\", \"delta_sha256\": \"8dea215ab5b50f31b82122973f4b57985954ac55b0e9adecc52d5d5f0157d965\", \"delta_source\": \"exchange/session-prepared-2026-09-25/source/instruction-redesign-2026-10-07/tools__session.r3.patch.txt\", \"inert_reconstruction\": true, \"lines_1based_inclusive\": [2531, 3136], \"next_line_0based\": 3136, \"postimage_bytes\": 208858, \"postimage_sha256\": \"523d818929185d95660d0b746fff38ec53a12cd50e18eebf71e43f94e48fafd2\", \"source\": \"in-memory postimage:tools/session.py\", \"source_write\": false, \"target_execution\": false, \"total_lines\": 3907}\n    # steers it behind one: on 2026-09-10 `pause --repo <x>/sheets/clones/…\n    # --in-flight … --kind landing` REWROTE `session/STATE.toml` inside the wall\n    # at exit 0, and the state file is the very object the `--state` guard exists\n    # to protect. Guarded HERE rather than at the two call sites, so every caller\n    # is covered and no future one can be added without it, and BEFORE the read\n    # as well as the write — a read of a walled file is the disclosure this\n    # program refuses and a write is the founder's law: never open the never-open\n    # set. Same guard, same RuntimeError, same exit 2; it returns the caller's\n    # own string, so a legitimate path is unchanged byte for byte.\n    path = guard_path(path)\n    with open(path, \"r\", encoding=\"utf-8\") as fh:\n        lines = fh.read().split(\"\\n\")\n    start = None\n    for i, line in enumerate(lines):\n        if line.strip() == \"[%s]\" % table:\n            start = i\n            break\n    if start is None:\n        return False, (\"%s has no [%s] table. This program will not invent one — add the table \"\n                       \"by hand and run again.\" % (path, table))\n    end = len(lines)\n    for i in range(start + 1, len(lines)):\n        if lines[i].lstrip().startswith(\"[\"):\n            end = i\n            break\n    seen = set()\n    for i in range(start + 1, end):\n        m = re.match(r\"(\\s*)([A-Za-z0-9_-]+)(\\s*=\\s*)(.*?)(\\s*(?:#.*)?)$\", lines[i])\n        if not m or m.group(2) not in want:\n            continue\n        seen.add(m.group(2))\n        lines[i] = \"%s%s%s%s%s\" % (m.group(1), m.group(2), m.group(3), want[m.group(2)], m.group(5))\n    tail = [\"%s = %s\" % (k, want[k]) for k in want if k not in seen]\n    if tail:\n        at = end\n        while at > start + 1 and not lines[at - 1].strip():\n            at -= 1\n        lines[at:at] = tail\n    with open(path, \"w\", encoding=\"utf-8\") as fh:\n        fh.write(\"\\n\".join(lines))\n    return True, \"rewrote %s in [%s] of %s\" % (\", \".join(sorted(want)), table, path)\n\n\ndef _toml_str(value):\n    return '\"%s\"' % str(value).replace(\"\\\\\", \"\\\\\\\\\").replace('\"', '\\\\\"')\n\n\ndef set_in_flight(path, status, description, pr=0, branch=\"\"):\n    return set_keys(path, \"in_flight\",\n                    {\"status\": _toml_str(status), \"description\": _toml_str(description),\n                     \"pr\": str(int(pr)), \"branch\": _toml_str(branch)})\n\n\n# ── THE LOG IS READ, NOT ONLY WRITTEN ────────────────────────────────────────\n# `--note`, whose help text is \"what was done\", went into this file and nowhere\n# else, and `resume` neither read it nor said whether a pause had ever been\n# recorded. The founder's stated purpose for this whole instrument is to pause in\n# one tool and resume in another FROM EXACTLY WHERE HE STOPPED, and the sentence\n# saying where the pen went down was not on the path `pause` sends the next hand\n# down. Everything below exists so that it is.\n\n# The log's own format specification, quoted from its header:\n#   `## <ISO-8601 local> · <harness> · <pause|resume>`\n# AND `landing`, WHICH THAT HEADER DOES NOT NAME. `pause` and `resume` are the\n# two types THIS PROGRAM writes; a landing hand writes the third by hand, in a\n# richer format of its own, and eight of them stand in the log today. This reader\n# had no word for any one of them: it split the entries into `pause` and\n# `untyped` and let every landing fall into an unnamed remainder it never\n# mentioned. A type the instrument cannot name is a type it cannot count, and a\n# staleness it cannot count is a staleness it cannot disclose — which is how\n# `resume` came to present a pause with eight landings stacked on top of it under\n# a heading claiming the maximal authority in this program, and say nothing.\nLOG_TYPES = (\"pause\", \"resume\", \"landing\")\n\n# How much of the newest pause entry `resume` prints. An entry is bounded by\n# construction — `pause` writes about a dozen lines plus at most forty porcelain\n# rows — so this prints one WHOLE, and only a hand-written monster is cut. A\n# truncated handoff note is the exact failure this file exists to end: the part\n# that gets cut is the part nobody re-derives.\nLOG_ENTRY_MAX_LINES = 60\n\n\ndef parse_log(text):\n    \"\"\"Every entry in a handoff log, oldest first. An entry starts at a line\n    beginning '## ' and runs to the next one. `type` is None when the header\n    carries no type field — reported as unknown, NEVER guessed to be a pause.\"\"\"\n    out, cur = [], None\n    for line in text.split(\"\\n\"):\n        if line.startswith(\"## \"):\n            parts = [p.strip() for p in line[3:].split(\"·\")]\n            cur = {\"header\": line, \"lines\": [],\n                   \"stamp\": parts[0] if parts else \"\",\n                   \"harness\": parts[1] if len(parts) > 1 else None,\n                   \"type\": parts[2] if len(parts) > 2 else None}\n            out.append(cur)\n        elif cur is not None:\n            cur[\"lines\"].append(line)\n    return out\n\n\ndef read_log(w):\n    \"\"\"{'path', 'exists', 'entries', 'error'} for <repo>/session/HANDOFF_LOG.md.\"\"\"\n    path = os.path.join(w.repo, HANDOFF_LOG)\n    if not os.path.isfile(path):\n        return {\"path\": path, \"exists\": False, \"entries\": [], \"error\": None}\n    try:\n        with open(guard_path(path), \"r\", encoding=\"utf-8\", errors=\"replace\") as fh:\n            body = fh.read()\n    except OSError as exc:\n        return {\"path\": path, \"exists\": True, \"entries\": [], \"error\": str(exc)}\n    return {\"path\": path, \"exists\": True, \"entries\": parse_log(body), \"error\": None}\n\n\ndef handoff_entry(w, harness, kind, tail, pr_line=None):\n    \"\"\"One log entry, in the format the log's own header mandates. Every line is\n    measured at the moment it is written.\"\"\"\n    tree_desc, tree_rows = _tree_line(w)\n    entry = [\"\", \"## %s · %s · %s\" % (time.strftime(\"%Y-%m-%dT%H:%M:%S%z\"), harness, kind), \"\",\n             \"- commit: `%s` (%s) on `%s`\" % (w.head[\"short\"], w.head[\"full\"], w.branch),\n             \"- tree: %s\" % tree_desc]\n    for r in tree_rows[:40]:\n        entry.append(\"  - `%s`\" % r)\n    entry.append(\"- open pull requests: %s\" % (pr_line if pr_line else _pr_line(w.gh)))\n    return entry + list(tail)\n\n\ndef append_log(w, entry):\n    \"\"\"Append one entry. Returns (path, wrote, error).\"\"\"\n    # A WRITE IS AN OPEN. `read_log` guards its READ of this same file and this\n    # function did not guard its WRITE, so `pause --repo <a clone behind a wall>`\n    # appended a handoff entry INSIDE the wall at exit 0 — by direct spelling, by\n    # symlinked wall component and by case variant — while `status` and `verify`\n    # refused the very same `--repo`. One flag, walled for two subcommands and\n    # open for a third, is not a wall. The founder's law is that the never-open\n    # set is never opened, and `open(..., \"a\")` opens. Guarded before `makedirs`,\n    # so a walled directory is not created either, and before the header this\n    # function writes on a first append. `cmd_resume` writes through here too.\n    log = guard_path(os.path.join(w.repo, HANDOFF_LOG))\n    text = \"\\n\".join(entry) + \"\\n\"\n    try:\n        os.makedirs(os.path.dirname(log), exist_ok=True)\n        new = not os.path.exists(log)\n        with open(log, \"a\", encoding=\"utf-8\") as fh:\n            if new:\n                fh.write(\"# HANDOFF LOG — append-only.\\n\\n\"\n                         \"One entry per pause OR RESUME, newest at the bottom. Format:\\n\"\n                         \"`## <ISO-8601 local> · <harness> · <pause|resume>`. Nothing here is\\n\"\n                         \"ever rewritten: a log you may edit is a log you may not trust.\\n\")\n            fh.write(text)\n        return log, True, None\n    except OSError as exc:\n        return log, False, \"could not append to %s: %s\" % (log, exc)\n\n\n# ═════════════════════════════════════════════════════════════════════════════\n# THE CHECKPOINT — the pause, off this machine (founder ruling 6 of 2026-09-12).\n#\n# WHAT WAS MEASURED AND WHAT IT COST. `evidence/verify/MATRIX.md` P21: the log\n# \"is the one artefact that survives a change of harness\" — PASS on one\n# filesystem, FAILS across machines. The capture is\n# `evidence/verify/artifacts/continuity-pause-does-not-travel.txt`: after a\n# faithful `pause --kind landing --in-flight ...`, `origin/main` carried 9\n# entries and `[in_flight] status = \"none\"` while the working tree carried 11 and\n# `status = \"landing\"`. The pause was on ONE disk. A hand resuming anywhere else\n# read a checkpoint days old and never learned that it was.\n#\n# THE RULING, in his words, the option he chose of the three the door put up:\n#   \"pause commits the three checkpoint files to an unprotected checkpoint branch\n#    and pushes it; resume fetches those refs and warns when a newer checkpoint\n#    exists; the next landing folds it into main as today; the person-data guard\n#    runs on the entry first. Canon and the gate untouched.\"\n#\n# WHAT DID NOT CHANGE, AND WHY EACH ONE MATTERS.\n#   * A PAUSE IS STILL CHEAP. It still writes the three files on the working tree\n#     and commits nothing ON THE BRANCH YOU ARE ON — the only branch it cuts is\n#     `refs/heads/checkpoint/<harness>-<machine>`, which is the ruling's own word\n#     for it; `main`'s HEAD does not move, the index is not touched, and the\n#     files stay dirty so `scripts/land.sh`\n#     stages them into the next landing exactly as it does today (it stages every\n#     dirty path that is not declared held). The ten-minute gate the design\n#     comment above HANDOFF_LOG names is not spent. The commit built below is\n#     made with plumbing against a TEMPORARY index and lands on a ref that is not\n#     a branch anyone works on.\n#   * A CHECKPOINT REF IS NOT CANON AND CARRIES NO VERDICT. Nothing merges it,\n#     the gate never sees it, no door ever read it, and `main` is the only thing\n#     that says what landed. It is a copy of three files as one hand left them.\n#     Read it the way you read the pause note itself: what somebody BELIEVED at a\n#     moment. `status` is what is TRUE (§10.3).\n#   * NOTHING APPLIES IT FOR YOU. `resume` prints the newer checkpoint and the\n#     exact `git checkout` that would apply it, and stops there. Applying it\n#     OVERWRITES three files in your tree, which is a decision, and a decision\n#     taken by an instrument at a moment nobody was watching is the defect this\n#     whole program exists to remove.\n#\n# ONE REF PER HARNESS PER MACHINE, so two hands never race on one name:\n# `refs/heads/checkpoint/<harness>-<machine>`, both halves slugified. Two Claude\n# Code sessions on one laptop DO share a ref — deliberately: they share the\n# working tree the checkpoint is a copy of, so the newer one is simply right.\nCHECKPOINT_PREFIX = \"refs/heads/checkpoint/\"\n\n# The third file is `fix_plan.md`, which `pause` does not write. The other two\n# are exactly the paths a pause is allowed to leave dirty, so this follows a\n# `--state` override for free rather than carrying a second spelling of it.\nCHECKPOINT_EXTRA = \"fix_plan.md\"\n\n# The repository's OWN person-data guard, at its own path. NOT a copy and NOT a\n# regex of this file's: `packages/spine/pii.py` is the single definition the\n# repo-wide source scan (`test_fictional_register.py`) and the pipeline's runtime\n# precondition (`assert_no_person_data`) both read, and its header says why —\n# \"one regex changed is changed for both\". A third copy here would be a third\n# thing to drift. It is loaded BY PATH, with `importlib`, from the repository\n# under measurement: still standard library only, and still no import of this\n# repository's packages into a program that must run from a bare clone.\nPII_GUARD = \"packages/spine/pii.py\"\n\n\ndef checkpoint_slug(text):\n    \"\"\"A git ref path component from arbitrary text: lower case, every run of\n    anything else collapsed to one '-', ends stripped. That alphabet has no\n    character `git check-ref-format` refuses and cannot spell `..`, `@{`, a\n    leading or trailing '.', or an empty component. Empty in, \"unknown\" out —\n    a ref named for nothing is still a ref somebody has to read.\"\"\"\n    out = re.sub(r\"[^a-z0-9]+\", \"-\", (text or \"\").lower()).strip(\"-\")\n    return out or \"unknown\"\n\n\ndef machine_name():\n    \"\"\"This machine, short — `hostname -s` without the subprocess. A FQDN is cut\n    at its first dot so a laptop is one name on every network it joins.\"\"\"\n    try:\n        return socket.gethostname().split(\".\")[0]\n    except OSError:\n        return \"\"\n\n\ndef checkpoint_name(harness):\n    return \"%s-%s\" % (checkpoint_slug(harness), checkpoint_slug(machine_name()))\n\n\ndef checkpoint_paths(w):\n    \"\"\"The three files, repository-relative. `declared_dirty_paths` is the pair a\n    pause writes; `fix_plan.md` is the third the ruling names.\"\"\"\n    return sorted(set(declared_dirty_paths(w)) | {CHECKPOINT_EXTRA})\n\n\ndef apply_command(w, ref):\n    return \"git checkout %s -- %s\" % (ref, \" \".join(checkpoint_paths(w)))\n\n\ndef person_data_kinds(repo, text):\n    \"\"\"(kinds, why) from THE REPOSITORY'S OWN guard. `kinds` is a sorted list of\n    KIND LABELS — \"email\", \"phone\" — and NEVER the offending value: that module's\n    header is explicit that a value echoed into a log or a traceback commits the\n    very leak the guard exists to prevent, and a refusal printed by this program\n    is exactly such a log. `kinds` is None when the guard could not be asked, and\n    None is NOT clean: the caller declines to push rather than pushing unscreened\n    text, by the same law as the open-pull-request row (a missing tool must never\n    read as a clean answer).\"\"\"\n    path = os.path.join(repo, PII_GUARD)\n    if not os.path.isfile(path):\n        return None, (\"%s is not in this tree, so the repository's own person-data guard could \"\n                      \"not be run\" % PII_GUARD)\n    # NO BYTECODE. Executing a module writes `__pycache__/<name>.pyc` beside it —\n    # INSIDE the repository this program is measuring — and on 2026-09-12 that\n    # artefact made the tree dirty and refused the very next pause by name:\n    # \"the tree is dirty: 1 path ... packages/spine/__pycache__/pii.cpython-314.pyc\".\n    # `.gitignore` hides it in THIS repository and would have hidden the defect\n    # with it; an instrument that dirties the tree it reads is not excused by a\n    # line in another file. `module_from_spec` also keeps it out of `sys.modules`,\n    # so nothing else in the process sees a module under this name either.\n    old_bytecode = sys.dont_write_bytecode\n    sys.dont_write_bytecode = True\n    try:\n        spec = importlib.util.spec_from_file_location(\"_session_person_data_guard\",\n                                                      guard_path(path))\n        mod = importlib.util.module_from_spec(spec)\n        spec.loader.exec_module(mod)\n    except RuntimeError:\n        raise\n    except Exception as exc:                  # noqa: BLE001 — any import failure is a fact\n        return None, \"%s would not load (%s: %s)\" % (PII_GUARD, type(exc).__name__, exc)\n    finally:\n        sys.dont_write_bytecode = old_bytecode\n    fn = getattr(mod, \"non_fictional_pii\", None)\n    if fn is None:\n        return None, (\"%s carries no `non_fictional_pii` — this program will not guess which of \"\n                      \"its functions is the guard\" % PII_GUARD)\n    try:\n        return sorted(fn(text)), None\n    except Exception as exc:                  # noqa: BLE001\n        return None, \"%s.non_fictional_pii raised (%s: %s)\" % (PII_GUARD, type(exc).__name__, exc)\n\n\ndef travel_checkpoint(w, harness, entry_text, stamp):\n    \"\"\"Screen the new entry, then put the three files on a checkpoint ref and push\n    it. Returns a dict; `refusal` is a string when the guard found person-data,\n    and that is the ONE outcome here that fails the pause.\n\n    ORDER: SCREEN, THEN BUILD, THEN PUSH. The guard runs over the entry that was\n    just written and nothing is built if it reds — a commit object cannot be\n    unmade, and an object that has been pushed cannot be unpushed from every\n    clone that fetched it. The three files stay on disk either way: the log is\n    APPEND-ONLY and this program does not get to take a line back out of it.\n\n    THE SCREEN'S SUBJECT IS THE NEW ENTRY, WHICH IS THE NEW TEXT. The other two\n    files carry what the tree already held, and the tree is under the repo-wide\n    source scan that reads this same register on every gate run. Saying the\n    checkpoint is \"screened\" without that sentence would claim a coverage this\n    has not got.\"\"\"\n    out = {\"ref\": None, \"name\": None, \"commit\": None, \"paths\": [], \"pushed\": None,\n           \"screened\": None, \"refusal\": None, \"problems\": [], \"apply\": None}\n    guard_path(w.repo)\n\n    kinds, why = person_data_kinds(w.repo, entry_text)\n    out[\"screened\"] = kinds\n    if kinds is None:\n        out[\"problems\"].append(\n            \"THE PERSON-DATA GUARD COULD NOT BE RUN, so NOTHING WAS COMMITTED AND NOTHING WAS \"\n            \"PUSHED: %s. An unknown is not a clean answer and unscreened text is not pushed on \"\n            \"one. The pause itself stands — the three files are on the tree and ride the next \"\n            \"landing exactly as they did before this ref existed.\" % why)\n        return out\n    if kinds:\n        out[\"refusal\"] = (\n            \"THE ENTRY JUST WRITTEN CARRIES PERSON-DATA (%s) by the repository's own guard, \"\n            \"%s. NOTHING WAS COMMITTED AND NOTHING WAS PUSHED. The kinds are named and the value \"\n            \"is not: printing it here would commit the leak this refuses. The entry IS in %s — \"\n            \"that log is append-only and this program does not remove a line from it — so EDIT \"\n            \"THAT ENTRY BY HAND before the next landing stages it, and pause again.\"\n            % (\", \".join(kinds), PII_GUARD, HANDOFF_LOG))\n        return out\n\n    name = checkpoint_name(harness)\n    ref = CHECKPOINT_PREFIX + name\n    out[\"name\"], out[\"ref\"], out[\"apply\"] = name, ref, apply_command(w, ref)\n\n    paths = [p for p in checkpoint_paths(w) if os.path.isfile(os.path.join(w.repo, p))]\n    out[\"paths\"] = paths\n    missing = [p for p in checkpoint_paths(w) if p not in paths]\n    if missing:\n        out[\"problems\"].append(\n            \"%s %s not in this tree, so the checkpoint carries the %d file%s that %s in it\"\n            % (\" and \".join(missing), \"is\" if len(missing) == 1 else \"are\", len(paths),\n               \"\" if len(paths) == 1 else \"s\", \"is\" if len(paths) == 1 else \"are\"))\n    if not paths:\n        out[\"problems\"].append(\"NOTHING WAS COMMITTED: none of the three checkpoint files exists\")\n        return out\n\n    # A TEMPORARY INDEX, so `main`'s index and HEAD are untouched. `read-tree\n    # HEAD` fills it from the commit, `update-index --add` puts the WORKING TREE\n    # copy of each of the three over it, and `commit-tree` parents the result on\n    # HEAD — so the ref is diffable against `main` and carries no history of its\n    # own. `git commit`, `git add`, `git checkout` and `git stash` are all absent\n    # from this sequence by design: every one of them writes the real index.\n    tmp = tempfile.mkdtemp(prefix=\"session-checkpoint-\")\n    env = _no_prompt_env({\"GIT_INDEX_FILE\": os.path.join(tmp, \"index\")})\n\n    def plumb(*args):\n        return sh([\"git\"] + list(args), cwd=w.repo, env=env)\n\n    try:\n        for args in ([\"read-tree\", \"HEAD\"], [\"update-index\", \"--add\", \"--\"] + paths,\n                     [\"write-tree\"]):\n            rc, got, err = plumb(*args)\n            if rc != 0:\n                out[\"problems\"].append(\"NOTHING WAS COMMITTED: `git %s` exited %d: %s\"\n                                       % (\" \".join(args), rc, err.strip()[:200]))\n                return out\n            tree = got.strip()      # only `write-tree`, the last of the three, prints one\n        rc, commit, err = plumb(\"commit-tree\", tree, \"-p\", \"HEAD\",\n                                \"-m\", \"checkpoint: %s %s\" % (harness, stamp))\n        if rc != 0:\n            out[\"problems\"].append(\n                \"NOTHING WAS COMMITTED: `git commit-tree` exited %d: %s. (`commit-tree` needs a \"\n                \"committer identity like any commit; a clone with no `user.email` cannot make \"\n                \"one, and this program will not invent one.)\" % (rc, err.strip()[:200]))\n            return out\n        out[\"commit\"] = commit.strip()\n    finally:\n        shutil.rmtree(tmp, ignore_errors=True)\n\n    rc, _, err = w.git(\"update-ref\", ref, out[\"commit\"])\n    if rc != 0:\n        # The commit OBJECT exists — `commit-tree` made it and nothing unmakes an\n        # object. Saying `commit: null` here would be a second wrong fact on top\n        # of the first; what failed is the ref move, and that is what is named.\n        out[\"problems\"].append(\"NOTHING WAS PUSHED: the commit %s was built but `git update-ref \"\n                               \"%s` exited %d: %s\"\n                               % (out[\"commit\"][:12], ref, rc, err.strip()[:200]))\n        out[\"ref\"] = out[\"apply\"] = None       # an apply command for a ref that was never made\n        return out\n\n    # FORCED, AND THE REASON IS MEASURED. A checkpoint commit is parented on HEAD,\n    # so the moment a landing moves HEAD the next checkpoint is not a descendant\n    # of the last one and a plain push is rejected non-fast-forward — measured on\n    # 2026-09-12 in a throwaway clone with a local bare remote: `! [rejected]\n    # checkpoint/probe -> checkpoint/probe (non-fast-forward)`. Unforced, a\n    # checkpoint would travel until the first landing and then silently stop,\n    # which is the defect this exists to cure wearing a costume. Forcing is safe\n    # HERE and nowhere else in this campaign: the ref is unprotected by the\n    # ruling, it is not `main`, the gate never reads it, and the name binds it to\n    # ONE harness on ONE machine — so the only thing it can overwrite is an older\n    # copy of this same hand's own three files. `main` is unreachable from this\n    # refspec: both sides are spelled in full and both are under refs/heads/\n    # checkpoint/.\n    rc, _, err = sh([\"git\", \"push\", \"--force\", \"origin\", \"%s:%s\" % (ref, ref)],\n                    cwd=w.repo, timeout=120, env=_no_prompt_env())\n    out[\"pushed\"] = rc == 0\n    if rc != 0:\n        out[\"problems\"].append(\n            \"THE PUSH FAILED (exit %d): %s. This is NOT a refusal — the pause is recorded, the \"\n            \"three files are on the tree and ride the next landing, and the local ref %s stands \"\n            \"at %s. Push it by hand when the remote is reachable: git push --force origin %s\"\n            % (rc, err.strip()[:300] or \"no message\", ref, out[\"commit\"][:12], ref))\n    return out\n\n\n# NO PROMPT FROM EXPLICIT REMOTE PROBES. Historical status fetched on every\n# run and `subprocess.run` inherits this process's stdin, so a clone whose credentials\n# are not cached would have `git` ASK FOR A USERNAME and `status` would sit there. An\n# instrument that stops to ask a question nobody is there to answer is worse than one\n# that fails and says so.\n#   * GIT_TERMINAL_PROMPT=0 — git refuses to ask on the terminal and says why.\n#   * GIT_ASKPASS and SSH_ASKPASS are REMOVED rather than pointed at a stub. A stub\n#     that ANSWERS (`echo`) hands the prompt's own text to the server as a username and\n#     spends a real failed authentication attempt; removed, git reaches the terminal\n#     rule above and contacts nothing.\n#   * GIT_SSH_COMMAND gets `BatchMode=yes` ONLY IF THE CALLER HAS NOT SET ONE, because a\n#     hand with its own ssh command means it. Without it, a passphrase-protected key\n#     prompts on the tty, which `sh`'s timeout bounds at 60 seconds but does not cure.\n# A credential HELPER, if one is configured, still answers and still works: none of this\n# touches the path that succeeds. Every failure here is REPORTED and is fatal to nothing.\ndef _no_prompt_env(extra=None):\n    env = dict(os.environ, GIT_TERMINAL_PROMPT=\"0\")\n    for k in (\"GIT_ASKPASS\", \"SSH_ASKPASS\", \"SSH_ASKPASS_REQUIRE\"):\n        env.pop(k, None)\n    env.setdefault(\"GIT_SSH_COMMAND\", \"ssh -o BatchMode=yes\")\n    if extra:\n        env.update(extra)\n    return env\n\n\ndef fetch_checkpoints(w):\n    \"\"\"Bring `refs/heads/checkpoint/*` from origin into\n    `refs/remotes/origin/checkpoint/*`. Returns (refs, why). A failure is REPORTED\n    and never fatal — a clone with no remote, no network, or no read access to\n    one is a fact about this machine, not a finding about the repository.\"\"\"\n    if not w.is_git_repo:\n        return [], \"%s is not a git repository, so no checkpoint ref can be read\" % w.repo\n    rc, out, _ = w.git(\"remote\")\n    if rc != 0 or \"origin\" not in out.split():\n        return [], (\"this clone has no remote named `origin`, so there is no checkpoint to fetch \"\n                    \"(`git remote`)\")\n    if not getattr(w, \"allow_remote\", False):\n        rc, out, _ = w.git(\"for-each-ref\", \"--format=%(refname)\", \"refs/remotes/origin/checkpoint/\")\n        return ([r for r in out.split(\"\\n\") if r.strip()] if rc == 0 else []), \"NOT FETCHED: cached checkpoint refs only; remote freshness is unknown\"\n    rc, _, err = sh([\"git\", \"fetch\", \"--prune\", \"origin\",\n                     \"+%s*:refs/remotes/origin/checkpoint/*\" % CHECKPOINT_PREFIX],\n                    cwd=w.repo, env=_no_prompt_env())\n    why = None\n    if rc != 0:\n        why = (\"the checkpoint refs could NOT be fetched (`git fetch origin` exit %d: %s), so what \"\n               \"follows is whatever this clone already had. A checkpoint newer than anything named \"\n               \"here may exist on origin and this run cannot see it.\"\n               % (rc, err.strip()[:200] or \"no message\"))\n    rc, out, _ = w.git(\"for-each-ref\", \"--format=%(refname)\", \"refs/remotes/origin/checkpoint/\")\n    if rc != 0:\n        return [], why or \"the checkpoint refs could not be listed\"\n    return [r for r in out.split(\"\\n\") if r.strip()], why\n\n\ndef _stamp_dt(stamp):\n    \"\"\"An entry's own ISO-8601 header stamp as a datetime, or None when it will\n    not parse — which is reported as unknown and never guessed at. Offset-aware,\n    so two machines in two zones compare correctly.\"\"\"\n    try:\n        return datetime.datetime.strptime(stamp, \"%Y-%m-%dT%H:%M:%S%z\")\n    except (ValueError, TypeError):\n        return None\n\n\ndef checkpoint_view(w):\n    \"\"\"(lines, payload) — every checkpoint ref on origin that carries a handoff\n    entry THIS TREE DOES NOT HAVE, printed whole, with the command that would\n    apply it. Local-only by default; explicit --remote fetches remote-tracking refs and writes nothing\n    in the working tree, and it applies nothing, ever.\n\n    THE TEST IS MEMBERSHIP, NOT THE CLOCK, and the first draft of this got it\n    wrong in the direction that goes quiet. The ruling says \"warns when a newer\n    checkpoint exists\", and the obvious reading — the checkpoint's newest entry\n    is later than the tree's newest entry — is wrong twice over:\n\n      * `resume` WRITES AN ENTRY OF ITS OWN, at the top of `cmd_resume`, before\n        this renders. So the tree's newest entry is the resume that is happening\n        right now, every checkpoint on earth is older than it, and the warning\n        never fires. Resuming a second time is worse: the warning would appear\n        once and then vanish while the checkpoint sat unapplied, and a staleness\n        that stops being disclosed is the failure `resume_log_view` was written\n        about — absence sends a hand looking, staleness sends it acting.\n      * TWO MACHINES' CLOCKS ARE NOT ONE CLOCK. A laptop minutes behind the one\n        that paused would rule the real checkpoint older than its own last line\n        and say nothing.\n\n    So the question asked is the one a resuming hand actually has: DOES THIS REF\n    CARRY AN ENTRY I HAVE NOT GOT. The headers are the log's own identifiers and\n    the log is append-only, so a header absent from this tree is work this tree\n    has never seen. The elapsed time is still MEASURED and printed beside it,\n    because \"eight hours ago\" is what tells a hand whether to care — it is\n    context, and it is not the test.\"\"\"\n    refs, why = fetch_checkpoints(w)\n    log = read_log(w)\n    mine = set(e[\"header\"] for e in log[\"entries\"])\n    newest_mine = log[\"entries\"][-1][\"header\"] if log[\"entries\"] else None\n    payload = {\"fetched\": why is None, \"why\": why, \"refs\": [], \"unseen\": 0,\n               \"newest_here\": newest_mine}\n\n    for ref in refs:\n        short = ref.replace(\"refs/remotes/\", \"\", 1)\n        row = {\"ref\": ref, \"short\": short, \"header\": None, \"stamp\": None, \"type\": None,\n               \"harness\": None, \"body\": None, \"seen_here\": None, \"hours\": None,\n               \"apply\": apply_command(w, short), \"error\": None}\n        rc, out, err = w.git(\"show\", \"%s:%s\" % (ref, HANDOFF_LOG))\n        if rc != 0:\n            row[\"error\"] = (\"%s carries no readable %s (`git show` exit %d: %s)\"\n                            % (short, HANDOFF_LOG, rc, err.strip()[:120]))\n            payload[\"refs\"].append(row)\n            continue\n        entries = parse_log(out)\n        if not entries:\n            row[\"error\"] = \"%s carries %s with no '## ' entry in it\" % (short, HANDOFF_LOG)\n            payload[\"refs\"].append(row)\n            continue\n        e = entries[-1]\n        body = [e[\"header\"]] + e[\"lines\"]\n        while body and not body[-1].strip():\n            body.pop()\n        row.update({\"header\": e[\"header\"], \"stamp\": e[\"stamp\"], \"type\": e[\"type\"],\n                    \"harness\": e[\"harness\"], \"body\": \"\\n\".join(body),\n                    \"seen_here\": e[\"header\"] in mine, \"hours\": hours_since(e[\"stamp\"])})\n        payload[\"refs\"].append(row)\n\n    unseen = [r for r in payload[\"refs\"] if r[\"seen_here\"] is False]\n    payload[\"unseen\"] = len(unseen)\n\n    lines = []\n    if why:\n        lines += _wrap(\"CHECKPOINTS: \" + why, 74) + [\"\"]\n    if not unseen:\n        return lines, payload\n\n    for r in unseen:\n        if r[\"hours\"] is None:\n            when = (\"its timestamp `%s` will not parse, so no elapsed time can be stated\"\n                    % r[\"stamp\"])\n        elif r[\"hours\"] < 0:\n            when = (\"its timestamp is %.1f hours in the FUTURE of this machine's clock\"\n                    % -r[\"hours\"])\n        else:\n            when = (\"written %.1f hours ago%s\"\n                    % (r[\"hours\"], \"\" if r[\"hours\"] < 48 else \" (%.1f days)\" % (r[\"hours\"] / 24.0)))\n        lines += _wrap(\n            \"A CHECKPOINT ON ORIGIN CARRIES A HANDOFF ENTRY THIS TREE HAS NEVER SEEN: `%s`, \"\n            \"%s. The newest entry here is `%s`. It is a copy of %s as one hand left them — it \"\n            \"is NOT canon, it carries no verdict, and nothing merges it. Read it, then decide.\"\n            % (r[\"short\"], when, newest_mine or \"NOTHING — this tree's log is empty\",\n               \" and \".join(checkpoint_paths(w))), 74)\n        lines.append(\"\")\n        body = r[\"body\"].split(\"\\n\")\n        if len(body) > LOG_ENTRY_MAX_LINES:\n            lines += body[:LOG_ENTRY_MAX_LINES]\n            lines.append(\"... %d MORE LINES WERE NOT PRINTED. Read it whole — the part that gets \"\n                         \"cut is the part nobody re-derives:\" % (len(body) - LOG_ENTRY_MAX_LINES))\n            lines.append(\"    git show %s:%s\" % (r[\"short\"], HANDOFF_LOG))\n        else:\n            lines += body\n        lines.append(\"\")\n        lines += _wrap(\"TO APPLY IT — and this program never does, because it OVERWRITES those \"\n                       \"files in your tree and that is a decision, not a step:\", 74)\n        lines.append(\"    %s\" % r[\"apply\"])\n        lines.append(\"\")\n    for r in payload[\"refs\"]:\n        if r[\"error\"]:\n            lines += _wrap(\"CHECKPOINT UNREADABLE: \" + r[\"error\"], 74)\n    return lines, payload\n\n\n\ndef cmd_pause(w, args):\n    tree_desc, tree_rows = _tree_line(w)\n    gh = w.gh\n    h = args.harness or w.harness[\"name\"]\n    # THE DECLARED PATHS DO NOT BLOCK A PAUSE. `pause` writes the log and the\n    # state file and commits neither, so a tree dirty with nothing but the last\n    # pause used to refuse the next one — pausing twice in a row was impossible,\n    # and this file's own suite passed that case only because it never checked\n    # the exit code. The `tree:` line in the entry still reports the whole truth.\n    declared = declared_dirty_paths(w)\n    undeclared = [r for r in tree_rows if _porcelain_path(r) not in declared]\n    dirty = bool(undeclared)\n    prs = gh[\"prs\"]\n    pr_open = bool(prs)\n    pr_unknown = prs is None\n    asserted_no_pr = bool(getattr(args, \"no_open_pr\", False))\n\n    refusals = []\n    # THE MEASUREMENT OUTRANKS THE ASSERTION, always and in that order.\n"
+      },
+      "acknowledgment": {
+        "operation": 33,
+        "complete": true,
+        "read": "In-memory tools/session postimage lines2531-3136 fully returned/read. Fifthcontiguouschunk; checkpoint/append/recovery/remote code remains inert. Explicit--remote required forremote freshness; cachedrefsunknown. No status/resume/pause/write/helper/provider/resource/runtime action performed.",
+        "timing": "After actual full return; model acknowledgment monotonic unavailable."
+      }
+    }
+  ],
+  "boundary": "Ends at prior completed operations only; excludes its own save pair. Different checker/root accepts later."
+}

@@ -1,0 +1,41 @@
+{
+  "schema": "external-actual-save-custody",
+  "subject": "LAW07-PROPOSED-r2 later H coverage",
+  "status": "PRESERVED_UNACCEPTED",
+  "source_actor": "/root/instruction_law07_proposed_r2",
+  "actual_request_representation": {
+    "command": {
+      "encoding": "literal_prefix + ECMAScript JSON.stringify(exact UTF8 operand string including final LF) + literal_suffix; inspection only",
+      "literal_prefix": "python3 - <<'PY'\nfrom pathlib import Path\nimport os,stat,hashlib,json\nc=Path.home()/'Work/.libration-platform-worktrees/claude-continuation-20260923'\nrel='exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW07-PROPOSED-r2.coverage-complete.json'\np=c/rel\nq=Path.home()\nst=q.lstat();assert stat.S_ISDIR(st.st_mode) and not stat.S_ISLNK(st.st_mode) and st.st_uid==os.geteuid()\nfor segment in ('Work','.libration-platform-worktrees','claude-continuation-20260923'):\n q=q/segment\n st=q.lstat();assert stat.S_ISDIR(st.st_mode) and not stat.S_ISLNK(st.st_mode) and st.st_uid==os.geteuid()\nassert q==c\nfor segment in p.parent.relative_to(c).parts:\n q=q/segment\n if not q.exists():q.mkdir(mode=0o700)\n st=q.lstat();assert stat.S_ISDIR(st.st_mode) and not stat.S_ISLNK(st.st_mode) and st.st_uid==os.geteuid()\nb=",
+      "operand": {
+        "path": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW07-PROPOSED-r2.coverage-complete.json",
+        "bytes": 83067,
+        "sha256": "795346974268b4bdeed91cb54385aed5168bbea14b9f89e2b90a6487984ae298",
+        "span_0based_half_open": [
+          0,
+          83067
+        ]
+      },
+      "literal_suffix": "\nb=b.encode('utf-8')\nassert str(Path.home()).encode() not in b\nfd=os.open(p,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)\nwith os.fdopen(fd,'wb') as f:f.write(b);f.flush();os.fsync(f.fileno())\nr=p.read_bytes();assert r==b\nst=p.lstat();assert stat.S_ISREG(st.st_mode) and st.st_uid==os.geteuid() and stat.S_IMODE(st.st_mode)==0o600\nprint(json.dumps({'output':rel,'bytes':len(r),'sha256':hashlib.sha256(r).hexdigest(),'exclusive':True,'mode':'0600','readback_exact':True,'account_coordinate_check':'absent'}))\nPY",
+      "root_expanded_command_bytes": 89878,
+      "root_expanded_command_sha256": "2028fb615497fb9b21d9b0434b724b5e2b7345c1f7d2d0599013831c7834fd40"
+    },
+    "other_actual_fields": {
+      "sandbox_permissions": "require_escalated",
+      "justification": "May I save the later same-reader complete H coverage, unedited answer and custody addendum under the existing founder Q76 continuation grant?",
+      "max_output_tokens": 1500
+    },
+    "absent_workdir": true
+  },
+  "actual_complete_return": {
+    "chunk_id": "3045cb",
+    "wall_time_seconds": 1.075e-05,
+    "exit_code": 0,
+    "original_token_count": 87,
+    "output": "{\"output\": \"exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW07-PROPOSED-r2.coverage-complete.json\", \"bytes\": 83067, \"sha256\": \"795346974268b4bdeed91cb54385aed5168bbea14b9f89e2b90a6487984ae298\", \"exclusive\": true, \"mode\": \"0600\", \"readback_exact\": true, \"account_coordinate_check\": \"absent\"}\n"
+  },
+  "original_actor_attestation": "Exact reconstruction compared equal to still-retained actual request before representation; originals retained. Inspection only, no wire inference or missing-request recovery. The original actor supplied the literal prefix, exact operand, literal suffix, other fields and full return; a separate full-command digest was not supplied.",
+  "limits": "This records the actual structured save request through the original actor's lossless representation and complete returned object. Root-derived expanded-command identity describes that representation; it is not a separately observed wire digest. The original incomplete report is unchanged; this later report does not retroactively accept it. No witness, formal review, native loading, restoration, enactment, product/floor completion, main landing or publication is accepted by preservation.",
+  "root_record_preparation_error": "An initial functions.exec failed at its first JavaScript statement because structuredClone was unavailable. No exec_command or filesystem operation was invoked. Root copied the already-retained structured receipt with JSON parsing/stringification instead; the reader's actual command was not changed or rerun.",
+  "record_clock_utc": "2026-10-07T05:38:43.030046+00:00"
+}

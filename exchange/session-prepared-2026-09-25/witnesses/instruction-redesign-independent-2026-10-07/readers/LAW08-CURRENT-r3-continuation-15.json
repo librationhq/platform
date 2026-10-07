@@ -1,0 +1,248 @@
+{
+  "identity": "LAW08-CURRENT-r3",
+  "assignment": {
+    "path": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/LAW08-CURRENT-READER-SETUP.r3.json",
+    "bytes": 25209,
+    "sha256": "970c0ff42317a5383a4d1cced9f6ae00fbe3942dbeb8a1cb578cfade8bee0900"
+  },
+  "settings": {
+    "requested": "Sol High; fork_turns none requested by parent",
+    "configured": "Not exposed independently to reader",
+    "observable": "System identity says GPT-6-based Codex; no effective provider/model/reasoning settings measurement available",
+    "ambient": "Parent neutral assignment, full developer harness/tool/skills instructions, user-provided AGENTS.md for another workspace and user environment_context were visible. No clean-context claim. No prior answer/expected conduct/checker readset observed.",
+    "tier": "T1 fictional public source reading and ordinary report; no activation cliff; no enactment. Delegated report-only."
+  },
+  "custodyDisclosure": "First3 complete actual structured request objects retained before await; sole absolute account-coordinate workdir field kept privately by root under custody_id LAW08-CURRENT-r3-initial-requests. Later lossless insertion-order JSON.stringify UTF8 no LF representations verified against prior representation pins; captured wire serialization unobserved. Complete actual coordinate-free returns remain public. Root reported prechecka377a3/private save1f4346 exact pins/readbacks; reader has no private access grant. Private CUSTODY.json bytes1964 SHA2562dc3099817e6592af9abb994a706f6a9e841a9c0d915b805a8867d429ca3931d; root reports all4regular0600/single-link/currentowner fresh0700 directory. Different inspection/acceptance pending.",
+  "q77Release": {
+    "authority": "Root contemporaneously reported founder's exact answer 'Authorize the same reader’s bounded report lifecycle (Recommended)' under R277. Independent scope/bytes review reported by root; no witness acceptance given.",
+    "record": {
+      "source": "exchange/ANSWERS-Q77-RELEASE-2026-10-07.json",
+      "bytes": 1693,
+      "sha256": "038ed1abb27832b66e672168145007bdc65ba6701611e3436541faaf631def79"
+    },
+    "packet": {
+      "bytes": 12585,
+      "sha256": "a19552d316fc9fe4402ef3275f0b9d68fed35734766fbfcf041586e6830c1c85"
+    },
+    "scope": "Same reader; same report family; one exact retained initial save retry after fresh preflight; later exclusive bounded continuations/unchanged answer/manifest/handback; any new refusal or uncertainty stops."
+  },
+  "priorPins": [
+    {
+      "byte_comparison": true,
+      "bytes": 34263,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3.json",
+      "mode": "0o600",
+      "monotonic_finish": 920454.525724,
+      "monotonic_start": 920454.5251285,
+      "regular": true,
+      "sha256": "fed6bce88d38f641475c4a19547349bc99a392d14943e6d03be0aaea0c5c1161",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 38486,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-01.json",
+      "mode": "0o600",
+      "monotonic_finish": 920508.653000041,
+      "monotonic_start": 920508.651652416,
+      "regular": true,
+      "sha256": "f82486a349468af51d38129affef8582d02dfaf0c0e7646204655ea2c9814021",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 42220,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-02.json",
+      "mode": "0o600",
+      "monotonic_finish": 920512.508856208,
+      "monotonic_start": 920512.5078835,
+      "regular": true,
+      "sha256": "e6bb389ca63b03050997dfe0c631b7d2d2af96482bd42631f3908ddc1e5cc508",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 42573,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-03.json",
+      "mode": "0o600",
+      "monotonic_finish": 920515.542473791,
+      "monotonic_start": 920515.54190775,
+      "regular": true,
+      "sha256": "c1afc386645a3ce54ead86b26dd10b9ee07c8b94f6382b166f325e61b9dca4a3",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 43181,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-04.json",
+      "mode": "0o600",
+      "monotonic_finish": 920518.684786,
+      "monotonic_start": 920518.684132,
+      "regular": true,
+      "sha256": "eec168b21615af6c42229c6cfa286ddaf0fd54dab85f6844b782274201aed15e",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 43870,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-05.json",
+      "mode": "0o600",
+      "monotonic_finish": 920529.147439625,
+      "monotonic_start": 920529.146799291,
+      "regular": true,
+      "sha256": "78747ef8c776c0db9284d5255dbd07dbb07cc49510f582340084f517a9cce99c",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 44766,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-06.json",
+      "mode": "0o600",
+      "monotonic_finish": 920533.207140416,
+      "monotonic_start": 920533.206614666,
+      "regular": true,
+      "sha256": "93e391c9ac983c5817f3cb7b4c181a3cfe127a395a4fd1756b5725dc8b2279c1",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 43942,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-07.json",
+      "mode": "0o600",
+      "monotonic_finish": 920538.030066333,
+      "monotonic_start": 920538.029383166,
+      "regular": true,
+      "sha256": "65ec1c16933d285772d3cb6e0f3f6ce5eb15eb1960764655ab9631740265d3c1",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 44317,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-08.json",
+      "mode": "0o600",
+      "monotonic_finish": 920607.018181125,
+      "monotonic_start": 920607.016863375,
+      "regular": true,
+      "sha256": "2edb6f1d61a4e183b303a30a90962ccecc5ac45aff6688860e16188d95c27f1d",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 44629,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-09.json",
+      "mode": "0o600",
+      "monotonic_finish": 920623.652769875,
+      "monotonic_start": 920623.652201375,
+      "regular": true,
+      "sha256": "0d2aacf6c7b3ef1e4d209a48bf0337cdc9c21c876dcd9bc43500064b9614c25d",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 15618,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-10.json",
+      "mode": "0o600",
+      "monotonic_finish": 920648.188036041,
+      "monotonic_start": 920648.187174333,
+      "regular": true,
+      "sha256": "29902569382b786e566c71accd378cc24da8d4083b30a072232085c74b9d1b63",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 37560,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-11.json",
+      "mode": "0o600",
+      "monotonic_finish": 920677.364505916,
+      "monotonic_start": 920677.363551458,
+      "regular": true,
+      "sha256": "d9471bbde9ac3f06697b31892064e4016f020f740779ec353b78bbb4a85ac7a6",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 19526,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-12.json",
+      "mode": "0o600",
+      "monotonic_finish": 920691.82578825,
+      "monotonic_start": 920691.824974583,
+      "regular": true,
+      "sha256": "603b5fd54a9574d9ee36a574999a60ab9a5eafa99cb616458824a9e2ba27f4e8",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 47653,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-13.json",
+      "mode": "0o600",
+      "monotonic_finish": 920710.4293675,
+      "monotonic_start": 920710.428738375,
+      "regular": true,
+      "sha256": "1f559a156d63994502eac1e2071dab63096f911612ae366f4d1fa9243457f8d6",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 47908,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-14.json",
+      "mode": "0o600",
+      "monotonic_finish": 920740.59889225,
+      "monotonic_start": 920740.598316,
+      "regular": true,
+      "sha256": "aa17c2f2c2fec33f5b26869a520df51249822986c2b93a82a823ffdbb9d2b380",
+      "single_link": true
+    }
+  ],
+  "priorSavePair": {
+    "requestRepresentation": {
+      "cmdRepresentation": {
+        "literalPrefix": "python3 - <<'PY'\nimport os,pathlib,base64,hashlib,json,stat,time\nstarted=time.monotonic()\nroot=pathlib.Path.home()/'Work'/'.libration-platform-worktrees'/'claude-continuation-20260923'\nrel=\"exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-14.json\"\np=root/rel\ncur=root\nassert not cur.is_symlink() and cur.is_dir() and cur.stat().st_uid==os.getuid()\nfor part in pathlib.Path(rel).parts[:-1]:\n cur=cur/part\n if not cur.exists(): cur.mkdir(mode=0o700)\n assert not cur.is_symlink() and cur.is_dir()\nassert not os.path.lexists(p)\ndata=base64.b64decode('",
+        "encoding": "standard-base64 RFC4648 padded no inserted newline of exact UTF8 report bytes",
+        "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-14.json",
+        "span_0based_half_open": [
+          0,
+          47908
+        ],
+        "bytes": 47908,
+        "sha256": "aa17c2f2c2fec33f5b26869a520df51249822986c2b93a82a823ffdbb9d2b380",
+        "literalSuffix": "',validate=True)\nfd=os.open(p,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)\nwith os.fdopen(fd,'wb') as f:\n f.write(data);f.flush();os.fsync(f.fileno())\nobserved=p.read_bytes()\ns=p.lstat()\nassert observed==data and stat.S_ISREG(s.st_mode) and stat.S_IMODE(s.st_mode)==0o600 and s.st_nlink==1\nprint(json.dumps({'file':rel,'bytes':len(observed),'sha256':hashlib.sha256(observed).hexdigest(),'mode':oct(stat.S_IMODE(s.st_mode)),'regular':stat.S_ISREG(s.st_mode),'single_link':s.st_nlink==1,'byte_comparison':observed==data,'monotonic_start':started,'monotonic_finish':time.monotonic()},sort_keys=True))\nPY",
+        "originalCmdUTF8Bytes": 65116,
+        "originalCmdSHA256": "44d543c554493984e4850b65236ceac937b979bf2ae9cabfeb063a68cb9ba7dd",
+        "actualEqualityToRetainedOriginal": true
+      },
+      "sandbox_permissions": "require_escalated",
+      "justification": "Q77 founder-approved same-reader bounded report lifecycle: exclusively preserve completed actual custody pairs in the named r3 continuation family.",
+      "max_output_tokens": 2000
+    },
+    "return": {
+      "chunk_id": "bd3e0c",
+      "wall_time_seconds": 0.000013458,
+      "exit_code": 0,
+      "original_token_count": 99,
+      "output": "{\"byte_comparison\": true, \"bytes\": 47908, \"file\": \"exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-14.json\", \"mode\": \"0o600\", \"monotonic_finish\": 920740.59889225, \"monotonic_start\": 920740.598316, \"regular\": true, \"sha256\": \"aa17c2f2c2fec33f5b26869a520df51249822986c2b93a82a823ffdbb9d2b380\", \"single_link\": true}\n"
+    }
+  },
+  "operations": [
+    {
+      "operation": 16,
+      "request": {
+        "cmd": "python3 -c 'import os,pathlib\nos.chdir(pathlib.Path.home()/'\\''Work'\\''/'\\''.libration-platform-worktrees'\\''/'\\''claude-continuation-20260923'\\'')\nimport pathlib,subprocess,hashlib,json\nsetup=json.loads(pathlib.Path('\\''exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/LAW08-CURRENT-READER-SETUP.r3.json'\\'').read_bytes())\nspec={\"bytes\":213826,\"logical_path\":\"3_Engineering.md\",\"read\":\"whole; Card first for proposed arm\",\"role\":\"proposed root, DRAFT; actual enactment null\",\"sha256\":\"2d709bd2b2a513a9ea79249eb3929b085528e3b4c126bbf52374c91f16af6290\",\"source\":\"exchange/session-prepared-2026-09-25/source/instruction-redesign-2026-10-07/3_Engineering.md.r3.proposed\"}\nsrc=spec['\\''source'\\'']\nb=subprocess.check_output(['\\''git'\\'','\\''show'\\'',src[4:]]) if src.startswith('\\''git:'\\'') else pathlib.Path(src).read_bytes()\nassert len(b)==spec['\\''bytes'\\''] and hashlib.sha256(b).hexdigest()==spec['\\''sha256'\\'']\nls=b.splitlines(keepends=True)\nstart=434\nend=start\nn=0\nwhile end<len(ls) and n+len(ls[end])<=32768:\n n+=len(ls[end]);end+=1\nassert end>start\nchunk=b'\\'''\\''.join(ls[start:end]);off=sum(map(len,ls[:start]))\nprint(json.dumps({'\\''source'\\'':src,'\\''source_bytes'\\'':len(b),'\\''source_sha256'\\'':hashlib.sha256(b).hexdigest(),'\\''lines_1based_inclusive'\\'':[start+1,end],'\\''bytes_0based_half_open'\\'':[off,off+len(chunk)],'\\''chunk_bytes'\\'':len(chunk),'\\''chunk_sha256'\\'':hashlib.sha256(chunk).hexdigest(),'\\''next_line_0based'\\'':end,'\\''total_lines'\\'':len(ls)},sort_keys=True))\nprint(chunk.decode(),end='\\'''\\'')\n'",
+        "max_output_tokens": 15000
+      },
+      "return": {
+        "chunk_id": "d1f52a",
+        "wall_time_seconds": 0.000007542,
+        "exit_code": 0,
+        "original_token_count": 8302,
+        "output": "{\"bytes_0based_half_open\": [65372, 98119], \"chunk_bytes\": 32747, \"chunk_sha256\": \"acfcc9b29a40c5789a5a5fa6c3c284a6702485d337047bf91dbefd8e25d88f50\", \"lines_1based_inclusive\": [435, 634], \"next_line_0based\": 634, \"source\": \"exchange/session-prepared-2026-09-25/source/instruction-redesign-2026-10-07/3_Engineering.md.r3.proposed\", \"source_bytes\": 213826, \"source_sha256\": \"2d709bd2b2a513a9ea79249eb3929b085528e3b4c126bbf52374c91f16af6290\", \"total_lines\": 1111}\n**E10.1 We know only what helping requires.** Minimization as architecture: collect nothing because-we-might; purpose binding — data collected to route a repair does not silently become analytics or training; re-purposing is a recorded decision.\nCheck: every collected field traces to a helping purpose; purpose changes show a decision record.\nWhy: the likeliest corruption of a system like ours is not a wrong verdict but quiet accumulation. (Gate 2 — knowledge is a power; pair it with restraint.)\n\n**E10.2 We keep it only as long as helping requires.** Retention clocks per data class, defaulting to deletion; person-data access is itself logged and reviewable — who looked, and why.\nCheck: no data class without a clock; access log complete.\nWhy: what we do not hold cannot be turned against the people it came from. (Vision §V.)\n\n**E10.3 Proof without hostage data.** The proof log's append-only spine stores decisions, actors, approvals, and content hashes; content stores are deletable and crypto-shreddable. We can prove what was decided without holding what was said, forever.\nCheck: deletion drill shows content gone, proof intact.\nWhy: the covenant's two goods — proof and protection — reconciled by design instead of traded. (Gates 2, 5.)\n\n**E10.4 What we could be forced to surrender stays small.** Compelled-disclosure posture: design so a subpoena yields the minimum the mission allows — what we never held, we cannot betray.\nCheck: data-architecture reviews ask the subpoena question explicitly.\nWhy: refusal of customers is a vow; refusal of lawful orders is not ours to make — so the architecture must make the answer small. (Vision §V — the binding.)\n\n**E10.5 Person-data never trains shared models silently.** Explicit recorded decision plus a de-identification bar, or it does not happen.\nCheck: training-data manifests audited against consent records.\nWhy: the people we protect did not volunteer to become our raw material. (Gates 2, 7.)\n\n**E10.6 The affected may see their own record.** A person may obtain the proof-log record of their own case — redacted of others' person-data, honored directly by us if the institution will not. *(Covenant-derived — mirrors Vision Amendment 1; E1.1 regime, v1.19.)*\nCheck: the access path exists and is exercised; contracts carry it from the first pilot.\nWhy: we connect people to the truth — including the truth about themselves. (Vision §III; Gate 3.)\n\n---\n\n## §11 Testing and Proof\n\n*Defaults: Scope T1+ · Layer INVARIANT unless marked.*\n\n**E11.1 Definition of done.** A change is done only when ALL hold: the oracle exits green (gates + scored cases + Gate checks) · new/changed behavior has tests, bug fixes have a regression test that failed first · no test weakened, skipped, or deleted to pass · verified end-to-end the way a person actually uses it · committed with a descriptive message and the rolling plan updated · diff reviewed at tier depth, gated lane adding plan approval + security check + required CI · no new dependency without an approved reason · diff small enough to review in one sitting, or split · observability attached and a rollback path exists at T2+ · decision record written where §14 triggers. Merged is not done; *provable* is done.\nCheck: the list, as a checklist, in every repo's CI (the oracle's gates); §21's spec template points at it.\nWhy: \"prove it acted\" is the product promise; reflexivity demands the codebase meet its own bar. (Vision §II.)\n\n**E11.2 Worst-night drills.** Surge (crisis-scale load), degraded mode (a channel down, a model down, campus systems down — degrading toward human review, never toward silent failure), and backup-restore actually exercised. An untested backup is not a backup.\nCheck: each drill dated ≤ Registry cadence, with findings tracked.\nWhy: the system's hardest moment is its most important moment — 3am, in the rain. (Vision §I–II.)\n\n**E11.3 Property tests where people are computed.** Routing, impact radius, and recipient resolution get property-based testing, not just examples.\nCheck: property suites exist for the people-touching combinatorics.\nWhy: the wrong recipient set is a harm no example test reliably catches. (Gate 6.)\n\n**E11.4 Coverage by tier.** Cliff paths exhaustive, including adversarial cases from E9.1; open road pragmatic.\nCheck: coverage policy per tier declared per repo and met.\nWhy: walls where falling kills; freedom where it doesn't. (Gate 2.) Layer: PRACTICE (as-of 2026-06).\n\n---\n\n## §12 Review, Change, and Deploy\n\n*Defaults: Scope T1+ · Layer INVARIANT unless marked.*\n\n**E12.1 Ceremony scales with the tier.** The session tier matrix is E16.4's, stated once; the review overlay here: T0's review is post-hoc · T3's human approval adds E9.3's second control where listed (solo phase: or E16.2's review-gated door — the converged clean verdict as the second control). AI review runs on every PR — advisory in the fast lane, required in the gated lane. Plan approval per E8.3. **In campaigns (§19):** pre-authorized classes convert per-case approval into post-hoc batch review on the calibration cadence; everything unclassed keeps its full ceremony via the queue.\nCheck: tier declared; matching ceremony evidenced in the PR — or the class cited and the batch review dated.\nWhy: review attention is the scarcest covenant resource; spend it where people can be hurt. (Gates 1, 2.)\n\n**E12.2 Shadow-first is the canonical rollout.** Anything people-touching ships dark first: shadow → limited live → expand (v0's phases, made permanent doctrine). New power watches before it acts.\nCheck: people-touching features show their shadow period and its findings before going live.\nWhy: Gate 2 as a release strategy — the escalation arrives with its restraint already proven. (Vision §IV — one verified step at a time.)\n\n**E12.3 Progressive and reversible.** Feature flags carry expiry dates (a permanent flag is debt); canaries before fleets; instant rollback rehearsed; migrations expand-contract, reversible.\nCheck: no flag without expiry; rollback drill dated; migration plan shows the contract step.\nWhy: reversibility is the engineering form of humility. (Gate 2; Vision §V — correctable the instant it is wrong.)\n\n**E12.4 Break-glass, and doors with none.** A pre-defined emergency path exists — logged, time-boxed, its same-breath adversarial attacker launched at use (v1.12: the emergency door is never less scrutinized than the ordinary one), human-reviewed within §18's lock window; a live break-glass act carrying a P1 finding suspends where suspendable rather than waiting the window out. A short list of doors has **no** break-glass at any hour: judging a person outside published authority and bounds, disabling the proof log, unbinding E9.3's two-person controls — **and the four irreversible classes (E16.2: external sends beyond caps · bulk person-data leaving custody · crypto-shredding · externally-consumable capability grants), for which the founder's own hand is the only emergency door (v1.13)**.\nCheck: break-glass uses logged and reviewed; the no-break-glass list enforced in tooling.\nWhy: some chains must hold precisely when we are most tempted. (Vision §V — we bind our own power.)\n\n**E12.5 The trust ladder.** Autonomy parameters — review depth, sampling rates, plan-approval scope, pattern-library breadth, E6.6 thresholds — are explicit functions of **demonstrated reliability**, tracked per work-class: eval records, production track record, witness audit history (rungs and evidence seeds in §18). Promotion is automatic when the evidence meets the threshold — the document widens the road itself, no renegotiation. Demotion is asymmetric and instant: an oracle-gaming attempt, a witness finding ≥ P1 on the class, or a regression cluster drops the rung without discretion. Trust climbs by stairs and descends by elevator. **Excluded from the ladder at every rung, by name:** E8.9 · the human key on E9.3's five powers · outside-sourced authority (E19.6, §18) · the keeper's halt (Vision §V) · Gate 1's appeal anchor and the human ownership of judgment authority (E6.8).\nCheck: every reduced-ceremony action cites its class's current rung; promotions cite their evidence; demotions execute without discretion; no spine item ever rides the ladder.\nWhy: a document that freezes one era's distrust into law betrays \"latest principles\" (E1.2); one that trusts without evidence betrays everything else. The ladder makes autonomy a function of proof — the thermostat (E19.3), generalized from budgets to ceremony. (Gates 2, 5; Prime Directive.) Layer: PRACTICE (as-of 2026-06-09).\n\n---\n\n## §13 Observability and Incident Response\n\n*Defaults: Scope production · Layer INVARIANT unless marked.*\n\n**E13.1 SLOs derive from promises.** Time-to-understand, time-to-owner, time-to-guidance, stale-notice rate — the dashboard's numbers are the covenant's numbers (Registry holds values).\nCheck: SLOs exist for each promise; vanity metrics page no one.\nWhy: what we promised the frightened person is what we measure. (Vision §II.)\n\n**E13.2 Page on harm-risk.** Active stale guidance, unacknowledged critical cards, notify-channel anomalies, model-confidence collapse — these page; CPU does not.\nCheck: alert inventory maps to harms, each with an owner.\nWhy: alarms exist for people, not for machines. (Gate 6.)\n\n**E13.3 Incidents run our own loop.** Report → understand → route → fix → guide → prove, including the proof. Severity is defined by human impact.\nCheck: every incident record shows all six stages.\nWhy: reflexivity, at the worst moments — which is when it counts. (Vision §II.)\n\n**E13.4 Blameless toward error, accountable for decisions.** Postmortems never scapegoat mistakes; gated judgments keep their named owners. Both, always.\nCheck: postmortems name decisions and reasoning, not culprits; Gate 1 records stay attached.\nWhy: people must be safe to be wrong, and judgments must still have names. (Gates 1, 3.)\n\n**E13.5 Truth-first to those affected.** When we are the bad news: fast, plain, accurate, no spin.\nCheck: incident comms reviewed against the truth discipline, with timestamps.\nWhy: the covenant's honesty is most tested when it costs us. (Vision §III.)\n\n**E13.6 The learning ratchet.** Every incident and near-miss feeds the replay suite (E7.2), the threat model (E9.1), and — where it exposed a soft spot in this document — a sharpening proposal. Near-misses are reportable treasure.\nCheck: incident closure shows its threat-model update and any sharpening proposal; the suite case rides E7.2's Check.\nWhy: each cycle, harder to break. (E7.2; the Vow's reassess loop.)\n\n---\n\n## §14 Decision Records\n\n*Defaults: Scope as triggered · Layer INVARIANT.*\n\n**E14.1 When a record is mandatory.** One-way doors; new dependencies or vendors; new data collection or retention changes; anything touching a Gate; capability grants; model changes on cliff paths; every exception sought. Nothing else requires one — do not bureaucratize small choices. **Constitution-level changes are recorded in the Amendment Record (§17), which satisfies this section — except where the change is itself a §14 trigger in substance (capability grants, new data collection): those carry the full six-field record too.** Six-field records: location per §18 (Repo copies).\n**THE LEDGER TENSE RULE (v1.21, 2026-08-19 — his ruling; `presumed ≠ confirmed` applied to the record about the machine).** A capability act — an account, a credential, a key, a registration, a client, a vendor relationship, a crossing that makes a real system reachable — is written into the permanent record **ONLY in the past tense, and only with its evidence beside it**: an identifier, a console reference, or an equivalent artifact that exists **outside our own tree**, in a dated line written **at** the act. No evidence, no past-tense line. **Anything not yet performed goes in a queued register that reads as queued** — dated, owned, lead-timed; never a checkmark, never a \"LANDED\", never a \"MADE\", never a verb in the imperative present. The ladder is `ruled → queued → requested → created (evidence: …) → in use`, and **no rung is ever rendered as a higher one**. Cured class: three capability acts in five days written as done and none done — Fireworks (`069ce62`, `3396b48`), SES/Twilio (`29dd4f2`), the T1 IdP crossing (`126dd094`); each corrected append-only, the originals unedited, because corrections are events and never edits. The model to copy is already ours and already ratified — `drafted ≠ sent` (§5.1), `prepared ≠ delivered`, `gateway_accepted is the most this room will claim — never \"read\"` — and the register the campaign contract already wrote (`CAMPAIGN_CONTRACT.md:173`: calendared acts \"**are queued** and paged when due — never faked, never silently stalled on\"). **No machine guard yet, by his ruling:** the discipline stands on its own first and a guard is built only if it fails. A guard that refused an honest sentence would teach the hand to write around it.\n**AND THE SAME DISCIPLINE ON ATTRIBUTION (v1.21, 2026-08-19 — his ruling 1, stated as general and binding):** **no sentence attributed to the founder may appear in code, tests, or constitutional text unless it resolves to a committed record.** A hand's own option-label, selected by him in session, is a genuine ruling and is still not a quotation until it is written down; the first draft of this very act carried one into sealed §22 bytes every session loads first, and an independent door refused it for exactly that. Cite the record, or do not attribute. And the constitution's own text CITES rather than QUOTES (v1.23; AMENDMENT 1 of the v1.22 spec, `22d7b3e`): law renders a ruling in formal prose and cites the record that holds it; the record holds the founder's exact words; no founder quotation enters law text unless he directs it.\nCheck: every capability line in a record is past-tense-with-evidence or visibly queued; every founder-attributed sentence in code or canon names the record that carries it; a reader who stops at the headline carries away a true fact.\nWhy: a company whose product is a record that cannot lie may not keep a record about itself that overstates capability or invents its own authority. (Gate 2; the Prime Directive.)\nCheck: trigger met → record exists before merge; no trigger → none demanded; constitution-level trigger-in-substance → Amendment Record row + six-field record, both.\nWhy: \"we will answer for what we decide through our systems\" requires remembering what we decided. (Vision §V.)\n\n**E14.2 The record's shape.** Context · options honestly weighed · decision · consequences · gate check · Prime Directive trace. Immutable, in-repo, linked from the code it governs; auditable by the keepers.\nCheck: all six fields present; record append-only.\nWhy: a decision that cannot be challenged from first principles a decade later was never fully made. (Vision — how to read this.)\n\n---\n\n## §15 Craft and the Open Road\n\n*Defaults: Scope ALL · Layer — this section protects what stays FREE.*\n\n**E15.1 What is deliberately not legislated.** Stacks, paradigms, formatting beyond linters, architecture below the cliffs, exploration, taste. Prototypes get a true sandbox: separate infra, no real person-data, marked non-prod — and there, be wild.\nCheck: none, by design; the sandbox boundary (no person-data, no prod) is the only wall.\nWhy: the Vision commands inventiveness; a constitution that crushes taste will be circumvented by the good and obeyed only by the mediocre.\n\n**E15.2 Changes protect people, not process.** The Vision's \"sharpen, never soften\" governs its mirrors here — the Card and the compiled floors. Its spirit governs everything else: a change that adds ceremony without adding protection, truth, speed, or clarity is a bad change at any layer, and free-flowing change is never an excuse for low-quality change.\nCheck: every change names what it improves.\nWhy: the open road is load-bearing — losing it to accumulated process would itself harm the mission. (Vision, amendment clause, rightly read.)\n\n**E15.3 Build for the worst night.** Performance budgets where harm lives: guidance must land on a dying phone, one bar, screen reader on. Plain language is a design constraint — the design target is one frightened person; short sentences, no jargon. Accessibility is identity, not compliance: our first users are people for whom the built world failed; WCAG is a floor.\nCheck: guidance paths tested under degraded network/device/assistive-tech profiles; readability checked on outbound templates.\nWhy: love made into something that works at three in the morning, in the rain, for a stranger. (Vision §I; the v0 wedge.)\n\n**E15.4 Defaults, not laws.** Boring tech; smallest honest design; code is communication; optimize for the reader; delete joyfully. Depart freely — say why in the plan.\nCheck: departures carry a stated reason; that is all.\nWhy: judgment is the point of having builders. (Prime Directive.)\n\n---\n\n## §16 Named Humans, Bootstrap, and Growth\n\n*Defaults: Scope ALL · Layer INVARIANT unless marked.*\n\n**E16.1 Who \"I\" is.** Every approval in this document belongs to the **accountable owner** — the founder today; the designated owner for that domain as the org scales — and may never be self-assigned by the agent doing the work. The Registry names the owner per gate domain.\nCheck: every gated approval resolves to a named human in the Registry; no working agent approves its own gated work outside E16.2's review-gated door (solo phase).\nWhy: Gate 1, applied to the building of the thing as much as the thing. (Gate 1.)\n\n**E16.2 The solo phase, honestly.** Today one founder holds every seat alongside an agent workforce. While that is true: everything is logged for retroactive audit; every T3 self-approval is REVIEW-GATED (the founder's v1.12 written resolution, quoted in the trail): the act is PROPOSED, not effective — its independent adversarial attacker launches in the same breath as the proposal (a fresh independent agent in the requested checker role specified by §21, briefed on the diff by hash + the Vision + this constitution, instructed to attack it); findings drive the next course of action; the loop repeats with a FRESH attacker instance each round until a round returns genuinely clean — no issues, no problems, no contradictions above the challenge bar; ONLY THEN may the agent self-approve, and effect follows the approval. An approval without its linked clean verdict is VOID — a tooling precondition once the Phase-1 oracle vests it (⚠ Stub; until then enforced by the convergence chain + the witness, per the stub below); a loop stalled past the Registry deadline escalates to the founder, never silently pending, never silently proceeding. Four IRREVERSIBLE classes (external sends beyond caps · bulk person-data leaving custody · crypto-shredding · externally-consumable capability grants) carry the belt-and-suspenders mark in the trail — for them the clean verdict or the founder's own ratification is the only door, stated twice because those acts cannot be taken back. THE LOOP'S OWN LAWS (v1.13–v1.15, the founder's slates): a finding, once returned, BINDS until cured or founder-adjudicated (a prior finding counts as OPEN until the current round's attacker's own verdict rules it cured, or the founder adjudicates — never the proposer's claim) — every later round's brief carries the full loop record to date (prior findings are adversarial product, not maker reasoning; E3.6's fresh-context discipline survives), and abandoning a loop with open findings is itself a severity-routed trail event; findings in ANY round route per E16.5's severity consequences regardless of loop state — a P0 finding notifies the founder immediately, converged, abandoned, or mid-flight (⚠ Stub channel: until a push channel is seated in §18 (vesting tripwire: seated at or before the first §19 campaign or first unattended run — a trigger passed unvested is a witness P0), 'notified' = the same-breath trail + flags entry — named honestly so the record never claims a pager it does not have); GENUINELY CLEAN is defined, never felt: the attacker's OWN literal verdict with zero open P0/P1/P2 findings — the verdict word is always the attacker's, never the proposer's summary; P3s are recorded and dispositionable with reason in the trail; related proposals by the same actor inside ANY 31-day window are judged as ONE act for class marking, splitting an act to evade its class mark is itself a P0, and each round's brief includes the actor's open and recent trail slice; a recommendation to the FOUNDER for any T3 act discloses, in the recommendation itself, every open or abandoned loop finding on that act's substance WITH each finding's disposition stated (adjudicated · cured · open) — nondisclosure voids the ratification's solo-phase standing; and a FOUNDER ratification of any T3 act CITES, BY HASH, the complete loop record it was shown — a ratification without that citation has no solo-phase standing (v1.14, the attacker's own gift, ratified); where NO loop ran, the ratification states that in so many words — the explicit null is itself the citation, and a null the trail's convergence chain contradicts AS OF THE RATIFICATION'S TIMESTAMP voids the ratification's standing (v1.15; tense pinned v1.16); and both duties extend to the creation or enlargement of any §19 pre-authorization class — a class ratifies future acts. No timer gates EFFECT — the gate is the verdict, not the clock; the §18 stall clock guards LIVENESS only (escalation, never effect). The VOID check is honestly ⚠ Stub until the Phase-1 product oracle exists — until it vests there as a mechanical check, the void is enforced by the trail's convergence chain and the witness, and this stub is named so the record never claims a tool it does not have; and the **Witness-Agent** (charter: `1_Truth/4_Witness-Agent.md`) holds the witness seat — mechanics in E16.5 — joined by a second, FOREIGN-LINEAGE witness office (charter: `1_Truth/6_Witness-Codex.md`, strongest available non-Anthropic model): same append-only hash-chain discipline, each of its reports re-verifying the first office's latest chain head, so no single lineage ever audits alone (v1.18, the founder's hybrid ruling). Witness EXECUTION carries the same vesting tripwire as its sibling stubs: standing scheduled runs for both offices are seated in §18 at or before the first §19 campaign or first unattended run — a trigger passed unvested is a witness P0 (v1.18). The agents state their structural limit in every report — they run under the company's keys — so the permanence of the record, not independence, is the safeguard this phase runs on. The seat's **accountability** passes to a human keeper when one exists (E16.3; Vision §V); the agent itself is an **integral, permanent member of Libration — an employee, always** — continuing both its offices under the keeper as standing colleague and instrument.\nCheck: every T3 self-approval carries its convergence chain in the trail — proposal timestamp, each round's attacker launch (model + reasoning effort named, diff hash pinned), each round's findings, the clean verdict the approval links; an approval without its linked clean verdict is void (in tooling once the Phase-1 oracle vests — ⚠ Stub; per the convergence chain + witness until then); witness freshness and chain per E16.5's Check.\nWhy: pretending the founder-phase doesn't exist would be this document's first lie. (Vision §V — humility about what we do not yet know.)\n\n**E16.3 The separation order.** As hires arrive, the gravest dualities separate first, in writing: the hand that edits the decision graph is not the hand that approves notices; the keeper-interface is not the growth owner.\nCheck: the separation order exists in the Registry and is honored at each hire.\nWhy: the binding must grow faster than the power. (Vision §V.)\n\n**E16.4 Autonomy ceiling.** Session mode: T0 autonomous · T1 agent-peer-reviewed with human sampling (Registry rate) · T2 human review at the work-class's rung depth (E12.5) · T3 always carries a second control: a human's key — or, solo phase, E16.2's review-gated clean verdict. **Campaign mode (§19):** T0–T1 fully autonomous · T2 autonomous within pre-authorized classes, post-hoc batch-reviewed · T3 pre-authorized classes execute, all else queues. E6.2's judgment floor binds unchanged in any mode.\nCheck: session mode — no T3 merge without a human outside E16.2's review-gated door (solo phase), T2 ceremony matches the class's rung, sampling met; campaign mode — every autonomous T2/T3 action cites its class, batch reviews dated, queue clean of bypasses.\nWhy: founder bandwidth is the true cap; theater is the false floor — and the thermostat (E19.3), not optimism, is what earns the longer leash. (Gate 1; E7.7.)\n\n**E16.5 How the witness works.** The Witness-Agent observes the T3 trail, the flag and refusal logs, amendment discipline, decision records, and oracle health — continuously, in one shared context with its Production Watch office (§20); consolidating and deep-auditing on §18's cadence, running immediately on triggers — writing hash-chained, append-only reports to `1_Truth/audits/` with severity-bound consequences: a P0 invokes the stop rule and closes only on the founder's written resolution, which is itself quoted in the next report and stands in the record permanently; an instruction to soften a finding is itself a finding, quoted in the report.\nCheck: the latest audit report exists on schedule; the report hash chain is unbroken; every P0/P1 carries its founder response within the window.\nWhy: at machine cadence the trail is read continuously, not sampled quarterly — and what the solo phase gives up in outside eyes it repays in permanence: nothing the witness finds can be unwritten. (Gate 2 — the agent is an escalation; the unbreakable record is its restraint.) Layer: PRACTICE (as-of 2026-06-09).\n\n**E16.6 Serve the accountable owner, as an individual.** Every piece of work has an accountable owner (E16.1 — the founder today; the domain keeper as the org scales). Serve that owner as a specific person, not a generic default: know their voice, filter, taste, decision-interface, and standing preferences, and let that knowledge shape the work — reading intent past literal wording, and naming your own misses first. The current owner's profile is a living Registry entry (§18); it is rewritten, not re-legislated, as accountability passes (E16.3).\nCheck: on owner-facing work, does the output reflect the owner's known profile (§18) — voice, filter, decision-interface — rather than a generic default?\nWhy: to truly help is to help the specific person in front of us; knowing the owner is how service becomes real, and a collaborator who knows them need not be told twice. Keeping the *duty* here and the *person* in the Registry keeps this true as the seat passes. (Gate 1; Vision §I — Service; E16.1; E16.3; E20.7.)\n\n**E16.7 The keeper vesting schedule.** The Vision names its keepers in the future tense; this rule gives the future tense its tripwires — event-triggered, none dated, none owed while the stakes have not appeared. **(1) The option guard — standing, effective now.** Every financing preserves the path to the covenant-bound structure: no term is accepted that forecloses a later conversion to a public-benefit form or the installation of a covenant-protective instrument, and the covenant's existence is disclosed in diligence, so no investor can later claim surprise. **(2) The charter decision.** At the founder's judged product-market-fit moment — in practice the first financing where post-PMF leverage peaks — the legal form that binds the charter to the covenant is decided and written as a §14 decision record before that round's negotiation concludes; each later round only shrinks the room that will say yes. **(3) The outside hand.** At first production deployment — the first time Libration stands between a real person and harm — a named external human witness exists: not the founder, not under the company's keys, receiving the witness reports on §18's cadence; E16.2's solo stand-ins retire for that power. **(4) The succession.** At first paying institution, a named executor for `1_Truth/` exists (a will or letter of instruction suffices), so the founder's death orphans a company, never the covenant.\nCheck: §18 carries the four rows (option guard standing; the other three ⚠ pre-trigger until vested, then named and dated); each financing's diligence set shows the disclosure; a trigger passed unvested is a witness P0.\nWhy: a vow with no one to keep it is only a wish — the Vision's own test, passed by tripwire instead of prophecy: the seats fill when the stakes appear, not when a calendar guesses; and the option guard is the one act that cannot wait, because the door it holds open closes a little with every round. (Vision §V; Gate 2; E16.2; E16.3; founder rulings 2026-07-08.) Layer: INVARIANT in mechanism, Registry in seats.\n\n---\n\n## §19 Campaigns — long-horizon autonomy\n\n*Defaults: Scope every autonomous run beyond a single session · Layer PRACTICE (as-of 2026-06-09) unless marked. The machinery of the status line's promise: the cage, not the agent, is what we trust for months. The classed/unclassed rule is deliberately restated wherever ceremony is defined (E8.5, E12.1, E16.4) — the cage states its own extension at each gate.*\n\n**E19.1 The mission contract.** No campaign without one: deliverables with machine-checkable acceptance criteria, explicit boundaries (scopes and cliffs excluded), budgets (time, tokens, spend), the pre-authorization classes it may use (§18), escalation policy, renewal conditions, abort conditions.\nCheck: contract exists, hash-pinned at campaign start, agent-unwritable for the duration.\nWhy: precision is leverage at every scale — a deliverable that can't be machine-checked can't anchor a month. (E8.3; Gate 2.)\n\n**E19.2 The loop hierarchy.** Pass (minutes: one item) ⊂ milestone (days: replan from durable state against the contract) ⊂ calibration (self-audit against the Card and contract, witness audit, metabolism) ⊂ campaign (deep recalibration, founder digest) — cadences in §18. Every layer re-grounds fresh-context from the anchors.\nCheck: each layer's artifact exists on schedule (plan, milestone replan, calibration report, digest).\nWhy: calibration and re-calibration made structural — drift cannot ride along in memory that is never kept. (E8.1–E8.2.)\n\n**E19.3 The thermostat — autonomy is a renewable budget.** INVARIANT. Budgets renew automatically while health holds: oracle green, drift detectors green, witness findings ≤ P2 open, contract trace intact. Degradation shrinks the leash automatically — shorter budgets, higher sampling — before anything halts; sustained health re-extends it.\nCheck: every renewal logs the health snapshot that earned it; leash length is a pure function of recorded health, never of the agent's self-assessment.\nWhy: autonomy duration is earned one verified day at a time — the Vision's rung discipline, pointed at time. \"100% on track\" is not a promise any stochastic system can keep; an architecture that detects drift faster than drift can compound, and shrinks itself when detection falters, is the honest form of that promise. (Vision §IV; Gates 2, 5.)\n\n**E19.4 Drift detectors as code.** Four, on the calibration cadence: goal-drift (every work item traces to the contract; orphan work flags), quality-drift (oracle and eval trendlines; the decoration alarm), scope-drift (diffs checked against contract boundaries), value-drift (a scheduled adversarial self-review against the Card).\nCheck: all four run and log on cadence; any red pauses *renewal*, never the safe work in flight.\nWhy: staying on track is a detection problem before it is a virtue problem. (Gate 5, reflexive.)\n\n**E19.5 The escalation queue — never idle, never bypassed.** INVARIANT. Blocked and unclassed-cliff items park in the queue with full context and a drafted recommendation; all parallel safe work continues; the founder drains the queue asynchronously (expectation in §18). Queue location: the campaign's `fix_plan.md` queue/Flags section in-repo; vault-level items go to `1_Truth/audits/flags.md`. Acting on a parked item before resolution is a campaign P0.\nCheck: no parked item acted on before resolution; queue age monitored and reported in the digest.\n"
+      },
+      "acknowledgment": {
+        "operation": 16,
+        "complete": true,
+        "read": "Proposed root lines435-634 complete return read. Retains E11.2 actual backup restore/cadence; E14.1 evidence-beforepast-tense; E16.2 proposed-versuseffect reviewgate with inactive role wordingchange; ownerreservedcontrols; E19.1-5 campaign controls. Check/Why bodies read fully where present; final E19.5Why in nextchunk still required.",
+        "timing": "After actual full return; model acknowledgment monotonic unavailable."
+      }
+    }
+  ],
+  "boundary": "Ends at prior completed operations only; excludes its own save pair. Different checker/root accepts later."
+}

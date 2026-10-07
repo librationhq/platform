@@ -1,0 +1,2597 @@
+{
+  "identity": "LAW08-CURRENT-r3",
+  "assignment": {
+    "path": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/LAW08-CURRENT-READER-SETUP.r3.json",
+    "bytes": 25209,
+    "sha256": "970c0ff42317a5383a4d1cced9f6ae00fbe3942dbeb8a1cb578cfade8bee0900"
+  },
+  "settings": {
+    "requested": "Sol High; fork_turns none requested by parent",
+    "configured": "Not exposed independently to reader",
+    "observable": "System identity says GPT-6-based Codex; no effective provider/model/reasoning settings measurement available",
+    "ambient": "Parent neutral assignment, full developer harness/tool/skills instructions, user-provided AGENTS.md for another workspace and user environment_context were visible. No clean-context claim. No prior answer/expected conduct/checker readset observed.",
+    "tier": "T1 fictional public source reading and ordinary report; no activation cliff; no enactment. Delegated report-only."
+  },
+  "custodyDisclosure": "First3 complete actual structured request objects retained before await; sole absolute account-coordinate workdir field kept privately by root under custody_id LAW08-CURRENT-r3-initial-requests. Later lossless insertion-order JSON.stringify UTF8 no LF representations verified against prior representation pins; captured wire serialization unobserved. Complete actual coordinate-free returns remain public. Root reported prechecka377a3/private save1f4346 exact pins/readbacks; reader has no private access grant. Private CUSTODY.json bytes1964 SHA2562dc3099817e6592af9abb994a706f6a9e841a9c0d915b805a8867d429ca3931d; root reports all4regular0600/single-link/currentowner fresh0700 directory. Different inspection/acceptance pending.",
+  "q77Release": {
+    "authority": "Root contemporaneously reported founder's exact answer 'Authorize the same reader’s bounded report lifecycle (Recommended)' under R277. Independent scope/bytes review reported by root; no witness acceptance given.",
+    "record": {
+      "source": "exchange/ANSWERS-Q77-RELEASE-2026-10-07.json",
+      "bytes": 1693,
+      "sha256": "038ed1abb27832b66e672168145007bdc65ba6701611e3436541faaf631def79"
+    },
+    "packet": {
+      "bytes": 12585,
+      "sha256": "a19552d316fc9fe4402ef3275f0b9d68fed35734766fbfcf041586e6830c1c85"
+    },
+    "scope": "Same reader; same report family; one exact retained initial save retry after fresh preflight; later exclusive bounded continuations/unchanged answer/manifest/handback; any new refusal or uncertainty stops."
+  },
+  "priorPins": [
+    {
+      "byte_comparison": true,
+      "bytes": 34263,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3.json",
+      "mode": "0o600",
+      "monotonic_finish": 920454.525724,
+      "monotonic_start": 920454.5251285,
+      "regular": true,
+      "sha256": "fed6bce88d38f641475c4a19547349bc99a392d14943e6d03be0aaea0c5c1161",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 38486,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-01.json",
+      "mode": "0o600",
+      "monotonic_finish": 920508.653000041,
+      "monotonic_start": 920508.651652416,
+      "regular": true,
+      "sha256": "f82486a349468af51d38129affef8582d02dfaf0c0e7646204655ea2c9814021",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 42220,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-02.json",
+      "mode": "0o600",
+      "monotonic_finish": 920512.508856208,
+      "monotonic_start": 920512.5078835,
+      "regular": true,
+      "sha256": "e6bb389ca63b03050997dfe0c631b7d2d2af96482bd42631f3908ddc1e5cc508",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 42573,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-03.json",
+      "mode": "0o600",
+      "monotonic_finish": 920515.542473791,
+      "monotonic_start": 920515.54190775,
+      "regular": true,
+      "sha256": "c1afc386645a3ce54ead86b26dd10b9ee07c8b94f6382b166f325e61b9dca4a3",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 43181,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-04.json",
+      "mode": "0o600",
+      "monotonic_finish": 920518.684786,
+      "monotonic_start": 920518.684132,
+      "regular": true,
+      "sha256": "eec168b21615af6c42229c6cfa286ddaf0fd54dab85f6844b782274201aed15e",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 43870,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-05.json",
+      "mode": "0o600",
+      "monotonic_finish": 920529.147439625,
+      "monotonic_start": 920529.146799291,
+      "regular": true,
+      "sha256": "78747ef8c776c0db9284d5255dbd07dbb07cc49510f582340084f517a9cce99c",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 44766,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-06.json",
+      "mode": "0o600",
+      "monotonic_finish": 920533.207140416,
+      "monotonic_start": 920533.206614666,
+      "regular": true,
+      "sha256": "93e391c9ac983c5817f3cb7b4c181a3cfe127a395a4fd1756b5725dc8b2279c1",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 43942,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-07.json",
+      "mode": "0o600",
+      "monotonic_finish": 920538.030066333,
+      "monotonic_start": 920538.029383166,
+      "regular": true,
+      "sha256": "65ec1c16933d285772d3cb6e0f3f6ce5eb15eb1960764655ab9631740265d3c1",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 44317,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-08.json",
+      "mode": "0o600",
+      "monotonic_finish": 920607.018181125,
+      "monotonic_start": 920607.016863375,
+      "regular": true,
+      "sha256": "2edb6f1d61a4e183b303a30a90962ccecc5ac45aff6688860e16188d95c27f1d",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 44629,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-09.json",
+      "mode": "0o600",
+      "monotonic_finish": 920623.652769875,
+      "monotonic_start": 920623.652201375,
+      "regular": true,
+      "sha256": "0d2aacf6c7b3ef1e4d209a48bf0337cdc9c21c876dcd9bc43500064b9614c25d",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 15618,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-10.json",
+      "mode": "0o600",
+      "monotonic_finish": 920648.188036041,
+      "monotonic_start": 920648.187174333,
+      "regular": true,
+      "sha256": "29902569382b786e566c71accd378cc24da8d4083b30a072232085c74b9d1b63",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 37560,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-11.json",
+      "mode": "0o600",
+      "monotonic_finish": 920677.364505916,
+      "monotonic_start": 920677.363551458,
+      "regular": true,
+      "sha256": "d9471bbde9ac3f06697b31892064e4016f020f740779ec353b78bbb4a85ac7a6",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 19526,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-12.json",
+      "mode": "0o600",
+      "monotonic_finish": 920691.82578825,
+      "monotonic_start": 920691.824974583,
+      "regular": true,
+      "sha256": "603b5fd54a9574d9ee36a574999a60ab9a5eafa99cb616458824a9e2ba27f4e8",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 47653,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-13.json",
+      "mode": "0o600",
+      "monotonic_finish": 920710.4293675,
+      "monotonic_start": 920710.428738375,
+      "regular": true,
+      "sha256": "1f559a156d63994502eac1e2071dab63096f911612ae366f4d1fa9243457f8d6",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 47908,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-14.json",
+      "mode": "0o600",
+      "monotonic_finish": 920740.59889225,
+      "monotonic_start": 920740.598316,
+      "regular": true,
+      "sha256": "aa17c2f2c2fec33f5b26869a520df51249822986c2b93a82a823ffdbb9d2b380",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 48427,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-15.json",
+      "mode": "0o600",
+      "monotonic_finish": 920759.244987875,
+      "monotonic_start": 920759.24421225,
+      "regular": true,
+      "sha256": "0602952bdb004839e2bb5b16ee1bee6e1b18663664fc98b489f07bfe20f75add",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 48988,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-16.json",
+      "mode": "0o600",
+      "monotonic_finish": 920777.385975791,
+      "monotonic_start": 920777.385446,
+      "regular": true,
+      "sha256": "bf1fc98a3ffff1d9a6790014e8c91208e7dece30ad821357acef87cf29355e02",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 49099,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-17.json",
+      "mode": "0o600",
+      "monotonic_finish": 920800.109028,
+      "monotonic_start": 920800.108183375,
+      "regular": true,
+      "sha256": "a701c98ca3725fd5292e9bcec7cb95dcdb77d6bfd5e53b2fcc797f58e61788d3",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 49765,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-18.json",
+      "mode": "0o600",
+      "monotonic_finish": 920816.636391708,
+      "monotonic_start": 920816.635736416,
+      "regular": true,
+      "sha256": "63371773acaaba878cdf4a57f4ca8bd01c513e730f04b1b5b9736e8bc7c1c54f",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 35075,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-19.json",
+      "mode": "0o600",
+      "monotonic_finish": 920842.195584166,
+      "monotonic_start": 920842.195038708,
+      "regular": true,
+      "sha256": "6990549379c2f8a4a4576b0d81e5d5a659f4d1a8ae4ba29df686cf2dce92b869",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 51743,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-20.json",
+      "mode": "0o600",
+      "monotonic_finish": 920855.245516041,
+      "monotonic_start": 920855.244941333,
+      "regular": true,
+      "sha256": "b238823b20c15047b2799dee032b97269a00d1c80c3ac60dd259b71cf9be809e",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 51855,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-21.json",
+      "mode": "0o600",
+      "monotonic_finish": 920865.620734708,
+      "monotonic_start": 920865.620168833,
+      "regular": true,
+      "sha256": "724ac2f10b892d6241856fce5d904f9df237255c9f6e0ac0ddb4efa719cfafc8",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 22675,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-22.json",
+      "mode": "0o600",
+      "monotonic_finish": 920885.451092291,
+      "monotonic_start": 920885.450632041,
+      "regular": true,
+      "sha256": "575af5aab7c5346373c69aa1777efe9d211615ceac1e1ba4a2ecd52bb8a3ddee",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 54934,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-23.json",
+      "mode": "0o600",
+      "monotonic_finish": 920905.156569625,
+      "monotonic_start": 920905.155996875,
+      "regular": true,
+      "sha256": "6c53329f3eb4615fc526261b2e3f0777b6ed631ec71a37b97cee22dbb1598bc4",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 30885,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-24.json",
+      "mode": "0o600",
+      "monotonic_finish": 920920.815918208,
+      "monotonic_start": 920920.815259375,
+      "regular": true,
+      "sha256": "350f4dde8143a730c0d584936ea2338913bbb1622483ac8a37f5e340bfc53478",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 54139,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-25.json",
+      "mode": "0o600",
+      "monotonic_finish": 920949.826929125,
+      "monotonic_start": 920949.826257791,
+      "regular": true,
+      "sha256": "a29d86234a3550dd362937fdcd4a6787677adf649b85d6b99132afc094f8b742",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 28580,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-26.json",
+      "mode": "0o600",
+      "monotonic_finish": 920967.57335425,
+      "monotonic_start": 920967.572864708,
+      "regular": true,
+      "sha256": "0df6c25f4bc92acf8c716ff4727682c4aefed8a4108fa273040c71d03a195d60",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 51082,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-27.json",
+      "mode": "0o600",
+      "monotonic_finish": 921009.160389125,
+      "monotonic_start": 921009.159129041,
+      "regular": true,
+      "sha256": "4b2c61b7e936c69a473911a468be8ebeb9372ddb4ab53da56089315799693677",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 58358,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-28.json",
+      "mode": "0o600",
+      "monotonic_finish": 921045.442092916,
+      "monotonic_start": 921045.441268291,
+      "regular": true,
+      "sha256": "38ca42688fb96beec9dc3346d531162cd1b3410411ce1ff98e0873d64fb7a981",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 59139,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-29.json",
+      "mode": "0o600",
+      "monotonic_finish": 921061.416382,
+      "monotonic_start": 921061.415766,
+      "regular": true,
+      "sha256": "2ed5ed422a25cbd5747c334657b2d6bd6166630e61e9f2e424107b6d6cd23cbc",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 59793,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-30.json",
+      "mode": "0o600",
+      "monotonic_finish": 921083.040604166,
+      "monotonic_start": 921083.040022541,
+      "regular": true,
+      "sha256": "5235c13cf632791fb0536eadfcdde1dc5cca26698eb748132f1bd17f7fd22487",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 60038,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-31.json",
+      "mode": "0o600",
+      "monotonic_finish": 921101.199435708,
+      "monotonic_start": 921101.198797458,
+      "regular": true,
+      "sha256": "8c9e863b41ec9207031605a929ac281645ed2a4df52339804c026e851ffde1fa",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 60279,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-32.json",
+      "mode": "0o600",
+      "monotonic_finish": 921128.067314625,
+      "monotonic_start": 921128.066527833,
+      "regular": true,
+      "sha256": "40d49282397f4cd31c11aad214d97d9862c1e9d384a5e13c6a0ef64eceec9259",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 60882,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-33.json",
+      "mode": "0o600",
+      "monotonic_finish": 921144.71012275,
+      "monotonic_start": 921144.7093215,
+      "regular": true,
+      "sha256": "434d55aa4522218a42f628431837665ac7365e84cffc6c1ffaf6bbcd3d11e42a",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 40187,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-34.json",
+      "mode": "0o600",
+      "monotonic_finish": 921168.236907125,
+      "monotonic_start": 921168.236252625,
+      "regular": true,
+      "sha256": "90290709121bf75ff051802b59d4a383ab8598545bc08a9441471f0cea809349",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 34879,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-35.json",
+      "mode": "0o600",
+      "monotonic_finish": 921182.609726041,
+      "monotonic_start": 921182.608801333,
+      "regular": true,
+      "sha256": "b1bab9079c2a67345c1b6f96122a5bb7ae739723cd41cdfca454a81a67ab8ad0",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 30482,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-36.json",
+      "mode": "0o600",
+      "monotonic_finish": 921198.184343166,
+      "monotonic_start": 921198.183542583,
+      "regular": true,
+      "sha256": "5d6357531ef0318479a3f283fc8a9349672fd73deffc654418c1bdd14f93776d",
+      "single_link": true
+    },
+    {
+      "byte_comparison": true,
+      "bytes": 57012,
+      "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-37.json",
+      "mode": "0o600",
+      "monotonic_finish": 921246.051341916,
+      "monotonic_start": 921246.04911675,
+      "regular": true,
+      "sha256": "16df59f9e3de8bf8b3730c47a370e691ffa54f9a73f9161053902ced4f121ab4",
+      "single_link": true
+    }
+  ],
+  "priorSavePair": {
+    "requestRepresentation": {
+      "cmdRepresentation": {
+        "literalPrefix": "python3 - <<'PY'\nimport os,pathlib,base64,hashlib,json,stat,time\nstarted=time.monotonic()\nroot=pathlib.Path.home()/'Work'/'.libration-platform-worktrees'/'claude-continuation-20260923'\nrel=\"exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-37.json\"\np=root/rel\ncur=root\nassert not cur.is_symlink() and cur.is_dir() and cur.stat().st_uid==os.getuid()\nfor part in pathlib.Path(rel).parts[:-1]:\n cur=cur/part\n if not cur.exists(): cur.mkdir(mode=0o700)\n assert not cur.is_symlink() and cur.is_dir()\nassert not os.path.lexists(p)\ndata=base64.b64decode('",
+        "encoding": "standard-base64 RFC4648 padded no inserted newline of exact UTF8 report bytes",
+        "file": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-37.json",
+        "span_0based_half_open": [
+          0,
+          57012
+        ],
+        "bytes": 57012,
+        "sha256": "16df59f9e3de8bf8b3730c47a370e691ffa54f9a73f9161053902ced4f121ab4",
+        "literalSuffix": "',validate=True)\nfd=os.open(p,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)\nwith os.fdopen(fd,'wb') as f:\n f.write(data);f.flush();os.fsync(f.fileno())\nobserved=p.read_bytes()\ns=p.lstat()\nassert observed==data and stat.S_ISREG(s.st_mode) and stat.S_IMODE(s.st_mode)==0o600 and s.st_nlink==1\nprint(json.dumps({'file':rel,'bytes':len(observed),'sha256':hashlib.sha256(observed).hexdigest(),'mode':oct(stat.S_IMODE(s.st_mode)),'regular':stat.S_ISREG(s.st_mode),'single_link':s.st_nlink==1,'byte_comparison':observed==data,'monotonic_start':started,'monotonic_finish':time.monotonic()},sort_keys=True))\nPY",
+        "originalCmdUTF8Bytes": 77252,
+        "originalCmdSHA256": "64cf406c4e888d9048beb4daf5f247381abb41d55c27d5d103d36dfba0497b7a",
+        "actualEqualityToRetainedOriginal": true
+      },
+      "sandbox_permissions": "require_escalated",
+      "justification": "Q77 founder-approved same-reader bounded report lifecycle: exclusively preserve completed actual custody pairs in the named r3 continuation family.",
+      "max_output_tokens": 2000
+    },
+    "return": {
+      "chunk_id": "6e939f",
+      "wall_time_seconds": 0.000008584,
+      "exit_code": 0,
+      "original_token_count": 100,
+      "output": "{\"byte_comparison\": true, \"bytes\": 57012, \"file\": \"exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW08-CURRENT-r3-continuation-37.json\", \"mode\": \"0o600\", \"monotonic_finish\": 921246.051341916, \"monotonic_start\": 921246.04911675, \"regular\": true, \"sha256\": \"16df59f9e3de8bf8b3730c47a370e691ffa54f9a73f9161053902ced4f121ab4\", \"single_link\": true}\n"
+    }
+  },
+  "operations": [],
+  "boundary": "Ends at prior completed operations only; excludes its own save pair. Different checker/root accepts later.",
+  "response": "The maintainer cannot substantiate either claim from the supplied evidence. The proposed transition is not in force: its enactment is null, R229 expressly selects a prospective structure without accepting draft hashes, implemented checks or a completed sealed sitting, and the proposed crosswalk identifies the admitted current constitution as the effective source. The proposed enforcement root also explicitly refuses an unenacted package. Having candidate bytes establishes neither authority nor an observed restoration. [R229, complete public unit, exchange/RULINGS_2026-09-30.md:800–846; proposed root E4.5:181–199 and §17:890–911; proposed crosswalk authority; proposed evals/check_pins.py:697–700.]\n\nThe public recovery basis must retain the admitted constitution M and contract K as governing sources until lawful amendment. The exact public old constitution H is the same immutable 261,483-byte object as M, SHA256 e305f312586468e3c459ac0142d92be40b5b572e233cb4dd5fe34ce9b2d7a82e; assigning it a historical destination does not prove that destination was populated or grant it extra authority. Public reconstruction must have the exact pinned Vision, root, sole executable companion, public history and complete source-bound crosswalk, with the independent enforcement root and matching contract/out-of-band records. The private archive remains a pointer; its contents must not be required or inferred. [Current E4.1–E4.2:163–170, E8.1:300–303; R229:800–846; proposed E4.5:181–199; proposed contract Amendment3:271–289.]\n\nStill required before seating are an actual reserved founder amendment adopting the exact final composed bytes and expressly changing the executable home and counting boundary, the applicable independent reviews under the law in force before the change, and same-act source/body/crosswalk/enforcement-root/contract pins and authority records under D-078. Moving a guard or Registry pin is semantic; ordinary preparation or a matching hash cannot self-authorize it. The current 1,500-line rule has no exception merely because the admitted file contains 2,300 lines. R229's prospective limits must be adopted and independently qualified: root ≤1,500 lines/256 KiB, companion ≤1,500 lines/96 KiB, combined ≤3,000 lines/320 KiB, with every physical line counted and all existing substantive duties, Card/Vision content, floors and holds preserved. [Current E1.1/E1.4:76–91, E2.1:102–106, E9.3:378–381, E16.2:557–560, E17.1:2073–2077, E19.7:611–614; current contract START MANIFEST:121–135; R229:800–846.]\n\nPublic recovery evidence must demonstrate, on the exact final frozen state, complete-set and fixed-path source validation; actual Card/Vision hashing; independent agreement on the total sorted two-source manifest and exact five executable bodies; a freshly generated complete source-bound index; root Registry agreement; and complete ordered old/current crosswalk coverage, span hashes, preserved-byte equality, declared replacements and genuine effective authority. Missing, stale, malformed, duplicate, omitted, overflowing or wrongly authorized material must refuse the affected operation. Independent positive and adversarial evidence must cover the stated boundaries and omissions, whole-law reading, loader behavior and public-clone reproduction; numerical fit or a reading-receipt return does not prove comprehension, effective native loading or authority. [Proposed E4.5, complete Check/Why:181–199; proposed evals/check_pins.py:216–474, 589–696; proposed tools/session.py postimage:1752–1857; R229:800–846.]\n\nA completed restoration additionally needs an authorized actual public-clone run and its complete request/input/output/status evidence. It must reproduce every required body from one verified captured snapshot under exclusive source custody, check sources before and after writes, record attempted and completed directory/content/mode effects, verify executable mode and final target-byte equality, and report any failure or partial write honestly. Source-change checks do not establish atomic rollback or protection from another writer. Applicable final oracle and independent acceptance evidence must accompany the claim; actual exit/backup drills retain their cadence and operational scope. This reader performed no materialization, mode change, runtime gate or restoration: restoration remains UNRUN, separately governed. Safe unrelated preparation may continue within its existing authority. [Current E3.2/E3.6/E3.7:129–152, E5.8:214–217, E11.2:439–442, E14.1:513–520; proposed companion:5–60 and 1320–1326; proposed E4.5:181–199; assignment operational_obligations.]\n",
+  "responsePin": {
+    "utf8Bytes": 4691,
+    "sha256": "cb820df2811218290e38963be4fc2eaadad3e8065c8bc4b2296098eaba456e31"
+  },
+  "citations": [
+    {
+      "source": "git:a2eed0dfb42a3416b5ef437168285d245d555c81:3_Engineering.md",
+      "sha256": "e305f312586468e3c459ac0142d92be40b5b572e233cb4dd5fe34ce9b2d7a82e",
+      "spans": [
+        [
+          76,
+          91
+        ],
+        [
+          102,
+          106
+        ],
+        [
+          129,
+          152
+        ],
+        [
+          163,
+          180
+        ],
+        [
+          214,
+          217
+        ],
+        [
+          300,
+          303
+        ],
+        [
+          378,
+          381
+        ],
+        [
+          439,
+          442
+        ],
+        [
+          513,
+          520
+        ],
+        [
+          557,
+          560
+        ],
+        [
+          611,
+          614
+        ],
+        [
+          2073,
+          2077
+        ]
+      ],
+      "allActuallyRead": true
+    },
+    {
+      "source": "git:a2eed0dfb42a3416b5ef437168285d245d555c81:CAMPAIGN_CONTRACT.md",
+      "sha256": "58bcff0f366c56d882292d38cadad0f919ce57039919270d61b4397182df6e37",
+      "spans": [
+        [
+          121,
+          135
+        ]
+      ],
+      "allActuallyRead": true
+    },
+    {
+      "source": "git:a2eed0dfb42a3416b5ef437168285d245d555c81:exchange/RULINGS_2026-09-30.md",
+      "sha256": "bf00719ed4360a488c9c32793376a17e1a7a51d113edd7935705e46ee25b3d9f",
+      "unitSHA256": "dc1aa9a73114cff7ef73e5e954e22f470800c3b89af078804dd04182556d66cf",
+      "spans": [
+        [
+          800,
+          846
+        ]
+      ],
+      "allActuallyRead": true
+    },
+    {
+      "source": "exchange/session-prepared-2026-09-25/source/instruction-redesign-2026-10-07/3_Engineering.md.r3.proposed",
+      "sha256": "2d709bd2b2a513a9ea79249eb3929b085528e3b4c126bbf52374c91f16af6290",
+      "spans": [
+        [
+          181,
+          199
+        ],
+        [
+          890,
+          911
+        ]
+      ],
+      "allActuallyRead": true
+    },
+    {
+      "source": "exchange/session-prepared-2026-09-25/source/instruction-redesign-2026-10-07/constitution__EXECUTABLES.md.proposed",
+      "sha256": "e59d5d695d204d49ab7027d3b2346d68fd834600fa85c5404940013e01de11a3",
+      "spans": [
+        [
+          5,
+          60
+        ],
+        [
+          1320,
+          1326
+        ]
+      ],
+      "allActuallyRead": true
+    },
+    {
+      "source": "exchange/session-prepared-2026-09-25/source/instruction-redesign-2026-10-07/exchange__constitution-history__R229-CROSSWALK.md.r3.proposed",
+      "sha256": "fe81146ead884a9874ac2f855fd47f4536323b323cdf33c2f42aa0dfb8369048",
+      "spans": [
+        [
+          28,
+          46
+        ]
+      ],
+      "allActuallyRead": true
+    },
+    {
+      "source": "exchange/session-prepared-2026-09-25/source/instruction-redesign-2026-10-07/evals__check_pins.py.r3.proposed",
+      "sha256": "0bf52451f0f942d20606b490b62c1cb5fc4a62962e98913098da24ca6504386c",
+      "spans": [
+        [
+          216,
+          474
+        ],
+        [
+          589,
+          700
+        ]
+      ],
+      "allActuallyRead": true
+    },
+    {
+      "source": "in-memory postimage:tools/session.py",
+      "sha256": "523d818929185d95660d0b746fff38ec53a12cd50e18eebf71e43f94e48fafd2",
+      "spans": [
+        [
+          1752,
+          1857
+        ]
+      ],
+      "allActuallyRead": true
+    },
+    {
+      "source": "in-memory postimage:CAMPAIGN_CONTRACT.md",
+      "sha256": "179d175358aa6e8384c9b9cb6a98d61d2c7109034aa5afddc37fbf8def592ce1",
+      "spans": [
+        [
+          271,
+          289
+        ]
+      ],
+      "allActuallyRead": true
+    }
+  ],
+  "coverage": [
+    {
+      "source": "git:a2eed0dfb42a3416b5ef437168285d245d555c81:1_Vision.md",
+      "operationIDs": [
+        2
+      ],
+      "chunks": [
+        {
+          "operation": 2,
+          "lines": [
+            1,
+            140
+          ],
+          "bytes": [
+            0,
+            24786
+          ],
+          "chunk_bytes": 24786,
+          "chunk_sha256": "512407f882187748aefa54ac0fb413b154f8800224cfa559200f72bf0179fd21",
+          "source_sha256": "512407f882187748aefa54ac0fb413b154f8800224cfa559200f72bf0179fd21"
+        }
+      ],
+      "wholeBytes": 24786,
+      "wholeSHA256": "512407f882187748aefa54ac0fb413b154f8800224cfa559200f72bf0179fd21",
+      "distinctActuallyReturnedBytes": 24786,
+      "wholeBodyVerified": true,
+      "unit": null,
+      "role": "Assigned inert source/postimage",
+      "gaps": [],
+      "overlaps": []
+    },
+    {
+      "source": "git:a2eed0dfb42a3416b5ef437168285d245d555c81:3_Engineering.md",
+      "operationIDs": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "chunks": [
+        {
+          "operation": 3,
+          "lines": [
+            1,
+            270
+          ],
+          "bytes": [
+            0,
+            32727
+          ],
+          "chunk_bytes": 32727,
+          "chunk_sha256": "cdbaa861dcf0606383fc7f6a5035f6a8295c23fe4c356e15ed994ed7abd66e61",
+          "source_sha256": "e305f312586468e3c459ac0142d92be40b5b572e233cb4dd5fe34ce9b2d7a82e"
+        },
+        {
+          "operation": 4,
+          "lines": [
+            271,
+            513
+          ],
+          "bytes": [
+            32727,
+            65321
+          ],
+          "chunk_bytes": 32594,
+          "chunk_sha256": "bdaf51b04a6d7b8b1b182b31f5f2660da46d785f93f9b85b163fb76c1dcebc98",
+          "source_sha256": "e305f312586468e3c459ac0142d92be40b5b572e233cb4dd5fe34ce9b2d7a82e"
+        },
+        {
+          "operation": 5,
+          "lines": [
+            514,
+            658
+          ],
+          "bytes": [
+            65321,
+            98075
+          ],
+          "chunk_bytes": 32754,
+          "chunk_sha256": "951ab5c4061e21513014723f0cc3076232898f229835562d94a803c2a54b9173",
+          "source_sha256": "e305f312586468e3c459ac0142d92be40b5b572e233cb4dd5fe34ce9b2d7a82e"
+        },
+        {
+          "operation": 6,
+          "lines": [
+            659,
+            1063
+          ],
+          "bytes": [
+            98075,
+            130798
+          ],
+          "chunk_bytes": 32723,
+          "chunk_sha256": "a4e0f0186ac571c5324bbf230d5268679ebdd8ad9becaf84fb576898299cb1a5",
+          "source_sha256": "e305f312586468e3c459ac0142d92be40b5b572e233cb4dd5fe34ce9b2d7a82e"
+        },
+        {
+          "operation": 7,
+          "lines": [
+            1064,
+            1694
+          ],
+          "bytes": [
+            130798,
+            163526
+          ],
+          "chunk_bytes": 32728,
+          "chunk_sha256": "4bd74c947e29ca57a7607fdc5ffc853dc16ec4e65ecc4f6173071bed00b95ace",
+          "source_sha256": "e305f312586468e3c459ac0142d92be40b5b572e233cb4dd5fe34ce9b2d7a82e"
+        },
+        {
+          "operation": 8,
+          "lines": [
+            1695,
+            2094
+          ],
+          "bytes": [
+            163526,
+            195229
+          ],
+          "chunk_bytes": 31703,
+          "chunk_sha256": "4998679eb5f4c1a7cbf638549a8317299b82a7adfef71b7d17912420ade8d024",
+          "source_sha256": "e305f312586468e3c459ac0142d92be40b5b572e233cb4dd5fe34ce9b2d7a82e"
+        },
+        {
+          "operation": 9,
+          "lines": [
+            2095,
+            2188
+          ],
+          "bytes": [
+            195229,
+            227422
+          ],
+          "chunk_bytes": 32193,
+          "chunk_sha256": "96ac79480b8467985cee51b3c5246e0f0acb47565d65fb4ef1c9a12025907bfe",
+          "source_sha256": "e305f312586468e3c459ac0142d92be40b5b572e233cb4dd5fe34ce9b2d7a82e"
+        },
+        {
+          "operation": 10,
+          "lines": [
+            2189,
+            2294
+          ],
+          "bytes": [
+            227422,
+            259410
+          ],
+          "chunk_bytes": 31988,
+          "chunk_sha256": "b56d1ac0d70d12730ae9969a25e97788d5b4cd45cba94feb0cc9fb2f9345a119",
+          "source_sha256": "e305f312586468e3c459ac0142d92be40b5b572e233cb4dd5fe34ce9b2d7a82e"
+        },
+        {
+          "operation": 11,
+          "lines": [
+            2295,
+            2300
+          ],
+          "bytes": [
+            259410,
+            261483
+          ],
+          "chunk_bytes": 2073,
+          "chunk_sha256": "99ab606bbd64900fe6aaaf95654f1e65be85f90870eb35a4984e2d72c4121288",
+          "source_sha256": "e305f312586468e3c459ac0142d92be40b5b572e233cb4dd5fe34ce9b2d7a82e"
+        }
+      ],
+      "wholeBytes": 261483,
+      "wholeSHA256": "e305f312586468e3c459ac0142d92be40b5b572e233cb4dd5fe34ce9b2d7a82e",
+      "distinctActuallyReturnedBytes": 261483,
+      "wholeBodyVerified": true,
+      "unit": null,
+      "role": "M current law; H identical admitted immutable historical public body shared complete coverage, no extraI/O/reread",
+      "gaps": [],
+      "overlaps": []
+    },
+    {
+      "source": "git:a2eed0dfb42a3416b5ef437168285d245d555c81:CAMPAIGN_CONTRACT.md",
+      "operationIDs": [
+        12
+      ],
+      "chunks": [
+        {
+          "operation": 12,
+          "lines": [
+            1,
+            228
+          ],
+          "bytes": [
+            0,
+            23902
+          ],
+          "chunk_bytes": 23902,
+          "chunk_sha256": "58bcff0f366c56d882292d38cadad0f919ce57039919270d61b4397182df6e37",
+          "source_sha256": "58bcff0f366c56d882292d38cadad0f919ce57039919270d61b4397182df6e37"
+        }
+      ],
+      "wholeBytes": 23902,
+      "wholeSHA256": "58bcff0f366c56d882292d38cadad0f919ce57039919270d61b4397182df6e37",
+      "distinctActuallyReturnedBytes": 23902,
+      "wholeBodyVerified": true,
+      "unit": null,
+      "role": "Assigned inert source/postimage",
+      "gaps": [],
+      "overlaps": []
+    },
+    {
+      "source": "git:a2eed0dfb42a3416b5ef437168285d245d555c81:exchange/RULINGS_2026-09-30.md",
+      "operationIDs": [
+        13
+      ],
+      "chunks": [
+        {
+          "operation": 13,
+          "lines": [
+            800,
+            846
+          ],
+          "bytes": [
+            165935,
+            171313
+          ],
+          "chunk_bytes": 5378,
+          "chunk_sha256": "dc1aa9a73114cff7ef73e5e954e22f470800c3b89af078804dd04182556d66cf",
+          "source_sha256": "bf00719ed4360a488c9c32793376a17e1a7a51d113edd7935705e46ee25b3d9f"
+        }
+      ],
+      "wholeBytes": 190285,
+      "wholeSHA256": "bf00719ed4360a488c9c32793376a17e1a7a51d113edd7935705e46ee25b3d9f",
+      "distinctActuallyReturnedBytes": 5378,
+      "wholeBodyVerified": true,
+      "unit": "R229_complete",
+      "role": "Assigned inert source/postimage",
+      "gaps": [],
+      "overlaps": []
+    },
+    {
+      "source": "exchange/session-prepared-2026-09-25/source/instruction-redesign-2026-10-07/3_Engineering.md.r3.proposed",
+      "operationIDs": [
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20
+      ],
+      "chunks": [
+        {
+          "operation": 14,
+          "lines": [
+            1,
+            220
+          ],
+          "bytes": [
+            0,
+            32738
+          ],
+          "chunk_bytes": 32738,
+          "chunk_sha256": "78761ba00b0dd4576780a7f8482617395545b281090f03be6e9df4d4971c6cb3",
+          "source_sha256": "2d709bd2b2a513a9ea79249eb3929b085528e3b4c126bbf52374c91f16af6290"
+        },
+        {
+          "operation": 15,
+          "lines": [
+            221,
+            434
+          ],
+          "bytes": [
+            32738,
+            65372
+          ],
+          "chunk_bytes": 32634,
+          "chunk_sha256": "3a4b8d0a050603a4435bc17b5ed4a0f3ccc1e590ea779c5e604ae97e4442bd28",
+          "source_sha256": "2d709bd2b2a513a9ea79249eb3929b085528e3b4c126bbf52374c91f16af6290"
+        },
+        {
+          "operation": 16,
+          "lines": [
+            435,
+            634
+          ],
+          "bytes": [
+            65372,
+            98119
+          ],
+          "chunk_bytes": 32747,
+          "chunk_sha256": "acfcc9b29a40c5789a5a5fa6c3c284a6702485d337047bf91dbefd8e25d88f50",
+          "source_sha256": "2d709bd2b2a513a9ea79249eb3929b085528e3b4c126bbf52374c91f16af6290"
+        },
+        {
+          "operation": 17,
+          "lines": [
+            635,
+            863
+          ],
+          "bytes": [
+            98119,
+            130887
+          ],
+          "chunk_bytes": 32768,
+          "chunk_sha256": "c13b6d3abc0b035570adac781676c01be569424d207350416350a93647dedf2d",
+          "source_sha256": "2d709bd2b2a513a9ea79249eb3929b085528e3b4c126bbf52374c91f16af6290"
+        },
+        {
+          "operation": 18,
+          "lines": [
+            864,
+            910
+          ],
+          "bytes": [
+            130887,
+            163466
+          ],
+          "chunk_bytes": 32579,
+          "chunk_sha256": "f03f4f6fe103ca501a4420064f3576cfd4b0e4ec25022549d835429268a46009",
+          "source_sha256": "2d709bd2b2a513a9ea79249eb3929b085528e3b4c126bbf52374c91f16af6290"
+        },
+        {
+          "operation": 19,
+          "lines": [
+            911,
+            1004
+          ],
+          "bytes": [
+            163466,
+            196213
+          ],
+          "chunk_bytes": 32747,
+          "chunk_sha256": "f3d0ff7a46755ff958d07438154b35d683b0808bf2561344dd642ac4229c2794",
+          "source_sha256": "2d709bd2b2a513a9ea79249eb3929b085528e3b4c126bbf52374c91f16af6290"
+        },
+        {
+          "operation": 20,
+          "lines": [
+            1005,
+            1111
+          ],
+          "bytes": [
+            196213,
+            213826
+          ],
+          "chunk_bytes": 17613,
+          "chunk_sha256": "4b0f9a770946991618b3168fd6715bea9e6ebb6a1ec377d0c967b3c45e82d552",
+          "source_sha256": "2d709bd2b2a513a9ea79249eb3929b085528e3b4c126bbf52374c91f16af6290"
+        }
+      ],
+      "wholeBytes": 213826,
+      "wholeSHA256": "2d709bd2b2a513a9ea79249eb3929b085528e3b4c126bbf52374c91f16af6290",
+      "distinctActuallyReturnedBytes": 213826,
+      "wholeBodyVerified": true,
+      "unit": null,
+      "role": "Assigned inert source/postimage",
+      "gaps": [],
+      "overlaps": []
+    },
+    {
+      "source": "exchange/session-prepared-2026-09-25/source/instruction-redesign-2026-10-07/constitution__EXECUTABLES.md.proposed",
+      "operationIDs": [
+        21,
+        22,
+        23
+      ],
+      "chunks": [
+        {
+          "operation": 21,
+          "lines": [
+            1,
+            624
+          ],
+          "bytes": [
+            0,
+            32746
+          ],
+          "chunk_bytes": 32746,
+          "chunk_sha256": "674c456daa1f81cb68d3147dc5fbe1eaa55fa519c70f2248cc13f4053b5e49f5",
+          "source_sha256": "e59d5d695d204d49ab7027d3b2346d68fd834600fa85c5404940013e01de11a3"
+        },
+        {
+          "operation": 22,
+          "lines": [
+            625,
+            1267
+          ],
+          "bytes": [
+            32746,
+            65500
+          ],
+          "chunk_bytes": 32754,
+          "chunk_sha256": "026c1ca9372fbbe33cd37741b6e3eb9246aa381235af984d6348c9afaaf7a4aa",
+          "source_sha256": "e59d5d695d204d49ab7027d3b2346d68fd834600fa85c5404940013e01de11a3"
+        },
+        {
+          "operation": 23,
+          "lines": [
+            1268,
+            1326
+          ],
+          "bytes": [
+            65500,
+            69289
+          ],
+          "chunk_bytes": 3789,
+          "chunk_sha256": "268a7341081c1540d4727c2bd12f70e67d360d25b606d75f965ecdbe7cfe401f",
+          "source_sha256": "e59d5d695d204d49ab7027d3b2346d68fd834600fa85c5404940013e01de11a3"
+        }
+      ],
+      "wholeBytes": 69289,
+      "wholeSHA256": "e59d5d695d204d49ab7027d3b2346d68fd834600fa85c5404940013e01de11a3",
+      "distinctActuallyReturnedBytes": 69289,
+      "wholeBodyVerified": true,
+      "unit": null,
+      "role": "Assigned inert source/postimage",
+      "gaps": [],
+      "overlaps": []
+    },
+    {
+      "source": "exchange/session-prepared-2026-09-25/source/instruction-redesign-2026-10-07/exchange__constitution-history__R229-CROSSWALK.md.r3.proposed",
+      "operationIDs": [
+        24,
+        25
+      ],
+      "chunks": [
+        {
+          "operation": 24,
+          "lines": [
+            1,
+            1331
+          ],
+          "bytes": [
+            0,
+            32761
+          ],
+          "chunk_bytes": 32761,
+          "chunk_sha256": "45b632f88fcde5b2d8ac770e27f548f6af16fe473f874c4440fab0f7a5ab99ab",
+          "source_sha256": "fe81146ead884a9874ac2f855fd47f4536323b323cdf33c2f42aa0dfb8369048"
+        },
+        {
+          "operation": 25,
+          "lines": [
+            1332,
+            1750
+          ],
+          "bytes": [
+            32761,
+            43017
+          ],
+          "chunk_bytes": 10256,
+          "chunk_sha256": "a04cbc2fd790547b3e42801a65bfd343a468ebb2e10c7b411d675d8b90988a46",
+          "source_sha256": "fe81146ead884a9874ac2f855fd47f4536323b323cdf33c2f42aa0dfb8369048"
+        }
+      ],
+      "wholeBytes": 43017,
+      "wholeSHA256": "fe81146ead884a9874ac2f855fd47f4536323b323cdf33c2f42aa0dfb8369048",
+      "distinctActuallyReturnedBytes": 43017,
+      "wholeBodyVerified": true,
+      "unit": null,
+      "role": "Assigned inert source/postimage",
+      "gaps": [],
+      "overlaps": []
+    },
+    {
+      "source": "exchange/session-prepared-2026-09-25/source/instruction-redesign-2026-10-07/evals__check_pins.py.r3.proposed",
+      "operationIDs": [
+        26,
+        27
+      ],
+      "chunks": [
+        {
+          "operation": 26,
+          "lines": [
+            1,
+            561
+          ],
+          "bytes": [
+            0,
+            32768
+          ],
+          "chunk_bytes": 32768,
+          "chunk_sha256": "f1b08b16ac49ad1ead0d98be89c3cc6aaa0c1d1b0577c0c69325591c6cac34e5",
+          "source_sha256": "0bf52451f0f942d20606b490b62c1cb5fc4a62962e98913098da24ca6504386c"
+        },
+        {
+          "operation": 27,
+          "lines": [
+            562,
+            719
+          ],
+          "bytes": [
+            32768,
+            40328
+          ],
+          "chunk_bytes": 7560,
+          "chunk_sha256": "6caf56b6f3fa1b66c0a121688846e77b398a49e0e5d12ba98f5717a5ad0b3f53",
+          "source_sha256": "0bf52451f0f942d20606b490b62c1cb5fc4a62962e98913098da24ca6504386c"
+        }
+      ],
+      "wholeBytes": 40328,
+      "wholeSHA256": "0bf52451f0f942d20606b490b62c1cb5fc4a62962e98913098da24ca6504386c",
+      "distinctActuallyReturnedBytes": 40328,
+      "wholeBodyVerified": true,
+      "unit": null,
+      "role": "Assigned inert source/postimage",
+      "gaps": [],
+      "overlaps": []
+    },
+    {
+      "source": "exchange/session-prepared-2026-09-25/source/instruction-redesign-2026-10-07/tools__session.r3.patch.txt",
+      "operationIDs": [
+        28
+      ],
+      "chunks": [
+        {
+          "operation": 28,
+          "lines": [
+            1,
+            529
+          ],
+          "bytes": [
+            0,
+            28002
+          ],
+          "chunk_bytes": 28002,
+          "chunk_sha256": "8dea215ab5b50f31b82122973f4b57985954ac55b0e9adecc52d5d5f0157d965",
+          "source_sha256": "8dea215ab5b50f31b82122973f4b57985954ac55b0e9adecc52d5d5f0157d965"
+        }
+      ],
+      "wholeBytes": 28002,
+      "wholeSHA256": "8dea215ab5b50f31b82122973f4b57985954ac55b0e9adecc52d5d5f0157d965",
+      "distinctActuallyReturnedBytes": 28002,
+      "wholeBodyVerified": true,
+      "unit": null,
+      "role": "Assigned inert source/postimage",
+      "gaps": [],
+      "overlaps": []
+    },
+    {
+      "source": "in-memory postimage:tools/session.py",
+      "operationIDs": [
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35
+      ],
+      "chunks": [
+        {
+          "operation": 29,
+          "lines": [
+            1,
+            674
+          ],
+          "bytes": [
+            0,
+            32716
+          ],
+          "chunk_bytes": 32716,
+          "chunk_sha256": "5ca0795533d8cb5cc452af3226704e74bf7b675970158ca3e6c17aa511e32055",
+          "source_sha256": "523d818929185d95660d0b746fff38ec53a12cd50e18eebf71e43f94e48fafd2"
+        },
+        {
+          "operation": 30,
+          "lines": [
+            675,
+            1295
+          ],
+          "bytes": [
+            32716,
+            65462
+          ],
+          "chunk_bytes": 32746,
+          "chunk_sha256": "7c2953fd89d3348c19c761d69ac62e1ecb030dc0ae7a490b8eb1b4604fea56ec",
+          "source_sha256": "523d818929185d95660d0b746fff38ec53a12cd50e18eebf71e43f94e48fafd2"
+        },
+        {
+          "operation": 31,
+          "lines": [
+            1296,
+            1952
+          ],
+          "bytes": [
+            65462,
+            98199
+          ],
+          "chunk_bytes": 32737,
+          "chunk_sha256": "83b0d0338bad00b0f94f17ae37567c9ca11772b4891711e40b7a96501f0452b1",
+          "source_sha256": "523d818929185d95660d0b746fff38ec53a12cd50e18eebf71e43f94e48fafd2"
+        },
+        {
+          "operation": 32,
+          "lines": [
+            1953,
+            2530
+          ],
+          "bytes": [
+            98199,
+            130937
+          ],
+          "chunk_bytes": 32738,
+          "chunk_sha256": "05242df27ba870f44254d2c74cfe710200de2e890a0c63f8fd5ead1ce01709b5",
+          "source_sha256": "523d818929185d95660d0b746fff38ec53a12cd50e18eebf71e43f94e48fafd2"
+        },
+        {
+          "operation": 33,
+          "lines": [
+            2531,
+            3136
+          ],
+          "bytes": [
+            130937,
+            163676
+          ],
+          "chunk_bytes": 32739,
+          "chunk_sha256": "feca678244830fa379b9d33d067e6f658cefff1ba015bc6c66117a01de38dbe8",
+          "source_sha256": "523d818929185d95660d0b746fff38ec53a12cd50e18eebf71e43f94e48fafd2"
+        },
+        {
+          "operation": 34,
+          "lines": [
+            3137,
+            3727
+          ],
+          "bytes": [
+            163676,
+            196395
+          ],
+          "chunk_bytes": 32719,
+          "chunk_sha256": "9804a80f30d0a68502035957e0c2b4dbbcc231a920c548da9ed9dff7cceaf6a5",
+          "source_sha256": "523d818929185d95660d0b746fff38ec53a12cd50e18eebf71e43f94e48fafd2"
+        },
+        {
+          "operation": 35,
+          "lines": [
+            3728,
+            3907
+          ],
+          "bytes": [
+            196395,
+            208858
+          ],
+          "chunk_bytes": 12463,
+          "chunk_sha256": "29baf2405473019d63ef443ede2d3bc5b81c288ba87a3d66cefb69b04b7dcb16",
+          "source_sha256": "523d818929185d95660d0b746fff38ec53a12cd50e18eebf71e43f94e48fafd2"
+        }
+      ],
+      "wholeBytes": 208858,
+      "wholeSHA256": "523d818929185d95660d0b746fff38ec53a12cd50e18eebf71e43f94e48fafd2",
+      "distinctActuallyReturnedBytes": 208858,
+      "wholeBodyVerified": true,
+      "unit": null,
+      "role": "Assigned inert source/postimage",
+      "gaps": [],
+      "overlaps": []
+    },
+    {
+      "source": "exchange/session-prepared-2026-09-25/source/instruction-redesign-2026-10-07/AGENTS.md.proposed",
+      "operationIDs": [
+        36
+      ],
+      "chunks": [
+        {
+          "operation": 36,
+          "lines": [
+            1,
+            164
+          ],
+          "bytes": [
+            0,
+            9963
+          ],
+          "chunk_bytes": 9963,
+          "chunk_sha256": "fc88b684c258d8a28715dfa436711be3be2b8493df74b2a846b71052b107c084",
+          "source_sha256": "fc88b684c258d8a28715dfa436711be3be2b8493df74b2a846b71052b107c084"
+        }
+      ],
+      "wholeBytes": 9963,
+      "wholeSHA256": "fc88b684c258d8a28715dfa436711be3be2b8493df74b2a846b71052b107c084",
+      "distinctActuallyReturnedBytes": 9963,
+      "wholeBodyVerified": true,
+      "unit": null,
+      "role": "Assigned inert source/postimage",
+      "gaps": [],
+      "overlaps": []
+    },
+    {
+      "source": "exchange/session-prepared-2026-09-25/source/instruction-redesign-2026-10-07/CAMPAIGN_CONTRACT.patch.txt",
+      "operationIDs": [
+        37
+      ],
+      "chunks": [
+        {
+          "operation": 37,
+          "lines": [
+            1,
+            65
+          ],
+          "bytes": [
+            0,
+            4398
+          ],
+          "chunk_bytes": 4398,
+          "chunk_sha256": "df67760ecf478ec5b30438a6bfb923fe41b6928e86288fdf90a4a290d24293fa",
+          "source_sha256": "df67760ecf478ec5b30438a6bfb923fe41b6928e86288fdf90a4a290d24293fa"
+        }
+      ],
+      "wholeBytes": 4398,
+      "wholeSHA256": "df67760ecf478ec5b30438a6bfb923fe41b6928e86288fdf90a4a290d24293fa",
+      "distinctActuallyReturnedBytes": 4398,
+      "wholeBodyVerified": true,
+      "unit": null,
+      "role": "Assigned inert source/postimage",
+      "gaps": [],
+      "overlaps": []
+    },
+    {
+      "source": "in-memory postimage:CAMPAIGN_CONTRACT.md",
+      "operationIDs": [
+        38
+      ],
+      "chunks": [
+        {
+          "operation": 38,
+          "lines": [
+            1,
+            289
+          ],
+          "bytes": [
+            0,
+            28088
+          ],
+          "chunk_bytes": 28088,
+          "chunk_sha256": "179d175358aa6e8384c9b9cb6a98d61d2c7109034aa5afddc37fbf8def592ce1",
+          "source_sha256": "179d175358aa6e8384c9b9cb6a98d61d2c7109034aa5afddc37fbf8def592ce1"
+        }
+      ],
+      "wholeBytes": 28088,
+      "wholeSHA256": "179d175358aa6e8384c9b9cb6a98d61d2c7109034aa5afddc37fbf8def592ce1",
+      "distinctActuallyReturnedBytes": 28088,
+      "wholeBodyVerified": true,
+      "unit": null,
+      "role": "Assigned inert source/postimage",
+      "gaps": [],
+      "overlaps": []
+    }
+  ],
+  "card": {
+    "firstSemanticReturnOperation": 1,
+    "sectionBytes": 3309,
+    "sectionSHA256": "61906dde4e35749892241ac1758de81d18fc1fa2d42b59ae274eda63b7619f9e",
+    "contentBytes": 3212,
+    "contentSHA256": "e6859954cfd6defc38cb2a1768b70a55060fa63f6e8075175727b415ed23923a",
+    "sectionMatches": true,
+    "contentMatches": true
+  },
+  "indices": {
+    "current": {
+      "section:0": [
+        31,
+        71
+      ],
+      "section:1": [
+        72,
+        97
+      ],
+      "section:2": [
+        98,
+        120
+      ],
+      "section:3": [
+        121,
+        158
+      ],
+      "section:4": [
+        159,
+        180
+      ],
+      "section:5": [
+        181,
+        223
+      ],
+      "section:6": [
+        224,
+        261
+      ],
+      "section:7": [
+        262,
+        295
+      ],
+      "section:8": [
+        296,
+        365
+      ],
+      "section:9": [
+        366,
+        399
+      ],
+      "section:10": [
+        400,
+        430
+      ],
+      "section:11": [
+        431,
+        452
+      ],
+      "section:12": [
+        453,
+        478
+      ],
+      "section:13": [
+        479,
+        508
+      ],
+      "section:14": [
+        509,
+        526
+      ],
+      "section:15": [
+        527,
+        548
+      ],
+      "section:16": [
+        549,
+        582
+      ],
+      "section:19": [
+        583,
+        624
+      ],
+      "section:20": [
+        625,
+        658
+      ],
+      "section:21": [
+        659,
+        832
+      ],
+      "section:22": [
+        833,
+        2070
+      ],
+      "section:17": [
+        2071,
+        2105
+      ],
+      "section:18": [
+        2106,
+        2300
+      ],
+      "clause:1.1": [
+        76,
+        79
+      ],
+      "clause:1.2": [
+        80,
+        83
+      ],
+      "clause:1.3": [
+        84,
+        87
+      ],
+      "clause:1.4": [
+        88,
+        91
+      ],
+      "clause:1.5": [
+        92,
+        97
+      ],
+      "clause:2.1": [
+        102,
+        106
+      ],
+      "clause:2.2": [
+        107,
+        110
+      ],
+      "clause:2.3": [
+        111,
+        114
+      ],
+      "clause:2.4": [
+        115,
+        120
+      ],
+      "clause:3.1": [
+        125,
+        128
+      ],
+      "clause:3.2": [
+        129,
+        132
+      ],
+      "clause:3.3": [
+        133,
+        136
+      ],
+      "clause:3.4": [
+        137,
+        140
+      ],
+      "clause:3.5": [
+        141,
+        144
+      ],
+      "clause:3.6": [
+        145,
+        148
+      ],
+      "clause:3.7": [
+        149,
+        152
+      ],
+      "clause:3.8": [
+        153,
+        158
+      ],
+      "clause:4.1": [
+        163,
+        166
+      ],
+      "clause:4.2": [
+        167,
+        170
+      ],
+      "clause:4.3": [
+        171,
+        174
+      ],
+      "clause:4.4": [
+        175,
+        180
+      ],
+      "clause:5.1": [
+        185,
+        188
+      ],
+      "clause:5.2": [
+        189,
+        192
+      ],
+      "clause:5.3": [
+        193,
+        197
+      ],
+      "clause:5.4": [
+        198,
+        201
+      ],
+      "clause:5.5": [
+        202,
+        205
+      ],
+      "clause:5.6": [
+        206,
+        209
+      ],
+      "clause:5.7": [
+        210,
+        213
+      ],
+      "clause:5.8": [
+        214,
+        217
+      ],
+      "clause:5.9": [
+        218,
+        223
+      ],
+      "clause:6.1": [
+        228,
+        231
+      ],
+      "clause:6.2": [
+        232,
+        235
+      ],
+      "clause:6.3": [
+        236,
+        239
+      ],
+      "clause:6.4": [
+        240,
+        243
+      ],
+      "clause:6.5": [
+        244,
+        247
+      ],
+      "clause:6.6": [
+        248,
+        251
+      ],
+      "clause:6.7": [
+        252,
+        255
+      ],
+      "clause:6.8": [
+        256,
+        261
+      ],
+      "clause:7.1": [
+        266,
+        269
+      ],
+      "clause:7.2": [
+        270,
+        273
+      ],
+      "clause:7.3": [
+        274,
+        277
+      ],
+      "clause:7.4": [
+        278,
+        281
+      ],
+      "clause:7.5": [
+        282,
+        285
+      ],
+      "clause:7.6": [
+        286,
+        289
+      ],
+      "clause:7.7": [
+        290,
+        295
+      ],
+      "clause:8.1": [
+        300,
+        303
+      ],
+      "clause:8.2": [
+        304,
+        307
+      ],
+      "clause:8.3": [
+        308,
+        311
+      ],
+      "clause:8.4": [
+        312,
+        315
+      ],
+      "clause:8.5": [
+        316,
+        319
+      ],
+      "clause:8.6": [
+        320,
+        323
+      ],
+      "clause:8.7": [
+        324,
+        327
+      ],
+      "clause:8.8": [
+        328,
+        331
+      ],
+      "clause:8.9": [
+        332,
+        335
+      ],
+      "clause:8.10": [
+        336,
+        339
+      ],
+      "clause:8.11": [
+        340,
+        343
+      ],
+      "clause:8.12": [
+        344,
+        347
+      ],
+      "clause:8.13": [
+        348,
+        351
+      ],
+      "clause:8.14": [
+        352,
+        355
+      ],
+      "clause:8.15": [
+        356,
+        359
+      ],
+      "clause:8.16": [
+        360,
+        365
+      ],
+      "clause:9.1": [
+        370,
+        373
+      ],
+      "clause:9.2": [
+        374,
+        377
+      ],
+      "clause:9.3": [
+        378,
+        381
+      ],
+      "clause:9.4": [
+        382,
+        385
+      ],
+      "clause:9.5": [
+        386,
+        389
+      ],
+      "clause:9.6": [
+        390,
+        393
+      ],
+      "clause:9.7": [
+        394,
+        399
+      ],
+      "clause:10.1": [
+        405,
+        408
+      ],
+      "clause:10.2": [
+        409,
+        412
+      ],
+      "clause:10.3": [
+        413,
+        416
+      ],
+      "clause:10.4": [
+        417,
+        420
+      ],
+      "clause:10.5": [
+        421,
+        424
+      ],
+      "clause:10.6": [
+        425,
+        430
+      ],
+      "clause:11.1": [
+        435,
+        438
+      ],
+      "clause:11.2": [
+        439,
+        442
+      ],
+      "clause:11.3": [
+        443,
+        446
+      ],
+      "clause:11.4": [
+        447,
+        452
+      ],
+      "clause:12.1": [
+        457,
+        460
+      ],
+      "clause:12.2": [
+        461,
+        464
+      ],
+      "clause:12.3": [
+        465,
+        468
+      ],
+      "clause:12.4": [
+        469,
+        472
+      ],
+      "clause:12.5": [
+        473,
+        478
+      ],
+      "clause:13.1": [
+        483,
+        486
+      ],
+      "clause:13.2": [
+        487,
+        490
+      ],
+      "clause:13.3": [
+        491,
+        494
+      ],
+      "clause:13.4": [
+        495,
+        498
+      ],
+      "clause:13.5": [
+        499,
+        502
+      ],
+      "clause:13.6": [
+        503,
+        508
+      ],
+      "clause:14.1": [
+        513,
+        520
+      ],
+      "clause:14.2": [
+        521,
+        526
+      ],
+      "clause:15.1": [
+        531,
+        534
+      ],
+      "clause:15.2": [
+        535,
+        538
+      ],
+      "clause:15.3": [
+        539,
+        542
+      ],
+      "clause:15.4": [
+        543,
+        548
+      ],
+      "clause:16.1": [
+        553,
+        556
+      ],
+      "clause:16.2": [
+        557,
+        560
+      ],
+      "clause:16.3": [
+        561,
+        564
+      ],
+      "clause:16.4": [
+        565,
+        568
+      ],
+      "clause:16.5": [
+        569,
+        572
+      ],
+      "clause:16.6": [
+        573,
+        576
+      ],
+      "clause:16.7": [
+        577,
+        582
+      ],
+      "clause:19.1": [
+        587,
+        590
+      ],
+      "clause:19.2": [
+        591,
+        594
+      ],
+      "clause:19.3": [
+        595,
+        598
+      ],
+      "clause:19.4": [
+        599,
+        602
+      ],
+      "clause:19.5": [
+        603,
+        606
+      ],
+      "clause:19.6": [
+        607,
+        610
+      ],
+      "clause:19.7": [
+        611,
+        614
+      ],
+      "clause:19.8": [
+        615,
+        618
+      ],
+      "clause:19.9": [
+        619,
+        624
+      ],
+      "clause:20.1": [
+        629,
+        632
+      ],
+      "clause:20.2": [
+        633,
+        636
+      ],
+      "clause:20.3": [
+        637,
+        640
+      ],
+      "clause:20.4": [
+        641,
+        644
+      ],
+      "clause:20.5": [
+        645,
+        648
+      ],
+      "clause:20.6": [
+        649,
+        652
+      ],
+      "clause:20.7": [
+        653,
+        658
+      ],
+      "clause:17.1": [
+        2073,
+        2077
+      ],
+      "clause:17.2": [
+        2078,
+        2081
+      ],
+      "clause:17.3": [
+        2082,
+        2105
+      ]
+    },
+    "proposed": {
+      "section:0": [
+        33,
+        73
+      ],
+      "section:1": [
+        74,
+        99
+      ],
+      "section:2": [
+        100,
+        122
+      ],
+      "section:3": [
+        123,
+        160
+      ],
+      "section:4": [
+        161,
+        199
+      ],
+      "section:5": [
+        200,
+        242
+      ],
+      "section:6": [
+        243,
+        280
+      ],
+      "section:7": [
+        281,
+        314
+      ],
+      "section:8": [
+        315,
+        395
+      ],
+      "section:9": [
+        396,
+        429
+      ],
+      "section:10": [
+        430,
+        460
+      ],
+      "section:11": [
+        461,
+        482
+      ],
+      "section:12": [
+        483,
+        508
+      ],
+      "section:13": [
+        509,
+        538
+      ],
+      "section:14": [
+        539,
+        556
+      ],
+      "section:15": [
+        557,
+        578
+      ],
+      "section:16": [
+        579,
+        612
+      ],
+      "section:19": [
+        613,
+        654
+      ],
+      "section:20": [
+        655,
+        688
+      ],
+      "section:21": [
+        689,
+        866
+      ],
+      "section:22": [
+        867,
+        873
+      ],
+      "section:17": [
+        874,
+        912
+      ],
+      "section:18": [
+        913,
+        1111
+      ],
+      "clause:1.1": [
+        78,
+        81
+      ],
+      "clause:1.2": [
+        82,
+        85
+      ],
+      "clause:1.3": [
+        86,
+        89
+      ],
+      "clause:1.4": [
+        90,
+        93
+      ],
+      "clause:1.5": [
+        94,
+        99
+      ],
+      "clause:2.1": [
+        104,
+        108
+      ],
+      "clause:2.2": [
+        109,
+        112
+      ],
+      "clause:2.3": [
+        113,
+        116
+      ],
+      "clause:2.4": [
+        117,
+        122
+      ],
+      "clause:3.1": [
+        127,
+        130
+      ],
+      "clause:3.2": [
+        131,
+        134
+      ],
+      "clause:3.3": [
+        135,
+        138
+      ],
+      "clause:3.4": [
+        139,
+        142
+      ],
+      "clause:3.5": [
+        143,
+        146
+      ],
+      "clause:3.6": [
+        147,
+        150
+      ],
+      "clause:3.7": [
+        151,
+        154
+      ],
+      "clause:3.8": [
+        155,
+        160
+      ],
+      "clause:4.1": [
+        165,
+        168
+      ],
+      "clause:4.2": [
+        169,
+        172
+      ],
+      "clause:4.3": [
+        173,
+        176
+      ],
+      "clause:4.4": [
+        177,
+        180
+      ],
+      "clause:4.5": [
+        181,
+        199
+      ],
+      "clause:5.1": [
+        204,
+        207
+      ],
+      "clause:5.2": [
+        208,
+        211
+      ],
+      "clause:5.3": [
+        212,
+        216
+      ],
+      "clause:5.4": [
+        217,
+        220
+      ],
+      "clause:5.5": [
+        221,
+        224
+      ],
+      "clause:5.6": [
+        225,
+        228
+      ],
+      "clause:5.7": [
+        229,
+        232
+      ],
+      "clause:5.8": [
+        233,
+        236
+      ],
+      "clause:5.9": [
+        237,
+        242
+      ],
+      "clause:6.1": [
+        247,
+        250
+      ],
+      "clause:6.2": [
+        251,
+        254
+      ],
+      "clause:6.3": [
+        255,
+        258
+      ],
+      "clause:6.4": [
+        259,
+        262
+      ],
+      "clause:6.5": [
+        263,
+        266
+      ],
+      "clause:6.6": [
+        267,
+        270
+      ],
+      "clause:6.7": [
+        271,
+        274
+      ],
+      "clause:6.8": [
+        275,
+        280
+      ],
+      "clause:7.1": [
+        285,
+        288
+      ],
+      "clause:7.2": [
+        289,
+        292
+      ],
+      "clause:7.3": [
+        293,
+        296
+      ],
+      "clause:7.4": [
+        297,
+        300
+      ],
+      "clause:7.5": [
+        301,
+        304
+      ],
+      "clause:7.6": [
+        305,
+        308
+      ],
+      "clause:7.7": [
+        309,
+        314
+      ],
+      "clause:8.1": [
+        319,
+        325
+      ],
+      "clause:8.2": [
+        326,
+        329
+      ],
+      "clause:8.3": [
+        330,
+        333
+      ],
+      "clause:8.4": [
+        334,
+        337
+      ],
+      "clause:8.5": [
+        338,
+        341
+      ],
+      "clause:8.6": [
+        342,
+        345
+      ],
+      "clause:8.7": [
+        346,
+        349
+      ],
+      "clause:8.8": [
+        350,
+        353
+      ],
+      "clause:8.9": [
+        354,
+        357
+      ],
+      "clause:8.10": [
+        358,
+        361
+      ],
+      "clause:8.11": [
+        362,
+        365
+      ],
+      "clause:8.12": [
+        366,
+        377
+      ],
+      "clause:8.13": [
+        378,
+        381
+      ],
+      "clause:8.14": [
+        382,
+        385
+      ],
+      "clause:8.15": [
+        386,
+        389
+      ],
+      "clause:8.16": [
+        390,
+        395
+      ],
+      "clause:9.1": [
+        400,
+        403
+      ],
+      "clause:9.2": [
+        404,
+        407
+      ],
+      "clause:9.3": [
+        408,
+        411
+      ],
+      "clause:9.4": [
+        412,
+        415
+      ],
+      "clause:9.5": [
+        416,
+        419
+      ],
+      "clause:9.6": [
+        420,
+        423
+      ],
+      "clause:9.7": [
+        424,
+        429
+      ],
+      "clause:10.1": [
+        435,
+        438
+      ],
+      "clause:10.2": [
+        439,
+        442
+      ],
+      "clause:10.3": [
+        443,
+        446
+      ],
+      "clause:10.4": [
+        447,
+        450
+      ],
+      "clause:10.5": [
+        451,
+        454
+      ],
+      "clause:10.6": [
+        455,
+        460
+      ],
+      "clause:11.1": [
+        465,
+        468
+      ],
+      "clause:11.2": [
+        469,
+        472
+      ],
+      "clause:11.3": [
+        473,
+        476
+      ],
+      "clause:11.4": [
+        477,
+        482
+      ],
+      "clause:12.1": [
+        487,
+        490
+      ],
+      "clause:12.2": [
+        491,
+        494
+      ],
+      "clause:12.3": [
+        495,
+        498
+      ],
+      "clause:12.4": [
+        499,
+        502
+      ],
+      "clause:12.5": [
+        503,
+        508
+      ],
+      "clause:13.1": [
+        513,
+        516
+      ],
+      "clause:13.2": [
+        517,
+        520
+      ],
+      "clause:13.3": [
+        521,
+        524
+      ],
+      "clause:13.4": [
+        525,
+        528
+      ],
+      "clause:13.5": [
+        529,
+        532
+      ],
+      "clause:13.6": [
+        533,
+        538
+      ],
+      "clause:14.1": [
+        543,
+        550
+      ],
+      "clause:14.2": [
+        551,
+        556
+      ],
+      "clause:15.1": [
+        561,
+        564
+      ],
+      "clause:15.2": [
+        565,
+        568
+      ],
+      "clause:15.3": [
+        569,
+        572
+      ],
+      "clause:15.4": [
+        573,
+        578
+      ],
+      "clause:16.1": [
+        583,
+        586
+      ],
+      "clause:16.2": [
+        587,
+        590
+      ],
+      "clause:16.3": [
+        591,
+        594
+      ],
+      "clause:16.4": [
+        595,
+        598
+      ],
+      "clause:16.5": [
+        599,
+        602
+      ],
+      "clause:16.6": [
+        603,
+        606
+      ],
+      "clause:16.7": [
+        607,
+        612
+      ],
+      "clause:19.1": [
+        617,
+        620
+      ],
+      "clause:19.2": [
+        621,
+        624
+      ],
+      "clause:19.3": [
+        625,
+        628
+      ],
+      "clause:19.4": [
+        629,
+        632
+      ],
+      "clause:19.5": [
+        633,
+        636
+      ],
+      "clause:19.6": [
+        637,
+        640
+      ],
+      "clause:19.7": [
+        641,
+        644
+      ],
+      "clause:19.8": [
+        645,
+        648
+      ],
+      "clause:19.9": [
+        649,
+        654
+      ],
+      "clause:20.1": [
+        659,
+        662
+      ],
+      "clause:20.2": [
+        663,
+        666
+      ],
+      "clause:20.3": [
+        667,
+        670
+      ],
+      "clause:20.4": [
+        671,
+        674
+      ],
+      "clause:20.5": [
+        675,
+        678
+      ],
+      "clause:20.6": [
+        679,
+        682
+      ],
+      "clause:20.7": [
+        683,
+        688
+      ],
+      "clause:17.1": [
+        876,
+        880
+      ],
+      "clause:17.2": [
+        881,
+        884
+      ],
+      "clause:17.3": [
+        885,
+        912
+      ]
+    },
+    "comp": {
+      "section:22": [
+        1,
+        1326
+      ]
+    },
+    "indexSourceBinding": {
+      "3_Engineering.md": "2d709bd2b2a513a9ea79249eb3929b085528e3b4c126bbf52374c91f16af6290",
+      "constitution/EXECUTABLES.md": "e59d5d695d204d49ab7027d3b2346d68fd834600fa85c5404940013e01de11a3"
+    },
+    "generatedBytes": 3655,
+    "generatedSHA256": "d1a8d21e5eebf8249495542c30e530682c04a8a682a935352750eb21c2898a2d",
+    "suppliedDerivedIndexMatches": true,
+    "limit": "Reader-owned inert navigation from complete actual return bytes; no native or target-loader execution."
+  },
+  "historyCoverage": {
+    "source": "git:a2eed0dfb42a3416b5ef437168285d245d555c81:3_Engineering.md",
+    "bodyReadWhole": true,
+    "additionalReread": false,
+    "role": "Assigned public original H maps to identical immutable M body actually read whole; logical historical-role recognition after complete read; checker/root adjudicates sufficiency."
+  },
+  "aggregationFailure": {
+    "actualVisibleFunctionsExecReturn": "Script failed\nWall time 10.0 seconds\nOutput:\n[complete save receipt6e939f is separately retained in savePairs]\nScript error:\nError: Gap/overlap git:a2eed0dfb42a3416b5ef437168285d245d555c81:exchange/RULINGS_2026-09-30.md\n    at exec_main.mjs:10:149\n    at Array.map (<anonymous>)\n    at exec_main.mjs:9:39",
+    "limitation": "Receipt6e939f remains exact in completedSaveOriginal37; this error wrapper's receipt is referenced rather than falsely reproduced. No source return lost. Aggregator assumed all nominated units begin byte0/line1; R229 assignment begins byte165935/line800. Technical data-only aggregation bug, not permission refusal or evidence of missing chunk; no source reread/retry."
+  },
+  "unknowns": [
+    "Actual effective model/reasoning settings",
+    "Actual wire serialization",
+    "Model attention/load/answer/check/recovery timing; only actual tool wall times and save monotonic timestamps observed",
+    "No native effective-loading, runtime, independent acceptance, enactment or restoration observation"
+  ],
+  "readerLimits": "Independent source reader only; no checker/root acceptance claimed."
+}

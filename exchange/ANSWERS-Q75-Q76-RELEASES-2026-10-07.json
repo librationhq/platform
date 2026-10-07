@@ -1,0 +1,40 @@
+{
+  "schema": "founder-answer-reference-only",
+  "authority": "Direct live founder selections in this conversation; exact saved packets and displayed forms retain all operative conditions.",
+  "status": "AUTHORIZED_NOT_EXECUTED_BY_THIS_RECORD",
+  "answers": [
+    {
+      "question_id": "Q75",
+      "ruling": "R275",
+      "source_record": {
+        "path": "exchange/QUESTIONS-Q75-LAW07-CURRENT-SAVE-RECOVERY-2026-10-07.json",
+        "bytes": 12801,
+        "sha256": "240e02a3c4ffca372564e67c29b756ac69214cf45f2300fb62ee71088bfca19a"
+      },
+      "composed_clarification": {
+        "path": "exchange/QUESTIONS-Q75-INVOCATION-CLARIFICATION-2026-10-07.json",
+        "bytes": 2117,
+        "sha256": "58bacaf790e41a6da8937187f7f474e254a7ec74389a92f07a06eba5a325b156"
+      },
+      "answer_verbatim": "Authorize this exact original-reader recovery and footer (Recommended)",
+      "selected_option": "Authorize this exact original-reader recovery and footer (Recommended)",
+      "actor": "/root/instruction_law07_current",
+      "meaning": "Authorize the original reader's exact retained prefix through its original writer52042 and bounded inspected transfers, followed only after actual prefix completion and different/root qualification by the exact reviewed deterministic custody footer. Full packet and invocation clarification bind. No replacement writer for the prefix, unavailable-input reconstruction, source reread, remote publication or future-refusal override."
+    },
+    {
+      "question_id": "Q76",
+      "ruling": "R276",
+      "source_record": {
+        "path": "exchange/QUESTIONS-Q76-LAW07-PROPOSED-REPLACEMENT-2026-10-07.json",
+        "bytes": 6891,
+        "sha256": "ece8225f0fd57c50984c8a6ee11aa471823f6857b2e3ae448ae84fb09ca759b1"
+      },
+      "answer_verbatim": "Authorize the exact fresh PROPOSED reader and durable save (Recommended)",
+      "selected_option": "Authorize the exact fresh PROPOSED reader and durable save (Recommended)",
+      "meaning": "Authorize one fresh independent Sol/High replacement PROPOSED reader under the exact output-only neutral assignment and unchanged source/capture protocol, with direct exclusive same-turn saves and different/root review. The old report remains unavailable; no operation on original writer23719, old-observation reconstruction, new source, remote publication or future-refusal override."
+    }
+  ],
+  "other_questions": "Q77/R277 is separately approved in its exact answer record. Q73 and Q74 remain unanswered.",
+  "acceptance": "These selections grant only their exact scoped actions; no resulting witness, product, amendment, floor or main acceptance is recorded here.",
+  "record_clock_utc": "2026-10-07T05:06:32.611245+00:00"
+}
