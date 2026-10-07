@@ -2167,3 +2167,8 @@ Normal local checkpointdc6b39a (no push). A1 ran once: actual recipe followed le
 ### 2026-10-07 11:47:53 UTC — A1 r2 source preserved
 
 Inactive r2 materializer source independently READY; behavioral programme UNRUN. Exact thirteen-file r1/r2 packages and source doors saved locally for normal checkpoint; no push or main claim. Witness author is finishing the native apparatus after two bounded parser P2 findings. Product, witness and checker roles remain separate; original-maker thread-limit failures and reassignment are recorded in exchange/CODEX-INSTRUCTION-A1-R2-CORRECTION-2026-10-07.md. Resume through the same timestamp in exchange/HANDOFF-2026-10-01-usage-limit-stop.md. Pending Q73/Q74/Q78/Q79/Q80/Q81/Q82 and all specific holds remain.
+
+
+### 2026-10-07 12:39:43 UTC — approved reader recoveries and Q80 partial archive
+
+Observed clock precedes save. Four exact first selections Q73/Q78/Q79/Q80 are saved in exchange/ANSWERS-Q73-Q78-Q79-Q80-RELEASES-2026-10-07.json. Q80's twelve selected copies plus literal exclusion pointer are independently/root verified; full inverse remains excluded/local to CURRENT_TASK. See exchange/CODEX-Q80-PRESERVATION-AND-FOUR-ANSWER-DOOR-2026-10-07.md and the newest entry in the existing CODEX-PHASE1-FOUNDER-STATUS-INVENTORY-2026-10-02.md for source identities, current owners, unrun work and exact next actions. A1 apparatus review continues; fresh readers are authorized but not dispatched. Q74/Q81/Q82 actor/custody questions are presented, unanswered. No enactment, runtime acceptance, main change, remote backup or complete archive is claimed. The selected ordinary local checkpoint still needs final review and commit; all specific holds and excluded untracked paths remain.

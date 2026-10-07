@@ -1,0 +1,32 @@
+{
+  "schema": "libration.additive-question-presentation-correction.v1",
+  "status": "PROPOSED_UNANSWERED",
+  "original": {
+    "path": "exchange/QUESTIONS-Q74-Q81-Q82-ACTOR-CUSTODY-AMENDMENT-2026-10-07.json",
+    "bytes": 13851,
+    "sha256": "297f12d8e5e174d4f096de64e467c49490d7ecc57459b9b18c16695027c0ce5e"
+  },
+  "independent_review": {
+    "path": "exchange/CODEX-Q74-Q81-Q82-ACTOR-CUSTODY-PRESENTATION-DOOR-2026-10-07.md",
+    "bytes": 6374,
+    "sha256": "4901a85db92ff0de2b599e8dc0bde76bdc299c51905372e1f77356528b5e7cf3"
+  },
+  "corrections": [
+    {
+      "field": "observed_basis",
+      "from": "Q82's two resume failures are already recorded; original request memory has not been independently inspected.",
+      "to": "Two attempts to resume Q82's original actor for A1 source work after its handback failed at the shared worker-capacity limit. They were not Q82 inspection launches. Original rejected-request memory has not been independently inspected."
+    },
+    {
+      "field": "questions[1].title",
+      "from": "No new source, acquisition, runtime/test/cleanup, paid/provider/person/account, sealed, landing, push or future-refusal permission.",
+      "to": "No new source, acquisition, product/test/fixture/cleanup execution, paid/provider/person/account, sealed, landing, push or future-refusal permission. The one explicitly qualified inspector invocation is the only execution requested here."
+    },
+    {
+      "field": "questions[2].title",
+      "from": "The original checker is no longer in the current worker inventory; two resume attempts hit the shared thread limit before any source action.",
+      "to": "The original checker is no longer in the current worker inventory. Two attempts to resume that actor for A1 source work after its handback hit the shared thread limit before any source action; these were not Q82 inspection launches."
+    }
+  ],
+  "scope": "Only the three literal replacements above apply. Preserve the original record. All other terms, original packets, exclusions and unanswered status remain unchanged. No execution or actor grant follows."
+}

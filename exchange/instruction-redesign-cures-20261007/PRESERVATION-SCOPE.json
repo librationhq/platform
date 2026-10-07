@@ -1,0 +1,26 @@
+{
+  "schema": "INSTRUCTION-CURE-LOCAL-PRESERVATION-SCOPE-v1",
+  "status": "PARTIAL_ARCHIVE_SCOPE_RESULTS_RECORDED_SEPARATELY",
+  "source_package": {
+    "repository_role": "CURRENT_TASK",
+    "path": "exchange/instruction-redesign-cures-20261007"
+  },
+  "destination_package": {
+    "repository_role": "CONTINUATION",
+    "path": "exchange/instruction-redesign-cures-20261007"
+  },
+  "excluded_inverse": {
+    "path": "INVERSE-PATCHES-cures-r1.json",
+    "bytes": 584717,
+    "sha256": "290738bed70212a4dcf569c2c2b7e2698e96be0f7fbc6f04008a5831b5cdfa05",
+    "disposition": "NOT_COPIED; full exact original remains in CURRENT_TASK source package; no coordinate-bearing contents reproduced here."
+  },
+  "preserved_predecessor": {
+    "path": "exchange/session-prepared-2026-09-25/source/instruction-redesign-2026-10-07/INVERSE-PATCHES-r3.txt",
+    "commit": "f579531707b0990b4f2fa367235dfb19ba8bf978",
+    "bytes": 581194,
+    "sha256": "7e4910bff74cf8ec48e06a53a49667eab86eb267d3dc40adccf3250597282abc"
+  },
+  "limits": "The eleven source/record copies and separate source door do not constitute a complete copied package. Complete inverse remains local-only in the original worktree. No remote backup, enactment, passing runtime, main integration or reproduction is established. The rejected full copy remains stopped.",
+  "refusal_reason": "The revised copy would read and persist five literal local account-coordinate occurrences from the inverse manifest into the continuation repository; the user has not authorized exposing that sensitive payload, and the prior privacy boundary requires excluding such coordinates from repository records."
+}

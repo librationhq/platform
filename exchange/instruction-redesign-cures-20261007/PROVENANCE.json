@@ -1,0 +1,96 @@
+{
+  "schema": "INSTRUCTION-REDESIGN-CURE-PROVENANCE-v1",
+  "status": "INACTIVE_UNAPPLIED_NOT_ENACTED_NOT_ACCEPTED",
+  "tier": "T2",
+  "effect_cliff": "OFF",
+  "maker": "/root/instruction_cure_maker_r1",
+  "accountable_operator": "/root",
+  "custody": "LOCAL_ONLY_UNCOMMITTED",
+  "governing_base": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+  "frozen_proposal": "f579531707b0990b4f2fa367235dfb19ba8bf978",
+  "source_package": "exchange/session-prepared-2026-09-25/source/instruction-redesign-2026-10-07",
+  "witness_commit": "803c65e1fba34fd3c11be0fe5fa45dc762a64683",
+  "witness_tree": "06cc340fbcd7e25dbefd5d0f13291c455512b224",
+  "independent_result_door": {
+    "repository_role": "CURRENT_TASK",
+    "path": "exchange/CODEX-INSTRUCTION-DESTINATION-SCAN-SOURCE-DOOR-2026-10-07.md",
+    "bytes": 24523,
+    "sha256": "43d066ca647a8c79760ed2359a43ab33442b381e6b0c88bc0d7334c91e037980",
+    "original_prefix": {
+      "bytes": 12298,
+      "sha256": "e88f026158e499136eaa71e712ce991733c4379161505a79d569d6f4a842195e"
+    }
+  },
+  "accepted_baseline": "Independent door accepts intact full T8c pass plus exact companion-only25-byte mutation also passing full T8c; outer intended assertion fails1 !=0. This maker read that coordinate-free door and committed witness objects, not raw private captures or held fixture.",
+  "baseline_preserved": "Committed witness source, original r3 candidate and actual adverse observation remain untouched; failed fixture remains off-limits.",
+  "witness_files": {
+    "test_destination_scan_controls.py.proposed": {
+      "bytes": 61504,
+      "sha256": "0ee978276368c7293bf67b69d72f145881c8ab0a852e3702ef46bd2dab91dd8e"
+    },
+    "BINDINGS.json": {
+      "bytes": 3166,
+      "sha256": "d62885b01ca6198c9febdbb50d4486130c17fecc31121e335079efa9c02514e4"
+    },
+    "SOURCE.diff": {
+      "bytes": 30600,
+      "sha256": "b1bb61fb56b77750e9e083ce28db9ace119ba087087b1f3e0746f20ae4e57d1a"
+    },
+    "HANDOFF.md": {
+      "bytes": 14201,
+      "sha256": "2a7b192518d2c3d36aa4871509e980a56d518f5c6311d46d71faac7dee72dbe9"
+    }
+  },
+  "generated_files": {
+    "packages__spine__tests__test_section22_seal.a3-r1.proposed": {
+      "bytes": 35883,
+      "sha256": "4081d3a75530a1a5ad0a69d38a9254bd5e39aeb5380d4c46e01c64556716802f"
+    },
+    "packages__spine__tests__test_section22_seal.a3-r1.patch.txt": {
+      "bytes": 10592,
+      "sha256": "369b7de4fc224c3dc666f4283230e41c213df24154e7ed3df337f734cd956486"
+    },
+    "packages__spine__tests__test_section22_seal.a3-r1.inverse.txt": {
+      "bytes": 10592,
+      "sha256": "08235cfcc5b7199419d44f863389e1bd11d3430f15374cea2ebc42a437c7fe66"
+    },
+    "scripts__land.sh.a4-r1.proposed": {
+      "bytes": 32928,
+      "sha256": "6e518212fbebd153e6a5a067f2da09d0fa130509c7034a7514c95162217951f8"
+    },
+    "scripts__land.sh.a4-r1.patch.txt": {
+      "bytes": 634,
+      "sha256": "5e08062b0d9a6472140ab72ae8b14c722fb985d87109b0fbb7a7024d7a1a2775"
+    },
+    "scripts__land.sh.a4-r1.inverse.txt": {
+      "bytes": 634,
+      "sha256": "347b898b101eb708f05ee91792c9648d46d5c6695321f717f08bb08e410072c8"
+    },
+    "SOURCE-DELTA-r1.diff": {
+      "bytes": 1306,
+      "sha256": "934e221fad77ab445c349b3687a9aacb016aa7543f7b5e0bb026522e80669cbd"
+    },
+    "INERT-CHECKS.json": {
+      "bytes": 2365,
+      "sha256": "4c9e2fa57768a094b29a1cfc26a5acf0e9f4d6e3bcfabb7297be14c82697ada7"
+    },
+    "FINAL-MANIFEST-cures-r1.json": {
+      "bytes": 48346,
+      "sha256": "7f1540cb4abaca4bbd97c646868874fce5ff9ecca6fd834ce21afe66b876c5d2"
+    },
+    "INVERSE-PATCHES-cures-r1.json": {
+      "bytes": 584717,
+      "sha256": "290738bed70212a4dcf569c2c2b7e2698e96be0f7fbc6f04008a5831b5cdfa05"
+    }
+  },
+  "later_bindings_required": [
+    "Different/root must freeze corrected seal-test postimage and new main-based patch in candidate consumer inputs; preserve independent witness source and assertion bodies unchanged. No source-fixture binding is authored here.",
+    "Installed regression thin adapter/source/recipe bindings and test discovery require independent integration qualification; this package is not installed-gate evidence.",
+    "A1 later companion cure requires exact new companion/source-manifest/package hash, applicable root Registry package row and root hash, guard package/crosswalk/source pins, complete public crosswalk spans/hashes, manifest and inverse joins, plus separately qualified recipe evidence.",
+    "A2 later session cure requires exact successor main-based patch/postimage and applicable consumer/test nominations; it does not license weakening read-only promises.",
+    "Whole arc must carry all targets, reserved exact source/pin seating, whole-diff/pre-change/formal review, full oracle/CI/native loading/portability/restoration, founder enactment and landing/main reproduction; Q73/Q74/Q78/Q79 remain separate pending decisions."
+  ],
+  "runtime": "UNRUN",
+  "self_acceptance": false,
+  "actual_enactment": null
+}

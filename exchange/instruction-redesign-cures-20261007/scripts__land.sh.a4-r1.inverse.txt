@@ -1,0 +1,11 @@
+--- a/scripts/land.sh
++++ b/scripts/land.sh
+@@ -596,7 +596,7 @@
+ say ""
+ say "   The gate above was the first witness; CI on the pull request is the"
+ say "   second, and IT IS NOT THE SAME ORACLE. This gate ran $(python3 -V 2>&1);"
+-say "   \`ai-code-gates.yml\` pins python-version 3.14, and a stdlib that moves"
++say "   \`ai-code-gates.yml\` pins python-version 3.12, and a stdlib that moves"
+ say "   between them — \`unicodedata\`'s table did, on 2026-08-30 — reds there"
+ say "   and is silent here. A green gate is a NECESSARY witness, not a"
+ say "   sufficient one. Neither is a person. This control does not merge, by"

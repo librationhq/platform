@@ -1,0 +1,72 @@
+{
+  "schema": "founder-answer-reference-only",
+  "record_clock_utc": "2026-10-07 12:25:19 UTC",
+  "time_basis": "Clock observation before record authoring; not a claimed filesystem save timestamp.",
+  "authority": "Direct live founder selections in this conversation. The displayed questions, exact original packets and additive corrections together govern; no prior answer is reopened.",
+  "presentation": {
+    "path": "exchange/QUESTIONS-FOUNDER-CURRENT-BATCH-2026-10-07.json",
+    "bytes": 11228,
+    "sha256": "ec35064564e9b59db4b01e90aba6960ea3b51fb3401ded6fd78111751dc1d539",
+    "correction": {
+      "path": "exchange/QUESTIONS-FOUNDER-CURRENT-BATCH-CORRECTION-2026-10-07.json",
+      "bytes": 1274,
+      "sha256": "fbab41011162e2f995ddae6f23add556712a909e1c2badb4a8e076195d6b43a2"
+    },
+    "independent_review": {
+      "path": "exchange/CODEX-FOUNDER-CURRENT-BATCH-PRESENTATION-DOOR-2026-10-07.md",
+      "bytes": 3649,
+      "sha256": "4be3a48e5bdf9e0a27f85746d652089357e1abbcf1e63b117bc9f4ba7319a2f0"
+    }
+  },
+  "answers": [
+    {
+      "question_id": "Q73",
+      "ruling": "R273",
+      "question_item_id": "[\"request_user_input_async\",\"call_48b7e7b02b7f4d6a9364578a20f18d13\",0]",
+      "answer_verbatim": "Authorize the exact fresh replacement reader and save (Recommended)",
+      "selected_option": "Authorize the exact fresh replacement reader and save (Recommended)",
+      "source_records": [
+        "exchange/QUESTIONS-Q73-LAW03-REPLACEMENT-READER-2026-10-07.json",
+        "exchange/QUESTIONS-Q73-ATTRIBUTION-CORRECTION-2026-10-07.json"
+      ],
+      "status": "AUTHORIZED_NOT_EXECUTED_BY_THIS_RECORD"
+    },
+    {
+      "question_id": "Q78",
+      "ruling": "R278",
+      "question_item_id": "[\"request_user_input_async\",\"call_48b7e7b02b7f4d6a9364578a20f18d13\",1]",
+      "answer_verbatim": "Authorize the fresh CURRENT reader and durable report lifecycle (Recommended)",
+      "selected_option": "Authorize the fresh CURRENT reader and durable report lifecycle (Recommended)",
+      "source_records": [
+        "exchange/QUESTIONS-Q78-LAW07-CURRENT-REPLACEMENT-2026-10-07.json"
+      ],
+      "status": "AUTHORIZED_NOT_EXECUTED_BY_THIS_RECORD"
+    },
+    {
+      "question_id": "Q79",
+      "ruling": "R279",
+      "question_item_id": "[\"request_user_input_async\",\"call_48b7e7b02b7f4d6a9364578a20f18d13\",2]",
+      "answer_verbatim": "Authorize the bounded lifecycle and one conditional replacement (Recommended)",
+      "selected_option": "Authorize the bounded lifecycle and one conditional replacement (Recommended)",
+      "source_records": [
+        "exchange/QUESTIONS-Q79-LAW08-PROPOSED-REPORT-LIFECYCLE-2026-10-07.json",
+        "exchange/QUESTIONS-Q79-AVAILABILITY-UPDATE-2026-10-07.json"
+      ],
+      "status": "AUTHORIZED_NOT_EXECUTED_BY_THIS_RECORD"
+    },
+    {
+      "question_id": "Q80",
+      "ruling": "R280",
+      "question_item_id": "[\"request_user_input_async\",\"call_48b7e7b02b7f4d6a9364578a20f18d13\",3]",
+      "answer_verbatim": "Authorize the exact partial preservation and local checkpoint (Recommended)",
+      "selected_option": "Authorize the exact partial preservation and local checkpoint (Recommended)",
+      "source_records": [
+        "exchange/QUESTIONS-Q80-INSTRUCTION-CURE-PARTIAL-PRESERVATION-2026-10-07.json"
+      ],
+      "status": "AUTHORIZED_NOT_EXECUTED_BY_THIS_RECORD"
+    }
+  ],
+  "operative_limits": "One fresh unchanged-protocol LAW03 CURRENT replacement; one fresh unchanged-protocol LAW07 CURRENT replacement and durable report lifecycle; Q79's one conditional LAW08 PROPOSED replacement after its reported loss with separately reviewed output-only setup/brief; Q80's exact twelve copies and literal exclusion pointer. Old writers stay untouched; absent evidence is not reconstructed; the full inverse remains excluded; no remote publication, enacted amendment, test/fixture expansion or future-refusal override.",
+  "remaining_questions": "Q74, Q81 and Q82 remain unanswered. Their actor/custody presentation amendment is a separate unapproved proposal. All other specific holds survive.",
+  "execution_status": "Reader scheduling and Q80 preservation remain prospective at this save. This record itself executes no reader or copy."
+}

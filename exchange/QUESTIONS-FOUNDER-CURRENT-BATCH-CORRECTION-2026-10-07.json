@@ -1,0 +1,24 @@
+{
+  "schema": "libration.additive-question-correction.v1",
+  "original": {
+    "path": "exchange/QUESTIONS-FOUNDER-CURRENT-BATCH-2026-10-07.json",
+    "bytes": 11228,
+    "sha256": "ec35064564e9b59db4b01e90aba6960ea3b51fb3401ded6fd78111751dc1d539"
+  },
+  "changes": [
+    {
+      "question_id": "Q78",
+      "field": "title",
+      "from": "the 444,619-byte report and sixteen reading request/return pairs",
+      "to": "the 444,619-byte prefix and sixteen reading request/return pairs"
+    },
+    {
+      "question_id": "Q80",
+      "field": "title",
+      "from": "Exact scope and all thirteen destination identities:",
+      "to": "Exact scope, twelve copy identities and literal pointer contents:"
+    }
+  ],
+  "scope": "Only these two exact presentation phrases change. All original bytes, options, source references, permission boundaries and unanswered status are preserved. Compose this correction with the original before presenting. No authority or execution result is supplied.",
+  "preparation_observation": "The first in-memory composition attempt returned ReferenceError: structuredClone is not defined before any nested tool or save. Ordinary JSON copying replaced that unavailable helper; no source, file or refusal event resulted from the first attempt."
+}

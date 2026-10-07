@@ -1,0 +1,58 @@
+{
+  "status": "INERT_SOURCE_CHECKS_PASS_RUNTIME_UNRUN",
+  "base_and_frozen_candidate_pins_modes_blobs_verified": true,
+  "all_34_original_forward_and_inverse_joins": true,
+  "corrected_main_forward_inverse_roundtrips": true,
+  "seal_test_ast_parse": true,
+  "unchanged_other_test_method_asts": [
+    "test_T0_control_untouched_sandbox_is_green",
+    "test_T1_block_moves_and_the_pin_does_not",
+    "test_T2_block_moves_and_the_pin_re_seals_in_the_same_act",
+    "test_T3_the_pin_moves_alone",
+    "test_T4_the_CANON_FILE_override_is_gone",
+    "test_T5_the_manifest_is_total_over_section22",
+    "test_T7_the_fail_open_amendment_is_load_bearing",
+    "test_T8_six_declared_four_wired_two_waived_in_place",
+    "test_T8b_an_unwaived_placeholder_cannot_be_added_quietly",
+    "test_T9_the_registry_row_agrees_with_the_seal_it_registers",
+    "test_the_two_extractions_agree_block_for_block"
+  ],
+  "complete_T8c_except_added_final_scan_path_byte_and_AST_equality": true,
+  "T8c_byte_span": "Function def through one trailing blank line, the frozen1653-byte span",
+  "old_scan_population": [
+    "3_Engineering.md",
+    "evals/run_evals.py",
+    "evals/check_pins.py",
+    "loop.sh",
+    "packages/spine/tests/test_section22_seal.py"
+  ],
+  "new_scan_population": [
+    "3_Engineering.md",
+    "evals/run_evals.py",
+    "evals/check_pins.py",
+    "loop.sh",
+    "packages/spine/tests/test_section22_seal.py",
+    "constitution/EXECUTABLES.md"
+  ],
+  "old_T8c": {
+    "bytes": 1653,
+    "sha256": "495843275cb3c7017d26fae73a76072e766382a8ddd97afc24840b4b255284d6"
+  },
+  "new_T8c": {
+    "bytes": 1704,
+    "sha256": "17b39404cd9addd118479af21897fe692068b1949d4f6741f313b8048aabdf19"
+  },
+  "A4_exact_single_literal_substitution": true,
+  "A4_target_mode": "100755",
+  "candidate_source_evaluated": false,
+  "candidate_imported": false,
+  "py_compile": false,
+  "tests_run": false,
+  "fixtures_or_native_children": false,
+  "runtime": "UNRUN",
+  "independent_acceptance": false,
+  "pre_save_helper_errors": [
+    "Initial literal inverse helper rejected empty identity diffs for unchanged .gitignore and evals/statespec_shards.py; corrected before any save.",
+    "Initial AST-selected T8c byte span omitted the frozen trailing blank line (1652 vs1653); corrected explicit byte boundary before any save. Neither error was a runtime action or guard/tool refusal."
+  ]
+}
