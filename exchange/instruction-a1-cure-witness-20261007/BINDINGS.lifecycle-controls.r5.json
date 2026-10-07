@@ -1,0 +1,44 @@
+{
+  "bounds": {
+    "automatic_chain": false,
+    "automatic_retry": false,
+    "maximum_inherited_recipe_children": 2,
+    "recipe_child_wait_seconds": 120,
+    "signals": false
+  },
+  "cleanup_source": {
+    "bytes": 14004,
+    "path": "cleanup_a1_collection.r8.py.proposed",
+    "sha256": "4186191cf2555aa1c5b3d0ad43bbe216218d599661bb49671aa098a6dcea7251"
+  },
+  "helper": {
+    "bytes": 11663,
+    "path": "carrier_lifecycle.r2.py.proposed",
+    "sha256": "a12033704ecda880e37ffa32b0867958d0acb73ec8e34d80f8fc8dd4c73fa511"
+  },
+  "main_controller": {
+    "bytes": 109472,
+    "path": "test_a1_cure_controls.r10.py.proposed",
+    "sha256": "d5de83d5fbf8fcd33d0b38190a37b094f3f49b0dbc3f56341c2318116bff4e2d"
+  },
+  "method_ids": [
+    "a1_carrier_lifecycle_controls.LifecycleControls.test_context_and_late_main_retention",
+    "a1_carrier_lifecycle_controls.LifecycleControls.test_real_constructor_partial_setup_and_binding_restoration",
+    "a1_carrier_lifecycle_controls.LifecycleControls.test_artifact_write_fsync_close_failures_hold_originals",
+    "a1_carrier_lifecycle_controls.LifecycleControls.test_output_failure_and_ordered_descriptor_errors",
+    "a1_carrier_lifecycle_controls.LifecycleControls.test_cleanup_failure_boundary_retains_remaining"
+  ],
+  "native_children": 0,
+  "old_controller": {
+    "bytes": 108053,
+    "path": "test_a1_cure_controls.r2.py.proposed",
+    "sha256": "7514916aadd795a00490a7443955978c49e4283374dbc973d725bdbbdd0ab144"
+  },
+  "schema": "A1-FIVE-LIFECYCLE-CONTROLS-v1",
+  "scope": "Five direct fixed models; real filesystem effects only inside one fresh held lifecycle-controls container. Legacy and modeled cleanup delete only newly made inner model fixtures. Zero native children does not mean zero filesystem effects. Separate source/runtime/command/resource/actor qualification required. Actual primary plus root original-path post-parent observation remains required for lifetime proof. Exact current-main terminal source is driven with a fixed failed mandatory BOOT.read. Four deliberate inner cleanup attempts have explicit actual effects; terminal primary cleanup remains unattempted.",
+  "status": "INACTIVE_UNRUN",
+  "witness": {
+    "bytes": 25491,
+    "sha256": "4041bfd96588240ec7b20b50987d1ef95d1ac121cd78c4990a0101e9f22a27a0"
+  }
+}

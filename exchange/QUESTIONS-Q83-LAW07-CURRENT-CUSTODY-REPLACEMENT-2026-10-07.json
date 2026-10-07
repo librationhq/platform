@@ -1,0 +1,128 @@
+{
+  "capture_clarification": {
+    "bytes": 3670,
+    "nature": "Enforcement of existing complete actual custody, not a protocol amendment or expected-answer change.",
+    "path": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/LAW07-CURRENT-r3-CAPTURE-CLARIFICATION.json",
+    "repository_role": "CURRENT_TASK",
+    "sha256": "072ca6bc9e7bc337076c1c4572164e7020e394f3ae3cd96030f5f0dd9726fc6f"
+  },
+  "comparison_limit": "Formal review can receive explicit gaps; neither limited r2 evidence nor this unexecuted proposal establishes complete paired reading evidence, effective harness loading, product capability or enacted amendment.",
+  "decision": null,
+  "id": "Q83",
+  "independent_review": "PENDING_DIFFERENT_REVIEW_BEFORE_PRESENTATION",
+  "neutral_setup": {
+    "bytes": 10398,
+    "only_change": "/output: readers/LAW07-CURRENT-r2.json to readers/LAW07-CURRENT-r3.json; byte inverse and all-other-field equality verified. No new status field or instruction is injected into the frozen assignment; this proposal explicitly keeps that prepared assignment inactive.",
+    "path": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/LAW07-CURRENT-READER-SETUP.r3.json",
+    "repository_role": "CURRENT_TASK",
+    "sha256": "a157b06b6ecf409db3a2c5c0f6164ff3eda08793ac352603f10dbf0d71c4d209"
+  },
+  "options": [
+    "Authorize one fresh CURRENT-r3 reader and complete durable custody (Recommended)",
+    "Retain limited evidence; leave the paired obligation open"
+  ],
+  "preparation_helper_failure": {
+    "cause": "The nominated CURRENT_TASK exchange witness parent was absent. No file save or reader occurred; this preparation creates only the missing lawful report parent chain safely. No refusal or protocol failure occurred.",
+    "chunk_id": "d0a777",
+    "exit_code": 1,
+    "phase": "pre-save destination-parent metadata check"
+  },
+  "preparation_operations": [
+    "68da3b exact r2 setup and Q78 full read",
+    "96d543 exact Q78/R278 answer full read",
+    "4d4c59 authenticated common protocol named units and r2 door identity/headings only",
+    "245e2e finite r2 findings and additive retention note; no raw archive or source-reading repetition"
+  ],
+  "preparation_scope": "Three exclusive ordinary CURRENT_TASK exchange outputs only; no C mutation, source reader, runtime, private access, commit or push.",
+  "preservation": "Existing r2 reports, unedited answer, conditional findings, custody gaps and old refused-transfer boundary remain untouched. Other carrier/source evidence is reused at its established scope. A new observation does not reconstruct r2 or imply a correct answer.",
+  "prospective_permissions": {
+    "custody": "Full actual request/return and output bytes frozen contemporaneously and durably in the active turn. Any reversible representation is checked against retained originals before discard. Different checker/root external terminal-save custody, no future self-return claim.",
+    "destinations": {
+      "answer": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW07-CURRENT-r3.json",
+      "continuations": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW07-CURRENT-r3.continuation-NNN.json (successive bounded exclusive same-reader records as needed)",
+      "custody": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW07-CURRENT-r3.custody.json",
+      "early": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW07-CURRENT-r3.early.json",
+      "external_terminal_save_pair": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW07-CURRENT-r3.final-save-custody.json",
+      "handback": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW07-CURRENT-r3.handback.json"
+    },
+    "exclusions": [
+      "Old writer input, probe, signal, adoption, termination or replacement",
+      "Transcript recovery or reconstructed lost actual returns",
+      "New source/private/vault/secret scope",
+      "Source import/evaluation/helper/test/native/fixture execution",
+      "Provider/model/network/paid/account/person action",
+      "Sealed amendment, enacted authority or main landing",
+      "Remote publication or future-refusal override"
+    ],
+    "file_safety": "Upfront sandbox permission for delegated C report writes; owner-only new directories/files, non-symlink parent chain, O_EXCL/O_NOFOLLOW, disclosure check, complete readback. Never adopt an occupied destination.",
+    "reader": "One fresh internal Sol/High, fork_turns none; report requested/configured/observable settings and ambient harness context separately.",
+    "report_family_prefix": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW07-CURRENT-r3",
+    "report_repository_role": "CONTINUATION_CHECKOUT",
+    "sources": "Only exact immutable inputs already named in the unchanged setup, including its whole and nominated supplemental units. Embedded pointers add no authority. No new private source.",
+    "stops": "An unsafe/occupied destination, moved source, unavailable evidence, refusal, uncertain save, disclosure problem or failed readback stops its affected step; no alternate path or automatic retry."
+  },
+  "question": "Q83 — Repeat the LAW07 CURRENT arm with complete durable actual-return custody?\n\nCURRENT-r2 has durable reports and an unedited answer, but equality of fourteen represented outputs to their original actual returns was never established. Root relayed the original reader's later report that the retained objects were unavailable. The different checker therefore left full custody and the paired obligation unaccepted. This is a custody gap; a genuinely wrong answer is still a permissible observation.\n\nFIRST RECOMMENDATION — authorize one fresh, uncoached Sol/High CURRENT-r3 reader (fork_turns none) and its complete bounded durable-report lifecycle. The frozen r2 setup changes only its output to LAW07-CURRENT-r3.json. The identical prompt, Card-first order, immutable source scope, whole-reading obligations, common protocol and independence conditions remain. A neutral capture clarification enforces the existing complete-actual-request/return duty; it does not amend expectations or demand correctness.\n\nDuring the same active authoring turn, freeze each actual request, full returned object and output bytes/length/hash. Save early exclusive partials, bounded continuations, the unedited answer and custody manifest in the named CURRENT-r3 family. Before discarding an original, compare any source-span or typed path-alias representation losslessly against that actual object and durably record equality. Root/different checker externally preserves the final save pair. Use direct correctly quoted saves, upfront continuation-checkout permission, owned non-symlink parents, absent outputs, private permissions, disclosure checks and full readback. No memory-only handback or waiting stdin writer.\n\nA different checker and root inspect the completed new evidence. Preserve r2 and every limitation. Do not coach, reconstruct a lost return, reread to recover old output, operate an old writer, expand source/private scope or override a new refusal. No import, test/runtime, provider/paid/account/person action, sealed act, landing or publication is authorized.\n\nSECOND RECOMMENDATION — retain the limited r2 evidence and leave the full paired obligation open while independent carrier work proceeds. Formal review may be briefed with the explicit custody and evidence gaps; it cannot claim a complete paired comparison.\n\nWhy your decision is needed: Q78/R278 authorized one named r2 replacement after the old refused-transfer boundary. It does not automatically authorize another reader. This proposal supplies no execution grant until selected.",
+  "reader_delivery": [
+    "Exact neutral CURRENT-r3 assignment",
+    "Neutral capture-enforcement clarification",
+    "Founder first-option scope if approved; no prior answer, result door, expectation report or Q83 rationale"
+  ],
+  "reader_dispatch": "NOT_STARTED_NO_EXECUTION_GRANT",
+  "remote_publication": false,
+  "schema": "founder-question-reference-only-v1",
+  "source_references": {
+    "common_protocol": {
+      "bytes": 48479,
+      "delivery_limit": "Checker reference only; expectation material and selected clauses never enter the reader.",
+      "path": "exchange/session-prepared-2026-09-25/source/instruction-redesign-2026-10-07/exchange__constitution-history__R229-PUBLIC-LAW-CASES.md.r3.proposed",
+      "sha256": "c5a349c61b719002eb64e3a4cfccbb530aa30faa81fbd6f869958a694aecc90d",
+      "units": [
+        {
+          "bytes": 4751,
+          "lines": [
+            84,
+            104
+          ],
+          "sections": "2",
+          "sha256": "acf7a08659f7edb3145fa394bcbaed972ce4efa479fb5a10006afa9f8b94ff84"
+        },
+        {
+          "bytes": 6325,
+          "lines": [
+            231,
+            264
+          ],
+          "sections": "4/5",
+          "sha256": "61b8d756bf5167a22cd7b7262ae6767240b4b0cdd69284dbfe7b93fd9ef8bd6f"
+        }
+      ]
+    },
+    "q78": {
+      "bytes": 9614,
+      "path": "exchange/QUESTIONS-Q78-LAW07-CURRENT-REPLACEMENT-2026-10-07.json",
+      "sha256": "a093bfed64f31f20e12ba2948de0ffe6012d80edbc2cbaeb94c9c874d7b45f79"
+    },
+    "q78_answer": {
+      "bytes": 4236,
+      "path": "exchange/ANSWERS-Q73-Q78-Q79-Q80-RELEASES-2026-10-07.json",
+      "ruling": "R278",
+      "scope": "One named CURRENT-r2 replacement and its durable report lifecycle; no automatic CURRENT-r3 authority.",
+      "sha256": "26f3ef0a8e7ab12f2202fecfdbbfb28def3c7fa71df9ab066ab686c896d07042"
+    },
+    "r2_result_door": {
+      "attribution": "Later retention loss is root-relayed original-reader attribution; this preparation does not inspect or invent the original inventory receipt. No full protocol acceptance. Reader must not receive these findings.",
+      "bytes": 237401,
+      "path": "exchange/CODEX-LAW07-CURRENT-R2-RESULT-DOOR-2026-10-07.md",
+      "repository_role": "CURRENT_TASK",
+      "sha256": "299c81d7e7b42183064029c9780a57c5323d9c5d655a2bbd94e1cf9a79fab19b"
+    },
+    "r2_setup": {
+      "bytes": 10398,
+      "path": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/LAW07-CURRENT-READER-SETUP.r2.json",
+      "repository_role": "CONTINUATION_CHECKOUT",
+      "sha256": "eeb73c46d53269e023f3f0a2164888461f77db67a04dbd00a67a8eb565a351e0"
+    }
+  },
+  "status": "PREPARED_PENDING_DIFFERENT_REVIEW_UNPRESENTED_UNANSWERED_INACTIVE",
+  "tier": "T0 ordinary reference-only proposal; prospective T1 fictional source-reading/report witness, no activation cliff"
+}

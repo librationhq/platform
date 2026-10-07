@@ -1,0 +1,437 @@
+"""INACTIVE five exact zero-native-child lifecycle controls.
+These are declared carrier/OS-boundary models on original functions and real owned
+fictional files. They do not replace product/native assertions or grant execution.
+The actual primary + root post-parent observation still proves real owner lifetime.
+"""
+import ast
+import contextlib
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import shlex
+import shutil
+import socket
+import stat
+import subprocess
+import sys
+import tempfile
+import traceback
+import types
+import unittest
+
+SELF = "test_a1_lifecycle_controls.r6.py.proposed"
+BINDING = "BINDINGS.lifecycle-controls.r5.json"
+BOOTSTRAP = "run_source_fixture_controls.r3.py.proposed"
+BOOTSTRAP_PIN = {"bytes":22858,"sha256":"28725b5c99be93dddbce278b3473c25b272cb597566569586eb661cca2567a9e"}
+HELPER = "carrier_lifecycle.r2.py.proposed"
+HELPER_PIN = {"bytes":11663,"sha256":"a12033704ecda880e37ffa32b0867958d0acb73ec8e34d80f8fc8dd4c73fa511"}
+OLD = "test_a1_cure_controls.r2.py.proposed"
+OLD_PIN = {"bytes":108053,"sha256":"7514916aadd795a00490a7443955978c49e4283374dbc973d725bdbbdd0ab144"}
+CLEANUP = "cleanup_a1_collection.r8.py.proposed"
+CLEANUP_PIN = {'bytes': 14004, 'sha256': '4186191cf2555aa1c5b3d0ad43bbe216218d599661bb49671aa098a6dcea7251'}
+METHODS = ("test_context_and_late_main_retention",
+           "test_real_constructor_partial_setup_and_binding_restoration",
+           "test_artifact_write_fsync_close_failures_hold_originals",
+           "test_output_failure_and_ordered_descriptor_errors",
+           "test_cleanup_failure_boundary_retains_remaining")
+BOOT = LC = None
+CONTAINER = None
+OLD_SOURCE = CLEANUP_SOURCE = MAIN_SOURCE = None
+MAIN = "test_a1_cure_controls.r10.py.proposed"
+MAIN_PIN = {'bytes': 109472, 'sha256': 'd5de83d5fbf8fcd33d0b38190a37b094f3f49b0dbc3f56341c2318116bff4e2d'}
+CONTROL_DELETIONS = []
+OBSERVATIONS = []
+
+def pin(body):
+    return {"bytes":len(body),"sha256":hashlib.sha256(body).hexdigest()}
+
+def load(body,origin,name):
+    module = types.ModuleType(name)
+    module.__file__ = str(origin)
+    exec(compile(body,str(origin),"exec",dont_inherit=True),module.__dict__)
+    return module
+
+def factory(runtime,package,support,run,binding_sha):
+    environment = {"PATH":"/usr/bin:/bin","LC_ALL":"C","LANG":"C","TZ":"UTC",
+        "TMPDIR":str(run/"tmp"),"GIT_CONFIG_NOSYSTEM":"1",
+        "GIT_CONFIG_GLOBAL":"/dev/null","GIT_CONFIG_SYSTEM":"/dev/null","GIT_TERMINAL_PROMPT":"0"}
+    argv = [str(runtime),"-I","-S","-B",str(package/SELF),"--lifecycle-controls",
+            str(support),str(run),binding_sha]
+    return "exec env -i " + " ".join(shlex.quote(k+"="+v) for k,v in environment.items()) + " " + " ".join(shlex.quote(a) for a in argv)
+
+class FilesystemModel:
+    """Declared controller-input model only; primary's real Box path is unchanged."""
+    def __init__(self,name):
+        self.home = CONTAINER/name
+        self.home.mkdir(mode=0o700)
+        self.root = self.home
+        self.marker = self.home/"fictional-sentinel"
+        self.marker.write_bytes(LC.SENTINEL)
+    def close(self):
+        row = {"case":self.home.name,"home":str(self.home),"attempted":True,
+               "returned":False,"absent":None,"before":LC.tree(self.home)}
+        CONTROL_DELETIONS.append(row)
+        try:
+            shutil.rmtree(self.home)
+            row["returned"] = True
+        finally:
+            row["absent"] = not os.path.lexists(self.home)
+
+def old_function(name,namespace):
+    parsed = ast.parse(OLD_SOURCE)
+    rows = [node for node in parsed.body if isinstance(node,ast.FunctionDef) and node.name==name]
+    if len(rows)!=1:
+        raise ValueError("one exact historical function required")
+    node = rows[0]
+    first = min([node.lineno]+[d.lineno for d in node.decorator_list])-1
+    literal = "".join(OLD_SOURCE.splitlines(True)[first:node.end_lineno])
+    exec(compile(literal,OLD+":"+name,"exec",dont_inherit=True),namespace)
+    return namespace[name]
+
+def actual_cleanup_loop():
+    # Exactly the production attempt-initializers and deletion loop, without invoking
+    # main or bypassing its eligibility/authority checks in a real cleanup.
+    parsed = ast.parse(CLEANUP_SOURCE)
+    main = next(node for node in parsed.body if isinstance(node,ast.FunctionDef) and node.name=="main")
+    index = next(i for i,node in enumerate(main.body) if isinstance(node,ast.Assign)
+                 and len(node.targets)==1 and isinstance(node.targets[0],ast.Name)
+                 and node.targets[0].id=="attempts")
+    selected = main.body[index:index+3]
+    if len(selected)!=3 or not isinstance(selected[1],ast.Assign) or not isinstance(selected[2],ast.For):
+        raise ValueError("exact production attempt/primary/deletion loop required")
+    literal = "".join(CLEANUP_SOURCE.splitlines(True)[selected[0].lineno-1:selected[-1].end_lineno])
+    # Main's four-space indent is retained, directly forming one bounded function.
+    source = "def selected_loop(observed, helper):\n" + literal + "\n    return attempts, first_error\n"
+    namespace = {"Path":Path,"shutil":shutil,"sys":sys,"traceback":traceback,"os":os}
+    exec(compile(source,CLEANUP+":actual-loop-model","exec",dont_inherit=True),namespace)
+    return namespace["selected_loop"]
+
+def selected_current_terminal(run,box):
+    """Exact current-main tail + fixed carrier input; no product/native invocation.
+    Reintroduced early close_fixture executes on the real model box and fails the
+    same marker-retention assertion. Mandatory BOOT.read is the named failure.
+    """
+    parsed = ast.parse(MAIN_SOURCE)
+    main = next(n for n in parsed.body if isinstance(n,ast.FunctionDef) and n.name=="main")
+    # Start immediately after the actual original socket-binding restoration,
+    # so a reintroduced early deletion before restore_named is also exercised.
+    index = next(i for i,n in enumerate(main.body) if isinstance(n,ast.Assign)
+        and isinstance(n.targets[0],ast.Tuple) and [getattr(q,"attr",None) for q in n.targets[0].elts]==["connect","connect_ex"]
+        and isinstance(n.value,ast.Tuple) and [getattr(q,"id",None) for q in n.value.elts]==["original_connect","original_connect_ex"])
+    start = main.body[index+1]
+    literal = "".join(MAIN_SOURCE.splitlines(True)[start.lineno-1:main.end_lineno])
+    actual_ids = ["fixed.carrier.postjoin.model"]
+    result = types.SimpleNamespace(testsRun=1,events=[["start",actual_ids[0]],["pass",actual_ids[0]],["stop",actual_ids[0]]],
+        skipped=[],contexts=[],failures=[],errors=[],wasSuccessful=lambda:True)
+    prior = {"path":list(sys.path),"tempdir":tempfile.tempdir,
+             "session_present":"session" in sys.modules,"session":sys.modules.get("session")}
+    support = types.SimpleNamespace(PRIOR=prior,tempfile=tempfile,PACKAGE=None,SESSION_TESTS=None)
+    def fail_read(_path,_pin):
+        raise ValueError("modeled actual BOOT.read postjoin failure")
+    namespace = {"LIFECYCLE":LC,"BOOT":types.SimpleNamespace(read=fail_read,PYTHON_PIN={}),
+        "SUPPORT":support,"OWNED_BOXES":[(box,"CURRENT_MAIN")],"STATE":{"home":str(run/"fixtures")},
+        "PROCESSES":[],"RUNTIME":Path(sys.executable),"inputs":[],"cleanup_error":None,
+        "source_error":None,"cleanup":None,"run":run,"result":result,"escape":None,
+        "retired":True,"REFUSALS":[],"expected_ids":actual_ids,"original_cwd":Path.cwd(),
+        "LAUNCHES":[],"NATIVE_CAPTURES":[],"contract":{"native_contexts":[],"native_children":0},
+        "cohort_name":"FIXED_POSTJOIN_MODEL","OBSERVATIONS":[],"CAPTURED_BUFFERS":{},
+        "source_pins":{},"saved":b"fixed modeled carrier command","binding":{"witness":MAIN_PIN},
+        "binding_raw":b"{}","pin":pin,"Path":Path,"sys":sys,"os":os,"json":json,"traceback":traceback}
+    old_function("close_fixture",namespace)
+    # Exact original main initializer, followed by the fixed model's already
+    # collected result/escape. This preserves function-local terminal state.
+    initializer = next(n for n in main.body if isinstance(n,ast.Assign)
+        and [getattr(q,"id",None) for q in n.targets]==["result","escape","cleanup_error","source_error","cleanup"])
+    initial_literal = "".join(MAIN_SOURCE.splitlines(True)[initializer.lineno-1:initializer.end_lineno])
+    namespace["modeled_result"] = result
+    namespace["modeled_escape"] = None
+    wrapper = "def actual_terminal():\n" + initial_literal + "    result = modeled_result\n    escape = modeled_escape\n" + literal
+    exec(compile(wrapper,MAIN+":actual-terminal-model","exec",dont_inherit=True),namespace)
+    return namespace["actual_terminal"]
+
+
+class LifecycleControls(unittest.TestCase):
+    def test_context_and_late_main_retention(self):
+        oldbox = FilesystemModel("legacy-context")
+        owned = []
+        namespace = {"contextlib":contextlib,"Path":Path,"STATE":{"home":str(CONTAINER)},
+                     "OWNED_BOXES":owned,"OBSERVATIONS":[],"PROCESSES":[],"os":os,
+                     "SUPPORT":None}
+        previous = old_function("fixture",namespace)
+        with previous(oldbox,"LEGACY_CONTEXT"):
+            self.assertTrue(oldbox.marker.exists())
+        # Intended physical-retention assertion MUST distinguish old behavior.
+        with self.assertRaises(AssertionError):
+            self.assertTrue(oldbox.marker.exists(),"original context deleted before collection")
+        latebox = FilesystemModel("legacy-late-main")
+        namespace["OWNED_BOXES"].append((latebox,"LEGACY_LATE_MAIN"))
+        old_function("close_fixture",namespace)(True)
+        with self.assertRaises(AssertionError):
+            self.assertTrue(latebox.marker.exists(),"original late-main cleanup preceded postjoin failure")
+        current = FilesystemModel("current-context")
+        held = []
+        with LC.held_context(current,"CURRENT_CONTEXT",{"home":str(CONTAINER)},held,OBSERVATIONS):
+            self.assertTrue(current.marker.exists())
+        self.assertEqual(current.marker.read_bytes(),LC.SENTINEL)
+        model_run = CONTAINER/"terminal-main"
+        model_run.mkdir(mode=0o700)
+        (model_run/"fixtures").mkdir(mode=0o700)
+        home = model_run/"fixtures"/"original"
+        home.mkdir(mode=0o700)
+        marker = home/"fictional-sentinel"
+        marker.write_bytes(LC.SENTINEL)
+        original = types.SimpleNamespace(home=home,root=home,close=lambda:shutil.rmtree(home))
+        actual_terminal = selected_current_terminal(model_run,original)
+        terminal_stdout = io.StringIO()
+        with contextlib.redirect_stdout(terminal_stdout):
+            returned = actual_terminal()
+        self.assertEqual(returned,2)
+        self.assertEqual(marker.read_bytes(),LC.SENTINEL,
+                         "current main must hold originals after its mandatory source postjoin fails")
+        terminal_body = (model_run/"RESULT.json").read_bytes()
+        recorded = json.loads(terminal_body)
+        terminal_output = terminal_stdout.getvalue().encode()
+        OBSERVATIONS.append({"case":"actual current terminal with modeled failed mandatory postjoin",
+            "actual_returncode":returned,"result":{**pin(terminal_body),"hex":terminal_body.hex()},
+            "stdout":{**pin(terminal_output),"hex":terminal_output.hex()}})
+        self.assertIn("modeled actual BOOT.read postjoin failure",recorded["source_error"])
+        self.assertFalse(recorded["collection_checks_ready"])
+        self.assertFalse(recorded["terminal_fixture_cleanup_attempted"])
+        self.assertEqual(current.marker.read_bytes(),LC.SENTINEL)
+        self.assertEqual(held,[(current,"CURRENT_CONTEXT")])
+        OBSERVATIONS.append({"case":"legacy discrimination","old_context_assertion_failed":True,
+                             "old_late_main_assertion_failed":True,"new_physical_retention":True})
+
+    def test_real_constructor_partial_setup_and_binding_restoration(self):
+        original = tempfile.TemporaryDirectory
+        owner = None
+        with self.assertRaisesRegex(ValueError,"modeled dependent setup"):
+            with LC.retained_constructor(tempfile,CONTAINER):
+                owner = tempfile.TemporaryDirectory(prefix="source-control-",dir=str(CONTAINER))
+                self.assertIs(LC.OWNERS[-1],owner)
+                Path(owner.name,"fictional-sentinel").write_bytes(LC.SENTINEL)
+                raise ValueError("modeled dependent setup failure after actual owner returned")
+        self.assertIs(tempfile.TemporaryDirectory,original)
+        self.assertEqual(Path(owner.name,"fictional-sentinel").read_bytes(),LC.SENTINEL)
+        self.assertTrue(LC.CONSTRUCTOR_OBSERVATIONS[-1]["binding_restored"])
+        with self.assertRaises(ValueError):
+            with LC.retained_constructor(tempfile,CONTAINER):
+                tempfile.TemporaryDirectory(prefix="different-prefix-",dir=str(CONTAINER))
+        self.assertIs(tempfile.TemporaryDirectory,original)
+        OBSERVATIONS.append({"case":"actual public constructor + modeled dependent failure",
+                             "owner_retained":True,"binding_restored":True,
+                             "limit":"post-parent actual lifetime observation still owed"})
+
+    def test_artifact_write_fsync_close_failures_hold_originals(self):
+        box = FilesystemModel("artifact-boundaries")
+        for failure in ("WRITE","FSYNC","CLOSE"):
+            path = box.home/("artifact-"+failure+".json")
+            with self.assertRaises(BaseExceptionGroup):
+                LC.exclusive_artifact(path,{"fictional":"evidence"},failure)
+            self.assertEqual(box.marker.read_bytes(),LC.SENTINEL)
+            self.assertTrue(path.exists())
+            with self.assertRaises(BaseExceptionGroup):
+                LC.exclusive_artifact(path,{"fictional":"no overwrite"})
+            OBSERVATIONS.append({"case":"artifact "+failure,"original_held":True,
+                                 "partial_artifact":LC.pin(path.read_bytes()),
+                                 "automatic_retry":False})
+
+    def test_output_failure_and_ordered_descriptor_errors(self):
+        box = FilesystemModel("output-and-close")
+        def refuse_output(_text):
+            raise OSError("modeled delivery failure after durable artifact")
+        with self.assertRaisesRegex(OSError,"modeled delivery"):
+            LC.collection_finish(box.home,{"fictional":"evidence"},True,refuse_output)
+        self.assertEqual(box.marker.read_bytes(),LC.SENTINEL)
+        saved = json.loads((box.home/"RESULT.json").read_bytes())
+        self.assertFalse(saved["full_cycle_complete"])
+        self.assertEqual(saved["cleanup"],"NOT ATTEMPTED")
+        descriptor = os.open(box.marker,os.O_RDONLY|os.O_NOFOLLOW)
+        original_close = LC.os.close
+        original_error = OSError("original modeled descriptor operation")
+        later_error = OSError("later modeled close error after actual close")
+        def close_and_fail(fd):
+            original_close(fd)
+            if fd==descriptor:
+                raise later_error
+        LC.os.close = close_and_fail
+        try:
+            with self.assertRaises(BaseExceptionGroup) as observed:
+                with LC.observed_descriptor(descriptor,"fixed operation model"):
+                    raise original_error
+            self.assertIs(observed.exception.exceptions[0],original_error)
+            self.assertIs(observed.exception.exceptions[1],later_error)
+        finally:
+            LC.os.close = original_close
+        self.assertIs(LC.os.close,original_close)
+        self.assertEqual(box.marker.read_bytes(),LC.SENTINEL)
+        OBSERVATIONS.append({"case":"output + operation/close failures","artifact_retained":True,
+                             "first_and_later_ordered":True,"close_binding_restored":True})
+
+    def test_cleanup_failure_boundary_retains_remaining(self):
+        first = FilesystemModel("cleanup-first")
+        second = FilesystemModel("cleanup-second")
+        rows = [LC.tree(first.home),LC.tree(second.home)]
+        original_remove = shutil.rmtree
+        calls = []
+        def fixed_remove(path):
+            calls.append(Path(path))
+            row = {"case":Path(path).name,"home":str(path),"attempted":True,
+                   "returned":False,"absent":None,"before":LC.tree(path)}
+            CONTROL_DELETIONS.append(row)
+            try:
+                if Path(path)==second.home:
+                    raise OSError("modeled second cleanup syscall failure")
+                returned = original_remove(path)
+                row["returned"] = True
+                return returned
+            finally:
+                row["absent"] = not os.path.lexists(path)
+        shutil.rmtree = fixed_remove
+        try:
+            attempts,error = actual_cleanup_loop()(rows,LC)
+        finally:
+            shutil.rmtree = original_remove
+        self.assertIs(shutil.rmtree,original_remove)
+        self.assertEqual(calls,[first.home,second.home])
+        self.assertTrue(attempts[0]["returned"] and attempts[0]["absent"])
+        self.assertTrue(attempts[1]["attempted"] and not attempts[1]["returned"])
+        self.assertIsNotNone(error)
+        self.assertFalse(first.home.exists())
+        self.assertEqual(second.marker.read_bytes(),LC.SENTINEL)
+        OBSERVATIONS.append({"case":"actual fixed cleanup loop + modeled second syscall failure",
+                             "first_actual_deletion":True,"second_original_retained":True,
+                             "full_cycle_complete":False,"binding_restored":True,
+                             "limit":"selected loop model; full real cleanup eligibility/receipt remains separate"})
+
+def main():
+    global BOOT,LC,CONTAINER,OLD_SOURCE,CLEANUP_SOURCE,MAIN_SOURCE
+    if len(sys.argv)!=5 or sys.argv[1]!="--lifecycle-controls" or not (sys.flags.isolated and sys.flags.no_site and sys.flags.no_user_site and sys.flags.dont_write_bytecode):
+        raise ValueError("one exact zero-child isolated cohort entry required")
+    package = Path(__file__).resolve().parent
+    support,run = map(Path,sys.argv[2:4])
+    binding_sha = sys.argv[4]
+    initial = support/BOOTSTRAP
+    s = os.lstat(initial)
+    if initial.resolve()!=initial or not stat.S_ISREG(s.st_mode) or s.st_nlink!=1:
+        raise ValueError("canonical bootstrap required")
+    fd = os.open(initial,os.O_RDONLY|os.O_NOFOLLOW)
+    try:
+        chunks = []
+        while True:
+            piece = os.read(fd,65536)
+            if not piece:
+                break
+            chunks.append(piece)
+        raw_boot = b"".join(chunks)
+    finally:
+        os.close(fd)
+    if pin(raw_boot)!=BOOTSTRAP_PIN:
+        raise ValueError("exact immutable bootstrap differs")
+    BOOT = load(raw_boot,initial,"a1_lifecycle_boot")
+    for path in (package,support,run):
+        BOOT.directory(path)
+    for name in ("tmp","fixtures","empty-hooks","empty-template"):
+        BOOT.directory(run/name,empty=True)
+    if Path.cwd()!=run or os.path.lexists(run/"RESULT.json"):
+        raise ValueError("fresh exact cwd/result required")
+    for name in ("COMMAND.txt","stdout.bin","stderr.bin"):
+        if stat.S_IMODE(os.lstat(run/name).st_mode)!=0o600:
+            raise ValueError("private exact capture0600 required")
+    environment = BOOT.environment(run)
+    if set(os.environ)-set(environment)-{"__CF_USER_TEXT_ENCODING"} or any(os.environ.get(k)!=v for k,v in environment.items()):
+        raise ValueError("unchanged clean environment required")
+    runtime = Path(sys.executable)
+    BOOT.read(runtime,BOOT.PYTHON_PIN)
+    binding_raw = BOOT.read(package/BINDING,pin((package/BINDING).read_bytes()))
+    if pin(binding_raw)["sha256"]!=binding_sha:
+        raise ValueError("root-frozen lifecycle-control binding differs")
+    binding = json.loads(binding_raw,object_pairs_hook=BOOT.unique_json)
+    if set(binding)!={"schema","status","witness","helper","old_controller","main_controller","cleanup_source","method_ids","native_children","bounds","scope"} or binding["schema"]!="A1-FIVE-LIFECYCLE-CONTROLS-v1" or binding["status"]!="INACTIVE_UNRUN" or binding["native_children"]!=0:
+        raise ValueError("strict finite lifecycle binding differs")
+    ids = ["a1_carrier_lifecycle_controls.LifecycleControls."+name for name in METHODS]
+    if binding["method_ids"]!=ids or binding["helper"]!={"path":HELPER,**HELPER_PIN} or binding["old_controller"]!={"path":OLD,**OLD_PIN} or binding["cleanup_source"]!={"path":CLEANUP,**CLEANUP_PIN} or binding["main_controller"]!={"path":MAIN,**MAIN_PIN}:
+        raise ValueError("exact five-method sources differ")
+    inputs = [(initial,BOOTSTRAP_PIN),(package/BINDING,pin(binding_raw)),(package/SELF,binding["witness"]),
+              (package/HELPER,HELPER_PIN),(package/OLD,OLD_PIN),(package/CLEANUP,CLEANUP_PIN),(package/MAIN,MAIN_PIN)]
+    for path,identity in inputs:
+        BOOT.read(path,identity)
+    saved = BOOT.read(run/"COMMAND.txt",pin((run/"COMMAND.txt").read_bytes()))
+    if saved!=factory(runtime,package,support,run,binding_sha).encode():
+        raise ValueError("whole lifecycle command differs")
+    LC = load(BOOT.read(package/HELPER,HELPER_PIN),package/HELPER,"a1_control_lifecycle")
+    OLD_SOURCE = BOOT.read(package/OLD,OLD_PIN).decode()
+    CLEANUP_SOURCE = BOOT.read(package/CLEANUP,CLEANUP_PIN).decode()
+    MAIN_SOURCE = BOOT.read(package/MAIN,MAIN_PIN).decode()
+    BOOT.read(Path(tempfile.__file__),{"bytes":32875,"sha256":"e3e951ac276abd01709060e4d65a483b9e33beda8b5bba79c756a16ac1fdedb7"})
+    inputs.append((Path(tempfile.__file__),{"bytes":32875,"sha256":"e3e951ac276abd01709060e4d65a483b9e33beda8b5bba79c756a16ac1fdedb7"}))
+    CONTAINER = run/"fixtures"/"lifecycle-controls"
+    CONTAINER.mkdir(mode=0o700)
+    original_popen = subprocess.Popen
+    original_connect,original_connect_ex = socket.socket.connect,socket.socket.connect_ex
+    refusals = []
+    def refuse(*args,**kwargs):
+        refusals.append("no child/network in exact lifecycle cohort")
+        raise RuntimeError(refusals[-1])
+    subprocess.Popen = refuse
+    socket.socket.connect,socket.socket.connect_ex = refuse,refuse
+    result = escape = None
+    original_cwd = Path.cwd()
+    def make_result(*args,**kwargs):
+        nonlocal result
+        result = BOOT.Result(*args,**kwargs)
+        return result
+    try:
+        suite = unittest.TestSuite(LifecycleControls(name) for name in METHODS)
+        if [t.id() for t in suite]!=ids:
+            raise ValueError("five exact direct methods required")
+        returned = unittest.TextTestRunner(stream=sys.stderr,verbosity=2,resultclass=make_result).run(suite)
+        if returned is not result:
+            raise ValueError("original result replaced")
+    except BaseException:
+        escape = sys.exc_info()
+    finally:
+        subprocess.Popen = original_popen
+        socket.socket.connect,socket.socket.connect_ex = original_connect,original_connect_ex
+    post_error = None
+    population = None
+    try:
+        BOOT.read(runtime,BOOT.PYTHON_PIN)
+        for path,identity in inputs:
+            BOOT.read(path,identity)
+        population = [LC.tree(CONTAINER)]
+        if list((run/"fixtures").iterdir())!=[CONTAINER]:
+            raise ValueError("unknown physical lifecycle resource")
+    except BaseException:
+        post_error = sys.exc_info()
+    events = [] if result is None else result.events
+    expected = [row for name in ids for row in (["start",name],["pass",name],["stop",name])]
+    ready = bool(result and result.wasSuccessful() and result.testsRun==5 and not result.skipped and not result.contexts and events==expected and escape is None and post_error is None and not refusals and Path.cwd()==original_cwd and population is not None and subprocess.Popen is original_popen and socket.socket.connect is original_connect and socket.socket.connect_ex is original_connect_ex and all(row["binding_restored"] for row in LC.CONSTRUCTOR_OBSERVATIONS))
+    def error(error):
+        return None if error is None else "".join(traceback.format_exception(*error))
+    data = {"cohort":"CURE_LIFECYCLE_CONTROLS","complete":False,"testsRun":0 if result is None else result.testsRun,
+            "events":events,"observations":OBSERVATIONS,"escape":error(escape),"post_error":error(post_error),
+            "failures":[] if result is None else [{"id":t.id(),"traceback":text} for t,text in result.failures],
+            "errors":[] if result is None else [{"id":t.id(),"traceback":text} for t,text in result.errors],
+            "refusals":refusals,"retained_population":population,"terminal_fixture_cleanup_attempted":False,
+            "declared_control_cleanup_effects":CONTROL_DELETIONS,
+            "original_native_retired":True,"constructor_observations":LC.CONSTRUCTOR_OBSERVATIONS,
+            "command_pin":pin(saved),"binding_pin":pin(binding_raw),"witness_pin":binding["witness"],
+            "limits":"Declared fixed carrier syscall/call-order models; old counterfactual deletions and partial modeled cleanup are intentional physical effects inside the new retained container. No native product, host-crash or complete cleanup result. Post-parent real lifetime observation and separately qualified cleanup still owed."}
+    try:
+        return LC.collection_finish(run,data,ready,lambda text:print(text,flush=True))
+    except BaseException:
+        traceback.print_exc(file=sys.stderr)
+        return 2
+
+if __name__=="__main__":
+    LifecycleControls.__module__ = "a1_carrier_lifecycle_controls"
+    try:
+        raise SystemExit(main())
+    except SystemExit:
+        raise
+    except BaseException:
+        traceback.print_exc(file=sys.stderr)
+        raise SystemExit(2)

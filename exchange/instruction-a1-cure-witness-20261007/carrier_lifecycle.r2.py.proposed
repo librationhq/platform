@@ -1,0 +1,259 @@
+"""INACTIVE A1 carrier lifecycle; source/command review precedes execution.
+No primary destruction. Same real TemporaryDirectory with public delete=False.
+Private outputs are confined to an already qualified fresh run; no generic manager.
+"""
+import contextlib
+import hashlib
+import json
+import os
+from pathlib import Path
+import stat
+import sys
+
+OWNERS = []
+CONSTRUCTOR_OBSERVATIONS = []
+SENTINEL = b"fictional carrier retention evidence\n"
+
+def pin(body):
+    return {"bytes": len(body), "sha256": hashlib.sha256(body).hexdigest()}
+
+def directory(path):
+    path = Path(path)
+    s = os.lstat(path)
+    if path.resolve() != path or not stat.S_ISDIR(s.st_mode) or s.st_uid != os.getuid() or stat.S_IMODE(s.st_mode) != 0o700:
+        raise ValueError("canonical owned0700 directory required")
+    return {"device": s.st_dev, "inode": s.st_ino, "uid": s.st_uid,
+            "mode": stat.S_IMODE(s.st_mode)}
+
+@contextlib.contextmanager
+def retained_constructor(tempfile_module, home):
+    home = Path(home)
+    directory(home)
+    original = tempfile_module.TemporaryDirectory
+    record = {"entered": True, "returned_owners": [], "binding_restored": False}
+    CONSTRUCTOR_OBSERVATIONS.append(record)
+    def retained(*args, **kwargs):
+        if args or set(kwargs) != {"prefix", "dir"} or kwargs["prefix"] != "source-control-" or Path(kwargs["dir"]) != home:
+            raise ValueError("only exact supplier source-control constructor is admitted")
+        owner = original(prefix="source-control-", dir=home, delete=False)
+        # Retain the original returned owner BEFORE dependent validation/writes.
+        OWNERS.append(owner)
+        actual = Path(owner.name)
+        record["returned_owners"].append(str(actual))
+        if actual.parent != home or not actual.name.startswith("source-control-"):
+            raise ValueError("real constructor escaped nominated home")
+        directory(actual)
+        return owner
+    tempfile_module.TemporaryDirectory = retained
+    try:
+        yield
+    finally:
+        observed = tempfile_module.TemporaryDirectory is retained
+        tempfile_module.TemporaryDirectory = original
+        record["wrapper_identity_preserved"] = observed
+        record["binding_restored"] = tempfile_module.TemporaryDirectory is original
+        if not observed or not record["binding_restored"]:
+            raise ValueError("real constructor binding restoration failed")
+
+def restore_named(support):
+    if support is None or support.PRIOR is None:
+        return {"path_restored": False, "tempdir_restored": False,
+                "session_binding_restored": False, "status": "not initialized"}
+    prior = support.PRIOR
+    # No Box.__exit__, close, owner.cleanup, template deletion or close_fixture.
+    sys.path[:] = prior["path"]
+    support.tempfile.tempdir = prior["tempdir"]
+    if prior["session_present"]:
+        sys.modules["session"] = prior["session"]
+    else:
+        sys.modules.pop("session", None)
+    return {"path_restored": sys.path == prior["path"],
+            "tempdir_restored": support.tempfile.tempdir == prior["tempdir"],
+            "session_binding_restored": (sys.modules.get("session") is prior["session"]
+                if prior["session_present"] else "session" not in sys.modules),
+            "limit": "named restoration only; physical fixtures retained"}
+
+def held_context(box, role, state, owned, observations):
+    @contextlib.contextmanager
+    def hold():
+        root = Path(box.root if hasattr(box, "root") else box.dir)
+        home = Path(box.home if hasattr(box, "home") else box.dir)
+        if home.resolve() != home or not home.is_relative_to(Path(state["home"])):
+            raise ValueError("fixture outside nominated home")
+        owned.append((box, role))
+        failed = False
+        try:
+            yield root
+        except BaseException:
+            failed = True
+            raise
+        finally:
+            observations.append({"case": role,
+                "phase": "failed context held" if failed else "successful context held",
+                "physical_cleanup_attempted": False, "home": str(home)})
+            # Ownership and physical evidence survive BOTH successful and failed exits.
+    return hold()
+
+def _owned_top(home, value):
+    value = Path(value)
+    if value.resolve() != value or not value.is_relative_to(home) or value == home:
+        raise ValueError("registered fixture outside same owned home")
+    return home / value.relative_to(home).parts[0]
+
+def population(home, support, owned):
+    home = Path(home)
+    directory(home)
+    registered = set()
+    for owner in OWNERS:
+        registered.add(_owned_top(home, owner.name))
+    for box, _role in owned:
+        registered.add(_owned_top(home, box.home if hasattr(box, "home") else box.dir))
+    if support is not None:
+        if support.PACKAGE is not None:
+            registered.add(_owned_top(home, support.PACKAGE.home))
+        if support.SESSION_TESTS is not None:
+            for root, _repo in support.SESSION_TESTS._TEMPLATE:
+                registered.add(_owned_top(home, root))
+    present = set(home.iterdir())
+    if present != registered:
+        raise ValueError("exact physical fixture population differs from original registrations")
+    return [tree(path) for path in sorted(registered)]
+
+def tree(home):
+    home = Path(home)
+    root_identity = directory(home)
+    rows = []
+    # Read every owned directory/regular body; links are observed with lstat/readlink only.
+    def visit(path):
+        s = os.lstat(path)
+        relative = "." if path == home else path.relative_to(home).as_posix()
+        row = {"path": relative, "device": s.st_dev, "inode": s.st_ino,
+               "uid": s.st_uid, "mode": stat.S_IMODE(s.st_mode),
+               "nlink": s.st_nlink, "bytes": s.st_size}
+        if s.st_uid != os.getuid():
+            raise ValueError("fixture contains foreign owner")
+        if stat.S_ISLNK(s.st_mode):
+            row.update({"type": "symlink", "target": os.readlink(path)})
+        elif stat.S_ISDIR(s.st_mode):
+            row["type"] = "directory"
+        elif stat.S_ISREG(s.st_mode) and s.st_nlink == 1:
+            row["type"] = "regular"
+            fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+            try:
+                chunks = []
+                while True:
+                    chunk = os.read(fd, 65536)
+                    if not chunk:
+                        break
+                    chunks.append(chunk)
+                after = os.fstat(fd)
+                row["body"] = pin(b"".join(chunks))
+            finally:
+                os.close(fd)
+            if (s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns) != (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns):
+                raise ValueError("fixture body changed during collection")
+        else:
+            raise ValueError("unqualified fixture object")
+        rows.append(row)
+        if row["type"] == "directory":
+            for child in sorted(path.iterdir()):
+                visit(child)
+        after = os.lstat(path)
+        if (s.st_dev, s.st_ino, s.st_mode, s.st_uid, s.st_size, s.st_mtime_ns, s.st_ctime_ns) != (after.st_dev, after.st_ino, after.st_mode, after.st_uid, after.st_size, after.st_mtime_ns, after.st_ctime_ns):
+            raise ValueError("fixture object changed during collection")
+    visit(home)
+    return {"home": str(home), "identity": root_identity, "objects": rows}
+
+@contextlib.contextmanager
+def observed_descriptor(fd, phase):
+    first = None
+    later = []
+    try:
+        yield fd
+    except BaseException as error:
+        first = error
+    finally:
+        try:
+            os.close(fd)
+        except BaseException as error:
+            later.append(error)
+    if first is not None or later:
+        # Explicit ordered primary and later close errors; never replace original.
+        raise BaseExceptionGroup(phase + "; original operation first, later close errors follow",
+            ([first] if first is not None else []) + later)
+
+
+def exclusive_artifact(path, data, fault=None):
+    """Exact-length write, file close, parent fsync, nofollow readback.
+    Fault is a fixed modeled control input only; production callers pass None.
+    No overwrite/retry or cleanup on any error, including close/fsync.
+    """
+    path = Path(path)
+    directory(path.parent)
+    body = (json.dumps(data, sort_keys=True, indent=2) + "\n").encode()
+    fd = None
+    first = None
+    later = []
+    write_done = close_done = parent_synced = False
+    try:
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+        os.fchmod(fd, 0o600)
+        before = os.fstat(fd)
+        offset = 0
+        while offset < len(body):
+            if fault == "WRITE":
+                raise OSError("modeled artifact write failure")
+            count = os.write(fd, body[offset:offset + 65536])
+            if type(count) is not int or count <= 0 or count > min(65536, len(body) - offset):
+                raise ValueError("artifact write lacked bounded positive progress")
+            offset += count
+        write_done = True
+        if fault == "FSYNC":
+            raise OSError("modeled artifact fsync failure")
+        os.fsync(fd)
+    except BaseException as error:
+        first = error
+    finally:
+        if fd is not None:
+            try:
+                os.close(fd)
+                close_done = True
+                if fault == "CLOSE":
+                    raise OSError("modeled post-close failure; actual descriptor was closed")
+            except BaseException as error:
+                later.append(error)
+    if first is not None or later:
+        errors = ([first] if first is not None else []) + later
+        raise BaseExceptionGroup("artifact save incomplete; physical fixtures held", errors)
+    parentfd = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    with observed_descriptor(parentfd, "parent fsync/close"):
+        os.fsync(parentfd)
+        parent_synced = True
+    readfd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    with observed_descriptor(readfd, "artifact readback/close"):
+        rst = os.fstat(readfd)
+        chunks = []
+        while True:
+            chunk = os.read(readfd, 65536)
+            if not chunk:
+                break
+            chunks.append(chunk)
+        actual = b"".join(chunks)
+        if (before.st_dev, before.st_ino) != (rst.st_dev, rst.st_ino) or rst.st_uid != os.getuid() or rst.st_nlink != 1 or not stat.S_ISREG(rst.st_mode) or stat.S_IMODE(rst.st_mode) != 0o600 or actual != body:
+            raise ValueError("artifact readback/identity differs")
+    return {**pin(actual), "write_complete": write_done, "file_closed": close_done,
+            "parent_fsynced": parent_synced, "readback_equal": True,
+            "limit": "successful syscalls/readback; no crash-durability guarantee"}
+
+def collection_finish(run, data, ready, emit):
+    # Artifact cannot claim its own future close, readback, output or actual outer return.
+    data.update({"status": "COLLECTION_CANDIDATE_HELD",
+                 "collection_checks_ready": bool(ready),
+                 "full_cycle_complete": False, "cleanup": "NOT ATTEMPTED"})
+    receipt = exclusive_artifact(Path(run) / "RESULT.json", data)
+    delivery = {"status": "COLLECTION_READY_HELD" if ready else "COLLECTION_INCOMPLETE_HELD",
+               "collection_artifact": receipt, "full_cycle_complete": False,
+               "cleanup": "SEPARATE SAME-ROOT QUALIFICATION REQUIRED"}
+    # Failure after artifact completion never calls any cleanup helper.
+    emit(json.dumps(delivery, sort_keys=True))
+    return 0 if ready else 2

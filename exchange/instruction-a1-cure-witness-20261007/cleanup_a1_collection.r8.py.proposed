@@ -1,0 +1,223 @@
+"""INACTIVE fixed same-root A1 cleanup. No primary automatic chain.
+This program is a source interface, not authority. Root/different checker must
+qualify this exact separate action after accepting the actual original collection.
+Only newly-created successful-collection fixture homes can be deleted.
+"""
+import hashlib
+import json
+import os
+from pathlib import Path
+import shlex
+import stat
+import sys
+import types
+import shutil
+import traceback
+import tempfile
+TEMPFILE_PIN = {"bytes":32875,"sha256":"e3e951ac276abd01709060e4d65a483b9e33beda8b5bba79c756a16ac1fdedb7"}
+
+SELF = "cleanup_a1_collection.r8.py.proposed"
+BINDING = "BINDINGS.cleanup-lifecycle.r5.json"
+BOOTSTRAP = "run_source_fixture_controls.r3.py.proposed"
+BOOTSTRAP_PIN = {"bytes":22858,"sha256":"28725b5c99be93dddbce278b3473c25b272cb597566569586eb661cca2567a9e"}
+PYTHON_PIN = {"bytes":52448,"sha256":"cbf84109626aa1013bbe408fbb9590bd0f1c1548f038b2221c6b8b87de26ca43"}
+HELPER_PIN = {"bytes":11663,"sha256":"a12033704ecda880e37ffa32b0867958d0acb73ec8e34d80f8fc8dd4c73fa511"}
+HELPER = "carrier_lifecycle.r2.py.proposed"
+
+def pin(body):
+    return {"bytes":len(body),"sha256":hashlib.sha256(body).hexdigest()}
+
+def unique(rows):
+    out = {}
+    for k,v in rows:
+        if k in out:
+            raise ValueError("duplicate JSON field")
+        out[k] = v
+    return out
+
+def read(path, expected):
+    s = os.lstat(path)
+    if not stat.S_ISREG(s.st_mode) or s.st_nlink != 1 or s.st_uid != os.getuid():
+        raise ValueError("owned regular single-link input required")
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    try:
+        chunks = []
+        while True:
+            b = os.read(fd,65536)
+            if not b:
+                break
+            chunks.append(b)
+        after = os.fstat(fd)
+    finally:
+        os.close(fd)
+    b = b"".join(chunks)
+    again = os.lstat(path)
+    if (s.st_dev,s.st_ino,s.st_size,s.st_mtime_ns,s.st_ctime_ns) != (after.st_dev,after.st_ino,after.st_size,after.st_mtime_ns,after.st_ctime_ns) or (after.st_dev,after.st_ino) != (again.st_dev,again.st_ino) or pin(b) != expected:
+        raise ValueError("complete fixed input/currentness mismatch")
+    return b
+
+def load(body, origin, name):
+    module = types.ModuleType(name)
+    module.__file__ = str(origin)
+    exec(compile(body,str(origin),"exec",dont_inherit=True),module.__dict__)
+    return module
+
+def factory(runtime, package, support, base, candidates, run, collection_sha, qualification_sha, binding_sha):
+    # Exactly one shell exec; no dispatch, chain, retry, locator or other actor.
+    environment = {"PATH":"/usr/bin:/bin","LC_ALL":"C","LANG":"C","TZ":"UTC",
+        "TMPDIR":str(run/"tmp"),"GIT_CONFIG_NOSYSTEM":"1",
+        "GIT_CONFIG_GLOBAL":"/dev/null","GIT_CONFIG_SYSTEM":"/dev/null","GIT_TERMINAL_PROMPT":"0"}
+    argv = [str(runtime),"-I","-S","-B",str(package/SELF),"--cleanup",
+        str(support),str(base),str(candidates),str(run),collection_sha,qualification_sha,binding_sha]
+    return "exec env -i " + " ".join(shlex.quote(k+"="+v) for k,v in environment.items()) + " " + " ".join(shlex.quote(a) for a in argv)
+
+def main():
+    if len(sys.argv)!=9 or sys.argv[1]!="--cleanup" or not (sys.flags.isolated and sys.flags.no_site and sys.flags.no_user_site and sys.flags.dont_write_bytecode):
+        raise ValueError("one exact isolated cleanup entry required")
+    package = Path(__file__).resolve().parent
+    support,base,candidates,run = map(Path,sys.argv[2:6])
+    collection_sha,qualification_sha,binding_sha = sys.argv[6:9]
+    raw_boot = read(support/BOOTSTRAP,BOOTSTRAP_PIN)
+    boot = load(raw_boot,support/BOOTSTRAP,"a1_cleanup_boot")
+    for path in (package,support,base,candidates,run,run/"fixtures",run/"tmp",run/"empty-hooks",run/"empty-template"):
+        boot.directory(path,private=path not in (base,candidates))
+    if Path.cwd()!=run:
+        raise ValueError("same exact run cwd required")
+    runtime = Path(sys.executable)
+    boot.read(runtime,PYTHON_PIN)
+    environment = boot.environment(run)
+    if set(os.environ)-set(environment)-{"__CF_USER_TEXT_ENCODING"} or any(os.environ.get(k)!=v for k,v in environment.items()):
+        raise ValueError("inherited clean environment required")
+    for name in ("CLEANUP.COMMAND.txt","CLEANUP.stdout.bin","CLEANUP.stderr.bin","CLEANUP.QUALIFICATION.json","RESULT.json"):
+        if stat.S_IMODE(os.lstat(run/name).st_mode)!=0o600:
+            raise ValueError("exact private input/capture0600 required")
+    for name in ("CLEANUP.PREFLIGHT.json","CLEANUP.RESULT.json"):
+        if os.path.lexists(run/name):
+            raise ValueError("occupied cleanup artifact; no adoption or retry")
+    binding_raw = boot.read(package/BINDING,pin((package/BINDING).read_bytes()))
+    if pin(binding_raw)["sha256"]!=binding_sha:
+        raise ValueError("root-frozen cleanup binding differs")
+    binding = json.loads(binding_raw,object_pairs_hook=unique)
+    if set(binding)!={"schema","status","witness","helper","input_sets","cohort_sets","primary_witnesses","interface","bounds"} or binding["schema"]!="A1-SAME-ROOT-CLEANUP-v1" or binding["status"]!="INACTIVE_UNRUN":
+        raise ValueError("fixed cleanup binding schema differs")
+    boot.read(package/SELF,binding["witness"])
+    if binding["helper"]!={"path":HELPER,**HELPER_PIN}:
+        raise ValueError("same reviewed helper required")
+    helper = load(boot.read(package/HELPER,HELPER_PIN),package/HELPER,"a1_cleanup_lifecycle")
+    saved = boot.read(run/"CLEANUP.COMMAND.txt",pin((run/"CLEANUP.COMMAND.txt").read_bytes()))
+    if saved!=factory(runtime,package,support,base,candidates,run,collection_sha,qualification_sha,binding_sha).encode():
+        raise ValueError("full actual cleanup command differs")
+    original_cwd = Path.cwd()
+    raw = boot.read(run/"RESULT.json",pin((run/"RESULT.json").read_bytes()))
+    qualraw = boot.read(run/"CLEANUP.QUALIFICATION.json",pin((run/"CLEANUP.QUALIFICATION.json").read_bytes()))
+    if pin(raw)["sha256"]!=collection_sha or pin(qualraw)["sha256"]!=qualification_sha:
+        raise ValueError("exact accepted collection/qualification identity differs")
+    data = json.loads(raw,object_pairs_hook=unique)
+    qualified = json.loads(qualraw,object_pairs_hook=unique)
+    fields = {"schema","collection_sha256","collection_accepted","primary_returncode","primary_delivery","original_parent_retired","post_parent_fixture_population"}
+    if set(qualified)!=fields or qualified["schema"]!="A1-CLEANUP-QUALIFICATION-v1" or qualified["collection_sha256"]!=collection_sha or qualified["collection_accepted"] is not True or qualified["primary_returncode"]!=0 or qualified["original_parent_retired"] is not True:
+        raise ValueError("independently accepted original collection/retirement required")
+    delivery = qualified["primary_delivery"]
+    if set(delivery)!={"status","collection_artifact","full_cycle_complete","cleanup"} or delivery["status"]!="COLLECTION_READY_HELD" or delivery["full_cycle_complete"] is not False or delivery["cleanup"]!="SEPARATE SAME-ROOT QUALIFICATION REQUIRED":
+        raise ValueError("actual original delivery differs")
+    artifact = delivery["collection_artifact"]
+    if set(artifact)!={"bytes","sha256","write_complete","file_closed","parent_fsynced","readback_equal","limit"} or {k:artifact[k] for k in ("bytes","sha256")}!=pin(raw) or any(artifact[k] is not True for k in ("write_complete","file_closed","parent_fsynced","readback_equal")):
+        raise ValueError("complete original artifact save/close/readback required")
+    if data["status"]!="COLLECTION_CANDIDATE_HELD" or data["collection_checks_ready"] is not True or data["complete"] is not False or data["full_cycle_complete"] is not False or data["cleanup"]!="NOT ATTEMPTED" or data["terminal_fixture_cleanup_attempted"] is not False or data["original_native_retired"] is not True:
+        raise ValueError("failed/incomplete/previously cleaned collection is ineligible")
+    selected = [role for role,names in binding["cohort_sets"].items() if data["cohort"] in names]
+    if len(selected)!=1:
+        raise ValueError("one exact native or modeled input graph required")
+    role = selected[0]
+    if type(data["declared_control_cleanup_effects"]) is not list or role!="LIFECYCLE" and data["declared_control_cleanup_effects"]:
+        raise ValueError("undeclared primary/control fixture cleanup effects")
+    if role=="LIFECYCLE" and [row["case"] for row in data["declared_control_cleanup_effects"]]!=["legacy-context","legacy-late-main","cleanup-first","cleanup-second"]:
+        raise ValueError("exact declared lifecycle counterfactual cleanup population required")
+    primary = binding["primary_witnesses"][role]
+    if set(primary)!={"witness","binding"} or data["witness_pin"]!=primary["witness"] or data["binding_pin"]!=primary["binding"]:
+        raise ValueError("collection does not join exact selected carrier and binding")
+    if binding["bounds"]!={"native_children":0,"automatic_chain":False,"automatic_retry":False,"signals":False,"cleanup_attempts_per_original":1}:
+        raise ValueError("fixed separate cleanup bounds differ")
+    boot.read(run/"COMMAND.txt",data["command_pin"])
+    roots = {"PACKAGE":package,"SUPPORT":support,"BASE":base,"CANDIDATES":candidates,
+             "SUPPORT_PARENT":support.parent}
+    inputs = [(support/BOOTSTRAP,BOOTSTRAP_PIN),(package/BINDING,pin(binding_raw)),
+              (package/SELF,binding["witness"]),(package/HELPER,HELPER_PIN)]
+    for item in binding["input_sets"][role]:
+        if set(item)!={"role","path","bytes","sha256"} or item["role"] not in roots:
+            raise ValueError("fixed source dependency role differs")
+        relative = Path(item["path"])
+        if relative.is_absolute() or ".." in relative.parts:
+            raise ValueError("source dependency escaped nominated role")
+        inputs.append((roots[item["role"]]/relative,{k:item[k] for k in ("bytes","sha256")}))
+    inputs.append((Path(tempfile.__file__),TEMPFILE_PIN))
+    # Fresh source/runtime postjoins BEFORE physical deletion.
+    for path,identity in inputs:
+        boot.read(path,identity)
+    fixture_home = run/"fixtures"
+    observed = [helper.tree(path) for path in sorted(fixture_home.iterdir())]
+    if observed!=data["retained_population"] or observed!=qualified["post_parent_fixture_population"]:
+        raise ValueError("same exact originals/population changed; no adoption")
+    if not observed:
+        raise ValueError("no successful original fixture population")
+    for row in observed:
+        target = Path(row["home"])
+        if target.parent!=fixture_home or target.resolve()!=target or helper.directory(target)!=row["identity"]:
+            raise ValueError("cleanup target outside original directly owned fixture home")
+    preflight = {"schema":"A1-CLEANUP-PREFLIGHT-v1","collection":pin(raw),
+        "qualification":pin(qualraw),"original_population":observed,
+        "source_checks_complete":True,"cleanup_attempted":False}
+    pre_receipt = helper.exclusive_artifact(run/"CLEANUP.PREFLIGHT.json",preflight)
+    attempts = []
+    first_error = None
+    for row in observed:
+        target = Path(row["home"])
+        entry = {"home":str(target),"before":None,"attempted":False,"returned":False,"absent":None,"error":None}
+        attempts.append(entry)
+        try:
+            entry["before"] = helper.tree(target)
+            if entry["before"]!=row:
+                raise ValueError("original fixture changed immediately before deletion")
+            entry["attempted"] = True
+            # Explicit same-root approved destructive stage only; no Box.close or ownership adoption.
+            shutil.rmtree(target)
+            entry["returned"] = True
+            entry["absent"] = not os.path.lexists(target)
+            if not entry["absent"]:
+                raise ValueError("cleanup returned with original target remaining")
+        except BaseException:
+            first_error = sys.exc_info()
+            entry["error"] = "".join(traceback.format_exception(*first_error))
+            entry["absent"] = not os.path.lexists(target)
+            break
+    post_error = None
+    try:
+        boot.read(runtime,PYTHON_PIN)
+        for path,identity in inputs:
+            boot.read(path,identity)
+    except BaseException:
+        post_error = sys.exc_info()
+    remaining = sorted(path.name for path in fixture_home.iterdir())
+    ready = bool(first_error is None and post_error is None and not remaining and
+                 len(attempts)==len(observed) and all(r["returned"] and r["absent"] for r in attempts) and Path.cwd()==original_cwd)
+    report = {"schema":"A1-CLEANUP-CANDIDATE-v1","collection":pin(raw),"qualification":pin(qualraw),
+        "preflight_artifact":pre_receipt,"attempts":attempts,"remaining_top_names":remaining,
+        "first_error":None if first_error is None else "".join(traceback.format_exception(*first_error)),
+        "post_error":None if post_error is None else "".join(traceback.format_exception(*post_error)),
+        "cleanup_checks_ready":ready,"full_cycle_complete":False,
+        "limit":"Already deleted originals are not retained/recreated; partial deletion remains an actual effect. Final acceptance additionally requires this artifact's actual save/output/return and independent linked disposition."}
+    # This can fail AFTER lawful deletion. Actual stderr/outer return preserves that failure;
+    # partial artifacts are never overwritten and deleted originals are never promised held.
+    receipt = helper.exclusive_artifact(run/"CLEANUP.RESULT.json",report)
+    print(json.dumps({"status":"CLEANUP_CHECKS_READY_AWAITING_OUTER_RETURN" if ready else "CLEANUP_INCOMPLETE",
+                     "cleanup_artifact":receipt,"full_cycle_complete":False},sort_keys=True),flush=True)
+    return 0 if ready else 2
+
+if __name__=="__main__":
+    try:
+        raise SystemExit(main())
+    except SystemExit:
+        raise
+    except BaseException:
+        traceback.print_exc(file=sys.stderr)
+        raise SystemExit(2)
