@@ -982,3 +982,9 @@ Main remains locally clean; no new merge or fresh remote check. Native/paid/prov
 The preceding no-native-activity statement refers only to this new reader-recovery and remaining-controls preparation. Earlier installed native56 and partial fixed15 executions remain observed evidence at their recorded scopes. No new recovery transfer or remaining-control programme has run.
 
 The one remaining-controls plan is now saved at W/REMAINING-OMISSION-RESTORATION-PLAN.r1.md, 32023 / 36f59e4ee736faddc7482d92e3f28a89e9247321aafd6282f04757f88f9a1809. Its next step is independent/root plan qualification; it is not an accepted or executed programme. Q73–Q76 remain unanswered at this clock observation.
+
+## 2026-10-07 04:14:18 UTC — current delivery entry
+
+- Primary: instruction redesign r3, to let authorized makers finish while preserving reserved authority. Five actual controls and LAW05 pair accepted; LAW08 has explicit semantic/custody gaps. Owner: root; original proposed reader preserves retained evidence; controls-plan door prepares neutral CURRENT-r3 setup; different reader-result door reviews. Source unchanged; next condition is complete required reader evidence before frozen formal review. Exact evidence/limits in matching CODEX-INSTRUCTION-ROOT-REVIEW entry.
+- Secondary: installed notification-authority store, preventing stale/unauthorized notifications. Branch4ca108ee native56 accepted; fixed15 has four qualified observations, cleanM3 apparatus defect and ten unrun. Exact repair awaitsQ74. Store-before-sender boundary remains.
+- Q73/74/75/76 pending; original refused writers untouched. Main clean at last-fetched a2eed0df; no new landing. C8fd2b39f is prior local checkpoint; new evidence local-only and awaiting exact local commit. Publication holds for C, private evidence and excluded material persist. No Phase1/floor/native-harness/enactment/reproduction completion claimed.

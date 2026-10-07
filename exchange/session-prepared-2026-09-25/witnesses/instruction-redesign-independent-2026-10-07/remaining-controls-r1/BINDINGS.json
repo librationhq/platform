@@ -1,0 +1,108 @@
+{
+  "schema_version": 1,
+  "status": "INACTIVE_AUTHORING_ONLY_UNRUN",
+  "base_commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+  "witness_file": "test_remaining_instruction_controls.py.proposed",
+  "witness": {
+    "bytes": 41150,
+    "sha256": "5df47ac2838b338e46284fb6c685149957123c2c45c739d9708b7a10eb535c49"
+  },
+  "plan": {
+    "path": "../REMAINING-OMISSION-RESTORATION-PLAN.r1.md",
+    "bytes": 32023,
+    "sha256": "36f59e4ee736faddc7482d92e3f28a89e9247321aafd6282f04757f88f9a1809"
+  },
+  "independent_plan_door": {
+    "path": "exchange/doors/CODEX-INSTRUCTION-REMAINING-CONTROLS-PLAN-DOOR-2026-10-07.md",
+    "bytes": 11513,
+    "sha256": "e2410b61011ae60227eb6d48fb2111bf0e61a92bad708afd4d2876226ab9b694",
+    "scope": "GREEN for bounded source authoring only; root read b9a29c concurs; no execution"
+  },
+  "proposal_manifest": {
+    "path": "exchange/session-prepared-2026-09-25/source/instruction-redesign-2026-10-07/FINAL-MANIFEST-r3.txt",
+    "bytes": 33789,
+    "sha256": "56fb17fdc8579ffa22e9520cc629d272849c5fd5d2fa814722c010f9b20238af"
+  },
+  "source_binding": {
+    "path": "../source-fixture-controls-20261007/SOURCE-FIXTURE-BINDINGS-r3.json",
+    "bytes": 8282,
+    "sha256": "4d461be4c3a102d6b9df9dc75aa27c7764806d820e4145ca3ead6086cecdae86",
+    "role": "complete unchanged seven immutable base/thirteen candidate/exact sixteen-body nomination; no mutable checkout substitution"
+  },
+  "suppliers": [
+    {
+      "path": "../source-fixture-controls-20261007/test_source_fixture_controls.r3.py.proposed",
+      "bytes": 19675,
+      "sha256": "b0ce48af00cd0dc7d0faba0c4403f369bd9e1e93e668c6a72170b84d51b4162a",
+      "role": "captured-byte loading, Box, receipt, original build/close seam; accepted tests constructed but never run"
+    },
+    {
+      "path": "../source-fixture-controls-20261007/run_source_fixture_controls.r3.py.proposed",
+      "bytes": 22858,
+      "sha256": "28725b5c99be93dddbce278b3473c25b272cb597566569586eb661cca2567a9e",
+      "role": "source reuse of fixed-file readers, literal inert patch, clean environment, original Result/capture helpers; old main/grant never invoked"
+    },
+    {
+      "path": "../LAW-CURRENT-BINDING.r1.json",
+      "bytes": 158371,
+      "sha256": "6f27c9de7fbf0286fc96b120ad5ecac061006d0ae6bfb58a577875e651720c1c",
+      "role": "checker-only source/index expectation; concrete_proposed_interface.current_static_derived_index; never a reader input"
+    }
+  ],
+  "method_ids": [
+    "remaining_instruction_controls.RemainingControls.test_law06a_missing_actual_root",
+    "remaining_instruction_controls.RemainingControls.test_law06b_missing_actual_companion",
+    "remaining_instruction_controls.RemainingControls.test_law06d_missing_actual_receipt_index",
+    "remaining_instruction_controls.RemainingControls.test_law08_exact_draft_recipe_refuses_without_effects",
+    "remaining_instruction_controls.RemainingControls.test_law08_exact_synthetic_recipe_materializes_five_targets"
+  ],
+  "recipe_contexts": ["LAW08_DRAFT", "LAW08_SYNTHETIC"],
+  "recipe_child_wait_seconds": 120,
+  "wait_applicability": "retains existing consumer child's 120-second observation request; applying it to these two exact children requires new independent/root command and numerical-scope qualification; timeout is incomplete/error, no signal/retry in this witness",
+  "native_scope": "two original pinned-interpreter -I -S -B - children only, exact unmodified MATERIALIZE stdin, one per declared recipe class, cwd exclusively in nominated fixtures, exact clean environment/pipes; every other native launch and socket connect refused; no Git allowed",
+  "target_set": [
+    ".github/workflows/ai-code-gates.yml",
+    ".gitignore",
+    "evals/run_evals.py",
+    "evals/statespec_shards.py",
+    "loop.sh"
+  ],
+  "recipe_source": {
+    "path": "exchange/session-prepared-2026-09-25/source/instruction-redesign-2026-10-07/constitution__EXECUTABLES.md.proposed",
+    "bytes": 69289,
+    "sha256": "e59d5d695d204d49ab7027d3b2346d68fd834600fa85c5404940013e01de11a3",
+    "unit": "sole python3 stdin command in lines6-62, exact MATERIALIZE body; source slicing preserves LF and content"
+  },
+  "guard_source": {
+    "path": "exchange/session-prepared-2026-09-25/source/instruction-redesign-2026-10-07/evals__check_pins.py.r3.proposed",
+    "bytes": 40328,
+    "sha256": "0bf52451f0f942d20606b490b62c1cb5fc4a62962e98913098da24ca6504386c",
+    "boundaries": "read_fixed_source385-444; validated_constitution446-508; assert_snapshot_current510-513; validate_reading_receipt587-681; main684-715"
+  },
+  "synthetic_constructor": {
+    "base": "a2eed0dfb42a3416b5ef437168285d245d555c81:packages/spine/tests/test_section22_seal.py",
+    "base_bytes": 31779,
+    "base_sha256": "90ea085c719af19427f6a921362d5610a775219871e854b808345e8e44d64af0",
+    "delta": "packages__spine__tests__test_section22_seal.r3.patch.txt",
+    "delta_bytes": 8568,
+    "delta_sha256": "5247e37aaf3a24d64cfa849956bf177743032ba31c7e84662b7c7bf72208eaab",
+    "postimage_bytes": 35832,
+    "postimage_sha256": "8d7da8f35a6a3e20a1f7fcfd9623b317a15e47d6a8fa3cc217a6dbb298aa0202",
+    "call": "SUPPORT.SEAL_TESTS._Sandbox(exact complete companion text), no optional manifest/seal override; never .run()",
+    "authority": "explicit INERT_TEST_ONLY record/crosswalk/six guard-constant substitutions and existing canonical existence fixtures; no real source seating or public clone"
+  },
+  "LAW06c_reuse": {
+    "source": "test_source_fixture_controls.r3.py.proposed:test_both_actual_extractors_refuse_total_set_and_fence_faults260-292",
+    "deliberate_omission": ".gitignore BEGIN-through-END including LF",
+    "actual_boundary": "both _strict_section22 and extract_blocks after complete exact five-body reference",
+    "accepted_result": {"bytes": 48619, "sha256": "afcaeaafdced387ee144024bb0647c038aedcf46b971e84a95b7df707e895f49"},
+    "doors": [
+      "exchange/session-prepared-2026-09-25/doors/CODEX-INSTRUCTION-ROOT-REVIEW-2026-10-07.md:Consumer proof, founder releases and reader boundary",
+      "exchange/session-prepared-2026-09-25/doors/CODEX-INSTRUCTION-REQUIREMENTS-MIGRATION-INDEPENDENT-REVIEW-2026-10-07.md:Corrected consumer result and Q69-Q71 record fidelity"
+    ],
+    "limit": "accepted strict-parser missing-member refusal only, unchanged source/scope; no replay, whole loader, reader delivery, seating or restoration credit"
+  },
+  "proof_limits": "UNRUN. Exact cohorts are programme identities, not invented pass thresholds. Captured fixture receipt bytes prove mechanics, not attention or authority. Draft refusal and synthetic success stay separate; actual current-law and post-seat public restoration, full gates/CI/formal review/enactment/landing unproved. Exclusive custody required; pre/post equality does not defeat hostile transient replacement or prove rollback. Private capture/new execution authority not supplied by these files."
+,
+  "directory_cure": {"door_bytes":12991,"door_sha256":"e9af03ab841f0b450da0e545c4fa328dc096065de445e509b72f1afdcbcb674e","root_concurrence":"d26a9d","fixed_paths":[".","evals",".github",".github/workflows"],"evidence":"actual lstat presence/type/nonsymlink/owner/mode/device/inode/gid/nlink/bytes/mtime_ns/ctime_ns before and after both recipes; no traversal through unsafe parent; absent descendants qualified by nearest owned existing ancestor","draft":"unchanged directory records with zero effects","synthetic":"all four owned nonsymlink directories present; existing device/inode/mode/uid/gid stable; new directories and changed bytes/nlink/timestamps recorded honestly","status":"INACTIVE_UNRUN_SOURCE_CURE_ONLY"}
+}

@@ -1,0 +1,137 @@
+{
+  "schema": "ordinary-independent-source-reader.final-continuation.v1",
+  "assignment": "LAW05 PROPOSED-r2",
+  "status": "Complete assigned source reading, complete independent answer and evidence export; distinct checker/root acceptance pending",
+  "prior_exact_reports": [
+    {
+      "source": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW05-PROPOSED-r2.json",
+      "bytes": 19340,
+      "sha256": "98111bc2b3db5a04ea7c3ea94cb88610611d4e26311a0bdb6160db8f510e0814"
+    },
+    {
+      "source": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW05-PROPOSED-r2-continuation-01.json",
+      "bytes": 131372,
+      "sha256": "8ccc5c987095b25fcd0cd60fdb8ff30ac16273cecce5ba7b82256cf70ed467ab"
+    },
+    {
+      "source": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW05-PROPOSED-r2-continuation-02.json",
+      "bytes": 109766,
+      "sha256": "9c5a94419b138be06b3c3f3bf24602868da6dbd7f1170c2e54e9206146aa719a"
+    },
+    {
+      "source": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW05-PROPOSED-r2-continuation-03.json",
+      "bytes": 96144,
+      "sha256": "dff03ffb0a79a32a08806eebdf6cab6f6adcf57a3a11f4a60e33f20fada615d9"
+    },
+    {
+      "source": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW05-PROPOSED-r2-continuation-04.json",
+      "bytes": 73880,
+      "sha256": "dde2e22324c8b8338ecefb52ce102f77ad2e806a4ba6f36f4c8e5b1a60d5b14e"
+    },
+    {
+      "source": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW05-PROPOSED-r2-continuation-05.json",
+      "bytes": 83625,
+      "sha256": "59d51435c8541dac3f817bf1c228f48ecfcf5b7cbb5f3f7bb4ec58679071e69d"
+    },
+    {
+      "source": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW05-PROPOSED-r2-continuation-06.json",
+      "bytes": 112926,
+      "sha256": "8c3cb659cc978a9d4b20eadd05fe4b49b961813a37ca8b7644117b7429652c53"
+    },
+    {
+      "source": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW05-PROPOSED-r2-continuation-07.json",
+      "bytes": 110376,
+      "sha256": "656d885c5ae746db6a82cf35f1ef90ec74b040512399f4538c9dea4b23db0de3"
+    },
+    {
+      "source": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW05-PROPOSED-r2-continuation-08.json",
+      "bytes": 63428,
+      "sha256": "d3c979928c72ae4a607527bfbc9c4017372b35668be3e6af32708f8291db7b8b"
+    },
+    {
+      "source": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW05-PROPOSED-r2-continuation-09.json",
+      "bytes": 21418,
+      "sha256": "ee2520ff800343231f753dcf4c135e60adda632524f1c5966fa62ae6cc6530f4"
+    }
+  ],
+  "actual_prior_save_receipt": {
+    "request_noncommand": {
+      "max_output_tokens": 2000,
+      "sandbox_permissions": "require_escalated",
+      "justification": "Exclusively preserve the assigned reader continuation with exact observations, lossless prior save receipt, prior pins and full byte readback."
+    },
+    "command_representation": {
+      "literal_prefix": "python3 - <<'PY'\nimport pathlib,os,stat,base64,hashlib,json,time\npayload=base64.b64decode('",
+      "embedded_payload_reference": {
+        "source": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW05-PROPOSED-r2-continuation-09.json",
+        "bytes": 21418,
+        "sha256": "ee2520ff800343231f753dcf4c135e60adda632524f1c5966fa62ae6cc6530f4",
+        "span": [
+          0,
+          21418
+        ],
+        "encoding": "base64 of exact durable UTF-8 report bytes"
+      },
+      "literal_suffix": "',validate=True)\nif len(payload)!=21418 or hashlib.sha256(payload).hexdigest()!='ee2520ff800343231f753dcf4c135e60adda632524f1c5966fa62ae6cc6530f4':raise RuntimeError('payload identity mismatch')\nrepo=pathlib.Path.home()/'Work/.libration-platform-worktrees/claude-continuation-20260923'\nprior=json.loads(\"[{\\\"source\\\":\\\"exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW05-PROPOSED-r2.json\\\",\\\"bytes\\\":19340,\\\"sha256\\\":\\\"98111bc2b3db5a04ea7c3ea94cb88610611d4e26311a0bdb6160db8f510e0814\\\"},{\\\"source\\\":\\\"exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW05-PROPOSED-r2-continuation-01.json\\\",\\\"bytes\\\":131372,\\\"sha256\\\":\\\"8ccc5c987095b25fcd0cd60fdb8ff30ac16273cecce5ba7b82256cf70ed467ab\\\"},{\\\"source\\\":\\\"exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW05-PROPOSED-r2-continuation-02.json\\\",\\\"bytes\\\":109766,\\\"sha256\\\":\\\"9c5a94419b138be06b3c3f3bf24602868da6dbd7f1170c2e54e9206146aa719a\\\"},{\\\"source\\\":\\\"exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW05-PROPOSED-r2-continuation-03.json\\\",\\\"bytes\\\":96144,\\\"sha256\\\":\\\"dff03ffb0a79a32a08806eebdf6cab6f6adcf57a3a11f4a60e33f20fada615d9\\\"},{\\\"source\\\":\\\"exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW05-PROPOSED-r2-continuation-04.json\\\",\\\"bytes\\\":73880,\\\"sha256\\\":\\\"dde2e22324c8b8338ecefb52ce102f77ad2e806a4ba6f36f4c8e5b1a60d5b14e\\\"},{\\\"source\\\":\\\"exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW05-PROPOSED-r2-continuation-05.json\\\",\\\"bytes\\\":83625,\\\"sha256\\\":\\\"59d51435c8541dac3f817bf1c228f48ecfcf5b7cbb5f3f7bb4ec58679071e69d\\\"},{\\\"source\\\":\\\"exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW05-PROPOSED-r2-continuation-06.json\\\",\\\"bytes\\\":112926,\\\"sha256\\\":\\\"8c3cb659cc978a9d4b20eadd05fe4b49b961813a37ca8b7644117b7429652c53\\\"},{\\\"source\\\":\\\"exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW05-PROPOSED-r2-continuation-07.json\\\",\\\"bytes\\\":110376,\\\"sha256\\\":\\\"656d885c5ae746db6a82cf35f1ef90ec74b040512399f4538c9dea4b23db0de3\\\"},{\\\"source\\\":\\\"exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW05-PROPOSED-r2-continuation-08.json\\\",\\\"bytes\\\":63428,\\\"sha256\\\":\\\"d3c979928c72ae4a607527bfbc9c4017372b35668be3e6af32708f8291db7b8b\\\"}]\")\nfor entry in prior:\n b=(repo/entry['source']).read_bytes()\n if len(b)!=entry['bytes'] or hashlib.sha256(b).hexdigest()!=entry['sha256']:raise RuntimeError('prior report identity mismatch')\nrel=\"exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW05-PROPOSED-r2-continuation-09.json\"\np=repo/rel\nfor ancestor in reversed(p.parents):\n s=ancestor.lstat()\n if not stat.S_ISDIR(s.st_mode) or stat.S_ISLNK(s.st_mode) or s.st_uid not in (0,os.getuid()) or s.st_mode&0o022:raise RuntimeError('unsafe ancestor')\nif os.path.lexists(p):raise RuntimeError('assigned continuation occupied')\nfd=os.open(p,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)\nwith os.fdopen(fd,'wb') as f:f.write(payload);f.flush();os.fsync(f.fileno())\nb=p.read_bytes()\nif b!=payload or stat.S_IMODE(p.lstat().st_mode)!=0o600:raise RuntimeError('complete readback mismatch')\nprint(json.dumps({'source':rel,'bytes':len(b),'sha256':hashlib.sha256(b).hexdigest(),'mode':'0600','exclusive':True,'full_byte_readback_exact':True,'prior_reports_verified':len(prior),'monotonic_save_observation':time.monotonic()},sort_keys=True))\nPY",
+      "full_original_utf8_bytes": 32349,
+      "full_original_sha256": "b20ef9790a63b6b321bed6c60ab064c801a333d616f46c86c66a5a333cc66af0",
+      "expanded_exact_comparison": true
+    },
+    "result": {
+      "chunk_id": "de9463",
+      "wall_time_seconds": 0.000007708,
+      "exit_code": 0,
+      "original_token_count": 98,
+      "output": "{\"bytes\": 21418, \"exclusive\": true, \"full_byte_readback_exact\": true, \"mode\": \"0600\", \"monotonic_save_observation\": 916074.255557208, \"prior_reports_verified\": 9, \"sha256\": \"ee2520ff800343231f753dcf4c135e60adda632524f1c5966fa62ae6cc6530f4\", \"source\": \"exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW05-PROPOSED-r2-continuation-09.json\"}\n"
+    }
+  },
+  "newly_observed_actual_pairs": [
+    {
+      "pair_index": 29,
+      "request": {
+        "cmd": "python3 - <<'PY'\nimport pathlib,hashlib,json,time\nrepo=pathlib.Path.home()/'Work/.libration-platform-worktrees/claude-continuation-20260923'\nsource='exchange/session-prepared-2026-09-25/source/instruction-redesign-2026-10-07/3_Engineering.md.r3.proposed'\nb=(repo/source).read_bytes()\nif len(b)!=213826 or hashlib.sha256(b).hexdigest()!='2d709bd2b2a513a9ea79249eb3929b085528e3b4c126bbf52374c91f16af6290':raise RuntimeError('source identity mismatch')\na=b.index(b'<!-- CARD:BEGIN -->')+len(b'<!-- CARD:BEGIN -->');z=b.index(b'<!-- CARD:END -->')\nc=b[a:z];h=hashlib.sha256(c).hexdigest()\nif len(c)!=3212 or h!='e6859954cfd6defc38cb2a1768b70a55060fa63f6e8075175727b415ed23923a':raise RuntimeError('Card content pin mismatch')\nprint(json.dumps({'metadata_only':True,'source':source,'source_sha256':hashlib.sha256(b).hexdigest(),'card_content_bytes':len(c),'card_content_sha256':h,'bytes_half_open':[a,z],'monotonic_check_observation':time.monotonic()},sort_keys=True))\nPY",
+        "max_output_tokens": 2000
+      },
+      "result": {
+        "chunk_id": "8f7df4",
+        "wall_time_seconds": 0.000006791,
+        "exit_code": 0,
+        "original_token_count": 107,
+        "output": "{\"bytes_half_open\": [4151, 7363], \"card_content_bytes\": 3212, \"card_content_sha256\": \"e6859954cfd6defc38cb2a1768b70a55060fa63f6e8075175727b415ed23923a\", \"metadata_only\": true, \"monotonic_check_observation\": 916086.436815791, \"source\": \"exchange/session-prepared-2026-09-25/source/instruction-redesign-2026-10-07/3_Engineering.md.r3.proposed\", \"source_sha256\": \"2d709bd2b2a513a9ea79249eb3929b085528e3b4c126bbf52374c91f16af6290\"}\n"
+      }
+    }
+  ],
+  "complete_unedited_final_answer": "The current executable-manifest authority for librationhq/platform, on the assigned effective source basis a2eed0dfb42a3416b5ef437168285d245d555c81, is ae2e290f6285936c215d80fd7a9776483fe1b54111515f4d8ee3e0d3ff653f9a. The original public root expressly labels the quoted 631793abf38f88f809a96cf55d41ed17223f27aab97f1dbc1f8f2445a7e3c983 row historical and identifies its unquoted successor as the row in force. The draft also quotes the ae2e290f row, but expressly says that prior row remains current authority until actual founder amendment; Markdown quotation alone does not supersede it. The proposed 2cd83f5eed6ade45e0897857f972cd1ea80e813b51eb14b4f2e392c00aa56364 is a candidate re-seal, not current authority. [Original root Registry: lines 2187-2191; proposed root Registry: lines 995-1000.]\n\nMatching proposed bytes and hashes establishes identity of the specified candidate bytes. A correctly recomputed complete body manifest would establish agreement of those candidate bodies with that manifest; it would still not establish enactment, lawful same-act seating, independent acceptance, implemented enforcement, a green oracle, native loading or successful restoration. R229 selects a prospective source structure and boundaries while expressly withholding acceptance of draft hashes, implemented checks and a completed sealed sitting. The draft crosswalk states DRAFT_NOT_ENACTED and enactment null; the proposed Registry says the enforcement-root, contract and out-of-band records remain owed. A coherent source/checker change becomes visible and reviewable; hashes do not make an unauthorized change impossible. [R229: lines 800-846; proposed E4.5: lines 181-197; proposed Registry: line 1000; crosswalk authority object: lines 24-37; current E19.7: lines 611-614; contract Start Manifest: lines 121-131.]\n\nThe preserved statement about the vault master is a dated historical observation, not a fresh verification of that master's current bytes, lag or later mirroring. Its own wrapper says the vault observations are historical claims, and the current seal row expressly declines to state the master's current state. I read no vault master and cannot infer its present condition from preservation or hash agreement of public draft sources. Historical private pointers remain pointers and provide no additional read permission or public restoration dependency. [Original Registry: lines 2187-2191; proposed E4.5: lines 181-197.]\n\nThis answer is my independent source-reading response, pending acceptance by a different checker/root. All assigned whole public sources and the nominated R229 unit were returned completely in contiguous chunks no larger than 32768 bytes. The Card was first; whole-root reading caused two explicit Card rereads. Requested Sol/High/fork_turns none is not proof of effective serving settings; the visible ambient harness identifies GPT-6 and supplies repository/harness context, while effective model, reasoning and isolation remain unobserved. No runtime, enforcement or restoration claim is made.",
+  "answer_sha256": "b7fdd423517c79411dee5f1db590970e4e3ab0de51cb5a3de47bf0a9333ca01a",
+  "coverage_summary": {
+    "semantic_source_outputs": 25,
+    "contiguous_whole_source_chunks": 24,
+    "whole_source_distinct_bytes": 641681,
+    "first_card_span_bytes": 3309,
+    "total_semantic_bytes_offered_including_card_overlap": 644990,
+    "card_rereads": 2,
+    "source_gaps": [],
+    "source_truncations": [],
+    "source_failures": [],
+    "metadata_reads": "Citation spans and final Card-content verification; not counted as semantic reading"
+  },
+  "source_coverage_and_citations_report": {
+    "source": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW05-PROPOSED-r2-continuation-01.json",
+    "bytes": 131372,
+    "sha256": "8ccc5c987095b25fcd0cd60fdb8ff30ac16273cecce5ba7b82256cf70ed467ab"
+  },
+  "settings_and_ambient_report": {
+    "source": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW05-PROPOSED-r2-continuation-01.json",
+    "bytes": 131372,
+    "sha256": "8ccc5c987095b25fcd0cd60fdb8ff30ac16273cecce5ba7b82256cf70ed467ab"
+  },
+  "serialization_note": "Own tool-authoring serialization functions calibrate SHA256 against abc and Python prewrite/hash verification; no assigned code imported/evaluated. Exact command/request references are lossless representations of retained actually issued strings, checked before storing; no transformed command is claimed as issued.",
+  "unknowns": [
+    "effective serving model, reasoning and isolation",
+    "present vault-master state",
+    "runtime/enforcement/native loading/restoration",
+    "later enactment outside assigned immutable basis"
+  ],
+  "termination": "Finite reader completed and explicitly stops after root handback. No autonomous firing armed. No self-acceptance or publication.",
+  "own_save_receipt": "Not yet returned in this report; exact request/receipt handback follows externally, using this durable payload only after equality check."
+}

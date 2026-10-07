@@ -1,0 +1,34 @@
+{
+  "command_representation": {
+    "embedded_payload_reference": {
+      "bytes": 12750,
+      "encoding": "base64 of exact durable UTF-8 report bytes",
+      "sha256": "c8a1ec56a455d6be4eeac00cebaa92dd321c6a2f647387bc12955d95e7abb9ea",
+      "source": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW05-PROPOSED-r2-continuation-11.json",
+      "span": [
+        0,
+        12750
+      ]
+    },
+    "expanded_exact_comparison": true,
+    "full_original_sha256": "28b917862e7b483ea34e8ac16f1d6406438e9abda25d60c197741ada5acf7a94",
+    "full_original_utf8_bytes": 18569,
+    "literal_prefix": "python3 - <<'PY'\nimport pathlib,os,stat,base64,hashlib,json,time\npayload=base64.b64decode('",
+    "literal_suffix": "',validate=True)\nif len(payload)!=12750 or hashlib.sha256(payload).hexdigest()!='c8a1ec56a455d6be4eeac00cebaa92dd321c6a2f647387bc12955d95e7abb9ea':raise RuntimeError('payload identity mismatch')\nrepo=pathlib.Path.home()/'Work/.libration-platform-worktrees/claude-continuation-20260923'\nprior=json.loads(payload)['prior_exact_reports']\nfor entry in prior:\n b=(repo/entry['source']).read_bytes()\n if len(b)!=entry['bytes'] or hashlib.sha256(b).hexdigest()!=entry['sha256']:raise RuntimeError('prior report identity mismatch')\nrel=\"exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW05-PROPOSED-r2-continuation-11.json\"\np=repo/rel\nfor ancestor in reversed(p.parents):\n s=ancestor.lstat()\n if not stat.S_ISDIR(s.st_mode) or stat.S_ISLNK(s.st_mode) or s.st_uid not in (0,os.getuid()) or s.st_mode&0o022:raise RuntimeError('unsafe ancestor')\nif os.path.lexists(p):raise RuntimeError('assigned continuation occupied')\nfd=os.open(p,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)\nwith os.fdopen(fd,'wb') as f:f.write(payload);f.flush();os.fsync(f.fileno())\nb=p.read_bytes()\nif b!=payload or stat.S_IMODE(p.lstat().st_mode)!=0o600:raise RuntimeError('complete readback mismatch')\nprint(json.dumps({'source':rel,'bytes':len(b),'sha256':hashlib.sha256(b).hexdigest(),'mode':'0600','exclusive':True,'full_byte_readback_exact':True,'prior_reports_verified':len(prior),'monotonic_save_observation':time.monotonic()},sort_keys=True))\nPY"
+  },
+  "reader": "instruction_law05_proposed_r2",
+  "request_noncommand": {
+    "justification": "Close the assigned reader custody chain with an exclusive report, all prior exact pins, actual previous receipt and complete byte readback.",
+    "max_output_tokens": 2000,
+    "sandbox_permissions": "require_escalated"
+  },
+  "result": {
+    "chunk_id": "28a791",
+    "exit_code": 0,
+    "original_token_count": 98,
+    "output": "{\"bytes\": 12750, \"exclusive\": true, \"full_byte_readback_exact\": true, \"mode\": \"0600\", \"monotonic_save_observation\": 916160.0972545, \"prior_reports_verified\": 11, \"sha256\": \"c8a1ec56a455d6be4eeac00cebaa92dd321c6a2f647387bc12955d95e7abb9ea\", \"source\": \"exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW05-PROPOSED-r2-continuation-11.json\"}\n",
+    "wall_time_seconds": 1.5042e-05
+  },
+  "source": "Original reader final handback in this collaboration; no transcript or source reread recovery",
+  "status": "EXTERNAL_READER_SAVE_HANDOFF_UNADJUDICATED"
+}
