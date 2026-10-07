@@ -1,0 +1,45 @@
+--- test_a1_cure_controls.r12.py.proposed
++++ test_a1_cure_controls.r13.py.proposed
+@@ -21,7 +21,7 @@
+ import types
+ import unittest
+ 
+-SELF = "test_a1_cure_controls.r12.py.proposed"
++SELF = "test_a1_cure_controls.r13.py.proposed"
+ BOOTSTRAP = "run_source_fixture_controls.r3.py.proposed"
+ BOOTSTRAP_PIN = {"bytes": 22858, "sha256": "28725b5c99be93dddbce278b3473c25b272cb597566569586eb661cca2567a9e"}
+ SUPPLIER = "test_source_fixture_controls.r3.py.proposed"
+@@ -36,7 +36,7 @@
+ BOOT = None
+ STATE = None
+ LIFECYCLE = None
+-LIFECYCLE_SPEC = {'bytes': 11663, 'cleanup_automatic': False, 'cleanup_effect_schema': 'terminal_fixture_cleanup_attempted false; declared_control_cleanup_effects empty for native/modeled product cohorts', 'cleanup_interface': 'cleanup_a1_collection.r10.py.proposed', 'full_cycle_requires': 'accepted original collection + same-root reviewed cleanup + actual outer save/output/return receipts', 'path': 'carrier_lifecycle.r2.py.proposed', 'primary_status': 'COLLECTION_READY_HELD', 'sha256': 'a12033704ecda880e37ffa32b0867958d0acb73ec8e34d80f8fc8dd4c73fa511', 'tempfile_source': {'bytes': 32875, 'sha256': 'e3e951ac276abd01709060e4d65a483b9e33beda8b5bba79c756a16ac1fdedb7'}}
++LIFECYCLE_SPEC = {'bytes': 11663, 'cleanup_automatic': False, 'cleanup_effect_schema': 'terminal_fixture_cleanup_attempted false; declared_control_cleanup_effects empty for native/modeled product cohorts', 'cleanup_interface': 'cleanup_a1_collection.r11.py.proposed', 'full_cycle_requires': 'accepted original collection + same-root reviewed cleanup + actual outer save/output/return receipts', 'path': 'carrier_lifecycle.r2.py.proposed', 'primary_status': 'COLLECTION_READY_HELD', 'sha256': 'a12033704ecda880e37ffa32b0867958d0acb73ec8e34d80f8fc8dd4c73fa511', 'tempfile_source': {'bytes': 32875, 'sha256': 'e3e951ac276abd01709060e4d65a483b9e33beda8b5bba79c756a16ac1fdedb7'}}
+ BINDING_LIFECYCLE_KEYS = {"lifecycle"}
+ OBSERVATIONS = []
+ CAPTURED_BUFFERS = {}
+@@ -1160,6 +1160,8 @@
+                     stream.write(REGULAR_SENTINEL)
+                     if name == ".gitignore":
+                         stream.flush()
++                        if bit == stat.S_ISGID:
++                            os.fchown(stream.fileno(), -1, os.getegid())
+                         observe_special_mode("special fixture before fchmod", stream.fileno())
+                         os.fchmod(stream.fileno(), 0o600 | bit)
+                         observe_special_mode("special fixture after fchmod", stream.fileno())
+@@ -1625,12 +1627,12 @@
+         raise ValueError("clean environment differs")
+     RUNTIME = Path(sys.executable)
+     BOOT.read(RUNTIME, BOOT.PYTHON_PIN)
+-    binding_raw = (package / "BINDINGS.native-lifecycle.r10.json").read_bytes()
++    binding_raw = (package / "BINDINGS.native-lifecycle.r11.json").read_bytes()
+     if pin(binding_raw)["sha256"] != binding_sha256:
+         raise ValueError("root-frozen binding digest differs")
+     binding = json.loads(binding_raw, object_pairs_hook=unique_json)
+-    BOOT.read(package / "BINDINGS.native-lifecycle.r10.json", pin(binding_raw))
+-    inputs.append((package / "BINDINGS.native-lifecycle.r10.json", pin(binding_raw)))
++    BOOT.read(package / "BINDINGS.native-lifecycle.r11.json", pin(binding_raw))
++    inputs.append((package / "BINDINGS.native-lifecycle.r11.json", pin(binding_raw)))
+     BOOT.read(package / SELF, binding["witness"])
+     inputs.append((package / SELF, binding["witness"]))
+     contract = validate_cohort_binding(binding, cohort_name)

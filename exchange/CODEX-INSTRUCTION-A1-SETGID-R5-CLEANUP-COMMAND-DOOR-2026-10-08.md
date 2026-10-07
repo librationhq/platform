@@ -1,0 +1,33 @@
+# Independent GID r5 cleanup command door — 2026-10-08
+
+**CLEAR for the exact command after root reviews this report and its immediate fresh preflight passes.** No material command, accepted-collection, target, actor, source/binding or retirement gap remains. This is command qualification only; actual cleanup and final lifecycle acceptance remain owed. Root is the sole operator.
+
+The target is only the two registered successful GID r5 original homes: 61 objects, split 33 and 28, comprising 21 directories and 40 regular files. BASE/CANDIDATES remain active read-only source operands. Failed GID and old failed UID resources, native TMP and other capsules were not inspected or released. No adoption, automatic follow-on/retry, signal, alternate resource or recovery promise is added.
+
+This independent checker authored neither apparatus nor operation; its prior authorship was an ordinary checkpoint review. T1 ordinary inert report-only assessment, effect cliff off. Sol/High was requested; effective settings were unobserved. No target import/runtime/test, cleanup/resource operation, source edit, Git action or publication occurred. Accepted carrier/source and cleanup mechanisms were reused; only the nominated packet, factory/interface joins, custody and current registered subject were checked.
+
+| Nominated private object | Bytes | SHA-256 |
+|---|---:|---|
+| CLEANUP-PROPOSAL.json | 28445 | `4d240b3bf94a326974abcf655e14d868ad5de0a0a3fd066dd1f4313c1a141089` |
+| CLEANUP-ACTUAL-REQUEST.json | 1749 | `a5626c59bc11b74dd141a65970dd28962b16496aba49c2d837ec2f1623f91bc0` |
+| CLEANUP-COMMAND.proposed and saved run/CLEANUP.COMMAND.txt, each | 1088 | `1216349385bb5b8b51339a0a91a599b31d06b13f49f0fcc003cb05b9cf9ef828` |
+| run/CLEANUP.QUALIFICATION.json | 22685 | `afb663917470b37c6cf0473324074d9251534deb101a4b31bce21c18e26f17cd` |
+| CLEANUP-PREPARATION-CUSTODY.json | 13056 | `3a43e6c67c2bde625ea3be95f8b6b73b9d02da655d8e03046470741fa2795f79` |
+
+The complete packet and preparation custody were read. All are canonical owned0600 regular single-link records. Preparation a71eb2 and exclusive command save 55501f returned 0 without live sessions; actual requests retain exclusive/no-follow creation, owned-directory checks, complete write/fsync and equal full readback. Output receipts reproduce the exact current packet pins. The disclosed inert SUPPORT_PARENT lookup 530216 failed with KeyError before source/resource writes; corrected lookup 9cf18b returned 0 and joined all 27 inputs. This was a metadata-helper error, not a runtime refusal, candidate retry or adoption of a refused resource.
+
+Collection acceptance is reused from exchange/CODEX-INSTRUCTION-A1-SETGID-R5-RESULT-DOOR-2026-10-08.md, 7906 bytes / `4badc5adc75d413affb198f7912da5c4be3740d63c975ffd46dfd6c71b6981da`, read completely and reauthenticated. It accepts this exact successful bounded collection while leaving cleanup and full_cycle_complete false. Its actual native refusal/assertion/receipt findings were not re-audited. Earlier OS cause and uninstrumented setup details remain unknown.
+
+Independent current joins in e232e0 establish:
+
+- Actual cleanup request equals proposal request. The accepted source factory's fixed environment/argv construction reproduces the proposed and saved command bytes exactly. The literal actual wrapper adds only umask 077, noclobber, absolute env executable, closed stdin and fixed exclusive stdout/stderr redirects. Cached runtime, -I/-S/-B, cleanup selector, support/base/candidate/run roles and collection/qualification/binding digest trio join. Exactly nine environment entries match. Shell, cwd, login=false, tty=false and requested review/yield/output settings agree; no effective runtime is claimed.
+- Original primary proposal/request/saved command join actual execution custody and preflight-return request exactly. Original parent acdc50 returned 0 without a live session; POST-PARENT agrees. The complete saved primary result remains 1616451 bytes / `ccfdcf67bc0dfe30c428b4faae6babca788fdfad74bfd12ec8b9eaf8fe42f9f9`. Qualification joins its collection pin, actual primary delivery, successful artifact write/close/parent-fsync/full-readback, retirement and original post-parent population.
+- Proposal, qualification, primary RESULT and POST-PARENT contain exactly equal original populations. Direct checks match all 61 objects' registered identity, ownership, mode, link count and size, all 40 regular body pins, every immediate directory child set and the exact two-home fixture-root population. No symlink, unknown original or substituted owner is admitted.
+- All 33 nominated source/runtime objects match complete body pins and registered metadata, including mtime/ctime. Native r13/binding r11, cleanup r11/binding r8 and accepted carrier/helper joins remain exact. All 27 NATIVE cleanup rows map through the declared source roles to the current primary manifest and bytes. These source/input/runtime and primary evidence stores are excluded from removal.
+- Nominated private/source-role directories retain ownership and required modes. Four cleanup outputs—preflight, result, stdout and stderr—are absent. Proposal/binding bounds agree: same root actor, zero native children, at most one attempt per original, no automatic chain/retry/signals. Immutable primary completion fields remain false.
+
+Before dispatch, root still freshly checks the exact request/command/source/runtime graph, actor/authority, same original population and output absence. The reviewed mechanism must exclusively save/readback durable CLEANUP.PREFLIGHT before removal, recheck each original and attempt it once, record actual return/absence/error, and stop dependent removal after a failure. Root must inspect the actual outcome before a dependent action.
+
+Actual cleanup, saved stdout/stderr and result, outer return, original absence/currentness and different independent linked final disposition remain required. Partial removal or a late save/close/readback/capture/return failure stays incomplete with completed, remaining and unknown effects truthful. No original is recreated; no crash, host-adversary, rollback or atomicity guarantee follows. All specific old-failure, publication/sealed/source/paid/real-world holds remain.
+
+**Finite stop:** this single exact successful GID r5 collection is qualified for its own once-only cleanup after root's fresh preflight. No full lifecycle, other cohort, whole A1, product/platform, Phase1, amendment, main, clone or publication acceptance follows. Raw coordinates, commands, captures and inventories remain private. This ordinary report is exclusively saved owned0600 through checked canonical owned no-symlink parents with full readback; existing0755 parent modes remain unchanged.

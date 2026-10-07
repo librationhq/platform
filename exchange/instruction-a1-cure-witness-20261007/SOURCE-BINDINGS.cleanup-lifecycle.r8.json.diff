@@ -1,0 +1,63 @@
+--- BINDINGS.cleanup-lifecycle.r7.json
++++ BINDINGS.cleanup-lifecycle.r8.json
+@@ -370,16 +370,16 @@
+         "sha256": "6f27c9de7fbf0286fc96b120ad5ecac061006d0ae6bfb58a577875e651720c1c"
+       },
+       {
+-        "bytes": 110698,
+-        "path": "test_a1_cure_controls.r12.py.proposed",
+-        "role": "PACKAGE",
+-        "sha256": "2067d4852258d13ac4c9cd451d15c680bd9d21dc1a86159824f1ce7d0d1e01f9"
+-      },
+-      {
+-        "bytes": 7364,
+-        "path": "BINDINGS.native-lifecycle.r10.json",
+-        "role": "PACKAGE",
+-        "sha256": "e8c939356d07fce5fce4ea8dde4233ddfac2a36c7e84612b6b0d99fbcc5cb068"
++        "bytes": 110819,
++        "path": "test_a1_cure_controls.r13.py.proposed",
++        "role": "PACKAGE",
++        "sha256": "dd0dd41fca4425414808da3fc710c66840fa6984cbe3f71488501f240407b060"
++      },
++      {
++        "bytes": 7361,
++        "path": "BINDINGS.native-lifecycle.r11.json",
++        "role": "PACKAGE",
++        "sha256": "f06ddbd61e6232ee23842b77f0ff4ffc8c43d959ce25c3f6acb2af41feb01bfa"
+       },
+       {
+         "bytes": 8523,
+@@ -398,7 +398,7 @@
+   "interface": {
+     "actor": "same root; actual grant verified outside program",
+     "authority": "unarmed until exact source/command/runtime/resource/actor/capture review; qualification JSON is evidence, never a substitute for actual authority",
+-    "cleanup_source": "cleanup_a1_collection.r10.py.proposed",
++    "cleanup_source": "cleanup_a1_collection.r11.py.proposed",
+     "effect_fields": "terminal_fixture_cleanup_attempted false; exact declared lifecycle inner model deletions separately recorded; successful witness eligibility unchanged",
+     "eligibility": "only independently accepted complete successful original collection, original parent retired, exact physical post-parent observations; no failed/incomplete/old-held/input/base/source/report stores",
+     "fixed_run_files": [
+@@ -442,12 +442,12 @@
+     },
+     "NATIVE": {
+       "binding": {
+-        "bytes": 7364,
+-        "sha256": "e8c939356d07fce5fce4ea8dde4233ddfac2a36c7e84612b6b0d99fbcc5cb068"
++        "bytes": 7361,
++        "sha256": "f06ddbd61e6232ee23842b77f0ff4ffc8c43d959ce25c3f6acb2af41feb01bfa"
+       },
+       "witness": {
+-        "bytes": 110698,
+-        "sha256": "2067d4852258d13ac4c9cd451d15c680bd9d21dc1a86159824f1ce7d0d1e01f9"
++        "bytes": 110819,
++        "sha256": "dd0dd41fca4425414808da3fc710c66840fa6984cbe3f71488501f240407b060"
+       }
+     }
+   },
+@@ -455,6 +455,6 @@
+   "status": "INACTIVE_UNRUN",
+   "witness": {
+     "bytes": 14005,
+-    "sha256": "a6b37c15a7f2068b8d055ecaa44dae2bd53219b6c8cd8713048e98eda1d670ec"
++    "sha256": "ce97dfd7ab7c193d444b8ed47c8b11b3bf0666c1bd0ba469d9065937ff1cf1fb"
+   }
+ }

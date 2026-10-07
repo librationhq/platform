@@ -1,0 +1,541 @@
+{
+  "AST_parse_native_cleanup_old_new": true,
+  "JSON_parse_bindings_old_new": true,
+  "actual_changed_spans": [
+    {
+      "change": "replace",
+      "new_lines_1based_inclusive": [
+        24,
+        24
+      ],
+      "new_text": "SELF = \"test_a1_cure_controls.r13.py.proposed\"",
+      "old_lines_1based_inclusive": [
+        24,
+        24
+      ],
+      "old_text": "SELF = \"test_a1_cure_controls.r12.py.proposed\"",
+      "predecessor": "test_a1_cure_controls.r12.py.proposed",
+      "successor": "test_a1_cure_controls.r13.py.proposed"
+    },
+    {
+      "change": "replace",
+      "new_lines_1based_inclusive": [
+        39,
+        39
+      ],
+      "new_text": "LIFECYCLE_SPEC = {'bytes': 11663, 'cleanup_automatic': False, 'cleanup_effect_schema': 'terminal_fixture_cleanup_attempted false; declared_control_cleanup_effects empty for native/modeled product cohorts', 'cleanup_interface': 'cleanup_a1_collection.r11.py.proposed', 'full_cycle_requires': 'accepted original collection + same-root reviewed cleanup + actual outer save/output/return receipts', 'path': 'carrier_lifecycle.r2.py.proposed', 'primary_status': 'COLLECTION_READY_HELD', 'sha256': 'a12033704ecda880e37ffa32b0867958d0acb73ec8e34d80f8fc8dd4c73fa511', 'tempfile_source': {'bytes': 32875, 'sha256': 'e3e951ac276abd01709060e4d65a483b9e33beda8b5bba79c756a16ac1fdedb7'}}",
+      "old_lines_1based_inclusive": [
+        39,
+        39
+      ],
+      "old_text": "LIFECYCLE_SPEC = {'bytes': 11663, 'cleanup_automatic': False, 'cleanup_effect_schema': 'terminal_fixture_cleanup_attempted false; declared_control_cleanup_effects empty for native/modeled product cohorts', 'cleanup_interface': 'cleanup_a1_collection.r10.py.proposed', 'full_cycle_requires': 'accepted original collection + same-root reviewed cleanup + actual outer save/output/return receipts', 'path': 'carrier_lifecycle.r2.py.proposed', 'primary_status': 'COLLECTION_READY_HELD', 'sha256': 'a12033704ecda880e37ffa32b0867958d0acb73ec8e34d80f8fc8dd4c73fa511', 'tempfile_source': {'bytes': 32875, 'sha256': 'e3e951ac276abd01709060e4d65a483b9e33beda8b5bba79c756a16ac1fdedb7'}}",
+      "predecessor": "test_a1_cure_controls.r12.py.proposed",
+      "successor": "test_a1_cure_controls.r13.py.proposed"
+    },
+    {
+      "change": "insert",
+      "new_lines_1based_inclusive": [
+        1163,
+        1164
+      ],
+      "new_text": "                        if bit == stat.S_ISGID:\n                            os.fchown(stream.fileno(), -1, os.getegid())",
+      "old_lines_1based_inclusive": [
+        1163,
+        1162
+      ],
+      "old_text": "",
+      "predecessor": "test_a1_cure_controls.r12.py.proposed",
+      "successor": "test_a1_cure_controls.r13.py.proposed"
+    },
+    {
+      "change": "replace",
+      "new_lines_1based_inclusive": [
+        1630,
+        1630
+      ],
+      "new_text": "    binding_raw = (package / \"BINDINGS.native-lifecycle.r11.json\").read_bytes()",
+      "old_lines_1based_inclusive": [
+        1628,
+        1628
+      ],
+      "old_text": "    binding_raw = (package / \"BINDINGS.native-lifecycle.r10.json\").read_bytes()",
+      "predecessor": "test_a1_cure_controls.r12.py.proposed",
+      "successor": "test_a1_cure_controls.r13.py.proposed"
+    },
+    {
+      "change": "replace",
+      "new_lines_1based_inclusive": [
+        1634,
+        1635
+      ],
+      "new_text": "    BOOT.read(package / \"BINDINGS.native-lifecycle.r11.json\", pin(binding_raw))\n    inputs.append((package / \"BINDINGS.native-lifecycle.r11.json\", pin(binding_raw)))",
+      "old_lines_1based_inclusive": [
+        1632,
+        1633
+      ],
+      "old_text": "    BOOT.read(package / \"BINDINGS.native-lifecycle.r10.json\", pin(binding_raw))\n    inputs.append((package / \"BINDINGS.native-lifecycle.r10.json\", pin(binding_raw)))",
+      "predecessor": "test_a1_cure_controls.r12.py.proposed",
+      "successor": "test_a1_cure_controls.r13.py.proposed"
+    },
+    {
+      "change": "replace",
+      "new_lines_1based_inclusive": [
+        2,
+        2
+      ],
+      "new_text": "  \"author\": \"/root/instruction_a1_gid_fixture_maker (inactive fixture proposal maker; no independent acceptance)\",",
+      "old_lines_1based_inclusive": [
+        2,
+        2
+      ],
+      "old_text": "  \"author\": \"/root/instruction_lifecycle_checkpoint_door (witness instrumentation maker; no independent acceptance)\",",
+      "predecessor": "BINDINGS.native-lifecycle.r10.json",
+      "successor": "BINDINGS.native-lifecycle.r11.json"
+    },
+    {
+      "change": "replace",
+      "new_lines_1based_inclusive": [
+        135,
+        135
+      ],
+      "new_text": "    \"cleanup_interface\": \"cleanup_a1_collection.r11.py.proposed\",",
+      "old_lines_1based_inclusive": [
+        135,
+        135
+      ],
+      "old_text": "    \"cleanup_interface\": \"cleanup_a1_collection.r10.py.proposed\",",
+      "predecessor": "BINDINGS.native-lifecycle.r10.json",
+      "successor": "BINDINGS.native-lifecycle.r11.json"
+    },
+    {
+      "change": "replace",
+      "new_lines_1based_inclusive": [
+        201,
+        202
+      ],
+      "new_text": "    \"bytes\": 110819,\n    \"sha256\": \"dd0dd41fca4425414808da3fc710c66840fa6984cbe3f71488501f240407b060\"",
+      "old_lines_1based_inclusive": [
+        201,
+        202
+      ],
+      "old_text": "    \"bytes\": 110698,\n    \"sha256\": \"2067d4852258d13ac4c9cd451d15c680bd9d21dc1a86159824f1ce7d0d1e01f9\"",
+      "predecessor": "BINDINGS.native-lifecycle.r10.json",
+      "successor": "BINDINGS.native-lifecycle.r11.json"
+    },
+    {
+      "change": "replace",
+      "new_lines_1based_inclusive": [
+        204,
+        204
+      ],
+      "new_text": "  \"witness_file\": \"test_a1_cure_controls.r13.py.proposed\"",
+      "old_lines_1based_inclusive": [
+        204,
+        204
+      ],
+      "old_text": "  \"witness_file\": \"test_a1_cure_controls.r12.py.proposed\"",
+      "predecessor": "BINDINGS.native-lifecycle.r10.json",
+      "successor": "BINDINGS.native-lifecycle.r11.json"
+    },
+    {
+      "change": "replace",
+      "new_lines_1based_inclusive": [
+        19,
+        20
+      ],
+      "new_text": "SELF = \"cleanup_a1_collection.r11.py.proposed\"\nBINDING = \"BINDINGS.cleanup-lifecycle.r8.json\"",
+      "old_lines_1based_inclusive": [
+        19,
+        20
+      ],
+      "old_text": "SELF = \"cleanup_a1_collection.r10.py.proposed\"\nBINDING = \"BINDINGS.cleanup-lifecycle.r7.json\"",
+      "predecessor": "cleanup_a1_collection.r10.py.proposed",
+      "successor": "cleanup_a1_collection.r11.py.proposed"
+    },
+    {
+      "change": "replace",
+      "new_lines_1based_inclusive": [
+        373,
+        374
+      ],
+      "new_text": "        \"bytes\": 110819,\n        \"path\": \"test_a1_cure_controls.r13.py.proposed\",",
+      "old_lines_1based_inclusive": [
+        373,
+        374
+      ],
+      "old_text": "        \"bytes\": 110698,\n        \"path\": \"test_a1_cure_controls.r12.py.proposed\",",
+      "predecessor": "BINDINGS.cleanup-lifecycle.r7.json",
+      "successor": "BINDINGS.cleanup-lifecycle.r8.json"
+    },
+    {
+      "change": "replace",
+      "new_lines_1based_inclusive": [
+        376,
+        376
+      ],
+      "new_text": "        \"sha256\": \"dd0dd41fca4425414808da3fc710c66840fa6984cbe3f71488501f240407b060\"",
+      "old_lines_1based_inclusive": [
+        376,
+        376
+      ],
+      "old_text": "        \"sha256\": \"2067d4852258d13ac4c9cd451d15c680bd9d21dc1a86159824f1ce7d0d1e01f9\"",
+      "predecessor": "BINDINGS.cleanup-lifecycle.r7.json",
+      "successor": "BINDINGS.cleanup-lifecycle.r8.json"
+    },
+    {
+      "change": "replace",
+      "new_lines_1based_inclusive": [
+        379,
+        380
+      ],
+      "new_text": "        \"bytes\": 7361,\n        \"path\": \"BINDINGS.native-lifecycle.r11.json\",",
+      "old_lines_1based_inclusive": [
+        379,
+        380
+      ],
+      "old_text": "        \"bytes\": 7364,\n        \"path\": \"BINDINGS.native-lifecycle.r10.json\",",
+      "predecessor": "BINDINGS.cleanup-lifecycle.r7.json",
+      "successor": "BINDINGS.cleanup-lifecycle.r8.json"
+    },
+    {
+      "change": "replace",
+      "new_lines_1based_inclusive": [
+        382,
+        382
+      ],
+      "new_text": "        \"sha256\": \"f06ddbd61e6232ee23842b77f0ff4ffc8c43d959ce25c3f6acb2af41feb01bfa\"",
+      "old_lines_1based_inclusive": [
+        382,
+        382
+      ],
+      "old_text": "        \"sha256\": \"e8c939356d07fce5fce4ea8dde4233ddfac2a36c7e84612b6b0d99fbcc5cb068\"",
+      "predecessor": "BINDINGS.cleanup-lifecycle.r7.json",
+      "successor": "BINDINGS.cleanup-lifecycle.r8.json"
+    },
+    {
+      "change": "replace",
+      "new_lines_1based_inclusive": [
+        401,
+        401
+      ],
+      "new_text": "    \"cleanup_source\": \"cleanup_a1_collection.r11.py.proposed\",",
+      "old_lines_1based_inclusive": [
+        401,
+        401
+      ],
+      "old_text": "    \"cleanup_source\": \"cleanup_a1_collection.r10.py.proposed\",",
+      "predecessor": "BINDINGS.cleanup-lifecycle.r7.json",
+      "successor": "BINDINGS.cleanup-lifecycle.r8.json"
+    },
+    {
+      "change": "replace",
+      "new_lines_1based_inclusive": [
+        445,
+        446
+      ],
+      "new_text": "        \"bytes\": 7361,\n        \"sha256\": \"f06ddbd61e6232ee23842b77f0ff4ffc8c43d959ce25c3f6acb2af41feb01bfa\"",
+      "old_lines_1based_inclusive": [
+        445,
+        446
+      ],
+      "old_text": "        \"bytes\": 7364,\n        \"sha256\": \"e8c939356d07fce5fce4ea8dde4233ddfac2a36c7e84612b6b0d99fbcc5cb068\"",
+      "predecessor": "BINDINGS.cleanup-lifecycle.r7.json",
+      "successor": "BINDINGS.cleanup-lifecycle.r8.json"
+    },
+    {
+      "change": "replace",
+      "new_lines_1based_inclusive": [
+        449,
+        450
+      ],
+      "new_text": "        \"bytes\": 110819,\n        \"sha256\": \"dd0dd41fca4425414808da3fc710c66840fa6984cbe3f71488501f240407b060\"",
+      "old_lines_1based_inclusive": [
+        449,
+        450
+      ],
+      "old_text": "        \"bytes\": 110698,\n        \"sha256\": \"2067d4852258d13ac4c9cd451d15c680bd9d21dc1a86159824f1ce7d0d1e01f9\"",
+      "predecessor": "BINDINGS.cleanup-lifecycle.r7.json",
+      "successor": "BINDINGS.cleanup-lifecycle.r8.json"
+    },
+    {
+      "change": "replace",
+      "new_lines_1based_inclusive": [
+        458,
+        458
+      ],
+      "new_text": "    \"sha256\": \"ce97dfd7ab7c193d444b8ed47c8b11b3bf0666c1bd0ba469d9065937ff1cf1fb\"",
+      "old_lines_1based_inclusive": [
+        458,
+        458
+      ],
+      "old_text": "    \"sha256\": \"a6b37c15a7f2068b8d055ecaa44dae2bd53219b6c8cd8713048e98eda1d670ec\"",
+      "predecessor": "BINDINGS.cleanup-lifecycle.r7.json",
+      "successor": "BINDINGS.cleanup-lifecycle.r8.json"
+    }
+  ],
+  "all_contract_bounds_recipe_parser_capture_failed_original_handling_unchanged_by_complete_inverse": true,
+  "assertion_AST_count_new": 179,
+  "assertion_AST_count_old": 179,
+  "assertion_AST_equal": true,
+  "assertion_population_definition": "ast.Assert plus ast.Call whose ast.Attribute name starts with assert; source locations excluded from equality",
+  "author": "/root/instruction_a1_gid_fixture_maker (inactive fixture proposal maker; no independent acceptance)",
+  "baseline_selected_nine": [
+    {
+      "bytes": 11663,
+      "path": "carrier_lifecycle.r2.py.proposed",
+      "sha256": "a12033704ecda880e37ffa32b0867958d0acb73ec8e34d80f8fc8dd4c73fa511"
+    },
+    {
+      "bytes": 110698,
+      "path": "test_a1_cure_controls.r12.py.proposed",
+      "sha256": "2067d4852258d13ac4c9cd451d15c680bd9d21dc1a86159824f1ce7d0d1e01f9"
+    },
+    {
+      "bytes": 7364,
+      "path": "BINDINGS.native-lifecycle.r10.json",
+      "sha256": "e8c939356d07fce5fce4ea8dde4233ddfac2a36c7e84612b6b0d99fbcc5cb068"
+    },
+    {
+      "bytes": 127160,
+      "path": "test_a1_cure_fault_controls.r9.py.proposed",
+      "sha256": "a528c41ee58bdd9a298c5e037934a70c62da6771796f75199994ab5d584ae684"
+    },
+    {
+      "bytes": 9780,
+      "path": "BINDINGS.faults-lifecycle.r8.json",
+      "sha256": "285daa07af552220ae52a7f7e79efe4248525261bde2d9b2ce23345b2520dfae"
+    },
+    {
+      "bytes": 25491,
+      "path": "test_a1_lifecycle_controls.r6.py.proposed",
+      "sha256": "4041bfd96588240ec7b20b50987d1ef95d1ac121cd78c4990a0101e9f22a27a0"
+    },
+    {
+      "bytes": 2290,
+      "path": "BINDINGS.lifecycle-controls.r5.json",
+      "sha256": "8f5317abdb323eb1bdd261d68afa849259d40e51c3616c7399b74aade268ac5a"
+    },
+    {
+      "bytes": 14005,
+      "path": "cleanup_a1_collection.r10.py.proposed",
+      "sha256": "a6b37c15a7f2068b8d055ecaa44dae2bd53219b6c8cd8713048e98eda1d670ec"
+    },
+    {
+      "bytes": 15776,
+      "path": "BINDINGS.cleanup-lifecycle.r7.json",
+      "sha256": "8d4f1079f4421e9a384c500357daa034bd78f56c0614f228db12495e3e663ec6"
+    }
+  ],
+  "basis_records": [
+    {
+      "bytes": 110698,
+      "path": "test_a1_cure_controls.r12.py.proposed",
+      "sha256": "2067d4852258d13ac4c9cd451d15c680bd9d21dc1a86159824f1ce7d0d1e01f9"
+    },
+    {
+      "bytes": 7364,
+      "path": "BINDINGS.native-lifecycle.r10.json",
+      "sha256": "e8c939356d07fce5fce4ea8dde4233ddfac2a36c7e84612b6b0d99fbcc5cb068"
+    },
+    {
+      "bytes": 14005,
+      "path": "cleanup_a1_collection.r10.py.proposed",
+      "sha256": "a6b37c15a7f2068b8d055ecaa44dae2bd53219b6c8cd8713048e98eda1d670ec"
+    },
+    {
+      "bytes": 15776,
+      "path": "BINDINGS.cleanup-lifecycle.r7.json",
+      "sha256": "8d4f1079f4421e9a384c500357daa034bd78f56c0614f228db12495e3e663ec6"
+    },
+    {
+      "bytes": 6111,
+      "path": "HANDOFF.special-mode-observation.r1.md",
+      "sha256": "882dd40e96700e4fc2026df54b6de025d59887dc098077440f0fbbdc09cc7fa9"
+    },
+    {
+      "bytes": 4710,
+      "path": "MANIFEST.special-mode-observation.r1.json",
+      "sha256": "4afd6efaefe0529e23efcb28a27852d615e8ac1da7dcb010b1ea7fbbb9177eef"
+    }
+  ],
+  "closed_witness_binding_cleanup_nominations": true,
+  "custody_limit": "No separately instrumented per-call status or target-effective-GID value. Reached before-fchmod row entails preceding synchronous calls returned; earlier failure stays failed setup with existing traceback/errors/held-context custody. Per-call details not observed remain unknown; later phases are absent when not reached.",
+  "effect_cliff": "off; no candidate execution or identity/group action performed",
+  "exact_inverse_and_diff_recomposition": [
+    {
+      "diff": "SOURCE-test_a1_cure_controls.r13.py.proposed.diff",
+      "diff_pin": {
+        "bytes": 3507,
+        "sha256": "e1425a98bb03abe120944f6bfe5f3d4392913d3f453df27d4f92496121f4e58f"
+      },
+      "forward_full_bytes_equal": true,
+      "inverse_full_bytes_equal": true,
+      "nominated_field_byte_inverse_equal": true,
+      "predecessor": "test_a1_cure_controls.r12.py.proposed",
+      "predecessor_pin": {
+        "bytes": 110698,
+        "sha256": "2067d4852258d13ac4c9cd451d15c680bd9d21dc1a86159824f1ce7d0d1e01f9"
+      },
+      "successor": "test_a1_cure_controls.r13.py.proposed",
+      "successor_pin": {
+        "bytes": 110819,
+        "sha256": "dd0dd41fca4425414808da3fc710c66840fa6984cbe3f71488501f240407b060"
+      }
+    },
+    {
+      "diff": "SOURCE-BINDINGS.native-lifecycle.r11.json.diff",
+      "diff_pin": {
+        "bytes": 1385,
+        "sha256": "ba6eb7f94f6fb42306270d4f5f168a437a7690e8d00d11e7f17e2f72fb400611"
+      },
+      "forward_full_bytes_equal": true,
+      "inverse_full_bytes_equal": true,
+      "nominated_field_byte_inverse_equal": true,
+      "predecessor": "BINDINGS.native-lifecycle.r10.json",
+      "predecessor_pin": {
+        "bytes": 7364,
+        "sha256": "e8c939356d07fce5fce4ea8dde4233ddfac2a36c7e84612b6b0d99fbcc5cb068"
+      },
+      "successor": "BINDINGS.native-lifecycle.r11.json",
+      "successor_pin": {
+        "bytes": 7361,
+        "sha256": "f06ddbd61e6232ee23842b77f0ff4ffc8c43d959ce25c3f6acb2af41feb01bfa"
+      }
+    },
+    {
+      "diff": "SOURCE-cleanup_a1_collection.r11.py.proposed.diff",
+      "diff_pin": {
+        "bytes": 694,
+        "sha256": "213385234845b2e20973ce3633a969598a9a14623023c1593f6df83681cbae97"
+      },
+      "forward_full_bytes_equal": true,
+      "inverse_full_bytes_equal": true,
+      "nominated_field_byte_inverse_equal": true,
+      "predecessor": "cleanup_a1_collection.r10.py.proposed",
+      "predecessor_pin": {
+        "bytes": 14005,
+        "sha256": "a6b37c15a7f2068b8d055ecaa44dae2bd53219b6c8cd8713048e98eda1d670ec"
+      },
+      "successor": "cleanup_a1_collection.r11.py.proposed",
+      "successor_pin": {
+        "bytes": 14005,
+        "sha256": "ce97dfd7ab7c193d444b8ed47c8b11b3bf0666c1bd0ba469d9065937ff1cf1fb"
+      }
+    },
+    {
+      "diff": "SOURCE-BINDINGS.cleanup-lifecycle.r8.json.diff",
+      "diff_pin": {
+        "bytes": 2712,
+        "sha256": "30449bd2ce4fea67571fab78c60be2570a39c82dd56d1cd64e3f9ef8438f62dd"
+      },
+      "forward_full_bytes_equal": true,
+      "inverse_full_bytes_equal": true,
+      "nominated_field_byte_inverse_equal": true,
+      "predecessor": "BINDINGS.cleanup-lifecycle.r7.json",
+      "predecessor_pin": {
+        "bytes": 15776,
+        "sha256": "8d4f1079f4421e9a384c500357daa034bd78f56c0614f228db12495e3e663ec6"
+      },
+      "successor": "BINDINGS.cleanup-lifecycle.r8.json",
+      "successor_pin": {
+        "bytes": 15776,
+        "sha256": "2b7b1134ced3992d6473e63865d4fb20e17cd34b046f79571febba9d0eb565b1"
+      }
+    }
+  ],
+  "fail_call_AST_equal": true,
+  "fail_call_count_new": 3,
+  "fail_call_count_old": 3,
+  "fail_call_population_definition": "separate ast.Call whose ast.Attribute name is fail",
+  "limits": "Inert AST/JSON/text-diff only. No target import/evaluation/bytecompile/test/native/database/resource/group/account/config/transcript/vault/old-fixture access, C/Git write, publication or enactment. Predecessors and held originals unchanged. No cause diagnosis or promise of success.",
+  "maker_check_failures": [
+    {
+      "candidate_effect": "none; no source or runtime change caused this check-tool failure",
+      "check": "First inert count check before any successor write",
+      "correction": "Define 179 assertion nodes separately and check all 3 fail calls independently unchanged; rerun passed",
+      "result": "AssertionError because the local checker included 3 self.fail calls in the pinned 179 assertion population (182 total)"
+    }
+  ],
+  "modeled_lifecycle_cleanup_maps_equal": true,
+  "native_cleanup_changed_input_indices_zero_based": [
+    23,
+    24
+  ],
+  "native_cleanup_input_count": 27,
+  "native_lifecycle_literal_matches_binding": true,
+  "new_calls": "Only one os.getegid argument read and at most one os.fchown(stream.fileno(), -1, ...) for SETGID fixed .gitignore after flush; no execution here.",
+  "new_files": [
+    {
+      "bytes": 110819,
+      "path": "test_a1_cure_controls.r13.py.proposed",
+      "sha256": "dd0dd41fca4425414808da3fc710c66840fa6984cbe3f71488501f240407b060"
+    },
+    {
+      "bytes": 7361,
+      "path": "BINDINGS.native-lifecycle.r11.json",
+      "sha256": "f06ddbd61e6232ee23842b77f0ff4ffc8c43d959ce25c3f6acb2af41feb01bfa"
+    },
+    {
+      "bytes": 14005,
+      "path": "cleanup_a1_collection.r11.py.proposed",
+      "sha256": "ce97dfd7ab7c193d444b8ed47c8b11b3bf0666c1bd0ba469d9065937ff1cf1fb"
+    },
+    {
+      "bytes": 15776,
+      "path": "BINDINGS.cleanup-lifecycle.r8.json",
+      "sha256": "2b7b1134ced3992d6473e63865d4fb20e17cd34b046f79571febba9d0eb565b1"
+    },
+    {
+      "bytes": 3507,
+      "path": "SOURCE-test_a1_cure_controls.r13.py.proposed.diff",
+      "sha256": "e1425a98bb03abe120944f6bfe5f3d4392913d3f453df27d4f92496121f4e58f"
+    },
+    {
+      "bytes": 1385,
+      "path": "SOURCE-BINDINGS.native-lifecycle.r11.json.diff",
+      "sha256": "ba6eb7f94f6fb42306270d4f5f168a437a7690e8d00d11e7f17e2f72fb400611"
+    },
+    {
+      "bytes": 694,
+      "path": "SOURCE-cleanup_a1_collection.r11.py.proposed.diff",
+      "sha256": "213385234845b2e20973ce3633a969598a9a14623023c1593f6df83681cbae97"
+    },
+    {
+      "bytes": 2712,
+      "path": "SOURCE-BINDINGS.cleanup-lifecycle.r8.json.diff",
+      "sha256": "30449bd2ce4fea67571fab78c60be2570a39c82dd56d1cd64e3f9ef8438f62dd"
+    }
+  ],
+  "observation_phases_unchanged": [
+    "special fixture before fchmod",
+    "special fixture after fchmod",
+    "special fixture after stream close"
+  ],
+  "prohibited_actions_performed": false,
+  "runtime_obligations": "Different root/checker source and precise added-control review, then fresh exact command/runtime/source/resource/actor/capture qualification before one new GID run. Exact actual02600 prerequisite, unchanged real recipe/refusal/no-effects/snapshot/retirement/result review and separately qualified cleanup/final lifecycle still owed.",
+  "schema": "A1-GID-FIXTURE-INERT-v1",
+  "status": "MAKER_SOURCE_ONLY_PASS_NO_RUNTIME_OR_INDEPENDENT_ACCEPTANCE",
+  "test_method_count_new": 16,
+  "test_method_count_old": 16,
+  "test_method_names_and_complete_source_spans_equal": true,
+  "test_method_population_definition": "all FunctionDef/AsyncFunctionDef nodes with name starting test_",
+  "test_methods": [
+    "test_law06a_missing_actual_root",
+    "test_law06b_missing_actual_companion",
+    "test_law06d_missing_actual_receipt_index",
+    "test_law08_exact_draft_recipe_refuses_without_effects",
+    "test_law08_exact_synthetic_recipe_materializes_five_targets",
+    "test_t8c_intact_full_consumer",
+    "test_t8c_companion_only_mutation",
+    "test_loop_leaf_refuses_before_referent_effects",
+    "test_loop_leaf_with_strict_operations",
+    "test_existing_regular_targets_materialize",
+    "test_gitignore_leaf_refuses_before_referent_effects",
+    "test_workflows_parent_refuses_without_following_link",
+    "test_setuid_leaf_refused_in_preflight",
+    "test_setgid_leaf_refused_in_preflight",
+    "test_sticky_leaf_refused_in_preflight",
+    "test_strict_receipt_graph_and_chronology_models"
+  ],
+  "tier": "T2 ordinary inactive witness-source preparation"
+}

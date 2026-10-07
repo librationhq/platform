@@ -1,0 +1,137 @@
+{
+  "applicability": "Fresh exact GID successor source only; old UID/STICKY passes/cleanups remain source-bound and are not repeated. Old failed originals remain held and cleanup-ineligible.",
+  "author": "/root/instruction_a1_gid_fixture_maker (inactive fixture proposal maker; no independent acceptance)",
+  "authority": "Bounded root inactive proposal assignment; q83/root clarified existing private custody before authoring. Different source/control review and exact runtime qualification remain separate; no execution authority follows.",
+  "basis_handback": {
+    "bytes": 6111,
+    "path": "HANDOFF.special-mode-observation.r1.md",
+    "sha256": "882dd40e96700e4fc2026df54b6de025d59887dc098077440f0fbbdc09cc7fa9"
+  },
+  "basis_manifest": {
+    "bytes": 4710,
+    "path": "MANIFEST.special-mode-observation.r1.json",
+    "sha256": "4afd6efaefe0529e23efcb28a27852d615e8ac1da7dcb010b1ea7fbbb9177eef"
+  },
+  "effect_cliff": "off",
+  "limits": "No runtime acceptance or cause diagnosis. Existing error/traceback and retained observation custody only; no separately instrumented syscall statuses or effective-GID target value. Final actual02600 and real recipe remain required. All specific holds and cleanup/full-cycle boundaries persist.",
+  "new_files_excluding_manifest_and_final_handback": [
+    {
+      "bytes": 110819,
+      "path": "test_a1_cure_controls.r13.py.proposed",
+      "sha256": "dd0dd41fca4425414808da3fc710c66840fa6984cbe3f71488501f240407b060"
+    },
+    {
+      "bytes": 7361,
+      "path": "BINDINGS.native-lifecycle.r11.json",
+      "sha256": "f06ddbd61e6232ee23842b77f0ff4ffc8c43d959ce25c3f6acb2af41feb01bfa"
+    },
+    {
+      "bytes": 14005,
+      "path": "cleanup_a1_collection.r11.py.proposed",
+      "sha256": "ce97dfd7ab7c193d444b8ed47c8b11b3bf0666c1bd0ba469d9065937ff1cf1fb"
+    },
+    {
+      "bytes": 15776,
+      "path": "BINDINGS.cleanup-lifecycle.r8.json",
+      "sha256": "2b7b1134ced3992d6473e63865d4fb20e17cd34b046f79571febba9d0eb565b1"
+    },
+    {
+      "bytes": 3507,
+      "path": "SOURCE-test_a1_cure_controls.r13.py.proposed.diff",
+      "sha256": "e1425a98bb03abe120944f6bfe5f3d4392913d3f453df27d4f92496121f4e58f"
+    },
+    {
+      "bytes": 1385,
+      "path": "SOURCE-BINDINGS.native-lifecycle.r11.json.diff",
+      "sha256": "ba6eb7f94f6fb42306270d4f5f168a437a7690e8d00d11e7f17e2f72fb400611"
+    },
+    {
+      "bytes": 694,
+      "path": "SOURCE-cleanup_a1_collection.r11.py.proposed.diff",
+      "sha256": "213385234845b2e20973ce3633a969598a9a14623023c1593f6df83681cbae97"
+    },
+    {
+      "bytes": 2712,
+      "path": "SOURCE-BINDINGS.cleanup-lifecycle.r8.json.diff",
+      "sha256": "30449bd2ce4fea67571fab78c60be2570a39c82dd56d1cd64e3f9ef8438f62dd"
+    },
+    {
+      "bytes": 21936,
+      "path": "INERT-CHECKS.gid-fixture.r1.json",
+      "sha256": "8c3cd8fcb67f58375b039d6dfab5add42b975fc72424494c2069dfcd993ee81a"
+    }
+  ],
+  "schema": "A1-GID-FIXTURE-ADDITIVE-MANIFEST-v1",
+  "scope": "Only fresh SETGID fixed .gitignore descriptor group preparation gains the conditional effective-GID fchown after flush and before existing before-fchmod row/single fchmod. Names/pins close native r13/native bindingr11/cleanup r11/cleanup bindingr8. MODELED/LIFECYCLE remain exact.",
+  "selected_files": [
+    {
+      "bytes": 11663,
+      "path": "carrier_lifecycle.r2.py.proposed",
+      "sha256": "a12033704ecda880e37ffa32b0867958d0acb73ec8e34d80f8fc8dd4c73fa511"
+    },
+    {
+      "bytes": 110819,
+      "path": "test_a1_cure_controls.r13.py.proposed",
+      "sha256": "dd0dd41fca4425414808da3fc710c66840fa6984cbe3f71488501f240407b060"
+    },
+    {
+      "bytes": 7361,
+      "path": "BINDINGS.native-lifecycle.r11.json",
+      "sha256": "f06ddbd61e6232ee23842b77f0ff4ffc8c43d959ce25c3f6acb2af41feb01bfa"
+    },
+    {
+      "bytes": 127160,
+      "path": "test_a1_cure_fault_controls.r9.py.proposed",
+      "sha256": "a528c41ee58bdd9a298c5e037934a70c62da6771796f75199994ab5d584ae684"
+    },
+    {
+      "bytes": 9780,
+      "path": "BINDINGS.faults-lifecycle.r8.json",
+      "sha256": "285daa07af552220ae52a7f7e79efe4248525261bde2d9b2ce23345b2520dfae"
+    },
+    {
+      "bytes": 25491,
+      "path": "test_a1_lifecycle_controls.r6.py.proposed",
+      "sha256": "4041bfd96588240ec7b20b50987d1ef95d1ac121cd78c4990a0101e9f22a27a0"
+    },
+    {
+      "bytes": 2290,
+      "path": "BINDINGS.lifecycle-controls.r5.json",
+      "sha256": "8f5317abdb323eb1bdd261d68afa849259d40e51c3616c7399b74aade268ac5a"
+    },
+    {
+      "bytes": 14005,
+      "path": "cleanup_a1_collection.r11.py.proposed",
+      "sha256": "ce97dfd7ab7c193d444b8ed47c8b11b3bf0666c1bd0ba469d9065937ff1cf1fb"
+    },
+    {
+      "bytes": 15776,
+      "path": "BINDINGS.cleanup-lifecycle.r8.json",
+      "sha256": "2b7b1134ced3992d6473e63865d4fb20e17cd34b046f79571febba9d0eb565b1"
+    }
+  ],
+  "source_predecessors": [
+    {
+      "bytes": 110698,
+      "path": "test_a1_cure_controls.r12.py.proposed",
+      "sha256": "2067d4852258d13ac4c9cd451d15c680bd9d21dc1a86159824f1ce7d0d1e01f9"
+    },
+    {
+      "bytes": 7364,
+      "path": "BINDINGS.native-lifecycle.r10.json",
+      "sha256": "e8c939356d07fce5fce4ea8dde4233ddfac2a36c7e84612b6b0d99fbcc5cb068"
+    },
+    {
+      "bytes": 14005,
+      "path": "cleanup_a1_collection.r10.py.proposed",
+      "sha256": "a6b37c15a7f2068b8d055ecaa44dae2bd53219b6c8cd8713048e98eda1d670ec"
+    },
+    {
+      "bytes": 15776,
+      "path": "BINDINGS.cleanup-lifecycle.r7.json",
+      "sha256": "8d4f1079f4421e9a384c500357daa034bd78f56c0614f228db12495e3e663ec6"
+    }
+  ],
+  "status": "UNRUN_PENDING_DIFFERENT_SOURCE_CONTROL_AND_COMMAND_REVIEW",
+  "tier": "T2 ordinary inactive witness-source preparation"
+}

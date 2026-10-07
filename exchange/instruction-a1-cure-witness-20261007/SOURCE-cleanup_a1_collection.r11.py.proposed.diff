@@ -1,0 +1,13 @@
+--- cleanup_a1_collection.r10.py.proposed
++++ cleanup_a1_collection.r11.py.proposed
+@@ -16,8 +16,8 @@
+ import tempfile
+ TEMPFILE_PIN = {"bytes":32875,"sha256":"e3e951ac276abd01709060e4d65a483b9e33beda8b5bba79c756a16ac1fdedb7"}
+ 
+-SELF = "cleanup_a1_collection.r10.py.proposed"
+-BINDING = "BINDINGS.cleanup-lifecycle.r7.json"
++SELF = "cleanup_a1_collection.r11.py.proposed"
++BINDING = "BINDINGS.cleanup-lifecycle.r8.json"
+ BOOTSTRAP = "run_source_fixture_controls.r3.py.proposed"
+ BOOTSTRAP_PIN = {"bytes":22858,"sha256":"28725b5c99be93dddbce278b3473c25b272cb597566569586eb661cca2567a9e"}
+ PYTHON_PIN = {"bytes":52448,"sha256":"cbf84109626aa1013bbe408fbb9590bd0f1c1548f038b2221c6b8b87de26ca43"}
