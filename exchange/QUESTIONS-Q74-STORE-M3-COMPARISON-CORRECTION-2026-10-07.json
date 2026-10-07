@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "question_id": "Q74",
+  "status": "PROPOSED_UNANSWERED",
+  "selected_option": null,
+  "title": "Align the M3 store comparison with the unchanged approved contract",
+  "root_basis": {
+    "candidate": "4ca108ee518189759f058b3c6414dc6e68b8e294",
+    "tree": "5dc2addd22795e5083333f31a060e7a4f50a9b8e",
+    "grant": "exchange/QUESTIONS-Q69-INSTALLED-STORE-VERIFICATION-LIFECYCLE-2026-10-06.json",
+    "grant_sha256": "e511ac11ab2e4bbdd79b0c820ee56c89a420839401043de4a2dee2bd7fdf9a34",
+    "patch": "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/M3-REPAIR-PROPOSAL-R1.patch",
+    "patch_bytes": 9366,
+    "patch_sha256": "0e2acf8628755d34473ef260ec6ca6d0a09d55193ec5ad82dec3808644b19b03",
+    "proposal": "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/M3-REPAIR-PROPOSAL-R1.md",
+    "proposal_bytes": 9007,
+    "proposal_sha256": "183bb61f99bf749580be4d3ce24121b05d6d14e8d9aae3960ef66f8284a7bc34",
+    "independent_stop": "exchange/session-prepared-2026-09-25/doors/CODEX-ACT1-INSTALLED-FIXED15-STOP-INDEPENDENT-DOOR-2026-10-07.md",
+    "independent_stop_sha256": "46552e3cccdff12cbcbd8b187ed5497cafe2d4d208ab01159128bcb76eab5506",
+    "root_direct_reads": [
+      "e7e811",
+      "e27558",
+      "42be5d"
+    ],
+    "independent_repair": "exchange/session-prepared-2026-09-25/doors/CODEX-ACT1-M3-REPAIR-R1-INDEPENDENT-DOOR-PORTABLE-2026-10-07.md",
+    "independent_repair_bytes": 17172,
+    "independent_repair_sha256": "9573a1e84a9fb1004c72240e188e5fd2ef35ca21d203f293095a984d4456b74e",
+    "root_portable_representation_check": "2dc86f"
+  },
+  "diagnosis": "The native 56 installed tests are independently/root accepted. The fixed 15 comparison programme stopped at its fifth case, clean M3, with a genuine semantic assertion failure. Four earlier M1/M2 outcomes qualified; ten later cases are UNRUN and all five acquired resources retired. The test required an unrevoked extra function in spine to deny the application. The unchanged contract expressly preserves the incumbent schema-specific spine application grant and requires explicit protection for future authority objects there. No product defect against that contract is demonstrated.",
+  "specific_boundary": "R269 expressly freezes policy, floor, assertion, selector and contrast meanings and excludes changed witness meanings. This is a narrowly identified exception for the two M3 selections and their mechanically bound successor source identities. It is not an interpretation that ordinary repair authority already covered the changed assertion.",
+  "first_option": {
+    "id": "exact_m3_pair_correction",
+    "label": "Authorize the exact M3 correction and bounded recheck (Recommended)",
+    "scope": [
+      "The recorded witness-side proposal author may apply only the exact four-file patch to a verified clean successor of the named candidate, preserve the original commit and failed evidence, prepare necessary ordinary records within the existing R269 support scope, and make a normal reviewable local commit. Product and witness authors remain separate. Root records ownership and the normal branch before edits; no occupied checkout is adopted or shared history rewritten.",
+      "The source exception changes the shared M3 clean/altered test: the new activation-schema function must deny PUBLIC and all three runtime roles; forbidden global future-function EXECUTE grants must be absent; the extra spine probe must preserve and expose the expected incumbent application grant while denying PUBLIC and the other two runtime roles. Both probes remain unrevoked, with actual calls, raw ACLs and exact pre/post schema-default evidence.",
+      "Missing or changed incumbent grant provenance cannot become a targeted negative or non-discriminating pass. Preserve the typed target marker and classification limits. The 13 non-M3 assertion paths, all 15 selector wrappers, matrix/variants, product, independent native 56 tests, source graph, six authority records and contract remain unchanged.",
+      "Admit only the exact patched contrast witness, mechanical caller/controller pin updates and three MANIFEST row updates to the unchanged R269 lifecycle after different/root source review. Complete fresh immutable binding, invocation, cache, owned-resource and private-custody qualification before a manually dispatched full 15-case recheck. Existing conditions still decide whether the native 56 proof could be affected and therefore needs repetition. No automatic retry or old-run relabeling."
+    ],
+    "exclusions": "No product, policy, contract, floor, selector or other assertion change; no resource or numerical-limit expansion, acquisition, changed apparatus beyond the exact patch, paid/model/provider/person/account action, sealed edit, held-source/private expansion, publication, full gates/CI/main/clone authority, future-refusal override or inherited actor-specific release.",
+    "consequence": "Maintainers gain evidence that matches the promised authority boundary without hiding preserved application access. Local resources and independent review are still required. This does not prove arbitrary future spine objects are protected or establish live sending."
+  },
+  "second_option": {
+    "id": "retain_scope_hold",
+    "label": "Retain the M3 scope hold",
+    "scope": "Preserve the source and red result; leave the full comparison programme incomplete while instruction redesign and other authorized work continue. A separately prepared alternative could explicitly protect the spine probe after retaining its original grants and calls, but it is not the reviewed patch and is not authorized by this option.",
+    "consequence": "No changed assertion or additional test run now. Store acceptance and dependent integration wait; the clean-case failure cannot be treated as product failure or as passing evidence."
+  },
+  "recorded_at": "2026-10-07 01:51:38 UTC",
+  "tier": "T0 ordinary decision preparation, off person/provider/activation cliffs; any authorized witness correction and fictional execution remains T2 under its existing reviews.",
+  "independent_status": "Exact technical patch has independent source-only approval; root directly reviewed actual contract, incumbent/current SQL and complete M3/classifier/fixture and patch. This question's scope still receives a different-checker review before presentation. No changed source or rerun is accepted.",
+  "question_text": "Q74 — Correct the store comparison to test the approved contract?\n\nThe store's 56 installed tests passed independent and root review. The comparison programme then stopped at clean M3, case 5. Its test expected a new function in the existing spine schema to deny the application, while the approved contract explicitly preserves that schema's application grant and requires explicit protection for future authority objects there. The first four comparisons qualified; ten remain unrun. All five created resources were verified retired.\n\nThe proposed correction changes no product or promise. A different checker and I inspected the exact patch and contract. This is source review; the corrected test has not run.\n\nFIRST RECOMMENDATION — authorize the exact four-file M3 correction and its bounded recheck. This is the most ambitious prepared road: complete meaningful fault-detection evidence against the actual promised boundary.\n\nThe separate witness maker may apply patch SHA256 0e2acf8628755d34473ef260ec6ca6d0a09d55193ec5ad82dec3808644b19b03 to a clean successor of 4ca108ee518189759f058b3c6414dc6e68b8e294, preserve the original evidence, finish necessary ordinary records in the existing scope and make a normal local commit. Admit only its revised contrast witness and mechanical caller, controller and manifest identities to R269's existing lifecycle.\n\nBoth probes remain unrevoked. The new activation function must deny PUBLIC and all three runtime roles; forbidden global future-function grants must be absent. The spine probe must expose and prove the deliberately preserved application grant while denying PUBLIC and the other two roles. Missing grant provenance cannot count as a successful negative. The 13 other assertion paths, all 15 selectors and variants, product, native tests, contract and numerical/resource limits stay fixed.\n\nAfter different/root source review and fresh immutable invocation, cache, ownership and private-capture qualification, permit the complete 15-case programme from the beginning. Retain R269's requirement to repeat native 56 if its proof could be affected. No automatic retry, relabeling of the failed run or new publication/gate/CI/main authority follows.\n\nPerson and maintainer consequence: stronger evidence against unintended notification authority, with local computing and independent review costs. It still proves fictional behavior only. Future spine authority objects continue to require their explicit protection; this correction cannot claim they are automatically safe.\n\nSECOND RECOMMENDATION — retain the comparison-scope hold. Keep the original source and failure; continue the instruction redesign and other authorized work. Store acceptance waits. A separately prepared alternative could explicitly protect the spine probe after preserving its original behavior, but that is not this reviewed patch and is not authorized by this option.\n\nWhy this needs your decision: Q69 expressly prohibited changing frozen assertion and contrast meanings. This releases only the identified M3-pair exception, with all other safety, privacy, sealed-governance, paid-run, source-access, real-world and specific-refusal holds intact.\n\nExact proposal and conditions: exchange/QUESTIONS-Q74-STORE-M3-COMPARISON-CORRECTION-2026-10-07.json.",
+  "options": [
+    "Authorize the exact M3 correction and bounded recheck (Recommended)",
+    "Retain the M3 scope hold"
+  ],
+  "publication": "This record grants no publication. The coordinate-bearing original independent report remains unchanged and local-only; this packet references its verified portable representation. Raw private evidence is not copied."
+}

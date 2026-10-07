@@ -1,0 +1,17 @@
+{
+  "id": "Q72",
+  "status": "PREPARED_UNANSWERED",
+  "question": "Q72 — Preserve the exact instruction-reader result after its transfer was refused?\n\nThe original LAW03 current-source reader completed its assigned reading and answer, but automatic approval review rejected the 490,661-byte transfer to its already waiting, exclusively owned writer. No report file was created. The exact retained payload still exists in that reader's memory: SHA256 ad67c917e3fdf79a4425253f370ba376ce7d33bb7a21efd6fa53b701417d8b5d.\n\nThe complete refusal was: “write_stdin rejected: terminal input and permission details are too large to review safely; use a smaller input or start a new terminal with fewer grants”. Your specific-refusal rule keeps that write stopped until you release it.\n\nFIRST RECOMMENDATION — authorize only the original reader to finish this exact save through its original waiting writer. This is the strongest credible preservation road.\n\nBefore transfer, the reader must verify the retained payload's exact length and digest and that the chunks concatenate byte-for-byte to that payload. Transfer it in UTF-8-safe chunks of at most 64 KiB, inspect each original tool result before continuing, and preserve actual transfer results. No new writer, destination, payload, source read or transcript recovery is permitted.\n\nThe original writer must retain its existing safeguards: no symlink or occupied destination, valid JSON, refusal of concrete account coordinates, exclusive creation, complete byte readback, and exact final length/digest. The sole destination remains exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW03-CURRENT.json. A different checker and root review the actual saved evidence before any acceptance. A new refusal stops again; this is not permission to evade later review limits.\n\nBenefit: preserve completed work without repeating a reader investigation. Cost: several smaller transfers and independent review; these repository-visible source and reading records are not product proof. No remote publication is included.\n\nSECOND RECOMMENDATION — retain the stopped save. Preserve the known limitation and continue other work; the report remains unsaved and the original writer remains waiting. That avoids the transfer now but leaves this comparison incomplete and dependent on the original reader's memory.\n\nThe installed-store tests and other reader cases continue independently. This changes no sealed source, policy decision, acceptance requirement, spending permission or real-world authority.",
+  "options": [
+    "Authorize the exact bounded transfer and save (Recommended)",
+    "Retain this save hold"
+  ],
+  "scope_record": "LAW02-08-READER-SETUP.r2.json: LAW03-CURRENT; destination unchanged",
+  "retained_payload": {
+    "bytes": 490661,
+    "sha256": "ad67c917e3fdf79a4425253f370ba376ce7d33bb7a21efd6fa53b701417d8b5d"
+  },
+  "independence": "Original reader saves; different result checker and root inspect. No product or full-amendment acceptance.",
+  "refusal_kind": "Automatic approval review; exact transfer not executed",
+  "remote_publication": "not authorized"
+}

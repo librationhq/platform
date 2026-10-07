@@ -1,0 +1,27 @@
+{
+  "id": "Q73",
+  "status": "PREPARED_UNANSWERED_PENDING_INDEPENDENT_REVIEW",
+  "record_clock_utc": "2026-10-07 01:15:53 UTC",
+  "question": "Q73 — Replace the instruction-reader evidence that Q72 can no longer preserve?\n\nYou approved Q72. The original reader then reported ORIGINAL_CUSTODY_MISMATCH_STOP: its exact retained report and transfer metadata are no longer available in its current execution context. It sent no bytes or signals, created no file and did not reconstruct missing evidence. Your answer remains settled; its exact-save prerequisite cannot presently be met.\n\nFIRST RECOMMENDATION — authorize one fresh replacement of this CURRENT-side reading witness, with its unchanged question, immutable source assignment and complete evidence requirements. This is the strongest credible recovery road.\n\nUse a fresh Sol/High reader with no prior answers or checker expectations. The independently reviewed neutral replacement changes only the report destination to LAW03-CURRENT-r2.json under the existing instruction-redesign witness/readers directory. The full current constitution, Vision, contract, nominated R229 unit and already-admitted draft-contract reading remain exactly those in LAW02-08-READER-SETUP.r2.json. No new source is admitted.\n\nRecord actual requests and complete returned reading evidence from the first operation. Save the new, openly attributed result in the same active authoring turn through a direct noninteractive, properly quoted exclusive write with upfront sandbox approval, no symlinks or occupied destination, coordinate checks and exact complete readback. Do not create another waiting stdin writer. A different checker and root must verify the actual report against the existing protocol before acceptance.\n\nPreserve the original refusal, your Q72 answer and this unavailable-payload outcome. The old report stays absent and cannot be relabeled recovered. The original waiting writer receives no additional input, signal or adoption under this permission; its unverified state remains an explicit custody obligation. No transcript recovery or attempt to recreate missing original observations is allowed. Any new refusal stops again.\n\nBenefit: complete this required instruction comparison without inventing evidence. Cost: repeat only this one lost reader arm and its review; all valid other reader and technical evidence is reused. This is source-reading evidence, not product or native-harness proof. It grants no remote publication or sealed amendment.\n\nSECOND RECOMMENDATION — retain the replacement hold. Continue the store and other authorized evidence while leaving this instruction comparison incomplete. This avoids repeating the reading now but leaves the amendment's required evidence unfinished; it does not change Q72's approval.\n\nThe precise neutral assignment and the original outcome are preserved with this question. Store verification and other reader cases proceed independently. All spending, privacy, governance and real-world holds remain.\n\nReason for this decision: the specific transfer was stopped by automatic approval review because its terminal input and permission details were too large to review safely. Q72 released only that original payload and writer. It expressly excluded the new payload, reader and source reread proposed here.",
+  "options": [
+    "Authorize the exact fresh replacement reader and save (Recommended)",
+    "Retain the replacement hold"
+  ],
+  "replacement_setup": {
+    "path": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/LAW03-CURRENT-READER-SETUP.r2.json",
+    "bytes": 11552,
+    "sha256": "47b89a79c30e28178522f61e35c8f01630a8e861ad1f931d191b53ec769d0fbf"
+  },
+  "scope": "One fresh CURRENT arm only; original exact source/prompt/protocol retained, unique replacement output; direct save, no waiting writer",
+  "original_refusal_verbatim": "write_stdin rejected: terminal input and permission details are too large to review safely; use a smaller input or start a new terminal with fewer grants",
+  "original_Q72_answer_verbatim": "For Q72, I choose to go with your first recommendation",
+  "original_reader_outcome_verbatim": "Transfer could not begin. The preflight returned ORIGINAL_CUSTODY_MISMATCH_STOP. All original in-memory stores are now unavailable, including the payload, writer request, launch return, transfer request, and previous metadata. Their presence and hash cannot currently be verified. No new bytes, signals, or termination commands were sent. No new writer or destination was created. Original session 21892 remains the designated owned session; its current terminal state is unverified.",
+  "outcome_attribution": "Faithful consolidated rendering of the original reader handback; not a tool-return reconstruction. Original status token is literal.",
+  "original_payload": [
+    490661,
+    "ad67c917e3fdf79a4425253f370ba376ce7d33bb7a21efd6fa53b701417d8b5d"
+  ],
+  "original_save": "unavailable, not reconstructed or accepted",
+  "remote_publication": false,
+  "requires": "independent review of exact replacement and packet before asking; actual founder selection before dispatch"
+}

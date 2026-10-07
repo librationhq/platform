@@ -1,0 +1,20 @@
+{
+  "schema": "founder-answer-reference-only",
+  "question_id": "Q72",
+  "ruling": "R272",
+  "source_record": {
+    "path": "exchange/QUESTIONS-Q72-LAW03-READER-SAVE-RELEASE-2026-10-07.json",
+    "bytes": 3191,
+    "sha256": "0c423e756002fefad4569043b7743c13739d9a728d286e1d8c91e068b6caa0d4"
+  },
+  "answer_verbatim": "For Q72, I choose to go with your first recommendation",
+  "selected_option": "Authorize the exact bounded transfer and save (Recommended)",
+  "meaning": "Release only the original reader's exact retained490661-byte report transfer to its original waiting writer and unchanged destination, with the question's bounded chunking, custody, exclusive save, byte verification and different/root review. No new writer/payload/source read, remote publication or future-refusal override.",
+  "payload": {
+    "bytes": 490661,
+    "sha256": "ad67c917e3fdf79a4425253f370ba376ce7d33bb7a21efd6fa53b701417d8b5d"
+  },
+  "authority": "Direct live founder answer in this conversation; scoped by the saved question and displayed selection form",
+  "status": "AUTHORIZED_NOT_EXECUTED_BY_THIS_RECORD",
+  "record_clock_utc": "2026-10-07 00:58:52 UTC"
+}

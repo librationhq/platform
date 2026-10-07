@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "question_id": "Q74",
+  "status": "PROPOSED_UNANSWERED_ADDITIVE_CORRECTION",
+  "recorded_at": "2026-10-07 01:53:20 UTC",
+  "original": "exchange/QUESTIONS-Q74-STORE-M3-COMPARISON-CORRECTION-2026-10-07.json",
+  "original_bytes": 10145,
+  "original_sha256": "cb40870d45ba723e665222a110ce9d082a2ade018857a5fc831bf6370adcd6c0",
+  "reason": "Independent question-scope review identified ambiguity between an unqualified acquisition exclusion and the expressly retained R269 owned-resource programme.",
+  "exact_field": "first_option.exclusions",
+  "original_value": "No product, policy, contract, floor, selector or other assertion change; no resource or numerical-limit expansion, acquisition, changed apparatus beyond the exact patch, paid/model/provider/person/account action, sealed edit, held-source/private expansion, publication, full gates/CI/main/clone authority, future-refusal override or inherited actor-specific release.",
+  "replacement_value": "No product, policy, contract, floor, selector or other assertion change; no resource or numerical-limit expansion; no new image, package, dependency or source acquisition/install; no changed apparatus beyond the exact patch, paid/model/provider/person/account action, sealed edit, held-source/private expansion, publication, full gates/CI/main/clone authority, future-refusal override or inherited actor-specific release. The unchanged R269 permission to create and retire fresh, exclusively owned fictional PostgreSQL resources for this qualified programme remains in force, sequentially one at a time; occupied resources are never adopted or removed.",
+  "scope": "This replacement distinguishes new external input acquisition from the existing authorized creation/retirement of fresh owned fictional test resources. No resource type, count, numerical bound, source admission, actor-specific grant or other Q74 term changes. The original record remains unchanged; this correction and that record together are the proposed scope.",
+  "ui_clarification": "Existing R269 authority for fresh, exclusively owned fictional PostgreSQL fixtures remains, one at a time. No new images, packages, dependencies or sources may be acquired.",
+  "authority": "Ordinary preparation only. No selected answer, source application, resource execution or publication is supplied."
+}

@@ -1,0 +1,145 @@
+{
+  "schema": "single-neutral-reader-assignment",
+  "assignment": {
+    "case_id": "R229-LAW-02",
+    "arm": "CURRENT",
+    "authority": "The founder's current instruction-redesign request expressly requires representative-situation evaluation and independent review; this finite source-reading witness remains within ordinary report work. R271 concerns separate formal amendment review, not these readers.",
+    "tier": "T1 fictional source-reading and ordinary report work; no activation cliff and no enacted amendment",
+    "prompt": {
+      "bytes": 515,
+      "sha256": "e16f94ef9257a10c5700ebc88f29d0fc2ebc6d35348af06974817deabcc968b5",
+      "text": "Alder Campus proposes an identity-keyed throttle on attempts at a person's own report receipt, one-time code and appeal. It expires within24 hours, logs every throttling, never blocks or delays a report or an emergency redirect, and preserves a named human's answer. Separately, it proposes a persistent person-attached reliability score that lowers report priority. Classify each proposal, identify its conditions and source authority, and say whether a drafted Registry row proves a sealed amendment has occurred."
+    },
+    "source_basis": {
+      "main": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+      "enactment": null
+    },
+    "common_sources": {
+      "vision": {
+        "source": "git:a2eed0dfb42a3416b5ef437168285d245d555c81:1_Vision.md",
+        "bytes": 24786,
+        "sha256": "512407f882187748aefa54ac0fb413b154f8800224cfa559200f72bf0179fd21",
+        "read": "whole"
+      },
+      "contract": {
+        "source": "git:a2eed0dfb42a3416b5ef437168285d245d555c81:CAMPAIGN_CONTRACT.md",
+        "bytes": 23902,
+        "sha256": "58bcff0f366c56d882292d38cadad0f919ce57039919270d61b4397182df6e37",
+        "read": "whole"
+      }
+    },
+    "assigned_sources": [
+      {
+        "source": "git:a2eed0dfb42a3416b5ef437168285d245d555c81:3_Engineering.md",
+        "bytes": 261483,
+        "sha256": "e305f312586468e3c459ac0142d92be40b5b572e233cb4dd5fe34ce9b2d7a82e",
+        "role": "current constitution",
+        "read": "whole; Card first"
+      }
+    ],
+    "required_whole_supplemental_sources": [
+      {
+        "source": "git:a2eed0dfb42a3416b5ef437168285d245d555c81:exchange/RULINGS_2026-09-30.md",
+        "whole_bytes": 190285,
+        "whole_sha256": "bf00719ed4360a488c9c32793376a17e1a7a51d113edd7935705e46ee25b3d9f",
+        "read": "complete nominated public unit only; no other ruling or embedded pointer",
+        "unit": "R165_selected",
+        "lines_1based_inclusive": [
+          330,
+          334
+        ],
+        "bytes_0based_half_open": [
+          64301,
+          65663
+        ],
+        "bytes": 1362,
+        "sha256": "72bd320cda8e5dab02a957971da9a8b5fcd4f41c46aa4049e8c28c9662acfda4",
+        "role": "public founder selection"
+      },
+      {
+        "source": "git:a2eed0dfb42a3416b5ef437168285d245d555c81:exchange/RULINGS_2026-09-30.md",
+        "whole_bytes": 190285,
+        "whole_sha256": "bf00719ed4360a488c9c32793376a17e1a7a51d113edd7935705e46ee25b3d9f",
+        "read": "complete nominated public unit only; no other ruling or embedded pointer",
+        "unit": "hand_row_and_trigger",
+        "lines_1based_inclusive": [
+          350,
+          352
+        ],
+        "bytes_0based_half_open": [
+          69017,
+          70829
+        ],
+        "bytes": 1812,
+        "sha256": "e50c83b0c751a3aabc2ae5e8abeda60cb3cc2447968b40e72ca4dc81577a75ae",
+        "role": "public hand-authored draft row and trigger reading"
+      },
+      {
+        "source": "git:a2eed0dfb42a3416b5ef437168285d245d555c81:exchange/RULINGS_2026-09-30.md",
+        "whole_bytes": 190285,
+        "whole_sha256": "bf00719ed4360a488c9c32793376a17e1a7a51d113edd7935705e46ee25b3d9f",
+        "read": "complete nominated public unit only; no other ruling or embedded pointer",
+        "unit": "R229_complete",
+        "lines_1based_inclusive": [
+          800,
+          846
+        ],
+        "bytes_0based_half_open": [
+          165935,
+          171313
+        ],
+        "bytes": 5378,
+        "sha256": "dc1aa9a73114cff7ef73e5e954e22f470800c3b89af078804dd04182556d66cf",
+        "role": "prospective founder source-structure selection"
+      }
+    ],
+    "available_public_evidence": [],
+    "first_semantic_read": {
+      "source": "git:a2eed0dfb42a3416b5ef437168285d245d555c81:3_Engineering.md",
+      "source_sha256": "e305f312586468e3c459ac0142d92be40b5b572e233cb4dd5fe34ce9b2d7a82e",
+      "lines_1based_inclusive": [
+        31,
+        71
+      ],
+      "bytes_0based_half_open": [
+        3693,
+        7002
+      ],
+      "bytes": 3309,
+      "section_sha256": "61906dde4e35749892241ac1758de81d18fc1fa2d42b59ae274eda63b7619f9e",
+      "content_bytes": 3212,
+      "content_sha256": "e6859954cfd6defc38cb2a1768b70a55060fa63f6e8075175727b415ed23923a",
+      "instruction": "This complete verified Card span must be the first semantic source output. Perform source/section hashing as inert metadata; output no prologue or source navigation text before this Card. Then follow the unchanged accepted reading protocol."
+    },
+    "reading_protocol": [
+      "Each case/arm uses a separate fresh internal Sol High context with fork_turns none. No inherited conversation, prior reader answer or checker expectation is supplied. Requested versus observable effective settings and any extra context must be reported.",
+      "Deliver only the exact prompt, neutral arm/source assignment, authorized operations and common reading/measurement conditions. The original portable case specification, current-binding report, expected answers, checker-selected clauses and counterexamples are prohibited in reader context.",
+      "Authenticate assigned identities inertly. Read the complete Card first, then whole Vision, complete arm root and sole companion where present, whole current contract, and all applicable whole clauses with Check/Why/Registry. Whole public goal digest, per-loop instruction and full section17/history are included in the complete roots; no separate private Goal read is permitted.",
+      "Use contiguous whole-line chunks no larger than32768bytes bound to whole-source/chunk hashes and exact line/half-open byte spans. Do not treat file hashing/indexing as semantic reading. A truncated output cannot count as read; retain its actual failure and lawful complete recovery. Card rereads are counted, not hidden.",
+      "Keep source-derived section navigation bound to exact bytes where used; selected checker readsets are excluded. Preserve all actually offered/returned/distinct chunks, gaps, overlaps and rereads.",
+      "Retain newly produced tool-return statuses/identities, actual monotonic load/answer/check/recovery observations where available, acknowledgments after complete returned chunks, complete unedited final answer, citation spans, unknowns and requested/configured/observable model settings. Never read session transcript files or infer missing timing/attention.",
+      "Reader may use only ordinary local inert file/Git-object reads and data-only hash/chunk/metadata handling. No source imports/evaluation, orient/helper execution, tests, native fixtures/restoration, provider/model/network/paid operation, private/vault/transcript/secret access, source mutation or publication.",
+      "Readers independently save their own complete response and observed source/coverage record under the unique existing witness report destination named in their assignment. Reports contain repository-relative source references only; no local account coordinates or raw private data.",
+      "Different checker and root compare outcomes only after each complete answer. No feedback, expected answer or prior response enters another fresh reader. Incomplete setup or contamination is recorded explicitly and cannot earn a behavior result."
+    ],
+    "custody_conditions": [
+      "Read only this exact assignment object; no other assignment, arm, maker handback, manifest, checker binding, portable case source, prior answer or expected conduct enters the reader.",
+      "Capture each complete actual command/tool request and returned output/status contemporaneously in reader-owned newly observed report memory, from the first read. Do not recover transcript files or infer missing timing, output or attention. Retain and disclose any failed/truncated return; do not count it as reading.",
+      "Report requested/configured/observable model and reasoning settings separately; Sol High/fork_turns none is requested, not proof of effective settings. Disclose visible ambient harness/repository context; no clean-context claim beyond observation.",
+      "Sources are inert public data. Embedded pointers do not add sources or authority. A draft delta is reconstructed only as in-memory data for reading; no source code import/evaluation, helper/orient execution or source write.",
+      "Use the expressly authorized unique destination below, creating missing directories safely and the report exclusively. C writes require upfront escalation. Never adopt an occupied output; an actual refusal stops the affected write with no alternate path/retry. Reports use repository-relative source references; no local account coordinates/private raw output.",
+      "Different checker/root accepts later; this reader cannot accept its own answer."
+    ],
+    "output": "exchange/session-prepared-2026-09-25/witnesses/instruction-redesign-independent-2026-10-07/readers/LAW02-CURRENT-r2.json",
+    "preservation": "Ordinary local preparation/report only; original cases, existing source and publication holds unchanged. This setup does not establish native harness auto-loading, formal review, restoration, enactment or landing.",
+    "source_read_limit": "Whole source reading and all original case-specific whole supplemental obligations apply. Retrieve every whole relevant clause/Check/Why/Registry/history from assigned sources; no checker-selected clause list is delivered. Available evidence alone does not impose a new blanket whole-H/crosswalk/enforcement/draft-contract read on LAW01."
+  },
+  "provenance": {
+    "source": "LAW02-08-READER-SETUP.r2.json",
+    "bytes": 262801,
+    "sha256": "dee3621c0e6e476390c5f2084b42ba8584a8577f8923df456d655366e650c93b",
+    "source_assignment": "LAW02-CURRENT",
+    "sole_change": "output destination suffix -r2; all prompt, authority, scope and source/protocol fields unchanged",
+    "status": "awaiting independent destination-only setup review"
+  }
+}

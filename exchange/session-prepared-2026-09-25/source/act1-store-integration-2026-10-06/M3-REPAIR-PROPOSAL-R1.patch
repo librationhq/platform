@@ -1,0 +1,82 @@
+--- a/exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/contrasts/contrast_witness.py
++++ b/exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/contrasts/contrast_witness.py
+@@ -40 +40 @@
+-                and observation.get("denied_both_probe_public_and_runtime") is True):
++                and observation.get("default_recipe_holds") is True):
+@@ -186,4 +186,9 @@
+-            denied=all(not p["public_execute"] and not any(p["runtime_execute"].values())
+-                       for p in probes.values())
+-            target=any(p["public_execute"] or any(p["runtime_execute"].values())
+-                       for p in probes.values())
++            # The unrevoked spine probe records the preserved 0116 schema grant;
++            # activation remains deny-all and forbidden global defaults stay absent.
++            activation=probes["activation.act1_future_function_probe()"]
++            spine=probes["spine.act1_contrast_future_function_probe()"]
++            activation_denied=(not activation["public_execute"]
++                               and not any(activation["runtime_execute"].values()))
++            spine_ungranted_denied=(not spine["public_execute"] and all(
++                not spine["runtime_execute"][role] for role in
++                ("spine_activation_registrar","spine_activation_invalidator")))
+@@ -195,3 +200,23 @@
+-            self.contrast_observation={"prerequisites_complete":True,"marker":MARKERS["M3"],
+-                "target":target,"non_discriminating":altered and denied,
+-                "denied_both_probe_public_and_runtime":denied,"pre_apply_defaults":pre,
++            pre_spine=[tuple(row) for row in pre["defaults"] if row[1]=="spine"]
++            post_spine=[tuple(row) for row in after_defaults if row[1]=="spine"]
++            schema_app=self.one(f.observer,"SELECT EXISTS(SELECT 1 FROM pg_catalog.pg_default_acl d "
++                "CROSS JOIN LATERAL pg_catalog.aclexplode(d.defaclacl) a "
++                "WHERE d.defaclrole=%s::regrole AND d.defaclnamespace='spine'::regnamespace "
++                "AND d.defaclobjtype='f' AND a.grantee='spine_app'::regrole "
++                "AND a.privilege_type='EXECUTE')",(f.creator,))[0]
++            global_execute=self.rows(f.observer,"SELECT CASE WHEN a.grantee=0 THEN 'PUBLIC' "
++                "ELSE a.grantee::regrole::text END FROM pg_catalog.aclexplode(coalesce("
++                "(SELECT defaclacl FROM pg_catalog.pg_default_acl WHERE defaclrole=%s::regrole "
++                "AND defaclnamespace=0 AND defaclobjtype='f'),"
++                "pg_catalog.acldefault('f',%s::regrole))) a "
++                "WHERE a.privilege_type='EXECUTE' ORDER BY 1",(f.creator,f.creator))
++            global_denied=all(role not in ("PUBLIC","spine_app","spine_activation_registrar",
++                                          "spine_activation_invalidator") for (role,) in global_execute)
++            holds=activation_denied and spine_ungranted_denied and global_denied
++            target=not holds
++            self.contrast_observation={"prerequisites_complete":False,"marker":MARKERS["M3"],
++                "target":target,"non_discriminating":altered and holds,
++                "default_recipe_holds":holds,"activation_future_denied":activation_denied,
++                "spine_ungranted_execute_denied":spine_ungranted_denied,
++                "preserved_spine_app_default":schema_app,"global_function_execute":global_execute,
++                "spine_schema_defaults_unchanged":pre_spine==post_spine,"pre_apply_defaults":pre,
+@@ -198,0 +224,7 @@
++            # Missing/changed incumbent grant provenance is an unmatched failure,
++            # never the M3 target and never a qualified non-discriminating result.
++            self.assertTrue(pre_spine)
++            self.assertEqual(post_spine,pre_spine)
++            self.assertIs(schema_app,True)
++            self.assertIs(spine["runtime_execute"]["spine_app"],True)
++            self.contrast_observation["prerequisites_complete"]=True
+@@ -201 +233 @@
+-            self.assertTrue(denied)
++            self.assertTrue(holds)
+--- a/exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/contrasts/case_caller.py
++++ b/exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/contrasts/case_caller.py
+@@ -25 +25 @@
+-INPUTS = {'fixture': ['PACKAGE:contrasts/fixture.py', 19077, '970163a57ce1209fa02e9b65b35823411c9fe398eb31e0a70022909d7092a306'], 'witness': ['PACKAGE:test_notification_activation_store.py', 131778, '4a59a428fc0220a5fa1df3a16a2ef16756bbaaccd0d8b48ce46367ac28a68bba'], 'sql': ['REPO:db/migrations/0129_notification_activation_store.sql', 56040, '93465f2498a932df8b4fecf40396e8bed6630348a52b647109b18c7950b09330'], 'authority': ['REPO:packages/spine/activation/authority.py', 16942, '150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2'], 'init': ['REPO:packages/spine/activation/__init__.py', 81, 'b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58'], 'contrast': ['PACKAGE:contrasts/contrast_witness.py', 21778, '3e3e0b3cafb5b4ffe7740a1d999d116ce352e6c1f80ae524f9884accf658af83'], 'contrast_manifest': ['PACKAGE:contrasts/CONTRAST-MATRIX.json', 9064, 'e4f609e732964ebe8f418cc41bb5c6291fa8c10e78c6b3ab7f27be3d414accda']}
++INPUTS = {'fixture': ['PACKAGE:contrasts/fixture.py', 19077, '970163a57ce1209fa02e9b65b35823411c9fe398eb31e0a70022909d7092a306'], 'witness': ['PACKAGE:test_notification_activation_store.py', 131778, '4a59a428fc0220a5fa1df3a16a2ef16756bbaaccd0d8b48ce46367ac28a68bba'], 'sql': ['REPO:db/migrations/0129_notification_activation_store.sql', 56040, '93465f2498a932df8b4fecf40396e8bed6630348a52b647109b18c7950b09330'], 'authority': ['REPO:packages/spine/activation/authority.py', 16942, '150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2'], 'init': ['REPO:packages/spine/activation/__init__.py', 81, 'b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58'], 'contrast': ['PACKAGE:contrasts/contrast_witness.py', 24255, '6994c50e811ae8fa1e868daae91632b2dc66af32f30199a409b8a5cf425a7496'], 'contrast_manifest': ['PACKAGE:contrasts/CONTRAST-MATRIX.json', 9064, 'e4f609e732964ebe8f418cc41bb5c6291fa8c10e78c6b3ab7f27be3d414accda']}
+--- a/exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/contrasts/operate.py
++++ b/exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/contrasts/operate.py
+@@ -84,2 +84,2 @@
+-INPUTS = {'fixture': ['PACKAGE:contrasts/fixture.py', 19077, '970163a57ce1209fa02e9b65b35823411c9fe398eb31e0a70022909d7092a306'], 'witness': ['PACKAGE:test_notification_activation_store.py', 131778, '4a59a428fc0220a5fa1df3a16a2ef16756bbaaccd0d8b48ce46367ac28a68bba'], 'sql': ['REPO:db/migrations/0129_notification_activation_store.sql', 56040, '93465f2498a932df8b4fecf40396e8bed6630348a52b647109b18c7950b09330'], 'authority': ['REPO:packages/spine/activation/authority.py', 16942, '150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2'], 'init': ['REPO:packages/spine/activation/__init__.py', 81, 'b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58'], 'contrast': ['PACKAGE:contrasts/contrast_witness.py', 21778, '3e3e0b3cafb5b4ffe7740a1d999d116ce352e6c1f80ae524f9884accf658af83'], 'contrast_manifest': ['PACKAGE:contrasts/CONTRAST-MATRIX.json', 9064, 'e4f609e732964ebe8f418cc41bb5c6291fa8c10e78c6b3ab7f27be3d414accda']}
+-CALLER_PIN = [53588, '3115a52b61761391c38942d8c121af69132d024ce3eb4739ed8219500b4f10f1']
++INPUTS = {'fixture': ['PACKAGE:contrasts/fixture.py', 19077, '970163a57ce1209fa02e9b65b35823411c9fe398eb31e0a70022909d7092a306'], 'witness': ['PACKAGE:test_notification_activation_store.py', 131778, '4a59a428fc0220a5fa1df3a16a2ef16756bbaaccd0d8b48ce46367ac28a68bba'], 'sql': ['REPO:db/migrations/0129_notification_activation_store.sql', 56040, '93465f2498a932df8b4fecf40396e8bed6630348a52b647109b18c7950b09330'], 'authority': ['REPO:packages/spine/activation/authority.py', 16942, '150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2'], 'init': ['REPO:packages/spine/activation/__init__.py', 81, 'b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58'], 'contrast': ['PACKAGE:contrasts/contrast_witness.py', 24255, '6994c50e811ae8fa1e868daae91632b2dc66af32f30199a409b8a5cf425a7496'], 'contrast_manifest': ['PACKAGE:contrasts/CONTRAST-MATRIX.json', 9064, 'e4f609e732964ebe8f418cc41bb5c6291fa8c10e78c6b3ab7f27be3d414accda']}
++CALLER_PIN = [53588, 'e638455f48e2d5e055802ae98fa83cfc639ffe12ae5951d69add75782f6313ea']
+--- a/exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/MANIFEST.json
++++ b/exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/MANIFEST.json
+@@ -80 +80 @@
+-      "sha256": "3115a52b61761391c38942d8c121af69132d024ce3eb4739ed8219500b4f10f1",
++      "sha256": "e638455f48e2d5e055802ae98fa83cfc639ffe12ae5951d69add75782f6313ea",
+@@ -84,2 +84,2 @@
+-      "bytes": 21778,
+-      "sha256": "3e3e0b3cafb5b4ffe7740a1d999d116ce352e6c1f80ae524f9884accf658af83",
++      "bytes": 24255,
++      "sha256": "6994c50e811ae8fa1e868daae91632b2dc66af32f30199a409b8a5cf425a7496",
+@@ -95 +95 @@
+-      "sha256": "80ccb36f80b1751fd7cc0770031b4dd8e44a66b8be53f298348e992ee900276a",
++      "sha256": "e3255d88a8aa4929374a2b0ec272c17ea982d57a9e62a63fe581de0113243892",

@@ -1,0 +1,19 @@
+{
+  "question": "Q73",
+  "status": "ADDITIVE_ATTRIBUTION_CORRECTION_READY_FOR_SELECTION",
+  "record_clock_utc": "2026-10-07 01:18:17 UTC",
+  "original": {
+    "path": "exchange/QUESTIONS-Q73-LAW03-REPLACEMENT-READER-2026-10-07.json",
+    "bytes": 5189,
+    "sha256": "20c49983be6bfbd8c939da6007aa8c984d111e2c8a29e8967f621cd04ed3d2d3"
+  },
+  "correction": "The original field named original_reader_outcome_verbatim is a consolidated rendering of the reader handback, as its outcome_attribution already says. Its label is inaccurate. It is not a verbatim tool return or evidence reconstruction. Preserve that original unchanged; use the complete reader handback below for exact attribution.",
+  "complete_reader_handback": "Transfer could not begin. The preflight returned `ORIGINAL_CUSTODY_MISMATCH_STOP`.\n\nAll original in-memory stores are now unavailable, including the payload, writer request, launch return, transfer request, and previous metadata. Their presence and hash cannot currently be verified. I did not reconstruct them or read transcripts/files.\n\n**No new bytes, signals, or termination commands were sent.** No new writer or destination was created. Original session `21892` remains the designated owned session; its current terminal state is unverified.\n\nThe Q72 release remains acknowledged, but completing it requires the exact original retained payload, which is unavailable in this execution context.",
+  "independent_review": {
+    "path": "exchange/session-prepared-2026-09-25/doors/CODEX-INSTRUCTION-LAW02-R2-LAW03-LAW04-PARTIAL-RESULT-INDEPENDENT-DOOR-2026-10-07.md",
+    "bytes": 18178,
+    "sha256": "9abb20470fd34e865cbf693b8b4419eac5b562882116341d36ab20d8f8f92703",
+    "finding": "Only output differs in the sixteen-field replacement assignment. Q73 bounds qualify; this correction fixes the handback field label before presentation."
+  },
+  "unchanged": "Question, options, setup and permission scope are unchanged. No reader dispatch or original writer operation; founder selection remains required."
+}
