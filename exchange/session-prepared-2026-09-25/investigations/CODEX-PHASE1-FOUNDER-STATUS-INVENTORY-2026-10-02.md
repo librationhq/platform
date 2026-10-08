@@ -1553,3 +1553,37 @@ Its ordinary static package is being preserved in T/exchange/qg-native-baseline-
 Workers were requested Sol/High; effective settings are not observable. The current developer-provided allocation is four active slots including root; no discretionary cap or configuration increase is claimed. Different makers, witnesses and checkers remain required.
 
 Main remains last verified at a2eed0dfb42a3416b5ef437168285d245d555c81; current remote equality is unknown. No fetch, push, merge or clone occurred. Remaining T proposals and new QG records are durable local files with their own manifests, not yet remotely backed up. Preserve them and the existing useful worktrees. Next: close the current QG proposal/review and frozen compliant instruction/STORE composition without replaying accepted A2 or modeled64 evidence.
+
+## 2026-10-08 18:04:48 UTC — QG fixture scope ready; LED R7 prepared
+
+Clock above was observed during checkpoint preparation, not reconstructed execution timing. T1 ordinary current-state appendix; activation cliff off. Earlier authority, adverse results and limitations remain unchanged. This view grants no authority.
+
+### Next completions and actual evidence
+
+**QG:** Root's actual fixture review (c21c18) confirmed that the frozen helper could finalize capture streams before original process retirement was known. The later custody guard prevents passing credit; no native stage has run. The confined correction is 20647 bytes / SHA256 012bea755df7ecf58502aa16a66e34171d78a320d3b1c0774ded13d11a6162d9. A separate witness author produced the preferred r3 source, 19594 / 20cf44e35aa860b2bdafaa61f20d5c97b1d20981a3bce2c72b3b5f5cb2b6b581, retaining six methods and ten scenarios. Its source and corrected temporary-resource/error handling have independent review. Neither original discrimination nor corrected behavioral controls have executed.
+
+The exact Q91 proposal and final review were copied into this record by fc42c4, exclusive equal copies:
+- exchange/QUESTIONS-Q91-QG-FIXTURE-CUSTODY-LIFECYCLE-2026-10-08.json: 16718 / e41cd22af1f86a2c8bc00a9d7ecff1eb345b812fef6dc75ff5bbd4b0b1fcfe15.
+- exchange/CODEX-Q91-QG-FIXTURE-LIFECYCLE-INDEPENDENT-REVIEW-2026-10-08.md: 13918 / f20e746069ec78687696741570a3ed5d5d6d541fe711c753b650fda5fc8cfe77.
+
+Root read the complete final review (cec277) and presented Q91 with the question tool, which returned accepted:true. Q91 remains UNANSWERED. It proposes one bounded fixture/source/witness/installation lifecycle because R287 expressly excludes fixture and binder edits. Its expected clean modeled path has two stage types; independently qualified repairs/rechecks would avoid another mechanical permission cycle. The proposed model limits do not widen R287 native limits. No specific refusal or other hold is released.
+
+Fixture maker: qg_native_qualification_lead_oct8. Independent witness maker: instruction_a2_r3_qualification_review_oct8. Independent checker: store_r5_independent_review_oct8. Root verifies decisive evidence. Their complete source proposals and successive review history are preserved in T commit29b07407f63ef276082f1fa1ea592490e330c2b0, tree8142408ac4c569340e8a49bda828ffda33baffc9, parent52b29362337a91e228024150fb1fefd201ccac5e. Exactly32 inactive source/proposal/review files: selection SHA2566f297fb02cf690306e8d6a4a23d90776e11345097f06f90f3b4656f3da8936b7. Root checked working/index/frozen pin equality before commit (b3e24c); actual commit438cae and postcommit2659d8/c6fadf establish local preservation and empty tracked differences. No installed fixture changed. Other untracked proposal families remain; the whole worktree is not called clean.
+
+**LED:** R289 installation remains accepted at ab26a7e195fb965e8f95ed39fda1ce5e8d660527. Root separately nominated led_r7_successor_preparation_oct8 under the existing R263 programme/step4 authority; Q89 is not treated as private-role transfer. The exact admitted R6 proposal was located through a one-level task-prefix metadata search and authenticated by full pin/ownership (a62bf3); unrelated private bodies were not read. Its actual locator stays private.
+
+The maker saved seven exclusively owned private R7 preparation files. INVOCATION-R7.json is1698656 / 03dd0a5e77ff01fd85eff2894960bb6d21d5b3a64d42990d9cb2569140e959bf; CUSTODY-R7.json is2963 / 7cd9dcad1bb99823daad42b3d9793e5af1379646408741bcc5950d376ca3dd91. Complete changed-binding inverse and authoring request/return custody are retained privately. T's coordinate-free handback exchange/CODEX-LED-R7-BINDING-PREPARATION-HANDBACK-2026-10-08.md is12199 / fe32cf5cd2a642234caaf09b9ede1106467ff06a91494e92ac3addc6ef06712a; its work manifest is6534 / 0f01628d34ed2b3def631baedd9d9c091167aae4520cfd842599432cd5338b0e.
+
+The independent R7 checker is qg_native_qualification_lead_oct8, distinct from this LED maker. At this checkpoint its review is ongoing: actual six-parent/three-child inverses and139-source/28-input bindings were checked, with API/omission and actual authoring-custody joins being completed. Root read the complete maker handback (8b26f4), not a passing test result. The normal, omission and restoration programmes remain UNRUN for R7. The genuine R6 445-refusal result is preserved. No new founder question is required for the unchanged qualified R263 programme.
+
+One maker diagnostic exposed a preexisting account coordinate in tool output while attempting an unavailable loose-tree object. Its actual error is privately retained; this record copies no coordinate. The existing qualified read-only Git path resolved the selected tree/index join without a new pack reader or source survey.
+
+### Authority, capacity and recovery
+
+Q87–Q89 remain selected as R287–R289. Q90 remains UNANSWERED; no fetch or alternate remote read ran. Q91 remains UNANSWERED; no fixture installation or new modeled execution is authorized by preparation.
+
+The attempted original-witness resume returned exactly: "collab tool failed: agent thread limit reached". No source action started. After the separate checker finished, the same author resumed; no alternative author, source or execution route replaced it. Observable harness allocation was four simultaneous agents including root. Workers were requested Sol/High; effective serving settings remain unobservable. No configuration was changed.
+
+No new QG or LED test process, native fixture, database/container/provider or activation was started by this work. This statement does not inventory or retire older unknown resources. Private preparation evidence remains local-only. T commit29b07407 and the earlier52b2936/d3a25c7 checkpoints have not been pushed. This record's new Q91 files and appendix are local preservation pending their exact checkpoint. No current GitHub-main equality, main landing, product capability, floor or stranger-clone reproduction is newly claimed.
+
+Next: finish distinct/root R7 proposal qualification, fresh actual source/cache/worktree/capture preflight and preparation; then dispatch the honest normal stage once under its existing authority. Only accepted honest results unlock omission/restoration. For QG, preserve the prepared source while Q91 awaits selection; afterward qualify actual model invocation/custody before execution. Q90 separately controls the held fetch. Continue the selected instruction/STORE composition from its existing checkpoint and retain its open formal, sealed-source, native and integration obligations; no audit or accepted test is restarted.

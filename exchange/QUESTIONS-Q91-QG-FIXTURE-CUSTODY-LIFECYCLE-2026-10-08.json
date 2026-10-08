@@ -1,0 +1,143 @@
+{
+  "schema_version": 1,
+  "question_id": "Q91",
+  "status": "PROPOSED_SCOPE_NOT_AUTHORITY",
+  "author": "/root",
+  "tier": "T2 fictional test-support correction; activation cliff off",
+  "question": "Q91 — Complete the QG fixture repair and its bounded verification lifecycle?\n\nQ87–Q89 are settled. Source review found a separate defect in the frozen QG fixture: after an unsuccessful process shutdown, it can close its capture streams and hash files before confirming termination. A later guard prevents a passing native result, but does not repair that custody failure. No native QG stage has run.\n\nThe proposed repair changes only _docker’s capture finalization. A different author supplied six witness methods with ten modeled scenarios using actual temporary files and process doubles. Four scenarios must expose the old defect; the repaired source must satisfy every control. Setup, cleanup, timeout and capture errors remain adverse. These sources are prepared, not executed proof.\n\nFIRST RECOMMENDATION — authorize the complete bounded lifecycle in this saved packet. This is the most ambitious credible road: finish the repair, establish meaningful evidence and carry the accepted fixture into the native programme you already approved.\n\n• Root names qualified Sol/High makers, witness authors, operators and separate checkers, including qualified successors if needed. Preserve original authorship and every required separation. This transfers no unrelated actor grant.\n• Permit the pinned fixture correction, the independently authored witness and strictly necessary repairs within those same functions, interfaces and assertion meanings. Each changed candidate receives different-checker/root review; an observed failure never authorizes an automatic retry.\n• Run two defined modeled stages: the original source’s discriminating failures and positive controls, then the corrected source’s full controls. Each actual invocation is separately qualified and dispatched once. Ordinary bounded repairs and rechecks after a concrete failure require new immutable source, command and evidence qualification. Reuse unchanged valid evidence; do not repeat it for counts.\n• For each modeled attempt: at most ten fresh owned scenario enclosures, at most four active together, a 60-second acceptance limit, and separate 1 MiB post-terminal outer-stream classifications with all overflow retained. These are prospective modeled-test limits. They add no native time, resource or stage allowance. No real child, Docker, database, socket or provider operation occurs in these modeled cases. Unknown creation or cleanup retains uncertainty and stops further allocation.\n• After independent source and result acceptance, permit the exact fixture installation, mechanical source/schema bindings, necessary ordinary records and local commits in the finite locations listed below. The accepted successor may then enter only R287’s existing ten-stage native programme after all its original prerequisites are met.\n• Keep raw command/result evidence private. Qualify every actual runtime, source, command, original-handle/capture, temporary parent and cleanup operand before dispatch. Preserve failures and history. Any new guard refusal stops again.\n\nThe named locations, immutable source pins, repair boundaries, custody requirements and retained holds below are part of this option. The expected clean path is two modeled runs; a needless lifetime attempt ceiling must not create another founder question for an ordinary independently reviewed correction.\n\nPeople and delivery: this makes the evidence for console-access protection more trustworthy and lets the approved native work advance. It requires local tests and independent review. It proves neither console protection nor a Phase 1 floor by itself. Native tests, full gates and integration still owe their own evidence and authority.\n\nSECOND RECOMMENDATION — authorize only the initial two modeled invocations at the pinned fixture and witness sources, after the same qualification. Retain installation, mechanical binding and subsequent repair/recheck authority. This limits the immediate grant, but any new defect or transition to the native successor needs another decision from you.\n\nWhy this needs your judgment: R287 expressly excludes fixture and binder edits and pins the old source. This is a narrow amendment to that grant, not a new interpretation of it. No existing refusal is released. All sealed-governance, other held-source/private/vault/transcript/secret, paid-run, real-person/provider/account, activation, publication and landing restrictions remain. Ledger preparation continues independently; Q90 remains separate.",
+  "options": [
+    "Authorize full bounded fixture-custody lifecycle (Recommended)",
+    "Authorize initial modeled pair only; retain installation/recheck hold"
+  ],
+  "source_basis": {
+    "original_fixture": {
+      "commit": "b2dc6b28914f150592f935b305a6efdfdac0b9c7",
+      "tree": "29a98f9709106d427ae291a711cd38fe07305b53",
+      "path": "exchange/session-prepared-2026-09-25/witnesses/qg1-api-comparisons-20261006/owned_db_fixture.py",
+      "bytes": 20175,
+      "sha256": "a16f659f84ffbc5660860108a13ed41af01cb72c398e39a053b4668bbc4e6356"
+    },
+    "cure": {
+      "role": "T",
+      "path": "exchange/qg-native-baseline-qualification-20261008/source-cure-r1/owned_db_fixture.r1.py.proposed",
+      "bytes": 20647,
+      "sha256": "012bea755df7ecf58502aa16a66e34171d78a320d3b1c0774ded13d11a6162d9"
+    },
+    "cure_door": {
+      "role": "T",
+      "path": "exchange/qg-native-baseline-qualification-20261008/source-cure-r1/INDEPENDENT-SOURCE-AND-AUTHORITY-DOOR.r1.md",
+      "bytes": 10835,
+      "sha256": "6439c9ef8e73cf06eee6534faffd23fe423db68c8b705c2c644d7d9e84b2c0ae"
+    },
+    "witness": {
+      "role": "T",
+      "path": "exchange/qg-native-baseline-qualification-20261008/independent-custody-witness.r3/test_fixture_capture_custody_minimal.py.proposed",
+      "bytes": 19594,
+      "sha256": "20cf44e35aa860b2bdafaa61f20d5c97b1d20981a3bce2c72b3b5f5cb2b6b581"
+    },
+    "witness_manifest": {
+      "role": "T",
+      "path": "exchange/qg-native-baseline-qualification-20261008/independent-custody-witness.r3/MANIFEST.r3.json",
+      "bytes": 2390,
+      "sha256": "63d54e51083b7a08d26d7e98f3d22d19275d4caf43d93597f050287581688998"
+    },
+    "q87": {
+      "role": "C",
+      "path": "exchange/QUESTIONS-Q87-QG-NATIVE-LIFECYCLE-2026-10-08.json",
+      "sha256": "5c02232fa455bdd63ee69857b57faea61add4479c24278addf16d84051cb136d"
+    },
+    "r287": {
+      "role": "C",
+      "path": "exchange/ANSWERS-Q87-Q89-RELEASE-2026-10-08.json",
+      "sha256": "4f4d172e91c4fe2073d200a942e774bd8304649a73b410d3499294ffef07dd09"
+    },
+    "schema": {
+      "role": "T",
+      "path": "exchange/qg-native-same-process-caller-20261008/BINDING-SCHEMA.r2.json",
+      "bytes": 8007,
+      "sha256": "50d5e362b86e92d877f7339f1e2268e8af762f7fa01cdaaae0d56adc7146b936"
+    },
+    "caller": {
+      "role": "T",
+      "path": "exchange/qg-native-same-process-caller-20261008/native_same_process_caller.r3.py.proposed",
+      "bytes": 13523,
+      "sha256": "d2d0005bee6df60a1a87b8d227a8f536b4ce0805960c1ed895ff52653de3d309"
+    },
+    "witness_source_door": {
+      "role": "T",
+      "path": "exchange/qg-native-baseline-qualification-20261008/independent-custody-witness.r3/INDEPENDENT-SOURCE-AND-LIFECYCLE-DOOR.r3.md",
+      "reviewed_prefix_bytes": 4588,
+      "reviewed_prefix_sha256": "df79a6645f51b3cf8f71337a40152175edd9b050f7621be6510282f88c1f3709",
+      "note": "Source verdict prefix supported; later exact-question scope review is separately appended."
+    }
+  },
+  "role_definitions": {
+    "C": "Established continuation record",
+    "T": "Current instruction/source-proposal checkout",
+    "Q": "Existing frozen qg1-f1-witness-20261005 API checkout; exact root remains a separately qualified invocation operand"
+  },
+  "actors": {
+    "nominated_fixture_maker": "/root/qg_native_qualification_lead_oct8",
+    "nominated_witness_maker": "/root/instruction_a2_r3_qualification_review_oct8",
+    "nominated_independent_checker": "/root/store_r5_independent_review_oct8",
+    "root": "/root",
+    "succession": "Root may explicitly name a qualified Sol/High successor for a role within this new amendment, before effect. Preserve original authorship; no maker accepts their own artifact or apparatus. Existing R287 actor restrictions remain unchanged.",
+    "dispatch": "Root or a named qualified operator owns each new modeled invocation's original process/handle/streams and durable actual evidence. Root retains semantic acceptance. No transfer or manipulation of any older live handle is authorized."
+  },
+  "allowed_locations": {
+    "Q": {
+      "prospective_branch": "codex/qg-fixture-custody-20261008",
+      "sole_mutable_source": "exchange/session-prepared-2026-09-25/witnesses/qg1-api-comparisons-20261006/owned_db_fixture.py",
+      "preconditions": "Qualify exact original commit/tree, clean applicable source/index/worktree, ownership and branch absence before change. Preserve original history; no occupied branch/worktree adoption. Local source commits only after distinct/root review."
+    },
+    "T_fresh_records": [
+      "exchange/qg-native-same-process-caller-20261008/BINDING-SCHEMA.fixture-custody-r1.json",
+      "exchange/qg-native-same-process-caller-20261008/LIFECYCLE-SOURCE.fixture-custody-r1.json",
+      "exchange/qg-native-same-process-caller-20261008/OUTER-SOURCE-BINDING.fixture-custody-r1.json",
+      "exchange/qg-native-baseline-qualification-20261008/fixture-custody-effect-r1/SOURCE-INSTALLATION.r1.json",
+      "exchange/qg-native-baseline-qualification-20261008/fixture-custody-effect-r1/SOURCE-INSTALLATION.r1.diff",
+      "exchange/qg-native-baseline-qualification-20261008/fixture-custody-effect-r1/SOURCE-INSTALLATION.r1.inverse.diff",
+      "exchange/qg-native-baseline-qualification-20261008/fixture-custody-effect-r1/MODELED-RESULTS.r1.json",
+      "exchange/qg-native-baseline-qualification-20261008/fixture-custody-effect-r1/LOCAL-COMMIT.r1.json",
+      "exchange/qg-native-baseline-qualification-20261008/fixture-custody-effect-r1/R287-SOURCE-HANDOFF.r1.json",
+      "exchange/qg-native-baseline-qualification-20261008/fixture-custody-effect-r1/MANIFEST.r1.json"
+    ],
+    "limited_successors": "Necessary additive numbered successors within these exact record families, source-cure and independent-custody-witness families may preserve an observed failure and qualified repair. No historical file is overwritten. Each file set is frozen and independently inspected before use/local checkpoint.",
+    "C": "Append-only ordinary answer, ruling and existing delivery-map/handback records; no new source or sealed mutation.",
+    "private_model_capsule": "One newly and exclusively created owner-only model capsule per separately qualified invocation under a specifically qualified local temporary parent. Exact operands, actual command/source/capture filenames, original identities and runtime inventory must be frozen and independently/root reviewed before creation/dispatch. Raw proposals, requests/returns and captures remain owner-private; no occupied capsule adoption or private discovery."
+  },
+  "fixed_behavior": {
+    "fixture": "Only _docker capture finalization: attempted launch with unknown original retirement retains original open captures and omits final capture hashes. Known no-launch or original joined states preserve close-once, both identity attempts and original errors. Preserve every signal/wait/deadline/ownership/resource policy, all other fixture functions and API assertions.",
+    "witness": "Preserve six methods/ten scenario meanings and actual fixture functions. Only necessary setup/custody/interface refinements may change the apparatus after an identified defect and separate review. No weaker assertions, skipped control or new native fake claim.",
+    "mechanical_bindings": "Only actual_sources.fixture and exact whole-source/reference correspondence needed for this accepted fixture. Existing caller/ApiCustodyHold and loader algorithms stay unchanged. Do not rewrite original Q87/schema/lifecycle/source records or promote unproved status. Every changed literal and full-source inverse is independently joined.",
+    "source_restoration": "Both modeled stages load separately pinned complete bytes in fresh modules without editing the installed fixture. Preserve before/after source/index/working identities and exact inverse. No redundant old-source rerun is required solely for a count; R287's later ordinal10 remains its genuine native restoration."
+  },
+  "modeled_programme": {
+    "stages": [
+      {
+        "name": "Original discrimination and positive controls",
+        "scope": "All six methods/ten scenarios at pinned original source. Four intended custody assertion failures within the four unknown-original subtests; other six cases satisfy controls. Setup/import/cleanup/adapter/capture failure gives no discriminating credit."
+      },
+      {
+        "name": "Corrected controls",
+        "scope": "Same six methods/ten scenarios at reviewed correction. All assertions pass, zero unexpected errors/failures/skips, complete original-error/final-byte/custody and cleanup evidence."
+      }
+    ],
+    "prerequisites": "Independently qualify exact cached interpreter and necessary stdlib suppliers, complete admitted fixture/witness bytes, isolated clean environment, actual command/API request, raw capture ownership, explicit canonical 0700 temporary parent and retained dev/inode/uid/mode identity before any import or execution. No acquisition, ambient account/credential/config or transitive held-source access.",
+    "rechecks": "Expected clean path is one explicit invocation per stage. A concrete source/setup/result failure may receive bounded ordinary repair and another explicit invocation only after fresh immutable source/command/custody qualification and independent/root review. Never automatic. Reuse unchanged valid evidence. Any new guard refusal remains stopped pending its own explicit release.",
+    "limits": {
+      "scenario_enclosures_per_attempt_max": 10,
+      "active_scenario_enclosures_max": 4,
+      "acceptance_seconds": 60,
+      "outer_stdout_postterminal_classification_bytes": 1048576,
+      "outer_stderr_postterminal_classification_bytes": 1048576,
+      "cumulative_attempt_ceiling": null
+    },
+    "limit_meaning": "New proposed modeled limits only. No combined-result cap, output truncation or disk quota. Preserve every overflow byte privately. Deadline expiry is permanently nonpassing and supplies no kill/signal/forced-close authority or guaranteed lifetime. Preserve original live/uncertain custody; no replacement/adoption.",
+    "cleanup": "Only the same explicitly owned scenario enclosures and source-known command/intent/result/stdout/stderr files may be removed after all actual underlying descriptors are confirmed closed and original enclosure/file identities match. Retain every source-phase observation and original cleanup error. Attempted creation without a returned path stays unknown; no search, adoption or guessed deletion. Unresolved hygiene blocks later allocation. Partial removal earns no full cleanup claim.",
+    "handback": "Full actual request/return, tests/subcontexts, complete captured bytes, actual source/environment joins, original objects and cleanup results before semantic acceptance. Fixed coordinate-free ordinary receipts after different/root inspection; raw evidence never enters repository records."
+  },
+  "retained_native_scope": "Only R287 ten stages, original native selectors and 42+4+4 contexts, four omission variants with authentic calibrations,128 fixed migrations,max10 fresh serial fixtures/1280 applications and all original registered numerical/SQL/import/daemon/image/volume/resource/private-command/custody prerequisites. Model evidence grants no daemon/image query or native stage dispatch on its own.",
+  "exclusions": "No caller/binder algorithm redesign, other product/assertion change, arbitrary source/runtime acquisition, held/private/vault/transcript/secret source expansion, signals to old/unknown processes, database/container/native operation in modeled stages, provider/person/account/paid run, sealed governance, physical binding/status/floor promotion, full gates/CI/main/clone, push/publication/deploy/activation, direct-main/force/admin/auto merge, history rewrite, exemption or future-refusal override.",
+  "review_status": "Pending final independent review of this exact proposed scope and r3 source; no authority or execution inferred."
+}
