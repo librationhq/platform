@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "author": "/root",
+  "observed_record_preparation_utc": "2026-10-08 12:45:46 UTC",
+  "founder_answer_verbatim": "While I couldn't see the form, I looked at all three questions myself and chose to go with the first option, the recommended one, for all three.",
+  "decisions": [
+    {
+      "question": "Q87",
+      "ruling": "R287",
+      "selection": "Authorize the exact ten-stage native lifecycle (Recommended)",
+      "source": "exchange/QUESTIONS-Q87-QG-NATIVE-LIFECYCLE-2026-10-08.json",
+      "sha256": "5c02232fa455bdd63ee69857b57faea61add4479c24278addf16d84051cb136d"
+    },
+    {
+      "question": "Q88",
+      "ruling": "R288",
+      "selection": "Authorize the bounded metadata verification (Recommended)",
+      "source": "exchange/QUESTIONS-Q88-STORE-STATIC-METADATA-RECOVERY-2026-10-08.json",
+      "sha256": "911625c4c13b7a9c79aaa4b3d07db02e00a3d2261312b884f2dc34a93def8ee1",
+      "retention_update_source": "exchange/QUESTIONS-Q88-RETENTION-UPDATE-2026-10-08.json",
+      "retention_limit": "The later presented form disclosed the original full command is unavailable in the original checker current context; the retained refusal and summary are not reconstructed command custody. The approved replacement preserves its own actual evidence."
+    },
+    {
+      "question": "Q89",
+      "ruling": "R289",
+      "selection": "Authorize one qualified successor for the exact installation (Recommended)",
+      "source": "exchange/QUESTIONS-Q89-LEDGER-INSTALLATION-ACTOR-SUCCESSOR-2026-10-08.json",
+      "sha256": "1f292a63677de5596162dcc46c54b2e67566866e1024ec29238fe8d687cdc5cc"
+    }
+  ],
+  "scope": "Only the first recommendations of the referenced packets and their presented clarifications are selected. All source, actor, resource, independent/root qualification, custody, numerical, stop and exclusion conditions remain. This reference-only record neither expands authority nor declares execution or acceptance.",
+  "publication": "Local ordinary preservation only; no new remote publication authority."
+}
