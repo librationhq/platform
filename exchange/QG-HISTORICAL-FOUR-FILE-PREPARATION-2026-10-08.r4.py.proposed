@@ -1,0 +1,124 @@
+"""INACTIVE root-only historical data/FS staging proposal.
+
+Procedural reuse: retained packet CUSTODY-PROPOSAL.save_prerequisites and the
+original historical four-file staging described in comparison section21.
+The original preparation request text was unavailable; this is a NEW literal,
+not a replay or claimed literal reuse. Another checker/root qualify it first.
+
+Before its use root preserves fresh source HEAD/index/working, runtime, all377
+supplier/map/frozen checks under the existing scope. No such checks are earned
+by this source. Root alone creates private directories/files and preserves
+complete actual preparation request/return, exact member readbacks, prelaunch
+checks/save request/return DURABLY BEFORE any separate target dispatch.
+No current preparation, new controller, test, resource fixture or launch occurs.
+Partial preparation/error is retained and stops progression; no retry/cleanup.
+The preparation command and subsequent command remain private pinned data.
+"""
+import hashlib
+import json
+from pathlib import Path
+
+PACKET_PIN = {"bytes": 100696, "sha256": "75870cfd1b6fa38660678ec6d88a2534ff10683f993a02df38a85ebcc8be9c18"}
+HISTORICAL = "libration-qg-api-apparatus-historical-20261008-r3"
+CURRENT = "libration-qg-api-apparatus-current-20261008-r3"
+MEMBER_PINS = {
+    "INPUT.json": {"bytes": 548, "sha256": "020fd9e27a6c2c486e3027d57531a36e2a68ee5604e87f87c0753ede9e20deab"},
+    "COMMAND.txt": {"bytes": 27374, "sha256": "0f1b78eb0f41e6afbf8249aff42418ae8f140957fe75777d79766887f05b131f"},
+    "INTENT.json": {"bytes": 3277, "sha256": "7513ad8642c1d3fd999b259c7f76ce5a467c3ef3e16e7b19da8404b5a967bc7f"},
+    "CUSTODY-PROPOSAL.json": {"bytes": 4827, "sha256": "9ac2c55a9364ed3a0e98c15e0e4295739f19a01c0a75f9923366f5e6e4c6426c"},
+}
+STAGING_LITERAL = r"""import hashlib,json,os,stat,sys
+from pathlib import Path
+P=Path(sys.argv[1]); HISTORICAL='libration-qg-api-apparatus-historical-20261008-r3'; CURRENT='libration-qg-api-apparatus-current-20261008-r3'
+EXPECTED={'bytes':100696,'sha256':'75870cfd1b6fa38660678ec6d88a2534ff10683f993a02df38a85ebcc8be9c18'}
+MEMBERS={'INPUT.json':{'bytes':548,'sha256':'020fd9e27a6c2c486e3027d57531a36e2a68ee5604e87f87c0753ede9e20deab'},'COMMAND.txt':{'bytes':27374,'sha256':'0f1b78eb0f41e6afbf8249aff42418ae8f140957fe75777d79766887f05b131f'},'INTENT.json':{'bytes':3277,'sha256':'7513ad8642c1d3fd999b259c7f76ce5a467c3ef3e16e7b19da8404b5a967bc7f'},'CUSTODY-PROPOSAL.json':{'bytes':4827,'sha256':'9ac2c55a9364ed3a0e98c15e0e4295739f19a01c0a75f9923366f5e6e4c6426c'}}
+def pin(b):return {'bytes':len(b),'sha256':hashlib.sha256(b).hexdigest()}
+def owned_dir(p):
+ s=p.lstat();assert p.resolve()==p and stat.S_ISDIR(s.st_mode) and s.st_uid==os.getuid() and stat.S_IMODE(s.st_mode)==0o700
+ return s
+owned_dir(P.parent)
+assert P.is_absolute() and P.resolve()==P
+s=P.lstat();assert stat.S_ISREG(s.st_mode) and s.st_uid==os.getuid() and s.st_nlink==1 and stat.S_IMODE(s.st_mode)==0o600
+fd=os.open(P,os.O_RDONLY|os.O_NOFOLLOW)
+with os.fdopen(fd,'rb') as f:
+ a=os.fstat(f.fileno());assert (a.st_dev,a.st_ino)==(s.st_dev,s.st_ino);raw=f.read()
+z=P.lstat();assert all(getattr(s,k)==getattr(z,k) for k in ('st_dev','st_ino','st_mode','st_uid','st_nlink','st_size','st_mtime_ns','st_ctime_ns')) and pin(raw)==EXPECTED
+packet=json.loads(raw);parent=Path('/private/tmp');assert parent.resolve()==parent
+s=parent.lstat();assert stat.S_ISDIR(s.st_mode) and s.st_uid==0 and stat.S_IMODE(s.st_mode)==0o1777
+run=parent/HISTORICAL;current=parent/CURRENT
+assert not os.path.lexists(run) and not os.path.lexists(current)
+files={Path(k).name:v.encode('ascii') for k,v in packet['files'].items() if Path(k).parent==run}
+assert set(files)==set(MEMBERS) and all(pin(files[n])==MEMBERS[n] for n in files)
+inp=json.loads(files['INPUT.json']);intent=json.loads(files['INTENT.json']);custody=json.loads(files['CUSTODY-PROPOSAL.json'])
+assert inp['subject']==intent['subject']==custody['subject']=='historical-d6210'
+assert sys.executable==inp['runtime'] and sys.flags.isolated and sys.flags.no_site and sys.flags.dont_write_bytecode
+assert set(os.environ) in (set(inp['environment']),set(inp['environment'])|{'__CF_USER_TEXT_ENCODING'}) and all(os.environ[k]==v for k,v in inp['environment'].items())
+assert intent['bounds']['observation_seconds']==30 and intent['bounds']['input_bytes']==16384 and intent['bounds']['postterminal_complete_capture_bytes_each']==1048576 and intent['bounds']['kill_truncation_retry_authorized'] is False
+assert intent['tool']['workdir']==str(run) and custody['private_enclosure']==str(run)
+assert intent['source']['commit']=='985bb1130c66b9beabdfc73cd29ccf24e033ed85' and intent['source']['tree']=='8606b3c831a9e2fcadfc5e708a4b64c100714f54'
+assert all(intent[k]==custody[k] for k in ('input','command','bootstrap'))
+assert intent['input']==pin(files['INPUT.json']) and intent['command']==pin(files['COMMAND.txt']) and intent['bootstrap']==packet['bootstrap_pin']
+os.umask(0o077)
+pfd=os.open(parent,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+try:
+ os.mkdir(HISTORICAL,0o700,dir_fd=pfd)
+ rfd=os.open(HISTORICAL,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW,dir_fd=pfd)
+ try:
+  owned_dir(run)
+  for name in ('home','tmp'):
+   os.mkdir(name,0o700,dir_fd=rfd);owned_dir(run/name);assert not any((run/name).iterdir())
+  for name in ('INPUT.json','COMMAND.txt','INTENT.json','CUSTODY-PROPOSAL.json'):
+   fd=os.open(name,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600,dir_fd=rfd)
+   with os.fdopen(fd,'wb') as f:
+    assert f.write(files[name])==len(files[name]);f.flush();os.fsync(f.fileno())
+   s=os.stat(name,dir_fd=rfd,follow_symlinks=False);assert stat.S_ISREG(s.st_mode) and s.st_uid==os.getuid() and s.st_nlink==1 and stat.S_IMODE(s.st_mode)==0o600
+   fd=os.open(name,os.O_RDONLY|os.O_NOFOLLOW,dir_fd=rfd)
+   with os.fdopen(fd,'rb') as f:
+    a=os.fstat(f.fileno());assert (a.st_dev,a.st_ino)==(s.st_dev,s.st_ino);body=f.read()
+   z=os.stat(name,dir_fd=rfd,follow_symlinks=False);assert all(getattr(s,k)==getattr(z,k) for k in ('st_dev','st_ino','st_mode','st_uid','st_nlink','st_size','st_mtime_ns','st_ctime_ns'))
+   assert body==files[name] and pin(body)==MEMBERS[name]
+  os.fsync(rfd)
+ finally:os.close(rfd)
+ os.fsync(pfd)
+finally:os.close(pfd)
+assert set(x.name for x in run.iterdir())==set(MEMBERS)|{'home','tmp'}
+assert all(not os.path.lexists(run/n) for n in ('stdout.bin','stderr.bin','TERMINAL.json','TOOL-RECEIPT.json','PRELAUNCH.json','RESULT.json'))
+assert not os.path.lexists(current) and all(not any((run/n).iterdir()) for n in ('home','tmp'))
+print(json.dumps({'status':'HISTORICAL_FOUR_RECORDS_PREPARED_UNRUN','members':4,'exact_readback':True,'current_unprepared':True,'dispatch':False},sort_keys=True))
+"""
+
+def _quote(value):
+    return "'" + value.replace("'", "'\\''") + "'"
+
+def proposed_requests(packet_path):
+    """INERT rendering only; root reauthenticates packet before any use.
+
+    No request is dispatched or privately saved. The preparation request's
+    complete actual return must be durably preserved by root, followed by exact
+    prelaunch request/return custody, before the separate launch request is used.
+    """
+    p = Path(packet_path)
+    assert p.is_absolute() and p.resolve() == p
+    raw = p.read_bytes()
+    assert {'bytes':len(raw),'sha256':hashlib.sha256(raw).hexdigest()} == PACKET_PIN
+    packet = json.loads(raw)
+    historical = {Path(k).name:v for k,v in packet['files'].items()
+                  if Path(k).parent.name == HISTORICAL}
+    assert set(historical) == set(MEMBER_PINS)
+    assert all({'bytes':len(v.encode()),'sha256':hashlib.sha256(v.encode()).hexdigest()} == MEMBER_PINS[k]
+               for k,v in historical.items())
+    inp = json.loads(historical['INPUT.json'])
+    intent = json.loads(historical['INTENT.json'])
+    env = inp['environment']
+    assert set(env) == {'PATH','LC_ALL','LANG','TZ','HOME','TMPDIR'}
+    command = 'umask 077\nexec /usr/bin/env -i ' + ' '.join(k+'='+_quote(env[k]) for k in ('PATH','LC_ALL','LANG','TZ','HOME','TMPDIR'))
+    command += ' ' + _quote(inp['runtime']) + ' -I -S -B -c ' + _quote(STAGING_LITERAL) + ' ' + _quote(str(p)) + ' </dev/null\n'
+    preparation = {'cmd':command,'workdir':'/private/tmp','shell':'/bin/sh','login':False,'tty':False,
+                   'sandbox_permissions':'require_escalated','yield_time_ms':1000,'max_output_tokens':1000}
+    # Exact existing historical target command is returned as inert data only.
+    launch = {'cmd':historical['COMMAND.txt'],'workdir':intent['tool']['workdir'],
+              'shell':intent['tool']['shell'],'login':intent['tool']['login'],'tty':intent['tool']['tty'],
+              'sandbox_permissions':intent['tool']['sandbox_permissions'],
+              'yield_time_ms':intent['tool']['yield_time_ms'],'max_output_tokens':1000}
+    assert preparation['shell']==launch['shell']=='/bin/sh' and launch['login'] is False and launch['tty'] is False
+    return {'preparation_request':preparation,'subsequent_launch_request_UNARMED':launch}

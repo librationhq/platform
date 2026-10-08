@@ -1,0 +1,42 @@
+--- historical.r3
++++ historical.r4
+@@ -18,20 +18,20 @@
+ import json
+ from pathlib import Path
+ 
+-PACKET_PIN = {"bytes": 100589, "sha256": "57e8a56f67bf976394251addb53413d355d350940aaec98a5fbd255dd9013b26"}
+-HISTORICAL = "libration-qg-api-apparatus-historical-20261008-r2"
+-CURRENT = "libration-qg-api-apparatus-current-20261008-r2"
++PACKET_PIN = {"bytes": 100696, "sha256": "75870cfd1b6fa38660678ec6d88a2534ff10683f993a02df38a85ebcc8be9c18"}
++HISTORICAL = "libration-qg-api-apparatus-historical-20261008-r3"
++CURRENT = "libration-qg-api-apparatus-current-20261008-r3"
+ MEMBER_PINS = {
+-    "INPUT.json": {"bytes": 548, "sha256": "2103f4766be2abf071dacf7ff06bdf13f6c998b25391fed0549d0f6642364ba2"},
+-    "COMMAND.txt": {"bytes": 27374, "sha256": "9cfc136f79b45f25e21699bd6106285afff3c0b96e46e3372600e42d53ccddb3"},
+-    "INTENT.json": {"bytes": 3277, "sha256": "d89302430d28ecea4e8aabb6f2fdf0e34cb71abde343042d0cb2d7701f3bb842"},
+-    "CUSTODY-PROPOSAL.json": {"bytes": 4827, "sha256": "966853e5ff7cb1c02f67a73c9ddd0ad589c354fb538c92b869c9288718d38733"},
++    "INPUT.json": {"bytes": 548, "sha256": "020fd9e27a6c2c486e3027d57531a36e2a68ee5604e87f87c0753ede9e20deab"},
++    "COMMAND.txt": {"bytes": 27374, "sha256": "0f1b78eb0f41e6afbf8249aff42418ae8f140957fe75777d79766887f05b131f"},
++    "INTENT.json": {"bytes": 3277, "sha256": "7513ad8642c1d3fd999b259c7f76ce5a467c3ef3e16e7b19da8404b5a967bc7f"},
++    "CUSTODY-PROPOSAL.json": {"bytes": 4827, "sha256": "9ac2c55a9364ed3a0e98c15e0e4295739f19a01c0a75f9923366f5e6e4c6426c"},
+ }
+ STAGING_LITERAL = r"""import hashlib,json,os,stat,sys
+ from pathlib import Path
+-P=Path(sys.argv[1]); HISTORICAL='libration-qg-api-apparatus-historical-20261008-r2'; CURRENT='libration-qg-api-apparatus-current-20261008-r2'
+-EXPECTED={'bytes':100589,'sha256':'57e8a56f67bf976394251addb53413d355d350940aaec98a5fbd255dd9013b26'}
+-MEMBERS={'INPUT.json':{'bytes':548,'sha256':'2103f4766be2abf071dacf7ff06bdf13f6c998b25391fed0549d0f6642364ba2'},'COMMAND.txt':{'bytes':27374,'sha256':'9cfc136f79b45f25e21699bd6106285afff3c0b96e46e3372600e42d53ccddb3'},'INTENT.json':{'bytes':3277,'sha256':'d89302430d28ecea4e8aabb6f2fdf0e34cb71abde343042d0cb2d7701f3bb842'},'CUSTODY-PROPOSAL.json':{'bytes':4827,'sha256':'966853e5ff7cb1c02f67a73c9ddd0ad589c354fb538c92b869c9288718d38733'}}
++P=Path(sys.argv[1]); HISTORICAL='libration-qg-api-apparatus-historical-20261008-r3'; CURRENT='libration-qg-api-apparatus-current-20261008-r3'
++EXPECTED={'bytes':100696,'sha256':'75870cfd1b6fa38660678ec6d88a2534ff10683f993a02df38a85ebcc8be9c18'}
++MEMBERS={'INPUT.json':{'bytes':548,'sha256':'020fd9e27a6c2c486e3027d57531a36e2a68ee5604e87f87c0753ede9e20deab'},'COMMAND.txt':{'bytes':27374,'sha256':'0f1b78eb0f41e6afbf8249aff42418ae8f140957fe75777d79766887f05b131f'},'INTENT.json':{'bytes':3277,'sha256':'7513ad8642c1d3fd999b259c7f76ce5a467c3ef3e16e7b19da8404b5a967bc7f'},'CUSTODY-PROPOSAL.json':{'bytes':4827,'sha256':'9ac2c55a9364ed3a0e98c15e0e4295739f19a01c0a75f9923366f5e6e4c6426c'}}
+ def pin(b):return {'bytes':len(b),'sha256':hashlib.sha256(b).hexdigest()}
+ def owned_dir(p):
+  s=p.lstat();assert p.resolve()==p and stat.S_ISDIR(s.st_mode) and s.st_uid==os.getuid() and stat.S_IMODE(s.st_mode)==0o700
+@@ -55,7 +55,7 @@
+ assert set(os.environ) in (set(inp['environment']),set(inp['environment'])|{'__CF_USER_TEXT_ENCODING'}) and all(os.environ[k]==v for k,v in inp['environment'].items())
+ assert intent['bounds']['observation_seconds']==30 and intent['bounds']['input_bytes']==16384 and intent['bounds']['postterminal_complete_capture_bytes_each']==1048576 and intent['bounds']['kill_truncation_retry_authorized'] is False
+ assert intent['tool']['workdir']==str(run) and custody['private_enclosure']==str(run)
+-assert intent['source']['commit']=='57233747b1e819dbe3d2328b10c9d0b27970d00e' and intent['source']['tree']=='6a95314a59093378029d0720c759a69f043fb319'
++assert intent['source']['commit']=='985bb1130c66b9beabdfc73cd29ccf24e033ed85' and intent['source']['tree']=='8606b3c831a9e2fcadfc5e708a4b64c100714f54'
+ assert all(intent[k]==custody[k] for k in ('input','command','bootstrap'))
+ assert intent['input']==pin(files['INPUT.json']) and intent['command']==pin(files['COMMAND.txt']) and intent['bootstrap']==packet['bootstrap_pin']
+ os.umask(0o077)

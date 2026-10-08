@@ -1,0 +1,51 @@
+{
+  "schema": "founder-answer-reference-only",
+  "record_clock_utc": "2026-10-08 04:20:16 UTC",
+  "time_basis": "Clock observation before authoring; not a reconstructed approval or execution timestamp.",
+  "authority": "Direct founder selections in this conversation. Displayed question conditions and the exact referenced packets and additive correction govern together.",
+  "answers": [
+    {
+      "question_id": "Q84",
+      "ruling": "R284",
+      "answer_verbatim": "Authorize the full bounded store integration lifecycle (Recommended)",
+      "question_item_id": "[\"request_user_input_async\",\"call_afa8271d727c48f49640fc023967dffd\",0]",
+      "status": "AUTHORIZED; actual implementation, acquisition, profiles, gates and landing still require qualification"
+    },
+    {
+      "question_id": "Q85",
+      "ruling": "R285",
+      "answer_verbatim": "Authorize the exact root fetch and verification (Recommended)",
+      "question_item_id": "[\"request_user_input_async\",\"call_afa8271d727c48f49640fc023967dffd\",1]",
+      "actor": "/root",
+      "status": "AUTHORIZED; exact fetch not yet performed at this save"
+    },
+    {
+      "question_id": "Q86",
+      "ruling": "R286",
+      "answer_verbatim": "Authorize the exact verification retry and evidence review (Recommended)",
+      "question_item_id": "[\"request_user_input_async\",\"call_75be399e7a0d4edd94cd982b132b6c01\",0]",
+      "actor": "/root",
+      "status": "The one exact afterjoin retry completed bbbde3, exit0. Original historical target7251ef was not rerun. Independent final disposition and ordinary preservation follow."
+    }
+  ],
+  "references": [
+    {
+      "path": "exchange/QUESTIONS-Q84-Q85-STORE-NORMAL-LIFECYCLE-2026-10-08.json",
+      "bytes": 24493,
+      "sha256": "fa45fa43d1c35a849ad5c89910430b2a72f577e48b76fa4e9bad33bf38884774"
+    },
+    {
+      "path": "exchange/QUESTIONS-Q84-ACQUISITION-ORDER-CORRECTION-2026-10-08.json",
+      "bytes": 1019,
+      "sha256": "b6fce61106bf5ee8c876ff078073a22cb468e8619eb51f46fd4e4b4c95760caf"
+    },
+    {
+      "path": "exchange/QUESTIONS-Q86-QG-AFTERJOIN-TIMEOUT-RETRY-2026-10-08.json",
+      "bytes": 4041,
+      "sha256": "2a3c2b6cb89d8998c45fef7dd936db66db480c14f6d68b2de2c27879dbb2b281"
+    }
+  ],
+  "presentation_note": "The forms use clearer spacing and presentation while retaining the packets' bounded scope. Local links from the displayed question are represented here only by repository-relative references. No private question body, account coordinates or raw capture is copied.",
+  "operative_limits": "Only the selected scopes are released. Preserve each exact purpose, actor, source, supplier, resource, disclosure, review, numerical and refusal boundary. R286 is consumed once. R284 does not amend sealed sources or permit real use; R285 is one root fetch only. No direct main push, force/admin/auto merge, future refusal override, general private-source access or unrelated paid/provider/person/account/activation/deployment authority.",
+  "work_manifest": "One new ordinary reference-only answer record; T1, off person/provider/activation cliffs. No product, sealed source, test assertion or acceptance floor changes. Local preservation only."
+}
