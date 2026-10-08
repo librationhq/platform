@@ -1,0 +1,157 @@
+--- historical.r3
++++ controls.r1
+@@ -1,37 +1,49 @@
+-"""INACTIVE root-only historical data/FS staging proposal.
++"""INACTIVE root-only candidate-controls four-file staging proposal.
+ 
+-Procedural reuse: retained packet CUSTODY-PROPOSAL.save_prerequisites and the
+-original historical four-file staging described in comparison section21.
+-The original preparation request text was unavailable; this is a NEW literal,
+-not a replay or claimed literal reuse. Another checker/root qualify it first.
++Procedural reuse: complete historical r3 renderer8952/41a856f721a46bdeb8edc5380aebc816093d53c43db234705b3206528f45b03c,
++its retained custody save prerequisites and comparison section21. This is a new
++fixed literal adaptation, not a replay or acceptance of any operation.
+ 
+-Before its use root preserves fresh source HEAD/index/working, runtime, all377
+-supplier/map/frozen checks under the existing scope. No such checks are earned
+-by this source. Root alone creates private directories/files and preserves
+-complete actual preparation request/return, exact member readbacks, prelaunch
+-checks/save request/return DURABLY BEFORE any separate target dispatch.
+-No current preparation, new controller, test, resource fixture or launch occurs.
+-Partial preparation/error is retained and stops progression; no retry/cleanup.
+-The preparation command and subsequent command remain private pinned data.
++One closed current INPUT selects candidate supplier controls only, not original
++current-eight/application acceptance. Actual supplier controls and TextTestRunner
++outcome formatting use the unchanged permanent bootstrap early guard plus
++authenticated getlines. Full audit/execution-origin guard is absent in that
++qualification phase and installs afterward for final summary/output/retirement.
++The original historical/current main guard-before-witness programme is unchanged.
++
++Root/different checker qualify source HEAD/index/working, runtime, exact377
++supplier/map/frozen closure and full command/private inputs/capture separately.
++This source earns none of those checks. Only after review may root render
++proposed_requests and separately operate preparation. Root alone owns actual
++runtime/custody; no actor grant is transferred. Preparation request/return and
++exact readbacks/prelaunch/save custody must be durable before separate dispatch.
++
++Exactly four pinned data files for one candidate-controls operation are staged
++under one new owned private enclosure. The original current-r2 remains excluded
++and unprepared; consumed historical destinations are never operated or adopted.
++Exclusive0700/0600 no-symlink/no-adoption/fullreadback/fsync ordering remains.
++No target/test/resource/fixture/controller/automatic launch/retry/cleanup occurs.
++Partial preparation or guard refusal is retained and stops the affected step.
++The prospective preparation command and subsequent command remain private data.
+ """
+ import hashlib
+ import json
+ from pathlib import Path
+ 
+-PACKET_PIN = {"bytes": 100589, "sha256": "57e8a56f67bf976394251addb53413d355d350940aaec98a5fbd255dd9013b26"}
+-HISTORICAL = "libration-qg-api-apparatus-historical-20261008-r2"
+-CURRENT = "libration-qg-api-apparatus-current-20261008-r2"
++PACKET_PIN = {"bytes": 68062, "sha256": "bc15c639d6420756af24403203abf62fa579744534b39eb5b78d86628409498a"}
++CONTROLS = "libration-qg-empty-source-controls-20261008"
++EXCLUDED_CURRENT_R2 = "libration-qg-api-apparatus-current-20261008-r2"
+ MEMBER_PINS = {
+-    "INPUT.json": {"bytes": 548, "sha256": "2103f4766be2abf071dacf7ff06bdf13f6c998b25391fed0549d0f6642364ba2"},
+-    "COMMAND.txt": {"bytes": 27374, "sha256": "9cfc136f79b45f25e21699bd6106285afff3c0b96e46e3372600e42d53ccddb3"},
+-    "INTENT.json": {"bytes": 3277, "sha256": "d89302430d28ecea4e8aabb6f2fdf0e34cb71abde343042d0cb2d7701f3bb842"},
+-    "CUSTODY-PROPOSAL.json": {"bytes": 4827, "sha256": "966853e5ff7cb1c02f67a73c9ddd0ad589c354fb538c92b869c9288718d38733"},
++    "INPUT.json": {"bytes": 527, "sha256": "98a34715ef3957eb01440edadc666dead6b3f541f341fb3fd3165c1f02cdbec6"},
++    "COMMAND.txt": {"bytes": 27962, "sha256": "5a1a3e8192399f3e8caa3f33fe759fda5db958ead716bcb5eccb3d2ace0a5da5"},
++    "INTENT.json": {"bytes": 7322, "sha256": "7e1ea6d2d4a9c5c21dc315d2a06147b77966f9fbd0017facd131ee6594b4df79"},
++    "CUSTODY-PROPOSAL.json": {"bytes": 4971, "sha256": "c5d19054ebafe25f7bb20451dab6b3bf89d1bd348e8ef816ad89f98156db0c67"},
+ }
+ STAGING_LITERAL = r"""import hashlib,json,os,stat,sys
+ from pathlib import Path
+-P=Path(sys.argv[1]); HISTORICAL='libration-qg-api-apparatus-historical-20261008-r2'; CURRENT='libration-qg-api-apparatus-current-20261008-r2'
+-EXPECTED={'bytes':100589,'sha256':'57e8a56f67bf976394251addb53413d355d350940aaec98a5fbd255dd9013b26'}
+-MEMBERS={'INPUT.json':{'bytes':548,'sha256':'2103f4766be2abf071dacf7ff06bdf13f6c998b25391fed0549d0f6642364ba2'},'COMMAND.txt':{'bytes':27374,'sha256':'9cfc136f79b45f25e21699bd6106285afff3c0b96e46e3372600e42d53ccddb3'},'INTENT.json':{'bytes':3277,'sha256':'d89302430d28ecea4e8aabb6f2fdf0e34cb71abde343042d0cb2d7701f3bb842'},'CUSTODY-PROPOSAL.json':{'bytes':4827,'sha256':'966853e5ff7cb1c02f67a73c9ddd0ad589c354fb538c92b869c9288718d38733'}}
++P=Path(sys.argv[1]); CONTROLS='libration-qg-empty-source-controls-20261008'; EXCLUDED_CURRENT_R2='libration-qg-api-apparatus-current-20261008-r2'
++EXPECTED={'bytes':68062,'sha256':'bc15c639d6420756af24403203abf62fa579744534b39eb5b78d86628409498a'}
++MEMBERS={'INPUT.json':{'bytes':527,'sha256':'98a34715ef3957eb01440edadc666dead6b3f541f341fb3fd3165c1f02cdbec6'},'COMMAND.txt':{'bytes':27962,'sha256':'5a1a3e8192399f3e8caa3f33fe759fda5db958ead716bcb5eccb3d2ace0a5da5'},'INTENT.json':{'bytes':7322,'sha256':'7e1ea6d2d4a9c5c21dc315d2a06147b77966f9fbd0017facd131ee6594b4df79'},'CUSTODY-PROPOSAL.json':{'bytes':4971,'sha256':'c5d19054ebafe25f7bb20451dab6b3bf89d1bd348e8ef816ad89f98156db0c67'}}
+ def pin(b):return {'bytes':len(b),'sha256':hashlib.sha256(b).hexdigest()}
+ def owned_dir(p):
+  s=p.lstat();assert p.resolve()==p and stat.S_ISDIR(s.st_mode) and s.st_uid==os.getuid() and stat.S_IMODE(s.st_mode)==0o700
+@@ -43,26 +55,31 @@
+ with os.fdopen(fd,'rb') as f:
+  a=os.fstat(f.fileno());assert (a.st_dev,a.st_ino)==(s.st_dev,s.st_ino);raw=f.read()
+ z=P.lstat();assert all(getattr(s,k)==getattr(z,k) for k in ('st_dev','st_ino','st_mode','st_uid','st_nlink','st_size','st_mtime_ns','st_ctime_ns')) and pin(raw)==EXPECTED
+-packet=json.loads(raw);parent=Path('/private/tmp');assert parent.resolve()==parent
++packet=json.loads(raw);assert type(packet)is dict and set(packet)=={'schema_version','status','bootstrap_literal','bootstrap_pin','canonical_runtime_map','files'} and packet['status']=='PROPOSED_UNRUN_DIFFERENT_REVIEW_OWED'
++assert type(packet['files'])is dict and len(packet['files'])==4
++parent=Path('/private/tmp');assert parent.resolve()==parent
+ s=parent.lstat();assert stat.S_ISDIR(s.st_mode) and s.st_uid==0 and stat.S_IMODE(s.st_mode)==0o1777
+-run=parent/HISTORICAL;current=parent/CURRENT
+-assert not os.path.lexists(run) and not os.path.lexists(current)
++run=parent/CONTROLS;excluded_current_r2=parent/EXCLUDED_CURRENT_R2
++assert not os.path.lexists(run) and not os.path.lexists(excluded_current_r2)
+ files={Path(k).name:v.encode('ascii') for k,v in packet['files'].items() if Path(k).parent==run}
+ assert set(files)==set(MEMBERS) and all(pin(files[n])==MEMBERS[n] for n in files)
+ inp=json.loads(files['INPUT.json']);intent=json.loads(files['INTENT.json']);custody=json.loads(files['CUSTODY-PROPOSAL.json'])
+-assert inp['subject']==intent['subject']==custody['subject']=='historical-d6210'
++assert type(inp)is dict and set(inp)=={'schema_version','repo_root','runtime','environment','subject'} and type(inp['schema_version'])is int and inp['schema_version']==1
++assert inp['subject']==intent['subject']==custody['subject']=='current'
++assert intent['purpose']=='Candidate empty-Python-source supplier qualification controls only; not original current-eight or application acceptance.' and custody['purpose']=='candidate-empty-source-controls'
++# Pinned INTENT expectations are unobserved data; staging grants no test/result credit.
+ assert sys.executable==inp['runtime'] and sys.flags.isolated and sys.flags.no_site and sys.flags.dont_write_bytecode
+ assert set(os.environ) in (set(inp['environment']),set(inp['environment'])|{'__CF_USER_TEXT_ENCODING'}) and all(os.environ[k]==v for k,v in inp['environment'].items())
+ assert intent['bounds']['observation_seconds']==30 and intent['bounds']['input_bytes']==16384 and intent['bounds']['postterminal_complete_capture_bytes_each']==1048576 and intent['bounds']['kill_truncation_retry_authorized'] is False
+ assert intent['tool']['workdir']==str(run) and custody['private_enclosure']==str(run)
+-assert intent['source']['commit']=='57233747b1e819dbe3d2328b10c9d0b27970d00e' and intent['source']['tree']=='6a95314a59093378029d0720c759a69f043fb319'
++assert intent['source']['commit']=='985bb1130c66b9beabdfc73cd29ccf24e033ed85' and intent['source']['tree']=='8606b3c831a9e2fcadfc5e708a4b64c100714f54'
+ assert all(intent[k]==custody[k] for k in ('input','command','bootstrap'))
+ assert intent['input']==pin(files['INPUT.json']) and intent['command']==pin(files['COMMAND.txt']) and intent['bootstrap']==packet['bootstrap_pin']
+ os.umask(0o077)
+ pfd=os.open(parent,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+ try:
+- os.mkdir(HISTORICAL,0o700,dir_fd=pfd)
+- rfd=os.open(HISTORICAL,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW,dir_fd=pfd)
++ os.mkdir(CONTROLS,0o700,dir_fd=pfd)
++ rfd=os.open(CONTROLS,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW,dir_fd=pfd)
+  try:
+   owned_dir(run)
+   for name in ('home','tmp'):
+@@ -83,8 +100,8 @@
+ finally:os.close(pfd)
+ assert set(x.name for x in run.iterdir())==set(MEMBERS)|{'home','tmp'}
+ assert all(not os.path.lexists(run/n) for n in ('stdout.bin','stderr.bin','TERMINAL.json','TOOL-RECEIPT.json','PRELAUNCH.json','RESULT.json'))
+-assert not os.path.lexists(current) and all(not any((run/n).iterdir()) for n in ('home','tmp'))
+-print(json.dumps({'status':'HISTORICAL_FOUR_RECORDS_PREPARED_UNRUN','members':4,'exact_readback':True,'current_unprepared':True,'dispatch':False},sort_keys=True))
++assert not os.path.lexists(excluded_current_r2) and all(not any((run/n).iterdir()) for n in ('home','tmp'))
++print(json.dumps({'status':'CANDIDATE_CONTROLS_FOUR_RECORDS_PREPARED_UNRUN','members':4,'exact_readback':True,'excluded_current_r2_unprepared':True,'dispatch':False},sort_keys=True))
+ """
+ 
+ def _quote(value):
+@@ -102,21 +119,23 @@
+     raw = p.read_bytes()
+     assert {'bytes':len(raw),'sha256':hashlib.sha256(raw).hexdigest()} == PACKET_PIN
+     packet = json.loads(raw)
+-    historical = {Path(k).name:v for k,v in packet['files'].items()
+-                  if Path(k).parent.name == HISTORICAL}
+-    assert set(historical) == set(MEMBER_PINS)
++    assert type(packet) is dict and set(packet) == {'schema_version','status','bootstrap_literal','bootstrap_pin','canonical_runtime_map','files'}
++    assert packet['status'] == 'PROPOSED_UNRUN_DIFFERENT_REVIEW_OWED' and type(packet['files']) is dict and len(packet['files']) == 4
++    controls = {Path(k).name:v for k,v in packet['files'].items()
++                  if Path(k).parent.name == CONTROLS}
++    assert set(controls) == set(MEMBER_PINS)
+     assert all({'bytes':len(v.encode()),'sha256':hashlib.sha256(v.encode()).hexdigest()} == MEMBER_PINS[k]
+-               for k,v in historical.items())
+-    inp = json.loads(historical['INPUT.json'])
+-    intent = json.loads(historical['INTENT.json'])
++               for k,v in controls.items())
++    inp = json.loads(controls['INPUT.json'])
++    intent = json.loads(controls['INTENT.json'])
+     env = inp['environment']
+     assert set(env) == {'PATH','LC_ALL','LANG','TZ','HOME','TMPDIR'}
+     command = 'umask 077\nexec /usr/bin/env -i ' + ' '.join(k+'='+_quote(env[k]) for k in ('PATH','LC_ALL','LANG','TZ','HOME','TMPDIR'))
+     command += ' ' + _quote(inp['runtime']) + ' -I -S -B -c ' + _quote(STAGING_LITERAL) + ' ' + _quote(str(p)) + ' </dev/null\n'
+     preparation = {'cmd':command,'workdir':'/private/tmp','shell':'/bin/sh','login':False,'tty':False,
+                    'sandbox_permissions':'require_escalated','yield_time_ms':1000,'max_output_tokens':1000}
+-    # Exact existing historical target command is returned as inert data only.
+-    launch = {'cmd':historical['COMMAND.txt'],'workdir':intent['tool']['workdir'],
++    # Exact nominated candidate-controls command is returned as unarmed data only.
++    launch = {'cmd':controls['COMMAND.txt'],'workdir':intent['tool']['workdir'],
+               'shell':intent['tool']['shell'],'login':intent['tool']['login'],'tty':intent['tool']['tty'],
+               'sandbox_permissions':intent['tool']['sandbox_permissions'],
+               'yield_time_ms':intent['tool']['yield_time_ms'],'max_output_tokens':1000}
