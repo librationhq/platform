@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "question": "Q88",
+  "status": "UNANSWERED_UNRUN",
+  "observed_at_utc": "2026-10-08 10:04:48 UTC",
+  "scope": "Additive retention clarification only; the original question and proposed permission are unchanged.",
+  "original_question": {
+    "path": "exchange/QUESTIONS-Q88-STORE-STATIC-METADATA-RECOVERY-2026-10-08.json",
+    "bytes": 14508,
+    "sha256": "911625c4c13b7a9c79aaa4b3d07db02e00a3d2261312b884f2dc34a93def8ee1"
+  },
+  "reported_by": "/root/store_gate_r2_independent_review",
+  "current_report": [
+    "The same original checker remains available.",
+    "The original request/return was reported retained in the checker's tool history at dc57de. Its current visible context retains the complete rendered denial and a request summary, but not the full command text.",
+    "No original command, unavailable projection, writer or process object was reconstructed, reread or probed during this availability check.",
+    "The fixed replacement recipe and input nominations remain recorded in the previously reviewed proposal, last verified at 10382 bytes and SHA256 141f9b58817452844bf9ca05b2cf305db1b601a7d8265d6effe75eb455827356; the availability check did not reverify those files."
+  ],
+  "disposition": "Root does not claim current recovery of the full historical request or a durable archive. A future approved replacement must freeze its own complete request and preserve its own actual evidence. The existing historical question's statement that full request retention was reported remains historical attribution. Nothing here releases the stopped operation or expands its inputs.",
+  "founder_notice": "Root disclosed the current retention limitation in commentary before any Q88 answer was observed.",
+  "publication": "HOLD"
+}

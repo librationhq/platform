@@ -1,0 +1,110 @@
+{
+  "schema_version": 1,
+  "question_id": "Q89",
+  "status": "READY_FOR_FOUNDER_UNANSWERED",
+  "founder_status": "UNANSWERED",
+  "author": "/root/law07_current_r3_result_review_oct8",
+  "observed_before_save_utc": "2026-10-08 10:16:12 UTC",
+  "tier": "T1 ordinary actor-authority proposal; activation cliff off",
+  "question": "Q89 — Name one successor for the already approved ledger installation?\n\nQ67/R267 already approved original N's exact ten-path installation. That decision remains settled. The outstanding issue is its same-N restriction: original N is not present in the currently available team inventory, and root has not located a reachable task identity. Inventory absence is not proof that the task was deleted or cannot return.\n\nFIRST RECOMMENDATION — permit root to explicitly nominate one qualified Sol/High successor for this unchanged installation assignment only. Record that actor's identity and separation from the required source checker before any write. The successor may install exactly six artifact length/SHA256 values in APPROVED_INPUTS in tools/ledger_disposition.py, copy the exact approved record, preserve/add the bounded records, and make the normal local commit within the same ten paths listed in this packet. Preserve original N's authorship, the original refusal, prior source/data and record prefixes. No other executable byte or assertion may change.\n\nDifferent source review and root verification are required before using the installed result. Deterministic acceptance: reversing exactly those six scalar token substitutions must reproduce the complete incumbent tool bytes, 53,455 bytes/SHA256 c9042d1d44bbb89ee408367b106b7df76c32a2f41bd139cda1bea0b8fffc3ee0; the new literal must equal the exact independently approved PR312 manifest. The full ten-path working/index/commit set and records must be checked separately. The installer cannot accept its own result.\n\nActual read-only currentness check bccd87 confirms DataW still at ddcd807178c8b8762fb04753aadd410022b6d5db on codex/led1-normal-data-repair-20261006. The tool's working, index and HEAD bytes are identical to the incumbent pin. The new manifest exists, but its six changed values are not installed. HANDOFF remains proposal/refusal history; STATIC-INSTALL and WORK-MANIFEST are absent. This supports an outstanding installation without inferring it merely from the lack of a successor commit.\n\nThis changes only the installer identity for Q67's assignment. It transfers no other actor grant or private command/custody role. R7 remains separately governed by its existing brief and Q63 source/command/custody/numerical qualification. No execution, automatic retry, resource action, gate/CI/main/landing, publication, physical act1/R123 binding, sealed change, held-source or supplier expansion, paid/provider/person/account action, changed timeout or future-refusal override is included. Any new refusal stops its affected operation; no alternate actor or path may bypass it.\n\nMaintainer consequence: the real completion-checker evidence can move toward qualification while exposing omissions and unsupported claims. A mistaken input binding could conceal obligations, so exact inverse and independent review remain mandatory. Original 445-refusal evidence remains historical; this decision earns no capability or floor.\n\nSECOND RECOMMENDATION — preserve the same-N-only restriction and leave this installation waiting while STORE advances. This avoids an actor substitution, but ledger installation and successor normal evidence remain incomplete.\n\nWhy this needs a decision: the selected Q67 text expressly binds the stopped assignment to the same N and says changing workers is not a substitute. The implementation permission is already approved; nominating a successor requires this distinct, bounded actor decision.\n\nThe first recommendation is the most ambitious prepared road here: complete the approved checker work with preserved independence. Exact reviewed scope and source identities: exchange/QUESTIONS-Q89-LEDGER-INSTALLATION-ACTOR-SUCCESSOR-2026-10-08.json. Q87 and Q88 remain separate pending decisions.",
+  "options": [
+    "Permit one named successor for exact Q67 installation (Recommended)",
+    "Preserve same-N-only restriction; leave LED waiting"
+  ],
+  "owned_paths": [
+    "tools/ledger_disposition.py",
+    "exchange/session-prepared-2026-09-25/doors/CODEX-LED1-ROOT-INPUT-PR312-APPROVAL-2026-10-06.json",
+    "exchange/session-prepared-2026-09-25/source/led1-normal-data-binding-2026-10-06/APPROVED-INPUTS-PR312.json",
+    "exchange/session-prepared-2026-09-25/source/led1-normal-data-binding-2026-10-06/INPUT-PROPOSAL-INVERSE.json",
+    "exchange/session-prepared-2026-09-25/source/led1-normal-data-binding-2026-10-06/STATIC-CHECKS.json",
+    "exchange/session-prepared-2026-09-25/source/led1-normal-data-binding-2026-10-06/HANDOFF.md",
+    "exchange/session-prepared-2026-09-25/source/led1-normal-data-binding-2026-10-06/SOURCE-LITERAL-INVERSE.json",
+    "exchange/session-prepared-2026-09-25/source/led1-normal-data-binding-2026-10-06/STATIC-INSTALL.json",
+    "exchange/session-prepared-2026-09-25/source/led1-normal-data-binding-2026-10-06/SOURCE-LITERAL.diff",
+    "exchange/session-prepared-2026-09-25/source/led1-normal-data-binding-2026-10-06/WORK-MANIFEST.json"
+  ],
+  "exact_references": {
+    "q67": {
+      "path": "exchange/QUESTIONS-Q67-LEDGER-EXACT-INSTALLATION-2026-10-06.json",
+      "bytes": 6609,
+      "sha256": "32eb4a1c66962170c0446599ed3ad0d67e9054535b4f03dd11589609fe957899"
+    },
+    "r267": {
+      "path": "exchange/ANSWERS-Q67-RELEASE-2026-10-06.json",
+      "bytes": 2018,
+      "sha256": "047ec81206aefeae869bb99dea232c9dcfb13274b2f46dd2e4ccfeae81beaa89"
+    },
+    "existing_brief": {
+      "path": "exchange/session-prepared-2026-09-25/briefs/CODEX-LED1-PR312-NORMAL-SUCCESSOR-2026-10-06.md",
+      "bytes": 7374,
+      "sha256": "164d85cea0902213585b862db02d44e257e335c466b9a0bcdbb88f34954c9b0b"
+    },
+    "independent_input_decision_door": {
+      "path": "exchange/session-prepared-2026-09-25/doors/CODEX-LED-Q63-NORMAL-PROGRAMME-INDEPENDENT-DOOR-2026-10-06.md",
+      "bytes": 43849,
+      "sha256": "b505e5e7cb1cd4bc0318680f89257ee8f1c0e12ea29eae8f23bb4f6280a03fed"
+    },
+    "approved_manifest": {
+      "path": "exchange/session-prepared-2026-09-25/source/led1-normal-data-binding-2026-10-06/APPROVED-INPUTS-PR312.json",
+      "bytes": 7086,
+      "sha256": "f49bc8929e0a3627b7fca05266d3580c5dce1aeb444d5e7e148651dcb8713a48"
+    },
+    "root_input_approval": {
+      "path": "exchange/session-prepared-2026-09-25/doors/CODEX-LED1-ROOT-INPUT-PR312-APPROVAL-2026-10-06.json",
+      "bytes": 5961,
+      "sha256": "583782f3944495eb721bd35a53d9735fedc813287a98d8ee08a0398114feacd8"
+    },
+    "incumbent_tool": {
+      "path": "tools/ledger_disposition.py",
+      "bytes": 53455,
+      "sha256": "c9042d1d44bbb89ee408367b106b7df76c32a2f41bd139cda1bea0b8fffc3ee0"
+    },
+    "current_handoff": {
+      "path": "exchange/session-prepared-2026-09-25/source/led1-normal-data-binding-2026-10-06/HANDOFF.md",
+      "bytes": 4187,
+      "sha256": "702d2393347ed708b66aa2bff2b12ac590c16080d45b657a3f45c2bb719ee1b9"
+    }
+  },
+  "current_source": {
+    "worktree_role": "DataW",
+    "commit": "ddcd807178c8b8762fb04753aadd410022b6d5db",
+    "tree": "e01c0f30a65ea554ae8ef0a1c7833887be9f491e",
+    "branch": "codex/led1-normal-data-repair-20261006",
+    "observed_tool_working_index_head_equal": true,
+    "selected_tracked_diff_and_index_diff_empty": true,
+    "handoff_untracked": true,
+    "static_install_and_work_manifest_absent": true
+  },
+  "evidence_custody": {
+    "currentness_operation": "bccd87 exit0",
+    "fixed_reference_operation": "cb6fe7 exit0",
+    "q67_owned_paths_operation": "2cc2db exit0",
+    "team_inventory": "Current collaboration.list_agents response has root, this preparer and two completed STORE agents; original N is not identified. This is not a complete archive inventory or proof of deletion.",
+    "complete_durable_request_return_archive": "Not established by this draft; actual observations and tool returns remain in this conversation. No reconstruction is claimed."
+  },
+  "unproved": [
+    "Reachable original N identity or availability",
+    "Successor identity and actual Sol/High settings until root nominates and observes them",
+    "Future source installation, local commit and different/root source acceptance",
+    "R7 preparation, actual commands, runtime/source/custody/numerical applicability and normal/omission/restoration outcomes",
+    "Any main, gate, physical act1/R123, capability, floor or publication acceptance"
+  ],
+  "preservation": "Q67/R267 and original refusal stay unchanged; this pending proposal authorizes no effect.",
+  "publication": "Local ordinary draft only; no private coordinates, commands, captures or held bodies.",
+  "source_draft_identity": {
+    "bytes": 8592,
+    "sha256": "b5ac91142ce6b984dc327fb678018437b0da269c7af313e67aec9efdc5aee46f",
+    "source_role": "T ordinary draft; preserved unchanged"
+  },
+  "independent_review": {
+    "path": "exchange/CODEX-Q89-LEDGER-INSTALLATION-ACTOR-SUCCESSOR-INDEPENDENT-REVIEW-2026-10-08.md",
+    "bytes": 6518,
+    "sha256": "cfdb0d3c5f3cd364b0f876a200bd96d856083c8c565229d58b7e6b2beb8ffde3"
+  },
+  "root_review": {
+    "question_read": "aa5e37",
+    "actual_six_scalar_and_working_index_head_comparison": "92b9f3",
+    "complete_independent_door_read": "ef2d74",
+    "effect": "Presentation only; no actor transfer or installation"
+  }
+}
