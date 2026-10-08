@@ -1513,3 +1513,43 @@ Evidence in T: exchange/store-normal-entry-witnesses-20261008/transport64-r5/FUL
 **Authority, integration and recovery:** Q87–Q89 are settled as R287–R289. Q90's separate fetch lifecycle is unanswered; no fetch is armed. No new push, merge, clone or main synchronization occurred. Last verified main remains historical a2eed0dfb42a3416b5ef437168285d245d555c81; present remote equality is unknown. Continuation HEAD before this append is d4db73d543051c90cd384eeea43391055bdd9b8d. New r4/r5 witness/review and instruction preparation records are durable local files, not remotely recoverable. Existing committed STORE and LED source remains local-only at the revisions already recorded. Held continuation ancestry, private operands and raw captures remain unexported. No Phase 1 row or floor is promoted by these apparatus results.
 
 Root retains platform accountability and decisive acceptance. Maker, witness and independent-checker roles remain separate. No discretionary concurrency cap is imposed; the active harness advertises four concurrent slots including root. Independent STORE preparation and A2 qualification are active. The next concrete actions are the installed binding proposal and one qualified A2 preparation; each actual dependent operation requires inspection of its predecessor result. All specific holds continue.
+
+## 2026-10-08 16:53:00 UTC — A2 accepted and checkpointed; compliant STORE source road selected for preparation
+
+Clock observed directly. This is an additive current-state view, not governing authority. R287–R289 remain answered within their exact scopes; no repeat question. All source, actor, custody, publication, sealed, paid-run and real-world holds remain. Q90 remains unanswered; no fetch or alternate remote read occurred.
+
+### Accepted result and local recovery
+
+The proposed observational Git correction's original one-method witness is independently and root accepted. Both deliberate controls detected actual index refresh/helper execution. All four protected status/resume contexts preserved complete before/after repository snapshots, avoided the helper and retained the actual fictional untracked row. The sole original main launch and empty continuation ended with exit 0. Complete independent review joined 38 original native captures, 31 raw return triples, all source/runtime bindings and named restoration/cleanup. Expected absent-upstream rc128 queries remain explicit.
+
+This is bounded proposed-source behavior, not instruction enactment, native harness loading, a full gate, a product floor or main behavior. Private captures remain private. Root's redundant inert capture projection raised KeyError after the successful decisive inspection; actual pairs are preserved, and the different checker completed the raw joins. No replay occurred.
+
+T local commit d3a25c7d05974b010815ba36a154c31cedccdf49, parent f27c7e0ea78c73b2152ca33a0caa60b2b40bc43d, tree c5f187d9da28364f674cc65ca94ec60906730aa1, contains exactly:
+- exchange/CODEX-INSTRUCTION-A2-ACTUAL-ROOT-DISPOSITION-2026-10-08.md: 4686 bytes / e8cc2c5e8d7cffaabfac3232d934fcfee107450dbd784b2e96fe2a966fb4da58.
+- exchange/INSTRUCTION-A2-CONCRETE-PREPARATION-r2-SOURCE-DOOR-2026-10-08.md: 40535 / d8f60b8807ef3fb0cc4fb570b9d568d39f2f8487e21db3c2f89a64449f440c9b.
+
+The staged/index/working pins and post-commit selected paths agree. This commit is local only; no new remote recovery is claimed. The checker reviewed the root-authored receipt separately. Recorded root disposition time was 16:39:00 UTC; the later commit has its actual Git timestamp, not that disposition time.
+
+### STORE/instruction composition: use the compliant editorial candidate
+
+Accepted modeled64 evidence remains unchanged and is not repeated. The independently supported source-home cure preserves the integrated transport, fixed-root Card and strict five-body extraction. Its initial companion was 1621 lines, exceeding the selected 1500 by 121.
+
+The maker supplied two complete inactive roads in T/exchange/store-local-enrollment-20261008/reserved-amendment-choice.r1/. Manifest25076/a055ef5d61c46bf221dd3b04e3194ef93752d312ad6b7d697d8453374704d67d; complete independent source door9798/5f0971d1da4fae840e887d727f1384c36ac63dac2a7bf4ba3f4345bfcd244e30.
+
+Root selects OPTION2-EDITORIAL-1500 for further ordinary preparation under existing Q31/R229 limits. This is not a new founder ruling or an operative source act. Its 16 reviewed comment substitutions remove121 lines; all noncomment bytes, assertions, data, docstrings and blank lines remain unchanged, and Python ASTs match. All replaced commentary is verbatim in the admitted historical snapshot with complete declared crosswalks. Root read the actual editorial oracle diff, full option clause, handback and independent findings. Current governing E4.4/E4.2/E17.1/E16.2/E19.7 were checked against the pinned main source.
+
+Selected projection: root1111 lines/213826 bytes; companion1500/78083; combined2611/291909. Companion pin4eab27301bce07dd1f6b839bb9b860ebba881743f331ae2c68860dfacc4ba622. There is zero companion-line headroom, honestly retained. Future substantive growth must meet the limits or obtain a justified amendment; this decision permits no minification or scope reduction.
+
+Why: the actual alternative improves current guidance and preserves executable meaning/history, so increasing the numerical law is unnecessary for this integration. The prepared1800 alternative and maker's earlier recommendation remain unchanged and unselected. No Q91 is allocated or asked. An agent-authored historical comment was not independent law; its earlier interpretation is corrected in the preserved packet.
+
+This remains inactive and local-only. Full chosen-source composition, affected boundary/Card/extraction/materializer witnesses and binding, open reader/custody/formal findings, fresh formal review, actual founder source act/same-act pins, normal56 then explicit15, full-shard fit/retirement, gates/CI/main and reproduction remain owed. Separate branch/source passes do not establish combined acceptance. No optional sixth body or sender closure is added.
+
+### Independent QG work and next completion conditions
+
+New owner /root/qg_native_qualification_lead_oct8 is preparing the actual corrected API baseline under R287, with separate independent checking still required before execution. This replaces no active owner and transfers no actor-specific operation. The original ten-stage, original-handle and potentially indefinite unresolved-custody bounds remain.
+
+Its ordinary static package is being preserved in T/exchange/qg-native-baseline-qualification-20261008/. It reports128 exact migration-body identity joins and40 direct SQL callsite nominations; these are author observations, not installed SQL or behavioral acceptance. No test, Docker/daemon, database, resource, provider or native programme ran. The exact earlier QG command door supplies no Docker/daemon/image nominee; private configuration/captures were not searched as a substitute. Finish the coherent handback, independently check the actual source/dependency/operand proposal, then nominate and qualify missing cached native operands under the existing grant.
+
+Workers were requested Sol/High; effective settings are not observable. The current developer-provided allocation is four active slots including root; no discretionary cap or configuration increase is claimed. Different makers, witnesses and checkers remain required.
+
+Main remains last verified at a2eed0dfb42a3416b5ef437168285d245d555c81; current remote equality is unknown. No fetch, push, merge or clone occurred. Remaining T proposals and new QG records are durable local files with their own manifests, not yet remotely backed up. Preserve them and the existing useful worktrees. Next: close the current QG proposal/review and frozen compliant instruction/STORE composition without replaying accepted A2 or modeled64 evidence.
