@@ -96,11 +96,13 @@
 # the header to be a direct child of <body>, and, through `lineContract`,
 # requires the line and its three links to be shown: no hiding attribute
 # on them or any ancestor, no computed `display:none` or
-# `visibility:hidden`. It runs no script, follows no refresh or base, loads
-# no linked stylesheet (vitest also stubs the app's own CSS), and jsdom
-# has no layout; so H08, H09, H18, `opacity:0` and off-screen boxes are
-# seen by nothing in the gate, and a real-browser run of the served page
-# is the upgrade. The opening paragraph's "`web/` is outside every gate"
+# `visibility:hidden`. It runs no script, follows no refresh, loads no
+# linked stylesheet (vitest also stubs the app's own CSS), and jsdom has
+# no layout; so H09, H18, `opacity:0` and off-screen boxes are seen by
+# nothing in the gate, and a real-browser run of the served page is the
+# upgrade. (An off-origin `<base>`, H08, is red there only because the
+# fixture's own `replaceState('/')` then throws: an accident, not a check.)
+# The opening paragraph's "`web/` is outside every gate"
 # describes the gate as it stood then; the web suite is gated now (the
 # two corrections dated 2026-10-11 below).
 import pathlib
