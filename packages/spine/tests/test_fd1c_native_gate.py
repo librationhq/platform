@@ -542,3 +542,94 @@ class NativeFrontDoor(unittest.TestCase):
             with self.conn.cursor() as cur:
                 cur.execute("DELETE FROM spine.member_web_attempts WHERE "
                             "tenant_id = %s AND state = 'ISSUED'", (T1,))
+
+    # ── legacy intake must not depend on the web authority ───────────────
+    def _queue_web_reports(self, n):
+        """n native submissions the damper QUEUES (its cap patched to zero
+        for the duration), each a committed attempt with disposition
+        `queued` and a claimable overflow row."""
+        from unittest import mock
+
+        from packages.spine.intake import damper
+        attempts = [self._issue() for _ in range(n)]
+        with mock.patch.dict(damper.ADMISSION, {"unverified_per_window": 0}):
+            for a in attempts:
+                self.assertEqual(self._post(a).status_code, 303)
+        for a in attempts:
+            self.assertEqual(self._row(a["id"])[:2], ("COMMITTED", "queued"))
+        return attempts
+
+    def _drain(self, limit):
+        """The standing worker's path: damper.drain_overflow on its own
+        connection with the campus context set."""
+        from packages.spine.intake import damper
+        with psycopg.connect(db_util.DSN, autocommit=True) as drainer:
+            drainer.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (T1,))
+            return damper.drain_overflow(drainer, tenant_id=T1,
+                                         source_channel="member_web",
+                                         limit=limit)
+
+    def _overflow_id(self, a):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT origin_overflow_id::text FROM "
+                        "spine.member_web_attempts WHERE tenant_id = %s AND "
+                        "attempt_id = %s", (T1, a["id"]))
+            return cur.fetchone()[0]
+
+    def _linked(self, a):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT current_report_id, (SELECT count(*) FROM "
+                        "spine.intake_overflow o WHERE o.tenant_id = "
+                        "a.tenant_id AND o.overflow_id = a.origin_overflow_id) "
+                        "FROM spine.member_web_attempts a WHERE tenant_id = %s "
+                        "AND attempt_id = %s", (T1, a["id"]))
+            return cur.fetchone()
+
+    def test_web_authority_stopped_legacy_reports_still_land(self):
+        reports, _ = self._counts()
+        self.attempts.AUTHORITY.stop_and_wait()
+        try:
+            web = self.client.post("/api/reports", json={
+                "content_text": "Fictional: the Loop Hall lift is stuck "
+                                "between the second and third floors.",
+                "reporter_ref": CONTACT})
+            self.assertEqual((web.status_code, web.json()["disposition"]),
+                             (200, "admitted"))
+            sms = self.client.post("/webhooks/sms/inbound", json={
+                "from_number": "+15550142",
+                "body": "Fictional: the Loop Annex doors will not open."})
+            self.assertEqual((sms.status_code, sms.json()["disposition"]),
+                             (200, "admitted"))
+            self.assertEqual(self._counts()[0], reports + 2)
+        finally:
+            self._serve(T1)
+
+    def test_web_authority_stopped_a_queued_web_report_still_lands(self):
+        linked, unlinked = self._queue_web_reports(2)
+        # Serving: the drain lands the first queued report and links it.
+        self.assertEqual([d["overflow_id"] for d in self._drain(1)],
+                         [self._overflow_id(linked)])
+        report_id, queued = self._linked(linked)
+        self.assertIsNotNone(report_id, "a serving drain did not link")
+        self.assertEqual(queued, 0)
+        receipt = self.client.get(linked["receipt"], follow_redirects=False)
+        self.assertIn("The report was initially queued.", receipt.text)
+        self.assertIn("A current admitted report is confirmed", receipt.text)
+        # Stopped: the second still lands; its attempt is linked to nothing.
+        overflow = self._overflow_id(unlinked)
+        self.attempts.AUTHORITY.stop_and_wait()
+        try:
+            self.assertIn(overflow, [d["overflow_id"] for d in self._drain(5)],
+                          "a stopped web authority held the queue")
+            self.assertEqual(self._linked(unlinked), (None, 0))
+        finally:
+            self._serve(T1)
+
+    def test_web_authority_restarted_an_earlier_queued_web_report_still_lands(self):
+        [earlier] = self._queue_web_reports(1)
+        overflow = self._overflow_id(earlier)
+        self._serve(T1)  # a restart: new generation and key, old ones gone
+        self.assertIn(overflow, [d["overflow_id"] for d in self._drain(5)],
+                      "an earlier generation's queued report blocked the drain")
+        self.assertEqual(self._linked(earlier), (None, 0))

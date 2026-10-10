@@ -32,6 +32,7 @@ UTC_FORMAT = "%Y-%m-%dT%H:%M:%S.%fZ"
 NO_WEB_MAPPING = "NO_WEB_MAPPING"
 LINKED = "LINKED"
 KNOWN_CLOSED_NO_LINK = "KNOWN_CLOSED_NO_LINK"
+UNLINKED = "UNLINKED"
 
 
 class Unavailable(Exception):
@@ -666,7 +667,13 @@ _RECEIPT_TRANSACTION = ContextVar("member_web_receipt_transaction", default=None
 
 def _join_drain_operation(scope, authority):
     if authority not in scope[3]:
-        scope[3][authority] = scope[1].enter_context(authority.drain_operation())
+        try:
+            scope[3][authority] = scope[1].enter_context(authority.drain_operation())
+        except Unavailable:
+            # Closed for a restore or a rollback. This transaction links no
+            # web attempt, and the ordinary report it carries still commits:
+            # a legacy submission never had an attempt to link.
+            scope[3][authority] = None
 
 
 @contextmanager
@@ -696,20 +703,20 @@ def ordinary_receipt_transaction(conn, *, drain=False, authority=AUTHORITY):
             _RECEIPT_TRANSACTION.reset(token)
 
 
-def _retain_drain_lease(cur, tenant_id, authority):
+def _holds_drain_lease(cur, tenant_id, authority):
     # The lease was retained before database work. Never acquire a reopened
-    # generation here, including on the CLOSED no-link path.
+    # generation here, including on the CLOSED no-link path. Without it the
+    # drain links nothing; it never fails the report it is landing.
     scope = _RECEIPT_TRANSACTION.get()
     if scope is None or scope[0] is not cur.connection or not scope[2]:
-        raise Unavailable()
+        return False
     participation = scope[3].get(authority)
     with authority._condition:
-        if (participation is None or not participation[2]
-                or participation[1] is None
-                or participation[0] != authority._generation
-                or participation[1] is not authority._profile
-                or str(tenant_id) != participation[1].tenant_id):
-            raise Unavailable()
+        return not (participation is None or not participation[2]
+                    or participation[1] is None
+                    or participation[0] != authority._generation
+                    or participation[1] is not authority._profile
+                    or str(tenant_id) != participation[1].tenant_id)
 
 
 def link_ordinary_receipt(cur, tenant_id, claimed_overflow_id, actual_report_id,
@@ -722,7 +729,8 @@ def link_ordinary_receipt(cur, tenant_id, claimed_overflow_id, actual_report_id,
     if fact is None:
         return NO_WEB_MAPPING
     row = dict(zip((c.name for c in cur.description), fact))
-    _retain_drain_lease(cur, tenant_id, authority)
+    if not _holds_drain_lease(cur, tenant_id, authority):
+        return UNLINKED
     if (row["state"] == "CLOSED"):
         return KNOWN_CLOSED_NO_LINK
     if row["state"] != "COMMITTED" or row["initial_disposition"] != "queued":
@@ -733,6 +741,10 @@ def link_ordinary_receipt(cur, tenant_id, claimed_overflow_id, actual_report_id,
                          row["source_policy_ref"])
     except Expired:
         return KNOWN_CLOSED_NO_LINK
+    except Unavailable:
+        # The current owner cannot certify this attempt (an earlier
+        # generation, a retired key): no link, and the report still lands.
+        return UNLINKED
     if row["current_report_id"] is not None:
         if str(row["current_report_id"]) == str(actual_report_id):
             return LINKED
