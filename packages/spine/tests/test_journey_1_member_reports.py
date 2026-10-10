@@ -205,7 +205,21 @@ SESSIONLESS = {
     #: ruling 123.)
     "POST /n/{token}/{word}",
     "GET /docs/oauth2-redirect", "GET /redoc",
-    "GET /stop-email/{token}", "POST /stop-email/{token}"}
+    "GET /stop-email/{token}", "POST /stop-email/{token}",
+    #: 2026-10-11 (FD1c, reporting without JavaScript; maker 4855): the
+    #: native help page, the attempt issuer and the attempt's form,
+    #: submission and receipt. They open only when the app's startup bound
+    #: a synthetic campus (`api/app.py`), which this module does not, so
+    #: here each answers its 503 page or help. Bound, the attempt routes
+    #: answer only the holder of that attempt's own cookie: a member's
+    #: card or report id opens none of them, and a missing or foreign
+    #: attempt gets the same 503 bytes (`test_fd1c_native_gate`, family
+    #: 12). The GETs below are asked with her report id in the attempt
+    #: slot; the POST is not probed here.
+    "GET /emergency-help", "GET /report",
+    "GET /report/attempts/{attempt}/form",
+    "POST /report/attempts/{attempt}/submissions",
+    "GET /report/attempts/{attempt}/receipt"}
 #: What the three open reads that know her card give back, field by field.
 QUEUE_ROW = ["assist_state", "base", "card_created_at", "card_id",
              "content_shredded", "content_text", "content_withheld",
@@ -534,7 +548,8 @@ class JourneyOne(unittest.TestCase):
         words = ("The Loop Hall lounge lights are out and every outlet is "
                  "dead.")
         ids = {"card_id": first, "report_id": receipt["report_id"],
-               "token": receipt["report_id"]}
+               "token": receipt["report_id"],
+               "attempt": receipt["report_id"]}
         with_words, with_ids = set(), set()
         for read in sorted(v for v in sessionless if v.startswith("GET ")):
             body = self.client.get(
