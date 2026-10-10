@@ -16,7 +16,7 @@ import threading
 from contextlib import ExitStack, contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Callable
 from uuid import UUID, uuid4
 
@@ -167,12 +167,16 @@ class PolicyProfile:
     live_issued_limit: int
     issued_clock_id: str
     metadata_clock_id: str
+    # How long an ISSUED attempt counts against the cap; past it the attempt
+    # is abandoned and the next cleanup deletes it.
+    issued_seconds: int
 
     def validate(self):
         canonical_uuid(self.tenant_id)
         canonical_uuid(self.issued_clock_id)
         canonical_uuid(self.metadata_clock_id)
         if (type(self.live_issued_limit) is not int or self.live_issued_limit < 1
+                or type(self.issued_seconds) is not int or self.issued_seconds < 1
                 or any(not isinstance(x, str) or not x for x in (
                     self.issued_policy_ref, self.issued_policy_version,
                     self.metadata_policy_ref, self.metadata_policy_version))
@@ -429,10 +433,21 @@ class Authority:
                         "(a.state='ISSUED' AND c.clock_id=a.issued_clock_id)) "
                         "AND c.state='running' AND c.expires_at<=clock_timestamp()",
                         (self._profile.tenant_id,))
+                    # Abandoned: issued, never sent, older than the window.
+                    # Deleted, not CLOSED: 0129's state CHECK admits CLOSED
+                    # only with an outcome, which an ISSUED row never has.
+                    cur.execute(
+                        "DELETE FROM spine.member_web_attempts WHERE tenant_id=%s "
+                        "AND state='ISSUED' AND issued_at_canonical::timestamptz<%s",
+                        (self._profile.tenant_id, _issued_since(self._profile)))
 
 
 # A missing real policy/generation/key/readiness owner leaves service closed.
 AUTHORITY = Authority()
+
+
+def _issued_since(profile):
+    return datetime.now(timezone.utc) - timedelta(seconds=profile.issued_seconds)
 
 
 def _outer_connection(conn):
@@ -470,6 +485,9 @@ def issue(conn, tenant_id, authority=AUTHORITY):
     _outer_connection(conn)
     canonical_uuid(tenant_id)
     with authority.lease(tenant_id, admission=True):
+        # The cleanup owner runs on every issuance, so abandoned attempts
+        # leave before the cap is counted; a refused cleanup refuses issuance.
+        authority.cleanup(conn)
         with conn.transaction():
             with conn.cursor() as cur:
                 _tenant(cur, tenant_id)
@@ -487,7 +505,9 @@ def issue(conn, tenant_id, authority=AUTHORITY):
                             "JOIN spine.retention_clocks c ON c.tenant_id=a.tenant_id "
                             "AND c.clock_id=a.issued_clock_id WHERE a.tenant_id=%s "
                             "AND a.state='ISSUED' AND c.state='running' "
-                            "AND c.expires_at>clock_timestamp()", (tenant_id,))
+                            "AND c.expires_at>clock_timestamp() "
+                            "AND a.issued_at_canonical::timestamptz>=%s",
+                            (tenant_id, _issued_since(p)))
                 if cur.fetchone()[0] >= p.live_issued_limit:
                     raise Unavailable()
                 while True:

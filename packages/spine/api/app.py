@@ -1684,8 +1684,14 @@ def bind_fictional_member_web(tenant_id: str, origin: str) -> None:
     days (issuance and receipts close then, and old clock rows are never
     retired), a key and generation that die with the process (a restart
     makes every earlier attempt read as unconfirmed), and an issuance cap
-    of 1000 live ISSUED attempts that abandoned ones keep counting against
-    until the clock expires.
+    of 1000 ISSUED attempts inside the issued window below.
+
+    ponytail: the issued window is 3600 s, a fictional provisional number:
+    an attempt not sent within an hour stops counting against the cap and
+    the next issuance's cleanup deletes it (its form then answers 503; the
+    person's words survive only in their browser). So a burst of `cap`
+    attempts delays issuance by at most an hour and never closes it. The
+    approved policy names the real window.
     """
     global _member_web_context
     if _member_web_context is not None:
@@ -1727,15 +1733,24 @@ def bind_fictional_member_web(tenant_id: str, origin: str) -> None:
         profile=member_attempts.PolicyProfile(
             tenant_id, FICTIONAL_MEMBER_WEB_POLICY, "1",
             FICTIONAL_MEMBER_WEB_POLICY, "1", "physical-delete",
-            "close-while-paused", 1000, attempt_clock, attempt_clock),
+            "close-while-paused", 1000, attempt_clock, attempt_clock,
+            issued_seconds=3600),
         generation=str(uuid.uuid4()), key_id="fictional-v2",
         signing_key=secrets.token_bytes(32),
         source_owner=lambda cur, tenant, report, overflow: source,
         read_owner=read_owner,
-        cleanup_owner=lambda cur, profile: True,
+        cleanup_owner=_cleanup_as_its_own_principal,
         # The ordinary drain in this same tree carries FD1c's lineage hook.
         worker_ready=lambda cur, tenant: True)
     _member_web_context = context
+
+
+def _cleanup_as_its_own_principal(cur, profile):
+    """The cleanup owner: the deletes run as 0129's seated principal,
+    NOBYPASSRLS, so FORCE RLS holds them to this campus. The connecting
+    role must be a member (0129 grants it to the migrating role)."""
+    cur.execute("SET LOCAL ROLE spine_member_web_cleanup")
+    return True
 
 
 @asynccontextmanager

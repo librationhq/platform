@@ -458,3 +458,87 @@ class NativeFrontDoor(unittest.TestCase):
         conflict = Page(pages["409"].text)
         self.assertIn("What happened?", conflict.text)
         self.assertNotIn("content_text", " ".join(conflict.text))
+
+    # ── abandoned attempts must not close reporting (maker 4855's finding) ─
+    def _frozen_clock(self, instant):
+        """web_attempts reads the time only through `datetime.now`; this
+        pins it, so the window is crossed by moving the clock, never by
+        sleeping."""
+        from datetime import datetime
+        from unittest import mock
+
+        class Frozen(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return instant if tz is None else instant.astimezone(tz)
+
+        return mock.patch.object(self.attempts, "datetime", Frozen)
+
+    def _crawl(self, limit):
+        """Plain GET /report with no cookie kept, as a crawler does, until
+        it is refused. Returns how many attempts were issued."""
+        crawler = self.TestClient(self.api.app, base_url=ORIGIN)
+        for issued in range(limit + 1):
+            crawler.cookies.clear()
+            if crawler.get("/report", follow_redirects=False).status_code != 303:
+                return issued
+        self.fail(f"the cap never refused after {limit + 1} attempts")
+
+    def _issued_count(self):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FILTER (WHERE state = 'ISSUED'), "
+                        "count(*) FILTER (WHERE state = 'COMMITTED') FROM "
+                        "spine.member_web_attempts WHERE tenant_id = %s", (T1,))
+            return cur.fetchone()
+
+    def test_reporting_cannot_be_closed_by_abandoned_attempts(self):
+        from datetime import datetime, timedelta, timezone
+        cap = self.attempts.AUTHORITY._profile.live_issued_limit
+        held, committed = self._issued_count()
+        try:
+            # MEASURED: abandoned attempts fill the cap and the next person
+            # is refused.
+            self.assertEqual(held + self._crawl(cap), cap,
+                             "issuance did not close at the profile's cap")
+            closed = self.client.get("/report", follow_redirects=False)
+            self.assertEqual(closed.status_code, 503)
+            self.assertIn("Reporting or receipt access is unavailable.",
+                          closed.text)
+
+            # A day later every one of those attempts is abandoned. The cap
+            # does not count them even when cleanup removes nothing (a lagging
+            # scheduler, or a principal RLS hides them from) ...
+            from unittest import mock
+            later = datetime.now(timezone.utc) + timedelta(days=1)
+            with self._frozen_clock(later):
+                with mock.patch.object(self.attempts.Authority, "cleanup",
+                                       lambda authority, conn: None):
+                    person = self.client.get("/report", follow_redirects=False)
+                self.assertEqual(person.status_code, 303,
+                                 "abandoned attempts closed reporting for good")
+                # ... and the cleanup that runs on issuance deletes them.
+                self.assertEqual(self.client.get(
+                    "/report", follow_redirects=False).status_code, 303)
+            self.assertEqual(self._issued_count(), (2, committed),
+                             "cleanup kept an abandoned attempt, or touched "
+                             "a committed one")
+
+            # The cap still refuses a real burst inside the window ...
+            window = timedelta(
+                seconds=self.attempts.AUTHORITY._profile.issued_seconds)
+            with self._frozen_clock(later):
+                self.assertEqual(self._crawl(cap), cap - 2)
+            with self._frozen_clock(later + window - timedelta(seconds=1)):
+                self.assertEqual(self.client.get(
+                    "/report", follow_redirects=False).status_code, 503,
+                    "the burst stopped counting before its window passed")
+            # ... and a person arriving once it has passed gets the form.
+            with self._frozen_clock(later + window + timedelta(seconds=1)):
+                self.assertEqual(self.client.get(
+                    "/report", follow_redirects=False).status_code, 303)
+        finally:
+            # Attempts stamped in the frozen future would fill the cap for
+            # every later test in this class.
+            with self.conn.cursor() as cur:
+                cur.execute("DELETE FROM spine.member_web_attempts WHERE "
+                            "tenant_id = %s AND state = 'ISSUED'", (T1,))
