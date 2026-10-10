@@ -254,22 +254,35 @@ class MemberSurfaceFloorTest(unittest.TestCase):
             "the standing header is not a direct child of <body>: inside "
             "#root a React render replaces it, inside <noscript> a member "
             "with scripts on never sees it")
-        for el in (header, *header["up"]):
+        # THE WALK COVERS EVERYTHING INSIDE THE HEADER, not the header and
+        # its ancestors alone: the numbers a member reads sit BELOW it, and
+        # `hidden` on the inner `.safety-line` passed here, and every web
+        # test, while the same attribute on main's React line was red (door
+        # 4856, B1). A style is read with every whitespace character and
+        # every `/* */` comment removed, because CSS ignores both.
+        # ponytail: two inline declarations are named; `opacity:0`, CSS
+        # escapes and off-screen boxes are not, and no source scan sees the
+        # cascade (WHAT THIS CANNOT DO, module header); FD-PM's computed-style
+        # check is the verdict there. Upgrade: refuse any `style` in the header.
+        inside = [e for e in page.elements
+                  if any(u is header for u in e["up"])]
+        for el in (*header["up"], header, *inside):
             a = el["attrs"]
-            style = (a.get("style") or "").replace(" ", "").lower()
+            style = re.sub(r"/\*.*?\*/|\s", "", a.get("style") or "",
+                           flags=re.S).lower()
             self.assertFalse(
-                "hidden" in a or "inert" in a
-                or a.get("aria-hidden") == "true"
+                el["tag"] in ("template", "noscript")
+                or "hidden" in a or "inert" in a or "popover" in a
+                or (a.get("aria-hidden") or "").strip().lower() == "true"
                 or "display:none" in style or "visibility:hidden" in style,
-                f"<{el['tag']}> hides the standing header")
+                f"<{el['tag']}> hides the standing header or a line in it")
         before = page.elements[:page.elements.index(header)]
         self.assertEqual(
             [e for e in before if e["tag"] == "script"
              and e["attrs"].get("type") != "module"
              and "defer" not in e["attrs"]], [],
             "a blocking script runs before the standing header exists")
-        hrefs = {e["attrs"].get("href") for e in page.elements
-                 if e["tag"] == "a" and any(u is header for u in e["up"])}
+        hrefs = {e["attrs"].get("href") for e in inside if e["tag"] == "a"}
         for href in ("tel:911", f"tel:{CAMPUS_SAFETY}", "/emergency-help"):
             self.assertIn(href, hrefs,
                           f"the standing header no longer links {href}")
