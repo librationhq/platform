@@ -56,6 +56,7 @@ worth keeping either way.
 from __future__ import annotations
 
 import hashlib
+import json
 import pathlib
 import subprocess
 import sys
@@ -66,6 +67,7 @@ MIGRATIONS = sorted((ROOT / "migrations").glob("*.sql"))
 #: schema-qualified (slice-4 door O-4): a same-named table in another schema
 #: can never ride the exemption.
 GLOBALS = {
+    "activation.global_source_epoch",
     "spine.emergency_handoff_settings",  # PR83: fixed GLOBAL provisional version data only
 
            # send_classes (0085, Q-20 seeded): the six-class reference —
@@ -197,6 +199,644 @@ def psql(sql: str, *, expect_fail: bool = False, tenant: str | None = None,
             f"✗ EMPTY WITNESS: refusal came from something other than "
             f"'{named}' (as {user}):\n{err[:300]}")
     return p.stdout.decode().strip()
+
+
+# ── Q92 R2: THE ONE ADMITTED SECURITY DEFINER ──────────────────────────────
+# The founder's release of 2026-10-11 selected Q92 R2's first option: the
+# policy of `DEFINER-GATE-POLICY-PROPOSAL.r1.md` (31,931 B, sha256
+# 009b55920d9ce2a7285853ca71b370c22d111a6734a5b4a57d4fefd54362fd1c),
+# conditions D1–D6 (D7 is the review that follows this code). Step 3b still
+# refuses every user SECURITY DEFINER. This admits ONE shape and no class:
+# the STORE's epoch-only invalidation hook `activation.invalidate_owned_source()`,
+# and only when the frozen 0129 is in the migration set AND every catalogue
+# condition below holds at the post-apply snapshot. A name match earns
+# nothing. The hook must be the only function of its name anywhere, carry its
+# reviewed body byte for byte, belong to its isolated role, hold exactly its
+# finite privileges, and be attached exactly where 0129 attaches it.
+#   0129 absent  ⇒ inert: every user definer is refused exactly as before.
+#   0129 present ⇒ the hook is REQUIRED: absent or failing any condition, the
+#                  composition is refused even when no other definer exists.
+# A green admission says these finite conditions held at that snapshot. It
+# says nothing about a hostile superuser (this file's docstring) or about the
+# hook's runtime behaviour, which is the native witness's to observe.
+# ponytail: D4's counter-table SHAPE (its CHECK/PK/FK text) is not pinned here:
+# campus_control's RLS is step 3/3b's and the singleton's shape is its own
+# witness's; pin pg_get_constraintdef text once a native run has observed it
+# on IMAGE.
+
+#: Policy step 1: the frozen source this exception was reviewed against.
+#: That is `f62e42663bb8…:db/migrations/0129_notification_activation_store.sql`,
+#: blob 5b57dd3552b7…, 56,040 B. A changed 0129 comes back as a NEW policy
+#: candidate; it can never re-hash its own exception.
+STORE_MIGRATION = "0129_notification_activation_store.sql"
+STORE_MIGRATION_SHA256 = (
+    "93465f2498a932df8b4fecf40396e8bed6630348a52b647109b18c7950b09330")
+STORE_HOOK = "invalidate_owned_source"
+STORE_INVALIDATOR = "spine_activation_invalidator"
+STORE_REGISTRAR = "spine_activation_registrar"
+#: D1/D6: the one configuration each of the five functions carries. That is
+#: exactly one search_path entry, and no row_security or any other setting.
+STORE_CONFIG = ["search_path=pg_catalog, pg_temp"]
+
+# D1: each expected prosrc is cut from the 0129 bytes above by one rule: the
+# bytes after the first `$$` that follows `CREATE FUNCTION <name>`, up to the
+# next `$$`. Both markers are excluded and nothing is trimmed or normalized.
+# These are the gate's OWN constants. They are never read back from the
+# installed function, a schema_migrations row, or a file on disk.
+
+#: 0129 lines 501-574: 5231 B, sha256 ef313536288e4a259771929a2a57a9335b083ed791b0fe8d0eab193451e460f8
+STORE_HOOK_BODY = """
+DECLARE v_effective oid; v_tenant uuid; v_row_tenant uuid; v_global boolean:=false;
+    v_changed boolean:=false; v_role text; v_old jsonb; v_new jsonb;
+BEGIN
+ IF TG_LEVEL<>'ROW' OR TG_WHEN<>'AFTER' OR TG_OP NOT IN ('INSERT','UPDATE','DELETE')
+   OR TG_RELID NOT IN ('spine.tenants'::regclass,'spine.operators'::regclass,'spine.notices'::regclass,
+     'spine.approval_tokens'::regclass,'spine.tenant_send_freeze'::regclass,'spine.send_policy'::regclass) THEN
+   RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACT1 refusal',DETAIL='UNAUTHORIZED'; END IF;
+ v_role:=current_setting('role');
+ v_effective:=CASE WHEN v_role='none' THEN session_user::regrole::oid ELSE v_role::regrole::oid END;
+ IF v_effective <> 'spine_app'::regrole::oid AND v_effective IS DISTINCT FROM
+    (SELECT n.nspowner FROM pg_catalog.pg_namespace n WHERE n.nspname='activation') THEN
+   RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACT1 refusal',DETAIL='UNAUTHORIZED'; END IF;
+ BEGIN v_tenant:=spine.current_tenant(); EXCEPTION WHEN invalid_text_representation THEN
+   RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACT1 refusal',DETAIL='CONTEXT_INVALID'; END;
+ IF v_tenant IS NULL THEN
+   RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACT1 refusal',DETAIL='CONTEXT_INVALID'; END IF;
+ IF TG_OP<>'INSERT' THEN v_old:=to_jsonb(OLD); END IF;
+ IF TG_OP<>'DELETE' THEN v_new:=to_jsonb(NEW); END IF;
+ IF TG_RELID='spine.send_policy'::regclass THEN
+   v_global:=true;
+   IF TG_OP='UPDATE' THEN
+     IF (v_old->>'policy_key') NOT IN ('global_send_freeze','blast_radius_cap')
+       AND (v_new->>'policy_key') NOT IN ('global_send_freeze','blast_radius_cap') THEN RETURN NEW; END IF;
+     IF v_old->'policy_key' IS DISTINCT FROM v_new->'policy_key' THEN
+       RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACT1 refusal',DETAIL='SCOPE_MISMATCH'; END IF;
+     v_changed:=(v_old->'value',v_old->'version') IS DISTINCT FROM (v_new->'value',v_new->'version');
+   ELSE
+     v_changed:=coalesce(v_new->>'policy_key',v_old->>'policy_key') IN ('global_send_freeze','blast_radius_cap');
+   END IF;
+ ELSE
+   v_row_tenant:=coalesce((v_new->>'tenant_id')::uuid,(v_old->>'tenant_id')::uuid);
+   IF v_row_tenant IS DISTINCT FROM v_tenant OR (TG_OP='UPDATE' AND v_old->'tenant_id' IS DISTINCT FROM v_new->'tenant_id') THEN
+     RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACT1 refusal',DETAIL='CONTEXT_INVALID'; END IF;
+   IF TG_RELID='spine.tenants'::regclass THEN
+     IF TG_OP<>'UPDATE' THEN RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACT1 refusal',DETAIL='UNAUTHORIZED'; END IF;
+     v_changed:=(v_old->'synthetic',v_old->'timezone') IS DISTINCT FROM (v_new->'synthetic',v_new->'timezone');
+   ELSIF TG_RELID='spine.operators'::regclass THEN
+     v_changed:=TG_OP<>'UPDATE' OR (v_old->'tenant_id',v_old->'operator_id',v_old->'active',v_old->'display_name')
+       IS DISTINCT FROM (v_new->'tenant_id',v_new->'operator_id',v_new->'active',v_new->'display_name');
+   ELSIF TG_RELID='spine.notices'::regclass THEN
+     IF TG_OP<>'UPDATE' THEN RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACT1 refusal',DETAIL='UNAUTHORIZED'; END IF;
+     v_changed:=(v_old->'approval_id',v_old->'card_id',v_old->'template_release',v_old->'template_id',v_old->'template_slots',
+       v_old->'instruction',v_old->'urgency',v_old->'safety_adjacent',v_old->'harm_correction',v_old->'expiry') IS DISTINCT FROM
+       (v_new->'approval_id',v_new->'card_id',v_new->'template_release',v_new->'template_id',v_new->'template_slots',
+        v_new->'instruction',v_new->'urgency',v_new->'safety_adjacent',v_new->'harm_correction',v_new->'expiry');
+     IF v_old->'state' IS DISTINCT FROM v_new->'state'
+       AND (v_old->>'state',v_new->>'state') NOT IN (('approved','dispatching'),('dispatching','notice_active'))
+       AND EXISTS(SELECT 1 FROM activation.campus_control x WHERE x.tenant_id=v_tenant) THEN
+       -- Conservative source fence for every other state change; never revive.
+       v_changed:=true;
+     END IF;
+   ELSIF TG_RELID='spine.approval_tokens'::regclass THEN
+     IF coalesce(v_old->>'kind','')='case' OR coalesce(v_new->>'kind','')='case' THEN
+       v_changed:=TG_OP<>'UPDATE' OR (v_old->'tenant_id',v_old->'token_id',v_old->'approval_id',v_old->'kind',v_old->'digest',v_old->'revoked_at')
+         IS DISTINCT FROM (v_new->'tenant_id',v_new->'token_id',v_new->'approval_id',v_new->'kind',v_new->'digest',v_new->'revoked_at');
+     END IF;
+   ELSIF TG_RELID='spine.tenant_send_freeze'::regclass THEN
+     v_changed:=TG_OP<>'UPDATE' OR (v_old->'tenant_id',v_old->'frozen',v_old->'version')
+       IS DISTINCT FROM (v_new->'tenant_id',v_new->'frozen',v_new->'version');
+   END IF;
+ END IF;
+ IF v_changed THEN
+   IF v_global THEN
+     UPDATE activation.global_source_epoch SET epoch=epoch+1 WHERE singleton=1;
+     IF NOT FOUND THEN RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACT1 refusal',DETAIL='MISSING_BINDING'; END IF;
+   ELSE
+     -- Absent control is deliberately not auto-provisioned. Fixture sources may
+     -- be prepared before the owner provisions their zero-authority control.
+     UPDATE activation.campus_control SET source_epoch=source_epoch+1 WHERE tenant_id=v_tenant;
+   END IF;
+ END IF;
+ IF TG_OP='DELETE' THEN RETURN OLD; END IF; RETURN NEW;
+END """
+
+#: 0129 lines 226-227: 96 B, sha256 2c8c938b591739da8c477e4b8c34a98c5f86185646e8ff1372ff30e1563df303
+STORE_REFUSE_BODY = """ BEGIN
+ RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACT1 refusal',DETAIL='UNAUTHORIZED'; END """
+
+#: 0129 lines 229-234: 459 B, sha256 ca15093f57f9c31cf1ef55c348ad776a1afb19cde78caba85574cbc6e59bc81f
+STORE_CONTROL_INSERT_BODY = """ BEGIN
+ IF current_user::regrole::oid IS DISTINCT FROM (SELECT n.nspowner FROM pg_catalog.pg_namespace n WHERE n.nspname='activation')
+   OR NEW.source_epoch IS DISTINCT FROM 0 OR NEW.authority_revision IS DISTINCT FROM 0
+   OR NEW.last_act_id IS NOT NULL OR NEW.last_act_digest IS NOT NULL OR NEW.activation_lock_guard IS DISTINCT FROM true THEN
+   RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACT1 refusal',DETAIL='UNAUTHORIZED'; END IF;
+ RETURN NEW; END """
+
+#: 0129 lines 236-240: 340 B, sha256 75ef358d08482c13904f9ea9ca72284627c829deeae643768428deec798bd2c7
+STORE_GLOBAL_UPDATE_BODY = """ BEGIN
+ IF current_user <> 'spine_activation_invalidator' OR NEW.singleton IS DISTINCT FROM OLD.singleton
+   OR NEW.activation_lock_guard IS DISTINCT FROM OLD.activation_lock_guard OR NEW.epoch IS DISTINCT FROM OLD.epoch+1 THEN
+   RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACT1 refusal',DETAIL='UNAUTHORIZED'; END IF;
+ RETURN NEW; END """
+
+#: 0129 lines 242-261: 1480 B, sha256 10d855dab82bd2a27b78e9a9a7ac39a6f9f4f25d2a747845f51aa57118cdaf62
+STORE_CONTROL_UPDATE_BODY = """ DECLARE a activation.notice_acts;
+BEGIN
+ IF NEW.tenant_id IS DISTINCT FROM OLD.tenant_id OR NEW.activation_lock_guard IS DISTINCT FROM OLD.activation_lock_guard THEN
+   RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACT1 refusal',DETAIL='UNAUTHORIZED'; END IF;
+ IF current_user='spine_activation_invalidator' THEN
+   IF NEW.source_epoch IS DISTINCT FROM OLD.source_epoch+1 OR NEW.authority_revision IS DISTINCT FROM OLD.authority_revision
+     OR NEW.last_act_id IS DISTINCT FROM OLD.last_act_id OR NEW.last_act_digest IS DISTINCT FROM OLD.last_act_digest THEN
+     RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACT1 refusal',DETAIL='UNAUTHORIZED'; END IF;
+ ELSE
+   IF current_user <> 'spine_activation_registrar' OR NEW.source_epoch IS DISTINCT FROM OLD.source_epoch
+     OR NEW.authority_revision IS DISTINCT FROM OLD.authority_revision+1 THEN
+     RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACT1 refusal',DETAIL='UNAUTHORIZED'; END IF;
+   SELECT x.* INTO a FROM activation.notice_acts x WHERE x.tenant_id=OLD.tenant_id AND x.act_id=NEW.last_act_id;
+   IF NOT FOUND OR a.expected_revision IS DISTINCT FROM OLD.authority_revision OR a.revision IS DISTINCT FROM NEW.authority_revision
+     OR a.act_digest IS DISTINCT FROM NEW.last_act_digest
+     OR a.previous_digest IS DISTINCT FROM coalesce(OLD.last_act_digest,decode(repeat('00',32),'hex')) THEN
+     RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACT1 refusal',DETAIL='UNAUTHORIZED'; END IF;
+ END IF;
+ RETURN NEW;
+END """
+
+#: D1: name → (SECURITY DEFINER?, expected prosrc, its pinned sha256). Each
+#: must be the only function of its name ANYWHERE, live in `activation`, and
+#: be a plain zero-argument plpgsql function returning pg_catalog.trigger
+#: with STORE_CONFIG. Only the hook is a definer. The four guards are the
+#: invoker functions D4 attaches. The proposal's table lists three; the
+#: insert guard is D4's fourth attachment and is held to the same rule.
+STORE_FUNCTIONS = {
+    STORE_HOOK: (True, STORE_HOOK_BODY,
+                 "ef313536288e4a259771929a2a57a9335b083ed791b0fe8d0eab193451e460f8"),
+    "refuse_mutation": (False, STORE_REFUSE_BODY,
+                        "2c8c938b591739da8c477e4b8c34a98c5f86185646e8ff1372ff30e1563df303"),
+    "control_before_insert": (False, STORE_CONTROL_INSERT_BODY,
+                              "ca15093f57f9c31cf1ef55c348ad776a1afb19cde78caba85574cbc6e59bc81f"),
+    "global_epoch_before_update": (False, STORE_GLOBAL_UPDATE_BODY,
+                                   "75ef358d08482c13904f9ea9ca72284627c829deeae643768428deec798bd2c7"),
+    "control_before_update": (False, STORE_CONTROL_UPDATE_BODY,
+                              "10d855dab82bd2a27b78e9a9a7ac39a6f9f4f25d2a747845f51aa57118cdaf62"),
+}
+STORE_COUNTERS = ("activation.global_source_epoch", "activation.campus_control")
+#: D5 (0129:618–636): exactly these six attachments of the hook and no
+#: other attachment of it anywhere. Each is AFTER · ROW · ENABLE ALWAYS,
+#: with no WHEN and no arguments: (relation, trigger, events, UPDATE OF).
+STORE_SOURCE_ATTACHMENTS = (
+    ("spine.tenants", "activation_tenant_source", ("UPDATE",),
+     ("synthetic", "timezone")),
+    ("spine.operators", "activation_operator_source",
+     ("INSERT", "DELETE", "UPDATE"),
+     ("tenant_id", "operator_id", "active", "display_name")),
+    ("spine.notices", "activation_notice_source", ("UPDATE",),
+     ("approval_id", "card_id", "template_release", "template_id",
+      "template_slots", "instruction", "urgency", "safety_adjacent",
+      "harm_correction", "expiry", "state")),
+    ("spine.approval_tokens", "activation_case_source",
+     ("INSERT", "DELETE", "UPDATE"),
+     ("tenant_id", "token_id", "approval_id", "kind", "digest", "revoked_at")),
+    ("spine.tenant_send_freeze", "activation_freeze_source",
+     ("INSERT", "DELETE", "UPDATE"), ("tenant_id", "frozen", "version")),
+    ("spine.send_policy", "activation_policy_source",
+     ("INSERT", "DELETE", "UPDATE"), ("policy_key", "value", "version")),
+)
+#: D4 (0129:576–599): every non-internal trigger on the two counters, plus
+#: spine.tenants' lock guard, exactly as 0129 makes them, all ENABLE ALWAYS:
+#: (relation, trigger, function, timing, level, events, UPDATE OF).
+STORE_GUARD_ATTACHMENTS = (
+    ("spine.tenants", "activation_lock_guard_no_update", "refuse_mutation",
+     "BEFORE", "STATEMENT", ("UPDATE",), ("activation_lock_guard",)),
+    ("activation.global_source_epoch", "activation_lock_guard_no_update",
+     "refuse_mutation", "BEFORE", "STATEMENT", ("UPDATE",),
+     ("activation_lock_guard",)),
+    ("activation.global_source_epoch", "global_epoch_no_reprovision",
+     "refuse_mutation", "BEFORE", "STATEMENT",
+     ("INSERT", "DELETE", "TRUNCATE"), ()),
+    ("activation.global_source_epoch", "global_epoch_before_update",
+     "global_epoch_before_update", "BEFORE", "ROW", ("UPDATE",), ()),
+    ("activation.campus_control", "activation_lock_guard_no_update",
+     "refuse_mutation", "BEFORE", "STATEMENT", ("UPDATE",),
+     ("activation_lock_guard",)),
+    ("activation.campus_control", "control_before_insert",
+     "control_before_insert", "BEFORE", "ROW", ("INSERT",), ()),
+    ("activation.campus_control", "control_no_delete", "refuse_mutation",
+     "BEFORE", "STATEMENT", ("DELETE", "TRUNCATE"), ()),
+    ("activation.campus_control", "control_before_update",
+     "control_before_update", "BEFORE", "ROW", ("UPDATE",), ()),
+)
+STORE_RELATIONS = tuple(dict.fromkeys(
+    a[0] for a in STORE_SOURCE_ATTACHMENTS + STORE_GUARD_ATTACHMENTS))
+#: D3 (0129:640–666): the finite grant closure, as the EFFECTIVE privilege
+#: rows the catalogue must answer TRUE, and no others. The key is (role,
+#: privilege, relation) → columns, where None means the table-level privilege.
+#: The rows are checked over every relation in every non-system schema for
+#: PUBLIC, the registrar and the invalidator; for spine_app over `activation`.
+# ponytail: spine_app's spine-side writes are 0116's admitted grants and are
+# not pinned here; pin its whole closure when the STORE contract lists it.
+# ponytail: the universe is tables, views, foreign tables and matviews under
+# the seven DML-class privileges; sequences and MAINTAIN lie outside it, so
+# add has_sequence_privilege rows if a sequence ever joins the store.
+STORE_RELATION_GRANTS = {
+    ("spine_app", "SELECT", "activation.global_source_epoch"): None,
+    ("spine_app", "SELECT", "activation.campus_control"): None,
+    ("spine_app", "SELECT", "activation.notice_bundles"): None,
+    ("spine_app", "SELECT", "activation.notice_acts"): None,
+    ("spine_app", "UPDATE", "activation.global_source_epoch"):
+        ("activation_lock_guard",),
+    ("spine_app", "UPDATE", "activation.campus_control"):
+        ("activation_lock_guard",),
+    (STORE_REGISTRAR, "SELECT", "activation.global_source_epoch"): None,
+    (STORE_REGISTRAR, "SELECT", "activation.campus_control"): None,
+    (STORE_REGISTRAR, "SELECT", "activation.notice_bundles"): None,
+    (STORE_REGISTRAR, "SELECT", "activation.notice_acts"): None,
+    (STORE_REGISTRAR, "UPDATE", "activation.global_source_epoch"):
+        ("activation_lock_guard",),
+    (STORE_REGISTRAR, "UPDATE", "activation.campus_control"):
+        ("activation_lock_guard", "authority_revision", "last_act_id",
+         "last_act_digest"),
+    (STORE_REGISTRAR, "UPDATE", "spine.tenants"): ("activation_lock_guard",),
+    (STORE_REGISTRAR, "INSERT", "activation.notice_bundles"):
+        ("tenant_id", "bundle_id", "notice_id", "approval_id",
+         "actor_operator_id", "supersedes_bundle_id"),
+    (STORE_REGISTRAR, "INSERT", "activation.notice_acts"):
+        ("tenant_id", "request_id", "act_id", "bundle_id", "act_kind",
+         "actor_operator_id", "expected_revision", "prior_act_id"),
+    (STORE_REGISTRAR, "SELECT", "spine.tenants"):
+        ("tenant_id", "synthetic", "timezone"),
+    (STORE_REGISTRAR, "SELECT", "spine.operators"):
+        ("tenant_id", "operator_id", "active", "display_name"),
+    (STORE_REGISTRAR, "SELECT", "spine.notices"):
+        ("tenant_id", "notice_id", "card_id", "approval_id",
+         "template_release", "template_id", "template_slots", "instruction",
+         "urgency", "safety_adjacent", "harm_correction", "expiry", "state"),
+    (STORE_REGISTRAR, "SELECT", "spine.approvals"):
+        ("tenant_id", "approval_id", "card_id", "rendering_hash", "artifact"),
+    (STORE_REGISTRAR, "SELECT", "spine.send_policy"):
+        ("policy_key", "value", "version"),
+    (STORE_REGISTRAR, "SELECT", "spine.tenant_send_freeze"):
+        ("tenant_id", "frozen", "version"),
+    (STORE_REGISTRAR, "SELECT", "spine.approval_tokens"):
+        ("tenant_id", "approval_id", "token_id", "kind", "digest",
+         "revoked_at"),
+    (STORE_INVALIDATOR, "SELECT", "activation.global_source_epoch"):
+        ("singleton", "epoch"),
+    (STORE_INVALIDATOR, "SELECT", "activation.campus_control"):
+        ("tenant_id", "source_epoch"),
+    (STORE_INVALIDATOR, "UPDATE", "activation.global_source_epoch"):
+        ("epoch",),
+    (STORE_INVALIDATOR, "UPDATE", "activation.campus_control"):
+        ("source_epoch",),
+}
+#: …and EXECUTE on every function in `activation`, by regprocedure. PUBLIC
+#: holds none. The invalidator holds its own hook only by owning it.
+STORE_EXECUTE_GRANTS = {
+    "spine_app": (
+        "activation.source_commitments_v1(uuid,uuid,uuid,uuid)",
+        "activation.read_notice_authority_v1(uuid,uuid,uuid)",
+        "activation.refuse_mutation()"),
+    STORE_REGISTRAR: (
+        "activation.source_commitments_v1(uuid,uuid,uuid,uuid)",
+        "activation.read_notice_authority_v1(uuid,uuid,uuid)",
+        "activation.bundle_bytes_v1(activation.notice_bundles)",
+        "activation.request_bytes_v1(activation.notice_acts)",
+        "activation.act_bytes_v1(activation.notice_acts)",
+        "activation.bundle_before_insert()", "activation.act_before_insert()",
+        "activation.act_after_insert()", "activation.control_before_update()",
+        "activation.check_deferred_chain()", "activation.refuse_mutation()"),
+    STORE_INVALIDATOR: (
+        "activation.control_before_update()",
+        "activation.global_epoch_before_update()",
+        "activation.refuse_mutation()", f"activation.{STORE_HOOK}()"),
+}
+_STORE_ROLES = (f"ARRAY['public','spine_app','{STORE_REGISTRAR}',"
+                f"'{STORE_INVALIDATOR}']::name[]")
+_USER_SCHEMA = ("n.nspname NOT IN ('pg_catalog','information_schema')"
+                " AND n.nspname NOT LIKE 'pg\\_%'")
+_PRIVS = ("SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES",
+          "TRIGGER")
+_COLUMN_PRIVS = ("SELECT", "INSERT", "UPDATE", "REFERENCES")
+
+
+def _sql_list(items) -> str:
+    return ",".join(f"'{i}'" for i in items)
+
+
+def user_definers() -> list[dict]:
+    """Every user SECURITY DEFINER function, by OID and full signature: the
+    population step 3b has always refused (every non-system schema)."""
+    return json.loads(psql(
+        "SELECT coalesce(jsonb_agg(jsonb_build_object('oid', p.oid::bigint,"
+        " 'schema', n.nspname, 'name', p.proname,"
+        " 'args', pg_get_function_identity_arguments(p.oid),"
+        " 'returns', pg_get_function_result(p.oid), 'lang', l.lanname,"
+        " 'secdef', p.prosecdef, 'config', p.proconfig, 'owner', o.rolname)"
+        " ORDER BY p.oid), '[]') FROM pg_proc p"
+        " JOIN pg_namespace n ON n.oid = p.pronamespace"
+        " JOIN pg_language l ON l.oid = p.prolang"
+        " JOIN pg_roles o ON o.oid = p.proowner"
+        " WHERE p.prosecdef"
+        "   AND n.nspname NOT IN ('pg_catalog','information_schema')"
+        "   AND n.nspname NOT LIKE 'pg\\_%';"))
+
+
+def store_hook_facts() -> dict:
+    """D1–D6's catalogue facts. Raw rows come from ONE read-only query, plus
+    D3's default-privilege probe inside a transaction that is rolled back.
+    No verdict is reached in SQL. Every verdict is a check_* below, made
+    against this module's constants. Privileges are what the catalogue's
+    own has_*_privilege answers, so PUBLIC and memberships are included;
+    they are never parsed out of ACL text. search_path is pinned so every
+    regprocedure prints schema-qualified."""
+    priv_go = [p + s for p in _PRIVS for s in ("", " WITH GRANT OPTION")]
+    col_go = [p + s for p in _COLUMN_PRIVS for s in ("", " WITH GRANT OPTION")]
+    facts = json.loads(psql(
+        "SET search_path = pg_catalog;"
+        f" WITH fn AS (SELECT oid FROM pg_proc WHERE proname IN"
+        f" ({_sql_list(STORE_FUNCTIONS)})),"
+        " rel AS (SELECT u.r AS name, to_regclass(u.r) AS oid"
+        f" FROM unnest(ARRAY[{_sql_list(STORE_RELATIONS)}]) AS u(r)),"
+        f" roles AS (SELECT unnest({_STORE_ROLES}) AS r),"
+        " hook AS (SELECT p.oid FROM pg_proc p"
+        " JOIN pg_namespace n ON n.oid = p.pronamespace"
+        f" WHERE n.nspname = 'activation' AND p.proname = '{STORE_HOOK}'"
+        " AND p.pronargs = 0),"
+        f" inv AS (SELECT oid FROM pg_roles WHERE rolname = '{STORE_INVALIDATOR}')"
+        " SELECT jsonb_build_object("
+        " 'applier', current_user::text,"
+        " 'functions', (SELECT coalesce(jsonb_agg(jsonb_build_object("
+        "  'oid', p.oid::bigint, 'schema', n.nspname, 'name', p.proname,"
+        "  'kind', p.prokind::text, 'nargs', p.pronargs,"
+        "  'args', pg_get_function_identity_arguments(p.oid),"
+        "  'ret', tn.nspname || '.' || t.typname, 'retset', p.proretset,"
+        "  'lang', l.lanname, 'secdef', p.prosecdef, 'config', p.proconfig,"
+        "  'owner', o.rolname,"
+        "  'src', encode(convert_to(p.prosrc, 'UTF8'), 'hex'))), '[]')"
+        "  FROM fn JOIN pg_proc p ON p.oid = fn.oid"
+        "  JOIN pg_namespace n ON n.oid = p.pronamespace"
+        "  JOIN pg_type t ON t.oid = p.prorettype"
+        "  JOIN pg_namespace tn ON tn.oid = t.typnamespace"
+        "  JOIN pg_language l ON l.oid = p.prolang"
+        "  JOIN pg_roles o ON o.oid = p.proowner),"
+        " 'invalidator', (SELECT jsonb_build_object('login', r.rolcanlogin,"
+        "  'superuser', r.rolsuper, 'bypassrls', r.rolbypassrls,"
+        "  'createdb', r.rolcreatedb, 'createrole', r.rolcreaterole,"
+        "  'replication', r.rolreplication) FROM pg_roles r"
+        f"  WHERE r.rolname = '{STORE_INVALIDATOR}'),"
+        " 'memberships', (SELECT coalesce(jsonb_agg(m.rolname || ' IN ' ||"
+        "  g.rolname), '[]') FROM pg_auth_members a"
+        "  JOIN pg_roles g ON g.oid = a.roleid"
+        "  JOIN pg_roles m ON m.oid = a.member"
+        "  WHERE (SELECT oid FROM inv) IN (a.roleid, a.member, a.grantor)),"
+        " 'owned', (SELECT coalesce(jsonb_agg(d.classid::regclass::text"
+        "  || ':' || d.objid::text), '[]') FROM pg_shdepend d"
+        "  WHERE d.refclassid = 'pg_authid'::regclass AND d.deptype = 'o'"
+        "  AND d.refobjid = (SELECT oid FROM inv)),"
+        " 'owners', (SELECT coalesce(jsonb_object_agg(x.label,"
+        "  jsonb_build_object('owner', o.rolname, 'reach', (SELECT"
+        "  coalesce(jsonb_agg(rr.rolname::text ORDER BY rr.rolname), '[]')"
+        "  FROM pg_roles rr WHERE rr.rolname IN ('spine_app',"
+        f"  '{STORE_REGISTRAR}', '{STORE_INVALIDATOR}')"
+        "  AND pg_has_role(rr.oid, x.owner, 'MEMBER')))), '{}')"
+        "  FROM (SELECT 'schema activation' AS label, nspowner AS owner"
+        "  FROM pg_namespace WHERE nspname = 'activation'"
+        "  UNION ALL SELECT n.nspname || '.' || p.proname || '()', p.proowner"
+        "  FROM fn JOIN pg_proc p ON p.oid = fn.oid"
+        "  JOIN pg_namespace n ON n.oid = p.pronamespace"
+        "  UNION ALL SELECT rel.name, c.relowner FROM rel"
+        "  JOIN pg_class c ON c.oid = rel.oid) x"
+        "  JOIN pg_roles o ON o.oid = x.owner),"
+        " 'hook_execute', (SELECT coalesce(jsonb_agg(e.who ORDER BY e.who),"
+        "  '[]') FROM (SELECT a.rolname::text AS who FROM pg_roles a, hook"
+        "  WHERE NOT a.rolsuper"
+        "  AND has_function_privilege(a.oid, hook.oid, 'EXECUTE')"
+        "  UNION ALL SELECT 'PUBLIC' FROM hook"
+        "  WHERE has_function_privilege('public'::name, hook.oid, 'EXECUTE')) e),"
+        " 'execute', (SELECT coalesce(jsonb_agg(jsonb_build_array(roles.r,"
+        "  p.oid::regprocedure::text)), '[]')"
+        "  FROM roles, pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace"
+        "  WHERE n.nspname = 'activation'"
+        "  AND has_function_privilege(roles.r, p.oid, 'EXECUTE')),"
+        f" 'current_tenant', has_function_privilege('{STORE_INVALIDATOR}'::name,"
+        "  to_regprocedure('spine.current_tenant()'), 'EXECUTE'),"
+        " 'schemas', (SELECT coalesce(jsonb_agg(jsonb_build_array(roles.r,"
+        "  pr.p, n.nspname)), '[]')"
+        "  FROM roles, unnest(ARRAY['USAGE','CREATE']) pr(p), pg_namespace n"
+        f"  WHERE {_USER_SCHEMA} AND has_schema_privilege(roles.r, n.oid, pr.p)),"
+        " 'relations', (SELECT coalesce(jsonb_agg(jsonb_build_array(g.r, g.p,"
+        "  g.rel, g.col)), '[]') FROM ("
+        "  SELECT roles.r, pr.p, n.nspname || '.' || c.relname AS rel,"
+        "  NULL::text AS col"
+        f"  FROM roles, unnest(ARRAY[{_sql_list(priv_go)}]) pr(p),"
+        "  pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace"
+        f"  WHERE c.relkind IN ('r','p','v','f','m') AND {_USER_SCHEMA}"
+        "  AND has_table_privilege(roles.r, c.oid, pr.p)"
+        "  UNION ALL SELECT roles.r, pr.p, n.nspname || '.' || c.relname,"
+        "  a.attname::text"
+        f"  FROM roles, unnest(ARRAY[{_sql_list(col_go)}]) pr(p),"
+        "  pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace"
+        "  JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0"
+        "  AND NOT a.attisdropped"
+        f"  WHERE c.relkind IN ('r','p','v','f','m') AND {_USER_SCHEMA}"
+        "  AND NOT has_table_privilege(roles.r, c.oid, pr.p)"
+        "  AND has_column_privilege(roles.r, c.oid, a.attnum, pr.p)) g),"
+        " 'triggers', (SELECT coalesce(jsonb_agg(jsonb_build_object("
+        "  'rel', t.tgrelid::bigint, 'name', t.tgname, 'fn', t.tgfoid::bigint,"
+        "  'type', t.tgtype, 'enabled', t.tgenabled::text,"
+        "  'cols', to_jsonb(string_to_array(t.tgattr::text, ' ')::int[]),"
+        "  'nargs', t.tgnargs, 'when', t.tgqual IS NOT NULL,"
+        "  'constraint', t.tgconstraint <> 0)), '[]') FROM pg_trigger t"
+        "  WHERE NOT t.tgisinternal AND (t.tgfoid IN (SELECT oid FROM fn)"
+        "  OR t.tgrelid IN (SELECT oid::oid FROM rel"
+        f"  WHERE name IN ({_sql_list(STORE_COUNTERS)})))),"
+        " 'rels', (SELECT coalesce(jsonb_object_agg(rel.name,"
+        "  jsonb_build_object('oid', rel.oid::oid::bigint, 'cols', (SELECT"
+        "  coalesce(jsonb_object_agg(a.attname::text, a.attnum), '{}')"
+        "  FROM pg_attribute a WHERE a.attrelid = rel.oid AND a.attnum > 0"
+        "  AND NOT a.attisdropped))), '{}') FROM rel WHERE rel.oid IS NOT NULL));"))
+    # ponytail: functions only; table/sequence defaults are left to the native
+    # witness (the proposal's D3 says they are "independently checked").
+    facts["default_execute"] = json.loads(psql(
+        "BEGIN; CREATE FUNCTION activation.q92_default_acl_probe()"
+        " RETURNS integer LANGUAGE sql AS 'SELECT 1';"
+        f" SELECT coalesce(jsonb_agg(u.r), '[]') FROM unnest({_STORE_ROLES}) AS u(r)"
+        " WHERE has_function_privilege(u.r,"
+        " 'activation.q92_default_acl_probe()', 'EXECUTE'); ROLLBACK;"))
+    return facts
+
+
+def _the(facts: dict, name: str) -> dict:
+    return next(r for r in facts["functions"] if r["name"] == name)
+
+
+def check_d1_functions(facts: dict) -> list[str]:
+    """D1, and the catalogue half of D6: the exact identity, signature,
+    language, security mode, configuration and body of the hook and its
+    four guards. D6's other properties are behaviour, the native witness's."""
+    bad = []
+    for name, (definer, body, digest) in STORE_FUNCTIONS.items():
+        label = f"activation.{name}()"
+        rows = [r for r in facts["functions"] if r["name"] == name]
+        if len(rows) != 1 or rows[0]["schema"] != "activation":
+            found = [f"{r['schema']}.{name}({r['args']})" for r in rows]
+            bad.append(f"D1: {label} must exist exactly once, in activation "
+                       f"and nowhere else; found {found or 'none'}")
+            continue
+        want = {"kind": "f", "nargs": 0, "args": "", "retset": False,
+                "ret": "pg_catalog.trigger", "lang": "plpgsql",
+                "secdef": definer, "config": STORE_CONFIG}
+        got = {k: rows[0].get(k) for k in want}
+        if got != want:
+            bad.append(f"D1: {label} is {got}, expected {want}")
+        expected, installed = body.encode(), bytes.fromhex(rows[0]["src"])
+        if hashlib.sha256(expected).hexdigest() != digest:
+            bad.append(f"D1: the gate's own expected body for {label} no "
+                       "longer matches its pinned sha256")
+        if installed != expected:
+            bad.append(f"D1: {label} body is not the reviewed 0129 bytes "
+                       f"(installed {len(installed)} B, sha256 "
+                       f"{hashlib.sha256(installed).hexdigest()})")
+    return bad
+
+
+def check_d2_custody(facts: dict) -> list[str]:
+    """D2: the hook's isolated owner, and who may own or act as the owner of
+    everything the admission rests on."""
+    flags = facts["invalidator"]
+    if flags is None:
+        return [f"D2: role {STORE_INVALIDATOR} does not exist"]
+    bad = []
+    raised = [k for k in ("login", "superuser", "bypassrls", "createdb",
+                          "createrole", "replication") if flags.get(k) is not False]
+    if raised:
+        bad.append(f"D2: {STORE_INVALIDATOR} must be NOLOGIN NOSUPERUSER "
+                   "NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION; it "
+                   f"carries {raised}")
+    if facts["memberships"]:
+        bad.append(f"D2: pg_auth_members rows involve {STORE_INVALIDATOR}: "
+                   f"{facts['memberships']}")
+    if facts["owned"] != [f"pg_proc:{_the(facts, STORE_HOOK)['oid']}"]:
+        bad.append(f"D2: {STORE_INVALIDATOR} must own the hook and nothing "
+                   f"else; it owns {facts['owned']}")
+    hook = f"activation.{STORE_HOOK}()"
+    # The applying principal owns the schema, the guards and the counters:
+    # the hook's body admits that schema owner as a caller, so it is frozen.
+    frozen = ["schema activation", *STORE_COUNTERS,
+              *(f"activation.{n}()" for n in STORE_FUNCTIONS if n != STORE_HOOK)]
+    for label in dict.fromkeys([hook, *frozen, *STORE_RELATIONS]):
+        o = facts["owners"].get(label)
+        if o is None:
+            bad.append(f"D2: {label} is not in the catalogue")
+            continue
+        owner = (STORE_INVALIDATOR if label == hook
+                 else facts["applier"] if label in frozen else o["owner"])
+        if o["owner"] != owner:
+            bad.append(f"D2: {label} is owned by {o['owner']}, expected {owner}")
+        if o["reach"] != ([STORE_INVALIDATOR] if label == hook else []):
+            bad.append(f"D2: runtime role(s) {o['reach']} can act as the owner "
+                       f"of {label}")
+    return bad
+
+
+def check_d3_privileges(facts: dict) -> list[str]:
+    """D3: the finite effective privilege closure."""
+    bad = []
+    if facts["hook_execute"] != [STORE_INVALIDATOR]:
+        bad.append(f"D3: EXECUTE on the hook is held by {facts['hook_execute']}"
+                   f"; only its owner {STORE_INVALIDATOR} may hold it")
+    schemas = {tuple(s) for s in facts["schemas"]}
+    for s in ("activation", "spine"):
+        if (STORE_INVALIDATOR, "USAGE", s) not in schemas:
+            bad.append(f"D3: {STORE_INVALIDATOR} lacks USAGE on schema {s}")
+    creates = sorted(s for s in schemas if s[1] == "CREATE" and (
+        s[0] == STORE_INVALIDATOR or s[2] == "activation"))
+    if creates:
+        bad.append(f"D3: schema CREATE is held: {creates}")
+    if facts["current_tenant"] is not True:
+        bad.append(f"D3: {STORE_INVALIDATOR} lacks EXECUTE on "
+                   "spine.current_tenant()")
+    got = {tuple(r) for r in facts["relations"]
+           if r[0] != "spine_app" or r[2].startswith("activation.")}
+    want = {(role, priv, rel, col)
+            for (role, priv, rel), cols in STORE_RELATION_GRANTS.items()
+            for col in (cols or (None,))}
+    got_x = {tuple(r) for r in facts["execute"]}
+    want_x = {(role, f) for role, fns in STORE_EXECUTE_GRANTS.items() for f in fns}
+    for what, g, w in (("relation privileges", got, want),
+                       ("activation EXECUTE", got_x, want_x)):
+        if g - w:
+            bad.append(f"D3: unexpected {what}: {sorted(g - w, key=str)}")
+        if w - g:
+            bad.append(f"D3: missing {what}: {sorted(w - g, key=str)}")
+    if facts["default_execute"]:
+        bad.append("D3: a new activation function would be executable by "
+                   f"{facts['default_execute']}")
+    return bad
+
+
+def _tgtype(t: int) -> tuple:
+    """pg_trigger.tgtype's bits (trigger.h) as (timing, level, events)."""
+    events = tuple(e for bit, e in ((4, "INSERT"), (8, "DELETE"),
+                                    (16, "UPDATE"), (32, "TRUNCATE")) if t & bit)
+    if t & ~127:
+        events += (f"unknown bits {t & ~127}",)
+    return ("BEFORE" if t & 2 else "INSTEAD OF" if t & 64 else "AFTER",
+            "ROW" if t & 1 else "STATEMENT", events)
+
+
+def _attachments(facts: dict, cond: str, expected, actual) -> list[str]:
+    """Expected attachments (by name) against pg_trigger rows. Both sides are
+    compared by relation OID, function OID and attribute numbers, then by
+    trigger name, timing, level, events, enabled state, nargs, WHEN, and
+    constraint flag."""
+    fn = {r["name"]: r["oid"] for r in facts["functions"]}
+    names = {v["oid"]: k for k, v in facts["rels"].items()}
+    want, bad = set(), []
+    for rel, trig, func, timing, level, events, cols in expected:
+        r = facts["rels"].get(rel)
+        if r is None or not set(cols) <= r["cols"].keys():
+            bad.append(f"{cond}: {rel} or its columns {cols} are not in the "
+                       "catalogue")
+            continue
+        want.add((r["oid"], trig, fn[func], timing, level, events,
+                  tuple(sorted(r["cols"][c] for c in cols)), "A", 0, False,
+                  False))
+    got = {(t["rel"], t["name"], t["fn"], *_tgtype(t["type"]),
+            tuple(sorted(t["cols"])), t["enabled"], t["nargs"], t["when"],
+            t["constraint"]) for t in actual}
+    for what, s in (("unexpected or altered", got - want), ("missing", want - got)):
+        if s:
+            bad.append(f"{cond}: {what} attachments: "
+                       f"{sorted(((names.get(x[0], x[0]),) + x[1:] for x in s), key=str)}")
+    return bad
+
+
+def check_d4_guards(facts: dict) -> list[str]:
+    """D4: the invoker guards' attachments (their bodies are D1's)."""
+    rels = facts["rels"]
+    counters = {rels[c]["oid"] for c in STORE_COUNTERS if c in rels}
+    tenants = rels.get("spine.tenants", {}).get("oid")
+    guards = {r["oid"] for r in facts["functions"] if r["name"] != STORE_HOOK}
+    actual = [t for t in facts["triggers"] if t["rel"] in counters
+              or (t["rel"] == tenants and t["fn"] in guards)]
+    return _attachments(facts, "D4", STORE_GUARD_ATTACHMENTS, actual)
+
+
+def check_d5_sources(facts: dict) -> list[str]:
+    """D5: exactly the six source attachments of the hook, and no other."""
+    hook = _the(facts, STORE_HOOK)["oid"]
+    expected = [(rel, trig, STORE_HOOK, "AFTER", "ROW", events, cols)
+                for rel, trig, events, cols in STORE_SOURCE_ATTACHMENTS]
+    return _attachments(facts, "D5", expected,
+                        [t for t in facts["triggers"] if t["fn"] == hook])
+
+
+def store_hook_failures(facts: dict) -> list[str]:
+    """Every failed D1–D6 condition; empty means admitted. D1 is judged first
+    because the rest is judged against the identities D1 establishes."""
+    return check_d1_functions(facts) or (
+        check_d2_custody(facts) + check_d3_privileges(facts)
+        + check_d4_guards(facts) + check_d5_sources(facts))
 
 
 
@@ -339,6 +979,19 @@ def main() -> int:
             time.sleep(1)
         else:
             print("db-apply: ✗ the scratch `spine` database never answered")
+            return 1
+
+        # Q92 R2 step 1, before apply: the definer exception exists only for
+        # the frozen 0129, so a present-but-changed 0129 is refused outright.
+        store_file = ROOT / "migrations" / STORE_MIGRATION
+        store = store_file in MIGRATIONS
+        if store and hashlib.sha256(
+                store_file.read_bytes()).hexdigest() != STORE_MIGRATION_SHA256:
+            print(f"db-apply: ✗ {STORE_MIGRATION} is not the frozen source the "
+                  "Q92 R2 definer exception was reviewed against "
+                  f"(sha256 {STORE_MIGRATION_SHA256}); a changed 0129 comes "
+                  "back as a new policy candidate and never re-hashes its "
+                  "own exception")
             return 1
 
         # 1 · apply in order + 2 · reconcile shas
@@ -489,17 +1142,39 @@ def main() -> int:
         # the fifth door moved the same attack into `public` and it
         # printed GREEN. A function is also not a relation, so step 12's
         # row-scan cannot see it either — the enumeration WAS the guard.
-        definers = psql(
-            "SELECT n.nspname || '.' || p.proname FROM pg_proc p"
-            " JOIN pg_namespace n ON n.oid = p.pronamespace"
-            " WHERE p.prosecdef"
-            "   AND n.nspname NOT IN ('pg_catalog','information_schema')"
-            "   AND n.nspname NOT LIKE 'pg\\_%';")
-        if definers:
+        # Q92 R2: with the frozen 0129 present, its one hook is REQUIRED
+        # and must pass D1–D6 before its exact OID, and only that OID, leaves
+        # the refused set. Any error is a refusal, and says it is one.
+        definers, admitted = user_definers(), None
+        if store:
+            facts = store_hook_facts()
+            try:
+                failures = store_hook_failures(facts)
+            except Exception as exc:
+                print("db-apply: ✗ Q92 R2 admission could not be evaluated. "
+                      f"This is an error, not a condition result, and it is refused: {exc!r}")
+                return 1
+            if failures:
+                print("db-apply: ✗ the STORE composition requires the exact "
+                      f"activation.{STORE_HOOK}() hook, and it failed Q92 R2 "
+                      "admission:", failures)
+                return 1
+            admitted = _the(facts, STORE_HOOK)
+        refused = [d for d in definers if not admitted or d["oid"] != admitted["oid"]]
+        if refused:
             print("db-apply: ✗ SECURITY DEFINER function(s) in a "
                   "tenant-scoped schema — these run as their owner and "
-                  "bypass every policy:", definers.splitlines())
+                  "bypass every policy:",
+                  [f"{d['schema']}.{d['name']}" for d in refused])
             return 1
+        if admitted:
+            body = bytes.fromhex(admitted["src"])
+            print(f"• definer: admitted exactly one, activation.{STORE_HOOK}() "
+                  f"RETURNS pg_catalog.trigger, oid {admitted['oid']}, owner "
+                  f"{STORE_INVALIDATOR}, body sha256 "
+                  f"{hashlib.sha256(body).hexdigest()} ({len(body)} B). Q92 R2 "
+                  "D1–D6 held at this snapshot; every other user definer "
+                  "stays refused")
         # EVERY schema, not the two we happened to think of. The fourth
         # door landed a `reporting.report_index` carrying
         # `USING (true)` and every check here passed, because they all
