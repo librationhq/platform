@@ -564,7 +564,7 @@ def submit(conn, *, tenant_id, attempt, secret, csrf, fields, validate, producer
                         producer_entered = True
                         actual = producer(conn, tenant_id=tenant_id, content_text=content,
                                           reporter_ref=contact, occurred_at=occurred)
-                        disposition = actual.get("status")
+                        disposition = actual.get("disposition")
                         report = actual.get("report_id")
                         overflow = actual.get("overflow_id")
                         if disposition == "admitted" and report and not overflow:

@@ -48,6 +48,10 @@ T1 = db_util.TENANT  # Meridian Ridge, the synthetic campus 0001 seeds
 T_REAL = "00000000-0000-4000-8000-0000000000f1"
 ORIGIN = "https://meridian-ridge.example.edu"
 COOKIE = "__Secure-member_attempt"
+STORY = ("The ramp at the east entrance of Loop Hall is blocked by a fallen "
+         "sign; a wheelchair cannot get in.")
+CONTACT = "member@example.edu"
+ADVERSE = "<script>alert('fictional')</script>&\"' \U0001f9ed"
 
 
 class Page(html.parser.HTMLParser):
@@ -57,6 +61,7 @@ class Page(html.parser.HTMLParser):
     def __init__(self, text):
         super().__init__(convert_charrefs=True)
         self.forms, self.controls, self.labels = [], {}, {}
+        self.textareas, self.readonly = set(), []
         self.links, self.scripts, self.text = [], 0, []
         self._textarea = self._label = None
         self.feed(text)
@@ -66,9 +71,13 @@ class Page(html.parser.HTMLParser):
         a = dict(attrs)
         if tag == "form":
             self.forms.append(a)
-        if tag in ("input", "textarea") and a.get("name"):
+        if tag == "textarea" and "readonly" in a:
+            self.readonly.append("")
+            self._textarea = len(self.readonly) - 1
+        elif tag in ("input", "textarea") and a.get("name"):
             self.controls[a["name"]] = a.get("value", "")
             if tag == "textarea":
+                self.textareas.add(a["name"])
                 self._textarea = a["name"]
         if tag == "label":
             self._label = a.get("for", "")
@@ -80,7 +89,9 @@ class Page(html.parser.HTMLParser):
 
     def handle_data(self, data):
         self.text.append(data)
-        if self._textarea is not None:
+        if isinstance(self._textarea, int):
+            self.readonly[self._textarea] += data
+        elif self._textarea is not None:
             self.controls[self._textarea] += data
         if self._label is not None:
             self.labels[self._label] += data
@@ -154,12 +165,34 @@ class NativeFrontDoor(unittest.TestCase):
         form = client.get(form_path, follow_redirects=False)
         self.assertEqual(form.status_code, 200, form.text[:300])
         page = Page(form.text)
+        secret = client.cookies.get(COOKIE, path=f"/report/attempts/{attempt}/")
+        self.assertTrue(secret, "the client did not keep the attempt cookie")
         return {"id": attempt, "set_cookie": entry.headers["set-cookie"],
-                "secret": client.cookies.get(
-                    COOKIE, path=f"/report/attempts/{attempt}/"),
+                "secret": secret,
                 "form": form, "page": page, "csrf": page.controls["csrf_token"],
                 "action": f"/report/attempts/{attempt}/submissions",
                 "receipt": f"/report/attempts/{attempt}/receipt"}
+
+    def _post(self, a, story=None, contact=CONTACT, occurred="",
+              client=None):
+        """The browser's form POST: urlencoded, with the campus Origin.
+
+        The default words differ per attempt: the damper queues the third
+        identical body inside a minute (`BURST["identical_tolerance"]`), and
+        these witnesses are about the form, not the burst law."""
+        if story is None:
+            story = f"{STORY} (attempt {a['id'][:8]})"
+        return (client or self.client).post(
+            a["action"], data={"csrf_token": a["csrf"], "content_text": story,
+                               "reporter_ref": contact, "occurred_at": occurred},
+            headers={"origin": ORIGIN}, follow_redirects=False)
+
+    def _counts(self):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT (SELECT count(*) FROM spine.reports "
+                        "WHERE tenant_id = %s), (SELECT count(*) FROM "
+                        "spine.cards WHERE tenant_id = %s)", (T1, T1))
+            return cur.fetchone()
 
     def _row(self, attempt):
         with self.conn.cursor() as cur:
@@ -195,3 +228,185 @@ class NativeFrontDoor(unittest.TestCase):
         self.assertEqual(self.api._member_web_context.tenant_id, T1)
         a = self._issue()
         self.assertEqual(self._row(a["id"])[0], "ISSUED")
+
+    # ── family 1: a report without scripts is received, once ────────────
+    def test_family_1_a_form_post_is_received_once(self):
+        reports, cards = self._counts()
+        a = self._issue()
+        cookie = a["set_cookie"].lower()
+        for part in ("secure", "httponly", "samesite=lax",
+                     f"path=/report/attempts/{a['id']}/"):
+            self.assertIn(part, cookie)
+        page = a["page"]
+        self.assertEqual(page.scripts, 0, "the form needs a script")
+        self.assertEqual([(f.get("method"), f.get("action"))
+                          for f in page.forms], [("post", a["action"])])
+        self.assertEqual(set(page.controls), {"csrf_token", "content_text",
+                                              "reporter_ref", "occurred_at"})
+        self.assertIn("content_text", page.textareas)
+        for name in ("content_text", "reporter_ref", "occurred_at"):
+            self.assertTrue(page.labels.get(name, "").strip(),
+                            f"{name} has no label")
+        self.assertTrue(a["csrf"], "the form carries no anti-forgery token")
+
+        sent = self._post(a)
+        self.assertEqual(sent.status_code, 303, sent.text[:300])
+        self.assertEqual(sent.headers["location"], a["receipt"])
+        receipt = self.client.get(a["receipt"], follow_redirects=False)
+        self.assertEqual(receipt.status_code, 200)
+        self.assertIn("The report was initially admitted.", receipt.text)
+
+        state, disposition, report_id, _ = self._row(a["id"])
+        self.assertEqual((state, disposition), ("COMMITTED", "admitted"))
+        self.assertEqual(self._counts(), (reports + 1, cards + 1))
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT source_channel, verification_tier FROM "
+                        "spine.reports WHERE tenant_id = %s AND report_id = %s",
+                        (T1, report_id))
+            self.assertEqual(cur.fetchone(), ("member_web", "unverified"))
+
+    # ── family 7: a resend is one report; a changed body is refused ─────
+    def test_family_7_a_resend_is_one_report_and_a_change_is_refused(self):
+        from unittest import mock
+        reports, _ = self._counts()
+        a = self._issue()
+        with mock.patch.object(self.api, "submit_report",
+                               wraps=self.api.submit_report) as producer:
+            self._post(a)  # its response is never read: "dropped"
+            receipt = self.client.get(a["receipt"], follow_redirects=False)
+            self.assertEqual(receipt.status_code, 200)
+            self.assertIn("The report was initially admitted.", receipt.text)
+            again = self._post(a)
+            self.assertEqual((again.status_code, again.headers.get("location")),
+                             (303, a["receipt"]))
+            changed_words = "A different fictional report: the lift is out."
+            changed = self._post(a, story=changed_words)
+            self.assertEqual(producer.call_count, 1,
+                             "the submission function ran more than once")
+        self.assertEqual(changed.status_code, 409, changed.text[:300])
+        page = Page(changed.text)
+        self.assertEqual(page.forms, [], "a committed attempt reopened a form")
+        self.assertIn(changed_words, page.readonly,
+                      "the changed words are not shown read-only")
+        self.assertIn(a["receipt"], page.links)
+        self.assertEqual(self._counts()[0], reports + 1)
+
+    def test_family_7_a_fault_after_commit_still_shows_the_receipt(self):
+        reports, _ = self._counts()
+        a = self._issue()
+        real_close = psycopg.Connection.close
+
+        def close_then_fail(conn):
+            real_close(conn)
+            raise OSError("fictional fault after the commit")
+
+        from unittest import mock
+        with mock.patch.object(psycopg.Connection, "close", close_then_fail):
+            sent = self._post(a)
+        self.assertEqual((sent.status_code, sent.headers.get("location")),
+                         (303, a["receipt"]),
+                         "a fault after the commit hid the receipt")
+        self.assertEqual(self._row(a["id"])[0], "COMMITTED")
+        self.assertEqual(self._counts()[0], reports + 1)
+
+    # ── family 4: each attempt carries its own cookie ───────────────────
+    def test_family_4_each_attempt_has_its_own_cookie(self):
+        a, b = self._issue(), self._issue()
+        self.assertNotEqual(a["id"], b["id"])
+        self.assertNotEqual(a["secret"], b["secret"])
+        self.assertNotEqual(a["csrf"], b["csrf"])
+        for x in (a, b):
+            self.assertIn(f"path=/report/attempts/{x['id']}/",
+                          x["set_cookie"].lower())
+        held = {c.path for c in self.client.cookies.jar if c.name == COOKIE}
+        self.assertLessEqual({f"/report/attempts/{a['id']}/",
+                              f"/report/attempts/{b['id']}/"}, held,
+                             "the second attempt replaced the first's cookie")
+        stranger = self.TestClient(self.api.app, base_url=ORIGIN)
+        crossed = stranger.get(f"/report/attempts/{b['id']}/form",
+                               headers={"cookie": f"{COOKIE}={a['secret']}"},
+                               follow_redirects=False)
+        self.assertEqual(crossed.status_code, 503)
+        self.assertEqual(Page(crossed.text).forms, [])
+        own = stranger.get(f"/report/attempts/{b['id']}/form",
+                           headers={"cookie": f"{COOKIE}={b['secret']}"},
+                           follow_redirects=False)
+        self.assertEqual(own.status_code, 200)
+
+    # ── family 6: a correction keeps the person's words, escaped ────────
+    def test_family_6_a_correction_refills_the_words_escaped(self):
+        reports, cards = self._counts()
+        a = self._issue()
+        empty = self._post(a, story="", contact=ADVERSE)
+        self.assertEqual(empty.status_code, 422, empty.text[:300])
+        page = Page(empty.text)
+        self.assertEqual(page.controls["reporter_ref"], ADVERSE)
+        self.assertEqual(page.controls["csrf_token"], a["csrf"])
+        self.assertIn("Correct these fields", " ".join(page.text))
+        self.assertNotIn("<script>alert(", empty.text)
+        self.assertIn("&lt;script&gt;", empty.text)
+
+        dated = self._post(a, story=ADVERSE, occurred="not-a-date")
+        self.assertEqual(dated.status_code, 422)
+        page = Page(dated.text)
+        self.assertEqual((page.controls["content_text"],
+                          page.controls["occurred_at"]), (ADVERSE, "not-a-date"))
+        self.assertNotIn("<script>alert(", dated.text)
+
+        # Over the 20,000-character bound the words are NOT echoed (FD1c's
+        # design: an oversized value cannot be refilled); the page says so
+        # and keeps the other fields.
+        long = self._post(a, story="x" * 20001)
+        self.assertEqual(long.status_code, 422)
+        page = Page(long.text)
+        self.assertEqual(page.controls["content_text"], "")
+        self.assertEqual(page.controls["reporter_ref"], CONTACT)
+        self.assertIn("Unsupported or oversized values cannot be echoed.",
+                      " ".join(page.text))
+
+        self.assertEqual(self._row(a["id"])[0], "ISSUED")
+        self.assertEqual(self._counts(), (reports, cards),
+                         "a correction stored a report")
+        fixed = self._post(a)
+        self.assertEqual((fixed.status_code, fixed.headers.get("location")),
+                         (303, a["receipt"]))
+        self.assertEqual(self._counts(), (reports + 1, cards + 1))
+
+    # ── family 12: a receipt says only what it can confirm ──────────────
+    def test_family_12_a_receipt_confirms_nothing_it_cannot(self):
+        import uuid
+        missing_id = str(uuid.uuid4())
+        missing = self.client.get(f"/report/attempts/{missing_id}/receipt",
+                                  follow_redirects=False)
+        self.assertEqual(missing.status_code, 503)
+        self.assertIn("Receipt cannot be confirmed", missing.text)
+        self.assertNotIn(missing_id, missing.text)
+
+        a, b = self._issue(), self._issue()
+        self.assertEqual(self._post(a).status_code, 303)
+        stranger = self.TestClient(self.api.app, base_url=ORIGIN)
+        crossed = stranger.get(a["receipt"],
+                               headers={"cookie": f"{COOKIE}={b['secret']}"},
+                               follow_redirects=False)
+        self.assertEqual((crossed.status_code, crossed.text),
+                         (missing.status_code, missing.text),
+                         "another attempt's receipt answers differently from "
+                         "a missing one")
+
+        _, _, report_id, source_clock = self._row(a["id"])
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.retention_clocks SET state = 'paused' "
+                        "WHERE tenant_id = %s AND clock_id = %s",
+                        (T1, source_clock))
+        try:
+            held = self.client.get(a["receipt"], follow_redirects=False)
+        finally:
+            with self.conn.cursor() as cur:
+                cur.execute("UPDATE spine.retention_clocks SET state = "
+                            "'running' WHERE tenant_id = %s AND clock_id = %s",
+                            (T1, source_clock))
+        self.assertEqual(held.status_code, 200)
+        self.assertIn("The report was initially admitted.", held.text)
+        self.assertIn("The current resolution cannot be confirmed.", held.text)
+        for private in (str(report_id), STORY, CONTACT, a["secret"]):
+            self.assertNotIn(private, held.text)
