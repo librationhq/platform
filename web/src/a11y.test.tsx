@@ -349,24 +349,24 @@ describe('axe — the necessary layer, never the sufficient one', () => {
 })
 
 describe('the FAILURE paths — never rendered by any test until now', () => {
-  it('the stranded page carries the line IN ITS OWN SUBTREE', async () => {
-    // **THE RENDER HARNESS NEVER MOUNTED A FAILURE PATH**, and my first
-    // attempt at this test did not discriminate either: it asserted the
-    // PAGE contains 911. The 404 renders inside the root's `<Outlet/>`,
-    // so the root's own header satisfied that — I deleted `Stranded`'s
-    // line and the test stayed green, 0/2. A proxy, not the property.
-    //
-    // The property is that `Stranded` carries the number **in its own
-    // subtree**, because the root's `errorComponent` REPLACES the root
-    // component: on a root-level crash `Stranded` renders ALONE and its
-    // own line is the only number left. jsdom cannot make the real root
-    // throw, so this asserts the same structural fact on the path it CAN
-    // reach — scoped to the `<main>` that the failure page owns.
-    const view = await at('/no-such-page-at-all')
-    const stranded = view.getByRole('heading', {level: 1}).closest('main')
-    expect(stranded).not.toBeNull()
-    expect(stranded!.textContent).toContain('911')
-    expect(stranded!.textContent).toContain(CAMPUS_SAFETY)
+  it('FD-I: not-found and standalone root-error each retain one standing banner', async () => {
+    // Instrument replacement: distinguish nested not-found from the actual
+    // standalone default error component, whose root frame is unavailable.
+    // Actual production root-render failure is separately witnessed in FD-PE.
+    const { banners, closedFetch, dispose, lineContract } = await import('./FrontDoor.fixture')
+    const fixture = closedFetch()
+    try {
+      const view = await at('/no-such-page-at-all')
+      expect(view.getByRole('heading', { level: 1 }).textContent).toBe('That page does not exist')
+      expect.soft(banners()).toHaveLength(1)
+      lineContract(banners()[0]?.querySelector('.safety-line') ?? null, true)
+      view.unmount()
+      const ErrorPage = router.options.defaultErrorComponent!
+      expect(() => render(<ErrorPage error={new Error('FD1 standalone error witness')} reset={() => {}} />)).not.toThrow()
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Something went wrong here')
+      expect(banners()).toHaveLength(1)
+      lineContract(banners()[0].querySelector('.safety-line'))
+    } finally { await dispose(fixture) }
   })
 })
 
