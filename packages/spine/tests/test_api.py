@@ -501,9 +501,16 @@ class ApiSliceTest(unittest.TestCase):
              {"handle": "u2f-seat", "password": "u2f-long" + "x" * 300},
              "u2f-long"),
         )
+        from packages.spine.tests.test_session import PW
         for root_path in ("", "/spine"):
             client = TestClient(app, raise_server_exceptions=False,
                                 root_path=root_path)
+            # QG-1 / ruling 213: the notices read refuses a caller with no
+            # session (401) before it validates the id, so the probe signs in
+            # first; the 422 pinned below is the one a seated caller reaches.
+            login = client.post(root_path + "/api/console/session/login",
+                                json={"handle": "ops-lead", "password": PW})
+            self.assertEqual(login.status_code, 200, login.text)
             for method, path, body, mark in probes:
                 with self.subTest(root_path=root_path, path=path, mark=mark):
                     r = client.request(method, root_path + path, json=body)
