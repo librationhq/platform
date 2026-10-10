@@ -2367,12 +2367,20 @@ def main() -> int:
         # underneath it because the trigger wrote them, which no probe
         # against a caller could ever prove. Thrown and lifted, so the
         # world this leaves behind is the unfrozen one it found.
+        # Under a campus context, as a real writer of the send policy acts:
+        # 0129's `activation_policy_source` hook requires a valid
+        # spine.current_tenant() even for a global source change (the
+        # proposal's D6) and refuses CONTEXT_INVALID without one. `tenant=`
+        # sets app.tenant_id in this same psql session, ahead of the throw
+        # and the lift. The global episodes still carry tenant_id NULL
+        # (0083 writes them so), so the count below is unchanged.
         psql("SET app.freeze_actor = 'harness';"
              "SET app.freeze_reason = 'probe: the bind is real';"
              "UPDATE spine.send_policy SET value = '{\"frozen\": true}'"
              " WHERE policy_key = 'global_send_freeze';"
              "UPDATE spine.send_policy SET value = '{\"frozen\": false}'"
-             " WHERE policy_key = 'global_send_freeze';", user="postgres")
+             " WHERE policy_key = 'global_send_freeze';", user="postgres",
+             tenant=TENANT)
         assert psql("SELECT count(*) FROM spine.send_freeze_episodes WHERE"
                     " scope = 'global' AND actor_ref = 'harness';",
                     user="postgres") == "2", \
