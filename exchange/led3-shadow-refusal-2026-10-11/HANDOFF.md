@@ -136,3 +136,43 @@ The revert of the register alone is `git apply` of `REGISTER.inverse.diff`.
 - No `exchange/CHECKER_CHANGES.md` entry is written; the landing's register entry belongs
   to the hand that lands it.
 - No door has read this; the maker does not judge its own work.
+
+## Cure of 2026-10-11 (05:05 IST by `date`): door 4886's B1. This section supersedes the digests above
+
+*Added by maker 4873 after door 4886 (ruling 123,
+`exchange/session-2026-10-11-claude/led/DOOR-LED3-c-ruling123.md`) answered YES on one
+weakening (B1): the origin clause made `check_source(clone_root)` always refuse as
+shadowed, which masked the oracle's only witness of the digest refusal. Commit
+`8f5acd95a` limits the origin clause to this process's own import root and makes the drift
+witness assert its refusal by message (and a clone's directory plant by message). The text
+above is left as written; where it disagrees with this section, this section is current.*
+
+`tools/stranger.py` moved again, so the three register files in this directory were
+regenerated in place by the same commands, against the same current register `288e0021…`:
+
+- `REGISTER-POSTIMAGE.json`: 2706 bytes, sha256
+  `63d7cf9453812e3be03c494c29a9dd7aa138a6281623c451d3bfe9dc723f3399` (was `abda5c06…`)
+- `REGISTER.forward.diff`: 1869 bytes, sha256
+  `ca082cb16bf172ff893e12052ed10bc138058e9b205cf5ecc130e46ab49d3700` (was `951a3b09…`)
+- `REGISTER.inverse.diff`: 1869 bytes, sha256
+  `5608e173ae32f0fec01b19615a4f23ea627d097c645b5a8e5e62e8140b2258a6` (was `9624075e…`)
+
+The postimage differs from the table above in one value: `tools/stranger.py` is now
+`e8e8c995ede142ce298e6e03a0ad32828b68e92306fc18a02d5205d9b7e9218b` (was `15656906…`;
+against the current register it is still "changed", and against LED-2's postimage it
+still differs). The other 14 digests are unchanged. All 15 equal `git show HEAD:<file>`
+at `8f5acd95a`: 15 of 15.
+
+Measured in a copy of `8f5acd95a` (walled paths excluded; Python 3.14.3):
+
+- **Register not applied:** `check_source` refuses `source contract coverage changed`;
+  `test_stranger` `Ran 35 tests` / `FAILED (failures=4, errors=44)`, the same single cause
+  as above.
+- **Register applied:** `git apply --check`, `git apply` and `cmp` exit 0. The frozen caller
+  prints `check_source OK; files bound: 15`. `test_stranger` `Ran 35 tests` / `OK`,
+  `test_stranger_ceremony` `Ran 14 tests` / `OK`, `test_stranger_namespace` `Ran 14 tests` /
+  `OK`, `test_suite_integrity` `Ran 6 tests` / `OK`, `test_capability_ledger` `Ran 4 tests` /
+  `OK`. The inverse diff gives back `288e00212f35ca264750b96dfd89b6c5f5b3607206898dd91031811a2a15e6f3`.
+
+The application commands and the revert above are unchanged; they read the regenerated
+files. Who applies it is unchanged: the hand, under ruling 194 with ruling 123's conditions.
