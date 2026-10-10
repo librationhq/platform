@@ -1,5 +1,5 @@
 // FD1 DOM/focus mechanisms only. Browser, AT, served deep links and F03 remain owed.
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import { router } from './router'
 import { admitted, at, banners, CARD, closedFetch, deferred, dispose, type Entry, lineContract, REPORT, response, submit } from './FrontDoor.fixture'
