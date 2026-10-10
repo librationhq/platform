@@ -2312,3 +2312,18 @@ RECOVERY LIMIT: recent T/C checkpoints, current branch successors, many existing
 CLAUDE: requested Fable5.1 orchestrator at highest supported reasoning, Opus5.5 other roles at High, Claude Code/intended Ultra Code. Verify actual identifiers/effective settings/loading/concurrency; none is confirmed here. No discretionary agent-count cap. Preserve one accountable orchestrator, independent authorship and actual resource limits. The pending instruction proposal is not enacted. A new agent's brief adds no authority.
 
 Independent recovery review in T: exchange/CODEX-CLOSEOUT-INDEPENDENT-REVIEW-2026-10-11.md,7768/15232cfaf03e9dbd4664179ee841b796f47ed017b7089db8aa00674d489f1b77. It accepts the finite handoff at its explicit limits; actual C pointer/commit verification follows separately. This append preserves the old547215-byte handoff prefix, SHA256 c5a9dd6229126dc6f0a58554ab0ad912cbda48154ee6a640ece30cb0b61cc22f. The final ordinary C checkpoint is local-only. Session pause follows final preservation checks; the platform goal is not complete.
+
+
+## Post-closeout settlement and preservation — 2026-10-10 19:31:05 UTC
+
+The founder-requested cleanup completed: twelve local and four remote branches retired; six worktrees retained at unchanged commits; dirty buildout preserved. Local main is `a2eed0dfb42a3416b5ef437168285d245d555c81`, with empty tracked/untracked status; advertised remote main matches. The four original squash heads remain available through verified pull refs.
+
+Q92 R2, Q93 and Q94 r3 are settled by their recommended selections at the complete pinned scopes. The release record is `T:exchange/FOUNDER-RELEASES-Q92-Q93-Q94-2026-10-11.json`, SHA256 `945a60e91ebdec242893131c98f20285d6b5b038b9f99cfcac49e19aaf2a5c20`. All incorporated conditions and surviving holds remain.
+
+The five-record T checkpoint is `820f50b88075d94139db9b7fd2cdce3a1eeb57f7`. Independent cleanup review: `T:exchange/CODEX-MERGED-BRANCH-CLEANUP-INDEPENDENT-REVIEW-2026-10-11.md`, SHA256 `b86e3742153336c31cf19f626bf232bf2598f235aa7df1f697c0ba0bb164299d`. Use `T:exchange/CODEX-CLAUDE-CLOSEOUT-2026-10-11.md` and its startup prompt with the final addenda; these supersede older pending-question and retired-branch references.
+
+Latest T/C records and remaining unpublished work remain local-only. Historical backups retain their exact verified limits; held C ancestry and original private custody remain unchanged.
+
+Future capability milestones require applicable independent reviews/gates, main merge, local synchronization and applicable reproduction, followed by safe retirement of completed branches while preserving history and unfinished work.
+
+The session remains paused. This cleanup establishes no product milestone, new run, enacted amendment or Phase1 completion.
