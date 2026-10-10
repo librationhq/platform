@@ -250,6 +250,13 @@ def _resolved() -> tuple[list[tuple[str, object, str]],
             return
         dep = getattr(route, "dependant", None)
         if dep is not None:
+            # A dependency tree does not locate its leaf. The mount alone
+            # cannot establish the child path, even under a console prefix.
+            if not getattr(route, "path", None):
+                unknown.append(
+                    (None, f"{shape} — dependant leaf has no nonempty path; "
+                           f"this census cannot say what it serves"))
+                return
             for verb in verbs(route):
                 rows.append((f"{verb} {path}", dep, shape))
             return
@@ -262,7 +269,7 @@ def _resolved() -> tuple[list[tuple[str, object, str]],
                            f"{type(route.app).__name__}): it serves paths "
                            f"this census cannot enumerate"))
             return
-        if getattr(route, "path", None) is not None:
+        if getattr(route, "path", None):
             for verb in verbs(route):
                 rows.append((f"{verb} {path}", None, shape))
             return
@@ -438,9 +445,13 @@ class TheConsoleAuthorizationCensusIsDerived(unittest.TestCase):
         def _probe() -> dict:
             return {}
 
-        app.include_router(probe, prefix=sorted(CONSOLE_PREFIXES)[0],
-                           dependencies=[Depends(require_operator)])
+        original_routes = app.router.routes[:]
+        original_lifespan = app.router.lifespan_context
+        original_startup = app.router.on_startup[:]
+        original_shutdown = app.router.on_shutdown[:]
         try:
+            app.include_router(probe, prefix=sorted(CONSOLE_PREFIXES)[0],
+                               dependencies=[Depends(require_operator)])
             served = dict(console_routes())
             key = (sorted(CONSOLE_PREFIXES)[0] + "/inverse-trap-probe")
             self.assertIn(
@@ -453,9 +464,10 @@ class TheConsoleAuthorizationCensusIsDerived(unittest.TestCase):
                 "a route whose guard sits on the INCLUDE reads as OPEN. It "
                 "answers 401; this census would have it publicly ratified")
         finally:
-            app.router.routes[:] = [r for r in app.router.routes
-                                    if getattr(r, "original_router", None)
-                                    is not probe]
+            app.router.routes[:] = original_routes
+            app.router.lifespan_context = original_lifespan
+            app.router.on_startup[:] = original_startup
+            app.router.on_shutdown[:] = original_shutdown
 
     def test_a_route_made_ONLY_of_HEAD_or_OPTIONS_is_IN_the_census(self):
         """**THE VERB STARLETTE ADDS IS DROPPED; A ROUTE MADE OF NOTHING
@@ -596,11 +608,23 @@ class TheConsoleAuthorizationCensusIsDerived(unittest.TestCase):
 
     def _qg_routes(self, routes, check):
         original=app.router.routes[:]
+        original_lifespan=app.router.lifespan_context
+        original_startup=app.router.on_startup[:]
+        original_shutdown=app.router.on_shutdown[:]
+        original_public=RATIFIED_PUBLIC.copy()
+        original_docket=DOCKETED_OPEN.copy()
         try:
             app.router.routes[:]=routes
             check()
         finally:
             app.router.routes[:]=original
+            app.router.lifespan_context=original_lifespan
+            app.router.on_startup[:]=original_startup
+            app.router.on_shutdown[:]=original_shutdown
+            RATIFIED_PUBLIC.clear()
+            RATIFIED_PUBLIC.update(original_public)
+            DOCKETED_OPEN.clear()
+            DOCKETED_OPEN.update(original_docket)
 
     def _qg_shared_mounts(self, order, *, guarded=False, nested=False):
         from fastapi import FastAPI,Depends
