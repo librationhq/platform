@@ -1,0 +1,104 @@
+{
+  "actual_observations": {
+    "branch": "codex/act1-store-normal-entry-20261008",
+    "graph_changed_paths": [],
+    "graph_definition": "unique exact SOURCE-GRAPH keys; metadata-only equality HEAD versus accepted ae188a",
+    "graph_total": 161,
+    "head": "f62e42663bb890127dc5c59211396553078831e6",
+    "held_admitted_count": 49,
+    "held_metadata_mismatch_paths": [],
+    "held_unique": 49,
+    "live_deadline_registry": {
+      "limit_seconds": 1800,
+      "producers": [],
+      "reason": "Unchanged oracle currently supplies no authentic original command deadline. Actual producer requires separately qualified source/current-law authority; absence refuses before controller/fixture acquisition.",
+      "schema_version": 1,
+      "state": "UNQUALIFIED_ORIGIN_HANDOFF"
+    },
+    "missing_named_scope_paths": [
+      "packages/spine/tests/test_notification_activation_store_catalog.py"
+    ],
+    "ordinary_live_pins": {
+      "packages/spine/tests/notification_activation_store_data/deadline-producers.json": [
+        312,
+        "5f6346cdd304d425fd92bf3d7cf9bd8b2b9f51d5d67c2d391989154813353b65"
+      ],
+      "packages/spine/tests/notification_activation_store_support.py": [
+        42683,
+        "cdac95a1529c91a39523a2ace39be4d41e0f41179845430e5003a598de698889"
+      ],
+      "packages/spine/tests/test_notification_activation_store.py": [
+        835,
+        "af449378a60c03752f28b8ae19a64129e29690601a5b8cd1c18561a7c4114a31"
+      ],
+      "packages/spine/tests/test_notification_activation_store_support.py": [
+        71883,
+        "7b435653b3a6bfd743ff3c95aedc5943eefc11b24e71afd076943dc49a5af013"
+      ]
+    },
+    "python": 32,
+    "runtime_tests_run": false,
+    "source_bodies_imported": false,
+    "sql": 129,
+    "tracked_status": "",
+    "tree": "fa52c0e17263fc261e904ea89471e4414fb68280"
+  },
+  "author": "/root/store_normal_entry_delivery_oct10",
+  "authority": "Root nominated finite successor under selected Q84 FIRST/R284; root explicitly released two-record checkpoint",
+  "backup": "local ordinary record/history only; no remote or clone acceptance",
+  "cliff_tier": "T2 ordinary authority-adjacent preparation, no reserved/live effect",
+  "clock_observed_before_record_creation_utc": "2026-10-10 16:01:40 UTC",
+  "current_main": {
+    "commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+    "fresh_fetch_acceptance": "Attributed to root; no fetch by this author",
+    "tree": "7c955145539935622324d9841ac118f33c43f2e1"
+  },
+  "handoff_preservation": {
+    "append": [
+      10955,
+      "045c1affce822c95ca63dbffd850a3a2abc395f0a6b9a17264089edb20a01887"
+    ],
+    "expected_whole": [
+      41746,
+      "d8ec7feb81e03acd8e4d880b2ea0234024ccbf4d425c05387c2c2ccd1d7e2c26"
+    ],
+    "prefix": [
+      30791,
+      "7953aaac0ac8df3d2e3af31e2e5eb2741b036e88e3014a100b05186985380f04"
+    ]
+  },
+  "independent_checker": "Owed; author cannot accept own record",
+  "producer_decision": "Root selects reuse of existing reviewed implementation as first candidate, unresolved current E4.4/\u00a722 enactment prerequisite; no external protocol implementation",
+  "record_scope": [
+    "HANDOFF.md append only",
+    "NORMAL-ENTRY-RECONCILIATION.2026-10-10.json fresh additive checkpoint"
+  ],
+  "reused_reference_pins": {
+    "T:exchange/store-local-enrollment-20261008/NORMAL-ENTRY-DEPENDENCY-RECONCILIATION.r1.md": [
+      6020,
+      "81f8c74f56b018086021ad921e77712322bb9409901864e9b2419ca4e55d93fc"
+    ],
+    "T:exchange/store-local-enrollment-20261008/option2-enrollment-successor.r1/additive-correction.r1/INDEPENDENT-CORRECTION-SOURCE-DOOR.r1.md": [
+      4889,
+      "adf3b30c31d19eb9cd92f345341120e5bff5bd48b493eb82e75153520a33f6a9"
+    ],
+    "T:exchange/store-normal-entry-witnesses-20261008/CATALOGUE-INDEPENDENT-SOURCE-DOOR.r1.md": [
+      6028,
+      "ec4815bf459981bbe63792bbaab52514eaba5c272641bb5508dae1534a5a5844"
+    ],
+    "T:exchange/store-normal-entry-witnesses-20261008/NORMAL-ENTRY-CATALOGUE-OBLIGATION-MAPPING.r1.md": [
+      12222,
+      "d5e9c29a448707f048c2a48b0bb404f913295f8d22b77bb080ac8e93b9d7d654"
+    ],
+    "T:exchange/store-normal-entry-witnesses-20261008/singleton-classification-candidate-r1/INDEPENDENT-SOURCE-DOOR.r1.md": [
+      7753,
+      "011e2b541ee772eee812e06f201008991ba48b096f568737b3aa53d8d5eeaa4b"
+    ],
+    "T:exchange/store-normal-entry-witnesses-20261008/transport64-r5/FULL64-INDEPENDENT-COMMAND-DOOR.r1.md": [
+      15070,
+      "e21115df6a03dcf49e3d8d0165a7538a097123866f6c9d240f08e1d266134b67"
+    ]
+  },
+  "runtime_tests": "UNRUN; accepted prior56/15/64 reused only at original scopes",
+  "state": "ORDINARY_RECONCILIATION_NOT_ENROLLMENT_OR_EXECUTION_ACCEPTANCE"
+}

@@ -1,0 +1,129 @@
+{
+  "format": "closed invocation operands; actual private values/root approval not supplied",
+  "schema_version": 1,
+  "required": [
+    "schema_version",
+    "repository",
+    "subject",
+    "tree",
+    "acquisition",
+    "attempt",
+    "native_paths",
+    "port",
+    "run_prefix",
+    "authority_paths"
+  ],
+  "native_paths": [
+    "python",
+    "framework",
+    "pip",
+    "docker"
+  ],
+  "authority_paths": [
+    "product_handback",
+    "fixture_handback",
+    "witness_handback",
+    "contract",
+    "product_door",
+    "fixture_door"
+  ],
+  "commands": {
+    "installed56": [
+      "QUALIFIED_INTERPRETER",
+      "-I",
+      "-S",
+      "-B",
+      "native/operate.py",
+      "--dispatch",
+      "ACT1-STORE-INSTALLED-56-R1",
+      "--binding",
+      "EXCLUSIVE_PRIVATE_BINDING"
+    ],
+    "contrasts15": [
+      "QUALIFIED_INTERPRETER",
+      "-I",
+      "-S",
+      "-B",
+      "contrasts/operate.py",
+      "--dispatch",
+      "ACT1-STORE-INSTALLED-CONTRASTS-15-R1",
+      "--binding",
+      "EXCLUSIVE_PRIVATE_BINDING"
+    ]
+  },
+  "placeholders": "documentation only; not an executable command or completed permission",
+  "fresh_inputs": "qualified absolute real source/runtime/authority operands and new private attempt; root privately pins literal argv/env/cwd/stdin/captures",
+  "runtime": "UNRUN",
+  "normal_schema2": {
+    "state": "SOURCE_CANDIDATE_NOT_RUNTIME_QUALIFICATION",
+    "additional_required": [
+      "normal"
+    ],
+    "normal": {
+      "profile_id": "local-cpython3143-macosarm64",
+      "deadline_record": "EXCLUSIVELY_OWNED_PRIVATE_PRELAUNCH_RECORD",
+      "deadline_identity": [
+        "bytes",
+        "sha256"
+      ],
+      "source_admission_record": "EXCLUSIVE_PRIVATE_INDEPENDENTLY_NOMINATED_SOURCE_RECEIPT",
+      "source_admission_identity": [
+        "bytes",
+        "sha256"
+      ],
+      "invocation": {
+        "original_pid": "ACTUAL_ORIGINAL_COMMAND_PID",
+        "invocation_nonce": "FRESH_PRODUCER_NONCE",
+        "parent_chain": "QUALIFIED_COOPERATIVE_PID_CHAIN",
+        "clock_id": "ACTUAL_MONOTONIC_CLOCK_IMPLEMENTATION_AND_PROPERTIES",
+        "command_start_monotonic": "ORIGINAL_PRELAUNCH_START",
+        "command_finish_monotonic": "SAME_ORIGINAL_START_PLUS_1800"
+      }
+    },
+    "required_deadline_record_fields": [
+      "schema_version",
+      "producer",
+      "command_start_monotonic",
+      "command_finish_monotonic",
+      "operation_finish_monotonic",
+      "command",
+      "original_pid",
+      "invocation_nonce",
+      "source_subject",
+      "source_tree",
+      "parent_chain",
+      "clock_id"
+    ],
+    "producer": "Independent actual source/command qualification needed; present admitted producer list empty. Cooperative parent-chain fact, not hostile same-UID authentication.",
+    "limit": "original whole statespec command1800; reserve existing75 case retirement +75 final private save; no reset extending original finish",
+    "public_ack": [
+      "schema_version",
+      "overall",
+      "internal_cases",
+      "private_complete",
+      "custody_clear",
+      "result_identity"
+    ],
+    "separate15": "remains explicit after independent/root56 acceptance; no automatic dispatch or acceptance projection",
+    "source_admission": {
+      "state": "EXTERNAL_RECEIPT_AND_EXACT_BINDING_COMMAND_UNQUALIFIED; no checked-in registry",
+      "required_record_fields": [
+        "schema_version",
+        "source_subject",
+        "source_tree",
+        "files",
+        "parent_profile"
+      ],
+      "files": "Exact full pins for support/entry/controllers/callers and all normal JSON data. External source admission receipt is created after the selected commit, names its exact subject/tree and is anchored by independent/root-qualified exact private binding/command. Receipt shape/hash agreement alone grants no permission.",
+      "parent_profile": "actual implementation/version/platform/machine/executable whole pin, plus actual macOS Python framework whole pin where applicable; normal parent may differ from admitted child profile",
+      "currentness": "Receipt subject/tree match binding; exact expected executable/data bytes before Popen and after completion; existing controller clean Git HEAD/tree basis refusal remains before fixture creation.",
+      "identity_relationship": "Runtime binding subject/tree = external receipt source_subject/source_tree = selected immutable source commit/tree. Receipt is outside Git and created after that commit; no admission successor or recursive hash."
+    },
+    "deadline_joins": "Actual monotonic clock properties, nonfuture original start, source subject/tree, original command PID, fresh nonce and cooperative parent-chain match; controller parent is actual normal process. No hostile same-UID authentication claim.",
+    "inner_capture_result_field": {
+      "name": "Native56Result.inner_captures",
+      "rows": "56 ordinal/files observations read from actual private raw case streams; exact case captures and command sequence hashes; complete raw file inventory."
+    },
+    "capture_finalization_api": "finalize_outer_captures(streams, *, read_capture, sync_capture, original=None) returns (captures, secondary_errors, original_error_or_None); explicit actual operation seams, no runtime fallback."
+  }
+}

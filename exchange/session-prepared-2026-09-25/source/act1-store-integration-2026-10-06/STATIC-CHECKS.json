@@ -1,0 +1,466 @@
+{
+  "scope": "inert source preparation; no target import/evaluation/test/SQL/native operation",
+  "python_parse_compile": [
+    {
+      "path": "contrasts/case_caller.py",
+      "pin": [
+        53588,
+        "3115a52b61761391c38942d8c121af69132d024ce3eb4739ed8219500b4f10f1"
+      ]
+    },
+    {
+      "path": "contrasts/contrast_witness.py",
+      "pin": [
+        21778,
+        "3e3e0b3cafb5b4ffe7740a1d999d116ce352e6c1f80ae524f9884accf658af83"
+      ]
+    },
+    {
+      "path": "contrasts/fixture.py",
+      "pin": [
+        19077,
+        "970163a57ce1209fa02e9b65b35823411c9fe398eb31e0a70022909d7092a306"
+      ]
+    },
+    {
+      "path": "contrasts/operate.py",
+      "pin": [
+        64660,
+        "35bb1370f0539d929025ab1ffdb0f53deb0bea570d9f7fc6ec8e4ebbede3e941"
+      ]
+    },
+    {
+      "path": "native/case_caller.py",
+      "pin": [
+        46925,
+        "efa83184549f6e9770355c73274093251e0cebae710551c875b0050432d71a53"
+      ]
+    },
+    {
+      "path": "native/fixture.py",
+      "pin": [
+        18880,
+        "a9bfa93371e8c051291ad0e5cfb4810e3e0801a51291e47e893941b2245058ce"
+      ]
+    },
+    {
+      "path": "native/operate.py",
+      "pin": [
+        58937,
+        "dee9501b905c5054c20c5d5da8e9f89d5783b2d732ae3958a2df16d56d6a1b62"
+      ]
+    },
+    {
+      "path": "test_notification_activation_store.py",
+      "pin": [
+        131778,
+        "4a59a428fc0220a5fa1df3a16a2ef16756bbaaccd0d8b48ce46367ac28a68bba"
+      ]
+    },
+    {
+      "path": "variants/g3_common_fault/packages/spine/activation/__init__.py",
+      "pin": [
+        81,
+        "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58"
+      ]
+    },
+    {
+      "path": "variants/g3_common_fault/packages/spine/activation/authority.py",
+      "pin": [
+        16942,
+        "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2"
+      ]
+    },
+    {
+      "path": "variants/g3_comparator/packages/spine/activation/__init__.py",
+      "pin": [
+        81,
+        "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58"
+      ]
+    },
+    {
+      "path": "variants/g3_comparator/packages/spine/activation/authority.py",
+      "pin": [
+        16942,
+        "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2"
+      ]
+    },
+    {
+      "path": "variants/m1_guard_row/packages/spine/activation/__init__.py",
+      "pin": [
+        81,
+        "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58"
+      ]
+    },
+    {
+      "path": "variants/m1_guard_row/packages/spine/activation/authority.py",
+      "pin": [
+        16942,
+        "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2"
+      ]
+    },
+    {
+      "path": "variants/m2_missing_reader_exec/packages/spine/activation/__init__.py",
+      "pin": [
+        81,
+        "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58"
+      ]
+    },
+    {
+      "path": "variants/m2_missing_reader_exec/packages/spine/activation/authority.py",
+      "pin": [
+        16942,
+        "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2"
+      ]
+    },
+    {
+      "path": "variants/m3_schema_defaults/packages/spine/activation/__init__.py",
+      "pin": [
+        81,
+        "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58"
+      ]
+    },
+    {
+      "path": "variants/m3_schema_defaults/packages/spine/activation/authority.py",
+      "pin": [
+        16942,
+        "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2"
+      ]
+    },
+    {
+      "path": "variants/m4_without_expiry/packages/spine/activation/__init__.py",
+      "pin": [
+        81,
+        "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58"
+      ]
+    },
+    {
+      "path": "variants/m4_without_expiry/packages/spine/activation/authority.py",
+      "pin": [
+        16942,
+        "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2"
+      ]
+    },
+    {
+      "path": "variants/m6_replay_no_compare/packages/spine/activation/__init__.py",
+      "pin": [
+        81,
+        "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58"
+      ]
+    },
+    {
+      "path": "variants/m6_replay_no_compare/packages/spine/activation/authority.py",
+      "pin": [
+        16792,
+        "78ca5387a247223d775f2f3ae0685afc28561e4a17b51b85abaf41f83b4fa099"
+      ]
+    },
+    {
+      "path": "variants/m7_transaction_clock/packages/spine/activation/__init__.py",
+      "pin": [
+        81,
+        "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58"
+      ]
+    },
+    {
+      "path": "variants/m7_transaction_clock/packages/spine/activation/authority.py",
+      "pin": [
+        16942,
+        "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2"
+      ]
+    }
+  ],
+  "whole_support_inverses": [
+    {
+      "source": "native/operate.py",
+      "old_pin": [
+        50461,
+        "cf1beb6f1c952c053fe6b0f25a9879f389da92030a0e2044785e2d8073f66c3b"
+      ],
+      "new_pin": [
+        58937,
+        "dee9501b905c5054c20c5d5da8e9f89d5783b2d732ae3958a2df16d56d6a1b62"
+      ],
+      "forward_equals_actual": true,
+      "inverse_equals_original": true,
+      "delta_format": "AUTHENTICATED_REFERENCE_DELTA_V1"
+    },
+    {
+      "source": "native/case_caller.py",
+      "old_pin": [
+        43101,
+        "606c390ad74e092972b3534e5f40ad33c46a4ff9e8e11aacc788c46131046c8a"
+      ],
+      "new_pin": [
+        46925,
+        "efa83184549f6e9770355c73274093251e0cebae710551c875b0050432d71a53"
+      ],
+      "forward_equals_actual": true,
+      "inverse_equals_original": true,
+      "delta_format": "AUTHENTICATED_REFERENCE_DELTA_V1"
+    },
+    {
+      "source": "native/fixture.py",
+      "old_pin": [
+        19004,
+        "b92a4be6822176ad9a96f0f12ab0e76090e30116a1cf3efa1b07c630240677dd"
+      ],
+      "new_pin": [
+        18880,
+        "a9bfa93371e8c051291ad0e5cfb4810e3e0801a51291e47e893941b2245058ce"
+      ],
+      "forward_equals_actual": true,
+      "inverse_equals_original": true,
+      "delta_format": "AUTHENTICATED_REFERENCE_DELTA_V1"
+    },
+    {
+      "source": "contrasts/operate.py",
+      "old_pin": [
+        67286,
+        "12ad8be36530b13378234953e487ce46f674971e2c4e25fc016e0cb1096d3489"
+      ],
+      "new_pin": [
+        64660,
+        "35bb1370f0539d929025ab1ffdb0f53deb0bea570d9f7fc6ec8e4ebbede3e941"
+      ],
+      "forward_equals_actual": true,
+      "inverse_equals_original": true,
+      "delta_format": "AUTHENTICATED_REFERENCE_DELTA_V1"
+    },
+    {
+      "source": "contrasts/case_caller.py",
+      "old_pin": [
+        61279,
+        "b15a2714a5d34cf73620b7026858f40b40796b8c7272461198f818fa4ecc17ac"
+      ],
+      "new_pin": [
+        53588,
+        "3115a52b61761391c38942d8c121af69132d024ce3eb4739ed8219500b4f10f1"
+      ],
+      "forward_equals_actual": true,
+      "inverse_equals_original": true,
+      "delta_format": "AUTHENTICATED_REFERENCE_DELTA_V1"
+    },
+    {
+      "source": "contrasts/fixture.py",
+      "old_pin": [
+        19201,
+        "2806cbc3a24f98536edc7311346a1609151715a1ad87e43c5ec4a047c5a83fa7"
+      ],
+      "new_pin": [
+        19077,
+        "970163a57ce1209fa02e9b65b35823411c9fe398eb31e0a70022909d7092a306"
+      ],
+      "forward_equals_actual": true,
+      "inverse_equals_original": true,
+      "delta_format": "AUTHENTICATED_REFERENCE_DELTA_V1"
+    }
+  ],
+  "unchanged_witness_pin": [
+    131778,
+    "4a59a428fc0220a5fa1df3a16a2ef16756bbaaccd0d8b48ce46367ac28a68bba"
+  ],
+  "unchanged_contrast_witness_pin": [
+    21778,
+    "3e3e0b3cafb5b4ffe7740a1d999d116ce352e6c1f80ae524f9884accf658af83"
+  ],
+  "source_graph": [
+    23129,
+    "35a0d4395902f1da5c4cd7b713b104d9bc9c46e9b53fe3df3b4c14506c48cc26"
+  ],
+  "method_inventory": 56,
+  "contrast_matrix": 15,
+  "apply_order_source_ast": true,
+  "proposed_limits_not_registered": {
+    "overall_s": 7200,
+    "case_s": 300,
+    "child_command_s": 240,
+    "child_alarm_s": 235,
+    "retirement_s": 75,
+    "term_s": 2,
+    "kill_reap_s": 2,
+    "capture_bytes_per_stream": 1048576,
+    "tmpfs_bytes": 536870912
+  },
+  "errors": [
+    {
+      "tool": "821615",
+      "kind": "AssertionError",
+      "effect": "no write; exact0128 basename recovered subsequently"
+    },
+    {
+      "tool": "2ce869",
+      "kind": "FileNotFoundError",
+      "effect": "owned package parent absent; no payload write; named containers subsequently created"
+    },
+    {
+      "tool": "280567",
+      "kind": "AssertionError",
+      "effect": "stale24175 disposition pin; current29504/315bdf13 preserved24175 and added N plan verdict; no write"
+    },
+    {
+      "tool": "546541",
+      "kind": "SyntaxError",
+      "effect": "generated support missing colon; source-only draft fixed6e2e6c; no subject executed"
+    }
+  ],
+  "collector_limits": [
+    "bdc035 long top-level literal output truncated; load-bearing functions subsequently read by bounded named spans",
+    "ab676e combined fixture/contrast output truncated; full make_fixture and contrast tail subsequently read; witness assertions reused byte-exact rather than re-audited"
+  ],
+  "native_tests": "UNRUN",
+  "sql_parser": "UNRUN",
+  "no_guard_refusal": true,
+  "full_staged_diff_check": {
+    "exit_code": 2,
+    "stdout": "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/test_notification_activation_store.py:630: trailing whitespace.\n+        self.assertEqual(self.one(f.observer,\"SELECT count(*) FROM pg_catalog.pg_default_acl d,\" \n",
+    "stderr": ""
+  },
+  "whitespace_disposition": "one byte-exact carried original witness trailing space at line630; preserved; check2 is not passing; no config or assertion change",
+  "custody_repair": {
+    "date": "2026-10-06",
+    "state": "SOURCE_ONLY_REPAIR_UNREVIEWED_REBOUND_PURE_AND_INSTALLED_RUNTIME_UNRUN",
+    "predecessor_commit": "df5932f83e232159aa4b59bc0cc61e6af1a36c1b",
+    "predecessor_tree": "1bb75a4126b4cd5428a8319ef98c6663e48f4223",
+    "branch": "codex/act1-store-custody-repair-20261006",
+    "maker": "store_command_preparer; not the frozen custody witness author",
+    "different_review": "independent_delivery_door and root remain required",
+    "baseline": "Root/different adjudicated6methods/18contexts:14 meaningful assertion failures,4pass,0errors/skips; unchanged pure assertions; this repair has not run",
+    "scope": "Only two controller bodies plus eight existing support/record files; installed56/fifteen contrasts remain UNRUN",
+    "guard": "Unknown acquisition or retained live original blocks command before sequence/captures/Popen; first uncertainty preserved",
+    "callers": "Creation bare re-raises original; retirement immediately returns truthful quarantine after any custody loss; subsequent case reset refuses; later audit recorded unrun/clean null",
+    "exclusions": "No witness/loader/product/SQL/fixture/source-graph/authority/binding/resource/timeout/assertion change; no target import, native or test rerun, provider/person/paid/account/activation/deploy/publication",
+    "remaining": "Different actual diff review, witness-side successor source binding, different/root concrete command qualification, separately dispatched pure repair result, installed56/fifteen contrasts, full gates/integration/reproduction",
+    "checks": [
+      {
+        "source": "native/operate.py",
+        "predecessor_pin": [
+          58937,
+          "dee9501b905c5054c20c5d5da8e9f89d5783b2d732ae3958a2df16d56d6a1b62"
+        ],
+        "successor_pin": [
+          59758,
+          "6634671ea6010377f5576efb2d35e3e9d5506c52c1c075db93af32bfc08ce356"
+        ],
+        "AST_parse_compile_without_evaluation": true,
+        "module_imports_constants_unchanged_AST": true,
+        "changed_existing_AST_units": [
+          "command",
+          "retire",
+          "run_case",
+          "run"
+        ],
+        "new_AST_units": [
+          "custody_blocked"
+        ],
+        "other_existing_AST_units_unchanged": 23
+      },
+      {
+        "source": "contrasts/operate.py",
+        "predecessor_pin": [
+          64660,
+          "35bb1370f0539d929025ab1ffdb0f53deb0bea570d9f7fc6ec8e4ebbede3e941"
+        ],
+        "successor_pin": [
+          65481,
+          "80ccb36f80b1751fd7cc0770031b4dd8e44a66b8be53f298348e992ee900276a"
+        ],
+        "AST_parse_compile_without_evaluation": true,
+        "module_imports_constants_unchanged_AST": true,
+        "changed_existing_AST_units": [
+          "command",
+          "retire",
+          "run_case",
+          "run"
+        ],
+        "new_AST_units": [
+          "custody_blocked"
+        ],
+        "other_existing_AST_units_unchanged": 23
+      }
+    ],
+    "whole_reference_inverses": [
+      {
+        "source": "native/operate.py",
+        "old_source": "f7731cc743613da291797c554d487baf65de955d:exchange/session-prepared-2026-09-25/source/act1-store-native-2026-10-04/operate.py",
+        "old_pin": [
+          50461,
+          "cf1beb6f1c952c053fe6b0f25a9879f389da92030a0e2044785e2d8073f66c3b"
+        ],
+        "new_pin": [
+          59758,
+          "6634671ea6010377f5576efb2d35e3e9d5506c52c1c075db93af32bfc08ce356"
+        ],
+        "forward_equals_actual": true,
+        "inverse_equals_original": true,
+        "complete_old_new_span_partition": true
+      },
+      {
+        "source": "contrasts/operate.py",
+        "old_source": "f7731cc743613da291797c554d487baf65de955d:exchange/session-prepared-2026-09-25/source/act1-store-contrasts-2026-10-04/operate.py",
+        "old_pin": [
+          67286,
+          "12ad8be36530b13378234953e487ce46f674971e2c4e25fc016e0cb1096d3489"
+        ],
+        "new_pin": [
+          65481,
+          "80ccb36f80b1751fd7cc0770031b4dd8e44a66b8be53f298348e992ee900276a"
+        ],
+        "forward_equals_actual": true,
+        "inverse_equals_original": true,
+        "complete_old_new_span_partition": true
+      }
+    ],
+    "target_evaluation_import_execution": false,
+    "pure_repair_result": "UNRUN",
+    "installed_native_result": "UNRUN",
+    "errors": [],
+    "guard_refusal": false,
+    "whitespace_check": {
+      "command": "git -c core.fsmonitor=false diff --check",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "",
+      "scope": "complete current successor diff against df5932; inherited integration check2 above is preserved separately"
+    },
+    "authoring_disclosure": "Initial scheduling/count wording said nine files/seven records; actual scope is ten files: two controllers plus eight explicitly allowed existing records/deltas. No added file or scope expansion."
+  },
+  "normal_entry_milestone": {
+    "state": "SOURCE_ONLY_UNRUN",
+    "record": "NORMAL-ENTRY-CANDIDATE.r2.json",
+    "checks": "AST/compile-only4 bodies; JSON parse; original witness/fixture/product and selector/matrix byte invariants; actual git diff check separately recorded",
+    "unknown_original_finite_fit": "UNRESOLVED_NONPASSING"
+  },
+  "normal_entry_correction_r3": {
+    "state": "SOURCE_CORRECTION_ONLY_NOT_EXECUTION_OR_ACCEPTANCE",
+    "predecessor": "a8d52ebb708deffedf1d2716c0bce8d5b4dc79d0",
+    "independent_source_review": {
+      "reference": "exchange/CODEX-STORE-NORMAL-ADAPTER-INDEPENDENT-SOURCE-REVIEW-2026-10-08.md",
+      "bytes": 12874,
+      "sha256": "a756d9d0d712989d9f1cc32fb9ce41a33e5bdc2a743bdb1124bc730eb0d1846a"
+    },
+    "source_checks": {
+      "ast_compile_only": [
+        "packages/spine/tests/test_notification_activation_store.py",
+        "packages/spine/tests/notification_activation_store_support.py",
+        "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/native/operate.py",
+        "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/contrasts/operate.py"
+      ],
+      "json_syntax": true,
+      "frozen_data_whole_pins": true,
+      "product_callers_fixtures_witnesses_whole_bytes_unchanged": true,
+      "controller_selector_input_graph_runtime_literals_unchanged": true
+    },
+    "actual_tests": "NONE; no imports, test collection, witness execution, controller dispatch, native56/contrasts15, SQL, fixtures, resources or gates",
+    "remaining": [
+      "different witness/source review and qualified synthetic-control command",
+      "external exact binding/source-admission receipt and actual parent/runtime/profile/source-currentness/command/private-custody qualification",
+      "genuine source-authorized original deadline producer (current empty producer remains unchanged)",
+      "original inner-child/owned-resource cancellation custody and unknown-original finite terminal disposition",
+      "exact inactive excluded helper/oracle proposal, separately governing authority",
+      "Linux312 execution/bootstrap and runtime verifier",
+      "meaningful normal fault/restored56 and whole original shard fit",
+      "full gates/CI/landing/root clean-clone acceptance"
+    ]
+  }
+}

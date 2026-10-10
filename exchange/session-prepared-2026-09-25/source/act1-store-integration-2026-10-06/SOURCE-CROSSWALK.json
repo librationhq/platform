@@ -1,0 +1,150 @@
+{
+  "initial_authoring_checkpoint": {
+    "SQL_parser_import_native_execution": false,
+    "apply_order": [
+      "Authenticate candidate129graph",
+      "Apply incumbent128 under actual creator",
+      "Genuine people/compose/token source preparation",
+      "Apply installed0129 under same creator",
+      "Verify final129 ledger and source/interface identities"
+    ],
+    "base_commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+    "base_tree": "7c955145539935622324d9841ac118f33c43f2e1",
+    "branch": "codex/act1-store-integration-20261006",
+    "cliff": "off activation",
+    "historical53_plus4_results_not_new_passes": true,
+    "normal_gate_discovery_not_earned": true,
+    "payloads": [
+      {
+        "Python_exact": false,
+        "SQL_inverse": "Only first/last integration comments and established0129 schema_migrations row; exact reversal proven",
+        "installed_path": "db/migrations/0129_notification_activation_store.sql",
+        "installed_pin": {
+          "bytes": 56040,
+          "sha256": "93465f2498a932df8b4fecf40396e8bed6630348a52b647109b18c7950b09330"
+        },
+        "original_blob": "6a92220fd99de07a29d5abcecf0e3107ebdc9c4f",
+        "original_commit": "f7731cc743613da291797c554d487baf65de955d",
+        "original_path": "exchange/session-prepared-2026-09-25/source/act1-store-2026-10-04/db/migrations/01NN_notification_activation_store.sql",
+        "original_pin": {
+          "bytes": 56023,
+          "sha256": "02b461c281872ed1615b1910cd2935dadbcc781afa4eee9242f1d49ab3ce1fcb"
+        }
+      },
+      {
+        "Python_exact": true,
+        "SQL_inverse": null,
+        "installed_path": "packages/spine/activation/authority.py",
+        "installed_pin": {
+          "bytes": 16942,
+          "sha256": "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2"
+        },
+        "original_blob": "717116da6c04a00b1265260745709c318b6adb62",
+        "original_commit": "f7731cc743613da291797c554d487baf65de955d",
+        "original_path": "exchange/session-prepared-2026-09-25/source/act1-store-2026-10-04/packages/spine/activation/authority.py",
+        "original_pin": {
+          "bytes": 16942,
+          "sha256": "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2"
+        }
+      },
+      {
+        "Python_exact": true,
+        "SQL_inverse": null,
+        "installed_path": "packages/spine/activation/__init__.py",
+        "installed_pin": {
+          "bytes": 81,
+          "sha256": "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58"
+        },
+        "original_blob": "b82d99b2ca81fe358fd8434083bcc452e372bfd1",
+        "original_commit": "f7731cc743613da291797c554d487baf65de955d",
+        "original_path": "exchange/session-prepared-2026-09-25/source/act1-store-2026-10-04/packages/spine/activation/__init__.py",
+        "original_pin": {
+          "bytes": 81,
+          "sha256": "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58"
+        }
+      }
+    ],
+    "preparation_errors": [
+      "821615 unsupported Git ls-tree glob metadata selection; exact0128 filename-only recovery f55f6a/ffd504, no source effect.",
+      "2ce869 initial owned package mkdir failed because its ordinary parent containers are absent on fixed main; no payload/file write occurred. Only needed owned package containers were subsequently created."
+    ],
+    "remaining_authoring": "Portable fixture/caller/controller and admitted witness/contrast source/crosswalk, static checks, manifest/handback then normal local checkpoint. No runtime or second migration.",
+    "schema_version": 1,
+    "single_migration_slot": "0129",
+    "status": "IN_PROGRESS_SOURCE_INSTALLATION_ONLY_PORTABLE_SUPPORT_NOT_FINISHED",
+    "tier": "T2"
+  },
+  "current": {
+    "state": "SOURCE_CANDIDATE_UNREVIEWED_ALL_RUNTIME_UNRUN",
+    "base": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+    "base_tree": "7c955145539935622324d9841ac118f33c43f2e1",
+    "source_checkpoint": "f7731cc743613da291797c554d487baf65de955d",
+    "apply_order": [
+      "actual creator applies pinned0001..0128",
+      "actual incumbent people/compose/token constructors prepare typed source IDs; activation namespace must be absent",
+      "same IDLE authenticated creator applies installed0129 with sole ledger-placeholder substitution",
+      "native exact129 ledger verification",
+      "distinct ordinary runtime roles and exact witness/contrast selection"
+    ],
+    "product_runtime": [
+      "db/migrations/0129_notification_activation_store.sql",
+      "packages/spine/activation/authority.py",
+      "packages/spine/activation/__init__.py"
+    ],
+    "tests_and_fixtures": [
+      "test_notification_activation_store.py",
+      "native/fixture.py",
+      "native/case_caller.py",
+      "native/operate.py",
+      "contrasts/fixture.py",
+      "contrasts/case_caller.py",
+      "contrasts/operate.py",
+      "contrasts/contrast_witness.py",
+      "contrasts/CONTRAST-MATRIX.json",
+      "variants/"
+    ],
+    "operative_authority": "AUTHORITY-PROVENANCE.json contract entry: fixed selected contract; fixture_declared only",
+    "historical_provenance": "AUTHORITY-PROVENANCE.json old handbacks/doors and SOURCE-INVERSE old-source references; exact old body pins remain externally supplied, not copied",
+    "graph_rows": 161,
+    "base_sql": 128,
+    "installed_sql": 129,
+    "base_python": 30,
+    "installed_python": 32,
+    "fixed_runtime_path_dependency_removed": "native receipt embedded host path keys are never followed or required equal to current path operands; exact three role byte identities, full old receipt hash, wheels and site inventory still required",
+    "private_inputs_still_needed": [
+      "purpose-qualified acquisition root/receipt/intent/wheels/venv site",
+      "qualified interpreter/framework/pip/Docker actual canonical operands",
+      "six exact source-authority/provenance full records through explicit paths",
+      "fresh private binding/attempt, owned outer full streams and native terminal/tool receipt"
+    ],
+    "not_registry_authenticity": true,
+    "no_automatic_publication": true
+  },
+  "custody_repair": {
+    "date": "2026-10-06",
+    "state": "SOURCE_ONLY_REPAIR_UNREVIEWED_REBOUND_PURE_AND_INSTALLED_RUNTIME_UNRUN",
+    "predecessor_commit": "df5932f83e232159aa4b59bc0cc61e6af1a36c1b",
+    "predecessor_tree": "1bb75a4126b4cd5428a8319ef98c6663e48f4223",
+    "branch": "codex/act1-store-custody-repair-20261006",
+    "maker": "store_command_preparer; not the frozen custody witness author",
+    "different_review": "independent_delivery_door and root remain required",
+    "baseline": "Root/different adjudicated6methods/18contexts:14 meaningful assertion failures,4pass,0errors/skips; unchanged pure assertions; this repair has not run",
+    "scope": "Only two controller bodies plus eight existing support/record files; installed56/fifteen contrasts remain UNRUN",
+    "guard": "Unknown acquisition or retained live original blocks command before sequence/captures/Popen; first uncertainty preserved",
+    "callers": "Creation bare re-raises original; retirement immediately returns truthful quarantine after any custody loss; subsequent case reset refuses; later audit recorded unrun/clean null",
+    "exclusions": "No witness/loader/product/SQL/fixture/source-graph/authority/binding/resource/timeout/assertion change; no target import, native or test rerun, provider/person/paid/account/activation/deploy/publication",
+    "remaining": "Different actual diff review, witness-side successor source binding, different/root concrete command qualification, separately dispatched pure repair result, installed56/fifteen contrasts, full gates/integration/reproduction",
+    "current_controller_pins": {
+      "native/operate.py": [
+        59758,
+        "6634671ea6010377f5576efb2d35e3e9d5506c52c1c075db93af32bfc08ce356"
+      ],
+      "contrasts/operate.py": [
+        65481,
+        "80ccb36f80b1751fd7cc0770031b4dd8e44a66b8be53f298348e992ee900276a"
+      ]
+    },
+    "historical_entries_preserved": true,
+    "authoring_disclosure": "Initial scheduling/count wording said nine files/seven records; actual scope is ten files: two controllers plus eight explicitly allowed existing records/deltas. No added file or scope expansion."
+  }
+}

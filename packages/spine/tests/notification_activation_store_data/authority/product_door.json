@@ -1,0 +1,234 @@
+{
+  "schema_version": 1,
+  "state": "UNREVIEWED_PORTABLE_EQUIVALENCE_CANDIDATE",
+  "role": "product_door",
+  "original": {
+    "relative_reference": "doors/CODEX-ACT1-STORE-PRODUCT-INDEPENDENT-DOOR-2026-10-04.md",
+    "bytes": 13174,
+    "sha256": "ec7909acfbc5bbe3f48a278126b173481c5d07a2db0a66e1af0d8f7e9c8cd4d4"
+  },
+  "force": "Operative requirements, corrections, refusal/currentness and limits keep their force. Historical UNRUN/source-review/stop statements remain claims about their dated assignments, not new execution approvals. R284 releases only its named normal lifecycle; every unrelated restriction remains.",
+  "segments": [
+    {
+      "source_span_bytes": [
+        0,
+        54
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "# ACT1 prospective product \u2014 independent source door"
+    },
+    {
+      "source_span_bytes": [
+        56,
+        284
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "2026-10-04. Independent product checker, distinct from product maker, store witness maker and F2 fixture maker. T2 authority/schema review evidence; report-only, off runtime/activation/person-effect cliffs. Root owns acceptance."
+    },
+    {
+      "source_span_bytes": [
+        286,
+        306
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "## Verdict and scope"
+    },
+    {
+      "source_span_bytes": [
+        308,
+        714
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "**The frozen fixture-only store/reader source is qualified for the next independently owned native preparation/application stage. No material source blocker was found.** This is a source judgment against the selected exact interfaces and mechanism, not observed PostgreSQL syntax, installed ACLs, passing behavior, a landing or complete ACT1 acceptance. Root's separate review/concurrence remains required."
+    },
+    {
+      "source_span_bytes": [
+        716,
+        1093
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "All explicitly frozen \u00a76/\u00a711 store/reader interfaces are present. Under root's recorded handback disposition, \u00a72's undefined inspect_real_readiness API is **UNIMPLEMENTED broader ACT1 real-gate inspection**. No constant-return inspector was invented. This door excludes that capability and completes none of PG1, VC1, PO1, KY1, LG1, AV1, EX2, SEC7, ACT0, ACT1, PRES1 or JC1."
+    },
+    {
+      "source_span_bytes": [
+        1095,
+        1137
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "## Exact frozen target and reading receipt"
+    },
+    {
+      "source_span_bytes": [
+        1139,
+        1350
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "All four actual source/handback files were read whole and independently measured. The SQL was read in contiguous lines 1\u2013240, 241\u2013440 and 441\u2013677 without output truncation; Python authority was read whole."
+    },
+    {
+      "source_span_bytes": [
+        1352,
+        1880
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "| Path under source/act1-store-2026-10-04 | Bytes | SHA256 |\n|---|---:|---|\n| db/migrations/01NN_notification_activation_store.sql | 55987 | a2e569cedc3686e925d3e059da223e7b244b54317f0d36c1506e3a5ab2ff0cef |\n| packages/spine/activation/authority.py | 16942 | 150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2 |\n| packages/spine/activation/__init__.py | 81 | b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58 |\n| HANDOFF.md | 6956 | 9a886fc94f1b7a46aee834366d4eb55bdb6bcaf6436cc0fd6e243d030f5f1a92 |"
+    },
+    {
+      "source_span_bytes": [
+        1882,
+        2548
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "Maker brief was previously read whole and verified 6081/821b58e92a8143e1f6c7fdd4dbabf755b76f26979eab1fd29c170e4225cb98c1. Basis is the previously reviewed complete 63185-byte contract 84573b35949845284d94262165865ad79e0c47cff106d4c91413463391cdb391, with \u00a7\u00a79\u201311 and final constructor clarification controlling, its 25674-byte independent contract door, and my prior exact 91473-byte/53-test source review. Canon/source declarations previously checked came only from pinned origin/main f05c1bc6be77437b03643cf3e9b7aac83a8eb36b. No new broad source acquisition was needed for this product review; the handback's maker reading receipt is not promoted to my reading."
+    },
+    {
+      "source_span_bytes": [
+        2550,
+        2578
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "## Concrete source judgments"
+    },
+    {
+      "source_span_bytes": [
+        2580,
+        7891
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "- **Schema/history, SQL 21\u2013109 and 231\u2013264, 410\u2013425, 590\u2013633:** four tables, required fixed identifiers/member count, 32-byte commitments, composite same-tenant FKs, request/revision uniqueness, one-authorize/one-revoke indexes, deferred control FK and FORCE RLS are present. Immutable and inert guard triggers are ENABLE ALWAYS. Control provisioning is creator-only at zero revision; pointer changes require the already inserted exact next act, and only the invalidator can increment source epoch by one. Deferred checking compares count/revision, predecessor digest, expected revision and final control pointer/digest. These are SQL enforcement paths, not Python-only validation.\n- **Canonical/source commitment, SQL 111\u2013226:** unprefixed LF headers and fixed LP binary field order agree with \u00a711; UUIDs use binary send, nonnegative stored integers use their 8-byte representation, optional IDs have the exact marker and act time is signed UTC microseconds. Six independent fixed positional source arrays use PostgreSQL JSONB text, exact fields and required versions, sorted case-token UUIDs, absent tenant-freeze and empty-token representations. No source JSON serializer exists in Python. Approval pointer/card, required signed-content keys and typed snapshot reference are checked; actual artifact signing/consumer comparison remains separately owed as the contract says.\n- **Fresh/revoke/read protocol, SQL 266\u2013408 and 427\u2013499:** fresh bundles/acts take global SHARE \u2192 tenant UPDATE \u2192 control UPDATE; the reader takes global SHARE \u2192 tenant SHARE \u2192 control SHARE and reads sources under those guards. Revoke skips global/current readiness and takes tenant then control, verifies the exact immutable fixture authorize/bundle/actor, current revision and unique stop, then appends. Synthetic flip, expired/ended notice, disabled actor and frozen/missing policy are absent from the revoke branch. Fresh acts require current source commitments/epochs, active actor, valid state and an existing future expiry. Reader observation uses clock_timestamp after guard waits, once per call; elapsed expiry refuses without an epoch writer.\n- **Scope/replay/nonrevival, SQL 341\u2013404 and authority.py 364\u2013394:** control serialization prevents competing unrevoked scope authorizations, including stale older bundles. Revoked bundles cannot be reused for a fresh grant. Direct duplicate request/act insertion raises native unique violation; the service compares the exact canonical request digest under its locks and returns the existing receipt only for identical bytes. Changed bytes refuse REPLAY_MISMATCH. Source restoration does not update old commitments or clear revocation.\n- **Audited invalidator, SQL 505\u2013588 and 634\u2013651:** exactly one SECURITY DEFINER entry validates literal TG_RELID/operation/phase, protected SET ROLE/session identity, trusted tenant and changed fields. It uses qualified SQL/fixed search_path and can only increment global or own source epoch. All six admitted mutable attachment homes are explicit; approved\u2192dispatching\u2192notice_active state-only bookkeeping is excluded while other transitions/committed fields invalidate. Missing controls are not auto-provisioned. An ordinary source failure rolls back its hook increment. This establishes an inspectable source design, not native race/rollback evidence.\n- **Actual grant/helper closure, SQL 655\u2013674:** app SELECT on all four metadata tables follows superseding \u00a79. App/registrar lock-column rights are paired with actual UPDATE refusal. Registrar has required source-column SELECT, full new-table SELECT, input-column INSERT and only guarded authority-pointer UPDATE; invoker byte/source/read/trigger dependencies are explicitly granted. Invalidator UPDATE expressions require only its granted key/epoch SELECT columns; OLD/NEW trigger records do not require extra source-table SELECT. It has no source or authority-write grants. The read path does not invoke registrar-only encoders. All required principals receive spine/activation USAGE and current_tenant EXECUTE. PUBLIC/new-role existing function rights are explicitly revoked; the actual creator's global future-function default revocation is separate from activation defaults. Temporary invalidator membership/CREATE for function ownership transfer is revoked within the transaction. No wildcard grant is used as remediation.\n- **Typed owned operations, authority.py 45\u2013253 and 256\u2013415:** frozen keyword-only dataclasses enforce UUID/non-bool integer/digest/UTC/literal/prior shapes. Generated signature TypeError remains natural; malformed supplied values raise ValueError. Context/request mismatch refuses before SQL. Owned mutations require IDLE/autocommit, reassert actual registrar/tenant/READ COMMITTED, use native transaction custody and return after commit. Their lock order matches SQL, with revoke skipping global before readiness. Only exact closed P0001/message/DETAIL maps to ActivationRefusal. Native ACL/constraint/deadlock/connection errors preserve their classes; native transaction management rolls back full owned operations. No retry, implicit tenant/role switch, copied authority state or source algorithm is installed. The caller-cursor reader validates exact tagged output and leaves transaction recovery to its caller."
+    },
+    {
+      "source_span_bytes": [
+        7893,
+        8245
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "These source choices are compatible with the qualified 53-test fixture/SQL/service shapes, including separate runtime-role locking versus guard-DML refusal, nonvacuous RLS controls, canonical vectors, repeated-transaction expiry, revoke order, staged and actual production service cycles. Compatibility does not substitute for running those assertions."
+    },
+    {
+      "source_span_bytes": [
+        8247,
+        8291
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "## Observed static result and precise limits"
+    },
+    {
+      "source_span_bytes": [
+        8293,
+        8413
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "Independent python3 -S -B checks parsed and compiled the AST of both Python files without importing or executing either:"
+    },
+    {
+      "source_span_bytes": [
+        8415,
+        8543
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "```\nauthority.py AST_PARSE_OK; COMPILE_ONLY_OK\n__init__.py AST_PARSE_OK; COMPILE_ONLY_OK\nno authored module import/execution\n```"
+    },
+    {
+      "source_span_bytes": [
+        8545,
+        8924
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "SQL syntax was reviewed as source only. **PostgreSQL parsing/execution and all product runtime assertions remain UNRUN.** No result about installed roles, ACL/default inheritance, RLS effectiveness, function ownership, trigger behavior, source writer hooks, deferred-chain enforcement, actual deadlock victims, rollback/context restoration or timing is asserted from this review."
+    },
+    {
+      "source_span_bytes": [
+        8926,
+        9500
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "The next owned stage must qualify the actual PostgreSQL/catalog/creator, import/fixture closure and role custody; apply the prospective migration under its queue-assigned identity; run the independent direct-role/store/source/vector/transaction witnesses; capture actual victims without claiming unobserved branches; and challenge exact helper closure, deferred chain, attachment/search-path/bypass and bound-file/per-hunk mutants. The migration intentionally has no invented 01NN schema_migrations ledger row; integration must allocate its real slot and apply-harness hash."
+    },
+    {
+      "source_span_bytes": [
+        9502,
+        9932
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "FixtureDecision is synthetic/fixture-only and never a real provider permit. Non-synthetic/real evidence remains MISSING_BINDING. This source does not cure incumbent B2's send path. Startup/per-delivery/resume/deferred consumers, typed domain pins, SEC7b and local guard-to-adapter handshake, conservative uncertain-effect behavior, sealed proof/export, fake-runtime isolation and actual real-gate/campus/human custody remain owed."
+    },
+    {
+      "source_span_bytes": [
+        9934,
+        9954
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "## Manifest and stop"
+    },
+    {
+      "source_span_bytes": [
+        9956,
+        10381
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "Sole write: this new ordinary exchange door, using normal require_escalated. Product, tests, canon, instruments and existing reports were not edited. No native SQL/test/import/DB/container/Docker/socket/network/install/provider/paid/person action, Git mutation, gate/CI/PR/merge/deploy or held/private/vault/secret/client/session-transcript/raw/five-consumer/rejected source access occurred. Q39\u2013Q45 and named holds remain."
+    },
+    {
+      "source_span_bytes": [
+        10383,
+        10595
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "**STOP:** return scoped source qualification for root's independent concurrence and next bounded native owner dispatch. No further source pass or broad planning programme is required absent new material evidence."
+    },
+    {
+      "source_span_bytes": [
+        10597,
+        10989
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "Locator clarification from the final line check: the complete invalidator definition is SQL 500\u2013574 and its six attachments are 618\u2013637; the complete revoke/grant/ownership closure is 640\u2013674, including schema/helper and lock-column grants before 655. Python apply_fixture_act is 354\u2013385. These clarify the broader body spans cited above; the verdict and frozen sources are unchanged."
+    },
+    {
+      "source_span_bytes": [
+        10991,
+        11047
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "## Native parse defect correction recheck \u2014 2026-10-04"
+    },
+    {
+      "source_span_bytes": [
+        11049,
+        11475
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "T2 independent source-only recheck, off runtime/activation/person-effect cliffs. Complete original10990-byte door remains preserved. The subsequent actual native packet identified P1 N2 in the native independent door: PostgreSQL SQLSTATE42601 at bare freeze assignment, product migration line208, before any unittest execution. Earlier source-only qualification did not prove parsing; zero tests ran and all53 remain unproved."
+    },
+    {
+      "source_span_bytes": [
+        11477,
+        12233
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "**Finite source correction qualified.** Corrected migration56023/SHA25602b461c281872ed1615b1910cd2935dadbcc781afa4eee9242f1d49ab3ce1fcb contains exactly four occurrences of v_tenant_freeze: declaration151, present-row assignment208, absent-row assignment209 and source commitment expression221. Reversing those four identifier substitutions produces the exact previous55987/SHA256a2e569cedc3686e925d3e059da223e7b244b54317f0d36c1506e3a5ab2ff0cef bytes. The source values, array ordering, types, checks, commitments, grants, policies, transaction structure and API therefore have no other change. This consistently removes the identifier singled out by the observed parse failure; it is not native evidence that the corrected migration now parses or applies."
+    },
+    {
+      "source_span_bytes": [
+        12235,
+        12610
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "Read the entire product handback append. Full8872/SHA256d2776506f3905ccda89fb29c67ac8465cfa97d3cb1b359f36199f876872d9b7a and original6956-byte prefix SHA2569a886fc94f1b7a46aee834366d4eb55bdb6bcaf6436cc0fd6e243d030f5f1a92 verify. Its bounded change and unproved native-result claims match this review. No broad second product review or new acceptance condition was introduced."
+    },
+    {
+      "source_span_bytes": [
+        12612,
+        13174
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "Root may judge this exact source correction and arrange separately reviewed native support with updated read-only pins and a fresh exclusive attempt. Actual corrected parser/apply success, all53 behavioral tests and all prior product/real-gate/send-path/ACT1/sabotage acceptance duties remain owed. This append arms no execution. Sole write is this authorized ordinary exchange append with require_escalated upfront. No product/fixture/witness/native-support edit, import, test, SQL/native execution, DB/Docker/network or Git action occurred; all holds persist.\n"
+    }
+  ],
+  "excluded_receipt_spans": [],
+  "not_registry_authenticity": true,
+  "not_runtime_acceptance": true,
+  "revision": "r2; preserves r1 at local commit8922f312; independently identified mixed-receipt/provenance exclusions restored in full, all retained/excluded overlap removed",
+  "representation": "Full governing and historical-provenance units are segmented, attributed and force-classified; no opaque raw-file operand or byte-count-only authority substitute is installed."
+}

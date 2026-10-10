@@ -1,0 +1,46 @@
+{
+  "base_commit": "b4949279d2f43c4279d57df9185746f282449018",
+  "base_tree": "5f9aafc5894440754a6076849dcf0cb076c7e7bc",
+  "assignment": {
+    "relative_path": "exchange/session-prepared-2026-09-25/briefs/CODEX-STORE-OUTER-CAPTURE-ORDERING-REPAIR-2026-10-08.md",
+    "bytes": 5438,
+    "sha256": "6b53cd69f39f15e8ccf7b8b550d6cf810b8eb82ee1a8e32470dfe65048113032"
+  },
+  "owned_source": {
+    "packages/spine/tests/notification_activation_store_support.py": {
+      "old": [
+        42574,
+        "a46935b8b11ac0995f5b4ecf6e70766e893db5bc6c699a0b2279bab692e9f43a"
+      ],
+      "new": [
+        42683,
+        "cdac95a1529c91a39523a2ace39be4d41e0f41179845430e5003a598de698889"
+      ]
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/native/operate.py": {
+      "old": [
+        61484,
+        "20e311685bbd43f7d913a05fdadb40ec3ae07d3fdc83b48aac9180aa0aa3435e"
+      ],
+      "new": [
+        61484,
+        "c01cbdfdd9f22442be12547274af2fff4ec27b378c96c1b08d9853c772544927"
+      ]
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/contrasts/operate.py": {
+      "old": [
+        67207,
+        "e7fd446ae67f69d730f4f5d38e7832758fb06d43d3ce1ee23a5c7742ab34fcdf"
+      ],
+      "new": [
+        67207,
+        "7a32b7171cde02c8c5244d65f6995ce74ef525dc5848d13aebee10446920b907"
+      ]
+    }
+  },
+  "witness_unchanged": {
+    "path": "packages/spine/tests/test_notification_activation_store_support.py",
+    "bytes": 71883,
+    "sha256": "7b435653b3a6bfd743ff3c95aedc5943eefc11b24e71afd076943dc49a5af013"
+  }
+}

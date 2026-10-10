@@ -1,0 +1,94 @@
+{
+  "schema_version": 1,
+  "state": "UNREVIEWED_SUPPLIER_REFERENCES_NO_ACQUISITION",
+  "profile": "linux-cpython312-x86_64",
+  "ci_source": "unchanged ai-code-gates.yml ubuntu-latest/setup-python3.12",
+  "architecture_reference": "https://docs.github.com/en/actions/reference/runners/github-hosted-runners",
+  "artifacts": [
+    {
+      "distribution": "psycopg",
+      "version": "3.3.4",
+      "filename": "psycopg-3.3.4-py3-none-any.whl",
+      "bytes": 213001,
+      "sha256": "b6bbc25ccf05c8fad3b061d9db2ef0909a555171b84b07f29458a447253d679a",
+      "url": "https://files.pythonhosted.org/packages/5c/e0/7b3dee031daae7743609ce3c746565d4a3ed7c2c186479eb48e34e838c64/psycopg-3.3.4-py3-none-any.whl",
+      "metadata_url": "https://pypi.org/pypi/psycopg/3.3.4/json",
+      "metadata_bytes": 5932,
+      "metadata_sha256": "30898f6418a99bdfafdb17a187c1774dbb39883c592b1e9006d2bcc9f46b5610",
+      "state": "DISCOVERED_NOT_ACQUIRED_NOT_INDEPENDENTLY_QUALIFIED"
+    },
+    {
+      "distribution": "psycopg-binary",
+      "version": "3.3.4",
+      "filename": "psycopg_binary-3.3.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "bytes": 5152995,
+      "sha256": "e7510c37550f91a187e3660a8cc50d4b760f8c3b8b2f89ebc5698cd2c7f2c85d",
+      "url": "https://files.pythonhosted.org/packages/7c/b1/b83136c6e510593d9b0c759ba5384337bc4ad82d19fda675adc4b2703c84/psycopg_binary-3.3.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "metadata_url": "https://pypi.org/pypi/psycopg-binary/3.3.4/json",
+      "metadata_bytes": 51783,
+      "metadata_sha256": "dddff65c8d7278735bb12ef43187c099b6aaf774df2325e82a22c92641c7c5e7",
+      "state": "DISCOVERED_NOT_ACQUIRED_NOT_INDEPENDENTLY_QUALIFIED"
+    },
+    {
+      "distribution": "pydantic",
+      "version": "2.13.5",
+      "filename": "pydantic-2.13.5-py3-none-any.whl",
+      "bytes": 472589,
+      "sha256": "346a034f080da3755d8e9cb5e00e8b07de1d39e4f6e2c87d8ab7cafa0b269a73",
+      "url": "https://files.pythonhosted.org/packages/eb/47/c95ffc2009878c7aac0c5e08528022dcb885933252a88b5f170058014464/pydantic-2.13.5-py3-none-any.whl",
+      "metadata_url": "https://pypi.org/pypi/pydantic/2.13.5/json",
+      "metadata_bytes": 113380,
+      "metadata_sha256": "201fdebc5da596df2df23805e8f2b6386888fad4c396dadc48c1c297a61431a5",
+      "state": "DISCOVERED_NOT_ACQUIRED_NOT_INDEPENDENTLY_QUALIFIED"
+    },
+    {
+      "distribution": "pydantic-core",
+      "version": "2.46.5",
+      "filename": "pydantic_core-2.46.5-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+      "bytes": 2066284,
+      "sha256": "0fc5be0abd4a407e200d844b404e33639a554e7bd0d448e7b9ae181be4789ac2",
+      "url": "https://files.pythonhosted.org/packages/c0/a4/eb9409ec0736e50aa70a412f16c204ed149516846912f7e6724d4c73ee53/pydantic_core-2.46.5-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+      "metadata_url": "https://pypi.org/pypi/pydantic-core/2.46.5/json",
+      "metadata_bytes": 113156,
+      "metadata_sha256": "5b5b7b259b0b98f2594f92cb9255a1ce3ec978608a81def66193e77f65212a1c",
+      "state": "DISCOVERED_NOT_ACQUIRED_NOT_INDEPENDENTLY_QUALIFIED"
+    },
+    {
+      "distribution": "annotated-types",
+      "version": "0.8.0",
+      "filename": "annotated_types-0.8.0-py3-none-any.whl",
+      "bytes": 13427,
+      "sha256": "f072f4d804ea359e4eaf198b1af7a8b0943881a87f31bb764f8bf219bb9419e0",
+      "url": "https://files.pythonhosted.org/packages/99/91/8acff4f5e50511b911bbccb72b8628a49c68ce14148cd9f6431094859a90/annotated_types-0.8.0-py3-none-any.whl",
+      "metadata_url": "https://pypi.org/pypi/annotated-types/0.8.0/json",
+      "metadata_bytes": 17411,
+      "metadata_sha256": "a6e8e5b10c8fd2f596bba53e015cd37f6279fb5cec26ce0c5e9968625be4fefa",
+      "state": "DISCOVERED_NOT_ACQUIRED_NOT_INDEPENDENTLY_QUALIFIED"
+    },
+    {
+      "distribution": "typing-inspection",
+      "version": "0.4.4",
+      "filename": "typing_inspection-0.4.4-py3-none-any.whl",
+      "bytes": 14750,
+      "sha256": "65b8397ba37ccbce054456aaccddfc91e6e3083c92824df348d96ca832f3f147",
+      "url": "https://files.pythonhosted.org/packages/67/81/4add07e5172b7ac40d8ed5ff580409a7801a4fe26d529bdd915401dabfbe/typing_inspection-0.4.4-py3-none-any.whl",
+      "metadata_url": "https://pypi.org/pypi/typing-inspection/0.4.4/json",
+      "metadata_bytes": 4629,
+      "metadata_sha256": "0605416f2f37f2df04e45360cf5ce4ca5eeca6d414bb6ddb1ec5a9893c62ac30",
+      "state": "DISCOVERED_NOT_ACQUIRED_NOT_INDEPENDENTLY_QUALIFIED"
+    },
+    {
+      "distribution": "typing-extensions",
+      "version": "4.16.0",
+      "filename": "typing_extensions-4.16.0-py3-none-any.whl",
+      "bytes": 45571,
+      "sha256": "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8",
+      "url": "https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl",
+      "metadata_url": "https://pypi.org/pypi/typing-extensions/4.16.0/json",
+      "metadata_bytes": 5631,
+      "metadata_sha256": "2140da00d62dde967f52d0be0ae28444f1d6a3fe603f52c83c23988c32122d5a",
+      "state": "DISCOVERED_NOT_ACQUIRED_NOT_INDEPENDENTLY_QUALIFIED"
+    }
+  ],
+  "scope": "Only metadata read; acquired bytes/runtime/installed inventory remain unqualified"
+}

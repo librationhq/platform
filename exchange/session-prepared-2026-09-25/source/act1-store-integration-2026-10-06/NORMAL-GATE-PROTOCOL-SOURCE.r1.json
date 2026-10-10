@@ -1,0 +1,4108 @@
+{
+  "schema_version": 1,
+  "state": "SOURCE_ONLY_PROTOCOL_FOOTPRINT_NOT_EFFECT_AUTHORITY",
+  "basis": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+  "sources": {
+    "packages/spine/tests/db_util.py": {
+      "git_blob": "ef0a37a89084d7ffb2a5a3367fadbe41826e9873",
+      "bytes": 3843,
+      "sha256": "1fdd84c38d3f3dd06b4dbe7dc2e88a8fea40dc52b571e25ff3851365b50c7673",
+      "complete_function_identities": [
+        {
+          "name": "_run",
+          "lines": [
+            34,
+            36
+          ],
+          "bytes": 178,
+          "sha256": "866ec9f9e7e12dd1a9c7f5f533bcc4e3d305f6f628f9b98f96e172b7e5a5a709"
+        },
+        {
+          "name": "start_db",
+          "lines": [
+            52,
+            78
+          ],
+          "bytes": 1264,
+          "sha256": "d402d4dd8832a492e1b81714069c5eb4eb77595b863f81d17fceaffefd83ee59"
+        },
+        {
+          "name": "stop_db",
+          "lines": [
+            81,
+            82
+          ],
+          "bytes": 48,
+          "sha256": "9ca6bbdfa5e7ad5fa99a15196927f27ba17436bbdabe0684a4ad65190179aab2"
+        }
+      ]
+    },
+    "evals/run_evals.py": {
+      "git_blob": "0ee6f54f5d8e598820470af9eec3a2866984cfd7",
+      "bytes": 19408,
+      "sha256": "adb83571c3c7697d698f13c92eac6509acb750e383b12cc97d51ee69907d5d69",
+      "complete_function_identities": [
+        {
+          "name": "run_command_list",
+          "lines": [
+            262,
+            289
+          ],
+          "bytes": 1437,
+          "sha256": "e8bbc45012a8d3f97e161944e03c1e366123a944019eb35b3e2d74aeb3fa5f4f"
+        }
+      ]
+    },
+    "evals/statespec_shards.py": {
+      "git_blob": "26c4e1e4bdca9e1fa1780675437e79c19fe367bb",
+      "bytes": 29014,
+      "sha256": "581bd90c2f29225025e832c6612473fafcabf1fb7e5a25d59890d5078a7b2a89",
+      "complete_function_identities": [
+        {
+          "name": "run_shard",
+          "lines": [
+            347,
+            364
+          ],
+          "bytes": 903,
+          "sha256": "c510750ded1c81667d07a591dcd09ad6016fa3e5c1bda83715ff74800615c506"
+        },
+        {
+          "name": "sweep",
+          "lines": [
+            367,
+            399
+          ],
+          "bytes": 2019,
+          "sha256": "fb10fc60248811c8ed6539ba4f6050b243a7adfa3433677ae150c4bdc48f2d94"
+        },
+        {
+          "name": "_die",
+          "lines": [
+            402,
+            418
+          ],
+          "bytes": 742,
+          "sha256": "8a2b69bcf10da0a66c525576fe20d2a2710a9bec1890bab30a55723216bfe3a8"
+        }
+      ]
+    },
+    "db/apply_harness.py": {
+      "git_blob": "cb7d250c922de0afb9b7877726c52c92cd39f921",
+      "bytes": 165603,
+      "sha256": "53676b2300bf59631a53fdad46ae31795af130eac90c8220524106df5ba907a2",
+      "complete_function_identities": [
+        {
+          "name": "run",
+          "lines": [
+            166,
+            175
+          ],
+          "bytes": 614,
+          "sha256": "cf6a3cb0a5e40d50dbb8b0f5be2c728bc108daca42490a7a9a797e8740864bc7"
+        },
+        {
+          "name": "psql",
+          "lines": [
+            178,
+            199
+          ],
+          "bytes": 1212,
+          "sha256": "bfdf208837535955e2b52905feb4266ed9f9e6907b98c4329675e1540940c5c1"
+        },
+        {
+          "name": "main",
+          "lines": [
+            297,
+            2594
+          ],
+          "bytes": 145689,
+          "sha256": "592d85fe27c89e318b3e49cb820b6d7cc9d2b2e2ce07bc7fd2c845ad3f566311"
+        }
+      ]
+    }
+  },
+  "caller_definition": "Each unique AST function source span that directly contains a db_util.start_db/stop_db attribute call, excluding nested function/class scopes; aliases, callback registrations and independent literal Docker callers are not counted. No caller code imported or executed.",
+  "callers": [
+    {
+      "path": "packages/spine/tests/test_access_matrix.py",
+      "function": "setUpClass",
+      "lines": [
+        119,
+        124
+      ],
+      "module_bytes": 28343,
+      "module_sha256": "a085c44109f40b054648291d51c793285737ac9b96b73c69cdf1edbc02c547a5",
+      "complete_function_bytes": 219,
+      "complete_function_sha256": "956ad6a69703e0841255feb34b1203a1095eae3f511dd037cc56facb26b643a6",
+      "calls": [
+        [
+          120,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_api.py",
+      "function": "setUpClass",
+      "lines": [
+        21,
+        27
+      ],
+      "module_bytes": 34340,
+      "module_sha256": "a7ddb7ffe9532c47364804be86041ae74b8660cd0a74f2bdfdf440af6a785d9e",
+      "complete_function_bytes": 291,
+      "complete_function_sha256": "6e44683b876013b3578b2f4068ea71de28fecf61c75e93179d89df006eb30216",
+      "calls": [
+        [
+          22,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_api.py",
+      "function": "tearDownClass",
+      "lines": [
+        30,
+        31
+      ],
+      "module_bytes": 34340,
+      "module_sha256": "a7ddb7ffe9532c47364804be86041ae74b8660cd0a74f2bdfdf440af6a785d9e",
+      "complete_function_bytes": 49,
+      "complete_function_sha256": "130288f095ac11cafd5b4785f20062f579b55fe970e20de02d1f17747d3d766f",
+      "calls": [
+        [
+          31,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_api.py",
+      "function": "setUpClass",
+      "lines": [
+        561,
+        567
+      ],
+      "module_bytes": 34340,
+      "module_sha256": "a7ddb7ffe9532c47364804be86041ae74b8660cd0a74f2bdfdf440af6a785d9e",
+      "complete_function_bytes": 291,
+      "complete_function_sha256": "6e44683b876013b3578b2f4068ea71de28fecf61c75e93179d89df006eb30216",
+      "calls": [
+        [
+          562,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_api.py",
+      "function": "tearDownClass",
+      "lines": [
+        570,
+        571
+      ],
+      "module_bytes": 34340,
+      "module_sha256": "a7ddb7ffe9532c47364804be86041ae74b8660cd0a74f2bdfdf440af6a785d9e",
+      "complete_function_bytes": 49,
+      "complete_function_sha256": "130288f095ac11cafd5b4785f20062f579b55fe970e20de02d1f17747d3d766f",
+      "calls": [
+        [
+          571,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_appeal_permanence.py",
+      "function": "setUpClass",
+      "lines": [
+        54,
+        59
+      ],
+      "module_bytes": 9316,
+      "module_sha256": "f0e27537b6422c1ff9d775deb46bd89cbf0baac2346fa96f3ebaccb0f1853c69",
+      "complete_function_bytes": 256,
+      "complete_function_sha256": "edefb9260e26aa3a99c55bd35e875a3d4b7d2b2c7aeae379f99c1f0f847f7a49",
+      "calls": [
+        [
+          55,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_assignment.py",
+      "function": "setUpClass",
+      "lines": [
+        60,
+        81
+      ],
+      "module_bytes": 50969,
+      "module_sha256": "56b6f6b9b323fdd62beb974ec679d1c83ea6ae1401c4214ff1bcc330efaaa930",
+      "complete_function_bytes": 1315,
+      "complete_function_sha256": "7cb7a8e88417826295b227a81faabc43b4c56126de9bca50fa8e7e25e371ce6c",
+      "calls": [
+        [
+          61,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_assignment.py",
+      "function": "tearDownClass",
+      "lines": [
+        84,
+        86
+      ],
+      "module_bytes": 50969,
+      "module_sha256": "56b6f6b9b323fdd62beb974ec679d1c83ea6ae1401c4214ff1bcc330efaaa930",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          86,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_assignment_words.py",
+      "function": "setUpClass",
+      "lines": [
+        15,
+        17
+      ],
+      "module_bytes": 5528,
+      "module_sha256": "d29eab0cbcf0de9cac8f40b72d0753debc4e2407d7ffa0f9679c26a391267ddc",
+      "complete_function_bytes": 112,
+      "complete_function_sha256": "ce39ad995d8417659b4b51d600ba5343cfde8bc2d0431b730a620936de15ff5a",
+      "calls": [
+        [
+          16,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_beat_watch.py",
+      "function": "setUpClass",
+      "lines": [
+        119,
+        121
+      ],
+      "module_bytes": 31027,
+      "module_sha256": "f017268d4578121912e560fa511fb8a144c9c1a081544d51f899fb902ec40a9e",
+      "complete_function_bytes": 92,
+      "complete_function_sha256": "25f6824ea22f5e36ac05b791d1a61ecc0e352f924039b569707efb344b16dbda",
+      "calls": [
+        [
+          121,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_campus_window.py",
+      "function": "setUpClass",
+      "lines": [
+        24,
+        34
+      ],
+      "module_bytes": 6049,
+      "module_sha256": "9853c03d69afaac49dccd33ec3eed803f6475805ef0ef90f3ff42968a43b8691",
+      "complete_function_bytes": 547,
+      "complete_function_sha256": "b6d40e2b2479f55be2669caf88d15968552e366a4df333bfb42072423086f5fe",
+      "calls": [
+        [
+          25,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_cascade_cancel.py",
+      "function": "setUpClass",
+      "lines": [
+        87,
+        129
+      ],
+      "module_bytes": 52840,
+      "module_sha256": "9b4974cdad95e83520e997269303230c7bb411c2058aa754043c840f7d27d475",
+      "complete_function_bytes": 2478,
+      "complete_function_sha256": "f8c3abccdbb2135ca69a7a9d60ddd3e137e9235221dcf8d190db5e97b2766ece",
+      "calls": [
+        [
+          88,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_cascade_wire.py",
+      "function": "setUpClass",
+      "lines": [
+        75,
+        105
+      ],
+      "module_bytes": 33457,
+      "module_sha256": "42004844944582ce80a2691ac1d8bba03f37153400254aebd96786f88cb5c7d3",
+      "complete_function_bytes": 1759,
+      "complete_function_sha256": "2f4ba203cdb5043446875dbe0967f6507c2520519fa3bab718959e966ec300b3",
+      "calls": [
+        [
+          76,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_channel_suppressions.py",
+      "function": "setUpClass",
+      "lines": [
+        58,
+        94
+      ],
+      "module_bytes": 16092,
+      "module_sha256": "1934f328b54f5054123d4df94cbb5e472dbe85060f2484249e22e5ad56191b29",
+      "complete_function_bytes": 2170,
+      "complete_function_sha256": "47b14e70f5dc93cc9d76d38df577e392f560033f074d00f293b70e4470632da7",
+      "calls": [
+        [
+          59,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_channel_suppressions.py",
+      "function": "setUpClass",
+      "lines": [
+        199,
+        204
+      ],
+      "module_bytes": 16092,
+      "module_sha256": "1934f328b54f5054123d4df94cbb5e472dbe85060f2484249e22e5ad56191b29",
+      "complete_function_bytes": 284,
+      "complete_function_sha256": "415b71a7f1dbac9506125d96180af96a7f0ae3732bdc71c94e4d702d6a84442a",
+      "calls": [
+        [
+          200,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_channel_suppressions.py",
+      "function": "setUpClass",
+      "lines": [
+        247,
+        251
+      ],
+      "module_bytes": 16092,
+      "module_sha256": "1934f328b54f5054123d4df94cbb5e472dbe85060f2484249e22e5ad56191b29",
+      "complete_function_bytes": 229,
+      "complete_function_sha256": "4d9bc17344fc030365b399c3e21f92fad81c520721d6f181df0a741b55d36513",
+      "calls": [
+        [
+          248,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_confession.py",
+      "function": "setUpClass",
+      "lines": [
+        119,
+        144
+      ],
+      "module_bytes": 190816,
+      "module_sha256": "d7c7fce7a07ae8a58ee0afbd56fb0587c0de289b45be54fae47f779d29f99614",
+      "complete_function_bytes": 1442,
+      "complete_function_sha256": "65b7c88410b1d9932c023e20080a50cf2c43d16055e6dd8695c5f798e52b06ca",
+      "calls": [
+        [
+          120,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_confession.py",
+      "function": "tearDownClass",
+      "lines": [
+        147,
+        149
+      ],
+      "module_bytes": 190816,
+      "module_sha256": "d7c7fce7a07ae8a58ee0afbd56fb0587c0de289b45be54fae47f779d29f99614",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          149,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_consent_carveout.py",
+      "function": "setUpClass",
+      "lines": [
+        51,
+        92
+      ],
+      "module_bytes": 8159,
+      "module_sha256": "c4b7f340a174b38ee60e62e2cc21bb7c1ee306647ff4cf0810d6b535a12ca6a8",
+      "complete_function_bytes": 2442,
+      "complete_function_sha256": "70a2c300014d7e23177edc81d85a02c4b9137770f129a670c98e8d7dfd2cd394",
+      "calls": [
+        [
+          52,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_console.py",
+      "function": "setUpClass",
+      "lines": [
+        36,
+        57
+      ],
+      "module_bytes": 130807,
+      "module_sha256": "5e82354fd5d55dc8442b1f9142120131da1f66356bc0b9ceec4d94af66efae46",
+      "complete_function_bytes": 1278,
+      "complete_function_sha256": "1f9fa28be4d9c2f9d2e15343b315a2e257286950fed732f863f0389cbd632223",
+      "calls": [
+        [
+          37,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_console.py",
+      "function": "tearDownClass",
+      "lines": [
+        60,
+        62
+      ],
+      "module_bytes": 130807,
+      "module_sha256": "5e82354fd5d55dc8442b1f9142120131da1f66356bc0b9ceec4d94af66efae46",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          62,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_console_approve.py",
+      "function": "setUpClass",
+      "lines": [
+        61,
+        95
+      ],
+      "module_bytes": 22461,
+      "module_sha256": "56acbe43e41c63978341f74c930a0ac019f2103dc1899d9b195aed118f63f3af",
+      "complete_function_bytes": 1914,
+      "complete_function_sha256": "9e69e72f4d23e8c2a4a2b5d6a4caf640a156fee3c55d0706530a143f8f5a53c1",
+      "calls": [
+        [
+          62,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_console_approve.py",
+      "function": "tearDownClass",
+      "lines": [
+        98,
+        100
+      ],
+      "module_bytes": 22461,
+      "module_sha256": "56acbe43e41c63978341f74c930a0ac019f2103dc1899d9b195aed118f63f3af",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          100,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_console_dispatch.py",
+      "function": "setUpClass",
+      "lines": [
+        89,
+        140
+      ],
+      "module_bytes": 65225,
+      "module_sha256": "3c8ddbe50c511d3e8a9a5d425f58332ed36abcf7ef1786e17c9fa483021ed152",
+      "complete_function_bytes": 2922,
+      "complete_function_sha256": "c40b0fd130cb709be5f10696e12fbe9f0a3f3f014fdd2c0ae3913727bd2ae1fd",
+      "calls": [
+        [
+          90,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_console_escalations.py",
+      "function": "setUpClass",
+      "lines": [
+        87,
+        127
+      ],
+      "module_bytes": 53381,
+      "module_sha256": "d0de8cbf9100d2a5ee2d52c8d433c9e7da0a718f3e95f69ffa4a1d1c49b6753b",
+      "complete_function_bytes": 2270,
+      "complete_function_sha256": "a0469398352915da03d6def8ba8e66fe18da96d169d069e45887d9b433ff402b",
+      "calls": [
+        [
+          88,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_console_freeze.py",
+      "function": "setUpClass",
+      "lines": [
+        74,
+        87
+      ],
+      "module_bytes": 30683,
+      "module_sha256": "c91fa803d3bdb1bf98b6f670438ef4d99c4ac2d66c52f1cfb617b281ebbab40c",
+      "complete_function_bytes": 683,
+      "complete_function_sha256": "80243a72b2769adc2b9bae981db9c4fa278bc642a7250b594708f6eabcbc4d54",
+      "calls": [
+        [
+          75,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_console_freeze.py",
+      "function": "tearDownClass",
+      "lines": [
+        90,
+        92
+      ],
+      "module_bytes": 30683,
+      "module_sha256": "c91fa803d3bdb1bf98b6f670438ef4d99c4ac2d66c52f1cfb617b281ebbab40c",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          92,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_console_holds.py",
+      "function": "setUpClass",
+      "lines": [
+        219,
+        249
+      ],
+      "module_bytes": 65877,
+      "module_sha256": "f53b8631c64a055de5b98bb7b441c56b2b6d643da422a165dae797f4dabc24f7",
+      "complete_function_bytes": 1582,
+      "complete_function_sha256": "d02fd844f4003252cf6436b58de9391f34085239e925814ef550b7c01aed0a8c",
+      "calls": [
+        [
+          220,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_console_instruction.py",
+      "function": "setUpClass",
+      "lines": [
+        97,
+        132
+      ],
+      "module_bytes": 22004,
+      "module_sha256": "64c5a94629bdbb8d2838bc29c94844caa9a328baf4645db038b986042991dd06",
+      "complete_function_bytes": 1945,
+      "complete_function_sha256": "22bf09027c94c4f90405d9643909b56eb580eb92d3d689035923b76a698553ce",
+      "calls": [
+        [
+          98,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_console_instruction.py",
+      "function": "tearDownClass",
+      "lines": [
+        135,
+        137
+      ],
+      "module_bytes": 22004,
+      "module_sha256": "64c5a94629bdbb8d2838bc29c94844caa9a328baf4645db038b986042991dd06",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          137,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_console_ledger.py",
+      "function": "setUpClass",
+      "lines": [
+        113,
+        162
+      ],
+      "module_bytes": 40714,
+      "module_sha256": "73aee38edecc7dc76d017bfdfbf094467dd1cfa19d1a4a02572f44a34a2c3637",
+      "complete_function_bytes": 2912,
+      "complete_function_sha256": "a6549728bb764b35bdf72fbd70bb15997ac804781d81769fcda79db9a5bf4d1e",
+      "calls": [
+        [
+          114,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_console_ledger.py",
+      "function": "tearDownClass",
+      "lines": [
+        165,
+        168
+      ],
+      "module_bytes": 40714,
+      "module_sha256": "73aee38edecc7dc76d017bfdfbf094467dd1cfa19d1a4a02572f44a34a2c3637",
+      "complete_function_bytes": 129,
+      "complete_function_sha256": "a38884a06a116f095fe7f7212a53fd47d0a5b5230a1b0e0cfc0d84e76abcdbc7",
+      "calls": [
+        [
+          168,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_console_notices.py",
+      "function": "setUpClass",
+      "lines": [
+        64,
+        104
+      ],
+      "module_bytes": 22687,
+      "module_sha256": "7f17fd882ba40bf1113a9621c2999d71252dbcdaf9ffb037922ca3520dc8d16e",
+      "complete_function_bytes": 2324,
+      "complete_function_sha256": "f3de9486b442d37cbf450555565ff5ff20654ce0cf469caf308d750edd7e7df7",
+      "calls": [
+        [
+          65,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_console_notices.py",
+      "function": "tearDownClass",
+      "lines": [
+        107,
+        109
+      ],
+      "module_bytes": 22687,
+      "module_sha256": "7f17fd882ba40bf1113a9621c2999d71252dbcdaf9ffb037922ca3520dc8d16e",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          109,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_console_posture.py",
+      "function": "setUpClass",
+      "lines": [
+        71,
+        75
+      ],
+      "module_bytes": 22868,
+      "module_sha256": "d7e9ddde203493ac90ea1637d05589c17b671b2c985554dc073a57ab42539dce",
+      "complete_function_bytes": 231,
+      "complete_function_sha256": "485ba64a5e3916a0788e411372f0cf70132558be97f00ccb210abb039a61a557",
+      "calls": [
+        [
+          72,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_console_quarantine.py",
+      "function": "setUpClass",
+      "lines": [
+        120,
+        138
+      ],
+      "module_bytes": 70909,
+      "module_sha256": "011c80a55954a9145ea0feeab7329cc478f391cbf017f8026aff21acfb2fa408",
+      "complete_function_bytes": 1010,
+      "complete_function_sha256": "e4ab7215d9d3764183375fb956d2b027f293c0119fdea3c2a3a12eb029345a99",
+      "calls": [
+        [
+          121,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_console_quarantine.py",
+      "function": "tearDownClass",
+      "lines": [
+        141,
+        143
+      ],
+      "module_bytes": 70909,
+      "module_sha256": "011c80a55954a9145ea0feeab7329cc478f391cbf017f8026aff21acfb2fa408",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          143,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_console_reject.py",
+      "function": "setUpClass",
+      "lines": [
+        80,
+        114
+      ],
+      "module_bytes": 32041,
+      "module_sha256": "eb5f1b368233ccf4009f51ac998152b94b58930ae5d0424b6a5bece52a38bc69",
+      "complete_function_bytes": 1902,
+      "complete_function_sha256": "877fe795064686df96030020a4df3239102b64b94092ddf086d461a2e02e2427",
+      "calls": [
+        [
+          81,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_console_reject.py",
+      "function": "tearDownClass",
+      "lines": [
+        117,
+        119
+      ],
+      "module_bytes": 32041,
+      "module_sha256": "eb5f1b368233ccf4009f51ac998152b94b58930ae5d0424b6a5bece52a38bc69",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          119,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_console_text_boundary.py",
+      "function": "setUpClass",
+      "lines": [
+        78,
+        91
+      ],
+      "module_bytes": 26933,
+      "module_sha256": "2c9435439eb01bacab8ddcb19f7755db774fc3c412961cf4c7d81fd309482820",
+      "complete_function_bytes": 757,
+      "complete_function_sha256": "b248ddd26fe62b65c53a10bd0b8e46c43a4af47a163b1e829c16e2e8364e46af",
+      "calls": [
+        [
+          79,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_console_text_boundary.py",
+      "function": "tearDownClass",
+      "lines": [
+        94,
+        96
+      ],
+      "module_bytes": 26933,
+      "module_sha256": "2c9435439eb01bacab8ddcb19f7755db774fc3c412961cf4c7d81fd309482820",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          96,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_corpus.py",
+      "function": "setUpClass",
+      "lines": [
+        1867,
+        1872
+      ],
+      "module_bytes": 174616,
+      "module_sha256": "adb1985a102cb69c2a83a972e23669a236092cb469875b7b52687104f2abd2b5",
+      "complete_function_bytes": 259,
+      "complete_function_sha256": "2f3f789aacd192fbc1e597dec9a92cf792fc3fd639956402437b8ee662156e37",
+      "calls": [
+        [
+          1868,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_corpus.py",
+      "function": "tearDownClass",
+      "lines": [
+        1875,
+        1877
+      ],
+      "module_bytes": 174616,
+      "module_sha256": "adb1985a102cb69c2a83a972e23669a236092cb469875b7b52687104f2abd2b5",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          1877,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_correction.py",
+      "function": "setUpClass",
+      "lines": [
+        26,
+        51
+      ],
+      "module_bytes": 8931,
+      "module_sha256": "8fcc1bfefb1b4e716875825ebba9ca551ea3d9ce683b45bb18f98bf9626d5558",
+      "complete_function_bytes": 1446,
+      "complete_function_sha256": "b0314c31c9802133898608ed84b461c944d3629a4466240ef85f9514ff7fc960",
+      "calls": [
+        [
+          27,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_criteria_declared.py",
+      "function": "setUpClass",
+      "lines": [
+        35,
+        44
+      ],
+      "module_bytes": 37128,
+      "module_sha256": "6696fbeb08daae3404b0e13bceb4bd67636ef4ae1ef5e4d24cb381b7d4a963af",
+      "complete_function_bytes": 546,
+      "complete_function_sha256": "4bebe83bba12b21eafaf8a94780e5b0a585ed9c0e6958cc4b1cec40aa4162286",
+      "calls": [
+        [
+          36,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_criteria_declared.py",
+      "function": "tearDownClass",
+      "lines": [
+        47,
+        49
+      ],
+      "module_bytes": 37128,
+      "module_sha256": "6696fbeb08daae3404b0e13bceb4bd67636ef4ae1ef5e4d24cb381b7d4a963af",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          49,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_criteria_expand.py",
+      "function": "setUpClass",
+      "lines": [
+        42,
+        120
+      ],
+      "module_bytes": 61936,
+      "module_sha256": "a55f147791010c430b7670d9669b857dac011d9e606148223e9337120df50686",
+      "complete_function_bytes": 4899,
+      "complete_function_sha256": "bb1ffd9db4f619f59b65e72735f1ce0486e3d9034b5d134e24c22216bfc39a33",
+      "calls": [
+        [
+          43,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_criteria_expand.py",
+      "function": "tearDownClass",
+      "lines": [
+        123,
+        125
+      ],
+      "module_bytes": 61936,
+      "module_sha256": "a55f147791010c430b7670d9669b857dac011d9e606148223e9337120df50686",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          125,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_criteria_expand.py",
+      "function": "setUpClass",
+      "lines": [
+        974,
+        1019
+      ],
+      "module_bytes": 61936,
+      "module_sha256": "a55f147791010c430b7670d9669b857dac011d9e606148223e9337120df50686",
+      "complete_function_bytes": 2658,
+      "complete_function_sha256": "408813b12b42f5353d8b320317c8668752b9e844e59380e985c207c13b043280",
+      "calls": [
+        [
+          975,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_criteria_expand.py",
+      "function": "tearDownClass",
+      "lines": [
+        1022,
+        1024
+      ],
+      "module_bytes": 61936,
+      "module_sha256": "a55f147791010c430b7670d9669b857dac011d9e606148223e9337120df50686",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          1024,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_criteria_people.py",
+      "function": "setUpClass",
+      "lines": [
+        45,
+        55
+      ],
+      "module_bytes": 38483,
+      "module_sha256": "6f31aee5e93cbc54231e5015c368905e71022894795644afb2d8091b4b7163eb",
+      "complete_function_bytes": 640,
+      "complete_function_sha256": "564654a64e7d6da92888594ed38f5efb1fe4e3b9f5f698a715596844d9aa1f59",
+      "calls": [
+        [
+          46,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_criteria_people.py",
+      "function": "tearDownClass",
+      "lines": [
+        58,
+        60
+      ],
+      "module_bytes": 38483,
+      "module_sha256": "6f31aee5e93cbc54231e5015c368905e71022894795644afb2d8091b4b7163eb",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          60,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_criteria_seal.py",
+      "function": "setUpClass",
+      "lines": [
+        56,
+        60
+      ],
+      "module_bytes": 56027,
+      "module_sha256": "ac35da498d484bcc45eccdfcd79b7933a48404245ae0dc067267ded97b3d6f7b",
+      "complete_function_bytes": 231,
+      "complete_function_sha256": "485ba64a5e3916a0788e411372f0cf70132558be97f00ccb210abb039a61a557",
+      "calls": [
+        [
+          57,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_criteria_seal.py",
+      "function": "tearDownClass",
+      "lines": [
+        63,
+        65
+      ],
+      "module_bytes": 56027,
+      "module_sha256": "ac35da498d484bcc45eccdfcd79b7933a48404245ae0dc067267ded97b3d6f7b",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          65,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_damper.py",
+      "function": "setUpClass",
+      "lines": [
+        46,
+        50
+      ],
+      "module_bytes": 122065,
+      "module_sha256": "dafaaf70255c20f5b8178a98652375b7038d0bd00d782399cb6b3db14afb678a",
+      "complete_function_bytes": 230,
+      "complete_function_sha256": "774037f85e11640bb5fd20663491457453e2c0274538d7b0d166b057febad452",
+      "calls": [
+        [
+          47,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_damper.py",
+      "function": "tearDownClass",
+      "lines": [
+        53,
+        55
+      ],
+      "module_bytes": 122065,
+      "module_sha256": "dafaaf70255c20f5b8178a98652375b7038d0bd00d782399cb6b3db14afb678a",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          55,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_deflection_channel.py",
+      "function": "setUpClass",
+      "lines": [
+        34,
+        37
+      ],
+      "module_bytes": 14209,
+      "module_sha256": "94123a721ea22162ffb75c1912e9d40445c26375cf50d7078050791b0e6d3d4c",
+      "complete_function_bytes": 160,
+      "complete_function_sha256": "a6f7b8562629019445ba4724d2aca9510364a4e9e94ab2f4dee90cd64a0be917",
+      "calls": [
+        [
+          36,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_delivery_receipt_matrix.py",
+      "function": "setUpClass",
+      "lines": [
+        167,
+        184
+      ],
+      "module_bytes": 51143,
+      "module_sha256": "9894057e978d4623f34337d9b4cc93af08bc364fddd97d6d53c53a95675ecd52",
+      "complete_function_bytes": 1038,
+      "complete_function_sha256": "60d46f9f3f5cb51064fc6b7cdf6f0684b6714c22d2120f686b3e95ca7e37e1ec",
+      "calls": [
+        [
+          169,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_disposition_preflight.py",
+      "function": "setUpClass",
+      "lines": [
+        22,
+        32
+      ],
+      "module_bytes": 10912,
+      "module_sha256": "5de24c947c1dd998a559d712d09d41a517988861a28a1848875a692748945ad1",
+      "complete_function_bytes": 493,
+      "complete_function_sha256": "bc8fbd07d4e3c6adb2d7904446cc5f1d4f3f3f45e99e486ffd8480f34ac80ab6",
+      "calls": [
+        [
+          24,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_drain_worker.py",
+      "function": "setUpClass",
+      "lines": [
+        35,
+        39
+      ],
+      "module_bytes": 23136,
+      "module_sha256": "8cbd586777e78db7a67173101ea6433e1612311db6f0800ecf97541c9f11424b",
+      "complete_function_bytes": 230,
+      "complete_function_sha256": "774037f85e11640bb5fd20663491457453e2c0274538d7b0d166b057febad452",
+      "calls": [
+        [
+          36,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_drain_worker.py",
+      "function": "tearDownClass",
+      "lines": [
+        42,
+        44
+      ],
+      "module_bytes": 23136,
+      "module_sha256": "8cbd586777e78db7a67173101ea6433e1612311db6f0800ecf97541c9f11424b",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          44,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_epoch_hold.py",
+      "function": "setUpClass",
+      "lines": [
+        83,
+        111
+      ],
+      "module_bytes": 35562,
+      "module_sha256": "88472e99b44e0cdedf8c2af625ecb9ca117d63e1f2e3068380af445c6f8d0ee8",
+      "complete_function_bytes": 1591,
+      "complete_function_sha256": "2024f9b48ece2ca2b6e59f5a55aa5aa0b4a916613412767358b64cfb2165478d",
+      "calls": [
+        [
+          84,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_epoch_hold.py",
+      "function": "setUpClass",
+      "lines": [
+        300,
+        338
+      ],
+      "module_bytes": 35562,
+      "module_sha256": "88472e99b44e0cdedf8c2af625ecb9ca117d63e1f2e3068380af445c6f8d0ee8",
+      "complete_function_bytes": 2373,
+      "complete_function_sha256": "b22aac0bf8f92c25376a4743c7705e1510abe0960c9114deb38abdb17742a8a3",
+      "calls": [
+        [
+          301,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_epoch_hold.py",
+      "function": "setUpClass",
+      "lines": [
+        619,
+        652
+      ],
+      "module_bytes": 35562,
+      "module_sha256": "88472e99b44e0cdedf8c2af625ecb9ca117d63e1f2e3068380af445c6f8d0ee8",
+      "complete_function_bytes": 1905,
+      "complete_function_sha256": "a60f40fb862df463b55f251b6c1336b816178239eca0526dea24f8f4289e745b",
+      "calls": [
+        [
+          625,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_freeze.py",
+      "function": "setUpClass",
+      "lines": [
+        71,
+        75
+      ],
+      "module_bytes": 33166,
+      "module_sha256": "052717b6a491175bf4e4db20b8dd1028f4acc3ac7dc6f887b349ee579ad8984f",
+      "complete_function_bytes": 228,
+      "complete_function_sha256": "a25dcc7a472f6f96b4c5f70650ece685e21af26422ce85715a65d4974dc2217f",
+      "calls": [
+        [
+          72,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_freeze.py",
+      "function": "tearDownClass",
+      "lines": [
+        78,
+        81
+      ],
+      "module_bytes": 33166,
+      "module_sha256": "052717b6a491175bf4e4db20b8dd1028f4acc3ac7dc6f887b349ee579ad8984f",
+      "complete_function_bytes": 125,
+      "complete_function_sha256": "20a497ea884b6de095b02888d32002bf678058ff1caa4172b480697befa0a0be",
+      "calls": [
+        [
+          81,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_full_loop_rehearsal.py",
+      "function": "setUpClass",
+      "lines": [
+        321,
+        454
+      ],
+      "module_bytes": 72239,
+      "module_sha256": "3580d5c7c4efb93066c5e7f0b9804290c02b502ce2e31e0a2f758816959c3351",
+      "complete_function_bytes": 8240,
+      "complete_function_sha256": "323645f33c5ff03680f84f9ea3369e8146be931a0e63f297c6c2d4756c0a6f9d",
+      "calls": [
+        [
+          322,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_full_loop_rehearsal.py",
+      "function": "tearDownClass",
+      "lines": [
+        457,
+        460
+      ],
+      "module_bytes": 72239,
+      "module_sha256": "3580d5c7c4efb93066c5e7f0b9804290c02b502ce2e31e0a2f758816959c3351",
+      "complete_function_bytes": 129,
+      "complete_function_sha256": "a38884a06a116f095fe7f7212a53fd47d0a5b5230a1b0e0cfc0d84e76abcdbc7",
+      "calls": [
+        [
+          460,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_governed_handoff.py",
+      "function": "setUpClass",
+      "lines": [
+        24,
+        27
+      ],
+      "module_bytes": 257975,
+      "module_sha256": "df73eb1fb13faf82fd45a42cd3b09b998c117ecdfaae443170784290b3665e48",
+      "complete_function_bytes": 160,
+      "complete_function_sha256": "a6f7b8562629019445ba4724d2aca9510364a4e9e94ab2f4dee90cd64a0be917",
+      "calls": [
+        [
+          26,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_governed_handoff.py",
+      "function": "setUpClass",
+      "lines": [
+        244,
+        247
+      ],
+      "module_bytes": 257975,
+      "module_sha256": "df73eb1fb13faf82fd45a42cd3b09b998c117ecdfaae443170784290b3665e48",
+      "complete_function_bytes": 160,
+      "complete_function_sha256": "e12d96af58ca90ec5526313ebd632ea88ab5ee0ed2fc21888714a8324618c328",
+      "calls": [
+        [
+          246,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_governed_handoff.py",
+      "function": "setUpClass",
+      "lines": [
+        705,
+        708
+      ],
+      "module_bytes": 257975,
+      "module_sha256": "df73eb1fb13faf82fd45a42cd3b09b998c117ecdfaae443170784290b3665e48",
+      "complete_function_bytes": 160,
+      "complete_function_sha256": "e12d96af58ca90ec5526313ebd632ea88ab5ee0ed2fc21888714a8324618c328",
+      "calls": [
+        [
+          707,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_governed_handoff.py",
+      "function": "setUpClass",
+      "lines": [
+        841,
+        844
+      ],
+      "module_bytes": 257975,
+      "module_sha256": "df73eb1fb13faf82fd45a42cd3b09b998c117ecdfaae443170784290b3665e48",
+      "complete_function_bytes": 160,
+      "complete_function_sha256": "e12d96af58ca90ec5526313ebd632ea88ab5ee0ed2fc21888714a8324618c328",
+      "calls": [
+        [
+          843,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_governed_handoff.py",
+      "function": "setUpClass",
+      "lines": [
+        1302,
+        1305
+      ],
+      "module_bytes": 257975,
+      "module_sha256": "df73eb1fb13faf82fd45a42cd3b09b998c117ecdfaae443170784290b3665e48",
+      "complete_function_bytes": 160,
+      "complete_function_sha256": "e12d96af58ca90ec5526313ebd632ea88ab5ee0ed2fc21888714a8324618c328",
+      "calls": [
+        [
+          1304,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_governed_handoff.py",
+      "function": "setUpClass",
+      "lines": [
+        1514,
+        1517
+      ],
+      "module_bytes": 257975,
+      "module_sha256": "df73eb1fb13faf82fd45a42cd3b09b998c117ecdfaae443170784290b3665e48",
+      "complete_function_bytes": 160,
+      "complete_function_sha256": "e12d96af58ca90ec5526313ebd632ea88ab5ee0ed2fc21888714a8324618c328",
+      "calls": [
+        [
+          1516,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_governed_handoff.py",
+      "function": "setUpClass",
+      "lines": [
+        1624,
+        1627
+      ],
+      "module_bytes": 257975,
+      "module_sha256": "df73eb1fb13faf82fd45a42cd3b09b998c117ecdfaae443170784290b3665e48",
+      "complete_function_bytes": 158,
+      "complete_function_sha256": "f6fe0a623f6910fb01c610b9b869462dc0c9bca2b196074093062d18d35e837e",
+      "calls": [
+        [
+          1626,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_governed_handoff.py",
+      "function": "setUpClass",
+      "lines": [
+        1760,
+        1763
+      ],
+      "module_bytes": 257975,
+      "module_sha256": "df73eb1fb13faf82fd45a42cd3b09b998c117ecdfaae443170784290b3665e48",
+      "complete_function_bytes": 158,
+      "complete_function_sha256": "f6fe0a623f6910fb01c610b9b869462dc0c9bca2b196074093062d18d35e837e",
+      "calls": [
+        [
+          1762,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_governed_handoff.py",
+      "function": "setUpClass",
+      "lines": [
+        1864,
+        1867
+      ],
+      "module_bytes": 257975,
+      "module_sha256": "df73eb1fb13faf82fd45a42cd3b09b998c117ecdfaae443170784290b3665e48",
+      "complete_function_bytes": 160,
+      "complete_function_sha256": "e12d96af58ca90ec5526313ebd632ea88ab5ee0ed2fc21888714a8324618c328",
+      "calls": [
+        [
+          1866,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_governed_handoff.py",
+      "function": "setUpClass",
+      "lines": [
+        2059,
+        2062
+      ],
+      "module_bytes": 257975,
+      "module_sha256": "df73eb1fb13faf82fd45a42cd3b09b998c117ecdfaae443170784290b3665e48",
+      "complete_function_bytes": 160,
+      "complete_function_sha256": "e12d96af58ca90ec5526313ebd632ea88ab5ee0ed2fc21888714a8324618c328",
+      "calls": [
+        [
+          2061,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_governed_handoff.py",
+      "function": "setUpClass",
+      "lines": [
+        2151,
+        2154
+      ],
+      "module_bytes": 257975,
+      "module_sha256": "df73eb1fb13faf82fd45a42cd3b09b998c117ecdfaae443170784290b3665e48",
+      "complete_function_bytes": 160,
+      "complete_function_sha256": "e12d96af58ca90ec5526313ebd632ea88ab5ee0ed2fc21888714a8324618c328",
+      "calls": [
+        [
+          2153,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_governed_handoff.py",
+      "function": "setUpClass",
+      "lines": [
+        2755,
+        2758
+      ],
+      "module_bytes": 257975,
+      "module_sha256": "df73eb1fb13faf82fd45a42cd3b09b998c117ecdfaae443170784290b3665e48",
+      "complete_function_bytes": 160,
+      "complete_function_sha256": "e12d96af58ca90ec5526313ebd632ea88ab5ee0ed2fc21888714a8324618c328",
+      "calls": [
+        [
+          2757,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_governed_handoff.py",
+      "function": "setUpClass",
+      "lines": [
+        2884,
+        2887
+      ],
+      "module_bytes": 257975,
+      "module_sha256": "df73eb1fb13faf82fd45a42cd3b09b998c117ecdfaae443170784290b3665e48",
+      "complete_function_bytes": 160,
+      "complete_function_sha256": "e12d96af58ca90ec5526313ebd632ea88ab5ee0ed2fc21888714a8324618c328",
+      "calls": [
+        [
+          2886,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_governed_handoff.py",
+      "function": "setUpClass",
+      "lines": [
+        3400,
+        3403
+      ],
+      "module_bytes": 257975,
+      "module_sha256": "df73eb1fb13faf82fd45a42cd3b09b998c117ecdfaae443170784290b3665e48",
+      "complete_function_bytes": 160,
+      "complete_function_sha256": "e12d96af58ca90ec5526313ebd632ea88ab5ee0ed2fc21888714a8324618c328",
+      "calls": [
+        [
+          3402,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_governed_handoff.py",
+      "function": "setUpClass",
+      "lines": [
+        3597,
+        3600
+      ],
+      "module_bytes": 257975,
+      "module_sha256": "df73eb1fb13faf82fd45a42cd3b09b998c117ecdfaae443170784290b3665e48",
+      "complete_function_bytes": 160,
+      "complete_function_sha256": "e12d96af58ca90ec5526313ebd632ea88ab5ee0ed2fc21888714a8324618c328",
+      "calls": [
+        [
+          3599,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_governed_handoff.py",
+      "function": "setUpClass",
+      "lines": [
+        3745,
+        3748
+      ],
+      "module_bytes": 257975,
+      "module_sha256": "df73eb1fb13faf82fd45a42cd3b09b998c117ecdfaae443170784290b3665e48",
+      "complete_function_bytes": 160,
+      "complete_function_sha256": "e12d96af58ca90ec5526313ebd632ea88ab5ee0ed2fc21888714a8324618c328",
+      "calls": [
+        [
+          3747,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_governed_handoff_races.py",
+      "function": "setUpClass",
+      "lines": [
+        462,
+        465
+      ],
+      "module_bytes": 183584,
+      "module_sha256": "2d19be188b81fd3dc6b45f7f0fda74a940b59ffa16a0b793dab0ae6d546ee892",
+      "complete_function_bytes": 160,
+      "complete_function_sha256": "e12d96af58ca90ec5526313ebd632ea88ab5ee0ed2fc21888714a8324618c328",
+      "calls": [
+        [
+          464,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_governed_handoff_races.py",
+      "function": "setUpClass",
+      "lines": [
+        711,
+        714
+      ],
+      "module_bytes": 183584,
+      "module_sha256": "2d19be188b81fd3dc6b45f7f0fda74a940b59ffa16a0b793dab0ae6d546ee892",
+      "complete_function_bytes": 160,
+      "complete_function_sha256": "e12d96af58ca90ec5526313ebd632ea88ab5ee0ed2fc21888714a8324618c328",
+      "calls": [
+        [
+          713,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_governed_handoff_races.py",
+      "function": "setUpClass",
+      "lines": [
+        887,
+        890
+      ],
+      "module_bytes": 183584,
+      "module_sha256": "2d19be188b81fd3dc6b45f7f0fda74a940b59ffa16a0b793dab0ae6d546ee892",
+      "complete_function_bytes": 160,
+      "complete_function_sha256": "e12d96af58ca90ec5526313ebd632ea88ab5ee0ed2fc21888714a8324618c328",
+      "calls": [
+        [
+          889,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_governed_handoff_races.py",
+      "function": "setUpClass",
+      "lines": [
+        1146,
+        1149
+      ],
+      "module_bytes": 183584,
+      "module_sha256": "2d19be188b81fd3dc6b45f7f0fda74a940b59ffa16a0b793dab0ae6d546ee892",
+      "complete_function_bytes": 160,
+      "complete_function_sha256": "e12d96af58ca90ec5526313ebd632ea88ab5ee0ed2fc21888714a8324618c328",
+      "calls": [
+        [
+          1148,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_governed_handoff_races.py",
+      "function": "setUpClass",
+      "lines": [
+        1263,
+        1266
+      ],
+      "module_bytes": 183584,
+      "module_sha256": "2d19be188b81fd3dc6b45f7f0fda74a940b59ffa16a0b793dab0ae6d546ee892",
+      "complete_function_bytes": 160,
+      "complete_function_sha256": "e12d96af58ca90ec5526313ebd632ea88ab5ee0ed2fc21888714a8324618c328",
+      "calls": [
+        [
+          1265,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_governed_handoff_races.py",
+      "function": "setUpClass",
+      "lines": [
+        1437,
+        1440
+      ],
+      "module_bytes": 183584,
+      "module_sha256": "2d19be188b81fd3dc6b45f7f0fda74a940b59ffa16a0b793dab0ae6d546ee892",
+      "complete_function_bytes": 160,
+      "complete_function_sha256": "e12d96af58ca90ec5526313ebd632ea88ab5ee0ed2fc21888714a8324618c328",
+      "calls": [
+        [
+          1439,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_governed_handoff_races.py",
+      "function": "setUpClass",
+      "lines": [
+        1645,
+        1648
+      ],
+      "module_bytes": 183584,
+      "module_sha256": "2d19be188b81fd3dc6b45f7f0fda74a940b59ffa16a0b793dab0ae6d546ee892",
+      "complete_function_bytes": 160,
+      "complete_function_sha256": "e12d96af58ca90ec5526313ebd632ea88ab5ee0ed2fc21888714a8324618c328",
+      "calls": [
+        [
+          1647,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_governed_handoff_races.py",
+      "function": "setUpClass",
+      "lines": [
+        2783,
+        2786
+      ],
+      "module_bytes": 183584,
+      "module_sha256": "2d19be188b81fd3dc6b45f7f0fda74a940b59ffa16a0b793dab0ae6d546ee892",
+      "complete_function_bytes": 160,
+      "complete_function_sha256": "e12d96af58ca90ec5526313ebd632ea88ab5ee0ed2fc21888714a8324618c328",
+      "calls": [
+        [
+          2785,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_graph_release.py",
+      "function": "setUpClass",
+      "lines": [
+        49,
+        95
+      ],
+      "module_bytes": 41017,
+      "module_sha256": "9c65046f0fe930a758be1ac54bbbe68267a45b7f1f9527fc9a7adddb74d2040c",
+      "complete_function_bytes": 2898,
+      "complete_function_sha256": "b2139066c44c3a7a54a214fab6dee81f7c36d926ffc017a034d8105fa6341953",
+      "calls": [
+        [
+          50,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_health_seam.py",
+      "function": "setUpClass",
+      "lines": [
+        95,
+        130
+      ],
+      "module_bytes": 50228,
+      "module_sha256": "40e5a2547924239ac7d7559b7c52e13006a975a8fffbfbb720c31bc9fd98b295",
+      "complete_function_bytes": 1720,
+      "complete_function_sha256": "f63c1ffe1dc6fc8fb4287a9ba893a50e023795e48463a7efc01a40537f3a4a7f",
+      "calls": [
+        [
+          96,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_health_seam.py",
+      "function": "tearDownClass",
+      "lines": [
+        133,
+        140
+      ],
+      "module_bytes": 50228,
+      "module_sha256": "40e5a2547924239ac7d7559b7c52e13006a975a8fffbfbb720c31bc9fd98b295",
+      "complete_function_bytes": 421,
+      "complete_function_sha256": "711441c3705573c8ff28ca11fafb2f7940c0449049947b790c8716de63b2c6fe",
+      "calls": [
+        [
+          140,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_human_act_actor.py",
+      "function": "setUpClass",
+      "lines": [
+        487,
+        518
+      ],
+      "module_bytes": 60464,
+      "module_sha256": "01bb3c03546cd665535d98572b9515ca341436a24c513331fe7c0485bad2cf47",
+      "complete_function_bytes": 1935,
+      "complete_function_sha256": "a5df193a821a8f7c6c973e37c3851167cda7d746ce83eee707c51d6644d97319",
+      "calls": [
+        [
+          488,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_human_act_actor.py",
+      "function": "tearDownClass",
+      "lines": [
+        521,
+        523
+      ],
+      "module_bytes": 60464,
+      "module_sha256": "01bb3c03546cd665535d98572b9515ca341436a24c513331fe7c0485bad2cf47",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          523,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_intake.py",
+      "function": "setUpClass",
+      "lines": [
+        52,
+        54
+      ],
+      "module_bytes": 34986,
+      "module_sha256": "93afabe5e22d5dc9687c9d70e8e694e507515e836f2dd1bded8b995eaa4c8a84",
+      "complete_function_bytes": 77,
+      "complete_function_sha256": "8865ce41e3734057f6178e2a6f0c61f3ad82c95586ce9d1ecc9fcf31f46cfe02",
+      "calls": [
+        [
+          53,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_intake.py",
+      "function": "tearDownClass",
+      "lines": [
+        57,
+        59
+      ],
+      "module_bytes": 34986,
+      "module_sha256": "93afabe5e22d5dc9687c9d70e8e694e507515e836f2dd1bded8b995eaa4c8a84",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          59,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_intake_interstitial.py",
+      "function": "setUpClass",
+      "lines": [
+        44,
+        50
+      ],
+      "module_bytes": 9149,
+      "module_sha256": "49ea0cf52eb2ed67310bc7521e7244e42a51288df0105e0a4a386f5309ed1f26",
+      "complete_function_bytes": 291,
+      "complete_function_sha256": "6e44683b876013b3578b2f4068ea71de28fecf61c75e93179d89df006eb30216",
+      "calls": [
+        [
+          45,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_intake_interstitial.py",
+      "function": "tearDownClass",
+      "lines": [
+        53,
+        54
+      ],
+      "module_bytes": 9149,
+      "module_sha256": "49ea0cf52eb2ed67310bc7521e7244e42a51288df0105e0a4a386f5309ed1f26",
+      "complete_function_bytes": 49,
+      "complete_function_sha256": "130288f095ac11cafd5b4785f20062f579b55fe970e20de02d1f17747d3d766f",
+      "calls": [
+        [
+          54,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_journey_1_member_reports.py",
+      "function": "setUpClass",
+      "lines": [
+        252,
+        311
+      ],
+      "module_bytes": 47866,
+      "module_sha256": "65c7ab56d8c6ad366f6eeae3b5251f36aafa3f26684996eb72f0b0303713c51d",
+      "complete_function_bytes": 3410,
+      "complete_function_sha256": "7398b95c27055a6c4bde86f599ab311a197fd3a33b9c2fa1237caa0f8b5db0fd",
+      "calls": [
+        [
+          253,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_journey_1_member_reports.py",
+      "function": "tearDownClass",
+      "lines": [
+        314,
+        316
+      ],
+      "module_bytes": 47866,
+      "module_sha256": "65c7ab56d8c6ad366f6eeae3b5251f36aafa3f26684996eb72f0b0303713c51d",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          316,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_journey_2_operator_accepts.py",
+      "function": "setUpClass",
+      "lines": [
+        235,
+        306
+      ],
+      "module_bytes": 50222,
+      "module_sha256": "d9a7c75e87c6287c6db87180834c1ffcb448ee3c184b90107fdfe4cc6c1e393f",
+      "complete_function_bytes": 4218,
+      "complete_function_sha256": "b3212655dcf4d9813d8925c73e1506c8b84b9f2768933bcef9958c2fbc492a5e",
+      "calls": [
+        [
+          236,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_ledger_as_recorded.py",
+      "function": "setUpClass",
+      "lines": [
+        23,
+        40
+      ],
+      "module_bytes": 11826,
+      "module_sha256": "cb98d8360d9db99b3fe5e4348eaa36f959593c548ec8d3e6ae2c1570c991bea9",
+      "complete_function_bytes": 1111,
+      "complete_function_sha256": "a7bcc7adf06a65d3a4ab03088f074a8d363fa191137afa5301d094749ed54a4e",
+      "calls": [
+        [
+          25,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_lifecycle.py",
+      "function": "setUpClass",
+      "lines": [
+        145,
+        147
+      ],
+      "module_bytes": 88387,
+      "module_sha256": "01b0db0787b3705b89311f5ecea372342537256c49446967134f809f4b556918",
+      "complete_function_bytes": 81,
+      "complete_function_sha256": "8d38d3cd70af0448e04eb3c368da48fde95d7f5952b95c5d9ec294426d9dda0e",
+      "calls": [
+        [
+          146,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_living_candidate.py",
+      "function": "setUpClass",
+      "lines": [
+        133,
+        150
+      ],
+      "module_bytes": 33510,
+      "module_sha256": "eba4554dcfd60417ccbad45dee8cb1b4dd9e54978af52483fee08cc9b16814b1",
+      "complete_function_bytes": 1073,
+      "complete_function_sha256": "130c8c773ed1b7f50eecea9faa334dbd5c852cf8d81aa35067dbd690a56988ad",
+      "calls": [
+        [
+          135,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_living_loop.py",
+      "function": "setUpClass",
+      "lines": [
+        503,
+        505
+      ],
+      "module_bytes": 160961,
+      "module_sha256": "2ad86c75ef65a5f532ffae6f2048d94db50995065f0487724a2ab7e0c541c8d6",
+      "complete_function_bytes": 82,
+      "complete_function_sha256": "586dc2a3028eb8ee3a8572818ba2537facecf94ac6709ccc3c17aae2d2947fc7",
+      "calls": [
+        [
+          504,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_living_loop.py",
+      "function": "tearDownClass",
+      "lines": [
+        508,
+        510
+      ],
+      "module_bytes": 160961,
+      "module_sha256": "2ad86c75ef65a5f532ffae6f2048d94db50995065f0487724a2ab7e0c541c8d6",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          510,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_memberships.py",
+      "function": "setUpClass",
+      "lines": [
+        52,
+        60
+      ],
+      "module_bytes": 22052,
+      "module_sha256": "d96a951ca25c20e3da25bc36bd36923532385a9e115ec33fc5fe9828dacc4413",
+      "complete_function_bytes": 496,
+      "complete_function_sha256": "64c61893845d1210a12350dff606fb1e658301a85df3b66e4d15ee9a2e2ae153",
+      "calls": [
+        [
+          53,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_memberships.py",
+      "function": "tearDownClass",
+      "lines": [
+        63,
+        65
+      ],
+      "module_bytes": 22052,
+      "module_sha256": "d96a951ca25c20e3da25bc36bd36923532385a9e115ec33fc5fe9828dacc4413",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          65,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_model_routing.py",
+      "function": "setUpClass",
+      "lines": [
+        117,
+        123
+      ],
+      "module_bytes": 28217,
+      "module_sha256": "ac911c288eb5a29b299cd52b98cacd70e29a6c7e04df33d41149ff3976568d8b",
+      "complete_function_bytes": 327,
+      "complete_function_sha256": "dd0e37682f7f23d404a74c7b4538fb7152d8d17c08ee7a1bf00b5b02f94c7da1",
+      "calls": [
+        [
+          118,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_model_routing.py",
+      "function": "tearDownClass",
+      "lines": [
+        126,
+        128
+      ],
+      "module_bytes": 28217,
+      "module_sha256": "ac911c288eb5a29b299cd52b98cacd70e29a6c7e04df33d41149ff3976568d8b",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          128,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_model_routing.py",
+      "function": "setUpClass",
+      "lines": [
+        458,
+        468
+      ],
+      "module_bytes": 28217,
+      "module_sha256": "ac911c288eb5a29b299cd52b98cacd70e29a6c7e04df33d41149ff3976568d8b",
+      "complete_function_bytes": 462,
+      "complete_function_sha256": "a570859b98516934a8b39ce51f54a6294a41c0739e2cf619757357d549becbb4",
+      "calls": [
+        [
+          459,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_model_routing.py",
+      "function": "tearDownClass",
+      "lines": [
+        471,
+        473
+      ],
+      "module_bytes": 28217,
+      "module_sha256": "ac911c288eb5a29b299cd52b98cacd70e29a6c7e04df33d41149ff3976568d8b",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          473,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_notice_page.py",
+      "function": "setUpClass",
+      "lines": [
+        142,
+        184
+      ],
+      "module_bytes": 67529,
+      "module_sha256": "ae2ef90c04960028afadcd312fc89fc0a7c7b5d6aa439c55f89d23b6e78cd709",
+      "complete_function_bytes": 2488,
+      "complete_function_sha256": "057a8347142c63a39133b9eadfb358a5b0d59dfddb9490c42950dae35578e614",
+      "calls": [
+        [
+          143,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_notice_page.py",
+      "function": "setUpClass",
+      "lines": [
+        898,
+        961
+      ],
+      "module_bytes": 67529,
+      "module_sha256": "ae2ef90c04960028afadcd312fc89fc0a7c7b5d6aa439c55f89d23b6e78cd709",
+      "complete_function_bytes": 3714,
+      "complete_function_sha256": "4f238b9c69665ceb8fed573c30f32c6fa3ee11476956a1502ad28780d9449347",
+      "calls": [
+        [
+          899,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_notice_templates.py",
+      "function": "setUpClass",
+      "lines": [
+        320,
+        337
+      ],
+      "module_bytes": 102686,
+      "module_sha256": "1262b40f2c7adabe58845ee83cfc3d48764ed25b25ed4c0577117612d3634256",
+      "complete_function_bytes": 1105,
+      "complete_function_sha256": "b336c871fcd4f8b13e8969205359cd1af81fdc14ceddf7565732f998b81e1089",
+      "calls": [
+        [
+          321,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_notice_templates.py",
+      "function": "tearDownClass",
+      "lines": [
+        340,
+        342
+      ],
+      "module_bytes": 102686,
+      "module_sha256": "1262b40f2c7adabe58845ee83cfc3d48764ed25b25ed4c0577117612d3634256",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          342,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_notice_templates.py",
+      "function": "setUpClass",
+      "lines": [
+        698,
+        702
+      ],
+      "module_bytes": 102686,
+      "module_sha256": "1262b40f2c7adabe58845ee83cfc3d48764ed25b25ed4c0577117612d3634256",
+      "complete_function_bytes": 228,
+      "complete_function_sha256": "a25dcc7a472f6f96b4c5f70650ece685e21af26422ce85715a65d4974dc2217f",
+      "calls": [
+        [
+          699,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_notice_templates.py",
+      "function": "tearDownClass",
+      "lines": [
+        705,
+        707
+      ],
+      "module_bytes": 102686,
+      "module_sha256": "1262b40f2c7adabe58845ee83cfc3d48764ed25b25ed4c0577117612d3634256",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          707,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_notify_compose.py",
+      "function": "setUpClass",
+      "lines": [
+        45,
+        49
+      ],
+      "module_bytes": 53836,
+      "module_sha256": "7c5f961c092db07d91cd8e27e6517bdbb9d1fd40756451ffb6fea31e3f2bd535",
+      "complete_function_bytes": 229,
+      "complete_function_sha256": "4d9bc17344fc030365b399c3e21f92fad81c520721d6f181df0a741b55d36513",
+      "calls": [
+        [
+          46,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_notify_compose.py",
+      "function": "tearDownClass",
+      "lines": [
+        52,
+        54
+      ],
+      "module_bytes": 53836,
+      "module_sha256": "7c5f961c092db07d91cd8e27e6517bdbb9d1fd40756451ffb6fea31e3f2bd535",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          54,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_notify_compose.py",
+      "function": "setUpClass",
+      "lines": [
+        761,
+        765
+      ],
+      "module_bytes": 53836,
+      "module_sha256": "7c5f961c092db07d91cd8e27e6517bdbb9d1fd40756451ffb6fea31e3f2bd535",
+      "complete_function_bytes": 229,
+      "complete_function_sha256": "4d9bc17344fc030365b399c3e21f92fad81c520721d6f181df0a741b55d36513",
+      "calls": [
+        [
+          762,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_notify_compose.py",
+      "function": "tearDownClass",
+      "lines": [
+        768,
+        770
+      ],
+      "module_bytes": 53836,
+      "module_sha256": "7c5f961c092db07d91cd8e27e6517bdbb9d1fd40756451ffb6fea31e3f2bd535",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          770,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_notify_dispatch.py",
+      "function": "setUpClass",
+      "lines": [
+        42,
+        46
+      ],
+      "module_bytes": 39535,
+      "module_sha256": "20d5eb281d6210d5e822cff7dd3a012cdebbe11004f0a03acfded158d7e0fd19",
+      "complete_function_bytes": 229,
+      "complete_function_sha256": "4d9bc17344fc030365b399c3e21f92fad81c520721d6f181df0a741b55d36513",
+      "calls": [
+        [
+          43,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_notify_dispatch.py",
+      "function": "tearDownClass",
+      "lines": [
+        49,
+        51
+      ],
+      "module_bytes": 39535,
+      "module_sha256": "20d5eb281d6210d5e822cff7dd3a012cdebbe11004f0a03acfded158d7e0fd19",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          51,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_notify_token.py",
+      "function": "setUpClass",
+      "lines": [
+        60,
+        64
+      ],
+      "module_bytes": 36452,
+      "module_sha256": "4c0563da5b422bd89037be81fb41579f0258835d0d83ea820d5269acb1c59868",
+      "complete_function_bytes": 229,
+      "complete_function_sha256": "4d9bc17344fc030365b399c3e21f92fad81c520721d6f181df0a741b55d36513",
+      "calls": [
+        [
+          61,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_notify_token.py",
+      "function": "tearDownClass",
+      "lines": [
+        67,
+        69
+      ],
+      "module_bytes": 36452,
+      "module_sha256": "4c0563da5b422bd89037be81fb41579f0258835d0d83ea820d5269acb1c59868",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          69,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_overlay_release.py",
+      "function": "setUpClass",
+      "lines": [
+        31,
+        40
+      ],
+      "module_bytes": 30963,
+      "module_sha256": "11ee9d7ab9b76e98bf52c548d94c794a1cc95068f0a3894f1db204a4a4695d37",
+      "complete_function_bytes": 511,
+      "complete_function_sha256": "a851186905acb884ab77396d18df66f806fb4d1710e0de233900cc5ae6b5cd5f",
+      "calls": [
+        [
+          32,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_overlay_release.py",
+      "function": "setUpClass",
+      "lines": [
+        276,
+        279
+      ],
+      "module_bytes": 30963,
+      "module_sha256": "11ee9d7ab9b76e98bf52c548d94c794a1cc95068f0a3894f1db204a4a4695d37",
+      "complete_function_bytes": 160,
+      "complete_function_sha256": "a6f7b8562629019445ba4724d2aca9510364a4e9e94ab2f4dee90cd64a0be917",
+      "calls": [
+        [
+          278,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_paging.py",
+      "function": "setUpClass",
+      "lines": [
+        44,
+        60
+      ],
+      "module_bytes": 18338,
+      "module_sha256": "54e4c102fd33e2450dc6a41d9bf16acbd248be4811b833aca82a6ba5ab0432f6",
+      "complete_function_bytes": 854,
+      "complete_function_sha256": "e5b9607ef70f8e1dc5460b6aceaeca4c8d80c7b748064a570cf320cdee15b941",
+      "calls": [
+        [
+          45,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_pii.py",
+      "function": "setUpClass",
+      "lines": [
+        196,
+        200
+      ],
+      "module_bytes": 20555,
+      "module_sha256": "a0654b71ae935908059372c311eb02c30242c6179255acf833e5a805081e25b5",
+      "complete_function_bytes": 230,
+      "complete_function_sha256": "774037f85e11640bb5fd20663491457453e2c0274538d7b0d166b057febad452",
+      "calls": [
+        [
+          197,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_pii.py",
+      "function": "tearDownClass",
+      "lines": [
+        203,
+        205
+      ],
+      "module_bytes": 20555,
+      "module_sha256": "a0654b71ae935908059372c311eb02c30242c6179255acf833e5a805081e25b5",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          205,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_pipeline.py",
+      "function": "setUpClass",
+      "lines": [
+        88,
+        92
+      ],
+      "module_bytes": 160773,
+      "module_sha256": "0d84ab94ed6c4ac4e78e7ba33c13a33d0232cb7d45ef4b788550b81b3b78ecb9",
+      "complete_function_bytes": 230,
+      "complete_function_sha256": "774037f85e11640bb5fd20663491457453e2c0274538d7b0d166b057febad452",
+      "calls": [
+        [
+          89,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_pipeline.py",
+      "function": "tearDownClass",
+      "lines": [
+        95,
+        97
+      ],
+      "module_bytes": 160773,
+      "module_sha256": "0d84ab94ed6c4ac4e78e7ba33c13a33d0232cb7d45ef4b788550b81b3b78ecb9",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          97,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_pipeline.py",
+      "function": "setUpClass",
+      "lines": [
+        2123,
+        2128
+      ],
+      "module_bytes": 160773,
+      "module_sha256": "0d84ab94ed6c4ac4e78e7ba33c13a33d0232cb7d45ef4b788550b81b3b78ecb9",
+      "complete_function_bytes": 267,
+      "complete_function_sha256": "e01f8c072713e9f6a837826c342f04c7408b87ba215bae3963282d2abb36aa0f",
+      "calls": [
+        [
+          2124,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_pipeline.py",
+      "function": "tearDownClass",
+      "lines": [
+        2131,
+        2133
+      ],
+      "module_bytes": 160773,
+      "module_sha256": "0d84ab94ed6c4ac4e78e7ba33c13a33d0232cb7d45ef4b788550b81b3b78ecb9",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          2133,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_policy_floors.py",
+      "function": "setUpClass",
+      "lines": [
+        204,
+        240
+      ],
+      "module_bytes": 36388,
+      "module_sha256": "42c91e400c8d2ae246c6a4c1e46edb0dcf758e1b9a0ee19f2b6008cfe3eb0caa",
+      "complete_function_bytes": 2212,
+      "complete_function_sha256": "4fc78ccf0f546625bc13e4df81dea82953de2d2e035969cbe2caa631ee2e763c",
+      "calls": [
+        [
+          205,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_process_export.py",
+      "function": "setUp",
+      "lines": [
+        44,
+        66
+      ],
+      "module_bytes": 12753,
+      "module_sha256": "1464cb71942bf7e2abbaddb1dbd827cf8d96015b6f617387c835575516f480de",
+      "complete_function_bytes": 1379,
+      "complete_function_sha256": "206d163cd81fb58e9b2b874caf8a472b49c63b7d85e3afe35fc64066b9457755",
+      "calls": [
+        [
+          57,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_process_export.py",
+      "function": "_stop_db",
+      "lines": [
+        87,
+        92
+      ],
+      "module_bytes": 12753,
+      "module_sha256": "1464cb71942bf7e2abbaddb1dbd827cf8d96015b6f617387c835575516f480de",
+      "complete_function_bytes": 330,
+      "complete_function_sha256": "da80bd55ec9ba4ad83bb7db7b4c9a6020ce370c1f9407a908442a32b86d5d5db",
+      "calls": [
+        [
+          89,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_prompts.py",
+      "function": "setUpClass",
+      "lines": [
+        300,
+        304
+      ],
+      "module_bytes": 61156,
+      "module_sha256": "e118b680b5c61ec7d5848dc649212e102d52519686cbc392de370ff0422f312c",
+      "complete_function_bytes": 230,
+      "complete_function_sha256": "774037f85e11640bb5fd20663491457453e2c0274538d7b0d166b057febad452",
+      "calls": [
+        [
+          301,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_prompts.py",
+      "function": "tearDownClass",
+      "lines": [
+        307,
+        309
+      ],
+      "module_bytes": 61156,
+      "module_sha256": "e118b680b5c61ec7d5848dc649212e102d52519686cbc392de370ff0422f312c",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          309,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_prompts.py",
+      "function": "setUpClass",
+      "lines": [
+        390,
+        394
+      ],
+      "module_bytes": 61156,
+      "module_sha256": "e118b680b5c61ec7d5848dc649212e102d52519686cbc392de370ff0422f312c",
+      "complete_function_bytes": 230,
+      "complete_function_sha256": "774037f85e11640bb5fd20663491457453e2c0274538d7b0d166b057febad452",
+      "calls": [
+        [
+          391,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_prompts.py",
+      "function": "tearDownClass",
+      "lines": [
+        397,
+        399
+      ],
+      "module_bytes": 61156,
+      "module_sha256": "e118b680b5c61ec7d5848dc649212e102d52519686cbc392de370ff0422f312c",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          399,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_proof_chain.py",
+      "function": "setUpClass",
+      "lines": [
+        65,
+        101
+      ],
+      "module_bytes": 14039,
+      "module_sha256": "a7f2ddd46961d26c396723b4ac2cea306d55e81f83c82ebbf198aa9ed328c36e",
+      "complete_function_bytes": 2245,
+      "complete_function_sha256": "30c33fbc06604b26c8e16723844a34394f0937f1a1544f3cd1acc5ec7584c2e0",
+      "calls": [
+        [
+          66,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_proof_export.py",
+      "function": "setUpClass",
+      "lines": [
+        55,
+        86
+      ],
+      "module_bytes": 10428,
+      "module_sha256": "64f7e2ea208a63be186e09e3d30ae3be1f45888ea5948ced22d2de4969d7f695",
+      "complete_function_bytes": 1832,
+      "complete_function_sha256": "e9ccf8c1c171e29de4f81ad7c5fc709313f29155820b93a7e2ef60cff32eb2db",
+      "calls": [
+        [
+          56,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_proof_merkle.py",
+      "function": "setUpClass",
+      "lines": [
+        88,
+        117
+      ],
+      "module_bytes": 10417,
+      "module_sha256": "6a27c589874f4430091f5f51594e892abb93cca53891a8447a63ae1b5737e04a",
+      "complete_function_bytes": 1725,
+      "complete_function_sha256": "6e555fddf14594c99298113eb913bb3f60e59e719729164db001b1df6af7f052",
+      "calls": [
+        [
+          89,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_proof_verify.py",
+      "function": "setUpClass",
+      "lines": [
+        358,
+        403
+      ],
+      "module_bytes": 69715,
+      "module_sha256": "ea8dc3783fe3d248e096886220f53f0537f65f034d5b9dbf9a99032f93d3007e",
+      "complete_function_bytes": 2682,
+      "complete_function_sha256": "bd40238af7c9cc4400f43c6f40d1da1950f3114192566aa837947620a84d76da",
+      "calls": [
+        [
+          359,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_provider.py",
+      "function": "setUpClass",
+      "lines": [
+        377,
+        381
+      ],
+      "module_bytes": 24928,
+      "module_sha256": "f33a2eb70f4db4f1313c57c52c42165d26528e445cd4fff8a7fccc838d41e9bf",
+      "complete_function_bytes": 230,
+      "complete_function_sha256": "774037f85e11640bb5fd20663491457453e2c0274538d7b0d166b057febad452",
+      "calls": [
+        [
+          378,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_provider.py",
+      "function": "tearDownClass",
+      "lines": [
+        384,
+        386
+      ],
+      "module_bytes": 24928,
+      "module_sha256": "f33a2eb70f4db4f1313c57c52c42165d26528e445cd4fff8a7fccc838d41e9bf",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          386,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_provider_health.py",
+      "function": "setUpClass",
+      "lines": [
+        45,
+        46
+      ],
+      "module_bytes": 7719,
+      "module_sha256": "31e21a63485e2ab113cb1eb8e3890888475056827d0f2fa182da871d8cf2d66f",
+      "complete_function_bytes": 47,
+      "complete_function_sha256": "929b2ffd61e862b49992af26685e173a0d46e1ef4e2ce4db19abeb9e15796ac1",
+      "calls": [
+        [
+          46,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_q34_q35.py",
+      "function": "setUpClass",
+      "lines": [
+        50,
+        80
+      ],
+      "module_bytes": 9247,
+      "module_sha256": "050e8d939dd425dc5c43310e3a3362abdd0afac74febc06ef74b25cc71f51119",
+      "complete_function_bytes": 1759,
+      "complete_function_sha256": "13e5a98322ac0ad6fe2c83ddf6f2b9912ebb1156c5b3454b6b65f477856e9356",
+      "calls": [
+        [
+          51,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_reason_visible.py",
+      "function": "setUpClass",
+      "lines": [
+        1081,
+        1085
+      ],
+      "module_bytes": 80875,
+      "module_sha256": "eb2e8aafe56b17a1375198462c89906c0478c3c36b162fe6e3d1c4d31a5632fd",
+      "complete_function_bytes": 229,
+      "complete_function_sha256": "4d9bc17344fc030365b399c3e21f92fad81c520721d6f181df0a741b55d36513",
+      "calls": [
+        [
+          1082,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_reason_visible.py",
+      "function": "tearDownClass",
+      "lines": [
+        1088,
+        1090
+      ],
+      "module_bytes": 80875,
+      "module_sha256": "eb2e8aafe56b17a1375198462c89906c0478c3c36b162fe6e3d1c4d31a5632fd",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          1090,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_reason_visible.py",
+      "function": "setUpClass",
+      "lines": [
+        1272,
+        1283
+      ],
+      "module_bytes": 80875,
+      "module_sha256": "eb2e8aafe56b17a1375198462c89906c0478c3c36b162fe6e3d1c4d31a5632fd",
+      "complete_function_bytes": 529,
+      "complete_function_sha256": "3cd01ca0ce8e4960c63b437b41fa5619aafd5fd07710ca54c149f42260a5e4da",
+      "calls": [
+        [
+          1273,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_reason_visible.py",
+      "function": "tearDownClass",
+      "lines": [
+        1286,
+        1288
+      ],
+      "module_bytes": 80875,
+      "module_sha256": "eb2e8aafe56b17a1375198462c89906c0478c3c36b162fe6e3d1c4d31a5632fd",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          1288,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_reassess.py",
+      "function": "setUpClass",
+      "lines": [
+        48,
+        76
+      ],
+      "module_bytes": 12047,
+      "module_sha256": "9ee8629e88c04f9ca1f7a3cc5873eea9dc8b87ecf536d0c67dedf3806c22116b",
+      "complete_function_bytes": 1678,
+      "complete_function_sha256": "7ef6595cc2f7dc066a7407490271369d6133e4b524ae412b5f6748c968ac5600",
+      "calls": [
+        [
+          49,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_replay.py",
+      "function": "setUpClass",
+      "lines": [
+        144,
+        151
+      ],
+      "module_bytes": 14681,
+      "module_sha256": "f8f0790a831185539e0b545dbff9dc11b794154b67f1c2509b9d1cd2c572df99",
+      "complete_function_bytes": 362,
+      "complete_function_sha256": "4cc092fda2ab3987d4df2cb5da11b4632960db0faaffee22f4c2127833178f2e",
+      "calls": [
+        [
+          145,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_replay.py",
+      "function": "tearDownClass",
+      "lines": [
+        154,
+        156
+      ],
+      "module_bytes": 14681,
+      "module_sha256": "f8f0790a831185539e0b545dbff9dc11b794154b67f1c2509b9d1cd2c572df99",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          156,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_restore_reach.py",
+      "function": "setUpClass",
+      "lines": [
+        88,
+        115
+      ],
+      "module_bytes": 55703,
+      "module_sha256": "dbc18ae597e649c75baf520c60324b51d27469afd2a5351d077d05e5d17d3509",
+      "complete_function_bytes": 1562,
+      "complete_function_sha256": "8bb0c382a1d43d85b3ee22b431a3c2db685b25f77b6f76d3442e5ef9769cc415",
+      "calls": [
+        [
+          89,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_revoked_during_hold.py",
+      "function": "setUpClass",
+      "lines": [
+        95,
+        122
+      ],
+      "module_bytes": 25365,
+      "module_sha256": "c0e13cbbf2829ad18b543bbe7336a991b314b5d434fa3f81bdeb926a5e8f9a18",
+      "complete_function_bytes": 1569,
+      "complete_function_sha256": "d02d3ad7c6adde609a40952b842fd52ec60befd954603766013f7734e009d45c",
+      "calls": [
+        [
+          96,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_revoked_during_hold.py",
+      "function": "tearDownClass",
+      "lines": [
+        125,
+        127
+      ],
+      "module_bytes": 25365,
+      "module_sha256": "c0e13cbbf2829ad18b543bbe7336a991b314b5d434fa3f81bdeb926a5e8f9a18",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          127,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_rls_probe.py",
+      "function": "setUpClass",
+      "lines": [
+        264,
+        269
+      ],
+      "module_bytes": 19480,
+      "module_sha256": "7433127225e0fe3f5d34cb432cd0c163b8d36b9833d30b5f236d4b26b096efba",
+      "complete_function_bytes": 255,
+      "complete_function_sha256": "414f3b2b39f0ef0ecb4c2459e2caeba0f8def3c22ea6bee8e3ec952df6cd2e74",
+      "calls": [
+        [
+          265,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_rls_probe.py",
+      "function": "tearDownClass",
+      "lines": [
+        272,
+        274
+      ],
+      "module_bytes": 19480,
+      "module_sha256": "7433127225e0fe3f5d34cb432cd0c163b8d36b9833d30b5f236d4b26b096efba",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          274,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_route.py",
+      "function": "setUpClass",
+      "lines": [
+        32,
+        36
+      ],
+      "module_bytes": 46371,
+      "module_sha256": "d5855e27c5f3451d1cca1d2639db76d304f3d0d9cc1ce67e85486bbe469f0519",
+      "complete_function_bytes": 231,
+      "complete_function_sha256": "485ba64a5e3916a0788e411372f0cf70132558be97f00ccb210abb039a61a557",
+      "calls": [
+        [
+          33,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_route.py",
+      "function": "setUpClass",
+      "lines": [
+        354,
+        358
+      ],
+      "module_bytes": 46371,
+      "module_sha256": "d5855e27c5f3451d1cca1d2639db76d304f3d0d9cc1ce67e85486bbe469f0519",
+      "complete_function_bytes": 231,
+      "complete_function_sha256": "485ba64a5e3916a0788e411372f0cf70132558be97f00ccb210abb039a61a557",
+      "calls": [
+        [
+          355,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_route.py",
+      "function": "setUpClass",
+      "lines": [
+        420,
+        424
+      ],
+      "module_bytes": 46371,
+      "module_sha256": "d5855e27c5f3451d1cca1d2639db76d304f3d0d9cc1ce67e85486bbe469f0519",
+      "complete_function_bytes": 231,
+      "complete_function_sha256": "485ba64a5e3916a0788e411372f0cf70132558be97f00ccb210abb039a61a557",
+      "calls": [
+        [
+          421,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_route_properties.py",
+      "function": "setUpClass",
+      "lines": [
+        498,
+        502
+      ],
+      "module_bytes": 62739,
+      "module_sha256": "b43110d5b815f56c427c5696db3a0c1bca6644e1610f779711b55617dcb0602a",
+      "complete_function_bytes": 227,
+      "complete_function_sha256": "53b33f6b2fb90ab30f9a6bb0499a8e87ebc8de12af4132bbf49541cb7659c726",
+      "calls": [
+        [
+          499,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_schema_immutability.py",
+      "function": "setUpClass",
+      "lines": [
+        236,
+        244
+      ],
+      "module_bytes": 28530,
+      "module_sha256": "863404a3370c535d4f807fd5be26463edfc7bdce670e7d481598007d1ee9097a",
+      "complete_function_bytes": 474,
+      "complete_function_sha256": "8300942b5db4d19fffccbc095fbfbf4a28df95b1eaa25b56a434477ef8bee24c",
+      "calls": [
+        [
+          237,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_schema_immutability.py",
+      "function": "tearDownClass",
+      "lines": [
+        247,
+        249
+      ],
+      "module_bytes": 28530,
+      "module_sha256": "863404a3370c535d4f807fd5be26463edfc7bdce670e7d481598007d1ee9097a",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          249,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_send_classes.py",
+      "function": "setUpClass",
+      "lines": [
+        13,
+        15
+      ],
+      "module_bytes": 1317,
+      "module_sha256": "8b7e2999788ce698b76a9d84e800959c357ee6269920483efbd6774f565f4b6a",
+      "complete_function_bytes": 112,
+      "complete_function_sha256": "ce39ad995d8417659b4b51d600ba5343cfde8bc2d0431b730a620936de15ff5a",
+      "calls": [
+        [
+          14,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_send_deferral.py",
+      "function": "setUpClass",
+      "lines": [
+        61,
+        93
+      ],
+      "module_bytes": 17330,
+      "module_sha256": "2a62540af35484b1229b72e4de3661c4f08c57f8710318caad4d867d092fba00",
+      "complete_function_bytes": 1919,
+      "complete_function_sha256": "3d8f814456af089405836c367135cff2e9c9f7ef9e85e91e41cfecc5e17d0bd0",
+      "calls": [
+        [
+          62,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_send_policy.py",
+      "function": "setUpClass",
+      "lines": [
+        45,
+        80
+      ],
+      "module_bytes": 26095,
+      "module_sha256": "b78d93ec31a5880683a646b229ed0e4ed10f5a62f9acffb0144f4a44a724dd18",
+      "complete_function_bytes": 2182,
+      "complete_function_sha256": "5c26a107f1cd20a033416f28124d2a873881cadd85bddd9607caabede0360f1d",
+      "calls": [
+        [
+          46,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_send_worker.py",
+      "function": "setUpClass",
+      "lines": [
+        105,
+        139
+      ],
+      "module_bytes": 57839,
+      "module_sha256": "38df0946bdba8193653632f32d7ca51dfa880f86cb2bb4bef1d391af51f2bf84",
+      "complete_function_bytes": 2077,
+      "complete_function_sha256": "63a1f6c8f231c589b44da88b5d926fbb173bfc9a67f5485c28c301c50cf6498c",
+      "calls": [
+        [
+          106,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_session.py",
+      "function": "setUpClass",
+      "lines": [
+        31,
+        42
+      ],
+      "module_bytes": 23377,
+      "module_sha256": "71d2fa12000c449da9dc6a1587e076f6afebb8dae6ae288d3d6f07a3a4d2cd7c",
+      "complete_function_bytes": 595,
+      "complete_function_sha256": "3ec472fcf8900d09c7559c626a9e30f0b9939327c4136e6bd8473e35d3ce1de8",
+      "calls": [
+        [
+          32,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_session.py",
+      "function": "tearDownClass",
+      "lines": [
+        45,
+        46
+      ],
+      "module_bytes": 23377,
+      "module_sha256": "71d2fa12000c449da9dc6a1587e076f6afebb8dae6ae288d3d6f07a3a4d2cd7c",
+      "complete_function_bytes": 49,
+      "complete_function_sha256": "130288f095ac11cafd5b4785f20062f579b55fe970e20de02d1f17747d3d766f",
+      "calls": [
+        [
+          46,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_session_oidc.py",
+      "function": "setUpClass",
+      "lines": [
+        243,
+        266
+      ],
+      "module_bytes": 58228,
+      "module_sha256": "a96aab48b1c19ab30d5d3cc930078172adc1c198a89ec3c2455c3aebca966388",
+      "complete_function_bytes": 1328,
+      "complete_function_sha256": "be97f3159f3874d6f21341ed4e18d8ebab8a11d24e113ba06963521c16025719",
+      "calls": [
+        [
+          244,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_session_oidc.py",
+      "function": "tearDownClass",
+      "lines": [
+        269,
+        277
+      ],
+      "module_bytes": 58228,
+      "module_sha256": "a96aab48b1c19ab30d5d3cc930078172adc1c198a89ec3c2455c3aebca966388",
+      "complete_function_bytes": 438,
+      "complete_function_sha256": "1489e4033ed332266772d9d72a151f02705e36836f92d2a6b3c220faf2c3c528",
+      "calls": [
+        [
+          277,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_session_oidc.py",
+      "function": "setUpClass",
+      "lines": [
+        845,
+        854
+      ],
+      "module_bytes": 58228,
+      "module_sha256": "a96aab48b1c19ab30d5d3cc930078172adc1c198a89ec3c2455c3aebca966388",
+      "complete_function_bytes": 399,
+      "complete_function_sha256": "c52e45f81ada2b766f527b962511d6ee80d3b97df66e305fcdecd38c9bdc699b",
+      "calls": [
+        [
+          846,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_session_oidc.py",
+      "function": "tearDownClass",
+      "lines": [
+        857,
+        858
+      ],
+      "module_bytes": 58228,
+      "module_sha256": "a96aab48b1c19ab30d5d3cc930078172adc1c198a89ec3c2455c3aebca966388",
+      "complete_function_bytes": 49,
+      "complete_function_sha256": "130288f095ac11cafd5b4785f20062f579b55fe970e20de02d1f17747d3d766f",
+      "calls": [
+        [
+          858,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_sms_help.py",
+      "function": "setUpClass",
+      "lines": [
+        24,
+        44
+      ],
+      "module_bytes": 8175,
+      "module_sha256": "d7c0ab71e446b41e69d4786b38acab8fcfa8325da28239cd07f5035d94d2f078",
+      "complete_function_bytes": 994,
+      "complete_function_sha256": "faf5e9f02b4679a40501d88a4b1db7ff7f1a2db93e4ddf42922f26a9f7d2eefb",
+      "calls": [
+        [
+          26,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_sms_inbound.py",
+      "function": "setUpClass",
+      "lines": [
+        56,
+        74
+      ],
+      "module_bytes": 21633,
+      "module_sha256": "893aa306e6e3775bea3a8c27de8aee6a87fb6d52ac86d9cd0fb985e1960ffc42",
+      "complete_function_bytes": 1015,
+      "complete_function_sha256": "e333f8fc278349616458a4812541058a3cb1a69ae6c21c14a84a4fb5942cd546",
+      "calls": [
+        [
+          57,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_spend.py",
+      "function": "setUpClass",
+      "lines": [
+        34,
+        36
+      ],
+      "module_bytes": 24451,
+      "module_sha256": "bcc42eaac10225c2a94711e1e26ecb76d17f28fd11396f2e9ff3ae4d268478da",
+      "complete_function_bytes": 112,
+      "complete_function_sha256": "ce39ad995d8417659b4b51d600ba5343cfde8bc2d0431b730a620936de15ff5a",
+      "calls": [
+        [
+          35,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_spend.py",
+      "function": "tearDownClass",
+      "lines": [
+        39,
+        41
+      ],
+      "module_bytes": 24451,
+      "module_sha256": "bcc42eaac10225c2a94711e1e26ecb76d17f28fd11396f2e9ff3ae4d268478da",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          41,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_stale_clock.py",
+      "function": "setUpClass",
+      "lines": [
+        42,
+        71
+      ],
+      "module_bytes": 31478,
+      "module_sha256": "45e463e04b99a55ef96a70ef97414e1bade9be9bf7c0b63f898e0aa8fdbd800e",
+      "complete_function_bytes": 1551,
+      "complete_function_sha256": "876b8eb9242c951b3f8ecabd5f0d496f31975d467a13b638d115fa94e317cdf8",
+      "calls": [
+        [
+          43,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_stop_during_hold.py",
+      "function": "setUpClass",
+      "lines": [
+        74,
+        101
+      ],
+      "module_bytes": 18867,
+      "module_sha256": "dcbf8c37ea0287aa338b7cdd901e8f06e3e83783dba9a573fbe2b7672405b01e",
+      "complete_function_bytes": 1564,
+      "complete_function_sha256": "06848ac0bdece770843de5e1f8920e0c497ed89d4f2204900a55a8e525520406",
+      "calls": [
+        [
+          75,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_stop_during_hold.py",
+      "function": "tearDownClass",
+      "lines": [
+        104,
+        106
+      ],
+      "module_bytes": 18867,
+      "module_sha256": "dcbf8c37ea0287aa338b7cdd901e8f06e3e83783dba9a573fbe2b7672405b01e",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          106,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_store_hold_api.py",
+      "function": "setUpClass",
+      "lines": [
+        18,
+        27
+      ],
+      "module_bytes": 8896,
+      "module_sha256": "409977c3cf444aa16280645c3c55e4937f2b5a952172f6b8e8a7733b5d53f9c6",
+      "complete_function_bytes": 400,
+      "complete_function_sha256": "61edaf57b2b34e3bc32346ab51d0916d8c83df49dc1c2812de55f315425daeb0",
+      "calls": [
+        [
+          20,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_store_hold_upgrade.py",
+      "function": "setUpClass",
+      "lines": [
+        17,
+        28
+      ],
+      "module_bytes": 9709,
+      "module_sha256": "80dfd7d85258b2aa3b8be531c42a93e567f736fc3cabb4c6030e7f36772588b5",
+      "complete_function_bytes": 797,
+      "complete_function_sha256": "05f5d5cb59b0a9fc7099ae6c8bae3df9c328583ec787167ea000dfa8665033fe",
+      "calls": [
+        [
+          23,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_store_terminal_holds.py",
+      "function": "setUpClass",
+      "lines": [
+        26,
+        35
+      ],
+      "module_bytes": 36068,
+      "module_sha256": "2d8a3f04bf410184988963004e6fa45adaf3165387323dbf456b50e1c9bc9d5e",
+      "complete_function_bytes": 561,
+      "complete_function_sha256": "4b1041df5bc2811db3903d3324ac27a3ae6c07fde061822a1fd1b1c929dff789",
+      "calls": [
+        [
+          28,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_taxonomy.py",
+      "function": "setUpClass",
+      "lines": [
+        68,
+        83
+      ],
+      "module_bytes": 9952,
+      "module_sha256": "9369717ef364fd547be88ad9aba681595a94f2ff039a01800def2bb88fe3cca1",
+      "complete_function_bytes": 830,
+      "complete_function_sha256": "8150c962892fb3390fc82028c6b0dc8ada0d2a2688ccd68910bf737832c00d32",
+      "calls": [
+        [
+          69,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_taxonomy.py",
+      "function": "tearDownClass",
+      "lines": [
+        86,
+        88
+      ],
+      "module_bytes": 9952,
+      "module_sha256": "9369717ef364fd547be88ad9aba681595a94f2ff039a01800def2bb88fe3cca1",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          88,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_tenancy_guard.py",
+      "function": "setUpClass",
+      "lines": [
+        267,
+        271
+      ],
+      "module_bytes": 40962,
+      "module_sha256": "005fefe6b04d05d8cea69f28dc20860b6000abbec1e37277fd10f3169cc2b40b",
+      "complete_function_bytes": 231,
+      "complete_function_sha256": "485ba64a5e3916a0788e411372f0cf70132558be97f00ccb210abb039a61a557",
+      "calls": [
+        [
+          268,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_tenancy_guard.py",
+      "function": "tearDownClass",
+      "lines": [
+        274,
+        276
+      ],
+      "module_bytes": 40962,
+      "module_sha256": "005fefe6b04d05d8cea69f28dc20860b6000abbec1e37277fd10f3169cc2b40b",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          276,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_tenant_coherence.py",
+      "function": "setUpClass",
+      "lines": [
+        44,
+        46
+      ],
+      "module_bytes": 31927,
+      "module_sha256": "f2070a785435a8531568245b0470a2f338b0aad4e28d41378f11a6f3112c25a8",
+      "complete_function_bytes": 112,
+      "complete_function_sha256": "ce39ad995d8417659b4b51d600ba5343cfde8bc2d0431b730a620936de15ff5a",
+      "calls": [
+        [
+          45,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_terminal_organ.py",
+      "function": "setUpClass",
+      "lines": [
+        138,
+        147
+      ],
+      "module_bytes": 92887,
+      "module_sha256": "189dad9faff79f5dfd824e62f03c11258cb7555f403cd5470a9aa4237b16132d",
+      "complete_function_bytes": 524,
+      "complete_function_sha256": "a7f85f15f1bc5b7fb474b6a33f39860f6dc65c94c13dd1031974d17763da8b0a",
+      "calls": [
+        [
+          139,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_terminal_organ.py",
+      "function": "tearDownClass",
+      "lines": [
+        150,
+        151
+      ],
+      "module_bytes": 92887,
+      "module_sha256": "189dad9faff79f5dfd824e62f03c11258cb7555f403cd5470a9aa4237b16132d",
+      "complete_function_bytes": 49,
+      "complete_function_sha256": "130288f095ac11cafd5b4785f20062f579b55fe970e20de02d1f17747d3d766f",
+      "calls": [
+        [
+          151,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_third_party_verifier.py",
+      "function": "setUpClass",
+      "lines": [
+        118,
+        181
+      ],
+      "module_bytes": 57387,
+      "module_sha256": "823143676d9b60593d9012948f98d7e8912676b9a8b1fb76faf46a8c05ca8e4a",
+      "complete_function_bytes": 3739,
+      "complete_function_sha256": "3255457a5043e2ea43d18c30f62d95bd7815966c24d33c7f2bae26ff19e022b9",
+      "calls": [
+        [
+          119,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_third_party_verifier.py",
+      "function": "tearDownClass",
+      "lines": [
+        184,
+        189
+      ],
+      "module_bytes": 57387,
+      "module_sha256": "823143676d9b60593d9012948f98d7e8912676b9a8b1fb76faf46a8c05ca8e4a",
+      "complete_function_bytes": 243,
+      "complete_function_sha256": "f51777e164d6145b11592c425572c2b04bce6d14454ed68338c4344712b005e1",
+      "calls": [
+        [
+          186,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_triage.py",
+      "function": "setUpClass",
+      "lines": [
+        43,
+        47
+      ],
+      "module_bytes": 26874,
+      "module_sha256": "d06a0b6964addea31668df92b4183da28fbe3c3cd6e99f383de78f645c55a3a7",
+      "complete_function_bytes": 230,
+      "complete_function_sha256": "774037f85e11640bb5fd20663491457453e2c0274538d7b0d166b057febad452",
+      "calls": [
+        [
+          44,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_triage.py",
+      "function": "tearDownClass",
+      "lines": [
+        50,
+        52
+      ],
+      "module_bytes": 26874,
+      "module_sha256": "d06a0b6964addea31668df92b4183da28fbe3c3cd6e99f383de78f645c55a3a7",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          52,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_triage_exits.py",
+      "function": "setUpClass",
+      "lines": [
+        50,
+        70
+      ],
+      "module_bytes": 46658,
+      "module_sha256": "aec447d4f0475a46e7584d65b34c71899026f937372731e08a12553b45ec94b8",
+      "complete_function_bytes": 1076,
+      "complete_function_sha256": "a4a8b2279dc9499e542b7cde3cd43a1de219e1879bf79c9b168c88fb59aa6cc1",
+      "calls": [
+        [
+          51,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_understand.py",
+      "function": "setUpClass",
+      "lines": [
+        318,
+        322
+      ],
+      "module_bytes": 55894,
+      "module_sha256": "bea007c5c0df8514a7b82d699bd63411f6cd4c4f5a7f1297306fddff69bb196a",
+      "complete_function_bytes": 230,
+      "complete_function_sha256": "774037f85e11640bb5fd20663491457453e2c0274538d7b0d166b057febad452",
+      "calls": [
+        [
+          319,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_understand.py",
+      "function": "tearDownClass",
+      "lines": [
+        325,
+        327
+      ],
+      "module_bytes": 55894,
+      "module_sha256": "bea007c5c0df8514a7b82d699bd63411f6cd4c4f5a7f1297306fddff69bb196a",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          327,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_verification.py",
+      "function": "setUpClass",
+      "lines": [
+        144,
+        165
+      ],
+      "module_bytes": 218908,
+      "module_sha256": "8a5ef01007462f671b14d8681a34c14fb6b2e3905427dcf3fbaff22c93fdb532",
+      "complete_function_bytes": 1151,
+      "complete_function_sha256": "7429ed1781919fa28c851c815c5c36e449f4bb7587d9db40c703e6b6513de42c",
+      "calls": [
+        [
+          145,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_verification.py",
+      "function": "tearDownClass",
+      "lines": [
+        168,
+        170
+      ],
+      "module_bytes": 218908,
+      "module_sha256": "8a5ef01007462f671b14d8681a34c14fb6b2e3905427dcf3fbaff22c93fdb532",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          170,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_verification.py",
+      "function": "setUpClass",
+      "lines": [
+        1300,
+        1374
+      ],
+      "module_bytes": 218908,
+      "module_sha256": "8a5ef01007462f671b14d8681a34c14fb6b2e3905427dcf3fbaff22c93fdb532",
+      "complete_function_bytes": 4345,
+      "complete_function_sha256": "98d615624f828fa5d878df177cc41c14be5441220a683e20033e00d6c1fda73d",
+      "calls": [
+        [
+          1301,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_verification.py",
+      "function": "tearDownClass",
+      "lines": [
+        1377,
+        1382
+      ],
+      "module_bytes": 218908,
+      "module_sha256": "8a5ef01007462f671b14d8681a34c14fb6b2e3905427dcf3fbaff22c93fdb532",
+      "complete_function_bytes": 176,
+      "complete_function_sha256": "c3e94b4bacd4edc1f2e7ef5aecc81a00aac89204af8b871e4928e6b6d40ae3d6",
+      "calls": [
+        [
+          1382,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_walk_front.py",
+      "function": "setUpClass",
+      "lines": [
+        90,
+        101
+      ],
+      "module_bytes": 12914,
+      "module_sha256": "6657f9342327ac85ada46352ee625f9f684b33250dd17ac2711bd73e2166bd13",
+      "complete_function_bytes": 616,
+      "complete_function_sha256": "b3b85f019d77a8c431d70556add978439d987bec0cd61c2c1a19a3664fe3814a",
+      "calls": [
+        [
+          91,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_walk_join.py",
+      "function": "setUpClass",
+      "lines": [
+        115,
+        165
+      ],
+      "module_bytes": 19186,
+      "module_sha256": "6f29cebe57893a987dff71485adc062856fcd9e251b8ad3c52b7eb90168a6f1c",
+      "complete_function_bytes": 2985,
+      "complete_function_sha256": "3a187ed26aace844a192151c095af26fe975c69c6d2164e1a11f50cc4b6a2b65",
+      "calls": [
+        [
+          116,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_walk_join.py",
+      "function": "tearDownClass",
+      "lines": [
+        168,
+        171
+      ],
+      "module_bytes": 19186,
+      "module_sha256": "6f29cebe57893a987dff71485adc062856fcd9e251b8ad3c52b7eb90168a6f1c",
+      "complete_function_bytes": 129,
+      "complete_function_sha256": "9d07aa097b993f97b599f967a0553ce4e9b6d74a5dd70e28199d312d3fbebf82",
+      "calls": [
+        [
+          170,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_walked_reach.py",
+      "function": "setUpClass",
+      "lines": [
+        35,
+        49
+      ],
+      "module_bytes": 17530,
+      "module_sha256": "4e12ffa8298ed6655a60ccd5575ebd137c33053268861d6cb638d2aaa2f5dedc",
+      "complete_function_bytes": 725,
+      "complete_function_sha256": "0f96a2cf670d81fce5ad57dd77042d58643a67840d657ef0339e32d20380c278",
+      "calls": [
+        [
+          45,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_walking_skeleton.py",
+      "function": "setUpClass",
+      "lines": [
+        53,
+        80
+      ],
+      "module_bytes": 16603,
+      "module_sha256": "3e154a6e07f51d36f6e828ef0e7363b07c0d8b4346c5015c6077c8d55eee4cb9",
+      "complete_function_bytes": 1599,
+      "complete_function_sha256": "666f932822610b22570248006784655227f87cecdfa3b533ff21a49099e9511c",
+      "calls": [
+        [
+          54,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_worker_seams.py",
+      "function": "setUpClass",
+      "lines": [
+        269,
+        276
+      ],
+      "module_bytes": 43305,
+      "module_sha256": "ca36537b173657a379cf864a6433863092c5e0daf39cb5eb9acf5abd571f346c",
+      "complete_function_bytes": 421,
+      "complete_function_sha256": "1a67934a2898e842036204f9916605d85cd2a331a4e3fff9f085119a395412b9",
+      "calls": [
+        [
+          271,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_worker_seams.py",
+      "function": "setUpClass",
+      "lines": [
+        547,
+        549
+      ],
+      "module_bytes": 43305,
+      "module_sha256": "ca36537b173657a379cf864a6433863092c5e0daf39cb5eb9acf5abd571f346c",
+      "complete_function_bytes": 124,
+      "complete_function_sha256": "94ada5688bda7e8b0e5ef3b6acd3332f7063274ae8c0746e218dd6f83da2a3e5",
+      "calls": [
+        [
+          549,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_workorder.py",
+      "function": "setUpClass",
+      "lines": [
+        69,
+        74
+      ],
+      "module_bytes": 163282,
+      "module_sha256": "c43e04abde933c6c24e42db6b92886746708c5a439731188a5e7fe40848c966a",
+      "complete_function_bytes": 255,
+      "complete_function_sha256": "53b543aeb10da9b24fa67fe42ab63f41f04745b47fedb82edaf2059f1ff4fd68",
+      "calls": [
+        [
+          70,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_workorder.py",
+      "function": "tearDownClass",
+      "lines": [
+        77,
+        79
+      ],
+      "module_bytes": 163282,
+      "module_sha256": "c43e04abde933c6c24e42db6b92886746708c5a439731188a5e7fe40848c966a",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          79,
+          "stop_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_writer_order.py",
+      "function": "setUpClass",
+      "lines": [
+        46,
+        51
+      ],
+      "module_bytes": 25193,
+      "module_sha256": "5c83804285cd74bbf3280ce90941447628b5efbc89be9d2954a5befb01aef2b8",
+      "complete_function_bytes": 234,
+      "complete_function_sha256": "9ca560d7507bdd2a9f41d61d5f7dfe0ec29b7dcc039772f49efe00e298b917ed",
+      "calls": [
+        [
+          48,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_your_number_never_reaches_the_mind.py",
+      "function": "setUpClass",
+      "lines": [
+        61,
+        63
+      ],
+      "module_bytes": 8781,
+      "module_sha256": "af7c5ddc46ce57e09aea2217c5179c81f24913e355ca132c4b8570740c1fb16c",
+      "complete_function_bytes": 89,
+      "complete_function_sha256": "b4e7604eb08f2e99c6f789bfbc5b4734b89b38560399c1bf039a0d7699f69bd2",
+      "calls": [
+        [
+          62,
+          "start_db"
+        ]
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_your_number_never_reaches_the_mind.py",
+      "function": "tearDownClass",
+      "lines": [
+        66,
+        68
+      ],
+      "module_bytes": 8781,
+      "module_sha256": "af7c5ddc46ce57e09aea2217c5179c81f24913e355ca132c4b8570740c1fb16c",
+      "complete_function_bytes": 74,
+      "complete_function_sha256": "380e307d941a28a14534c91a7be193b21743946e1636c9870c927d8844119c12",
+      "calls": [
+        [
+          68,
+          "stop_db"
+        ]
+      ]
+    }
+  ],
+  "caller_function_count": 221,
+  "initial_collector_limit": "Earlier console221 value used nested AST containment and was not a reliable nearest-owning-function inventory; this record replaces that collector definition."
+}

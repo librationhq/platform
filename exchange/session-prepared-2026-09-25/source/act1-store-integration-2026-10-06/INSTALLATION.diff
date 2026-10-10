@@ -1,0 +1,19 @@
+--- staged/01NN_notification_activation_store.sql
++++ installed/0129_notification_activation_store.sql
+@@ -1,4 +1,4 @@
+--- Prospective ACT1 fixture-only store. Queue number intentionally unallocated.
++-- ACT1 fixture-only store. Integration migration 0129.
+ -- Contract SHA256 84573b35949845284d94262165865ad79e0c47cff106d4c91413463391cdb391.
+ -- This does not seat real authority, cure a send path, or establish sealed proof.
+ BEGIN;
+@@ -672,6 +672,8 @@
+ REVOKE CREATE ON SCHEMA activation FROM spine_activation_invalidator;
+ REVOKE spine_activation_invalidator FROM CURRENT_USER;
+ REVOKE EXECUTE ON FUNCTION activation.invalidate_owned_source() FROM PUBLIC,spine_app,spine_activation_registrar;
+--- No schema_migrations row with an invented 01NN version. Integration assigns
+--- the queue slot and apply-harness hash when it admits these prospective bytes.
++-- Integration slot 0129; the apply harness supplies the actual file hash.
++INSERT INTO spine.schema_migrations (version, file_sha256)
++VALUES ('0129', '(computed by the apply harness at apply time)');
++
+ COMMIT;

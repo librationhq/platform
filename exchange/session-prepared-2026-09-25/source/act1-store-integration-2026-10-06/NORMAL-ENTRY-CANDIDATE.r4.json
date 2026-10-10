@@ -1,0 +1,53 @@
+{
+  "schema_version": 4,
+  "authority": "R284 bounded remaining diagnostic P1; root delegated source correction",
+  "maker": "/root/store_normal_delivery_owner_oct8",
+  "summary": {
+    "state": "SOURCE_ONLY_DIAGNOSTIC_P1_CORRECTION_NOT_EXECUTION_OR_ACCEPTANCE",
+    "predecessor_commit": "ee6ace945e50c7d64c7db1294b95b5444b9b93b0",
+    "independent_source_review": {
+      "reference": "exchange/CODEX-STORE-NORMAL-ADAPTER-CORRECTION-INDEPENDENT-SOURCE-REVIEW-2026-10-08.md",
+      "bytes": 10623,
+      "sha256": "a472b20bbb4aa9d010c33195bdf065380ab92d897faaa02d3574817aa0d8ddef"
+    },
+    "private_custody": {
+      "primary": ".private_failure exact original object",
+      "secondaries": ".private_secondary_errors list of actual secondary capture/signal/wait/formatting/persistence objects",
+      "finalizer": "Existing three-result API retained; returned capture_errors includes actual formatting/note failures. Both streams attempted despite diagnostics.",
+      "public": "Existing finite reason/projection; failed diagnostic formatting/persistence produces PERSISTENCE, never success."
+    },
+    "source_checks": {
+      "python": "AST parse/compile only; no imports or tests",
+      "allowed_support_deltas": "Only run_installed56/finalize_outer_captures/_execute_normal_native56 plus two bounded diagnostic helpers; all other support functions/classes identical AST",
+      "controllers": "Only literal NORMAL_SUPPORT_PIN changes; remainder identical AST",
+      "unchanged": "Whole product, entry, native/contrast callers/fixtures/witnesses and every data body (including cache/empty producer/authority) identical to predecessor",
+      "whitespace": "git diff checks required before local commit"
+    },
+    "actual_tests": "NONE: no imports, test collection/execution, dispatch, runtime, resources, fixtures, SQL, Docker, gates, network or acquisition",
+    "remaining": "Independent correction/witness/source/command review; actual receipt/runtime/deadline handoff and normal meaningful failure/restored56; unresolved original inner-child/owned-resource cancellation and unknown-original finite terminal fit; excluded inactive helper/oracle proposal/authority; Linux execution; full gates/CI/landing/clone. No scope change."
+  },
+  "files": {
+    "packages/spine/tests/notification_activation_store_support.py": {
+      "bytes": 42100,
+      "sha256": "2eb9771f53f248032eed7ac9e4b7a6e8c9cdec2e346f8117828a4c506108b08d"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/native/operate.py": {
+      "bytes": 61484,
+      "sha256": "cdd5c3f02feadc2120714896004179353280e1b607f0e2f170ca7a58b9b5e8bf"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/contrasts/operate.py": {
+      "bytes": 67207,
+      "sha256": "38566e06d7a51b4a09a929056d14e1356447559fb22f7f4880f2f15274e86a8b"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/MANIFEST.json": {
+      "bytes": 25928,
+      "sha256": "58ebabd728bf631c7da2479f526ab7d8930d5b59fcafa8c0d962a538bb0b505a"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/HANDOFF.md": {
+      "bytes": 29347,
+      "sha256": "c3437f6d707cbb4bda9e5d39ff0e5909d41e6eb458e5cdc5adc8b39cd2b4e361"
+    }
+  },
+  "self": "Record excludes its own pin; local commit binds it. Earlier r1/r2/r3 remain historical unchanged.",
+  "backup": "Local branch only, no push/remote backup/landing."
+}

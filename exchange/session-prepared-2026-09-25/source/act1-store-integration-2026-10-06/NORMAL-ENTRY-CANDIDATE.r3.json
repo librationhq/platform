@@ -1,0 +1,79 @@
+{
+  "schema_version": 3,
+  "authority": "R284 root bounded ordinary correction",
+  "maker": "/root/store_normal_delivery_owner_oct8",
+  "tier": "T2 source off live person/provider/activation cliffs",
+  "predecessor_commit": "a8d52ebb708deffedf1d2716c0bce8d5b4dc79d0",
+  "predecessor_tree": "145befcd592b4789f9bf1c56680c9cd7f6e71e6a",
+  "files": {
+    "packages/spine/tests/notification_activation_store_support.py": {
+      "bytes": 39975,
+      "sha256": "328549aa6b09a7a1b06264f580fe018c81fe5d8845228395d7832cb68885458f"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/native/operate.py": {
+      "bytes": 61484,
+      "sha256": "ee580235c99a3388e00dce857731b833f1b3abdb72348f339527bbd40863d210"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/contrasts/operate.py": {
+      "bytes": 67207,
+      "sha256": "8ef955120411459ce73c1556dd0047d86bcc7a9fff8ea54c5e29ed5498d475e6"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/BINDING-INTERFACE.json": {
+      "bytes": 5252,
+      "sha256": "da0c16516152c355c65ed7a458f990951bcef251c83c2959b6db5b8c4449ce6e"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/NORMAL-SOURCE-ADMISSION-REGISTRY-DRAFT.r3.json": {
+      "bytes": 247,
+      "sha256": "f3acc5fd51d0396bfc727e34a78776e62e27311fa8c003d591b23cf18829581f"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/MANIFEST.json": {
+      "bytes": 23816,
+      "sha256": "b9fcc26540ee1cd4e43841e1560c6f2e28618fcb8fdbbcfcd96297622c317533"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/STATIC-CHECKS.json": {
+      "bytes": 16800,
+      "sha256": "1ab6ed41c052af0727fc6d65220860702787b7a014b64c76ae83960d8d307a32"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/HANDOFF.md": {
+      "bytes": 27531,
+      "sha256": "3c9d4e9c54d3c24d746749c3f510f196e276c250c62992a581ac53154f56909a"
+    }
+  },
+  "self": "This ordinary record excludes its own pin; Git commit binds it. Prior r2 record remains unchanged historical evidence.",
+  "summary": {
+    "state": "SOURCE_CORRECTION_ONLY_NOT_EXECUTION_OR_ACCEPTANCE",
+    "predecessor": "a8d52ebb708deffedf1d2716c0bce8d5b4dc79d0",
+    "independent_source_review": {
+      "reference": "exchange/CODEX-STORE-NORMAL-ADAPTER-INDEPENDENT-SOURCE-REVIEW-2026-10-08.md",
+      "bytes": 12874,
+      "sha256": "a756d9d0d712989d9f1cc32fb9ce41a33e5bdc2a743bdb1124bc730eb0d1846a"
+    },
+    "source_checks": {
+      "ast_compile_only": [
+        "packages/spine/tests/test_notification_activation_store.py",
+        "packages/spine/tests/notification_activation_store_support.py",
+        "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/native/operate.py",
+        "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/contrasts/operate.py"
+      ],
+      "json_syntax": true,
+      "frozen_data_whole_pins": true,
+      "product_callers_fixtures_witnesses_whole_bytes_unchanged": true,
+      "controller_selector_input_graph_runtime_literals_unchanged": true
+    },
+    "actual_tests": "NONE; no imports, test collection, witness execution, controller dispatch, native56/contrasts15, SQL, fixtures, resources or gates",
+    "remaining": [
+      "different witness/source review and qualified synthetic-control command",
+      "external exact binding/source-admission receipt and actual parent/runtime/profile/source-currentness/command/private-custody qualification",
+      "genuine source-authorized original deadline producer (current empty producer remains unchanged)",
+      "original inner-child/owned-resource cancellation custody and unknown-original finite terminal disposition",
+      "exact inactive excluded helper/oracle proposal, separately governing authority",
+      "Linux312 execution/bootstrap and runtime verifier",
+      "meaningful normal fault/restored56 and whole original shard fit",
+      "full gates/CI/landing/root clean-clone acceptance"
+    ]
+  },
+  "source_admission_identity_relationship": "External receipt created after the selected immutable source commit; receipt subject/tree and runtime binding subject/tree are equal to that commit/tree. Independent/root-qualified exact private binding and command anchor receipt identity; integrity checking alone grants no admission. No checked-in registry.",
+  "capture_api": "finalize_outer_captures(streams, *, read_capture, sync_capture, original=None) -> (captures, secondary_errors, primary_error_or_None)",
+  "result_schema_delta": "Native56Result.inner_captures tuple; exactly 56 ordinal/files observations and strict original capture/command joins required for success.",
+  "backup": "Local branch only; predecessor commits/branches retained; no push/remote backup/landing."
+}

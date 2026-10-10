@@ -1,0 +1,41 @@
+{
+  "schema_version": 5,
+  "authority": "R284 root bounded observation-spacing regression repair",
+  "maker": "/root/store_normal_delivery_owner_oct8",
+  "summary": {
+    "state": "SOURCE_ONLY_WAIT_ERROR_CADENCE_CORRECTION_NOT_ACCEPTANCE",
+    "predecessor_commit": "172592328fed87a13682ab437100415d7dbea2c6",
+    "independent_source_review": {
+      "reference": "exchange/CODEX-STORE-NORMAL-ADAPTER-CORRECTION-INDEPENDENT-SOURCE-REVIEW-2026-10-08.md",
+      "bytes": 16688,
+      "sha256": "d16c51f0d7ffb63a5a2820c0c50d8395aeeebd237c489742590da3d198c82173"
+    },
+    "delta": "Only passive observation-error except block: retain actual error, complete existing sleep(2) before observing same original again; retain actual interval error and retry sleep if it fails. No new handle/signal/launch/lookup/timeout or terminal-fit claim.",
+    "checks": "Exact support text under sole block substitution; exact controller bytes under sole support-pin substitution; AST parse/compile-only, data whole-byte joins/JSON syntax, diff whitespace. No subject imports/tests/runtime.",
+    "remaining": "Independent source/witness/command qualification; actual runtime/receipt/producer/handoff and meaningful normal fault/restored56; original-child/owned-resource cancellation and unknown-original finite fit; excluded inactive helper/oracle proposal/authority; Linux/full gates/CI/landing/clone. Existing limits unchanged."
+  },
+  "files": {
+    "packages/spine/tests/notification_activation_store_support.py": {
+      "bytes": 42574,
+      "sha256": "a46935b8b11ac0995f5b4ecf6e70766e893db5bc6c699a0b2279bab692e9f43a"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/native/operate.py": {
+      "bytes": 61484,
+      "sha256": "20e311685bbd43f7d913a05fdadb40ec3ae07d3fdc83b48aac9180aa0aa3435e"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/contrasts/operate.py": {
+      "bytes": 67207,
+      "sha256": "e7fd446ae67f69d730f4f5d38e7832758fb06d43d3ce1ee23a5c7742ab34fcdf"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/MANIFEST.json": {
+      "bytes": 27221,
+      "sha256": "fd4b76ebb0936150a9b16189aacc48b6d09feb79af1293094a5a79bec9a62407"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/HANDOFF.md": {
+      "bytes": 30791,
+      "sha256": "7953aaac0ac8df3d2e3af31e2e5eb2741b036e88e3014a100b05186985380f04"
+    }
+  },
+  "self": "This record excludes its own pin; local commit binds it. Earlier records/history unchanged.",
+  "backup": "Local branch only; no push, remote backup or landing."
+}

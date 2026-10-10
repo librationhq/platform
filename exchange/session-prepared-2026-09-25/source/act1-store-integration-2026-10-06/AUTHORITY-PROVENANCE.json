@@ -1,0 +1,46 @@
+{
+  "fixed_source_checkpoint": "f7731cc743613da291797c554d487baf65de955d",
+  "inputs": {
+    "product_handback": [
+      "source/act1-store-2026-10-04/HANDOFF.md",
+      8872,
+      "d2776506f3905ccda89fb29c67ac8465cfa97d3cb1b359f36199f876872d9b7a"
+    ],
+    "fixture_handback": [
+      "source/act1-store-runtime-2026-10-04/HANDOFF.md",
+      12668,
+      "7e95154285ffde6807ac43c4d7f0335f7009f7ebe9f37932e7da27d02a94f3e8"
+    ],
+    "witness_handback": [
+      "witnesses/act1-store-2026-10-04/HANDOFF.md",
+      34203,
+      "9d78aa670ea7acb64c9539ccf9d9b08705655b1d41fe5c41183b600168451afe"
+    ],
+    "contract": [
+      "investigations/CODEX-ACT1-FIRST-SLICE-CONTRACT-2026-10-04.md",
+      63185,
+      "84573b35949845284d94262165865ad79e0c47cff106d4c91413463391cdb391"
+    ],
+    "product_door": [
+      "doors/CODEX-ACT1-STORE-PRODUCT-INDEPENDENT-DOOR-2026-10-04.md",
+      13174,
+      "ec7909acfbc5bbe3f48a278126b173481c5d07a2db0a66e1af0d8f7e9c8cd4d4"
+    ],
+    "fixture_door": [
+      "doors/CODEX-ACT1-STORE-FIXTURE-INDEPENDENT-DOOR-2026-10-04.md",
+      7701,
+      "69531c2264dd5df10fd17ffaddbd1013f8c953a449dbe38058222084196cb054"
+    ]
+  },
+  "classes": {
+    "contract": "operative selected fixture-declared store/currentness contract",
+    "product_door": "independent historical product-source review",
+    "fixture_door": "independent historical fixture-source review",
+    "product_handback": "historical product attribution/limits",
+    "fixture_handback": "historical fixture attribution/limits",
+    "witness_handback": "historical independent witness attribution/limits"
+  },
+  "not_registry_authenticity": true,
+  "not_installed_native_acceptance": true,
+  "representation": "reference-only; future private invocation supplies exact purpose-qualified full records; no raw records copied here"
+}

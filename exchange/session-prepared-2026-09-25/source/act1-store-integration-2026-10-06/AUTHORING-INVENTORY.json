@@ -1,0 +1,554 @@
+{
+  "historical_draft": {
+    "state": "IN_PROGRESS_SOURCE_ONLY_NOT_RUNTIME_QUALIFIED",
+    "files": [
+      {
+        "path": "SOURCE-GRAPH.json",
+        "pin": [
+          23129,
+          "35a0d4395902f1da5c4cd7b713b104d9bc9c46e9b53fe3df3b4c14506c48cc26"
+        ],
+        "origin": null
+      },
+      {
+        "path": "test_notification_activation_store.py",
+        "pin": [
+          131778,
+          "4a59a428fc0220a5fa1df3a16a2ef16756bbaaccd0d8b48ce46367ac28a68bba"
+        ],
+        "origin": "witnesses/act1-store-2026-10-04/test_notification_activation_store.py"
+      },
+      {
+        "path": "variants/m1_guard_row/db/migrations/0129_notification_activation_store.sql",
+        "pin": [
+          56034,
+          "590c5782691484e1a48db21887b830764cd530b640c0787a0b66d776e0c40d02"
+        ],
+        "origin": "source/act1-store-contrasts-2026-10-04/variants/m1_guard_row/db/migrations/01NN_notification_activation_store.sql"
+      },
+      {
+        "path": "deltas/m1_guard_row-sql.diff",
+        "pin": [
+          1076,
+          "7c009158ce88fedd84d59f80c9643c382b702344d78360f402264761d18229a6"
+        ],
+        "origin": null
+      },
+      {
+        "path": "variants/m1_guard_row/packages/spine/activation/authority.py",
+        "pin": [
+          16942,
+          "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2"
+        ],
+        "origin": "source/act1-store-contrasts-2026-10-04/variants/m1_guard_row/packages/spine/activation/authority.py"
+      },
+      {
+        "path": "deltas/m1_guard_row-authority.diff",
+        "pin": [
+          0,
+          "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        ],
+        "origin": null
+      },
+      {
+        "path": "variants/m1_guard_row/packages/spine/activation/__init__.py",
+        "pin": [
+          81,
+          "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58"
+        ],
+        "origin": "source/act1-store-contrasts-2026-10-04/variants/m1_guard_row/packages/spine/activation/__init__.py"
+      },
+      {
+        "path": "deltas/m1_guard_row-init.diff",
+        "pin": [
+          0,
+          "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        ],
+        "origin": null
+      },
+      {
+        "path": "variants/m2_missing_reader_exec/db/migrations/0129_notification_activation_store.sql",
+        "pin": [
+          55988,
+          "38d8bbc357593d102c1e41937a83eeaefcd2edd4d85ca08063f9cd3489648725"
+        ],
+        "origin": "source/act1-store-contrasts-2026-10-04/variants/m2_missing_reader_exec/db/migrations/01NN_notification_activation_store.sql"
+      },
+      {
+        "path": "deltas/m2_missing_reader_exec-sql.diff",
+        "pin": [
+          1096,
+          "b6b6b081a5456bbcbb68a34d1615b03a42a3e8331d95f80977791ddbde1c119d"
+        ],
+        "origin": null
+      },
+      {
+        "path": "variants/m2_missing_reader_exec/packages/spine/activation/authority.py",
+        "pin": [
+          16942,
+          "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2"
+        ],
+        "origin": "source/act1-store-contrasts-2026-10-04/variants/m2_missing_reader_exec/packages/spine/activation/authority.py"
+      },
+      {
+        "path": "deltas/m2_missing_reader_exec-authority.diff",
+        "pin": [
+          0,
+          "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        ],
+        "origin": null
+      },
+      {
+        "path": "variants/m2_missing_reader_exec/packages/spine/activation/__init__.py",
+        "pin": [
+          81,
+          "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58"
+        ],
+        "origin": "source/act1-store-contrasts-2026-10-04/variants/m2_missing_reader_exec/packages/spine/activation/__init__.py"
+      },
+      {
+        "path": "deltas/m2_missing_reader_exec-init.diff",
+        "pin": [
+          0,
+          "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        ],
+        "origin": null
+      },
+      {
+        "path": "variants/m3_schema_defaults/db/migrations/0129_notification_activation_store.sql",
+        "pin": [
+          56061,
+          "765f711357bba581154f559f857bb394fcaabe04e8f632af55698362a26aa794"
+        ],
+        "origin": "source/act1-store-contrasts-2026-10-04/variants/m3_schema_defaults/db/migrations/01NN_notification_activation_store.sql"
+      },
+      {
+        "path": "deltas/m3_schema_defaults-sql.diff",
+        "pin": [
+          1088,
+          "316502502df6703e6e1df7b8bed2e77f5facd3c56b919022c61ec2a44e75738c"
+        ],
+        "origin": null
+      },
+      {
+        "path": "variants/m3_schema_defaults/packages/spine/activation/authority.py",
+        "pin": [
+          16942,
+          "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2"
+        ],
+        "origin": "source/act1-store-contrasts-2026-10-04/variants/m3_schema_defaults/packages/spine/activation/authority.py"
+      },
+      {
+        "path": "deltas/m3_schema_defaults-authority.diff",
+        "pin": [
+          0,
+          "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        ],
+        "origin": null
+      },
+      {
+        "path": "variants/m3_schema_defaults/packages/spine/activation/__init__.py",
+        "pin": [
+          81,
+          "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58"
+        ],
+        "origin": "source/act1-store-contrasts-2026-10-04/variants/m3_schema_defaults/packages/spine/activation/__init__.py"
+      },
+      {
+        "path": "deltas/m3_schema_defaults-init.diff",
+        "pin": [
+          0,
+          "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        ],
+        "origin": null
+      },
+      {
+        "path": "variants/m4_without_expiry/db/migrations/0129_notification_activation_store.sql",
+        "pin": [
+          56033,
+          "dded2bbd6f20a91295a19dfc4dcf9660fb76d0a35a535ecfe6ea11c1fafc8a98"
+        ],
+        "origin": "source/act1-store-contrasts-2026-10-04/variants/m4_without_expiry/db/migrations/01NN_notification_activation_store.sql"
+      },
+      {
+        "path": "deltas/m4_without_expiry-sql.diff",
+        "pin": [
+          1086,
+          "ed0f84ef2ce7f6839878bbf22a02fadc28adc7381469a6c3359c756c8fa0914d"
+        ],
+        "origin": null
+      },
+      {
+        "path": "variants/m4_without_expiry/packages/spine/activation/authority.py",
+        "pin": [
+          16942,
+          "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2"
+        ],
+        "origin": "source/act1-store-contrasts-2026-10-04/variants/m4_without_expiry/packages/spine/activation/authority.py"
+      },
+      {
+        "path": "deltas/m4_without_expiry-authority.diff",
+        "pin": [
+          0,
+          "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        ],
+        "origin": null
+      },
+      {
+        "path": "variants/m4_without_expiry/packages/spine/activation/__init__.py",
+        "pin": [
+          81,
+          "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58"
+        ],
+        "origin": "source/act1-store-contrasts-2026-10-04/variants/m4_without_expiry/packages/spine/activation/__init__.py"
+      },
+      {
+        "path": "deltas/m4_without_expiry-init.diff",
+        "pin": [
+          0,
+          "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        ],
+        "origin": null
+      },
+      {
+        "path": "variants/m6_replay_no_compare/db/migrations/0129_notification_activation_store.sql",
+        "pin": [
+          56040,
+          "93465f2498a932df8b4fecf40396e8bed6630348a52b647109b18c7950b09330"
+        ],
+        "origin": "source/act1-store-contrasts-2026-10-04/variants/m6_replay_no_compare/db/migrations/01NN_notification_activation_store.sql"
+      },
+      {
+        "path": "deltas/m6_replay_no_compare-sql.diff",
+        "pin": [
+          1092,
+          "1b9e104c9af038a93777db4a40cfc6428d22787faaa54dd91e238c54376c2171"
+        ],
+        "origin": null
+      },
+      {
+        "path": "variants/m6_replay_no_compare/packages/spine/activation/authority.py",
+        "pin": [
+          16792,
+          "78ca5387a247223d775f2f3ae0685afc28561e4a17b51b85abaf41f83b4fa099"
+        ],
+        "origin": "source/act1-store-contrasts-2026-10-04/variants/m6_replay_no_compare/packages/spine/activation/authority.py"
+      },
+      {
+        "path": "deltas/m6_replay_no_compare-authority.diff",
+        "pin": [
+          0,
+          "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        ],
+        "origin": null
+      },
+      {
+        "path": "variants/m6_replay_no_compare/packages/spine/activation/__init__.py",
+        "pin": [
+          81,
+          "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58"
+        ],
+        "origin": "source/act1-store-contrasts-2026-10-04/variants/m6_replay_no_compare/packages/spine/activation/__init__.py"
+      },
+      {
+        "path": "deltas/m6_replay_no_compare-init.diff",
+        "pin": [
+          0,
+          "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        ],
+        "origin": null
+      },
+      {
+        "path": "variants/m7_transaction_clock/db/migrations/0129_notification_activation_store.sql",
+        "pin": [
+          56046,
+          "3a20ccd5852f052ad4a28f9a9e9f5eb91474cb695e4014cb770cc82eaa9a3a36"
+        ],
+        "origin": "source/act1-store-contrasts-2026-10-04/variants/m7_transaction_clock/db/migrations/01NN_notification_activation_store.sql"
+      },
+      {
+        "path": "deltas/m7_transaction_clock-sql.diff",
+        "pin": [
+          1092,
+          "f4c94937a13687c098f4fc7d3d95803a1fba881dddd9243095ba32f50e527532"
+        ],
+        "origin": null
+      },
+      {
+        "path": "variants/m7_transaction_clock/packages/spine/activation/authority.py",
+        "pin": [
+          16942,
+          "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2"
+        ],
+        "origin": "source/act1-store-contrasts-2026-10-04/variants/m7_transaction_clock/packages/spine/activation/authority.py"
+      },
+      {
+        "path": "deltas/m7_transaction_clock-authority.diff",
+        "pin": [
+          0,
+          "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        ],
+        "origin": null
+      },
+      {
+        "path": "variants/m7_transaction_clock/packages/spine/activation/__init__.py",
+        "pin": [
+          81,
+          "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58"
+        ],
+        "origin": "source/act1-store-contrasts-2026-10-04/variants/m7_transaction_clock/packages/spine/activation/__init__.py"
+      },
+      {
+        "path": "deltas/m7_transaction_clock-init.diff",
+        "pin": [
+          0,
+          "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        ],
+        "origin": null
+      },
+      {
+        "path": "variants/g3_common_fault/db/migrations/0129_notification_activation_store.sql",
+        "pin": [
+          55768,
+          "440a28cff19e2575942cfde2803e57922718685dd2028eeb48bba3c3276ded26"
+        ],
+        "origin": "source/act1-store-contrasts-2026-10-04/variants/g3_common_fault/db/migrations/01NN_notification_activation_store.sql"
+      },
+      {
+        "path": "deltas/g3_common_fault-sql.diff",
+        "pin": [
+          1082,
+          "00e241bbf323df1adfe18541bf2c63df7b9422b2127d7c41a29655ffe7beef83"
+        ],
+        "origin": null
+      },
+      {
+        "path": "variants/g3_common_fault/packages/spine/activation/authority.py",
+        "pin": [
+          16942,
+          "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2"
+        ],
+        "origin": "source/act1-store-contrasts-2026-10-04/variants/g3_common_fault/packages/spine/activation/authority.py"
+      },
+      {
+        "path": "deltas/g3_common_fault-authority.diff",
+        "pin": [
+          0,
+          "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        ],
+        "origin": null
+      },
+      {
+        "path": "variants/g3_common_fault/packages/spine/activation/__init__.py",
+        "pin": [
+          81,
+          "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58"
+        ],
+        "origin": "source/act1-store-contrasts-2026-10-04/variants/g3_common_fault/packages/spine/activation/__init__.py"
+      },
+      {
+        "path": "deltas/g3_common_fault-init.diff",
+        "pin": [
+          0,
+          "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        ],
+        "origin": null
+      },
+      {
+        "path": "variants/g3_comparator/db/migrations/0129_notification_activation_store.sql",
+        "pin": [
+          54694,
+          "923df528565b58a6ca1c66f26041f7cd1d8c2ab3d4631c3f9f77ad056d1dc2b8"
+        ],
+        "origin": "source/act1-store-contrasts-2026-10-04/variants/g3_comparator/db/migrations/01NN_notification_activation_store.sql"
+      },
+      {
+        "path": "deltas/g3_comparator-sql.diff",
+        "pin": [
+          1078,
+          "3ed4753c8e4d4bc42224a906fd73f1a45b31a2ee3694341e70a476ffda57526e"
+        ],
+        "origin": null
+      },
+      {
+        "path": "variants/g3_comparator/packages/spine/activation/authority.py",
+        "pin": [
+          16942,
+          "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2"
+        ],
+        "origin": "source/act1-store-contrasts-2026-10-04/variants/g3_comparator/packages/spine/activation/authority.py"
+      },
+      {
+        "path": "deltas/g3_comparator-authority.diff",
+        "pin": [
+          0,
+          "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        ],
+        "origin": null
+      },
+      {
+        "path": "variants/g3_comparator/packages/spine/activation/__init__.py",
+        "pin": [
+          81,
+          "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58"
+        ],
+        "origin": "source/act1-store-contrasts-2026-10-04/variants/g3_comparator/packages/spine/activation/__init__.py"
+      },
+      {
+        "path": "deltas/g3_comparator-init.diff",
+        "pin": [
+          0,
+          "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        ],
+        "origin": null
+      },
+      {
+        "path": "native/fixture.py",
+        "pin": [
+          18880,
+          "a9bfa93371e8c051291ad0e5cfb4810e3e0801a51291e47e893941b2245058ce"
+        ],
+        "origin": "source/act1-store-runtime-2026-10-04/fixture.py"
+      },
+      {
+        "path": "native/case_caller.py",
+        "pin": [
+          46493,
+          "f24d4ad9e5ff18af79a9b4798007095dd1a300615109a4dd68929be8ddd18949"
+        ],
+        "origin": "source/act1-store-native-2026-10-04/case_caller.py"
+      },
+      {
+        "path": "native/operate.py",
+        "pin": [
+          56010,
+          "034ce5f5ff38c32aeaf4ba4ca932d8951d3443aad93a92f3cad041bfc7ca7f07"
+        ],
+        "origin": "source/act1-store-native-2026-10-04/operate.py"
+      },
+      {
+        "path": "deltas/native-operate.py.diff",
+        "pin": [
+          67580,
+          "987d7d54f94deb212aba8bd16cf8fce9b758092a9d8af01efdaea8d37fe94853"
+        ],
+        "origin": null
+      },
+      {
+        "path": "deltas/native-case_caller.py.diff",
+        "pin": [
+          54110,
+          "4c676e7ba57340d2bea59a091cb10b3b4f466cf6557b0cf66f7e6606697c7806"
+        ],
+        "origin": null
+      },
+      {
+        "path": "deltas/native-fixture.py.diff",
+        "pin": [
+          700,
+          "9989130a957e4f0ac29baabb9e104f3bb1f1b7b61c325ed80570d8ae87dceb2d"
+        ],
+        "origin": null
+      },
+      {
+        "path": "contrasts/fixture.py",
+        "pin": [
+          19077,
+          "970163a57ce1209fa02e9b65b35823411c9fe398eb31e0a70022909d7092a306"
+        ],
+        "origin": "source/act1-store-contrasts-2026-10-04/fixture.py"
+      },
+      {
+        "path": "contrasts/contrast_witness.py",
+        "pin": [
+          21778,
+          "3e3e0b3cafb5b4ffe7740a1d999d116ce352e6c1f80ae524f9884accf658af83"
+        ],
+        "origin": "source/act1-store-contrasts-2026-10-04/contrast_witness.py"
+      },
+      {
+        "path": "contrasts/CONTRAST-MATRIX.json",
+        "pin": [
+          9064,
+          "e4f609e732964ebe8f418cc41bb5c6291fa8c10e78c6b3ab7f27be3d414accda"
+        ],
+        "origin": null
+      },
+      {
+        "path": "contrasts/case_caller.py",
+        "pin": [
+          53156,
+          "9c77e3aa27a448c0dc2fba0b10b9aeadc540e3307f7a264a02e5ef1b049e3bfd"
+        ],
+        "origin": "source/act1-store-contrasts-2026-10-04/case_caller.py"
+      },
+      {
+        "path": "contrasts/operate.py",
+        "pin": [
+          61733,
+          "b06d083e5ecd750f8b844f7babe9fc3046e4e3f4ec2aa61dc34c0406bfeec7da"
+        ],
+        "origin": "source/act1-store-contrasts-2026-10-04/operate.py"
+      },
+      {
+        "path": "deltas/contrasts-operate.py.diff",
+        "pin": [
+          85749,
+          "c2167b0cbf2d735fc8f2728b6640fc969b50c53e48d39dcd5327afeb87161d80"
+        ],
+        "origin": null
+      },
+      {
+        "path": "deltas/contrasts-case_caller.py.diff",
+        "pin": [
+          73192,
+          "ecdad68fee333a3df122b94cb5423093a52cda75c084963e30b74b1773472c82"
+        ],
+        "origin": null
+      },
+      {
+        "path": "deltas/contrasts-fixture.py.diff",
+        "pin": [
+          706,
+          "8c86af9ae46fdae51934b3d1c6935703a2f399bd1ec54f03eb847193a62e9577"
+        ],
+        "origin": null
+      }
+    ],
+    "all_programmes": "UNRUN",
+    "graph_rows": 161,
+    "base_migrations": 128,
+    "installed_migrations": 129,
+    "witnesses": 56,
+    "contrasts": 15
+  },
+  "final_scope": "current authoritative pins are MANIFEST.json; prior draft entries not current acceptance",
+  "deleted_generated_zero_change_diffs": "16 empty variant Python diff drafts removed; all24 variant payloads retained; no historical or product source removed",
+  "custody_repair": {
+    "date": "2026-10-06",
+    "state": "SOURCE_ONLY_REPAIR_UNREVIEWED_REBOUND_PURE_AND_INSTALLED_RUNTIME_UNRUN",
+    "predecessor_commit": "df5932f83e232159aa4b59bc0cc61e6af1a36c1b",
+    "predecessor_tree": "1bb75a4126b4cd5428a8319ef98c6663e48f4223",
+    "branch": "codex/act1-store-custody-repair-20261006",
+    "maker": "store_command_preparer; not the frozen custody witness author",
+    "different_review": "independent_delivery_door and root remain required",
+    "baseline": "Root/different adjudicated6methods/18contexts:14 meaningful assertion failures,4pass,0errors/skips; unchanged pure assertions; this repair has not run",
+    "scope": "Only two controller bodies plus eight existing support/record files; installed56/fifteen contrasts remain UNRUN",
+    "guard": "Unknown acquisition or retained live original blocks command before sequence/captures/Popen; first uncertainty preserved",
+    "callers": "Creation bare re-raises original; retirement immediately returns truthful quarantine after any custody loss; subsequent case reset refuses; later audit recorded unrun/clean null",
+    "exclusions": "No witness/loader/product/SQL/fixture/source-graph/authority/binding/resource/timeout/assertion change; no target import, native or test rerun, provider/person/paid/account/activation/deploy/publication",
+    "remaining": "Different actual diff review, witness-side successor source binding, different/root concrete command qualification, separately dispatched pure repair result, installed56/fifteen contrasts, full gates/integration/reproduction",
+    "current_controller_pins": {
+      "native/operate.py": [
+        59758,
+        "6634671ea6010377f5576efb2d35e3e9d5506c52c1c075db93af32bfc08ce356"
+      ],
+      "contrasts/operate.py": [
+        65481,
+        "80ccb36f80b1751fd7cc0770031b4dd8e44a66b8be53f298348e992ee900276a"
+      ]
+    },
+    "historical_entries_preserved": true,
+    "authoring_disclosure": "Initial scheduling/count wording said nine files/seven records; actual scope is ten files: two controllers plus eight explicitly allowed existing records/deltas. No added file or scope expansion."
+  }
+}

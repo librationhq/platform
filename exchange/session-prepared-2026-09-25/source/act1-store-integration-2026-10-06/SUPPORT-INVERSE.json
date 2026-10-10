@@ -1,0 +1,364 @@
+{
+  "scope": "AST equality for named unchanged units; exact original bodies remain in f773; forward diffs preserve complete byte delta",
+  "units": {
+    "native/operate.py": {
+      "origin": "f7731cc743613da291797c554d487baf65de955d:exchange/session-prepared-2026-09-25/source/act1-store-native-2026-10-04/operate.py",
+      "old_pin": [
+        50461,
+        "cf1beb6f1c952c053fe6b0f25a9879f389da92030a0e2044785e2d8073f66c3b"
+      ],
+      "new_pin": [
+        59758,
+        "6634671ea6010377f5576efb2d35e3e9d5506c52c1c075db93af32bfc08ce356"
+      ],
+      "unchanged_ast_units": [
+        "sha",
+        "checked",
+        "redacted",
+        "interrupted",
+        "remaining",
+        "docker",
+        "site_identity",
+        "inspect",
+        "owned",
+        "psql",
+        "problem",
+        "source_identity",
+        "ensure_owned",
+        "captured_files",
+        "read_child"
+      ],
+      "changed_ast_units": [
+        "save",
+        "terminate",
+        "command",
+        "acquisition_identity",
+        "basis",
+        "materialize",
+        "retire",
+        "run_case",
+        "run",
+        "main"
+      ],
+      "new_ast_units": [
+        "configure",
+        "input_path",
+        "custody_blocked"
+      ]
+    },
+    "native/case_caller.py": {
+      "origin": "f7731cc743613da291797c554d487baf65de955d:exchange/session-prepared-2026-09-25/source/act1-store-native-2026-10-04/case_caller.py",
+      "old_pin": [
+        43101,
+        "606c390ad74e092972b3534e5f40ad33c46a4ff9e8e11aacc788c46131046c8a"
+      ],
+      "new_pin": [
+        46925,
+        "efa83184549f6e9770355c73274093251e0cebae710551c875b0050432d71a53"
+      ],
+      "unchanged_ast_units": [
+        "sha",
+        "checked",
+        "exception_info",
+        "encode",
+        "rows",
+        "one",
+        "modules",
+        "catalog",
+        "Result",
+        "result_record",
+        "interrupted"
+      ],
+      "changed_ast_units": [
+        "write",
+        "load_exact",
+        "main"
+      ],
+      "new_ast_units": [
+        "input_path"
+      ]
+    },
+    "native/fixture.py": {
+      "origin": "f7731cc743613da291797c554d487baf65de955d:exchange/session-prepared-2026-09-25/source/act1-store-runtime-2026-10-04/fixture.py",
+      "old_pin": [
+        19004,
+        "b92a4be6822176ad9a96f0f12ab0e76090e30116a1cf3efa1b07c630240677dd"
+      ],
+      "new_pin": [
+        18880,
+        "a9bfa93371e8c051291ad0e5cfb4810e3e0801a51291e47e893941b2245058ce"
+      ],
+      "unchanged_ast_units": [
+        "CampusSources",
+        "PreparedSources",
+        "_module",
+        "_one",
+        "_execute",
+        "_idle",
+        "_owner",
+        "_context",
+        "_runtime",
+        "_seat",
+        "_campus",
+        "prepare_sources",
+        "make_fixture"
+      ],
+      "changed_ast_units": [],
+      "new_ast_units": []
+    },
+    "contrasts/operate.py": {
+      "origin": "f7731cc743613da291797c554d487baf65de955d:exchange/session-prepared-2026-09-25/source/act1-store-contrasts-2026-10-04/operate.py",
+      "old_pin": [
+        67286,
+        "12ad8be36530b13378234953e487ce46f674971e2c4e25fc016e0cb1096d3489"
+      ],
+      "new_pin": [
+        65481,
+        "80ccb36f80b1751fd7cc0770031b4dd8e44a66b8be53f298348e992ee900276a"
+      ],
+      "unchanged_ast_units": [
+        "sha",
+        "checked",
+        "redacted",
+        "interrupted",
+        "remaining",
+        "docker",
+        "site_identity",
+        "inspect",
+        "owned",
+        "psql",
+        "problem",
+        "source_identity",
+        "ensure_owned",
+        "captured_files",
+        "read_child"
+      ],
+      "changed_ast_units": [
+        "save",
+        "terminate",
+        "command",
+        "acquisition_identity",
+        "basis",
+        "materialize",
+        "retire",
+        "run_case",
+        "run",
+        "main"
+      ],
+      "new_ast_units": [
+        "configure",
+        "input_path",
+        "custody_blocked"
+      ]
+    },
+    "contrasts/case_caller.py": {
+      "origin": "f7731cc743613da291797c554d487baf65de955d:exchange/session-prepared-2026-09-25/source/act1-store-contrasts-2026-10-04/case_caller.py",
+      "old_pin": [
+        61279,
+        "b15a2714a5d34cf73620b7026858f40b40796b8c7272461198f818fa4ecc17ac"
+      ],
+      "new_pin": [
+        53588,
+        "3115a52b61761391c38942d8c121af69132d024ce3eb4739ed8219500b4f10f1"
+      ],
+      "unchanged_ast_units": [
+        "sha",
+        "checked",
+        "exception_info",
+        "encode",
+        "rows",
+        "one",
+        "modules",
+        "catalog",
+        "Result",
+        "result_record",
+        "interrupted"
+      ],
+      "changed_ast_units": [
+        "write",
+        "load_exact",
+        "main"
+      ],
+      "new_ast_units": [
+        "input_path"
+      ]
+    },
+    "contrasts/fixture.py": {
+      "origin": "f7731cc743613da291797c554d487baf65de955d:exchange/session-prepared-2026-09-25/source/act1-store-contrasts-2026-10-04/fixture.py",
+      "old_pin": [
+        19201,
+        "2806cbc3a24f98536edc7311346a1609151715a1ad87e43c5ec4a047c5a83fa7"
+      ],
+      "new_pin": [
+        19077,
+        "970163a57ce1209fa02e9b65b35823411c9fe398eb31e0a70022909d7092a306"
+      ],
+      "unchanged_ast_units": [
+        "CampusSources",
+        "PreparedSources",
+        "_module",
+        "_one",
+        "_execute",
+        "_idle",
+        "_owner",
+        "_context",
+        "_runtime",
+        "_seat",
+        "_campus",
+        "prepare_sources",
+        "make_fixture"
+      ],
+      "changed_ast_units": [],
+      "new_ast_units": []
+    }
+  },
+  "authoring_failures": [
+    {
+      "tool": "546541",
+      "kind": "SyntaxError",
+      "scope": "author-generated missing colon in native parent apply loop; no subject executed",
+      "draft_native_operate": [
+        56009,
+        "00f332cb5c380b59489fb1b2b99dc9e3e75bb0c4493d890e91059d5f7093a7c8"
+      ]
+    }
+  ],
+  "custody_repair": {
+    "date": "2026-10-06",
+    "state": "SOURCE_ONLY_REPAIR_UNREVIEWED_REBOUND_PURE_AND_INSTALLED_RUNTIME_UNRUN",
+    "predecessor_commit": "df5932f83e232159aa4b59bc0cc61e6af1a36c1b",
+    "predecessor_tree": "1bb75a4126b4cd5428a8319ef98c6663e48f4223",
+    "branch": "codex/act1-store-custody-repair-20261006",
+    "maker": "store_command_preparer; not the frozen custody witness author",
+    "different_review": "independent_delivery_door and root remain required",
+    "baseline": "Root/different adjudicated6methods/18contexts:14 meaningful assertion failures,4pass,0errors/skips; unchanged pure assertions; this repair has not run",
+    "scope": "Only two controller bodies plus eight existing support/record files; installed56/fifteen contrasts remain UNRUN",
+    "guard": "Unknown acquisition or retained live original blocks command before sequence/captures/Popen; first uncertainty preserved",
+    "callers": "Creation bare re-raises original; retirement immediately returns truthful quarantine after any custody loss; subsequent case reset refuses; later audit recorded unrun/clean null",
+    "exclusions": "No witness/loader/product/SQL/fixture/source-graph/authority/binding/resource/timeout/assertion change; no target import, native or test rerun, provider/person/paid/account/activation/deploy/publication",
+    "remaining": "Different actual diff review, witness-side successor source binding, different/root concrete command qualification, separately dispatched pure repair result, installed56/fifteen contrasts, full gates/integration/reproduction",
+    "predecessor_controller_units": {
+      "native/operate.py": {
+        "origin": "f7731cc743613da291797c554d487baf65de955d:exchange/session-prepared-2026-09-25/source/act1-store-native-2026-10-04/operate.py",
+        "old_pin": [
+          50461,
+          "cf1beb6f1c952c053fe6b0f25a9879f389da92030a0e2044785e2d8073f66c3b"
+        ],
+        "new_pin": [
+          58937,
+          "dee9501b905c5054c20c5d5da8e9f89d5783b2d732ae3958a2df16d56d6a1b62"
+        ],
+        "unchanged_ast_units": [
+          "sha",
+          "checked",
+          "redacted",
+          "interrupted",
+          "remaining",
+          "docker",
+          "site_identity",
+          "inspect",
+          "owned",
+          "psql",
+          "problem",
+          "source_identity",
+          "ensure_owned",
+          "captured_files",
+          "read_child"
+        ],
+        "changed_ast_units": [
+          "save",
+          "terminate",
+          "command",
+          "acquisition_identity",
+          "basis",
+          "materialize",
+          "retire",
+          "run_case",
+          "run",
+          "main"
+        ],
+        "new_ast_units": [
+          "configure",
+          "input_path"
+        ]
+      },
+      "contrasts/operate.py": {
+        "origin": "f7731cc743613da291797c554d487baf65de955d:exchange/session-prepared-2026-09-25/source/act1-store-contrasts-2026-10-04/operate.py",
+        "old_pin": [
+          67286,
+          "12ad8be36530b13378234953e487ce46f674971e2c4e25fc016e0cb1096d3489"
+        ],
+        "new_pin": [
+          64660,
+          "35bb1370f0539d929025ab1ffdb0f53deb0bea570d9f7fc6ec8e4ebbede3e941"
+        ],
+        "unchanged_ast_units": [
+          "sha",
+          "checked",
+          "redacted",
+          "interrupted",
+          "remaining",
+          "docker",
+          "site_identity",
+          "inspect",
+          "owned",
+          "psql",
+          "problem",
+          "source_identity",
+          "ensure_owned",
+          "captured_files",
+          "read_child"
+        ],
+        "changed_ast_units": [
+          "save",
+          "terminate",
+          "command",
+          "acquisition_identity",
+          "basis",
+          "materialize",
+          "retire",
+          "run_case",
+          "run",
+          "main"
+        ],
+        "new_ast_units": [
+          "configure",
+          "input_path"
+        ]
+      }
+    },
+    "actual_whole_controller_inverses": [
+      {
+        "source": "native/operate.py",
+        "old_source": "f7731cc743613da291797c554d487baf65de955d:exchange/session-prepared-2026-09-25/source/act1-store-native-2026-10-04/operate.py",
+        "old_pin": [
+          50461,
+          "cf1beb6f1c952c053fe6b0f25a9879f389da92030a0e2044785e2d8073f66c3b"
+        ],
+        "new_pin": [
+          59758,
+          "6634671ea6010377f5576efb2d35e3e9d5506c52c1c075db93af32bfc08ce356"
+        ],
+        "forward_equals_actual": true,
+        "inverse_equals_original": true,
+        "complete_old_new_span_partition": true
+      },
+      {
+        "source": "contrasts/operate.py",
+        "old_source": "f7731cc743613da291797c554d487baf65de955d:exchange/session-prepared-2026-09-25/source/act1-store-contrasts-2026-10-04/operate.py",
+        "old_pin": [
+          67286,
+          "12ad8be36530b13378234953e487ce46f674971e2c4e25fc016e0cb1096d3489"
+        ],
+        "new_pin": [
+          65481,
+          "80ccb36f80b1751fd7cc0770031b4dd8e44a66b8be53f298348e992ee900276a"
+        ],
+        "forward_equals_actual": true,
+        "inverse_equals_original": true,
+        "complete_old_new_span_partition": true
+      }
+    ],
+    "authoring_disclosure": "Initial scheduling/count wording said nine files/seven records; actual scope is ten files: two controllers plus eight explicitly allowed existing records/deltas. No added file or scope expansion."
+  }
+}

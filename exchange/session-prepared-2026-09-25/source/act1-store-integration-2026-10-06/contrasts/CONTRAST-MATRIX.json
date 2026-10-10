@@ -1,0 +1,264 @@
+{
+  "matrix": [
+    {
+      "selector": "test_m1_clean",
+      "fixture_selector": "test_positive_chain_and_actual_reader_role",
+      "variant": "clean",
+      "contrast": "M1",
+      "expectation": "clean_positive"
+    },
+    {
+      "selector": "test_m1_altered",
+      "fixture_selector": "test_positive_chain_and_actual_reader_role",
+      "variant": "m1_guard_row",
+      "contrast": "M1",
+      "expectation": "targeted_negative"
+    },
+    {
+      "selector": "test_m2_clean",
+      "fixture_selector": "test_positive_chain_and_actual_reader_role",
+      "variant": "clean",
+      "contrast": "M2",
+      "expectation": "clean_positive"
+    },
+    {
+      "selector": "test_m2_altered",
+      "fixture_selector": "test_positive_chain_and_actual_reader_role",
+      "variant": "m2_missing_reader_exec",
+      "contrast": "M2",
+      "expectation": "targeted_negative"
+    },
+    {
+      "selector": "test_m3_clean",
+      "fixture_selector": "test_helper_acl_closure_and_actual_creator_future_objects",
+      "variant": "clean",
+      "contrast": "M3",
+      "expectation": "clean_positive"
+    },
+    {
+      "selector": "test_m3_altered",
+      "fixture_selector": "test_helper_acl_closure_and_actual_creator_future_objects",
+      "variant": "m3_schema_defaults",
+      "contrast": "M3",
+      "expectation": "conditional_negative"
+    },
+    {
+      "selector": "test_m4_clean",
+      "fixture_selector": "test_positive_chain_and_actual_reader_role",
+      "variant": "clean",
+      "contrast": "M4",
+      "expectation": "clean_positive"
+    },
+    {
+      "selector": "test_m4_altered",
+      "fixture_selector": "test_positive_chain_and_actual_reader_role",
+      "variant": "m4_without_expiry",
+      "contrast": "M4",
+      "expectation": "targeted_negative"
+    },
+    {
+      "selector": "test_m6_clean",
+      "fixture_selector": "test_positive_chain_and_actual_reader_role",
+      "variant": "clean",
+      "contrast": "M6",
+      "expectation": "clean_positive"
+    },
+    {
+      "selector": "test_m6_altered",
+      "fixture_selector": "test_positive_chain_and_actual_reader_role",
+      "variant": "m6_replay_no_compare",
+      "contrast": "M6",
+      "expectation": "targeted_negative"
+    },
+    {
+      "selector": "test_m7_clean",
+      "fixture_selector": "test_positive_chain_and_actual_reader_role",
+      "variant": "clean",
+      "contrast": "M7",
+      "expectation": "clean_positive"
+    },
+    {
+      "selector": "test_m7_altered",
+      "fixture_selector": "test_positive_chain_and_actual_reader_role",
+      "variant": "m7_transaction_clock",
+      "contrast": "M7",
+      "expectation": "targeted_negative"
+    },
+    {
+      "selector": "test_g3_clean",
+      "fixture_selector": "test_positive_chain_and_actual_reader_role",
+      "variant": "clean",
+      "contrast": "G3",
+      "expectation": "clean_positive"
+    },
+    {
+      "selector": "test_g3_common_fault",
+      "fixture_selector": "test_positive_chain_and_actual_reader_role",
+      "variant": "g3_common_fault",
+      "contrast": "G3",
+      "expectation": "deferred_backstop"
+    },
+    {
+      "selector": "test_g3_comparator",
+      "fixture_selector": "test_positive_chain_and_actual_reader_role",
+      "variant": "g3_comparator",
+      "contrast": "G3",
+      "expectation": "targeted_negative"
+    }
+  ],
+  "variants": {
+    "clean": {
+      "sql": [
+        "REPO:db/migrations/0129_notification_activation_store.sql",
+        56040,
+        "93465f2498a932df8b4fecf40396e8bed6630348a52b647109b18c7950b09330"
+      ],
+      "authority": [
+        "REPO:packages/spine/activation/authority.py",
+        16942,
+        "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2"
+      ],
+      "init": [
+        "REPO:packages/spine/activation/__init__.py",
+        81,
+        "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58"
+      ]
+    },
+    "m1_guard_row": {
+      "sql": [
+        "PACKAGE:variants/m1_guard_row/db/migrations/0129_notification_activation_store.sql",
+        56034,
+        "590c5782691484e1a48db21887b830764cd530b640c0787a0b66d776e0c40d02"
+      ],
+      "authority": [
+        "PACKAGE:variants/m1_guard_row/packages/spine/activation/authority.py",
+        16942,
+        "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2"
+      ],
+      "init": [
+        "PACKAGE:variants/m1_guard_row/packages/spine/activation/__init__.py",
+        81,
+        "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58"
+      ]
+    },
+    "m2_missing_reader_exec": {
+      "sql": [
+        "PACKAGE:variants/m2_missing_reader_exec/db/migrations/0129_notification_activation_store.sql",
+        55988,
+        "38d8bbc357593d102c1e41937a83eeaefcd2edd4d85ca08063f9cd3489648725"
+      ],
+      "authority": [
+        "PACKAGE:variants/m2_missing_reader_exec/packages/spine/activation/authority.py",
+        16942,
+        "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2"
+      ],
+      "init": [
+        "PACKAGE:variants/m2_missing_reader_exec/packages/spine/activation/__init__.py",
+        81,
+        "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58"
+      ]
+    },
+    "m3_schema_defaults": {
+      "sql": [
+        "PACKAGE:variants/m3_schema_defaults/db/migrations/0129_notification_activation_store.sql",
+        56061,
+        "765f711357bba581154f559f857bb394fcaabe04e8f632af55698362a26aa794"
+      ],
+      "authority": [
+        "PACKAGE:variants/m3_schema_defaults/packages/spine/activation/authority.py",
+        16942,
+        "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2"
+      ],
+      "init": [
+        "PACKAGE:variants/m3_schema_defaults/packages/spine/activation/__init__.py",
+        81,
+        "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58"
+      ]
+    },
+    "m4_without_expiry": {
+      "sql": [
+        "PACKAGE:variants/m4_without_expiry/db/migrations/0129_notification_activation_store.sql",
+        56033,
+        "dded2bbd6f20a91295a19dfc4dcf9660fb76d0a35a535ecfe6ea11c1fafc8a98"
+      ],
+      "authority": [
+        "PACKAGE:variants/m4_without_expiry/packages/spine/activation/authority.py",
+        16942,
+        "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2"
+      ],
+      "init": [
+        "PACKAGE:variants/m4_without_expiry/packages/spine/activation/__init__.py",
+        81,
+        "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58"
+      ]
+    },
+    "m6_replay_no_compare": {
+      "sql": [
+        "PACKAGE:variants/m6_replay_no_compare/db/migrations/0129_notification_activation_store.sql",
+        56040,
+        "93465f2498a932df8b4fecf40396e8bed6630348a52b647109b18c7950b09330"
+      ],
+      "authority": [
+        "PACKAGE:variants/m6_replay_no_compare/packages/spine/activation/authority.py",
+        16792,
+        "78ca5387a247223d775f2f3ae0685afc28561e4a17b51b85abaf41f83b4fa099"
+      ],
+      "init": [
+        "PACKAGE:variants/m6_replay_no_compare/packages/spine/activation/__init__.py",
+        81,
+        "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58"
+      ]
+    },
+    "m7_transaction_clock": {
+      "sql": [
+        "PACKAGE:variants/m7_transaction_clock/db/migrations/0129_notification_activation_store.sql",
+        56046,
+        "3a20ccd5852f052ad4a28f9a9e9f5eb91474cb695e4014cb770cc82eaa9a3a36"
+      ],
+      "authority": [
+        "PACKAGE:variants/m7_transaction_clock/packages/spine/activation/authority.py",
+        16942,
+        "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2"
+      ],
+      "init": [
+        "PACKAGE:variants/m7_transaction_clock/packages/spine/activation/__init__.py",
+        81,
+        "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58"
+      ]
+    },
+    "g3_common_fault": {
+      "sql": [
+        "PACKAGE:variants/g3_common_fault/db/migrations/0129_notification_activation_store.sql",
+        55768,
+        "440a28cff19e2575942cfde2803e57922718685dd2028eeb48bba3c3276ded26"
+      ],
+      "authority": [
+        "PACKAGE:variants/g3_common_fault/packages/spine/activation/authority.py",
+        16942,
+        "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2"
+      ],
+      "init": [
+        "PACKAGE:variants/g3_common_fault/packages/spine/activation/__init__.py",
+        81,
+        "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58"
+      ]
+    },
+    "g3_comparator": {
+      "sql": [
+        "PACKAGE:variants/g3_comparator/db/migrations/0129_notification_activation_store.sql",
+        54694,
+        "923df528565b58a6ca1c66f26041f7cd1d8c2ab3d4631c3f9f77ad056d1dc2b8"
+      ],
+      "authority": [
+        "PACKAGE:variants/g3_comparator/packages/spine/activation/authority.py",
+        16942,
+        "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2"
+      ],
+      "init": [
+        "PACKAGE:variants/g3_comparator/packages/spine/activation/__init__.py",
+        81,
+        "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58"
+      ]
+    }
+  }
+}

@@ -1,0 +1,53 @@
+--- a/packages/spine/tests/notification_activation_store_support.py
++++ b/packages/spine/tests/notification_activation_store_support.py
+@@ -592,0 +593,20 @@
++        if original is not None:
++            # Preserves the original object/parent in passive custody. This branch
++            # may outlast the cap and is expressly not qualified normal terminal fit.
++            while acquisition_entered and (proc is None or proc.returncode is None):
++                try:
++                    if proc is None:
++                        time.sleep(2)
++                    else:
++                        try: proc.wait(timeout=2)
++                        except subprocess.TimeoutExpired: pass
++                except BaseException as wait_failure:
++                    retain_secondary(original, wait_failure, secondary_errors, "passive original custody wait failure")
++                    # Keep the established observation spacing before retrying the
++                    # same original handle. An interval fault stays in custody too.
++                    while True:
++                        try:
++                            time.sleep(2)
++                            break
++                        except BaseException as interval_failure:
++                            retain_secondary(original, interval_failure, secondary_errors, "passive original custody interval failure")
+@@ -611,19 +630,0 @@
+-        # Preserves the original object/parent in passive custody. This branch
+-        # may outlast the cap and is expressly not qualified normal terminal fit.
+-        while acquisition_entered and (proc is None or proc.returncode is None):
+-            try:
+-                if proc is None:
+-                    time.sleep(2)
+-                else:
+-                    try: proc.wait(timeout=2)
+-                    except subprocess.TimeoutExpired: pass
+-            except BaseException as wait_failure:
+-                retain_secondary(original, wait_failure, secondary_errors, "passive original custody wait failure")
+-                # Keep the established observation spacing before retrying the
+-                # same original handle. An interval fault stays in custody too.
+-                while True:
+-                    try:
+-                        time.sleep(2)
+-                        break
+-                    except BaseException as interval_failure:
+-                        retain_secondary(original, interval_failure, secondary_errors, "passive original custody interval failure")
+--- a/exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/native/operate.py
++++ b/exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/native/operate.py
+@@ -100 +100 @@
+-NORMAL_SUPPORT_PIN = [42574, 'a46935b8b11ac0995f5b4ecf6e70766e893db5bc6c699a0b2279bab692e9f43a']
++NORMAL_SUPPORT_PIN = [42683, 'cdac95a1529c91a39523a2ace39be4d41e0f41179845430e5003a598de698889']
+--- a/exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/contrasts/operate.py
++++ b/exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/contrasts/operate.py
+@@ -103 +103 @@
+-NORMAL_SUPPORT_PIN = [42574, 'a46935b8b11ac0995f5b4ecf6e70766e893db5bc6c699a0b2279bab692e9f43a']
++NORMAL_SUPPORT_PIN = [42683, 'cdac95a1529c91a39523a2ace39be4d41e0f41179845430e5003a598de698889']

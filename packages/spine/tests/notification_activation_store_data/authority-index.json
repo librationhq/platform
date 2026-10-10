@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "state": "UNREVIEWED_PORTABLE_EQUIVALENCE_CANDIDATE",
+  "records": {
+    "product_handback": {
+      "relative_path": "authority/product_handback.json",
+      "bytes": 13632,
+      "sha256": "4cee30725a59a27629a0624157a38e3d4589d399a3171f06e21bcb61182d6c0a",
+      "original": {
+        "relative_reference": "source/act1-store-2026-10-04/HANDOFF.md",
+        "bytes": 8872,
+        "sha256": "d2776506f3905ccda89fb29c67ac8465cfa97d3cb1b359f36199f876872d9b7a"
+      }
+    },
+    "fixture_handback": {
+      "relative_path": "authority/fixture_handback.json",
+      "bytes": 18267,
+      "sha256": "9ef8f175f4a8e140066738271deb2df2cb4fd6d80957d3d2e7c8bbf6b043cc4a",
+      "original": {
+        "relative_reference": "source/act1-store-runtime-2026-10-04/HANDOFF.md",
+        "bytes": 12668,
+        "sha256": "7e95154285ffde6807ac43c4d7f0335f7009f7ebe9f37932e7da27d02a94f3e8"
+      }
+    },
+    "witness_handback": {
+      "relative_path": "authority/witness_handback.json",
+      "bytes": 47323,
+      "sha256": "a207c4433dc061a6230b52258a743113fe372a9243cc933d1aa11c455abf3a78",
+      "original": {
+        "relative_reference": "witnesses/act1-store-2026-10-04/HANDOFF.md",
+        "bytes": 34203,
+        "sha256": "9d78aa670ea7acb64c9539ccf9d9b08705655b1d41fe5c41183b600168451afe"
+      }
+    },
+    "contract": {
+      "relative_path": "authority/contract.json",
+      "bytes": 81300,
+      "sha256": "bcb65e66672d9aa733faade1ed9464f613474f7d8c61043415d286f6d6c3a60e",
+      "original": {
+        "relative_reference": "investigations/CODEX-ACT1-FIRST-SLICE-CONTRACT-2026-10-04.md",
+        "bytes": 63185,
+        "sha256": "84573b35949845284d94262165865ad79e0c47cff106d4c91413463391cdb391"
+      }
+    },
+    "product_door": {
+      "relative_path": "authority/product_door.json",
+      "bytes": 18867,
+      "sha256": "6b8a598a0650ec3cce7edf5ebc05c95dbe701bc26450540d1d82e0eebf0a5e2c",
+      "original": {
+        "relative_reference": "doors/CODEX-ACT1-STORE-PRODUCT-INDEPENDENT-DOOR-2026-10-04.md",
+        "bytes": 13174,
+        "sha256": "ec7909acfbc5bbe3f48a278126b173481c5d07a2db0a66e1af0d8f7e9c8cd4d4"
+      }
+    },
+    "fixture_door": {
+      "relative_path": "authority/fixture_door.json",
+      "bytes": 11135,
+      "sha256": "8e88337b9764d908a3155f4706a66595b421da6041c788c0e37e93ef11ff809b",
+      "original": {
+        "relative_reference": "doors/CODEX-ACT1-STORE-FIXTURE-INDEPENDENT-DOOR-2026-10-04.md",
+        "bytes": 7701,
+        "sha256": "69531c2264dd5df10fd17ffaddbd1013f8c953a449dbe38058222084196cb054"
+      }
+    }
+  },
+  "revision": "r2; full mixed operative/provenance paragraphs preserved; no excluded body spans"
+}

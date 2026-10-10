@@ -1,0 +1,39 @@
+{
+  "state": "ORDINARY_SOURCE_CANDIDATE_NOT_ACCEPTANCE",
+  "files": {
+    "CHECKS.json": {
+      "bytes": 1378,
+      "sha256": "41c0b75179fb7518bed83872c2435b287ec14387eebdee3419e0c60ae69d5b24"
+    },
+    "COMPLETE.diff": {
+      "bytes": 3350,
+      "sha256": "9555d28ce3e7f522bf7538746f7694713434e17db3a772a696fb848eeb1dc545"
+    },
+    "HANDBACK.md": {
+      "bytes": 3782,
+      "sha256": "9a1ef7a61ad652e617b6a39505a1d188231238400c8a9d52b9367235d8c91f21"
+    },
+    "INVERSE.diff": {
+      "bytes": 3350,
+      "sha256": "a12835d8665eda9f75c52dbd573fde4422c283fb6e78406c3e317722fdbace60"
+    },
+    "PRE-COMMIT-RECORD-SNAPSHOT.json": {
+      "bytes": 16000,
+      "sha256": "90b152ebe3692dd6e9ae6879cb88bec1fdafa5d6210a83274594370ca40b91b1"
+    },
+    "SOURCE-IDENTITIES.json": {
+      "bytes": 1593,
+      "sha256": "bf877b59f3d7dcefbf8fb7f0ff9123312977e2d598f0e7c0e0505d05efadd748"
+    },
+    "STATUS.json": {
+      "bytes": 189,
+      "sha256": "65f2d6e33dcc4c1b9b75b3bed190fbbc60eda5c975c6579d3305b21b177e4cff"
+    }
+  },
+  "self": "excludedtoavoidhashcycle",
+  "maker": "/root/store_normal_delivery_owner_oct8",
+  "authority": "exact5438/6b53cd69 assignment; root accepted independentadverse result; R284",
+  "actual_tests": "NONE",
+  "next": "differentchecker/root exactsource and restoredinvocation",
+  "record_history": "original standardcontext diffs/checks/manifest preserved in snapshot"
+}

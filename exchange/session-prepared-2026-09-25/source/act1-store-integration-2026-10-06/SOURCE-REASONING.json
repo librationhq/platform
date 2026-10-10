@@ -1,0 +1,53 @@
+{
+  "state": "counterfactual source reasoning; not observed execution",
+  "cases": [
+    {
+      "input": "valid fixed candidate and exact authority/runtime inputs",
+      "expected_path": "base128 then genuine constructors then0129/final129 then one selected native unit; actual outcome UNRUN"
+    },
+    {
+      "input": "missing/stale authority full record",
+      "expected_path": "regularity or pin refusal before attempt/container"
+    },
+    {
+      "input": "wrong commit type/OID/tree or dirty candidate",
+      "expected_path": "basis refusal before materialization; no moving-ref fallback"
+    },
+    {
+      "input": "existing activation schema during prepare_sources",
+      "expected_path": "fixture refuses adoption before creating store sources"
+    },
+    {
+      "input": "0129 placeholder absent/multiple",
+      "expected_path": "child refuses before executing SQL"
+    },
+    {
+      "input": "actual final ledger128/missing0129/wrong input digest",
+      "expected_path": "child apparatus failure, no unittest success"
+    },
+    {
+      "input": "matched target contrast assertion",
+      "expected_path": "existing exact class/message/prerequisites classification; raw failure retained"
+    },
+    {
+      "input": "setup/import/native error",
+      "expected_path": "apparatus_error; cannot earn contrast"
+    },
+    {
+      "input": "Popen entered without returned handle",
+      "expected_path": "original exception retained; no global absence inferred; parent passive retained, no container retirement/successor"
+    },
+    {
+      "input": "live child after single bounded retirement sequence",
+      "expected_path": "native handles retained; no native container stop/remove; private nonpass result then passive slices"
+    },
+    {
+      "input": "write/flush/fsync plus close failure",
+      "expected_path": "primary persistence error retained, close secondary noted; zeroexit forbidden"
+    },
+    {
+      "input": "M3 altered case with creator defaults already denying",
+      "expected_path": "non_discriminating receipt, no invented mutant kill"
+    }
+  ]
+}

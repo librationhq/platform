@@ -1,0 +1,468 @@
+{
+  "state": "UNREVIEWED_CUSTODY_REPAIR_SOURCE_CANDIDATE_REBOUND_PURE_AND_INSTALLED_NATIVE_UNRUN",
+  "base": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+  "base_tree": "7c955145539935622324d9841ac118f33c43f2e1",
+  "branch": "codex/act1-store-custody-repair-20261006",
+  "session": "01a10613-a83a-77f1-82de-60f732c26805",
+  "source_checkpoint": "f7731cc743613da291797c554d487baf65de955d",
+  "source_graph": {
+    "total": 161,
+    "sql": 129,
+    "python": 32
+  },
+  "selection": {
+    "installed_witness": 56,
+    "finite_contrasts": 15
+  },
+  "files": {
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/AUTHORING-INVENTORY.json": {
+      "bytes": 20149,
+      "sha256": "7ac93960d282c402b6cf063b9e0a742cf695021654e66040b15fa59c551c703b",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/AUTHORITY-PROVENANCE.json": {
+      "bytes": 1823,
+      "sha256": "62bf9f5a962c28c7a34972b8af25d9dd195e6e984fc1eb9d6f2c2867d36a51d6",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/BINDING-INTERFACE.json": {
+      "bytes": 1315,
+      "sha256": "aef831e2607e764eae7c353ca7fd09a0bc4c1b06381a42cec9daa152d2a1c60c",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/EXPECTED-INVENTORY.json": {
+      "bytes": 8234,
+      "sha256": "ff2cdc70e653ec0c8d9291eaaa68a00a2bb5f86f7c0f297194f8ad27014803ce",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/HANDOFF.md": {
+      "bytes": 17712,
+      "sha256": "65aed396d398a249880457961e5c0c57ecb795431bd688759fb6630ebba3471b",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/INSTALLATION.diff": {
+      "bytes": 1073,
+      "sha256": "aafeeb79d189f3bc3d5855ce174b99e8d46df0574e0a2db7996e15cdeb66e2a3",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/SOURCE-CROSSWALK.json": {
+      "bytes": 8251,
+      "sha256": "1f4a9789571e0b182ae822cc7c7b322e93dd6805eebc3a970bdd1463524fcdd7",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/SOURCE-GRAPH.json": {
+      "bytes": 23129,
+      "sha256": "35a0d4395902f1da5c4cd7b713b104d9bc9c46e9b53fe3df3b4c14506c48cc26",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/SOURCE-REASONING.json": {
+      "bytes": 2095,
+      "sha256": "ced860a9907c518307538658b6a4f40f9244c711a284b44e03bede6ebadcab48",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/STATIC-CHECKS.json": {
+      "bytes": 14501,
+      "sha256": "a13772c2c870fff84b417b157cbf97af6566792f74f25d6637cb6a670a6622fc",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/SUPPORT-INVERSE.json": {
+      "bytes": 11312,
+      "sha256": "14bf5573371ec0ca97dcece1bdb980737a6cd18a99f60c126d0d59cc2469527f",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/contrasts/CONTRAST-MATRIX.json": {
+      "bytes": 9064,
+      "sha256": "e4f609e732964ebe8f418cc41bb5c6291fa8c10e78c6b3ab7f27be3d414accda",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/contrasts/case_caller.py": {
+      "bytes": 53588,
+      "sha256": "e638455f48e2d5e055802ae98fa83cfc639ffe12ae5951d69add75782f6313ea",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/contrasts/contrast_witness.py": {
+      "bytes": 24255,
+      "sha256": "6994c50e811ae8fa1e868daae91632b2dc66af32f30199a409b8a5cf425a7496",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/contrasts/fixture.py": {
+      "bytes": 19077,
+      "sha256": "970163a57ce1209fa02e9b65b35823411c9fe398eb31e0a70022909d7092a306",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/contrasts/operate.py": {
+      "bytes": 65481,
+      "sha256": "e3255d88a8aa4929374a2b0ec272c17ea982d57a9e62a63fe581de0113243892",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/deltas/contrasts-case_caller.py.diff": {
+      "bytes": 39003,
+      "sha256": "0682907539cf8a61a67eb6aa4e79cfbe3aea8c23af4e3cd4882051da89ed5a98",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/deltas/contrasts-fixture.py.diff": {
+      "bytes": 1560,
+      "sha256": "170d55162e0ab8875355eeb771ec62b417dee33d5763caf1f36b3728e2d11992",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/deltas/contrasts-operate.py.diff": {
+      "bytes": 68925,
+      "sha256": "c26fd18deee2e81efcfcdc8662d7cc8c6ec65eba0ca5f049c9e82f9813adde2e",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/deltas/g3_common_fault-sql.diff": {
+      "bytes": 1082,
+      "sha256": "00e241bbf323df1adfe18541bf2c63df7b9422b2127d7c41a29655ffe7beef83",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/deltas/g3_comparator-sql.diff": {
+      "bytes": 1078,
+      "sha256": "3ed4753c8e4d4bc42224a906fd73f1a45b31a2ee3694341e70a476ffda57526e",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/deltas/m1_guard_row-sql.diff": {
+      "bytes": 1076,
+      "sha256": "7c009158ce88fedd84d59f80c9643c382b702344d78360f402264761d18229a6",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/deltas/m2_missing_reader_exec-sql.diff": {
+      "bytes": 1096,
+      "sha256": "b6b6b081a5456bbcbb68a34d1615b03a42a3e8331d95f80977791ddbde1c119d",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/deltas/m3_schema_defaults-sql.diff": {
+      "bytes": 1088,
+      "sha256": "316502502df6703e6e1df7b8bed2e77f5facd3c56b919022c61ec2a44e75738c",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/deltas/m4_without_expiry-sql.diff": {
+      "bytes": 1086,
+      "sha256": "ed0f84ef2ce7f6839878bbf22a02fadc28adc7381469a6c3359c756c8fa0914d",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/deltas/m6_replay_no_compare-sql.diff": {
+      "bytes": 1092,
+      "sha256": "1b9e104c9af038a93777db4a40cfc6428d22787faaa54dd91e238c54376c2171",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/deltas/m7_transaction_clock-sql.diff": {
+      "bytes": 1092,
+      "sha256": "f4c94937a13687c098f4fc7d3d95803a1fba881dddd9243095ba32f50e527532",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/deltas/native-case_caller.py.diff": {
+      "bytes": 35267,
+      "sha256": "a2389d5134717ac2fc0a71b2d5bf3af48a8cb06d43be7546e57d830f0b90a09e",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/deltas/native-fixture.py.diff": {
+      "bytes": 1555,
+      "sha256": "d9b81d75fd10da9224a7870b960c3d2205a722a44d7cdf57f6ebe4931ca98f3d",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/deltas/native-operate.py.diff": {
+      "bytes": 66921,
+      "sha256": "2aa2a2f3839763d0b18e49c47cf743b8427c43e706e8f900661837618c532964",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/native/case_caller.py": {
+      "bytes": 46925,
+      "sha256": "efa83184549f6e9770355c73274093251e0cebae710551c875b0050432d71a53",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/native/fixture.py": {
+      "bytes": 18880,
+      "sha256": "a9bfa93371e8c051291ad0e5cfb4810e3e0801a51291e47e893941b2245058ce",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/native/operate.py": {
+      "bytes": 59758,
+      "sha256": "6634671ea6010377f5576efb2d35e3e9d5506c52c1c075db93af32bfc08ce356",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/test_notification_activation_store.py": {
+      "bytes": 131778,
+      "sha256": "4a59a428fc0220a5fa1df3a16a2ef16756bbaaccd0d8b48ce46367ac28a68bba",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/variants/g3_common_fault/db/migrations/0129_notification_activation_store.sql": {
+      "bytes": 55768,
+      "sha256": "440a28cff19e2575942cfde2803e57922718685dd2028eeb48bba3c3276ded26",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/variants/g3_common_fault/packages/spine/activation/__init__.py": {
+      "bytes": 81,
+      "sha256": "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/variants/g3_common_fault/packages/spine/activation/authority.py": {
+      "bytes": 16942,
+      "sha256": "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/variants/g3_comparator/db/migrations/0129_notification_activation_store.sql": {
+      "bytes": 54694,
+      "sha256": "923df528565b58a6ca1c66f26041f7cd1d8c2ab3d4631c3f9f77ad056d1dc2b8",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/variants/g3_comparator/packages/spine/activation/__init__.py": {
+      "bytes": 81,
+      "sha256": "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/variants/g3_comparator/packages/spine/activation/authority.py": {
+      "bytes": 16942,
+      "sha256": "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/variants/m1_guard_row/db/migrations/0129_notification_activation_store.sql": {
+      "bytes": 56034,
+      "sha256": "590c5782691484e1a48db21887b830764cd530b640c0787a0b66d776e0c40d02",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/variants/m1_guard_row/packages/spine/activation/__init__.py": {
+      "bytes": 81,
+      "sha256": "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/variants/m1_guard_row/packages/spine/activation/authority.py": {
+      "bytes": 16942,
+      "sha256": "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/variants/m2_missing_reader_exec/db/migrations/0129_notification_activation_store.sql": {
+      "bytes": 55988,
+      "sha256": "38d8bbc357593d102c1e41937a83eeaefcd2edd4d85ca08063f9cd3489648725",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/variants/m2_missing_reader_exec/packages/spine/activation/__init__.py": {
+      "bytes": 81,
+      "sha256": "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/variants/m2_missing_reader_exec/packages/spine/activation/authority.py": {
+      "bytes": 16942,
+      "sha256": "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/variants/m3_schema_defaults/db/migrations/0129_notification_activation_store.sql": {
+      "bytes": 56061,
+      "sha256": "765f711357bba581154f559f857bb394fcaabe04e8f632af55698362a26aa794",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/variants/m3_schema_defaults/packages/spine/activation/__init__.py": {
+      "bytes": 81,
+      "sha256": "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/variants/m3_schema_defaults/packages/spine/activation/authority.py": {
+      "bytes": 16942,
+      "sha256": "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/variants/m4_without_expiry/db/migrations/0129_notification_activation_store.sql": {
+      "bytes": 56033,
+      "sha256": "dded2bbd6f20a91295a19dfc4dcf9660fb76d0a35a535ecfe6ea11c1fafc8a98",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/variants/m4_without_expiry/packages/spine/activation/__init__.py": {
+      "bytes": 81,
+      "sha256": "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/variants/m4_without_expiry/packages/spine/activation/authority.py": {
+      "bytes": 16942,
+      "sha256": "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/variants/m6_replay_no_compare/db/migrations/0129_notification_activation_store.sql": {
+      "bytes": 56040,
+      "sha256": "93465f2498a932df8b4fecf40396e8bed6630348a52b647109b18c7950b09330",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/variants/m6_replay_no_compare/packages/spine/activation/__init__.py": {
+      "bytes": 81,
+      "sha256": "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/variants/m6_replay_no_compare/packages/spine/activation/authority.py": {
+      "bytes": 16792,
+      "sha256": "78ca5387a247223d775f2f3ae0685afc28561e4a17b51b85abaf41f83b4fa099",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/variants/m7_transaction_clock/db/migrations/0129_notification_activation_store.sql": {
+      "bytes": 56046,
+      "sha256": "3a20ccd5852f052ad4a28f9a9e9f5eb91474cb695e4014cb770cc82eaa9a3a36",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/variants/m7_transaction_clock/packages/spine/activation/__init__.py": {
+      "bytes": 81,
+      "sha256": "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58",
+      "mode": "0o644"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/variants/m7_transaction_clock/packages/spine/activation/authority.py": {
+      "bytes": 16942,
+      "sha256": "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2",
+      "mode": "0o644"
+    },
+    "db/migrations/0129_notification_activation_store.sql": {
+      "bytes": 56040,
+      "sha256": "93465f2498a932df8b4fecf40396e8bed6630348a52b647109b18c7950b09330",
+      "mode": "0o644"
+    },
+    "packages/spine/activation/authority.py": {
+      "bytes": 16942,
+      "sha256": "150ba9b0dee1547a5d501438b4f09f6466f9554e2839c8047c1e4e9b104019f2",
+      "mode": "0o644"
+    },
+    "packages/spine/activation/__init__.py": {
+      "bytes": 81,
+      "sha256": "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58",
+      "mode": "0o644"
+    }
+  },
+  "self": "MANIFEST.json is excluded from its own hash inventory to avoid a circular pin; actual separate final pin is required",
+  "historical_results": "R5 exact53 and G124 separate4 scopes only; no installed rerun",
+  "review": "N/root different acceptance owed; root operation/gate/integration owner",
+  "scope": "three product additions plus only the new owned source package; all incumbent tracked files unchanged",
+  "custody_repair": {
+    "date": "2026-10-06",
+    "state": "SOURCE_ONLY_REPAIR_UNREVIEWED_REBOUND_PURE_AND_INSTALLED_RUNTIME_UNRUN",
+    "predecessor_commit": "df5932f83e232159aa4b59bc0cc61e6af1a36c1b",
+    "predecessor_tree": "1bb75a4126b4cd5428a8319ef98c6663e48f4223",
+    "branch": "codex/act1-store-custody-repair-20261006",
+    "maker": "store_command_preparer; not the frozen custody witness author",
+    "different_review": "independent_delivery_door and root remain required",
+    "baseline": "Root/different adjudicated6methods/18contexts:14 meaningful assertion failures,4pass,0errors/skips; unchanged pure assertions; this repair has not run",
+    "scope": "Only two controller bodies plus eight existing support/record files; installed56/fifteen contrasts remain UNRUN",
+    "guard": "Unknown acquisition or retained live original blocks command before sequence/captures/Popen; first uncertainty preserved",
+    "callers": "Creation bare re-raises original; retirement immediately returns truthful quarantine after any custody loss; subsequent case reset refuses; later audit recorded unrun/clean null",
+    "exclusions": "No witness/loader/product/SQL/fixture/source-graph/authority/binding/resource/timeout/assertion change; no target import, native or test rerun, provider/person/paid/account/activation/deploy/publication",
+    "remaining": "Different actual diff review, witness-side successor source binding, different/root concrete command qualification, separately dispatched pure repair result, installed56/fifteen contrasts, full gates/integration/reproduction",
+    "previous_manifest_state": "UNREVIEWED_SOURCE_CANDIDATE_ALL_INSTALLED_NATIVE_UNRUN",
+    "previous_branch": "codex/act1-store-integration-20261006",
+    "predecessor_file_rows": {
+      "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/native/operate.py": {
+        "bytes": 58937,
+        "sha256": "dee9501b905c5054c20c5d5da8e9f89d5783b2d732ae3958a2df16d56d6a1b62",
+        "mode": "0o644"
+      },
+      "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/contrasts/operate.py": {
+        "bytes": 64660,
+        "sha256": "35bb1370f0539d929025ab1ffdb0f53deb0bea570d9f7fc6ec8e4ebbede3e941",
+        "mode": "0o644"
+      },
+      "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/HANDOFF.md": {
+        "bytes": 14343,
+        "sha256": "a2b5dd6495186b808ea06500645821fe82941423de04e041477b58d7afe906fd",
+        "mode": "0o644"
+      },
+      "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/SUPPORT-INVERSE.json": {
+        "bytes": 5842,
+        "sha256": "faef7026967e6337122bc6b1f160c0b72714d82c936e26ef76549cb7e754529f",
+        "mode": "0o644"
+      },
+      "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/SOURCE-CROSSWALK.json": {
+        "bytes": 6093,
+        "sha256": "d92b4605d33783e6522f169d04b4d74af7ab3228b49767ecb370fa51dc019bea",
+        "mode": "0o644"
+      },
+      "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/AUTHORING-INVENTORY.json": {
+        "bytes": 17991,
+        "sha256": "fb77cfffd791a268d90bbb655634e1b9f1ae4a13f49e818a43e93e8dea6f504b",
+        "mode": "0o644"
+      },
+      "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/STATIC-CHECKS.json": {
+        "bytes": 9636,
+        "sha256": "79df757be89403451ea3110d20cb85c22c5c8307dbfb458ef9dc3a4bac78999d",
+        "mode": "0o644"
+      },
+      "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/deltas/native-operate.py.diff": {
+        "bytes": 61287,
+        "sha256": "e1738f5aaeccec904e707a95dc2ed101103debadee524791623fad50caa45ee6",
+        "mode": "0o644"
+      },
+      "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/deltas/contrasts-operate.py.diff": {
+        "bytes": 63291,
+        "sha256": "da4b32d6a769f7da68b25bdc1237ce8c2e645f53d09b8fced82f78c555131861",
+        "mode": "0o644"
+      }
+    },
+    "authoring_disclosure": "Initial scheduling/count wording said nine files/seven records; actual scope is ten files: two controllers plus eight explicitly allowed existing records/deltas. No added file or scope expansion."
+  },
+  "normal_entry_milestone": {
+    "state": "SOURCE_FROZEN_FOR_DIFFERENT_REVIEW_NOT_RUNTIME_ACCEPTANCE",
+    "predecessor": "8922f3127746d237841651ff12d1dd22ec23d2e8",
+    "current_record": "NORMAL-ENTRY-CANDIDATE.r2.json",
+    "historical_files_scope": "Earlier files/self/source_checkpoint fields retain their preceding checkpoint scope; use current_record for this dated ordinary source successor. No old pin is claimed current.",
+    "review": "authority data equivalence separately qualified at exact r2 pins; adapter/profile/runtime review and root acceptance owed"
+  },
+  "normal_entry_correction_r3": {
+    "state": "SOURCE_CORRECTION_ONLY_NOT_EXECUTION_OR_ACCEPTANCE",
+    "predecessor": "a8d52ebb708deffedf1d2716c0bce8d5b4dc79d0",
+    "independent_source_review": {
+      "reference": "exchange/CODEX-STORE-NORMAL-ADAPTER-INDEPENDENT-SOURCE-REVIEW-2026-10-08.md",
+      "bytes": 12874,
+      "sha256": "a756d9d0d712989d9f1cc32fb9ce41a33e5bdc2a743bdb1124bc730eb0d1846a"
+    },
+    "source_checks": {
+      "ast_compile_only": [
+        "packages/spine/tests/test_notification_activation_store.py",
+        "packages/spine/tests/notification_activation_store_support.py",
+        "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/native/operate.py",
+        "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/contrasts/operate.py"
+      ],
+      "json_syntax": true,
+      "frozen_data_whole_pins": true,
+      "product_callers_fixtures_witnesses_whole_bytes_unchanged": true,
+      "controller_selector_input_graph_runtime_literals_unchanged": true
+    },
+    "actual_tests": "NONE; no imports, test collection, witness execution, controller dispatch, native56/contrasts15, SQL, fixtures, resources or gates",
+    "remaining": [
+      "different witness/source review and qualified synthetic-control command",
+      "external exact binding/source-admission receipt and actual parent/runtime/profile/source-currentness/command/private-custody qualification",
+      "genuine source-authorized original deadline producer (current empty producer remains unchanged)",
+      "original inner-child/owned-resource cancellation custody and unknown-original finite terminal disposition",
+      "exact inactive excluded helper/oracle proposal, separately governing authority",
+      "Linux312 execution/bootstrap and runtime verifier",
+      "meaningful normal fault/restored56 and whole original shard fit",
+      "full gates/CI/landing/root clean-clone acceptance"
+    ]
+  },
+  "normal_entry_diagnostic_correction_r4": {
+    "state": "SOURCE_ONLY_DIAGNOSTIC_P1_CORRECTION_NOT_EXECUTION_OR_ACCEPTANCE",
+    "predecessor_commit": "ee6ace945e50c7d64c7db1294b95b5444b9b93b0",
+    "independent_source_review": {
+      "reference": "exchange/CODEX-STORE-NORMAL-ADAPTER-CORRECTION-INDEPENDENT-SOURCE-REVIEW-2026-10-08.md",
+      "bytes": 10623,
+      "sha256": "a472b20bbb4aa9d010c33195bdf065380ab92d897faaa02d3574817aa0d8ddef"
+    },
+    "private_custody": {
+      "primary": ".private_failure exact original object",
+      "secondaries": ".private_secondary_errors list of actual secondary capture/signal/wait/formatting/persistence objects",
+      "finalizer": "Existing three-result API retained; returned capture_errors includes actual formatting/note failures. Both streams attempted despite diagnostics.",
+      "public": "Existing finite reason/projection; failed diagnostic formatting/persistence produces PERSISTENCE, never success."
+    },
+    "source_checks": {
+      "python": "AST parse/compile only; no imports or tests",
+      "allowed_support_deltas": "Only run_installed56/finalize_outer_captures/_execute_normal_native56 plus two bounded diagnostic helpers; all other support functions/classes identical AST",
+      "controllers": "Only literal NORMAL_SUPPORT_PIN changes; remainder identical AST",
+      "unchanged": "Whole product, entry, native/contrast callers/fixtures/witnesses and every data body (including cache/empty producer/authority) identical to predecessor",
+      "whitespace": "git diff checks required before local commit"
+    },
+    "actual_tests": "NONE: no imports, test collection/execution, dispatch, runtime, resources, fixtures, SQL, Docker, gates, network or acquisition",
+    "remaining": "Independent correction/witness/source/command review; actual receipt/runtime/deadline handoff and normal meaningful failure/restored56; unresolved original inner-child/owned-resource cancellation and unknown-original finite terminal fit; excluded inactive helper/oracle proposal/authority; Linux execution; full gates/CI/landing/clone. No scope change."
+  },
+  "normal_entry_cadence_correction_r5": {
+    "state": "SOURCE_ONLY_WAIT_ERROR_CADENCE_CORRECTION_NOT_ACCEPTANCE",
+    "predecessor_commit": "172592328fed87a13682ab437100415d7dbea2c6",
+    "independent_source_review": {
+      "reference": "exchange/CODEX-STORE-NORMAL-ADAPTER-CORRECTION-INDEPENDENT-SOURCE-REVIEW-2026-10-08.md",
+      "bytes": 16688,
+      "sha256": "d16c51f0d7ffb63a5a2820c0c50d8395aeeebd237c489742590da3d198c82173"
+    },
+    "delta": "Only passive observation-error except block: retain actual error, complete existing sleep(2) before observing same original again; retain actual interval error and retry sleep if it fails. No new handle/signal/launch/lookup/timeout or terminal-fit claim.",
+    "checks": "Exact support text under sole block substitution; exact controller bytes under sole support-pin substitution; AST parse/compile-only, data whole-byte joins/JSON syntax, diff whitespace. No subject imports/tests/runtime.",
+    "remaining": "Independent source/witness/command qualification; actual runtime/receipt/producer/handoff and meaningful normal fault/restored56; original-child/owned-resource cancellation and unknown-original finite fit; excluded inactive helper/oracle proposal/authority; Linux/full gates/CI/landing/clone. Existing limits unchanged."
+  }
+}

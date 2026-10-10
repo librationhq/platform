@@ -1,0 +1,56 @@
+{
+  "format": "AUTHENTICATED_REFERENCE_DELTA_V1",
+  "old_source": "f7731cc743613da291797c554d487baf65de955d:exchange/session-prepared-2026-09-25/source/act1-store-contrasts-2026-10-04/fixture.py",
+  "old_pin": [
+    19201,
+    "2806cbc3a24f98536edc7311346a1609151715a1ad87e43c5ec4a047c5a83fa7"
+  ],
+  "new_source": "contrasts/fixture.py",
+  "new_pin": [
+    19077,
+    "970163a57ce1209fa02e9b65b35823411c9fe398eb31e0a70022909d7092a306"
+  ],
+  "operations": [
+    {
+      "kind": "equal",
+      "old_span": [
+        0,
+        596
+      ],
+      "old_span_sha256": "a37a5e21ad97a35ec1bfd27142e8185c1f2f356179ed35daa474b7cba24d625d",
+      "new_span": [
+        0,
+        596
+      ],
+      "new_utf8": null
+    },
+    {
+      "kind": "replace",
+      "old_span": [
+        596,
+        806
+      ],
+      "old_span_sha256": "099d68062d663b4670811d6be2fac2200a89ac5a6f148d0ccff43edf31abcf9a",
+      "new_span": [
+        596,
+        682
+      ],
+      "new_utf8": "WITNESS = Path(__file__).resolve().parents[1]/\"test_notification_activation_store.py\"\n"
+    },
+    {
+      "kind": "equal",
+      "old_span": [
+        806,
+        19201
+      ],
+      "old_span_sha256": "777496e3d917534584fd5e17939b5543451f4f6496bc93badbf9e6c81abe4625",
+      "new_span": [
+        682,
+        19077
+      ],
+      "new_utf8": null
+    }
+  ],
+  "inverse": "restore every exact authenticated old_span from old_source in order; new-span validation and old full pin both required",
+  "reason": "old account-coordinate lines are reference-only; no old literal body export"
+}

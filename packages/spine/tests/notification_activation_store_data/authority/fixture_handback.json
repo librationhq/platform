@@ -1,0 +1,234 @@
+{
+  "schema_version": 1,
+  "state": "UNREVIEWED_PORTABLE_EQUIVALENCE_CANDIDATE",
+  "role": "fixture_handback",
+  "original": {
+    "relative_reference": "source/act1-store-runtime-2026-10-04/HANDOFF.md",
+    "bytes": 12668,
+    "sha256": "7e95154285ffde6807ac43c4d7f0335f7009f7ebe9f37932e7da27d02a94f3e8"
+  },
+  "force": "Operative requirements, corrections, refusal/currentness and limits keep their force. Historical UNRUN/source-review/stop statements remain claims about their dated assignments, not new execution approvals. R284 releases only its named normal lifecycle; every unrelated restriction remains.",
+  "segments": [
+    {
+      "source_span_bytes": [
+        0,
+        36
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "# ACT1 store fixture source handback"
+    },
+    {
+      "source_span_bytes": [
+        38,
+        325
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "T2 fictional source preparation, off runtime/activation/person-effect cliffs. Source only; all53 store tests and every factory native operation remain UNRUN. Different checker/root review and a separate owned execution dispatch are required. No product implementation or self-acceptance."
+    },
+    {
+      "source_span_bytes": [
+        327,
+        543
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "fixture.py: 18887 bytes / SHA256 `cf023c6cd53c03f6804909c2ba65e12f4a2aeb31a1ff90dbff67c7d1ca8bce2d`. AST parse+compile-only PASS without importing/executing this module. Sole outputs are fixture.py and this handback."
+    },
+    {
+      "source_span_bytes": [
+        545,
+        581
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "## Exact finite interfaces and order"
+    },
+    {
+      "source_span_bytes": [
+        583,
+        3260
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "1. Each selector gets its own fresh database with the exact128 incumbent migrations already applied. Supply an already-open IDLE/autocommit READ COMMITTED creator connection, actual psycopg/people/compose/token modules, explicit frozen creator and exact future UTC expiry. Call `prepare_sources(*,owner,creator,expiry,driver,people,compose,token)`. It refuses an existing activation schema.\n2. PreparedSources returns typed primary/alternate/foreign CampusSources IDs (tenant/card/snapshot/notice/approval/operator/case token), other active same-campus operator, actual addition-policy token, production-resolved alternate slots, original policy rows, database/creator and exact expiry. Genuine production audience/dedupe/seal/compose/approval/token constructors are used. No signed content is rewritten. Fictional nonproduction operator password is locally invented; no real secret is read.\n3. The later runtime owner applies the separately pinned store migration under its exact actual creator. There is no apply callback or implicit migration in this factory. That owner then independently opens/authenticates/seats the four runtime connections: app/writer actual authenticated spine_app in A, registrar actual authenticated spine_activation_registrar in A, observer authenticated creator in A except the exact foreign-positive selector (authenticated nonprivileged spine_app in B). Creator setup is a fifth independent connection and never stands in for runtime success. No superuser SET ROLE substitute is accepted. Actual runtime role LOGIN/custody/lifecycle is separately owned and unqualified here.\n4. Call `make_fixture(*,sources,selector,owner,app,registrar,writer,observer,driver,authority,compose,witness)`. It returns the frozen witness's actual NativeFixture/SourceVariants classes. Owner provisions zero-revision controls; the missing-control selector genuinely omits A's control. The foreign selector alone uses the actual registrar bundle\u2192ratify\u2192authorize services for B, restoring its original A context. No fabricated rows/digests/refusals/locks/victims are used.\n5. Only the future-ACL function selector creates its later table/functions, without explicit REVOKE or default repair; its harmless reader alone gets the selected explicit spine_app EXECUTE grant. Only the exact future-sequence selector creates its sequence; all other fresh fixtures have no activation sequence. All probes are created after store apply by the exact creator, whose actual apply/default metadata must be independently captured. The later owner retains connections/resources, quiescence and retirement duties; this factory connects/closes/deletes nothing and retries nothing."
+    },
+    {
+      "source_span_bytes": [
+        3262,
+        3281
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "## Basis and limits"
+    },
+    {
+      "source_span_bytes": [
+        3283,
+        3852
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "Whole witness91473/5d74d65afe9b8e6b8f819ad8b7bf4d83f2b80dba2e44fbc7a6ee1c105fdc07fd (all1567 lines/53 methods), handback15200/7aad371373d6ff1ff5965c6b40696ee69ddc7999d56e19bc3ff0a218b4dbfda9 and selected contract63185/84573b35949845284d94262165865ad79e0c47cff106d4c91413463391cdb391 were read whole. \u00a7\u00a79\u201311 corrections control. No concrete contradictory required fixture states found: selector-specific observer/sequence/control branches keep their positive/negative prerequisites distinct. Setup/native/grant/timing failures remain errors, never behavior verdicts."
+    },
+    {
+      "source_span_bytes": [
+        3854,
+        4619
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "Product source reads used origin/main git show with f05c1bc6be77437b03643cf3e9b7aac83a8eb36b checked. Operative compose_notice/record_approval/token issue/union/templates bodies were read through AST text with comments/docstrings omitted; these are focused readings, not newly claimed full-module closure. Qualified B2 witness was reread whole as constructor precedent. Focused0092 operator,0103 template and0106 seed/content spans were inspected; one combined output was truncated and is honestly partial. Required literal variants are existing v1 ordinary.elevated and v2 ordinary.routine, while primary is v2 ordinary.elevated; alternate slots come from actual graph-backed selection. No source tree/migration read or import beyond the admitted graph is claimed."
+    },
+    {
+      "source_span_bytes": [
+        4621,
+        5279
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "Actual modules required: psycopg, packages.spine.criteria.people, packages.spine.notify.compose, packages.spine.notify.token, new packages.spine.activation.authority, exact frozen witness module at its declared ordinary path. These are passed objects; fixture imports only standard-library modules. No newly required product source path outside the previously qualified graph; new support path is this fixture.py. Actual new authority pins/grants/helper closure/defaults/apply and the future runtime packet remain owed. Addition-policy terms are fictional producer-valid terms only; no living-audience consumer or real tolerance/consent authority is claimed."
+    },
+    {
+      "source_span_bytes": [
+        5281,
+        5723
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "Existing B2/acquisition/evidence/witness/product files were not changed. No product/native/package import, test collection/run, SQL/DB/Docker/socket/process/native operation, download/install, Git mutation or runtime retry occurred. All held44/five-consumer/Q39\u201345/private/provider/person/paid/sealed/main/gate/landing exclusions remain. No guard refusal or alternate route occurred. Freeze for different checker/root; runtime is not armed."
+    },
+    {
+      "source_span_bytes": [
+        5726,
+        5777
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "## R3 witness-pin support correction \u2014 2026-10-04"
+    },
+    {
+      "source_span_bytes": [
+        5779,
+        6388
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "T2 source-only correction under root's finite support-preparation record99d9f44d6. The sole fixture.py edit changes WITNESS_SHA from5d74d65afe9b8e6b8f819ad8b7bf4d83f2b80dba2e44fbc7a6ee1c105fdc07fd to2d6d7e440f2dad3791499fc8bc3765aca6ec5cb46968c50e213d4526c150bd41, matching corrected frozen witness103271 bytes. Fixture.py remains18887 bytes / SHA256 f1e9ed419e53ca8253f35a31176cd469ad9547df783ba194c494138790b544ef. Reversing this one literal replacement exactly reproduces the original fixture18887/cf023c6cd53c03f6804909c2ba65e12f4a2aeb31a1ff90dbff67c7d1ca8bce2d. Original5724 handback bytes are preserved."
+    },
+    {
+      "source_span_bytes": [
+        6390,
+        6998
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "Observed AST_PARSE_OK and COMPILE_ONLY_OK without importing/executing the fixture. Factory mechanisms, paths/interfaces and every other byte are unchanged. Historical fixture door7701/69531c2264dd5df10fd17ffaddbd1013f8c953a449dbe38058222084196cb054 remains its original review; no new factory runtime claim follows. Different witness and native support checkers/root must qualify the corrected witness and this sole digest substitution before separately dispatched R3 execution. No runtime/import/test/SQL/Docker/Git or other input change; all holds persist. STOP: support source frozen, execution not armed."
+    },
+    {
+      "source_span_bytes": [
+        7001,
+        7056
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "## R4 graph-name construction correction \u2014 2026-10-04"
+    },
+    {
+      "source_span_bytes": [
+        7058,
+        7498
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "T2 source-only under root's final record433bb3a0d, read whole. Exact pinned origin/main0111_a_node_id_is_not_a_way_to_reach_a_person.sql8126/7b2fce382d871924ec41716bafc17c56968a46a8fa68df42135400eb04abf161 was read whole. Its existing64-printable-ASCII and person-shape constraints remain untouched. R3's actual random graph suffix contained a prohibited ten-digit run; fixture setup failed before supplemental SQL or cross-tenant unittest."
+    },
+    {
+      "source_span_bytes": [
+        7500,
+        8218
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "Sole fixture.py source edit: `stem = uuid4().hex` becomes `stem = uuid4().hex.translate(str.maketrans(\"0123456789\", \"ghijklmnop\"))`. Hex digits0\u20139 map bijectively to lettersg\u2013p; a\u2013f remain unchanged. All128 UUID bits and32-character length are retained; the same stem continues to supply consistent graph/node/slug names. UUID entity IDs and member refs are unchanged. No guard weakening, catching/retrying illegal keys or oracle/product change. Fixture now18940 bytes / SHA256 fe0050fe1768821c74d6affa8f5c12d73b01762b5e919982ba8ab0c73178740e; reversing this exact one-line edit reproduces prior18887/f1e9ed419e53ca8253f35a31176cd469ad9547df783ba194c494138790b544ef. Original6999 handback bytes remain preserved."
+    },
+    {
+      "source_span_bytes": [
+        8220,
+        8736
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "Observed pure stdlib checks: all16 symbols map one-to-one onto a\u2013p; repeated-symbol32-character vectors and observed failing suffix roundtrip exactly, remain ASCII/letters/length32; actual space/annex prefixes remain within1\u201364 printable ASCII and none match the declared email/phone/dialling shapes. Actual failing a6b52a38144246df8767111325e16f4e maps to ambliajohkkikmdfonmnhhhjilehmfke. These static value checks execute no fixture/product code and establish no native outcome. Saved AST/compile-only passes."
+    },
+    {
+      "source_span_bytes": [
+        8738,
+        9086
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "Sole fixture and append-only handback changes are within the five-output support preparation, require_escalated upfront. No guard refusal, import/runtime/test/SQL/DB/Docker/Git/package/acquisition or other source/input/evidence change. All holds persist. STOP: independent/root exact correction review then separate R4 runtime dispatch; none armed."
+    },
+    {
+      "source_span_bytes": [
+        9089,
+        9144
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "## R5 G0 witness-pin support preparation \u2014 2026-10-04"
+    },
+    {
+      "source_span_bytes": [
+        9146,
+        9759
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "T2 source-only under root's final PRESUMED_RULINGS entry at 2026-10-04 05:11:17 UTC, read whole. The sole fixture.py change replaces WITNESS_SHA 2d6d7e440f2dad3791499fc8bc3765aca6ec5cb46968c50e213d4526c150bd41 with fe2a1e290f513d2cb5bcf2e8b99465eda2475d2e5c87fbf796019ff6200b2ae5, matching the frozen G0 witness 104376 bytes. Fixture.py now 18940 bytes / SHA256 97f34a5102645af42663629a602cec2a77063f94e78c91bab7b2e36ad05a5061. Reversing the single digest literal exactly reproduces R4 fixture 18940/fe0050fe1768821c74d6affa8f5c12d73b01762b5e919982ba8ab0c73178740e. All original 9087 handback bytes are preserved."
+    },
+    {
+      "source_span_bytes": [
+        9761,
+        10259
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "The witness correction distinguishes constant guard-write trigger refusal from registrar/tenants self-assignment SELECT denial. This fixture pin update changes no factory behavior, graph-name encoding, UUID/entity/member identity, selector branch or product grant. Witness HANDOFF is 27915/818b1bd3b56965deb82995cb4bd92c876292b7c15f3fe6008d2f948d3dd13498. Historical fixture door remains 7701/69531c2264dd5df10fd17ffaddbd1013f8c953a449dbe38058222084196cb054; no fresh factory runtime claim follows."
+    },
+    {
+      "source_span_bytes": [
+        10261,
+        10665
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "Saved AST parse and compile-only pass without fixture/product import or execution. Five-output support preparation uses normal require_escalated upfront. No runtime/test/SQL/DB/Docker/Git/package/acquisition, retry, other input or evidence change. R1\u2013R4 histories and all holds persist. STOP: different checker/root must qualify repaired witness and support before separate R5 execution; none is armed."
+    },
+    {
+      "source_span_bytes": [
+        10668,
+        10723
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "## G124 four-control support preparation \u2014 2026-10-04"
+    },
+    {
+      "source_span_bytes": [
+        10725,
+        11041
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "T2 source-only under brief6115/9428cf80c0e38b45f5006c58728ba8e7771f6ebdc7d6e46ff5f191ac5dc98e21, read whole together with witness HANDOFF34203/9d78aa670ea7acb64c9539ccf9d9b08705655b1d41fe5c41183b600168451afe. R5 is completed historical53/53; the new G1/G2/G4 source remains under independent review and native UNRUN."
+    },
+    {
+      "source_span_bytes": [
+        11043,
+        11828
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "Fixture now 19004/b92a4be6822176ad9a96f0f12ab0e76090e30116a1cf3efa1b07c630240677dd. Sole changes: WITNESS_SHA to witness131778/4a59a428fc0220a5fa1df3a16a2ef16756bbaaccd0d8b48ce46367ac28a68bba; exact frozen method count/message53 to56; FOREIGN_CASES contains the old foreign selector and test_stored_foreign_and_self_bundle_predecessors_refuse; both existing observer-identity and B bundle/ratify/authorize predicates use that same pair. No other construction, interface, graph encoding, UUID/entity/member identity, context, source/grant/positive/negative behavior changes. Existing actual B registrar construction and restoring A context are retained; observer remains independently authenticated nonprivileged app in trusted B. No owner impersonation, fake IDs or new resource/grant."
+    },
+    {
+      "source_span_bytes": [
+        11830,
+        12217
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "Factory validates the complete pinned56-method witness and selected membership. The separately prepared controller executes only positive,G1,G2,G4 (four cases);56 is inventory, not a claimed execution count. Reversing the exact six substitutions reconstructs R5 fixture18940/97f34a5102645af42663629a602cec2a77063f94e78c91bab7b2e36ad05a5061. All original10666 HANDOFF bytes are preserved."
+    },
+    {
+      "source_span_bytes": [
+        12219,
+        12668
+      ],
+      "class": "historical_provenance_with_retained_operative_limits",
+      "text": "Saved AST/compile-only passed without fixture/witness/product/support import or execution. Normal require_escalated admits only the five support/handback outputs. No runtime/SQL/container/socket/network/acquisition/package/Git, witness/product/contract/door/evidence change or retry. Prior histories and all holds survive. STOP: different checker/root qualify witness AND support, then issue a separate exact once-only dispatch; none is armed here.\n"
+    }
+  ],
+  "excluded_receipt_spans": [],
+  "not_registry_authenticity": true,
+  "not_runtime_acceptance": true,
+  "revision": "r2; preserves r1 at local commit8922f312; independently identified mixed-receipt/provenance exclusions restored in full, all retained/excluded overlap removed",
+  "representation": "Full governing and historical-provenance units are segmented, attributed and force-classified; no opaque raw-file operand or byte-count-only authority substitute is installed."
+}

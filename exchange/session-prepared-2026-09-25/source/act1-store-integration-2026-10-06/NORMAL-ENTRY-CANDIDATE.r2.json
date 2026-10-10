@@ -1,0 +1,97 @@
+{
+  "schema_version": 2,
+  "state": "LOCAL_NORMAL_ADAPTER_SOURCE_FROZEN_FOR_INDEPENDENT_REVIEW_NOT_ACCEPTANCE",
+  "authority": "R284 scoped maker; root local normal adapter milestone charge",
+  "maker": "/root/store_normal_delivery_owner_oct8",
+  "requested_settings": "Sol/High; effective unverified",
+  "tier": "T2 source, off live person/provider/activation cliffs",
+  "predecessor": "8922f3127746d237841651ff12d1dd22ec23d2e8",
+  "files": {
+    "packages/spine/tests/test_notification_activation_store.py": {
+      "bytes": 835,
+      "sha256": "af449378a60c03752f28b8ae19a64129e29690601a5b8cd1c18561a7c4114a31"
+    },
+    "packages/spine/tests/notification_activation_store_support.py": {
+      "bytes": 30107,
+      "sha256": "129706492eb85517d731617bcec396812979d5a89f94537b3441129e82d7dcc1"
+    },
+    "packages/spine/tests/notification_activation_store_data/cached-local-profile.json": {
+      "bytes": 175945,
+      "sha256": "dfdcb97c1fbf6a928e7fb269e7da2cb1c23e54022666183c65a4df25462eb7f9"
+    },
+    "packages/spine/tests/notification_activation_store_data/linux-wheel-references.json": {
+      "bytes": 5280,
+      "sha256": "34c684e7865e3f29fbb4ea46b40fae1b3185a9968597b297a9e2283c057a662a"
+    },
+    "packages/spine/tests/notification_activation_store_data/authority-index.json": {
+      "bytes": 2683,
+      "sha256": "a54cb2573e902d69f24cb4f7a2b851d432dc1c5199f39c67489034473cb96cec"
+    },
+    "packages/spine/tests/notification_activation_store_data/deadline-producers.json": {
+      "bytes": 312,
+      "sha256": "5f6346cdd304d425fd92bf3d7cf9bd8b2b9f51d5d67c2d391989154813353b65"
+    },
+    "packages/spine/tests/notification_activation_store_data/native-source.json": {
+      "bytes": 29548,
+      "sha256": "c987d2271ebaafad6370be22921278e91d638acfee0b0206817cad6ff957b283"
+    },
+    "packages/spine/tests/notification_activation_store_data/authority/product_door.json": {
+      "bytes": 18867,
+      "sha256": "6b8a598a0650ec3cce7edf5ebc05c95dbe701bc26450540d1d82e0eebf0a5e2c"
+    },
+    "packages/spine/tests/notification_activation_store_data/authority/product_handback.json": {
+      "bytes": 13632,
+      "sha256": "4cee30725a59a27629a0624157a38e3d4589d399a3171f06e21bcb61182d6c0a"
+    },
+    "packages/spine/tests/notification_activation_store_data/authority/witness_handback.json": {
+      "bytes": 47323,
+      "sha256": "a207c4433dc061a6230b52258a743113fe372a9243cc933d1aa11c455abf3a78"
+    },
+    "packages/spine/tests/notification_activation_store_data/authority/fixture_door.json": {
+      "bytes": 11135,
+      "sha256": "8e88337b9764d908a3155f4706a66595b421da6041c788c0e37e93ef11ff809b"
+    },
+    "packages/spine/tests/notification_activation_store_data/authority/fixture_handback.json": {
+      "bytes": 18267,
+      "sha256": "9ef8f175f4a8e140066738271deb2df2cb4fd6d80957d3d2e7c8bbf6b043cc4a"
+    },
+    "packages/spine/tests/notification_activation_store_data/authority/contract.json": {
+      "bytes": 81300,
+      "sha256": "bcb65e66672d9aa733faade1ed9464f613474f7d8c61043415d286f6d6c3a60e"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/native/operate.py": {
+      "bytes": 61388,
+      "sha256": "946a8a9c9f088602fecdb6d4d9eec72da193f82c38b2faecba6170ab0834a9d7"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/contrasts/operate.py": {
+      "bytes": 67111,
+      "sha256": "02d0f2b3385b8952dd96f466ca87dc67b5a668b1a5990cae822d8ba79bd3042c"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/BINDING-INTERFACE.json": {
+      "bytes": 2586,
+      "sha256": "b1df75d73b6469de98aff92f32727b6f858d32356217950cf9853858242dc438"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/HANDOFF.md": {
+      "bytes": 23321,
+      "sha256": "521145c9549e5543c3ec5e9d0acf57f50c6970ba31f09388372175fe2b8ac875"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/NORMAL-GATE-INTERFACE-PROPOSAL.r1.md": {
+      "bytes": 11251,
+      "sha256": "003c731e86ae74c8dc9ae45a8aec5f83da84dae0e4dec6c0e5911b644ca1215f"
+    },
+    "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/NORMAL-GATE-PROTOCOL-SOURCE.r1.json": {
+      "bytes": 113847,
+      "sha256": "ab6bdbe42554ce4a9711108153576d2732fab81fb4ede96bca0b73c602106e41"
+    }
+  },
+  "checks": "AST parse/compile-only, JSON parse; no imports/tests/resources/gates",
+  "original_assertions_preserved": "native witness131778/4a59a428fc0220a5fa1df3a16a2ef16756bbaaccd0d8b48ce46367ac28a68bba; corrected contrast24255/6994c50e811ae8fa1e868daae91632b2dc66af32f30199a409b8a5cf425a7496 unchanged at ae188; no previously accepted56/15 evidence rerun",
+  "incomplete": [
+    "Linux312 execution/bootstrap profile and independent runtime verifier",
+    "authentic original deadline producer/handoff and unresolved unknown-original finite terminal disposition",
+    "excluded full-gate helper/source changes and exact inactive patches pending independent design review",
+    "normal meaningful fault/restored success and full-shard fit/cancellation",
+    "full gates/CI/landing/root clean-clone acceptance"
+  ],
+  "backup": "Local branch only; original branch/ae188 and preparation8922 retained. No outgoing publication."
+}
