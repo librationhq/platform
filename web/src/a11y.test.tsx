@@ -49,6 +49,11 @@ const CAMPUS_SAFETY = '555-0199'
 async function at(path: string) {
   const r = router
   r.update({ history: createMemoryHistory({ initialEntries: [path] }) })
+  // The router is a module singleton: update() moves its location but keeps
+  // the last test's matches, and a new provider's first render shows them
+  // (measured: FD-I mounted the previous test's /console, which fired three
+  // console reads). Load the new location first, so no render is stale.
+  await r.load()
   const view = render(<RouterProvider router={r} />)
   await waitFor(() => expect(document.querySelector('main')).toBeTruthy())
   return view
