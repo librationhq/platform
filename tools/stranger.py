@@ -141,7 +141,11 @@ def check_source(root=ROOT):
                       'packages/spine/tests/test_third_party_verifier.py',
                       'packages/spine/tests/local_tsa.py',
                       'packages/spine/tests/db_util.py', 'packages/spine/tests/__init__.py',
-                      'verifier/verify_libration_export.py'}
+                      'verifier/verify_libration_export.py',
+                      # the ledger checker's LED-1 guard, which it imports (LED-2)
+                      'tools/ledger_disposition.py'}
+    # ponytail: a hand-kept list, not the bound tests' import closure (other
+    # unbound imports remain); upgrade by deriving it from their imports.
     if set(sources) != required_files:
         raise capture.Refused('source contract coverage changed')
     for name, expected in sources.items():
