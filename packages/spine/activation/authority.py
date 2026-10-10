@@ -15,6 +15,8 @@ from struct import pack
 from typing import Any, Literal, Protocol
 from uuid import UUID
 
+from packages.spine.tenancy import assert_session_tenant
+
 RefusalCodeV1 = Literal[
     'MISSING_BINDING', 'UNAUTHORIZED', 'STALE_SOURCE', 'SCOPE_MISMATCH',
     'REVOKED', 'FROZEN', 'CONTEXT_INVALID', 'MALFORMED_SOURCE',
@@ -267,10 +269,21 @@ def _transaction(conn: Connection):
 
 
 def _session(cur: Cursor, tenant_id: UUID) -> None:
-    _execute(cur, 'SELECT current_user, spine.current_tenant(), '
-        "current_setting('transaction_isolation')")
-    row = cur.fetchone()
-    if row != ('spine_activation_registrar', tenant_id, 'read committed'):
+    # The tenant half is the one guard's (test_tenancy_guard: no private copy
+    # of the law), read FIRST so a malformed app.tenant_id still raises its
+    # native error ahead of any refusal, as the single statement did. The
+    # guard's refusal is CONTEXT_INVALID, as before; a failure of its own read
+    # re-raises the native error it wraps, as _execute preserved it.
+    # ponytail: no _domain_code mapping on that path; `SELECT
+    # spine.current_tenant()` cannot raise an ACT1 refusal. Map it if it can.
+    try:
+        assert_session_tenant(cur, tenant_id)
+    except ValueError as exc:
+        if exc.__cause__ is not None:
+            raise exc.__cause__
+        raise ActivationRefusal('CONTEXT_INVALID') from exc
+    _execute(cur, "SELECT current_user, current_setting('transaction_isolation')")
+    if cur.fetchone() != ('spine_activation_registrar', 'read committed'):
         raise ActivationRefusal('CONTEXT_INVALID')
 
 
