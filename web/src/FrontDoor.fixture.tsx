@@ -124,6 +124,11 @@ export function observeRoot() {
 }
 export async function at(path = '/', strict = false) {
   router.update({ history: createMemoryHistory({ initialEntries: [path] }) })
+  // The router is a module singleton: update() moves its location but keeps
+  // the last test's matches, and a new provider's first render shows them
+  // (measured: FD-I mounted the previous test's /console, which fired three
+  // console reads). Load the new location first, so no render is stale.
+  await router.load()
   const view = render(strict ? <StrictMode><RouterProvider router={router} /></StrictMode> : <RouterProvider router={router} />)
   await waitFor(() => expect(view.container.querySelector('main')).not.toBeNull(), { timeout: 2000 })
   return view
