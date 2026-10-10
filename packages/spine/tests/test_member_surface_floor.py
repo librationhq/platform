@@ -429,7 +429,9 @@ class MemberSurfaceFloorTest(unittest.TestCase):
         # name exempted a production file, G05; a basename key let one file's
         # count replace another's, G07; `.ts`, React 19's bare `<Context
         # value>` and `createElement` were unread, G01, G10). A whole path is
-        # unique, so no count replaces another.
+        # unique, so no count replaces another. `.Provider` is counted at ANY
+        # depth: React 19 makes `Context.Provider` the context itself, so
+        # `<X.Provider.Provider value>` provides too (door 4877, D38).
         claims, named = {}, set()
         for f in sorted(WEB.rglob("*")):
             rel = f.relative_to(WEB).as_posix()
@@ -441,7 +443,7 @@ class MemberSurfaceFloorTest(unittest.TestCase):
                 named.add(rel)
             n = len(re.findall(
                 r"(?:<|createElement\(\s*)StandingSafetyPresence"
-                r"(?:\.Provider)?\b(?!\.)", src))
+                r"(?:\.Provider)*\b(?!\.)", src))
             if n:
                 claims[rel] = n
         self.assertEqual(
