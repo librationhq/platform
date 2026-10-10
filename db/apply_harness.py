@@ -2418,7 +2418,7 @@ def main() -> int:
              "INSERT INTO spine.tenant_send_freeze (tenant_id, frozen,"
              f" thrown_by, reason) VALUES ('{TENANT}', false, 'harness',"
              " 'probe: seating a rowless campus open');",
-             user="postgres", expect_fail=True,
+             user="postgres", expect_fail=True, tenant=TENANT,
              named="this switch is already where you are putting it")
         # …and the row the DELETE probe needs arrives the only way a first
         # row lawfully can: FROZEN, which IS the throw, and which IS one
@@ -2429,7 +2429,7 @@ def main() -> int:
              "INSERT INTO spine.tenant_send_freeze (tenant_id, frozen,"
              f" thrown_by, reason) VALUES ('{TENANT}', true, 'harness',"
              " 'probe: the campus switch has a row to guard');",
-             user="postgres")
+             user="postgres", tenant=TENANT)
         assert psql("SELECT count(*) FROM spine.tenant_send_freeze WHERE"
                     f" tenant_id = '{TENANT}';", user="postgres") == "1", \
             "the campus switch has no row — the DELETE probe below would " \
@@ -2503,7 +2503,7 @@ def main() -> int:
              "SET app.freeze_reason = 'probe done; lifting the way an "
              "unfreeze is done';"
              "UPDATE spine.tenant_send_freeze SET frozen = false WHERE "
-             f"tenant_id = '{TENANT}';", user="postgres")
+             f"tenant_id = '{TENANT}';", user="postgres", tenant=TENANT)
         print("• the gravest switch (0083): an UNNAMED flip refused BY "
               "NAME · the NAMED flip lands and its two episodes appear "
               "without anyone inserting one (the bind) · episode DELETE "
