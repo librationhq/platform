@@ -1,4 +1,5 @@
-"""LED-1 disposition consistency guard, staged for independent review.
+"""LED-1 disposition consistency guard, called by the capability-ledger
+checker (`CapabilityLedger._refusals`).
 
 An approved baseline/manifest is a caller trust boundary, not a candidate label.
 The guard verifies the pinned declarations; it cannot certify historical behavior,
@@ -16,8 +17,9 @@ import re
 import stat
 from typing import Callable, NamedTuple
 
-# Deliberately unbound. A separately approved integration must install the actual
-# external manifest under instrument/binding ceremony. None always refuses.
+# The bound input manifest: the three fixed artifacts and the approved sources,
+# each pinned by path, byte count and sha256; a source's `ref` is compared as a
+# string, never resolved. `load_disposition_inputs` refuses None.
 APPROVED_INPUTS = {'artifacts': {'baseline': {'bytes': 1552676,
                             'path': 'exchange/LEDGER_OBLIGATION_BASELINE_2026-10-01.json',
                             'sha256': 'caaff3c116bd2cc64d829054dfa95b6bd43913a63d49a0256b92e49f95bab7c2'},

@@ -262,15 +262,16 @@ SUPERSEDED_ONTO_RED = {
     "G-J1-b": ("G-J1-b2", "ruling 116 of 2026-09-25 answered the question this "
                           "row waited on; G-J1-b2 carries the owed work "
                           "(docket 2026-09-25)")}
-#: Rule 22: the ledger's ids, one per line, in the table's order (the pinned
-#: 212 as the table stood at 7bd83e50). A landing that adds a row appends its
+#: Rule 22: the ledger's ids, one per line, in the table's order. The pin
+#: covered 212 (the whole file at 7bd83e50) until the LED-1 integration
+#: advanced it to 320. A landing that adds a row appends its
 #: id at the end; no line is ever removed. The
 #: file's first `IDS_PINNED[0]` lines hash (sha256 of the lines joined by
 #: newlines) to `IDS_PINNED[1]`, so a pinned id cannot leave the file without
 #: an edit here that a door reads.
 #: ponytail: a sidecar, not a list in this module — a landing that adds a row
 #: touches data (the ledger and the id file), never the checker; the pin
-#: freezes the 212 ids of 7bd83e50 and advances by a door-read edit.
+#: freezes the first `IDS_PINNED[0]` ids and advances by a door-read edit.
 IDS = REPO / "exchange" / "CAPABILITY_LEDGER_IDS.txt"
 IDS_PINNED = (320, "0aebd07356ad023166db1c4dbb32d626003bc8ffe035ef417745adc289bcfe32")
 #: ponytail: `WAITS_FOUNDER`, `PHASE_ONE`, `LATER_PHASE_CLASSES`, `UNSETTLED`,
