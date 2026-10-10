@@ -155,16 +155,20 @@ def check_source(root=ROOT):
     # A package, an extension or tools/__init__.py beside a bound module is
     # imported in its place while every digest above matches (door 4868 A1).
     # find_spec imports the parent packages, never the bound module itself.
-    # ponytail: compared against root, so a root this process does not import
-    # from refuses as shadowed; resolve with PathFinder over root if that is needed.
+    # ponytail: imports are resolved only for this process's own root (door 4886
+    # B1); a clone root gets the two filesystem clauses alone. Resolve with
+    # importlib.machinery.PathFinder over root if a clone's imports must be checked.
     inits = sorted((root / 'tools').glob('__init__*'))  # .py, .pyc or an extension
     if inits:
         raise capture.Refused('source is shadowed: tools/' + inits[0].name)
     for name in sorted(set(sources) - {'verifier/verify_libration_export.py'}):  # run by path
-        spec = importlib.util.find_spec(name[:-3].replace('/', '.').removesuffix('.__init__'))
-        if ((root / name[:-3]).is_dir() or spec is None or spec.origin is None or
-                Path(spec.origin).resolve() != (root / name).resolve()):
+        if (root / name[:-3]).is_dir():
             raise capture.Refused('source is shadowed: ' + name)
+        if root.resolve() == ROOT:
+            spec = importlib.util.find_spec(name[:-3].replace('/', '.').removesuffix('.__init__'))
+            if (spec is None or spec.origin is None or
+                    Path(spec.origin).resolve() != (root / name).resolve()):
+                raise capture.Refused('source is shadowed: ' + name)
     return contract
 
 

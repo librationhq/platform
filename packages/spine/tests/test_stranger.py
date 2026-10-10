@@ -424,9 +424,17 @@ class StrangerInstrument(unittest.TestCase):
             target = clone / name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(stranger.ROOT / name, target)
-        (clone / 'packages/spine/tests/test_journey_1_member_reports.py').write_text('changed')
-        with self.assertRaises(capture.Refused):
+        # a clone root keeps both filesystem facts: a directory beside a bound
+        # module is refused by name, and a drift by its digest (door 4886 B1)
+        (clone / 'tools/ledger_disposition').mkdir()
+        with self.assertRaises(capture.Refused) as refused:
             stranger.check_source(clone)
+        self.assertEqual(str(refused.exception), 'source is shadowed: tools/ledger_disposition.py')
+        (clone / 'packages/spine/tests/test_journey_1_member_reports.py').write_text('changed')
+        with self.assertRaises(capture.Refused) as refused:
+            stranger.check_source(clone)
+        self.assertEqual(str(refused.exception), 'source differs from reviewed contract: '
+                         'packages/spine/tests/test_journey_1_member_reports.py')
         loader = unittest.TestLoader()
         suite = loader.loadTestsFromNames(['fictional_missing_module.Test.test_example'])
         self.assertTrue(loader.errors)
