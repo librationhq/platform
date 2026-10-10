@@ -1648,5 +1648,82 @@ class TheTerminalHolds(unittest.TestCase):
         self.assertEqual(self._waits(conn, tenant, card), [])
 
 
+    # ── ACT-0 · the campus enclosure's two signals, named in the beat ────
+    def test_a_campus_NOT_FICTIONAL_is_NAMED_by_the_terminal_and_only_then(
+            self):
+        """**ACT-0 A2 (doors 4880 A1, 4881 A2).** *Failure mode:* on a
+        campus that is not fictional `ride_back.closable` refuses at
+        selection and answers `{}`, which reads exactly like "nothing
+        lapsed": the terminal's own output — the line the standing worker
+        logs every beat — never says why a lapsed card does not close.
+
+        *Construction:* a campus with no card, flipped `synthetic = false`;
+        one beat with the proof seam names the refusal (`enclosure:
+        not_fictional`) and holds nothing. Flipped back, the next beat
+        carries no such key: it rides out only when the refusal fires
+        (`recalled`'s shape), so every fictional beat reads as before."""
+        tenant = "00000000-0000-4000-8000-0000000000a1"
+        conn = self._campus(tenant, "terminal-not-fictional")
+        flip = ("UPDATE spine.tenants SET synthetic = %s "
+                "WHERE tenant_id = %s")
+        conn.execute(flip, (False, tenant))
+        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+                          trusted_ca_pem=self.ca)
+        self.assertEqual(out["terminal"],
+                         {"resolved": 0, "returned": 0, "held": [],
+                          "enclosure": "not_fictional"})
+        conn.execute(flip, (True, tenant))
+        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+                          trusted_ca_pem=self.ca)
+        self.assertEqual(out["terminal"],
+                         {"resolved": 0, "returned": 0, "held": []})
+
+    def test_a_LOCK_CONFLICT_holds_the_card_as_CONTENTION_then_it_SEALS(
+            self):
+        """**ACT-0 A1 (door 4881 A1).** *Failure mode:* the terminal takes
+        the campus row `FOR SHARE` before the card row, and the handoff
+        performer's `_intent` takes the card row before the campus row `FOR
+        UPDATE`. Across two processes PostgreSQL breaks that cycle by
+        aborting one side (`DeadlockDetected`), and a side with a
+        `lock_timeout` gives up first (`LockNotAvailable`). A terminal move
+        refused that way was held at layer `seal`, so contention read as a
+        proof failure.
+
+        *Construction:* a card at the gate, anchored; on each of two beats
+        the move's own `commit_action` raises one of the two errors, as
+        PostgreSQL raises it inside the move's transaction. Each beat holds
+        the card at `contention`, naming the error, with nothing sealed; the
+        next beat, nothing injected, seals it."""
+        tenant = "00000000-0000-4000-8000-0000000000a2"
+        conn, _, card = self._gate(tenant, "terminal-contention")
+        worker.beat(conn, tenant_id=tenant, sign=self.sign)  # anchors
+        real = worker.commit_action
+        for error in (psycopg.errors.DeadlockDetected("deadlock detected"),
+                      psycopg.errors.LockNotAvailable(
+                          "canceling statement due to lock timeout")):
+            def refused(conn_, tenant_id, card_id, action, *args,
+                        error=error, **kwargs):
+                if action == "seal_proof":
+                    raise error
+                return real(conn_, tenant_id, card_id, action, *args,
+                            **kwargs)
+            with self.subTest(error=type(error).__name__), \
+                    mock.patch.object(worker, "commit_action",
+                                      side_effect=refused):
+                out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+                                  trusted_ca_pem=self.ca)
+                self.assertEqual(out["errors"], {})
+                self.assertEqual(out["terminal"]["held"], [
+                    {"card_id": card, "layer": "contention",
+                     "detail": f"{type(error).__name__}: {error}"}])
+                self.assertEqual(self._base(conn, tenant, card),
+                                 "resolved_pending_proof")
+                self.assertEqual(self._sealed(conn, tenant), 0)
+        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+                          trusted_ca_pem=self.ca)
+        self.assertEqual(out["terminal"]["resolved"], 1)
+        self.assertEqual(self._base(conn, tenant, card), "resolved")
+
+
 if __name__ == "__main__":
     unittest.main()

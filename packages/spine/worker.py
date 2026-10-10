@@ -1520,8 +1520,18 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
             "ORDER BY created_at, card_id", (tenant_id,))
         rows = cur.fetchall()
         # THE WINDOW'S END (U-CU): the cards whose newest ride-back ask
-        # lapsed, each with that ask.
-        closing = ride_back.closable(cur, tenant_id)
+        # lapsed, each with that ask. ACT-0: none on a campus the enclosure
+        # refuses, and then the refusal rides out under `enclosure` —
+        # `closable`'s `{}` alone reads like "nothing lapsed" (doors 4880
+        # A1, 4881 A2).
+        try:
+            require_enclosure(cur, tenant_id=tenant_id,
+                              capability="ride_back.terminal",
+                              purpose="terminal_select")
+            fenced = None
+        except EnclosureRefused as exc:
+            fenced = exc.code
+        closing = {} if fenced else ride_back.closable(cur, tenant_id)
     held, pending = [], []
     for card_id, base in rows:
         if base == "active":
@@ -1555,7 +1565,8 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     reentering = _verdict_errors(conn, tenant_id=tenant_id)
     if not pending and not returning and not reentering and not closing:
         return {"resolved": 0, "returned": 0, "held": held,
-                **({"recalled": recalled} if recalled else {})}
+                **({"recalled": recalled} if recalled else {}),
+                **({"enclosure": fenced} if fenced else {})}
     try:
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "export.json")
@@ -1604,11 +1615,19 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
             # `terminal_commit`), so a flip committed after `closable`
             # selected the card is seen and refused, and a flip racing the
             # close waits for it. A refusal rolls back: no move, no seal.
-            # ponytail: the row is held for the whole close, the
-            # checkpoint's openssl check included, so a flip — and any
-            # writer of that row (another worker's `_mark_beat`, a handoff
-            # writer's FOR UPDATE) — waits out one close; move the openssl
-            # walk out from under the lock if that wait is ever measured.
+            # ponytail: the campus row is taken BEFORE the card row (E3
+            # needs it held when `commit_action` is entered), the inverse of
+            # the handoff performer's `_intent`: the card FOR UPDATE, then
+            # the campus row FOR UPDATE in 0127's outbox and permit guards.
+            # Two processes on one campus and one card can close that
+            # cycle; PostgreSQL aborts one side, a terminal victim holds at
+            # `contention` below, and the next beat recovers the card. The
+            # row is held for the whole close, the openssl checkpoint walk
+            # included: a flip and another worker's `_mark_beat` wait it
+            # out, while a handoff writer gives up at its 250 ms
+            # `lock_timeout` (55P03), which the console answers with a
+            # replayable 503. Move the openssl walk out from under the lock
+            # if that wait is ever measured; the order itself is E3's.
             with conn.transaction():
                 if action == "close_unverified":
                     with conn.cursor() as cur:
@@ -1632,6 +1651,12 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
         except EnclosureRefused as exc:
             held.append({"card_id": card_id, "layer": "enclosure",
                          "detail": exc.code})
+        except (psycopg.errors.DeadlockDetected,
+                psycopg.errors.LockNotAvailable) as exc:
+            # a lock conflict, not a proof failure: the move rolled back
+            # whole and the next beat retries it (door 4881 A1)
+            held.append({"card_id": card_id, "layer": "contention",
+                         "detail": f"{type(exc).__name__}: {exc}"})
         except ActionRefused:
             held.append({"card_id": card_id, "layer": "guard",
                          "detail": action})
@@ -1650,7 +1675,8 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     # beat that closed nothing reads exactly as before.
     out = {"resolved": resolved, "returned": returned, "held": held,
            **({"closed": closed} if closed else {}),
-           **({"recalled": recalled} if recalled else {})}
+           **({"recalled": recalled} if recalled else {}),
+           **({"enclosure": fenced} if fenced else {})}
     unverified = [ln for ln in lines if verdict.ok
                   and ln.startswith("unverified:")
                   and any(c in ln for c, *_ in moves)]
