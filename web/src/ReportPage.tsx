@@ -217,7 +217,7 @@ export function ReportPage() {
             <div className="banner banner--ok">
               <strong>Received.</strong> Your report is on the record under
               reference <code>{result.card_id.slice(0, 8)}</code>. Keep this
-              reference. Use it if you ask about this report.{' '}
+              reference for your records.{' '}
               <small>DRAFT — not seated</small>
             </div>
           )}

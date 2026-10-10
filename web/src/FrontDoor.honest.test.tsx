@@ -45,8 +45,10 @@ it('W-RW done: the receipt says only that the report is on the record under its 
     const status = view.container.querySelector('#report-status')!
     await waitFor(() => expect(status.textContent).toContain('Received.'), { timeout: 2000 })
     const said = norm(status.textContent)
-    expect.soft(said).toContain(`Your report is on the record under reference ${CARD.slice(0, 8)}.`)
-    expect.soft(said).toContain('Keep this reference. Use it if you ask about this report.')
+    expect.soft(said).toContain(`Your report is on the record under reference ${CARD.slice(0, 8)}. Keep this reference for your records.`)
+    // W-18: no route or channel accepts the 8-character reference, so the
+    // receipt may not promise a use for it.
+    expect.soft(said).not.toMatch(/use it if you ask|ask about this report/i)
     expect.soft(said).not.toMatch(/named person|owns what happens next/i)
     expect.soft(said).toContain('DRAFT — not seated')
   } finally { await dispose(f) }
