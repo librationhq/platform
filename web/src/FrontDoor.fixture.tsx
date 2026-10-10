@@ -102,7 +102,24 @@ export function lineContract(line: Element | null, soft = false) {
   check(norm(line?.textContent)).toBe(SAFETY)
   check(line?.getAttribute('role')).toBe('note')
   check(line?.getAttribute('aria-label')).toBe('Emergency guidance')
-  check(line ? [...line.querySelectorAll('a')].map((a) => a.getAttribute('href')) : []).toEqual(['tel:911', 'tel:555-0199', '/emergency-help'])
+  const anchors = line ? [...line.querySelectorAll('a')] : []
+  check(anchors.map((a) => a.getAttribute('href'))).toEqual(['tel:911', 'tel:555-0199', '/emergency-help'])
+  // Shown, not merely present: `hidden` on the served line's div passed every
+  // test while main's suite refused it on the React line (door 4856, B1).
+  for (const el of line ? [line, ...anchors] : []) check(hiding(el), `${el.tagName} ${el.getAttribute('href') ?? ''} is hidden`).toEqual([])
+}
+const HIDES = '[hidden],[aria-hidden="true" i],[inert],[popover],template,noscript'
+// Every element from `el` up to <html> that hides it. `display` is not
+// inherited, so each ancestor's computed style is read, not el's alone.
+// ponytail: jsdom has no layout, so opacity, clipping and off-screen boxes are
+// not seen; a real-browser run of the served page is the upgrade.
+function hiding(el: Element) {
+  const found: string[] = []
+  for (let n: Element | null = el; n; n = n.parentElement) {
+    const style = getComputedStyle(n)
+    if (n.matches(HIDES) || style.display === 'none' || style.visibility === 'hidden') found.push(n.tagName.toLowerCase())
+  }
+  return found
 }
 export function staticDocument() {
   const old = { body: document.body.innerHTML, head: document.head.innerHTML, lang: document.documentElement.lang, href: window.location.href }
