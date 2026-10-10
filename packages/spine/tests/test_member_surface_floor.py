@@ -74,6 +74,35 @@
 # present", and nothing else may claim one is. Accepting `<SafetyFrame` by
 # name alone would be a weakening; (1) and (3) are what make it not one.
 # A checker change under ruling 64.
+#
+# ── WHAT A SCAN OF THE SERVED PAGE STILL CANNOT SEE, 2026-10-11 ──────
+# (Cure 3. This adds to WHAT THIS CANNOT DO above, which predates both
+# the served header and the web render harness.) `_Served` reads the
+# page's markup with the standard library's parser and nothing else, so
+# these stay outside it:
+#  - the CSS CASCADE: a `<style>` block or a stylesheet that hides the
+#    header or a line in it (door 4858, H11). Only inline `style` is read,
+#    and only for `display:none` and `visibility:hidden`.
+#  - SCRIPTS AFTER THE HEADER, which can hide or remove it once parsing
+#    passes it (H18). Only scripts before it are examined.
+#  - `<base href>` and `<meta http-equiv="refresh">`, which send the
+#    native links, or the whole page, elsewhere (H08, H09).
+#  - any parse a browser makes that this parser does not. Three known
+#    seams are closed (a comment before the header, a self-closed
+#    non-void element, a repeated attribute); others may exist.
+# FD-PM (`web/src/FrontDoor.production-mount.test.tsx`) is the verdict on
+# what it can reach. It loads the real `index.html` through jsdom's spec
+# parser, with the head's `<style>` applied (H11 is red there), requires
+# the header to be a direct child of <body>, and, through `lineContract`,
+# requires the line and its three links to be shown: no hiding attribute
+# on them or any ancestor, no computed `display:none` or
+# `visibility:hidden`. It runs no script, follows no refresh or base, loads
+# no linked stylesheet (vitest also stubs the app's own CSS), and jsdom
+# has no layout; so H08, H09, H18, `opacity:0` and off-screen boxes are
+# seen by nothing in the gate, and a real-browser run of the served page
+# is the upgrade. The opening paragraph's "`web/` is outside every gate"
+# describes the gate as it stood then; the web suite is gated now (the
+# two corrections dated 2026-10-11 below).
 import pathlib
 import re
 import unittest
@@ -122,6 +151,12 @@ def _renders_unconditionally(region: str, tag: str) -> bool:
     the render witness in `web/src/a11y.test.tsx` exists, and why its
     being ungated (Q-15) is worth saying out loud rather than resting on
     this.
+
+    (Corrected 2026-10-11, the sentence above left as written: "ungated
+    (Q-15)" was true then and is not now. `scripts/land.sh` has run
+    `npm --prefix web test` since c7449d63a (2026-08-19), and CI's
+    `web-tests` job has run `npx vitest run` since 050027139 (#66,
+    2026-08-29), so the render witness is gated.)
     """
     # **COUNT FROM WHERE THE JSX STARTS, NOT FROM THE REGION'S FIRST
     # CHARACTER.** A function BODY arrives wrapped in its own `{ ... }`,
@@ -529,6 +564,11 @@ class MemberSurfaceFloorTest(unittest.TestCase):
         # exactly that shape. The web render test DOES catch it — and
         # `npm test` is wired into no gate (Q-15), so the only GATED scan
         # of this life-safety line was the one that could be fooled.
+        # (Corrected 2026-10-11, the two lines above left as written: "wired
+        # into no gate (Q-15)" was true then. `scripts/land.sh` has run `npm
+        # --prefix web test` since c7449d63a (2026-08-19) and CI's
+        # `web-tests` job `npx vitest run` since 050027139 (#66,
+        # 2026-08-29), so the render test is gated too.)
         self.assertTrue(
             _renders_unconditionally(body, "<SafetyFrame"),
             "`Stranded` renders the standing line only behind a `{...}` "
