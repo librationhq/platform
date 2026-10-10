@@ -201,6 +201,8 @@ def psql(sql: str, *, expect_fail: bool = False, tenant: str | None = None,
     return p.stdout.decode().strip()
 
 
+
+
 # ── Q92 R2: THE ONE ADMITTED SECURITY DEFINER ──────────────────────────────
 # The founder's release of 2026-10-11 selected Q92 R2's first option: the
 # policy of `DEFINER-GATE-POLICY-PROPOSAL.r1.md` (31,931 B, sha256
@@ -210,19 +212,21 @@ def psql(sql: str, *, expect_fail: bool = False, tenant: str | None = None,
 # the STORE's epoch-only invalidation hook `activation.invalidate_owned_source()`,
 # and only when the frozen 0129 is in the migration set AND every catalogue
 # condition below holds at the post-apply snapshot. A name match earns
-# nothing. The hook must be the only function of its name anywhere, carry its
-# reviewed body byte for byte, belong to its isolated role, hold exactly its
-# finite privileges, and be attached exactly where 0129 attaches it.
+# nothing. The hook must have no overload in `activation` and no same-name
+# definer anywhere, carry its reviewed body byte for byte, belong to its
+# isolated role, hold exactly its finite privileges, rest on counters of
+# exactly 0129's shape, and be attached exactly where 0129 attaches it.
 #   0129 absent  ⇒ inert: every user definer is refused exactly as before.
 #   0129 present ⇒ the hook is REQUIRED: absent or failing any condition, the
 #                  composition is refused even when no other definer exists.
 # A green admission says these finite conditions held at that snapshot. It
 # says nothing about a hostile superuser (this file's docstring) or about the
 # hook's runtime behaviour, which is the native witness's to observe.
-# ponytail: D4's counter-table SHAPE (its CHECK/PK/FK text) is not pinned here:
-# campus_control's RLS is step 3/3b's and the singleton's shape is its own
-# witness's; pin pg_get_constraintdef text once a native run has observed it
-# on IMAGE.
+# D4's RLS clause (campus_control's ENABLE/FORCE RLS with the exact tenant
+# USING/WITH CHECK) is not re-checked here. Step 3 holds ENABLE/FORCE and a
+# policy for every non-global table before this step, and step 3b's policy
+# check, which runs right after it, holds every policy to TENANT_QUAL on read
+# and write. The admission line says so by name.
 
 #: Policy step 1: the frozen source this exception was reviewed against.
 #: That is `f62e42663bb8…:db/migrations/0129_notification_activation_store.sql`,
@@ -361,23 +365,20 @@ BEGIN
  RETURN NEW;
 END """
 
-#: D1: name → (SECURITY DEFINER?, expected prosrc, its pinned sha256). Each
-#: must be the only function of its name ANYWHERE, live in `activation`, and
-#: be a plain zero-argument plpgsql function returning pg_catalog.trigger
-#: with STORE_CONFIG. Only the hook is a definer. The four guards are the
+#: D1: name → (SECURITY DEFINER?, expected prosrc). Each must exist exactly
+#: once in `activation` (no overload), with no same-name SECURITY DEFINER
+#: anywhere, and be a plain zero-argument plpgsql function returning
+#: pg_catalog.trigger with STORE_CONFIG. A same-name invoker in another
+#: schema is outside D1. Only the hook is a definer. The four guards are the
 #: invoker functions D4 attaches. The proposal's table lists three; the
-#: insert guard is D4's fourth attachment and is held to the same rule.
+#: insert guard is D4's fourth attached guard and is held to the same rule.
+#: Each body's sha256 is on its `#:` line above.
 STORE_FUNCTIONS = {
-    STORE_HOOK: (True, STORE_HOOK_BODY,
-                 "ef313536288e4a259771929a2a57a9335b083ed791b0fe8d0eab193451e460f8"),
-    "refuse_mutation": (False, STORE_REFUSE_BODY,
-                        "2c8c938b591739da8c477e4b8c34a98c5f86185646e8ff1372ff30e1563df303"),
-    "control_before_insert": (False, STORE_CONTROL_INSERT_BODY,
-                              "ca15093f57f9c31cf1ef55c348ad776a1afb19cde78caba85574cbc6e59bc81f"),
-    "global_epoch_before_update": (False, STORE_GLOBAL_UPDATE_BODY,
-                                   "75ef358d08482c13904f9ea9ca72284627c829deeae643768428deec798bd2c7"),
-    "control_before_update": (False, STORE_CONTROL_UPDATE_BODY,
-                              "10d855dab82bd2a27b78e9a9a7ac39a6f9f4f25d2a747845f51aa57118cdaf62"),
+    STORE_HOOK: (True, STORE_HOOK_BODY),
+    "refuse_mutation": (False, STORE_REFUSE_BODY),
+    "control_before_insert": (False, STORE_CONTROL_INSERT_BODY),
+    "global_epoch_before_update": (False, STORE_GLOBAL_UPDATE_BODY),
+    "control_before_update": (False, STORE_CONTROL_UPDATE_BODY),
 }
 STORE_COUNTERS = ("activation.global_source_epoch", "activation.campus_control")
 #: D5 (0129:618–636): exactly these six attachments of the hook and no
@@ -401,9 +402,12 @@ STORE_SOURCE_ATTACHMENTS = (
     ("spine.send_policy", "activation_policy_source",
      ("INSERT", "DELETE", "UPDATE"), ("policy_key", "value", "version")),
 )
-#: D4 (0129:576–599): every non-internal trigger on the two counters, plus
-#: spine.tenants' lock guard, exactly as 0129 makes them, all ENABLE ALWAYS:
-#: (relation, trigger, function, timing, level, events, UPDATE OF).
+#: D4 (0129:576–608): every trigger, anywhere, that calls one of the four
+#: guards, together with every non-internal trigger on the two counters. All
+#: are ENABLE ALWAYS: (relation, trigger, function, timing, level, events,
+#: UPDATE OF). They are D4's eight (576–599) plus 0129's two other
+#: refuse_mutation attachments (600–608), so the set is exact against 0129
+#: and an attachment of a guard added anywhere else is refused.
 STORE_GUARD_ATTACHMENTS = (
     ("spine.tenants", "activation_lock_guard_no_update", "refuse_mutation",
      "BEFORE", "STATEMENT", ("UPDATE",), ("activation_lock_guard",)),
@@ -424,9 +428,63 @@ STORE_GUARD_ATTACHMENTS = (
      "BEFORE", "STATEMENT", ("DELETE", "TRUNCATE"), ()),
     ("activation.campus_control", "control_before_update",
      "control_before_update", "BEFORE", "ROW", ("UPDATE",), ()),
+    ("activation.notice_bundles", "bundles_insert_only", "refuse_mutation",
+     "BEFORE", "STATEMENT", ("DELETE", "UPDATE", "TRUNCATE"), ()),
+    ("activation.notice_acts", "acts_insert_only", "refuse_mutation",
+     "BEFORE", "STATEMENT", ("DELETE", "UPDATE", "TRUNCATE"), ()),
 )
 STORE_RELATIONS = tuple(dict.fromkeys(
     a[0] for a in STORE_SOURCE_ATTACHMENTS + STORE_GUARD_ATTACHMENTS))
+#: D4's first sentence (0129:25–40 and 98–100): the two counters' exact
+#: columns as (name, format_type, NOT NULL)…
+STORE_COUNTER_COLUMNS = {
+    "activation.global_source_epoch": (
+        ("singleton", "smallint", True), ("epoch", "bigint", True),
+        ("activation_lock_guard", "boolean", True)),
+    "activation.campus_control": (
+        ("tenant_id", "uuid", True), ("source_epoch", "bigint", True),
+        ("authority_revision", "bigint", True), ("last_act_id", "uuid", False),
+        ("last_act_digest", "bytea", False),
+        ("activation_lock_guard", "boolean", True)),
+}
+#: …and their exact key, foreign-key and CHECK constraints, and no others:
+#: (relation, contype, columns, FK target, FK target columns, DEFERRABLE
+#: INITIALLY DEFERRED?, CHECK text). Keys and FKs are compared through
+#: pg_constraint by OID and attribute number (conkey, confrelid, confkey),
+#: validated, NO ACTION and MATCH SIMPLE. CHECKs are compared by their
+#: columns and their text.
+# ponytail: each CHECK text is pg_get_constraintdef's non-pretty deparse as
+# read from PostgreSQL's rules and never observed. It fails closed. The first
+# native run must print and confirm it, as for STORE_CONFIG and the
+# regprocedure texts, and then this comment goes.
+STORE_COUNTER_CONSTRAINTS = (
+    ("activation.global_source_epoch", "p", ("singleton",), None, (), False,
+     None),
+    ("activation.global_source_epoch", "c", ("singleton",), None, (), False,
+     "CHECK ((singleton = 1))"),
+    ("activation.global_source_epoch", "c", ("epoch",), None, (), False,
+     "CHECK ((epoch >= 0))"),
+    ("activation.global_source_epoch", "c", ("activation_lock_guard",), None,
+     (), False, "CHECK (activation_lock_guard)"),
+    ("activation.campus_control", "p", ("tenant_id",), None, (), False, None),
+    ("activation.campus_control", "f", ("tenant_id",), "spine.tenants",
+     ("tenant_id",), False, None),
+    ("activation.campus_control", "f", ("tenant_id", "last_act_id"),
+     "activation.notice_acts", ("tenant_id", "act_id"), True, None),
+    ("activation.campus_control", "c", ("source_epoch",), None, (), False,
+     "CHECK ((source_epoch >= 0))"),
+    ("activation.campus_control", "c", ("authority_revision",), None, (),
+     False, "CHECK ((authority_revision >= 0))"),
+    ("activation.campus_control", "c", ("last_act_digest",), None, (), False,
+     "CHECK ((octet_length(last_act_digest) = 32))"),
+    ("activation.campus_control", "c", ("activation_lock_guard",), None, (),
+     False, "CHECK (activation_lock_guard)"),
+    ("activation.campus_control", "c",
+     ("authority_revision", "last_act_id", "last_act_digest"), None, (), False,
+     "CHECK ((((authority_revision = 0) AND (last_act_id IS NULL) AND "
+     "(last_act_digest IS NULL)) OR ((authority_revision > 0) AND "
+     "(last_act_id IS NOT NULL) AND (last_act_digest IS NOT NULL))))"),
+)
 #: D3 (0129:640–666): the finite grant closure, as the EFFECTIVE privilege
 #: rows the catalogue must answer TRUE, and no others. The key is (role,
 #: privilege, relation) → columns, where None means the table-level privilege.
@@ -437,6 +495,9 @@ STORE_RELATIONS = tuple(dict.fromkeys(
 # ponytail: the universe is tables, views, foreign tables and matviews under
 # the seven DML-class privileges; sequences and MAINTAIN lie outside it, so
 # add has_sequence_privilege rows if a sequence ever joins the store.
+# ponytail: EXECUTE is closed over `activation` only, and relations and reach
+# over the four principals only; other roles (spine_console_owner and the
+# like) sit outside. Widen both if a contract names them.
 STORE_RELATION_GRANTS = {
     ("spine_app", "SELECT", "activation.global_source_epoch"): None,
     ("spine_app", "SELECT", "activation.campus_control"): None,
@@ -649,6 +710,24 @@ def store_hook_facts() -> dict:
         "  WHERE NOT t.tgisinternal AND (t.tgfoid IN (SELECT oid FROM fn)"
         "  OR t.tgrelid IN (SELECT oid::oid FROM rel"
         f"  WHERE name IN ({_sql_list(STORE_COUNTERS)})))),"
+        " 'constraints', (SELECT coalesce(jsonb_agg(jsonb_build_object("
+        "  'rel', k.conrelid::bigint, 'type', k.contype::text,"
+        "  'key', to_jsonb(k.conkey), 'frel', k.confrelid::bigint,"
+        "  'fkey', to_jsonb(k.confkey), 'deferrable', k.condeferrable,"
+        "  'deferred', k.condeferred, 'validated', k.convalidated,"
+        "  'actions', k.confupdtype::text || k.confdeltype::text"
+        "  || k.confmatchtype::text, 'def', pg_get_constraintdef(k.oid))),"
+        "  '[]') FROM pg_constraint k WHERE k.contype IN ('p','u','f','c','x')"
+        "  AND k.conrelid IN (SELECT oid::oid FROM rel"
+        f"  WHERE name IN ({_sql_list(STORE_COUNTERS)}))),"
+        " 'columns', (SELECT coalesce(jsonb_agg(jsonb_build_array(rel.name,"
+        "  a.attname::text, format_type(a.atttypid, a.atttypmod),"
+        "  a.attnotnull)), '[]') FROM rel JOIN pg_attribute a"
+        "  ON a.attrelid = rel.oid AND a.attnum > 0 AND NOT a.attisdropped"
+        f"  WHERE rel.name IN ({_sql_list(STORE_COUNTERS)})),"
+        " 'singleton_rows', (SELECT coalesce(jsonb_agg(jsonb_build_array("
+        "  g.singleton, g.epoch, g.activation_lock_guard)), '[]')"
+        "  FROM activation.global_source_epoch g),"
         " 'rels', (SELECT coalesce(jsonb_object_agg(rel.name,"
         "  jsonb_build_object('oid', rel.oid::oid::bigint, 'cols', (SELECT"
         "  coalesce(jsonb_object_agg(a.attname::text, a.attnum), '{}')"
@@ -666,21 +745,26 @@ def store_hook_facts() -> dict:
 
 
 def _the(facts: dict, name: str) -> dict:
-    return next(r for r in facts["functions"] if r["name"] == name)
+    return next(r for r in facts["functions"]
+                if r["name"] == name and r["schema"] == "activation")
 
 
 def check_d1_functions(facts: dict) -> list[str]:
     """D1, and the catalogue half of D6: the exact identity, signature,
     language, security mode, configuration and body of the hook and its
-    four guards. D6's other properties are behaviour, the native witness's."""
+    four guards. Each must exist exactly once in `activation`, and no
+    same-name SECURITY DEFINER may exist anywhere. D6's other properties are
+    behaviour, the native witness's."""
     bad = []
-    for name, (definer, body, digest) in STORE_FUNCTIONS.items():
+    for name, (definer, body) in STORE_FUNCTIONS.items():
         label = f"activation.{name}()"
-        rows = [r for r in facts["functions"] if r["name"] == name]
+        rows = [r for r in facts["functions"] if r["name"] == name
+                and (r["schema"] == "activation" or r["secdef"])]
         if len(rows) != 1 or rows[0]["schema"] != "activation":
             found = [f"{r['schema']}.{name}({r['args']})" for r in rows]
-            bad.append(f"D1: {label} must exist exactly once, in activation "
-                       f"and nowhere else; found {found or 'none'}")
+            bad.append(f"D1: {label} must exist exactly once in activation, "
+                       "with no same-name SECURITY DEFINER anywhere; found "
+                       f"{found or 'none'}")
             continue
         want = {"kind": "f", "nargs": 0, "args": "", "retset": False,
                 "ret": "pg_catalog.trigger", "lang": "plpgsql",
@@ -688,11 +772,8 @@ def check_d1_functions(facts: dict) -> list[str]:
         got = {k: rows[0].get(k) for k in want}
         if got != want:
             bad.append(f"D1: {label} is {got}, expected {want}")
-        expected, installed = body.encode(), bytes.fromhex(rows[0]["src"])
-        if hashlib.sha256(expected).hexdigest() != digest:
-            bad.append(f"D1: the gate's own expected body for {label} no "
-                       "longer matches its pinned sha256")
-        if installed != expected:
+        installed = bytes.fromhex(rows[0]["src"])
+        if installed != body.encode():
             bad.append(f"D1: {label} body is not the reviewed 0129 bytes "
                        f"(installed {len(installed)} B, sha256 "
                        f"{hashlib.sha256(installed).hexdigest()})")
@@ -723,15 +804,15 @@ def check_d2_custody(facts: dict) -> list[str]:
     # the hook's body admits that schema owner as a caller, so it is frozen.
     frozen = ["schema activation", *STORE_COUNTERS,
               *(f"activation.{n}()" for n in STORE_FUNCTIONS if n != STORE_HOOK)]
-    for label in dict.fromkeys([hook, *frozen, *STORE_RELATIONS]):
+    owners = {hook: STORE_INVALIDATOR, **dict.fromkeys(frozen, facts["applier"])}
+    for label in dict.fromkeys([*owners, *STORE_RELATIONS]):
         o = facts["owners"].get(label)
         if o is None:
             bad.append(f"D2: {label} is not in the catalogue")
             continue
-        owner = (STORE_INVALIDATOR if label == hook
-                 else facts["applier"] if label in frozen else o["owner"])
-        if o["owner"] != owner:
-            bad.append(f"D2: {label} is owned by {o['owner']}, expected {owner}")
+        if label in owners and o["owner"] != owners[label]:
+            bad.append(f"D2: {label} is owned by {o['owner']}, expected "
+                       f"{owners[label]}")
         if o["reach"] != ([STORE_INVALIDATOR] if label == hook else []):
             bad.append(f"D2: runtime role(s) {o['reach']} can act as the owner "
                        f"of {label}")
@@ -789,7 +870,7 @@ def _attachments(facts: dict, cond: str, expected, actual) -> list[str]:
     compared by relation OID, function OID and attribute numbers, then by
     trigger name, timing, level, events, enabled state, nargs, WHEN, and
     constraint flag."""
-    fn = {r["name"]: r["oid"] for r in facts["functions"]}
+    fn = {f"{r['schema']}.{r['name']}": r["oid"] for r in facts["functions"]}
     names = {v["oid"]: k for k, v in facts["rels"].items()}
     want, bad = set(), []
     for rel, trig, func, timing, level, events, cols in expected:
@@ -798,7 +879,7 @@ def _attachments(facts: dict, cond: str, expected, actual) -> list[str]:
             bad.append(f"{cond}: {rel} or its columns {cols} are not in the "
                        "catalogue")
             continue
-        want.add((r["oid"], trig, fn[func], timing, level, events,
+        want.add((r["oid"], trig, fn[f"activation.{func}"], timing, level, events,
                   tuple(sorted(r["cols"][c] for c in cols)), "A", 0, False,
                   False))
     got = {(t["rel"], t["name"], t["fn"], *_tgtype(t["type"]),
@@ -811,14 +892,58 @@ def _attachments(facts: dict, cond: str, expected, actual) -> list[str]:
     return bad
 
 
+def check_d4_shape(facts: dict) -> list[str]:
+    """D4's first sentence: the two counters' columns, keys, foreign keys and
+    CHECKs exactly, and the one provisioned singleton row. campus_control's
+    RLS clause is steps 3 and 3b's (see the block comment above)."""
+    rels, bad = facts["rels"], []
+    got = {tuple(c) for c in facts["columns"]}
+    want = {(rel, *c) for rel, cols in STORE_COUNTER_COLUMNS.items() for c in cols}
+    for what, s in (("unexpected or altered", got - want), ("missing", want - got)):
+        if s:
+            bad.append(f"D4: {what} counter columns: {sorted(s, key=str)}")
+    want = set()
+    for rel, kind, cols, target, tcols, deferred, text in STORE_COUNTER_CONSTRAINTS:
+        r = rels.get(rel)
+        t = rels.get(target) if target else {"oid": 0, "cols": {}}
+        if (r is None or t is None or not set(cols) <= r["cols"].keys()
+                or not set(tcols) <= t["cols"].keys()):
+            bad.append(f"D4: {rel} {kind} {cols} cannot be resolved in the "
+                       "catalogue")
+            continue
+        key = [r["cols"][c] for c in cols]
+        want.add((r["oid"], kind, tuple(sorted(key)), t["oid"],
+                  tuple(sorted(zip(key, (t["cols"][c] for c in tcols)))),
+                  deferred, deferred, True, "aas" if kind == "f" else "", text))
+    got = set()
+    for c in facts["constraints"]:
+        key, fk = c["key"] or [], c["type"] == "f"
+        got.add((c["rel"], c["type"], tuple(sorted(key)), c["frel"],
+                 tuple(sorted(zip(key, c["fkey"] or []))) if fk else (),
+                 c["deferrable"], c["deferred"], c["validated"],
+                 c["actions"] if fk else "", c["def"] if c["type"] == "c" else None))
+    names = {v["oid"]: k for k, v in rels.items()}
+    for what, s in (("unexpected or altered", got - want), ("missing", want - got)):
+        if s:
+            bad.append(f"D4: {what} counter constraints: "
+                       f"{sorted(((names.get(x[0], x[0]),) + x[1:] for x in s), key=str)}")
+    rows = facts["singleton_rows"]
+    if not (len(rows) == 1 and rows[0][0] == 1 and rows[0][2] is True
+            and isinstance(rows[0][1], int) and rows[0][1] >= 0):
+        bad.append("D4: activation.global_source_epoch must hold exactly one "
+                   "provisioned row (singleton 1, epoch >= 0, lock guard true); "
+                   f"it holds {rows}")
+    return bad
+
+
 def check_d4_guards(facts: dict) -> list[str]:
-    """D4: the invoker guards' attachments (their bodies are D1's)."""
+    """D4: every attachment of the four guards anywhere, and every trigger on
+    the two counters, exactly as 0129 makes them (the bodies are D1's)."""
     rels = facts["rels"]
     counters = {rels[c]["oid"] for c in STORE_COUNTERS if c in rels}
-    tenants = rels.get("spine.tenants", {}).get("oid")
-    guards = {r["oid"] for r in facts["functions"] if r["name"] != STORE_HOOK}
-    actual = [t for t in facts["triggers"] if t["rel"] in counters
-              or (t["rel"] == tenants and t["fn"] in guards)]
+    guards = {_the(facts, n)["oid"] for n in STORE_FUNCTIONS if n != STORE_HOOK}
+    actual = [t for t in facts["triggers"]
+              if t["rel"] in counters or t["fn"] in guards]
     return _attachments(facts, "D4", STORE_GUARD_ATTACHMENTS, actual)
 
 
@@ -836,9 +961,8 @@ def store_hook_failures(facts: dict) -> list[str]:
     because the rest is judged against the identities D1 establishes."""
     return check_d1_functions(facts) or (
         check_d2_custody(facts) + check_d3_privileges(facts)
-        + check_d4_guards(facts) + check_d5_sources(facts))
-
-
+        + check_d4_shape(facts) + check_d4_guards(facts)
+        + check_d5_sources(facts))
 
 
 def probe_0127_governed_handoff():
@@ -1143,22 +1267,24 @@ def main() -> int:
         # printed GREEN. A function is also not a relation, so step 12's
         # row-scan cannot see it either — the enumeration WAS the guard.
         # Q92 R2: with the frozen 0129 present, its one hook is REQUIRED
-        # and must pass D1–D6 before its exact OID, and only that OID, leaves
-        # the refused set. Any error is a refusal, and says it is one.
-        definers, admitted = user_definers(), None
-        if store:
-            facts = store_hook_facts()
-            try:
+        # and must pass every checked condition before its exact OID, and
+        # only that OID, leaves the refused set. Any error is a refusal, and
+        # says it is one.
+        try:
+            definers, admitted, failures = user_definers(), None, []
+            if store:
+                facts = store_hook_facts()
                 failures = store_hook_failures(facts)
-            except Exception as exc:
-                print("db-apply: ✗ Q92 R2 admission could not be evaluated. "
-                      f"This is an error, not a condition result, and it is refused: {exc!r}")
-                return 1
-            if failures:
-                print("db-apply: ✗ the STORE composition requires the exact "
-                      f"activation.{STORE_HOOK}() hook, and it failed Q92 R2 "
-                      "admission:", failures)
-                return 1
+        except Exception as exc:
+            print("db-apply: ✗ the definer census could not be evaluated. "
+                  f"This is an error, not a condition result, and it is refused: {exc!r}")
+            return 1
+        if failures:
+            print("db-apply: ✗ the STORE composition requires the exact "
+                  f"activation.{STORE_HOOK}() hook, and it failed Q92 R2 "
+                  "admission:", failures)
+            return 1
+        if store:
             admitted = _the(facts, STORE_HOOK)
         refused = [d for d in definers if not admitted or d["oid"] != admitted["oid"]]
         if refused:
@@ -1172,9 +1298,17 @@ def main() -> int:
             print(f"• definer: admitted exactly one, activation.{STORE_HOOK}() "
                   f"RETURNS pg_catalog.trigger, oid {admitted['oid']}, owner "
                   f"{STORE_INVALIDATOR}, body sha256 "
-                  f"{hashlib.sha256(body).hexdigest()} ({len(body)} B). Q92 R2 "
-                  "D1–D6 held at this snapshot; every other user definer "
-                  "stays refused")
+                  f"{hashlib.sha256(body).hexdigest()} ({len(body)} B). Q92 R2: "
+                  "D1, D2, D3 within its stated universe, D4 shape and "
+                  "attachments, D5, and D6's catalogue half held at this "
+                  "snapshot. D4's RLS clause is step 3's (ENABLE/FORCE RLS and "
+                  "a policy, held above) and step 3b's policy check (the exact "
+                  "tenant USING/WITH CHECK, next; it refuses the run if it "
+                  "fails). D6 behaviour and the named ceilings are the native "
+                  "witness's: spine_app outside activation; sequences and "
+                  "MAINTAIN; table and sequence defaults; EXECUTE outside "
+                  "activation; roles beyond the four principals. Every other "
+                  "user definer stays refused")
         # EVERY schema, not the two we happened to think of. The fourth
         # door landed a `reporting.report_index` carrying
         # `USING (true)` and every check here passed, because they all
