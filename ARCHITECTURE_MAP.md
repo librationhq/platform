@@ -12,11 +12,34 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**98 modules · 495 public symbols**
+**100 modules · 509 public symbols**
 
 ### `packages/spine/__init__.py`
 
 —
+
+### `packages/spine/activation/__init__.py`
+
+Fixture-only notification authority store; public types live in authority.
+
+### `packages/spine/activation/authority.py`
+
+Typed operations for the ACT1 fixture declaration store.
+
+- `class ActReceiptV1` — —
+- `class ActRequestV1` — —
+- `class ActivationRefusal` — A closed domain refusal, without a raw source or database payload.
+- `class BundleReceiptV1` — —
+- `class BundleRequestV1` — —
+- `class CallerContextV1` — —
+- `class Connection` — —
+- `class Cursor` — —
+- `class FixtureDecisionV1` — —
+- `class WitnessedTenantV1` — —
+- `def apply_fixture_act` — Own one append, or return the exact committed request without mutation.
+- `def build_bundle_request` — Build an ephemeral proposal, without SQL or a declaration of authority.
+- `def record_fixture_bundle` — Own one atomic fictional bundle insertion. No implicit role or context set.
+- `def require_notice_authority` — Read a guarded fixture decision in the caller's transaction, without writes.
 
 ### `packages/spine/api/__init__.py`
 
@@ -986,7 +1009,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 ### The tests — `packages/spine/tests/`, by name only
 
-**163 files** (`*.py` directly under the directory; 154 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
+**167 files** (`*.py` directly under the directory; 157 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
 
 - `__init__.py`
 - `beat_watch_receiver.py`
@@ -994,6 +1017,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `db_util.py`
 - `delivery_receipt_model.py`
 - `local_tsa.py`
+- `notification_activation_store_support.py`
 - `oidc_expiry_rsa.py`
 - `sqltext.py`
 - `stranger_capture.py`
@@ -1078,6 +1102,9 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `test_model_routing.py`
 - `test_notice_page.py`
 - `test_notice_templates.py`
+- `test_notification_activation_store.py`
+- `test_notification_activation_store_definer_catalog.py`
+- `test_notification_activation_store_support.py`
 - `test_notify_compose.py`
 - `test_notify_dispatch.py`
 - `test_notify_token.py`
@@ -1156,7 +1183,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 *Each count is `len(re.findall(REGEX, code, re.IGNORECASE))` over the file's code: the file with every `--` comment and every single-quoted literal removed by `'(?:[^']|'')*'|--[^\n]*`, left to right. The regexes: `CREATE POLICY` = `\bCREATE\s+POLICY\b`; `CREATE TRIGGER` = `\bCREATE\s+TRIGGER\b`; `CHECK (` = `\bCHECK\s*\(`; `FORCE ROW LEVEL SECURITY` = `\bFORCE\s+ROW\s+LEVEL\s+SECURITY\b`; `GRANT` = `\bGRANT\b`.*
 
-**128 migrations**
+**129 migrations**
 
 | Migration | CREATE POLICY | CREATE TRIGGER | CHECK ( | FORCE ROW LEVEL SECURITY | GRANT |
 |---|---:|---:|---:|---:|---:|
@@ -1288,7 +1315,8 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | `0126_stored_terminal_holds.sql` | 0 | 2 | 0 | 0 | 0 |
 | `0127_governed_emergency_handoff.sql` | 7 | 30 | 37 | 7 | 0 |
 | `0128_the_reporter_is_asked.sql` | 1 | 2 | 7 | 1 | 0 |
-| **Total** | **65** | **92** | **233** | **64** | **52** |
+| `0129_notification_activation_store.sql` | 3 | 19 | 37 | 3 | 26 |
+| **Total** | **68** | **111** | **270** | **67** | **78** |
 
 ## 3 · The state model — `packages/spine/statespec/`
 
