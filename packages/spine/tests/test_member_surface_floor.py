@@ -87,9 +87,10 @@
 #    passes it (H18). Only scripts before it are examined.
 #  - `<base href>` and `<meta http-equiv="refresh">`, which send the
 #    native links, or the whole page, elsewhere (H08, H09).
-#  - any parse a browser makes that this parser does not. Three known
+#  - any parse a browser makes that this parser does not. Four known
 #    seams are closed (a comment before the header, a self-closed
-#    non-void element, a repeated attribute); others may exist.
+#    non-void element, a repeated attribute, an end tag that a browser
+#    ignores because a special element is open); others may exist.
 # FD-PM (`web/src/FrontDoor.production-mount.test.tsx`) is the verdict on
 # what it can reach. It loads the real `index.html` through jsdom's spec
 # parser, with the head's `<style>` applied (H11 is red there), requires
@@ -229,6 +230,22 @@ def _body(src: str, name: str) -> str:
 _VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input",
          "link", "meta", "source", "track", "wbr"}
 
+#: HTML's "special" elements, as far as this page needs them: an end tag
+#: whose open element lies below one of these is IGNORED by a browser
+#: (`<span><div hidden></span>` leaves the div open), and the stdlib popped
+#: it (door 4879, C2, K1). The ones in _CLOSES_IN_SCOPE close past other
+#: specials, as HTML's block end tags do, short of `template` and `html`;
+#: without that, `</header>` past an unclosed inner `<div>` would be ignored
+#: and the header would swallow `#root` and its numbers (maker 4864, C3).
+#: ponytail: a small named set; implied end tags, the adoption agency and
+#: a block start tag closing an open `<p>` are not modelled, so FD-PM's
+#: spec parser stays the verdict on the tree. Upgrade: the full list.
+_SPECIAL = {"div", "p", "header", "main", "section", "article", "aside",
+            "nav", "footer", "template", "noscript", "body", "html"}
+_CLOSES_IN_SCOPE = {"div", "header", "main", "section", "article", "aside",
+                    "nav", "footer", "template", "noscript"}
+_FOREIGN = {"svg", "math"}
+
 #: Where a declaration this floor pins must END: its line ends there (one
 #: optional `;`) and the next code does not continue the expression. JS
 #: inserts no semicolon before an operator, so `|| true` on the same line
@@ -257,23 +274,35 @@ class _Served(HTMLParser):
               "text": [], "at": self.starts[line - 1] + col,
               # A browser keeps the FIRST of a repeated attribute and `dict`
               # keeps the last (door 4858, H13), so a repeat is refused.
-              "repeats": len(attrs) != len(dict(attrs))}
+              "repeats": len(attrs) != len(dict(attrs)),
+              "selfclosed": False}
         self.elements.append(el)
         if tag not in _VOID:
             self.stack.append(el)
 
     def handle_startendtag(self, tag, attrs):
         """A browser ignores the `/` in `<div hidden/>` and leaves the div
-        OPEN, so what follows sits inside it; the stdlib default closed it
-        (door 4858, H12). A void element is never pushed, so this is right
-        for it too; in `<svg>` a self-closed child stays open until its
-        parent's end tag pops it, which moves nothing out of the header."""
+        OPEN, so what follows sits inside it (door 4858, H12); with this
+        parser's end tags that is still a seam (door 4879, C2b), so a
+        self-closed non-void element outside `<svg>`/`<math>` is marked and
+        the test refuses it. Inside those the `/` is honoured."""
         self.handle_starttag(tag, attrs)
+        el = self.elements[-1]
+        if tag in _VOID:
+            return
+        if tag in _FOREIGN or any(u["tag"] in _FOREIGN for u in el["up"]):
+            self.stack.pop()
+        else:
+            el["selfclosed"] = True
 
     def handle_endtag(self, tag):
         for i in range(len(self.stack) - 1, -1, -1):
-            if self.stack[i]["tag"] == tag:
+            open_tag = self.stack[i]["tag"]
+            if open_tag == tag:
                 del self.stack[i:]
+                return
+            if open_tag in _SPECIAL and (tag not in _CLOSES_IN_SCOPE
+                                         or open_tag in ("template", "html")):
                 return
 
     def handle_data(self, data):
@@ -318,6 +347,10 @@ class MemberSurfaceFloorTest(unittest.TestCase):
             "an element repeats an attribute: a browser keeps the first, "
             "this scan the last, so they would read different pages")
         self.assertEqual(
+            [e["tag"] for e in page.elements if e["selfclosed"]], [],
+            "a non-void element is self-closed: a browser ignores the `/` "
+            "and leaves it open around what follows")
+        self.assertEqual(
             len(found), 1, "the served page has no standing header (or "
             "two): before any script runs there is no 911 line at all")
         header = found[0]
@@ -330,9 +363,12 @@ class MemberSurfaceFloorTest(unittest.TestCase):
         # its ancestors alone: the numbers a member reads sit BELOW it, and
         # `hidden` on the inner `.safety-line` passed here, and every web
         # test, while the same attribute on main's React line was red (door
-        # 4856, B1). A style is read with every whitespace character and
-        # every `/* */` comment removed, because CSS ignores both.
-        # ponytail: two inline declarations are named; `opacity:0`, CSS
+        # 4856, B1). A style is read with every whitespace character
+        # removed, and one that holds `/*` at all is refused: CSS skips a
+        # comment but not a `/*` inside a string or `url(`, so stripping
+        # comments let `--a:'/*';display:none;--b:'*/'` vanish (door 4879,
+        # C1, C1b), and keeping them let `display:/**/none` through (H16).
+        # ponytail: two declarations are named; `opacity:0`, `var()`, CSS
         # escapes and off-screen boxes are not, and no source scan sees the
         # cascade (WHAT THIS CANNOT DO, module header); FD-PM's computed-style
         # check is the verdict there. Upgrade: refuse any `style` in the header.
@@ -340,12 +376,12 @@ class MemberSurfaceFloorTest(unittest.TestCase):
                   if any(u is header for u in e["up"])]
         for el in (*header["up"], header, *inside):
             a = el["attrs"]
-            style = re.sub(r"/\*.*?\*/|\s", "", a.get("style") or "",
-                           flags=re.S).lower()
+            style = re.sub(r"\s", "", a.get("style") or "").lower()
             self.assertFalse(
                 el["tag"] in ("template", "noscript")
                 or "hidden" in a or "inert" in a or "popover" in a
                 or (a.get("aria-hidden") or "").strip().lower() == "true"
+                or "/*" in style
                 or "display:none" in style or "visibility:hidden" in style,
                 f"<{el['tag']}> hides the standing header or a line in it")
         before = page.elements[:page.elements.index(header)]
