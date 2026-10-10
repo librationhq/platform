@@ -32,6 +32,7 @@ unavailable is a RED, never a skip.
 
 from __future__ import annotations
 
+import ast
 import contextlib
 import copy
 import hashlib
@@ -91,6 +92,30 @@ DERIVED_SETS = {  # label: (rows, sha256 of the canonical JSON)
     "counter columns": (9, "1f424ff9d150d23ec2159bad1c5185c897e17fdb59981a42960409d9b6adcee6"),
     "counter constraints": (12, "3faffefc44b02f9eb884e984c79f45860ea7d4a9c6bac646b1daf1e40b59c5b0"),
 }
+
+
+#: Observed, not predicted: 0129's two counter CREATE TABLE statements and its
+#: ALTER TABLE … ADD CONSTRAINT foreign key, run by worker 4850 on stub
+#: referents (spine.tenants, activation.notice_acts) in its own
+#: pgvector/pgvector:pg18 container (server 18.6) on 2026-10-11, then read back
+#: with pg_get_constraintdef and format_type. Every constraint read conenforced
+#: and convalidated true.
+OBSERVED_CHECKS = (
+    "CHECK ((singleton = 1))", "CHECK ((epoch >= 0))", "CHECK (activation_lock_guard)",
+    "CHECK ((source_epoch >= 0))", "CHECK ((authority_revision >= 0))",
+    "CHECK ((octet_length(last_act_digest) = 32))", "CHECK (activation_lock_guard)",
+    "CHECK ((((authority_revision = 0) AND (last_act_id IS NULL) AND (last_act_digest IS NULL))"
+    " OR ((authority_revision > 0) AND (last_act_id IS NOT NULL) AND (last_act_digest IS NOT NULL))))")
+OBSERVED_TYPES = (
+    "activation.global_source_epoch.singleton smallint",
+    "activation.global_source_epoch.epoch bigint",
+    "activation.global_source_epoch.activation_lock_guard boolean",
+    "activation.campus_control.tenant_id uuid", "activation.campus_control.source_epoch bigint",
+    "activation.campus_control.authority_revision bigint",
+    "activation.campus_control.last_act_id uuid", "activation.campus_control.last_act_digest bytea",
+    "activation.campus_control.activation_lock_guard boolean")
+#: 0129's GRANT text for the first registrar byte encoder, spaces removed.
+DERIVED_REGPROCEDURE = "activation.bundle_bytes_v1(activation.notice_bundles)"
 
 
 def _norm(check: str) -> str:
@@ -176,6 +201,7 @@ def exact_facts() -> dict:
                 "frel": t["oid"] if fk else 0,
                 "fkey": [t["cols"][c] for c in tcs] if fk else None,
                 "deferrable": deferred, "deferred": deferred, "validated": True,
+                "enforced": True,
                 # pg_constraint: a = NO ACTION, s = MATCH SIMPLE; ' ' when not an FK
                 "actions": "aas" if fk else "   ",
                 "def": text or f"({kind} definition: not compared)"}
@@ -439,6 +465,12 @@ NEGATIVES = [
        lambda f, rel=rel, text=text: _con(f, rel, "c", text=text).update(
            {"def": text.replace("CHECK (", "CHECK (NOT ", 1)}),
        SHAPE_ALTERED) for rel, text in _CHECKS],
+    ("a duplicate identical CHECK under another name",
+     lambda f: f["constraints"].append(dict(_con(f, GLOBAL, "c", text="CHECK ((epoch >= 0))"))),
+     SHAPE_ALTERED),
+    ("an FK not enforced though validated",
+     lambda f: _con(f, CAMPUS, "f", frel="activation.notice_acts").update(
+         enforced=False, validated=True), SHAPE_ALTERED),
     ("an extra UNIQUE on a counter",
      lambda f: f["constraints"].append({**_con(f, CAMPUS, "p"), "type": "u",
                                         "key": [f["rels"][CAMPUS]["cols"]["source_epoch"]]}),
@@ -623,6 +655,19 @@ class MockedCatalogueTest(unittest.TestCase):
         self.assertIn(f"admitted exactly one, {HOOK_SIG} RETURNS pg_catalog.trigger, "
                       f"oid {FN_OID[HOOK]}, owner {INV}, body sha256 "
                       f"{DERIVED_BODIES[HOOK][2]} ({DERIVED_BODIES[HOOK][1]} B)", out)
+        # …and, on the next line, the predicted values for the first native run.
+        m = re.search(r"^  native values to confirm: hook proconfig (\[.*?\]); regprocedure "
+                      r"(\S+); CHECK texts (\[.*?\]); format_type (\[.*?\]); "
+                      r"FK target/enforced/validated (\[.*\])$", out, re.M)
+        self.assertIsNotNone(m, out)
+        config, reg, checks, types, fks = (m.group(2) if i == 2 else ast.literal_eval(m.group(i))
+                                           for i in range(1, 6))
+        self.assertEqual(config, ["search_path=" + ", ".join(DERIVED_SEARCH_PATH)])
+        self.assertEqual(reg, DERIVED_REGPROCEDURE)
+        self.assertEqual(sorted(checks), sorted(OBSERVED_CHECKS))
+        self.assertEqual(sorted(types), sorted(OBSERVED_TYPES))
+        self.assertEqual(sorted(fks), [("activation.notice_acts", True, True),
+                                       ("spine.tenants", True, True)])
 
     def test_0129_present_no_other_definer_rides_the_exception(self):
         for schema in ("activation", "public", "reporting"):
@@ -726,6 +771,7 @@ class NativeGateTest(unittest.TestCase):
         if store:
             self.assertIn(f"• definer: admitted exactly one, {HOOK_SIG} RETURNS "
                           f"pg_catalog.trigger", out)
+            self.assertIn("  native values to confirm: hook proconfig", out)
         else:
             self.assertNotIn("admitted exactly one", out)
         rc, out, _ = self._gate(throwaway=True)
