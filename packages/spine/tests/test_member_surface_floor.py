@@ -58,11 +58,29 @@
 # needed to assert the real one, so the tree was split out and this
 # scan follows it. A re-aim, not a relaxation: every assertion below is
 # the same assertion, pointed at the file that now holds the property.
+#
+# ── AND THE "ALWAYS" LINE MOVED OUT OF REACT, 2026-10-11 (FD-1) ──────
+# The line a member sees is now the STATIC header in `web/index.html`:
+# served HTML, there before any script runs, a direct child of <body> and
+# so outside `#root`, where no React render, crash or unmount can remove
+# it. The React line became a FALLBACK FRAME (`SafetyFrame`) that the root
+# route and `Stranded` render, and that draws the line unless one is
+# already on the page (`main.tsx` reports the static header; a parent
+# frame reports its own). `<SafetyLine` in the root component and in
+# `Stranded` is therefore false by design, and the scan follows the
+# property, not the token: (1) the served header is the unguarded
+# "always" line; (2) the root and `Stranded` render the frame
+# unconditionally; (3) the frame's ONLY guard is "a line is already
+# present", and nothing else may claim one is. Accepting `<SafetyFrame` by
+# name alone would be a weakening; (1) and (3) are what make it not one.
+# A checker change under ruling 64.
 import pathlib
 import re
 import unittest
+from html.parser import HTMLParser
 
 WEB = pathlib.Path(__file__).resolve().parents[3] / "web" / "src"
+INDEX = WEB.parent / "index.html"
 
 #: The fictional demo register — the number a member is told to call.
 CAMPUS_SAFETY = "555-0199"
@@ -162,6 +180,49 @@ def _value(src: str, start: int) -> str:
     return src[start:]
 
 
+def _body(src: str, name: str) -> str:
+    """`function name(...)`'s BODY, not its destructured PARAMETER: the
+    parameter list `({ what }: { what: string })` opens with a brace that
+    is not the body."""
+    i = src.index(f"function {name}")
+    params = _group(src, src.index("(", i))
+    return _group(src, src.index("{", src.index(params, i) + len(params)))
+
+
+_VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input",
+         "link", "meta", "source", "track", "wbr"}
+
+
+class _Served(HTMLParser):
+    """The served page as a flat, ordered list of elements, each with its
+    ancestors and its text: enough to say WHERE the line sits. An HTML
+    comment is not data, so a line kept only in a comment is not found."""
+
+    def __init__(self, html: str):
+        super().__init__(convert_charrefs=True)
+        self.stack: list[dict] = []
+        self.elements: list[dict] = []
+        self.feed(html)
+        self.close()
+
+    def handle_starttag(self, tag, attrs):
+        el = {"tag": tag, "attrs": dict(attrs), "up": list(self.stack),
+              "text": []}
+        self.elements.append(el)
+        if tag not in _VOID:
+            self.stack.append(el)
+
+    def handle_endtag(self, tag):
+        for i in range(len(self.stack) - 1, -1, -1):
+            if self.stack[i]["tag"] == tag:
+                del self.stack[i:]
+                return
+
+    def handle_data(self, data):
+        for el in self.stack:
+            el["text"].append(data)
+
+
 def _root_component(src: str) -> str:
     """The root route's `component` value, and nothing else. `\\bcomponent`
     cannot match inside `notFoundComponent`/`errorComponent` — the
@@ -175,6 +236,93 @@ def _root_component(src: str) -> str:
 
 
 class MemberSurfaceFloorTest(unittest.TestCase):
+    def _assert_the_always_line(self):
+        """§5.1a leg (i)'s ALWAYS as the bytes now hold it (the header's
+        2026-10-11 section). Called by both tests whose `<SafetyLine` token
+        it replaces, so neither passes on the frame's name alone. (2), the
+        frame rendered unconditionally, is each calling test's own check."""
+        # (1) THE SERVED HEADER IS THE UNGUARDED LINE.
+        page = _Served(INDEX.read_text())
+        found = [e for e in page.elements
+                 if e["attrs"].get("id") == "standing-safety"]
+        self.assertEqual(
+            len(found), 1, "the served page has no standing header (or "
+            "two): before any script runs there is no 911 line at all")
+        header = found[0]
+        self.assertEqual(
+            [e["tag"] for e in header["up"]], ["html", "body"],
+            "the standing header is not a direct child of <body>: inside "
+            "#root a React render replaces it, inside <noscript> a member "
+            "with scripts on never sees it")
+        for el in (header, *header["up"]):
+            a = el["attrs"]
+            style = (a.get("style") or "").replace(" ", "").lower()
+            self.assertFalse(
+                "hidden" in a or "inert" in a
+                or a.get("aria-hidden") == "true"
+                or "display:none" in style or "visibility:hidden" in style,
+                f"<{el['tag']}> hides the standing header")
+        before = page.elements[:page.elements.index(header)]
+        self.assertEqual(
+            [e for e in before if e["tag"] == "script"
+             and e["attrs"].get("type") != "module"
+             and "defer" not in e["attrs"]], [],
+            "a blocking script runs before the standing header exists")
+        hrefs = {e["attrs"].get("href") for e in page.elements
+                 if e["tag"] == "a" and any(u is header for u in e["up"])}
+        for href in ("tel:911", f"tel:{CAMPUS_SAFETY}", "/emergency-help"):
+            self.assertIn(href, hrefs,
+                          f"the standing header no longer links {href}")
+        text = " ".join(header["text"])
+        self.assertIn("911", text)
+        self.assertIn(CAMPUS_SAFETY, text)
+        # (3) THE FRAME'S ONE GUARD IS "A LINE IS ALREADY PRESENT".
+        line = _strip_comments((WEB / "SafetyLine.tsx").read_text())
+        self.assertRegex(
+            line, r"StandingSafetyPresence\s*=\s*createContext\(\s*false\s*\)",
+            "with no provider the frame must assume NO line is present; "
+            "a default of true silences every standalone render")
+        frame = _body(line, "SafetyFrame")
+        self.assertRegex(
+            frame,
+            r"const\s+present\s*=\s*useContext\(\s*StandingSafetyPresence\s*\)")
+        g = re.search(r"\{\s*!present\s*&&\s*\(", frame)
+        self.assertIsNotNone(
+            g, "the frame's line is not behind `{!present && (`, the one "
+            "guard this floor admits")
+        group = _group(frame, g.start())
+        inner = re.fullmatch(r"\{\s*!present\s*&&\s*\((.*)\)\s*\}", group, re.S)
+        self.assertIsNotNone(inner, "the frame's guard says more than "
+                                    "`!present`")
+        self.assertTrue(
+            _renders_unconditionally(
+                frame[:g.start()] + inner.group(1)
+                + frame[g.start() + len(group):], "<SafetyLine"),
+            "past its one guard the frame renders the line only behind "
+            "another `{...}`, so it may never appear")
+        claims = {}
+        for f in sorted(WEB.rglob("*.tsx")):
+            if ".test." in f.name:
+                continue
+            n = len(re.findall(r"<StandingSafetyPresence\.Provider\b",
+                               _strip_comments(f.read_text())))
+            if n:
+                claims[f.name] = n
+        self.assertEqual(
+            claims, {"SafetyLine.tsx": 1, "main.tsx": 1},
+            "something new claims a standing line is present; the frame "
+            "would hide its line with none on the page")
+        main = _strip_comments((WEB / "main.tsx").read_text())
+        v = re.search(
+            r"<StandingSafetyPresence\.Provider\s+value=\{\s*(\w+)\s*\}", main)
+        self.assertIsNotNone(v, "main.tsx no longer reports the static "
+                                "header to the frame by a named value")
+        self.assertRegex(
+            main, rf"\bconst\s+{v.group(1)}\s*=\s*document\.getElementById"
+                  r"\(\s*['\"]standing-safety['\"]\s*\)\s*!==\s*null",
+            "main.tsx tells the frame a line is present without asking the "
+            "page, so with the static header gone the fallback stays silent")
+
     def test_the_safety_line_component_exists_and_carries_911(self):
         f = WEB / "SafetyLine.tsx"
         self.assertTrue(f.exists(), "SafetyLine.tsx is GONE and every gate "
@@ -199,19 +347,25 @@ class MemberSurfaceFloorTest(unittest.TestCase):
 
         Asserting it HERE, on the root's own component expression rather
         than anywhere in the file, is what kills the hole where
-        `main.tsx` satisfied its own check via the 404 component."""
+        `main.tsx` satisfied its own check via the 404 component.
+
+        **Since 2026-10-11 the root renders the FALLBACK FRAME** and the
+        "always" line is the served header (the module header's section
+        of that date); `_assert_the_always_line` holds both halves."""
+        self._assert_the_always_line()
         comp = _root_component(_strip_comments((WEB / "router.tsx").read_text()))
         self.assertIn(
-            "<SafetyLine", comp,
-            "the ROOT route no longer renders the standing 911 line, so "
-            "no matched route inherits it — §5.1a leg (i) says EVERY "
-            "surface, ALWAYS, and a per-leaf habit is not 'always'")
+            "<SafetyFrame", comp,
+            "the ROOT route no longer renders the fallback frame, so "
+            "a matched route rendered without the served header shows no "
+            "911 line — §5.1a leg (i) says EVERY surface, ALWAYS, and a "
+            "per-leaf habit is not 'always'")
         # A DEAD RENDER IS NOT A RENDER — and a LIST of dead spellings
         # is not a proof. See `_renders_unconditionally`: a door walked
         # through the old three-pattern list five ways, one of them a
         # single paren from the cured form.
         self.assertTrue(
-            _renders_unconditionally(comp, "<SafetyLine"),
+            _renders_unconditionally(comp, "<SafetyFrame"),
             "the ROOT renders the standing line only behind a `{...}` "
             "expression — a condition, a ternary or a variable — so it "
             "is in the source and may never be on the page. §5.1a leg "
@@ -276,11 +430,15 @@ class MemberSurfaceFloorTest(unittest.TestCase):
         # is not the body — the first attempt at this bound grabbed
         # `{ what }` and failed, which is the check refusing to pass on
         # the wrong text rather than quietly measuring it.
-        i = src.index("function Stranded")
-        params = _group(src, src.index("(", i))
-        body = _group(src, src.index("{", src.index(params, i) + len(params)))
+        #
+        # **Since 2026-10-11 `Stranded` renders the FALLBACK FRAME**, which
+        # draws the line when no served header is on the page; with one,
+        # the header sits outside `#root` and a root-level crash cannot
+        # take it. `_assert_the_always_line` holds both halves.
+        self._assert_the_always_line()
+        body = _body(src, "Stranded")
         self.assertIn(
-            "<SafetyLine", body,
+            "<SafetyFrame", body,
             "`Stranded` no longer renders the standing line, so every "
             "failure path is a dead end for a frightened person — and a "
             "root-level crash replaces the root component entirely, so "
@@ -294,7 +452,7 @@ class MemberSurfaceFloorTest(unittest.TestCase):
         # `npm test` is wired into no gate (Q-15), so the only GATED scan
         # of this life-safety line was the one that could be fooled.
         self.assertTrue(
-            _renders_unconditionally(body, "<SafetyLine"),
+            _renders_unconditionally(body, "<SafetyFrame"),
             "`Stranded` renders the standing line only behind a `{...}` "
             "expression, so on the one path where it is the ONLY number "
             "left it may never appear. CURE THE CLASS, WALK EVERY "
