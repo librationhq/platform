@@ -301,7 +301,7 @@ The operator queue — the first READ PATH this system has ever had.
 
 ### `packages/spine/enclosure.py`
 
-THE COMMON CAMPUS ENCLOSURE (ACT-0) — one reading of the campus's own row
+THE COMMON CAMPUS ENCLOSURE (ACT-0), with one declared capability so far.
 
 - `class DeclarationError` — A capability or purpose `CAPABILITIES` does not declare: a caller's
 - `class EnclosureRefused` — The act may not run on this campus now. `code` is `not_fictional` or
