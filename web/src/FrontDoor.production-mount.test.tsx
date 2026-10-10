@@ -36,6 +36,8 @@ it('FD-PM: actual main retains static nodes and confirms only committed help nav
     console.log('FD-PM axe incomplete (not passes):', scan.incomplete.map((v) => v.id))
     await act(async () => { await import('./main') })
     await waitFor(() => expect(document.querySelector('#root main')).not.toBeNull(), { timeout: 2000 })
+    // The served help is replaced by the app, never shown beside it.
+    expect.soft(document.querySelectorAll('main')).toHaveLength(1)
     observe(); startup = false
     expect.soft(mount.roots).toHaveLength(1)
     expect.soft(mount.roots[0]?.container).toBe(document.getElementById('root'))

@@ -15,7 +15,26 @@
       <small>DRAFT, not locked</small>
       <span data-standing-help-status role="status" aria-live="polite"></span>
     </header>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Served before any script and kept if none loads. React's first
+           render replaces it; the header above keeps both numbers always.
+           ponytail: an app that mounts and then fails at its React root
+           leaves only the header; a server-rendered help page is the upgrade. -->
+      <main>
+        <h1>If someone may be in danger</h1>
+        <p>
+          <strong>Call <a href="tel:911">911</a> now.</strong> Then, if you
+          can, call Campus Safety at <a href="tel:555-0199">555-0199 (demo)</a>.
+          A person answers those numbers.
+        </p>
+        <p>
+          This page works without scripts. Tap a number to call. To report
+          something that is not an emergency, call Campus Facilities at
+          <a href="tel:555-0100">555-0100 (demo)</a>.
+        </p>
+        <small>DRAFT — not seated</small>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

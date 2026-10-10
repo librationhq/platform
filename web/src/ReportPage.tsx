@@ -198,20 +198,27 @@ export function ReportPage() {
               <strong>555-0100 (demo)</strong>, or use the manual path.
             </div>
           )}
+          {/* Ruling 201: unseated words render under the DRAFT mark.
+              ponytail: a static mark; WS-1's instrument refuses them on a
+              real campus, and until it lands this page is fictional only. */}
           {state === 'failed' && (
             <div className="banner banner--pending">
-              <strong>Not received.</strong> The send failed and this page
-              cannot retry for you durably. Please try again, or call Campus
-              Facilities <strong>555-0100 (demo)</strong>.
+              {/* A failed reply is not proof the server did not commit. */}
+              <strong>We could not confirm that your report was
+              received.</strong> Your words are still in the form. You can
+              send them again. To reach someone by phone, call Campus
+              Facilities at <a href="tel:555-0100">555-0100 (demo)</a>. If
+              anyone is in danger, call <a href="tel:911">911</a> now.{' '}
+              <small>DRAFT — not seated</small>
             </div>
           )}
           {state === 'done' && result && !result.emergency_redirect &&
             result.disposition === 'admitted' && result.card_id && (
             <div className="banner banner--ok">
-              <strong>Received.</strong> Your report is on the record —
-              reference <code>{result.card_id.slice(0, 8)}</code>. A named
-              person owns what happens next; you can ask about this report
-              with that reference.
+              <strong>Received.</strong> Your report is on the record under
+              reference <code>{result.card_id.slice(0, 8)}</code>. Keep this
+              reference. Use it if you ask about this report.{' '}
+              <small>DRAFT — not seated</small>
             </div>
           )}
           {state === 'done' && result && !result.emergency_redirect &&
