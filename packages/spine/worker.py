@@ -260,6 +260,7 @@ from functools import partial
 import psycopg
 
 from packages.spine import ride_back
+from packages.spine.enclosure import EnclosureRefused, require_enclosure
 from packages.spine.intake.damper import WORLD
 from packages.spine.escalation import sweep_stale
 from packages.spine.paging import sweep_pages
@@ -1598,19 +1599,34 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
                              [first, *(ln for ln in lines if card_id in ln)])})
             continue
         try:
-            # the checkpoint is named only for a card the guard admits
-            # (a payload function runs after it): a held card holds at
-            # `guard`, never at `seal`.
-            commit_action(conn, tenant_id, card_id, action,
-                          lambda card: {
-                              **words(card),
-                              "checkpoint_id": _checkpoint_over(
-                                  conn, tenant_id=tenant_id, card_id=card_id,
-                                  trusted_ca_pem=trusted_ca_pem),
-                              "export_sha256": export_sha256,
-                              **_actor("worker.terminal")},
-                          **expect)
+            # ACT-0: a close asks the campus again, in its own transaction
+            # and under the campus row's lock (`require_enclosure`'s
+            # `terminal_commit`), so a flip committed after `closable`
+            # selected the card is seen and refused, and a flip racing the
+            # close waits for it. A refusal rolls back: no move, no seal.
+            with conn.transaction():
+                if action == "close_unverified":
+                    with conn.cursor() as cur:
+                        require_enclosure(cur, tenant_id=tenant_id,
+                                          capability="ride_back.terminal",
+                                          purpose="terminal_commit")
+                # the checkpoint is named only for a card the guard admits
+                # (a payload function runs after it): a held card holds at
+                # `guard`, never at `seal`.
+                commit_action(conn, tenant_id, card_id, action,
+                              lambda card: {
+                                  **words(card),
+                                  "checkpoint_id": _checkpoint_over(
+                                      conn, tenant_id=tenant_id,
+                                      card_id=card_id,
+                                      trusted_ca_pem=trusted_ca_pem),
+                                  "export_sha256": export_sha256,
+                                  **_actor("worker.terminal")},
+                              **expect)
             done[action] += 1
+        except EnclosureRefused as exc:
+            held.append({"card_id": card_id, "layer": "enclosure",
+                         "detail": exc.code})
         except ActionRefused:
             held.append({"card_id": card_id, "layer": "guard",
                          "detail": action})
