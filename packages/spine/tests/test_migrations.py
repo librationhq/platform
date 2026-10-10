@@ -87,6 +87,17 @@ GLOBAL_TABLES = {
     # pinning exists), and NO PERSON DATA, ever: a provider name, a vendor
     # model id, a version label, a price, a cite. Reviewed, not convenient.
     "spine.ai_model_routing", "spine.ai_model_prices",
+    # activation.global_source_epoch added at 0129 (the notification STORE):
+    # the ONE platform-wide source epoch, a singleton (`singleton smallint
+    # PRIMARY KEY CHECK (singleton = 1)`) that 0129's hook bumps on a GLOBAL
+    # source change (send_policy's freeze and cap). No tenant rows and no
+    # person data: a counter and a lock guard. It stands in the harness's
+    # own GLOBALS (db/apply_harness.py) from the reviewed singleton
+    # candidate the STORE gate was built on (commit b1a492e74's message:
+    # `apply_harness.singleton.r1.py.proposed`, sha256 39731556…). Its three
+    # siblings carry tenant_id and are RLS'd like every tenant table.
+    # A law change put up for review (maker 4862), not a convenience.
+    "activation.global_source_epoch",
 }
 
 _CREATE = re.compile(
@@ -102,6 +113,24 @@ _ANY_CREATE = re.compile(
     r"CREATE\s+(?:GLOBAL\s+|LOCAL\s+|TEMPORARY\s+|TEMP\s+|UNLOGGED\s+)*TABLE",
     re.IGNORECASE)
 _SELECT_INTO = re.compile(r"\bSELECT\b[^;]*\bINTO\s+[a-z_\"]", re.IGNORECASE)
+#: …and its ONE enumerated exception, kept like ALLOWED_WEAKENINGS below:
+#: version → the INTO target of every `_SELECT_INTO` match it carries, in
+#: file order. Each is a PL/pgSQL `SELECT … INTO <variable>` inside a
+#: `$$`-quoted function body, which assigns a variable and creates no table.
+#: Every other version must carry none, so the regex is not loosened and a
+#: match in any other file still refuses it. Additions are law changes.
+#: 0129 (the notification STORE) is the corpus's first PL/pgSQL `INTO`:
+#: 27 matches, all inside its function bodies (measured by maker 4862 with
+#: this file's own `_SELECT_INTO` over `strip_comments` text). Its bytes are
+#: frozen (db/apply_harness.py's STORE_MIGRATION_SHA256).
+# ponytail: the targets are pinned, not parsed; a same-named table target at
+# the same position would pass here and is caught only by 0129's frozen
+# digest. Parse the dollar-quoted bodies if a second version needs this.
+PLPGSQL_SELECT_INTO: dict[str, list[str]] = {
+    "0129": ["t", "v_source", "v_global", "o", "n", "a", "g", "c", "tf",
+             "tokens", "a", "n", "s", "c", "b", "p", "n", "s", "p", "c",
+             "v_count", "a", "c", "n", "a", "b", "s"],
+}
 
 #: L6 — THE WEAKENING TRIPWIRE (0008's doors, P2-3 then F1).
 #:
@@ -140,6 +169,26 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # named="eh_artifact_event_shape", named="pages_subject_kind_check".
     # Each negative has a complete-row lawful positive; no parser change.
     "0127": ["DROP CONSTRAINT", "DROP CONSTRAINT"],
+
+    # 0129 (the notification STORE, Q92 R2): two `CREATE ROLE` (the
+    # registrar and the invalidator, each NOLOGIN NOSUPERUSER NOBYPASSRLS
+    # NOCREATEDB NOCREATEROLE NOREPLICATION), 26 `GRANT` (24 for the finite
+    # privilege closure of spine_app, the registrar and the invalidator,
+    # and two transient ones that let the invalidator own the hook: the
+    # applier's membership in it and its CREATE on `activation`, both
+    # revoked in the same transaction)
+    # and one `ALTER FUNCTION … OWNER TO spine_activation_invalidator`.
+    # Counted by maker 4862 with this file's own `_WEAKENING` over
+    # `strip_comments` text, in file order. Re-witnessed in
+    # db/apply_harness.py by the definer admission, which refuses the run on
+    # any failed condition: D2 (`check_d2_custody`: the invalidator's six
+    # role flags, no memberships, it owns the hook and nothing else) and D3
+    # (`check_d3_privileges`: STORE_RELATION_GRANTS and STORE_EXECUTE_GRANTS
+    # as the exact effective closure, no schema CREATE held). Those are
+    # catalogue assertions, not `named=` probes. A law change put up for
+    # review, not a convenience.
+    "0129": ["CREATE ROLE", "CREATE ROLE"] + ["GRANT"] * 26
+            + ["ALTER FUNCTION"],
 
     # 0009 re-defines spine.current_tenant() to be resolution-proof
     # (schema-qualified body + pinned search_path) after the fourth door
@@ -1355,6 +1404,9 @@ _WEAKENING = re.compile(
     # Re-measured 2026-09-30 (maker 4718, the ride-back ask, 0128): the
     # stripped ALWAYS anchor is 106 (0128's two ride_back_asks triggers)
     # and ENABLE RLS is 64 (spine.ride_back_asks); 104 and 63 are history.
+    # Re-measured 2026-10-11 (maker 4862, the STORE, 0129): the stripped
+    # ALWAYS anchor is 126 (0129's twenty) and ENABLE RLS is 67 (three
+    # activation tables); 106 and 64 are history.
     # **NOT WIDENED BEYOND HIS WORDS:** bare `ALTER TABLE … ENABLE
     # TRIGGER` also downgrades an ALWAYS trigger to origin-only and is
     # the same harm; he ruled REPLICA, the corpus carries the bare form
@@ -1560,10 +1612,13 @@ class TestMigrationCorpus(unittest.TestCase):
                 "cannot classify (IF NOT EXISTS / quoted / unqualified / "
                 "CTAS / UNLOGGED / partition child) — rewrite in the strict "
                 "shape or extend the parser deliberately")
-            self.assertNotRegex(
-                text, _SELECT_INTO,
+            into = [re.match(r'"?\w+', text[m.end() - 1:]).group(0)
+                    for m in _SELECT_INTO.finditer(text)]
+            self.assertEqual(
+                into, PLPGSQL_SELECT_INTO.get(p.name.split("_")[0], []),
                 f"{p.name}: SELECT ... INTO creates a table invisibly — "
-                "forbidden shape")
+                "forbidden shape, unless every match is a PL/pgSQL variable "
+                "assignment enumerated in PLPGSQL_SELECT_INTO")
 
     def test_no_silent_weakening_after_migration_zero(self):
         """L6: the ENUMERATED weakening spellings cannot land unreviewed.
@@ -1714,6 +1769,15 @@ class TestMigrationCorpus(unittest.TestCase):
         both on the table's OWN function) and one ENABLE/FORCE RLS table.
         104 and 63 above are history; the other counts were not
         re-measured here.
+
+        **Re-measured 2026-10-11 (maker 4862, the STORE, 0129):**
+        129 migrations carry 126 comment-stripped ALWAYS occurrences (133
+        raw) and 67 ENABLE RLS (67 raw). 0129 adds twenty literal ALWAYS
+        statements naming twenty pairs, and ENABLE/FORCE RLS on three
+        tables (`activation.campus_control`, `notice_bundles`,
+        `notice_acts`); its fourth, `activation.global_source_epoch`, is an
+        enumerated global. 106 and 64 above are history; the live catalogue
+        and the other counts were not re-measured here.
         """
         # THE ANCHOR NUMBERS, MEASURED — not trusted. This is what makes
         # the docstring above recomputable: it REDs the day either anchor
@@ -1726,15 +1790,18 @@ class TestMigrationCorpus(unittest.TestCase):
         # Re-measured 2026-09-30 (maker 4718, 0128): 106 = 104 plus the
         # ride-back ask's two triggers; ENABLE RLS 64 = 63 plus
         # spine.ride_back_asks.
+        # Re-measured 2026-10-11 (maker 4862, the STORE, 0129): 126 = 106
+        # plus 0129's twenty literal ALWAYS statements; ENABLE RLS 67 = 64
+        # plus campus_control, notice_bundles and notice_acts.
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ALWAYS\s+TRIGGER", s, re.IGNORECASE))
-                for s in stripped), 106,
+                for s in stripped), 126,
             "the ENABLE ALWAYS TRIGGER anchor moved. Re-measure it here AND "
             "in the docstring above (and in `_WEAKENING`'s note) — a count "
             "that lives only in prose is one nobody recomputes")
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ROW\s+LEVEL\s+SECURITY", s,
-                               re.IGNORECASE)) for s in stripped), 64,
+                               re.IGNORECASE)) for s in stripped), 67,
             "the ENABLE ROW LEVEL SECURITY anchor moved — same rule, same "
             "two places")
 
