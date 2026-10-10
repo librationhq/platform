@@ -338,8 +338,13 @@ class MemberSurfaceFloorTest(unittest.TestCase):
         # scan a header under Python 3.9 that a browser reads as a comment.
         # With no `<!--` in the text before the first such element's own
         # start tag, no comment can decide which element is the header.
+        # A page with NO header fails here by name, not on the comment in
+        # `#root` that a whole-page slice would reach (door 4877, A5).
+        self.assertTrue(
+            found, "the served page has no standing header: before any "
+            "script runs there is no 911 line at all")
         self.assertNotIn(
-            "<!--", raw[:min([e["at"] for e in found], default=len(raw))],
+            "<!--", raw[:min(e["at"] for e in found)],
             "a comment opens before the standing header, so which element is "
             "the header depends on how the reader ends comments")
         self.assertEqual(
