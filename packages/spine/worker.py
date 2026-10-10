@@ -1604,6 +1604,11 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
             # `terminal_commit`), so a flip committed after `closable`
             # selected the card is seen and refused, and a flip racing the
             # close waits for it. A refusal rolls back: no move, no seal.
+            # ponytail: the row is held for the whole close, the
+            # checkpoint's openssl check included, so a flip — and any
+            # writer of that row (another worker's `_mark_beat`, a handoff
+            # writer's FOR UPDATE) — waits out one close; move the openssl
+            # walk out from under the lock if that wait is ever measured.
             with conn.transaction():
                 if action == "close_unverified":
                     with conn.cursor() as cur:
