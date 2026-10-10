@@ -125,6 +125,21 @@
 #      of the ledger and its ids file, and that reading is the ledger's last
 #      guard. And (door 4536's A24) a CRLF checkout reads as the same ledger,
 #      never as a missing `## Counts` block.
+#  25. (doors 4845 A5, 4846 A4, 4847 A1) the LED-1 disposition guard
+#      (`tools/ledger_disposition.py`, run by `_refusals`) disabled — its
+#      validator gutted to return `[]`, its loader's byte pin skipped, or
+#      `_refusals` no longer calling it — leaves the truth test green on an
+#      honest ledger — refuse: the self-check plants each LED-1 lie IN MEMORY
+#      against the real approved inputs and runs it through `_refusals`, the
+#      truth test's own path, requiring exactly its code: a capability changed
+#      by one word (`ROW_CLAIM_MISMATCH`), a RED row moved to GREEN
+#      (`STATE_MISMATCH`), two rows or two id-file lines swapped
+#      (`IDS_MISMATCH`), an artifact's bytes changed (`BASELINE_MISMATCH`), an
+#      approved source gone (`SOURCE_MISSING`); its control proves the planted
+#      reader lies about nothing else.
+#      ponytail: it plants five of the guard's codes, not every code in
+#      `ledger_disposition.CODES`; upgrade by planting one lie per code as each
+#      code's failure mode is written down.
 #
 # **WHAT IT CANNOT DO, said so nobody reads it as more.** It checks the
 # mechanical half of every claim: that the named things exist and that the
@@ -1245,6 +1260,76 @@ class CapabilityLedger(unittest.TestCase):
             refusals = check(_render(_ROWS), blind, {"AC-1"})
             self.assertTrue(any("listed nothing" in r for r in refusals),
                             f"not refused — got {refusals}")
+
+    def test_the_SELF_CHECK_every_planted_LED1_lie_is_refused_by_code(self):
+        # Rule 25: each LED-1 lie is planted IN MEMORY against the real
+        # approved inputs and run through `_refusals`, the truth test's own
+        # path, so a guard that is gutted or no longer called turns this red.
+        # Each lie must earn exactly its own LED-1 refusal; the incumbent's
+        # refusals are not read here.
+        from tools import ledger_disposition as disposition
+
+        text, ids = (LEDGER.read_text(encoding="utf-8"),
+                     IDS.read_text(encoding="utf-8"))
+        lines, id_lines = text.split("\n"), ids.split("\n")
+        rows = parse(text)[0]
+        one, two = rows[0], rows[1]
+        red = next(r for r in rows if r["state"] == "RED")
+        cap = one["capability"]
+        lied = "planted" + cap[len(cap.split()[0]):]  # its first word changed
+        inputs = disposition.APPROVED_INPUTS
+        sid = sorted(inputs["sources"])[0]
+        real = disposition._read_fixed
+
+        def line(r):
+            return lines[r["line"] - 1]
+
+        def edited(changes):  # the ledger with whole lines replaced
+            return "\n".join(changes.get(n, ln)
+                             for n, ln in enumerate(lines, start=1))
+
+        def flip(data):  # one byte changed, the length kept
+            return data[:-1] + bytes([data[-1] ^ 1])
+
+        def gone(_data):
+            raise FileNotFoundError("removed by the self-check")
+
+        #: (the lie, the ledger, the id file, (path, the read's lie), the code)
+        lies = [
+            ("the planted reader lies about nothing (control)", text, ids,
+             None, None),
+            ("a capability changed by one word",
+             edited({one["line"]: line(one).replace(cap, lied, 1)}), ids,
+             None, f"ROW_CLAIM_MISMATCH [{one['id']}]"),
+            ("a RED row moved to GREEN",
+             edited({red["line"]: line(red).replace("| RED |", "| GREEN |")}),
+             ids, None, f"STATE_MISMATCH [{red['id']}]"),
+            ("the ledger's first two rows swapped",
+             edited({one["line"]: line(two), two["line"]: line(one)}), ids,
+             None, "IDS_MISMATCH"),
+            ("the id file's first two lines swapped", text,
+             "\n".join([id_lines[1], id_lines[0]] + id_lines[2:]), None,
+             "IDS_MISMATCH"),
+            *((f"the {k} artifact's bytes changed", text, ids,
+               (entry["path"], flip), f"BASELINE_MISMATCH [{k}]")
+              for k, entry in inputs["artifacts"].items()),
+            (f"the approved source {sid} removed", text, ids,
+             (inputs["sources"][sid]["path"], gone), f"SOURCE_MISSING [{sid}]"),
+        ]
+        for lie, ledger, id_text, read, code in lies:
+            path, liar = read or (None, None)
+
+            def reader(root, rel):
+                data = real(root, rel)
+                return liar(data) if rel == path else data
+
+            with self.subTest(lie=lie), mock.patch.object(
+                    disposition, "_read_fixed", reader):
+                got = [r.split(":", 1)[0] for r in self._refusals(ledger, id_text)
+                       if r.startswith("LED1 ")]
+                self.assertEqual(got, ["LED1 " + code] if code else [],
+                                 f"{lie}: the LED-1 guard did not refuse it "
+                                 "by its code")
 
     def test_the_LEDGER_tells_the_truth(self):
         self.assertTrue(LEDGER.is_file(), f"{LEDGER} does not exist")
