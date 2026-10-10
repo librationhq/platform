@@ -192,6 +192,14 @@ def _body(src: str, name: str) -> str:
 _VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input",
          "link", "meta", "source", "track", "wbr"}
 
+#: Where a declaration this floor pins must END: its line ends there (one
+#: optional `;`) and the next code does not continue the expression. JS
+#: inserts no semicolon before an operator, so `|| true` on the same line
+#: OR the next would pass a prefix match (door 4858, G02, G03); the word
+#: operators are `in` and `instanceof` (and TypeScript's `as`, `satisfies`).
+_STATEMENT_ENDS = (r"[ \t]*;?[ \t]*$"
+                   r"(?!\s*(?:[^\s\w$]|(?:in|instanceof|as|satisfies)\b))")
+
 
 class _Served(HTMLParser):
     """The served page as a flat, ordered list of elements, each with its
@@ -202,15 +210,28 @@ class _Served(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.stack: list[dict] = []
         self.elements: list[dict] = []
+        self.starts = [0] + [m.end() for m in re.finditer("\n", html)]
         self.feed(html)
         self.close()
 
     def handle_starttag(self, tag, attrs):
+        line, col = self.getpos()
         el = {"tag": tag, "attrs": dict(attrs), "up": list(self.stack),
-              "text": []}
+              "text": [], "at": self.starts[line - 1] + col,
+              # A browser keeps the FIRST of a repeated attribute and `dict`
+              # keeps the last (door 4858, H13), so a repeat is refused.
+              "repeats": len(attrs) != len(dict(attrs))}
         self.elements.append(el)
         if tag not in _VOID:
             self.stack.append(el)
+
+    def handle_startendtag(self, tag, attrs):
+        """A browser ignores the `/` in `<div hidden/>` and leaves the div
+        OPEN, so what follows sits inside it; the stdlib default closed it
+        (door 4858, H12). A void element is never pushed, so this is right
+        for it too; in `<svg>` a self-closed child stays open until its
+        parent's end tag pops it, which moves nothing out of the header."""
+        self.handle_starttag(tag, attrs)
 
     def handle_endtag(self, tag):
         for i in range(len(self.stack) - 1, -1, -1):
@@ -242,9 +263,23 @@ class MemberSurfaceFloorTest(unittest.TestCase):
         it replaces, so neither passes on the frame's name alone. (2), the
         frame rendered unconditionally, is each calling test's own check."""
         # (1) THE SERVED HEADER IS THE UNGUARDED LINE.
-        page = _Served(INDEX.read_text())
+        raw = INDEX.read_text()
+        page = _Served(raw)
         found = [e for e in page.elements
                  if e["attrs"].get("id") == "standing-safety"]
+        # NO COMMENT OPENS BEFORE THE HEADER. Where a comment ENDS is where
+        # parsers disagree (`--!>`, `-- >`): door 4858's H03 showed this
+        # scan a header under Python 3.9 that a browser reads as a comment.
+        # With no `<!--` in the text before the first such element's own
+        # start tag, no comment can decide which element is the header.
+        self.assertNotIn(
+            "<!--", raw[:min([e["at"] for e in found], default=len(raw))],
+            "a comment opens before the standing header, so which element is "
+            "the header depends on how the reader ends comments")
+        self.assertEqual(
+            [e["tag"] for e in page.elements if e["repeats"]], [],
+            "an element repeats an attribute: a browser keeps the first, "
+            "this scan the last, so they would read different pages")
         self.assertEqual(
             len(found), 1, "the served page has no standing header (or "
             "two): before any script runs there is no 911 line at all")
@@ -280,8 +315,9 @@ class MemberSurfaceFloorTest(unittest.TestCase):
         self.assertEqual(
             [e for e in before if e["tag"] == "script"
              and e["attrs"].get("type") != "module"
-             and "defer" not in e["attrs"]], [],
-            "a blocking script runs before the standing header exists")
+             and not ("defer" in e["attrs"] and "src" in e["attrs"])], [],
+            "a blocking script runs before the standing header exists (a "
+            "browser ignores `defer` on a script with no `src`)")
         hrefs = {e["attrs"].get("href") for e in inside if e["tag"] == "a"}
         for href in ("tel:911", f"tel:{CAMPUS_SAFETY}", "/emergency-help"):
             self.assertIn(href, hrefs,
@@ -298,7 +334,8 @@ class MemberSurfaceFloorTest(unittest.TestCase):
         frame = _body(line, "SafetyFrame")
         self.assertRegex(
             frame,
-            r"const\s+present\s*=\s*useContext\(\s*StandingSafetyPresence\s*\)")
+            r"(?m)const\s+present\s*=\s*useContext\(\s*StandingSafetyPresence"
+            r"\s*\)" + _STATEMENT_ENDS)
         g = re.search(r"\{\s*!present\s*&&\s*\(", frame)
         self.assertIsNotNone(
             g, "the frame's line is not behind `{!present && (`, the one "
@@ -313,28 +350,56 @@ class MemberSurfaceFloorTest(unittest.TestCase):
                 + frame[g.start() + len(group):], "<SafetyLine"),
             "past its one guard the frame renders the line only behind "
             "another `{...}`, so it may never appear")
-        claims = {}
-        for f in sorted(WEB.rglob("*.tsx")):
-            if ".test." in f.name:
+        # EVERY FILE THAT CAN SHIP, keyed by its path under `src/`: vitest
+        # collects `src/**/*.test.tsx` and nothing else (`vitest.config.ts`),
+        # so only that name is a test (door 4858: `.test.` anywhere in the
+        # name exempted a production file, G05; a basename key let one file's
+        # count replace another's, G07; `.ts`, React 19's bare `<Context
+        # value>` and `createElement` were unread, G01, G10). A whole path is
+        # unique, so no count replaces another.
+        claims, named = {}, set()
+        for f in sorted(WEB.rglob("*")):
+            rel = f.relative_to(WEB).as_posix()
+            if f.suffix not in (".ts", ".tsx", ".js", ".jsx") \
+                    or rel.endswith(".test.tsx"):
                 continue
-            n = len(re.findall(r"<StandingSafetyPresence\.Provider\b",
-                               _strip_comments(f.read_text())))
+            src = _strip_comments(f.read_text())
+            if "StandingSafetyPresence" in src:
+                named.add(rel)
+            n = len(re.findall(
+                r"(?:<|createElement\(\s*)StandingSafetyPresence"
+                r"(?:\.Provider)?\b(?!\.)", src))
             if n:
-                claims[f.name] = n
+                claims[rel] = n
         self.assertEqual(
             claims, {"SafetyLine.tsx": 1, "main.tsx": 1},
             "something new claims a standing line is present; the frame "
             "would hide its line with none on the page")
+        # …and nothing else may even NAME the context, which is what refuses
+        # an alias (`const Claim = StandingSafetyPresence.Provider`, G04).
+        # ponytail: a file that only reads it with `useContext` is refused
+        # too; exempting one exactly means also refusing `as` aliases,
+        # namespace imports and re-exports. No such file exists today.
+        self.assertEqual(
+            named, {"SafetyLine.tsx", "main.tsx"},
+            "a file other than the frame's and main.tsx names the presence "
+            "context, so it can provide it under another name")
         main = _strip_comments((WEB / "main.tsx").read_text())
         v = re.search(
             r"<StandingSafetyPresence\.Provider\s+value=\{\s*(\w+)\s*\}", main)
         self.assertIsNotNone(v, "main.tsx no longer reports the static "
                                 "header to the frame by a named value")
         self.assertRegex(
-            main, rf"\bconst\s+{v.group(1)}\s*=\s*document\.getElementById"
-                  r"\(\s*['\"]standing-safety['\"]\s*\)\s*!==\s*null",
+            main, rf"(?m)\bconst\s+{v.group(1)}\s*=\s*document\.getElementById"
+                  r"\(\s*['\"]standing-safety['\"]\s*\)\s*!==\s*null"
+                  + _STATEMENT_ENDS,
             "main.tsx tells the frame a line is present without asking the "
             "page, so with the static header gone the fallback stays silent")
+        self.assertEqual(
+            len(re.findall(rf"\b{v.group(1)}\b", main)), 2,
+            "main.tsx names the value it gives the frame more than where it "
+            "asks the page and where it passes it on: a parameter default or "
+            "a shadow can hand the frame something else (door 4858, G09)")
 
     def test_the_safety_line_component_exists_and_carries_911(self):
         f = WEB / "SafetyLine.tsx"
