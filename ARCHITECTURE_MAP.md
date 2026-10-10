@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**98 modules · 495 public symbols**
+**99 modules · 498 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -298,6 +298,14 @@ The operator queue — the first READ PATH this system has ever had.
 - `def resolve_people` — Entities → people, as-valid-in-the-window, with every gap named.
 - `def seal_assessment` — §5.5 step 6 — *"Snapshot everything — criteria version, graph
 - `def union_declared_dependencies` — §5.5 step 4 — *"Union declared dependencies (their holders are
+
+### `packages/spine/enclosure.py`
+
+THE COMMON CAMPUS ENCLOSURE (ACT-0) — one reading of the campus's own row
+
+- `class DeclarationError` — A capability or purpose `CAPABILITIES` does not declare: a caller's
+- `class EnclosureRefused` — The act may not run on this campus now. `code` is `not_fictional` or
+- `def require_enclosure` — Return quietly when `capability`'s `purpose` may run on `tenant_id`'s
 
 ### `packages/spine/escalation.py`
 
@@ -986,7 +994,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 ### The tests — `packages/spine/tests/`, by name only
 
-**163 files** (`*.py` directly under the directory; 154 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
+**164 files** (`*.py` directly under the directory; 155 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
 
 - `__init__.py`
 - `beat_watch_receiver.py`
@@ -998,6 +1006,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `sqltext.py`
 - `stranger_capture.py`
 - `test_access_matrix.py`
+- `test_activation_enclosure.py`
 - `test_adapter_sources.py`
 - `test_api.py`
 - `test_appeal_permanence.py`
