@@ -1,6 +1,8 @@
 """Stage-1 instrument witnesses: stdlib synthetic fixtures, no platform runtime."""
+import importlib.machinery
 import io
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -345,6 +347,38 @@ class StrangerInstrument(unittest.TestCase):
         self.assertEqual(contract['required_ids'], list(capture.REQUIRED))
         self.assertEqual(sum(len(v) for v in capture.CONTROLS.values()), 14)
         self.assertEqual(len(capture.STORIES), 5)
+
+    def test_neither_the_checker_nor_a_bound_module_is_shadowed(self):
+        """A package, an extension or tools/__init__.py beside a bound module is
+        imported in its place while every digest still matches (door 4868 A1).
+        The checker cannot see its own shadow, so the oracle reads the tree."""
+        root = Path(__file__).resolve().parents[3]
+        names = json.loads((root / 'tools/stranger_sources.json').read_bytes())['files']
+        self.assertEqual(Path(stranger.__file__).resolve(), root / 'tools/stranger.py')
+        self.assertEqual(sorted((root / 'tools').glob('__init__*')), [])
+        self.assertEqual([n for n in names if (root / n[:-3]).is_dir()], [])
+        tree = self.root / 'tree'
+        for name in ['tools/stranger_sources.json', 'packages/__init__.py',
+                     'packages/spine/__init__.py', *names]:
+            (tree / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(root / name, tree / name)
+        caller = [sys.executable, '-I', '-B', '-c', 'import sys; sys.path.insert(0, sys.argv[1]); '
+                  'from tools import stranger; stranger.check_source()', str(tree)]
+        # one plant per clause; the directory plants go last, as a directory
+        # outlives the unlink (the bare one is no shadow to Python: refused anyway)
+        for plant, named in (
+                ('tools/ledger_disposition' + importlib.machinery.EXTENSION_SUFFIXES[0],
+                 'tools/ledger_disposition.py'),
+                ('tools/__init__.py', 'tools/__init__.py'),
+                ('tools/ledger_disposition/__init__.py', 'tools/ledger_disposition.py'),
+                ('tools/ledger_disposition/README', 'tools/ledger_disposition.py')):
+            with self.subTest(plant=plant):
+                (tree / plant).parent.mkdir(exist_ok=True)
+                (tree / plant).write_text('')
+                result = subprocess.run(caller, capture_output=True, text=True, timeout=60)
+                (tree / plant).unlink()
+                self.assertEqual(result.stderr.splitlines()[-1:], [
+                    'packages.spine.tests.stranger_capture.Refused: source is shadowed: ' + named])
 
     def test_retained_export_audit_refuses_identity_and_coverage_substitutions(self):
         import copy
