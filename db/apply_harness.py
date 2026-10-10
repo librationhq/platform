@@ -2369,17 +2369,23 @@ def main() -> int:
         # world this leaves behind is the unfrozen one it found.
         # Under a campus context, as a real writer of the send policy acts:
         # 0129's `activation_policy_source` hook requires a valid
-        # spine.current_tenant() even for a global source change (the
-        # proposal's D6) and refuses CONTEXT_INVALID without one. `tenant=`
-        # sets app.tenant_id in this same psql session, ahead of the throw
-        # and the lift. The global episodes still carry tenant_id NULL
-        # (0083 writes them so), so the count below is unchanged.
+        # spine.current_tenant() even for a global source change, and admits
+        # only spine_app or the activation schema's owner as the effective
+        # caller (the proposal's D6). So the named flip is thrown as
+        # spine_app, which holds UPDATE on spine.send_policy and is the
+        # caller D6 names, not as postgres, which the hook admits here only
+        # because the harness applies migrations as postgres and so owns the
+        # activation schema. `tenant=` sets app.tenant_id in this same psql
+        # session, ahead of the throw and the lift. The unnamed flip above
+        # stays postgres: 0083's BEFORE seat refuses it, so 0129's AFTER hook
+        # never fires. The global episodes still carry tenant_id NULL (0083
+        # writes them so), so the count below is unchanged.
         psql("SET app.freeze_actor = 'harness';"
              "SET app.freeze_reason = 'probe: the bind is real';"
              "UPDATE spine.send_policy SET value = '{\"frozen\": true}'"
              " WHERE policy_key = 'global_send_freeze';"
              "UPDATE spine.send_policy SET value = '{\"frozen\": false}'"
-             " WHERE policy_key = 'global_send_freeze';", user="postgres",
+             " WHERE policy_key = 'global_send_freeze';", user="spine_app",
              tenant=TENANT)
         assert psql("SELECT count(*) FROM spine.send_freeze_episodes WHERE"
                     " scope = 'global' AND actor_ref = 'harness';",
