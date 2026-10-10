@@ -6,13 +6,17 @@ none of it, and binds the harness's ACTUAL predicate and constants.
 
 A · `MockedCatalogueTest` (no database). An exact-hook catalogue fixture is
 built from the module's own constants; no body or hash is retyped into it. The
-exact hook must be admitted with every other check in force. Each catalogue
-negative of the proposal (:129) is ONE mutation of that fixture and must be
-refused NAMING its condition. `main()` itself is driven with docker and psql
-mocked for the composition: with 0129 absent, every definer, the hook
-included, is refused by the old message. The constants are compared with
-values worker 4850 derived from 0129's bytes, pinned below as literals of that
-derivation and never read back from the module.
+exact hook must be admitted with every other check in force, and so must a
+same-name INVOKER of it in another schema (only a same-name definer is
+refused). Each catalogue negative of the proposal (:129), and each D4 shape
+negative added after the policy maker's cure fb7acfa0 (keys, foreign keys,
+CHECKs, columns, the singleton row, a guard attached elsewhere), is ONE
+mutation of that fixture and must be refused NAMING its condition. `main()`
+itself is driven with docker and psql mocked for the composition: with 0129
+absent, every definer, the hook included, is refused by the old message. The
+constants are compared with values worker 4850 derived from 0129's bytes,
+pinned below as literals of that derivation and never read back from the
+module.
 **What mocked rows prove: the predicate's branches, nothing more.** They are
 not native owner, ACL, trigger or caller observations (proposal :135).
 
@@ -35,6 +39,7 @@ import importlib.util
 import io
 import json
 import pathlib
+import re
 import subprocess
 import sys
 import tempfile
@@ -57,8 +62,11 @@ _spec.loader.exec_module(ah)
 # this witness, not with the policy maker's scripts. A body is the bytes
 # between `AS $$` and `$$;` of its CREATE FUNCTION, untrimmed. The sets are the
 # GRANT, ALTER FUNCTION … OWNER TO and CREATE TRIGGER statements, expanded
-# (every trigger has its ENABLE ALWAYS line), as count and sha256 of the
-# canonical JSON `_canon` prints.
+# (every trigger has its ENABLE ALWAYS line), and the two counters' CREATE TABLE
+# columns and constraints (plus the ALTER TABLE … ADD CONSTRAINT foreign key),
+# as count and sha256 of the canonical JSON `_canon` prints. The guard set is
+# every trigger calling one of the four guards, anywhere, plus every trigger on
+# the counters: ten, re-derived in the cure round of 2026-10-11.
 DERIVED_MIGRATION_SHA256 = (
     "93465f2498a932df8b4fecf40396e8bed6630348a52b647109b18c7950b09330")
 DERIVED_BODIES = {  # name: (SECURITY DEFINER?, UTF-8 bytes, sha256)
@@ -79,14 +87,29 @@ DERIVED_SETS = {  # label: (rows, sha256 of the canonical JSON)
     "relation grants": (73, "f5cfe1a1bf2b694fc3570b684166e387be639769f13c7f469561d6db2a9b7643"),
     "execute grants": (18, "c521d9e373412d5b209954704977d2ec71a8a0e094e034709b70be2f5d55c679"),
     "source attachments": (6, "92b5f7d913476f703b4753004b76f6c4e2741f101cdb6d33510cb4913ebdcef4"),
-    "guard attachments": (8, "7d1f20f81629e7805a15517d429bee2439b638f9c39c3509903786dc131f8b1e"),
+    "guard attachments": (10, "d3e7f08f8c9999d779849d13f02a082115f1e96eb9c1e2bd5e696011c63f33bc"),
+    "counter columns": (9, "1f424ff9d150d23ec2159bad1c5185c897e17fdb59981a42960409d9b6adcee6"),
+    "counter constraints": (12, "3faffefc44b02f9eb884e984c79f45860ea7d4a9c6bac646b1daf1e40b59c5b0"),
 }
+
+
+def _norm(check: str) -> str:
+    """A CHECK's text without parentheses or white space: the bytes carry the
+    source spelling, the module pg_get_constraintdef's deparse."""
+    return re.sub(r"[()\s]", "", check)
 
 
 def _canon(label: str) -> list:
     """The module's constant for `label`, expanded to the rows the derivation
     hashed: grants one row per column (None for table level), attachments with
-    events and columns sorted (D4/D5 compare them as sets)."""
+    events and columns sorted (D4/D5 compare them as sets), foreign keys as
+    sorted (column, target column) pairs, CHECK texts through `_norm`."""
+    if label == "counter columns":
+        return [[rel, *c] for rel, cols in ah.STORE_COUNTER_COLUMNS.items() for c in cols]
+    if label == "counter constraints":
+        return [[rel, k, sorted(map(list, zip(cs, tcs))) if k == "f" else sorted(cs),
+                 target, deferred, _norm(text) if text else None]
+                for rel, k, cs, target, tcs, deferred, text in ah.STORE_COUNTER_CONSTRAINTS]
     if label == "relation grants":
         return [[r, p, rel, c] for (r, p, rel), cols in ah.STORE_RELATION_GRANTS.items()
                 for c in (cols or (None,))]
@@ -120,11 +143,17 @@ def _tgtype(timing: str, level: str, events) -> int:
 def exact_facts() -> dict:
     """What `store_hook_facts()` would return for the frozen 0129, as the
     module's constants describe it."""
-    cols: dict[str, list] = {}
+    cols: dict[str, list] = {rel: [] for rel in ah.STORE_RELATIONS}
     for rel, _n, _e, cs in ah.STORE_SOURCE_ATTACHMENTS:
-        cols.setdefault(rel, []).extend(cs)
+        cols[rel] += cs
     for rel, _n, _f, _t, _l, _e, cs in ah.STORE_GUARD_ATTACHMENTS:
-        cols.setdefault(rel, []).extend(cs)
+        cols[rel] += cs
+    for rel, defs in ah.STORE_COUNTER_COLUMNS.items():
+        cols[rel] += [c[0] for c in defs]
+    for rel, _k, cs, target, tcs, _d, _t in ah.STORE_COUNTER_CONSTRAINTS:
+        cols[rel] += cs
+        if target:
+            cols[target] += tcs
     rels = {rel: {"oid": 70001 + i,
                   "cols": {c: n for n, c in enumerate(dict.fromkeys(cs), start=2)}}
             for i, (rel, cs) in enumerate(cols.items())}
@@ -140,12 +169,17 @@ def exact_facts() -> dict:
     triggers += [trig(rels[rel]["oid"], name, FN_OID[fn], t, lv, ev,
                       [rels[rel]["cols"][c] for c in cs])
                  for rel, name, fn, t, lv, ev, cs in ah.STORE_GUARD_ATTACHMENTS]
-    # 0129 also attaches refuse_mutation to notice_bundles and notice_acts,
-    # outside D4's scope; the real catalogue query returns those rows too.
-    triggers += [trig(70101, "bundles_insert_only", FN_OID["refuse_mutation"],
-                      "BEFORE", "STATEMENT", ("UPDATE", "DELETE", "TRUNCATE"), ()),
-                 trig(70102, "acts_insert_only", FN_OID["refuse_mutation"],
-                      "BEFORE", "STATEMENT", ("UPDATE", "DELETE", "TRUNCATE"), ())]
+
+    def con(rel, kind, cs, target, tcs, deferred, text):
+        r, t, fk = rels[rel], rels.get(target), kind == "f"
+        return {"rel": r["oid"], "type": kind, "key": [r["cols"][c] for c in cs],
+                "frel": t["oid"] if fk else 0,
+                "fkey": [t["cols"][c] for c in tcs] if fk else None,
+                "deferrable": deferred, "deferred": deferred, "validated": True,
+                # pg_constraint: a = NO ACTION, s = MATCH SIMPLE; ' ' when not an FK
+                "actions": "aas" if fk else "   ",
+                "def": text or f"({kind} definition: not compared)"}
+
     owners = {"schema activation": {"owner": APPLIER, "reach": []}}
     owners.update({f"activation.{n}()": {"owner": INV if n == HOOK else APPLIER,
                                          "reach": [INV] if n == HOOK else []}
@@ -160,7 +194,7 @@ def exact_facts() -> dict:
                        "config": list(ah.STORE_CONFIG),
                        "owner": INV if definer else APPLIER,
                        "src": body.encode("utf-8").hex()}
-                      for n, (definer, body, _d) in ah.STORE_FUNCTIONS.items()],
+                      for n, (definer, body) in ah.STORE_FUNCTIONS.items()],
         "invalidator": dict.fromkeys(("login", "superuser", "bypassrls", "createdb",
                                       "createrole", "replication"), False),
         "memberships": [],
@@ -175,12 +209,15 @@ def exact_facts() -> dict:
         "relations": _canon("relation grants") + [["spine_app", "SELECT", "spine.notices", None]],
         "triggers": triggers,
         "rels": rels,
+        "constraints": [con(*c) for c in ah.STORE_COUNTER_CONSTRAINTS],
+        "columns": [[rel, *c] for rel, defs in ah.STORE_COUNTER_COLUMNS.items() for c in defs],
+        "singleton_rows": [[1, 0, True]],  # 0129: VALUES (1,0), lock guard DEFAULT true
         "default_execute": [],
     }
 
 
 def _fn(f, name):
-    return next(r for r in f["functions"] if r["name"] == name)
+    return next(r for r in f["functions"] if r["name"] == name and r["schema"] == "activation")
 
 
 def _trig(f, name, rel):
@@ -219,8 +256,30 @@ def _set(f, name, rel, **kv):
     _trig(f, name, rel).update(kv)
 
 
+def _con(f, rel, kind, *, text=None, frel=None):
+    oid, fo = f["rels"][rel]["oid"], f["rels"][frel]["oid"] if frel else None
+    return next(c for c in f["constraints"] if c["rel"] == oid and c["type"] == kind
+                and text in (None, c["def"]) and fo in (None, c["frel"]))
+
+
+def _col(f, rel, name):
+    return next(c for c in f["columns"] if c[:2] == [rel, name])
+
+
+def _guard_elsewhere(f, guard, rel, onto):
+    f["triggers"].append({**_trig(f, guard, rel), "rel": f["rels"][onto]["oid"],
+                          "name": f"{guard}_elsewhere"})
+
+
 _FLAGS = ("login", "superuser", "bypassrls", "createdb", "createrole", "replication")
 D1 = "D1: activation.invalidate_owned_source()"
+GLOBAL, CAMPUS = ah.STORE_COUNTERS
+_CHECKS = [(rel, text) for rel, k, _c, _t, _tc, _d, text in ah.STORE_COUNTER_CONSTRAINTS
+           if k == "c"]
+SHAPE_ALTERED, SHAPE_MISSING = ("D4: unexpected or altered counter constraints",
+                                "D4: missing counter constraints")
+SHAPE_COLUMNS = "D4: unexpected or altered counter columns"
+SINGLETON = "D4: activation.global_source_epoch must hold exactly one provisioned row"
 
 #: (case, one mutation of the exact fixture, the condition its refusal must name)
 NEGATIVES = [
@@ -238,7 +297,7 @@ NEGATIVES = [
      lambda f: f["functions"].append({**_fn(f, HOOK), "oid": 90199, "nargs": 1,
                                       "args": "integer"}),
      f"{D1} must exist exactly once"),
-    ("a second function of the same name in another schema",
+    ("a same-name SECURITY DEFINER in another schema",
      lambda f: f["functions"].append({**_fn(f, HOOK), "oid": 90198, "schema": "reporting"}),
      f"{D1} must exist exactly once"),
     ("the body changed by one byte",
@@ -356,6 +415,53 @@ NEGATIVES = [
     ("name-match insufficiency: an attachment fires a same-named function of another OID",
      lambda f: _set(f, "activation_tenant_source", "spine.tenants", fn=99999),
      "D5: missing attachments"),
+    # ── D4's shape (cure round, 2026-10-11) ──
+    ("the global PK dropped", lambda f: f["constraints"].remove(_con(f, GLOBAL, "p")),
+     SHAPE_MISSING),
+    ("the campus_control PK dropped", lambda f: f["constraints"].remove(_con(f, CAMPUS, "p")),
+     SHAPE_MISSING),
+    ("the FK to spine.tenants dropped",
+     lambda f: f["constraints"].remove(_con(f, CAMPUS, "f", frel="spine.tenants")),
+     SHAPE_MISSING),
+    ("the deferred FK to notice_acts dropped",
+     lambda f: f["constraints"].remove(_con(f, CAMPUS, "f", frel="activation.notice_acts")),
+     SHAPE_MISSING),
+    ("the deferred FK to notice_acts made immediate",
+     lambda f: _con(f, CAMPUS, "f", frel="activation.notice_acts").update(
+         deferrable=False, deferred=False), SHAPE_ALTERED),
+    ("the deferred FK to notice_acts with ON DELETE CASCADE",
+     lambda f: _con(f, CAMPUS, "f", frel="activation.notice_acts").update(actions="acs"),
+     SHAPE_ALTERED),
+    *[(f"a CHECK missing on {rel}: {text}",
+       lambda f, rel=rel, text=text: f["constraints"].remove(_con(f, rel, "c", text=text)),
+       SHAPE_MISSING) for rel, text in _CHECKS],
+    *[(f"a CHECK's text changed on {rel}: {text}",
+       lambda f, rel=rel, text=text: _con(f, rel, "c", text=text).update(
+           {"def": text.replace("CHECK (", "CHECK (NOT ", 1)}),
+       SHAPE_ALTERED) for rel, text in _CHECKS],
+    ("an extra UNIQUE on a counter",
+     lambda f: f["constraints"].append({**_con(f, CAMPUS, "p"), "type": "u",
+                                        "key": [f["rels"][CAMPUS]["cols"]["source_epoch"]]}),
+     SHAPE_ALTERED),
+    ("zero singleton rows", lambda f: f.update(singleton_rows=[]), SINGLETON),
+    ("two singleton rows", lambda f: f.update(singleton_rows=[[1, 0, True], [1, 1, True]]),
+     SINGLETON),
+    ("a wrong singleton key", lambda f: f.update(singleton_rows=[[2, 0, True]]), SINGLETON),
+    ("the singleton's lock guard false", lambda f: f.update(singleton_rows=[[1, 0, False]]),
+     SINGLETON),
+    ("a counter column retyped", lambda f: _col(f, GLOBAL, "epoch").__setitem__(2, "integer"),
+     SHAPE_COLUMNS),
+    ("a counter column made nullable",
+     lambda f: _col(f, CAMPUS, "source_epoch").__setitem__(3, False), SHAPE_COLUMNS),
+    ("a counter column added", lambda f: f["columns"].append([CAMPUS, "note", "text", False]),
+     SHAPE_COLUMNS),
+    # witness 4850's two probes of 713d7081, refused since the cure
+    ("an epoch guard attached to another table",
+     lambda f: _guard_elsewhere(f, "global_epoch_before_update", GLOBAL, "spine.notices"),
+     "D4: unexpected or altered attachments"),
+    ("a control guard attached to another table",
+     lambda f: _guard_elsewhere(f, "control_before_update", CAMPUS, "activation.notice_bundles"),
+     "D4: unexpected or altered attachments"),
 ]
 
 
@@ -367,6 +473,8 @@ _REACHED = "reached the next check"
 _SENTINEL = "'<no rule at all>'"  # only in the policy census, the step after the definer step
 _OLD = ("SECURITY DEFINER function(s) in a tenant-scoped schema — these run as "
         "their owner and bypass every policy:")
+_ERROR = ("the definer census could not be evaluated. This is an error, not a "
+          "condition result, and it is refused")
 
 
 def _definer(oid, schema, name):
@@ -388,8 +496,16 @@ class MockedCatalogueTest(unittest.TestCase):
     def test_the_exact_hook_is_admitted_with_every_check_in_force(self):
         facts = exact_facts()
         for check in (ah.check_d1_functions, ah.check_d2_custody, ah.check_d3_privileges,
-                      ah.check_d4_guards, ah.check_d5_sources):
+                      ah.check_d4_shape, ah.check_d4_guards, ah.check_d5_sources):
             self.assertEqual(check(copy.deepcopy(facts)), [], check.__name__)
+        self.assertEqual(ah.store_hook_failures(facts), [])
+
+    def test_a_same_name_invoker_of_the_hook_in_another_schema_is_admitted(self):
+        facts = exact_facts()
+        facts["functions"].append({**_fn(facts, HOOK), "oid": 90197, "schema": "reporting",
+                                   "secdef": False, "owner": APPLIER,
+                                   "src": b" BEGIN RETURN NULL; END ".hex()})
+        facts["owners"][f"reporting.{HOOK}()"] = {"owner": APPLIER, "reach": []}
         self.assertEqual(ah.store_hook_failures(facts), [])
 
     def test_each_negative_is_refused_naming_its_condition(self):
@@ -412,10 +528,10 @@ class MockedCatalogueTest(unittest.TestCase):
                                              "activation.campus_control"))
         self.assertEqual(set(ah.STORE_FUNCTIONS), set(DERIVED_BODIES))
         for name, (definer, size, digest) in DERIVED_BODIES.items():
-            d, body, pinned = ah.STORE_FUNCTIONS[name]
+            d, body = ah.STORE_FUNCTIONS[name]
             b = body.encode("utf-8")
-            self.assertEqual((d, len(b), hashlib.sha256(b).hexdigest(), pinned),
-                             (definer, size, digest, digest), name)
+            self.assertEqual((d, len(b), hashlib.sha256(b).hexdigest()),
+                             (definer, size, digest), name)
         # ponytail: ", " is PostgreSQL's proconfig spelling of a list setting;
         # the item list is from the bytes, the spelling is observed natively
         # only once 0129 is in the tree (NativeGateTest's present branch).
@@ -439,10 +555,12 @@ class MockedCatalogueTest(unittest.TestCase):
             if _SENTINEL in sql:
                 raise _Reached
             if "WHERE p.prosecdef" in sql:
-                return json.dumps(definers)
+                return definers if isinstance(definers, str) else json.dumps(definers)
             if "q92_default_acl_probe" in sql:
                 return json.dumps(facts["default_execute"])
             if "'functions'" in sql:
+                if isinstance(facts, str):
+                    return facts
                 return json.dumps({k: v for k, v in facts.items() if k != "default_execute"})
             if "proname='current_tenant'" in sql:
                 return f"{ah.ANCHOR_BODY} | {ah.ANCHOR_CONFIG} | false"
@@ -536,7 +654,16 @@ class MockedCatalogueTest(unittest.TestCase):
         del facts["owned"]
         rc, out, _ = self._present([HOOK_DEFINER], facts)
         self.assertEqual(rc, 1, out)
-        self.assertIn("This is an error, not a condition result, and it is refused", out)
+        self.assertIn(_ERROR, out)
+
+    def test_a_malformed_census_answer_is_refused_as_an_error(self):
+        for case, run in (("0129 present, the facts answer",
+                           lambda: self._present([HOOK_DEFINER], "not json")),
+                          ("0129 absent, the definer census", lambda: self._main("not json"))):
+            with self.subTest(case=case):
+                rc, out, _ = run()
+                self.assertEqual(rc, 1, out)
+                self.assertIn(_ERROR, out)
 
 
 class NativeGateTest(unittest.TestCase):
