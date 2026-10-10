@@ -523,16 +523,17 @@ class SessionSeamTest(unittest.TestCase):
             self.client.get("/api/console/session/whoami").status_code, 401)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class MalformedSessionMessageTest(unittest.TestCase):
     """D1: real parser/dependency refusal, without DB or HTTP setup.
 
     Surrogates below are pure Python-string controls, not HTTP reach evidence.
     Authentication functions stay real; only forbidden downstream work is spied.
     """
+
+    # Meridian Ridge, the fictional 0001 seed, written as a literal: this pure
+    # class builds no database, so it must not read db_util (test_suite_integrity's
+    # database-class law counts any `.TENANT` read as a database read).
+    FICTIONAL_TENANT = "00000000-0000-4000-8000-000000000001"
 
     MESSAGE_CASES = (
         ("latin1", "caf\u00e9"),
@@ -581,12 +582,12 @@ class MalformedSessionMessageTest(unittest.TestCase):
     def test_valid_minted_token_preserves_claims(self):
         from packages.spine.api import session
         operator = "00000000-0000-4000-8000-000000000002"
-        token = session.mint_token(operator, db_util.TENANT)
+        token = session.mint_token(operator, self.FICTIONAL_TENANT)
         payload = session._verify_token(token)
         self.assertIsInstance(payload, dict)
         self.assertEqual(set(payload), {"op", "tid", "iat", "exp"})
         self.assertEqual(payload["op"], operator)
-        self.assertEqual(payload["tid"], db_util.TENANT)
+        self.assertEqual(payload["tid"], self.FICTIONAL_TENANT)
         self.assertIsInstance(payload["iat"], int)
         self.assertIsInstance(payload["exp"], int)
         self.assertEqual(payload["exp"] - payload["iat"], session.SESSION_TTL_SECONDS)
@@ -594,7 +595,7 @@ class MalformedSessionMessageTest(unittest.TestCase):
     def test_ascii_malformed_and_invalid_signature_refuse(self):
         from packages.spine.api import session
         token = session.mint_token("00000000-0000-4000-8000-000000000002",
-                                   db_util.TENANT)
+                                   self.FICTIONAL_TENANT)
         message, signature = token.split(".")
         changed = ("A" if signature[0] != "A" else "B") + signature[1:]
         cases = (("empty", ""), ("one_part", "not-a-token"),
@@ -608,7 +609,7 @@ class MalformedSessionMessageTest(unittest.TestCase):
     def test_non_ascii_signature_refuses(self):
         from packages.spine.api import session
         token = session.mint_token("00000000-0000-4000-8000-000000000002",
-                                   db_util.TENANT)
+                                   self.FICTIONAL_TENANT)
         message = token.split(".")[0]
         for label, signature in (("latin1", "caf\u00e9"),
                                  ("high_surrogate_pure_string", "\ud800")):
@@ -616,3 +617,7 @@ class MalformedSessionMessageTest(unittest.TestCase):
                 value = message + "." + signature
                 self.assertIsNone(session._verify_token(value))
                 self._assert_flat_refusal(value)
+
+
+if __name__ == "__main__":
+    unittest.main()
