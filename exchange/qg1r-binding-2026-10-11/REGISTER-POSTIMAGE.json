@@ -1,0 +1,27 @@
+{
+  "reviewed_base": "ac26388c7d8173a6d0942dbbfb351a58ace913b3",
+  "required_ids": [
+    "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG",
+    "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT",
+    "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them",
+    "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night",
+    "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE",
+    "packages.spine.tests.test_capability_ledger.CapabilityLedger.test_the_LEDGER_tells_the_truth"
+  ],
+  "files": {
+    "packages/spine/tests/__init__.py": "ad311f83b4c98a853cddc637e45f5d6829f63ad687bfeaa342a65e8578e08ee4",
+    "packages/spine/tests/db_util.py": "1fdd84c38d3f3dd06b4dbe7dc2e88a8fea40dc52b571e25ff3851365b50c7673",
+    "packages/spine/tests/local_tsa.py": "cbcedbba1bcb196a74acf5358ecf7bc3f34a17cdb1011fad6aaa3186db01b457",
+    "packages/spine/tests/stranger_capture.py": "d1fc9c4d31d0e7c44cd83ace1a497d89f47e6f3103e3a2b94f18925191a51f14",
+    "packages/spine/tests/test_capability_ledger.py": "ae3e9fed63a07074aecd993f67c5ad3b84592e87a700b8fe684d1a3f5f44fe31",
+    "packages/spine/tests/test_journey_1_member_reports.py": "56ab5b5eb6553316c959a7f32b77c1c8c95e1f5677fefb21c8121fa112866c10",
+    "packages/spine/tests/test_journey_2_operator_accepts.py": "d9a7c75e87c6287c6db87180834c1ffcb448ee3c184b90107fdfe4cc6c1e393f",
+    "packages/spine/tests/test_journey_3_recipient_guided.py": "82588d5132deb48fc23e0b39004250e25bf9a4e45c2052651bce0d2d9fa7edd9",
+    "packages/spine/tests/test_journey_4_maintainer_recovers.py": "0856af7b33f126748034faedc25d8a3c5ceef50caec8fb3aba4dbb4ef5ba6618",
+    "packages/spine/tests/test_journey_5_verifier_establishes.py": "f81a6049022ac2bb856fdc4463b5b7fabb2b137530fbce0ec67f9f977a96057c",
+    "packages/spine/tests/test_living_loop.py": "2ad86c75ef65a5f532ffae6f2048d94db50995065f0487724a2ab7e0c541c8d6",
+    "packages/spine/tests/test_third_party_verifier.py": "823143676d9b60593d9012948f98d7e8912676b9a8b1fb76faf46a8c05ca8e4a",
+    "tools/stranger.py": "e5bb2bbf80e15a9193f4da662a3b4f19de5abe3da1cf65395f581f2460cebae5",
+    "verifier/verify_libration_export.py": "8efda8b728381e0602aee9b0dbe945efe72a585383ced30d453ef57af5d5f049"
+  }
+}
