@@ -1698,7 +1698,7 @@ def bind_fictional_member_web(tenant_id: str, origin: str) -> None:
         row = cur.fetchone()
         if row is None or row[0] is not True:
             raise ValueError("FD1C_NOT_SYNTHETIC")
-        context = TrustedCampusContext(tenant_id, origin, row[1], ())
+        context = TrustedCampusContext(tenant_id, origin, row[1])
         context.validate()
         clocks = []
         for data_class in ("member_web_attempt", "member_web_receipt_source"):

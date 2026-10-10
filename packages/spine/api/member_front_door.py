@@ -28,6 +28,22 @@ REASONS = {
     "reporter_ref": "Use a contact reference of no more than 320 supported characters.",
     "occurred_at": "Use an ISO date and time, or leave this field empty.",
 }
+LABELS = {"content_text": "What happened?",
+          "reporter_ref": "Contact reference (optional)",
+          "occurred_at": "When it happened (optional)"}
+# FD-1 web's help, with its numbers as tel: links (fictional demo register).
+# Ruling 201: no sentence here is seated, so each renders beside the mark,
+# and only a synthetic campus can be bound (api/app.py).
+# ponytail: one fixed fictional help for every page; a seated, per-campus
+# help is the founder's words-to-seat file, read by real activation.
+HELP = ("<p><strong>Emergency? Call <a href='tel:911'>911</a> now.</strong> "
+        "Then, if you can, call Campus Safety at "
+        "<a href='tel:555-0199'>555-0199 (demo)</a>. A person answers those "
+        "numbers.</p><p>This page never waits on AI for an emergency. A "
+        "receipt does not confirm help or human response. To report "
+        "something that is not an emergency by phone, call Campus "
+        "Facilities at <a href='tel:555-0100'>555-0100 (demo)</a>.</p>")
+MARK = "<p><small>DRAFT — not seated</small></p>"
 HEADERS = {
     "Cache-Control": "private, no-store",
     "Referrer-Policy": "no-referrer",
@@ -44,7 +60,6 @@ class TrustedCampusContext:
     tenant_id: str
     origin: str
     campus_label: str
-    safety_help: tuple[str, ...]
     authority: attempts.Authority = attempts.AUTHORITY
 
     def validate(self):
@@ -54,7 +69,7 @@ class TrustedCampusContext:
                 or parsed.path or parsed.query or parsed.fragment or parsed.username
                 or parsed.password):
             raise attempts.Unavailable()
-        if not self.campus_label or not all(isinstance(x, str) and x for x in self.safety_help):
+        if not self.campus_label:
             raise attempts.Unavailable()
 
 
@@ -212,32 +227,29 @@ def validate_fields(fields, report_model, admission_validator):
     return model.content_text, contact, model.occurred_at
 
 
-def help_fragment(context, attempt=None):
-    paragraphs = context.safety_help if context else (
-        "Emergency? Call 911 now. Campus Safety: 555-0199 (demo). DRAFT, not locked.",
-        "This page never waits on AI for an emergency. A receipt does not confirm help or human response.")
+def help_fragment(attempt=None):
     return ("<section aria-labelledby='safety-heading'><h2 id='safety-heading'>Emergency help</h2>"
-            + "".join(f"<p>{escaped(x)}</p>" for x in paragraphs)
+            + HELP + MARK
             + (f"<p><a href='{path(attempt, 'form')}'>Return to your report</a></p>"
                if attempt else "") + "</section>")
 
 
-def document(title, main, context=None, attempt=None):
+def document(title, main, attempt=None):
     return ("<!doctype html><html lang='en'><head><meta charset='utf-8'>"
             "<meta name='viewport' content='width=device-width,initial-scale=1'>"
             f"<title>{escaped(title)}</title></head><body>"
-            f"<header>{help_fragment(context, attempt)}"
+            f"<header>{help_fragment(attempt)}"
             "<a href='/emergency-help'>Emergency help page</a></header>"
-            f"<main id='member-main'><h1>{escaped(title)}</h1>{main}"
+            f"<main id='member-main'><h1>{escaped(title)}</h1>{main}{MARK}"
             "</main></body></html>")
 
 
-def page(title, main, *, context=None, attempt=None, status=200):
-    return HTMLResponse(document(title, main, context, attempt),
+def page(title, main, *, attempt=None, status=200):
+    return HTMLResponse(document(title, main, attempt),
                         status_code=status, headers=HEADERS)
 
 
-def unavailable(context=None):
+def unavailable():
     return page("Receipt cannot be confirmed",
                 "<p>Reporting or receipt access is unavailable. This does not establish "
                 "whether an earlier submission was received. Do not resend automatically.</p>"
@@ -245,7 +257,7 @@ def unavailable(context=None):
                 "The service cannot recover a local draft or cleared credentials.</p>"
                 "<p><a href='/report'>Start a separate report</a> only if you intend a "
                 "separate submission; an earlier submission may already exist.</p>",
-                context=context, status=503)
+                status=503)
 
 
 def correction_form(attempt, csrf, values=None, errors=()):
@@ -258,9 +270,7 @@ def correction_form(attempt, csrf, values=None, errors=()):
                    + "</ul><p>Unsupported or oversized values cannot be echoed. "
                    "Other supported fields below are preserved.</p></section>")
     controls = []
-    for name, label in (("content_text", "What happened?"),
-                        ("reporter_ref", "Contact reference (optional)"),
-                        ("occurred_at", "When it happened (optional)")):
+    for name, label in LABELS.items():
         value = values.get(name, "")
         if not representable(name, value):
             value = ""
@@ -279,7 +289,7 @@ def correction_form(attempt, csrf, values=None, errors=()):
             "<p><a href='/report'>Start a separate report</a> only for a separate submission.</p>")
 
 
-def outcome_page(model, context):
+def outcome_page(model):
     initial = model["initial_outcome"]
     current = model["current_resolution"]
     original = ("The report was initially admitted." if initial["initial_disposition"] == "admitted"
@@ -293,7 +303,7 @@ def outcome_page(model, context):
                 f"<p>{original}</p><p>{current_sentence}</p>"
                 "<p>This is a receipt, not confirmation of processing, delivery, or human response.</p>"
                 f"<p><a href='{escaped(initial['receipt_path'])}'>Refresh this receipt</a></p>",
-                context=context, attempt=initial["attempt_id"])
+                attempt=initial["attempt_id"])
 
 
 def install(target, *, connection, report_model, admission_validator, producer,
@@ -308,21 +318,16 @@ def install(target, *, connection, report_model, admission_validator, producer,
 
     @target.get("/emergency-help", include_in_schema=False)
     def emergency_help(request: Request):
-        try:
-            ctx = context()
-        except attempts.Unavailable:
-            ctx = None
         return_locator = request.query_params.get("return")
         try:
             return_locator = attempts.canonical_uuid(return_locator)
         except attempts.Unavailable:
             return_locator = None
         return page("Emergency help", "<p>This page does not send a report.</p>",
-                    context=ctx, attempt=return_locator)
+                    attempt=return_locator)
 
     @target.get("/report", include_in_schema=False)
     def report_entry(request: Request):
-        ctx = None
         try:
             representation(request)
             ctx = context()
@@ -334,13 +339,12 @@ def install(target, *, connection, report_model, admission_validator, producer,
             return response
         except Malformed as error:
             return page("Request unavailable", "<p>The request could not be accepted.</p>",
-                        context=ctx, status=error.status)
+                        status=error.status)
         except Exception:
-            return unavailable(ctx)
+            return unavailable()
 
     @target.get("/report/attempts/{attempt}/form", include_in_schema=False)
     def report_form(attempt: str, request: Request):
-        ctx = None
         try:
             ctx = context()
             transport(request, ctx)
@@ -350,9 +354,9 @@ def install(target, *, connection, report_model, admission_validator, producer,
             if state["state"] == "COMMITTED":
                 return RedirectResponse(path(attempt, "receipt"), status_code=303, headers=HEADERS)
             return page("Send a report", correction_form(attempt, state["challenge"]),
-                        context=ctx, attempt=attempt)
+                        attempt=attempt)
         except Exception:
-            return unavailable(ctx)
+            return unavailable()
 
     @target.post("/report/attempts/{attempt}/submissions", include_in_schema=False)
     async def report_submit(attempt: str, request: Request):
@@ -385,15 +389,15 @@ def install(target, *, connection, report_model, admission_validator, producer,
                 with connection() as conn:
                     state = attempts.form_state(conn, ctx.tenant_id, attempt, secret, ctx.authority)
                 if state["state"] != "ISSUED":
-                    return unavailable(ctx)
+                    return unavailable()
                 return page("Correct your report",
                             correction_form(attempt, state["challenge"], values, error.fields),
-                            context=ctx, attempt=attempt, status=422)
+                            attempt=attempt, status=422)
             except Exception:
-                return unavailable(ctx)
+                return unavailable()
         except attempts.RequestConflict:
             safe = "".join(
-                f"<p><label>{escaped(name)}</label><textarea readonly>{escaped(value)}</textarea></p>"
+                f"<p><label>{LABELS[name]}<textarea readonly>{escaped(value)}</textarea></label></p>"
                 for name, value in (values or {}).items()
                 if name in REASONS and representable(name, value))
             return page("This attempt already has a receipt",
@@ -401,7 +405,7 @@ def install(target, *, connection, report_model, admission_validator, producer,
                         + f"<p><a href='{path(attempt, 'receipt')}'>Open the existing receipt</a></p>"
                         "<p><a href='/report'>Start a separate report</a> only if you intend "
                         "another submission; the existing submission remains.</p>",
-                        context=ctx, status=409)
+                        status=409)
         except attempts.CommitUnconfirmed:
             # A fresh protected read is the only recovery; never repeat admission.
             try:
@@ -409,21 +413,20 @@ def install(target, *, connection, report_model, admission_validator, producer,
                     model = attempts.receipt(conn, ctx.tenant_id, attempt, secret, ctx.authority)
                 return (JSONResponse(model, headers=HEADERS)
                         if response_kind == "json"
-                        else outcome_page(model, ctx))
+                        else outcome_page(model))
             except Exception:
-                return unavailable(ctx)
+                return unavailable()
         except Malformed as error:
             return page("Request unavailable", "<p>The request could not be accepted.</p>",
-                        context=ctx, status=error.status)
+                        status=error.status)
         except attempts.AuthorityLost:
             return page("Request unavailable", "<p>The request could not be accepted.</p>",
-                        context=ctx, status=403)
+                        status=403)
         except Exception:
-            return unavailable(ctx)
+            return unavailable()
 
     @target.get("/report/attempts/{attempt}/receipt", include_in_schema=False)
     def report_receipt(attempt: str, request: Request):
-        ctx = None
         try:
             response_kind = representation(request)
             ctx = context()
@@ -433,9 +436,9 @@ def install(target, *, connection, report_model, admission_validator, producer,
                 model = attempts.receipt(conn, ctx.tenant_id, attempt, secret, ctx.authority)
             if response_kind == "json":
                 return JSONResponse(model, headers=HEADERS)
-            return outcome_page(model, ctx)
+            return outcome_page(model)
         except Malformed as error:
             return page("Request unavailable", "<p>The request could not be accepted.</p>",
-                        context=ctx, status=error.status)
+                        status=error.status)
         except Exception:
-            return unavailable(ctx)
+            return unavailable()

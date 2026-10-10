@@ -48,6 +48,7 @@ T1 = db_util.TENANT  # Meridian Ridge, the synthetic campus 0001 seeds
 T_REAL = "00000000-0000-4000-8000-0000000000f1"
 ORIGIN = "https://meridian-ridge.example.edu"
 COOKIE = "__Secure-member_attempt"
+MAIN = "<main id='member-main'>"  # where a page's own sentences begin
 STORY = ("The ramp at the east entrance of Loop Hall is blocked by a fallen "
          "sign; a wheelchair cannot get in.")
 CONTACT = "member@example.edu"
@@ -410,3 +411,50 @@ class NativeFrontDoor(unittest.TestCase):
         self.assertIn("The current resolution cannot be confirmed.", held.text)
         for private in (str(report_id), STORY, CONTACT, a["secret"]):
             self.assertNotIn(private, held.text)
+
+    # ── the words: both numbers and the facilities line on every page, and
+    #    every sentence beside the DRAFT mark (ruling 201) ────────────────
+    def test_every_native_page_carries_the_numbers_and_the_mark(self):
+        import uuid
+        a, b = self._issue(), self._issue()
+        pages = {
+            "help": self.client.get("/emergency-help"),
+            "form": a["form"],
+            "422": self._post(b, story=""),
+            "503": self.client.get(f"/report/attempts/{uuid.uuid4()}/receipt",
+                                   follow_redirects=False),
+        }
+        self.assertEqual(self._post(a).status_code, 303)
+        pages["receipt"] = self.client.get(a["receipt"], follow_redirects=False)
+        pages["409"] = self._post(a, story="Fictional changed words.")
+        for name, response in pages.items():
+            with self.subTest(page=name):
+                self.assertEqual(response.status_code,
+                                 {"help": 200, "form": 200, "422": 422,
+                                  "503": 503, "receipt": 200, "409": 409}[name])
+                header, _, main = response.text.partition(MAIN)
+                for tel in ("tel:911", "tel:555-0199", "tel:555-0100"):
+                    self.assertIn(f"href='{tel}'", header, f"{name}: {tel}")
+                self.assertIn("555-0199 (demo)", header)
+                self.assertIn("555-0100 (demo)", header)
+                self.assertIn("DRAFT — not seated", header,
+                              f"{name}: the help is not marked")
+                self.assertIn("DRAFT — not seated", main,
+                              f"{name}: the page's own sentences are not marked")
+
+        # The receipt says only what the system knows: these words and no
+        # others, so a named owner or a promised route cannot slip in.
+        main = Page(pages["receipt"].text.partition(MAIN)[2])
+        said = {chunk.strip() for chunk in main.text if chunk.strip()}
+        self.assertEqual(said, {
+            "Report receipt",
+            "The report was initially admitted.",
+            "A current admitted report is confirmed within the permitted "
+            "receipt scope.",
+            "This is a receipt, not confirmation of processing, delivery, or "
+            "human response.",
+            "Refresh this receipt", "DRAFT — not seated"})
+        # The 409 names the fields as the form does, never by their keys.
+        conflict = Page(pages["409"].text)
+        self.assertIn("What happened?", conflict.text)
+        self.assertNotIn("content_text", " ".join(conflict.text))

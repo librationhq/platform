@@ -1674,8 +1674,8 @@ where the wire belongs, so the layers stay independently true.
 
 **5 shapes**
 
-- `packages/spine/api/member_front_door.py:309` — a route on a receiver not bound at module level to `APIRouter(…)` or `FastAPI(…)`
-- `packages/spine/api/member_front_door.py:323` — a route on a receiver not bound at module level to `APIRouter(…)` or `FastAPI(…)`
-- `packages/spine/api/member_front_door.py:341` — a route on a receiver not bound at module level to `APIRouter(…)` or `FastAPI(…)`
-- `packages/spine/api/member_front_door.py:357` — a route on a receiver not bound at module level to `APIRouter(…)` or `FastAPI(…)`
-- `packages/spine/api/member_front_door.py:424` — a route on a receiver not bound at module level to `APIRouter(…)` or `FastAPI(…)`
+- `packages/spine/api/member_front_door.py:319` — a route on a receiver not bound at module level to `APIRouter(…)` or `FastAPI(…)`
+- `packages/spine/api/member_front_door.py:329` — a route on a receiver not bound at module level to `APIRouter(…)` or `FastAPI(…)`
+- `packages/spine/api/member_front_door.py:346` — a route on a receiver not bound at module level to `APIRouter(…)` or `FastAPI(…)`
+- `packages/spine/api/member_front_door.py:361` — a route on a receiver not bound at module level to `APIRouter(…)` or `FastAPI(…)`
+- `packages/spine/api/member_front_door.py:428` — a route on a receiver not bound at module level to `APIRouter(…)` or `FastAPI(…)`
