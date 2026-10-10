@@ -32,6 +32,14 @@ class SmsHelp(unittest.TestCase):
         cls.addClassCleanup(cls.environment.stop)
         cls.client = TestClient(app)
         cls.addClassCleanup(cls.client.close)
+        # QG-1 / ruling 213: the human queue answers only a witnessed seat, so
+        # this client signs in as the seeded fictional seat (migration 0092's
+        # sandbox password) before any test reads it; the webhook ignores it.
+        from packages.spine.tests.test_session import PW
+        login = cls.client.post("/api/console/session/login",
+                                json={"handle": "ops-lead", "password": PW})
+        if login.status_code != 200:
+            raise AssertionError(f"fixture sign-in refused: {login.text}")
         cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
         cls.addClassCleanup(cls.conn.close)
         with cls.conn.cursor() as cur:
