@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**98 modules · 495 public symbols**
+**100 modules · 542 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -37,6 +37,7 @@
 - `class SafetyPostureOut` — —
 - `class SmsInboundIn` — The inbound webhook's body — fake-Twilio shape (From/Body), typed.
 - `class SmsInboundOut` — —
+- `def bind_member_web_context` — —
 - `def console_card_evidence` — WHY the system concluded what it did, for one card.
 - `def console_queue` — The operator's queue — this system's FIRST read path.
 - `def create_report` — —
@@ -126,6 +127,28 @@ The operator console's OWN read edge.
 - `def console_stale_tasks` — **THE OPEN CLOCKS — floor 4's visible half.** Every escalation the
 - `def console_throw_freeze` — **A NAMED HUMAN STOPS EVERY SEND ON THIS CAMPUS** (founder ruling R2,
 - `def console_withdraw_notice` — THE FIRST REAL ACT BEHIND THE AUTH GUARD (safety fork #1, founder
+
+### `packages/spine/api/member_front_door.py`
+
+Native member form and protected receipt routes, registered before the SPA.
+
+- `class Malformed` — —
+- `class TrustedCampusContext` — —
+- `def cookie_secret` — —
+- `def correction_form` — —
+- `def document` — —
+- `def escaped` — —
+- `async def fields_from` — —
+- `def help_fragment` — —
+- `def install` — The mount supplies a trusted context; no request can configure an owner.
+- `def outcome_page` — —
+- `def page` — —
+- `def path` — —
+- `def representable` — —
+- `def representation` — —
+- `def transport` — —
+- `def unavailable` — —
+- `def validate_fields` — —
 
 ### `packages/spine/api/oidc.py`
 
@@ -339,6 +362,40 @@ E5.3 FLOOR 4's ENGINE — the clock over waiting (Movement 2 of THE
 —
 
 - `def tripwire_hit` — —
+
+### `packages/spine/intake/web_attempts.py`
+
+Attempt-scoped member reporting; legacy intake retains its own contract.
+
+- `class Authority` — Nonrestored process owner, serialized with owned attempt/drain transactions.
+- `class AuthorityLost` — —
+- `class CommitUnconfirmed` — The producer is never retried after an uncertain transaction exit.
+- `class Expired` — A measured expired/paused policy; absence and lookup faults remain errors.
+- `class InvalidFields` — —
+- `class PolicyProfile` — —
+- `class ReadScope` — —
+- `class RequestConflict` — —
+- `class SourceAssociation` — —
+- `class Unavailable` — A fixed, existence-independent refusal.
+- `def authenticate_challenge` — —
+- `def b64` — —
+- `def canonical_uuid` — —
+- `def challenge` — —
+- `def close_source_mapping` — Qualified lifecycle owner; lock before closing to serialize with submit/drain.
+- `def commitment` — —
+- `def encode` — —
+- `def erase_attempt` — Qualified lifecycle owner and POST serialize on the same existing row.
+- `def form_state` — —
+- `def initial_outcome` — —
+- `def issue` — —
+- `def link_ordinary_receipt` — Called before the queue DELETE, in the actual ordinary-drain transaction.
+- `def ordinary_receipt_transaction` — Enclose the actual transaction; reuse its scope through nested savepoints.
+- `def receipt` — —
+- `def submit` — —
+- `def unb64` — —
+- `def utc` — —
+- `def vector` — —
+- `def verifier` — —
 
 ### `packages/spine/intake/worker.py`
 
@@ -1156,7 +1213,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 *Each count is `len(re.findall(REGEX, code, re.IGNORECASE))` over the file's code: the file with every `--` comment and every single-quoted literal removed by `'(?:[^']|'')*'|--[^\n]*`, left to right. The regexes: `CREATE POLICY` = `\bCREATE\s+POLICY\b`; `CREATE TRIGGER` = `\bCREATE\s+TRIGGER\b`; `CHECK (` = `\bCHECK\s*\(`; `FORCE ROW LEVEL SECURITY` = `\bFORCE\s+ROW\s+LEVEL\s+SECURITY\b`; `GRANT` = `\bGRANT\b`.*
 
-**128 migrations**
+**129 migrations**
 
 | Migration | CREATE POLICY | CREATE TRIGGER | CHECK ( | FORCE ROW LEVEL SECURITY | GRANT |
 |---|---:|---:|---:|---:|---:|
@@ -1288,7 +1345,8 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | `0126_stored_terminal_holds.sql` | 0 | 2 | 0 | 0 | 0 |
 | `0127_governed_emergency_handoff.sql` | 7 | 30 | 37 | 7 | 0 |
 | `0128_the_reporter_is_asked.sql` | 1 | 2 | 7 | 1 | 0 |
-| **Total** | **65** | **92** | **233** | **64** | **52** |
+| `0129_member_web_attempts.sql` | 1 | 1 | 18 | 1 | 7 |
+| **Total** | **66** | **93** | **251** | **65** | **59** |
 
 ## 3 · The state model — `packages/spine/statespec/`
 
@@ -1613,6 +1671,10 @@ where the wire belongs, so the layers stay independently true.
 
 ## Could not read
 
-**0 shapes**
+**5 shapes**
 
-none
+- `packages/spine/api/member_front_door.py:309` — a route on a receiver not bound at module level to `APIRouter(…)` or `FastAPI(…)`
+- `packages/spine/api/member_front_door.py:323` — a route on a receiver not bound at module level to `APIRouter(…)` or `FastAPI(…)`
+- `packages/spine/api/member_front_door.py:341` — a route on a receiver not bound at module level to `APIRouter(…)` or `FastAPI(…)`
+- `packages/spine/api/member_front_door.py:357` — a route on a receiver not bound at module level to `APIRouter(…)` or `FastAPI(…)`
+- `packages/spine/api/member_front_door.py:424` — a route on a receiver not bound at module level to `APIRouter(…)` or `FastAPI(…)`

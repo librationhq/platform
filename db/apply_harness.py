@@ -593,7 +593,11 @@ def main() -> int:
         # owner is the one that matters most — a definer view's entire
         # risk is a privileged owner, and RLS binds it only while it is
         # NOSUPERUSER/NOBYPASSRLS.
-        for role in ("spine_console_reader", "spine_console_owner"):
+        # 0129 (FD1c, provisional number) mints a third created role, the
+        # attempt ledger's cleanup principal; its CREATE ROLE is flagged by
+        # L6 for the same reason and is asked the same question here.
+        for role in ("spine_console_reader", "spine_console_owner",
+                     "spine_member_web_cleanup"):
             assert psql("SELECT rolsuper::text || ',' || rolbypassrls::text "
                         f"FROM pg_roles WHERE rolname = '{role}';"
                         ) == "false,false", \

@@ -20,6 +20,8 @@ from datetime import datetime, timezone
 from typing import Callable
 from uuid import UUID, uuid4
 
+from packages.spine.tenancy import assert_session_tenant
+
 PROTOCOL = 2
 BINDING = 1
 CHANNEL = "member_web"
@@ -752,6 +754,9 @@ def close_source_mapping(cur, *, tenant_id, report_id=None, overflow_id=None):
         raise ValueError("FD1C_ERASURE_SOURCE")
     source_column = "current_report_id" if report_id is not None else "origin_overflow_id"
     source_id = report_id if report_id is not None else overflow_id
+    # A zero here reads as "nothing to close"; the one guard refuses a
+    # session that cannot see this tenant instead (tenancy.py).
+    assert_session_tenant(cur, tenant_id)
     cur.execute(
         "SELECT attempt_id FROM spine.member_web_attempts WHERE tenant_id=%s AND "
         + source_column + "=%s FOR UPDATE", (tenant_id, source_id))

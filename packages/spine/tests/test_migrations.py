@@ -140,6 +140,23 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # named="eh_artifact_event_shape", named="pages_subject_kind_check".
     # Each negative has a complete-row lawful positive; no parser change.
     "0127": ["DROP CONSTRAINT", "DROP CONSTRAINT"],
+    # FD1c / 0129 (PROVISIONAL number: renamed 0130 at integration if
+    # STORE's 0129 lands first, and this key moves with it). The order is
+    # the file's: one GRANT to spine_app, the CREATE ROLE, six GRANTs.
+    # CREATE ROLE mints `spine_member_web_cleanup` NOLOGIN NOSUPERUSER
+    # NOBYPASSRLS, the separately seated lifecycle principal; it is
+    # re-witnessed LIVE in db/apply_harness.py step 4b, which asks
+    # pg_roles that it carries neither SUPERUSER nor BYPASSRLS, beside
+    # 0015's two console roles. The GRANTs are the capability surface:
+    # spine_app gets SELECT/INSERT/UPDATE on spine.member_web_attempts
+    # after a REVOKE ALL (no DELETE, as 0116 holds for all of spine); the
+    # cleanup role gets schema USAGE, SELECT/DELETE and UPDATE(state) on
+    # that table, SELECT on spine.retention_clocks and EXECUTE on
+    # spine.current_tenant(), and is granted to the migrating role. Every
+    # one of those tables is FORCE-RLS'd on the one tenant predicate, and
+    # step 3b asserts that expression on every policy, both directions,
+    # so a NOBYPASSRLS holder of these grants is held to one campus.
+    "0129": ["GRANT", "CREATE ROLE"] + ["GRANT"] * 6,
 
     # 0009 re-defines spine.current_tenant() to be resolution-proof
     # (schema-qualified body + pinned search_path) after the fourth door
@@ -1355,6 +1372,10 @@ _WEAKENING = re.compile(
     # Re-measured 2026-09-30 (maker 4718, the ride-back ask, 0128): the
     # stripped ALWAYS anchor is 106 (0128's two ride_back_asks triggers)
     # and ENABLE RLS is 64 (spine.ride_back_asks); 104 and 63 are history.
+    # Re-measured 2026-10-11 (maker 4855, FD1c, 0129 provisional): the
+    # stripped ALWAYS anchor is 107 (0129's member_web_attempt_immutable)
+    # and ENABLE RLS is 65 (spine.member_web_attempts); 106 and 64 are
+    # history.
     # **NOT WIDENED BEYOND HIS WORDS:** bare `ALTER TABLE … ENABLE
     # TRIGGER` also downgrades an ALWAYS trigger to origin-only and is
     # the same harm; he ruled REPLICA, the corpus carries the bare form
@@ -1714,6 +1735,14 @@ class TestMigrationCorpus(unittest.TestCase):
         both on the table's OWN function) and one ENABLE/FORCE RLS table.
         104 and 63 above are history; the other counts were not
         re-measured here.
+
+        **Re-measured 2026-10-11 (maker 4855, FD1c, 0129 provisional):**
+        129 migrations carry 107 comment-stripped ALWAYS occurrences and 65
+        ENABLE RLS. 0129 adds one ALWAYS statement
+        (`member_web_attempt_immutable` on `spine.member_web_attempts`, the
+        row trigger on the table's OWN function) and one ENABLE/FORCE RLS
+        table. 106 and 64 above are history; the other counts were not
+        re-measured here.
         """
         # THE ANCHOR NUMBERS, MEASURED — not trusted. This is what makes
         # the docstring above recomputable: it REDs the day either anchor
@@ -1726,15 +1755,18 @@ class TestMigrationCorpus(unittest.TestCase):
         # Re-measured 2026-09-30 (maker 4718, 0128): 106 = 104 plus the
         # ride-back ask's two triggers; ENABLE RLS 64 = 63 plus
         # spine.ride_back_asks.
+        # Re-measured 2026-10-11 (maker 4855, 0129): 107 = 106 plus
+        # member_web_attempt_immutable; ENABLE RLS 65 = 64 plus
+        # spine.member_web_attempts.
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ALWAYS\s+TRIGGER", s, re.IGNORECASE))
-                for s in stripped), 106,
+                for s in stripped), 107,
             "the ENABLE ALWAYS TRIGGER anchor moved. Re-measure it here AND "
             "in the docstring above (and in `_WEAKENING`'s note) — a count "
             "that lives only in prose is one nobody recomputes")
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ROW\s+LEVEL\s+SECURITY", s,
-                               re.IGNORECASE)) for s in stripped), 64,
+                               re.IGNORECASE)) for s in stripped), 65,
             "the ENABLE ROW LEVEL SECURITY anchor moved — same rule, same "
             "two places")
 
