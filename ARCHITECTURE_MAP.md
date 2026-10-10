@@ -37,7 +37,7 @@
 - `class SafetyPostureOut` — —
 - `class SmsInboundIn` — The inbound webhook's body — fake-Twilio shape (From/Body), typed.
 - `class SmsInboundOut` — —
-- `def bind_member_web_context` — —
+- `def bind_fictional_member_web` — Open the native front door for ONE campus, and only a synthetic one.
 - `def console_card_evidence` — WHY the system concluded what it did, for one card.
 - `def console_queue` — The operator's queue — this system's FIRST read path.
 - `def create_report` — —
@@ -1043,7 +1043,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 ### The tests — `packages/spine/tests/`, by name only
 
-**163 files** (`*.py` directly under the directory; 154 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
+**164 files** (`*.py` directly under the directory; 155 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
 
 - `__init__.py`
 - `beat_watch_receiver.py`
@@ -1107,6 +1107,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `test_door_verdict.py`
 - `test_drain_worker.py`
 - `test_epoch_hold.py`
+- `test_fd1c_native_gate.py`
 - `test_fictional_register.py`
 - `test_freeze.py`
 - `test_full_loop_rehearsal.py`

@@ -1656,21 +1656,103 @@ def mount_console(target: FastAPI, dist: pathlib.Path) -> None:
 
 # Native member entry is registered before the SPA fallback. Deployment binds
 # an approved, trusted context; absence keeps new issue/admission closed.
-from packages.spine.api.member_front_door import install as install_member_front_door
-from packages.spine.intake.damper import _validate as validate_member_admission
+import secrets  # noqa: E402
+from contextlib import asynccontextmanager  # noqa: E402
+
+from packages.spine.api.member_front_door import install as install_member_front_door  # noqa: E402
+from packages.spine.api.member_front_door import TrustedCampusContext  # noqa: E402
+from packages.spine.intake import web_attempts as member_attempts  # noqa: E402
+from packages.spine.intake.damper import _validate as validate_member_admission  # noqa: E402
 
 _member_web_context = None
+FICTIONAL_MEMBER_WEB_POLICY = "fictional-fd1c-control-v2"
 
 
-def bind_member_web_context(context):
-    from packages.spine.api.member_front_door import TrustedCampusContext
-    if not isinstance(context, TrustedCampusContext):
-        raise ValueError("FD1C_CONTEXT")
-    context.validate()
+def bind_fictional_member_web(tenant_id: str, origin: str) -> None:
+    """Open the native front door for ONE campus, and only a synthetic one.
+
+    Refuses (`FD1C_NOT_SYNTHETIC`) unless `spine.tenants.synthetic` is true
+    for `tenant_id` (0001's column; 0127's `eh_synthetic` keeps the same
+    boundary), so no real campus can be served by this binding. Everything
+    it binds is fictional and lives in this process.
+
+    ponytail: fictional policy, duration, key, generation and owners.
+    Real activation binds the approved policy duration, an external key
+    keeper and restore-generation keeper, a source/read-scope owner and a
+    scheduler that calls `Authority.cleanup` (FD1c HANDOFF.md names all
+    unbound). Until then: each start mints two clocks that expire in 30
+    days (issuance and receipts close then, and old clock rows are never
+    retired), a key and generation that die with the process (a restart
+    makes every earlier attempt read as unconfirmed), and an issuance cap
+    of 1000 live ISSUED attempts that abandoned ones keep counting against
+    until the clock expires.
+    """
     global _member_web_context
     if _member_web_context is not None:
-        raise ValueError("FD1C_CONTEXT_ALREADY_BOUND")
+        return
+    with _conn() as conn, conn.cursor() as cur:
+        cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                    (tenant_id,))
+        cur.execute("SELECT synthetic, display_name FROM spine.tenants "
+                    "WHERE tenant_id = %s", (tenant_id,))
+        row = cur.fetchone()
+        if row is None or row[0] is not True:
+            raise ValueError("FD1C_NOT_SYNTHETIC")
+        context = TrustedCampusContext(tenant_id, origin, row[1], ())
+        context.validate()
+        clocks = []
+        for data_class in ("member_web_attempt", "member_web_receipt_source"):
+            cur.execute(
+                "INSERT INTO spine.retention_clocks (tenant_id, subject_ref, "
+                "data_class, policy_ref, expires_at) VALUES "
+                "(%s, 'fd1c-fictional-binding', %s, %s, "
+                "now() + interval '30 days') RETURNING clock_id",
+                (tenant_id, data_class, FICTIONAL_MEMBER_WEB_POLICY))
+            clocks.append(str(cur.fetchone()[0]))
+    attempt_clock, source_clock = clocks
+    source = member_attempts.SourceAssociation(
+        FICTIONAL_MEMBER_WEB_POLICY, "1", source_clock)
+
+    def read_owner(cur, attempt, generation):
+        # Certifies only this process's own attempts; an earlier
+        # generation's key is gone with its process anyway.
+        if str(attempt["generation_id"]) != generation:
+            return None
+        return member_attempts.ReadScope(
+            str(attempt["tenant_id"]), str(attempt["attempt_id"]), generation,
+            attempt["metadata_policy_ref"], attempt["metadata_policy_version"],
+            True, True)
+
+    member_attempts.AUTHORITY.bind(
+        profile=member_attempts.PolicyProfile(
+            tenant_id, FICTIONAL_MEMBER_WEB_POLICY, "1",
+            FICTIONAL_MEMBER_WEB_POLICY, "1", "physical-delete",
+            "close-while-paused", 1000, attempt_clock, attempt_clock),
+        generation=str(uuid.uuid4()), key_id="fictional-v2",
+        signing_key=secrets.token_bytes(32),
+        source_owner=lambda cur, tenant, report, overflow: source,
+        read_owner=read_owner,
+        cleanup_owner=lambda cur, profile: True,
+        # The ordinary drain in this same tree carries FD1c's lineage hook.
+        worker_ready=lambda cur, tenant: True)
     _member_web_context = context
+
+
+@asynccontextmanager
+async def _member_web_startup(_app):
+    """Bind at startup when the deployment names the campus's origin; a
+    refusal leaves the native routes on their honest 503 page."""
+    origin = os.environ.get("SPINE_MEMBER_WEB_ORIGIN")
+    if origin:
+        try:
+            bind_fictional_member_web(os.environ["SPINE_TENANT_ID"], origin)
+        except Exception as exc:  # noqa: BLE001 — closed is the safe answer
+            logging.getLogger(__name__).warning(
+                "native member reporting stays closed: %r", exc)
+    yield
+
+
+app.router.lifespan_context = _member_web_startup
 
 
 def _member_web_producer(conn, *, tenant_id, content_text, reporter_ref, occurred_at):
