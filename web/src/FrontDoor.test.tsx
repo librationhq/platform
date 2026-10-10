@@ -45,7 +45,10 @@ it('FD-C returned true raises live result guidance and repeats completion focus 
     expect.soft(status.textContent).toContain('911')
     expect.soft(status.textContent).toContain('555-0199')
     expect.soft(status.textContent).not.toMatch(/provider|breaker/i)
-    expect.soft(document.activeElement).toBe(status)
+    // Focus is the passive effect AFTER the commit that shows the text
+    // (measured: 72 of 72 runs saw the text with focus not yet called), so
+    // await the focus itself, then count exactly; never the text alone.
+    await waitFor(() => expect(document.activeElement).toBe(status), { timeout: 2000 })
     expect.soft(focus).toHaveBeenCalledTimes(1)
     const firstNodes = [...status.children]
     const before = status.textContent
@@ -56,7 +59,7 @@ it('FD-C returned true raises live result guidance and repeats completion focus 
     await waitFor(() => expect(status.textContent).toContain('Received.'), { timeout: 2000 })
     expect.soft(status.textContent).toBe(before)
     expect.soft([...status.children].some((node) => !firstNodes.includes(node))).toBe(true)
-    expect.soft(document.activeElement).toBe(status)
+    await waitFor(() => expect(document.activeElement).toBe(status), { timeout: 2000 })
     expect.soft(focus).toHaveBeenCalledTimes(2)
     expect.soft(status.isConnected).toBe(true)
     focus.mockRestore()
@@ -183,7 +186,9 @@ for (const queued of [false, true]) {
       await submit(view.container)
       await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('If someone may be in danger, call 911 now'), { timeout: 2000 })
       const heading = screen.getByRole('heading', { level: 1 })
-      expect.soft(document.activeElement).toBe(heading)
+      // The focus and the seal are passive effects after the commit that
+      // shows the heading: await the focus, then count the seal exactly.
+      await waitFor(() => expect(document.activeElement).toBe(heading), { timeout: 2000 })
       expect.soft(heading.getAttribute('tabindex')).toBe('-1')
       expect.soft(document.querySelector('#report-status')).toBeNull()
       expect.soft(f.count('POST', '/api/reports')).toBe(1)
