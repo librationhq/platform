@@ -723,3 +723,22 @@ Evidence on record branch claude/checkpoint-continuation-20260923, beneath excha
 NAMED_CONDITIONS=() and G-A3 RED/UNMEASURED remain. No authoritative conditions, E* list, floor, proof/register/ledger/binding or Phase 1 acceptance is invented. Q39/R239 is saved/asked and unanswered: 44 specially held public inputs still need founder release for the unchanged combined fictional-register/PII reader and normal public CI. No narrower substitute, exception or CI trigger is selected. Final landing gate, PR, merge and candidate CI remain open; no full DL1/G-A3/floor/GREEN/landing verdict follows. This exact nine-file ordinary-record checkpoint completes custody only, with its eventual commit identity reported separately in the maker handback.
 
 No checker, gate, workflow, bound file, numbered register entry or instrument moved in this record append. The carried delivery-receipt test/model changes remain explicitly disclosed by the source-candidate identities above.
+
+
+## LED operational checker binding — 2026-10-10 (local installation; landing pending)
+
+Observed record time: 2026-10-10 14:28:39 UTC. T1 ordinary completion record; activation cliffs off. Basis: R64, R123, R124 and R142 in the existing dated ruling records. This entry has no independent authority.
+
+The real source-contract refusal ran before installation (native 9a2627): the unchanged validator rejected the stale packages/spine/tests/test_capability_ledger.py binding. Its complete result and distinct/root acceptance remain in the typed T evidence package below. No R7 test was repeated for this binding.
+
+Exactly one value in tools/stranger_sources.json changed: the test_capability_ledger.py digest from ae3e9fed63a07074aecd993f67c5ad3b84592e87a700b8fe684d1a3f5f44fe31 to dc209f8b0c63df29aed07751069379547cfbcfab5c27872bcd1148f220d38f1c. The full register is 2603 bytes / SHA256 288e00212f35ca264750b96dfd89b6c5f5b3607206898dd91031811a2a15e6f3. Its thirteen other bindings, six ordered IDs and reviewed base remain unchanged. The selected checker remains 71911 bytes with the latter digest; tools/ledger_disposition.py remains 53455 bytes / 3e62511b7debecd31a0d41acfe7c22406ac6b506f9c7761a5daf8a2c2d8e434c.
+
+Source basis: DataW ab26a7e195fb965e8f95ed39fda1ce5e8d660527, tree f367da6992fc818fbb24bdf4d095a8d27c3c2307, with this working-tree register installation. Original semantic author: /root/law07_current_r3_result_review_oct8. Mechanical-source preparer: /root/r290_prequery_source_oct10. Root was the mechanical operator; /root/store_definer_compatibility_oct10 independently checked the actual copy. Root authored this ordinary entry and does not independently accept it.
+
+Evidence is retained in typed T/exchange/led-final-binding-20261009/ (T identifies the existing instruction/FD1 worktree, not this DataW checkout): INDEPENDENT-SOURCE-DOOR.r1.md, 5600 bytes / 0e738aea8e71a3288f67be43e9ea6182a265916cf66479dafc5057cc5dfd3acf; R123-INDEPENDENT-BINDING-DOOR.r1.md, 16537 / c07a3bbe7eddf5e30268056e8b1c5aa1b7ee1b059e1f14be74f70fdae137f6e9, including the separate written NO; and final INVOCATION-QUALIFICATION-INDEPENDENT-DOOR.r1.md, 47561 / 442a8ab030bd403e7e49b5b633ca204579a10ab02ac2fd71f85f25a65343d694. These local cross-worktree references are not a claim of portable or remote recovery.
+
+Actual copy 428bdb exited 0 with exact full readback, file synchronization and preserved inode/owner/group/mode. Its complete private event is 9342 bytes / b9d244a015fbe5f9dc2cc3e7c4c1c87a2c96da704bb39a44b677ed5674228d82. Root's original-event/current-file join 61d53f and independent actual-file join 2d2bf7 passed. Raw private evidence is not copied here. The accepted one-file scope does not rely on printed success alone.
+
+The same T package retains REGISTER.inverse.r1.diff, 1061 bytes / 8faf69c55a0df64cc16702b4ddfef22e83bc8c616c14490da2901e1daea0aad2, reconstructing the register preimage 2603 / 5ad0f49208a540157adc439c2d2c00d776074dcd4da9e7c72a93548acd16e818. No automatic rollback is authorized.
+
+Founder digest: the reviewed completion checker is now bound to its actual source. This establishes neither a GREEN capability nor any acceptance floor. Post-binding source-read applicability, full gates, both landing sign-offs, the actual combined revision, normal main integration, lawful publication and stranger-clone reproduction remain owed. The installation and new records are local-only and not yet committed or remotely backed up.
