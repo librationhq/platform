@@ -58,6 +58,7 @@ import os
 from datetime import timedelta
 from zoneinfo import ZoneInfo
 
+from packages.spine.enclosure import EnclosureRefused, require_enclosure
 from packages.spine.escalation import open_task
 from packages.spine.notify.cascade import _in_quiet_hours, _next_window_end
 from packages.spine.notify.compose import NEWEST_SNAPSHOT
@@ -491,10 +492,23 @@ def closable(cur, tenant_id: str) -> dict[str, str]:
     session tenant; the statespec's `close_unverified` guard is asked again
     under the card's lock.
 
+    **AND NEVER ON A CAMPUS THAT IS NOT FICTIONAL (ACT-0).** The common
+    enclosure asserts the session tenant here too — a direct caller with
+    an unset, malformed or foreign context is refused by the one guard's
+    `ValueError` — and reads the campus's own row: where it is not
+    synthetic nothing is closable. The terminal asks again, under the
+    row's lock, in the transaction that closes (`worker._terminal`).
+
     ponytail: read before the engine's lock, sound because a lapsed newest
     ask can only stop being the newest through an approval, and `approve`
     refuses on it; re-read under the card lock if a writer ever inserts an
     ask on a card whose newest ask is `lapsed`."""
+    try:
+        require_enclosure(cur, tenant_id=tenant_id,
+                          capability="ride_back.terminal",
+                          purpose="terminal_select")
+    except EnclosureRefused:
+        return {}
     cur.execute(
         "SELECT c.card_id::text, n.ask_id::text FROM spine.cards c "
         "JOIN LATERAL (SELECT a.ask_id, a.state FROM spine.ride_back_asks a "
