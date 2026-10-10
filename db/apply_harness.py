@@ -55,6 +55,7 @@ worth keeping either way.
 """
 from __future__ import annotations
 
+import collections
 import hashlib
 import json
 import pathlib
@@ -433,8 +434,6 @@ STORE_GUARD_ATTACHMENTS = (
     ("activation.notice_acts", "acts_insert_only", "refuse_mutation",
      "BEFORE", "STATEMENT", ("DELETE", "UPDATE", "TRUNCATE"), ()),
 )
-STORE_RELATIONS = tuple(dict.fromkeys(
-    a[0] for a in STORE_SOURCE_ATTACHMENTS + STORE_GUARD_ATTACHMENTS))
 #: D4's first sentence (0129:25–40 and 98–100): the two counters' exact
 #: columns as (name, format_type, NOT NULL)…
 STORE_COUNTER_COLUMNS = {
@@ -451,12 +450,14 @@ STORE_COUNTER_COLUMNS = {
 #: (relation, contype, columns, FK target, FK target columns, DEFERRABLE
 #: INITIALLY DEFERRED?, CHECK text). Keys and FKs are compared through
 #: pg_constraint by OID and attribute number (conkey, confrelid, confkey),
-#: validated, NO ACTION and MATCH SIMPLE. CHECKs are compared by their
-#: columns and their text.
-# ponytail: each CHECK text is pg_get_constraintdef's non-pretty deparse as
-# read from PostgreSQL's rules and never observed. It fails closed. The first
-# native run must print and confirm it, as for STORE_CONFIG and the
-# regprocedure texts, and then this comment goes.
+#: enforced, validated, NO ACTION and MATCH SIMPLE. CHECKs are compared by
+#: their columns and their text. The comparison counts duplicates, so a
+#: second identical constraint under another name is refused.
+# ponytail: the eight CHECK texts are pg_get_constraintdef's non-pretty
+# deparse as read from PostgreSQL's rules and never observed. They fail
+# closed, and the admission output prints them with proconfig, a regprocedure
+# text, the format_type names and both FKs' conenforced/convalidated for the
+# first native run to confirm; then this comment goes.
 STORE_COUNTER_CONSTRAINTS = (
     ("activation.global_source_epoch", "p", ("singleton",), None, (), False,
      None),
@@ -485,6 +486,10 @@ STORE_COUNTER_CONSTRAINTS = (
      "(last_act_digest IS NULL)) OR ((authority_revision > 0) AND "
      "(last_act_id IS NOT NULL) AND (last_act_digest IS NOT NULL))))"),
 )
+#: every relation the admission resolves: the attached ones and the FK targets.
+STORE_RELATIONS = tuple(dict.fromkeys(
+    [a[0] for a in STORE_SOURCE_ATTACHMENTS + STORE_GUARD_ATTACHMENTS]
+    + [k[3] for k in STORE_COUNTER_CONSTRAINTS if k[3]]))
 #: D3 (0129:640–666): the finite grant closure, as the EFFECTIVE privilege
 #: rows the catalogue must answer TRUE, and no others. The key is (role,
 #: privilege, relation) → columns, where None means the table-level privilege.
@@ -715,6 +720,7 @@ def store_hook_facts() -> dict:
         "  'key', to_jsonb(k.conkey), 'frel', k.confrelid::bigint,"
         "  'fkey', to_jsonb(k.confkey), 'deferrable', k.condeferrable,"
         "  'deferred', k.condeferred, 'validated', k.convalidated,"
+        "  'enforced', k.conenforced,"
         "  'actions', k.confupdtype::text || k.confdeltype::text"
         "  || k.confmatchtype::text, 'def', pg_get_constraintdef(k.oid))),"
         "  '[]') FROM pg_constraint k WHERE k.contype IN ('p','u','f','c','x')"
@@ -902,7 +908,7 @@ def check_d4_shape(facts: dict) -> list[str]:
     for what, s in (("unexpected or altered", got - want), ("missing", want - got)):
         if s:
             bad.append(f"D4: {what} counter columns: {sorted(s, key=str)}")
-    want = set()
+    want = collections.Counter()
     for rel, kind, cols, target, tcols, deferred, text in STORE_COUNTER_CONSTRAINTS:
         r = rels.get(rel)
         t = rels.get(target) if target else {"oid": 0, "cols": {}}
@@ -912,21 +918,23 @@ def check_d4_shape(facts: dict) -> list[str]:
                        "catalogue")
             continue
         key = [r["cols"][c] for c in cols]
-        want.add((r["oid"], kind, tuple(sorted(key)), t["oid"],
-                  tuple(sorted(zip(key, (t["cols"][c] for c in tcols)))),
-                  deferred, deferred, True, "aas" if kind == "f" else "", text))
-    got = set()
-    for c in facts["constraints"]:
-        key, fk = c["key"] or [], c["type"] == "f"
-        got.add((c["rel"], c["type"], tuple(sorted(key)), c["frel"],
-                 tuple(sorted(zip(key, c["fkey"] or []))) if fk else (),
-                 c["deferrable"], c["deferred"], c["validated"],
-                 c["actions"] if fk else "", c["def"] if c["type"] == "c" else None))
+        want[(r["oid"], kind, tuple(sorted(key)), t["oid"],
+              tuple(sorted(zip(key, (t["cols"][c] for c in tcols)))),
+              deferred, deferred, True, True, "aas" if kind == "f" else "",
+              text)] += 1
+    got = collections.Counter(
+        (c["rel"], c["type"], tuple(sorted(c["key"] or [])), c["frel"],
+         tuple(sorted(zip(c["key"] or [], c["fkey"] or [])))
+         if c["type"] == "f" else (),
+         c["deferrable"], c["deferred"], c["validated"], c["enforced"],
+         c["actions"] if c["type"] == "f" else "",
+         c["def"] if c["type"] == "c" else None)
+        for c in facts["constraints"])
     names = {v["oid"]: k for k, v in rels.items()}
     for what, s in (("unexpected or altered", got - want), ("missing", want - got)):
         if s:
             bad.append(f"D4: {what} counter constraints: "
-                       f"{sorted(((names.get(x[0], x[0]),) + x[1:] for x in s), key=str)}")
+                       f"{sorted(((names.get(x[0], x[0]),) + x[1:] for x in s.elements()), key=str)}")
     rows = facts["singleton_rows"]
     if not (len(rows) == 1 and rows[0][0] == 1 and rows[0][2] is True
             and isinstance(rows[0][1], int) and rows[0][1] >= 0):
@@ -957,8 +965,10 @@ def check_d5_sources(facts: dict) -> list[str]:
 
 
 def store_hook_failures(facts: dict) -> list[str]:
-    """Every failed D1–D6 condition; empty means admitted. D1 is judged first
-    because the rest is judged against the identities D1 establishes."""
+    """Every failed condition of the checked basis the admission line names:
+    D1, D2, D3 within its stated universe, D4 shape and attachments, D5, and
+    D6's catalogue half. Empty means admitted. D1 is judged first because the
+    rest is judged against the identities D1 establishes."""
     return check_d1_functions(facts) or (
         check_d2_custody(facts) + check_d3_privileges(facts)
         + check_d4_shape(facts) + check_d4_guards(facts)
@@ -1309,6 +1319,18 @@ def main() -> int:
                   "MAINTAIN; table and sequence defaults; EXECUTE outside "
                   "activation; roles beyond the four principals. Every other "
                   "user definer stays refused")
+            # The values that were predicted rather than observed, printed so
+            # the first native run's capture shows them (they matched above).
+            rel = {v["oid"]: k for k, v in facts["rels"].items()}
+            reg = next(f for _r, f in facts["execute"]
+                       if f.startswith("activation.bundle_bytes_v1("))
+            checks = [c["def"] for c in facts["constraints"] if c["type"] == "c"]
+            types = [f"{r}.{n} {t}" for r, n, t, _nn in facts["columns"]]
+            fks = [(rel.get(c["frel"]), c["enforced"], c["validated"])
+                   for c in facts["constraints"] if c["type"] == "f"]
+            print(f"  native values to confirm: hook proconfig {admitted['config']}; "
+                  f"regprocedure {reg}; CHECK texts {checks}; format_type "
+                  f"{types}; FK target/enforced/validated {fks}")
         # EVERY schema, not the two we happened to think of. The fourth
         # door landed a `reporting.report_index` carrying
         # `USING (true)` and every check here passed, because they all
