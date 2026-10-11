@@ -58,11 +58,26 @@ un-anchored.
     anchor is the receipt's token now. The upgrade is FD-1's member
     session raising the key to an authenticated identity (canon:
     "rate-limited per authenticated member").
-  * ponytail: the collapse keeps the open appeal of the same (identity,
-    report) and drops a later submission's words (B2's cure: never another
-    report's appeal). ~~a flood cannot grow a table 0112 makes
-    permanent.~~ — false for a flood that varies the identity (door 5011's
-    B3).
+  * THE THROTTLE, CONTENT-AND-IDENTITY (canon, "Appeals + the door"; the
+    threat row on scripted appeal floods; door 5011's B3). Inside Registry
+    seed #19's window an appeal collapses into the open, unanswered appeal
+    of the SAME anchor (one report, or none) that shares EITHER its
+    identity OR its content key — the report door damper's own
+    `content_key` over the words, where and when, so identical words under
+    varied refs are one reviewable item and write no permanent row beyond
+    it. Anchored, the identity is the report's receipt, so the content leg
+    adds nothing there; un-anchored, it is what stops the flood the door
+    drove (30 refs, one sentence: 30 appeals and 30 cards before, one
+    after).
+  * ponytail: the collapse keeps the held appeal and drops a later
+    submission's words (B2's cure: never another report's appeal).
+    ~~a flood cannot grow a table 0112 makes permanent.~~ — false for a
+    flood that varies the identity (door 5011's B3); true now only for a
+    flood that repeats its words. One that varies BOTH words and refs is
+    bounded by nothing here: the report door's structural cap queues a
+    report, and an appeal has no queue that would not itself be a
+    permanent row. That leg is owed (the threat row's), upgraded with the
+    member session that makes the identity real.
     A corroboration count on the held appeal is the upgrade (a column).
   * ponytail: the appellant's words live in `concerns`, which 0112 holds
     immutable ("the appellant's own words"), and in no sealed payload; no
@@ -78,6 +93,7 @@ from __future__ import annotations
 import hashlib
 import json
 
+from packages.spine.intake.damper import content_key
 from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
 
@@ -167,23 +183,26 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
             by, via = f"reporter-of:{report_id}", "receipt_token"
         else:
             by, tier, via = by.strip(), "unverified", "self_asserted"
-        # ONE DECISION PER IDENTITY: two concurrent first appeals from one
-        # identity must not both open (damper.submit_report's lock, keyed
-        # here by the identity canon allows an appeal to carry). The burst
-        # it guards keys on (identity, report) — door 5011's B2: on the
-        # identity alone, a contest of report B was swallowed by an open
-        # contest of report A and answered with A's ids.
+        # ONE DECISION AT A TIME: two concurrent first appeals must not both
+        # open (damper.submit_report's lock). ponytail: one lock per campus,
+        # since the content leg crosses identities; per-key locks if
+        # appeals ever contend. The burst keys on the ANCHOR (door 5011's
+        # B2: on the identity alone, a contest of report B was swallowed by
+        # an open contest of report A and answered with A's ids) and on
+        # identity OR content inside it (B3: see the module's throttle).
+        key = content_key(" ".join(p for p in (words, where, when) if p))
         cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
-                    (f"{tenant_id}:appeal:{by}",))
+                    (f"{tenant_id}:appeal",))
         cur.execute(
             "SELECT appeal_id, card_id, routed_to, concerns->>'report_id' "
             "FROM spine.appeals "
-            "WHERE tenant_id = %s AND opened_by = %s AND state <> 'answered' "
+            "WHERE tenant_id = %s AND state <> 'answered' "
             "AND concerns->>'report_id' IS NOT DISTINCT FROM %s "
+            "AND (opened_by = %s OR concerns->>'content_key' = %s) "
             "AND created_at > now() - make_interval(secs => %s) "
             "ORDER BY created_at LIMIT 1",
-            (tenant_id, by, str(report_id) if report_id else None,
-             APPEAL_BURST["window_seconds"]))
+            (tenant_id, str(report_id) if report_id else None, by,
+             key.hex(), APPEAL_BURST["window_seconds"]))
         open_ = cur.fetchone()
         if open_ is not None:
             return {"appeal_id": str(open_[0]), "card_id": str(open_[1]),
@@ -199,6 +218,9 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
         else:
             concerns = {"report_id": str(report_id), "description": words}
             sealed = {"kind": "report", "report_id": str(report_id)}
+        # the throttle's content leg reads it back (B3); a digest of words
+        # this row already holds, never sealed
+        concerns["content_key"] = key.hex()
         held_by = _named_human(cur, tenant_id, card_id)
         cur.execute(
             "INSERT INTO spine.appeals (tenant_id, card_id, opened_by, "
@@ -301,6 +323,8 @@ def open_appeals(conn, *, tenant_id: str) -> list[dict]:
             "concerns, created_at FROM spine.appeals WHERE tenant_id = %s "
             "AND state <> 'answered' ORDER BY created_at, appeal_id",
             (tenant_id,))
+        # the words and what they contest; the throttle's digest stays home
         return [{"appeal_id": a, "card_id": c, "state": s, "held_by": h,
-                 "concerns": k, "opened_at": t}
+                 "concerns": {f: v for f, v in k.items()
+                              if f != "content_key"}, "opened_at": t}
                 for a, c, s, h, k, t in cur.fetchall()]

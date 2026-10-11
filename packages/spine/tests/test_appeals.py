@@ -185,6 +185,34 @@ class Appeals(unittest.TestCase):
             ({"type": "human", "ref": f"reporter-of:{dana['report_id']}"},
              "unverified", "receipt_token", dana["card_id"]))
 
+    # ── B3 (door 5011) · one sentence under thirty names ─────────────────
+    def test_THIRTY_identical_appeals_under_thirty_refs_are_ONE(self):
+        """Door 5011's B3, driven again: the same words under thirty
+        self-asserted refs. Canon's throttle is content-and-identity
+        (ARCHITECTURE.md, "Appeals + the door"; the threat row on scripted
+        appeal floods), so the flood is one reviewable item: one appeal, one
+        card, its two seals, and nothing permanent beyond them. The first
+        is never refused, and every caller is told the same."""
+        def counts():
+            return self._q(
+                "SELECT (SELECT count(*) FROM spine.appeals WHERE "
+                "tenant_id = %s), (SELECT count(*) FROM spine.cards WHERE "
+                "tenant_id = %s), (SELECT count(*) FROM spine.event_staging "
+                "WHERE tenant_id = %s)", T1, T1, T1)[0]
+        before = counts()
+        flood = [self._appeal(f"flood{n}@example.edu",
+                              "Nobody warned the annex about the outage.",
+                              where="Loop Annex", when="Friday night")
+                 for n in range(30)]
+        self.assertEqual({(r.status_code, r.json()["disposition"])
+                          for r in flood}, {(200, "appealed")})
+        self.assertEqual(len({r.json()["appeal_id"] for r in flood}), 1,
+                         "identical words under varied refs opened many "
+                         "appeals")
+        self.assertEqual(tuple(a - b for a, b in zip(counts(), before)),
+                         (1, 1, 2), "the flood wrote permanent rows beyond "
+                                    "its one reviewable item")
+
     # ── F4 · the burst ───────────────────────────────────────────────────
     def test_a_BURST_from_one_identity_COLLAPSES_to_ONE_and_the_FIRST_is_never_refused(self):
         by = "burst@example.edu"
@@ -351,7 +379,8 @@ class Appeals(unittest.TestCase):
     def test_a_FOREIGN_campus_appeal_is_the_FLAT_404_and_WRITES_NOTHING(self):
         os.environ["SPINE_TENANT_ID"] = T2
         try:
-            theirs = self._appeal("foreign@example.edu", "Not told.",
+            theirs = self._appeal("foreign@example.edu",
+                                  "Nobody told me about Two Hall.",
                                   where="Two Hall", when="Monday")
         finally:
             os.environ["SPINE_TENANT_ID"] = T1
