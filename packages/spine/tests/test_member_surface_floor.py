@@ -75,37 +75,34 @@
 # name alone would be a weakening; (1) and (3) are what make it not one.
 # A checker change under ruling 64.
 #
-# ── WHAT A SCAN OF THE SERVED PAGE STILL CANNOT SEE, 2026-10-11 ──────
-# (Cure 3. This adds to WHAT THIS CANNOT DO above, which predates both
-# the served header and the web render harness.) `_Served` reads the
-# page's markup with the standard library's parser and nothing else, so
-# these stay outside it:
-#  - the CSS CASCADE: a `<style>` block or a stylesheet that hides the
-#    header or a line in it (door 4858, H11). Only inline `style` is read,
-#    and only for `display:none` and `visibility:hidden`.
-#  - SCRIPTS AFTER THE HEADER, which can hide or remove it once parsing
-#    passes it (H18). Only scripts before it are examined.
-#  - `<base href>` and `<meta http-equiv="refresh">`, which send the
-#    native links, or the whole page, elsewhere (H08, H09).
-#  - the TREE: no model of HTML's tree builder is kept. The tag sequence
-#    through `<div id="root">` is pinned (`_SKELETON`), so the three above
-#    are red there (cure 6) and stay outside only after it; attributes are
-#    read by the stdlib, which may tokenize malformed attribute text otherwise.
-# FD-PM (`web/src/FrontDoor.production-mount.test.tsx`) is the verdict on
-# what it can reach. It loads the real `index.html` through jsdom's spec
-# parser, with the head's `<style>` applied (H11 is red there), requires
-# the header to be a direct child of <body>, and, through `lineContract`,
-# requires the line and its three links to be shown: no hiding attribute
-# on them or any ancestor, no computed `display:none` or
-# `visibility:hidden`. It runs no script, follows no refresh, loads no
-# linked stylesheet (vitest also stubs the app's own CSS), and jsdom has
-# no layout; so H09 or H18 placed after `#root` is seen by nothing in the
-# gate, and neither are `opacity:0`, `font-size:0`, `color:transparent`,
-# `displ\61y:none` (a CSS escape) or `display:var(--h)` inline, or an
-# off-screen box: FD-PM and FD-PE pass them (door 4892, Qs2, Qs3), and only
-# a real-browser run of the served page reaches them. (An off-origin
-# `<base>`, H08, is red in FD-PM only because the fixture's own
-# `replaceState('/')` then throws: an accident.)
+# ── WHAT THE TWO PINS ESTABLISH, AND WHAT THEY DO NOT, 2026-10-11 ────
+# (Cure 7. This adds to WHAT THIS CANNOT DO above, which predates both
+# the served header and the web render harness.) `web/index.html` and
+# `web/src/main.tsx` are pinned whole by their bytes (`_INDEX_SHA256`,
+# `_MAIN_SHA256`). The pins establish one thing: the served source is the
+# reviewed source. Door rounds over cures 3 to 6 kept finding seams
+# between the standard library's reading of the page and a browser's, and
+# the page is ours, so no reading is kept:
+# every edit of either file, a lawful one too, is red by name and is
+# re-pinned only by a checker change reviewed under ruling 64.
+# What the reviewed `index.html` carries, read from its 1,742 bytes:
+# `<header id="standing-safety">` first in `<body>`, holding `tel:911`,
+# Campus Safety's `tel:555-0199` and `/emergency-help`; then `#root`,
+# whose served fallback names 911, 555-0199 and Campus Facilities'
+# 555-0100; then the one script, `<script type="module"
+# src="/src/main.tsx">`, last in `<body>`, so no script runs before the
+# header. FD-PF, FD-PM and FD-PE import `./main` directly and never load
+# that tag, so its `src` is held by the byte pin alone (door 4905, Zc3).
+# Two substring checks on the raw bytes, `href="tel:911"` present and
+# `id="standing-safety"` exactly once, keep a re-pin from dropping the
+# line silently; they parse nothing and say nothing more of a page that
+# passes them.
+# Outside both pins: what a browser renders, the CSS cascade, what a
+# script does once it runs, the build output (`dist/index.html` is
+# vite's, not this file) and the mounted app. Those are the web suite's
+# (FD-PF, FD-PM, FD-PE, W-SH), which renders in jsdom; jsdom has no
+# layout, so `opacity:0`, `color:transparent` or an off-screen box is
+# reached by no gate, only by a real-browser run of the served page.
 # The opening paragraph's "`web/` is outside every gate"
 # describes the gate as it stood then; the web suite is gated now (the
 # two corrections dated 2026-10-11 below).
@@ -113,7 +110,6 @@ import hashlib
 import pathlib
 import re
 import unittest
-from html.parser import HTMLParser
 
 WEB = pathlib.Path(__file__).resolve().parents[3] / "web" / "src"
 INDEX = WEB.parent / "index.html"
@@ -231,19 +227,13 @@ def _body(src: str, name: str) -> str:
     return _group(src, src.index("{", src.index(params, i) + len(params)))
 
 
-_VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input",
-         "link", "meta", "source", "track", "wbr"}
-
-#: THE SERVED PAGE'S SKELETON, PINNED (cure 6): every tag and declaration,
-#: by name and in order, through `<div id="root">`, copied from the served
-#: `web/index.html`. Each door round found a new seam in a model of HTML's
-#: tree builder; the page is ours, so this pins its shape and models
-#: nothing. A changed skeleton is red by name, reviewed under ruling 64.
-_SKELETON = [
-    "!doctype html", "html", "head", "meta", "meta", "title", "/title",
-    "/head", "body", "header", "div", "strong", "/strong", "strong", "a",
-    "/a", "/strong", "strong", "a", "/a", "/strong", "a", "/a", "/div",
-    "small", "/small", "span", "/span", "/header", "div"]
+#: `web/index.html`, PINNED by its bytes (cure 7), as main.tsx is below:
+#: the page is ours, so a changed byte is red by name and reviewed under
+#: ruling 64, and no model of HTML is kept (the module header's section
+#: on the two pins says what the reviewed bytes carry).
+# ponytail: every lawful edit of the page needs a re-pin; a real-browser
+# run of the served page inside the gate is the upgrade that lets it go.
+_INDEX_SHA256 = "945636a10c8c7889d7dae1734f5142a3c51edf0a97b224e31864583be180e4fc"
 
 #: `web/src/main.tsx`, PINNED by its bytes (cure 6): it wires the presence
 #: value, and every spelling of "a line is present" passed a regex (S-D, G03,
@@ -257,56 +247,6 @@ _MAIN_SHA256 = "8f20baeda094060fb4b62a0b1274cf4b8f2485f993f8066ccf659486ac314c14
 #: operators are `in` and `instanceof` (and TypeScript's `as`, `satisfies`).
 _STATEMENT_ENDS = (r"[ \t]*;?[ \t]*$"
                    r"(?!\s*(?:[^\s\w$]|(?:in|instanceof|as|satisfies)\b))")
-
-
-class _Served(HTMLParser):
-    """The served page as `tokens` (tags, `/`-prefixed end tags and
-    declarations, in order) and as elements with ancestors and text. An end
-    tag closes the nearest open element of its name: exact over the pin."""
-
-    def __init__(self, html: str):
-        super().__init__(convert_charrefs=True)
-        self.stack: list[dict] = []
-        self.elements: list[dict] = []
-        self.tokens: list[str] = []
-        self.starts = [0] + [m.end() for m in re.finditer("\n", html)]
-        self.feed(html)
-        self.close()
-
-    def handle_starttag(self, tag, attrs):
-        line, col = self.getpos()
-        self.tokens.append(tag)
-        el = {"tag": tag, "attrs": dict(attrs), "up": list(self.stack),
-              "text": [], "at": self.starts[line - 1] + col,
-              "tok": len(self.tokens),
-              # A browser keeps the FIRST of a repeated attribute and `dict`
-              # keeps the last (door 4858, H13), so a repeat is refused.
-              "repeats": len(attrs) != len(dict(attrs)),
-              "selfclosed": False}
-        self.elements.append(el)
-        if tag not in _VOID:
-            self.stack.append(el)
-
-    def handle_startendtag(self, tag, attrs):
-        # A browser leaves a self-closed non-void element open (H12).
-        self.handle_starttag(tag, attrs)
-        self.elements[-1]["selfclosed"] = tag not in _VOID
-
-    def handle_endtag(self, tag):
-        self.tokens.append("/" + tag)
-        for i in range(len(self.stack) - 1, -1, -1):
-            if self.stack[i]["tag"] == tag:
-                del self.stack[i:]
-                return
-
-    def handle_decl(self, decl):
-        self.tokens.append("!" + decl.lower())
-
-    unknown_decl = handle_pi = handle_decl
-
-    def handle_data(self, data):
-        for el in self.stack:
-            el["text"].append(data)
 
 
 def _root_component(src: str) -> str:
@@ -327,86 +267,16 @@ class MemberSurfaceFloorTest(unittest.TestCase):
         2026-10-11 section). Called by both tests whose `<SafetyLine` token
         it replaces, so neither passes on the frame's name alone. (2), the
         frame rendered unconditionally, is each calling test's own check."""
-        # (1) THE SERVED HEADER IS THE UNGUARDED LINE.
-        raw = INDEX.read_text()
-        page = _Served(raw)
-        found = [e for e in page.elements
-                 if e["attrs"].get("id") == "standing-safety"]
-        # A page with no header fails by name (door 4877, A5).
-        self.assertTrue(
-            found, "the served page has no standing header: before any "
-            "script runs there is no 911 line at all")
-        # PINNED, NOT MODELLED. Before `<div id="root">`: the skeleton, no
-        # comment (parsers disagree on where one ends, door 4858 H03), one
-        # doctype; anywhere, no second html/head/body (door 4893 B1).
-        roots = [e for e in page.elements if e["attrs"].get("id") == "root"]
+        # (1) THE SERVED HEADER IS THE UNGUARDED LINE. The page is pinned
+        # whole by its bytes, beside main.tsx below; these two teeth keep a
+        # re-pin from dropping the line, and parse nothing.
+        raw = INDEX.read_bytes()
+        self.assertIn(b'href="tel:911"', raw,
+                      "the served page has no tel:911 link: before any "
+                      "script runs there is no 911 line at all")
         self.assertEqual(
-            page.tokens[:min([e["tok"] for e in roots], default=None)],
-            _SKELETON,
-            "the served page's skeleton changed; review it under ruling 64")
-        self.assertNotIn("<!--", raw[:roots[0]["at"]],
-                         "a comment opens before <div id=\"root\">")
-        self.assertEqual(raw.lower().count("<!doctype"), 1, "two doctypes")
-        self.assertEqual(
-            [t for t in page.tokens if t in ("html", "head", "body")],
-            ["html", "head", "body"],
-            "a second <html>, <head> or <body> start tag")
-        self.assertEqual(
-            [e["tag"] for e in page.elements if e["repeats"]], [],
-            "an element repeats an attribute: a browser keeps the first, "
-            "this scan the last, so they would read different pages")
-        self.assertEqual(
-            [e["tag"] for e in page.elements if e["selfclosed"]], [],
-            "a non-void element is self-closed: a browser ignores the `/` "
-            "and leaves it open around what follows")
-        self.assertEqual(
-            len(found), 1, "the served page has no standing header (or "
-            "two): before any script runs there is no 911 line at all")
-        header = found[0]
-        # The id sits on the pinned header, a direct child of <body>.
-        self.assertEqual(
-            (header["tag"], [e["tag"] for e in header["up"]]),
-            ("header", ["html", "body"]),
-            "`standing-safety` is not on the pinned header")
-        # THE WALK COVERS EVERYTHING INSIDE THE HEADER, not the header and
-        # its ancestors alone: the numbers a member reads sit BELOW it, and
-        # `hidden` on the inner `.safety-line` passed here, and every web
-        # test, while the same attribute on main's React line was red (door
-        # 4856, B1). A style is read with every whitespace character
-        # removed, and one that holds `/*` at all is refused: CSS skips a
-        # comment but not a `/*` inside a string or `url(`, so stripping
-        # comments let `--a:'/*';display:none;--b:'*/'` vanish (door 4879,
-        # C1, C1b), and keeping them let `display:/**/none` through (H16).
-        # ponytail: two declarations are named; the rest of CSS is not (the
-        # module header's list, which nothing in the gate sees). Upgrade:
-        # refuse any `style` in the header.
-        inside = [e for e in page.elements
-                  if any(u is header for u in e["up"])]
-        for el in (*header["up"], header, *inside):
-            a = el["attrs"]
-            style = re.sub(r"\s", "", a.get("style") or "").lower()
-            self.assertFalse(
-                "hidden" in a or "inert" in a or "popover" in a
-                or (a.get("aria-hidden") or "").strip().lower() == "true"
-                or "/*" in style
-                or "display:none" in style or "visibility:hidden" in style,
-                f"<{el['tag']}> hides the standing header or a line in it")
-        # Implied by the pin, which holds no script before `<div
-        # id="root">`; kept so the rule survives a reviewed skeleton change.
-        before = page.elements[:page.elements.index(header)]
-        self.assertEqual(
-            [e for e in before if e["tag"] == "script"
-             and e["attrs"].get("type") != "module"
-             and not ("defer" in e["attrs"] and "src" in e["attrs"])], [],
-            "a blocking script runs before the standing header exists (a "
-            "browser ignores `defer` on a script with no `src`)")
-        self.assertEqual(
-            [e["attrs"].get("href") for e in inside if e["tag"] == "a"],
-            ["tel:911", f"tel:{CAMPUS_SAFETY}", "/emergency-help"],
-            "the standing header's three links changed")
-        text = " ".join(header["text"])
-        self.assertIn("911", text)
-        self.assertIn(CAMPUS_SAFETY, text)
+            raw.count(b'id="standing-safety"'), 1,
+            "the served page has no standing header (or two)")
         # (3) THE FRAME'S ONE GUARD IS "A LINE IS ALREADY PRESENT".
         line = _strip_comments((WEB / "SafetyLine.tsx").read_text())
         self.assertRegex(
@@ -468,6 +338,9 @@ class MemberSurfaceFloorTest(unittest.TestCase):
             named, {"SafetyLine.tsx", "main.tsx"},
             "a file other than the frame's and main.tsx names the presence "
             "context, so it can provide it under another name")
+        self.assertEqual(
+            hashlib.sha256(raw).hexdigest(), _INDEX_SHA256,
+            "the served page changed; review it under ruling 64")
         self.assertEqual(
             hashlib.sha256((WEB / "main.tsx").read_bytes()).hexdigest(),
             _MAIN_SHA256, "main.tsx changed; it wires the standing line's "
