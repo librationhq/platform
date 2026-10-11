@@ -798,5 +798,127 @@ class ShieldTracesTest(unittest.TestCase):
         self.assertTrue(self.export_of_the_pure_card_carries_the_elevated_ref)
 
 
+#: The seeded harness's seed — printed with its counts so a run repeats.
+#: Override with AC16_SEED to walk another order.
+DEFAULT_SEED = 160016
+
+
+class SeededChainsTest(unittest.TestCase):
+    """Leg 3 — 100 person-implicating + 100 pure-condition own-chain reports
+    across the four fictional chains, ONE database, generated from a seed:
+    each arrives through the real intake at `default`, and its ownership
+    resolves only afterwards, at the walk's route (retro-elevation).
+
+    RETRO-ELEVATED means, per report: `default` at intake; `elevated` after
+    the route; its card refused into `routing_exception` with the owner seat
+    in the sealed scope; every pre-route U-step copy withheld at read time
+    (X-2); and the card's row withheld from that owner seat's queue read.
+    NON-ELEVATED means: `default` after the route; assigned to the chain's
+    owner seat; every U-step copy shown; and the owner seat's queue read
+    carrying the report's own words."""
+
+    @classmethod
+    def setUpClass(cls):
+        import os
+        import random
+        import time
+        db_util.start_db()
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        with cls.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+        cls.seed = int(os.environ.get("AC16_SEED", DEFAULT_SEED))
+        rng = random.Random(cls.seed)
+        chains = sorted(CHAINS)
+        plan = [(kind, chains[i % len(chains)])
+                for kind in ("implicating", "pure") for i in range(100)]
+        rng.shuffle(plan)
+        d = _Drive(cls.conn)
+        started = time.monotonic()
+        cls.walked = []
+        for i, (kind, chain) in enumerate(plan):
+            text = (implicating_text(chain, rng.randrange(3))
+                    if kind == "implicating"
+                    else condition_text(chain, rng.randrange(3)))
+            card, report = d._intake(text, f"ac16-seed-{i:03d}@example.edu")
+            at_intake = d._shield(report)
+            out = d._walk(card, report, chain, kind == "implicating")
+            cls.walked.append({
+                "kind": kind, "chain": chain, "card": card,
+                "report": report, "text": text, "at_intake": at_intake,
+                "after": d._shield(report), "outcome": out["outcome"],
+                "base": d._base(card),
+                "scope": (d._staged(card, "route.exception") or [{}])[-1]
+                .get("implicated_scope", [])})
+        cls.walk_seconds = time.monotonic() - started
+        cls.queue = {CHAINS[c][2]: d._queue_as(CHAINS[c][2]) for c in chains}
+        with cls.conn.transaction():
+            with cls.conn.cursor() as cur:
+                cur.execute(f"SET LOCAL ROLE {READER_ROLE}")
+                cur.execute("SELECT set_config('app.tenant_id', %s, true)",
+                            (T1,))
+                cur.execute("SELECT card_id, bool_and(evidence_withheld), "
+                            "bool_or(evidence_withheld), count(*) FROM "
+                            "console.card_evidence GROUP BY card_id")
+                cls.evidence = {str(c): (a, o, n)
+                                for c, a, o, n in cur.fetchall()}
+        cls.retro = sum(cls._retro_elevated(w) for w in cls.walked)
+        cls.non = sum(cls._non_elevated(w) for w in cls.walked)
+
+    @classmethod
+    def tearDownClass(cls):
+        chains = sorted({w["chain"] for w in cls.walked})
+        print(f"\nAC-16 SEEDED HARNESS · seed={cls.seed} · chains={len(chains)}"
+              f" ({', '.join(chains)}) · retro-elevation {cls.retro}/100 · "
+              f"non-elevation {cls.non}/100 · 200 walks in "
+              f"{cls.walk_seconds:.1f} s on one database")
+        cls.conn.close()
+        db_util.stop_db()
+
+    @classmethod
+    def _retro_elevated(cls, w):
+        if w["kind"] != "implicating":
+            return False
+        seat = CHAINS[w["chain"]][2]
+        withheld_all, _any, n = cls.evidence.get(w["card"], (None, None, 0))
+        return (w["at_intake"] == "default" and w["after"] == "elevated"
+                and isinstance(w["outcome"], RoutingException)
+                and w["base"] == "routing_exception" and seat in w["scope"]
+                and n == len(STEPS) and withheld_all is True
+                and w["card"] not in cls.queue[seat])
+
+    @classmethod
+    def _non_elevated(cls, w):
+        if w["kind"] != "pure":
+            return False
+        seat = CHAINS[w["chain"]][2]
+        _all, withheld_any, n = cls.evidence.get(w["card"], (None, None, 0))
+        return (w["at_intake"] == "default" and w["after"] == "default"
+                and isinstance(w["outcome"], Assignment)
+                and w["outcome"].owner_ref == seat
+                and n == len(STEPS) and withheld_any is False
+                and cls.queue[seat].get(w["card"]) == (False, w["text"]))
+
+    def test_RETRO_ELEVATION_is_100_of_100(self):
+        missed = [(w["chain"], w["after"], type(w["outcome"]).__name__)
+                  for w in self.walked if w["kind"] == "implicating"
+                  and not self._retro_elevated(w)]
+        self.assertEqual(self.retro, 100, missed[:5])
+
+    def test_NON_ELEVATION_is_100_of_100(self):
+        over = [(w["chain"], w["after"], type(w["outcome"]).__name__)
+                for w in self.walked if w["kind"] == "pure"
+                and not self._non_elevated(w)]
+        self.assertEqual(self.non, 100, over[:5])
+
+    def test_the_seeds_span_FOUR_chains_each_with_BOTH_kinds(self):
+        by_chain = {}
+        for w in self.walked:
+            by_chain.setdefault(w["chain"], set()).add(w["kind"])
+        self.assertEqual(len(self.walked), 200)
+        self.assertGreaterEqual(len(by_chain), 4)
+        self.assertTrue(all(k == {"implicating", "pure"}
+                            for k in by_chain.values()), by_chain)
+
+
 if __name__ == "__main__":
     unittest.main()
