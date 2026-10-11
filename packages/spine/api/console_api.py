@@ -560,6 +560,12 @@ class ConsoleHealth(BaseModel):
     #: reports, which is what `test_paging.py`'s agreement witness holds.
     #: Like `mind`, `unconfigured` is a lawful mid-setup state, not an
     #: error. `None` when `db_reachable` is false — not read.
+    #:
+    #: **`configured` IS NECESSARY, NOT SUFFICIENT.** It says a row exists,
+    #: and no more: a campus whose calendar window is unconfigured has its
+    #: page organ skipped WHOLE by the worker, the any-hour high-need arm
+    #: included (`worker.py` organ 8), and this field does not see that; nor
+    #: does the seam channel (0120) carry a page to anyone physically.
     oncall_contact: Literal["configured", "unconfigured"] | None = None
 
 
@@ -631,12 +637,13 @@ def console_health(
             breaker = DbProviderHealth(
                 lambda: psycopg.connect(_dsn(), autocommit=True),
                 provider=health_provider(conn)).is_open
-            # ponytail: `configured` means a row exists — the channel is the
-            # seam (0120), so it never claims a page physically reaches anyone;
-            # and the beat's OTHER page gap, an unconfigured calendar window,
-            # is not surfaced because this route assembles no window. Add a
-            # field per gap when the wire gate lands a real channel, or when
-            # the window is read from the database rather than the worker.
+            # ponytail: `configured` means a row exists — necessary, not
+            # sufficient (the field says why). The beat's OTHER page gap, an
+            # unconfigured calendar window, is left off on purpose: the worker
+            # assembles its window ONCE, at boot (`assemble_window` in
+            # `worker.main`), so a live read here could disagree with the
+            # running worker until it restarts. Add it when the worker
+            # publishes the window it booted with, beside `last_beat_at`.
             with conn.cursor() as cur:
                 oncall = ("unconfigured"
                           if oncall_contact(cur, tenant_id) is None

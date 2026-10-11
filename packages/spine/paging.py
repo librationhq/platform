@@ -86,12 +86,14 @@ def _ack_minutes(cur) -> int:
 def oncall_contact(cur, tenant_id: str):
     """The campus's one on-call `(contact_ref, channel)`, or `None`.
 
-    THE ONE READ of `spine.oncall_contacts` (J5, witness 4936's P2-c): the
-    sweep below pages through it, and the console's health route
-    (`console_api.console_health`) reports `oncall_contact` through it, so
-    the seat cannot say "configured" while the sweep refuses every arm for
-    want of a recipient. A second hand-written query here is how the two
-    would start telling an operator two things."""
+    THE ONE PYTHON READ of `spine.oncall_contacts` (J5, witness 4936's
+    P2-c): the sweep below pages through it, the governed handoff's page
+    pass (`triage/handoff.py`) pages through it, and the console's health
+    route (`console_api.console_health`) reports `oncall_contact` through
+    it, so the seat cannot say "configured" while a sweep refuses for want
+    of a recipient. A second hand-written query is how they would start
+    telling an operator two things. (SQL reads it too, outside Python:
+    0127's handoff triggers and `db/apply_harness.py`.)"""
     cur.execute(
         "SELECT contact_ref, channel FROM spine.oncall_contacts "
         "WHERE tenant_id = %s", (tenant_id,))

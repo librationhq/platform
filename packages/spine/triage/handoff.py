@@ -27,7 +27,9 @@ import psycopg
 from packages.spine.api.session import WitnessedOperator
 # Pass 5 writes pages with paging's own page writer and clock read, reused
 # byte-identical (E-5); paging never imports this module (PR-125 R2).
-from packages.spine.paging import _ack_minutes, _page
+# The on-call contact comes through `oncall_contact`, the one read the page
+# sweep and the console's health route share (J5).
+from packages.spine.paging import _ack_minutes, _page, oncall_contact
 from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
 
@@ -1542,8 +1544,7 @@ def sweep(conn, *, tenant_id, fake, claimant, out=None) -> dict:
     with conn.cursor() as cur:
         assert_session_tenant(cur, t)
         ack = _ack_minutes(cur)
-        contact = cur.execute("SELECT contact_ref,channel FROM spine.oncall_contacts WHERE tenant_id=%s",
-                              (t,)).fetchone()
+        contact = oncall_contact(cur, t)
     pages = out["pages"] = {"sent": 0, "unconfigured": 0, "stale": 0}
     for (ep,) in _nominate(conn, t, _UNPAGED, (t, contact is not None)):
         _isolated(conn, t, ep, out, lambda: _page_owed(conn, t, ep, contact, ack, pages), classify=False)

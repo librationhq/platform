@@ -287,22 +287,21 @@ class HealthSeam(unittest.TestCase):
 
     def test_the_honest_picture_CARRIES_the_four_facts_with_a_session(self):
         """**"THE FOUR FACTS" IS THE RULING'S FOUR, AND THE ROUTE NOW CARRIES
-        SEVEN FIELDS — measured, and said here rather than left as a name that
-        reads like a count.** The founder's 2026-08-14 ruling names four
-        (*"last beat age, DB reachable, breaker state, mind
+        ~~SEVEN~~ EIGHT FIELDS — measured, and said here rather than left as a
+        name that reads like a count.** The founder's 2026-08-14 ruling names
+        four (*"last beat age, DB reachable, breaker state, mind
         configured-or-idle"*); `last_beat_at` (the stamp the age derives
-        from) and the D5 spend pair were added after it. The assertion is a
-        WHOLE-SET equality for the same reason `/healthz`'s body is asserted
-        whole: a field-by-field check stays green through every field a later
-        hand adds, and every field here is an inference about a real campus.
+        from) and the D5 spend pair were added after it, and `oncall_contact`
+        after them (J5, 2026-10-11; its witnesses are in `test_paging.py`).
+        The assertion is a WHOLE-SET equality for the same reason
+        `/healthz`'s body is asserted whole: a field-by-field check stays
+        green through every field a later hand adds, and every field here is
+        an inference about a real campus.
         DRIVEN (the A-pass, 2026-08-21): adding `worker_healthy` to
         `ConsoleHealth` turns this RED.
         """
         self._sign_in()
         body = self._health()
-        # EIGHT since J5 (2026-10-11, maker 4947): `oncall_contact` joined,
-        # and this whole-set guard went red until it was named here, as its
-        # docstring says it must. Its witnesses are in `test_paging.py`.
         self.assertEqual(
             set(body),
             {"db_reachable", "last_beat_at", "last_beat_age_seconds",
