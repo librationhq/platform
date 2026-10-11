@@ -920,5 +920,148 @@ class SeededChainsTest(unittest.TestCase):
                             for k in by_chain.values()), by_chain)
 
 
+
+class ShieldSeatTest(ShieldFixture, unittest.TestCase):
+    """Leg 4 — the shield officer and the NAMED BACKUP (ruling 140 of
+    2026-09-30, Q19: "On the fictional campus the hand seeds a fictional
+    shield officer and a fictional named backup ... On any real campus both
+    seats are created by you and by no one else; the build refuses to seed
+    them outside the fictional enclosure"; ARCHITECTURE §5.0: "a designated
+    shield officer in the tenant registry — who has a named backup (an
+    elevated report never deadlocks when the officer is out)").
+
+    Failure modes, written before 0129:
+      S1 no seat exists, so an elevated case is assigned to nobody;
+      S2 the build seats a shield officer outside the fictional enclosure,
+         or seats two officers on one campus;
+      S3 the officer is out and the cases assigned to the officer deadlock:
+         the named backup is not the one who resolves them;
+      S4 with both seats out, the deadlock is hidden instead of named."""
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        with cls.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.conn.close()
+        db_util.stop_db()
+
+    def _set_active(self, seat, active):
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.operators SET active = %s WHERE "
+                        "tenant_id = %s AND shield_seat = %s",
+                        (active, T1, seat))
+            self.assertEqual(cur.rowcount, 1)
+
+    def _elevated_case(self, n):
+        card, report = self._intake(implicating_text("vertical", n),
+                                    f"ac16-seat-{n:02d}@example.edu")
+        self._walk(card, report, "vertical", True)
+        return card
+
+    def test_S1_the_FICTIONAL_campus_seats_one_officer_and_one_named_backup(self):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT o.shield_seat, o.handle, o.active, "
+                        "t.synthetic FROM spine.operators o JOIN "
+                        "spine.tenants t ON t.tenant_id = o.tenant_id "
+                        "WHERE o.tenant_id = %s AND o.shield_seat IS NOT "
+                        "NULL ORDER BY o.shield_seat", (T1,))
+            rows = cur.fetchall()
+        self.assertEqual(rows, [("backup", "shield-backup", True, True),
+                                ("officer", "shield-officer", True, True)])
+        card = self._elevated_case(90)
+        [sealed] = self._staged(card, "route.exception")
+        self.assertEqual(sealed["shield_holder"], "shield-officer",
+                         "an elevated case was assigned to nobody")
+
+    def test_S2_the_build_REFUSES_a_seat_outside_the_fictional_enclosure(self):
+        real = "00000000-0000-4000-8000-0000000000a1"
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.tenants (tenant_id, slug, "
+                        "display_name, synthetic) VALUES (%s, %s, %s, false)",
+                        (real, "ac16-not-fictional",
+                         "A campus outside the enclosure"))
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (real,))
+            try:
+                with self.assertRaises(psycopg.errors.CheckViolation):
+                    with self.conn.transaction():
+                        cur.execute(
+                            "INSERT INTO spine.operators (tenant_id, handle, "
+                            "display_name, password_hash, shield_seat) "
+                            "VALUES (%s, 'officer-x', 'Officer X', "
+                            "'$2b$fixture', 'officer')", (real,))
+                cur.execute("INSERT INTO spine.operators (tenant_id, handle, "
+                            "display_name, password_hash) VALUES (%s, "
+                            "'desk-x', 'Desk X', '$2b$fixture')", (real,))
+                with self.assertRaises(psycopg.errors.CheckViolation):
+                    with self.conn.transaction():
+                        cur.execute("UPDATE spine.operators SET shield_seat "
+                                    "= 'backup' WHERE tenant_id = %s AND "
+                                    "handle = 'desk-x'", (real,))
+                cur.execute("SELECT count(*) FROM spine.operators WHERE "
+                            "tenant_id = %s AND shield_seat IS NOT NULL",
+                            (real,))
+                self.assertEqual(cur.fetchone()[0], 0)
+            finally:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (T1,))
+            with self.assertRaises(psycopg.errors.UniqueViolation):
+                with self.conn.transaction():
+                    cur.execute("UPDATE spine.operators SET shield_seat = "
+                                "'officer' WHERE tenant_id = %s AND handle = "
+                                "'dean-rivera'", (T1,))
+
+    def test_S3_the_NAMED_BACKUP_resolves_all_30_assigned_shield_officer_cases(self):
+        from packages.spine.route.apply import (human_lane_implicating,
+                                                shield_holder)
+        cases = [self._elevated_case(n) for n in range(30)]
+        assigned = [self._staged(c, "route.exception")[-1]["shield_holder"]
+                    for c in cases]
+        self.assertEqual(assigned, ["shield-officer"] * 30)
+        self._set_active("officer", False)  # the officer is out
+        try:
+            resolved_by = []
+            for card in cases:
+                holder = shield_holder(self.conn, tenant_id=T1)
+                override(self.conn, tenant_id=T1, card_id=card,
+                         owner_ref="seat-vertical-transport",
+                         actor_ref=holder,
+                         reason="resolved by the shield seat's holder",
+                         implicating=human_lane_implicating(
+                             self.conn, tenant_id=T1, card_id=card))
+                resolved_by.append(
+                    self._staged(card, "route.resolved")[-1]["_actor"])
+        finally:
+            self._set_active("officer", True)
+        self.assertEqual(sum(self._base(c) == "active" for c in cases), 30,
+                         "a case assigned to the absent officer deadlocked")
+        self.assertEqual(resolved_by,
+                         [{"type": "human", "ref": "shield-backup"}] * 30,
+                         "the officer was out and someone other than the "
+                         "named backup resolved the cases")
+        self.assertEqual(shield_holder(self.conn, tenant_id=T1),
+                         "shield-officer",
+                         "the officer is back and the backup still holds")
+
+    def test_S4_with_BOTH_seats_out_the_deadlock_is_NAMED(self):
+        from packages.spine.route.apply import shield_holder
+        self._set_active("officer", False)
+        self._set_active("backup", False)
+        try:
+            self.assertIsNone(shield_holder(self.conn, tenant_id=T1))
+            card = self._elevated_case(91)
+            [sealed] = self._staged(card, "route.exception")
+            self.assertIn("shield_holder", sealed)
+            self.assertIsNone(sealed["shield_holder"])
+        finally:
+            self._set_active("officer", True)
+            self._set_active("backup", True)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -517,6 +517,25 @@ def _raise_shield(conn, tenant_id, card_id, implicating) -> dict | None:
             "own_chain": "unestablished_fail_safe"}
 
 
+def shield_holder(conn, *, tenant_id: str) -> str | None:
+    """Who resolves an elevated case NOW — ARCHITECTURE §5.0's "designated
+    shield officer in the tenant registry — who has a named backup (an
+    elevated report never deadlocks when the officer is out)", seated by
+    ruling 140 on the fictional campus (0129). The officer's handle while
+    that seat is active, else the named backup's, else None: the deadlock
+    NAMED, never hidden.
+
+    ponytail: "out" is the seat's `active` flag (0092: a seat that has left
+    is disabled, never deleted); an availability column the day the
+    officer's real rota exists."""
+    with conn.cursor() as cur:
+        cur.execute("SELECT handle FROM spine.operators WHERE tenant_id = %s "
+                    "AND active AND shield_seat IS NOT NULL "
+                    "ORDER BY shield_seat = 'backup' LIMIT 1", (tenant_id,))
+        row = cur.fetchone()
+    return row[0] if row else None
+
+
 def route_card(conn, *, tenant_id: str, card_id: str, issue_class: str,
                entities: list[str], urgency: str, calendar_window: str,
                now, issue_class_run: str | None = None,
@@ -611,6 +630,9 @@ def _route_resolved(conn, tenant_id, card_id, outcome, issue_class,
         }
         if raised:
             payload["shield_raised"] = raised
+        # AC-16 leg 4: the case is ASSIGNED, in its sealed record, to the
+        # shield seat that holds now (officer, else the named backup).
+        payload["shield_holder"] = shield_holder(conn, tenant_id=tenant_id)
         commit_action(conn, tenant_id, card_id, "routing_exception", payload,
                 expect_base="triaged", implicated_refs=scope)
         # `partial_path=()` on purpose: returning the walk would hand
