@@ -282,8 +282,17 @@ class TenantCoherenceTest(unittest.TestCase):
         # Pinned exactly, like the access matrix's totals: a lawful
         # migration moves this number and says so in the same commit.
         self.assertEqual(
-            governed, 53,
-            f"the governed foreign-key count moved to {governed} (50 → 53 "
+            governed, 58,
+            f"the governed foreign-key count moved to {governed} (53 → 58 "
+            "on 2026-10-11, measured by maker 4908: 0129's (a provisional "
+            "number; a rename to 0130 moves no count) spine.member_web_attempts "
+            "added FIVE tenancy-carrying edges, each composite (tenant_id, …) "
+            "per the law — →reports twice, (tenant_id, initial_report_id) and "
+            "(tenant_id, current_report_id), and →retention_clocks three "
+            "times, (tenant_id, issued_clock_id), (tenant_id, "
+            "metadata_clock_id) and (tenant_id, source_clock_id). Its sixth "
+            "FK, tenant_id→tenants, is the registry's own edge and is not "
+            "counted here. Before: 50 → 53 "
             "on 2026-09-30, measured by maker 4718: 0128's ride-back ask "
             "added THREE tenancy-carrying edges, each composite (tenant_id, "
             "…) per the law — spine.ride_back_asks→cards (tenant_id, "
@@ -384,9 +393,15 @@ class TenantCoherenceTest(unittest.TestCase):
         # exactly the pre-cure list would have passed the floor added
         # to make that visible.
         self.assertEqual(
-            len(triggers), 456,
+            len(triggers), 480,
             f"the internal RI trigger count moved to {len(triggers)} "
-            "(440 → 456 on 2026-09-30, measured by maker 4718: 0128's "
+            "(456 → 480 on 2026-10-11, measured by maker 4908: 0129's "
+            "spine.member_web_attempts added SIX FKs, every one into a "
+            "tenant-scoped table — tenant_id→tenants and the five composite "
+            "edges into reports (twice) and retention_clocks (three times) "
+            "that move the governed-edge pin 53 → 58 — ×4 each = +24, each "
+            "RI ENABLE ALWAYS like all. Before: "
+            "440 → 456 on 2026-09-30, measured by maker 4718: 0128's "
             "spine.ride_back_asks added FOUR FKs, every one into a "
             "tenant-scoped table — tenant_id→tenants and the three composite "
             "edges into cards, reports and approvals that move the "

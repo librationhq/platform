@@ -251,9 +251,20 @@ class AccessMatrixTest(unittest.TestCase):
         printing a diff, because the rubber-stamp failure mode is the
         one this file most has to survive."""
         self.assertEqual(
-            len(self.surfaces), 85,
+            len(self.surfaces), 86,
             f"the surface count moved to {len(self.surfaces)}. A table or "
-            "view entered or left the system. (84→85 on 2026-09-30, measured "
+            "view entered or left the system. (85→86 on 2026-10-11, measured "
+            "by maker 4908, is 0129's spine.member_web_attempts (a "
+            "provisional number; a rename to 0130 moves no count) — FD1c's "
+            "attempt ledger behind reporting without JavaScript, "
+            "tenant-scoped, RLS-ENABLED and RLS-FORCED. spine_app's SELECT, "
+            "INSERT and UPDATE on it are 0129's own GRANT after its REVOKE "
+            "ALL, outside this sweep like every spine_app cell. Its other "
+            "cells belong to 0129's new role spine_member_web_cleanup "
+            "(SELECT and DELETE on it, SELECT on spine.retention_clocks): "
+            "they are NOT pinned here, and the two role tests in this file "
+            "refuse them until the founder rules on that principal. Before: "
+            "84→85 on 2026-09-30, measured "
             "by maker 4718, is 0128's spine.ride_back_asks — the ride-back "
             "ask's row, tenant-scoped, RLS-ENABLED and RLS-FORCED, GRANTED "
             "TO NO MATRIX ROLE: 0128 writes no GRANT, and spine_app's reach "
