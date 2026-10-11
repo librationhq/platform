@@ -2447,12 +2447,17 @@ def main(argv=None) -> int:  # pragma: no cover
     if window_reason:
         print(f"worker: calendar unconfigured — {window_reason}",
               flush=True)
-    # BOTH WIRES, UNCONFIGURED, AND SAID SO: no provider exists for either
-    # seam (ruling 71: fakes disclosed as fakes, no real wire without his
-    # word; 85: Twilio and the SES domain are his), so `run_forever` gets
-    # neither and nothing sends before a provider.
+    # BOTH WIRES, UNCONFIGURED, AND SAID SO: this worker constructs no
+    # provider for either seam (ruling 71: fakes disclosed as fakes, no real
+    # wire without his word; 85: Twilio and the SES domain are his), so
+    # `run_forever` gets neither and nothing sends. The Twilio adapter is
+    # in the tree (`notify/sms.py`'s `TwilioSender`) and is not constructed
+    # here: real delivery is a Phase 2 activation act (ruling 254). The
+    # first line is journey 4's, pinned; the second says the rest.
     print("worker: wires unconfigured — sms (no provider), "
           "email (no provider)", flush=True)
+    print("worker: the sms adapter (notify/sms.py TwilioSender) is in the "
+          "tree and not constructed by this worker", flush=True)
     conn = _connect(dsn, tenant_id)
     try:
         understanding = assemble_understanding(conn, window_at=window_at)

@@ -769,8 +769,9 @@ def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
     reply is returned. So a malformed message that carried a STOP is NOT recorded —
     and this route is the only place a texted STOP is recorded. Nothing in
     this repository witnesses the provider's own opt-out handling either:
-    there is no provider adapter yet (`notify/sms.py`: the real Twilio
-    adapter lands at the wire gate). That is a gap, named, not closed.
+    the Twilio adapter is in the tree (`notify/sms.py`), witnessed only
+    against a fake, and no Twilio STOP has ever reached it. That is a gap,
+    named, not closed.
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     keyword = body.body.strip().upper()
