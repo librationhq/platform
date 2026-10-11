@@ -241,6 +241,25 @@ class WorkOrderTest(unittest.TestCase):
         index therefore stays green; the discrimination proof drops
         BOTH (sabotage battery M1b), and this docstring exists so
         nobody reads the single-drop survival as a dead witness."""
+        # AC-10's RACE LEG, THE LANE'S WHOLE SENTENCE (2026-10-11; copied
+        # from the founder lane `:74` into `exchange/FLOOR-ENUMERATIONS.md`
+        # §AC-10): "100 concurrent CMMS search/create races on one
+        # correlation key; at most one canonical foreign projection may
+        # result." THE READING, NAMED (investigator 4963 named it a
+        # reading; maker 5021 keeps it): the port contract has no search —
+        # `workorder/contract.py`'s `WorkOrderPort` declares `create` and
+        # `poll` only — and the lease IS the pre-write search
+        # (`draft_work_order`: "the INSERT simultaneously the pre-write
+        # search and the lease acquisition"), taken in its own transaction
+        # BEFORE any port is offered the packet; only the winner calls
+        # `port.create`. So this race through `OwnStore` is a race through
+        # the one search the code has. The same race through
+        # `StubbedVendor`, the CMMS adapter with its wire stubbed, meets the
+        # same lease first, so every sabotage this witness misses that one
+        # misses too, and it is not added (TESTING_DOCTRINE: a second
+        # witness of the same failure carries no signal). A vendor
+        # search-then-create seam arrives with a live CMMS wire, and its own
+        # race joins this one then.
         card = self._routed_card()
 
         def race(_i):
