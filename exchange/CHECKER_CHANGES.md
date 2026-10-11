@@ -809,3 +809,42 @@ No checker, gate, workflow, bound file, numbered register entry or instrument mo
   - Ceiling: the shard runner imports the entry too, so an `exec*` in the entry's text would still end that shard's process before this witness reports; the runner judges a shard by its return code (door 5016's A3, `evals/statespec_shards.py:522`, a sealed file). The allow-list refuses that text wherever the witness runs first.
 - *The cure's line count (5015 A1).* The round-2 note's five-line widening needs a sixth line, `import ast` in the entry, or it raises `NameError: name 'ast' is not defined`. Applying it also means adding `ast` to `ENTRY_IMPORTS` and its new call targets (`ast.parse`, `isinstance`, `getattr`, `ast.literal_eval`, `rows.items`) to `ENTRY_CALLS`; otherwise the allow-list refuses them by name.
 - *The trace's scope (5015 A3).* "None of them reads those records" in the round-2 note holds for the four files it names (`native/operate.py`, `native/case_caller.py`, the entry and the support module) and no further. Two history files that carry the old digest `150ba9b0dee1547a…` are outside its list: `exchange/CHECKER_CHANGES.md` itself and `exchange/store-gate-cures-2026-10-11/AUTHORITY-REPIN.md`. Also outside its words is the gate-swept witness module `test_notification_activation_store_support.py`. It reads `native-source.json`'s `product_graph`, which carries that digest, as synthetic input in `_structural_result` (`:149–158` at `ec14db437`, `:176–185` now). It also reads the `authority-index.json` bytes (`:151` and `:1039` at `ec14db437`, `:178` and `:1074` now).
+
+*Note, 2026-10-11 (round 4 of entry 32, by maker 4965 under ruling 235, after doors 5015 (its second round) and 5020 signed the round-3 delta `ec14db437..63d70ce4b` SAFE): dated lines under the round-3 note, each pointing back to it; the earlier notes' lines are not edited.*
+
+- *The doors on `63d70ce4b`.* Ordinary door 5015, round 2, SAFE, `exchange/session-2026-10-11-claude/store/DOOR-STORE56-r3-a-ordinary.md`: "The gaps below already existed at `ec14db437`; this delta narrows them and opens none." Narrowed ruling-64(b) coverage door 5020, SAFE, `exchange/session-2026-10-11-claude/store/DOOR-STORE56-r3-c-coverage.md`: "Every one of the brief's twelve forms reds, in every variant the brief names." Both are the hand's verbatim saves in its own worktree. **Owed on this round's delta (`63d70ce4b..` this note's commit):** one ordinary door and one ruling-64(b) door, because three checks change (below). Neither may be maker 4965.
+- *A third allow-set (5020 A1, 5015 round-2 A2; commit `755795dca`).* `ENTRY_NAMES` holds every name the entry reads (28) and every attribute chain it spells as text (14), built from the entry's current text. The extractor, renamed `_entry_vocabulary`, returns it beside the imports and calls. One assertion is added, between the call allow-list and the import of the entry:
+  ```
+          self.assertEqual(sorted(names - ENTRY_NAMES), [], "a name or attribute chain outside the entry's allow-list")
+  ```
+  Red first, each plant at the entry's module level with a marker file proving whether a real process ran:
+  - **Under the round-3 witness:** 8c `sorted([...], key=unittest.loader.os.system)` gave `OK`, marker created. 8e `class drift: append = unittest.loader.os.system` then `drift.append(...)` gave `OK`, marker created. The rebinding (`sorted = __builtins__["__import__"]`; `len = sorted("posix").system`; `len(...)`) created its marker and was red only as record drift (`Lists differ: ['exchange/AUTHORITY-2026-10-11-STORE-NATIVE56.md'] != []`).
+  - **Under the new witness**, no marker created in any:
+    - 8c and 8e each: `AssertionError: Lists differ: ['unittest.loader', 'unittest.loader.os', 'unittest.loader.os.system'] != []`, `+ [] : a name or attribute chain outside the entry's allow-list`.
+    - the rebinding: `Lists differ: ['__builtins__', "sorted('posix').system"] != []`, the same suffix.
+    - each `FAILED (failures=1)`.
+  - Unplanted: `OK` on local 3.14.3 and 3.12.14.
+- *The comments (5020 A2, 5015 round-2 A1; commit `10176e3da`).* The allow-set comment no longer says "The entry's whole vocabulary"; it names the entry's imports, call targets, names and attribute chains, by text. The witness comment no longer says "a launcher at import time is refused by name before it can run". It now reads "When this test runs before anything imports the entry, an unlisted import, call or name is refused before it runs; in a whole-module run three sibling tests import the entry first, and in the gate the shard imports it first, so there the red comes after the run." Measured: `test_a_changed_or_missing_record_is_refused`, `test_a_drifted_or_missing_pinned_input_is_refused_by_name` and `test_a_repinned_record_still_needs_56_passes_and_the_three_named_inputs` each call `_normal()` and sort before the witness, which runs 25th of 46. This also corrects the round-3 note's exec ceiling sentence, "wherever the witness runs first", to the same order.
+- *The deny-list assertion's message (5020 A3; commit `db694f95e`).* Before:
+  ```
+          self.assertEqual([name for name, launch in zip(launchers, launches) if launch.called], [])
+  ```
+  After:
+  ```
+          self.assertEqual([name for name, launch in zip(launchers, launches) if launch.called], [],
+                           "a launcher on the deny-list was called")
+  ```
+  With `subprocess.run` planted and admitted to all three allow-sets, so that the deny-list is reached: before, `Lists differ: ['subprocess.Popen'] != []` with a bare `+ []`; after, `+ [] : a launcher on the deny-list was called`.
+- *The support module's own guard (5020 A4; commit `2099c2816`), a changed existing assertion's operand.* In `test_support_has_no_module_owned_import_io`, before:
+  ```
+          effect_names = {"resolve", "read_bytes", "read_text", "write_bytes", "write_text",
+                          "open", "mkdir", "run", "Popen", "connect"}
+  ```
+  After:
+  ```
+          effect_names = {"resolve", "read_bytes", "read_text", "write_bytes", "write_text",
+                          "open", "mkdir", "run", "Popen", "connect",
+                          "system", "fork", "posix_spawn", "posix_spawnp", "execv", "execvp"}
+  ```
+  Red first: I planted each of the six calls at the support module's top level inside `if False:`, so nothing ran. Before: `OK` for all six. After: each gave `AssertionError: '<name>' unexpectedly found in {...}`, `FAILED (failures=1)`. The support module was restored to its pinned bytes, `c4d88fabc9ec115c`, and the unplanted guard gave `OK`. The guard covers the support module's top-level statements only, as before; function bodies are skipped.
+- *The trace-scope span (5015 round-2 A3).* The round-3 note's `:176–185` (and `:149–158` at `ec14db437`) stops at the `notify.token` row. The `_structural_result` read runs to the dict's close, `:186` at `63d70ce4b` (`:159` at `ec14db437`). `product_graph` is also read at `:196`, `:198` and `:204` at `63d70ce4b`. At this round's tip the same reads sit at `:193–203`, `:213`, `:215` and `:221`, and the `authority-index.json` reads at `:195` and `:1096`.
