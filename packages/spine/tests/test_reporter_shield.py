@@ -31,7 +31,10 @@ manual placement) raise on a SEALED answer only: where no U-step answered
 (an outage-parked card), TRV-2's source — "the triage operator's ratified
 claims" — has no field in `triage/ratify.py::ratify`, and both readings of
 that gap narrow somebody's promise. That case is the founder's fork, named in
-the maker's report, and nothing here pins it either way.
+the maker's report. ~~nothing here pins it either way~~ — CORRECTED in round
+2: main's behaviour on that case (route at `default`, now sealed
+`shield_judged: "not_judged"`) is pinned by journey 4's human lane and by
+`AbstainingJourneyTest` below, so a ruling to fail safe moves both.
 
 Failure modes, written before the code (testing doctrine, ruling 99):
   F1 a person-implicating report routed to its chain stays `default` and is
