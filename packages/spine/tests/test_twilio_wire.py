@@ -931,6 +931,74 @@ class TheWireOnTheRecord(unittest.TestCase):
                         "reporter_ref = '+15550166'")
             self.assertEqual(cur.fetchone()[0], 1, "a replay filed again")
 
+    def test_TWO_COPIES_in_flight_cannot_BOTH_pass(self):
+        """Door 5055 A6: the claim is taken before the route runs, so a
+        second copy of one signed message, arriving while the first is
+        still in the route, waits on the durable claim and is refused —
+        the route runs once. Driven concurrently on 0129's table."""
+        calls = []
+
+        async def slow_route(scope, receive, send):
+            calls.append(1)
+            await asyncio.sleep(0.5)
+            await send({"type": "http.response.start", "status": 200,
+                        "headers": [(b"content-type", b"application/json")]})
+            await send({"type": "http.response.body",
+                        "body": b'{"reply": "taken"}'})
+
+        guard = sms.TwilioInbound(slow_route, claim=self.api._claim_inbound)
+        form = _inbound_form("+15550168", "in flight twice w4979")
+        raw = urlencode(form).encode()
+        headers = [(b"host", b"127.0.0.1:8000"),
+                   (b"content-type", b"application/x-www-form-urlencoded"),
+                   (b"content-length", str(len(raw)).encode()),
+                   (b"x-twilio-signature",
+                    _sign(TOKEN, WEBHOOK, form).encode())]
+
+        async def one():
+            out, sent = {}, []
+
+            async def receive():
+                if sent:
+                    return {"type": "http.disconnect"}
+                sent.append(1)
+                return {"type": "http.request", "body": raw,
+                        "more_body": False}
+
+            async def send(message):
+                if message["type"] == "http.response.start":
+                    out["status"] = message["status"]
+
+            await guard({"type": "http", "method": "POST", "scheme": "http",
+                         "path": INBOUND, "raw_path": INBOUND.encode(),
+                         "root_path": "", "query_string": b"",
+                         "headers": headers}, receive, send)
+            return out["status"]
+
+        async def both():
+            return await asyncio.gather(one(), one())
+
+        with mock.patch.dict(os.environ, PLACED):
+            statuses = asyncio.run(both())
+        self.assertEqual(sorted(statuses), [200, 409])
+        self.assertEqual(len(calls), 1, "both copies reached the route")
+
+    def test_a_replay_with_a_CHANGED_QUERY_is_still_409(self):
+        """Door 5055 A6: the signature does not cover the query string, so
+        neither may the replay key — the same signed message under another
+        query is the same message, refused 409, filed once."""
+        form = _inbound_form("+15550169", "a door is jammed in Wire Hall "
+                                          "w4979 query replay")
+        with mock.patch.dict(os.environ, PLACED):
+            first = self._post(form, query="x=1")
+            second = self._post(form, query="x=2")
+        self.assertEqual((first.status_code, second.status_code), (200, 409),
+                         second.text)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.reports WHERE "
+                        "reporter_ref = '+15550169'")
+            self.assertEqual(cur.fetchone()[0], 1)
+
     def test_the_ROUTE_refuses_UNSIGNED_with_the_outer_guard_INERT(self):
         """B1's guarantee is on the handler: with the ASGI guard made a
         pass-through, an unsigned JSON STOP to the exact path still meets
