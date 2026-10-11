@@ -1070,3 +1070,37 @@ No checker, gate, workflow, bound file, numbered register entry or instrument mo
 - **The round-3 tip's long sha, as my round-3 report gave it, names no object.** The report (`exchange/session-2026-10-11-claude/appeals/M-APPEALS-4976-round3-report.md` in the session record) gives `d099d4a21dcdbfdd0aeeda8a5f2f16fd2dc42c14` twice.
   - The tip was `d099d4a21b5dea6a82281ebbe9c123c3a1fb31ce` (`git rev-parse HEAD`).
   - I wrote the long form without reading it from the tool. The short prefix was right.
+
+### 33 · round-4 note — 2026-10-12 (maker 4976; rulings 64, 89 and 235)
+
+*Appended under entry 33. Unlanded. The doors over round 3 (`d099d4a21b5dea6a82281ebbe9c123c3a1fb31ce`), saved verbatim in the session record at `exchange/session-2026-10-11-claude/appeals/`:*
+- door 5063, the ordinary door: two blocking findings and "REFUSED" (`DOOR-APPEALS-a-r3-5063.md`);
+- door 5064, the ruling-64(b) door: two blocking findings and "REFUSED", with nineteen sabotages (`DOOR-APPEALS-b-r3-5064.md`).
+
+**Re-binding: none owed.** No bound file moved from `d099d4a21` to this note's commit.
+
+- **The cures, red first, each its own commit:**
+  - **B1 (both doors)**, "One receipt opens any number of emergency-worded appeals" → `642912203`. The content leg now runs on the same anchor (namespace `appeal:<report id>`, never crossing anchors). Every appeal counts against `member_web`'s cap, and an anchored alarm is gated by it: its receipt is proved first, and it queues with the token's hash.
+    - Red: 30 identical alarms gave `30 != 1`. 200 varied alarms on a full window gave `(200, 'appealed', True)`, not queued.
+    - Red under sabotage: M1 (appeals uncounted, "Lists differ"), M2 (lock removed, "Lists differ"), M3 (anchored unvalidated, `(200, …) != (422, …)`) and S3′ (content leg across anchors, "Tuples differ").
+  - **A9 (5064)** → `94e80454c`. Index `appeals_by_clock ON spine.appeals (tenant_id, created_at)`, placed in 0129, which this unit owns.
+    - Plan at flood scale (2,000 old appeals): `Index Only Scan using appeals_by_clock on appeals (cost=0.28..6.05)`, against the seq scan's `0.00..67.00`.
+    - Red: `'Seq Scan on appeals' unexpectedly found`.
+  - **B2 (both doors)**, "The member contest page drops the server's emergency redirect" → `d04e181d1`.
+    - Red (vitest): "Unable to find role="heading" and name "If someone may be in danger, call 911 now"".
+  - **M7d** → `bd31d3190`. Red with a year-long cookie: "expected 'receipt=…' to be ''".
+  - **M11** → `e04f3c546`. Red with the priority forced to `normal`: `('normal', False) != ('tripwire_lexicon', True)`.
+  - **A8 (5064)** → `1a981d89d`. Red: `KeyError: 'provenance'`; red again with the drain's provenance dropped.
+  - **5063's A4** (the overflow row is not a receipt) → named in code in `1a981d89d`.
+  - **Words** → `2bbbf6787` (5063's A6 and A7, 5064's A12).
+  - **The round-3 note's corrections** → `d5b947882`.
+- **Changed assertions, verbatim before → after.** No pre-existing checker assertion was removed or loosened this round.
+  - `test_appeals.py` (unlanded), renamed: `test_THIRTY_identical_appeals_under_thirty_refs_are_ONE` → `test_THIRTY_identical_claims_are_THIRTY_appeals_on_ONE_card`, with the same body.
+  - `test_appeals.py` additions:
+    - seven witnesses (one receipt's identical alarms; its varied alarms at the cap; appeals alone; forty at once; an anchored blank; never another's card; the queued alarm's drain order);
+    - in the last of those, the sealed `provenance` assertions;
+    - campuses T4–T7.
+  - `test_damper.py` (a checker module), addition: `test_appeal_count_is_indexed_at_flood_scale`.
+  - `web/src/ReportPage.test.tsx`, additions: the contest-deflection test, and `expect(document.cookie).toBe('')`.
+- **Doors owed on this tip:** a fresh ordinary door and a fresh ruling-64(b) door. Ruling 123's second door is owed only if a later round moves a bound file.
+- **Revert**, newest first: `git revert <this note's commit> d5b947882 2bbbf6787 1a981d89d e04f3c546 bd31d3190 d04e181d1 94e80454c 642912203`, then round 3's list (entry 33's round-3 note). No revert has been run.
