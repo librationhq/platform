@@ -244,8 +244,13 @@ describe('the four clauses, each named as its own standing card', () => {
      async () => {
        const { container } = await withActs(SEAT, [{}, 200],
          holds({ ...CLEAR, overlay: 'engaged' }))
+       // ~~.toContain('has not been rendered to the person yet')~~ —
+       // re-pinned 2026-10-11 (J6, ruling 246): that sentence is false once
+       // a named human's attempt can move a never-rendered web card; the
+       // minimum true one replaces it, and the act stays absent while the
+       // read does not open it.
        expect(container.textContent)
-         .toContain('has not been rendered to the person yet')
+         .toContain('The page has not confirmed the guidance')
        expect(container.querySelector('.signhold')).toBeNull()
      })
 
@@ -326,9 +331,13 @@ describe('the four clauses, each named as its own standing card', () => {
     // words concluded there was nothing to do and left.
     const { container } = await withActs(SEAT, [{}, 200],
       holds({ ...CLEAR, overlay: 'engaged' }))
+    // ~~.toContain('this row will offer its act once the member surface '
+    // + 'records the attempt')~~ — re-pinned 2026-10-11 (J6, ruling 246):
+    // false for a web card whose page never confirms; the row now says when
+    // a named human's own attempt opens, and still never that it clears.
     expect(container.textContent)
-      .toContain('this row will offer its act once the member surface '
-        + 'records the attempt')
+      .toContain('after 2 minutes a named human may record their own '
+        + 'attempt here')
     expect(container.textContent).not.toContain('this row clears when')
   })
 })
@@ -590,5 +599,55 @@ describe('a TEXTED emergency — a named human records their own attempt', () =>
     expect(queryAllByText('DRAFT, not locked')).toHaveLength(1)
     expect(container.textContent).toContain(
       'A named human recorded an attempt to reach this person.')
+  })
+})
+
+// ── J6 · a WEB card whose page never confirmed the guidance (the founder's
+// ruling 246; maker 4956, 2026-10-11) ───────────────────────────────────────
+//
+// Past the provisional clock the read opens a named human's own attempt on
+// such a card (`attempt_open`, `sms_only` false), and the row must offer it
+// exactly as on a texted card — never the texted card's words, never a
+// rendered deflection that did not happen. Written before the row's web
+// branch; the sabotage the builder names: `attemptable` read as `smsOnly`
+// alone (both fail at `holdFor`). NOT RUN by its maker: the brief allowed
+// no web test run, and this worktree carries no `node_modules`.
+const UNRENDERED = (overlay: string) =>
+  ({ ...holds({ ...CLEAR, overlay }), attempt_open: true }) as CardHolds
+
+describe('a WEB card whose page never confirmed — a named human records '
+         + 'their own attempt', () => {
+  it('J6-H1 at ENGAGED: the attempt is the one act, the mark once, and no '
+     + 'word that she texted', async () => {
+    const { container, calls } = await withActs(SEAT, [{}, 200],
+      UNRENDERED('engaged'))
+    const btn = holdFor(container, 'record your attempt')
+    const acts = [...container.querySelectorAll('.signhold')]
+      .map((el) => el.textContent!)
+    expect(acts.some((t) => t.includes('confirm the handoff'))).toBe(false)
+    expect(container.textContent)
+      .toContain('The page has not confirmed the guidance')
+    expect(container.textContent).not.toContain('reported by text')
+    expect(container.textContent!.split('DRAFT, not locked').length - 1)
+      .toBe(1)
+    typeReason(btn, 'rang the campus desk line back; no answer')
+    fireEvent.pointerDown(btn)
+    const post = await waitFor(() => {
+      const c = posts(calls)[0]
+      expect(c).toBeTruthy()
+      return c!
+    }, { timeout: HOLD_MS * 3 })
+    expect(post.url).toBe(`/api/console/cards/${CARD}/contact-attempted`)
+  })
+
+  it('J6-H2 at CONTACT_ATTEMPTED: both acts, the recorded attempt named, '
+     + 'and no word of a rendered deflection', async () => {
+    const { container } = await withActs(SEAT, [{}, 200],
+      UNRENDERED('contact_attempted'))
+    holdFor(container, 'record your attempt')
+    holdFor(container, 'confirm the handoff')
+    expect(container.textContent)
+      .toContain('A named human recorded an attempt to reach this person')
+    expect(container.textContent).not.toContain('the deflection was rendered')
   })
 })

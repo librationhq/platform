@@ -164,6 +164,11 @@ export type CardHolds = {
   // false): every report on the card arrived by text, so its overlay moves
   // by a named human's recorded attempt. Optional for the same reason.
   sms_only?: boolean
+  // J6 (2026-10-11, ruling 246), always served (`holds.py`'s default is
+  // false): a named human's recorded attempt is open on this card — texted,
+  // or a web report whose page never confirmed the guidance, past the
+  // provisional clock. Optional for the same reason.
+  attempt_open?: boolean
 }
 
 /** WHO IS AT THE SEAT — the server's own answer, passed down from the
@@ -374,12 +379,25 @@ function ReleaseAct(
 // `contact_attempted`, beside the incumbent confirmation. Both incumbent
 // sentences below are false for such a card, so the texted branch wraps them
 // and renders its own, each a draft.)
+// (2026-10-11, J6, the founder's ruling 246: a WEB card whose page never
+// confirmed the guidance takes the same attempt once past the provisional
+// clock — `attemptOpen`, the read's `attempt_open`. The incumbent `engaged`
+// sentence below was false from then on and is replaced by the minimum true
+// one; at `contact_attempted` such a card was moved by a human's record, not
+// a render, so it reads W-2. Both are drafts the design round locks.)
+// DRAFT — not seated (SR-5; ruling 126): W-2 (hoisted 2026-10-11 by J6,
+// which reuses it).
+const ATTEMPT_RECORDED = 'A named human recorded an attempt to reach this '
+  + 'person. A named human confirms the person reached the emergency '
+  + 'channel — or records another attempt.'
+
 function OverlayRow(
-  { cardId, overlay, smsOnly, seat, onActed }:
-  { cardId: string; overlay: string; smsOnly: boolean; seat: Seat | null
-    onActed: () => void },
+  { cardId, overlay, smsOnly, attemptOpen, seat, onActed }:
+  { cardId: string; overlay: string; smsOnly: boolean; attemptOpen: boolean
+    seat: Seat | null; onActed: () => void },
 ) {
   const releasable = overlay === RELEASABLE_OVERLAY
+  const attemptable = smsOnly || attemptOpen
   return (
     <div className="esc high">
       {/* ⚑ */}
@@ -397,9 +415,7 @@ function OverlayRow(
               only in its exact scope, "this panel" and "this console"
               (door 5078's A2).) */}
           {releasable
-            ? 'A named human recorded an attempt to reach this person. A '
-              + 'named human confirms the person reached the emergency '
-              + 'channel — or records another attempt.'
+            ? ATTEMPT_RECORDED
             : 'This person reported by text. This panel shows no number for '
               + 'them, and nothing on this console can call or text them. '
               + 'If you try to reach them by your campus\'s own means, '
@@ -417,16 +433,24 @@ function OverlayRow(
             An operator who read the old words concluded there was nothing
             to do here and left — the abandonment this lane was built to
             end. */}
-        {releasable
+        {releasable && attemptOpen
+          ? ATTEMPT_RECORDED
+          : releasable
           ? 'the deflection was rendered — a named human confirms the '
             + 'person reached the emergency channel'
-          : 'the deflection has not been rendered to the person yet. '
-            + 'Nothing here can confirm a handoff that has not been '
-            + 'attempted; this row will offer its act once the member '
-            + 'surface records the attempt.'}
+          // DRAFT — not seated (SR-5; ruling 246; the design round locks
+          // it, ruling 147). ~~"the deflection has not been rendered to the
+          // person yet. Nothing here can confirm a handoff that has not
+          // been attempted; this row will offer its act once the member
+          // surface records the attempt."~~ — false since J6: past the
+          // clock a named human's recorded attempt moves it.
+          // ponytail: "2 minutes" repeats `triage/release.py`'s
+          // UNRENDERED_MINUTES (PS-104); serve it on the read if it moves.
+          : 'The page has not confirmed the guidance; after 2 minutes a '
+            + 'named human may record their own attempt here.'}
       </div>
       )}
-      {smsOnly && (
+      {(attemptable || !releasable) && (
         // RULING 147 — a changed operator screen carries his phrase
         // "DRAFT, not locked" once, as text an assistive technology reads.
         // ponytail: it wears the Ledger's quiet-note face (`.exportnote`)
@@ -434,7 +458,7 @@ function OverlayRow(
         // row.
         <p className="exportnote">DRAFT, not locked</p>
       )}
-      {smsOnly && (seat
+      {attemptable && (seat
         ? (
           <ReleaseAct
             id={`attempt-${cardId}`}
@@ -753,6 +777,7 @@ export function Holds(
           <div className="escwhat">emergency hold · blocks every terminal</div>
           <OverlayRow cardId={data.card_id} overlay={data.overlay}
                       smsOnly={data.sms_only === true}
+                      attemptOpen={data.attempt_open === true}
                       seat={seat} onActed={onActed} />
         </div>
       )}
