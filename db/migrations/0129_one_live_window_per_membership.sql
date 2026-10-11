@@ -6,8 +6,13 @@
 -- is kept by `WITHOUT OVERLAPS` keys "where applicable", and temporal
 -- violations "surface as exclusion-constraint errors (SQLSTATE 23P01)". The
 -- table and the constraint are the as-of plan's unit U2 (investigator 4693,
--- PLAN-V5 §4, door 4701 SAFE on round 4; PR-183), and the extension is the
--- founder's ruling 133 of 2026-09-30, asked of exactly this constraint ("the
+-- PLAN-V5 §4). Door 4701 refused plan v4 in its round 4 and named the cure
+-- plan v5 carries (`exchange/PRESUMED_RULINGS.md`, PR-183); it signed v5
+-- SAFE in its round 5 (`exchange/session-prepared-2026-09-25/doors/
+-- as-of-valid-time-PLAN-DOOR-4701/RECHECK-4-REPORT.md` at records commit
+-- e884b36e9, which also holds PLAN-V5 and is not an ancestor of main at
+-- a2eed0dfb). The extension is the founder's ruling 133 of 2026-09-30,
+-- asked of exactly this constraint ("the
 -- constraint that makes two live overlapping beliefs fail loudly needs a
 -- second database extension") and answered "Take it". The SQL below is that
 -- plan's, unchanged but for the comment. Written by maker 5024; none of these
