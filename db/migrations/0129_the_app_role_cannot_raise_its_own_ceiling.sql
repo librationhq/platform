@@ -24,10 +24,13 @@
 -- rule: spine.* is SELECT+INSERT+UPDATE for `spine_app`, both directions).
 -- PostgreSQL privileges do not reach rows, so the refusal is a row trigger.
 --
--- **WHO MAY MOVE IT:** a member of the table's OWNER role — the migrating
--- identity, which is how 0080 and 0082 set it and how his next number will
--- land; a superuser is a member of every role. Asked of the catalog at
--- statement time (`relowner`), never a role name spelled here.
+-- **WHO MAY MOVE IT:** a role that holds the table OWNER's privileges —
+-- `pg_has_role(…, 'USAGE')`: the owner itself (the migrating identity, which
+-- is how 0080 and 0082 set it and how his next number will land), a
+-- superuser, or a member that inherits. A member in name only (granted
+-- `WITH INHERIT FALSE`) holds none of them and is refused (door 5052's A2;
+-- `'MEMBER'` admitted it). Asked of the catalog at statement time
+-- (`relowner`), never a role name spelled here.
 --
 -- DELETE needs nothing new: `spine_app` holds no DELETE anywhere in `spine`
 -- (0116), and a missing row reads "no ceiling" by `spend.py`'s own law — a
@@ -45,9 +48,11 @@
 -- that login forward for the fictional campus).
 --
 -- **NAMES ARE SCHEMA-QUALIFIED, 0009's HOUSE RULE** (0009:27–34): every
--- function and catalog relation the body names is `pg_catalog.`-qualified,
--- the table is the firing one (`TG_RELID`, never a name to resolve), and
--- `search_path` is pinned to `pg_catalog` on the function as the belt.
+-- function, catalog relation and OPERATOR the body names is
+-- `pg_catalog.`-qualified (`OPERATOR(pg_catalog.=)`), the table is the firing
+-- one (`TG_RELID`, never a name to resolve), and `search_path` is pinned to
+-- `pg_catalog` on the function as the belt — so a reset pin and a shadowing
+-- schema capture nothing (door 5052's A3; its S2s bite).
 --
 -- **WHAT THIS DOES NOT DO, said here:** the sum the ceiling is compared with
 -- is still per tenant (`spend.py`, door 5001's A6) and still the mind's
@@ -62,8 +67,8 @@ BEGIN
     IF NOT pg_catalog.pg_has_role(
                current_user,
                (SELECT c.relowner FROM pg_catalog.pg_class c
-                WHERE c.oid = TG_RELID),
-               'MEMBER') THEN
+                WHERE c.oid OPERATOR(pg_catalog.=) TG_RELID),
+               'USAGE') THEN
         RAISE EXCEPTION
             'the model-spend ceiling (send_policy ai_spend_ceiling) is ruling '
             '255''s value and moves by migration; % may not change it',

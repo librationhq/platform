@@ -859,6 +859,98 @@ class ClaudeCampus(unittest.TestCase):
         with self.assertRaises(TypeError):
             spend_ceiling_reached(self.conn, tenant_id=T1, now=behind)
 
+    #: The two guarded writes, as statements any role can be asked to run.
+    RAISE_THE_CEILING = ("UPDATE spine.send_policy SET value = "
+                         "jsonb_set(value, '{usd_month}', '1000000000') "
+                         "WHERE policy_key = 'ai_spend_ceiling'")
+    RATIFY_A_PRICE = ("INSERT INTO spine.ai_model_prices (provider, model_id, "
+                      "usd_per_mtok_in, usd_per_mtok_cached_in, "
+                      "usd_per_mtok_out, authority, cite, ratified_at, "
+                      f"source) VALUES ('anthropic', '{HAIKU}', 0, 0, 0, "
+                      "'FOUNDER_RATIFIED', 'WITNESS 2026-10-12', "
+                      "'2026-10-12', 'a witness')")
+
+    def test_the_GUARDS_ask_USAGE_not_MEMBERSHIP(self):
+        """Door 5052's A2 (its I1/I2): a role granted the owner's role
+        `WITH INHERIT FALSE, SET FALSE` is a member in name only — it holds
+        none of the owner's privileges and cannot become it — and must be
+        refused by both guards, which ask `pg_has_role(…, 'USAGE')`."""
+        nominal = ["CREATE ROLE witness_nominal NOSUPERUSER NOLOGIN",
+                   "GRANT USAGE ON SCHEMA spine TO witness_nominal",
+                   "GRANT SELECT, UPDATE ON spine.send_policy TO "
+                   "witness_nominal",
+                   "GRANT SELECT, INSERT ON spine.ai_model_prices TO "
+                   "witness_nominal",
+                   "GRANT USAGE ON SEQUENCE spine.ai_model_prices_price_id_seq "
+                   "TO witness_nominal",
+                   "GRANT postgres TO witness_nominal WITH INHERIT FALSE, "
+                   "SET FALSE",
+                   "SET LOCAL ROLE witness_nominal"]
+        for leg, statement, name in (
+                ("the ceiling", self.RAISE_THE_CEILING,
+                 "witness_nominal may not change it"),
+                ("a ratified price", self.RATIFY_A_PRICE,
+                 "witness_nominal may not write a FOUNDER_RATIFIED row of "
+                 "ai_model_prices")):
+            with self.subTest(leg=leg):
+                refused = self._refused_as(nominal, statement)
+                self.assertIsNotNone(refused, f"{leg}: admitted")
+                self.assertIn(name, str(refused))
+
+    def test_the_GUARDS_hold_WITHOUT_their_PATH_PIN(self):
+        """Door 5052's A3 (its S2s/S3s bites, re-driven): with both guards'
+        `search_path` pin RESET and a schema ahead of `pg_catalog` that
+        shadows `=` (oid and text, always false) and `pg_has_role` (always
+        true), both guards still refuse, because every operator and function
+        in their bodies is `pg_catalog.`-qualified. The control shows the
+        shadows are live in the session."""
+        shadowed = [
+            "CREATE SCHEMA witness_shadow",
+            "CREATE FUNCTION witness_shadow.never(oid, oid) RETURNS boolean "
+            "LANGUAGE sql AS 'SELECT false'",
+            "CREATE OPERATOR witness_shadow.= (LEFTARG = oid, RIGHTARG = oid, "
+            "FUNCTION = witness_shadow.never)",
+            "CREATE FUNCTION witness_shadow.never(text, text) RETURNS boolean "
+            "LANGUAGE sql AS 'SELECT false'",
+            "CREATE OPERATOR witness_shadow.= (LEFTARG = text, RIGHTARG = "
+            "text, FUNCTION = witness_shadow.never)",
+            "CREATE FUNCTION witness_shadow.pg_has_role(name, oid, text) "
+            "RETURNS boolean LANGUAGE sql AS 'SELECT true'",
+            "GRANT USAGE ON SCHEMA witness_shadow TO spine_app",
+            "ALTER FUNCTION spine.the_spend_ceiling_moves_by_migration() "
+            "RESET search_path",
+            "ALTER FUNCTION spine.a_ratified_row_is_written_by_migration() "
+            "RESET search_path",
+            "SET LOCAL search_path = witness_shadow, pg_catalog, spine"]
+        # THE WITNESS'S OWN WHERE IS QUALIFIED: under the shadow a bare `=`
+        # matches no row, and an UPDATE of nothing would read as admitted
+        # (door 5052's run-1 probe defect, met here too and cured).
+        raise_it = self.RAISE_THE_CEILING.replace(
+            "WHERE policy_key = ", "WHERE policy_key OPERATOR(pg_catalog.=) ")
+        with self.assertRaises(_Rolled):
+            with self.conn.transaction(), self.conn.cursor() as cur:
+                for line in shadowed:
+                    cur.execute(line)
+                # the body's own signature: (name, oid, text)
+                cur.execute("SELECT 'a' = 'a', 1::oid = 1::oid, "
+                            "pg_has_role(current_user, "
+                            "'postgres'::regrole::oid, 'USAGE')")
+                self.assertEqual(cur.fetchone(), (False, False, True),
+                                 "the shadows are not live")
+                cur.execute(raise_it)          # the owner: the row is hit
+                self.assertEqual(cur.rowcount, 1)
+                raise _Rolled
+        shadowed.append("SET LOCAL ROLE spine_app")
+        for leg, statement, name in (
+                ("the ceiling", raise_it, "spine_app may not change it"),
+                ("a ratified price", self.RATIFY_A_PRICE,
+                 "spine_app may not write a FOUNDER_RATIFIED row of "
+                 "ai_model_prices")):
+            with self.subTest(leg=leg):
+                refused = self._refused_as(shadowed, statement)
+                self.assertIsNotNone(refused, f"{leg}: admitted")
+                self.assertIn(name, str(refused))
+
     def test_a_GATE_A_LOGIN_is_REFUSED_by_NAME(self):
         """Door 5001's A7: every other leg runs from the superuser session,
         where `SET ROLE` back to the owner succeeds. Gate A's shape is a

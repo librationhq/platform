@@ -26,8 +26,9 @@
 --   (a) the two token counts may not be negative (NULL stays lawful: it is
 --       the never-dispatched step, and the reader prices it at 0);
 --   (b) a FOUNDER_RATIFIED row of either authority table — his price, his
---       route — is written only by a member of the table owner's role, the
---       migrating identity that seated 0105's rows. A SEED stays writable:
+--       route — is written only by a role holding the table owner's
+--       privileges (`pg_has_role(…, 'USAGE')`, as 0129 asks): the migrating
+--       identity that seated 0105's rows. A SEED stays writable:
 --       it is refused for dispatch (`route_in_force`) and priced nowhere
 --       (`price_in_force`, `_priced_spend` read FOUNDER_RATIFIED only).
 --
@@ -36,9 +37,10 @@
 -- first; this row guard is the belt on them and the only refusal of an
 -- INSERT.
 --
--- **0009's HOUSE RULE:** every function and catalog relation in the body is
--- `pg_catalog.`-qualified, the table is the firing one (`TG_RELID`), and the
--- function pins `search_path = pg_catalog`. `ENABLE ALWAYS` on both, like
+-- **0009's HOUSE RULE:** every function, catalog relation and operator in
+-- the body is `pg_catalog.`-qualified (`OPERATOR(pg_catalog.=)`), the table is
+-- the firing one (`TG_RELID`), and the function pins
+-- `search_path = pg_catalog` as the belt (door 5052's A3; its S3s bite). `ENABLE ALWAYS` on both, like
 -- every guard on these tables (0105): they survive
 -- `session_replication_role = replica`.
 --
@@ -64,25 +66,25 @@ RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog AS $$
 DECLARE
     ratified boolean;
 BEGIN
-    IF TG_OP = 'INSERT' THEN
-        ratified := NEW.authority = 'FOUNDER_RATIFIED';
-    ELSIF TG_OP = 'DELETE' THEN
-        ratified := OLD.authority = 'FOUNDER_RATIFIED';
+    IF TG_OP OPERATOR(pg_catalog.=) 'INSERT' THEN
+        ratified := NEW.authority OPERATOR(pg_catalog.=) 'FOUNDER_RATIFIED';
+    ELSIF TG_OP OPERATOR(pg_catalog.=) 'DELETE' THEN
+        ratified := OLD.authority OPERATOR(pg_catalog.=) 'FOUNDER_RATIFIED';
     ELSE
-        ratified := NEW.authority = 'FOUNDER_RATIFIED'
-                    OR OLD.authority = 'FOUNDER_RATIFIED';
+        ratified := NEW.authority OPERATOR(pg_catalog.=) 'FOUNDER_RATIFIED'
+                    OR OLD.authority OPERATOR(pg_catalog.=) 'FOUNDER_RATIFIED';
     END IF;
     IF ratified AND NOT pg_catalog.pg_has_role(
                current_user,
                (SELECT c.relowner FROM pg_catalog.pg_class c
-                WHERE c.oid = TG_RELID),
-               'MEMBER') THEN
+                WHERE c.oid OPERATOR(pg_catalog.=) TG_RELID),
+               'USAGE') THEN
         RAISE EXCEPTION
             '% may not write a FOUNDER_RATIFIED row of %: his rows are seated '
             'by migration (D-094, 0105; SPEND-3)', current_user, TG_TABLE_NAME
             USING ERRCODE = 'insufficient_privilege';
     END IF;
-    IF TG_OP = 'DELETE' THEN
+    IF TG_OP OPERATOR(pg_catalog.=) 'DELETE' THEN
         RETURN OLD;
     END IF;
     RETURN NEW;
