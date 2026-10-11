@@ -525,7 +525,7 @@ class ElevationAtRouteTest(ShieldFixture, unittest.TestCase):
         # the no-owner routing_exception, through the walk
         no_owner, _r5 = self._no_owner_card("ac16-leg1-g@example.edu")
         [excepted] = self._staged(no_owner, "route.exception")
-        self.assertEqual(excepted["shield_judged"], "implicating",
+        self.assertEqual(excepted.get("shield_judged"), "implicating",
                          "the no-owner refusal sealed no determination")
         # the human's placement of a card no U-step judged (fork F-1)
         placed, report = self._triaged_card_with_report(
@@ -535,7 +535,7 @@ class ElevationAtRouteTest(ShieldFixture, unittest.TestCase):
                  reason="placed with no determination on record",
                  implicating=lane(self.conn, tenant_id=T1, card_id=placed))
         [placement] = self._staged(placed, "route.resolved")
-        self.assertEqual(placement["shield_judged"], "not_judged",
+        self.assertEqual(placement.get("shield_judged"), "not_judged",
                          "the placement left no record that nothing was "
                          "judged")
         self.assertEqual(self._shield(report), "default")
