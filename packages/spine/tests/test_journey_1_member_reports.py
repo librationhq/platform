@@ -33,7 +33,7 @@ a read (a row, the route table) or a refusal probe that writes nothing.
 | ⑤ ambiguity | report · **BEAT 2** · `POST …/ratify` · **BEAT 3** | member · worker · NAMED HUMAN · worker |
 | ⑥ distress, English | report · `POST /api/reports/{id}/deflection-rendered` · **BEAT 4** · `…/handoff-confirmed` · `…/ratify` · `…/not-campus` | member · surface · worker · NAMED HUMAN |
 | ⑥b the outsider re-enters | `…/reopen` · **BEAT** with the pinned authority · `GET /api/reports/{id}` · `…/ratify` · **BEAT** | NAMED HUMAN · worker · the MEMBER · NAMED HUMAN · worker |
-| ⑦ appeals | reads, and one refused TRUNCATE | — |
+| ⑦ appeals | ~~reads, and one refused TRUNCATE~~ `POST /api/reports` with her receipt's id, by a stranger and by her · `GET /api/reports/{id}` · `POST /api/console/appeals/{id}/answer` · `POST /api/reports` with no object · one refused TRUNCATE (ruling 252, 2026-10-11) | a stranger · the MEMBER · NAMED HUMAN · a resident |
 | ⑧ the stranger | **BEAT 5** · `GET …/export` · `verifier/verify_libration_export.py` | worker · named human · ANOTHER PROCESS |
 
 **REFUSAL-FIRST, LEG BY LEG** (the property, then the refusal that proves it):
@@ -44,7 +44,9 @@ directory; a malformed message refused flat; ③ the tripwire in Spanish leads
 the reply with 911 and puts the card first on the desk's queue; ④ a second
 report is a second card and the first is untouched — and the member surface,
 `/api/reports`, has one read, ⑥b's, which answers her report exactly as it
-answers an id that names no report, so nothing reads her report back. THE
+answers an id that names no report, so nothing reads her report back (⑦,
+since ruling 252: once she appeals it, the read tells her the contest, who
+holds it and the answer — never her words). THE
 CENSUS'S REACH, SAID ONCE FOR EVERY CLAIM HERE THAT RESTS ON IT:
 `test_console_route_guard._resolved()` classifies the app's routes by method
 and path; its `verbs()` drops HEAD and OPTIONS beside another method
@@ -82,13 +84,28 @@ report — until her card is back in triage, and then says so in words; the
 ratification the wrong verdict followed is disowned, so the beat that returns
 the card routes nothing, and only a fresh one carries it on, after which the
 read again has nothing to say that it can stand behind;
-⑦ nothing produced an appeal, and the table refuses its own removal; ⑧ GREEN
+~~⑦ nothing produced an appeal, and the table refuses its own removal;~~
+⑦ (ruling 252, 2026-10-11) a stranger's appeal on her receipt is refused
+exactly as the receipt refuses an id that names nothing, and writes nothing;
+hers is sealed on her card, routed to the campus's named on-call, and her
+read says so — and says the answer once a witnessed seat gives it (an
+unwitnessed caller is refused, and a body naming the human is refused); a
+resident's appeal with no object births its own card and is answered the
+same way; the table still refuses its own removal; ⑧ GREEN
 with the head pinned — and RED on a re-attributed report.
 
 **LEGS NOT WALKED — the tree cannot walk them, so they are absent, not
 stubbed** (rows of `exchange/CAPABILITY_LEDGER.md`):
-  * **J-1.appeals**: no producer — no route, no organ, no member door. ⑦
-    witnesses only the empty container that cannot be removed.
+  * ~~**J-1.appeals**: no producer — no route, no organ, no member door. ⑦
+    witnesses only the empty container that cannot be removed.~~ —
+    corrected 2026-10-11 (ruling 252, maker 4976): ⑦ walks the appeal
+    through the report door (`packages/spine/appeal.py`). Not walked here,
+    and not built: the SMS door (its receipt carries no id to anchor on),
+    an appeal's own escalation clock, the departed member's non-SSO door,
+    and the correction that should-have-been promises (the named human's
+    own reopen and correction routes, walked in ⑥b, are that path). The
+    burst collapse, the four answers, the foreign campus and the
+    unconfigured campus are witnessed in `test_appeals.py`.
   * **J-1.distress, the missing half**: the SMS deflection seal, the retry
     ladder, the ten lanes and SEC-5. ③'s card keeps `engaged`: only the web
     surface's render moves an overlay past it and the handoff moves only from
@@ -144,7 +161,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 import psycopg  # noqa: E402
 
-from packages.spine import worker  # noqa: E402
+from packages.spine import appeal, worker  # noqa: E402
+from packages.spine.ride_back import DRAFT_MARK  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests import test_living_loop as living  # noqa: E402
 from packages.spine.tests.test_console_route_guard import (  # noqa: E402
@@ -309,6 +327,11 @@ class JourneyOne(unittest.TestCase):
                     "mirrored_at) VALUES (%s,%s,'sms',%s,'sis.contacts',"
                     "%s,%s)",
                     (T1, ref, endpoint, NOW - timedelta(hours=1), NOW))
+            # the campus's named on-call (0120), so an appeal has a named
+            # human to hold it (⑦, ruling 252). The window stub keeps the
+            # page lane's after-hours arms closed, so it pages nobody here.
+            cur.execute("INSERT INTO spine.oncall_contacts (tenant_id, "
+                        "contact_ref) VALUES (%s, %s)", (T1, SEAT))
 
     @classmethod
     def tearDownClass(cls):
@@ -737,15 +760,93 @@ class JourneyOne(unittest.TestCase):
                              "error disowned")
         untold("once her card has an owner")
 
-        # ── ⑦ APPEALS. A verdict went against her report, and nothing
-        # produced an appeal: no route in the census offers one and the
-        # table is empty.
-        # The container is real — it refuses its own removal (0112).
-        self.assertEqual([v for v in served if "appeal" in v], [])
+        # ── ⑦ APPEALS (ruling 252, 2026-10-11; ~~"A verdict went against
+        # her report, and nothing produced an appeal: no route in the census
+        # offers one and the table is empty."~~). A verdict went against her
+        # smoke report, and she says it was wrong through the door she
+        # reported through, with the id her receipt gave her. A stranger
+        # holding that id is refused exactly as her read refuses an id that
+        # names nothing, and nothing is written. Hers is sealed on her card
+        # and routed to the campus's named on-call; her read says so, then
+        # the answer a witnessed seat gives. A resident who was told nothing
+        # asks with no object at all, and her appeal births its own card.
+        # The census's appeal routes are the seat's two, both gated.
+        resolved = _resolved()[0]
+        self.assertEqual([v for v in served if "appeal" in v],
+                         ["GET /api/console/appeals",
+                          "POST /api/console/appeals/{appeal_id}/answer"])
+        self.assertTrue(all(_is_gated(dep) for v, dep, _ in resolved
+                            if "appeal" in v), "an appeal route is open")
+        contest = {"reporter_ref": OKAFOR,
+                   "content_text": "The smoke was the hall's own; the first "
+                                   "answer was wrong.",
+                   "appeal": {"report_id": smoke["report_id"]}}
+        strange = self.client.post("/api/reports",
+                                   json={**contest, "reporter_ref": WREN})
+        self.assertEqual((strange.status_code, strange.json()),
+                         (404, nowhere.json()),
+                         "a stranger contested her report, or learned that "
+                         "it exists")
         with self.conn.cursor() as cur:
             cur.execute("SELECT count(*) FROM spine.appeals WHERE "
                         "tenant_id = %s", (T1,))
-            self.assertEqual(cur.fetchone()[0], 0)
+            self.assertEqual(cur.fetchone()[0], 0,
+                             "a refused appeal was written")
+        appealed = self.client.post("/api/reports", json=contest)
+        self.assertEqual(appealed.status_code, 200, appealed.text)
+        held = appeal.HELD.format(who=SEAT)
+        self.assertEqual(
+            {k: appealed.json()[k] for k in ("disposition", "card_id",
+                                             "report_id", "words")},
+            {"disposition": "appealed", "card_id": fire,
+             "report_id": smoke["report_id"], "words": held})
+        contested = self.client.get(mine)
+        self.assertEqual(contested.json(), {"state": "contested",
+                                            "words": held,
+                                            "mark": DRAFT_MARK})
+        for kept in (OKAFOR, "the first answer was wrong"):
+            self.assertNotIn(kept, contested.text,
+                             "her read says more than the contest")
+        answer = f"/api/console/appeals/{appealed.json()['appeal_id']}/answer"
+        why = {"outcome": "should_have_been",
+               "reason": "The smoke was the hall's own; the desk has it "
+                         "again."}
+        self.client.cookies.clear()
+        self.assertEqual(self.client.post(answer, json=why).status_code, 401,
+                         "an unwitnessed caller answered an appeal")
+        self._sign_in()
+        self.assertEqual(self.client.post(
+            answer, json={**why, "by": "somebody-else"}).status_code, 422,
+            "a body named the human who answered")
+        answered = self.client.post(answer, json=why)
+        self.assertEqual(answered.status_code, 200, answered.text)
+        self.assertEqual(self.client.get(mine).json(), {
+            "state": "answered",
+            "words": held + " Answered: you should have been covered, and a "
+                            "correction follows. " + why["reason"],
+            "mark": DRAFT_MARK})
+        uncovered = self.client.post("/api/reports", json={
+            "reporter_ref": WREN,
+            "content_text": "Nobody told me the Loop Annex lost power.",
+            "appeal": {"where": "Loop Annex", "when": "Tuesday evening"}})
+        self.assertEqual(uncovered.status_code, 200, uncovered.text)
+        bare = uncovered.json()["card_id"]
+        self.assertNotIn(bare, evening + [wren, fire])
+        self.assertEqual((uncovered.json()["report_id"],
+                          uncovered.json()["words"], self._card(bare)),
+                         (None, held, ("received", "none")))
+        answered = self.client.post(
+            f"/api/console/appeals/{uncovered.json()['appeal_id']}/answer",
+            json={"outcome": "correctly_not_covered",
+                  "reason": "No notice went to the annex; its wing was "
+                            "empty that night."})
+        self.assertEqual(answered.status_code, 200, answered.text)
+        self.assertEqual(
+            self.client.get(
+                f"/api/reports/{uncovered.json()['appeal_id']}").json()
+            ["state"], "answered")
+        # The container is real — it refuses its own removal (0112).
+        with self.conn.cursor() as cur:
             with self.assertRaises(psycopg.errors.RaiseException) as kept:
                 cur.execute("TRUNCATE spine.appeals")
         self.assertIn("none can remove it", str(kept.exception))
@@ -759,7 +860,8 @@ class JourneyOne(unittest.TestCase):
         for e in events:
             by_card.setdefault(e["card_id"], []).append(
                 (e["literal"], e["actor_type"], e["actor_ref"]))
-        self.assertLessEqual(set(evening) | {wren, fire}, set(by_card),
+        self.assertLessEqual(set(evening) | {wren, fire, bare},
+                             set(by_card),
                              "a card of the evening is missing from the "
                              "stranger's verified chain")
         for card in evening + [wren, fire]:
@@ -775,7 +877,8 @@ class JourneyOne(unittest.TestCase):
                         "redirect.handoff_confirmed", "claim.ratified",
                         "report.dispositioned", "card.reopened",
                         "card.reterminalized", "claim.reratified",
-                        "route.resolved"])):
+                        "route.resolved", "appeal.opened", "appeal.routed",
+                        "appeal.answered"])):
             rest = [lit for lit, _, _ in by_card[card]]
             for literal in story:
                 self.assertIn(literal, rest, f"{card} is missing {literal!r} "
@@ -786,8 +889,17 @@ class JourneyOne(unittest.TestCase):
                       by_card[fire])
         for act in (("card.reopened", "human", SEAT),
                     ("card.reterminalized", "system_job", "worker.terminal"),
-                    ("claim.reratified", "human", SEAT)):
+                    ("claim.reratified", "human", SEAT),
+                    ("appeal.opened", "human", OKAFOR),
+                    ("appeal.routed", "system_job", "appeal.route"),
+                    ("appeal.answered", "human", SEAT)):
             self.assertIn(act, by_card[fire])
+        self.assertEqual(by_card[bare],
+                         [("appeal.opened", "human", WREN),
+                          ("appeal.routed", "system_job", "appeal.route"),
+                          ("appeal.answered", "human", SEAT)],
+                         "the un-anchored appeal's card is not the three "
+                         "seals of its appeal, in order")
 
         # …and the same stranger refuses her report re-attributed after the
         # fact: one changed field, the same pins, another process.

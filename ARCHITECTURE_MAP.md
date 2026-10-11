@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**98 modules · 495 public symbols**
+**99 modules · 504 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -26,6 +26,7 @@
 
 —
 
+- `class AppealIn` — An appeal through the report door (ruling 252): ANCHORED by the
 - `class DeflectionSealOut` — —
 - `class EmailEventIn` — An ESP delivery-event callback — SES-shaped, typed, minimal.
 - `class EmailEventOut` — —
@@ -58,6 +59,7 @@
 The operator console's OWN read edge.
 
 - `class AckIn` — The acknowledge body — NOTHING, and forbidden to be more.
+- `class AppealAnswerIn` — The answer body — the outcome, its reason, and for record-expired
 - `class ApproveIn` — The approve body — a REASON, and only a reason.
 - `class AssignIn` — The assign body — the act's two facts and NOTHING else.
 - `class AttestIn` — The attestation body — the act's facts and NOTHING else.
@@ -85,6 +87,8 @@ The operator console's OWN read edge.
 - `def console_acknowledge_assignment` — **THE ASSIGNMENT IS ACKNOWLEDGED AND THE WORK CLOCK STARTS** (§5.4,
 - `def console_acknowledge_on_behalf` — **THE DISPATCHER CLOSES AN ABSENT ASSIGNEE'S ACK AS THEIR OWN
 - `def console_acknowledge_page` — **THE ON-CALL ANSWERS THE PAGE, BY NAME** (the lane ruling's first
+- `def console_answer_appeal` — **A WITNESSED SEAT ANSWERS AN APPEAL** (ruling 252; canon's
+- `def console_appeals` — The appeals this campus has not answered, with what each contests
 - `def console_approve_notice` — **A NAMED HUMAN, AT THEIR SEAT, APPROVES A NOTICE WITH THEIR OWN HAND.**
 - `def console_approve_ride_back` — **A NAMED OPERATOR APPROVES ONE RIDE-BACK ASK** — the question to the
 - `def console_assign_card` — **A NAMED HUMAN ASSIGNS A CARD'S WORK TO A DUTY SEAT** (§5.4, the
@@ -157,6 +161,16 @@ THE OPERATOR SESSION SEAM — where the witnessed name becomes real.
 - `def require_operator` — THE ACTING-PLANE GUARD. A FastAPI dependency: the future acting routes
 - `def storable_text` — U2b's text rule, the one source (U2g, door 4466 B1): a value PostgreSQL
 - `def whoami` — The first surface behind the acting-plane guard — proof of the seam end
+
+### `packages/spine/appeal.py`
+
+THE APPEAL — "this is wrong", said through the door she reported through
+
+- `class NotYours` — The anchor names no report this identity filed. The door answers it
+- `def answer_appeal` — A witnessed seat's sealed answer. LookupError → no such appeal in
+- `def open_appeal` — Open (or collapse into) this identity's appeal. Returns
+- `def open_appeals` — The seat's read: every unanswered appeal on this campus, with what
+- `def receipt` — What her read shows: the newest appeal anchored on that report, or
 
 ### `packages/spine/assign/__init__.py`
 
@@ -986,7 +1000,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 ### The tests — `packages/spine/tests/`, by name only
 
-**163 files** (`*.py` directly under the directory; 154 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
+**164 files** (`*.py` directly under the directory; 155 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
 
 - `__init__.py`
 - `beat_watch_receiver.py`
@@ -1001,6 +1015,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `test_adapter_sources.py`
 - `test_api.py`
 - `test_appeal_permanence.py`
+- `test_appeals.py`
 - `test_archmap.py`
 - `test_assignment.py`
 - `test_assignment_words.py`
@@ -1338,10 +1353,12 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 *Read by `ast` over the route decorators — `@<receiver>.<verb>("<path>")` on any function in `packages/spine/` — never by importing the app: `api/app.py` imports psycopg and FastAPI and registers its SPA catch-all only when a console build exists on disk, so an import would make this list depend on the machine. A receiver bound once at module level to `APIRouter(prefix=…)` has its literal prefix prepended; a parameter annotated `FastAPI` is an app, with none; `include_router` is read as prefix-free. The shapes the header names as listed go under *Could not read*; a shape this reader does not recognise is not seen at all (the header says which are which). Sorted by path, then method.*
 
-**63 routes** — `api/app.py::app` 13 · `api/app.py::target` (inside `mount_console`) 1 · `api/console_api.py::router` 44 · `api/session.py::router` 5
+**65 routes** — `api/app.py::app` 13 · `api/app.py::target` (inside `mount_console`) 1 · `api/console_api.py::router` 46 · `api/session.py::router` 5
 
 | Method | Path | Router | Handler |
 |---|---|---|---|
+| GET | `/api/console/appeals` | `api/console_api.py::router` | `console_appeals` |
+| POST | `/api/console/appeals/{appeal_id}/answer` | `api/console_api.py::router` | `console_answer_appeal` |
 | POST | `/api/console/assignments/{assignment_id}/acknowledge` | `api/console_api.py::router` | `console_acknowledge_assignment` |
 | POST | `/api/console/assignments/{assignment_id}/acknowledge-on-behalf` | `api/console_api.py::router` | `console_acknowledge_on_behalf` |
 | POST | `/api/console/assignments/{assignment_id}/reassign` | `api/console_api.py::router` | `console_reassign_assignment` |

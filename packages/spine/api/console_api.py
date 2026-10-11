@@ -108,7 +108,8 @@ supply it.
 
 **AND SINCE D-078 THERE ARE ~~EIGHT~~ ~~NINE~~ ~~TEN~~ ~~ELEVEN~~ ~~TWELVE~~
 ~~THIRTEEN~~ ~~FOURTEEN~~ ~~EIGHTEEN~~ ~~TWENTY~~ ~~TWENTY-FOUR~~
-~~TWENTY-FIVE~~ TWENTY-NINE (the measured count below), BECAUSE THE SEAT HAD
+~~TWENTY-FIVE~~ ~~TWENTY-NINE~~ THIRTY (the measured count below), BECAUSE
+THE SEAT HAD
 ONLY ONE EXIT, then no hands on a CARD, then no way to answer a CLOCK, then
 no way to answer a PAGE or hand out the WORK — and then no lawful way to
 REDIRECT it or close an absent colleague's ack.**
@@ -116,8 +117,9 @@ REDIRECT it or close an absent colleague's ack.**
 *"refusal is signing's EQUAL"*. **~~TWENTY, MEASURED 2026-08-29~~
 ~~TWENTY-TWO, RE-MEASURED 2026-08-30~~ ~~TWENTY-THREE, RE-MEASURED
 2026-09-02~~ ~~TWENTY-FOUR, RE-MEASURED 2026-09-24~~ ~~TWENTY-FIVE,
-RE-MEASURED 2026-09-24 (U11g)~~ TWENTY-NINE, RE-MEASURED 2026-09-30
-(U-CU, maker 4721)** (by counting `^@router.post(` lines,
+RE-MEASURED 2026-09-24 (U11g)~~ ~~TWENTY-NINE, RE-MEASURED 2026-09-30
+(U-CU, maker 4721)~~ THIRTY, RE-MEASURED 2026-10-11 (ruling 252, maker
+4976)** (by counting `^@router.post(` lines,
 anchored — an unanchored grep also catches this docstring's own prose
 mentions of the decorator and misleads; a number is measured or it is
 remembered) off the
@@ -143,8 +145,10 @@ performed by nothing until then; the route a confession off the live span
 names) · **emergency-handoff artifacts · artifact revoke ·
 emergency-handoff claim** (the governed emergency handoff, 2026-09-29 —
 `governed_handoff`'s ratify, revoke and claim) · **ride-back** (U-RP,
-2026-09-30 — a named operator approves one ride-back ask, ruling 136) —
-every
+2026-09-30 — a named operator approves one ride-back ask, ruling 136) ·
+**appeal-answer** (ruling 252, 2026-10-11 — a witnessed seat answers an
+appeal the report door opened; its gated read, `GET /appeals`, came with
+it) — every
 `@router.post` on this router, every one behind
 `Depends(require_operator)`, and nothing else.
 
@@ -206,6 +210,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from packages.spine import ride_back
+from packages.spine.appeal import answer_appeal, open_appeals
 from packages.spine.api.session import (WitnessedOperator, require_operator,
                                         storable_text)
 from packages.spine.assign.store import (
@@ -2797,6 +2802,76 @@ def console_reopen_for_correction(
                 actor_ref=operator.handle, reason=body.reason)
         except LookupError:
             raise HTTPException(status_code=404, detail=_FLAT_MISS) from None
+        except ValueError as e:
+            raise HTTPException(status_code=409, detail=str(e)) from None
+
+
+# ── THE APPEAL'S ANSWER (ruling 252, 2026-10-11) ─────────────────────────────
+
+#: The appeal's flat miss, the family's shape: an id this seat cannot see is
+#: one answer whether it is absent or another campus's. An appeal answered
+#: already is NOT among its causes — that answers 409 with the store's words.
+_FLAT_MISS_APPEAL = ("no appeal is readable for that id from this seat — it "
+                     "may not exist or may belong to another campus. This "
+                     "refusal does not say which, deliberately.")
+
+
+class AppealAnswerIn(BaseModel):
+    """The answer body — the outcome, its reason, and for record-expired
+    the policy it cites. **THE HUMAN WHO ANSWERS IS NOT HERE AND CANNOT BE**
+    (`extra="forbid"` → 422, the family's law): `answered_by` is the
+    session's witnessed operator."""
+    model_config = ConfigDict(extra="forbid")
+    outcome: Literal["covered", "should_have_been", "correctly_not_covered",
+                     "record_expired"]
+    reason: str = Field(min_length=1, max_length=2000)
+    policy: str | None = Field(default=None, min_length=1, max_length=200)
+    _plain = field_validator("reason")(_a_reason_is_one_plain_line)
+
+
+@router.get("/appeals")
+def console_appeals(
+    operator: WitnessedOperator = Depends(require_operator),
+) -> dict:
+    """The appeals this campus has not answered, with what each contests
+    and the seat that holds it — never who asked (`appeal.open_appeals`).
+    Gated, as every console read is since ruling 213."""
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        return {"appeals": open_appeals(conn, tenant_id=tenant_id)}
+
+
+@router.post("/appeals/{appeal_id}/answer")
+def console_answer_appeal(
+    appeal_id: uuid.UUID, body: AppealAnswerIn,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> dict:
+    """**A WITNESSED SEAT ANSWERS AN APPEAL** (ruling 252; canon's
+    `appeal.answered{by, outcome, reason}`, sealed): one of 0004's four
+    answers with its reason; record-expired cites a retention policy this
+    campus runs, never a date of the record. should-have-been's correction
+    is the same seat's next act through `…/reopen` and `…/corrections`.
+
+    The refusals: no session → 401; a body naming the human, an unknown
+    outcome, a blank or oversize reason or a control character → 422; a
+    whitespace-only reason → 422 beneath it; an appeal this seat cannot
+    see → 404 FLAT (`_FLAT_MISS_APPEAL`); an appeal answered already, a
+    policy on any other answer, record-expired without a policy, or a
+    policy this campus does not run → 409 carrying the store's sentence.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    if not has_visible_character(body.reason):
+        raise HTTPException(status_code=422,
+                            detail="an answer carries its reason")
+    with _conn() as conn:
+        try:
+            return answer_appeal(conn, tenant_id=tenant_id,
+                                 appeal_id=str(appeal_id),
+                                 by=operator.handle, outcome=body.outcome,
+                                 reason=body.reason, policy=body.policy)
+        except LookupError:
+            raise HTTPException(status_code=404,
+                                detail=_FLAT_MISS_APPEAL) from None
         except ValueError as e:
             raise HTTPException(status_code=409, detail=str(e)) from None
 
