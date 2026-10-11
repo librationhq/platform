@@ -207,3 +207,12 @@ The postimage, both diffs and their digests are unchanged.
 serializer note names `exchange/led2-guard-binding-2026-10-11/HANDOFF.md` on
 `claude/led2-guard-witness-4861`, which is not on main; the serializer itself
 is printed above in full, so nothing here depends on that file.
+
+**Order note, 2026-10-11 05:46 IST (by `date`), on delta door 4903's A1.** The
+re-cut commits the test_sms_help cure `8e0f57031` before this directory
+`35245baf1`, the reverse of the superseded order (`c7fd906c8` → `d87ac506f` →
+`b6b0eef4f`), so `8e0f57031`'s message ("Red before (d87ac506f)") maps to a
+descendant, and the note at the top ("read at … this directory is committed
+after it") names this directory's own commit; the red still holds because the
+code is the same: `git diff --quiet d87ac506f d0b0c59c0 -- packages/ web/`
+exit 0.
