@@ -97,6 +97,14 @@
 # once and `href="tel:911"` between it and the next `</header>`, are red on
 # a re-pin of a page that has lost either. They parse nothing, and say
 # nothing more of a page that passes them.
+# Past the two pinned files the floor reads `SafetyLine.tsx` and
+# `router.tsx` for the frame and the routes, and every shipped source for
+# the census, which carries one more rule: no source may name
+# `import.meta.env` or `process.env.NODE_ENV`, because a source that
+# branches on the mode makes the gate test a different app than the one
+# served (door 4905, Zc1, Zc2). A branch spelled another way
+# (`import.meta['env']`, `globalThis`, a vite `define`, a config file) is
+# not caught.
 # Outside both pins: what a browser renders, the CSS cascade, what a
 # script does once it runs, the build output (`dist/index.html` is
 # vite's, not this file) and the mounted app. Those are the web suite's
@@ -319,13 +327,26 @@ class MemberSurfaceFloorTest(unittest.TestCase):
         # unique, so no count replaces another. `.Provider` is counted at ANY
         # depth: React 19 makes `Context.Provider` the context itself, so
         # `<X.Provider.Provider value>` provides too (door 4877, D38).
-        claims, named = {}, set()
+        claims, named, modes = {}, set(), []
         for f in sorted(WEB.rglob("*")):
             rel = f.relative_to(WEB).as_posix()
             if f.suffix not in (".ts", ".tsx", ".js", ".jsx") \
                     or rel.endswith(".test.tsx"):
                 continue
-            src = _strip_comments(f.read_text())
+            text = f.read_text()
+            # A SOURCE THAT BRANCHES ON THE MODE lets the gate test another
+            # app than the one served: door 4892's F1 patch, behind
+            # `import.meta.env.MODE !== 'test'`, passed every gate once moved
+            # out of the pinned main.tsx (door 4905, Zc1, Zc2). Read raw, so a
+            # comment naming it is a safe false red (`_strip_comments` ends a
+            # line at any `//`, a string's too); a production `x.test.ts` is
+            # read, by the test-name rule above (maker 4912, Zc5).
+            # ponytail: other spellings (`import.meta['env']`, `globalThis`,
+            # a vite `define`, a config file) pass; the upgrade is a
+            # real-browser run of the served bundle.
+            if re.search(r"import\.meta\.env|process\.env\.NODE_ENV", text):
+                modes.append(rel)
+            src = _strip_comments(text)
             if "StandingSafetyPresence" in src:
                 named.add(rel)
             n = len(re.findall(
@@ -346,6 +367,9 @@ class MemberSurfaceFloorTest(unittest.TestCase):
             named, {"SafetyLine.tsx", "main.tsx"},
             "a file other than the frame's and main.tsx names the presence "
             "context, so it can provide it under another name")
+        self.assertEqual(
+            modes, [], "a source branches on the build or test mode; the gate "
+            "would then test a different app than the one served")
         self.assertEqual(
             hashlib.sha256(raw).hexdigest(), _INDEX_SHA256,
             "the served page changed; review it under ruling 64")
