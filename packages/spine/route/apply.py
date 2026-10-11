@@ -186,6 +186,20 @@ def commit_action(conn, tenant_id, card_id, action_name, payload,
     the card lock the engine took — a savepoint rolled back would release
     it, and a second evaluator would then read the first's uncommitted
     ending as still live.
+    **DATED NOTE, 2026-10-12 (AC-16 round 3; door 5029 A5, its round-1
+    A8): TWO CALLERS NARROW THE PROMISE ABOVE.** `route_card` and
+    `override` now wrap this engine in their own `with conn.transaction()`
+    (the AC-16 raise rides the same transaction as the move), so when THEIR
+    caller is already inside a transaction, a refusal unwinds that outer
+    savepoint and releases the card lock this paragraph says the caller
+    keeps. It is latent: every production caller is autocommit
+    (`worker.py`'s, `api/app.py`'s and `api/console_api.py`'s connections),
+    the beat opens no transaction around its organs ("there is no
+    transaction open here — the organs own theirs"), and the two organs
+    that route (`_understand` through the walk, `_route_ratified`) call in
+    with none open. The cure —
+    open the outer transaction only when the caller's connection is idle —
+    is a separate unit, not taken here.
     ~~**⚠ ITS CONTRACT IS NARROWER THAN "ANY DECLARED ACTION", and the first
     version of this paragraph said otherwise.** `_guard_and_effect` builds
     `CardState(base=Base(base_now))` — every axis but `base` at its DEFAULT
