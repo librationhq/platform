@@ -231,6 +231,26 @@ class ConsoleReadPathTest(unittest.TestCase):
             "applier and the app role (Q-12, ruling 244), or one of them "
             "cannot assume it — either way `SET LOCAL ROLE` in "
             "read_queue is resting on an assumption nothing states")
+        # …and HOW each may assume it (door 4991's round-2 A1: no check read
+        # the options, and a planted INHERIT TRUE stayed green). 0015's plain
+        # grant gives the applier INHERIT and SET; the Q-12 grant gives the
+        # app role SET alone, so nothing later granted to the reader flows
+        # to it; neither member may grant the reader on (no ADMIN).
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT pg_get_userbyid(m.member), m.admin_option, "
+                "m.inherit_option, m.set_option FROM pg_auth_members m "
+                "JOIN pg_roles r ON r.oid = m.roleid "
+                "WHERE r.rolname = 'spine_console_reader'")
+            options = sorted(cur.fetchall())
+        self.assertEqual(
+            options, sorted([(applier, False, True, True),
+                             ("spine_app", False, False, True)]),
+            "the reader's memberships carry other options than 0015's "
+            "plain grant (the applier: INHERIT and SET) and the Q-12 grant "
+            "(the app role: SET only), or a member holds ADMIN — an "
+            "inheriting app role takes on whatever is later granted to "
+            "the reader")
         # …and the OWNER is assumable by nobody at all. A definer view's
         # owner that anyone can become is not a boundary.
         with self.conn.cursor() as cur:
