@@ -278,6 +278,42 @@ class TheGateHoldsOnAHarmCorrection(unittest.TestCase):
              "reopened_for_correction", "reopened_for_correction",
              "reopened_for_correction"])
 
+    def test_a_card_REOPENED_ONCE_and_now_OFF_the_reopen_base_reads_CLEAR_at_the_gate(  # noqa: E501
+            self):
+        """Door 5061 A3 (its S7, the over-hold): the reopen-only holds key
+        on the card's base, never on "was ever reopened". A card reopened
+        from `closed_not_campus` with nothing dispatched goes back to triage;
+        when it reaches the gate again its read is clear and it resolves.
+        Keyed on a `card.reopened` in its past, F1b's id-less
+        `awaiting_confession` would hold it at the gate for ever — no
+        confession is owed through it. The walk from `triaged` back to the
+        gate is written as rows (the organ's own fixture practice)."""
+        tenant = "00000000-0000-4000-8000-000000005059"
+        conn = self._campus(tenant, "term1-reopened-once")
+        card = self._turned_away(conn, tenant)
+        worker.beat(conn, tenant_id=tenant, sign=self.sign)  # fold, anchor
+        worker.beat(conn, tenant_id=tenant, sign=self.sign,
+                    trusted_ca_pem=self.ca)
+        self.assertEqual(organ.TheTerminalHolds._base(conn, tenant, card),
+                         "triaged")
+        with conn.cursor() as cur:
+            cur.execute("UPDATE spine.cards SET base = 'active', "
+                        "resolve = 'verified_resolved', "
+                        "protect = 'protect_complete' "
+                        "WHERE tenant_id = %s AND card_id = %s",
+                        (tenant, card))
+        self.assertEqual(self._read(conn, tenant, card), ([], []))
+        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+                          trusted_ca_pem=self.ca)
+        self.assertEqual(out["errors"], {})
+        self.assertEqual(out["terminal"],
+                         {"resolved": 1, "returned": 0, "held": []},
+                         "a card once reopened is held at the gate by a "
+                         "reopen it has left")
+        self.assertEqual(organ.TheTerminalHolds._base(conn, tenant, card),
+                         "resolved")
+
+
 class TheCloseLegHoldsOnAHarmCorrection(tv.RideBackWindowsEnd):
     """B1 (door 5060): the terminal organ's OTHER closing move. A card at
     `(active, work_done, protect_complete)` whose newest ride-back ask
