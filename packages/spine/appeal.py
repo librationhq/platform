@@ -115,6 +115,7 @@ from __future__ import annotations
 import hashlib
 import json
 
+from packages.spine.intake import damper
 from packages.spine.intake.damper import content_key
 from packages.spine.intake.tripwire import TRIPWIRE_VERSION, tripwire_hit
 from packages.spine.reasons import has_visible_character
@@ -284,6 +285,51 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
     return {"appeal_id": appeal_id, "card_id": str(card_id),
             "report_id": str(report_id) if report_id else None,
             "held_by": held_by, "collapsed": False}
+
+
+def submit_appeal(conn, *, tenant_id: str, by: str | None, words: str,
+                  provenance: dict, report_id: str | None = None,
+                  token: str | None = None, where: str | None = None,
+                  when: str | None = None) -> dict:
+    """The web door's discipline for an appeal (door 5050's B1): it is a
+    report-class write. The damper's `_validate` runs first (an invisible
+    body is refused before anything is written). An UN-ANCHORED appeal
+    then counts against `member_web`'s cap (`damper.window_counts` counts
+    such appeals as landed) under the same per-channel lock, and past the
+    cap it is QUEUED in `spine.intake_overflow` as a report is — never
+    dropped, opened when the queue drains. An ANCHORED appeal births no
+    card and is bounded by the receipts admitted reports were given.
+    Returns `{"disposition": "appealed", …open_appeal}` or
+    `{"disposition": "queued"}`."""
+    channel = "member_web"
+    damper._validate(source_channel=channel, verification_tier="unverified",
+                     content_text=words, provenance=provenance)
+    if report_id is not None:
+        return {"disposition": "appealed", **open_appeal(
+            conn, tenant_id=tenant_id, by=by, words=words,
+            report_id=report_id, token=token)}
+    with conn.transaction():
+        with conn.cursor() as cur:
+            cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
+                        (f"{tenant_id}:{channel}",))
+        landed, queued = damper.window_counts(conn, tenant_id=tenant_id,
+                                              source_channel=channel)
+        if landed + queued >= damper.ADMISSION["unverified_per_window"]:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO spine.intake_overflow (tenant_id, payload, "
+                    "priority) VALUES (%s, %s, %s)",
+                    (tenant_id, json.dumps({
+                        "source_channel": channel, "reporter_ref": by,
+                        "verification_tier": "unverified",
+                        "content_text": words, "provenance": provenance,
+                        "occurred_at": None,
+                        "appeal": {"where": where, "when": when}}),
+                     damper.priority_of(words)))
+            return {"disposition": "queued"}
+        return {"disposition": "appealed", **open_appeal(
+            conn, tenant_id=tenant_id, by=by, words=words, where=where,
+            when=when)}
 
 
 def answer_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,

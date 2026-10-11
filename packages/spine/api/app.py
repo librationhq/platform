@@ -732,14 +732,24 @@ def _appeal(body: ReportIn) -> ReportOut:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                         (tenant_id,))
         try:
-            out = appeal.open_appeal(
+            out = appeal.submit_appeal(
                 conn, tenant_id=tenant_id, by=body.reporter_ref,
-                words=body.content_text,
+                words=body.content_text, provenance=_server_provenance(),
                 report_id=str(anchor) if anchor else None,
                 token=body.appeal.token,
                 where=body.appeal.where, when=body.appeal.when)
         except appeal.NotYours:
             raise HTTPException(404, NOTHING_TO_TELL) from None
+        except ValueError:
+            # the damper's `_validate` (door 5050's B1): the route's one
+            # fixed refusal, nothing written and nothing echoed
+            return JSONResponse(status_code=422,
+                                content={"detail": "Invalid report input."})
+    if out["disposition"] == "queued":
+        # past the web door's cap, as a report: received, not yet a card
+        return ReportOut(disposition="queued",
+                         emergency_redirect=tripwire_hit(body.content_text),
+                         safety_line_elevated=_safety_line_elevated())
     held = out["held_by"]
     return ReportOut(
         disposition="appealed", card_id=out["card_id"],

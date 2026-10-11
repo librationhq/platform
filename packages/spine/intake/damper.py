@@ -544,6 +544,17 @@ _BACKLOG_COUNT_SQL = (
     "SELECT count(*) FROM ("
     "SELECT 1 FROM spine.intake_overflow WHERE tenant_id = %s LIMIT %s) q")
 
+# THE APPEAL IS A REPORT-CLASS WRITE ON THE WEB DOOR (ruling 252; door 5050's
+# B1): an un-anchored appeal births a permanent card and row, so it is load
+# against `member_web`'s cap exactly as a landed report is. Anchored appeals
+# are not counted: each needs a receipt token, and only an admitted report
+# mints one. ponytail: a scan of the campus's appeals by clock; a partial
+# index on (tenant_id, created_at) for un-anchored rows when appeals grow.
+_APPEAL_COUNT_SQL = (
+    "SELECT count(*) FROM spine.appeals WHERE tenant_id = %s "
+    "AND concerns ? 'uncovered_claim' "
+    "AND created_at > now() - make_interval(secs => %s)")
+
 
 def window_counts(conn, *, tenant_id: str,
                    source_channel: str) -> tuple[int, int]:
@@ -567,6 +578,9 @@ def window_counts(conn, *, tenant_id: str,
     with conn.cursor() as cur:
         cur.execute(_ADMISSION_COUNT_SQL, (tenant_id, source_channel, secs))
         landed = cur.fetchone()[0]
+        if source_channel == "member_web":
+            cur.execute(_APPEAL_COUNT_SQL, (tenant_id, secs))
+            landed += cur.fetchone()[0]
         # NO age filter (door F1): an old backlog is still load. With
         # a window filter here, an unbounded queue stopped registering
         # after 60s and the door reopened at full rate while the queue
@@ -906,6 +920,19 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
     return {"disposition": "overflowed", "overflow_id": str(overflow_id)}
 
 
+def _open_queued_appeal(conn, tenant_id: str, payload: dict) -> dict:
+    """A queued un-anchored appeal, opened at the drain by the appeal organ
+    (imported here, late: `appeal.py` imports this module). ponytail: a
+    POISONED appeal row takes the queue's dead-letter path like a report's,
+    and a re-admission would file it as a report; an appeal-aware readmit
+    when one is ever quarantined."""
+    from packages.spine import appeal
+    return appeal.open_appeal(
+        conn, tenant_id=tenant_id, by=payload["reporter_ref"],
+        words=payload["content_text"], where=payload["appeal"].get("where"),
+        when=payload["appeal"].get("when"))
+
+
 def drain_overflow(conn, *, tenant_id: str, source_channel: str,
                    limit: int = 20) -> list[dict]:
     """Drain ONE CHANNEL in the law's own order — atomically, row by row.
@@ -946,38 +973,43 @@ def _drain_locked(conn, *, tenant_id: str, source_channel: str,
                     overflow_id, payload, priority, queued_at = row
                     claimed["id"] = overflow_id
                     claimed["payload"] = payload
-                    out = intake_report(
-                        conn, tenant_id=tenant_id,
-                        source_channel=payload["source_channel"],
-                        reporter_ref=payload.get("reporter_ref"),
-                        verification_tier=payload["verification_tier"],
-                        content_text=payload["content_text"],
-                        provenance=payload["provenance"],
-                        # door F5: the reporter's own "when" survives.
-                        occurred_at=payload.get("occurred_at"),
-                        # …and so does the moment WE first received it:
-                        # the queue row's own enqueued_at, sealed into
-                        # provenance.time. The row is deleted moments
-                        # later (door F4), so this is the last chance to
-                        # keep it anywhere at all.
-                        arrived_at=queued_at,
-                        # The row's own tier — but NOT for the reason
-                        # this comment first gave. It said "after a
-                        # shred it would judge empty text", and at the
-                        # DRAIN that is false: there is no card and no
-                        # envelope yet, so no shred can have happened,
-                        # and the member's words are right here in
-                        # `payload["content_text"]`. A rule that is
-                        # right for a READ was imported into a WRITE
-                        # whose input is present.
-                        #
-                        # It stays because the queue's own judgment is
-                        # what the law's claim order already used, and
-                        # `intake_report` now FLOORS it upward against a
-                        # fresh tripwire check — which is what actually
-                        # protects a report the lexicon learned about
-                        # while it sat in the queue.
-                        intake_priority=priority)
+                    if "appeal" in payload:
+                        # ruling 252 (door 5050's B1): an un-anchored appeal
+                        # queued past the web cap opens when it drains.
+                        out = _open_queued_appeal(conn, tenant_id, payload)
+                    else:
+                        out = intake_report(
+                            conn, tenant_id=tenant_id,
+                            source_channel=payload["source_channel"],
+                            reporter_ref=payload.get("reporter_ref"),
+                            verification_tier=payload["verification_tier"],
+                            content_text=payload["content_text"],
+                            provenance=payload["provenance"],
+                            # door F5: the reporter's own "when" survives.
+                            occurred_at=payload.get("occurred_at"),
+                            # …and so does the moment WE first received it:
+                            # the queue row's own enqueued_at, sealed into
+                            # provenance.time. The row is deleted moments
+                            # later (door F4), so this is the last chance to
+                            # keep it anywhere at all.
+                            arrived_at=queued_at,
+                            # The row's own tier — but NOT for the reason
+                            # this comment first gave. It said "after a
+                            # shred it would judge empty text", and at the
+                            # DRAIN that is false: there is no card and no
+                            # envelope yet, so no shred can have happened,
+                            # and the member's words are right here in
+                            # `payload["content_text"]`. A rule that is
+                            # right for a READ was imported into a WRITE
+                            # whose input is present.
+                            #
+                            # It stays because the queue's own judgment is
+                            # what the law's claim order already used, and
+                            # `intake_report` now FLOORS it upward against a
+                            # fresh tripwire check — which is what actually
+                            # protects a report the lexicon learned about
+                            # while it sat in the queue.
+                            intake_priority=priority)
                     with conn.cursor() as cur:
                         cur.execute(  # census W1
                             "DELETE FROM spine.intake_overflow WHERE "
