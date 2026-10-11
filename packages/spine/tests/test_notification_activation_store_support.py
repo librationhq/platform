@@ -89,9 +89,10 @@ def _normal():
     return importlib.import_module("packages.spine.tests.test_notification_activation_store")
 
 
-#: The entry's whole vocabulary, by its source text (door 5016's A1). Any import
-#: or call target not listed here, a launcher among them, is refused by name; a
-#: change to the entry's calls is a change to this list, which shows in the diff.
+#: The entry's imports, call targets, names and attribute chains, by text (doors
+#: 5016's A1 and 5020's A1). Any not listed in these three sets, a launcher among
+#: them, is refused by name; a change to the entry's text is a change to these
+#: sets, which shows in the diff.
 ENTRY_IMPORTS = frozenset({"hashlib", "json", "unittest", "pathlib.Path",
                            ".notification_activation_store_support.approved_selectors"})
 ENTRY_CALLS = frozenset({
@@ -481,10 +482,12 @@ class NotificationActivationStoreSupport(unittest.TestCase):
         return root, body, bound
 
     def test_one_normal_case_checks_the_record_and_launches_nothing(self):
-        # A deny-list of five launchers plus an allow-list of the entry's imports
-        # and call targets (doors 4995's A3 and 5016's A1). The allow-list reads
-        # the entry's source before the entry is imported, so a launcher at import
-        # time is refused by name before it can run.
+        # A deny-list of five launchers plus an allow-list of the entry's imports,
+        # call targets, names and attribute chains (doors 4995's A3, 5016's A1 and
+        # 5020's A1). When this test runs before anything imports the entry, an
+        # unlisted import, call or name is refused before it runs; in a whole-module
+        # run three sibling tests import the entry first, and in the gate the shard
+        # imports it first, so there the red comes after the run.
         source = (Path(__file__).resolve().parent / "test_notification_activation_store.py").read_text()
         imports, calls, names = _entry_vocabulary(source)
         self.assertEqual(sorted(imports - ENTRY_IMPORTS), [], "an import outside the entry's allow-list")
