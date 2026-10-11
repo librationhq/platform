@@ -162,7 +162,11 @@ class ConsoleReadPathTest(unittest.TestCase):
         Naming the grantee means the schema must create the app's role,
         and which role that is belongs to the founder (Q-12, parked). So
         this does not decide it. It asserts the failure NAMES ITS OWN
-        CAUSE instead of arriving as an unreadable 500."""
+        CAUSE instead of arriving as an unreadable 500.
+
+        Q-12 was decided on 2026-10-11 (ruling 244): the grantee is the
+        app role, `spine_app`. A role that is neither the applier nor
+        the app role still meets this refusal, and it still names Q-12."""
         # IT HAS TO BE A REAL CONNECTION. The first version did
         # `SET ROLE probe` on the existing superuser connection and no
         # error came: PostgreSQL checks role membership against the
@@ -207,7 +211,11 @@ class ConsoleReadPathTest(unittest.TestCase):
         applied the migration, and by nobody else. The day migrations run
         as a role the application is not (Q-7 rec 1, the RECOMMENDED
         posture), that is the row that will be pointing at the wrong
-        name."""
+        name.
+
+        **Q-12, DECIDED 2026-10-11 (ruling 244).** The grantee is named:
+        the app role `spine_app`, by the migration after 0128. The pin is
+        now the applier AND the app role, and nobody else."""
         with self.conn.cursor() as cur:
             cur.execute(
                 "SELECT pg_get_userbyid(m.member) "
@@ -218,9 +226,10 @@ class ConsoleReadPathTest(unittest.TestCase):
             cur.execute("SELECT current_user")
             applier = cur.fetchone()[0]
         self.assertEqual(
-            members, [applier],
+            members, sorted([applier, "spine_app"]),
             "the reader is assumable by someone other than the migration "
-            "applier, or by nobody — either way `SET LOCAL ROLE` in "
+            "applier and the app role (Q-12, ruling 244), or one of them "
+            "cannot assume it — either way `SET LOCAL ROLE` in "
             "read_queue is resting on an assumption nothing states")
         # …and the OWNER is assumable by nobody at all. A definer view's
         # owner that anyone can become is not a boundary.

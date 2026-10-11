@@ -361,17 +361,16 @@ def read_queue(conn, *, tenant_id: str, limit: int = 200,
                 # this raises IN FRONT OF AN OPERATOR, from a line that
                 # looks like boilerplate.
                 #
-                # Naming the grantee means the schema must create the
-                # application's role, and WHICH role that is belongs to
-                # the founder (Q-12, parked). So this does not decide it;
-                # it makes the failure name its own cause instead of
-                # arriving as a 500 nobody can read.
+                # Q-12, DECIDED 2026-10-11 (ruling 244): the grantee is
+                # the app role, granted in the migration after 0128. A
+                # connection that is neither still meets this refusal,
+                # and it names its own cause instead of arriving as a
+                # 500 nobody can read.
                 raise RuntimeError(
                     f"the connected role cannot assume {READER_ROLE!r}: "
-                    "0015 grants it to CURRENT_USER at MIGRATION time, so "
-                    "it only works while the migrating role and the "
-                    "application role are the same. Naming the grantee "
-                    "needs the app-role decision (Q-12)."
+                    "its members are the migrating role (0015) and the "
+                    "app role spine_app (Q-12, ruling 244), so connect "
+                    "as spine_app."
                 ) from exc
             cur.execute("SELECT set_config('app.tenant_id', %s, true)",
                         (tenant_id,))
@@ -455,10 +454,9 @@ def read_evidence(conn, *, tenant_id: str, card_id: str) -> list[EvidenceRow]:
                 # way so an operator meets one explanation, not two.
                 raise RuntimeError(
                     f"the connected role cannot assume {READER_ROLE!r}: "
-                    "0015 grants it to CURRENT_USER at MIGRATION time, so "
-                    "it only works while the migrating role and the "
-                    "application role are the same. Naming the grantee "
-                    "needs the app-role decision (Q-12)."
+                    "its members are the migrating role (0015) and the "
+                    "app role spine_app (Q-12, ruling 244), so connect "
+                    "as spine_app."
                 ) from exc
             cur.execute("SELECT set_config('app.tenant_id', %s, true)",
                         (tenant_id,))

@@ -610,6 +610,23 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # and the operator reads the rationale back through the view until the
     # shred, after which the view withholds and the store holds '{}'.
     "0124": ["GRANT", "CREATE OR REPLACE VIEW"],
+    # 0129 is Q-12, decided by the founder's ruling 244 of 2026-10-11:
+    # the reduced console reader's grantee is the app role. ONE grant,
+    # a ROLE MEMBERSHIP: `spine_console_reader` TO `spine_app`. No table,
+    # column, schema or function privilege moves. SET ROLE replaces the
+    # privilege set, so the app under the reader sees only the reader's
+    # three console views (test_console's reader-reach pin), and the
+    # reader holds nothing 0116 did not already give the app role
+    # (test_access_matrix's runtime rule, unchanged). No DELETE, no
+    # LOGIN, no password: the LOGIN is the founder's act on the
+    # activation sheet (ruling 256). RE-WITNESSED: the membership is
+    # pinned to exactly the applier and the app role in test_console;
+    # the reader stays sealed out of the base tables in
+    # db/apply_harness.py §4b, named="permission denied"; and
+    # test_the_fake_on_the_app_login walks the queue and evidence reads
+    # on a real spine_app LOGIN, red without this grant.
+    # The number is provisional: three other unlanded units claim 0129.
+    "0129": ["GRANT"],
     # 0094's DROP CONSTRAINT is 0091's own allowlist act, one table over
     # and one word wider: the founder's R6 (frontier council 2026-08-12)
     # opens the restore-reach task from a THIRD fact — a channel the
