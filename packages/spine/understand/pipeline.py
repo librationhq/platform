@@ -1831,8 +1831,9 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
                 provider=provider, model_served=served)
             # Q-40's mismatch, MEASURED HERE against the very id `_seal`
             # sealed — `model_for(step)` is what the call was built with
-            # (`worker.assemble_understanding` hands `build_call` the same
-            # `model[0]`), so this compares the request to the answer and
+            # (`worker.assemble_understanding` builds each step's call for
+            # `pairs[step][0]`, the id `model_for(step)` answers), so this
+            # compares the request to the answer and
             # nothing in between. A provider that echoed nothing (`None`)
             # disagrees with nobody.
             if served is not None and served != model_for(step)[0]:
