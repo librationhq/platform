@@ -52,7 +52,8 @@ RESCUE = ("<p>Your draft could not be sent from that page. If you already have a
           "receipt for it, it was received. Otherwise your words are below, "
           "unsent: check them and send again.</p>")
 RESCUE_CLOSED = ("<p>Your draft could not be sent from that page, and a new form "
-                 "cannot open right now. Your words are below, unsent. Copy them "
+                 "cannot open right now. If you already have a receipt for it, it "
+                 "was received. Otherwise your words are below, unsent: copy them "
                  "somewhere safe and send them later from the report page.</p>")
 HEADERS = {
     "Cache-Control": "private, no-store",

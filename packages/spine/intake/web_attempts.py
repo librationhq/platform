@@ -574,7 +574,7 @@ def submit(conn, *, tenant_id, attempt, secret, csrf, fields, validate, producer
     canonical_uuid(attempt)
     raw_secret = unb64(secret, 32)
     result = None
-    producer_entered = False
+    producer_entered = committing = False
     try:
         # Rollback may close new admissions while lawful committed retries
         # remain reads. The locked ISSUED path separately checks _admitting.
@@ -646,14 +646,18 @@ def submit(conn, *, tenant_id, attempt, secret, csrf, fields, validate, producer
                             raise Unavailable()
                         committed = dict(zip((c.name for c in cur.description), fact))
                         result = initial_outcome(committed)
+                    # Only the transaction's exit, its COMMIT, follows. An error
+                    # there of any sqlstate leaves the outcome unknown (door
+                    # 4942 r2 A1): the row may exist, so never "unsent".
+                    committing = True
         return result
     except (InvalidFields, RequestConflict, Unavailable):
         raise
     except Exception as error:
         # A lost COMMIT acknowledgement cannot earn nonreceipt or a replay.
         # The caller resolves by protected fresh read, never calls producer again.
-        if producer_entered and (getattr(error, "sqlstate", None) is None or
-                                 str(getattr(error, "sqlstate", "")).startswith("08")):
+        if committing or (producer_entered and (getattr(error, "sqlstate", None) is None or
+                                  str(getattr(error, "sqlstate", "")).startswith("08"))):
             raise CommitUnconfirmed() from error
         raise
 

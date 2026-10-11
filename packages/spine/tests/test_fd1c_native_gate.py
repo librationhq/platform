@@ -63,8 +63,12 @@ RESCUE = ("Your draft could not be sent from that page. If you already have a "
           "receipt for it, it was received. Otherwise your words are below, "
           "unsent: check them and send again.")
 RESCUE_CLOSED = ("Your draft could not be sent from that page, and a new form "
-                 "cannot open right now. Your words are below, unsent. Copy "
+                 "cannot open right now. If you already have a receipt for it, "
+                 "it was received. Otherwise your words are below, unsent: copy "
                  "them somewhere safe and send them later from the report page.")
+#: The sentence both leads carry, because neither page can always know
+#: whether an earlier send landed (door 4941 r2 A1).
+RECEIVED = "If you already have a receipt for it, it was received."
 
 
 class Page(html.parser.HTMLParser):
@@ -897,6 +901,76 @@ class NativeFrontDoor(unittest.TestCase):
                                  "a request with no Origin was given its words")
                 self.assertEqual(self._row(a["id"])[0], "ISSUED")
         self.assertEqual(self._counts(), reports)
+
+    def test_a_received_report_is_not_called_unsent_when_the_page_cannot_read_it(self):
+        """Door 4941 r2 A1. With the authority stopped the row cannot be
+        read, so the 503 page cannot know that an own-cookie resend of a
+        COMMITTED attempt already landed: its lead says a receipt means it
+        was received, above the read-only words."""
+        reports, cards = self._counts()
+        a = self._issue()
+        with self._admitting():
+            self.assertEqual(self._post(a).status_code, 303)
+        self.attempts.AUTHORITY.stop_and_wait()
+        try:
+            again = self._post(a)
+        finally:
+            self._serve(T1)
+        self.assertEqual(again.status_code, 503, again.text[:300])
+        main = again.text.partition(MAIN)[2]
+        self.assertIn(RECEIVED, main, "a received report was called unsent")
+        self.assertIn(f"<p>{RESCUE_CLOSED}</p>", main)
+        self.assertLess(main.index(RECEIVED), main.index("<textarea readonly"))
+        self.assertEqual(Page(again.text).readonly,
+                         [f"{STORY} (attempt {a['id'][:8]})", CONTACT, ""])
+        self.assertEqual(self._counts(), (reports + 1, cards + 1))
+
+    def test_a_commit_time_error_is_never_answered_unsent(self):
+        """Door 4942 r2 A1. An error answered to the COMMIT itself, with a
+        sqlstate outside 08 (57P01, an operator's shutdown), leaves the
+        outcome unknown to the server: the report may have landed. The
+        person is never told those words are unsent. A report that landed
+        shows its receipt; one that did not answers the standing 503 and
+        its attempt stays open to send again."""
+        from unittest import mock
+        real_exit = psycopg.Transaction.__exit__
+
+        def failing_commit(landed):
+            once = [True]  # the submission's COMMIT only, not the fresh read after it
+
+            def exit_(tx, exc_type, exc, tb):
+                # The main transaction's name is empty (psycopg 3.3), never None.
+                if exc_type is None and not tx.savepoint_name and once and once.pop():
+                    fault = psycopg.errors.AdminShutdown("fictional shutdown at commit")
+                    if landed:
+                        real_exit(tx, None, None, None)
+                    else:
+                        real_exit(tx, type(fault), fault, None)
+                    raise fault
+                return real_exit(tx, exc_type, exc, tb)
+            return mock.patch.object(psycopg.Transaction, "__exit__", exit_)
+
+        for landed in (True, False):
+            with self.subTest(landed=landed):
+                reports, cards = self._counts()
+                a = self._issue()
+                words = f"{STORY} (commit {landed} {a['id'][:8]})"
+                with self._admitting(), failing_commit(landed):
+                    told = self._post(a, story=words)
+                self.assertEqual(Page(told.text).readonly, [],
+                                 "words that may have landed were called unsent")
+                self.assertNotIn("unsent", told.text)
+                if landed:
+                    self.assertEqual(told.status_code, 200, told.text[:300])
+                    self.assertIn("The report was initially admitted.", told.text)
+                    self.assertEqual(self._row(a["id"])[0], "COMMITTED")
+                    self.assertEqual(self._counts(), (reports + 1, cards + 1))
+                else:
+                    self.assertEqual(told.status_code, 503, told.text[:300])
+                    self.assertIn("This does not establish whether an earlier "
+                                  "submission was received.", told.text)
+                    self.assertEqual(self._row(a["id"])[0], "ISSUED")
+                    self.assertEqual(self._counts(), (reports, cards))
 
     def test_every_refusal_still_answers_on_a_dead_attempt(self):
         """Only a well-formed, same-origin page request is given its words
