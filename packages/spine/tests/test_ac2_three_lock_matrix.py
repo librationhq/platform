@@ -174,7 +174,8 @@ from packages.spine.notify.confession import (  # noqa: E402
     mint_correction_audience)
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.send import _ACCEPT_STATE, run_send  # noqa: E402
-from packages.spine.notify.token import issue_token  # noqa: E402
+from packages.spine.notify.token import (  # noqa: E402
+    issue_token, recipient_digest)
 from packages.spine.tests import db_util  # noqa: E402
 
 REPO = pathlib.Path(__file__).resolve().parents[3]
@@ -1009,6 +1010,59 @@ class ThreeLockMatrix(unittest.TestCase):
             with self.subTest(send_class=c, lock=lock):
                 self.assertIn(v, (REFUSED, NOT_EXPRESSIBLE),
                               f"'{c}' at the {lock} lock: {v} — {why}")
+
+    # ── the digest inside the seal (door 5058's A2) ───────────────────
+    def test_e_the_DIGEST_rides_INSIDE_the_seal(self):
+        """**THE SECOND HALF OF CURE 4, WITNESSED (round 3, door 5058's
+        A2).** `run_send` holds the signed snapshot to the approval's
+        `recipient_digest`; this holds the digest itself to the seal. Both
+        rows are rewritten together, each past its INSERT-only trigger as
+        the owner: the signed snapshot's set (one person swapped for the
+        outsider) and the artifact's `recipient_digest`, recomputed to
+        match it. The digest check then agrees with itself, and only
+        `artifact_hash` covering the digest stands between the outsider and
+        the wire: the send must refuse at the seal, before anything is
+        minted.
+
+        **ITS CEILING, STATED:** `artifact_hash` takes no key, so the same
+        owner-level bypass could recompute `rendering_hash` as well, and
+        then nothing in the code tells the forgery from a signature. What
+        this proves is that the seal BINDS the digest; against an owner
+        rewriting all three, the store's immutability triggers and the
+        database's privileges are the defence, not this check."""
+        for ch in CHANNELS:
+            with self.subTest(channel=ch):
+                fx = self._fresh(ch)
+                traces, count = _swapped(self.conn, fx)
+                past_trigger(self.conn, *SNAP_TRIGGER,
+                             "UPDATE spine.impact_snapshots SET "
+                             "inclusion_traces = %s, recipient_count = %s "
+                             "WHERE tenant_id = %s AND snapshot_id = %s",
+                             (traces, count, T1, fx["signed"]))
+                with self.conn.cursor() as cur:
+                    cur.execute("SELECT recipient_count, "
+                                "inclusion_traces::text FROM "
+                                "spine.impact_snapshots WHERE tenant_id = "
+                                "%s AND snapshot_id = %s",
+                                (T1, fx["signed"]))
+                    forged = recipient_digest(*cur.fetchone())
+                past_trigger(self.conn, "spine.approvals",
+                             "approvals_insert_only",
+                             "UPDATE spine.approvals SET artifact = "
+                             "jsonb_set(artifact, '{recipient_digest}', "
+                             "to_jsonb(%s::text)) WHERE tenant_id = %s "
+                             "AND approval_id = %s",
+                             (forged, T1, fx["approval"]))
+                before = records(self.conn, fx)
+                refusal, reached = attempt_send(self.conn, fx)
+                self.assertNotIn(fx["outsider"][1], reached,
+                                 "the outsider nobody signed for was "
+                                 "reached: the seal does not cover the "
+                                 "recipient digest")
+                self.assertEqual(reached, [])
+                self.assertEqual(records(self.conn, fx) - before, 0)
+                self.assertIn("does not match its sealed rendering_hash",
+                              refusal or "")
 
     # ── the 400 ───────────────────────────────────────────────────────
     def test_d_the_WORKER_RACES_between_claim_and_wire(self):
