@@ -673,3 +673,46 @@
 - **The pre-M5a consequence, named (door 5042's A2).** A card sealed before M5a — its `redirect.deflection_sealed{surface: member_web}` staged while its overlay still reads `engaged` (`api/app.py`'s deploy-boundary case, "no backfill") — is outside J6 since round 2 (`1dc1f35f`): pass 1c skips it, pass 1 takes only `contact_attempted`, pass 1b only SMS cards, the act refuses it with its 409, and the confirmation needs `contact_attempted`. It gets **no episode, no page, no claimed-owner clock and no recorded attempt**, and stays `engaged` until its page re-confirms (the render route then moves it to `contact_attempted`). That is EM-1's base behaviour for the shape; on `main` nothing changes. No product path produces the shape since M5a (door 5042: the only writers of the seal advance the overlay in the same transaction), so it exists only on a database sealed by a pre-M5a server, and in test fixtures (W-J6-6; `test_deflection_channel`'s `_old_seal`). PS-104 carries the matching scope correction.
 - **S2's reason on that unreachable shape (door 5042's table, S2; door 5040's A2).** On such a card the console row reads "No attempt can be recorded here for this channel." The fact is true (no attempt can be recorded) and the reason is not: its channel is web, and the true reason is that its page confirmed the guidance. The sentence is DRAFT for the design round (ruling 147); the shape is unreachable on any campus served since M5a, and the wording is left for that round.
 - **The constant's comment (door 5040's A1; door 5042's A2):** `triage/release.py`'s comment above `UNRENDERED_MINUTES` named `web/src/console/Holds.tsx` as a reader "as words"; a dated correction beneath it now names `console/holds.py`, which serves the value as `unrendered_minutes`.
+- **The round-2 addendum's heading-shaped lines (door 5040's A4).** Its three fenced blocks carry 24 lines that begin `## ` — its `## ADDED` and `## CHANGED` markers, register lines 486 to 637 at this commit. They are code inside fences, not headings, and they stay unedited (the register is append-only). At this commit the register holds 25 headings outside fences and 49 lines matching `^## `; whoever numbers entry 32 at integration counts headings outside fences, never `^## ` lines. New text from here on marks its lists with `·`, never `## `.
+- **Round 3's changed or added assertions, verbatim** (Python by `ast.unparse` per (class, def), "−" before and "+" after, `·` marking each def; TSX by door 4993's statement definition). Counts by the definitions in the round-2 addendum: 27 test methods and 23 helpers in `test_overlay_release.py` at this commit, 255 assertion calls inside test methods; 101 TSX statements, 34 `it(` lines.
+```
+· CHANGED NeverRenderedWebCardIsOwnedAndEnds.test_a_CLAIMED_owners_silence_ESCALATES_on_the_CADENCE
+  + self.assertEqual((seals[0].get('cadence_from'), 'owner_last_acted_at' in seals[0]), (third.isoformat(), False))
+
+· CHANGED NeverRenderedWebCardIsOwnedAndEnds.test_W_J6_9_a_card_with_NO_web_report_is_neither_TAKEN_nor_ATTEMPTED_at_any_age
+  + self.assertIn('holds no report' if name == 'report-less' else 'another channel', refused.json()['detail'], name)
+
+· ADDED NeverRenderedWebCardIsOwnedAndEnds._claimed_episode (2 calls)
+  + self.assertEqual(beat['errors'], {}, beat['errors'])
+  + self.assertEqual(found.get('phase'), 'manual_required')
+
+· ADDED NeverRenderedWebCardIsOwnedAndEnds.test_W_J6_11_two_attempts_and_NO_render_never_read_as_the_page_confirming (3 calls)
+  + self.assertEqual(beat['errors'], {}, beat['errors'])
+  + self.assertEqual((holds.get('attempt_open'), holds.get('rendered_after_attempt')), (True, False), 'two attempts and no render read as the page confirming')
+  + self.assertEqual(self._attempt(card, reason).status_code, 200, reason)
+
+· ADDED NeverRenderedWebCardIsOwnedAndEnds.test_W_J6_12_neither_a_RENDER_nor_another_clocks_TASK_mutes_the_claimed_owners_clock (4 calls)
+  + self.assertEqual(late.status_code, 200, late.text)
+  + self.assertTrue(self.conn.execute("SELECT clock_timestamp() < max(created_at) + interval '2 minutes' FROM spine.event_staging WHERE tenant_id = %s AND card_id = %s AND literal = 'redirect.deflection_sealed'", (db_util.TENANT, card)).fetchone()[0], 'FIXTURE: the render is already two minutes old')
+  + self.assertEqual(beat['errors'], {}, beat['errors'])
+  + self.assertEqual(self._clock_tasks(card), ['card_waiting_owner_assigned', 'handoff_unconfirmed'], "the claimed owner's clock was muted by something no human recorded")
+
+· ADDED NeverRenderedWebCardIsOwnedAndEnds.test_W_J6_13_an_owner_acting_on_the_SECOND_attempt_is_not_escalated (5 calls)
+  + self.assertEqual(self._attempt(card, _R1).status_code, 200)
+  + self.assertEqual(self._attempt(card, _R2).status_code, 200)
+  + self.assertTrue(self.conn.execute(attempts.format('>'), (db_util.TENANT, card)).fetchone()[1], 'FIXTURE: the second attempt is already two minutes old')
+  + self.assertEqual(beat['errors'], {}, beat['errors'])
+  + self.assertEqual(self._clock_tasks(card), [], 'an owner acting on attempt 2 was escalated')
+```
+```
+  - expect(container.textContent) .toContain('after 2 minutes a named human may record their own ' + 'attempt here')
+  - expect(container.textContent) .toContain('after 7 minutes a named human may record their own ' + 'attempt here')
+  - expect(container.textContent).not.toContain('after 2 minutes')
+  + expect(container.textContent) .toContain('From 2 minutes after the report arrived, a named human ' + 'may record their own attempt here.')
+  + expect(container.textContent).not.toContain('reported by text')
+  + expect(container.textContent) .toContain('From 7 minutes after the report arrived, a named human ' + 'may record their own attempt here.')
+  + expect(container.textContent).not.toContain('From 2 minutes')
+  + expect(container.textContent) .toContain('This person reported on the web. This panel shows no way ' + 'to reach them, and nothing on this console can call, text or ' + 'write to them.')
+  + expect(container.textContent).not.toContain('undefined')
+  + expect(container.textContent) .toContain('The page has not confirmed the guidance.')
+```
