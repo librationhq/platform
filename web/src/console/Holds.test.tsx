@@ -517,3 +517,38 @@ describe('the ride-back ask — a holding ask is never read as calm', () => {
        expect(container.querySelector('.esccalm')).toBeNull()
      })
 })
+
+// ── TERM-1 · a correction hold is SAID (doors 5060 and 5061 A4, 2026-10-12) ──
+//
+// Since TERM-1 the read carries correction holds on ANY base, and the
+// terminal organ holds a card on them. The panel used to stay silent there:
+// never calm, but never saying why. One line now names the hold, in the
+// console's voice and marked "DRAFT, not locked" (ruling 147) until he locks
+// or strikes it; no id, no person, no count. A card going back to triage
+// (`returns_to_triage`) owes no confession through it, so it says nothing.
+// σ: the line removed — the first case reds at its text.
+describe('TERM-1 — a correction hold says why the card holds, marked DRAFT', () => {
+  it('names the hold in one line, marked "DRAFT, not locked", never calm',
+     async () => {
+       const { container, findByText, queryAllByText } = await withRead(
+         holds({ ...CLEAR,
+                 correction_holds: [{ reason: 'awaiting_confession' }] }))
+       expect(await findByText(
+         'A correction on this card waits for its confession.')).toBeTruthy()
+       expect(queryAllByText('DRAFT, not locked')).toHaveLength(1)
+       expect(container.querySelector('.esccalm')).toBeNull()
+       expect(container.querySelector('.escrefused')).toBeNull()
+     })
+
+  it('a card going back to TRIAGE owes no confession: no line, no calm',
+     async () => {
+       const { container, queryByText } = await withRead(
+         holds({ ...CLEAR,
+                 correction_holds: [{ reason: 'returns_to_triage' }] }))
+       await waitFor(() =>
+         expect(container.querySelector('section.holds')).toBeTruthy())
+       expect(queryByText(
+         'A correction on this card waits for its confession.')).toBeNull()
+       expect(container.querySelector('.esccalm')).toBeNull()
+     })
+})
