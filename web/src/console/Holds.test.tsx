@@ -341,9 +341,12 @@ describe('the four clauses, each named as its own standing card', () => {
     // + 'records the attempt')~~ — re-pinned 2026-10-11 (J6, ruling 246):
     // false for a web card whose page never confirms; the row now says when
     // a named human's own attempt opens, and still never that it clears.
+    // ~~.toContain('after 2 minutes a named human may record their own '
+    // + 'attempt here')~~ — re-pinned 2026-10-12 (J6 round 3, door 5042's
+    // A3): the sentence now says from when the minutes run.
     expect(container.textContent)
-      .toContain('after 2 minutes a named human may record their own '
-        + 'attempt here')
+      .toContain('From 2 minutes after the report arrived, a named human '
+        + 'may record their own attempt here.')
     expect(container.textContent).not.toContain('this row clears when')
   })
 })
@@ -682,9 +685,28 @@ describe('the engaged web row reads its minutes from the holds read', () => {
     const { container } = await withActs(SEAT, [{}, 200],
       { ...holds({ ...CLEAR, overlay: 'engaged' }), unrendered_web: true,
         unrendered_minutes: 7 } as CardHolds)
+    // (re-pinned 2026-10-12, J6 round 3, door 5042's A3: the anchored
+    // sentence; ~~'after 7 minutes a named human may record their own
+    // attempt here'~~ and ~~'after 2 minutes'~~.)
     expect(container.textContent)
-      .toContain('after 7 minutes a named human may record their own '
-        + 'attempt here')
-    expect(container.textContent).not.toContain('after 2 minutes')
+      .toContain('From 7 minutes after the report arrived, a named human '
+        + 'may record their own attempt here.')
+    expect(container.textContent).not.toContain('From 2 minutes')
   })
+})
+
+// ── J6 round 3 · the web row's counterpart to the texted row's W-1 (door
+// 5042's A3; maker 4956, 2026-10-12) ────────────────────────────────────────
+describe('an ENGAGED web card whose page has not confirmed', () => {
+  it('J6-H6 says how anyone could reach the person, never that she texted',
+     async () => {
+       const { container } = await withActs(SEAT, [{}, 200],
+         { ...holds({ ...CLEAR, overlay: 'engaged' }), unrendered_web: true,
+           unrendered_minutes: 2 } as CardHolds)
+       expect(container.textContent)
+         .toContain('This person reported on the web. This panel shows no way '
+           + 'to reach them, and nothing on this console can call, text or '
+           + 'write to them.')
+       expect(container.textContent).not.toContain('reported by text')
+     })
 })
