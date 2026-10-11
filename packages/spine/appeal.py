@@ -31,7 +31,8 @@ on-call contact (0120) when that names a seat. A campus with neither leaves
 the appeal `opened`, seals no route, and the receipt says only "You said
 this was wrong.": the machine never invents a holder. The receipt says a
 named human holds it and does not name the seat (ruling 215's interim,
-above); the seat's read and the sealed `appeal.routed{to}` do.
+~~above~~ below, at `HELD`; door 5049's A8); the seat's read and the sealed
+`appeal.routed{to}` do.
 
 **WHAT "RE-OPENS IT" IS, AND IS NOT.** The statespec has no edge that a
 member's appeal performs: `reopen_for_correction` is a named human's act
@@ -101,8 +102,11 @@ un-anchored.
     tripwire runs on the appeal's words before anything else. Its verdict
     is sealed on `appeal.opened` as intake seals it on `report.received`
     (`{version, hit}`); a hit is never held behind an earlier, quieter
-    appeal of the same identity (the identity leg steps aside; identical
-    words still collapse, into a card the same words engaged). The
+    appeal of the same identity (the identity leg steps aside). ~~identical
+    words still collapse, into a card the same words engaged~~ — since the
+    interim on doors 5050 A6 and 5049 A2, identical words JOIN the card the
+    same words engaged as their own appeal, so every hit seals its own
+    tripwire record (door 5050's A9 named the earlier gap). The
     un-anchored appeal's card is born `engaged`, as intake births a
     report's; an anchored one engages its report's card by the
     statespec's own `overlay_engage` guard (overlay `none`, base not a
@@ -114,8 +118,15 @@ un-anchored.
     performer seals a second engagement's deflection yet (app.py's render
     route says so). And a bare engaged card has no report, so no render
     can seal its deflection and no handoff can release it — the seat sees
-    it first on `GET /api/console/appeals`; its release is owed with the
-    J-1.distress lane.
+    it first on `GET /api/console/appeals`. ~~its release is owed with the
+    J-1.distress lane.~~ — door 5049's A3: it is DISCOVERED by the governed
+    handoff's pass 1d (`triage/handoff.py`, `_APPEAL_ENGAGED`) as a manual
+    obligation and pass 5 PAGES the on-call; what stays owed is its
+    release by a named human's own confirmation, J-1.distress's lane.
+  * ANCHORED APPEALS NEED A RECEIPT TOKEN, so a report that was given none
+    — texted, queued past the cap, drained, or re-admitted — can be
+    contested only by the un-anchored standing question (0129's header;
+    door 5050's A9). Said here, beside the anchor it narrows.
   * Not built: the SMS door (its receipt carries no id to anchor on, and a
     keyword needs new reply sentences), a page or an escalation clock for
     an unanswered appeal, and the departed member's non-SSO door.

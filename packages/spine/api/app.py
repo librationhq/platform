@@ -619,12 +619,15 @@ def report_read(report_id: uuid.UUID) -> ReportReadOut:
 
     **AND SINCE RULING 252 (2026-10-11) IT TELLS A CONTEST, FIRST:** a
     report she has appealed — or an un-anchored appeal, by the appeal id
-    the door gave her — reads `contested` with who holds it, then
-    `answered` with the outcome and the reason, under the DRAFT mark
-    (`appeal.receipt`). The same posture: keyed by the id alone, so a
+    the door gave her — reads `contested` ~~with who holds it~~ (that a
+    named human holds it, naming no seat: ruling 215's interim; door 5049's
+    A8), then `answered` with the outcome and the reason, under the DRAFT
+    mark (`appeal.receipt`). The same posture: keyed by the id alone, so a
     holder of the id the open queue serves learns that the report was
-    contested, the seat that holds it and the answer — never her words or
-    her contact."""
+    contested ~~, the seat that holds it~~ and the answer — never her words,
+    her contact or the seat. Gating this read on the receipt's token is
+    possible now and is a fork with ruling 252's "the receipt shows" (door
+    5050's A7), the founder's to take."""
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn, conn.cursor() as cur:
         cur.execute("SELECT set_config('app.tenant_id', %s, false)",
