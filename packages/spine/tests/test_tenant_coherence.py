@@ -282,8 +282,20 @@ class TenantCoherenceTest(unittest.TestCase):
         # Pinned exactly, like the access matrix's totals: a lawful
         # migration moves this number and says so in the same commit.
         self.assertEqual(
-            governed, 53,
-            f"the governed foreign-key count moved to {governed} (50 → 53 "
+            governed, 61,
+            f"the governed foreign-key count moved to {governed} (53 → 61 "
+            "on 2026-10-11, measured by maker 4862: 0129's notification "
+            "STORE added EIGHT tenancy-carrying edges, every one composite "
+            "(tenant_id, …) per the law — activation.notice_bundles→notices "
+            "(tenant_id, notice_id), →approvals (tenant_id, approval_id), "
+            "→operators (tenant_id, actor_operator_id) and →itself "
+            "(supersedes_bundle_id); activation.notice_acts→notice_bundles "
+            "(tenant_id, bundle_id), →itself (prior_act_id) and →operators "
+            "(actor_operator_id); activation.campus_control→notice_acts "
+            "(tenant_id, last_act_id). Its ninth FK, campus_control.tenant_id"
+            "→tenants, is the registry's own edge and is not counted here. "
+            "FD1c's branch (not measured here) moves this pin by +5 and "
+            "re-measures after STORE lands. Before: 50 → 53 "
             "on 2026-09-30, measured by maker 4718: 0128's ride-back ask "
             "added THREE tenancy-carrying edges, each composite (tenant_id, "
             "…) per the law — spine.ride_back_asks→cards (tenant_id, "
@@ -384,9 +396,17 @@ class TenantCoherenceTest(unittest.TestCase):
         # exactly the pre-cure list would have passed the floor added
         # to make that visible.
         self.assertEqual(
-            len(triggers), 456,
+            len(triggers), 492,
             f"the internal RI trigger count moved to {len(triggers)} "
-            "(440 → 456 on 2026-09-30, measured by maker 4718: 0128's "
+            "(456 → 492 on 2026-10-11, measured by maker 4862: 0129's "
+            "notification STORE added NINE FKs, every one between "
+            "tenant-scoped tables — campus_control.tenant_id→tenants and "
+            "the eight composite edges that move the governed-edge pin "
+            "53 → 61 — ×4 each = +36 (the catalog counts 36 internal "
+            "triggers on those nine FKs), each RI ENABLE ALWAYS like all. "
+            "FD1c's branch (not measured here) moves this pin by +24 and "
+            "re-measures after STORE lands. Before: "
+            "440 → 456 on 2026-09-30, measured by maker 4718: 0128's "
             "spine.ride_back_asks added FOUR FKs, every one into a "
             "tenant-scoped table — tenant_id→tenants and the three composite "
             "edges into cards, reports and approvals that move the "
