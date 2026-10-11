@@ -87,6 +87,13 @@ REFUSED_UNSIGNED = "This request does not carry the provider's signature."
 #: scope lacks it, so whatever path the router hands to `sms_inbound` is
 #: checked; a client cannot write the ASGI scope.
 SIGNED_MARK = "libration.twilio_signed"
+#: The most the guard reads before it checks a signature (door 5008, B2).
+#: Twilio's inbound SMS post is a few dozen form fields and a body of at
+#: most 1,600 characters — under 20 KB percent-encoded even at 12 bytes a
+#: character — so 64 KiB is three times anything it sends.
+INBOUND_MAX_BYTES = 64 * 1024
+#: The whole 413 body, for a request above that cap.
+REFUSED_TOO_LARGE = "This request is larger than the provider sends."
 
 
 class SmsAdapter(Protocol):
@@ -337,12 +344,22 @@ class TwilioInbound:
             await _answer(send, 403, b"application/json",
                           json.dumps({"detail": REFUSED_UNSIGNED}).encode())
             return
-        raw, more = b"", True
-        while more:
-            message = await receive()
-            raw += message.get("body", b"")
-            more = message.get("more_body", False)
         headers = dict(scope["headers"])
+        declared = headers.get(b"content-length")
+        too_large = declared is not None and not (
+            declared.isdigit() and int(declared) <= INBOUND_MAX_BYTES)
+        body, more = bytearray(), not too_large
+        while more and len(body) <= INBOUND_MAX_BYTES:
+            message = await receive()
+            body += message.get("body", b"")  # amortised, never quadratic
+            more = message.get("more_body", False)
+        if too_large or len(body) > INBOUND_MAX_BYTES:
+            _log.warning("sms webhook: refused 413 — larger than %d bytes",
+                         INBOUND_MAX_BYTES)
+            await _answer(send, 413, b"application/json",
+                          json.dumps({"detail": REFUSED_TOO_LARGE}).encode())
+            return
+        raw = bytes(body)
         form = (headers.get(b"content-type", b"").split(b";")[0].strip()
                 .lower() == b"application/x-www-form-urlencoded")
         params = (urllib.parse.parse_qsl(raw.decode("latin-1"),

@@ -451,6 +451,28 @@ class NothingSecretInTheLogs(unittest.TestCase):
             self.assertNotIn(secret, said)
 
 
+class TheGuardReadsLittle(unittest.TestCase):
+    """B2 (door 5008): an unsigned body is read only up to the cap, and a
+    declared length above it is refused before a byte is read."""
+
+    def test_a_64_MiB_UNSIGNED_body_is_REFUSED_in_under_a_second(self):
+        from packages.spine.api import app as api
+        chunk = bytes(64 * 1024)
+        form = {"content-type": "application/x-www-form-urlencoded"}
+        with mock.patch.dict(os.environ, {sms.AUTH_TOKEN_ENV: TOKEN}):
+            for label, chunks, headers in (
+                    ("declared", [chunk * 1024],
+                     {**form, "content-length": str(64 * 1024 * 1024)}),
+                    ("streamed", [chunk] * 1024, form)):
+                with self.subTest(body=label):
+                    status, body, seconds = _drive(
+                        api.app, INBOUND.encode(), chunks, headers)
+                    self.assertEqual(status, 413, body)
+                    self.assertEqual(json.loads(body),
+                                     {"detail": sms.REFUSED_TOO_LARGE})
+                    self.assertLess(seconds, 1.0)
+
+
 class TheWireOnTheRecord(unittest.TestCase):
     """End to end on a real database: the signed inbound through the real
     route (F1–F8), and `run_send` through the fake (F13, F16, F18)."""
