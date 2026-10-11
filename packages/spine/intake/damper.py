@@ -1034,9 +1034,12 @@ def _drain_locked(conn, *, tenant_id: str, source_channel: str,
                     claimed["id"], type(exc).__name__)
                 break
             if lineage_phase:
+                # Written inside the arriving submission's transaction: the
+                # quarantine below commits with it, or not at all.
                 logging.getLogger(__name__).error(
-                    "queued report quarantined on a receipt-lineage failure: "
-                    "tenant=%s channel=%s overflow=%s refusal=%s", tenant_id,
+                    "quarantining a queued report on a receipt-lineage row "
+                    "fault (commits with the arriving submission): tenant=%s "
+                    "channel=%s overflow=%s refusal=%s", tenant_id,
                     source_channel, claimed["id"], type(exc).__name__)
             # FRESH transaction: the row's own has already rolled back,
             # so the dead-letter write cannot ride it.

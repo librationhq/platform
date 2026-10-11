@@ -772,8 +772,14 @@ class NativeFrontDoor(unittest.TestCase):
                         (T1, overflow))
             self.assertEqual(cur.fetchone()[0], 1)
         self.assertEqual(self._linked(queued), (other_report, 0))
-        for private in (STORY, CONTACT):
-            self.assertNotIn(private, " ".join(logged.output))
+        # Door 4915's A2: the line is written inside the arriving
+        # submission's transaction, so it says the quarantine commits with
+        # it, not that it already happened. Ids and the class only.
+        self.assertEqual(logged.output, [
+            "ERROR:packages.spine.intake.damper:quarantining a queued "
+            "report on a receipt-lineage row fault (commits with the "
+            f"arriving submission): tenant={T1} channel=member_web "
+            f"overflow={overflow} refusal=RuntimeError"])
 
     def test_an_owner_failure_leaves_the_queued_report_queued(self):
         """Door 4915's A1. Inside a submission, only a fault of the row
