@@ -64,6 +64,12 @@ CHANGE), so all six kinds are probed. Expected answers are written by hand:
 | 19–21 | correction c1 of f5 (eff +15h) | recorded | before / at / after | f5 / f7+c1 / f7+c1 |
 | 22–24 | correction c1 of f5 | effective | before / at / after | f7 / f7+c1 / f7+c1 |
 
+**DATED 2026-10-12:** maker 5024 derived this table; the hand re-derived all
+24 from `FIXED` and the as-of rules, found 24 of 24 agree, and owns them
+(`exchange/session-2026-10-11-claude/STATE-2026-10-11.md`, the section
+stamped 01:06 IST 2026-10-12, "A7 — the 24 probes are now the hand's"). The
+sealed lane's fixed 24 are still SEALED — PENDING.
+
 **THE STRATA.** `KINDS` — the six event kinds — is the generator's default
 `strata` parameter. **The sealed lane's 8 temporal shapes × 4 proof-bearing
 domains are SEALED — PENDING** (`FLOOR-ENUMERATIONS.md` §AC-9): when they are
