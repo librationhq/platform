@@ -420,7 +420,24 @@ class IntakeSliceTest(unittest.TestCase):
             "I just want to die",
             "my roommate says she wants to die",
             "I'm going to hurt myself",
-            "I keep hurting myself",
+            # round 2, the hand's word: "hurt myself" is gated to intent,
+            # because a fall on a broken ramp is an ordinary access report.
+            # "keep hurting myself" stays out (ambiguous with an injury).
+            "I want to hurt myself",
+            "I keep thinking of hurting myself",
+            "I have been thinking about hurting myself",
+            "I might hurt myself tonight",
+            "I will hurt myself if this keeps up",
+            # round 2: the gun, by phrase, gated the way the knife is
+            "a man has a gun in the library",
+            "they have a gun",
+            "the guy had a gun in the parking garage",
+            "he pulled a gun on me",
+            "she pulled out a gun in the dining hall",
+            "someone is threatening people with a gun",
+            "a student says he got a gun",
+            "someone carrying a gun just walked into the union",
+            "two gunshots near the dorm",
         ]
         for lead in ("stuck in", "stuck inside", "can't get out of",
                      "cannot get out of"):
@@ -438,7 +455,15 @@ class IntakeSliceTest(unittest.TestCase):
                 "I am stranded on 4",
                 # the homographs
                 "killing time in the lounge",
-                "the knife-skills class moved to room 4"):
+                "the knife-skills class moved to room 4",
+                # round 2: the gun's homographs, and the injury that is an
+                # access report rather than an intent
+                "the gun club meets Tuesday",
+                "a nail gun on the construction site",
+                "glue gun",
+                "I hurt myself on the broken ramp",
+                "I hurt myself when the lift door closed",
+                "hurting my back on the stairs"):
             self.assertFalse(tripwire_hit(benign),
                              f"nuisance fire: {benign!r}")
 

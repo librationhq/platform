@@ -38,7 +38,9 @@ import unicodedata
 # now xgas reaches the floor, while gasket still does not.
 # v1.7 — 2026-10-11, witness 4936: entrapment, knife and self-harm widened,
 # phrase-gated — four distress drives had landed `normal` with no redirect.
-TRIPWIRE_VERSION = "v1.7"
+# v1.8 — 2026-10-11, the hand's round 2: the gun enters by phrase as the
+# knife does; "hurt myself" is gated to intent, so a fall is not held.
+TRIPWIRE_VERSION = "v1.8"
 
 # English + Spanish seed, from §5.1a's own examples. Three term classes:
 # EXACT words (both boundaries — "gas" never fires on "gasket"), open
@@ -89,8 +91,18 @@ _STEMS = [
     # v1.5 class: "kill myself" does not reach "killing myself").
     # "suicid" is suicide · suicidal · suicidio.
     "kill myself", "killing myself", "end my life", "ending my life",
-    "suicid", "want to die", "wants to die", "hurt myself",
-    "hurting myself",
+    "suicid", "want to die", "wants to die",
+    # v1.8 · the hand's round 2. Open "hurt myself" held "I hurt myself
+    # on the broken ramp" — an ordinary access report — behind a 911
+    # screen; GATED to intent rather than dropped. "keep hurting myself"
+    # stays out: it reads as an injury as easily as an intent.
+    "want to hurt myself", "going to hurt myself",
+    "thinking of hurting myself", "thinking about hurting myself",
+    "might hurt myself", "will hurt myself",
+    # v1.8 · the gun, by phrase as the knife: bare "gun" is the gun club's,
+    # the nail gun's and the glue gun's word. "gunshot" is open since v1.3.
+    "has a gun", "have a gun", "had a gun", "pulled a gun",
+    "pulled out a gun", "with a gun", "got a gun", "carrying a gun",
 ]
 
 # v1.7 · entrapment — a verb phrase, then the enclosure within three words

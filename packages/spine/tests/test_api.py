@@ -287,6 +287,10 @@ class ApiSliceTest(unittest.TestCase):
                 (web, "The knife-skills class moved to Loop Hall room 4.",
                  False),
                 (sms, "Killing time in the lounge until the lift is fixed",
+                 False),
+                # round 2: a gun by phrase; an injury that is an access report
+                (web, "someone in the Loop Hall lobby has a gun", True),
+                (sms, "I hurt myself on the broken ramp outside Loop Hall",
                  False))):
             with self.subTest(words=words):
                 self.assertEqual(door(words, n), hit)
