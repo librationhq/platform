@@ -482,6 +482,21 @@ class TheReplyContract(unittest.TestCase):
             self.assertEqual(r.json(), {"detail": sms.REFUSED_UNSIGNED})
         self.assertEqual(seen, {}, "a refused request reached the route")
 
+    def test_the_URL_UNSET_and_NO_signature_is_403_and_reaches_NOTHING(self):
+        """Door 5055 A1: with the token placed and `TWILIO_WEBHOOK_URL`
+        unset, a request carrying no signature at all is refused 403 and
+        the route never runs — the authentication path's own witness, where
+        before only a signed request was driven against the unset URL."""
+        client, seen = self._client(200, {"reply": "processed"})
+        form = _inbound_form("+15550161", "STOP")
+        with mock.patch.dict(os.environ, {sms.AUTH_TOKEN_ENV: TOKEN}):
+            os.environ.pop(sms.WEBHOOK_URL_ENV, None)
+            r = client.post(INBOUND, content=urlencode(form), headers={
+                "content-type": "application/x-www-form-urlencoded"})
+        self.assertEqual(r.status_code, 403, r.text)
+        self.assertEqual(r.json(), {"detail": sms.REFUSED_UNSIGNED})
+        self.assertEqual(seen, {}, "an unsigned request reached the route")
+
     def test_a_message_the_route_did_NOT_take_may_come_AGAIN(self):
         """The replay memory keeps only what the route took: after J1's 503
         (nothing saved) the same message is handled again, not refused."""
