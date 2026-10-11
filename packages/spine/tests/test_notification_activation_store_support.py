@@ -444,7 +444,8 @@ class NotificationActivationStoreSupport(unittest.TestCase):
         support = _support()
         tree = ast.parse(Path(support.__file__).read_bytes())
         effect_names = {"resolve", "read_bytes", "read_text", "write_bytes", "write_text",
-                        "open", "mkdir", "run", "Popen", "connect"}
+                        "open", "mkdir", "run", "Popen", "connect",
+                        "system", "fork", "posix_spawn", "posix_spawnp", "execv", "execvp"}
         for statement in tree.body:
             if isinstance(statement, (ast.Import, ast.ImportFrom, ast.FunctionDef,
                                       ast.AsyncFunctionDef, ast.ClassDef)):
