@@ -527,12 +527,26 @@ describe('the ride-back ask — a holding ask is never read as calm', () => {
 // or strikes it; no id, no person, no count. A card going back to triage
 // (`returns_to_triage`) owes no confession through it, so it says nothing.
 // σ: the line removed — the first case reds at its text.
+//
+// ROUND 3 (doors 5060 A1 / 5061 A4): the line was shown for every hold, and
+// it is untrue once the confession has ended — a reach-stage hold waits for a
+// PERSON — and untrue on a reopened card before any correction is issued (an
+// id-less `awaiting_confession`, or `reopen_not_sealed`). The confession line
+// now shows only for the confession-stage words with a correction behind
+// them; a second DRAFT line names the reach stage; a pre-correction reopen
+// stays silent, never calm. The first case's fixture gains the correction id
+// the read really serves. σ: the stage filter dropped — the reach case reds.
+const CORRECTION = 'dddddddd-0000-4000-8000-000000000001'
+const CONFESSION_LINE = 'A correction on this card waits for its confession.'
+const REACH_LINE =
+  'A harm correction on this card waits for a person to be reached.'
 describe('TERM-1 — a correction hold says why the card holds, marked DRAFT', () => {
   it('names the hold in one line, marked "DRAFT, not locked", never calm',
      async () => {
        const { container, findByText, queryAllByText } = await withRead(
          holds({ ...CLEAR,
-                 correction_holds: [{ reason: 'awaiting_confession' }] }))
+                 correction_holds: [{ reason: 'awaiting_confession',
+                                      correction_event_id: CORRECTION }] }))
        expect(await findByText(
          'A correction on this card waits for its confession.')).toBeTruthy()
        expect(queryAllByText('DRAFT, not locked')).toHaveLength(1)
@@ -550,5 +564,33 @@ describe('TERM-1 — a correction hold says why the card holds, marked DRAFT', (
        expect(queryByText(
          'A correction on this card waits for its confession.')).toBeNull()
        expect(container.querySelector('.esccalm')).toBeNull()
+     })
+
+  it('a REACH-stage hold says a person waits to be reached, never the '
+     + 'confession', async () => {
+       const { container, findByText, queryByText, queryAllByText } =
+         await withRead(holds({ ...CLEAR, correction_holds: [
+           { reason: 'last_inch_open', correction_event_id: CORRECTION }] }))
+       expect(await findByText(REACH_LINE)).toBeTruthy()
+       expect(queryByText(CONFESSION_LINE)).toBeNull()
+       expect(queryAllByText('DRAFT, not locked')).toHaveLength(1)
+       expect(container.querySelector('.esccalm')).toBeNull()
+     })
+
+  it('a reopen with NO correction yet asserts none: no line, no calm',
+     async () => {
+       for (const held of [
+         [{ reason: 'awaiting_confession', correction_event_id: null }],
+         [{ reason: 'reopen_not_sealed', correction_event_id: null }]]) {
+         const { container, queryByText, unmount } = await withRead(
+           holds({ ...CLEAR, correction_holds: held }))
+         await waitFor(() =>
+           expect(container.querySelector('section.holds')).toBeTruthy())
+         expect(queryByText(CONFESSION_LINE)).toBeNull()
+         expect(queryByText(REACH_LINE)).toBeNull()
+         expect(container.querySelector('.esccalm')).toBeNull()
+         unmount()
+         vi.restoreAllMocks()
+       }
      })
 })
