@@ -18,7 +18,7 @@
     "packages/spine/tests/test_journey_2_operator_accepts.py": "d9a7c75e87c6287c6db87180834c1ffcb448ee3c184b90107fdfe4cc6c1e393f",
     "packages/spine/tests/test_journey_3_recipient_guided.py": "6a16e7bf691cbac6b291f421f005abd085a5b1a404a487c6865d25d49f2285e5",
     "packages/spine/tests/test_journey_4_maintainer_recovers.py": "0856af7b33f126748034faedc25d8a3c5ceef50caec8fb3aba4dbb4ef5ba6618",
-    "packages/spine/tests/test_journey_5_verifier_establishes.py": "fe490f7efb88faadbcb83b649075594cb4fe307c70341a20cc7c47fba906e93a",
+    "packages/spine/tests/test_journey_5_verifier_establishes.py": "c2b50bc12b4767aaa63e4373c061238fa6f6f5e7cfb5d8139a317872a3264860",
     "packages/spine/tests/test_living_loop.py": "2ad86c75ef65a5f532ffae6f2048d94db50995065f0487724a2ab7e0c541c8d6",
     "packages/spine/tests/test_third_party_verifier.py": "823143676d9b60593d9012948f98d7e8912676b9a8b1fb76faf46a8c05ca8e4a",
     "tools/stranger.py": "e5bb2bbf80e15a9193f4da662a3b4f19de5abe3da1cf65395f581f2460cebae5",
