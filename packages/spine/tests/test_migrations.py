@@ -181,8 +181,9 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # Counted by maker 4862 with this file's own `_WEAKENING` over
     # `strip_comments` text, in file order. Re-witnessed in
     # db/apply_harness.py by the definer admission, which refuses the run on
-    # any failed condition: D2 (`check_d2_custody`: the invalidator's six
-    # role flags, no memberships, it owns the hook and nothing else) and D3
+    # any failed condition: D2 (`check_d2_custody`: the six role flags of
+    # both roles, the registrar's since door 4875's A1; the invalidator has
+    # no memberships and owns the hook and nothing else) and D3
     # (`check_d3_privileges`: STORE_RELATION_GRANTS and STORE_EXECUTE_GRANTS
     # as the exact effective closure, no schema CREATE held). Those are
     # catalogue assertions, not `named=` probes. A law change put up for

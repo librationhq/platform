@@ -223,6 +223,9 @@ def exact_facts() -> dict:
                       for n, (definer, body) in ah.STORE_FUNCTIONS.items()],
         "invalidator": dict.fromkeys(("login", "superuser", "bypassrls", "createdb",
                                       "createrole", "replication"), False),
+        # 0129 creates the registrar with the same six NO-flags (door 4875 A1).
+        "registrar": dict.fromkeys(("login", "superuser", "bypassrls", "createdb",
+                                    "createrole", "replication"), False),
         "memberships": [],
         "owned": [f"pg_proc:{FN_OID[HOOK]}"],
         "owners": owners,
@@ -350,6 +353,12 @@ NEGATIVES = [
     *[(f"the owner with {flag}", lambda f, flag=flag: f["invalidator"].update({flag: True}),
        f"D2: {INV} must be NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE "
        f"NOREPLICATION; it carries ['{flag}']") for flag in _FLAGS],
+    # door 4875 A1 / G6: an ALTER ROLE after 0129 raising a registrar flag.
+    *[(f"the registrar with {flag}", lambda f, flag=flag: f["registrar"].update({flag: True}),
+       f"D2: {REG} must be NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE "
+       f"NOREPLICATION; it carries ['{flag}']") for flag in _FLAGS],
+    ("the registrar absent", lambda f: f.update(registrar=None),
+     f"D2: role {REG} does not exist"),
     ("a pg_auth_members row: the creator keeps the invalidator",
      lambda f: f.update(memberships=[f"{APPLIER} IN {INV}"]),
      f"D2: pg_auth_members rows involve {INV}"),

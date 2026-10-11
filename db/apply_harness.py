@@ -649,6 +649,11 @@ def store_hook_facts() -> dict:
         "  'createdb', r.rolcreatedb, 'createrole', r.rolcreaterole,"
         "  'replication', r.rolreplication) FROM pg_roles r"
         f"  WHERE r.rolname = '{STORE_INVALIDATOR}'),"
+        " 'registrar', (SELECT jsonb_build_object('login', r.rolcanlogin,"
+        "  'superuser', r.rolsuper, 'bypassrls', r.rolbypassrls,"
+        "  'createdb', r.rolcreatedb, 'createrole', r.rolcreaterole,"
+        "  'replication', r.rolreplication) FROM pg_roles r"
+        f"  WHERE r.rolname = '{STORE_REGISTRAR}'),"
         " 'memberships', (SELECT coalesce(jsonb_agg(m.rolname || ' IN ' ||"
         "  g.rolname), '[]') FROM pg_auth_members a"
         "  JOIN pg_roles g ON g.oid = a.roleid"
@@ -786,19 +791,27 @@ def check_d1_functions(facts: dict) -> list[str]:
     return bad
 
 
+def _role_flags_bad(role: str, flags: dict) -> list[str]:
+    """The six NO-flags 0129 creates both of its roles with."""
+    raised = [k for k in ("login", "superuser", "bypassrls", "createdb",
+                          "createrole", "replication") if flags.get(k) is not False]
+    return [f"D2: {role} must be NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB "
+            f"NOCREATEROLE NOREPLICATION; it carries {raised}"] if raised else []
+
+
 def check_d2_custody(facts: dict) -> list[str]:
     """D2: the hook's isolated owner, and who may own or act as the owner of
-    everything the admission rests on."""
+    everything the admission rests on. Also the registrar's six role flags,
+    live (door 4875 A1): 0129 creates it NOLOGIN NOSUPERUSER NOBYPASSRLS
+    NOCREATEDB NOCREATEROLE NOREPLICATION, and an `ALTER ROLE` in a later
+    migration is no L6 spelling, so this is the only place it is asked."""
     flags = facts["invalidator"]
     if flags is None:
         return [f"D2: role {STORE_INVALIDATOR} does not exist"]
-    bad = []
-    raised = [k for k in ("login", "superuser", "bypassrls", "createdb",
-                          "createrole", "replication") if flags.get(k) is not False]
-    if raised:
-        bad.append(f"D2: {STORE_INVALIDATOR} must be NOLOGIN NOSUPERUSER "
-                   "NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION; it "
-                   f"carries {raised}")
+    bad = _role_flags_bad(STORE_INVALIDATOR, flags)
+    registrar = facts["registrar"]
+    bad += ([f"D2: role {STORE_REGISTRAR} does not exist"] if registrar is None
+            else _role_flags_bad(STORE_REGISTRAR, registrar))
     if facts["memberships"]:
         bad.append(f"D2: pg_auth_members rows involve {STORE_INVALIDATOR}: "
                    f"{facts['memberships']}")
