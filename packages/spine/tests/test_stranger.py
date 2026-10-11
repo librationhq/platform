@@ -523,6 +523,34 @@ class StrangerInstrument(unittest.TestCase):
                 stranger.validate_child(output, 'artifact-run')
         self.assertEqual(str(refused.exception), 'source differs from reviewed contract: ' + guard)
 
+    def test_another_spelling_of_the_import_root_is_the_import_root(self):
+        """A symlinked spelling of the root this process imports from, or a
+        case-variant one where the filesystem folds case, is that root: the origin
+        clause runs there, admits the honest tree and refuses an extension beside a
+        bound module (door 4889 A1)."""
+        tree = self.source_tree('tree')
+        link = self.root / 'link'
+        link.symlink_to(tree, target_is_directory=True)
+        # this same directory where case folds (APFS, NTFS). ponytail: where case is
+        # kept (Linux CI) only the symlink runs, which resolve() passes too; mount a
+        # case-folding volume there if the variant must be witnessed on that host.
+        variant = self.root / 'TREE'
+        caller = [sys.executable, '-I', '-B', '-c', 'import sys; from pathlib import Path; '
+                  'sys.path.insert(0, sys.argv[1]); from tools import stranger; '
+                  'stranger.check_source(Path(sys.argv[2])); print("admitted")', str(tree)]
+        plant = tree / ('tools/ledger_disposition' + importlib.machinery.EXTENSION_SUFFIXES[0])
+        for spelling in [link, *([variant] if variant.exists() else [])]:
+            with self.subTest(spelling=spelling.name):
+                honest = subprocess.run(caller + [str(spelling)], capture_output=True, text=True,
+                                        timeout=60)
+                plant.write_text('')
+                shadowed = subprocess.run(caller + [str(spelling)], capture_output=True,
+                                          text=True, timeout=60)
+                plant.unlink()
+                self.assertEqual((honest.stdout, shadowed.stderr.splitlines()[-1:]), (
+                    'admitted\n', ['packages.spine.tests.stranger_capture.Refused: '
+                                   'source is shadowed: tools/ledger_disposition.py']))
+
     def test_enabled_response_checks_do_not_trust_a_bundle_head(self):
         cap = self.populated_capture()
         fresh = capture.Capture(capture.Store(self.root / 'forged-head', 'head-run'),
