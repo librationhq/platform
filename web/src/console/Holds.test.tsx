@@ -593,4 +593,15 @@ describe('TERM-1 — a correction hold says why the card holds, marked DRAFT', (
          vi.restoreAllMocks()
        }
      })
+
+  // Door 5060 A6 (P3): the panel reads `h.reason` off each item, and the
+  // shape check looked only at the list. σ: the item check dropped.
+  it('a correction hold that is not an OBJECT is admitted amber, never '
+     + 'thrown at render', async () => {
+       const { container } = await withRead(
+         { ...holds(CLEAR), correction_holds: [null] })
+       await waitFor(() =>
+         expect(container.querySelector('.escrefused')).toBeTruthy())
+       expect(container.querySelector('.esccalm')).toBeNull()
+     })
 })
