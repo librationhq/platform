@@ -164,8 +164,10 @@ class TaskHold(BaseModel):
 
 class CorrectionHold(BaseModel):
     """One thing holding a card REOPENED FOR CORRECTION from returning to
-    the base it left — or, since TERM-1, any card from the terminal gate
-    (U11i; door 4525 B1/B2) — §5.9's *"every
+    the base it left (U11i; door 4525 B1/B2) — and, since TERM-1, read on
+    ANY base: on a card at the terminal gate (or at the window's end) it is
+    what holds that card there, and on a terminal card it is a correction
+    its reopen must answer (doors 5060/5061 A4) — §5.9's *"every
     correction-notice terminal + confession-ordering guard satisfied"*, read
     by `notify/correction.py::correction_holds`, the SAME function the
     terminal organ decides with. Ids, a machine word and a count; never a
