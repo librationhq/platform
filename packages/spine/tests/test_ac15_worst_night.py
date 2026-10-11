@@ -93,6 +93,15 @@ own trigger for the reopen, and the invariant holds. The confession and the
 return that follow are measured at every interleaving
 ("late guidance harm — the confession and the return").
 
+**THAT RED IS CURED (TERM-1, maker 5056, 2026-10-11) — the paragraph above
+describes the code before it, kept as the finding's record.** The gate now
+asks `correction_holds` of every card it would move, whatever its base, and
+holds the card at layer `correction`; the card's holds read shows correction
+holds on any base. BEFORE and AT hold the card `active` until the confession
+ends and its harmed are reached or walked to, then the card resolves; this
+module is green at all three interleavings
+(`test_terminal_correction_hold.py` is the cure's own witness).
+
 **MEASURED AND PRINTED, NOT ASSERTED.** At AT the graph-release swap lands
 between routing's read and the assessment's: the route seals `living-loop/v1`
 and the snapshot pins `living-loop/v2` (`notify/draft.py::_assess` reads
