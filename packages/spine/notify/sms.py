@@ -55,6 +55,7 @@ import re
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections import OrderedDict
 from typing import Protocol
 from xml.sax.saxutils import escape
 
@@ -94,6 +95,13 @@ SIGNED_MARK = "libration.twilio_signed"
 INBOUND_MAX_BYTES = 64 * 1024
 #: The whole 413 body, for a request above that cap.
 REFUSED_TOO_LARGE = "This request is larger than the provider sends."
+#: The whole 409 body, for a signed message this process already handled
+#: (door 5009 A1, door 5010 A6: Twilio's signature carries no timestamp).
+REFUSED_REPLAY = "This message was already processed."
+#: The whole 400 body, for a signed request with no `MessageSid` to key on.
+REFUSED_NO_SID = "This request carries no message id."
+#: How many handled `MessageSid`s the guard remembers.
+SEEN_MAX = 10_000
 
 
 class SmsAdapter(Protocol):
@@ -332,6 +340,11 @@ class TwilioInbound:
 
     def __init__(self, app):
         self.app = app
+        # ponytail: per process and lost on restart — a replay after a
+        # restart, or to a second uvicorn worker, is processed again. The
+        # upgrade is a durable (tenant, MessageSid) unique row, a migration
+        # whose number the hand allocates (0129 is STORE's, ruling 239).
+        self._seen: OrderedDict[str, None] = OrderedDict()
 
     async def __call__(self, scope, receive, send):
         if (scope["type"] != "http" or not inbound_guarded()
@@ -381,6 +394,24 @@ class TwilioInbound:
                           json.dumps({"detail": REFUSED_UNSIGNED}).encode())
             return
         fields = dict(params)
+        sid = fields.get("MessageSid", "")
+        if not sid:
+            _log.warning("sms webhook: refused 400 — no MessageSid")
+            await _answer(send, 400, b"application/json",
+                          json.dumps({"detail": REFUSED_NO_SID}).encode())
+            return
+        if sid in self._seen:
+            _log.warning("sms webhook: refused 409 — a MessageSid already "
+                         "handled")
+            await _answer(send, 409, b"application/json",
+                          json.dumps({"detail": REFUSED_REPLAY}).encode())
+            return
+        # Claimed BEFORE the route runs, with no await between the test and
+        # the claim, so two copies in flight cannot both pass; released if
+        # the route did not take the message (J1's 503: nothing saved).
+        self._seen[sid] = None
+        while len(self._seen) > SEEN_MAX:
+            self._seen.popitem(last=False)
         inner = json.dumps({key: fields[name] for key, name in
                             (("from_number", "From"), ("body", "Body"))
                             if name in fields}).encode()
@@ -408,7 +439,11 @@ class TwilioInbound:
             elif message["type"] == "http.response.body":
                 answer["body"] += message.get("body", b"")
 
-        await self.app(inner_scope, inner_receive, inner_send)
+        try:
+            await self.app(inner_scope, inner_receive, inner_send)
+        finally:
+            if not 200 <= answer["status"] < 300:
+                self._seen.pop(sid, None)
         reply = _reply_of(answer["body"])
         if reply is None:
             await send({"type": "http.response.start",

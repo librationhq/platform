@@ -203,8 +203,8 @@ def _sign(token: str, url: str, form: dict) -> str:
 
 def _inbound_form(frm: str, body: str) -> dict:
     """What Twilio posts for one inbound SMS (a subset of its fields)."""
-    return {"MessageSid": "SM" + "a1" * 16, "AccountSid": SID, "From": frm,
-            "To": "+15550199", "Body": body, "NumMedia": "0",
+    return {"MessageSid": "SM" + uuid.uuid4().hex, "AccountSid": SID,
+            "From": frm, "To": "+15550199", "Body": body, "NumMedia": "0",
             "ApiVersion": "2010-04-01"}
 
 
@@ -391,6 +391,17 @@ class TheReplyContract(unittest.TestCase):
             r = self._post(client, _inbound_form("+15550161", "x"))
         self.assertEqual(r.status_code, 400)
         self.assertEqual(r.json(), {"detail": "Invalid inbound message."})
+
+    def test_a_message_the_route_did_NOT_take_may_come_AGAIN(self):
+        """The replay memory keeps only what the route took: after J1's 503
+        (nothing saved) the same message is handled again, not refused."""
+        client, _ = self._client(503, {"reply": "Nothing was saved."})
+        form = _inbound_form("+15550161", "help me")
+        with mock.patch.dict(os.environ, {sms.AUTH_TOKEN_ENV: TOKEN}):
+            answers = [self._post(client, form) for _ in range(2)]
+        self.assertEqual([r.status_code for r in answers], [200, 200])
+        self.assertEqual([_twiml(r) for r in answers],
+                         ["Nothing was saved."] * 2)
 
     def test_the_GUARDED_path_IS_the_inbound_route(self):
         """A drift between the path the wrapper guards and the route's own
@@ -743,6 +754,25 @@ class TheWireOnTheRecord(unittest.TestCase):
                    {"content-type": "application/json"})
         self.assertEqual(self._consent("tw-path-00", "+15550165"), before,
                          "an unsigned STOP changed a member's consent")
+
+    def test_a_REPLAYED_signed_message_is_REFUSED_and_writes_NOTHING(self):
+        """Door 5009 A1, door 5010 A6: a captured, validly signed request
+        sent again is refused 409 and files no second report."""
+        form = _inbound_form("+15550166", "a pipe burst in the Wire Hall "
+                                          "basement w4979 replay")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.reports WHERE "
+                        "reporter_ref = '+15550166'")
+            self.assertEqual(cur.fetchone()[0], 0)
+        with mock.patch.dict(os.environ, {sms.AUTH_TOKEN_ENV: TOKEN}):
+            first, second = self._post(form), self._post(form)
+        self.assertEqual(first.status_code, 200, first.text)
+        self.assertEqual(second.status_code, 409, second.text)
+        self.assertEqual(second.json(), {"detail": sms.REFUSED_REPLAY})
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.reports WHERE "
+                        "reporter_ref = '+15550166'")
+            self.assertEqual(cur.fetchone()[0], 1, "a replay filed again")
 
     def test_the_ROUTE_refuses_UNSIGNED_with_the_outer_guard_INERT(self):
         """B1's guarantee is on the handler: with the ASGI guard made a
