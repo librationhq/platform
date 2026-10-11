@@ -1,0 +1,228 @@
+"""Inactive exact six-body-control installation; one root-selected fixed case only.
+Pure inspect_box/source_state helpers are reused by the separate fixed capture.
+No production import/call, Git, network, arbitrary destination or cleanup.
+"""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import stat
+import sys
+import time
+
+COPY = (('.github/workflows/ai-code-gates.yml', 7391, '1e177f380bd1ed955e09cca398bd26f616cbb75d96275faaaffd1ff4fa392844', 'exchange/store-local-enrollment-20261008/reserved-amendment-choice.r1/OPTION2-EDITORIAL-1500__github__workflows__ai-code-gates.yml.proposed'), ('.gitignore', 175, '9abdd5c78c2ed3c922f1e0ae25139e879c4ea0cbacdfc8fa626c0530ee86f9ac', 'exchange/instruction-five-body-successor-20261008/.gitignore.successor-r1.proposed'), ('1_Vision.md', 24786, '512407f882187748aefa54ac0fb413b154f8800224cfa559200f72bf0179fd21', '1_Vision.md'), ('3_Engineering.md', 213826, 'fc98194e2cf55db15b2dc71f74b32791ae094823e3885b2cbf901a5637a55904', 'exchange/store-local-enrollment-20261008/reserved-amendment-choice.r1/OPTION2-EDITORIAL-1500__3_Engineering.md.proposed'), ('constitution/EXECUTABLES.md', 78083, '4eab27301bce07dd1f6b839bb9b860ebba881743f331ae2c68860dfacc4ba622', 'exchange/store-local-enrollment-20261008/reserved-amendment-choice.r1/OPTION2-EDITORIAL-1500__constitution__EXECUTABLES.md.proposed'), ('evals/check_pins.py', 40328, '9205f3bfe0f60fdb5053c647835ef7edc516714e8f58ccb2bc750752d413f3d1', 'exchange/store-local-enrollment-20261008/reserved-amendment-choice.r1/OPTION2-EDITORIAL-1500__evals__check_pins.py.proposed'), ('evals/run_evals.py', 19679, '42b1938ae5d911b29fc400fe2540b9455c98a013557a04cc0fb3253ebd87ea32', 'exchange/store-local-enrollment-20261008/reserved-amendment-choice.r1/OPTION2-EDITORIAL-1500__evals__run_evals.py.proposed'), ('evals/statespec_shards.py', 31139, 'af88e9bce32b80e22941cb655341c36a4bb6042afb4cc761a66815ba0396d759', 'exchange/store-local-enrollment-20261008/reserved-amendment-choice.r1/OPTION2-EDITORIAL-1500__evals__statespec_shards.py.proposed'), ('exchange/constitution-history/3_Engineering.f05c1bc6.md', 261483, 'e305f312586468e3c459ac0142d92be40b5b572e233cb4dd5fe34ce9b2d7a82e', '3_Engineering.md'), ('exchange/constitution-history/R229-CROSSWALK.md', 67182, '766db6d4ca99d7ed2b12149e6958e51e94539352caefe48373a8e4dc561184c1', 'exchange/store-local-enrollment-20261008/reserved-amendment-choice.r1/OPTION2-EDITORIAL-1500__exchange__constitution-history__R229-CROSSWALK.md.proposed'), ('loop.sh', 4922, '0bdaba8b49244df7f29de36f6a3df02a73d5d5a7c8de23398a11f60d7338e41f', 'exchange/store-local-enrollment-20261008/reserved-amendment-choice.r1/OPTION2-EDITORIAL-1500__loop.sh.proposed'), ('tools/session.py', 209221, 'd57b1d841aca774bd975a33febf469f62462ea6d792c99affebe41a31252a23c', 'exchange/store-local-enrollment-20261008/reserved-amendment-choice.r1/OPTION2-EDITORIAL-1500__tools__session.py.proposed'))
+DIRS = (".", ".github", ".github/workflows", "constitution", "evals", "exchange", "exchange/constitution-history", "tools")
+CASE_SPECS = {'BODY_REMOVE_.github/workflows/ai-code-gates.yml': {'capsule': 'option2-body-remove-workflow-r1-20261010', 'prepared': ('NEXT-BODY-PREPARED.remove-workflow.r1.json.proposed', 6457, '057600ff9003a483087c9daa0f6271a0c634f6bf341678c2775cf3c2027d73ea'), 'postimages': (('constitution/EXECUTABLES.md', 'NEXT-BODY-COPY.remove-workflow.companion.r1.proposed', 56313, '995d20b7371f699eb9b24a622187aff1088582f32789fd9b907c19be34eead42'), ('evals/check_pins.py', 'NEXT-BODY-COPY.remove-workflow.guard.r1.proposed', 40328, 'f5a1b7a466f93d892d57774160a89499e142ab6a34c5262242a2671e751fceaa'), ('exchange/constitution-history/R229-CROSSWALK.md', 'NEXT-BODY-COPY.remove-workflow.crosswalk.r1.proposed', 2275, '1c5423624ed17279876a9713f7f043690be1d14615581d2e3ab5126c40029cb3'), ('tools/session.py', 'NEXT-BODY-COPY.remove-workflow.session.r1.proposed', 209221, 'cbd8f8f2dd11bfd653f748f5e7a06caed84fb9fad347c80a058ff15037d8c409')), 'omit': None, 'stale': False, 'endpoint_sha': 'ffda133ffbcd0ea615c6d1c4c51f320822889c7eded130a2b4519a44f249c760', 'regular_sha': '8aa9c58a1b67ba59962bbaab6188c20973d353e3bde001be99a9affabe39dbcc', 'actions': []}, 'BODY_REMOVE_.gitignore': {'capsule': 'option2-body-remove-ignore-r1-20261010', 'prepared': ('NEXT-BODY-PREPARED.remove-ignore.r1.json.proposed', 6432, 'fd4648524b8b66e35f7ed318e5d88a1079edf3c085109709ee7b16fae7ac15c6'), 'postimages': (('constitution/EXECUTABLES.md', 'NEXT-BODY-COPY.remove-ignore.companion.r1.proposed', 63579, '65517f095bf945b030b985b2da32713e645ffdcfd0eda6f2c0f44cea2759e22f'), ('evals/check_pins.py', 'NEXT-BODY-COPY.remove-ignore.guard.r1.proposed', 40328, '6c3a3754059e8a1933ff16bc407b39bed38b3d8e69c102f016e3335f42d943f7'), ('exchange/constitution-history/R229-CROSSWALK.md', 'NEXT-BODY-COPY.remove-ignore.crosswalk.r1.proposed', 2275, 'd1b736428899872b94475aebddff9237a7b0127d025769d95e1dde732a88fd67'), ('tools/session.py', 'NEXT-BODY-COPY.remove-ignore.session.r1.proposed', 209221, 'db2764cb346464e476a8c60aef220bdc3146c661b657e3ed2787c921f894293a')), 'omit': None, 'stale': False, 'endpoint_sha': 'e92f9af40de522b7d03d222420aa3c1b4835b5384a20e93cf7d6bd92d25f3d96', 'regular_sha': '2c6baa429ebe7b1db7f2dbe6790fc9c8a81707aa4fd1c4725a5710a66f300af0', 'actions': []}, 'BODY_REMOVE_evals/run_evals.py': {'capsule': 'option2-body-remove-oracle-r1-20261010', 'prepared': ('NEXT-BODY-PREPARED.remove-oracle.r1.json.proposed', 6440, '69720a5675b0631d2eb4dc0c03bd264a92f9581e45c8162c58478264d30ec257'), 'postimages': (('constitution/EXECUTABLES.md', 'NEXT-BODY-COPY.remove-oracle.companion.r1.proposed', 44059, '4520d147905ee4549769c55a21f579dbd43ea33e3835ae558e555669754f6008'), ('evals/check_pins.py', 'NEXT-BODY-COPY.remove-oracle.guard.r1.proposed', 40328, '0009bff82eb4cbbfb7ede95dee298468c9b0ad7891e6dfa575041c2b60214a90'), ('exchange/constitution-history/R229-CROSSWALK.md', 'NEXT-BODY-COPY.remove-oracle.crosswalk.r1.proposed', 2272, '35f11fefb67a670c43d5286a5a8d1620e6055bf94c1cb80ba69f712f89fadc90'), ('tools/session.py', 'NEXT-BODY-COPY.remove-oracle.session.r1.proposed', 209221, '68dfc06dd4d6f9732994c22d00fe7764733e275e5a26e102fba7a844d043c232')), 'omit': None, 'stale': False, 'endpoint_sha': 'dcc62fb9140e1aebf28cd43dd06970815e4c51e6d227fad2aedbec4bf5e3c251', 'regular_sha': 'c54e89195dae0520bc1b4848242e6cfb68b2aecd5ef587bac8d79b31b19e0b9f', 'actions': []}, 'BODY_REMOVE_evals/statespec_shards.py': {'capsule': 'option2-body-remove-shards-r1-20261010', 'prepared': ('NEXT-BODY-PREPARED.remove-shards.r1.json.proposed', 6447, 'ad1815b28c5b4f7f6ddbadfcb5f60c8dee8ed0406e8864423f375fa6e02f5cda'), 'postimages': (('constitution/EXECUTABLES.md', 'NEXT-BODY-COPY.remove-shards.companion.r1.proposed', 32585, '6f02ffb9fff986f464770a673f93e7ba211a476aa82e19172d931a44890fa36c'), ('evals/check_pins.py', 'NEXT-BODY-COPY.remove-shards.guard.r1.proposed', 40328, '6e763a475ab8ff108d6249ee3a64bdd88821250eae301a433c22792e4cd1e2c1'), ('exchange/constitution-history/R229-CROSSWALK.md', 'NEXT-BODY-COPY.remove-shards.crosswalk.r1.proposed', 2272, '667ce3ecd604e9af4996467e136f9a01fbf1c245b06ddeae99cd552aa5995fa9'), ('tools/session.py', 'NEXT-BODY-COPY.remove-shards.session.r1.proposed', 209221, '81c88c80b963a98addc11adc57bc70f6b434c1464c381ae71ce6cda9368ae542')), 'omit': None, 'stale': False, 'endpoint_sha': '1df824fdca071fb8d15bacea9110b95d9187355d92b9230d7cd335413b7eccef', 'regular_sha': 'e3af9cd1ba572448cda76e46d17e3aba902ab9bf1389f2b7d12684fbd64f8a99', 'actions': []}, 'BODY_REMOVE_loop.sh': {'capsule': 'option2-body-remove-loop-r1-20261010', 'prepared': ('NEXT-BODY-PREPARED.remove-loop.r1.json.proposed', 6429, '12e956aa8ed270fedf4a387af103f8a15329f8439f9fe827de6093d9c43437f8'), 'postimages': (('constitution/EXECUTABLES.md', 'NEXT-BODY-COPY.remove-loop.companion.r1.proposed', 58838, 'cc3e080c10554f6be82dc3e90547538431759d7b20f543ca2898c73e6f22135f'), ('evals/check_pins.py', 'NEXT-BODY-COPY.remove-loop.guard.r1.proposed', 40328, 'b44dd7df063f2e3aa90306a264e5b968f8f8517b4a447b0aa25bbeceec0807f2'), ('exchange/constitution-history/R229-CROSSWALK.md', 'NEXT-BODY-COPY.remove-loop.crosswalk.r1.proposed', 2275, '4bd04c16af14e014099f528d4330fd14d833d324b2b3bdd0c98c1670b31453cc'), ('tools/session.py', 'NEXT-BODY-COPY.remove-loop.session.r1.proposed', 209221, 'd84682a5150b92d1b94782bc44b35ceaf6f2e0fdb3343b3d9f9aef9addb85250')), 'omit': None, 'stale': False, 'endpoint_sha': '736627e6abea4a024c0a7d124173620919398f78a598e2be99af7098453cddbd', 'regular_sha': '1cb7a72b161775cb1330715817e2a847307a2bbbfb48cbea587e9d9d6435427d', 'actions': []}, 'BODY_CHANGED_SEAL': {'capsule': 'option2-body-changed-seal-r1-20261010', 'prepared': ('NEXT-BODY-PREPARED.changed-seal.r1.json.proposed', 6427, '0481ce53955640eb7da51f1abb43f5670fbbef9454330276f2b8c65b32c3bf03'), 'postimages': (('constitution/EXECUTABLES.md', 'NEXT-BODY-COPY.changed-seal.companion.r1.proposed', 63864, '17d3c01f62b704f62df9621918cfbef38de3519e38a32d2d2cf5d37eb10c5a6a'), ('evals/check_pins.py', 'NEXT-BODY-COPY.changed-seal.guard.r1.proposed', 40328, 'bb8fc90162fa2145493b9c3311968436e22c4b1098ef3b159c1cca62029af7a8'), ('exchange/constitution-history/R229-CROSSWALK.md', 'NEXT-BODY-COPY.changed-seal.crosswalk.r1.proposed', 2275, '6be2f47dc6182d95e9925210d85d5ac5290a2625b820319bd4e00de3e29c25f0'), ('tools/session.py', 'NEXT-BODY-COPY.changed-seal.session.r1.proposed', 209221, '27b6922665a96a49d9295127526bb0d457ca5e57981be5f715074c199744baae')), 'omit': None, 'stale': False, 'endpoint_sha': 'dc624788882bf489df702010009d08e9dc46c703d786f0955a48c96d6360a5c0', 'regular_sha': 'ec9dafee06e496a1614463bc0701c536ce7d9dd650bd6d4eb6c3df185743e50e', 'actions': []}}
+BOX_NAME = "selected-structural.fixture"
+BINDINGS_PIN = (34187, "8004cacd64599679383ecc6150283cb0f8285302951a76fe6fdd85f51c4ec9de")
+PACKAGE_PINS = (
+    ("invoke_one.r7.py.proposed", 13150, "1f4812d82abfeddc736a6615f9654d055c8439710782e6eb589c1eaa45723e2f"),
+    ("focused_witness.r6.py.proposed", 30457, "dd0ad01f54b805290ef17e9bf397f52cd7a516d46e193048dc9491f35231b82f"),
+    ("CASES.r4.json", 84000, "42c44fb07db8c0e1ed4829b012e8695e8c46ef59b1ddb5a0dc9bb3061321fcb5"),
+    ("ENDPOINT-BINDINGS.r2.json", 180323, "f2c857bc32619b2d96468a47db0714020dcbff7c4cb53a94a41c69b62e0d6d74"),
+    ("SOURCE-BINDINGS.r1.json", *BINDINGS_PIN),
+    ("INDEPENDENT-INDEX.r1.json", 44807, "394ffd70b0d4c670735024679074f8542a670d57a84b6fadcec46d4225c20548"),
+)
+
+
+def case_spec(case):
+    need(case in CASE_SPECS,"fixed six-body-case selection refused")
+    return CASE_SPECS[case]
+
+
+def effective_copy(case):
+    spec=case_spec(case);replacements={r[0]:r for r in spec["postimages"]};rows=[]
+    for rel,n,h,source in COPY:
+        if rel in replacements:
+            _,name,n,h=replacements[rel]
+        rows.append((rel,n,h,source))
+    return tuple(rows)
+
+
+def need(ok, why):
+    if not ok: raise ValueError(why)
+
+
+def cid(s):
+    return (s.st_dev,s.st_ino,s.st_uid,s.st_gid,s.st_mode,s.st_nlink,s.st_size,s.st_mtime_ns,s.st_ctime_ns)
+
+
+def meta(s):
+    return {"dev":str(s.st_dev),"inode":str(s.st_ino),"uid":s.st_uid,"gid":s.st_gid,
+            "mode":stat.S_IMODE(s.st_mode),"nlink":s.st_nlink,"bytes":s.st_size,
+            "mtime_ns":s.st_mtime_ns,"ctime_ns":s.st_ctime_ns,"atime_ns":s.st_atime_ns}
+
+
+def canonical(path):
+    p=Path(path);need(p.is_absolute(),"absolute nominated path required")
+    for q in [p,*p.parents]:need(not q.is_symlink(),"nominated ancestry is a symlink")
+    return p
+
+
+def read(path,n,h,uid=None,mode=None):
+    p=canonical(path);s=p.lstat();uid=os.getuid() if uid is None else uid
+    need(stat.S_ISREG(s.st_mode) and s.st_uid==uid and s.st_nlink==1,"regular input identity refused")
+    if mode is not None:need(stat.S_IMODE(s.st_mode)==mode,"regular mode refused")
+    need(s.st_size==n,"input length differs")
+    fd=os.open(p,os.O_RDONLY|os.O_NOFOLLOW)
+    try:
+        pieces=[]
+        while True:
+            b=os.read(fd,32768)
+            if not b:break
+            pieces.append(b)
+        data=b"".join(pieces)
+        need(cid(os.fstat(fd))==cid(s) and cid(p.lstat())==cid(s),"input currentness differs")
+    finally:os.close(fd)
+    need(len(data)==n and hashlib.sha256(data).hexdigest()==h,"whole input differs")
+    return data,meta(s)
+
+
+def encoded(value):
+    return (json.dumps(value,ensure_ascii=False,sort_keys=True,separators=(",",":"))+"\n").encode()
+
+
+def source_state(tree,package,case):
+    # The already-pinned graph permits exactly 35 selected sources plus 2 support sources.
+    tree=canonical(tree);package=canonical(package);out={}
+    spec=case_spec(case)
+    postimage_pins=tuple((name,n,h) for _,name,n,h in spec["postimages"])
+    for name,n,h in PACKAGE_PINS + (spec["prepared"],) + postimage_pins:
+        _,m=read(package/name,n,h);out["package/"+name]={"metadata":m,"bytes":n,"sha256":h}
+    raw,_=read(package/"SOURCE-BINDINGS.r1.json",*BINDINGS_PIN)
+    graph=json.loads(raw)
+    need(len(graph["selected_targets"])==35,"selected source population differs")
+    selected=[(r["source"],r["identity"]) for r in graph["selected_targets"]]
+    for name in ("1_Vision.md","3_Engineering.md"):
+        found=[r for r in graph["support"] if r["source"]==name]
+        need(len(found)==1,"fixed support absent");selected.append((name,found[0]["identity"]))
+    need(len({x[0] for x in selected})==37,"selected/support source names differ")
+    for rel,pin in selected:
+        need(not os.path.isabs(rel) and all(x not in ("",".","..") for x in rel.split("/")),"source locator refused")
+        _,m=read(tree/rel,pin["bytes"],pin["sha256"])
+        out["tree/"+rel]={"metadata":m,"bytes":pin["bytes"],"sha256":pin["sha256"]}
+    return out
+
+
+def content_state(value):
+    # Ignore only own-read atime; preserve it in the actual records.
+    return {k:{"bytes":v["bytes"],"sha256":v["sha256"],
+               "metadata":{a:b for a,b in v["metadata"].items() if a!="atime_ns"}} for k,v in value.items()}
+
+
+def inspect_box(cap,case):
+    spec=case_spec(case);rows=effective_copy(case)
+    cap=canonical(cap);box=canonical(cap/BOX_NAME);out=[]
+    prep,_=read(cap/"PREPARED.json",*spec["prepared"][1:],mode=0o600)
+    v=json.loads(prep)
+    need(set(v)=={"case","regular_files","endpoints","action_timing","index","receipt","required"}
+         and v["case"]==case and v["action_timing"]==spec["actions"]
+         and v["index"] is None and v["receipt"] is None and v["required"] is None,"prepared case differs")
+    need(v["regular_files"]==[{"path":p,"bytes":n,"sha256":h} for p,n,h,_ in sorted(rows)],"prepared regular population differs")
+    need(hashlib.sha256(encoded(v["endpoints"])).hexdigest()==spec["endpoint_sha"]
+         and hashlib.sha256(encoded(v["regular_files"])).hexdigest()==spec["regular_sha"],"independent complete layout differs")
+    for rel in DIRS:
+        p=box if rel=="." else canonical(box/rel);s=p.lstat()
+        need(stat.S_ISDIR(s.st_mode) and s.st_uid==os.getuid() and stat.S_IMODE(s.st_mode)==0o700,"fixture directory differs")
+        wanted={Path(q).name for q in DIRS if q!="." and str(Path(q).parent)==rel}
+        wanted|={Path(q).name for q,_,_,_ in rows if str(Path(q).parent)==rel}
+        actual=set(os.listdir(p));need(actual==wanted,"fixture directory population differs; unknown bodies not opened")
+        out.append({"path":rel,"kind":"directory","metadata":meta(s),"names":sorted(actual)})
+    for rel,n,h,_ in rows:
+        _,m=read(box/rel,n,h,mode=0o600)
+        out.append({"path":rel,"kind":"regular","metadata":m,"bytes":n,"sha256":h})
+    if spec["omit"] is not None:
+        absent=canonical(box/spec["omit"])
+        try:absent.lstat()
+        except FileNotFoundError:pass
+        else:raise ValueError("intended absent leaf occupied")
+        out.append({"path":spec["omit"],"kind":"absent"})
+    need(len(out)==20,"fixture endpoint population differs")
+    return {"case":case,"prepared_bytes":spec["prepared"][1],"prepared_sha256":spec["prepared"][2],"endpoints":out,
+            "fixture_regular_bytes":sum(x[1] for x in rows)}
+
+
+def snapshot_content(value):
+    return {**value,"endpoints":[({**r,"metadata":{k:v for k,v in r["metadata"].items() if k!="atime_ns"}}
+                                 if "metadata" in r else r) for r in value["endpoints"]]}
+
+
+def write_file(root,rel,data):
+    # Every rel is from this fixed COPY table or one fixed CAP record name.
+    p=Path(root)/rel;parent=canonical(p.parent)
+    dfd=os.open(parent,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+    fd=os.open(p.name,os.O_RDWR|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600,dir_fd=dfd)
+    try:
+        initial=os.fstat(fd);need(stat.S_ISREG(initial.st_mode) and initial.st_uid==os.getuid()
+            and initial.st_nlink==1 and stat.S_IMODE(initial.st_mode)==0o600,"new file custody differs")
+        pending=memoryview(data)
+        while pending:
+            n=os.write(fd,pending);need(n>0,"short copy");pending=pending[n:]
+        os.fsync(fd);os.lseek(fd,0,0);pieces=[]
+        while True:
+            b=os.read(fd,32768)
+            if not b:break
+            pieces.append(b)
+        final=os.fstat(fd);need(b"".join(pieces)==data and cid(final)==cid(p.lstat()),"copy readback differs")
+        need((final.st_dev,final.st_ino,final.st_uid,final.st_gid,final.st_mode,final.st_nlink)
+             ==(initial.st_dev,initial.st_ino,initial.st_uid,initial.st_gid,initial.st_mode,initial.st_nlink),"new file identity changed")
+        os.fsync(dfd);return meta(final)
+    finally:os.close(fd);os.close(dfd)
+
+
+def mkdir(path):
+    p=Path(path);parent=canonical(p.parent);dfd=os.open(parent,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+    try:os.mkdir(p.name,mode=0o700,dir_fd=dfd);os.fsync(dfd)
+    finally:os.close(dfd)
+    s=p.lstat();need(stat.S_ISDIR(s.st_mode) and s.st_uid==os.getuid() and stat.S_IMODE(s.st_mode)==0o700,"new directory custody differs")
+
+
+def main():
+    start=time.monotonic_ns();p=argparse.ArgumentParser()
+    for name in ("tree","parent","self-sha"):p.add_argument("--"+name,required=True)
+    for name in ("parent-dev","parent-inode"):p.add_argument("--"+name,type=int,required=True)
+    p.add_argument("--case",choices=tuple(CASE_SPECS),required=True)
+    a=p.parse_args();spec=case_spec(a.case);rows=effective_copy(a.case);own=canonical(Path(__file__).absolute());package=own.parent;tree=canonical(a.tree)
+    read(own,own.lstat().st_size,a.self_sha)
+    need(sys.platform=="darwin" and tuple(sys.version_info[:3])==(3,9,6) and sys.flags.isolated==1
+         and sys.flags.no_site==1 and sys.dont_write_bytecode,"runtime qualification differs")
+    parent=canonical(a.parent);ps=parent.lstat()
+    need(stat.S_ISDIR(ps.st_mode) and ps.st_uid==os.getuid() and stat.S_IMODE(ps.st_mode)==0o700
+         and (ps.st_dev,ps.st_ino)==(a.parent_dev,a.parent_inode),"parent nomination differs")
+    before=source_state(tree,package,a.case);prepared,_=read(package/spec["prepared"][0],*spec["prepared"][1:])
+    inputs={}
+    for rel,n,h,source in COPY:inputs[rel]=read(tree/source,n,h)[0]
+    # Original sources are frozen; only four independently pinned fixture postimages replace copies.
+    for rel,name,n,h in spec["postimages"]:inputs[rel]=read(package/name,n,h)[0]
+    cap=parent/spec["capsule"]
+    mkdir(cap);birth=meta(cap.lstat())
+    # Root preserves full outer request before this birth; this inner request precedes copies.
+    request_body=encoded({"schema":1,"argv":sys.argv,"executable":sys.executable,
+        "source_sha256":a.self_sha,"case":a.case,"action_timing":spec["actions"],"tree":str(tree),"parent_before_birth":meta(ps),"capsule_birth":birth,
+        "input_state":before,"external_full_native_pair_required":True})
+    write_file(cap,"preparation.request.json",request_body)
+    mkdir(cap/"tmp")
+    box=cap/BOX_NAME
+    for rel in DIRS:mkdir(box if rel=="." else box/rel)
+    for rel,n,h,_ in rows:
+        need(len(inputs[rel])==n and hashlib.sha256(inputs[rel]).hexdigest()==h,"case copy postimage differs")
+        write_file(box,rel,inputs[rel])
+    write_file(cap,"PREPARED.json",prepared)
+    actual=inspect_box(cap,a.case);after=source_state(tree,package,a.case)
+    need(content_state(after)==content_state(before),"source graph changed during preparation")
+    need(set(os.listdir(cap))=={"preparation.request.json","tmp",BOX_NAME,"PREPARED.json"},"installation capsule population differs")
+    need(not os.listdir(cap/"tmp"),"installation tmp is not empty")
+    request,_=read(cap/"preparation.request.json",len(request_body),hashlib.sha256(request_body).hexdigest(),mode=0o600)
+    need(request==request_body,"original preparation request changed")
+    # The exact original request body is rechecked, not replaced after effect.
+    result={"schema":1,"installed":True,"case":a.case,"source_sha256":a.self_sha,"source_before":before,"source_after":after,
+            "fixture":actual,"capsule_birth":birth,"capsule_before_final_save":meta(cap.lstat()),
+            "elapsed_ns_before_final_save":time.monotonic_ns()-start,"external_full_native_and_final_save_pair_required":True}
+    write_file(cap,"preparation.result.json",encoded(result))
+    print(json.dumps({"installed":True,"case":a.case,"prepared_sha256":spec["prepared"][2],"files":len(rows),"directories":8,
+                      "capsule_identity":meta(cap.lstat()),"external_full_native_and_final_save_pair_required":True},sort_keys=True))
+    return 0
+
+
+if __name__=="__main__":sys.exit(main())

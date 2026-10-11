@@ -1,0 +1,191 @@
+{
+  "fixed_serial_order": [
+    "BODY_REMOVE_.github/workflows/ai-code-gates.yml",
+    "BODY_REMOVE_.gitignore",
+    "BODY_REMOVE_evals/run_evals.py",
+    "BODY_REMOVE_evals/statespec_shards.py",
+    "BODY_REMOVE_loop.sh",
+    "BODY_CHANGED_SEAL"
+  ],
+  "no_placeholder_dispatch": true,
+  "operations": [
+    {
+      "capture_request_template": {
+        "cmd": "'<PY>' -I -S -B '<PACKAGE>/NEXT-BODY-CAPTURE.r1.py.proposed' --case 'BODY_REMOVE_.github/workflows/ai-code-gates.yml' --python '<PY>' --tree '<TREE>' --parent '<P>' --parent-dev '<PDEV>' --parent-inode '<PINO>' --capsule-dev '<CAPDEV>' --capsule-inode '<CAPINO>' --preparation-result-bytes '<PREPN>' --preparation-result-sha '<PREPSHA>' --runner-sha b287fb99bcf85e7742e331d7c1c23eb798461a81b7b178ea02a8e88eb9e9d679",
+        "login": false,
+        "max_output_tokens": 1000,
+        "sandbox_permissions": "use_default",
+        "shell": "/bin/sh",
+        "tty": false,
+        "workdir": "<PACKAGE>",
+        "yield_time_ms": 1000
+      },
+      "capture_requires_different_actual_installation_acceptance_and_root_concurrence": true,
+      "case": "BODY_REMOVE_.github/workflows/ai-code-gates.yml",
+      "fresh_capsule_basename": "option2-body-remove-workflow-r1-20261010",
+      "install_request_template": {
+        "cmd": "umask 077\nset -C\nPATH=/usr/bin:/bin LC_ALL=C TMPDIR='<P>' '<PY>' -I -S -B '<PACKAGE>/NEXT-BODY-INSTALLER.r1.py.proposed' --case 'BODY_REMOVE_.github/workflows/ai-code-gates.yml' --tree '<TREE>' --parent '<P>' --parent-dev '<PDEV>' --parent-inode '<PINO>' --self-sha eba11d62048e2523f1efa4c5fd283e11f4bc93b65b4bc4a197537009fc182a73 > '<P>/next-body-remove-workflow-install-r1.stdout.raw' 2> '<P>/next-body-remove-workflow-install-r1.stderr.raw'",
+        "login": false,
+        "max_output_tokens": 1000,
+        "sandbox_permissions": "use_default",
+        "shell": "/bin/sh",
+        "tty": false,
+        "workdir": "<PACKAGE>",
+        "yield_time_ms": 1000
+      },
+      "install_stderr_leaf": "next-body-remove-workflow-install-r1.stderr.raw",
+      "install_stdout_leaf": "next-body-remove-workflow-install-r1.stdout.raw",
+      "prepared_sha256": "057600ff9003a483087c9daa0f6271a0c634f6bf341678c2775cf3c2027d73ea"
+    },
+    {
+      "capture_request_template": {
+        "cmd": "'<PY>' -I -S -B '<PACKAGE>/NEXT-BODY-CAPTURE.r1.py.proposed' --case 'BODY_REMOVE_.gitignore' --python '<PY>' --tree '<TREE>' --parent '<P>' --parent-dev '<PDEV>' --parent-inode '<PINO>' --capsule-dev '<CAPDEV>' --capsule-inode '<CAPINO>' --preparation-result-bytes '<PREPN>' --preparation-result-sha '<PREPSHA>' --runner-sha b287fb99bcf85e7742e331d7c1c23eb798461a81b7b178ea02a8e88eb9e9d679",
+        "login": false,
+        "max_output_tokens": 1000,
+        "sandbox_permissions": "use_default",
+        "shell": "/bin/sh",
+        "tty": false,
+        "workdir": "<PACKAGE>",
+        "yield_time_ms": 1000
+      },
+      "capture_requires_different_actual_installation_acceptance_and_root_concurrence": true,
+      "case": "BODY_REMOVE_.gitignore",
+      "fresh_capsule_basename": "option2-body-remove-ignore-r1-20261010",
+      "install_request_template": {
+        "cmd": "umask 077\nset -C\nPATH=/usr/bin:/bin LC_ALL=C TMPDIR='<P>' '<PY>' -I -S -B '<PACKAGE>/NEXT-BODY-INSTALLER.r1.py.proposed' --case 'BODY_REMOVE_.gitignore' --tree '<TREE>' --parent '<P>' --parent-dev '<PDEV>' --parent-inode '<PINO>' --self-sha eba11d62048e2523f1efa4c5fd283e11f4bc93b65b4bc4a197537009fc182a73 > '<P>/next-body-remove-ignore-install-r1.stdout.raw' 2> '<P>/next-body-remove-ignore-install-r1.stderr.raw'",
+        "login": false,
+        "max_output_tokens": 1000,
+        "sandbox_permissions": "use_default",
+        "shell": "/bin/sh",
+        "tty": false,
+        "workdir": "<PACKAGE>",
+        "yield_time_ms": 1000
+      },
+      "install_stderr_leaf": "next-body-remove-ignore-install-r1.stderr.raw",
+      "install_stdout_leaf": "next-body-remove-ignore-install-r1.stdout.raw",
+      "prepared_sha256": "fd4648524b8b66e35f7ed318e5d88a1079edf3c085109709ee7b16fae7ac15c6"
+    },
+    {
+      "capture_request_template": {
+        "cmd": "'<PY>' -I -S -B '<PACKAGE>/NEXT-BODY-CAPTURE.r1.py.proposed' --case 'BODY_REMOVE_evals/run_evals.py' --python '<PY>' --tree '<TREE>' --parent '<P>' --parent-dev '<PDEV>' --parent-inode '<PINO>' --capsule-dev '<CAPDEV>' --capsule-inode '<CAPINO>' --preparation-result-bytes '<PREPN>' --preparation-result-sha '<PREPSHA>' --runner-sha b287fb99bcf85e7742e331d7c1c23eb798461a81b7b178ea02a8e88eb9e9d679",
+        "login": false,
+        "max_output_tokens": 1000,
+        "sandbox_permissions": "use_default",
+        "shell": "/bin/sh",
+        "tty": false,
+        "workdir": "<PACKAGE>",
+        "yield_time_ms": 1000
+      },
+      "capture_requires_different_actual_installation_acceptance_and_root_concurrence": true,
+      "case": "BODY_REMOVE_evals/run_evals.py",
+      "fresh_capsule_basename": "option2-body-remove-oracle-r1-20261010",
+      "install_request_template": {
+        "cmd": "umask 077\nset -C\nPATH=/usr/bin:/bin LC_ALL=C TMPDIR='<P>' '<PY>' -I -S -B '<PACKAGE>/NEXT-BODY-INSTALLER.r1.py.proposed' --case 'BODY_REMOVE_evals/run_evals.py' --tree '<TREE>' --parent '<P>' --parent-dev '<PDEV>' --parent-inode '<PINO>' --self-sha eba11d62048e2523f1efa4c5fd283e11f4bc93b65b4bc4a197537009fc182a73 > '<P>/next-body-remove-oracle-install-r1.stdout.raw' 2> '<P>/next-body-remove-oracle-install-r1.stderr.raw'",
+        "login": false,
+        "max_output_tokens": 1000,
+        "sandbox_permissions": "use_default",
+        "shell": "/bin/sh",
+        "tty": false,
+        "workdir": "<PACKAGE>",
+        "yield_time_ms": 1000
+      },
+      "install_stderr_leaf": "next-body-remove-oracle-install-r1.stderr.raw",
+      "install_stdout_leaf": "next-body-remove-oracle-install-r1.stdout.raw",
+      "prepared_sha256": "69720a5675b0631d2eb4dc0c03bd264a92f9581e45c8162c58478264d30ec257"
+    },
+    {
+      "capture_request_template": {
+        "cmd": "'<PY>' -I -S -B '<PACKAGE>/NEXT-BODY-CAPTURE.r1.py.proposed' --case 'BODY_REMOVE_evals/statespec_shards.py' --python '<PY>' --tree '<TREE>' --parent '<P>' --parent-dev '<PDEV>' --parent-inode '<PINO>' --capsule-dev '<CAPDEV>' --capsule-inode '<CAPINO>' --preparation-result-bytes '<PREPN>' --preparation-result-sha '<PREPSHA>' --runner-sha b287fb99bcf85e7742e331d7c1c23eb798461a81b7b178ea02a8e88eb9e9d679",
+        "login": false,
+        "max_output_tokens": 1000,
+        "sandbox_permissions": "use_default",
+        "shell": "/bin/sh",
+        "tty": false,
+        "workdir": "<PACKAGE>",
+        "yield_time_ms": 1000
+      },
+      "capture_requires_different_actual_installation_acceptance_and_root_concurrence": true,
+      "case": "BODY_REMOVE_evals/statespec_shards.py",
+      "fresh_capsule_basename": "option2-body-remove-shards-r1-20261010",
+      "install_request_template": {
+        "cmd": "umask 077\nset -C\nPATH=/usr/bin:/bin LC_ALL=C TMPDIR='<P>' '<PY>' -I -S -B '<PACKAGE>/NEXT-BODY-INSTALLER.r1.py.proposed' --case 'BODY_REMOVE_evals/statespec_shards.py' --tree '<TREE>' --parent '<P>' --parent-dev '<PDEV>' --parent-inode '<PINO>' --self-sha eba11d62048e2523f1efa4c5fd283e11f4bc93b65b4bc4a197537009fc182a73 > '<P>/next-body-remove-shards-install-r1.stdout.raw' 2> '<P>/next-body-remove-shards-install-r1.stderr.raw'",
+        "login": false,
+        "max_output_tokens": 1000,
+        "sandbox_permissions": "use_default",
+        "shell": "/bin/sh",
+        "tty": false,
+        "workdir": "<PACKAGE>",
+        "yield_time_ms": 1000
+      },
+      "install_stderr_leaf": "next-body-remove-shards-install-r1.stderr.raw",
+      "install_stdout_leaf": "next-body-remove-shards-install-r1.stdout.raw",
+      "prepared_sha256": "ad1815b28c5b4f7f6ddbadfcb5f60c8dee8ed0406e8864423f375fa6e02f5cda"
+    },
+    {
+      "capture_request_template": {
+        "cmd": "'<PY>' -I -S -B '<PACKAGE>/NEXT-BODY-CAPTURE.r1.py.proposed' --case 'BODY_REMOVE_loop.sh' --python '<PY>' --tree '<TREE>' --parent '<P>' --parent-dev '<PDEV>' --parent-inode '<PINO>' --capsule-dev '<CAPDEV>' --capsule-inode '<CAPINO>' --preparation-result-bytes '<PREPN>' --preparation-result-sha '<PREPSHA>' --runner-sha b287fb99bcf85e7742e331d7c1c23eb798461a81b7b178ea02a8e88eb9e9d679",
+        "login": false,
+        "max_output_tokens": 1000,
+        "sandbox_permissions": "use_default",
+        "shell": "/bin/sh",
+        "tty": false,
+        "workdir": "<PACKAGE>",
+        "yield_time_ms": 1000
+      },
+      "capture_requires_different_actual_installation_acceptance_and_root_concurrence": true,
+      "case": "BODY_REMOVE_loop.sh",
+      "fresh_capsule_basename": "option2-body-remove-loop-r1-20261010",
+      "install_request_template": {
+        "cmd": "umask 077\nset -C\nPATH=/usr/bin:/bin LC_ALL=C TMPDIR='<P>' '<PY>' -I -S -B '<PACKAGE>/NEXT-BODY-INSTALLER.r1.py.proposed' --case 'BODY_REMOVE_loop.sh' --tree '<TREE>' --parent '<P>' --parent-dev '<PDEV>' --parent-inode '<PINO>' --self-sha eba11d62048e2523f1efa4c5fd283e11f4bc93b65b4bc4a197537009fc182a73 > '<P>/next-body-remove-loop-install-r1.stdout.raw' 2> '<P>/next-body-remove-loop-install-r1.stderr.raw'",
+        "login": false,
+        "max_output_tokens": 1000,
+        "sandbox_permissions": "use_default",
+        "shell": "/bin/sh",
+        "tty": false,
+        "workdir": "<PACKAGE>",
+        "yield_time_ms": 1000
+      },
+      "install_stderr_leaf": "next-body-remove-loop-install-r1.stderr.raw",
+      "install_stdout_leaf": "next-body-remove-loop-install-r1.stdout.raw",
+      "prepared_sha256": "12e956aa8ed270fedf4a387af103f8a15329f8439f9fe827de6093d9c43437f8"
+    },
+    {
+      "capture_request_template": {
+        "cmd": "'<PY>' -I -S -B '<PACKAGE>/NEXT-BODY-CAPTURE.r1.py.proposed' --case 'BODY_CHANGED_SEAL' --python '<PY>' --tree '<TREE>' --parent '<P>' --parent-dev '<PDEV>' --parent-inode '<PINO>' --capsule-dev '<CAPDEV>' --capsule-inode '<CAPINO>' --preparation-result-bytes '<PREPN>' --preparation-result-sha '<PREPSHA>' --runner-sha b287fb99bcf85e7742e331d7c1c23eb798461a81b7b178ea02a8e88eb9e9d679",
+        "login": false,
+        "max_output_tokens": 1000,
+        "sandbox_permissions": "use_default",
+        "shell": "/bin/sh",
+        "tty": false,
+        "workdir": "<PACKAGE>",
+        "yield_time_ms": 1000
+      },
+      "capture_requires_different_actual_installation_acceptance_and_root_concurrence": true,
+      "case": "BODY_CHANGED_SEAL",
+      "fresh_capsule_basename": "option2-body-changed-seal-r1-20261010",
+      "install_request_template": {
+        "cmd": "umask 077\nset -C\nPATH=/usr/bin:/bin LC_ALL=C TMPDIR='<P>' '<PY>' -I -S -B '<PACKAGE>/NEXT-BODY-INSTALLER.r1.py.proposed' --case 'BODY_CHANGED_SEAL' --tree '<TREE>' --parent '<P>' --parent-dev '<PDEV>' --parent-inode '<PINO>' --self-sha eba11d62048e2523f1efa4c5fd283e11f4bc93b65b4bc4a197537009fc182a73 > '<P>/next-body-changed-seal-install-r1.stdout.raw' 2> '<P>/next-body-changed-seal-install-r1.stderr.raw'",
+        "login": false,
+        "max_output_tokens": 1000,
+        "sandbox_permissions": "use_default",
+        "shell": "/bin/sh",
+        "tty": false,
+        "workdir": "<PACKAGE>",
+        "yield_time_ms": 1000
+      },
+      "install_stderr_leaf": "next-body-changed-seal-install-r1.stderr.raw",
+      "install_stdout_leaf": "next-body-changed-seal-install-r1.stdout.raw",
+      "prepared_sha256": "0481ce53955640eb7da51f1abb43f5670fbbef9454330276f2b8c65b32c3bf03"
+    }
+  ],
+  "sandbox": "use_default only for already qualified writable actual operands; otherwise upfront exact require_escalated review before effect, no fallback",
+  "source_only": true,
+  "stops": "Any source/custody/stale/occupied/guard/tool refusal stops affected step; retain originals, no retry or arbitrary adoption",
+  "typed_operands": {
+    "CAPDEV/CAPINO/PREPN/PREPSHA": "this case actual independently accepted new installation/result; unresolved until actual installation",
+    "P/PDEV/PINO": "root original qualified owned0700 nonsymlink private parent and retained identity",
+    "PACKAGE": "existing instruction package",
+    "PY": "unchanged root-nominated canonical CPython3.9.6 with accepted63+7 supplier profile",
+    "TREE": "existing admitted ordinary T tree"
+  }
+}

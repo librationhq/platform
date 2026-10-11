@@ -1,0 +1,227 @@
+{
+  "action_timing": [],
+  "case": "BODY_REMOVE_.github/workflows/ai-code-gates.yml",
+  "endpoints": [
+    {
+      "kind": "directory",
+      "mode": "0700",
+      "owner": "qualified original custodian",
+      "path": "."
+    },
+    {
+      "kind": "directory",
+      "mode": "0700",
+      "owner": "qualified original custodian",
+      "path": ".github"
+    },
+    {
+      "kind": "directory",
+      "mode": "0700",
+      "owner": "qualified original custodian",
+      "path": ".github/workflows"
+    },
+    {
+      "kind": "directory",
+      "mode": "0700",
+      "owner": "qualified original custodian",
+      "path": "constitution"
+    },
+    {
+      "kind": "directory",
+      "mode": "0700",
+      "owner": "qualified original custodian",
+      "path": "evals"
+    },
+    {
+      "kind": "directory",
+      "mode": "0700",
+      "owner": "qualified original custodian",
+      "path": "exchange"
+    },
+    {
+      "kind": "directory",
+      "mode": "0700",
+      "owner": "qualified original custodian",
+      "path": "exchange/constitution-history"
+    },
+    {
+      "kind": "directory",
+      "mode": "0700",
+      "owner": "qualified original custodian",
+      "path": "tools"
+    },
+    {
+      "bytes": 7391,
+      "kind": "regular",
+      "mode": "0600",
+      "nlink": 1,
+      "owner": "qualified original custodian",
+      "path": ".github/workflows/ai-code-gates.yml",
+      "sha256": "1e177f380bd1ed955e09cca398bd26f616cbb75d96275faaaffd1ff4fa392844"
+    },
+    {
+      "bytes": 175,
+      "kind": "regular",
+      "mode": "0600",
+      "nlink": 1,
+      "owner": "qualified original custodian",
+      "path": ".gitignore",
+      "sha256": "9abdd5c78c2ed3c922f1e0ae25139e879c4ea0cbacdfc8fa626c0530ee86f9ac"
+    },
+    {
+      "bytes": 24786,
+      "kind": "regular",
+      "mode": "0600",
+      "nlink": 1,
+      "owner": "qualified original custodian",
+      "path": "1_Vision.md",
+      "sha256": "512407f882187748aefa54ac0fb413b154f8800224cfa559200f72bf0179fd21"
+    },
+    {
+      "bytes": 213826,
+      "kind": "regular",
+      "mode": "0600",
+      "nlink": 1,
+      "owner": "qualified original custodian",
+      "path": "3_Engineering.md",
+      "sha256": "fc98194e2cf55db15b2dc71f74b32791ae094823e3885b2cbf901a5637a55904"
+    },
+    {
+      "bytes": 56313,
+      "kind": "regular",
+      "mode": "0600",
+      "nlink": 1,
+      "owner": "qualified original custodian",
+      "path": "constitution/EXECUTABLES.md",
+      "sha256": "995d20b7371f699eb9b24a622187aff1088582f32789fd9b907c19be34eead42"
+    },
+    {
+      "bytes": 40328,
+      "kind": "regular",
+      "mode": "0600",
+      "nlink": 1,
+      "owner": "qualified original custodian",
+      "path": "evals/check_pins.py",
+      "sha256": "f5a1b7a466f93d892d57774160a89499e142ab6a34c5262242a2671e751fceaa"
+    },
+    {
+      "bytes": 19679,
+      "kind": "regular",
+      "mode": "0600",
+      "nlink": 1,
+      "owner": "qualified original custodian",
+      "path": "evals/run_evals.py",
+      "sha256": "42b1938ae5d911b29fc400fe2540b9455c98a013557a04cc0fb3253ebd87ea32"
+    },
+    {
+      "bytes": 31139,
+      "kind": "regular",
+      "mode": "0600",
+      "nlink": 1,
+      "owner": "qualified original custodian",
+      "path": "evals/statespec_shards.py",
+      "sha256": "af88e9bce32b80e22941cb655341c36a4bb6042afb4cc761a66815ba0396d759"
+    },
+    {
+      "bytes": 261483,
+      "kind": "regular",
+      "mode": "0600",
+      "nlink": 1,
+      "owner": "qualified original custodian",
+      "path": "exchange/constitution-history/3_Engineering.f05c1bc6.md",
+      "sha256": "e305f312586468e3c459ac0142d92be40b5b572e233cb4dd5fe34ce9b2d7a82e"
+    },
+    {
+      "bytes": 2275,
+      "kind": "regular",
+      "mode": "0600",
+      "nlink": 1,
+      "owner": "qualified original custodian",
+      "path": "exchange/constitution-history/R229-CROSSWALK.md",
+      "sha256": "1c5423624ed17279876a9713f7f043690be1d14615581d2e3ab5126c40029cb3"
+    },
+    {
+      "bytes": 4922,
+      "kind": "regular",
+      "mode": "0600",
+      "nlink": 1,
+      "owner": "qualified original custodian",
+      "path": "loop.sh",
+      "sha256": "0bdaba8b49244df7f29de36f6a3df02a73d5d5a7c8de23398a11f60d7338e41f"
+    },
+    {
+      "bytes": 209221,
+      "kind": "regular",
+      "mode": "0600",
+      "nlink": 1,
+      "owner": "qualified original custodian",
+      "path": "tools/session.py",
+      "sha256": "cbd8f8f2dd11bfd653f748f5e7a06caed84fb9fad347c80a058ff15037d8c409"
+    }
+  ],
+  "index": null,
+  "receipt": null,
+  "regular_files": [
+    {
+      "bytes": 7391,
+      "path": ".github/workflows/ai-code-gates.yml",
+      "sha256": "1e177f380bd1ed955e09cca398bd26f616cbb75d96275faaaffd1ff4fa392844"
+    },
+    {
+      "bytes": 175,
+      "path": ".gitignore",
+      "sha256": "9abdd5c78c2ed3c922f1e0ae25139e879c4ea0cbacdfc8fa626c0530ee86f9ac"
+    },
+    {
+      "bytes": 24786,
+      "path": "1_Vision.md",
+      "sha256": "512407f882187748aefa54ac0fb413b154f8800224cfa559200f72bf0179fd21"
+    },
+    {
+      "bytes": 213826,
+      "path": "3_Engineering.md",
+      "sha256": "fc98194e2cf55db15b2dc71f74b32791ae094823e3885b2cbf901a5637a55904"
+    },
+    {
+      "bytes": 56313,
+      "path": "constitution/EXECUTABLES.md",
+      "sha256": "995d20b7371f699eb9b24a622187aff1088582f32789fd9b907c19be34eead42"
+    },
+    {
+      "bytes": 40328,
+      "path": "evals/check_pins.py",
+      "sha256": "f5a1b7a466f93d892d57774160a89499e142ab6a34c5262242a2671e751fceaa"
+    },
+    {
+      "bytes": 19679,
+      "path": "evals/run_evals.py",
+      "sha256": "42b1938ae5d911b29fc400fe2540b9455c98a013557a04cc0fb3253ebd87ea32"
+    },
+    {
+      "bytes": 31139,
+      "path": "evals/statespec_shards.py",
+      "sha256": "af88e9bce32b80e22941cb655341c36a4bb6042afb4cc761a66815ba0396d759"
+    },
+    {
+      "bytes": 261483,
+      "path": "exchange/constitution-history/3_Engineering.f05c1bc6.md",
+      "sha256": "e305f312586468e3c459ac0142d92be40b5b572e233cb4dd5fe34ce9b2d7a82e"
+    },
+    {
+      "bytes": 2275,
+      "path": "exchange/constitution-history/R229-CROSSWALK.md",
+      "sha256": "1c5423624ed17279876a9713f7f043690be1d14615581d2e3ab5126c40029cb3"
+    },
+    {
+      "bytes": 4922,
+      "path": "loop.sh",
+      "sha256": "0bdaba8b49244df7f29de36f6a3df02a73d5d5a7c8de23398a11f60d7338e41f"
+    },
+    {
+      "bytes": 209221,
+      "path": "tools/session.py",
+      "sha256": "cbd8f8f2dd11bfd653f748f5e7a06caed84fb9fad347c80a058ff15037d8c409"
+    }
+  ],
+  "required": null
+}

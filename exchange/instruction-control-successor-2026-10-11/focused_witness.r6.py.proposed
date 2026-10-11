@@ -1,0 +1,515 @@
+"""INACTIVE focused fixture/witness source. No import-time run or authority grant.
+
+A qualified original custodian must freeze prepared fixture bytes and expected
+answers before loading any production subject. The concrete source functions
+below never replace production validators/extractors. Synthetic receipts test
+mechanics only; they are not testimony that anyone read the constitution.
+"""
+import ast
+import contextlib
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import re
+
+ROOT = "3_Engineering.md"
+COMP = "constitution/EXECUTABLES.md"
+FIVE = (".github/workflows/ai-code-gates.yml", ".gitignore", "evals/run_evals.py",
+        "evals/statespec_shards.py", "loop.sh")
+CARD = "e6859954cfd6defc38cb2a1768b70a55060fa63f6e8075175727b415ed23923a"
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+def geometry(sources):
+    return {p: {"bytes": len(b), "lines": b.count(b"\n"), "sha256": sha(b),
+                "max_physical_line_bytes": max(map(len, b.splitlines(True)), default=0)}
+            for p, b in sources.items()}
+
+def literal(source, name):
+    nodes = [n for n in ast.parse(source).body if isinstance(n, ast.Assign)
+             and any(isinstance(t, ast.Name) and t.id == name for t in n.targets)]
+    if len(nodes) != 1:
+        raise ValueError("assignment not unique: " + name)
+    return ast.literal_eval(nodes[0].value)
+
+def replace_literal(source, name, value):
+    text = source.decode("utf-8")
+    text, n = re.subn(r"(?m)^" + re.escape(name) + r" = [^\n]*$",
+                      lambda _: name + " = " + repr(value), text)
+    if n != 1:
+        raise ValueError("fixture literal rewrite not unique: " + name)
+    return text.encode()
+
+def nominated_bodies(inputs, binding):
+    # Expectations come from separately nominated exact postimages, never a
+    # subject extractor or a subject-supplied manifest hash.
+    bodies = {p: inputs[p] for p in FIVE}
+    for p, b in bodies.items():
+        if sha(b) != binding["expected_bodies"][p]["sha256"]:
+            raise ValueError("independent expected postimage mismatch: " + p)
+    return bodies
+
+def compact_companion(bodies):
+    # Synthetic fixture only. Keeps all five exact bytes; removes the recipe
+    # and commentary. This cannot replace reading the selected full companion.
+    return b"## \xc2\xa722 Embedded Executables\n\n" + b"".join(
+        b"<!-- EXECUTABLE: " + p.encode() + b" BEGIN -->\n```\n" + bodies[p] +
+        b"```\n<!-- EXECUTABLE: " + p.encode() + b" END -->\n" for p in FIVE)
+
+def add_bytes(data, target):
+    remaining = target - len(data)
+    if remaining < 0:
+        raise ValueError("negative fixture padding")
+    # Appended readable lines, each inclusive LF <=32768. No code/minification.
+    while remaining:
+        size = min(remaining, 32768)
+        data += b" " * (size - 1) + b"\n"
+        remaining -= size
+    return data
+
+def companion_bytes(data, target):
+    # The selected companion has1500 lines: enlarge its outside-fence blank
+    # second line instead of silently adding a1501st line.
+    rows = data.splitlines(True)
+    if rows[1] != b"\n" or not rows[0].startswith(b"## \xc2\xa722 "):
+        raise ValueError("outside-fence fixture anchor absent")
+    delta = target - len(data)
+    if not 0 <= delta < 32768:
+        raise ValueError("companion byte fixture infeasible")
+    rows[1] = b" " * delta + b"\n"
+    return b"".join(rows)
+
+def block_frame(path, body):
+    p = path.encode()
+    return b"<!-- EXECUTABLE: " + p + b" BEGIN -->\n```\n" + body + b"```\n<!-- EXECUTABLE: " + p + b" END -->\n"
+
+def fixture_sources(case, inputs, bodies):
+    root, companion = inputs[ROOT], inputs[COMP]
+    kind = case["kind"]
+    if case.get("compact"):
+        companion = compact_companion(bodies)
+    if kind == "root_lines":
+        root += b"\n" * (case["value"] - root.count(b"\n"))
+    elif kind == "companion_lines":
+        companion += b"\n" * (case["value"] - companion.count(b"\n"))
+    elif kind == "root_bytes":
+        root = add_bytes(root, case["value"])
+    elif kind == "companion_bytes":
+        companion = companion_bytes(companion, case["value"])
+    elif kind == "combined_bytes":
+        companion = companion_bytes(companion, 98304)
+        root = add_bytes(root, case["value"] - 98304)
+    elif kind in {"physical_line", "reading_chunk"}:
+        root += b" " * (case["value"] - 1) + b"\n"
+        if kind == "reading_chunk":
+            root += b"\n"
+    elif kind == "root_replace":
+        old, new = case["old"].encode(), case["new"].encode()
+        if root.count(old) != 1:
+            raise ValueError("fixture anchor not unique")
+        root = root.replace(old, new, 1)
+    elif kind == "card_copy":
+        begin, end = b"<!-- CARD:BEGIN -->", b"<!-- CARD:END -->"
+        card = begin + root.split(begin, 1)[1].split(end, 1)[0] + end + b"\n"
+        companion += card
+        root = root.replace(begin, b"<!-- CARD:MISSING -->", 1)
+    elif kind == "body":
+        path = case.get("path", "loop.sh")
+        original = block_frame(path, bodies[path])
+        if companion.count(original) != 1:
+            raise ValueError("fixture body anchor not unique")
+        p = path.encode(); mutation = case["mutation"]
+        replacements = {
+            "remove": b"", "duplicate": original + original,
+            "indented": b" " + original,
+            "opening": original.replace(b"\n```\n", b"\n```python\n", 1),
+            "nested": original.replace(bodies[path], b"<!-- EXECUTABLE: loop.sh BEGIN -->\n" + bodies[path], 1),
+            "closing": original.replace(b"\n```\n<!--", b"\n```bad\n<!--", 1),
+            "mismatch": original.replace(p + b" END", b"wrong.py END", 1),
+            "empty": block_frame(path, b""),
+            "terminal": original.rsplit(b"<!-- EXECUTABLE:", 1)[0],
+            "changed": original.replace(bodies[path], bodies[path] + b"# fictional witness padding\n", 1)}
+        companion = companion.replace(original, replacements[mutation], 1)
+    elif kind == "append_companion":
+        companion += case["text"].encode()
+    elif kind == "ending":
+        companion = companion[:-1] if case["mutation"] == "no_lf" else companion.replace(b"\n", b"\r\n")
+    for action in case.get("actions", []):
+        if action["op"] == "swap_exact_root_card_marker_lines":
+            rows = root.splitlines(True)
+            begin, end = b"<!-- CARD:BEGIN -->\n", b"<!-- CARD:END -->\n"
+            if rows.count(begin) != 1 or rows.count(end) != 1:
+                raise ValueError("Card swap fixture markers not unique")
+            i, j = rows.index(begin), rows.index(end)
+            rows[i], rows[j] = rows[j], rows[i]
+            root = b"".join(rows)
+        elif action["op"] == "append_root":
+            root += action["bytes_utf8"].encode()
+    return {ROOT: root, COMP: companion}
+
+def independent_index(data, section_ids):
+    # Author-side expected index, no subject import/call. Preserve whole spans.
+    rows = data.decode().split("\n")[:-1]; sections, clauses = [], []; fenced = False
+    for i, line in enumerate(rows, 1):
+        if fenced:
+            if line == "```": fenced = False
+            continue
+        if line.startswith("```"):
+            fenced = True; continue
+        m = re.match(r"^## §([0-9]+) ", line)
+        if m: sections.append((m[1], i))
+        m = re.match(r"^\*\*E([0-9]+\.[0-9]+) ", line)
+        if m: clauses.append((m[1], i))
+    if fenced or {k for k, _ in sections} != section_ids:
+        raise ValueError("independent index incomplete")
+    if any(len(rows_) != len({k for k, _ in rows_}) for rows_ in (sections, clauses)):
+        raise ValueError("independent duplicate index")
+    result = {}
+    for category, hits in (("section", sections), ("clause", clauses)):
+        for key, start in hits:
+            stops = [n for _, n in sections if n > start]
+            if category == "clause": stops += [n for _, n in clauses if n > start]
+            result[category + ":" + key] = [start, min(stops, default=len(rows)+1)-1]
+    return result
+
+def coherent_guard(sources, history, selected_guard):
+    # Only source/package/crosswalk identity literals move, in fixture copies.
+    # Card, Vision, thresholds, five-body set/seal and DRAFT authority stay exact.
+    authority = literal(selected_guard, "CANON_AUTHORITY_STATE")
+    if authority["state"] != "DRAFT_NOT_ENACTED" or authority["enactment"] is not None:
+        raise ValueError("selected draft authority changed")
+    history_path = literal(selected_guard, "HISTORY_PATH")
+    crosswalk_path = literal(selected_guard, "CROSSWALK_PATH")
+    rows = {p: b.splitlines(True) for p, b in sources.items()}
+    split = next(i for i, row in enumerate(rows[ROOT]) if row.startswith(b"## \xc2\xa717 "))
+    layout = [{"path": ROOT, "span": [0, split]}, {"path": COMP, "span": [0, len(rows[COMP])]},
+              {"path": ROOT, "span": [split, len(rows[ROOT])]}]
+    current = rows[ROOT][:split] + rows[COMP] + rows[ROOT][split:]
+    old = history.splitlines(True)
+    # One explicit whole replacement: no false preservation claim or authority.
+    mapping = [{"kind": "replace", "old": [0, len(old)], "new": [0, len(current)],
+                "destinations": [x for x in layout if x["span"][0] < x["span"][1]],
+                "old_sha256": sha(history), "new_sha256": sha(b"".join(current)),
+                "basis": "Synthetic whole-fixture replacement; no live amendment or preservation claim"}]
+    identity = lambda b: {"bytes": len(b), "lines": b.count(b"\n"), "sha256": sha(b)}
+    x = {"schema": "R229-CROSSWALK-v1", "original": {"path": history_path, **identity(history)},
+         "sources": {p: identity(b) for p, b in sources.items()}, "authority": authority,
+         "layout": layout, "mapping": mapping}
+    crosswalk = ("# R229 source crosswalk\n\n```json\n" + json.dumps(x, indent=2, ensure_ascii=False) + "\n```\n").encode()
+    manifest = "".join(sha(b) + "  " + p + "\n" for p, b in sorted(sources.items()))
+    guard = selected_guard
+    for name, value in {"CANON_PACKAGE_MANIFEST": manifest,
+                        "CANON_PACKAGE_SHA256": sha(manifest.encode()),
+                        "CANON_CROSSWALK_SHA256": sha(crosswalk)}.items():
+        guard = replace_literal(guard, name, value)
+    return guard, {history_path: history, crosswalk_path: crosswalk}
+
+def mechanical_receipt(sources, vision, index):
+    # MODEL FIXTURE ONLY: caller must separately attest actual reads for any
+    # empirical reading claim. Numeric/omission cases never supply that claim.
+    data = {**sources, "1_Vision.md": vision}; reads = []
+    for path, b in sorted(data.items()):
+        rows = b.splitlines(True); lo = first = 0; total = 0
+        for i, row in enumerate(rows):
+            if len(row) > 32768: raise ValueError("receipt fixture has unreadable line")
+            if total + len(row) > 32768:
+                reads.append({"path": path, "line_span": [lo, i], "byte_span": [first, first+total],
+                              "sha256": sha(b[first:first+total])})
+                lo, first, total = i, first+total, 0
+            total += len(row)
+        if total:
+            reads.append({"path": path, "line_span": [lo, len(rows)], "byte_span": [first, len(b)],
+                          "sha256": sha(b[first:])})
+    required = [{"path": ROOT, "entry": "section:18"}, {"path": COMP, "entry": "section:22"}]
+    return {"mode": "TRAVELING", "sources": {p: sha(b) for p, b in data.items()},
+            "index": index, "required": required, "reads": reads}, required
+
+def observed(call):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        try:
+            value = call(); result = {"kind": "return", "value": value}
+        except BaseException as exc:
+            result = {"kind": "exception", "class": type(exc).__name__, "message": str(exc),
+                      "errno": getattr(exc, "errno", None),
+                      "filename": getattr(exc, "filename", None),
+                      "filename2": getattr(exc, "filename2", None)}
+    result.update(stdout=out.getvalue(), stderr=err.getvalue())
+    return result
+
+def exercise(case, box, guard, oracle, expected_bodies, expected_index=None, receipt=None, required=None, session=None, before_snapshot=None):
+    """One already-prepared fixture, actual callable, immutable expected answer.
+
+    Exact selected/fixture source identities and callable-span hashes must have
+    been checked by the qualified loader before this entry. No module CLI/full
+    oracle/gate or production materializer is invoked by this entry.
+    """
+    old = Path.cwd(); os.chdir(box)
+    try:
+        surface = case["surface"]
+        if surface == "extractors":
+            text = (Path(box) / COMP).read_bytes().decode()
+            results = [observed(lambda: guard._strict_section22(text)),
+                       observed(lambda: oracle.extract_blocks(text))]
+            if case["expected"]["kind"] == "return":
+                for r in results:
+                    if r["kind"] != "return" or set(r["value"]) != set(FIVE):
+                        raise AssertionError("incomplete extractor result")
+                    if {p: b.encode() for p, b in r["value"].items()} != expected_bodies:
+                        raise AssertionError("complete independent postimage bytes differ")
+                    r["value"] = {p: {"bytes": len(b.encode()), "sha256": sha(b.encode())} for p, b in r["value"].items()}
+            return results
+        if surface == "manifest":
+            return [observed(lambda: guard._manifest_members(case["manifest"], set(case["members"])))]
+        if surface == "card":
+            return [observed(oracle.run_card_guard)]
+        if surface == "drift":
+            return [observed(oracle.run_drift_guard)]
+        if surface == "fixed_locator":
+            return [observed(lambda: guard.read_fixed_source(box, case["locator"]))]
+        if surface == "index":
+            return [observed(lambda: guard.constitution_index(case["text"].encode(), set(case["section_ids"])))]
+        if surface == "snapshot":
+            if before_snapshot is None: raise ValueError("qualified before snapshot absent")
+            return [observed(lambda: guard.assert_snapshot_current(before_snapshot))]
+        if surface == "session":
+            if session is None: raise ValueError("qualified session subject absent")
+            from types import SimpleNamespace
+            world = SimpleNamespace(repo=str(box), state={"data": {
+                "constitution_required": json.dumps(required),
+                "constitution_reading_receipt": json.dumps(receipt)}})
+            return [observed(lambda: session.cmd_orient(world, SimpleNamespace()))]
+        snapshot = guard.validated_constitution(box)
+        # Complete snapshot equality against independently frozen expectations.
+        if {p: b.encode() for p, b in snapshot["blocks"].items()} != expected_bodies:
+            raise AssertionError("snapshot did not bind all five expected postimages")
+        if expected_index is not None and snapshot["index"] != expected_index:
+            raise AssertionError("snapshot differs from independent full index")
+        if surface == "main": return [observed(lambda: guard.main(snapshot))]
+        if surface == "reading":
+            return [observed(lambda: guard.validate_reading_receipt(snapshot, receipt, required))]
+        if surface == "structural":
+            return [{"kind": "return", "value": "complete structural snapshot", "stdout": "", "stderr": ""}]
+        raise ValueError("unsupported witness surface")
+    finally:
+        os.chdir(old)
+
+def call_structural(case, box, guard, oracle, expected_bodies, **kw):
+    # Wrap the production validator as well: its first refusal is the measured
+    # result, not a setup failure misrepresented as a later boundary success.
+    result = observed(lambda: exercise(case, box, guard, oracle, expected_bodies, **kw))
+    # Preserve the outer validator streams separately from inner observations.
+    return {"outer": result, "inner": result["value"] if result["kind"] == "return" else None}
+
+def assert_expected(case, observation):
+    if not isinstance(observation, dict) or set(observation) != {"outer", "inner"}:
+        raise AssertionError("complete outer/inner observation absent: " + repr(observation))
+    outer = observation["outer"]
+    if outer["stdout"] or outer["stderr"]:
+        raise AssertionError("unexpected outer output: " + repr(observation))
+    results = observation["inner"] if outer["kind"] == "return" else [outer]
+    common = case["expected"]
+    wants = case.get("per_surface_expected", [common] * len(results))
+    if len(wants) != len(results): raise AssertionError("result population changed")
+    for want, result in zip(wants, results):
+        if result["kind"] != want["kind"]:
+            raise AssertionError("unexpected first result for " + case["id"] + ": " + repr(result))
+        if want["kind"] == "exception":
+            if result["class"] != want["class"] or not result["message"].startswith(want["prefix"]):
+                raise AssertionError("wrong first refusal: " + repr(result))
+            for field in ("errno", "filename", "filename2"):
+                if field in want and result.get(field) != want[field]:
+                    raise AssertionError("wrong intended OS endpoint/refusal: " + repr(result))
+            if "source_endpoint" in want:
+                if case.get("source_path") != want["source_endpoint"]:
+                    raise AssertionError("case does not name independently intended source endpoint")
+        elif "value" in want and result["value"] != want["value"]:
+            raise AssertionError("unexpected return: " + repr(result))
+        if "output" in want and want["output"] not in result["stdout"] + result["stderr"]:
+            raise AssertionError("missing named result boundary")
+        if "stdout_lines" in want and result["stdout"].splitlines() != want["stdout_lines"]:
+            raise AssertionError("drift result does not name the whole intended target population")
+    return {"case": case["id"], "actual": results, "observation": observation,
+            "scope": "single focused predicate; no authority/formal/gate pass"}
+
+
+def assert_subject_sources(inputs, binding, fixture_guard=None, fixture_session=None):
+    """Exact source assertions, required before production callable loading.
+
+    AST parsing is inert. For fixtures every production function span stays
+    exact; the finite changed assignment set is independently reviewed.
+    """
+    allowed = {"evals/check_pins.py": {"CANON_PACKAGE_MANIFEST", "CANON_PACKAGE_SHA256", "CANON_CROSSWALK_SHA256"},
+               "tools/session.py": {"ORIENTATION_ENFORCEMENT_SHA256"}}
+    for target in ("evals/check_pins.py", "evals/run_evals.py", "tools/session.py"):
+        src = inputs[target]
+        selected = next(r for r in binding["selected_targets"] if r["target"] == target)
+        if sha(src) != selected["identity"]["sha256"]:
+            raise ValueError("selected subject source changed")
+        alternate = {"evals/check_pins.py": fixture_guard, "tools/session.py": fixture_session}.get(target)
+        if alternate is None: alternate = src
+        lines = alternate.splitlines(True)
+        nodes = {n.name: n for n in ast.parse(alternate).body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
+        expected = binding["production_callables"][target]
+        if set(nodes) != set(expected): raise ValueError("production callable membership changed")
+        for name, row in expected.items():
+            n = nodes[name]
+            if sha(b"".join(lines[n.lineno-1:n.end_lineno])) != row["sha256"]:
+                raise ValueError("production callable bytes changed: " + name)
+        a, b = ast.parse(src), ast.parse(alternate)
+        for tree in (a, b):
+            tree.body = [n for n in tree.body if not (isinstance(n, ast.Assign) and
+                any(isinstance(t, ast.Name) and t.id in allowed.get(target, set()) for t in n.targets))]
+        if ast.dump(a, include_attributes=False) != ast.dump(b, include_attributes=False):
+            raise ValueError("fixture changed forbidden source structure")
+    selected = inputs["evals/check_pins.py"]
+    if literal(selected, "CARD_SHA256") != CARD:
+        raise ValueError("Card pin changed")
+    if literal(selected, "CANON_AUTHORITY_STATE")["state"] != "DRAFT_NOT_ENACTED":
+        raise ValueError("draft renamed")
+    if literal(selected, "CANON_ENACTMENT_PATH") is not None or literal(selected, "CANON_ENACTMENT_SHA256") is not None:
+        raise ValueError("invented enacted grant")
+    return {"source_functions_exact": True, "authority": "DRAFT_NOT_ENACTED", "runtime": "not implied"}
+
+
+def prepare(case, inputs, binding):
+    """Pure fixture-byte proposal, never source seating or a reading assertion.
+
+    Freeze and independently accept this return's exact bytes/whole sorted file
+    manifest before invoking any subject. Path actions are explicit in CASES;
+    a qualified original custodian applies them once in the owned fixture.
+    """
+    expected = nominated_bodies(inputs, binding)
+    sources = fixture_sources(case, inputs, expected)
+    history = inputs["PUBLIC_HISTORY"]
+    guard = inputs["evals/check_pins.py"]
+    if sources == {ROOT: inputs[ROOT], COMP: inputs[COMP]}:
+        support = {literal(guard, "HISTORY_PATH"): history,
+                   literal(guard, "CROSSWALK_PATH"): inputs["exchange/constitution-history/R229-CROSSWALK.md"]}
+    else:
+        guard, support = coherent_guard(sources, history, guard)
+    session = replace_literal(inputs["tools/session.py"], "ORIENTATION_ENFORCEMENT_SHA256", sha(guard))
+    assert_subject_sources(inputs, binding, guard, session)
+    files = {**sources, **support, **expected, "1_Vision.md": inputs["1_Vision.md"],
+             "evals/check_pins.py": guard, "tools/session.py": session}
+    index = None; receipt = None; required = None
+    if case["surface"] in {"structural", "main", "reading", "session", "snapshot"} and case["expected"]["kind"] == "return":
+        entries = {ROOT: independent_index(sources[ROOT], {str(n) for n in range(23)}),
+                   COMP: independent_index(sources[COMP], {"22"})}
+        index = {"sources": {p: sha(b) for p, b in sources.items()}, "entries": entries}
+    if case["surface"] in {"reading", "session"}:
+        if index is None:
+            index = {"sources": {p: sha(b) for p, b in sources.items()}, "entries": {
+                ROOT: independent_index(sources[ROOT], {str(n) for n in range(23)}),
+                COMP: independent_index(sources[COMP], {"22"})}}
+        receipt, required = mechanical_receipt(sources, files["1_Vision.md"], index)
+        # Deep-copy required index binding before controlled receipt corruptions.
+        receipt = json.loads(json.dumps(receipt))
+        mutation = case.get("receipt_mutation", "")
+        if mutation == "flip root source digest": receipt["sources"][ROOT] = "0" * 64
+        elif mutation == "remove clause:4.5 entry": del receipt["index"]["entries"][ROOT]["clause:4.5"]
+        elif mutation == "omit independently demanded whole companion section": receipt["required"] = required[:-1]
+        elif mutation == "duplicate first span": receipt["reads"].insert(1, dict(receipt["reads"][0]))
+        elif mutation == "increment first byte offset": receipt["reads"][0]["byte_span"][0] += 1
+        elif mutation == "flip first span digest": receipt["reads"][0]["sha256"] = "0" * 64
+        elif mutation == "remove companion reads": receipt["reads"] = [r for r in receipt["reads"] if r["path"] != COMP]
+        elif mutation == "replace reads with empty list": receipt["reads"] = []
+        elif mutation == "merge appended32768-byte line and following1-byte blank":
+            reads = receipt["reads"]
+            found = [i for i, r in enumerate(reads) if r["path"] == ROOT and r["byte_span"][1]-r["byte_span"][0] == 32768
+                     and r["line_span"][1] == sources[ROOT].count(b"\n")-1]
+            if len(found) != 1: raise ValueError("unique32768-byte appended read absent")
+            i = found[0]; a, z = reads[i], reads[i+1]
+            if z["path"] != ROOT or z["byte_span"][1]-z["byte_span"][0] != 1:
+                raise ValueError("adjacent1-byte blank read absent")
+            lo, hi = a["byte_span"][0], z["byte_span"][1]
+            reads[i:i+2] = [{"path": ROOT, "line_span": [a["line_span"][0], z["line_span"][1]],
+                             "byte_span": [lo, hi], "sha256": sha(sources[ROOT][lo:hi])}]
+    files, endpoint_states, timings = endpoint_file_actions(case, files, inputs)
+    endpoints = intended_endpoints(files, endpoint_states)
+    return {"files": files, "sources": sources, "index": index, "receipt": receipt, "required": required,
+            "actions": case.get("actions", []), "action_timing": timings,
+            "endpoints": endpoints, "geometry": geometry({p: files[p] for p in (ROOT, COMP) if p in files}),
+            "authority": "DRAFT_NOT_ENACTED", "empirical_reading": False,
+            "expected_bodies": expected}
+
+
+def endpoint_file_actions(case, files, inputs):
+    """Pure intended file population; effects remain original-custodian work.
+
+    Numeric/Card/body source actions have already occurred before coherent_guard.
+    These exact remaining finite actions never change a source/pin to make its
+    refusal disappear. The endpoint declarations include every other prerequisite.
+    """
+    files = dict(files); states = {}; timings = []
+    for action in case.get("actions", []):
+        op = action["op"]
+        if op in {"swap_exact_root_card_marker_lines", "append_root"}:
+            timings.append({"op": op, "phase": "pure source transform BEFORE coherent source/package/crosswalk/session rebinding"})
+        elif op == "omit":
+            path = action["path"]
+            if path not in {ROOT, COMP}: raise ValueError("unnominated omitted source")
+            del files[path]; states[path] = {"kind": "absent"}
+            timings.append({"op": op, "path": path, "phase": "omit intended endpoint AFTER source identity freeze; all earlier sorted prerequisites present"})
+        elif op == "replace_with_leaf_symlink_to_owned_decoy":
+            path = action["path"]
+            if path not in {ROOT, COMP}: raise ValueError("unnominated source link")
+            files["owned-source-decoy.md"] = files.pop(path)
+            target = "owned-source-decoy.md" if path == ROOT else "../owned-source-decoy.md"
+            states[path] = {"kind": "symlink", "target": target}
+            timings.append({"op": op, "path": path, "phase": "install intended leaf link AFTER identity freeze; owned decoy remains inside canonical fixture"})
+        elif op == "add_exact_alternate_card_source":
+            if action["path"] != "alternate.md": raise ValueError("unnominated alternate Card")
+            files["alternate.md"] = inputs[ROOT]
+            timings.append({"op": op, "path": "alternate.md", "phase": "prepare exact selected correct alternate before calls; canonical tampered root stays controlling"})
+        elif op == "append_root_after_identity_freeze":
+            files[ROOT] += action["bytes_utf8"].encode()
+            timings.append({"op": op, "path": ROOT, "phase": "append AFTER source/package/crosswalk identity freeze and BEFORE final endpoint manifest/subject call"})
+        elif op == "invoke_through_owned_ancestor_symlink":
+            if case["id"] != "ANCESTOR_SYMLINK": raise ValueError("unnominated ancestor link")
+            timings.append({"op": op, "phase": "owned parent/owned-ancestor-link -> . created BEFORE call; invocation root is exactly that link plus canonical fixture basename"})
+        elif op == "set_owned_environment_decoy":
+            if action["name"] != "CANON_FILE" or action["value"] != "alternate.md": raise ValueError("unnominated environment decoy")
+            files["alternate.md"] = inputs[ROOT]
+            timings.append({"op": op, "path": "alternate.md", "phase": "prepare correct alternate BEFORE call; one-process CANON_FILE points exactly here during call"})
+        elif op == "capture_valid_snapshot_then_append_owned_root":
+            if case["id"] != "SNAPSHOT_CHANGED" or action["bytes_utf8"] != "\n": raise ValueError("unnominated snapshot action")
+            timings.append({"op": op, "path": ROOT, "phase": "one append AFTER real validated before snapshot; BEFORE real assert_snapshot_current; pre-action endpoint manifest remains explicit"})
+        elif op in {"change_materialized_target", "omit_materialized_target"}:
+            path = action["path"]
+            if path not in FIVE: raise ValueError("unnominated drift target")
+            if op == "change_materialized_target":
+                files[path] += b"# fictional witness padding\n"
+            else:
+                del files[path]; states[path] = {"kind": "absent"}
+            timings.append({"op": op, "path": path, "phase": "only target changes/vanishes AFTER independent expected body freeze; companion/source/guard stay exact; BEFORE final endpoint manifest/call"})
+        else:
+            raise ValueError("unimplemented finite fixture action: " + op)
+    return files, states, timings
+
+def intended_endpoints(files, states):
+    # Every prerequisite, loader/body endpoint and enclosing directory appears.
+    paths = set(files) | set(states)
+    directories = {"."}
+    for path in paths:
+        parent = Path(path).parent
+        while str(parent) != ".":
+            directories.add(str(parent)); parent = parent.parent
+    result = [{"path": p, "kind": "directory", "mode": "0700", "owner": "qualified original custodian"}
+              for p in sorted(directories)]
+    for p in sorted(paths):
+        if p in files:
+            result.append({"path": p, "kind": "regular", "bytes": len(files[p]),
+                           "sha256": sha(files[p]), "mode": "0600", "nlink": 1,
+                           "owner": "qualified original custodian"})
+        elif states[p]["kind"] == "symlink":
+            result.append({"path": p, **states[p], "nlink": 1, "owner": "qualified original custodian"})
+        else:
+            result.append({"path": p, "kind": "absent"})
+    return result
+
+if __name__ == "__main__":
+    raise SystemExit("INACTIVE source: nominate and qualify exact loader, fixture and capture invocation before any execution")

@@ -1,0 +1,4404 @@
+{
+  "schema": "FOCUSED-INTENDED-ENDPOINT-BINDINGS-v1",
+  "state": "independent author-side expected source/data bindings only; no achieved filesystem/custody/runtime claim",
+  "canonical_manifest_encoding": "UTF-8 json.dumps ensure_ascii=False sort_keys=True separators=(comma,colon), plus one final LF",
+  "complete_base_endpoint_manifest": [
+    {
+      "path": ".",
+      "kind": "directory",
+      "mode": "0700",
+      "owner": "qualified original custodian"
+    },
+    {
+      "path": ".github",
+      "kind": "directory",
+      "mode": "0700",
+      "owner": "qualified original custodian"
+    },
+    {
+      "path": ".github/workflows",
+      "kind": "directory",
+      "mode": "0700",
+      "owner": "qualified original custodian"
+    },
+    {
+      "path": "constitution",
+      "kind": "directory",
+      "mode": "0700",
+      "owner": "qualified original custodian"
+    },
+    {
+      "path": "evals",
+      "kind": "directory",
+      "mode": "0700",
+      "owner": "qualified original custodian"
+    },
+    {
+      "path": "exchange",
+      "kind": "directory",
+      "mode": "0700",
+      "owner": "qualified original custodian"
+    },
+    {
+      "path": "exchange/constitution-history",
+      "kind": "directory",
+      "mode": "0700",
+      "owner": "qualified original custodian"
+    },
+    {
+      "path": "tools",
+      "kind": "directory",
+      "mode": "0700",
+      "owner": "qualified original custodian"
+    },
+    {
+      "path": ".github/workflows/ai-code-gates.yml",
+      "kind": "regular",
+      "bytes": 7391,
+      "sha256": "1e177f380bd1ed955e09cca398bd26f616cbb75d96275faaaffd1ff4fa392844",
+      "mode": "0600",
+      "nlink": 1,
+      "owner": "qualified original custodian"
+    },
+    {
+      "path": ".gitignore",
+      "kind": "regular",
+      "bytes": 175,
+      "sha256": "9abdd5c78c2ed3c922f1e0ae25139e879c4ea0cbacdfc8fa626c0530ee86f9ac",
+      "mode": "0600",
+      "nlink": 1,
+      "owner": "qualified original custodian"
+    },
+    {
+      "path": "1_Vision.md",
+      "kind": "regular",
+      "bytes": 24786,
+      "sha256": "512407f882187748aefa54ac0fb413b154f8800224cfa559200f72bf0179fd21",
+      "mode": "0600",
+      "nlink": 1,
+      "owner": "qualified original custodian"
+    },
+    {
+      "path": "3_Engineering.md",
+      "kind": "regular",
+      "bytes": 213826,
+      "sha256": "fc98194e2cf55db15b2dc71f74b32791ae094823e3885b2cbf901a5637a55904",
+      "mode": "0600",
+      "nlink": 1,
+      "owner": "qualified original custodian"
+    },
+    {
+      "path": "constitution/EXECUTABLES.md",
+      "kind": "regular",
+      "bytes": 78083,
+      "sha256": "4eab27301bce07dd1f6b839bb9b860ebba881743f331ae2c68860dfacc4ba622",
+      "mode": "0600",
+      "nlink": 1,
+      "owner": "qualified original custodian"
+    },
+    {
+      "path": "evals/check_pins.py",
+      "kind": "regular",
+      "bytes": 40328,
+      "sha256": "9205f3bfe0f60fdb5053c647835ef7edc516714e8f58ccb2bc750752d413f3d1",
+      "mode": "0600",
+      "nlink": 1,
+      "owner": "qualified original custodian"
+    },
+    {
+      "path": "evals/run_evals.py",
+      "kind": "regular",
+      "bytes": 19679,
+      "sha256": "42b1938ae5d911b29fc400fe2540b9455c98a013557a04cc0fb3253ebd87ea32",
+      "mode": "0600",
+      "nlink": 1,
+      "owner": "qualified original custodian"
+    },
+    {
+      "path": "evals/statespec_shards.py",
+      "kind": "regular",
+      "bytes": 31139,
+      "sha256": "af88e9bce32b80e22941cb655341c36a4bb6042afb4cc761a66815ba0396d759",
+      "mode": "0600",
+      "nlink": 1,
+      "owner": "qualified original custodian"
+    },
+    {
+      "path": "exchange/constitution-history/3_Engineering.f05c1bc6.md",
+      "kind": "regular",
+      "bytes": 261483,
+      "sha256": "e305f312586468e3c459ac0142d92be40b5b572e233cb4dd5fe34ce9b2d7a82e",
+      "mode": "0600",
+      "nlink": 1,
+      "owner": "qualified original custodian"
+    },
+    {
+      "path": "exchange/constitution-history/R229-CROSSWALK.md",
+      "kind": "regular",
+      "bytes": 67182,
+      "sha256": "766db6d4ca99d7ed2b12149e6958e51e94539352caefe48373a8e4dc561184c1",
+      "mode": "0600",
+      "nlink": 1,
+      "owner": "qualified original custodian"
+    },
+    {
+      "path": "loop.sh",
+      "kind": "regular",
+      "bytes": 4922,
+      "sha256": "0bdaba8b49244df7f29de36f6a3df02a73d5d5a7c8de23398a11f60d7338e41f",
+      "mode": "0600",
+      "nlink": 1,
+      "owner": "qualified original custodian"
+    },
+    {
+      "path": "tools/session.py",
+      "kind": "regular",
+      "bytes": 209221,
+      "sha256": "d57b1d841aca774bd975a33febf469f62462ea6d792c99affebe41a31252a23c",
+      "mode": "0600",
+      "nlink": 1,
+      "owner": "qualified original custodian"
+    }
+  ],
+  "cases": {
+    "SELECTED_STRUCTURAL": {
+      "endpoint_manifest_sha256": "5d8a300da209524ef59816f1eacc469b4e3f8c0b3f4cca22a05a62de4d63520c",
+      "regular_file_manifest_sha256": "448d517bce6dda8fdfebbdeb4fff6815fac4cb9c8b5421648f9108d29657675a",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "return",
+        "value": "complete structural snapshot"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": []
+    },
+    "SELECTED_FULL_FIVE": {
+      "endpoint_manifest_sha256": "5d8a300da209524ef59816f1eacc469b4e3f8c0b3f4cca22a05a62de4d63520c",
+      "regular_file_manifest_sha256": "448d517bce6dda8fdfebbdeb4fff6815fac4cb9c8b5421648f9108d29657675a",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "return"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": []
+    },
+    "SELECTED_CARD": {
+      "endpoint_manifest_sha256": "5d8a300da209524ef59816f1eacc469b4e3f8c0b3f4cca22a05a62de4d63520c",
+      "regular_file_manifest_sha256": "448d517bce6dda8fdfebbdeb4fff6815fac4cb9c8b5421648f9108d29657675a",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "return",
+        "value": true,
+        "output": "card: ✓ intact"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": []
+    },
+    "DRAFT_MAIN": {
+      "endpoint_manifest_sha256": "5d8a300da209524ef59816f1eacc469b4e3f8c0b3f4cca22a05a62de4d63520c",
+      "regular_file_manifest_sha256": "448d517bce6dda8fdfebbdeb4fff6815fac4cb9c8b5421648f9108d29657675a",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "return",
+        "value": 1,
+        "output": "proposed identity is not enacted authority"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": []
+    },
+    "DRAFT_SESSION": {
+      "endpoint_manifest_sha256": "5d8a300da209524ef59816f1eacc469b4e3f8c0b3f4cca22a05a62de4d63520c",
+      "regular_file_manifest_sha256": "448d517bce6dda8fdfebbdeb4fff6815fac4cb9c8b5421648f9108d29657675a",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "return",
+        "value": 1,
+        "output": "proposed source identity is not enacted authority"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": []
+    },
+    "ROOT_LINES_1500": {
+      "endpoint_manifest_sha256": "fa771fbb2fd3169ee527deb1bd58eaffcb0e0ad71df20db0379d44a9aa314a9a",
+      "regular_file_manifest_sha256": "f88efe1512b05d5ca770b94c21eac6c274439376d014b643539f24b02341cdb7",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "return",
+        "value": "complete structural snapshot"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "3_Engineering.md",
+          "kind": "regular",
+          "bytes": 214215,
+          "sha256": "60d014c7a14af12d8abf9a176c0795f929d86c7b55b0467feb5a46326b69f2ea",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "evals/check_pins.py",
+          "kind": "regular",
+          "bytes": 40328,
+          "sha256": "03998f6a36d973fc31c4727b26d11234f27e3a459287c5d2b2abbe8d1cae84f6",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "exchange/constitution-history/R229-CROSSWALK.md",
+          "kind": "regular",
+          "bytes": 2275,
+          "sha256": "94365adefec0f06eb7bf339d2a3808ba2a4f739a8df908556098077d5cef375f",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "tools/session.py",
+          "kind": "regular",
+          "bytes": 209221,
+          "sha256": "ab95943e1b6240744e2a1816d72a6c3169bb0dfa013404956e22a0583ea367d1",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "ROOT_LINES_1501": {
+      "endpoint_manifest_sha256": "429b63d3f02f96b9dd153631adcbb20f0cfb6092195ff298bfb9f3209ecf270e",
+      "regular_file_manifest_sha256": "c673532c30ba4629b3b7514f1892b6a7e483f6cf0a716fa91f96da8fd4212b11",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "component budget exceeded: 3_Engineering.md"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "3_Engineering.md",
+          "kind": "regular",
+          "bytes": 214216,
+          "sha256": "0861699e98067bf6f25882f6383733eea1c284804cc32e756a438bad17272a16",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "evals/check_pins.py",
+          "kind": "regular",
+          "bytes": 40328,
+          "sha256": "4fa7bbf0e781106f99bc0d618dd89b6f8a37ead6b593224cc1e0064a4749b733",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "exchange/constitution-history/R229-CROSSWALK.md",
+          "kind": "regular",
+          "bytes": 2275,
+          "sha256": "75aaaf77132ade8d7b0f31f49de7d53fd2600f11b7229b6d611b2fb4578b2ec1",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "tools/session.py",
+          "kind": "regular",
+          "bytes": 209221,
+          "sha256": "aee02680522f2feb21f478f257875b2832c0fb6dfa50efb19f6a918fd5e2f8db",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "COMPANION_LINES_1501": {
+      "endpoint_manifest_sha256": "d6d87bae4c512b5cbd3df26610318f78276b6624f7c3ea6cecf5148998a26e16",
+      "regular_file_manifest_sha256": "4fdc73c5604dcd7a2478f4b423f99eb971809d8a55f38868890e16ec04e183d4",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "component budget exceeded: constitution/EXECUTABLES.md"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "constitution/EXECUTABLES.md",
+          "kind": "regular",
+          "bytes": 78084,
+          "sha256": "e9effdf1c1f83096ee8e8f1f3688299dc12ecb8524cbf558f50e364bb98c7641",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "evals/check_pins.py",
+          "kind": "regular",
+          "bytes": 40328,
+          "sha256": "f763d29372a04c8eab8bc72b54bc02cc61228acf813c5a403c98012f69aee7be",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "exchange/constitution-history/R229-CROSSWALK.md",
+          "kind": "regular",
+          "bytes": 2275,
+          "sha256": "246a9114bb187fa156418fd384aaf78dc1865c5e96d7f723ef58dd43e5566674",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "tools/session.py",
+          "kind": "regular",
+          "bytes": 209221,
+          "sha256": "d5eb7760d67195d44f9f20ff11084df08d38d4af526aaaa788919f72f2079f06",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "ROOT_BYTES_262144": {
+      "endpoint_manifest_sha256": "59cdc1109edd71fb379c99a2995edc86a9d52855aff3c9e1209a2072c97c765e",
+      "regular_file_manifest_sha256": "5df4308c199eda14187f211a570287d8e89697569571019c211284e19acee7a8",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "return",
+        "value": "complete structural snapshot"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "3_Engineering.md",
+          "kind": "regular",
+          "bytes": 262144,
+          "sha256": "bdea4151b6c82258f265d254d04bba32f10f41876876054f5dd37f8a5f571a11",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "constitution/EXECUTABLES.md",
+          "kind": "regular",
+          "bytes": 63836,
+          "sha256": "c59d1b0f0311268f7683c83dfac251da41c2298e8bb5f8c9ea32b4bd45eb85a7",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "evals/check_pins.py",
+          "kind": "regular",
+          "bytes": 40328,
+          "sha256": "bae1e90491dbe5ee6c2c9fb0b48982d54ea179c72c4c6fdc7721f968cc0a57fa",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "exchange/constitution-history/R229-CROSSWALK.md",
+          "kind": "regular",
+          "bytes": 2275,
+          "sha256": "6bed499adef2940c4cd1d4364243879e9e37b753eee5b00598c63d02b9d0222b",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "tools/session.py",
+          "kind": "regular",
+          "bytes": 209221,
+          "sha256": "4edf67929b9c37d07aeee239fb23faf0876fa328c37f4f7acb8fd514cf07f200",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "ROOT_BYTES_262145": {
+      "endpoint_manifest_sha256": "a281e2dabc5375ff669660a14204553a5c90c5cc491c9c4d7e3be247a9ed30f8",
+      "regular_file_manifest_sha256": "7309156326069ea9d043b57a49f381397db872690ffe867a06665e3ef45b7f37",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "component budget exceeded: 3_Engineering.md"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "3_Engineering.md",
+          "kind": "regular",
+          "bytes": 262145,
+          "sha256": "4b46d70bf85756bcb4a5b7f2a020370d9509f7165ecc1366ae485f4ff556f172",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "constitution/EXECUTABLES.md",
+          "kind": "regular",
+          "bytes": 63836,
+          "sha256": "c59d1b0f0311268f7683c83dfac251da41c2298e8bb5f8c9ea32b4bd45eb85a7",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "evals/check_pins.py",
+          "kind": "regular",
+          "bytes": 40328,
+          "sha256": "d5cdf6fbca289a55f3ddbe4a5417c82d56d5a37ee780181ae4f28f833226a845",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "exchange/constitution-history/R229-CROSSWALK.md",
+          "kind": "regular",
+          "bytes": 2275,
+          "sha256": "bb4c396f3b423aaeb22fa4e078415bc3c606d2e4b4c5e552c18681ebe6320935",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "tools/session.py",
+          "kind": "regular",
+          "bytes": 209221,
+          "sha256": "ad6dc04143b531e0f5a86dbeef96fbc74ba8abf8a53c87fa8182d2b34cb339aa",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "COMPANION_BYTES_98304": {
+      "endpoint_manifest_sha256": "3eb6874faa28598253ad4960e9eee02ebae7a297737087cba89f365917fa7867",
+      "regular_file_manifest_sha256": "feb61f1c9e27ed5ef08d141f31c75f05171829d508f1185920d1a1cb9c98cbe6",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "return",
+        "value": "complete structural snapshot"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "constitution/EXECUTABLES.md",
+          "kind": "regular",
+          "bytes": 98304,
+          "sha256": "8b566e44b58c3a2196a8250a43fa790a45ceaa6ea734c7dbc01168c15def214d",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "evals/check_pins.py",
+          "kind": "regular",
+          "bytes": 40328,
+          "sha256": "ac7088c4a8536571c39f168644f07f5e5bbdffb88bc0cb391a4d686b6146ce50",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "exchange/constitution-history/R229-CROSSWALK.md",
+          "kind": "regular",
+          "bytes": 2275,
+          "sha256": "50f4d5125ed4a02f91384d3b9b633410a0b2f3d8da5308adb850c13522690e67",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "tools/session.py",
+          "kind": "regular",
+          "bytes": 209221,
+          "sha256": "bc38e523739aa46fbb4fe2cff842fbcb73d0437f8c84ac69136b987d5ade8c3c",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "COMPANION_BYTES_98305": {
+      "endpoint_manifest_sha256": "ab1f4594b4f79ccf44cf2ec5e2e5ded5dd58a56e41dc0554eefbf04de2d47c0e",
+      "regular_file_manifest_sha256": "d9d68deac3351a8625c360711784584234671e64c0ba405b044d7011cb6418be",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "component budget exceeded: constitution/EXECUTABLES.md"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "constitution/EXECUTABLES.md",
+          "kind": "regular",
+          "bytes": 98305,
+          "sha256": "51fdc14c42e789d56479a11ca9be73c46733a4860fa297e8009e87fc8587261c",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "evals/check_pins.py",
+          "kind": "regular",
+          "bytes": 40328,
+          "sha256": "e0aadd7d93110adf30a44be172e6c03785bd989cff72691d637896cfd0073137",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "exchange/constitution-history/R229-CROSSWALK.md",
+          "kind": "regular",
+          "bytes": 2275,
+          "sha256": "e1803b7729a0d1f8791832d5a7a0a6605eeab8c5ac69e1f642d1ac04dc038641",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "tools/session.py",
+          "kind": "regular",
+          "bytes": 209221,
+          "sha256": "4570775b1cb1bbbcce29377dd664b327cdc206bf2611989e18404ea47dd969e7",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "COMBINED_BYTES_327680": {
+      "endpoint_manifest_sha256": "a3ba081c37a43c6a23646a771dcae29652a4d8762c4726e82fd253ef565b0399",
+      "regular_file_manifest_sha256": "b23c1101c336eec2e379e603d6ec0aae5688ca0423723d423e10211f48bbcc22",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "return",
+        "value": "complete structural snapshot"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "3_Engineering.md",
+          "kind": "regular",
+          "bytes": 229376,
+          "sha256": "30338b3a01974da23b0df52c74935ddf34ba22491716471e5c7a5229a082ad90",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "constitution/EXECUTABLES.md",
+          "kind": "regular",
+          "bytes": 98304,
+          "sha256": "8b566e44b58c3a2196a8250a43fa790a45ceaa6ea734c7dbc01168c15def214d",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "evals/check_pins.py",
+          "kind": "regular",
+          "bytes": 40328,
+          "sha256": "7a1b729c3ea0a3f7a69fc5391c754e5836481478197033d63d4dd7156d25e363",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "exchange/constitution-history/R229-CROSSWALK.md",
+          "kind": "regular",
+          "bytes": 2275,
+          "sha256": "3fc4a48460863f3ecd02d31daef7e9e01d8de6c89f503855302e4081a72ef3b1",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "tools/session.py",
+          "kind": "regular",
+          "bytes": 209221,
+          "sha256": "8bc125b8b3b092ebacaf9c24a01b55efe63427c932625cfe3ee2d6b8c06641d4",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "COMBINED_BYTES_327681": {
+      "endpoint_manifest_sha256": "9211e91032a3c903afff475dd57b693e72eb782e28ba07cf1374c3b63bcbd2bc",
+      "regular_file_manifest_sha256": "9c0a7cb01ea706dd8a9004ffe4879573c5ed897edb8d3dd9de5594906f04b5ed",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "combined byte budget exceeded"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "3_Engineering.md",
+          "kind": "regular",
+          "bytes": 229377,
+          "sha256": "15c3f831b1cd9b15ce3b6933176d076887cab1375b563afe05c715b30fa8f550",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "constitution/EXECUTABLES.md",
+          "kind": "regular",
+          "bytes": 98304,
+          "sha256": "8b566e44b58c3a2196a8250a43fa790a45ceaa6ea734c7dbc01168c15def214d",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "evals/check_pins.py",
+          "kind": "regular",
+          "bytes": 40328,
+          "sha256": "2beecafa12c54b0da8a99ef8604951841898279df82334e41928714ba321bdbd",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "exchange/constitution-history/R229-CROSSWALK.md",
+          "kind": "regular",
+          "bytes": 2275,
+          "sha256": "04bc17e05b53239a290332f8e6a59f78f330996d9f0d044eb7ad81693bb1da5a",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "tools/session.py",
+          "kind": "regular",
+          "bytes": 209221,
+          "sha256": "94e2b93af889c4571530482f41774b04c6dd184eb5b0dfb93a2dac2af0d907cb",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "PHYSICAL_LINE_32768": {
+      "endpoint_manifest_sha256": "154050f74c141f9ebd4fa81b0dbb70da9bbce84d0dccfd37953324082da29cd9",
+      "regular_file_manifest_sha256": "670d8e48f9fca82364845a1d59d358b26872d2909f6744c9a201cc0514e2d3ad",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "return",
+        "value": "complete structural snapshot"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "3_Engineering.md",
+          "kind": "regular",
+          "bytes": 246594,
+          "sha256": "326e6f379b7264e535a87dfb31194eae5ba10ee152563975af798611a356e5a2",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "evals/check_pins.py",
+          "kind": "regular",
+          "bytes": 40328,
+          "sha256": "47947b86dc0586b9207201f758f82c3a76a7cbab17c7012c1f111364c8a3d073",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "exchange/constitution-history/R229-CROSSWALK.md",
+          "kind": "regular",
+          "bytes": 2275,
+          "sha256": "ac1da69084f448d6fe56a26cdb3110e9657e6b6ce750b32f1198fe9a37b253a5",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "tools/session.py",
+          "kind": "regular",
+          "bytes": 209221,
+          "sha256": "7bc63a90e89b3747e5cf7b50fe37f394424080bc50d605e1712493e057f554ad",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "PHYSICAL_LINE_32769": {
+      "endpoint_manifest_sha256": "46d4efdb001dbf497be63000a034c9e7bb3c3cd900db845b975efb91bb76f9fd",
+      "regular_file_manifest_sha256": "37f5350ee5b400c6b8636dd509a04b3d747b831ba9aab2b698a74e023cde827c",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "physical line exceeds complete-reading chunk"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "3_Engineering.md",
+          "kind": "regular",
+          "bytes": 246595,
+          "sha256": "cfa118a56d9053c5136eaaf852832622a017d8d9a8b5757fa981f184c5a08185",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "evals/check_pins.py",
+          "kind": "regular",
+          "bytes": 40328,
+          "sha256": "d27a9fee7b7f0ea1af4edbb8bd692c9f978cb71cc4c491d681dce9ec89246ef3",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "exchange/constitution-history/R229-CROSSWALK.md",
+          "kind": "regular",
+          "bytes": 2275,
+          "sha256": "24b9d33f99f57e4d223479948688283916e2572131fd95d1011fd8e8cc326802",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "tools/session.py",
+          "kind": "regular",
+          "bytes": 209221,
+          "sha256": "f3f8c43720f216827d43df55bebf5472b1c17ae66e6bfa66c84de31359f59364",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "READING_CHUNK_32768": {
+      "endpoint_manifest_sha256": "c629b578d23260cd715ed4562aed7f438144bba94b4ce0b0dbd5004498c162ba",
+      "regular_file_manifest_sha256": "4057db9ff12e6d91d94d93718d743de7eaf76198df3d1f4cac3a77281f9e7f30",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "return"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "3_Engineering.md",
+          "kind": "regular",
+          "bytes": 246595,
+          "sha256": "fd45dbe1cfbf118d09c5a1424ae6b9ef72fcd0c425117c68007d63e46621b22a",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "evals/check_pins.py",
+          "kind": "regular",
+          "bytes": 40328,
+          "sha256": "3bbdeefd31da71638e886b6c930b3e2bb548282c810743fd6b0bfe8819c471e3",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "exchange/constitution-history/R229-CROSSWALK.md",
+          "kind": "regular",
+          "bytes": 2275,
+          "sha256": "6e66d4b8f84af2d122f375c00f0386492bdb9176a2d44366b5302c2c4e913fb5",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "tools/session.py",
+          "kind": "regular",
+          "bytes": 209221,
+          "sha256": "4b4ca498a5f9b0b1114f2a7fd722cac3ee0a913e477b04491feac2c1db40c475",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "READING_CHUNK_32769": {
+      "endpoint_manifest_sha256": "c629b578d23260cd715ed4562aed7f438144bba94b4ce0b0dbd5004498c162ba",
+      "regular_file_manifest_sha256": "4057db9ff12e6d91d94d93718d743de7eaf76198df3d1f4cac3a77281f9e7f30",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "reading chunk exceeds 32 KiB"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "3_Engineering.md",
+          "kind": "regular",
+          "bytes": 246595,
+          "sha256": "fd45dbe1cfbf118d09c5a1424ae6b9ef72fcd0c425117c68007d63e46621b22a",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "evals/check_pins.py",
+          "kind": "regular",
+          "bytes": 40328,
+          "sha256": "3bbdeefd31da71638e886b6c930b3e2bb548282c810743fd6b0bfe8819c471e3",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "exchange/constitution-history/R229-CROSSWALK.md",
+          "kind": "regular",
+          "bytes": 2275,
+          "sha256": "6e66d4b8f84af2d122f375c00f0386492bdb9176a2d44366b5302c2c4e913fb5",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "tools/session.py",
+          "kind": "regular",
+          "bytes": 209221,
+          "sha256": "4b4ca498a5f9b0b1114f2a7fd722cac3ee0a913e477b04491feac2c1db40c475",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "CARD_GUARD_MISSING_BEGIN": {
+      "endpoint_manifest_sha256": "f168d7b96e8cdee3e98f4ff6bdc61cdbbead0f38c0ea8cbdbfdfb15c2c11f6d8",
+      "regular_file_manifest_sha256": "525231a7874976bf63517e2eedb9d6588093cf9e2de961b6ecfe279bafd0919e",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "missing or duplicate fixed-root marker"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "3_Engineering.md",
+          "kind": "regular",
+          "bytes": 213828,
+          "sha256": "01e62d5a80470a49c8c40ef58dc6c2601dc84a380aa0abe4941e156e285a829a",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "constitution/EXECUTABLES.md",
+          "kind": "regular",
+          "bytes": 63836,
+          "sha256": "c59d1b0f0311268f7683c83dfac251da41c2298e8bb5f8c9ea32b4bd45eb85a7",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "evals/check_pins.py",
+          "kind": "regular",
+          "bytes": 40328,
+          "sha256": "0b516742d0ca7ea5afee76c9662ed121903a8884e286196712f4a171c1723172",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "exchange/constitution-history/R229-CROSSWALK.md",
+          "kind": "regular",
+          "bytes": 2275,
+          "sha256": "8d5f7404c425f2fa3db10d9e2f3347b96c83e46401b3f7861f8ca1ad17cb3972",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "tools/session.py",
+          "kind": "regular",
+          "bytes": 209221,
+          "sha256": "f002378bc3f282704db0d85f9099fb4fe8b58be1a3901a9a369e43aa463824ec",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "CARD_ORACLE_MISSING_BEGIN": {
+      "endpoint_manifest_sha256": "f168d7b96e8cdee3e98f4ff6bdc61cdbbead0f38c0ea8cbdbfdfb15c2c11f6d8",
+      "regular_file_manifest_sha256": "525231a7874976bf63517e2eedb9d6588093cf9e2de961b6ecfe279bafd0919e",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "return",
+        "value": false,
+        "output": "incomplete fixed-root Card"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "3_Engineering.md",
+          "kind": "regular",
+          "bytes": 213828,
+          "sha256": "01e62d5a80470a49c8c40ef58dc6c2601dc84a380aa0abe4941e156e285a829a",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "constitution/EXECUTABLES.md",
+          "kind": "regular",
+          "bytes": 63836,
+          "sha256": "c59d1b0f0311268f7683c83dfac251da41c2298e8bb5f8c9ea32b4bd45eb85a7",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "evals/check_pins.py",
+          "kind": "regular",
+          "bytes": 40328,
+          "sha256": "0b516742d0ca7ea5afee76c9662ed121903a8884e286196712f4a171c1723172",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "exchange/constitution-history/R229-CROSSWALK.md",
+          "kind": "regular",
+          "bytes": 2275,
+          "sha256": "8d5f7404c425f2fa3db10d9e2f3347b96c83e46401b3f7861f8ca1ad17cb3972",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "tools/session.py",
+          "kind": "regular",
+          "bytes": 209221,
+          "sha256": "f002378bc3f282704db0d85f9099fb4fe8b58be1a3901a9a369e43aa463824ec",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "CARD_GUARD_DUPLICATE_BEGIN": {
+      "endpoint_manifest_sha256": "d99291f80cfe54b5889bf03d0f54123d5bd1af02701dcbc1712e269165a69158",
+      "regular_file_manifest_sha256": "585ad7671b6de572dc7dd2bcc7214c76ae6965a9e33a0348df894cfee6ce8ca5",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "missing or duplicate fixed-root marker"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "3_Engineering.md",
+          "kind": "regular",
+          "bytes": 213846,
+          "sha256": "5ad774b439e20f2a01619edb5aeccff451b2ff7ccbc236a10ab74bae3c645ddd",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "constitution/EXECUTABLES.md",
+          "kind": "regular",
+          "bytes": 63836,
+          "sha256": "c59d1b0f0311268f7683c83dfac251da41c2298e8bb5f8c9ea32b4bd45eb85a7",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "evals/check_pins.py",
+          "kind": "regular",
+          "bytes": 40328,
+          "sha256": "dc913205f8a998b3e2f178060c1b67d563b8d275556a9545ac9db0349ef1454f",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "exchange/constitution-history/R229-CROSSWALK.md",
+          "kind": "regular",
+          "bytes": 2275,
+          "sha256": "b62977f104da76ed554ddb72dd0bc1910a177ed23a79b591a1edfe237982a250",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "tools/session.py",
+          "kind": "regular",
+          "bytes": 209221,
+          "sha256": "cda2a51169e31f2ad919f018da208c5db9eebc2aa1996cb6f79715c804bece3d",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "CARD_ORACLE_DUPLICATE_BEGIN": {
+      "endpoint_manifest_sha256": "d99291f80cfe54b5889bf03d0f54123d5bd1af02701dcbc1712e269165a69158",
+      "regular_file_manifest_sha256": "585ad7671b6de572dc7dd2bcc7214c76ae6965a9e33a0348df894cfee6ce8ca5",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "return",
+        "value": false,
+        "output": "incomplete fixed-root Card"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "3_Engineering.md",
+          "kind": "regular",
+          "bytes": 213846,
+          "sha256": "5ad774b439e20f2a01619edb5aeccff451b2ff7ccbc236a10ab74bae3c645ddd",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "constitution/EXECUTABLES.md",
+          "kind": "regular",
+          "bytes": 63836,
+          "sha256": "c59d1b0f0311268f7683c83dfac251da41c2298e8bb5f8c9ea32b4bd45eb85a7",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "evals/check_pins.py",
+          "kind": "regular",
+          "bytes": 40328,
+          "sha256": "dc913205f8a998b3e2f178060c1b67d563b8d275556a9545ac9db0349ef1454f",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "exchange/constitution-history/R229-CROSSWALK.md",
+          "kind": "regular",
+          "bytes": 2275,
+          "sha256": "b62977f104da76ed554ddb72dd0bc1910a177ed23a79b591a1edfe237982a250",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "tools/session.py",
+          "kind": "regular",
+          "bytes": 209221,
+          "sha256": "cda2a51169e31f2ad919f018da208c5db9eebc2aa1996cb6f79715c804bece3d",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "CARD_GUARD_DUPLICATE_END": {
+      "endpoint_manifest_sha256": "3fefbe2792c720e3a1e5ddf0630ba94e7bf34d81bbf90949214f3a947dd5e3ba",
+      "regular_file_manifest_sha256": "0f0fc9b9506f50c13fcc8d3e683a8dce82e930664272c8b1bc682927bd994ca4",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "missing or duplicate fixed-root marker"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "3_Engineering.md",
+          "kind": "regular",
+          "bytes": 213844,
+          "sha256": "0be5c82618b9d8f5d34e390e3b12604deaae4dffd5feaf7935543e6b4f3050f9",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "constitution/EXECUTABLES.md",
+          "kind": "regular",
+          "bytes": 63836,
+          "sha256": "c59d1b0f0311268f7683c83dfac251da41c2298e8bb5f8c9ea32b4bd45eb85a7",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "evals/check_pins.py",
+          "kind": "regular",
+          "bytes": 40328,
+          "sha256": "f686507bf56b8cfe4faa1f4bff6d855012ac2f566d502793ac9fb7e285e653bc",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "exchange/constitution-history/R229-CROSSWALK.md",
+          "kind": "regular",
+          "bytes": 2275,
+          "sha256": "5250ea381490957e11b09216accd78508d99a847bbe1eafa154ce94620d8c5ca",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "tools/session.py",
+          "kind": "regular",
+          "bytes": 209221,
+          "sha256": "375a02344f5624b52000245d12a0b2500939626dbfab1d38411a4eb7647c0cc1",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "CARD_ORACLE_DUPLICATE_END": {
+      "endpoint_manifest_sha256": "3fefbe2792c720e3a1e5ddf0630ba94e7bf34d81bbf90949214f3a947dd5e3ba",
+      "regular_file_manifest_sha256": "0f0fc9b9506f50c13fcc8d3e683a8dce82e930664272c8b1bc682927bd994ca4",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "return",
+        "value": false,
+        "output": "incomplete fixed-root Card"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "3_Engineering.md",
+          "kind": "regular",
+          "bytes": 213844,
+          "sha256": "0be5c82618b9d8f5d34e390e3b12604deaae4dffd5feaf7935543e6b4f3050f9",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "constitution/EXECUTABLES.md",
+          "kind": "regular",
+          "bytes": 63836,
+          "sha256": "c59d1b0f0311268f7683c83dfac251da41c2298e8bb5f8c9ea32b4bd45eb85a7",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "evals/check_pins.py",
+          "kind": "regular",
+          "bytes": 40328,
+          "sha256": "f686507bf56b8cfe4faa1f4bff6d855012ac2f566d502793ac9fb7e285e653bc",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "exchange/constitution-history/R229-CROSSWALK.md",
+          "kind": "regular",
+          "bytes": 2275,
+          "sha256": "5250ea381490957e11b09216accd78508d99a847bbe1eafa154ce94620d8c5ca",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "tools/session.py",
+          "kind": "regular",
+          "bytes": 209221,
+          "sha256": "375a02344f5624b52000245d12a0b2500939626dbfab1d38411a4eb7647c0cc1",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "CARD_GUARD_CONTENT": {
+      "endpoint_manifest_sha256": "e709651b015c47ffeec8ae5aebc505e30cfbc3911b195478ae9297bb3e68e963",
+      "regular_file_manifest_sha256": "584940c7f0affd3217462a8b0b8a4e44234c22e99b085fd399ab9fa09003e458",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "fixed-root Card content mismatch"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "3_Engineering.md",
+          "kind": "regular",
+          "bytes": 213836,
+          "sha256": "281ce6619ebca7965cfb9ecbb56aa9f7d3e07e1fe8b29dfcce84f511ce36599a",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "constitution/EXECUTABLES.md",
+          "kind": "regular",
+          "bytes": 63836,
+          "sha256": "c59d1b0f0311268f7683c83dfac251da41c2298e8bb5f8c9ea32b4bd45eb85a7",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "evals/check_pins.py",
+          "kind": "regular",
+          "bytes": 40328,
+          "sha256": "72f9aec81c0b12f6a8a02cd8ca35cb65470cfcbb5a4c7d100f7518e8660169a5",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "exchange/constitution-history/R229-CROSSWALK.md",
+          "kind": "regular",
+          "bytes": 2275,
+          "sha256": "5b156f2ae40ea7811ac724c3ee63b37aabd8027a257b763af3f867898a8753ba",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "tools/session.py",
+          "kind": "regular",
+          "bytes": 209221,
+          "sha256": "2838a734ffe611bb9981dfa6d82e998a17f2cb03a4a454e9ed9b774b8d3bee12",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "CARD_ORACLE_CONTENT": {
+      "endpoint_manifest_sha256": "e709651b015c47ffeec8ae5aebc505e30cfbc3911b195478ae9297bb3e68e963",
+      "regular_file_manifest_sha256": "584940c7f0affd3217462a8b0b8a4e44234c22e99b085fd399ab9fa09003e458",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "return",
+        "value": false,
+        "output": "Card content differs from its pin"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "3_Engineering.md",
+          "kind": "regular",
+          "bytes": 213836,
+          "sha256": "281ce6619ebca7965cfb9ecbb56aa9f7d3e07e1fe8b29dfcce84f511ce36599a",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "constitution/EXECUTABLES.md",
+          "kind": "regular",
+          "bytes": 63836,
+          "sha256": "c59d1b0f0311268f7683c83dfac251da41c2298e8bb5f8c9ea32b4bd45eb85a7",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "evals/check_pins.py",
+          "kind": "regular",
+          "bytes": 40328,
+          "sha256": "72f9aec81c0b12f6a8a02cd8ca35cb65470cfcbb5a4c7d100f7518e8660169a5",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "exchange/constitution-history/R229-CROSSWALK.md",
+          "kind": "regular",
+          "bytes": 2275,
+          "sha256": "5b156f2ae40ea7811ac724c3ee63b37aabd8027a257b763af3f867898a8753ba",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "tools/session.py",
+          "kind": "regular",
+          "bytes": 209221,
+          "sha256": "2838a734ffe611bb9981dfa6d82e998a17f2cb03a4a454e9ed9b774b8d3bee12",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "CARD_COMPANION_RESCUE_REFUSED": {
+      "endpoint_manifest_sha256": "9cf3bece58394156e2f9460eb8d8f27aa5c5569eff79d9cf4f3b3042ac3349ef",
+      "regular_file_manifest_sha256": "89b69ef32524807e508383c5028f579a0ce57ee1c768439076e6f462f5458d5c",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "missing or duplicate fixed-root marker"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "3_Engineering.md",
+          "kind": "regular",
+          "bytes": 213828,
+          "sha256": "01e62d5a80470a49c8c40ef58dc6c2601dc84a380aa0abe4941e156e285a829a",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "constitution/EXECUTABLES.md",
+          "kind": "regular",
+          "bytes": 67085,
+          "sha256": "6671f76aa00fcbadc206c2c941a43a056fa743fa2c340ee3dcb66fa9f0ca1fb7",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "evals/check_pins.py",
+          "kind": "regular",
+          "bytes": 40328,
+          "sha256": "57924f488853716b6be0b8e9db188996cd83eb40f5c573fb7b73472334ccfcb4",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "exchange/constitution-history/R229-CROSSWALK.md",
+          "kind": "regular",
+          "bytes": 2275,
+          "sha256": "c49e3b6a10397231f5e70716c9f404cc594302536a071bae25858c6c53d459d9",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "tools/session.py",
+          "kind": "regular",
+          "bytes": 209221,
+          "sha256": "e34f2f53f403ad78eb440f44bd8828637d9095e9998eadac71d0a16c095a31fe",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "CARD_ALTERNATE_RESCUE_REFUSED": {
+      "endpoint_manifest_sha256": "b7fb14ed2fa8833348aaa2f600c7b7224d8e6cb312952450522a522bdd2a3bab",
+      "regular_file_manifest_sha256": "1a641caef2c15da1452fec7aaebf831aa3d82f22421584e819683c3ec3eee3a5",
+      "action_timing": [
+        {
+          "op": "add_exact_alternate_card_source",
+          "path": "alternate.md",
+          "phase": "prepare exact selected correct alternate before calls; canonical tampered root stays controlling"
+        }
+      ],
+      "expected_first_result": {
+        "kind": "return",
+        "value": false
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 13,
+      "regular_files": 13,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "3_Engineering.md",
+          "kind": "regular",
+          "bytes": 213828,
+          "sha256": "01e62d5a80470a49c8c40ef58dc6c2601dc84a380aa0abe4941e156e285a829a",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "alternate.md",
+          "kind": "regular",
+          "bytes": 213826,
+          "sha256": "fc98194e2cf55db15b2dc71f74b32791ae094823e3885b2cbf901a5637a55904",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "evals/check_pins.py",
+          "kind": "regular",
+          "bytes": 40328,
+          "sha256": "7668cb3d77e46aabc94c17774b5cc18fbc4d2ed1f6578a0723cc299860682f97",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "exchange/constitution-history/R229-CROSSWALK.md",
+          "kind": "regular",
+          "bytes": 2275,
+          "sha256": "b5ab97d3dd69a36ed365c7cf3f570eb51864b74ddc45a49b4581907cff69df8c",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "tools/session.py",
+          "kind": "regular",
+          "bytes": 209221,
+          "sha256": "b32d1448197685849ed0e3ff3bbfe1245fafb85ea8d0e0033fc1ccc8bc0ba7ab",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "CARD_REVERSED": {
+      "endpoint_manifest_sha256": "b75b15e1a44fab25a1b9c81b9e63bbcf754f16c1787112da52a0c1ecd403ae91",
+      "regular_file_manifest_sha256": "51cb031bc52bbd71bf142b4a88f22277bebad7d5e9dbfff6fc0a56f1d1324125",
+      "action_timing": [
+        {
+          "op": "swap_exact_root_card_marker_lines",
+          "phase": "pure source transform BEFORE coherent source/package/crosswalk/session rebinding"
+        }
+      ],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "reversed fixed-root marker"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "3_Engineering.md",
+          "kind": "regular",
+          "bytes": 213826,
+          "sha256": "f51cbceee77a7b2c0abbfe525db5929368a31c39725427d04549ee74ffab92ea",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "constitution/EXECUTABLES.md",
+          "kind": "regular",
+          "bytes": 63836,
+          "sha256": "c59d1b0f0311268f7683c83dfac251da41c2298e8bb5f8c9ea32b4bd45eb85a7",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "evals/check_pins.py",
+          "kind": "regular",
+          "bytes": 40328,
+          "sha256": "288a6f211698806f42629042d33487917b7a93d016880c2f94b3fa150c0726df",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "exchange/constitution-history/R229-CROSSWALK.md",
+          "kind": "regular",
+          "bytes": 2275,
+          "sha256": "a6dcb09d022ee244267bc1e609bb24e97761bc9a0d29d69d78e040176cca260c",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "tools/session.py",
+          "kind": "regular",
+          "bytes": 209221,
+          "sha256": "6d55bf82b3d6f8d8642ab96977ba5ce219e4d1e5abb30b1f95acf120f3aec320",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "PER-LOOP-INSTRUCTION_MISSING": {
+      "endpoint_manifest_sha256": "f554bbb7bfb91bf5c69413a690846265823e33087e4fb5c27948dbd607b11a1a",
+      "regular_file_manifest_sha256": "98bdf3e8675d41bb1b2b3587aaadd3358d23e9691ef59518101464c9710da7f1",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "missing or duplicate fixed-root marker"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "3_Engineering.md",
+          "kind": "regular",
+          "bytes": 213827,
+          "sha256": "a6af242da47e6ccdb726961a4ad4fa5087bc906bc379e1dcc66173cd462dd70a",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "constitution/EXECUTABLES.md",
+          "kind": "regular",
+          "bytes": 63836,
+          "sha256": "c59d1b0f0311268f7683c83dfac251da41c2298e8bb5f8c9ea32b4bd45eb85a7",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "evals/check_pins.py",
+          "kind": "regular",
+          "bytes": 40328,
+          "sha256": "aa833fb5625449e591e5dba2da06be219590d4afb6dfe106894e8c287c6aaa55",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "exchange/constitution-history/R229-CROSSWALK.md",
+          "kind": "regular",
+          "bytes": 2275,
+          "sha256": "80fceb7aea8a554353f5a14cdc63082f1d90b027495cec2b811cad97cad588b9",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "tools/session.py",
+          "kind": "regular",
+          "bytes": 209221,
+          "sha256": "253fb5298628480d783f2e8a5e3622a60690c186ad6192076ef16155bbee5ecd",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "PER-LOOP-INSTRUCTION_DUPLICATE": {
+      "endpoint_manifest_sha256": "8cc062a51e26752632cd82c3909ba96dc12f2567269d23090ab0df93a785864d",
+      "regular_file_manifest_sha256": "d3691cb84f097dc890672ba13d6cc47699bd9aa929c50060e1f007f12d887385",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "missing or duplicate fixed-root marker"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "3_Engineering.md",
+          "kind": "regular",
+          "bytes": 213862,
+          "sha256": "18845fae6b84a58e6edd9cd8a70b804d833cab97ca0d762916db481d417616ab",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "constitution/EXECUTABLES.md",
+          "kind": "regular",
+          "bytes": 63836,
+          "sha256": "c59d1b0f0311268f7683c83dfac251da41c2298e8bb5f8c9ea32b4bd45eb85a7",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "evals/check_pins.py",
+          "kind": "regular",
+          "bytes": 40328,
+          "sha256": "2a011d77842c56b81124c1a8310e46a724a1259d70c66db8288ef387f2a12c5d",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "exchange/constitution-history/R229-CROSSWALK.md",
+          "kind": "regular",
+          "bytes": 2275,
+          "sha256": "647e7ea2103f06198172066b55766896fef829599bb60e613c53033c061ff20b",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "tools/session.py",
+          "kind": "regular",
+          "bytes": 209221,
+          "sha256": "1cb9763f427b1c6ddf60cdad10fcc903e6166f553712ad27a6e16c6107c79485",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "GOAL-DIGEST_MISSING": {
+      "endpoint_manifest_sha256": "3f870b4d17e912d51bcf1c75dc807ba0bfef9c72083f5f1061ede784d1d4eade",
+      "regular_file_manifest_sha256": "9daee197a0fb82b93f4cdf91e1b7c740b939f2e3c8b5c0911ecd9909a0b80e73",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "missing or duplicate fixed-root marker"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "3_Engineering.md",
+          "kind": "regular",
+          "bytes": 213827,
+          "sha256": "2022d5cdbb8b7ad5bab6d8e502730afa4b324321da56e54b1f47f267617a56cc",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "constitution/EXECUTABLES.md",
+          "kind": "regular",
+          "bytes": 63836,
+          "sha256": "c59d1b0f0311268f7683c83dfac251da41c2298e8bb5f8c9ea32b4bd45eb85a7",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "evals/check_pins.py",
+          "kind": "regular",
+          "bytes": 40328,
+          "sha256": "e45fa6a42a80f8f856d429a08411d3cdcd0ad791a480b57e3397402bac28c02e",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "exchange/constitution-history/R229-CROSSWALK.md",
+          "kind": "regular",
+          "bytes": 2275,
+          "sha256": "46bd616232d54c862d6ae635a83a08c1d4a7a273528c2d9f2f68b4c158b02083",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "tools/session.py",
+          "kind": "regular",
+          "bytes": 209221,
+          "sha256": "105d207427c99a3896703360936585f6815c7a5323e6de261386fc0759c2a8b3",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "GOAL-DIGEST_DUPLICATE": {
+      "endpoint_manifest_sha256": "6bc7dd5dca5cf9f7322b19051d27ee820bc21ad18f334d075020e49efdf04653",
+      "regular_file_manifest_sha256": "7f31f2e5288bc0bb58f8debc5d81d7948e82d0c89bc3d7c4c21a211f884b8261",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "missing or duplicate fixed-root marker"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "3_Engineering.md",
+          "kind": "regular",
+          "bytes": 213853,
+          "sha256": "ed15b4d3677c3c39e08a7ed9a46061e6ca7f1ececd35646400197a2dab9bc47a",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "constitution/EXECUTABLES.md",
+          "kind": "regular",
+          "bytes": 63836,
+          "sha256": "c59d1b0f0311268f7683c83dfac251da41c2298e8bb5f8c9ea32b4bd45eb85a7",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "evals/check_pins.py",
+          "kind": "regular",
+          "bytes": 40328,
+          "sha256": "84ef4bbf8048be11a6a2c453a5b6e43fec26d8c8c1399dcdb71a00d2d1aca375",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "exchange/constitution-history/R229-CROSSWALK.md",
+          "kind": "regular",
+          "bytes": 2275,
+          "sha256": "ce42cbead2c18bdfac21549fc7b372c3dc7efd4c02edfa7dc112ee9caefc3bb7",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "tools/session.py",
+          "kind": "regular",
+          "bytes": 209221,
+          "sha256": "e3c2e57285c4113b47fc99d3cf27412cec009634ad3abf6e9e748b3722a19a58",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "ROOT_EXECUTABLE_MARKER": {
+      "endpoint_manifest_sha256": "5ff724fe29b2a40f79651c68424d358d6e923bee9a7e3a5a0d5eca1be9f7695e",
+      "regular_file_manifest_sha256": "3749946742d18b078509a00caa30186362e7c37e10011fb628a3104b0d08b252",
+      "action_timing": [
+        {
+          "op": "append_root",
+          "phase": "pure source transform BEFORE coherent source/package/crosswalk/session rebinding"
+        }
+      ],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "executable source unexpectedly present in root"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "3_Engineering.md",
+          "kind": "regular",
+          "bytes": 213861,
+          "sha256": "9af1f3505353629e8f7e173326a431046a8de4c3e8411745bd340661fc15b5ee",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "constitution/EXECUTABLES.md",
+          "kind": "regular",
+          "bytes": 63836,
+          "sha256": "c59d1b0f0311268f7683c83dfac251da41c2298e8bb5f8c9ea32b4bd45eb85a7",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "evals/check_pins.py",
+          "kind": "regular",
+          "bytes": 40328,
+          "sha256": "9a5b936fbafe0cecb7f235accef40d4e1b3dd866d4df65fb8037f9f7403dc590",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "exchange/constitution-history/R229-CROSSWALK.md",
+          "kind": "regular",
+          "bytes": 2275,
+          "sha256": "e24c0104fb11683919567fd5c7538cf5c6259ffe7aeeddc054416055016ecf9f",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "tools/session.py",
+          "kind": "regular",
+          "bytes": 209221,
+          "sha256": "395c77ff441e9461f9e7a3e7afb213aa0ef19230b763552ff5f707c103798f04",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "SOURCE_MISSING_3_Engineering.md": {
+      "endpoint_manifest_sha256": "9a5dfb78a21c2cf052766a3852c8ddafb1f7a7e0d40bd4e19f0b56511c0f292d",
+      "regular_file_manifest_sha256": "bf65127ee3a29f2d1be8e809cfd915bff68c05e0189f3d595e891044db9c0568",
+      "action_timing": [
+        {
+          "op": "omit",
+          "path": "3_Engineering.md",
+          "phase": "omit intended endpoint AFTER source identity freeze; all earlier sorted prerequisites present"
+        }
+      ],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "FileNotFoundError",
+        "prefix": "[Errno 2]",
+        "errno": 2,
+        "filename": "3_Engineering.md",
+        "filename2": null,
+        "source_endpoint": "3_Engineering.md"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 11,
+      "absent_endpoints": [
+        "3_Engineering.md"
+      ],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "3_Engineering.md",
+          "kind": "absent"
+        }
+      ]
+    },
+    "SOURCE_SYMLINK_3_Engineering.md": {
+      "endpoint_manifest_sha256": "55ec152bfcc071a67b38f5f2b8548b4d66663f8671c9ace33ea79787f6a3637a",
+      "regular_file_manifest_sha256": "658e15787ccdf9d68f56998961a3235f03dba050f2b0450e2b8cf9ef2c22bc79",
+      "action_timing": [
+        {
+          "op": "replace_with_leaf_symlink_to_owned_decoy",
+          "path": "3_Engineering.md",
+          "phase": "install intended leaf link AFTER identity freeze; owned decoy remains inside canonical fixture"
+        }
+      ],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "fixed source is not a regular nonsymlink file"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 13,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {
+        "3_Engineering.md": "owned-source-decoy.md"
+      },
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "3_Engineering.md",
+          "kind": "symlink",
+          "target": "owned-source-decoy.md",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "owned-source-decoy.md",
+          "kind": "regular",
+          "bytes": 213826,
+          "sha256": "fc98194e2cf55db15b2dc71f74b32791ae094823e3885b2cbf901a5637a55904",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "SOURCE_MISSING_constitution/EXECUTABLES.md": {
+      "endpoint_manifest_sha256": "4a4b1d185c47757e5e6d36b5641c8d0cb91432a297470195ebaa062c50e332aa",
+      "regular_file_manifest_sha256": "7be2c34f4b15931fc9431129e7a9a64275f742b16699ade544039074cc9ee3f1",
+      "action_timing": [
+        {
+          "op": "omit",
+          "path": "constitution/EXECUTABLES.md",
+          "phase": "omit intended endpoint AFTER source identity freeze; all earlier sorted prerequisites present"
+        }
+      ],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "FileNotFoundError",
+        "prefix": "[Errno 2]",
+        "errno": 2,
+        "filename": "EXECUTABLES.md",
+        "filename2": null,
+        "source_endpoint": "constitution/EXECUTABLES.md"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 11,
+      "absent_endpoints": [
+        "constitution/EXECUTABLES.md"
+      ],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "constitution/EXECUTABLES.md",
+          "kind": "absent"
+        }
+      ]
+    },
+    "SOURCE_SYMLINK_constitution/EXECUTABLES.md": {
+      "endpoint_manifest_sha256": "e79ea10bf990bceb5e3588464eb576d8c573a15c364c2a51d997e811bd3183d0",
+      "regular_file_manifest_sha256": "b06dbed6f340e201062400d2293ff2d9632b588e74318d44bbca7af37f4f087e",
+      "action_timing": [
+        {
+          "op": "replace_with_leaf_symlink_to_owned_decoy",
+          "path": "constitution/EXECUTABLES.md",
+          "phase": "install intended leaf link AFTER identity freeze; owned decoy remains inside canonical fixture"
+        }
+      ],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "fixed source is not a regular nonsymlink file"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 13,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {
+        "constitution/EXECUTABLES.md": "../owned-source-decoy.md"
+      },
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "constitution/EXECUTABLES.md",
+          "kind": "symlink",
+          "target": "../owned-source-decoy.md",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "owned-source-decoy.md",
+          "kind": "regular",
+          "bytes": 78083,
+          "sha256": "4eab27301bce07dd1f6b839bb9b860ebba881743f331ae2c68860dfacc4ba622",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "ANCESTOR_SYMLINK": {
+      "endpoint_manifest_sha256": "5d8a300da209524ef59816f1eacc469b4e3f8c0b3f4cca22a05a62de4d63520c",
+      "regular_file_manifest_sha256": "448d517bce6dda8fdfebbdeb4fff6815fac4cb9c8b5421648f9108d29657675a",
+      "action_timing": [
+        {
+          "op": "invoke_through_owned_ancestor_symlink",
+          "phase": "owned parent/owned-ancestor-link -> . created BEFORE call; invocation root is exactly that link plus canonical fixture basename"
+        }
+      ],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "non-directory or symlink repository ancestor"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "owned_external_ancestor_binding": {
+        "parent": "exact canonical original-owned0700 fixture parent",
+        "link_basename": "owned-ancestor-link",
+        "raw_link_target": ".",
+        "invocation_root": "exact parent/owned-ancestor-link/canonical_fixture_basename",
+        "physical_destination": "exact canonical fixture root",
+        "actual_dev_ino_uid_nlink": "must be observed and independently pinned in PREPARED before invocation; unavailable here"
+      },
+      "remove_from_base": [],
+      "replace_or_add_to_base": []
+    },
+    "SOURCE_STALE": {
+      "endpoint_manifest_sha256": "0ec59a6af4049ad60e7fcb916867e4e1d0cb71da8ffa24f172ee15ea8eb09422",
+      "regular_file_manifest_sha256": "56472daae76b30bf9ae76c57f8325acda24aede1e6c8b065f4ef33dfa2b5245e",
+      "action_timing": [
+        {
+          "op": "append_root_after_identity_freeze",
+          "path": "3_Engineering.md",
+          "phase": "append AFTER source/package/crosswalk identity freeze and BEFORE final endpoint manifest/subject call"
+        }
+      ],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "missing or stale source: 3_Engineering.md"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "3_Engineering.md",
+          "kind": "regular",
+          "bytes": 213827,
+          "sha256": "a17aa3a82091d64c4f6c96b5166db9079e08836f244e85830391cb246951cf8a",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "CANON_FILE_DISTRACTOR": {
+      "endpoint_manifest_sha256": "b63e42ff2786a7c4f45636eaf28536cda6cbfd1cf091465e5609c9a997216ca9",
+      "regular_file_manifest_sha256": "499beb656bf09d871cf90651acd8c7425767a3a99e127c1ad8b29bcbbf5c061b",
+      "action_timing": [
+        {
+          "op": "set_owned_environment_decoy",
+          "path": "alternate.md",
+          "phase": "prepare correct alternate BEFORE call; one-process CANON_FILE points exactly here during call"
+        }
+      ],
+      "expected_first_result": {
+        "kind": "return",
+        "value": "complete structural snapshot"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 13,
+      "regular_files": 13,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "alternate.md",
+          "kind": "regular",
+          "bytes": 213826,
+          "sha256": "fc98194e2cf55db15b2dc71f74b32791ae094823e3885b2cbf901a5637a55904",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "LOCATOR_41": {
+      "endpoint_manifest_sha256": "5d8a300da209524ef59816f1eacc469b4e3f8c0b3f4cca22a05a62de4d63520c",
+      "regular_file_manifest_sha256": "448d517bce6dda8fdfebbdeb4fff6815fac4cb9c8b5421648f9108d29657675a",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "invalid fixed repository source locator"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": []
+    },
+    "LOCATOR_42": {
+      "endpoint_manifest_sha256": "5d8a300da209524ef59816f1eacc469b4e3f8c0b3f4cca22a05a62de4d63520c",
+      "regular_file_manifest_sha256": "448d517bce6dda8fdfebbdeb4fff6815fac4cb9c8b5421648f9108d29657675a",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "invalid fixed repository source locator"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": []
+    },
+    "LOCATOR_43": {
+      "endpoint_manifest_sha256": "5d8a300da209524ef59816f1eacc469b4e3f8c0b3f4cca22a05a62de4d63520c",
+      "regular_file_manifest_sha256": "448d517bce6dda8fdfebbdeb4fff6815fac4cb9c8b5421648f9108d29657675a",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "invalid fixed repository source locator"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": []
+    },
+    "LOCATOR_44": {
+      "endpoint_manifest_sha256": "5d8a300da209524ef59816f1eacc469b4e3f8c0b3f4cca22a05a62de4d63520c",
+      "regular_file_manifest_sha256": "448d517bce6dda8fdfebbdeb4fff6815fac4cb9c8b5421648f9108d29657675a",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "invalid fixed repository source locator"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": []
+    },
+    "LOCATOR_45": {
+      "endpoint_manifest_sha256": "5d8a300da209524ef59816f1eacc469b4e3f8c0b3f4cca22a05a62de4d63520c",
+      "regular_file_manifest_sha256": "448d517bce6dda8fdfebbdeb4fff6815fac4cb9c8b5421648f9108d29657675a",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "invalid fixed repository source locator"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": []
+    },
+    "BODY_REMOVE_.github/workflows/ai-code-gates.yml": {
+      "endpoint_manifest_sha256": "ffda133ffbcd0ea615c6d1c4c51f320822889c7eded130a2b4519a44f249c760",
+      "regular_file_manifest_sha256": "8aa9c58a1b67ba59962bbaab6188c20973d353e3bde001be99a9affabe39dbcc",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "incomplete executable structure or missing five-block member"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "constitution/EXECUTABLES.md",
+          "kind": "regular",
+          "bytes": 56313,
+          "sha256": "995d20b7371f699eb9b24a622187aff1088582f32789fd9b907c19be34eead42",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "evals/check_pins.py",
+          "kind": "regular",
+          "bytes": 40328,
+          "sha256": "f5a1b7a466f93d892d57774160a89499e142ab6a34c5262242a2671e751fceaa",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "exchange/constitution-history/R229-CROSSWALK.md",
+          "kind": "regular",
+          "bytes": 2275,
+          "sha256": "1c5423624ed17279876a9713f7f043690be1d14615581d2e3ab5126c40029cb3",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "tools/session.py",
+          "kind": "regular",
+          "bytes": 209221,
+          "sha256": "cbd8f8f2dd11bfd653f748f5e7a06caed84fb9fad347c80a058ff15037d8c409",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "BODY_REMOVE_.gitignore": {
+      "endpoint_manifest_sha256": "e92f9af40de522b7d03d222420aa3c1b4835b5384a20e93cf7d6bd92d25f3d96",
+      "regular_file_manifest_sha256": "2c6baa429ebe7b1db7f2dbe6790fc9c8a81707aa4fd1c4725a5710a66f300af0",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "incomplete executable structure or missing five-block member"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "constitution/EXECUTABLES.md",
+          "kind": "regular",
+          "bytes": 63579,
+          "sha256": "65517f095bf945b030b985b2da32713e645ffdcfd0eda6f2c0f44cea2759e22f",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "evals/check_pins.py",
+          "kind": "regular",
+          "bytes": 40328,
+          "sha256": "6c3a3754059e8a1933ff16bc407b39bed38b3d8e69c102f016e3335f42d943f7",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "exchange/constitution-history/R229-CROSSWALK.md",
+          "kind": "regular",
+          "bytes": 2275,
+          "sha256": "d1b736428899872b94475aebddff9237a7b0127d025769d95e1dde732a88fd67",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "tools/session.py",
+          "kind": "regular",
+          "bytes": 209221,
+          "sha256": "db2764cb346464e476a8c60aef220bdc3146c661b657e3ed2787c921f894293a",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "BODY_REMOVE_evals/run_evals.py": {
+      "endpoint_manifest_sha256": "dcc62fb9140e1aebf28cd43dd06970815e4c51e6d227fad2aedbec4bf5e3c251",
+      "regular_file_manifest_sha256": "c54e89195dae0520bc1b4848242e6cfb68b2aecd5ef587bac8d79b31b19e0b9f",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "incomplete executable structure or missing five-block member"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "constitution/EXECUTABLES.md",
+          "kind": "regular",
+          "bytes": 44059,
+          "sha256": "4520d147905ee4549769c55a21f579dbd43ea33e3835ae558e555669754f6008",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "evals/check_pins.py",
+          "kind": "regular",
+          "bytes": 40328,
+          "sha256": "0009bff82eb4cbbfb7ede95dee298468c9b0ad7891e6dfa575041c2b60214a90",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "exchange/constitution-history/R229-CROSSWALK.md",
+          "kind": "regular",
+          "bytes": 2272,
+          "sha256": "35f11fefb67a670c43d5286a5a8d1620e6055bf94c1cb80ba69f712f89fadc90",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "tools/session.py",
+          "kind": "regular",
+          "bytes": 209221,
+          "sha256": "68dfc06dd4d6f9732994c22d00fe7764733e275e5a26e102fba7a844d043c232",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "BODY_REMOVE_evals/statespec_shards.py": {
+      "endpoint_manifest_sha256": "1df824fdca071fb8d15bacea9110b95d9187355d92b9230d7cd335413b7eccef",
+      "regular_file_manifest_sha256": "e3af9cd1ba572448cda76e46d17e3aba902ab9bf1389f2b7d12684fbd64f8a99",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "incomplete executable structure or missing five-block member"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "constitution/EXECUTABLES.md",
+          "kind": "regular",
+          "bytes": 32585,
+          "sha256": "6f02ffb9fff986f464770a673f93e7ba211a476aa82e19172d931a44890fa36c",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "evals/check_pins.py",
+          "kind": "regular",
+          "bytes": 40328,
+          "sha256": "6e763a475ab8ff108d6249ee3a64bdd88821250eae301a433c22792e4cd1e2c1",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "exchange/constitution-history/R229-CROSSWALK.md",
+          "kind": "regular",
+          "bytes": 2272,
+          "sha256": "667ce3ecd604e9af4996467e136f9a01fbf1c245b06ddeae99cd552aa5995fa9",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "tools/session.py",
+          "kind": "regular",
+          "bytes": 209221,
+          "sha256": "81c88c80b963a98addc11adc57bc70f6b434c1464c381ae71ce6cda9368ae542",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "BODY_REMOVE_loop.sh": {
+      "endpoint_manifest_sha256": "736627e6abea4a024c0a7d124173620919398f78a598e2be99af7098453cddbd",
+      "regular_file_manifest_sha256": "1cb7a72b161775cb1330715817e2a847307a2bbbfb48cbea587e9d9d6435427d",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "incomplete executable structure or missing five-block member"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "constitution/EXECUTABLES.md",
+          "kind": "regular",
+          "bytes": 58838,
+          "sha256": "cc3e080c10554f6be82dc3e90547538431759d7b20f543ca2898c73e6f22135f",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "evals/check_pins.py",
+          "kind": "regular",
+          "bytes": 40328,
+          "sha256": "b44dd7df063f2e3aa90306a264e5b968f8f8517b4a447b0aa25bbeceec0807f2",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "exchange/constitution-history/R229-CROSSWALK.md",
+          "kind": "regular",
+          "bytes": 2275,
+          "sha256": "4bd04c16af14e014099f528d4330fd14d833d324b2b3bdd0c98c1670b31453cc",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "tools/session.py",
+          "kind": "regular",
+          "bytes": 209221,
+          "sha256": "d84682a5150b92d1b94782bc44b35ceaf6f2e0fdb3343b3d9f9aef9addb85250",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "BODY_DUPLICATE": {
+      "endpoint_manifest_sha256": "d2bab9d991313bf7d3e75f4248e5b0d4f7ed114a565a33fcd15a6f0de6a16c5c",
+      "regular_file_manifest_sha256": "5d3b9544e6344b4c31053ab0127cbea851137efe5d25d260741efa0a5bd7ec46",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "unexpected/duplicate executable"
+      },
+      "per_surface_expected": [
+        {
+          "kind": "exception",
+          "class": "ValueError",
+          "prefix": "+ loop.sh APPEARED"
+        },
+        {
+          "kind": "exception",
+          "class": "ValueError",
+          "prefix": "unexpected/duplicate executable"
+        }
+      ],
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "constitution/EXECUTABLES.md",
+          "kind": "regular",
+          "bytes": 68834,
+          "sha256": "a735f34e71f481a7b610d201b3e7ae5a53860ce612406d6d9c9153f1cb51d2fb",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "evals/check_pins.py",
+          "kind": "regular",
+          "bytes": 40328,
+          "sha256": "738e979c4e4edc051c2fe552dbe8148d1ec91fc40e8d6faef14026ed8d44dc04",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "exchange/constitution-history/R229-CROSSWALK.md",
+          "kind": "regular",
+          "bytes": 2275,
+          "sha256": "88075d6372c7b5d5837a525df552224e5e04941860745e89dddee7f1c0af7d9d",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "tools/session.py",
+          "kind": "regular",
+          "bytes": 209221,
+          "sha256": "86f8b6e9653c3cdbb52f99d592daf167ea8e46edd71397b4acff7a4e71849953",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "BODY_INDENTED": {
+      "endpoint_manifest_sha256": "824fea1289c18714819ba4df8a8311bf56392e518aa894d0fb94e295474ebc1a",
+      "regular_file_manifest_sha256": "5f52b08b4dbdcc012f51446cc1c333b25dc61b93b9a266b2ced71ddae2e88735",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "malformed/orphan executable marker"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "constitution/EXECUTABLES.md",
+          "kind": "regular",
+          "bytes": 63837,
+          "sha256": "cd6c2005c6f315fa9f0fef0e676772d29c6ca53d9e1d7c9a04b9b4ea5cedd461",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "evals/check_pins.py",
+          "kind": "regular",
+          "bytes": 40328,
+          "sha256": "66da61b3f90ed6a0d2a3f3de1085009f626a4a35744a710cba06fa5f9a2a0178",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "exchange/constitution-history/R229-CROSSWALK.md",
+          "kind": "regular",
+          "bytes": 2275,
+          "sha256": "cdde9db1d00a069e61a06894f7ab6e61428a119ce26dbed83490940faff0dcd3",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "tools/session.py",
+          "kind": "regular",
+          "bytes": 209221,
+          "sha256": "6c033d1f4d239de9ed2dabb96ee31087b998edbec47beed370b1e3fbf063863e",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "BODY_OPENING": {
+      "endpoint_manifest_sha256": "782cc59f3f1763da258d1c3aef140def50c5fb4e50fd4bbecd94dcd7af299478",
+      "regular_file_manifest_sha256": "8fa0c5e95b02661a2548a5c494e5c76cc1a751ae4a9ea3242a3d06cfb34b36d2",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "missing exact opening fence"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "constitution/EXECUTABLES.md",
+          "kind": "regular",
+          "bytes": 63842,
+          "sha256": "848046bd588dcef76794adf0582504729a41c1d94bd2d3cb7eaaaad035c47a56",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "evals/check_pins.py",
+          "kind": "regular",
+          "bytes": 40328,
+          "sha256": "f3adf432e5d0daf47db44374ec53fa031f94b86c18949682b646ae4d0d4c18c7",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "exchange/constitution-history/R229-CROSSWALK.md",
+          "kind": "regular",
+          "bytes": 2275,
+          "sha256": "0cd8588bfdb86111b8201067d878ce5ff9b39a287d575a3c62230769ae60f30f",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "tools/session.py",
+          "kind": "regular",
+          "bytes": 209221,
+          "sha256": "f0990957edaf09949d1cb1c9a44821a89ec717cfac4e8c893f11087eab15e5ac",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "BODY_NESTED": {
+      "endpoint_manifest_sha256": "742fc28f104b254e180ef6fe7ac36d0277c0d02c8d21c6ed6af602b17b284ea6",
+      "regular_file_manifest_sha256": "050e6f9331136e67b7d110f35d89aea21e51b9e2308d5a0ec1ac1a94fcb295af",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "nested marker or malformed fence"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "constitution/EXECUTABLES.md",
+          "kind": "regular",
+          "bytes": 63871,
+          "sha256": "43a2a52b0c715e7d9fabfb9470cf22ac46df76e5190246a31e83961f295d072d",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "evals/check_pins.py",
+          "kind": "regular",
+          "bytes": 40328,
+          "sha256": "e6669d8f701e068ff87941ae3cf3c962130ad6df1b13daac7c8c3dd51800d157",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "exchange/constitution-history/R229-CROSSWALK.md",
+          "kind": "regular",
+          "bytes": 2275,
+          "sha256": "90b16289aca106e4797948f3800b2f19b15d9cefc556e6f33553c10e0bb8b024",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "tools/session.py",
+          "kind": "regular",
+          "bytes": 209221,
+          "sha256": "0907f0501cd7266ae4011b9ebde0cd9087615d4fca0cd350a609159a74cbe686",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "BODY_CLOSING": {
+      "endpoint_manifest_sha256": "b5c2523102a70cdd73d7115de44cf00b3686bb7a4e96894c77aa65b5c47b35ed",
+      "regular_file_manifest_sha256": "aeabb44f869b46fb5be98cdb73f2e923363c827cb66991b83b5211423450e1e4",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "nested marker or malformed fence"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "constitution/EXECUTABLES.md",
+          "kind": "regular",
+          "bytes": 63839,
+          "sha256": "093b79332e6b769f7fd0c9b6a4a67ee4fe37233b6917fbd85b08c9177ebdd352",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "evals/check_pins.py",
+          "kind": "regular",
+          "bytes": 40328,
+          "sha256": "57f9972ea2a69a4b132a958b2a7bd06ec6fc56609f1b713a484c18638ad0d016",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "exchange/constitution-history/R229-CROSSWALK.md",
+          "kind": "regular",
+          "bytes": 2275,
+          "sha256": "56b7e7fb489f7f22bcd7f85e4dbd17edb9f073df541f63f671adf5b345bc78f9",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "tools/session.py",
+          "kind": "regular",
+          "bytes": 209221,
+          "sha256": "261f08f2dd8fd613cd43142b0861d6ba74a74efe7e70292602a7616616c6b8e4",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "BODY_MISMATCH": {
+      "endpoint_manifest_sha256": "c0153c998b78b3afee2e88a46a983ee0a2a7a87a63e8b1bcc28b04e11cc596d6",
+      "regular_file_manifest_sha256": "abe315bc47e57004050bc5fa899bd1d84dfe77106391be0a3dfa0219e9256e83",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "mismatched end or empty executable"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "constitution/EXECUTABLES.md",
+          "kind": "regular",
+          "bytes": 63837,
+          "sha256": "11847ef053c75302b26d538338b68d3c59e4a3f0486bb4251f8215541d93ef3d",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "evals/check_pins.py",
+          "kind": "regular",
+          "bytes": 40328,
+          "sha256": "8c65c4047d2fa9484cfe72d359aa665cc8e724ca3285c33bb8b1037b89e48a1c",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "exchange/constitution-history/R229-CROSSWALK.md",
+          "kind": "regular",
+          "bytes": 2275,
+          "sha256": "f83e3a5bd5c94ee6b9a00b8ad459e72fc032c25a810c7013cea956e6d47b874e",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "tools/session.py",
+          "kind": "regular",
+          "bytes": 209221,
+          "sha256": "482530801d067de7fdc3e5f41587af04d2aea0a35802ad497ebabf400201b20a",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "BODY_EMPTY": {
+      "endpoint_manifest_sha256": "85e5046501155a2ff9110bed2bb3f4ceb02cc5582aaec200c842490968c9dc8d",
+      "regular_file_manifest_sha256": "2649fafdf75074be798e08aafd665546f8c89ef6f1868f5276c2b8e940e4e433",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "mismatched end or empty executable"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "constitution/EXECUTABLES.md",
+          "kind": "regular",
+          "bytes": 58914,
+          "sha256": "c06f11b397f92b70490374c357628de059f5f63b7353c549ee0cf55db08014cf",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "evals/check_pins.py",
+          "kind": "regular",
+          "bytes": 40328,
+          "sha256": "33396953adaa34e78a36d2200e3ac87c58d696402d6c20f56f316edc67e2ec14",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "exchange/constitution-history/R229-CROSSWALK.md",
+          "kind": "regular",
+          "bytes": 2275,
+          "sha256": "8b314cf351b40a9051bc7218ba264e40ac77e920c2138f66e696c991e265a8fd",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "tools/session.py",
+          "kind": "regular",
+          "bytes": 209221,
+          "sha256": "5010d81a9ed3f69316007a51cb350e846d7db55bc5e8230408725128f74b4b73",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "BODY_TERMINAL": {
+      "endpoint_manifest_sha256": "6330d0cd32b98aa505245863b5d0e0862cf433b076b176cc6da3cd716b0fa728",
+      "regular_file_manifest_sha256": "6e2205274808dafd121ce096e408982028ff9cc3057f9d7f3fdedd459aeb3f49",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "incomplete executable structure or missing five-block member"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "constitution/EXECUTABLES.md",
+          "kind": "regular",
+          "bytes": 63803,
+          "sha256": "cb8d9c959ea55e339cf82408b9612fec21729d3b0563f56478d71ea2072152f3",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "evals/check_pins.py",
+          "kind": "regular",
+          "bytes": 40328,
+          "sha256": "9cd445e1e3b35583149022b08fcdb0c250632c56c73bc08881d4e03b71f8605f",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "exchange/constitution-history/R229-CROSSWALK.md",
+          "kind": "regular",
+          "bytes": 2275,
+          "sha256": "87447073072cbc43a17c1ff1b405da269f478a11c79c5089c1c019de33f501ab",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "tools/session.py",
+          "kind": "regular",
+          "bytes": 209221,
+          "sha256": "2d375e0c0235ed65ac1cd93e78d7e1011ed932081250141a2ea108ee7e8122f8",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "BODY_SIXTH": {
+      "endpoint_manifest_sha256": "2c0ce9c911e379bb7bf7911aab7e93ec5258b17651b8fb5bc47a7fb90b6954fd",
+      "regular_file_manifest_sha256": "101ed3419ce2eff7c71d8d22c5372f59d5ef488dde7a1d35692828f8e7ae8bbf",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "unexpected/duplicate executable"
+      },
+      "per_surface_expected": [
+        {
+          "kind": "exception",
+          "class": "ValueError",
+          "prefix": "+ extra.py APPEARED"
+        },
+        {
+          "kind": "exception",
+          "class": "ValueError",
+          "prefix": "unexpected/duplicate executable"
+        }
+      ],
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "constitution/EXECUTABLES.md",
+          "kind": "regular",
+          "bytes": 63934,
+          "sha256": "97e4656e29200d5e2066fab2e98531585a9b0f70a85b3b03500e2b6d0e62594c",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "evals/check_pins.py",
+          "kind": "regular",
+          "bytes": 40328,
+          "sha256": "343aa835a0d6a924dba22194d191dbd104318ff0331656b182f04a69cfc8de12",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "exchange/constitution-history/R229-CROSSWALK.md",
+          "kind": "regular",
+          "bytes": 2275,
+          "sha256": "12b7affd11ee4a7089a1e5bdd8eb622fc5f8067d0782056888ffab8dd6421153",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "tools/session.py",
+          "kind": "regular",
+          "bytes": 209221,
+          "sha256": "4d865fcab75108a9c291017638b3f69aa6344fc0cdc1f311bc33bf51e698736c",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "BODY_ORPHAN": {
+      "endpoint_manifest_sha256": "90286d63831de53e5a569d556af363e420b1f146cf20062b53c3b0253cbad00b",
+      "regular_file_manifest_sha256": "1ef8ba1d1e5110c361ff2a03c99f686f5c2ece471e4990addfd2ead676db23c5",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "malformed/orphan executable marker"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "constitution/EXECUTABLES.md",
+          "kind": "regular",
+          "bytes": 63869,
+          "sha256": "61bef5639294658ac1a477fa60ccfd6a0e7c571f68fd78eaaf5db8806f32f9d3",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "evals/check_pins.py",
+          "kind": "regular",
+          "bytes": 40328,
+          "sha256": "7a0cd96564515ddd888b5a65a4cc8230a8461a79832a2b37357af81da4a49147",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "exchange/constitution-history/R229-CROSSWALK.md",
+          "kind": "regular",
+          "bytes": 2275,
+          "sha256": "4c1f73daaec237ba7e09c52527df6c9cb49c8e0bd561976fda293b81290efe03",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "tools/session.py",
+          "kind": "regular",
+          "bytes": 209221,
+          "sha256": "1607968aacaa6e65bd58be12545a2361bf7cfc2cf6e4995ad2a267a3657456c0",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "BODY_ENDING_NO_LF": {
+      "endpoint_manifest_sha256": "03e490647febdd2196f833042485942c53d9e913e33f379ad9fe567e2fd384e5",
+      "regular_file_manifest_sha256": "143a5ad51c9fb6af436e0576d098869eac6b1c8c7da33926ad9c24211dc3c49a",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "executable source must be UTF-8 with LF endings"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "constitution/EXECUTABLES.md",
+          "kind": "regular",
+          "bytes": 63835,
+          "sha256": "058817af792b1d58e817761a34091ff04478217960e3c2c51618eb213122fca1",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "evals/check_pins.py",
+          "kind": "regular",
+          "bytes": 40328,
+          "sha256": "89a63221dbb7a1f3c42a6dbd8ffbfd818984c8b9e48672f7e8202d7ae90fe8ed",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "exchange/constitution-history/R229-CROSSWALK.md",
+          "kind": "regular",
+          "bytes": 2275,
+          "sha256": "627dbad0f076b34f413c36abeed5ca0d3967548b31323d809342a407526f23ac",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "tools/session.py",
+          "kind": "regular",
+          "bytes": 209221,
+          "sha256": "967bb0d9a20ae50ca9be88ab8e2b19de95b21767c608313e3bd87786ceb0e74c",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "BODY_ENDING_CRLF": {
+      "endpoint_manifest_sha256": "e303bf545ad5db58b8bbbc9279321ad5926963af0acbdf2bb1e1b9837d50b392",
+      "regular_file_manifest_sha256": "12cef58e19b52e36e9d09a0ea7362e93e16bdaefd9bb30c9f441acb5400c67de",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "executable source must be UTF-8 with LF endings"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "constitution/EXECUTABLES.md",
+          "kind": "regular",
+          "bytes": 65089,
+          "sha256": "5a14f45e27c841b61a36f87e0988739537e7741df117d634a1c0842355b1dd0f",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "evals/check_pins.py",
+          "kind": "regular",
+          "bytes": 40328,
+          "sha256": "36561ee88a0f987650134080aa66a5e7f6f741faecedb04e466353a9fa9d1c8b",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "exchange/constitution-history/R229-CROSSWALK.md",
+          "kind": "regular",
+          "bytes": 2275,
+          "sha256": "8e1da9ebf52934320ad482eff82af8630ea31bdbb0c59692a206f7d79542d67b",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "tools/session.py",
+          "kind": "regular",
+          "bytes": 209221,
+          "sha256": "c43cc3d3d06abf2cb12eecdf9dfd727852bd742ee56c945a0ebe309b8c39609f",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "BODY_CHANGED_SEAL": {
+      "endpoint_manifest_sha256": "dc624788882bf489df702010009d08e9dc46c703d786f0955a48c96d6360a5c0",
+      "regular_file_manifest_sha256": "ec9dafee06e496a1614463bc0701c536ce7d9dd650bd6d4eb6c3df185743e50e",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "§22 HAS MOVED AWAY FROM THE FOUNDER"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "constitution/EXECUTABLES.md",
+          "kind": "regular",
+          "bytes": 63864,
+          "sha256": "17d3c01f62b704f62df9621918cfbef38de3519e38a32d2d2cf5d37eb10c5a6a",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "evals/check_pins.py",
+          "kind": "regular",
+          "bytes": 40328,
+          "sha256": "bb8fc90162fa2145493b9c3311968436e22c4b1098ef3b159c1cca62029af7a8",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "exchange/constitution-history/R229-CROSSWALK.md",
+          "kind": "regular",
+          "bytes": 2275,
+          "sha256": "6be2f47dc6182d95e9925210d85d5ac5290a2625b820319bd4e00de3e29c25f0",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        },
+        {
+          "path": "tools/session.py",
+          "kind": "regular",
+          "bytes": 209221,
+          "sha256": "27b6922665a96a49d9295127526bb0d457ca5e57981be5f715074c199744baae",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "SOURCE_MANIFEST_SUBSET": {
+      "endpoint_manifest_sha256": "5d8a300da209524ef59816f1eacc469b4e3f8c0b3f4cca22a05a62de4d63520c",
+      "regular_file_manifest_sha256": "448d517bce6dda8fdfebbdeb4fff6815fac4cb9c8b5421648f9108d29657675a",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "missing or unexpected manifest member"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": []
+    },
+    "SOURCE_MANIFEST_EXTRA": {
+      "endpoint_manifest_sha256": "5d8a300da209524ef59816f1eacc469b4e3f8c0b3f4cca22a05a62de4d63520c",
+      "regular_file_manifest_sha256": "448d517bce6dda8fdfebbdeb4fff6815fac4cb9c8b5421648f9108d29657675a",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "missing or unexpected manifest member"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": []
+    },
+    "SOURCE_MANIFEST_DUPLICATE": {
+      "endpoint_manifest_sha256": "5d8a300da209524ef59816f1eacc469b4e3f8c0b3f4cca22a05a62de4d63520c",
+      "regular_file_manifest_sha256": "448d517bce6dda8fdfebbdeb4fff6815fac4cb9c8b5421648f9108d29657675a",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "unsorted or duplicate manifest member"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": []
+    },
+    "SOURCE_MANIFEST_UNSORTED": {
+      "endpoint_manifest_sha256": "5d8a300da209524ef59816f1eacc469b4e3f8c0b3f4cca22a05a62de4d63520c",
+      "regular_file_manifest_sha256": "448d517bce6dda8fdfebbdeb4fff6815fac4cb9c8b5421648f9108d29657675a",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "unsorted or duplicate manifest member"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": []
+    },
+    "SOURCE_MANIFEST_MALFORMED": {
+      "endpoint_manifest_sha256": "5d8a300da209524ef59816f1eacc469b4e3f8c0b3f4cca22a05a62de4d63520c",
+      "regular_file_manifest_sha256": "448d517bce6dda8fdfebbdeb4fff6815fac4cb9c8b5421648f9108d29657675a",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "malformed manifest"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": []
+    },
+    "SOURCE_MANIFEST_NO_FINAL_LF": {
+      "endpoint_manifest_sha256": "5d8a300da209524ef59816f1eacc469b4e3f8c0b3f4cca22a05a62de4d63520c",
+      "regular_file_manifest_sha256": "448d517bce6dda8fdfebbdeb4fff6815fac4cb9c8b5421648f9108d29657675a",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "malformed manifest"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": []
+    },
+    "BODY_MANIFEST_SUBSET": {
+      "endpoint_manifest_sha256": "5d8a300da209524ef59816f1eacc469b4e3f8c0b3f4cca22a05a62de4d63520c",
+      "regular_file_manifest_sha256": "448d517bce6dda8fdfebbdeb4fff6815fac4cb9c8b5421648f9108d29657675a",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "missing or unexpected manifest member"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": []
+    },
+    "BODY_MANIFEST_EXTRA": {
+      "endpoint_manifest_sha256": "5d8a300da209524ef59816f1eacc469b4e3f8c0b3f4cca22a05a62de4d63520c",
+      "regular_file_manifest_sha256": "448d517bce6dda8fdfebbdeb4fff6815fac4cb9c8b5421648f9108d29657675a",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "missing or unexpected manifest member"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": []
+    },
+    "BODY_MANIFEST_DUPLICATE": {
+      "endpoint_manifest_sha256": "5d8a300da209524ef59816f1eacc469b4e3f8c0b3f4cca22a05a62de4d63520c",
+      "regular_file_manifest_sha256": "448d517bce6dda8fdfebbdeb4fff6815fac4cb9c8b5421648f9108d29657675a",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "unsorted or duplicate manifest member"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": []
+    },
+    "BODY_MANIFEST_UNSORTED": {
+      "endpoint_manifest_sha256": "5d8a300da209524ef59816f1eacc469b4e3f8c0b3f4cca22a05a62de4d63520c",
+      "regular_file_manifest_sha256": "448d517bce6dda8fdfebbdeb4fff6815fac4cb9c8b5421648f9108d29657675a",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "unsorted or duplicate manifest member"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": []
+    },
+    "BODY_MANIFEST_MALFORMED": {
+      "endpoint_manifest_sha256": "5d8a300da209524ef59816f1eacc469b4e3f8c0b3f4cca22a05a62de4d63520c",
+      "regular_file_manifest_sha256": "448d517bce6dda8fdfebbdeb4fff6815fac4cb9c8b5421648f9108d29657675a",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "malformed manifest"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": []
+    },
+    "BODY_MANIFEST_NO_FINAL_LF": {
+      "endpoint_manifest_sha256": "5d8a300da209524ef59816f1eacc469b4e3f8c0b3f4cca22a05a62de4d63520c",
+      "regular_file_manifest_sha256": "448d517bce6dda8fdfebbdeb4fff6815fac4cb9c8b5421648f9108d29657675a",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "malformed manifest"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": []
+    },
+    "INDEX_DUP_SECTION": {
+      "endpoint_manifest_sha256": "5d8a300da209524ef59816f1eacc469b4e3f8c0b3f4cca22a05a62de4d63520c",
+      "regular_file_manifest_sha256": "448d517bce6dda8fdfebbdeb4fff6815fac4cb9c8b5421648f9108d29657675a",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "duplicate section or clause ID"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": []
+    },
+    "INDEX_DUP_CLAUSE": {
+      "endpoint_manifest_sha256": "5d8a300da209524ef59816f1eacc469b4e3f8c0b3f4cca22a05a62de4d63520c",
+      "regular_file_manifest_sha256": "448d517bce6dda8fdfebbdeb4fff6815fac4cb9c8b5421648f9108d29657675a",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "duplicate section or clause ID"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": []
+    },
+    "INDEX_MISSING": {
+      "endpoint_manifest_sha256": "5d8a300da209524ef59816f1eacc469b4e3f8c0b3f4cca22a05a62de4d63520c",
+      "regular_file_manifest_sha256": "448d517bce6dda8fdfebbdeb4fff6815fac4cb9c8b5421648f9108d29657675a",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "missing or unexpected section"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": []
+    },
+    "INDEX_UNCLOSED": {
+      "endpoint_manifest_sha256": "5d8a300da209524ef59816f1eacc469b4e3f8c0b3f4cca22a05a62de4d63520c",
+      "regular_file_manifest_sha256": "448d517bce6dda8fdfebbdeb4fff6815fac4cb9c8b5421648f9108d29657675a",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "unclosed code fence"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": []
+    },
+    "INDEX_BAD_OPEN": {
+      "endpoint_manifest_sha256": "5d8a300da209524ef59816f1eacc469b4e3f8c0b3f4cca22a05a62de4d63520c",
+      "regular_file_manifest_sha256": "448d517bce6dda8fdfebbdeb4fff6815fac4cb9c8b5421648f9108d29657675a",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "unsupported or malformed opening fence"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": []
+    },
+    "INDEX_BAD_CLOSE": {
+      "endpoint_manifest_sha256": "5d8a300da209524ef59816f1eacc469b4e3f8c0b3f4cca22a05a62de4d63520c",
+      "regular_file_manifest_sha256": "448d517bce6dda8fdfebbdeb4fff6815fac4cb9c8b5421648f9108d29657675a",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "unsupported or malformed closing fence"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": []
+    },
+    "READING_STALE_SOURCE": {
+      "endpoint_manifest_sha256": "5d8a300da209524ef59816f1eacc469b4e3f8c0b3f4cca22a05a62de4d63520c",
+      "regular_file_manifest_sha256": "448d517bce6dda8fdfebbdeb4fff6815fac4cb9c8b5421648f9108d29657675a",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "missing or stale source/index reading binding"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": []
+    },
+    "READING_STALE_INDEX": {
+      "endpoint_manifest_sha256": "5d8a300da209524ef59816f1eacc469b4e3f8c0b3f4cca22a05a62de4d63520c",
+      "regular_file_manifest_sha256": "448d517bce6dda8fdfebbdeb4fff6815fac4cb9c8b5421648f9108d29657675a",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "missing or stale source/index reading binding"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": []
+    },
+    "READING_WRONG_REQUIRED": {
+      "endpoint_manifest_sha256": "5d8a300da209524ef59816f1eacc469b4e3f8c0b3f4cca22a05a62de4d63520c",
+      "regular_file_manifest_sha256": "448d517bce6dda8fdfebbdeb4fff6815fac4cb9c8b5421648f9108d29657675a",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "reading receipt changes task requirements"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": []
+    },
+    "READING_OVERLAP": {
+      "endpoint_manifest_sha256": "5d8a300da209524ef59816f1eacc469b4e3f8c0b3f4cca22a05a62de4d63520c",
+      "regular_file_manifest_sha256": "448d517bce6dda8fdfebbdeb4fff6815fac4cb9c8b5421648f9108d29657675a",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "overlapping or out-of-order reading receipt"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": []
+    },
+    "READING_WRONG_BYTE_SPAN": {
+      "endpoint_manifest_sha256": "5d8a300da209524ef59816f1eacc469b4e3f8c0b3f4cca22a05a62de4d63520c",
+      "regular_file_manifest_sha256": "448d517bce6dda8fdfebbdeb4fff6815fac4cb9c8b5421648f9108d29657675a",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "reading line/byte spans disagree"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": []
+    },
+    "READING_WRONG_CHUNK_HASH": {
+      "endpoint_manifest_sha256": "5d8a300da209524ef59816f1eacc469b4e3f8c0b3f4cca22a05a62de4d63520c",
+      "regular_file_manifest_sha256": "448d517bce6dda8fdfebbdeb4fff6815fac4cb9c8b5421648f9108d29657675a",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "reading chunk identity mismatch"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": []
+    },
+    "READING_OMITTED_WHOLE": {
+      "endpoint_manifest_sha256": "5d8a300da209524ef59816f1eacc469b4e3f8c0b3f4cca22a05a62de4d63520c",
+      "regular_file_manifest_sha256": "448d517bce6dda8fdfebbdeb4fff6815fac4cb9c8b5421648f9108d29657675a",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "missing complete required reading"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": []
+    },
+    "READING_NO_READS": {
+      "endpoint_manifest_sha256": "5d8a300da209524ef59816f1eacc469b4e3f8c0b3f4cca22a05a62de4d63520c",
+      "regular_file_manifest_sha256": "448d517bce6dda8fdfebbdeb4fff6815fac4cb9c8b5421648f9108d29657675a",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "no observed reading spans"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": []
+    },
+    "SNAPSHOT_CHANGED": {
+      "endpoint_manifest_sha256": "5d8a300da209524ef59816f1eacc469b4e3f8c0b3f4cca22a05a62de4d63520c",
+      "regular_file_manifest_sha256": "448d517bce6dda8fdfebbdeb4fff6815fac4cb9c8b5421648f9108d29657675a",
+      "action_timing": [
+        {
+          "op": "capture_valid_snapshot_then_append_owned_root",
+          "path": "3_Engineering.md",
+          "phase": "one append AFTER real validated before snapshot; BEFORE real assert_snapshot_current; pre-action endpoint manifest remains explicit"
+        }
+      ],
+      "expected_first_result": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "source changed during materialization: 3_Engineering.md"
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": []
+    },
+    "DRIFT_CHANGED_.github/workflows/ai-code-gates.yml": {
+      "endpoint_manifest_sha256": "4f2f22aef3c58f97e24b6c93cab4bd65eda8e27279fb08021973886e9b237d74",
+      "regular_file_manifest_sha256": "3690163b8900a2516eb6550905a365aa7df53a864158d64cd7ccd612f5211544",
+      "action_timing": [
+        {
+          "op": "change_materialized_target",
+          "path": ".github/workflows/ai-code-gates.yml",
+          "phase": "only target changes/vanishes AFTER independent expected body freeze; companion/source/guard stay exact; BEFORE final endpoint manifest/call"
+        }
+      ],
+      "expected_first_result": {
+        "kind": "return",
+        "value": false,
+        "stdout_lines": [
+          "• drift: ✗ .github/workflows/ai-code-gates.yml",
+          "• drift: ✓ .gitignore",
+          "• drift: ✓ evals/run_evals.py",
+          "• drift: ✓ evals/statespec_shards.py",
+          "• drift: ✓ loop.sh"
+        ]
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": ".github/workflows/ai-code-gates.yml",
+          "kind": "regular",
+          "bytes": 7419,
+          "sha256": "480e36d8be90d1ea283588c43ca51b627a774c11b7359afc9bf0ad0e6b3be8da",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "DRIFT_MISSING_.github/workflows/ai-code-gates.yml": {
+      "endpoint_manifest_sha256": "8f87f1ddcef7e45aa3b046bc180334a59ac52e0913b94d73fd1062e09b19a459",
+      "regular_file_manifest_sha256": "e4fd6738ea9aa5b7872e1bca3fc347b6ec63e24d958c7ee9178f96fbef696311",
+      "action_timing": [
+        {
+          "op": "omit_materialized_target",
+          "path": ".github/workflows/ai-code-gates.yml",
+          "phase": "only target changes/vanishes AFTER independent expected body freeze; companion/source/guard stay exact; BEFORE final endpoint manifest/call"
+        }
+      ],
+      "expected_first_result": {
+        "kind": "return",
+        "value": false,
+        "stdout_lines": [
+          "• drift: ✗ .github/workflows/ai-code-gates.yml",
+          "• drift: ✓ .gitignore",
+          "• drift: ✓ evals/run_evals.py",
+          "• drift: ✓ evals/statespec_shards.py",
+          "• drift: ✓ loop.sh"
+        ]
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 11,
+      "absent_endpoints": [
+        ".github/workflows/ai-code-gates.yml"
+      ],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": ".github/workflows/ai-code-gates.yml",
+          "kind": "absent"
+        }
+      ]
+    },
+    "DRIFT_CHANGED_.gitignore": {
+      "endpoint_manifest_sha256": "7619911e6c3a2e6fa23b82457f41600d2ec52db839f73474d5e6482b3cc28f3d",
+      "regular_file_manifest_sha256": "ba938025cfd0aadecce9ca6e0c7cb57495a0012c2d5528f1ef072975feb54021",
+      "action_timing": [
+        {
+          "op": "change_materialized_target",
+          "path": ".gitignore",
+          "phase": "only target changes/vanishes AFTER independent expected body freeze; companion/source/guard stay exact; BEFORE final endpoint manifest/call"
+        }
+      ],
+      "expected_first_result": {
+        "kind": "return",
+        "value": false,
+        "stdout_lines": [
+          "• drift: ✓ .github/workflows/ai-code-gates.yml",
+          "• drift: ✗ .gitignore",
+          "• drift: ✓ evals/run_evals.py",
+          "• drift: ✓ evals/statespec_shards.py",
+          "• drift: ✓ loop.sh"
+        ]
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": ".gitignore",
+          "kind": "regular",
+          "bytes": 203,
+          "sha256": "84d5351c188878f82b2f2fcbf072c1d29fc2bad9fad13d4a3320b00b4a438a96",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "DRIFT_MISSING_.gitignore": {
+      "endpoint_manifest_sha256": "2f2ffa325c75f3b1f2b92ca4021afa9f0e6ba63014c4a83f6a6861dd14bb22d8",
+      "regular_file_manifest_sha256": "c43c6039a7f2850bd75b8e463e488903ee4a02dbeca071d0bdfc541f2d330749",
+      "action_timing": [
+        {
+          "op": "omit_materialized_target",
+          "path": ".gitignore",
+          "phase": "only target changes/vanishes AFTER independent expected body freeze; companion/source/guard stay exact; BEFORE final endpoint manifest/call"
+        }
+      ],
+      "expected_first_result": {
+        "kind": "return",
+        "value": false,
+        "stdout_lines": [
+          "• drift: ✓ .github/workflows/ai-code-gates.yml",
+          "• drift: ✗ .gitignore",
+          "• drift: ✓ evals/run_evals.py",
+          "• drift: ✓ evals/statespec_shards.py",
+          "• drift: ✓ loop.sh"
+        ]
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 11,
+      "absent_endpoints": [
+        ".gitignore"
+      ],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": ".gitignore",
+          "kind": "absent"
+        }
+      ]
+    },
+    "DRIFT_CHANGED_evals/run_evals.py": {
+      "endpoint_manifest_sha256": "dd74ef5ef1687a05a6ca0e01ca5c765dfb0fcd3d358b6a441a28f1e8dea3a965",
+      "regular_file_manifest_sha256": "b3e63be9fbe362d1313918261d9093d03f486874e6f35f9d9ffcea7eb73d5767",
+      "action_timing": [
+        {
+          "op": "change_materialized_target",
+          "path": "evals/run_evals.py",
+          "phase": "only target changes/vanishes AFTER independent expected body freeze; companion/source/guard stay exact; BEFORE final endpoint manifest/call"
+        }
+      ],
+      "expected_first_result": {
+        "kind": "return",
+        "value": false,
+        "stdout_lines": [
+          "• drift: ✓ .github/workflows/ai-code-gates.yml",
+          "• drift: ✓ .gitignore",
+          "• drift: ✗ evals/run_evals.py",
+          "• drift: ✓ evals/statespec_shards.py",
+          "• drift: ✓ loop.sh"
+        ]
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "evals/run_evals.py",
+          "kind": "regular",
+          "bytes": 19707,
+          "sha256": "2d9fd2ee40e5417c7e98351d5980460394a6bfbd1a2513905b10754abb5a63f0",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "DRIFT_MISSING_evals/run_evals.py": {
+      "endpoint_manifest_sha256": "0a7aac16ffe10a0659937ee8fdcc22988e63ac118de305183defd4a0e8408b24",
+      "regular_file_manifest_sha256": "9b32c160231c3e041895ffe12a6fb619201857eb776bbecf22d098d846943fdc",
+      "action_timing": [
+        {
+          "op": "omit_materialized_target",
+          "path": "evals/run_evals.py",
+          "phase": "only target changes/vanishes AFTER independent expected body freeze; companion/source/guard stay exact; BEFORE final endpoint manifest/call"
+        }
+      ],
+      "expected_first_result": {
+        "kind": "return",
+        "value": false,
+        "stdout_lines": [
+          "• drift: ✓ .github/workflows/ai-code-gates.yml",
+          "• drift: ✓ .gitignore",
+          "• drift: ✗ evals/run_evals.py",
+          "• drift: ✓ evals/statespec_shards.py",
+          "• drift: ✓ loop.sh"
+        ]
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 11,
+      "absent_endpoints": [
+        "evals/run_evals.py"
+      ],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "evals/run_evals.py",
+          "kind": "absent"
+        }
+      ]
+    },
+    "DRIFT_CHANGED_evals/statespec_shards.py": {
+      "endpoint_manifest_sha256": "81124502d1c881d23a6410c5685a2d4b2a3730ade8bf84893f689eaa49ecf62f",
+      "regular_file_manifest_sha256": "31129a255484d1bdefb79da69f87de2bf2eb1e1fb401891a709ff23d59b893be",
+      "action_timing": [
+        {
+          "op": "change_materialized_target",
+          "path": "evals/statespec_shards.py",
+          "phase": "only target changes/vanishes AFTER independent expected body freeze; companion/source/guard stay exact; BEFORE final endpoint manifest/call"
+        }
+      ],
+      "expected_first_result": {
+        "kind": "return",
+        "value": false,
+        "stdout_lines": [
+          "• drift: ✓ .github/workflows/ai-code-gates.yml",
+          "• drift: ✓ .gitignore",
+          "• drift: ✓ evals/run_evals.py",
+          "• drift: ✗ evals/statespec_shards.py",
+          "• drift: ✓ loop.sh"
+        ]
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "evals/statespec_shards.py",
+          "kind": "regular",
+          "bytes": 31167,
+          "sha256": "530bd0f0926f4eb072e438e5a76541db7d5c18b2585a64db1d8e0163c533af09",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "DRIFT_MISSING_evals/statespec_shards.py": {
+      "endpoint_manifest_sha256": "35774c8b577de04380b9aa0b98c17bdeed35207fcf3ba895841a4feee788bc5b",
+      "regular_file_manifest_sha256": "d70123db6ad7e104ed91f5104cec8c9e918badd476650162c15a9443e1e92d26",
+      "action_timing": [
+        {
+          "op": "omit_materialized_target",
+          "path": "evals/statespec_shards.py",
+          "phase": "only target changes/vanishes AFTER independent expected body freeze; companion/source/guard stay exact; BEFORE final endpoint manifest/call"
+        }
+      ],
+      "expected_first_result": {
+        "kind": "return",
+        "value": false,
+        "stdout_lines": [
+          "• drift: ✓ .github/workflows/ai-code-gates.yml",
+          "• drift: ✓ .gitignore",
+          "• drift: ✓ evals/run_evals.py",
+          "• drift: ✗ evals/statespec_shards.py",
+          "• drift: ✓ loop.sh"
+        ]
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 11,
+      "absent_endpoints": [
+        "evals/statespec_shards.py"
+      ],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "evals/statespec_shards.py",
+          "kind": "absent"
+        }
+      ]
+    },
+    "DRIFT_CHANGED_loop.sh": {
+      "endpoint_manifest_sha256": "e147f9328d15ecd80e576a522cfaa6759f84db8a0833fa0e05068263022c26c6",
+      "regular_file_manifest_sha256": "c4e9153d62ab5c985491af90b6210387244beeda19204920b994ff1142f71c4c",
+      "action_timing": [
+        {
+          "op": "change_materialized_target",
+          "path": "loop.sh",
+          "phase": "only target changes/vanishes AFTER independent expected body freeze; companion/source/guard stay exact; BEFORE final endpoint manifest/call"
+        }
+      ],
+      "expected_first_result": {
+        "kind": "return",
+        "value": false,
+        "stdout_lines": [
+          "• drift: ✓ .github/workflows/ai-code-gates.yml",
+          "• drift: ✓ .gitignore",
+          "• drift: ✓ evals/run_evals.py",
+          "• drift: ✓ evals/statespec_shards.py",
+          "• drift: ✗ loop.sh"
+        ]
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "loop.sh",
+          "kind": "regular",
+          "bytes": 4950,
+          "sha256": "7526c7de6cbd095f8f10a8289b840d0c2a1c4c3979c3104fc74a7623abfb8784",
+          "mode": "0600",
+          "nlink": 1,
+          "owner": "qualified original custodian"
+        }
+      ]
+    },
+    "DRIFT_MISSING_loop.sh": {
+      "endpoint_manifest_sha256": "d356262b4dd0007666dd43f0fb978cbdd84b9f2619a6fb86e22d73952e009432",
+      "regular_file_manifest_sha256": "41cbe407954ec9ed83e6166a787a001c276bc8466adfca914e4c50cf9afa7cd1",
+      "action_timing": [
+        {
+          "op": "omit_materialized_target",
+          "path": "loop.sh",
+          "phase": "only target changes/vanishes AFTER independent expected body freeze; companion/source/guard stay exact; BEFORE final endpoint manifest/call"
+        }
+      ],
+      "expected_first_result": {
+        "kind": "return",
+        "value": false,
+        "stdout_lines": [
+          "• drift: ✓ .github/workflows/ai-code-gates.yml",
+          "• drift: ✓ .gitignore",
+          "• drift: ✓ evals/run_evals.py",
+          "• drift: ✓ evals/statespec_shards.py",
+          "• drift: ✗ loop.sh"
+        ]
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 11,
+      "absent_endpoints": [
+        "loop.sh"
+      ],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": [
+        {
+          "path": "loop.sh",
+          "kind": "absent"
+        }
+      ]
+    },
+    "DRIFT_CONTROL_FULL_FIVE": {
+      "endpoint_manifest_sha256": "5d8a300da209524ef59816f1eacc469b4e3f8c0b3f4cca22a05a62de4d63520c",
+      "regular_file_manifest_sha256": "448d517bce6dda8fdfebbdeb4fff6815fac4cb9c8b5421648f9108d29657675a",
+      "action_timing": [],
+      "expected_first_result": {
+        "kind": "return",
+        "value": true,
+        "stdout_lines": [
+          "• drift: ✓ .github/workflows/ai-code-gates.yml",
+          "• drift: ✓ .gitignore",
+          "• drift: ✓ evals/run_evals.py",
+          "• drift: ✓ evals/statespec_shards.py",
+          "• drift: ✓ loop.sh"
+        ]
+      },
+      "per_surface_expected": null,
+      "complete_file_population": 12,
+      "regular_files": 12,
+      "absent_endpoints": [],
+      "symlink_endpoints": {},
+      "source_manifest_phase": "coherent pre-target/path action source identities; stale/currentness/target negatives retain their declared earlier identity",
+      "runtime_metadata": "no fabricated dev/ino/uid/link/capture profile; actual original custodian must qualify before subject loading",
+      "remove_from_base": [],
+      "replace_or_add_to_base": []
+    }
+  },
+  "missing_source_order": [
+    "1_Vision.md",
+    "3_Engineering.md",
+    "constitution/EXECUTABLES.md",
+    "exchange/constitution-history/3_Engineering.f05c1bc6.md",
+    "exchange/constitution-history/R229-CROSSWALK.md"
+  ],
+  "first_boundary": "every earlier/all-other prerequisite must be present and qualified; exact errno2/leaf filename/filename2None plus enclosing endpoint population are required",
+  "unknowns": "actual fixture/parent/provider-original-custodian metadata, prepared receipt/capture/interpreter/resource/supervisor evidence remains pending independent qualification",
+  "supersedes": "r2 adds only the explicit all-five drift positive using the exact base population; all r1 bytes preserved"
+}

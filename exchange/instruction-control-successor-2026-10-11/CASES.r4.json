@@ -1,0 +1,2051 @@
+{
+  "schema": "FOCUSED-EXPECTED-CASES-v1",
+  "maker": "independent witness author; no subject runtime observed",
+  "source": "focused_witness.r5.py.proposed",
+  "cases": [
+    {
+      "id": "SELECTED_STRUCTURAL",
+      "kind": "exact",
+      "surface": "structural",
+      "expected": {
+        "kind": "return",
+        "value": "complete structural snapshot"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "callable": "evals/check_pins.py::validated_constitution",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "SELECTED_FULL_FIVE",
+      "kind": "exact",
+      "surface": "extractors",
+      "expected": {
+        "kind": "return"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "callable": "evals/check_pins.py::_strict_section22 AND evals/run_evals.py::extract_blocks",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "SELECTED_CARD",
+      "kind": "exact",
+      "surface": "card",
+      "expected": {
+        "kind": "return",
+        "value": true,
+        "output": "card: ✓ intact"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "callable": "evals/run_evals.py::run_card_guard",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "DRAFT_MAIN",
+      "kind": "exact",
+      "surface": "main",
+      "expected": {
+        "kind": "return",
+        "value": 1,
+        "output": "proposed identity is not enacted authority"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "callable": "evals/check_pins.py::main(snapshot)",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "DRAFT_SESSION",
+      "kind": "exact",
+      "surface": "session",
+      "expected": {
+        "kind": "return",
+        "value": 1,
+        "output": "proposed source identity is not enacted authority"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "callable": "tools/session.py::cmd_orient",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "ROOT_LINES_1500",
+      "kind": "root_lines",
+      "surface": "structural",
+      "expected": {
+        "kind": "return",
+        "value": "complete structural snapshot"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "value": 1500,
+      "compact": false,
+      "geometry_scope": "isolated reached numeric predicate",
+      "callable": "evals/check_pins.py::validated_constitution",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "ROOT_LINES_1501",
+      "kind": "root_lines",
+      "surface": "structural",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "component budget exceeded: 3_Engineering.md"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "value": 1501,
+      "compact": false,
+      "geometry_scope": "compound root+combined line failure",
+      "callable": "evals/check_pins.py::validated_constitution",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "COMPANION_LINES_1501",
+      "kind": "companion_lines",
+      "surface": "structural",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "component budget exceeded: constitution/EXECUTABLES.md"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "value": 1501,
+      "compact": false,
+      "geometry_scope": "isolated reached numeric predicate",
+      "callable": "evals/check_pins.py::validated_constitution",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "ROOT_BYTES_262144",
+      "kind": "root_bytes",
+      "surface": "structural",
+      "expected": {
+        "kind": "return",
+        "value": "complete structural snapshot"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "value": 262144,
+      "compact": true,
+      "geometry_scope": "isolated reached numeric predicate",
+      "callable": "evals/check_pins.py::validated_constitution",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "ROOT_BYTES_262145",
+      "kind": "root_bytes",
+      "surface": "structural",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "component budget exceeded: 3_Engineering.md"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "value": 262145,
+      "compact": true,
+      "geometry_scope": "isolated reached numeric predicate",
+      "callable": "evals/check_pins.py::validated_constitution",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "COMPANION_BYTES_98304",
+      "kind": "companion_bytes",
+      "surface": "structural",
+      "expected": {
+        "kind": "return",
+        "value": "complete structural snapshot"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "value": 98304,
+      "compact": false,
+      "geometry_scope": "isolated reached numeric predicate",
+      "callable": "evals/check_pins.py::validated_constitution",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "COMPANION_BYTES_98305",
+      "kind": "companion_bytes",
+      "surface": "structural",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "component budget exceeded: constitution/EXECUTABLES.md"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "value": 98305,
+      "compact": false,
+      "geometry_scope": "isolated reached numeric predicate",
+      "callable": "evals/check_pins.py::validated_constitution",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "COMBINED_BYTES_327680",
+      "kind": "combined_bytes",
+      "surface": "structural",
+      "expected": {
+        "kind": "return",
+        "value": "complete structural snapshot"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "value": 327680,
+      "compact": false,
+      "geometry_scope": "isolated reached numeric predicate",
+      "callable": "evals/check_pins.py::validated_constitution",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "COMBINED_BYTES_327681",
+      "kind": "combined_bytes",
+      "surface": "structural",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "combined byte budget exceeded"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "value": 327681,
+      "compact": false,
+      "geometry_scope": "isolated reached numeric predicate",
+      "callable": "evals/check_pins.py::validated_constitution",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "PHYSICAL_LINE_32768",
+      "kind": "physical_line",
+      "surface": "structural",
+      "expected": {
+        "kind": "return",
+        "value": "complete structural snapshot"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "value": 32768,
+      "compact": false,
+      "geometry_scope": "isolated reached numeric predicate",
+      "callable": "evals/check_pins.py::validated_constitution",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "PHYSICAL_LINE_32769",
+      "kind": "physical_line",
+      "surface": "structural",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "physical line exceeds complete-reading chunk"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "value": 32769,
+      "compact": false,
+      "geometry_scope": "isolated reached numeric predicate",
+      "callable": "evals/check_pins.py::validated_constitution",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "READING_CHUNK_32768",
+      "kind": "reading_chunk",
+      "surface": "reading",
+      "expected": {
+        "kind": "return"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "value": 32768,
+      "receipt_mutation": "complete mechanically constructed receipt; no empirical reading testimony",
+      "callable": "evals/check_pins.py::validate_reading_receipt",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "READING_CHUNK_32769",
+      "kind": "reading_chunk",
+      "surface": "reading",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "reading chunk exceeds 32 KiB"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "value": 32768,
+      "receipt_mutation": "merge appended32768-byte line and following1-byte blank",
+      "callable": "evals/check_pins.py::validate_reading_receipt",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "CARD_GUARD_MISSING_BEGIN",
+      "kind": "root_replace",
+      "surface": "structural",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "missing or duplicate fixed-root marker"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "old": "<!-- CARD:BEGIN -->",
+      "new": "<!-- CARD:MISSING -->",
+      "compact": true,
+      "callable": "evals/check_pins.py::validated_constitution",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "CARD_ORACLE_MISSING_BEGIN",
+      "kind": "root_replace",
+      "surface": "card",
+      "expected": {
+        "kind": "return",
+        "value": false,
+        "output": "incomplete fixed-root Card"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "old": "<!-- CARD:BEGIN -->",
+      "new": "<!-- CARD:MISSING -->",
+      "compact": true,
+      "callable": "evals/run_evals.py::run_card_guard",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "CARD_GUARD_DUPLICATE_BEGIN",
+      "kind": "root_replace",
+      "surface": "structural",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "missing or duplicate fixed-root marker"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "old": "<!-- CARD:BEGIN -->",
+      "new": "<!-- CARD:BEGIN -->\n<!-- CARD:BEGIN -->",
+      "compact": true,
+      "callable": "evals/check_pins.py::validated_constitution",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "CARD_ORACLE_DUPLICATE_BEGIN",
+      "kind": "root_replace",
+      "surface": "card",
+      "expected": {
+        "kind": "return",
+        "value": false,
+        "output": "incomplete fixed-root Card"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "old": "<!-- CARD:BEGIN -->",
+      "new": "<!-- CARD:BEGIN -->\n<!-- CARD:BEGIN -->",
+      "compact": true,
+      "callable": "evals/run_evals.py::run_card_guard",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "CARD_GUARD_DUPLICATE_END",
+      "kind": "root_replace",
+      "surface": "structural",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "missing or duplicate fixed-root marker"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "old": "<!-- CARD:END -->",
+      "new": "<!-- CARD:END -->\n<!-- CARD:END -->",
+      "compact": true,
+      "callable": "evals/check_pins.py::validated_constitution",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "CARD_ORACLE_DUPLICATE_END",
+      "kind": "root_replace",
+      "surface": "card",
+      "expected": {
+        "kind": "return",
+        "value": false,
+        "output": "incomplete fixed-root Card"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "old": "<!-- CARD:END -->",
+      "new": "<!-- CARD:END -->\n<!-- CARD:END -->",
+      "compact": true,
+      "callable": "evals/run_evals.py::run_card_guard",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "CARD_GUARD_CONTENT",
+      "kind": "root_replace",
+      "surface": "structural",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "fixed-root Card content mismatch"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "old": "> **Does it truly help and protect people?**",
+      "new": "> **Does it truly help and protect fictional people?**",
+      "compact": true,
+      "callable": "evals/check_pins.py::validated_constitution",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "CARD_ORACLE_CONTENT",
+      "kind": "root_replace",
+      "surface": "card",
+      "expected": {
+        "kind": "return",
+        "value": false,
+        "output": "Card content differs from its pin"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "old": "> **Does it truly help and protect people?**",
+      "new": "> **Does it truly help and protect fictional people?**",
+      "compact": true,
+      "callable": "evals/run_evals.py::run_card_guard",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "CARD_COMPANION_RESCUE_REFUSED",
+      "kind": "card_copy",
+      "surface": "structural",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "missing or duplicate fixed-root marker"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "compact": true,
+      "callable": "evals/check_pins.py::validated_constitution",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "CARD_ALTERNATE_RESCUE_REFUSED",
+      "kind": "root_replace",
+      "surface": "card",
+      "expected": {
+        "kind": "return",
+        "value": false
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "old": "<!-- CARD:BEGIN -->",
+      "new": "<!-- CARD:MISSING -->",
+      "actions": [
+        {
+          "op": "add_exact_alternate_card_source",
+          "path": "alternate.md"
+        }
+      ],
+      "callable": "evals/run_evals.py::run_card_guard",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "CARD_REVERSED",
+      "kind": "exact",
+      "surface": "structural",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "reversed fixed-root marker"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "actions": [
+        {
+          "op": "swap_exact_root_card_marker_lines"
+        }
+      ],
+      "compact": true,
+      "callable": "evals/check_pins.py::validated_constitution",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "PER-LOOP-INSTRUCTION_MISSING",
+      "kind": "root_replace",
+      "surface": "structural",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "missing or duplicate fixed-root marker"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "old": "<!-- PER-LOOP-INSTRUCTION:BEGIN -->",
+      "new": "<!-- PER-LOOP-INSTRUCTION:ABSENT -->",
+      "compact": true,
+      "callable": "evals/check_pins.py::validated_constitution",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "PER-LOOP-INSTRUCTION_DUPLICATE",
+      "kind": "root_replace",
+      "surface": "structural",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "missing or duplicate fixed-root marker"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "old": "<!-- PER-LOOP-INSTRUCTION:BEGIN -->",
+      "new": "<!-- PER-LOOP-INSTRUCTION:BEGIN -->\n<!-- PER-LOOP-INSTRUCTION:BEGIN -->",
+      "compact": true,
+      "callable": "evals/check_pins.py::validated_constitution",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "GOAL-DIGEST_MISSING",
+      "kind": "root_replace",
+      "surface": "structural",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "missing or duplicate fixed-root marker"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "old": "<!-- GOAL-DIGEST:BEGIN -->",
+      "new": "<!-- GOAL-DIGEST:ABSENT -->",
+      "compact": true,
+      "callable": "evals/check_pins.py::validated_constitution",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "GOAL-DIGEST_DUPLICATE",
+      "kind": "root_replace",
+      "surface": "structural",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "missing or duplicate fixed-root marker"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "old": "<!-- GOAL-DIGEST:BEGIN -->",
+      "new": "<!-- GOAL-DIGEST:BEGIN -->\n<!-- GOAL-DIGEST:BEGIN -->",
+      "compact": true,
+      "callable": "evals/check_pins.py::validated_constitution",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "ROOT_EXECUTABLE_MARKER",
+      "kind": "exact",
+      "surface": "structural",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "executable source unexpectedly present in root"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "actions": [
+        {
+          "op": "append_root",
+          "bytes_utf8": "<!-- EXECUTABLE: loop.sh BEGIN -->\n"
+        }
+      ],
+      "compact": true,
+      "callable": "evals/check_pins.py::validated_constitution",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "SOURCE_MISSING_3_Engineering.md",
+      "kind": "exact",
+      "surface": "structural",
+      "expected": {
+        "kind": "exception",
+        "class": "FileNotFoundError",
+        "prefix": "[Errno 2]",
+        "errno": 2,
+        "filename": "3_Engineering.md",
+        "filename2": null,
+        "source_endpoint": "3_Engineering.md"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "actions": [
+        {
+          "op": "omit",
+          "path": "3_Engineering.md"
+        }
+      ],
+      "source_path": "3_Engineering.md",
+      "callable": "evals/check_pins.py::validated_constitution",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities",
+      "independent_prerequisite_order": [
+        "1_Vision.md",
+        "3_Engineering.md",
+        "constitution/EXECUTABLES.md",
+        "exchange/constitution-history/3_Engineering.f05c1bc6.md",
+        "exchange/constitution-history/R229-CROSSWALK.md"
+      ],
+      "expected_representation": "descriptor-relative os.stat leaf filename; enclosing fixed path established by complete endpoint population and all other prerequisites present"
+    },
+    {
+      "id": "SOURCE_SYMLINK_3_Engineering.md",
+      "kind": "exact",
+      "surface": "structural",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "fixed source is not a regular nonsymlink file"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "actions": [
+        {
+          "op": "replace_with_leaf_symlink_to_owned_decoy",
+          "path": "3_Engineering.md"
+        }
+      ],
+      "source_path": "3_Engineering.md",
+      "callable": "evals/check_pins.py::validated_constitution",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "SOURCE_MISSING_constitution/EXECUTABLES.md",
+      "kind": "exact",
+      "surface": "structural",
+      "expected": {
+        "kind": "exception",
+        "class": "FileNotFoundError",
+        "prefix": "[Errno 2]",
+        "errno": 2,
+        "filename": "EXECUTABLES.md",
+        "filename2": null,
+        "source_endpoint": "constitution/EXECUTABLES.md"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "actions": [
+        {
+          "op": "omit",
+          "path": "constitution/EXECUTABLES.md"
+        }
+      ],
+      "source_path": "constitution/EXECUTABLES.md",
+      "callable": "evals/check_pins.py::validated_constitution",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities",
+      "independent_prerequisite_order": [
+        "1_Vision.md",
+        "3_Engineering.md",
+        "constitution/EXECUTABLES.md",
+        "exchange/constitution-history/3_Engineering.f05c1bc6.md",
+        "exchange/constitution-history/R229-CROSSWALK.md"
+      ],
+      "expected_representation": "descriptor-relative os.stat leaf filename; enclosing fixed path established by complete endpoint population and all other prerequisites present"
+    },
+    {
+      "id": "SOURCE_SYMLINK_constitution/EXECUTABLES.md",
+      "kind": "exact",
+      "surface": "structural",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "fixed source is not a regular nonsymlink file"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "actions": [
+        {
+          "op": "replace_with_leaf_symlink_to_owned_decoy",
+          "path": "constitution/EXECUTABLES.md"
+        }
+      ],
+      "source_path": "constitution/EXECUTABLES.md",
+      "callable": "evals/check_pins.py::validated_constitution",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "ANCESTOR_SYMLINK",
+      "kind": "exact",
+      "surface": "structural",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "non-directory or symlink repository ancestor"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "actions": [
+        {
+          "op": "invoke_through_owned_ancestor_symlink"
+        }
+      ],
+      "callable": "evals/check_pins.py::validated_constitution",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "SOURCE_STALE",
+      "kind": "exact",
+      "surface": "structural",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "missing or stale source: 3_Engineering.md"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "actions": [
+        {
+          "op": "append_root_after_identity_freeze",
+          "bytes_utf8": "\n"
+        }
+      ],
+      "callable": "evals/check_pins.py::validated_constitution",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "CANON_FILE_DISTRACTOR",
+      "kind": "exact",
+      "surface": "structural",
+      "expected": {
+        "kind": "return",
+        "value": "complete structural snapshot"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "actions": [
+        {
+          "op": "set_owned_environment_decoy",
+          "name": "CANON_FILE",
+          "value": "alternate.md"
+        }
+      ],
+      "callable": "evals/check_pins.py::validated_constitution",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "LOCATOR_41",
+      "kind": "exact",
+      "surface": "fixed_locator",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "invalid fixed repository source locator"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "locator": "/alternate.md",
+      "callable": "evals/check_pins.py::read_fixed_source",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "LOCATOR_42",
+      "kind": "exact",
+      "surface": "fixed_locator",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "invalid fixed repository source locator"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "locator": "../alternate.md",
+      "callable": "evals/check_pins.py::read_fixed_source",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "LOCATOR_43",
+      "kind": "exact",
+      "surface": "fixed_locator",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "invalid fixed repository source locator"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "locator": "constitution//EXECUTABLES.md",
+      "callable": "evals/check_pins.py::read_fixed_source",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "LOCATOR_44",
+      "kind": "exact",
+      "surface": "fixed_locator",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "invalid fixed repository source locator"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "locator": "constitution/./EXECUTABLES.md",
+      "callable": "evals/check_pins.py::read_fixed_source",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "LOCATOR_45",
+      "kind": "exact",
+      "surface": "fixed_locator",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "invalid fixed repository source locator"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "locator": "constitution\\EXECUTABLES.md",
+      "callable": "evals/check_pins.py::read_fixed_source",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "BODY_REMOVE_.github/workflows/ai-code-gates.yml",
+      "kind": "body",
+      "surface": "extractors",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "incomplete executable structure or missing five-block member"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "path": ".github/workflows/ai-code-gates.yml",
+      "mutation": "remove",
+      "compact": true,
+      "callable": "evals/check_pins.py::_strict_section22 AND evals/run_evals.py::extract_blocks",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "BODY_REMOVE_.gitignore",
+      "kind": "body",
+      "surface": "extractors",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "incomplete executable structure or missing five-block member"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "path": ".gitignore",
+      "mutation": "remove",
+      "compact": true,
+      "callable": "evals/check_pins.py::_strict_section22 AND evals/run_evals.py::extract_blocks",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "BODY_REMOVE_evals/run_evals.py",
+      "kind": "body",
+      "surface": "extractors",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "incomplete executable structure or missing five-block member"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "path": "evals/run_evals.py",
+      "mutation": "remove",
+      "compact": true,
+      "callable": "evals/check_pins.py::_strict_section22 AND evals/run_evals.py::extract_blocks",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "BODY_REMOVE_evals/statespec_shards.py",
+      "kind": "body",
+      "surface": "extractors",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "incomplete executable structure or missing five-block member"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "path": "evals/statespec_shards.py",
+      "mutation": "remove",
+      "compact": true,
+      "callable": "evals/check_pins.py::_strict_section22 AND evals/run_evals.py::extract_blocks",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "BODY_REMOVE_loop.sh",
+      "kind": "body",
+      "surface": "extractors",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "incomplete executable structure or missing five-block member"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "path": "loop.sh",
+      "mutation": "remove",
+      "compact": true,
+      "callable": "evals/check_pins.py::_strict_section22 AND evals/run_evals.py::extract_blocks",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "BODY_DUPLICATE",
+      "kind": "body",
+      "surface": "extractors",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "unexpected/duplicate executable"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "mutation": "duplicate",
+      "compact": true,
+      "per_surface_expected": [
+        {
+          "kind": "exception",
+          "class": "ValueError",
+          "prefix": "+ loop.sh APPEARED"
+        },
+        {
+          "kind": "exception",
+          "class": "ValueError",
+          "prefix": "unexpected/duplicate executable"
+        }
+      ],
+      "callable": "evals/check_pins.py::_strict_section22 AND evals/run_evals.py::extract_blocks",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "BODY_INDENTED",
+      "kind": "body",
+      "surface": "extractors",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "malformed/orphan executable marker"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "mutation": "indented",
+      "compact": true,
+      "callable": "evals/check_pins.py::_strict_section22 AND evals/run_evals.py::extract_blocks",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "BODY_OPENING",
+      "kind": "body",
+      "surface": "extractors",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "missing exact opening fence"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "mutation": "opening",
+      "compact": true,
+      "callable": "evals/check_pins.py::_strict_section22 AND evals/run_evals.py::extract_blocks",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "BODY_NESTED",
+      "kind": "body",
+      "surface": "extractors",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "nested marker or malformed fence"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "mutation": "nested",
+      "compact": true,
+      "callable": "evals/check_pins.py::_strict_section22 AND evals/run_evals.py::extract_blocks",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "BODY_CLOSING",
+      "kind": "body",
+      "surface": "extractors",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "nested marker or malformed fence"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "mutation": "closing",
+      "compact": true,
+      "callable": "evals/check_pins.py::_strict_section22 AND evals/run_evals.py::extract_blocks",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "BODY_MISMATCH",
+      "kind": "body",
+      "surface": "extractors",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "mismatched end or empty executable"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "mutation": "mismatch",
+      "compact": true,
+      "callable": "evals/check_pins.py::_strict_section22 AND evals/run_evals.py::extract_blocks",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "BODY_EMPTY",
+      "kind": "body",
+      "surface": "extractors",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "mismatched end or empty executable"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "mutation": "empty",
+      "compact": true,
+      "callable": "evals/check_pins.py::_strict_section22 AND evals/run_evals.py::extract_blocks",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "BODY_TERMINAL",
+      "kind": "body",
+      "surface": "extractors",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "incomplete executable structure or missing five-block member"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "mutation": "terminal",
+      "compact": true,
+      "callable": "evals/check_pins.py::_strict_section22 AND evals/run_evals.py::extract_blocks",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "BODY_SIXTH",
+      "kind": "append_companion",
+      "surface": "extractors",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "unexpected/duplicate executable"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "text": "<!-- EXECUTABLE: extra.py BEGIN -->\n```\n# fictional witness\n```\n<!-- EXECUTABLE: extra.py END -->\n",
+      "compact": true,
+      "per_surface_expected": [
+        {
+          "kind": "exception",
+          "class": "ValueError",
+          "prefix": "+ extra.py APPEARED"
+        },
+        {
+          "kind": "exception",
+          "class": "ValueError",
+          "prefix": "unexpected/duplicate executable"
+        }
+      ],
+      "callable": "evals/check_pins.py::_strict_section22 AND evals/run_evals.py::extract_blocks",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "BODY_ORPHAN",
+      "kind": "append_companion",
+      "surface": "extractors",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "malformed/orphan executable marker"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "text": "<!-- EXECUTABLE: loop.sh END -->\n",
+      "compact": true,
+      "callable": "evals/check_pins.py::_strict_section22 AND evals/run_evals.py::extract_blocks",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "BODY_ENDING_NO_LF",
+      "kind": "ending",
+      "surface": "extractors",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "executable source must be UTF-8 with LF endings"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "mutation": "no_lf",
+      "compact": true,
+      "callable": "evals/check_pins.py::_strict_section22 AND evals/run_evals.py::extract_blocks",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "BODY_ENDING_CRLF",
+      "kind": "ending",
+      "surface": "extractors",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "executable source must be UTF-8 with LF endings"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "mutation": "crlf",
+      "compact": true,
+      "callable": "evals/check_pins.py::_strict_section22 AND evals/run_evals.py::extract_blocks",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "BODY_CHANGED_SEAL",
+      "kind": "body",
+      "surface": "structural",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "§22 HAS MOVED AWAY FROM THE FOUNDER"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "mutation": "changed",
+      "compact": true,
+      "callable": "evals/check_pins.py::validated_constitution",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "SOURCE_MANIFEST_SUBSET",
+      "kind": "exact",
+      "surface": "manifest",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "missing or unexpected manifest member"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "manifest": "4eab27301bce07dd1f6b839bb9b860ebba881743f331ae2c68860dfacc4ba622  constitution/EXECUTABLES.md\n",
+      "members": [
+        "3_Engineering.md",
+        "constitution/EXECUTABLES.md"
+      ],
+      "callable": "evals/check_pins.py::_manifest_members",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "SOURCE_MANIFEST_EXTRA",
+      "kind": "exact",
+      "surface": "manifest",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "missing or unexpected manifest member"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "manifest": "fc98194e2cf55db15b2dc71f74b32791ae094823e3885b2cbf901a5637a55904  3_Engineering.md\n4eab27301bce07dd1f6b839bb9b860ebba881743f331ae2c68860dfacc4ba622  constitution/EXECUTABLES.md\n0000000000000000000000000000000000000000000000000000000000000000  z-extra.py\n",
+      "members": [
+        "3_Engineering.md",
+        "constitution/EXECUTABLES.md"
+      ],
+      "callable": "evals/check_pins.py::_manifest_members",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "SOURCE_MANIFEST_DUPLICATE",
+      "kind": "exact",
+      "surface": "manifest",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "unsorted or duplicate manifest member"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "manifest": "fc98194e2cf55db15b2dc71f74b32791ae094823e3885b2cbf901a5637a55904  3_Engineering.md\nfc98194e2cf55db15b2dc71f74b32791ae094823e3885b2cbf901a5637a55904  3_Engineering.md\n4eab27301bce07dd1f6b839bb9b860ebba881743f331ae2c68860dfacc4ba622  constitution/EXECUTABLES.md\n",
+      "members": [
+        "3_Engineering.md",
+        "constitution/EXECUTABLES.md"
+      ],
+      "callable": "evals/check_pins.py::_manifest_members",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "SOURCE_MANIFEST_UNSORTED",
+      "kind": "exact",
+      "surface": "manifest",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "unsorted or duplicate manifest member"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "manifest": "4eab27301bce07dd1f6b839bb9b860ebba881743f331ae2c68860dfacc4ba622  constitution/EXECUTABLES.md\nfc98194e2cf55db15b2dc71f74b32791ae094823e3885b2cbf901a5637a55904  3_Engineering.md\n",
+      "members": [
+        "3_Engineering.md",
+        "constitution/EXECUTABLES.md"
+      ],
+      "callable": "evals/check_pins.py::_manifest_members",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "SOURCE_MANIFEST_MALFORMED",
+      "kind": "exact",
+      "surface": "manifest",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "malformed manifest"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "manifest": "fc98194e2cf55db15b2dc71f74b32791ae094823e3885b2cbf901a5637a55904 3_Engineering.md\n4eab27301bce07dd1f6b839bb9b860ebba881743f331ae2c68860dfacc4ba622  constitution/EXECUTABLES.md\n",
+      "members": [
+        "3_Engineering.md",
+        "constitution/EXECUTABLES.md"
+      ],
+      "callable": "evals/check_pins.py::_manifest_members",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "SOURCE_MANIFEST_NO_FINAL_LF",
+      "kind": "exact",
+      "surface": "manifest",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "malformed manifest"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "manifest": "fc98194e2cf55db15b2dc71f74b32791ae094823e3885b2cbf901a5637a55904  3_Engineering.md\n4eab27301bce07dd1f6b839bb9b860ebba881743f331ae2c68860dfacc4ba622  constitution/EXECUTABLES.md",
+      "members": [
+        "3_Engineering.md",
+        "constitution/EXECUTABLES.md"
+      ],
+      "callable": "evals/check_pins.py::_manifest_members",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "BODY_MANIFEST_SUBSET",
+      "kind": "exact",
+      "surface": "manifest",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "missing or unexpected manifest member"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "manifest": "9abdd5c78c2ed3c922f1e0ae25139e879c4ea0cbacdfc8fa626c0530ee86f9ac  .gitignore\n42b1938ae5d911b29fc400fe2540b9455c98a013557a04cc0fb3253ebd87ea32  evals/run_evals.py\naf88e9bce32b80e22941cb655341c36a4bb6042afb4cc761a66815ba0396d759  evals/statespec_shards.py\n0bdaba8b49244df7f29de36f6a3df02a73d5d5a7c8de23398a11f60d7338e41f  loop.sh\n",
+      "members": [
+        ".github/workflows/ai-code-gates.yml",
+        ".gitignore",
+        "evals/run_evals.py",
+        "evals/statespec_shards.py",
+        "loop.sh"
+      ],
+      "callable": "evals/check_pins.py::_manifest_members",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "BODY_MANIFEST_EXTRA",
+      "kind": "exact",
+      "surface": "manifest",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "missing or unexpected manifest member"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "manifest": "1e177f380bd1ed955e09cca398bd26f616cbb75d96275faaaffd1ff4fa392844  .github/workflows/ai-code-gates.yml\n9abdd5c78c2ed3c922f1e0ae25139e879c4ea0cbacdfc8fa626c0530ee86f9ac  .gitignore\n42b1938ae5d911b29fc400fe2540b9455c98a013557a04cc0fb3253ebd87ea32  evals/run_evals.py\naf88e9bce32b80e22941cb655341c36a4bb6042afb4cc761a66815ba0396d759  evals/statespec_shards.py\n0bdaba8b49244df7f29de36f6a3df02a73d5d5a7c8de23398a11f60d7338e41f  loop.sh\n0000000000000000000000000000000000000000000000000000000000000000  z-extra.py\n",
+      "members": [
+        ".github/workflows/ai-code-gates.yml",
+        ".gitignore",
+        "evals/run_evals.py",
+        "evals/statespec_shards.py",
+        "loop.sh"
+      ],
+      "callable": "evals/check_pins.py::_manifest_members",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "BODY_MANIFEST_DUPLICATE",
+      "kind": "exact",
+      "surface": "manifest",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "unsorted or duplicate manifest member"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "manifest": "1e177f380bd1ed955e09cca398bd26f616cbb75d96275faaaffd1ff4fa392844  .github/workflows/ai-code-gates.yml\n1e177f380bd1ed955e09cca398bd26f616cbb75d96275faaaffd1ff4fa392844  .github/workflows/ai-code-gates.yml\n9abdd5c78c2ed3c922f1e0ae25139e879c4ea0cbacdfc8fa626c0530ee86f9ac  .gitignore\n42b1938ae5d911b29fc400fe2540b9455c98a013557a04cc0fb3253ebd87ea32  evals/run_evals.py\naf88e9bce32b80e22941cb655341c36a4bb6042afb4cc761a66815ba0396d759  evals/statespec_shards.py\n0bdaba8b49244df7f29de36f6a3df02a73d5d5a7c8de23398a11f60d7338e41f  loop.sh\n",
+      "members": [
+        ".github/workflows/ai-code-gates.yml",
+        ".gitignore",
+        "evals/run_evals.py",
+        "evals/statespec_shards.py",
+        "loop.sh"
+      ],
+      "callable": "evals/check_pins.py::_manifest_members",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "BODY_MANIFEST_UNSORTED",
+      "kind": "exact",
+      "surface": "manifest",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "unsorted or duplicate manifest member"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "manifest": "0bdaba8b49244df7f29de36f6a3df02a73d5d5a7c8de23398a11f60d7338e41f  loop.sh\naf88e9bce32b80e22941cb655341c36a4bb6042afb4cc761a66815ba0396d759  evals/statespec_shards.py\n42b1938ae5d911b29fc400fe2540b9455c98a013557a04cc0fb3253ebd87ea32  evals/run_evals.py\n9abdd5c78c2ed3c922f1e0ae25139e879c4ea0cbacdfc8fa626c0530ee86f9ac  .gitignore\n1e177f380bd1ed955e09cca398bd26f616cbb75d96275faaaffd1ff4fa392844  .github/workflows/ai-code-gates.yml\n",
+      "members": [
+        ".github/workflows/ai-code-gates.yml",
+        ".gitignore",
+        "evals/run_evals.py",
+        "evals/statespec_shards.py",
+        "loop.sh"
+      ],
+      "callable": "evals/check_pins.py::_manifest_members",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "BODY_MANIFEST_MALFORMED",
+      "kind": "exact",
+      "surface": "manifest",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "malformed manifest"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "manifest": "1e177f380bd1ed955e09cca398bd26f616cbb75d96275faaaffd1ff4fa392844 .github/workflows/ai-code-gates.yml\n9abdd5c78c2ed3c922f1e0ae25139e879c4ea0cbacdfc8fa626c0530ee86f9ac  .gitignore\n42b1938ae5d911b29fc400fe2540b9455c98a013557a04cc0fb3253ebd87ea32  evals/run_evals.py\naf88e9bce32b80e22941cb655341c36a4bb6042afb4cc761a66815ba0396d759  evals/statespec_shards.py\n0bdaba8b49244df7f29de36f6a3df02a73d5d5a7c8de23398a11f60d7338e41f  loop.sh\n",
+      "members": [
+        ".github/workflows/ai-code-gates.yml",
+        ".gitignore",
+        "evals/run_evals.py",
+        "evals/statespec_shards.py",
+        "loop.sh"
+      ],
+      "callable": "evals/check_pins.py::_manifest_members",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "BODY_MANIFEST_NO_FINAL_LF",
+      "kind": "exact",
+      "surface": "manifest",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "malformed manifest"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "manifest": "1e177f380bd1ed955e09cca398bd26f616cbb75d96275faaaffd1ff4fa392844  .github/workflows/ai-code-gates.yml\n9abdd5c78c2ed3c922f1e0ae25139e879c4ea0cbacdfc8fa626c0530ee86f9ac  .gitignore\n42b1938ae5d911b29fc400fe2540b9455c98a013557a04cc0fb3253ebd87ea32  evals/run_evals.py\naf88e9bce32b80e22941cb655341c36a4bb6042afb4cc761a66815ba0396d759  evals/statespec_shards.py\n0bdaba8b49244df7f29de36f6a3df02a73d5d5a7c8de23398a11f60d7338e41f  loop.sh",
+      "members": [
+        ".github/workflows/ai-code-gates.yml",
+        ".gitignore",
+        "evals/run_evals.py",
+        "evals/statespec_shards.py",
+        "loop.sh"
+      ],
+      "callable": "evals/check_pins.py::_manifest_members",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "INDEX_DUP_SECTION",
+      "kind": "exact",
+      "surface": "index",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "duplicate section or clause ID"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "text": "## §22 Test\n## §22 Again\n",
+      "section_ids": [
+        "22"
+      ],
+      "callable": "evals/check_pins.py::constitution_index",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "INDEX_DUP_CLAUSE",
+      "kind": "exact",
+      "surface": "index",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "duplicate section or clause ID"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "text": "## §22 Test\n**E22.1 Test**\n**E22.1 Again**\n",
+      "section_ids": [
+        "22"
+      ],
+      "callable": "evals/check_pins.py::constitution_index",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "INDEX_MISSING",
+      "kind": "exact",
+      "surface": "index",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "missing or unexpected section"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "text": "## §21 Test\n",
+      "section_ids": [
+        "22"
+      ],
+      "callable": "evals/check_pins.py::constitution_index",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "INDEX_UNCLOSED",
+      "kind": "exact",
+      "surface": "index",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "unclosed code fence"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "text": "## §22 Test\n```\n",
+      "section_ids": [
+        "22"
+      ],
+      "callable": "evals/check_pins.py::constitution_index",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "INDEX_BAD_OPEN",
+      "kind": "exact",
+      "surface": "index",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "unsupported or malformed opening fence"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "text": "## §22 Test\n~~~\n",
+      "section_ids": [
+        "22"
+      ],
+      "callable": "evals/check_pins.py::constitution_index",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "INDEX_BAD_CLOSE",
+      "kind": "exact",
+      "surface": "index",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "unsupported or malformed closing fence"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "text": "## §22 Test\n```\n```bad\n",
+      "section_ids": [
+        "22"
+      ],
+      "callable": "evals/check_pins.py::constitution_index",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "READING_STALE_SOURCE",
+      "kind": "exact",
+      "surface": "reading",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "missing or stale source/index reading binding"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "receipt_mutation": "flip root source digest",
+      "callable": "evals/check_pins.py::validate_reading_receipt",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "READING_STALE_INDEX",
+      "kind": "exact",
+      "surface": "reading",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "missing or stale source/index reading binding"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "receipt_mutation": "remove clause:4.5 entry",
+      "callable": "evals/check_pins.py::validate_reading_receipt",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "READING_WRONG_REQUIRED",
+      "kind": "exact",
+      "surface": "reading",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "reading receipt changes task requirements"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "receipt_mutation": "omit independently demanded whole companion section",
+      "callable": "evals/check_pins.py::validate_reading_receipt",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "READING_OVERLAP",
+      "kind": "exact",
+      "surface": "reading",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "overlapping or out-of-order reading receipt"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "receipt_mutation": "duplicate first span",
+      "callable": "evals/check_pins.py::validate_reading_receipt",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "READING_WRONG_BYTE_SPAN",
+      "kind": "exact",
+      "surface": "reading",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "reading line/byte spans disagree"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "receipt_mutation": "increment first byte offset",
+      "callable": "evals/check_pins.py::validate_reading_receipt",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "READING_WRONG_CHUNK_HASH",
+      "kind": "exact",
+      "surface": "reading",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "reading chunk identity mismatch"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "receipt_mutation": "flip first span digest",
+      "callable": "evals/check_pins.py::validate_reading_receipt",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "READING_OMITTED_WHOLE",
+      "kind": "exact",
+      "surface": "reading",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "missing complete required reading"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "receipt_mutation": "remove companion reads",
+      "callable": "evals/check_pins.py::validate_reading_receipt",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "READING_NO_READS",
+      "kind": "exact",
+      "surface": "reading",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "no observed reading spans"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "receipt_mutation": "replace reads with empty list",
+      "callable": "evals/check_pins.py::validate_reading_receipt",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "SNAPSHOT_CHANGED",
+      "kind": "exact",
+      "surface": "snapshot",
+      "expected": {
+        "kind": "exception",
+        "class": "ValueError",
+        "prefix": "source changed during materialization: 3_Engineering.md"
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "limitations": "predicate scope only; no enacted authority, semantic reading or formal acceptance",
+      "actions": [
+        {
+          "op": "capture_valid_snapshot_then_append_owned_root",
+          "bytes_utf8": "\n"
+        }
+      ],
+      "callable": "evals/check_pins.py::assert_snapshot_current",
+      "bindings": "SOURCE-BINDINGS.r1.json + FEASIBILITY.r1.json exact source/fixture/callable identities"
+    },
+    {
+      "id": "DRIFT_CHANGED_.github/workflows/ai-code-gates.yml",
+      "kind": "drift",
+      "surface": "drift",
+      "expected": {
+        "kind": "return",
+        "value": false,
+        "stdout_lines": [
+          "• drift: ✗ .github/workflows/ai-code-gates.yml",
+          "• drift: ✓ .gitignore",
+          "• drift: ✓ evals/run_evals.py",
+          "• drift: ✓ evals/statespec_shards.py",
+          "• drift: ✓ loop.sh"
+        ]
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "actions": [
+        {
+          "op": "change_materialized_target",
+          "path": ".github/workflows/ai-code-gates.yml"
+        }
+      ],
+      "callable": "selected evals/run_evals.py::run_drift_guard loaded from exact ordinary postimage; materialized target is a distinct fixture endpoint",
+      "bindings": "selected exact five-body manifest + final complete intended endpoint population",
+      "limitations": "one exact target negative; no lawful materialization/custody/runtime PASS; full five-body source remains exact"
+    },
+    {
+      "id": "DRIFT_MISSING_.github/workflows/ai-code-gates.yml",
+      "kind": "drift",
+      "surface": "drift",
+      "expected": {
+        "kind": "return",
+        "value": false,
+        "stdout_lines": [
+          "• drift: ✗ .github/workflows/ai-code-gates.yml",
+          "• drift: ✓ .gitignore",
+          "• drift: ✓ evals/run_evals.py",
+          "• drift: ✓ evals/statespec_shards.py",
+          "• drift: ✓ loop.sh"
+        ]
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "actions": [
+        {
+          "op": "omit_materialized_target",
+          "path": ".github/workflows/ai-code-gates.yml"
+        }
+      ],
+      "callable": "selected evals/run_evals.py::run_drift_guard loaded from exact ordinary postimage; materialized target is a distinct fixture endpoint",
+      "bindings": "selected exact five-body manifest + final complete intended endpoint population",
+      "limitations": "one exact target negative; no lawful materialization/custody/runtime PASS; full five-body source remains exact"
+    },
+    {
+      "id": "DRIFT_CHANGED_.gitignore",
+      "kind": "drift",
+      "surface": "drift",
+      "expected": {
+        "kind": "return",
+        "value": false,
+        "stdout_lines": [
+          "• drift: ✓ .github/workflows/ai-code-gates.yml",
+          "• drift: ✗ .gitignore",
+          "• drift: ✓ evals/run_evals.py",
+          "• drift: ✓ evals/statespec_shards.py",
+          "• drift: ✓ loop.sh"
+        ]
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "actions": [
+        {
+          "op": "change_materialized_target",
+          "path": ".gitignore"
+        }
+      ],
+      "callable": "selected evals/run_evals.py::run_drift_guard loaded from exact ordinary postimage; materialized target is a distinct fixture endpoint",
+      "bindings": "selected exact five-body manifest + final complete intended endpoint population",
+      "limitations": "one exact target negative; no lawful materialization/custody/runtime PASS; full five-body source remains exact"
+    },
+    {
+      "id": "DRIFT_MISSING_.gitignore",
+      "kind": "drift",
+      "surface": "drift",
+      "expected": {
+        "kind": "return",
+        "value": false,
+        "stdout_lines": [
+          "• drift: ✓ .github/workflows/ai-code-gates.yml",
+          "• drift: ✗ .gitignore",
+          "• drift: ✓ evals/run_evals.py",
+          "• drift: ✓ evals/statespec_shards.py",
+          "• drift: ✓ loop.sh"
+        ]
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "actions": [
+        {
+          "op": "omit_materialized_target",
+          "path": ".gitignore"
+        }
+      ],
+      "callable": "selected evals/run_evals.py::run_drift_guard loaded from exact ordinary postimage; materialized target is a distinct fixture endpoint",
+      "bindings": "selected exact five-body manifest + final complete intended endpoint population",
+      "limitations": "one exact target negative; no lawful materialization/custody/runtime PASS; full five-body source remains exact"
+    },
+    {
+      "id": "DRIFT_CHANGED_evals/run_evals.py",
+      "kind": "drift",
+      "surface": "drift",
+      "expected": {
+        "kind": "return",
+        "value": false,
+        "stdout_lines": [
+          "• drift: ✓ .github/workflows/ai-code-gates.yml",
+          "• drift: ✓ .gitignore",
+          "• drift: ✗ evals/run_evals.py",
+          "• drift: ✓ evals/statespec_shards.py",
+          "• drift: ✓ loop.sh"
+        ]
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "actions": [
+        {
+          "op": "change_materialized_target",
+          "path": "evals/run_evals.py"
+        }
+      ],
+      "callable": "selected evals/run_evals.py::run_drift_guard loaded from exact ordinary postimage; materialized target is a distinct fixture endpoint",
+      "bindings": "selected exact five-body manifest + final complete intended endpoint population",
+      "limitations": "one exact target negative; no lawful materialization/custody/runtime PASS; full five-body source remains exact"
+    },
+    {
+      "id": "DRIFT_MISSING_evals/run_evals.py",
+      "kind": "drift",
+      "surface": "drift",
+      "expected": {
+        "kind": "return",
+        "value": false,
+        "stdout_lines": [
+          "• drift: ✓ .github/workflows/ai-code-gates.yml",
+          "• drift: ✓ .gitignore",
+          "• drift: ✗ evals/run_evals.py",
+          "• drift: ✓ evals/statespec_shards.py",
+          "• drift: ✓ loop.sh"
+        ]
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "actions": [
+        {
+          "op": "omit_materialized_target",
+          "path": "evals/run_evals.py"
+        }
+      ],
+      "callable": "selected evals/run_evals.py::run_drift_guard loaded from exact ordinary postimage; materialized target is a distinct fixture endpoint",
+      "bindings": "selected exact five-body manifest + final complete intended endpoint population",
+      "limitations": "one exact target negative; no lawful materialization/custody/runtime PASS; full five-body source remains exact"
+    },
+    {
+      "id": "DRIFT_CHANGED_evals/statespec_shards.py",
+      "kind": "drift",
+      "surface": "drift",
+      "expected": {
+        "kind": "return",
+        "value": false,
+        "stdout_lines": [
+          "• drift: ✓ .github/workflows/ai-code-gates.yml",
+          "• drift: ✓ .gitignore",
+          "• drift: ✓ evals/run_evals.py",
+          "• drift: ✗ evals/statespec_shards.py",
+          "• drift: ✓ loop.sh"
+        ]
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "actions": [
+        {
+          "op": "change_materialized_target",
+          "path": "evals/statespec_shards.py"
+        }
+      ],
+      "callable": "selected evals/run_evals.py::run_drift_guard loaded from exact ordinary postimage; materialized target is a distinct fixture endpoint",
+      "bindings": "selected exact five-body manifest + final complete intended endpoint population",
+      "limitations": "one exact target negative; no lawful materialization/custody/runtime PASS; full five-body source remains exact"
+    },
+    {
+      "id": "DRIFT_MISSING_evals/statespec_shards.py",
+      "kind": "drift",
+      "surface": "drift",
+      "expected": {
+        "kind": "return",
+        "value": false,
+        "stdout_lines": [
+          "• drift: ✓ .github/workflows/ai-code-gates.yml",
+          "• drift: ✓ .gitignore",
+          "• drift: ✓ evals/run_evals.py",
+          "• drift: ✗ evals/statespec_shards.py",
+          "• drift: ✓ loop.sh"
+        ]
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "actions": [
+        {
+          "op": "omit_materialized_target",
+          "path": "evals/statespec_shards.py"
+        }
+      ],
+      "callable": "selected evals/run_evals.py::run_drift_guard loaded from exact ordinary postimage; materialized target is a distinct fixture endpoint",
+      "bindings": "selected exact five-body manifest + final complete intended endpoint population",
+      "limitations": "one exact target negative; no lawful materialization/custody/runtime PASS; full five-body source remains exact"
+    },
+    {
+      "id": "DRIFT_CHANGED_loop.sh",
+      "kind": "drift",
+      "surface": "drift",
+      "expected": {
+        "kind": "return",
+        "value": false,
+        "stdout_lines": [
+          "• drift: ✓ .github/workflows/ai-code-gates.yml",
+          "• drift: ✓ .gitignore",
+          "• drift: ✓ evals/run_evals.py",
+          "• drift: ✓ evals/statespec_shards.py",
+          "• drift: ✗ loop.sh"
+        ]
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "actions": [
+        {
+          "op": "change_materialized_target",
+          "path": "loop.sh"
+        }
+      ],
+      "callable": "selected evals/run_evals.py::run_drift_guard loaded from exact ordinary postimage; materialized target is a distinct fixture endpoint",
+      "bindings": "selected exact five-body manifest + final complete intended endpoint population",
+      "limitations": "one exact target negative; no lawful materialization/custody/runtime PASS; full five-body source remains exact"
+    },
+    {
+      "id": "DRIFT_MISSING_loop.sh",
+      "kind": "drift",
+      "surface": "drift",
+      "expected": {
+        "kind": "return",
+        "value": false,
+        "stdout_lines": [
+          "• drift: ✓ .github/workflows/ai-code-gates.yml",
+          "• drift: ✓ .gitignore",
+          "• drift: ✓ evals/run_evals.py",
+          "• drift: ✓ evals/statespec_shards.py",
+          "• drift: ✗ loop.sh"
+        ]
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "actions": [
+        {
+          "op": "omit_materialized_target",
+          "path": "loop.sh"
+        }
+      ],
+      "callable": "selected evals/run_evals.py::run_drift_guard loaded from exact ordinary postimage; materialized target is a distinct fixture endpoint",
+      "bindings": "selected exact five-body manifest + final complete intended endpoint population",
+      "limitations": "one exact target negative; no lawful materialization/custody/runtime PASS; full five-body source remains exact"
+    },
+    {
+      "id": "DRIFT_CONTROL_FULL_FIVE",
+      "kind": "drift",
+      "surface": "drift",
+      "expected": {
+        "kind": "return",
+        "value": true,
+        "stdout_lines": [
+          "• drift: ✓ .github/workflows/ai-code-gates.yml",
+          "• drift: ✓ .gitignore",
+          "• drift: ✓ evals/run_evals.py",
+          "• drift: ✓ evals/statespec_shards.py",
+          "• drift: ✓ loop.sh"
+        ]
+      },
+      "state": "PROPOSED_UNRUN",
+      "evidence": "NEW_SOURCE_ONLY",
+      "callable": "selected evals/run_evals.py::run_drift_guard loaded from exact ordinary postimage",
+      "bindings": "reuse exact SELECTED_STRUCTURAL endpoint population; all five materialized target bytes independently equal selected expected postimages",
+      "limitations": "full-five drift predicate positive only; no lawful materialization/custody/runtime/formal/authority PASS"
+    }
+  ],
+  "reuse_and_limits": [
+    {
+      "condition": "companion1500 and combined3000 boundary positives",
+      "mapping": "SELECTED_STRUCTURAL and ROOT_LINES_1500; no duplicate new run",
+      "limitation": "combined3001 necessarily component overflow; ROOT_LINES_1501 is compound; no isolated combined3001"
+    },
+    {
+      "condition": "accepted A2 once-only helper behavior",
+      "mapping": "ADDITIVE-CORRECTION.r1 and accepted ordinary A2 door; selected session reverses only orientation SHA literal",
+      "limitation": "accepted source scope; no replay; no whole candidate or formal closure"
+    },
+    {
+      "condition": "editorial/AST/body/crosswalk joins",
+      "mapping": "existing INDEPENDENT-POLICY-CHOICE-SOURCE-DOOR.r1 + INDEPENDENT-COMPOSITION-AND-BRIEF-REVIEW.r1",
+      "limitation": "source-only reuse; current reader/index/native/restoration obligations remain"
+    },
+    {
+      "condition": "older section22 T1/T3/T4/T5/equality/T9 witness",
+      "mapping": "selected packages/spine/tests/test_section22_seal.py exact source 4081d3a7…",
+      "limitation": "valid witness intent/source reuse; synthetic ENACTED apparatus and1501 companion append prevent direct selected DRAFT runtime reuse; existing assertion-equality supports scoped source behavior only"
+    },
+    {
+      "condition": "DRAFT reproduction recipe",
+      "mapping": "selected companion exact text-fenced recipe; actual validated_constitution then main(snapshot) at prerequisite before destination phase",
+      "limitation": "source assertion only now; later exact recipe invocation must show authority error/no target effects; no full materializer run is granted"
+    },
+    {
+      "condition": "drift targets exact all five, each changed/missing target",
+      "mapping": "evals/run_evals.py::run_drift_guard; selected existing section22 equality/seal witness",
+      "limitation": "new source exercise drift surface provided; exact future target population/postaction identities still require frozen original-owned fixture; no lawful custody/runtime PASS inferred"
+    },
+    {
+      "condition": "history/crosswalk/authority malformed stale omitted record controls",
+      "mapping": "actual validated_constitution and _validate_crosswalk source spans in bindings",
+      "limitation": "current immutable source assertions only; no new runtime claim; complete original crosswalk preserved; finite negative record fixtures still require qualified freeze"
+    },
+    {
+      "condition": "full LAW01–08 semantic witnesses, A1/A3/LAW07/LAW08 outer custody, restoration/native/gates/formal",
+      "mapping": "unchanged exact R229-PUBLIC-LAW-CASES target c5a349c6… and supplied original Astra NOT CLEAN",
+      "limitation": "OPEN; this focused source cannot close these; no sixth body or1800 option added"
+    }
+  ],
+  "effective_source_precedence": "r5 additive source repair under independent review F1; all prior files/history exact; no runtime",
+  "review_locator": {
+    "path": "exchange/CODEX-INSTRUCTION-OPTION2-FOCUSED-WITNESS-INDEPENDENT-REVIEW-2026-10-09.md",
+    "bytes": 14318,
+    "sha256": "862379edc5515e13b8a4a587c1d5865104b1ad30176d1c6ba6032f4e5e5996f3"
+  },
+  "count_definition": "102 proposed rows: original91 plus one full-five drift control and changed/missing negatives for each of the five nominated materialized targets; no runtime count"
+}

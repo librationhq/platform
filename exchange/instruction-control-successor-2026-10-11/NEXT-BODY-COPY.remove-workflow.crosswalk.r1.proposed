@@ -1,0 +1,101 @@
+# R229 source crosswalk
+
+```json
+{
+  "schema": "R229-CROSSWALK-v1",
+  "original": {
+    "path": "exchange/constitution-history/3_Engineering.f05c1bc6.md",
+    "bytes": 261483,
+    "lines": 2300,
+    "sha256": "e305f312586468e3c459ac0142d92be40b5b572e233cb4dd5fe34ce9b2d7a82e"
+  },
+  "sources": {
+    "3_Engineering.md": {
+      "bytes": 213826,
+      "lines": 1111,
+      "sha256": "fc98194e2cf55db15b2dc71f74b32791ae094823e3885b2cbf901a5637a55904"
+    },
+    "constitution/EXECUTABLES.md": {
+      "bytes": 56313,
+      "lines": 1080,
+      "sha256": "995d20b7371f699eb9b24a622187aff1088582f32789fd9b907c19be34eead42"
+    }
+  },
+  "authority": {
+    "state": "DRAFT_NOT_ENACTED",
+    "policy": {
+      "path": "exchange/RULINGS_2026-09-30.md",
+      "heading": "229 · BOUNDED CONSTITUTION ROOT AND SEALED EXECUTABLE COMPANION",
+      "lines": [
+        800,
+        846
+      ],
+      "instruction_redesign": "Founder mandate 2026-10-07; inactive composed proposal, no reserved enactment yet"
+    },
+    "effective_source": "main:a2eed0dfb42a3416b5ef437168285d245d555c81:3_Engineering.md",
+    "enactment": null
+  },
+  "layout": [
+    {
+      "path": "3_Engineering.md",
+      "span": [
+        0,
+        873
+      ]
+    },
+    {
+      "path": "constitution/EXECUTABLES.md",
+      "span": [
+        0,
+        1080
+      ]
+    },
+    {
+      "path": "3_Engineering.md",
+      "span": [
+        873,
+        1111
+      ]
+    }
+  ],
+  "mapping": [
+    {
+      "kind": "replace",
+      "old": [
+        0,
+        2300
+      ],
+      "new": [
+        0,
+        2191
+      ],
+      "destinations": [
+        {
+          "path": "3_Engineering.md",
+          "span": [
+            0,
+            873
+          ]
+        },
+        {
+          "path": "constitution/EXECUTABLES.md",
+          "span": [
+            0,
+            1080
+          ]
+        },
+        {
+          "path": "3_Engineering.md",
+          "span": [
+            873,
+            1111
+          ]
+        }
+      ],
+      "old_sha256": "e305f312586468e3c459ac0142d92be40b5b572e233cb4dd5fe34ce9b2d7a82e",
+      "new_sha256": "c46ec5afa9e8c4a91011dc48f05266d7272dbf30a4299be1961225230ae635ca",
+      "basis": "Synthetic whole-fixture replacement; no live amendment or preservation claim"
+    }
+  ]
+}
+```

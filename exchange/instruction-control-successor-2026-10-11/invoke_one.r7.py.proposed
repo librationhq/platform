@@ -1,0 +1,209 @@
+"""Proposed once-only loader for one independently qualified prepared fixture.
+Not authorized by presence of this file. No full oracle/test/DB/Git entry.
+"""
+import argparse
+import hashlib
+import importlib.machinery
+import importlib.util
+import json
+import os
+from pathlib import Path
+import stat
+import sys
+
+PROGRAM_SHA = "dd0ad01f54b805290ef17e9bf397f52cd7a516d46e193048dc9491f35231b82f"
+ENDPOINTS_SHA = "f2c857bc32619b2d96468a47db0714020dcbff7c4cb53a94a41c69b62e0d6d74"
+def sha(b): return hashlib.sha256(b).hexdigest()
+def identity(st):
+    return (st.st_dev, st.st_ino, st.st_mode, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+
+def read(path):
+    path = Path(path)
+    if not path.is_absolute(): raise ValueError("absolute locator required")
+    for p in [path, *path.parents]:
+        if p.is_symlink(): raise ValueError("symlink loader/source ancestor")
+    before = path.lstat()
+    if not stat.S_ISREG(before.st_mode) or before.st_uid != os.getuid() or before.st_nlink != 1:
+        raise ValueError("ordinary loader/source identity refused")
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    try:
+        chunks = []
+        while True:
+            b = os.read(fd, 32768)
+            if not b: break
+            chunks.append(b)
+        if identity(os.fstat(fd)) != identity(before) or identity(path.lstat()) != identity(before): raise ValueError("loader/source changed")
+    finally: os.close(fd)
+    return b"".join(chunks)
+def load(path, name, frozen):
+    if read(path) != frozen: raise ValueError("qualified loader input changed")
+    loader = importlib.machinery.SourceFileLoader(name, str(path))
+    spec = importlib.util.spec_from_loader(name, loader)
+    mod = importlib.util.module_from_spec(spec)
+    # Exact authenticated captured bytes supply evaluation; no unchecked reopen.
+    mod.__file__ = str(path)
+    exec(compile(frozen, str(path), "exec"), mod.__dict__)
+    if read(path) != frozen: raise ValueError("qualified source changed during load")
+    return mod
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--case", required=True); p.add_argument("--tree", required=True)
+    p.add_argument("--fixture", required=True); p.add_argument("--prepared", required=True)
+    p.add_argument("--prepared-sha", required=True); p.add_argument("--cases-sha", required=True)
+    p.add_argument("--bindings-sha", required=True)
+    a = p.parse_args(); package = Path(__file__).absolute().parent
+    raw = read(Path(a.prepared))
+    if sha(raw) != a.prepared_sha: raise ValueError("independent prepared identity differs")
+    prepared = json.loads(raw)
+    fields = {"case", "regular_files", "endpoints", "action_timing", "index", "receipt", "required"}
+    if not isinstance(prepared, dict) or not fields <= set(prepared) or set(prepared)-fields-{"invocation_root", "ancestor_link"}:
+        raise ValueError("complete prepared endpoint/action schema absent")
+    cases_raw = read(package / "CASES.r4.json"); binding_raw = read(package / "SOURCE-BINDINGS.r1.json")
+    if sha(cases_raw) != a.cases_sha or sha(binding_raw) != a.bindings_sha: raise ValueError("frozen expected answers differ")
+    cases = json.loads(cases_raw)["cases"]; binding = json.loads(binding_raw)
+    found = [r for r in cases if r["id"] == a.case]
+    if len(found) != 1 or prepared["case"] != a.case: raise ValueError("finite case identity differs")
+    case = found[0]; tree = Path(a.tree); box = Path(a.fixture)
+    endpoint_bytes = read(package / "ENDPOINT-BINDINGS.r2.json")
+    if sha(endpoint_bytes) != ENDPOINTS_SHA: raise ValueError("independent intended endpoint bindings differ")
+    endpoint_record = json.loads(endpoint_bytes)
+    if a.case not in endpoint_record["cases"]: raise ValueError("independent endpoint case absent")
+    intended = endpoint_record["cases"][a.case]
+    if case["expected"] != intended["expected_first_result"] or case.get("per_surface_expected") != intended["per_surface_expected"]:
+        raise ValueError("independent intended first failure differs")
+    mapping = {r["path"]: r for r in endpoint_record["complete_base_endpoint_manifest"]}
+    for path in intended["remove_from_base"]: del mapping[path]
+    for row in intended["replace_or_add_to_base"]: mapping[row["path"]] = row
+    frozen_endpoints = sorted([r for r in mapping.values() if r["kind"] == "directory"], key=lambda r:r["path"]) + sorted(
+        [r for r in mapping.values() if r["kind"] != "directory"], key=lambda r:r["path"])
+    canonical = lambda v: (json.dumps(v, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n").encode()
+    if sha(canonical(frozen_endpoints)) != intended["endpoint_manifest_sha256"]:
+        raise ValueError("independent whole endpoint reconstruction differs")
+    if prepared["endpoints"] != frozen_endpoints or prepared["action_timing"] != intended["action_timing"]:
+        raise ValueError("prepared setup changes independent endpoint/action expectations")
+    if sha(canonical(prepared["regular_files"])) != intended["regular_file_manifest_sha256"]:
+        raise ValueError("prepared whole regular manifest differs from independent binding")
+    for path in [box, *box.parents]:
+        if path.is_symlink(): raise ValueError("canonical fixture ancestry differs")
+    parent_st = box.parent.lstat()
+    if not stat.S_ISDIR(parent_st.st_mode) or parent_st.st_uid != os.getuid() or stat.S_IMODE(parent_st.st_mode) != 0o700:
+        raise ValueError("qualified original-custodian fixture parent absent")
+    st = box.lstat()
+    if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.getuid() or stat.S_IMODE(st.st_mode) != 0o700:
+        raise ValueError("fixture custodian/directory identity refused")
+    if not box.is_absolute() or not tree.is_absolute(): raise ValueError("absolute fixture/tree required")
+    rows = prepared["regular_files"]
+    names = [r["path"] for r in rows]
+    if names != sorted(set(names)): raise ValueError("prepared manifest is not total ordered unique")
+    for rel in names:
+        if os.path.isabs(rel) or "\\" in rel or any(t in {"", ".", ".."} for t in rel.split("/")):
+            raise ValueError("prepared file locator refused")
+    for required_loader in ("evals/check_pins.py", "tools/session.py"):
+        if required_loader not in names: raise ValueError("qualified loader omitted from prepared manifest")
+    inputs = {}
+    for row in binding["selected_targets"]:
+        b = read(tree / row["source"])
+        if sha(b) != row["identity"]["sha256"]: raise ValueError("selected immutable source differs")
+        inputs[row["target"]] = b
+    for source_path, key in (("1_Vision.md", "1_Vision.md"), ("3_Engineering.md", "PUBLIC_HISTORY")):
+        found_support = [r for r in binding["support"] if r["source"] == source_path]
+        if len(found_support) != 1: raise ValueError("ordinary preparation source binding absent")
+        data = read(tree / source_path)
+        if sha(data) != found_support[0]["identity"]["sha256"]: raise ValueError("ordinary preparation source changed")
+        inputs[key] = data
+    program = read(package / "focused_witness.r6.py.proposed")
+    if sha(program) != PROGRAM_SHA: raise ValueError("witness programme differs")
+    w = load(package / "focused_witness.r6.py.proposed", "focused_witness_qualified", program)
+    expected = w.prepare(case, inputs, binding)
+    if prepared["endpoints"] != expected["endpoints"] or prepared["action_timing"] != expected["action_timing"]:
+        raise ValueError("intended complete endpoint population/action timing differs")
+    expected_regular = [{"path": p, "bytes": len(b), "sha256": sha(b)} for p, b in sorted(expected["files"].items())]
+    if prepared["regular_files"] != expected_regular:
+        raise ValueError("prepared regular manifest does not cover exactly the intended endpoints")
+    for key in ("index", "receipt", "required"):
+        if prepared[key] != expected[key]: raise ValueError("prepared independent " + key + " differs")
+    for row in prepared["endpoints"]:
+        path = box if row["path"] == "." else box / row["path"]
+        if row["kind"] == "absent":
+            try: path.lstat()
+            except FileNotFoundError: pass
+            else: raise ValueError("intended absent endpoint is occupied")
+            continue
+        info = path.lstat()
+        if info.st_uid != os.getuid(): raise ValueError("endpoint original custody differs")
+        if row["kind"] == "directory":
+            if not stat.S_ISDIR(info.st_mode) or stat.S_IMODE(info.st_mode) != 0o700: raise ValueError("intended parent directory differs")
+            wanted = {Path(r["path"]).name for r in prepared["endpoints"]
+                      if r["path"] != "." and r["kind"] != "absent" and str(Path(r["path"]).parent) == row["path"]}
+            with os.scandir(path) as entries:
+                actual_names = {entry.name for entry in entries}
+            if actual_names != wanted: raise ValueError("owned fixture has missing or extra endpoint names")
+        elif row["kind"] == "symlink":
+            if not stat.S_ISLNK(info.st_mode) or info.st_nlink != 1 or os.readlink(path) != row["target"]:
+                raise ValueError("intended owned source link differs")
+            target = Path(os.path.abspath(path.parent / row["target"]))
+            try: target.relative_to(box)
+            except ValueError: raise ValueError("source link leaves canonical owned fixture")
+        elif row["kind"] == "regular":
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or stat.S_IMODE(info.st_mode) != 0o600:
+                raise ValueError("intended regular endpoint custody differs")
+            b = read(path)
+            if sha(b) != row["sha256"] or len(b) != row["bytes"]: raise ValueError("prepared exact endpoint differs")
+        else: raise ValueError("unknown intended endpoint kind")
+    invoked = str(box)
+    if case["id"] != "ANCESTOR_SYMLINK":
+        if "invocation_root" in prepared or "ancestor_link" in prepared:
+            raise ValueError("alternate invocation root is restricted to the exact ancestor-link negative")
+    else:
+        link = box.parent / "owned-ancestor-link"
+        invoked = str(link / box.name)
+        pinned = prepared.get("ancestor_link")
+        if prepared.get("invocation_root") != invoked or not isinstance(pinned, dict):
+            raise ValueError("independent exact owned ancestor-link binding absent")
+        info = link.lstat()
+        actual = {"path": str(link), "target": os.readlink(link), "invocation_root": invoked,
+                  "dev": info.st_dev, "ino": info.st_ino, "uid": info.st_uid, "nlink": info.st_nlink}
+        if (not stat.S_ISLNK(info.st_mode) or info.st_uid != os.getuid() or info.st_nlink != 1
+                or actual != pinned or actual["target"] != "." or Path(invoked).resolve() != box):
+            raise ValueError("owned ancestor link does not match pinned exact chain/canonical fixture")
+    guard_bytes = read(box / "evals/check_pins.py")
+    session_bytes = read(box / "tools/session.py")
+    w.assert_subject_sources(inputs, binding, guard_bytes, session_bytes)
+    guard = load(box / "evals/check_pins.py", "focused_guard", guard_bytes)
+    oracle_source = next(r["source"] for r in binding["selected_targets"] if r["target"] == "evals/run_evals.py")
+    oracle = load(tree / oracle_source, "focused_oracle", inputs["evals/run_evals.py"])
+    session = load(box / "tools/session.py", "focused_session", session_bytes) if case["surface"] == "session" else None
+    bodies = w.nominated_bodies(inputs, binding)
+    before = None
+    if case["surface"] == "snapshot":
+        before = guard.validated_constitution(str(box))
+        leaf = box / "3_Engineering.md"
+        fd = os.open(leaf, os.O_WRONLY | os.O_APPEND | os.O_NOFOLLOW)
+        try: os.write(fd, b"\n"); os.fsync(fd)
+        finally: os.close(fd)
+    if case["id"] == "CANON_FILE_DISTRACTOR":
+        os.environ["CANON_FILE"] = str(box / "alternate.md")
+    result = w.call_structural(case, invoked, guard, oracle, bodies,
+        expected_index=prepared.get("index"), receipt=prepared.get("receipt"),
+        required=prepared.get("required"), session=session, before_snapshot=before)
+    try:
+        record = w.assert_expected(case, result)
+    except BaseException as exc:
+        record = {"case": case["id"], "observation": result, "acceptance": "REJECTED",
+                  "assertion": {"class": type(exc).__name__, "message": str(exc),
+                                "errno": getattr(exc, "errno", None),
+                                "filename": getattr(exc, "filename", None),
+                                "filename2": getattr(exc, "filename2", None)},
+                  "scope": "adverse single focused predicate; no authority/formal/gate pass"}
+        record["python"] = sys.version
+        record["qualified_prepared_sha256"] = a.prepared_sha
+        print(json.dumps(record, ensure_ascii=False, sort_keys=True))
+        return 2
+    record["python"] = sys.version
+    record["qualified_prepared_sha256"] = a.prepared_sha
+    print(json.dumps(record, ensure_ascii=False, sort_keys=True))
+    return 0
+
+if __name__ == "__main__":
+    sys.exit(main())
