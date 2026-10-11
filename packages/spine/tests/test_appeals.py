@@ -107,11 +107,13 @@ class Appeals(unittest.TestCase):
     def setUp(self):
         os.environ["SPINE_TENANT_ID"] = T1
         self.client.cookies.clear()
-        # ISOLATION, NAMED: every web report and every un-anchored appeal
-        # counts against the web door's cap (20 a minute; door 5050's B1),
-        # and this class files more than 20 in a minute on one campus. Each
-        # test but the flood runs under a cap it cannot reach; the flood
-        # sets the real one on its own empty campus.
+        # ISOLATION, NAMED: every web report and every appeal counts against
+        # the web door's cap (20 a minute; door 5050's B1), and this class
+        # files more than 20 in a minute on one campus. ~~Each test but the
+        # flood runs under a cap it cannot reach~~ — door 5063's A7: EVERY
+        # test runs under a cap it cannot reach (500, here); each cap
+        # witness re-patches the real 20 inside itself, on its own empty
+        # campus (T3–T7).
         from packages.spine.intake import damper
         self.enterContext(mock.patch.dict(
             damper.ADMISSION, {"unverified_per_window": 500}))
@@ -465,7 +467,9 @@ class Appeals(unittest.TestCase):
                          "a queued appeal was dropped by the drain")
 
     # ── B3 (door 5011) · one sentence under thirty names ─────────────────
-    def test_THIRTY_identical_appeals_under_thirty_refs_are_ONE(self):
+    # ~~test_THIRTY_identical_appeals_under_thirty_refs_are_ONE~~ — door
+    # 5063's A7: it asserts thirty appeals on ONE card, and its name says so
+    def test_THIRTY_identical_claims_are_THIRTY_appeals_on_ONE_card(self):
         """Door 5011's B3, driven again: the same words under thirty
         self-asserted refs are ONE reviewable item — one card. ~~one appeal,
         one card, its two seals, and nothing permanent beyond them~~ — the

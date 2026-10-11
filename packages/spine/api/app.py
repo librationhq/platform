@@ -776,7 +776,10 @@ def _appeal(body: ReportIn) -> ReportOut:
             raise HTTPException(404, NOTHING_TO_TELL) from None
         except ValueError:
             # the damper's `_validate` (door 5050's B1): the route's one
-            # fixed refusal, nothing written and nothing echoed
+            # fixed refusal, nothing written and nothing echoed. (The REPORT
+            # branch maps the same `ValueError` to a 500, nothing written —
+            # on main and here alike, measured by door 5064's A12; not this
+            # unit's regression, and not changed by it.)
             return JSONResponse(status_code=422,
                                 content={"detail": "Invalid report input."})
     if out["disposition"] == "queued":
