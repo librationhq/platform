@@ -33,6 +33,7 @@ import shutil
 import signal
 import sys
 import tempfile
+import time
 import unittest
 from datetime import date, datetime, timedelta, timezone
 from unittest import mock
@@ -110,7 +111,7 @@ class ClaudeDouble(FakeProvider):
     arrived as the `x-api-key` header — the only place it may go."""
 
     def __init__(self):
-        self.script, self.seen = {}, []
+        self.script, self.seen, self.delays = {}, [], {}
         super().__init__()
 
     def _answer(self, c):
@@ -137,6 +138,7 @@ class ClaudeDouble(FakeProvider):
                               headers.get(b"x-api-key") == KEY.encode()))
             if self.script[card] is DROP:
                 return                         # the wire dies, unanswered
+            time.sleep(self.delays.get(card, 0.0))  # a slow provider
             t_in, t_out = USAGE[model]
             c.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream"
                       b"\r\nTransfer-Encoding: chunked\r\n\r\n")
@@ -654,11 +656,18 @@ class ClaudeCampus(unittest.TestCase):
         odd = {}
         for label, script in (("an ambiguous U3", ambiguous),
                               ("an unroutable U2", _claims(leaf="unknown")),
-                              ("an abstaining U2", abstaining)):
+                              ("an abstaining U2", abstaining),
+                              ("a landed pass", _claims())):
             card = self._report(f"Smell of gas near the entrance block "
                                 f"loading dock, {label}.")
             double.script[card] = script
             odd[card] = label
+            if label == "a landed pass":
+                # door 5001's round-4 A1 (its n3): answers 2.0 s apart run
+                # the pass past the card's 4.5 s landing, so the confident
+                # verdict ENRICHES a card already with an operator
+                double.delays[card] = 2.0
+                landed = card
         mind = self._mind(double)
         for _ in range(3):                # CARDS_PER_BEAT may split them
             out = worker.beat(self.conn, tenant_id=T1, understanding=mind,
@@ -681,6 +690,11 @@ class ClaudeCampus(unittest.TestCase):
                                  ("tripwire_lexicon", "engaged", 1),
                                  "the mind's answer lowered the lexicon's "
                                  "verdict")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.event_staging WHERE "
+                        "tenant_id = %s AND card_id = %s AND literal = "
+                        "'understand.card_landed'", (T1, landed))
+            self.assertEqual(cur.fetchone()[0], 1, "the slow pass never landed")
         for card, label in odd.items():
             with self.subTest(odd=label):
                 lane = self._lane(card)
