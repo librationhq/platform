@@ -236,7 +236,7 @@ from packages.spine.escalation import (
     read_stale_tasks, resolve_stale_task)
 from packages.spine.paging import acknowledge_page
 from packages.spine.notify.templates import PersonDataInNotice, render_body
-from packages.spine.route.apply import override
+from packages.spine.route.apply import human_lane_implicating, override
 from packages.spine.triage.release import confirm_handoff
 from packages.spine.triage.ratify import (
     dispose_not_campus, ratify)
@@ -1248,7 +1248,9 @@ def console_route_card_manually(
         try:
             override(conn, tenant_id=tenant_id, card_id=str(card_id),
                      owner_ref=body.owner_ref, actor_ref=operator.handle,
-                     reason=body.reason)
+                     reason=body.reason,
+                     implicating=human_lane_implicating(
+                         conn, tenant_id=tenant_id, card_id=str(card_id)))
         except (ValueError, psycopg.errors.IntegrityError) as exc:
             raise HTTPException(status_code=409,
                                 detail=_a_refusal(exc)) from None

@@ -26,6 +26,7 @@ decoration.
 from __future__ import annotations
 
 import json
+from types import SimpleNamespace
 
 from packages.spine.reasons import has_visible_character
 from packages.spine.route.resolve import Assignment, RoutingException, resolve
@@ -34,6 +35,8 @@ from packages.spine.statespec.model import (
     NoticeObj, OVERLAY_LIVE, Overlay, Protect, Resolve, REFINEMENT, actions,
     live_notice, obligations_met)
 from packages.spine.tenancy import assert_session_tenant
+from packages.spine.understand.contracts import (CLAIM_TYPES,
+                                                 person_implicating)
 
 
 def _action(name, max_audiences=1, max_notices=1):
@@ -437,10 +440,87 @@ def _card_is_elevated(conn, tenant_id, card_id) -> bool:
     return bool(row and row[0])
 
 
+#: The caller judged nothing, so `route_card`/`override` raise nothing (the
+#: shield already on the reports still governs). Every PRODUCTION caller
+#: hands a determination instead — `test_reporter_shield` F8 censuses them.
+NOT_JUDGED = object()
+
+#: The U-steps whose claim type carries TRV-1's field, read off the types.
+_IMPLICATING_STEPS = tuple(step for step, kind in CLAIM_TYPES.items()
+                           if "person_implicating" in kind.model_fields)
+
+
+def card_implicating(conn, *, tenant_id: str, card_id: str) -> bool | None:
+    """AC-16's predicate for one card: `contracts.person_implicating` — THE
+    predicate, never a second one — over the card's SEALED U1/U4 rows.
+
+    Every pass's rows are read, so a later pass can never lower an earlier
+    raise (TRV-1: any step may RAISE; no step may LOWER). `None` means no
+    step answered (abstained, or never run): elevation's fail-safe, never
+    "no" (contracts.py: "THE `None` IS THE WHOLE P0")."""
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute("SELECT output FROM spine.ai_runs WHERE tenant_id = %s "
+                    "AND card_id = %s AND step = ANY(%s)",
+                    (tenant_id, card_id, list(_IMPLICATING_STEPS)))
+        outputs = [o for (o,) in cur.fetchall()]
+    return person_implicating(*(
+        SimpleNamespace(person_implicating=o.get("person_implicating"))
+        for o in outputs if isinstance(o, dict)))
+
+
+def human_lane_implicating(conn, *, tenant_id: str, card_id: str):
+    """The determination the two HUMAN lanes hand on — the ratified card
+    (`worker._route_ratified`) and the manual placement (the console's
+    `/route`): a SEALED answer from `card_implicating`, else `NOT_JUDGED`.
+
+    ponytail: a FORK, not a "no". With no U-step answer on record (an
+    outage-parked card a human ratifies), §5.0's TRV-2 names the source —
+    "the triage operator's ratified claims" — and `triage/ratify.py::ratify`
+    carries no such field. Failing safe here would stop this lane's notice
+    (an elevated card is refused its chain, journey 4's human lane);
+    not failing safe leaves the shield where main leaves it. The founder
+    chooses (maker 5007's report); until then this lane is unchanged."""
+    judged = card_implicating(conn, tenant_id=tenant_id, card_id=card_id)
+    return NOT_JUDGED if judged is None else judged
+
+
+def _raises(implicating) -> bool:
+    """§5.0: retro-elevation fires on a person-implicating report; `None`
+    (no determination) fails SAFE; only a sealed `False` keeps default."""
+    return implicating is not NOT_JUDGED and implicating is not False
+
+
+def _raise_shield(conn, tenant_id, card_id, implicating) -> dict | None:
+    """RAISE every `default` report on the card to `elevated` — the only
+    write of `shield_level` in the tree (0006 decided the column mutable:
+    "shield_level re-evaluates at route"). It NEVER lowers: the WHERE names
+    `default` and no statement anywhere writes `default`. Returns the fact
+    the caller seals beside the move, or None when nothing rose.
+
+    OWN-CHAIN IS UNESTABLISHED: the store relates no reporter to a duty
+    seat, so the resolved chain cannot be shown to be the reporter's own,
+    and §5.0's "elevation stays the fail-safe on genuine ambiguity" decides
+    it — sealed as such, presumed never shown as confirmed (0038's form).
+    ponytail: the basis becomes `established` the day a reporter-to-seat
+    relation exists (member identity, Phase 2)."""
+    with conn.cursor() as cur:
+        cur.execute("UPDATE spine.reports SET shield_level = 'elevated' "
+                    "WHERE tenant_id = %s AND card_id = %s "
+                    "AND shield_level = 'default' RETURNING report_id",
+                    (tenant_id, card_id))
+        raised = sorted(str(r[0]) for r in cur.fetchall())
+    if not raised:
+        return None
+    return {"reports": raised,
+            "person_implicating": None if implicating is None else True,
+            "own_chain": "unestablished_fail_safe"}
+
+
 def route_card(conn, *, tenant_id: str, card_id: str, issue_class: str,
                entities: list[str], urgency: str, calendar_window: str,
-               now, issue_class_run: str | None = None
-               ) -> Assignment | RoutingException:
+               now, issue_class_run: str | None = None,
+               implicating=NOT_JUDGED) -> Assignment | RoutingException:
     """Resolve, then move the card and seal the reason — atomically.
 
     The card must be in `triaged`: §5.9 rules routing out of triage, and
@@ -470,6 +550,13 @@ def route_card(conn, *, tenant_id: str, card_id: str, issue_class: str,
     is the `claim.ratified` seal already on the card's chain. It is never
     back-filled with a guess, the discipline `ai_runs.provider` already
     has.
+
+    **`implicating` IS AC-16's RETRO-ELEVATION (§5.0, TCR-1).** When an
+    owner resolves and the determination is not a sealed `False`, the
+    card's reports RISE to `elevated` in the same transaction as the move,
+    and the elevated branch below then refuses the chain — the raise sealed
+    in its payload as `shield_raised`. `NOT_JUDGED` (the default) raises
+    nothing.
     """
     # `resolve` reads through the routing views and takes a CURSOR; this
     # takes a connection because it must own a transaction for §5.7's
@@ -480,6 +567,19 @@ def route_card(conn, *, tenant_id: str, card_id: str, issue_class: str,
         outcome = resolve(cur, tenant_id=tenant_id, issue_class=issue_class,
                           entities=entities, urgency=urgency,
                           calendar_window=calendar_window, now=now)
+    # ONE transaction from the raise to the seal: a refused move takes the
+    # raise back with it (commit_action nests as a savepoint).
+    with conn.transaction():
+        return _route_resolved(conn, tenant_id, card_id, outcome,
+                               issue_class, issue_class_run, implicating)
+
+
+def _route_resolved(conn, tenant_id, card_id, outcome, issue_class,
+                    issue_class_run, implicating):
+    """`route_card`'s three sealing branches, inside its transaction."""
+    raised = (_raise_shield(conn, tenant_id, card_id, implicating)
+              if isinstance(outcome, Assignment) and _raises(implicating)
+              else None)
     if isinstance(outcome, Assignment) and _card_is_elevated(
             conn, tenant_id, card_id):
         # **W6-3's EXISTENCE-SCOPING, the routing half (0038).** The
@@ -509,6 +609,8 @@ def route_card(conn, *, tenant_id: str, card_id: str, issue_class: str,
             "graph_release": outcome.release_id,
             **_actor("route.resolve"),
         }
+        if raised:
+            payload["shield_raised"] = raised
         commit_action(conn, tenant_id, card_id, "routing_exception", payload,
                 expect_base="triaged", implicated_refs=scope)
         # `partial_path=()` on purpose: returning the walk would hand
@@ -572,7 +674,7 @@ def route_card(conn, *, tenant_id: str, card_id: str, issue_class: str,
 
 
 def override(conn, *, tenant_id: str, card_id: str, owner_ref: str,
-             actor_ref: str, reason: str) -> None:
+             actor_ref: str, reason: str, implicating=NOT_JUDGED) -> None:
     """§5.2's "a human can always override (override recorded with
     reason)" — `manual_route`, out of `routing_exception`.
 
@@ -598,6 +700,13 @@ def override(conn, *, tenant_id: str, card_id: str, owner_ref: str,
     the KEY'S PRESENCE, never on the literal alone; reading "the newest
     route seal" would find this payload and refuse a card whose leaf is
     two rows back.
+
+    **OWNERSHIP RESOLVING HERE IS AC-16's LATER RESOLUTION.** A card that
+    reached `routing_exception` with no owner had no chain to raise against;
+    the human's placement names one, so `implicating` raises the shield now,
+    sealed in this payload as `shield_raised`. The placement itself is never
+    refused (the machine binds its own power, never the human's — 0038), and
+    a placement away never lowers anything.
     """
     if not has_visible_character(reason):
         raise ValueError(
@@ -620,5 +729,10 @@ def override(conn, *, tenant_id: str, card_id: str, owner_ref: str,
         "overrides": "routing_exception",
         "_actor": {"type": "human", "ref": actor_ref},
     }
-    commit_action(conn, tenant_id, card_id, "manual_route", payload,
-            expect_base="routing_exception")
+    with conn.transaction():
+        raised = (_raise_shield(conn, tenant_id, card_id, implicating)
+                  if _raises(implicating) else None)
+        if raised:
+            payload["shield_raised"] = raised
+        commit_action(conn, tenant_id, card_id, "manual_route", payload,
+                expect_base="routing_exception")

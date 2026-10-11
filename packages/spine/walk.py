@@ -10,7 +10,7 @@ where the wire belongs, so the layers stay independently true.
 """
 from __future__ import annotations
 
-from packages.spine.route.apply import route_card
+from packages.spine.route.apply import card_implicating, route_card
 from packages.spine.statespec.model import Base, CardState, actions
 from packages.spine.understand.pipeline import (
     _READ_THE_GRAPH_RELEASE, run_pipeline)
@@ -134,7 +134,11 @@ def understand_and_route(conn, *, tenant_id: str, card_id: str, call,
         conn, tenant_id=tenant_id, card_id=card_id, issue_class=u2.leaf,
         entities=entities, urgency=u4.urgency,
         calendar_window=calendar_window, now=now,
-        issue_class_run=result["runs"]["u2"])
+        issue_class_run=result["runs"]["u2"],
+        # AC-16: the card's SEALED U1/U4 answers decide the shield at the
+        # moment the owner resolves (§5.0's retro-elevation, TCR-1).
+        implicating=card_implicating(conn, tenant_id=tenant_id,
+                                     card_id=card_id))
     # **`safety_adjacent` RIDES OUT WITH `urgency`, AND IT WAS MISSING —
     # measured by ARC-δ's worker, which is the first thing that ever
     # carried this return on to §5.6's composition.** U4 answers TWO

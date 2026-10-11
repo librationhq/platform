@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**98 modules · 495 public symbols**
+**98 modules · 497 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -643,7 +643,9 @@ THE REPORTER IS ASKED WHETHER THE FIX HELD — the ride-back ask (unit U-RP).
 §5.2's remaining sentences: the seals, the state machine, the override.
 
 - `class ActionRefused` — The statespec refused this act on the card AS IT STANDS — the card
+- `def card_implicating` — AC-16's predicate for one card: `contracts.person_implicating` — THE
 - `def commit_action` — One transaction, §5.7: the card moves and its proof event stages
+- `def human_lane_implicating` — The determination the two HUMAN lanes hand on — the ratified card
 - `def override` — §5.2's "a human can always override (override recorded with
 - `def route_card` — Resolve, then move the card and seal the reason — atomically.
 
@@ -986,7 +988,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 ### The tests — `packages/spine/tests/`, by name only
 
-**163 files** (`*.py` directly under the directory; 154 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
+**164 files** (`*.py` directly under the directory; 155 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
 
 - `__init__.py`
 - `beat_watch_receiver.py`
@@ -1104,6 +1106,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `test_reassess_identity_visible.py`
 - `test_reassess_rides_order.py`
 - `test_replay.py`
+- `test_reporter_shield.py`
 - `test_restore_reach.py`
 - `test_revoked_during_hold.py`
 - `test_rls_probe.py`

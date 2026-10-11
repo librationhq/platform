@@ -277,7 +277,8 @@ from packages.spine.proof.verify import VerifyResult, verify_export
 from packages.spine.reasons import has_visible_character
 from packages.spine.route.apply import (ActionRefused, _actor,
                                         _card_is_elevated, _literal,
-                                        commit_action, route_card)
+                                        commit_action,
+                                        human_lane_implicating, route_card)
 from packages.spine.route.resolve import Assignment
 from packages.spine.store.anchor import (checkpoint_card, checkpoint_digest,
                                          local_tsa_signer, make_query,
@@ -1057,7 +1058,9 @@ def _route_ratified(conn, *, tenant_id: str, window_at, now) -> dict:
                 issue_class=claims["issue_class"],
                 entities=list(claims["entities"]),
                 urgency=claims["urgency"],
-                calendar_window=window_at(now), now=now)
+                calendar_window=window_at(now), now=now,
+                implicating=human_lane_implicating(
+                    conn, tenant_id=tenant_id, card_id=card_id))
             routed += 1
             if not isinstance(outcome, Assignment):
                 # A `RoutingException` — no owner resolved, so there is no
