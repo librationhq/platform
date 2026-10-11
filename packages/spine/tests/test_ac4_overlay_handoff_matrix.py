@@ -197,7 +197,7 @@ import time
 import tokenize
 import unittest
 import uuid
-from contextlib import closing
+from contextlib import closing, contextmanager
 from dataclasses import replace
 from functools import lru_cache
 
@@ -294,13 +294,15 @@ def _beat(case, *, answers=None, adapter=None, ca=None,
     return out
 
 
-def _busy_beat(case, path, fake, claimant):
-    """C-W19's apparatus: one beat while a test connection holds the fake
-    store's write lock — its lookups read (WAL), its accept cannot begin."""
+@contextmanager
+def _desk_silent(path):
+    """C-W19's apparatus (`test_governed_handoff_races.py::_busy_beat`): a
+    test connection holds the fake store's write lock, so the desk's lookups
+    still read (WAL) and its accept cannot begin — an entry nobody answers."""
     holder = sqlite3.connect(path, isolation_level=None, timeout=0.1)
     try:
         holder.execute("BEGIN IMMEDIATE")
-        return _beat(case, adapter=fake, claimant=claimant)
+        yield
     finally:
         holder.close()
 
@@ -367,6 +369,8 @@ def _model_exits():
     """Every terminal exit the statespec allows from each nonterminal base
     (and prior), asked of every reachable tuple with a LIVE overlay as if
     the overlay were released: the actions a confirmation would unblock."""
+    # ponytail: the explorer's default bounds (one audience, one notice);
+    # widen `actions()`'s bounds if a terminal guard ever reads a count.
     acts = actions()
     seen, stack, exits = set(), [INITIAL], {}
     while stack:
@@ -397,6 +401,9 @@ def _merge_producers():
     seal in a product module outside the statespec (the model that
     DECLARES it). Empty means merge has no producer — the fact that makes
     (c) and the merge hold transfer NOT-APPLICABLE rather than passed."""
+    # ponytail: a string-token scan — a producer that reaches the action
+    # through a constant or a `REFINEMENT` lookup is not seen; an `ast` walk
+    # of every `commit_action` call's action argument if one ever does.
     root = pathlib.Path(__file__).resolve().parents[1]
     found = []
     for path in sorted(root.rglob("*.py")):
@@ -460,9 +467,9 @@ class AC4PublishedLists(unittest.TestCase):
         production caller on `main` (`test_console_holds.py:95`), so no card
         can be merged and no hold can transfer. This is not a pass. It holds
         only while (1) the scan finds no product module naming the action or
-        its seal, (2) the statespec still declares `merge` gated by the live
-        overlay, and (3) no merged card exists to carry a hold. The day a
-        producer lands, (1) is RED and the trace is owed."""
+        its seal and (2) the statespec still declares `merge`, gated by the
+        live overlay. The day a producer lands, (1) is RED and the trace is
+        owed."""
         self.assertEqual(_merge_producers(), [],
                          "a product module now names `merge` or "
                          "`card.merged`: a merge producer may exist, and the "
@@ -724,8 +731,9 @@ class _Matrix:
                              "human_confirmed")
 
     def _until(self, fake, claimant, done, what, bound=150):
-        """Beat until `done()` holds, polling the database's clock; the
-        bound is a failure that says so."""
+        """Beat until `done()` (a read of the rows) holds; the bound is a
+        failure that says so. The waits are the product's own: the 60-s
+        cadence and the start cap's 70-s window."""
         deadline = time.monotonic() + bound
         outs = []
         while time.monotonic() < deadline:
@@ -742,6 +750,9 @@ class _Matrix:
                 for a in gh.cutc_attempts(self, card)]
 
     # ── the matrix, for this class's outcome ────────────────────────────
+    # ponytail: one method per outcome, so a red in the build hides the eight
+    # traces after it (the journey's own note); split per phase, each on its
+    # own campus, only if a red ever needs the rest measured in the same run.
     def _run_matrix(self):
         started = time.monotonic()
         made = self._build_phases()
@@ -827,8 +838,9 @@ class AC4AckOnFirstContact(_Matrix, unittest.TestCase):
                                  artifact=head)
         for phase, (_, card) in made.items():
             with self.subTest(phase=phase):
-                [fact] = gh.handoff_chain(self, "redirect.contact_attempted",
-                                          card=card)[1:]
+                [fact] = [r for r in gh.handoff_chain(
+                    self, "redirect.contact_attempted", card=card)
+                    if r[4].get("variant") == "governed_staff_fake"]
                 payload = fact[4]
                 origin, due, met = _row(
                     self, "SELECT h.origin_at, h.first_due_at, "
@@ -959,7 +971,8 @@ class AC4AckAfterRetry(_Matrix, unittest.TestCase):
     def _drive(self, made):
         cards = [card for _, card in made.values()]
         path, fake = _fake(self)
-        _busy_beat(self, path, fake, "fictional-ac4-retry")
+        with _desk_silent(path):
+            _beat(self, adapter=fake, claimant="fictional-ac4-retry")
         for card in cards:
             episode = gh.cutc_episode(self, card)
             self.assertEqual(
@@ -1072,13 +1085,9 @@ class AC4UnconfirmedPastTheClock(_Matrix, unittest.TestCase):
             gh.cutc_ratify(self, contacts=LADDER)
             _, card = gh.cutc_card(self)
             path, fake = _fake(self)
-            holder = sqlite3.connect(path, isolation_level=None, timeout=0.1)
-            try:
-                holder.execute("BEGIN IMMEDIATE")
+            with _desk_silent(path):
                 first = gh.cutc_organ(gh.cutc_beat(self, fake,
                                                    "fictional-ac4-desk"))
-            finally:
-                holder.close()
             episode = gh.cutc_episode(self, card)
         type(self).desk = (campus, card, path, fake, first, (
             episode["phase"], episode["manual_reason"],
@@ -1197,13 +1206,9 @@ class AC4UnconfirmedPastTheClock(_Matrix, unittest.TestCase):
                           "AND card_id = %s", (campus, card), 90,
                           "the desk failure's first clock")
             gh.cutc_leases_expired(self, [campus])
-            holder = sqlite3.connect(path, isolation_level=None, timeout=0.1)
-            try:
-                holder.execute("BEGIN IMMEDIATE")
+            with _desk_silent(path):
                 second = gh.cutc_organ(gh.cutc_beat(self, fake,
                                                     "fictional-ac4-desk"))
-            finally:
-                holder.close()
             fold_staging(self.conn, tenant_id=campus)
             episode = gh.cutc_episode(self, card)
             attempts = gh.cutc_attempts(self, card)
