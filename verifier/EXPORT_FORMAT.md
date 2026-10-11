@@ -126,11 +126,12 @@ An export whose `events[]` array is empty fails **RED at the CHAIN layer**
 
 ## `card_merkle[]` — the leaves
 
-One row per event-under-a-card:
+One row per event-under-a-card — or under the campus (see the 2026-10-11
+section at the end):
 
 | field       | type   | meaning                          |
 |-------------|--------|----------------------------------|
-| `card_id`   | string | the card                         |
+| `card_id`   | string or null | the card; null: the campus (since 2026-10-11) |
 | `event_id`  | string | the event this leaf commits to   |
 | `leaf_hash` | base64 | the stored leaf                  |
 
@@ -199,11 +200,14 @@ signed stamp holding the digest pass where `openssl ts -verify` refused.)
 ## COVERAGE — nothing rides unanchored
 
 Every event's `card_id` must belong to a card that verified through all the
-layers above, and at least one card must verify. An event carrying
+layers above, and at least one card must verify. ~~An event carrying
 `card_id = null` (a system event outside any card) has no anchor in this
 format and therefore **fails COVERAGE**: Libration's exporter names this as
 a residual on its side, and the verifier's law is that such an export fails
-honestly rather than passing a partial proof as a whole one.
+honestly rather than passing a partial proof as a whole one.~~ An event
+carrying `card_id = null` (an event outside any card) is covered only when a
+**campus leaf** names it and the campus verifies (the 2026-10-11 section at
+the end); one that no campus leaf names **fails COVERAGE**, as before.
 
 ## The head — deliberately not in the file
 
@@ -474,7 +478,7 @@ sorted, and the bundle is UNUSABLE as before) is RED at CANONICAL, `event
 seq <seq> — [<field>] missing`; an event whose `card_id` is neither a
 string nor null is RED at MERKLE, `event seq <seq> — [card_id] not a
 string`; a `card_merkle` row whose `card_id` or `event_id` is not a string
-is no card's leaf, and an event whose `event_id` is not a string has none,
+(since 2026-10-11: a `card_id` neither a string nor null) is no card's leaf, and an event whose `event_id` is not a string has none,
 so its card is RED at MERKLE for the leaf. Each was a traceback and no
 verdict line — or, for a `card_id` that was a JSON number, a GREEN the
 `events[]` table above does not allow.
@@ -584,3 +588,31 @@ The generic verifier checks its existing integrity contract. It does not certify
 operator authority, v1 semantic correctness, fake receipt authenticity, human
 acknowledgment or physical delivery. Those require the separately enumerated
 semantic and process witnesses. No new real-provider or institutional promise.
+
+
+## Added 2026-10-11 — the campus: an event with no card, anchored (CHAIN-1)
+
+Appended, not rewritten: the sections above stand, struck or noted where
+this one changes them. Libration's exporter used to name card-less events
+as a residual it could not anchor, so a campus that ratified its standing
+emergency-handoff artifact — a card-free, tenant-scoped fact — could never
+hand over an export that verified. It anchors them now, under the
+**campus**: the card whose id is `null`.
+
+- **The leaves.** A `card_merkle` row whose `card_id` is present and `null`
+  is a campus leaf. A row with no `card_id` key at all is no leaf.
+- **MERKLE and TIMESTAMP.** The campus's events are the card-less events a
+  campus leaf names, in `seq` order; their leaves must re-derive, their
+  root must equal a checkpoint's `root_hash`, and that checkpoint's token
+  must verify over the root bound to its signed seq range — exactly a
+  card's rule. The verdict prints the campus as `card None`
+  (`anchored: card None at …`), and the GREEN line's count of anchored
+  cards counts it as one.
+- **COVERAGE.** A card-less event is covered only when a campus leaf names
+  it AND the campus verified. The campus verifying covers no other
+  card-less event: one sealed after the campus checkpoint, or forged, names
+  no campus leaf and fails COVERAGE, `event seq <seq> rides under no
+  verified checkpoint`. Nothing is exempted.
+- **Compatibility.** A bundle with no campus leaf verifies exactly as
+  before: a card-less event in it fails COVERAGE. A bundle made before this
+  change carries no campus leaf.
