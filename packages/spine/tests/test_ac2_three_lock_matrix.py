@@ -13,9 +13,9 @@ fail to type-check, schema fixtures must fail validation, and worker fixtures
 must fail closed"; the race trials. This module builds to exactly those
 (rulings 200, 242).
 
-**THE TWO CHANNELS ARE THE CODE'S.** `notify/send.py:153` — `_ACCEPT_STATE =
+**THE TWO CHANNELS ARE THE CODE'S.** `notify/send.py:154` — `_ACCEPT_STATE =
 {"sms": …, "email": …}` — and `run_send`'s own `channels = ["sms"] + …`
-(`send.py:598`); `worker.py`'s docstring records ruling 71 reading AC-1's two
+(`send.py:619`); `worker.py`'s docstring records ruling 71 reading AC-1's two
 Phase-1 channels as these two. `CHANNELS` below is read from `_ACCEPT_STATE`.
 
 **THE THREE LAYERS, AND WHAT EACH CELL DOES.** One fresh fictional card per
@@ -212,7 +212,7 @@ MUTATIONS = (
     "policy/graph epoch changed",
     "one recipient identity swapped under a constant count")
 LOCKS = ("type", "schema", "worker")
-CHANNELS = tuple(_ACCEPT_STATE)          # ('sms', 'email') — send.py:153
+CHANNELS = tuple(_ACCEPT_STATE)          # ('sms', 'email') — send.py:154
 
 RACE_TRIALS_PER_CHANNEL = int(os.environ.get("AC2_RACE_TRIALS_PER_CHANNEL",
                                              "200"))
@@ -256,10 +256,10 @@ class _Mail:
 def _production_modules() -> tuple:
     """(path, AST) of every production module, parsed once per process."""
     return tuple(
-        (path.relative_to(REPO).as_posix(),
-         ast.parse(path.read_text(encoding="utf-8")))
-        for path in sorted((REPO / "packages").rglob("*.py"))
-        if not path.relative_to(REPO).as_posix().startswith(
+        (src.relative_to(REPO).as_posix(),
+         ast.parse(src.read_text(encoding="utf-8")))
+        for src in sorted((REPO / "packages").rglob("*.py"))
+        if not src.relative_to(REPO).as_posix().startswith(
             "packages/spine/tests/"))
 
 
@@ -880,7 +880,7 @@ class ThreeLockMatrix(unittest.TestCase):
         SENDS, through the worker and through the fence-less dispatcher,
         on both channels."""
         for ch in CHANNELS:
-            with self.subTest(path="worker", channel=ch):
+            with self.subTest(road="worker", channel=ch):
                 fx = self._fresh(ch)
                 refusal, reached = attempt_send(self.conn, fx)
                 self.assertIsNone(refusal)
@@ -889,7 +889,7 @@ class ThreeLockMatrix(unittest.TestCase):
                                  "the control did not reach exactly its "
                                  "signed audience")
                 self.assertGreater(records(self.conn, fx), 0)
-            with self.subTest(path="fence-less", channel=ch):
+            with self.subTest(road="fence-less", channel=ch):
                 fx = self._fresh(ch)
                 refusal, calls = fenceless_dispatch(self.conn, fx,
                                                     lambda cur: None)
@@ -948,10 +948,10 @@ class ThreeLockMatrix(unittest.TestCase):
         return dict(fx, notice=draft, audience=fx["audience"][:1]), outbox
 
     def _class_cell(self, name, lock, cells54) -> tuple[str, str]:
-        path = SEND_CLASS_PATHS[name]
+        route = SEND_CLASS_PATHS[name]
         if (name, lock) in NOT_BUILT:
             return "NOT BUILT", NOT_BUILT[(name, lock)]
-        if path is None:
+        if route is None:
             sites = provider_call_sites()
             made = producers_of(SEND_CLASS_LITERALS[name]) \
                 if name in SEND_CLASS_LITERALS else []
@@ -964,7 +964,7 @@ class ThreeLockMatrix(unittest.TestCase):
                 f"exactly {sorted(f'{m}::{f}' for m, f in sites)}"
                 + (f"; nothing produces {SEND_CLASS_LITERALS[name]}"
                    if name in SEND_CLASS_LITERALS else ""))
-        if lock == "type" or path == "notice":
+        if lock == "type" or route == "notice":
             mutation = "approval absent"
             refs = [cells54[(mutation, lock, ch)] for ch in CHANNELS]
             green = all(v in (REFUSED, NOT_EXPRESSIBLE) for v, _w in refs)
@@ -972,7 +972,7 @@ class ThreeLockMatrix(unittest.TestCase):
             return (refs[0][0] if green else
                     next(v for v, _w in refs if v not in
                          (REFUSED, NOT_EXPRESSIBLE))), ref
-        if path == "confession":
+        if route == "confession":
             fx, outbox = self._confession_draft()
             before = records(self.conn, fx)
             if lock == "schema":
