@@ -731,3 +731,16 @@ describe('an ENGAGED web card whose page has not confirmed', () => {
        expect(container.textContent).not.toContain('reported by text')
      })
 })
+
+// ── J6 round 3 · the minutes are never "undefined" (door 5041's A5; maker
+// 4956, 2026-10-12) ─────────────────────────────────────────────────────────
+describe('an engaged web row whose read carries no minutes', () => {
+  it('J6-H7 never prints "undefined", and keeps the true half', async () => {
+    const { container } = await withActs(SEAT, [{}, 200],
+      { ...holds({ ...CLEAR, overlay: 'engaged' }),
+        unrendered_web: true } as CardHolds)
+    expect(container.textContent).not.toContain('undefined')
+    expect(container.textContent)
+      .toContain('The page has not confirmed the guidance.')
+  })
+})
