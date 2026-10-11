@@ -12,7 +12,9 @@
 # The current session witness is
 # `SessionSeamTest.test_every_data_read_requires_a_live_local_witnessed_session`;
 # console data exemptions are removed, exactly four bootstrap pairs remain,
-# and DOCKETED_OPEN is independently pinned empty. _resolved awaits its maker.
+# and DOCKETED_OPEN is independently pinned empty. 2026-10-11, QG-1r: was
+# "_resolved awaits its maker"; since the QG-1r product commit (the replay of
+# 9af00f684) _resolved is made and the four reads are guarded.
 #
 # The nearest thing this repo had is
 # `test_session.py::test_reads_stay_open_no_session_required`, and it is a
@@ -140,7 +142,9 @@ RATIFIED_PUBLIC: dict[str, str] = {
 #: new opening nobody ruled, and a route LEAVING it is the cure landing and
 #: this entry going stale. Either is an event a human should be made to see.
 # QG-1 / ruling 213: the historical docket above is cured by the candidate;
-# no console data exception survives. Product is still red until guarded.
+# no console data exception survives. 2026-10-11, QG-1r: was "Product is
+# still red until guarded"; since the QG-1r product commit (the replay of
+# 9af00f684), the four reads are guarded.
 DOCKETED_OPEN: dict[str, str] = {}
 
 
