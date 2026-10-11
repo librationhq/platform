@@ -33,6 +33,7 @@ import json
 import os
 import pathlib
 import sys
+import time
 import unittest
 import uuid
 from unittest import mock
@@ -190,6 +191,12 @@ class Appeals(unittest.TestCase):
              for r in guessed],
             [(404, nowhere.content, nowhere.headers["content-type"])] * 3,
             "a wrong token, no token and no report answered apart")
+        # door 5050's A5: every header, not only the type, and the token's
+        # strength (secrets.token_urlsafe(32): 43 URL-safe characters)
+        self.assertEqual([dict(r.headers) for r in guessed],
+                         [dict(nowhere.headers)] * 3,
+                         "a refusal's headers told the guesses apart")
+        self.assertRegex(dana["receipt_token"], r"^[A-Za-z0-9_-]{43}$")
         self.assertEqual(rows(), before, "a refused appeal wrote a row")
         own = self._contest(dana, "My own words: the lounge stayed dark.")
         self.assertEqual(own.status_code, 200, own.text)
@@ -420,9 +427,13 @@ class Appeals(unittest.TestCase):
             self.assertEqual(
                 len(self._staged(first.json()["appeal_id"], literal)), 1,
                 f"the burst sealed a second {literal}")
-        # …and the collapse expires with its window (Registry seed #19).
+        # …and the collapse expires with its window (Registry seed #19:
+        # 24 h). ~~window 0~~ — door 5050's A5: zero is zero in any unit, so
+        # one second, waited out, is what pins the unit to seconds.
         from packages.spine import appeal
-        with mock.patch.dict(appeal.APPEAL_BURST, {"window_seconds": 0}):
+        self.assertEqual(appeal.APPEAL_BURST, {"window_seconds": 24 * 60 * 60})
+        with mock.patch.dict(appeal.APPEAL_BURST, {"window_seconds": 1}):
+            time.sleep(1.2)
             later = self._contest(mine, "Still dark, a day on.")
         self.assertEqual(later.status_code, 200, later.text)
         self.assertNotEqual(later.json()["appeal_id"],
