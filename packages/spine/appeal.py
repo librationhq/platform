@@ -62,25 +62,33 @@ un-anchored.
     "rate-limited per authenticated member").
   * THE THROTTLE, CONTENT-AND-IDENTITY (canon, "Appeals + the door"; the
     threat row on scripted appeal floods; door 5011's B3). Inside Registry
-    seed #19's window an appeal collapses into the open, unanswered appeal
-    of the SAME anchor (one report, or none) that shares EITHER its
-    identity OR its content key — the report door damper's own
-    `content_key` over the words, where and when, so identical words under
-    varied refs are one reviewable item and write no permanent row beyond
-    it. Anchored, the identity is the report's receipt, so the content leg
-    adds nothing there; un-anchored, it is what stops the flood the door
-    drove (30 refs, one sentence: 30 appeals and 30 cards before, one
-    after).
-  * ponytail: the collapse keeps the held appeal and drops a later
-    submission's words (B2's cure: never another report's appeal).
+    seed #19's window, on the SAME anchor (one report, or none):
+      - the SAME IDENTITY collapses into her open, unanswered appeal, and a
+        later submission's words are not kept (canon's identity collapse;
+        door 5049's A7: a person's second, different claim inside the
+        window is swallowed this way, said plainly);
+      - ANOTHER identity with the same content key (the report door
+        damper's own `content_key` over the words, where and when) opens
+        her OWN appeal on the card the first one birthed: ~~collapses into
+        it and writes no permanent row beyond it~~ — the hand's interim on
+        doors 5050 A6 and 5049 A2, pending his batch item 39: a second
+        person's identical contest is never dropped and never answered by
+        the first person's answer. One reviewable item is one card.
+    Anchored, the identity is the report's receipt, so only the identity
+    leg applies there. What bounds a flood is the web door's cap (door
+    5050's B1, `submit_appeal`): un-anchored appeals count against it.
+  * ponytail: the identity collapse keeps the held appeal and drops a
+    later submission's words (B2's cure: never another report's appeal).
     ~~a flood cannot grow a table 0112 makes permanent.~~ — false for a
-    flood that varies the identity (door 5011's B3); true now only for a
-    flood that repeats its words. One that varies BOTH words and refs is
-    bounded by nothing here: the report door's structural cap queues a
-    report, and an appeal has no queue that would not itself be a
-    permanent row. That leg is owed (the threat row's), upgraded with the
-    member session that makes the identity real.
-    A corroboration count on the held appeal is the upgrade (a column).
+    flood that varies the identity (door 5011's B3). ~~One that varies BOTH
+    words and refs is bounded by nothing here … an appeal has no queue that
+    would not itself be a permanent row.~~ — door 5050's B1: an un-anchored
+    appeal now counts against the web door's cap and queues past it as a
+    report does (`submit_appeal`), so a flood that varies its words, where
+    or when as well as its refs writes at most the cap's worth a minute;
+    what it writes is permanent (0112), and that ceiling is the identity's,
+    upgraded with the member session that makes the identity real. A
+    corroboration count on the held appeal is the upgrade (a column).
   * ponytail: the appellant's words live in `concerns`, which 0112 holds
     immutable ("the appellant's own words"), and in no sealed payload; no
     shred reaches them yet. An `appeal_content` class with a registered
@@ -223,24 +231,36 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
         hit = tripwire_hit(words)
         cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
                     (f"{tenant_id}:appeal",))
+        # B4: a hit steps the identity leg aside (`mine` = NULL)
+        mine = None if hit else by
         cur.execute(
-            "SELECT appeal_id, card_id, routed_to, concerns->>'report_id' "
+            "SELECT appeal_id, card_id, routed_to, concerns->>'report_id', "
+            "opened_by IS NOT DISTINCT FROM %s "
             "FROM spine.appeals "
             "WHERE tenant_id = %s AND state <> 'answered' "
             "AND concerns->>'report_id' IS NOT DISTINCT FROM %s "
             "AND (opened_by = %s OR concerns->>'content_key' = %s) "
             "AND created_at > now() - make_interval(secs => %s) "
-            "ORDER BY created_at LIMIT 1",
-            # B4: a hit steps the identity leg aside (opened_by = NULL)
-            (tenant_id, str(report_id) if report_id else None,
-             None if hit else by, key.hex(),
-             APPEAL_BURST["window_seconds"]))
-        open_ = cur.fetchone()
-        if open_ is not None:
-            return {"appeal_id": str(open_[0]), "card_id": str(open_[1]),
-                    "report_id": open_[3], "held_by": open_[2],
+            "ORDER BY opened_by IS NOT DISTINCT FROM %s DESC, created_at "
+            "LIMIT 1",
+            (mine, tenant_id, str(report_id) if report_id else None, mine,
+             key.hex(), APPEAL_BURST["window_seconds"], mine))
+        held = cur.fetchone()
+        if held is not None and held[4]:
+            # the same identity: canon's collapse into her open appeal
+            return {"appeal_id": str(held[0]), "card_id": str(held[1]),
+                    "report_id": held[3], "held_by": held[2],
                     "collapsed": True}
-        if card_id is None:
+        if card_id is None and held is not None:
+            # ANOTHER person, the same words (the hand's interim on doors
+            # 5050 A6 and 5049 A2; his batch item 39 pending): her own
+            # appeal, joined to the card the first one birthed — never
+            # dropped, and no second card
+            card_id = held[1]
+            concerns = {"uncovered_claim": {"description": words,
+                                            "where": where, "when": when}}
+            sealed = {"kind": "uncovered_claim"}
+        elif card_id is None:
             # born held, as intake births a report's card (intake.py)
             cur.execute("INSERT INTO spine.cards (tenant_id, overlay) "
                         "VALUES (%s, %s) RETURNING card_id",
