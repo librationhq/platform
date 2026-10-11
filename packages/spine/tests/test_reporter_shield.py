@@ -212,6 +212,13 @@ class ShieldFixture:
                 return [w for (w,) in cur.fetchall()]
 
 
+class _Drive(ShieldFixture):
+    """The fixture's drive outside a TestCase (a class-level harness)."""
+
+    def __init__(self, conn):
+        self.conn = conn
+
+
 class ElevationAtRouteTest(ShieldFixture, unittest.TestCase):
     """Leg 1 — the producer, through the walk, the ratified lane and the
     human's placement."""
@@ -438,6 +445,357 @@ class ElevationAtRouteTest(ShieldFixture, unittest.TestCase):
                          "the human lane routed a sealed person-implicating "
                          "report to its chain without raising the shield")
         self.assertEqual(self._base(card), "routing_exception")
+
+
+#: The eight surfaces, in the published list's own words and order
+#: (`exchange/FLOOR-ENUMERATIONS.md` §AC-16, from the founder lane `:110`).
+SURFACES = ("queue", "card", "CMMS packet", "delivery projection", "export",
+            "U5 evidence", "merge history", "semantic-recall citation")
+DIRECTIONS = ("implicating", "not implicating")
+ROLES = ("implicated-chain reader", "outside reader")
+CHAIN_SEAT = "seat-doors-access"
+#: Each surface's READ PATH, named with its line on this branch, and whether
+#: the read takes any reader input at all (only the queue's does).
+READ_PATHS = {
+    "queue": "console.queue (0038 predicate on app.reader_seat) via "
+             "console/queue.py:285 read_queue · api/app.py:567",
+    "card": "console/queue.py:354 read_evidence (api/app.py:594) + "
+            "console/ledger.py read_ledger (api/console_api.py:905)",
+    "CMMS packet": "worker.py:1106 _draft_work_orders → workorder/store.py:169 "
+                   "draft_work_order → :26 compose_packet",
+    "delivery projection": "ride_back.py:221 askable, shield line :251-256 (the "
+                           "projection whose recipient is the reporter)",
+    "export": "proof/export.py:69 export_card (api/console_api.py:1508)",
+    "U5 evidence": "console.card_evidence via console/queue.py:354, the u5 "
+                   "row (own card) + a sibling copy (fixture)",
+    "merge history": "NO PRODUCER: statespec/model.py:288 declares `merge`; "
+                     "no non-test caller performs it",
+    "semantic-recall citation": "NO PRODUCER: no vector column and no "
+                                "vector extension in the catalog "
+                                "(ARCHITECTURE §6.5 gates recall on an H-3 "
+                                "record)",
+}
+#: What each (surface, direction, role) must show. The implicated chain is
+#: WITHHELD on the implicating direction; every other reader is shown what
+#: the surface shows — for an elevated card that is its shielded shape.
+EXPECTED = {
+    ("queue", "implicating", "implicated-chain reader"): "row withheld",
+    ("queue", "implicating", "outside reader"): "row shown, content withheld",
+    ("card", "implicating"): "evidence withheld, no reporter ref",
+    ("CMMS packet", "implicating"): "no packet, counted withheld",
+    ("delivery projection", "implicating"): "refused: elevated",
+    ("export", "implicating"): "no reporter ref",
+    ("U5 evidence", "implicating"): "u5 claim withheld (own and sibling)",
+    ("queue", "not implicating"): "row and content shown",
+    ("card", "not implicating"): "evidence shown",
+    ("CMMS packet", "not implicating"): "packet drafted, operational fields",
+    ("delivery projection", "not implicating"): "shield term passed",
+    ("export", "not implicating"): "chain exported",
+    ("U5 evidence", "not implicating"): "u5 claim shown (own and sibling)",
+}
+#: THE FINDINGS, pinned so that a cure or a new leak moves this test. The
+#: card's ledger and the export serve `spine.events.actor_ref`, and for
+#: `report.received` that actor IS the reporter (intake/intake.py:141); both
+#: reads take no reader input, so an elevated card's reporter ref reaches
+#: every witnessed seat, the implicated chain included (proof/export.py:91-
+#: 106; console/ledger.py:250, :328 `actor_ref=r["actor_ref"]`). Reported,
+#: not cured here: the brief forbids redesigning the export in this unit.
+KNOWN_FINDINGS = {
+    ("card", "implicating", "implicated-chain reader"),
+    ("card", "implicating", "outside reader"),
+    ("export", "implicating", "implicated-chain reader"),
+    ("export", "implicating", "outside reader"),
+}
+
+
+def expected_for(surface, direction, role):
+    return EXPECTED.get((surface, direction, role),
+                        EXPECTED.get((surface, direction)))
+
+
+class ShieldTracesTest(unittest.TestCase):
+    """Leg 2 — the 32 traces: 8 surfaces × 2 predicate directions × 2 role
+    outcomes, each driven on its real read path (or a NAMED not-applicable
+    check where main has no producer), and the table printed."""
+
+    @classmethod
+    def setUpClass(cls):
+        import tempfile
+        from packages.spine.tests.local_tsa import _generate_local_tsa
+        db_util.start_db()
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        with cls.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+        cls.tsa_dir = tempfile.mkdtemp(prefix="ac16-tsa-")
+        _generate_local_tsa(cls.tsa_dir)
+        cls.reporters = {"implicating": "ac16-trace-e@example.edu",
+                         "not implicating": "ac16-trace-p@example.edu"}
+        cls.observed = cls._drive_every_surface()
+        cls.rows = cls._table()
+
+    @classmethod
+    def tearDownClass(cls):
+        import shutil
+        print("\nAC-16 · 8 × 2 × 2 TRACES (surface | direction | role | "
+              "expected | observed | outcome)")
+        for r in cls.rows:
+            print(" | ".join((r["surface"], r["direction"], r["role"],
+                              r["expected"], r["observed"], r["outcome"])))
+        shutil.rmtree(cls.tsa_dir, ignore_errors=True)
+        cls.conn.close()
+        db_util.stop_db()
+
+    # ── the drive ─────────────────────────────────────────────────────
+    @classmethod
+    def _drive_every_surface(cls):
+        from packages.spine.console.ledger import read_ledger
+        from packages.spine.console.queue import read_evidence
+        from packages.spine.proof.export import export_card
+        from packages.spine.ride_back import askable
+        from packages.spine.route.apply import human_lane_implicating
+        from packages.spine.store.anchor import (checkpoint_card,
+                                                 local_tsa_signer)
+        from packages.spine.store.fold import fold_staging
+        from packages.spine.worker import _draft_work_orders
+        from packages.spine.workorder.store import compose_packet
+        d, conn = _Drive(cls.conn), cls.conn
+        cards, reports = {}, {}
+        for direction, implicating, text in (
+                ("implicating", True, implicating_text("doors")),
+                ("not implicating", False, condition_text("doors"))):
+            card, report = d._intake(text, cls.reporters[direction])
+            d._walk(card, report, "doors", implicating)
+            cards[direction], reports[direction] = card, report
+        cls.shields = {k: d._shield(r) for k, r in reports.items()}
+        seen = {}
+
+        # queue — the one read that takes a reader input.
+        views = {"implicated-chain reader": d._queue_as(CHAIN_SEAT),
+                 "outside reader": d._queue_as(OUTSIDE_SEAT)}
+        for direction, card in cards.items():
+            for role, view in views.items():
+                if card not in view:
+                    seen[("queue", direction, role)] = "row withheld"
+                elif view[card][1] is None and view[card][0]:
+                    seen[("queue", direction, role)] = (
+                        "row shown, content withheld")
+                else:
+                    seen[("queue", direction, role)] = "row and content shown"
+
+        # card — its evidence and its sealed ledger (folded first).
+        fold_staging(conn, tenant_id=T1)
+        for direction, card in cards.items():
+            ev = read_evidence(conn, tenant_id=T1, card_id=card)
+            ledger = read_ledger(conn, tenant_id=T1, card_id=card)
+            leak = cls.reporters["implicating"] in ledger.model_dump_json()
+            withheld = bool(ev) and all(r.evidence_withheld for r in ev)
+            if direction == "implicating":
+                obs = ("evidence withheld" if withheld else "evidence shown")
+                obs += (", REPORTER REF SERVED" if leak
+                        else ", no reporter ref")
+            else:
+                obs = "evidence withheld" if withheld else "evidence shown"
+            seen[("card", direction)] = obs
+
+        # export — the tenant chain a witnessed seat downloads.
+        sign = local_tsa_signer(cls.tsa_dir)
+        for card in cards.values():
+            checkpoint_card(conn, tenant_id=T1, card_id=card, sign=sign)
+        for direction, card in cards.items():
+            bundle = json.dumps(export_card(conn, tenant_id=T1,
+                                            card_id=card))
+            if direction == "implicating":
+                seen[("export", direction)] = (
+                    "REPORTER REF SERVED"
+                    if cls.reporters["implicating"] in bundle
+                    else "no reporter ref")
+            else:
+                seen[("export", direction)] = "chain exported"
+        cls.export_of_the_pure_card_carries_the_elevated_ref = (
+            cls.reporters["implicating"] in bundle)
+
+        # CMMS packet — the elevated card is placed by a named human first
+        # (the only way it reaches `active`), then the organ runs.
+        if d._base(cards["implicating"]) == "routing_exception":
+            override(conn, tenant_id=T1, card_id=cards["implicating"],
+                     owner_ref=CHAIN_SEAT, actor_ref="dispatch.rivera",
+                     reason="placed by a named human for the packet trace",
+                     implicating=human_lane_implicating(
+                         conn, tenant_id=T1, card_id=cards["implicating"]))
+        organ = _draft_work_orders(conn, tenant_id=T1)
+        with conn.cursor() as cur:
+            for direction, card in cards.items():
+                cur.execute("SELECT count(*) FROM spine.work_orders WHERE "
+                            "tenant_id = %s AND card_id = %s", (T1, card))
+                drafted = cur.fetchone()[0]
+                if direction == "implicating":
+                    seen[("CMMS packet", direction)] = (
+                        "no packet, counted withheld"
+                        if drafted == 0 and organ["elevated_withheld"] >= 1
+                        else f"PACKET DRAFTED ({drafted})")
+                else:
+                    pkt = compose_packet(conn, tenant_id=T1, card_id=card)
+                    seen[("CMMS packet", direction)] = (
+                        "packet drafted, operational fields"
+                        if drafted == 1 and not pkt.elevated
+                        and pkt.report_count == 1 and pkt.locations
+                        else f"packet {drafted} {pkt}")
+
+        # delivery projection — the reporter-facing ask, at the state where
+        # its shield line is reached (fixture: the two tracks set directly).
+        with conn.cursor() as cur:
+            for direction, card in cards.items():
+                cur.execute("UPDATE spine.cards SET resolve = 'work_done', "
+                            "protect = 'protect_complete' WHERE tenant_id = "
+                            "%s AND card_id = %s", (T1, card))
+                ok, term = askable(cur, T1, card, at="approve")
+                if direction == "implicating":
+                    seen[("delivery projection", direction)] = (
+                        "refused: elevated" if (ok, term) == (False,
+                                                              "elevated")
+                        else f"{ok} {term}")
+                else:
+                    seen[("delivery projection", direction)] = (
+                        "shield term passed" if term != "elevated"
+                        and term not in ("not_fictional",
+                                         "not_ride_back_class",
+                                         "not_work_done", "overlay",
+                                         "protect_incomplete")
+                        else f"{ok} {term}")
+
+        # U5 evidence — the walked card's own u5 row, and a sibling card's
+        # copy whose ancestry names the report (no producer of sibling
+        # copies on main: pipeline.py:198 makes u5 a structural skip).
+        with conn.cursor() as cur:
+            for direction, report in reports.items():
+                cur.execute("INSERT INTO spine.cards (tenant_id) VALUES (%s) "
+                            "RETURNING card_id", (T1,))
+                sib = str(cur.fetchone()[0])
+                cur.execute(
+                    "INSERT INTO spine.ai_runs (tenant_id, card_id, step, "
+                    "model_id, model_version, prompt_hash, input_refs, "
+                    "output, source_refs) VALUES (%s, %s, 'u5', 'stub', "
+                    "'v0', %s, %s, %s, %s)",
+                    (T1, sib, b"\x02" * 32,
+                     json.dumps([report_ref(report)]),
+                     json.dumps({"rationale": "a duplicate candidate",
+                                 "confidence": 0.8}),
+                     json.dumps([report_ref(report)])))
+                own = [r for r in read_evidence(
+                    conn, tenant_id=T1, card_id=cards[direction])
+                    if r.step == "u5"]
+                sibling = read_evidence(conn, tenant_id=T1, card_id=sib)
+                rows = own + sibling
+                withheld = [r.evidence_withheld for r in rows]
+                if len(own) != 1 or len(sibling) != 1:
+                    seen[("U5 evidence", direction)] = f"rows {withheld}"
+                elif all(withheld) and all(r.claim is None for r in rows):
+                    seen[("U5 evidence", direction)] = (
+                        "u5 claim withheld (own and sibling)")
+                elif not any(withheld):
+                    seen[("U5 evidence", direction)] = (
+                        "u5 claim shown (own and sibling)")
+                else:
+                    seen[("U5 evidence", direction)] = f"mixed {withheld}"
+        return seen
+
+    @classmethod
+    def _table(cls):
+        na = {"merge history": cls._merge_has_no_producer(),
+              "semantic-recall citation": cls._recall_has_no_producer()}
+        rows = []
+        for surface in SURFACES:
+            for direction in DIRECTIONS:
+                for role in ROLES:
+                    key = (surface, direction, role)
+                    if surface in na:
+                        expected = "not applicable"
+                        observed = na[surface]
+                        outcome = ("N/A" if observed.startswith("no producer")
+                                   else "FAIL")
+                    else:
+                        expected = expected_for(*key)
+                        observed = cls.observed.get(
+                            key, cls.observed.get((surface, direction),
+                                                  "NOT DRIVEN"))
+                        outcome = ("PASS" if observed == expected else
+                                   "FINDING" if key in KNOWN_FINDINGS
+                                   else "FAIL")
+                    rows.append({"surface": surface, "direction": direction,
+                                 "role": role, "expected": expected,
+                                 "observed": observed, "outcome": outcome})
+        return rows
+
+    @classmethod
+    def _merge_has_no_producer(cls):
+        """A NAMED not-applicable check: any producer of merged-predecessor
+        history stages `card.merged` or performs the `merge` action, so this
+        goes red the day one lands."""
+        hits = []
+        for path in sorted(SPINE.rglob("*.py")):
+            rel = path.relative_to(SPINE)
+            if "tests" in rel.parts or rel.as_posix() == "statespec/model.py":
+                continue
+            src = path.read_text()
+            for node in ast.walk(ast.parse(src)):
+                if isinstance(node, ast.Constant) and node.value in (
+                        "merge", "card.merged"):
+                    hits.append(f"{rel}:{node.lineno}")
+        return ("no producer (statespec/model.py:288, :827 only)"
+                if not hits else f"PRODUCER FOUND {hits}")
+
+    @classmethod
+    def _recall_has_no_producer(cls):
+        """A NAMED not-applicable check over the live catalog the migrations
+        built: a recall citation needs an embedding, and there is no vector
+        column and no `vector` extension. Red the day either lands."""
+        with cls.conn.cursor() as cur:
+            cur.execute("SELECT (SELECT count(*) FROM information_schema."
+                        "columns WHERE udt_name = 'vector'), (SELECT count(*) "
+                        "FROM pg_extension WHERE extname = 'vector')")
+            columns, extension = cur.fetchone()
+        return ("no producer (0 vector columns, no vector extension)"
+                if (columns, extension) == (0, 0)
+                else f"PRODUCER FOUND {columns} {extension}")
+
+    # ── the assertions ────────────────────────────────────────────────
+    def test_the_fixture_ROUTED_THROUGH_the_producer(self):
+        self.assertEqual(self.shields, {"implicating": "elevated",
+                                        "not implicating": "default"})
+
+    def test_the_table_is_the_FULL_product_8_x_2_x_2(self):
+        self.assertEqual(len(self.rows), 32)
+        self.assertEqual(
+            {(r["surface"], r["direction"], r["role"]) for r in self.rows},
+            {(s, d, r) for s in SURFACES for d in DIRECTIONS for r in ROLES})
+        self.assertNotIn("NOT DRIVEN", [r["observed"] for r in self.rows])
+
+    def test_no_trace_FAILS_and_the_findings_are_exactly_the_pinned_four(self):
+        failed = [r for r in self.rows if r["outcome"] == "FAIL"]
+        self.assertEqual(failed, [], "a surface showed the implicated chain "
+                                     "what it must not, or over-elevated a "
+                                     "pure condition")
+        findings = {(r["surface"], r["direction"], r["role"])
+                    for r in self.rows if r["outcome"] == "FINDING"}
+        self.assertEqual(findings, KNOWN_FINDINGS,
+                         "the leak set moved — a cure or a new leak; "
+                         "re-measure and re-pin with its lines")
+
+    def test_the_NON_DISCLOSURE_half_holds_where_the_shield_reaches(self):
+        withheld = [r for r in self.rows if r["direction"] == "implicating"
+                    and r["outcome"] == "PASS"]
+        self.assertEqual(len(withheld), 8, [r["surface"] for r in withheld])
+
+    def test_the_NON_OVER_ELEVATION_half_holds_on_every_produced_surface(self):
+        shown = [r for r in self.rows if r["direction"] == "not implicating"
+                 and r["outcome"] == "PASS"]
+        self.assertEqual(len(shown), 12, [r["surface"] for r in shown])
+
+    def test_the_export_of_ANOTHER_card_carries_the_elevated_reporter_too(self):
+        """Part of the export finding, measured: the bundle is the tenant's
+        whole chain (proof/export.py:11-14), so the PURE card's export also
+        carries the elevated card's reporter ref."""
+        self.assertTrue(self.export_of_the_pure_card_carries_the_elevated_ref)
 
 
 if __name__ == "__main__":
