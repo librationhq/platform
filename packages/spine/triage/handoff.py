@@ -898,6 +898,10 @@ _SMS_ONLY_ENGAGED = (
 #: episode (0127's `eh_existing_fact_mirror`); the card has lost the
 #: automatic ladder, said plainly. Mixed cards (a text and a web report)
 #: are taken here too: pass 1b refuses them. Nothing is sent.
+# (2026-10-11, J6 round 2, the hand's decision on doors 4992 A1 and 4993
+# A4: a staged `redirect.deflection_sealed{surface: member_web}` also counts
+# as a render, so a card sealed before M5a — seal staged, still `engaged`,
+# `api/app.py`'s "no backfill" — is not taken here as never rendered.)
 # ponytail: `_discover` does not re-read this predicate under the card lock,
 # pass 1b's ceiling: a render that lands between the nomination and the
 # insert is read by the guard under that lock and recorded truthfully (an
@@ -908,7 +912,8 @@ _UNRENDERED_ENGAGED = (
     " AND EXISTS(SELECT 1 FROM spine.reports r WHERE r.tenant_id=c.tenant_id"
     " AND r.card_id=c.card_id AND r.source_channel='member_web')"
     " AND NOT EXISTS(SELECT 1 FROM spine.event_staging s WHERE s.tenant_id=c.tenant_id"
-    " AND s.card_id=c.card_id AND s.literal='redirect.contact_attempted')"
+    " AND s.card_id=c.card_id AND (s.literal='redirect.contact_attempted'"
+    " OR (s.literal='redirect.deflection_sealed' AND s.payload->>'surface'='member_web')))"
     " AND NOT EXISTS(SELECT 1 FROM spine.emergency_handoffs h"
     " WHERE h.tenant_id=c.tenant_id AND h.card_id=c.card_id)"
     " ORDER BY c.created_at,c.card_id LIMIT %s")
