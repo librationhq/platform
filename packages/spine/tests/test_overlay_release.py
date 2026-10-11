@@ -1051,7 +1051,8 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
 
         σ (the builder's, once green): σ1 delete pass 1c's loop → leg 2;
         σ2 drop pass 1c's age clause → leg 2 (`young` listed too); σ3 drop
-        the act's web branch → leg 7 (409); σ4 drop the act's age check →
+        the act's web branch → leg 5 (the young card's sentence names no
+        moment; leg 7 would 409 after it); σ4 drop the act's age check →
         leg 5 (200).
 
         First assertion expected to fail before the build: leg 2, the list
