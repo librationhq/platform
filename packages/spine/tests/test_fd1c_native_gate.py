@@ -24,7 +24,10 @@ the scripts-off rendering half of family 1, family 11 (keyboard and screen
 reader) and family 13 (adverse source builds) need a real browser, and the
 gate has none. Families 2, 3, 5, 8, 9 and 10 (erasure, restore and key
 rotation, canonical vectors, queue lineage, legacy and poison drains,
-bounds) are not witnessed by this module. A "dropped response" below is a
+bounds) are not witnessed by this module, except three slices: legacy and
+queued drains with the web authority stopped or restarted, one contradicted
+queue lineage met inside a submission and by the worker, and the issued
+clock as the bound on abandoned attempts. A "dropped response" below is a
 response the client never reads; a real dropped connection needs a live
 server.
 
