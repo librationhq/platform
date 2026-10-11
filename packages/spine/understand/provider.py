@@ -60,6 +60,15 @@ _PATH = "/v1/messages"
 _VERSION = "2023-06-01"
 
 
+def _a_count(value) -> bool:
+    """A usage count the ledger may seal: an int, never a bool, never
+    negative — the OpenAI reader's law, held here too since 0130 refuses a
+    negative count at the table (a hostile frame must seal NULL, then a
+    flagged estimate, never a number the provider did not honestly give)."""
+    return isinstance(value, int) and not isinstance(value, bool) \
+        and value >= 0
+
+
 def _assemble(events: list[str]) -> tuple[str, int | None, int | None,
                                           str | None]:
     """The model's text and its token usage, read out of the streamed
@@ -90,16 +99,16 @@ def _assemble(events: list[str]) -> tuple[str, int | None, int | None,
                     text.append(piece)
         elif kind == "message_start":
             usage = (obj.get("message") or {}).get("usage") or {}
-            if "input_tokens" in usage:
+            if _a_count(usage.get("input_tokens")):
                 tokens_in = usage["input_tokens"]
-            if "output_tokens" in usage:
+            if _a_count(usage.get("output_tokens")):
                 tokens_out = usage["output_tokens"]
             served = (obj.get("message") or {}).get("model")
             if isinstance(served, str) and served:
                 model_served = served    # Q-40: the provider's own echo
         elif kind == "message_delta":
             usage = obj.get("usage") or {}
-            if "output_tokens" in usage:      # cumulative — the last wins
+            if _a_count(usage.get("output_tokens")):  # cumulative — last wins
                 tokens_out = usage["output_tokens"]
     return "".join(text), tokens_in, tokens_out, model_served
 

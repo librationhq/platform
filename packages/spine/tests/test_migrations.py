@@ -1359,6 +1359,9 @@ _WEAKENING = re.compile(
     # stripped ALWAYS anchor is 107 (0129's
     # `send_policy_ceiling_moves_by_migration`); ENABLE RLS stays 64; 106
     # is history.
+    # Re-measured 2026-10-11 (maker 4975, SPEND-3, 0130): the stripped
+    # ALWAYS anchor is 109 (0130's two `*_ratified_by_migration` guards);
+    # ENABLE RLS stays 64; 107 is history.
     # **NOT WIDENED BEYOND HIS WORDS:** bare `ALTER TABLE … ENABLE
     # TRIGGER` also downgrades an ALWAYS trigger to origin-only and is
     # the same harm; he ruled REPLICA, the corpus carries the bare form
@@ -1725,6 +1728,14 @@ class TestMigrationCorpus(unittest.TestCase):
         trigger (`spine.send_policy`: `send_policy_ceiling_moves_by_migration`,
         on its own function) and no RLS table. 106 above is history; the
         other counts were not re-measured here.
+
+        **Re-measured 2026-10-11 (maker 4975, SPEND-3, 0130):** 130
+        migrations carry 109 comment-stripped ALWAYS occurrences and 64
+        ENABLE RLS. 0130 adds two literal ALWAYS statements naming two row
+        triggers (`ai_model_routing_ratified_by_migration` and
+        `ai_model_prices_ratified_by_migration`, on one shared function) and
+        no RLS table. 107 above is history; the other counts were not
+        re-measured here.
         """
         # THE ANCHOR NUMBERS, MEASURED — not trusted. This is what makes
         # the docstring above recomputable: it REDs the day either anchor
@@ -1739,9 +1750,11 @@ class TestMigrationCorpus(unittest.TestCase):
         # spine.ride_back_asks.
         # Re-measured 2026-10-11 (maker 4975, 0129): 107 = 106 plus the
         # ceiling guard's one trigger; ENABLE RLS stays 64.
+        # Re-measured 2026-10-11 (maker 4975, 0130): 109 = 107 plus SPEND-3's
+        # two ratified-row guards; ENABLE RLS stays 64.
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ALWAYS\s+TRIGGER", s, re.IGNORECASE))
-                for s in stripped), 107,
+                for s in stripped), 109,
             "the ENABLE ALWAYS TRIGGER anchor moved. Re-measure it here AND "
             "in the docstring above (and in `_WEAKENING`'s note) — a count "
             "that lives only in prose is one nobody recomputes")

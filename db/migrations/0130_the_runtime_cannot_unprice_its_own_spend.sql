@@ -1,0 +1,107 @@
+-- 0130_the_runtime_cannot_unprice_its_own_spend.sql — SPEND-3: the inputs
+-- the spend ceiling multiplies cannot be bent by the runtime role.
+--
+-- **THE NUMBER IS PROVISIONAL — THE SAME COLLISION CLASS AS 0129.** Other
+-- unlanded units claim the numbers around it; whichever lands second
+-- renumbers, and its own witnesses re-pin.
+--
+-- **THE HOLE, DRIVEN BY DOOR 5001 (its A1 and A2, 2026-10-11), as
+-- `spine_app`:** t6, one `spine.ai_runs` row with `tokens_in = -100000000`
+-- → accepted, and the month's spend read $-299.83, `reached = False`; t7, a
+-- $0 `FOUNDER_RATIFIED` row of `spine.ai_model_prices` → accepted,
+-- `reached = False`; t8, a `FOUNDER_RATIFIED` route u1 → claude-fable-5-1 in
+-- `spine.ai_model_routing` → accepted, and `route_in_force('u1')` answered
+-- it. All three predate this unit: `spine_app` holds INSERT on every `spine`
+-- table (0116, "GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA spine
+-- TO spine_app"), the token columns carry no CHECK (0004), and a price may be
+-- 0 (0105). 0129 guarded the ceiling's ROW; these are the numbers the
+-- ceiling is compared against.
+--
+-- **WHAT `spend._priced_spend` MULTIPLIES, read before writing:**
+-- `ai_runs.tokens_in` and `ai_runs.tokens_out` (no CHECK until here), by
+-- either the FOUNDER_RATIFIED `ai_model_prices` row for the run's pair
+-- (`usd_per_mtok_in`/`_out`, each `CHECK (… >= 0)` since 0105) or the
+-- ceiling row's own pair (`send_policy_value_is_typed` holds both `>= 0`;
+-- the row itself is 0129's). So:
+--   (a) the two token counts may not be negative (NULL stays lawful: it is
+--       the never-dispatched step, and the reader prices it at 0);
+--   (b) a FOUNDER_RATIFIED row of either authority table — his price, his
+--       route — is written only by a member of the table owner's role, the
+--       migrating identity that seated 0105's rows. A SEED stays writable:
+--       it is refused for dispatch (`route_in_force`) and priced nowhere
+--       (`price_in_force`, `_priced_spend` read FOUNDER_RATIFIED only).
+--
+-- (b) covers INSERT, UPDATE and DELETE. UPDATE and DELETE are already refused
+-- to everyone by 0105's statement-level insert-only triggers, which fire
+-- first; this row guard is the belt on them and the only refusal of an
+-- INSERT.
+--
+-- **0009's HOUSE RULE:** every function and catalog relation in the body is
+-- `pg_catalog.`-qualified, the table is the firing one (`TG_RELID`), and the
+-- function pins `search_path = pg_catalog`. `ENABLE ALWAYS` on both, like
+-- every guard on these tables (0105): they survive
+-- `session_replication_role = replica`.
+--
+-- **IT BINDS THE RUNTIME ONCE GATE A SWAPS THE CONNECTION** (0129's header):
+-- on the shipped superuser connection a membership test passes, as RLS is
+-- inert there.
+--
+-- **WHAT THIS DOES NOT DO:** the sum stays per tenant (the hand's decision of
+-- 17:22 IST, 2026-10-11: per tenant while one tenant runs; the insert-only
+-- ledger SPEND-2 before a second), and paid reviews stay uncounted by code
+-- (ruling 255; the founder's item 27 is pending). The runtime may still
+-- INSERT a non-negative `ai_runs` row of its own: that can only raise the
+-- sum, the fail-safe direction.
+
+BEGIN;
+
+ALTER TABLE spine.ai_runs
+    ADD CONSTRAINT ai_runs_tokens_are_not_negative
+    CHECK (tokens_in >= 0 AND tokens_out >= 0);
+
+CREATE FUNCTION spine.a_ratified_row_is_written_by_migration()
+RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+DECLARE
+    ratified boolean;
+BEGIN
+    IF TG_OP = 'INSERT' THEN
+        ratified := NEW.authority = 'FOUNDER_RATIFIED';
+    ELSIF TG_OP = 'DELETE' THEN
+        ratified := OLD.authority = 'FOUNDER_RATIFIED';
+    ELSE
+        ratified := NEW.authority = 'FOUNDER_RATIFIED'
+                    OR OLD.authority = 'FOUNDER_RATIFIED';
+    END IF;
+    IF ratified AND NOT pg_catalog.pg_has_role(
+               current_user,
+               (SELECT c.relowner FROM pg_catalog.pg_class c
+                WHERE c.oid = TG_RELID),
+               'MEMBER') THEN
+        RAISE EXCEPTION
+            '% may not write a FOUNDER_RATIFIED row of %: his rows are seated '
+            'by migration (D-094, 0105; SPEND-3)', current_user, TG_TABLE_NAME
+            USING ERRCODE = 'insufficient_privilege';
+    END IF;
+    IF TG_OP = 'DELETE' THEN
+        RETURN OLD;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER ai_model_routing_ratified_by_migration
+    BEFORE INSERT OR UPDATE OR DELETE ON spine.ai_model_routing
+    FOR EACH ROW EXECUTE FUNCTION spine.a_ratified_row_is_written_by_migration();
+ALTER TABLE spine.ai_model_routing
+    ENABLE ALWAYS TRIGGER ai_model_routing_ratified_by_migration;
+
+CREATE TRIGGER ai_model_prices_ratified_by_migration
+    BEFORE INSERT OR UPDATE OR DELETE ON spine.ai_model_prices
+    FOR EACH ROW EXECUTE FUNCTION spine.a_ratified_row_is_written_by_migration();
+ALTER TABLE spine.ai_model_prices
+    ENABLE ALWAYS TRIGGER ai_model_prices_ratified_by_migration;
+
+INSERT INTO spine.schema_migrations (version, file_sha256)
+VALUES ('0130', '(computed by the apply harness at apply time)');
+
+COMMIT;

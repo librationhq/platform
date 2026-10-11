@@ -216,6 +216,23 @@ def _console_health():
         campus="Meridian Ridge"))
 
 
+class ClaudeWire(unittest.TestCase):
+    """No database: the Claude stream reader itself."""
+
+    def test_a_NEGATIVE_or_NON_INT_usage_count_seals_NULL_never_a_number(self):
+        """0130 refuses a negative token count at the table, so a hostile
+        `usage` frame must not reach it as one: the Claude reader keeps the
+        OpenAI side's law — ints only, never negative, else None (sealed as
+        a flagged estimate, never as the provider's number)."""
+        from packages.spine.understand import provider
+        events = [json.dumps({"type": "message_start", "message": {
+                      "usage": {"input_tokens": -5, "output_tokens": True}}}),
+                  json.dumps({"type": "message_delta",
+                              "usage": {"output_tokens": "7"}})]
+        _text, t_in, t_out, _served = provider._assemble(events)
+        self.assertEqual((t_in, t_out), (None, None))
+
+
 class _Rolled(Exception):
     """Abandons a fixture transaction — the rows are insert-only at rest."""
 
@@ -527,10 +544,57 @@ class ClaudeCampus(unittest.TestCase):
                     cur.execute(line)
                 cur.execute(statement)
                 raise _Rolled          # never keep what was admitted
-        except psycopg.errors.InsufficientPrivilege as exc:
+        except (psycopg.errors.InsufficientPrivilege,
+                psycopg.errors.CheckViolation) as exc:
             return exc
         except _Rolled:
             return None
+
+    def test_the_RUNTIME_cannot_UNPRICE_its_own_SPEND(self):
+        """Door 5001's A1 and A2, its t6/t7/t8 re-driven as `spine_app`: a
+        negative token count, a $0 FOUNDER_RATIFIED price and a
+        FOUNDER_RATIFIED route each made the ceiling inert or re-routed the
+        mind. 0130 refuses each BY NAME; a SEED row (refused for dispatch,
+        priced nowhere) stays the runtime's to write."""
+        app = ["SET LOCAL ROLE spine_app",
+               f"SELECT set_config('app.tenant_id', '{T1}', true)",
+               f"INSERT INTO spine.cards (tenant_id) VALUES ('{T1}')"]
+        t6 = ("INSERT INTO spine.ai_runs (tenant_id, card_id, step, "
+              "model_id, model_version, prompt_hash, input_refs, output, "
+              f"tokens_in, tokens_out) VALUES ('{T1}', (SELECT card_id FROM "
+              f"spine.cards WHERE tenant_id = '{T1}' LIMIT 1), 'u1', 'm', "
+              "'v', '\\x00', '[]', '{}', -100000000, 0)")
+        t7 = ("INSERT INTO spine.ai_model_prices (provider, model_id, "
+              "usd_per_mtok_in, usd_per_mtok_cached_in, usd_per_mtok_out, "
+              "authority, cite, ratified_at, source) VALUES ('anthropic', "
+              f"'{HAIKU}', 0, 0, 0, 'FOUNDER_RATIFIED', 'WITNESS 2026-10-12', "
+              "'2026-10-12', 'door 5001 t7')")
+        route = ("INSERT INTO spine.ai_model_routing (step, rank, provider, "
+                 "model_id, model_version, authority, cite, ratified_at, "
+                 f"note) VALUES ('u1', 0, 'anthropic', '{FABLE}', '{FABLE}', "
+                 "{authority}, '2026-10-12', 'door 5001 t8')")
+        legs = {
+            "t6 negative tokens": (t6, "ai_runs_tokens_are_not_negative"),
+            "t7 a $0 ratified price": (
+                t7, "spine_app may not write a FOUNDER_RATIFIED row of "
+                    "ai_model_prices"),
+            "t8 a ratified route": (
+                route.format(authority="'FOUNDER_RATIFIED', "
+                                       "'WITNESS 2026-10-12'"),
+                "spine_app may not write a FOUNDER_RATIFIED row of "
+                "ai_model_routing")}
+        for leg, (statement, name) in legs.items():
+            with self.subTest(leg=leg):
+                refused = self._refused_as(app, statement)
+                self.assertIsNotNone(refused, f"{leg}: admitted")
+                self.assertIn(name, str(refused))
+        with self.assertRaises(_Rolled):
+            with self.conn.transaction(), self.conn.cursor() as cur:
+                for line in app:
+                    cur.execute(line)
+                cur.execute(route.format(authority="'SEED', NULL"))
+                self.assertEqual(cur.rowcount, 1)
+                raise _Rolled
 
     def test_the_APP_ROLE_cannot_RAISE_its_own_CEILING(self):
         """Door 5001's A8: as `spine_app` an UPDATE of the `ai_spend_ceiling`
