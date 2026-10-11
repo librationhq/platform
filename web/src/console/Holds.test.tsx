@@ -246,7 +246,8 @@ describe('the four clauses, each named as its own standing card', () => {
        // attempt promise is now for a web report alone, and this case's
        // card was always one.)
        const { container } = await withActs(SEAT, [{}, 200],
-         { ...holds({ ...CLEAR, overlay: 'engaged' }), unrendered_web: true })
+         { ...holds({ ...CLEAR, overlay: 'engaged' }), unrendered_web: true,
+           unrendered_minutes: 2 })
        // ~~.toContain('has not been rendered to the person yet')~~ —
        // re-pinned 2026-10-11 (J6, ruling 246): that sentence is false once
        // a named human's attempt can move a never-rendered web card; the
@@ -334,7 +335,8 @@ describe('the four clauses, each named as its own standing card', () => {
     // words concluded there was nothing to do and left.
     // (J6 round 2: the fixture gains `unrendered_web: true`, as above.)
     const { container } = await withActs(SEAT, [{}, 200],
-      { ...holds({ ...CLEAR, overlay: 'engaged' }), unrendered_web: true })
+      { ...holds({ ...CLEAR, overlay: 'engaged' }), unrendered_web: true,
+        unrendered_minutes: 2 })
     // ~~.toContain('this row will offer its act once the member surface '
     // + 'records the attempt')~~ — re-pinned 2026-10-11 (J6, ruling 246):
     // false for a web card whose page never confirms; the row now says when
@@ -597,7 +599,7 @@ describe('a TEXTED emergency — a named human records their own attempt', () =>
 // no web test run, and this worktree carries no `node_modules`.
 const UNRENDERED = (overlay: string) =>
   ({ ...holds({ ...CLEAR, overlay }), attempt_open: true,
-     unrendered_web: true }) as CardHolds
+     unrendered_web: true, unrendered_minutes: 2 }) as CardHolds
 
 describe('a WEB card whose page never confirmed — a named human records '
          + 'their own attempt', () => {
@@ -670,5 +672,19 @@ describe('an ENGAGED card that is neither texted nor a web report', () => {
     expect(container.textContent!.split('DRAFT, not locked').length - 1)
       .toBe(1)
     expect(container.querySelector('.signhold')).toBeNull()
+  })
+})
+
+// ── J6 round 2 · the minutes are the read's (door 4992 A5; maker 4956) —
+// NOT RUN by its maker, as above ────────────────────────────────────────────
+describe('the engaged web row reads its minutes from the holds read', () => {
+  it('J6-H5 renders the served minutes, never a literal', async () => {
+    const { container } = await withActs(SEAT, [{}, 200],
+      { ...holds({ ...CLEAR, overlay: 'engaged' }), unrendered_web: true,
+        unrendered_minutes: 7 } as CardHolds)
+    expect(container.textContent)
+      .toContain('after 7 minutes a named human may record their own '
+        + 'attempt here')
+    expect(container.textContent).not.toContain('after 2 minutes')
   })
 })
