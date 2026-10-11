@@ -422,32 +422,77 @@ class NotificationActivationStoreSupport(unittest.TestCase):
                 self.assertEqual(str(support.StoreNormalFailure(requested)),
                                  "notification activation store: " + expected)
 
-    def test_one_normal_case_dispatches_and_validates_once(self):
+    # The normal entry's witnesses (ruling 239). The entry checks a by-hand
+    # authority record instead of launching the 56; each witness copies the
+    # accepted record and every input it pins into a temporary root, changes
+    # one thing, and requires the entry to name exactly that thing.
+    def _drift_root(self, normal):
+        held = tempfile.TemporaryDirectory(prefix="native56-drift-")
+        self.addCleanup(held.cleanup)
+        root = Path(held.name)
+        body = (normal.ROOT / normal.RECORD).read_bytes()
+        bound = json.loads(body.split(b"```json\n", 1)[1].split(b"\n```", 1)[0])
+        for name in (normal.RECORD, *bound["pins"]):
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / name).write_bytes((normal.ROOT / name).read_bytes())
+        return root, body, bound
+
+    def test_one_normal_case_checks_the_record_and_launches_nothing(self):
         normal = _normal()
-        sentinel = object()
         suite = unittest.TestLoader().loadTestsFromTestCase(normal.NotificationActivationStoreNormal)
         self.assertEqual(suite.countTestCases(), 1)
-        with mock.patch.object(normal, "run_installed56", return_value=sentinel) as dispatch:
-            with mock.patch.object(normal, "validate_native56_result",
-                                   return_value={"internal_cases": 56}) as validation:
-                result = unittest.TextTestRunner(stream=io.StringIO()).run(suite)
-        self.assertTrue(result.wasSuccessful(), "normal wrapper failed its finite dispatch control")
-        dispatch.assert_called_once_with()
-        validation.assert_called_once_with(sentinel)
+        with mock.patch("subprocess.Popen") as launch, \
+                mock.patch.object(normal, "native56_drift", wraps=normal.native56_drift) as check:
+            result = unittest.TextTestRunner(stream=io.StringIO()).run(suite)
+        self.assertTrue(result.wasSuccessful(), "the accepted native56 record does not bind this tree")
+        check.assert_called_once_with()
+        launch.assert_not_called()
 
-    def test_normal_rendering_does_not_leak_original_exception(self):
+    def test_a_drifted_or_missing_pinned_input_is_refused_by_name(self):
         normal = _normal()
-        marker = "example-private-binding-and-sql-detail"
-        suite = unittest.TestLoader().loadTestsFromTestCase(normal.NotificationActivationStoreNormal)
-        output = io.StringIO()
-        with mock.patch.object(normal, "run_installed56", side_effect=RuntimeError(marker)):
-            result = unittest.TextTestRunner(stream=output).run(suite)
-        self.assertFalse(result.wasSuccessful())
-        self.assertEqual(len(result.failures), 1)
-        self.assertEqual(result.errors, [])
-        self.assertIn("notification activation store: APPARATUS", output.getvalue())
-        self.assertNotIn(marker, output.getvalue())
-        self.assertNotIn("RuntimeError:", output.getvalue())
+        root, _body, bound = self._drift_root(normal)
+        self.assertEqual(normal.native56_drift(root), [])
+        self.assertTrue(set(normal.NAMED) <= set(bound["pins"]))
+        for name in bound["pins"]:
+            with self.subTest(drifted=name):
+                original = (root / name).read_bytes()
+                (root / name).write_bytes(original + b"\n")
+                self.assertEqual(normal.native56_drift(root), [name])
+                (root / name).unlink()
+                self.assertEqual(normal.native56_drift(root), [name])
+                (root / name).write_bytes(original)
+        self.assertEqual(normal.native56_drift(root), [])
+
+    def test_a_changed_or_missing_record_is_refused(self):
+        normal = _normal()
+        root, body, _bound = self._drift_root(normal)
+        (root / normal.RECORD).write_bytes(body.replace(b'"pass"', b'"semantic_failure"', 1))
+        self.assertEqual(normal.native56_drift(root), [normal.RECORD])
+        (root / normal.RECORD).unlink()
+        self.assertEqual(normal.native56_drift(root), [normal.RECORD])
+
+    def test_a_repinned_record_still_needs_56_passes_and_the_three_named_inputs(self):
+        normal = _normal()
+        root, body, bound = self._drift_root(normal)
+        head, tail = body.split(b"```json\n", 1)[0], body.split(b"\n```", 1)[1]
+
+        def rebound(change):
+            value = copy.deepcopy(bound)
+            change(value)
+            text = head + b"```json\n" + json.dumps(value, indent=2, sort_keys=True).encode() + b"\n```" + tail
+            (root / normal.RECORD).write_bytes(text)
+            return normal.native56_drift(root, record_pin=list(_model_pin(text)))
+
+        first = next(iter(bound["verdicts"]))
+        self.assertEqual(rebound(lambda value: None), [])
+        for label, change in (("one failing verdict", lambda v: v["verdicts"].__setitem__(first, "semantic_failure")),
+                              ("55 verdicts", lambda v: v["verdicts"].pop(first)),
+                              ("overall not all_56_pass", lambda v: v.__setitem__("overall", "apparatus_error"))):
+            with self.subTest(record=label):
+                self.assertEqual(rebound(change), ["verdicts"])
+        for name in normal.NAMED:
+            with self.subTest(unpinned=name):
+                self.assertEqual(rebound(lambda v: v["pins"].pop(name)), [name])
 
     def test_invalid_result_type_is_apparatus_refusal(self):
         support = _support()
