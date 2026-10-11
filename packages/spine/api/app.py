@@ -287,6 +287,15 @@ SMS_STOP_REPLY = (SMS_SAFETY_LINE + " If this number is registered for "
 SMS_START_REPLY = (SMS_SAFETY_LINE + " If this number is registered for "
                    "campus notices, it is now opted in; reply STOP to opt "
                    "out of routine texts.")
+#: The consent replies when the database cannot take the act (503): the
+#: safety line first, then that the act was not recorded. One text per act,
+#: matched or not, the anti-oracle above (with the database down the route
+#: cannot even tell).
+SMS_STOP_UNRECORDED = (SMS_SAFETY_LINE + " Your STOP could not be recorded "
+                       "right now. Please send STOP again in a few minutes.")
+SMS_START_UNRECORDED = (SMS_SAFETY_LINE + " Your START could not be "
+                        "recorded right now. Please send START again in a "
+                        "few minutes.")
 SMS_HELP_REPLY = (SMS_SAFETY_LINE + " Campus notices: reply STOP to opt "
                   "out, START to opt in. To report a campus issue, "
                   "describe it in a message.")
@@ -334,7 +343,7 @@ class SmsInboundOut(BaseModel):
 
 
 class SmsUnrecorded(BaseModel):
-    """The webhook's 503 body: `SMS_UNRECORDED_REPLY`, and nothing else."""
+    """The webhook's 503 body: one fixed reply saying it was not recorded."""
     reply: str
 
 
@@ -820,18 +829,30 @@ def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
     statement timeout on a live connection is one organ's error there. This
     route decides only what the member is told, and every error of that
     class inside that transaction means it did not commit. STOP and START
-    are outside this (`_sms_consent` is unchanged) and still answer 500 with
-    the database down.
+    never reach `submit_report`; `_sms_consent` is caught the same way and
+    answers 503 with `SMS_STOP_UNRECORDED` or `SMS_START_UNRECORDED`, one
+    text per act whether or not the number matched.
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     keyword = body.body.strip().upper()
-    if keyword in ("STOP", "STOPALL", "UNSUBSCRIBE", "CANCEL", "END",
-                   "QUIT"):
-        _sms_consent(tenant_id, body.from_number, opted_out=True)
-        return SmsInboundOut(reply=SMS_STOP_REPLY, disposition="consent")
-    if keyword in ("START", "UNSTOP", "YES"):
-        _sms_consent(tenant_id, body.from_number, opted_out=False)
-        return SmsInboundOut(reply=SMS_START_REPLY, disposition="consent")
+    stop = keyword in ("STOP", "STOPALL", "UNSUBSCRIBE", "CANCEL", "END",
+                       "QUIT")
+    if stop or keyword in ("START", "UNSTOP", "YES"):
+        try:
+            _sms_consent(tenant_id, body.from_number, opted_out=stop)
+        except WORLD as exc:
+            # `_sms_consent` writes in one transaction, so nothing of the
+            # act is on the record. ponytail: a commit whose answer was
+            # lost may have landed; the resend asked for is then a no-op,
+            # because the consent write changes nothing it already holds.
+            logging.getLogger(__name__).warning(
+                "a member_sms consent act could not be recorded: %s",
+                type(exc).__name__)
+            return JSONResponse(status_code=503, content={
+                "reply": SMS_STOP_UNRECORDED if stop
+                else SMS_START_UNRECORDED})
+        return SmsInboundOut(reply=SMS_STOP_REPLY if stop
+                             else SMS_START_REPLY, disposition="consent")
     if keyword == "INFO":
         return SmsInboundOut(reply=SMS_HELP_REPLY, disposition="help")
     # Ruling 19: HELP replies AND files a card for human intake. Its raw

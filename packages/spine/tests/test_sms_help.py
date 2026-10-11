@@ -117,7 +117,12 @@ class SmsHelp(unittest.TestCase):
             with TestClient(app, raise_server_exceptions=False) as client:
                 response = client.post("/webhooks/sms/inbound", json={
                     "from_number": "+15550163", "body": "HELP"})
-        self.assertEqual(response.status_code, 500)
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json(), {"reply": (
+            "If this is an emergency, call 911 or campus safety now — do "
+            "not wait for this channel. Your message could not be "
+            "recorded right now; nothing was saved. Please send it again "
+            "in a few minutes.")})
         self.assertEqual(self._reports("+15550163"), [])
 
     def test_queued_HELP_keeps_its_intent_until_the_real_drain_files_it(self):

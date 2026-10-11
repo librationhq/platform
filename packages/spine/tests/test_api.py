@@ -695,6 +695,78 @@ class ApiSliceTest(unittest.TestCase):
                      "received.",
             "disposition": "admitted", "emergency_redirect": True})
 
+    #: The consent 503s, pinned whole: the standing line first, then which
+    #: act was not recorded and what to do about it.
+    STOP_UNRECORDED = (
+        "If this is an emergency, call 911 or campus safety now. Your STOP "
+        "could not be recorded right now. Please send STOP again in a few "
+        "minutes.")
+    START_UNRECORDED = (
+        "If this is an emergency, call 911 or campus safety now. Your START "
+        "could not be recorded right now. Please send START again in a few "
+        "minutes.")
+
+    def _consent_rows(self, *endpoints):
+        """The rows a STOP or START can write for these numbers."""
+        import psycopg
+        with psycopg.connect(db_util.DSN, autocommit=True) as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (db_util.TENANT,))
+                cur.execute(
+                    "SELECT (SELECT count(*) FROM spine.member_contacts "
+                    "WHERE tenant_id = %s AND endpoint = ANY(%s)), (SELECT "
+                    "count(*) FROM spine.channel_suppressions WHERE "
+                    "tenant_id = %s AND endpoint = ANY(%s))",
+                    (db_util.TENANT, list(endpoints)) * 2)
+                return cur.fetchone()
+
+    def test_a_STOPPED_database_answers_STOP_and_START_503_the_same_for_any_number(
+            self):
+        """STOP and START never reach `submit_report`: `_sms_consent` opens
+        its own connection, so with the database down they answered 500 and
+        the sender got no reply. Now each answers 503 with `SMS_SAFETY_LINE`
+        first and a sentence saying the act was not recorded. The reply is
+        the same text whether the number matched a member or not (the STOP
+        confirmation's anti-oracle), and nothing is written."""
+        import psycopg
+        from fastapi.testclient import TestClient
+        import packages.spine.api.app as api
+        matched, stranger = "+15550141", "+15550148"
+        with psycopg.connect(db_util.DSN, autocommit=True) as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (db_util.TENANT,))
+                cur.execute(
+                    "INSERT INTO spine.member_contacts (tenant_id, "
+                    "member_ref, channel, endpoint, source, as_of, "
+                    "mirrored_at) VALUES (%s, 'j1-consent-00', 'sms', %s, "
+                    "'sis.contacts', now(), now())",
+                    (db_util.TENANT, matched))
+        before = (self._consent_rows(matched, stranger), self._intake_rows())
+        self.addCleanup(self._restart_db)
+        stopped = subprocess.run(["docker", "stop", db_util.CONTAINER],
+                                 capture_output=True, text=True, timeout=120)
+        self.assertEqual(stopped.returncode, 0, stopped.stderr)
+        quiet = TestClient(api.app, raise_server_exceptions=False)
+        got = {(number, word): quiet.post("/webhooks/sms/inbound", json={
+                   "from_number": number, "body": word})
+               for number in (matched, stranger) for word in ("STOP", "START")}
+        for (number, word), r in got.items():
+            with self.subTest(number=number, word=word):
+                self.assertEqual(r.status_code, 503, r.text)
+                self.assertEqual(r.json(), {"reply": self.STOP_UNRECORDED
+                                            if word == "STOP" else
+                                            self.START_UNRECORDED})
+        for word in ("STOP", "START"):
+            self.assertEqual(got[matched, word].text, got[stranger, word].text,
+                             "the outage reply told a member's number apart "
+                             "from a stranger's")
+        intake = self._restart_db()
+        self.assertEqual((self._consent_rows(matched, stranger), intake),
+                         before, "a row was written while the database was "
+                                 "down")
+
 
 class ApiEvidenceTest(unittest.TestCase):
     """G-15 piece 3's endpoint, in its OWN class — and the reason is a

@@ -37,7 +37,7 @@
 - `class SafetyPostureOut` — —
 - `class SmsInboundIn` — The inbound webhook's body — fake-Twilio shape (From/Body), typed.
 - `class SmsInboundOut` — —
-- `class SmsUnrecorded` — The webhook's 503 body: `SMS_UNRECORDED_REPLY`, and nothing else.
+- `class SmsUnrecorded` — The webhook's 503 body: one fixed reply saying it was not recorded.
 - `def console_card_evidence` — WHY the system concluded what it did, for one card.
 - `def console_queue` — The operator's queue — this system's FIRST read path.
 - `def create_report` — —
