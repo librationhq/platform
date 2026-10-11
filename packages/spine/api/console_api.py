@@ -552,17 +552,18 @@ class ConsoleHealth(BaseModel):
 
     #: The SMS wire (WIRE_GATE_CHECKLIST 2b; rulings 254 and 256), named
     #: `sms_wire` because email has a wire of its own (2c), and read by
-    #: `sms.wire_state` (doors 5010 A5, 5053 A4, 5054 A1, 5055 A5):
-    #: `unconfigured` — `TWILIO_AUTH_TOKEN` unset, the inbound webhook OPEN
-    #: (the sandbox's unsigned path); `guarded` — the token placed and any
-    #: of `TWILIO_ACCOUNT_SID`, `TWILIO_FROM_NUMBER` and `TWILIO_WEBHOOK_URL`
-    #: unset: the webhook demands a signature (and refuses every request
-    #: while the URL is unset), and no live sender could be built;
-    #: `twilio` — all four placed on the activation sheet. Like `mind`,
-    #: none of them is an error, and only presence is read. **It says
-    #: nothing about delivery:** nothing in the running system constructs
-    #: `TwilioSender`, and real delivery is a Phase 2 activation act.
-    sms_wire: Literal["twilio", "guarded", "unconfigured"]
+    #: `sms.wire_state` (doors 5010 A5, 5053 A4, 5054 A1, 5055 A5, 5065
+    #: A8, 5066 A6): `unconfigured` — `TWILIO_AUTH_TOKEN` unset, the inbound
+    #: webhook OPEN (the sandbox's unsigned path); `refusing` — the token
+    #: placed and `TWILIO_WEBHOOK_URL` unset: every inbound request is
+    #: refused, so no member's text or STOP is taken; `guarded` — the token
+    #: and the URL placed, `TWILIO_ACCOUNT_SID` or `TWILIO_FROM_NUMBER`
+    #: unset: inbound is verified and works, and no live sender could be
+    #: built; `twilio` — all four placed on the activation sheet. Like
+    #: `mind`, only presence is read. **It says nothing about delivery:**
+    #: nothing in the running system constructs `TwilioSender`, and real
+    #: delivery is a Phase 2 activation act.
+    sms_wire: Literal["twilio", "guarded", "refusing", "unconfigured"]
 
 
 @router.get("/health", response_model=ConsoleHealth)

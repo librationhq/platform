@@ -76,8 +76,8 @@ _log = logging.getLogger(__name__)
 #: sandbox's unsigned path — and the console reads `sms_wire:
 #: unconfigured`. From the moment it is placed the webhook refuses every
 #: request not signed over `TWILIO_WEBHOOK_URL`, and every request while
-#: that is unset: the console reads `guarded`. It reads `twilio` only once
-#: all four are placed (`wire_state`).
+#: that is unset: the console reads `refusing` until the URL is placed,
+#: then `guarded`, and `twilio` only once all four are (`wire_state`).
 ACCOUNT_SID_ENV = "TWILIO_ACCOUNT_SID"
 AUTH_TOKEN_ENV = "TWILIO_AUTH_TOKEN"
 FROM_NUMBER_ENV = "TWILIO_FROM_NUMBER"
@@ -140,15 +140,19 @@ def _unset(env) -> list[str]:
 
 def wire_state() -> str:
     """The console's health line (doors 5010 A5, 5053 A4, 5054 A1, 5055
-    A5): `unconfigured` while the token is unset or blank — the webhook is
-    OPEN, the sandbox's unsigned path; `guarded` once the token is placed
-    and any of the sid, the from-number and `TWILIO_WEBHOOK_URL` is unset or
-    blank — the webhook demands a signature (and refuses everything while
-    the URL is unset) and no live sender could be built; `twilio` only when
-    all four are placed."""
+    A5, 5065 A8, 5066 A6), four states an operator must tell apart:
+    `unconfigured` — the token unset or blank: the webhook is OPEN, the
+    sandbox's unsigned path; `refusing` — the token placed and
+    `TWILIO_WEBHOOK_URL` unset or blank: the webhook refuses EVERY inbound
+    request, signed or not, so members' texts and STOPs are not taken;
+    `guarded` — the token and the URL placed, the sid or the from-number
+    unset or blank: inbound is verified and works, and no live sender could
+    be built; `twilio` — all four placed."""
     if not inbound_guarded():
         return "unconfigured"
-    if _unset(os.environ) or not os.environ.get(WEBHOOK_URL_ENV, "").strip():
+    if not os.environ.get(WEBHOOK_URL_ENV, "").strip():
+        return "refusing"
+    if _unset(os.environ):
         return "guarded"
     return "twilio"
 

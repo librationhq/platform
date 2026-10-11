@@ -434,13 +434,15 @@ class HealthSeam(unittest.TestCase):
         self.assertEqual(self._health()["mind"], "unconfigured")
 
     # ── 3c · the SMS wire: unconfigured is a STATE, never an error ─────────
-    def test_the_WIRE_reads_OPEN_GUARDED_and_LIVE_apart(self):
+    def test_the_WIRE_reads_OPEN_REFUSING_GUARDED_and_LIVE_apart(self):
         """2b's health line (rulings 254 and 256; doors 5010 A5, 5053 A4,
-        5054 A1, 5055 A5), driven through every leg `sms.wire_state` reads:
-        `unconfigured` while the token is unset or blank (the webhook is
-        open), `guarded` while the token is placed and any of the sid, the
-        from-number and the webhook URL is unset or blank, `twilio` only
-        with all four."""
+        5054 A1, 5055 A5, 5065 A8, 5066 A6), driven through every leg
+        `sms.wire_state` reads: `unconfigured` while the token is unset or
+        blank (the webhook is open), whatever else is placed; `refusing`
+        while the token is placed and the webhook URL is not (every inbound
+        request refused); `guarded` while the token and the URL are placed
+        and the sid or the from-number is unset or blank; `twilio` only with
+        all four."""
         from unittest import mock
         from packages.spine.notify import sms
         names = (sms.ACCOUNT_SID_ENV, sms.AUTH_TOKEN_ENV,
@@ -448,21 +450,29 @@ class HealthSeam(unittest.TestCase):
         placed = dict(zip(names, (
             "AC" + "4979" * 8, "test-token-w4979-not-a-secret",
             "+15550199", "https://campus.example.edu/webhooks/sms/inbound")))
+
+        def only(*keys):
+            return {k: placed[k] for k in keys}
+
         legs = (
             ("nothing placed", {}, "unconfigured"),
             ("the token blank", {**placed, sms.AUTH_TOKEN_ENV: "   "},
              "unconfigured"),
-            ("the token alone", {sms.AUTH_TOKEN_ENV:
-                                 placed[sms.AUTH_TOKEN_ENV]}, "guarded"),
-            ("sid and token, no from-number",
-             {k: placed[k] for k in (sms.ACCOUNT_SID_ENV,
-                                     sms.AUTH_TOKEN_ENV)}, "guarded"),
+            ("the token absent, the rest placed",
+             {k: v for k, v in placed.items() if k != sms.AUTH_TOKEN_ENV},
+             "unconfigured"),
+            ("the token alone", only(sms.AUTH_TOKEN_ENV), "refusing"),
+            ("three names, the URL unset",
+             only(sms.ACCOUNT_SID_ENV, sms.AUTH_TOKEN_ENV,
+                  sms.FROM_NUMBER_ENV), "refusing"),
+            ("the token and the URL", only(sms.AUTH_TOKEN_ENV,
+                                           sms.WEBHOOK_URL_ENV), "guarded"),
+            ("sid, token and URL, no from-number",
+             only(sms.ACCOUNT_SID_ENV, sms.AUTH_TOKEN_ENV,
+                  sms.WEBHOOK_URL_ENV), "guarded"),
             ("the sid blank", {**placed, sms.ACCOUNT_SID_ENV: "  "},
              "guarded"),
             ("the from-number blank", {**placed, sms.FROM_NUMBER_ENV: ""},
-             "guarded"),
-            ("the webhook URL unset",
-             {k: v for k, v in placed.items() if k != sms.WEBHOOK_URL_ENV},
              "guarded"),
             ("all four", placed, "twilio"))
         self._sign_in()
