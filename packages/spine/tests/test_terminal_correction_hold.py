@@ -82,6 +82,7 @@ from packages.spine.notify.correction import (  # noqa: E402
     correction_holds, issue_correction)
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests import test_terminal_organ as organ  # noqa: E402
+from packages.spine.triage.ratify import dispose_not_campus  # noqa: E402
 # by module, never by class name (the loader would collect RideBack here)
 from packages.spine.tests import test_verification as tv  # noqa: E402
 from packages.spine.tests.test_proof_export import (  # noqa: E402
@@ -301,6 +302,85 @@ class TheGateHoldsOnAHarmCorrection(unittest.TestCase):
                           self._holds(conn, tenant, untied)),
                          ([(None, "correction_unreadable", 0)],
                           [(None, "last_inch_open", 1)]))
+
+    @staticmethod
+    def _dispositioned(conn, tenant, card):
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT (SELECT count(*) FROM spine.events WHERE "
+                "tenant_id = %s AND card_id = %s "
+                "AND literal = 'report.dispositioned') + (SELECT count(*) "
+                "FROM spine.event_staging WHERE tenant_id = %s "
+                "AND card_id = %s AND literal = 'report.dispositioned')",
+                (tenant, card, tenant, card))
+            return cur.fetchone()[0]
+
+    def test_NOT_OURS_is_REFUSED_over_an_UNCONFESSED_harm_and_the_card_is_UNTOUCHED(  # noqa: E501
+            self):
+        """Door 5061 A1 (round 2), V1 and V2: the human terminal. A seat's
+        "not ours" (`triage/ratify.py::dispose_not_campus`, `early_not_campus`
+        → `closed_not_campus`, sealed `report.dispositioned`) closed a card
+        over a harm correction nobody confessed. V1: a card reopened from
+        `closed_not_campus` with nothing dispatched, a harm correction
+        issued, the beat sends it back to `triaged` still holding
+        `awaiting_confession`; V2: a card that never left triage. Each act
+        is refused while `correction_holds` is non-empty — DRAFT words
+        naming the hold, the card untouched, nothing sealed — and a control
+        beside them disposes."""
+        tenant = "00000000-0000-4000-8000-00000000505b"
+        conn = self._campus(tenant, "term1-not-ours")
+        v1 = self._turned_away(conn, tenant)
+        v2 = organ.TheTerminalHolds._card(conn, tenant, "triaged", "none",
+                                          "none")
+        control = organ.TheTerminalHolds._card(conn, tenant, "triaged",
+                                               "none", "none")
+        worker.beat(conn, tenant_id=tenant, sign=self.sign)  # fold, anchor
+        for card in (v1, v2):
+            with conn.cursor() as cur:
+                cur.execute("SELECT event_id::text FROM spine.events WHERE "
+                            "tenant_id = %s AND card_id = %s ORDER BY seq "
+                            "LIMIT 1", (tenant, card))
+                [(event,)] = cur.fetchall()
+            self.assertTrue(issue_correction(
+                conn, tenant_id=tenant, card_id=card,
+                corrects_event_id=event,
+                reason="the line we gave sent a resident the wrong way",
+                actor_ref="dean-rivera",
+                harmed_recipients=[f"rt-{uuid.uuid4().hex[:8]}"]))
+        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+                          trusted_ca_pem=self.ca)
+        self.assertEqual(out["errors"], {})
+        self.assertEqual(out["terminal"],
+                         {"resolved": 0, "returned": 1, "held": []})
+        for drive, card in (("V1", v1), ("V2", v2)):
+            with self.subTest(drive=drive):
+                correction = self._sealed_correction(conn, tenant, card)
+                self.assertEqual(
+                    organ.TheTerminalHolds._base(conn, tenant, card),
+                    "triaged")
+                self.assertEqual(self._holds(conn, tenant, card),
+                                 [(correction, "awaiting_confession", 1)])
+                with self.assertRaises(ValueError,
+                                       msg="'not ours' closed a card over a "
+                                           "harm correction nobody confessed"
+                                       ) as refused:
+                    dispose_not_campus(conn, tenant_id=tenant, card_id=card,
+                                       actor_ref="dean-rivera",
+                                       reason="the city owns that street "
+                                              "light")
+                self.assertIn("DRAFT, not locked", str(refused.exception))
+                self.assertIn("awaiting_confession", str(refused.exception))
+                self.assertEqual(
+                    (organ.TheTerminalHolds._base(conn, tenant, card),
+                     self._dispositioned(conn, tenant, card)),
+                    ("triaged", 0))
+        dispose_not_campus(conn, tenant_id=tenant, card_id=control,
+                           actor_ref="dean-rivera",
+                           reason="the city owns that street light")
+        self.assertEqual(
+            (organ.TheTerminalHolds._base(conn, tenant, control),
+             self._dispositioned(conn, tenant, control)),
+            ("closed_not_campus", 1))
 
     @staticmethod
     def _read(conn, tenant, card):
