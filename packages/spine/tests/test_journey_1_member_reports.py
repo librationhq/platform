@@ -973,17 +973,21 @@ class JourneyOne(unittest.TestCase):
                              "a refused appeal was written")
         appealed = self.client.post("/api/reports", json=contest)
         self.assertEqual(appealed.status_code, 200, appealed.text)
-        held = appeal.HELD.format(who=SEAT)
+        # ~~held = appeal.HELD.format(who=SEAT)~~ — the interim of door
+        # 5013's A1 (ruling 215; his batch item 26 pending): the member's
+        # words name no handle, and carry the DRAFT mark on the reply too.
+        held = appeal.HELD
         self.assertEqual(
             {k: appealed.json()[k] for k in ("disposition", "card_id",
-                                             "report_id", "words")},
+                                             "report_id", "words", "mark")},
             {"disposition": "appealed", "card_id": fire,
-             "report_id": smoke["report_id"], "words": held})
+             "report_id": smoke["report_id"], "words": held,
+             "mark": DRAFT_MARK})
         contested = self.client.get(mine)
         self.assertEqual(contested.json(), {"state": "contested",
                                             "words": held,
                                             "mark": DRAFT_MARK})
-        for kept in (OKAFOR, "the first answer was wrong"):
+        for kept in (OKAFOR, SEAT, "the first answer was wrong"):
             self.assertNotIn(kept, contested.text,
                              "her read says more than the contest")
         answer = f"/api/console/appeals/{appealed.json()['appeal_id']}/answer"

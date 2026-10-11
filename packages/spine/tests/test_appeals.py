@@ -49,7 +49,11 @@ T2 = "00000000-0000-4000-8000-0000000000a2"
 SEAT, ONCALL, PW = "dean-rivera", "ops-lead", "meridian-sandbox"
 POLICY = "retention/v0:notice-delivery (fictional)"
 MARK = "DRAFT, not locked"
-HELD = "You said this was wrong. A named human holds that: {}."
+#: ~~"You said this was wrong. A named human holds that: {}."~~ — the
+#: interim of door 5013's A1 (ruling 215: a member surface never shows the
+#: internal handle; the founder's batch item 26 is pending): no handle,
+#: until his word. The console shows the seat.
+HELD = "You said this was wrong. A named human holds that."
 
 
 class Appeals(unittest.TestCase):
@@ -383,7 +387,7 @@ class Appeals(unittest.TestCase):
                 shown = self.client.get(f"/api/reports/{mine['report_id']}")
                 self.assertEqual(shown.json(), {
                     "state": "answered",
-                    "words": f"{HELD.format(ONCALL)} Answered: {said}. "
+                    "words": f"{HELD} Answered: {said}. "
                              f"{reason}",
                     "mark": MARK})
 
@@ -472,7 +476,9 @@ class Appeals(unittest.TestCase):
             json={"assignee_ref": SEAT, "ack_minutes": 30})
         self.assertEqual(assigned.status_code, 200, assigned.text)
         r = self._contest(mine, "The fix did not hold.")
-        self.assertEqual(r.json()["words"], HELD.format(SEAT))
+        self.assertEqual((r.json()["words"], r.json()["mark"]),
+                         (HELD, MARK), "the reply names the seat, or "
+                                       "carries its words unmarked")
         [(payload, card)] = self._staged(r.json()["appeal_id"],
                                          "appeal.routed")
         self.assertEqual((payload["to"], card), (SEAT, mine["card_id"]))

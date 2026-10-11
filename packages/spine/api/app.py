@@ -423,6 +423,9 @@ class ReportOut(BaseModel):
     # the words her receipt now shows, under the DRAFT mark.
     appeal_id: str | None = None
     words: str | None = None
+    # the DRAFT mark rides the appeal's words on the reply too (door 5011's
+    # A2), as it does on the read
+    mark: str | None = None
     # The surface renders the §5.8 deflection on true; the seal is staged
     # at that render, not here.
     emergency_redirect: bool
@@ -741,7 +744,8 @@ def _appeal(body: ReportIn) -> ReportOut:
     return ReportOut(
         disposition="appealed", card_id=out["card_id"],
         report_id=out["report_id"], appeal_id=out["appeal_id"],
-        words=appeal.HELD.format(who=held) if held else appeal.UNHELD,
+        words=appeal.HELD if held else appeal.UNHELD,
+        mark=ride_back.DRAFT_MARK,
         emergency_redirect=tripwire_hit(body.content_text),
         safety_line_elevated=_safety_line_elevated())
 

@@ -28,8 +28,10 @@ human act's is). `receipt` is what the person's read shows.
 **THE NAMED HUMAN** is a seat in the operators directory (0092), active:
 the card's live assignee if its work is assigned (§5.4), else the campus's
 on-call contact (0120) when that names a seat. A campus with neither leaves
-the appeal `opened`, seals no route, and the receipt names nobody: the
-machine never invents a holder.
+the appeal `opened`, seals no route, and the receipt says only "You said
+this was wrong.": the machine never invents a holder. The receipt says a
+named human holds it and does not name the seat (ruling 215's interim,
+above); the seat's read and the sealed `appeal.routed{to}` do.
 
 **WHAT "RE-OPENS IT" IS, AND IS NOT.** The statespec has no edge that a
 member's appeal performs: `reopen_for_correction` is a named human's act
@@ -128,7 +130,12 @@ OUTCOMES = ("covered", "should_have_been", "correctly_not_covered",
             "record_expired")
 
 #: The person's words — the hand's, under the DRAFT mark (ruling 252).
-HELD = "You said this was wrong. A named human holds that: {who}."
+#: ~~"You said this was wrong. A named human holds that: {who}."~~ — the
+#: interim of door 5013's A1: ruling 215's reading has a member surface show
+#: a seat's published name "and never the internal handle", no published
+#: name exists yet, and his batch item 26 is pending. So the sentence names
+#: NO handle until his word; the seat's own read shows who holds it.
+HELD = "You said this was wrong. A named human holds that."
 UNHELD = "You said this was wrong."
 ANSWERED = "Answered: {outcome}. {reason}"
 OUTCOME_WORDS = {
@@ -339,7 +346,7 @@ def receipt(cur, *, tenant_id: str, any_id: str) -> dict | None:
     if row is None:
         return None
     held_by, outcome, answer = row
-    said = HELD.format(who=held_by) if held_by else UNHELD
+    said = HELD if held_by else UNHELD
     if outcome is None:
         return {"state": "contested", "words": said}
     told = OUTCOME_WORDS[outcome].format(policy=answer.get("policy"))
