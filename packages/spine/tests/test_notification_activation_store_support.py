@@ -441,12 +441,15 @@ class NotificationActivationStoreSupport(unittest.TestCase):
         normal = _normal()
         suite = unittest.TestLoader().loadTestsFromTestCase(normal.NotificationActivationStoreNormal)
         self.assertEqual(suite.countTestCases(), 1)
-        with mock.patch("subprocess.Popen") as launch, \
-                mock.patch.object(normal, "native56_drift", wraps=normal.native56_drift) as check:
+        # Every way the entry could start a process (door 4995's A3).
+        launchers = ("subprocess.Popen", "os.system", "os.posix_spawn", "os.posix_spawnp", "os.fork")
+        with ExitStack() as stack:
+            launches = [stack.enter_context(mock.patch(name)) for name in launchers]
+            check = stack.enter_context(mock.patch.object(normal, "native56_drift", wraps=normal.native56_drift))
             result = unittest.TextTestRunner(stream=io.StringIO()).run(suite)
         self.assertTrue(result.wasSuccessful(), "the accepted native56 record does not bind this tree")
         check.assert_called_once_with()
-        launch.assert_not_called()
+        self.assertEqual([name for name, launch in zip(launchers, launches) if launch.called], [])
 
     def test_a_drifted_or_missing_pinned_input_is_refused_by_name(self):
         normal = _normal()
