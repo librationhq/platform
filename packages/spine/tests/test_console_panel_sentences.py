@@ -209,6 +209,11 @@ UNRULED_SURFACES: dict[str, str] = {
 # The existing scanner's declared residuals still apply; no product word
 # or prior ratified surface/count/cite changes. Retire only with a reviewed
 # replacement docket/ratification, or removal of the matching surface.
+# 2026-10-11 (ruling 252; door 5050's A10; maker 4976): the appeal now
+# exists, so ~~'Reporter return and appeal are not available for this
+# disposition.'~~ became 'Reporter return is not available for this
+# disposition. The reporter can appeal it through the report door.' in
+# both scanned places below; nothing else in the queue moved.
 LATE_DISPOSITION_PENDING: tuple[str, ...] = (
     'Late disposition facts could not be read',
     "— {session.at === 'out' ? 'Sign in to read this card.' : 'The operator session could not be read; obligations are unknown.'}",
@@ -217,7 +222,7 @@ LATE_DISPOSITION_PENDING: tuple[str, ...] = (
     'Late completion is not available.',
     'Ending this card as not campus: this is a snapshot, not permission to close. Viewing it changes no work or obligations.',
     'This card is not active; late disposition does not apply to its current state:',
-    'Reporter return and appeal are not available for this disposition. Proof for this disposition has not been evaluated. Accepted-work and transfer accounting are not available.',
+    'Reporter return is not available for this disposition. The reporter can appeal it through the report door. Proof for this disposition has not been evaluated. Accepted-work and transfer accounting are not available.',
     "Existing holds above: {data.holds.unserved.length} owed audience slots, {data.holds.in_flight.length} notices in flight, {data.holds.open_tasks.length} open clock tasks. Emergency hold: {data.holds.live_overlays.includes(data.holds.overlay) ? 'present' : 'not present'}. Clearing these is not readiness.",
     'Audience history',
     'No audience rows recorded. This does not establish readiness.',
@@ -250,7 +255,7 @@ LATE_DISPOSITION_PENDING: tuple[str, ...] = (
     'Late completion is not available.',
     'Ending this card as not campus: this is a snapshot, not permission to close. Viewing it changes no work or obligations.',
     'This card is not active; late disposition does not apply to its current state:',
-    'Reporter return and appeal are not available for this disposition. Proof for this disposition has not been evaluated. Accepted-work and transfer accounting are not available.',
+    'Reporter return is not available for this disposition. The reporter can appeal it through the report door. Proof for this disposition has not been evaluated. Accepted-work and transfer accounting are not available.',
     "Existing holds above: {data.holds.unserved.length} owed audience slots, {data.holds.in_flight.length} notices in flight, {data.holds.open_tasks.length} open clock tasks. Emergency hold: {data.holds.live_overlays.includes(data.holds.overlay) ? 'present' : 'not present'}. Clearing these is not readiness.",
     'Audience history',
     'No audience rows recorded. This does not establish readiness.',

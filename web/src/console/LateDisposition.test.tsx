@@ -13,7 +13,7 @@ const facts = () => ({
     in_flight: [], open_tasks: [], correction_holds: [], rest_holds: [] },
   audiences: [], work_orders: [], last_inch: [],
   capabilities: { finalizer: 'unavailable', reporter_return: 'unavailable',
-    appeal: 'unavailable', late_proof: 'not_evaluated',
+    appeal: 'report_door', late_proof: 'not_evaluated',
     acceptance_transfer: 'unavailable', same_human_evaluation: 'not_evaluated' },
 })
 const response = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
@@ -24,7 +24,9 @@ describe('late disposition facts', () => {
     const fetcher = vi.spyOn(globalThis, 'fetch').mockResolvedValue(response(facts()))
     const { container, getByText } = render(<LateDisposition session={SESSION} cardId={CARD} />)
     await waitFor(() => expect(getByText('Late completion is not available.')).toBeTruthy())
-    expect(container.textContent).toContain('Reporter return and appeal are not available')
+    // ruling 252 (door 5050's A10): ~~'Reporter return and appeal are not available'~~
+    expect(container.textContent).toContain('Reporter return is not available')
+    expect(container.textContent).toContain('The reporter can appeal it through the report door.')
     expect(container.textContent).toContain('Proof for this disposition has not been evaluated')
     expect(container.querySelector('button')).toBeNull()
     expect(fetcher).toHaveBeenCalledWith(`/api/console/cards/${CARD}/late-disposition`)

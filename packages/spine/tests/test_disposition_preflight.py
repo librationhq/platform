@@ -204,7 +204,9 @@ class DispositionPreflight(unittest.TestCase):
             self.assertEqual(facts['base'],base)
             self.assertEqual(facts['capabilities']['finalizer'],'unavailable')
             self.assertEqual(facts['capabilities']['reporter_return'],'unavailable')
-            self.assertEqual(facts['capabilities']['appeal'],'unavailable')
+            # ruling 252 (door 5050's A10): the reporter appeals through the
+            # report door; ~~'unavailable'~~
+            self.assertEqual(facts['capabilities']['appeal'],'report_door')
             self.assertEqual(facts['capabilities']['late_proof'],'not_evaluated')
             self.assertNotIn('ready',facts)
         missing=self.client.get(f'/api/console/cards/{uuid.uuid4()}/late-disposition')
