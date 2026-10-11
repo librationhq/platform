@@ -161,6 +161,17 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
         out["unconfigured"] = "oncall_contact"
         return out
     contact_ref, channel = contact
+    # OP-2 (ruling 248): only the seat a page names may answer it, so a
+    # contact that names no ACTIVE operator makes every page unanswerable.
+    # Said in the counts every beat, code only like the missing contact
+    # above, and the pages are still sent: the law ran, the gap is the
+    # campus's to fix.
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT 1 FROM spine.operators WHERE tenant_id = %s "
+            "AND handle = %s AND active", (tenant_id, contact_ref))
+        if cur.fetchone() is None:
+            out["unconfigured"] = "oncall_contact_seat"
 
     # ── arm 3 · ANY-HOUR: the unreached HIGH-NEED member (founder RULED 2026-08-28:
     # "Both, staged" — the on-call wired now, the named-human leg staged
@@ -301,7 +312,12 @@ def acknowledge_page(conn, *, tenant_id: str, page_id: str,
     Mirrors `escalation.resolve_stale_task`'s edge: an unnamed
     acknowledgment is the anonymous gravity the console refuses, and a
     page that is already answered (or never existed) refuses loudly
-    rather than double-sealing."""
+    rather than double-sealing.
+
+    **ONLY THE ADDRESSED SEAT ANSWERS** (OP-2, ruling 248): the UPDATE
+    keys on `contact_ref = actor_ref`, so a name other than the one the
+    page was sent to writes nothing, whoever the caller is (the console
+    route refuses it 403 first)."""
     if not has_visible_character(actor_ref):
         raise ValueError(
             "acknowledging a page needs a named human — an unnamed "
@@ -312,15 +328,15 @@ def acknowledge_page(conn, *, tenant_id: str, page_id: str,
             cur.execute(
                 "UPDATE spine.pages SET acked_at = now(), acked_by = %s "
                 "WHERE tenant_id = %s AND page_id = %s "
-                "  AND acked_at IS NULL "
+                "  AND acked_at IS NULL AND contact_ref = %s "
                 "RETURNING subject_kind, subject_id, card_id",
-                (actor_ref, tenant_id, page_id))
+                (actor_ref, tenant_id, page_id, actor_ref))
             row = cur.fetchone()
             if row is None:
                 raise ValueError(
                     f"no UNACKED page {page_id!r} in this campus — it may "
-                    "be already acknowledged, or not exist. Nothing was "
-                    "written")
+                    "be already acknowledged, addressed to another seat, "
+                    "or not exist. Nothing was written")
             subject_kind, subject_id, card_id = row
             payload = {
                 "page_id": str(page_id),

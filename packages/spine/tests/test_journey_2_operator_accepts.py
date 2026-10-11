@@ -5,8 +5,10 @@ one story.
 operator's side (the capability ledger's J-2). A report the machine routed
 to the hall's duty seat, its work order drafted once the route was sealed,
 waits at 07:00 with nobody on the desk. The clock notices and the page lane
-pages the on-call. A named dispatcher signs in, answers the page, and hands
-the card to a seat that never answers; the dispatcher redirects it with a
+pages the on-call. A named dispatcher signs in and is refused the page,
+which only the on-call it names may answer (OP-2, ruling 248 of
+2026-10-11); the on-call answers it, and the dispatcher hands the card to
+a seat that never answers; the dispatcher redirects it with a
 reason, and the named human who takes it acknowledges it in their own name.
 The operator's sentence and signature go on the notice, the work is closed
 and vouched for, and harm found afterwards is corrected and confessed.
@@ -27,7 +29,7 @@ every machine act is `worker.beat`, whose calendar seam is the REAL campus windo
 (`window.assemble_window` over 0119's ratified row). Three things are
 neither, and each is named. The fixture is the living loop's campus, lifted
 (its hall, annex and desk, its four residents with their SMS numbers, the
-hall's timezone), plus one on-call contact and one extra seat. Mid-story
+hall's timezone), plus one on-call contact, its seat, and one extra seat. Mid-story
 the directory marks that seat as left, an HR act no organ performs. An aged session token is minted
 with `session.mint_token`'s `now`, the function the login itself mints
 with. Everything else is a read.
@@ -37,7 +39,7 @@ with. Everything else is a read.
 | leg | property | refusal |
 |---|---|---|
 | ① the routed card (J-2) | BEAT 1 routes it to the desk, `(active, owner_assigned)`, the route naming the desk; the draft notice is the desk's; the same beat drafts ONE work order, `linked` in our own store | the next beat drafts no second order, opens no second clock and sends no second page |
-| ② unavailable staff (J-2.unavailable) | at 07:00, before the desk opens, the routed clock opens a `card_waiting_owner_assigned` task and the page lane pages the on-call ONCE, on the `seam` channel; the page's seal names no member; a named seat answers the page | a second answer is 409; the answer closes nothing: the task stays open until a named human resolves it, once (a second resolve is 409) |
+| ② unavailable staff (J-2.unavailable) | at 07:00, before the desk opens, the routed clock opens a `card_waiting_owner_assigned` task and the page lane pages the on-call ONCE, on the `seam` channel; the page's seal names no member; the seat the page names, the on-call, answers it | another seat's answer is 403 and writes nothing (OP-2); a second answer is 409; the answer closes nothing: the task stays open until a named human resolves it, once (a second resolve is 409) |
 | ③ the interrupted session (J-2.interrupted) | sign-in sets a 12-hour HttpOnly, SameSite=strict cookie; signing in again restores the refused act | no cookie, a 12-hour-old token, this seat's own live payload under a changed signature, and a live payload signed with another key get the SAME 401, and the refused act writes nothing (each forged payload is asserted to parse and name a live seat, so only the signature refuses it); a seat the directory marks as left stops resolving on its next request. Logout does NOT revoke a copied token: the seam, witnessed as what is built |
 | ④ acceptance (J-2) | a named dispatcher assigns; the dispatcher redirects the unanswered hand-off with a typed reason; the assignee acknowledges and the resolve track moves to `acknowledged` | a body naming the dispatcher (422); a seat the directory never had, and one that has left (409); a second assignment (409); an acknowledgment by anyone but the assignee (403); a blank redirect reason (422); acting on the redirected-away row (409) |
 | ⑤ the ten acts with no screen (J-all.inaccessible; J-1.ambiguity) | ratify · route · not-campus · attest-verification · corrections · confessions · reopen · work-order close · withdraw · instruction: each is driven through its route and moves what it exists to move; each seal it makes is in ⑥'s list under the session's name, except the confession's approval, which carries the human who named the harm (C1b) although a second seat posted it | at least one refusal per act (below); and per act, no non-test `.ts`/`.tsx` under `web/src` names its route segment, while the same scan finds the dispatcher lane's routes, which do have a screen |
@@ -138,6 +140,12 @@ and of attest before the work is done (each, as read, a guard beside the
 engine's compare-and-swap), withdraw of a draft (its layers not read), the
 instruction's 409 (0106's trigger, a migration), the one page per subject
 (0120's unique constraint) and the one work order per card (0040's lease).
+
+**OP-2 (ruling 248 of 2026-10-11), measured by its maker on its own branch,
+outside the 30 above:** ② any seat answering the page (the route's seat
+check dropped, `console_api.py`) is RED at the dispatcher's 403. The
+store's own backstop (`paging.py`) is `test_paging`'s witness, since no
+journey calls the store directly.
 """
 import base64
 import copy
@@ -248,7 +256,8 @@ class OperatorAccepts(unittest.TestCase):
         # what this story needs: its release, hall, annex and desk, its four
         # residents with their SMS numbers, and the hall's timezone (the
         # real window reads it). Then the institution's own configuration,
-        # which no organ writes: the on-call contact and one more seat.
+        # which no organ writes: the on-call contact, its seat (OP-2: only
+        # the seat a page names may answer it) and one more seat.
         with cls.conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
             cur.execute("SELECT release_id FROM spine.ontology_types "
@@ -304,6 +313,11 @@ class OperatorAccepts(unittest.TestCase):
                 "display_name, password_hash) VALUES (%s, %s, "
                 "'Loop Night Desk', crypt(%s, gen_salt('bf')))",
                 (T1, LEFT, loop.PW))
+            cur.execute(
+                "INSERT INTO spine.operators (tenant_id, handle, "
+                "display_name, password_hash) VALUES (%s, %s, "
+                "'Loop On-Call', crypt(%s, gen_salt('bf')))",
+                (T1, ONCALL, loop.PW))
 
     # ── the worker's clock, and the reads a witness is allowed ──────────
     def _beat(self, answers=None, wire=None):
@@ -476,16 +490,34 @@ class OperatorAccepts(unittest.TestCase):
             "logout now revokes server-side: the seam is closed — move "
             "J-2.interrupted in the ledger and this line in the same act")
 
-        # ── ④ ACCEPTANCE. Signed in again, the dispatcher answers the page,
-        # hands the card to a seat, and that seat never answers.
+        # ── ④ ACCEPTANCE. Signed in again, the dispatcher is refused the
+        # page, which names the on-call (OP-2, ruling 248); the on-call
+        # answers it; the dispatcher hands the card to a seat, and that
+        # seat never answers.
         self._sign_in(DISPATCHER)
         ack_page = f"/api/console/pages/{page['page_id']}/acknowledge"
         self.assertEqual(self.client.post(
             ack_page, json={"by": ABSENT}).status_code, 422)
+        not_mine = self.client.post(ack_page, json={})
+        self.assertEqual(not_mine.status_code, 403, not_mine.text)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT acked_at, acked_by FROM spine.pages WHERE "
+                        "tenant_id = %s AND page_id = %s",
+                        (T1, page["page_id"]))
+            self.assertEqual(cur.fetchone(), (None, None),
+                             "a seat the page does not name answered it")
+            cur.execute("SELECT count(*) FROM spine.event_staging WHERE "
+                        "tenant_id = %s AND literal = 'page.acknowledged' "
+                        "AND payload->>'page_id' = %s",
+                        (T1, page["page_id"]))
+            self.assertEqual(cur.fetchone()[0], 0,
+                             "a refused answer staged a seal")
+        self._sign_in(ONCALL)
         answered = self.client.post(ack_page, json={})
         self.assertEqual(answered.json(), {"page_id": page["page_id"],
-                                           "acknowledged_by": DISPATCHER})
+                                           "acknowledged_by": ONCALL})
         self.assertEqual(self.client.post(ack_page, json={}).status_code, 409)
+        self._sign_in(DISPATCHER)
         tasks = [t for t in self.client.get(
             "/api/console/stale").json()["tasks"] if t["card_id"] == card]
         self.assertEqual([t["kind"] for t in tasks],
@@ -773,7 +805,7 @@ class OperatorAccepts(unittest.TestCase):
             ("A", "report.received", *member),
             ("A", "route.resolved", *machine),
             ("A", "workorder.linked", *linked),
-            ("A", "page.acknowledged", *seat),
+            ("A", "page.acknowledged", "human", ONCALL),
             ("A", "assign.assigned", *seat),
             ("A", "assign.reassigned", *seat),
             ("A", "assign.assigned", *seat),

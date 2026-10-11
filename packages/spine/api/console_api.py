@@ -2879,25 +2879,42 @@ def console_acknowledge_page(
     forbidden-extras body rather than inventing a field the record cannot
     keep.
 
-    The refusals: no session → the guard's flat 401; a body carrying
-    anything → 422; a page this seat cannot see → 404 FLAT
+    **THE ANSWER IS THE ADDRESSED SEAT'S** (OP-2, the founder's ruling 248
+    of 2026-10-11, road A): `page.acknowledged` means "the on-call
+    answered" (0120), so only the seat the page names in `contact_ref` may
+    answer it — the assignment ack's guard, mirrored. The store carries the
+    same predicate as a backstop for every other caller. There is no
+    on-behalf page act (road B, not built); the backup re-page is EM-3's.
+
+    The refusals, in this order: no session → the guard's flat 401; a body
+    carrying anything → 422; a page this seat cannot see → 404 FLAT
     (`_FLAT_MISS_PAGE`, asked of the database here because the store raises
     one `ValueError` for absent-and-answered both — the approve route's
     measured reason: string-matching would make the 404/409 boundary a
-    property of prose); a page already answered → 409 carrying the store's
-    own sentence, which names nobody. **The residual, named:** a page
-    answered between the ask and the act lands as that same 409 — honest,
-    since the sentence says what actually happened; nothing deletes a page
-    row, so the reverse race cannot fire.
+    property of prose); a page addressed to another seat → 403 before the
+    store is called, so nothing is written; a page already answered → 409
+    carrying the store's own sentence, which names nobody. **The residual,
+    named:** a page answered between the ask and the act lands as that same
+    409 — honest, since the sentence says what actually happened; nothing
+    deletes a page row, so the reverse race cannot fire.
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
         with conn.cursor() as cur:
-            cur.execute("SELECT 1 FROM spine.pages WHERE tenant_id = %s "
-                        "AND page_id = %s", (tenant_id, str(page_id)))
-            if cur.fetchone() is None:
+            cur.execute("SELECT contact_ref FROM spine.pages "
+                        "WHERE tenant_id = %s AND page_id = %s",
+                        (tenant_id, str(page_id)))
+            row = cur.fetchone()
+            if row is None:
                 raise HTTPException(status_code=404,
                                     detail=_FLAT_MISS_PAGE) from None
+            if row[0] != operator.handle:
+                raise HTTPException(
+                    status_code=403,
+                    detail=("this page is addressed to another seat; only "
+                            "the seat it names can answer it. Nothing was "
+                            "written"),
+                ) from None
         try:
             acknowledge_page(conn, tenant_id=tenant_id,
                              page_id=str(page_id),

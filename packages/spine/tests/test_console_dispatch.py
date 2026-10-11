@@ -153,10 +153,13 @@ class Dispatch(unittest.TestCase):
 
     def _page(self, *, conn=None, tenant=TENANT, subject_kind=None,
               card_id=None, sent_ago_minutes=60, deadline_in_minutes=30,
-              stale=False):
+              stale=False, contact="oncall-night"):
         """One page row, the sweep's own shape (0120): a card-carrying
         `escalation_task` page unless told otherwise; `fold_quarantine`
-        pages are card-free by the card-scope law."""
+        pages are card-free by the card-scope law. Addressed to
+        `oncall-night` unless told otherwise; since OP-2 (ruling 248) only
+        the seat a page names may answer it, so an answering witness
+        addresses its page to HANDLE."""
         kind = subject_kind or (
             "escalation_task" if card_id else "fold_quarantine")
         with (conn or self.conn).cursor() as cur:
@@ -164,11 +167,11 @@ class Dispatch(unittest.TestCase):
                 "INSERT INTO spine.pages (tenant_id, subject_kind, "
                 "subject_id, card_id, contact_ref, channel, sent_at, "
                 "ack_deadline, stale_sealed_at) VALUES (%s,%s,%s,%s,"
-                "'oncall-night','seam',"
+                "%s,'seam',"
                 "now() - make_interval(mins => %s),"
                 "now() + make_interval(mins => %s),"
                 f"{'now()' if stale else 'NULL'}) RETURNING page_id",
-                (tenant, kind, str(uuid.uuid4()), card_id,
+                (tenant, kind, str(uuid.uuid4()), card_id, contact,
                  sent_ago_minutes, deadline_in_minutes))
             return str(cur.fetchone()[0])
 
@@ -291,7 +294,7 @@ class Dispatch(unittest.TestCase):
         not a history. And the CARD-FREE class folds too — a quarantine
         page has no card by the card-scope law, so its seal must carry
         `scope` and fold through 0120's enumerated card-free arm."""
-        page_id = self._page(card_id=self._card())
+        page_id = self._page(card_id=self._card(), contact=HANDLE)
         self._sign_in()
         r = self.client.post(f"/api/console/pages/{page_id}/acknowledge",
                              json={})
@@ -323,7 +326,7 @@ class Dispatch(unittest.TestCase):
                          "shows the history, not the open work")
         # the card-free leg: a fold-quarantine page, acked, folds through
         # the card-scope law's enumerated card-free arm.
-        free = self._page(card_id=None)
+        free = self._page(card_id=None, contact=HANDLE)
         r = self.client.post(f"/api/console/pages/{free}/acknowledge",
                              json={})
         self.assertEqual(r.status_code, 200, r.text)
@@ -341,7 +344,7 @@ class Dispatch(unittest.TestCase):
         """A page answers ONCE. The second operator learns a colleague (or
         their own earlier hand) already answered — the store's own sentence,
         surfaced whole, never narrowed — and nothing is double-sealed."""
-        page_id = self._page(card_id=self._card())
+        page_id = self._page(card_id=self._card(), contact=HANDLE)
         self._sign_in()
         first = self.client.post(
             f"/api/console/pages/{page_id}/acknowledge", json={})

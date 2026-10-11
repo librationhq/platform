@@ -1443,7 +1443,8 @@ class GovernedHandoffCutBProofShapes(unittest.TestCase):
         self.assertEqual(ep['page_id'],str(page));self.assertEqual(ep['page_status'],'recorded_seam')
         with handoff_named(self,'eh_page_binding'):
             self.conn.execute('UPDATE spine.emergency_handoffs SET page_id=%s WHERE episode_id=%s',(str(uuid4()),episode))
-        acknowledge_page(self.conn,tenant_id=db_util.TENANT,page_id=str(page),actor_ref='dean-rivera')
+        # OP-2 (ruling 248): the answer is the addressed seat's, the store's backstop included.
+        acknowledge_page(self.conn,tenant_id=db_util.TENANT,page_id=str(page),actor_ref=current)
         ep=self._row('emergency_handoffs','episode_id',episode)
         self.assertEqual(ep['page_status'],'acknowledged_seam')
         self.assertNotEqual(ep['phase'],'human_confirmed')
@@ -2419,7 +2420,8 @@ class GovernedHandoffCutBRemaining(unittest.TestCase):
                 self._app()
                 with handoff_named(self, 'eh_page_binding'): self.conn.execute(statement, (page['page_id'],))
             self.assertEqual(snapshot(), before)
-        acknowledge_page(self.conn, tenant_id=db_util.TENANT, page_id=page['page_id'], actor_ref='dean-rivera')
+        # OP-2 (ruling 248): the answer is the addressed seat's, the store's backstop included.
+        acknowledge_page(self.conn, tenant_id=db_util.TENANT, page_id=page['page_id'], actor_ref=page['contact_ref'])
         self.assertEqual(self._row('emergency_handoffs', 'episode_id', episode)['page_status'], 'acknowledged_seam')
         self.assertNotEqual(self._row('emergency_handoffs', 'episode_id', episode)['phase'], 'human_confirmed')
         # A lawful genuinely overdue stale emission is still a separate B clock
@@ -3145,12 +3147,13 @@ class GovernedHandoffCutBFinalCases(unittest.TestCase):
             self._app()
             self.conn.execute("UPDATE spine.emergency_handoffs SET phase='manual_required',manual_reason='adapter_missing' "
                 'WHERE tenant_id=%s AND episode_id=%s',(db_util.TENANT,episode))
+            # OP-2 (ruling 248): the on-call is a seat (dean-rivera, 0092's seed), or the sweep reports it.
             self.conn.execute('INSERT INTO spine.oncall_contacts(tenant_id,contact_ref) VALUES(%s,%s)',
-                (db_util.TENANT,'fictional-clock-oncall'))
+                (db_util.TENANT,'dean-rivera'))
             minutes=self.conn.execute("SELECT value->'minutes' FROM spine.send_policy WHERE policy_key='oncall_page_ack' ORDER BY version DESC LIMIT 1").fetchone()[0]
             self.assertIs(type(minutes),int);self.assertEqual(minutes,30)
             self.assertEqual(_page(self.conn,tenant_id=db_util.TENANT,subject_kind='emergency_handoff',subject_id=episode,
-                card_id=card,contact_ref='fictional-clock-oncall',channel='seam',ack_minutes=minutes,extra={}),1)
+                card_id=card,contact_ref='dean-rivera',channel='seam',ack_minutes=minutes,extra={}),1)
         def snapshot():
             return (self.conn.execute('SELECT to_jsonb(p) FROM spine.pages p WHERE tenant_id=%s ORDER BY page_id',(db_util.TENANT,)).fetchall(),
                 self._row('emergency_handoffs','episode_id',episode),

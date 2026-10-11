@@ -92,9 +92,12 @@ function mockWire(body: OpenDispatch,
   return calls
 }
 
+// OP-2 (ruling 248): only the seat a page names may answer it, so the
+// acts fixture addresses its page to the signed-in seat.
 async function withActs(seat: Seat | null = SEAT,
                         actWith: [unknown, number] = [{}, 200],
-                        body: OpenDispatch = lane()) {
+                        body: OpenDispatch = lane({
+                          pages: [page({ contact_ref: SEAT.handle })] })) {
   const calls = mockWire(body, actWith)
   const view = render(
     <main className="console"><Dispatch seat={seat} /></main>,
@@ -277,6 +280,19 @@ describe('§7.5 — the hold IS the ceremony, on every act of this lane', () => 
     // the session's, and the server forbids a body that names one.
     expect(JSON.parse(String(post.init!.body))).toEqual({})
     expect(JSON.stringify(post.init!.body)).not.toContain(SEAT.handle)
+  })
+
+  it('a seat the page does NOT name is offered no page hold — the row '
+     + 'still names the seat that was paged', async () => {
+    // OP-2 (ruling 248, road A): the server refuses any other seat 403
+    // before the store, so a hold here could only ever be refused. The
+    // on-behalf page act is not built; the row keeps showing who is owed.
+    const { container } = await withActs(SEAT, [{}, 200], lane())
+    const holds = [...container.querySelectorAll('.signhold')].filter(
+      (el) => el.textContent!.includes('acknowledge the page'))
+    expect(holds).toHaveLength(0)
+    expect(container.textContent).toContain('oncall-night')
+    expect(container.textContent).toContain('escalation_task')
   })
 
   it('a full hold on the assignment row POSTS to the assignment\'s own '
@@ -470,7 +486,8 @@ describe('§7.5 — the hold IS the ceremony, on every act of this lane', () => 
   it('shows the server\'s refusal quietly and leaves the row STANDING',
      async () => {
     const detail = "no UNACKED page … in this campus — it may be already "
-      + "acknowledged, or not exist. Nothing was written"
+      + "acknowledged, addressed to another seat, or not exist. Nothing was "
+      + "written"
     const { container, calls } = await withActs(SEAT, [{ detail }, 409])
     const btn = [...container.querySelectorAll('.signhold')].find(
       (el) => el.textContent!.includes('acknowledge the page'))!

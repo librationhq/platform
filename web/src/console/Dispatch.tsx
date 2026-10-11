@@ -239,7 +239,11 @@ function Unsigned({ act }: { act: string }) {
  *  `paging.acknowledge_page`. No reason well: the store's ack takes no
  *  reason (the header carries the law). The weight-note refuses the one
  *  claim an answered page most invites: the breach beneath it is NOT
- *  closed by this — its own row keeps its own act on its own surface. */
+ *  closed by this — its own row keeps its own act on its own surface.
+ *  OFFERED ONLY TO THE SEAT THE PAGE NAMES (OP-2, ruling 248; the
+ *  assignment ack's mirror): the server refuses any other seat 403, and
+ *  no on-behalf page act exists, so another seat gets no hold — the row
+ *  above it still names who was paged. */
 function AckPageAct(
   { p, seat, onActed }:
   { p: DispatchPage; seat: Seat | null; onActed: () => void },
@@ -263,6 +267,9 @@ function AckPageAct(
     }
   }
   if (!seat) return <Unsigned act="acknowledge this page" />
+  // ponytail: no act for another seat until EM-3's backup re-page or an
+  // on-behalf page act is ruled; then this branch renders that act.
+  if (p.contact_ref !== seat.handle) return null
   return (
     <div className="escact">
       <HoldToSign

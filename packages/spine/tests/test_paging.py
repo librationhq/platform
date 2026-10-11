@@ -34,6 +34,8 @@ from packages.spine.worker import beat  # noqa: E402
 # …f7 — minted HERE, claimed nowhere else (the tenant-squatting door).
 TENANT = "00000000-0000-4000-8000-0000000000f7"
 ONCALL = "night-warden-imani"
+#: A seat on this campus the pages are NOT addressed to (OP-2).
+OTHER_SEAT = "day-desk-omar"
 
 AFTER_HOURS = lambda now: "after_hours"        # noqa: E731 — the seam's
 BUSINESS_HOURS = lambda now: "business_hours"  # noqa: E731 — two answers
@@ -58,6 +60,13 @@ class PageLane(unittest.TestCase):
                 "INSERT INTO spine.oncall_contacts (tenant_id, "
                 "contact_ref) VALUES (%s,%s) ON CONFLICT DO NOTHING",
                 (TENANT, ONCALL))
+            # OP-2 (ruling 248): only the seat a page names may answer
+            # it, so the on-call is a witnessed seat here (0092's way).
+            cur.execute(
+                "INSERT INTO spine.operators (tenant_id, handle, "
+                "display_name, password_hash) VALUES (%s,%s,"
+                "'Night Warden Imani',crypt('page-lane-fixture',"
+                "gen_salt('bf'))) ON CONFLICT DO NOTHING", (TENANT, ONCALL))
 
     @classmethod
     def tearDownClass(cls):
@@ -364,6 +373,55 @@ class PageLane(unittest.TestCase):
         self.assertEqual(bare["page"], {"unconfigured":
                                         "calendar_window (the page fires "
                                         "after hours)"})
+
+    # ── OP-2 (ruling 248, road A): the answer is the addressed seat's ─
+    def test_m_a_page_answered_under_another_name_writes_nothing(self):
+        """Failure mode: a page addressed to the on-call is sealed as
+        answered under some other name — the export's `page.acknowledged`
+        then says the on-call answered when someone else did (0120 defines
+        the word as "the on-call answered"). The store is the backstop
+        every caller meets, the console route and the direct callers
+        alike: an answer under any name but the page's `contact_ref`
+        refuses and writes nothing, no `acked_by` and no seal. RED-first:
+        the UPDATE without its `contact_ref` predicate."""
+        card, task = self._breach()
+        sweep_pages(self.conn, tenant_id=TENANT, window_at=AFTER_HOURS)
+        page_id = str(self._pages(task)[0][0])
+        with self.assertRaises(ValueError):
+            acknowledge_page(self.conn, tenant_id=TENANT, page_id=page_id,
+                             actor_ref=OTHER_SEAT)
+        self.assertIsNone(self._pages(task)[0][3],
+                          "the page closed under a seat it was not "
+                          "addressed to")
+        self.assertEqual([p for p in self._staged("page.acknowledged")
+                          if p["page_id"] == page_id], [],
+                         "a refused answer staged a seal")
+
+    def test_n_an_oncall_contact_that_is_no_active_seat_is_reported_and_paged(
+            self):
+        """Failure mode: the on-call contact names no active operator, so
+        under OP-2 nobody can ever answer its pages, and the beat log says
+        nothing. The sweep reports it, code only, the way it reports a
+        missing contact, and pages anyway (the law ran; the gap is the
+        campus's to fix). The control: with the seat active, nothing is
+        reported."""
+        out = sweep_pages(self.conn, tenant_id=TENANT, window_at=AFTER_HOURS)
+        self.assertNotIn("unconfigured", out, out)
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.operators SET active = false WHERE "
+                        "tenant_id = %s AND handle = %s", (TENANT, ONCALL))
+        try:
+            card, task = self._breach()
+            out = sweep_pages(self.conn, tenant_id=TENANT,
+                              window_at=AFTER_HOURS)
+            self.assertEqual(out.get("unconfigured"), "oncall_contact_seat",
+                             out)
+            self.assertGreaterEqual(out["pages_sent"], 1, out)
+            self.assertEqual(len(self._pages(task)), 1)
+        finally:
+            with self.conn.cursor() as cur:
+                cur.execute("UPDATE spine.operators SET active = true WHERE "
+                            "tenant_id = %s AND handle = %s", (TENANT, ONCALL))
 
 
 if __name__ == "__main__":
