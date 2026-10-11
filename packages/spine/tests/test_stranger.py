@@ -9,6 +9,7 @@ import tempfile
 import types
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from tools import stranger
 from packages.spine.tests import stranger_capture as capture
@@ -440,6 +441,87 @@ class StrangerInstrument(unittest.TestCase):
         self.assertTrue(loader.errors)
         with self.assertRaises(capture.Refused):
             stranger.check_selection(suite, ['fictional_missing_module.Test.test_example'])
+
+    def source_tree(self, name):
+        """The register, its bound files and their packages under a new root."""
+        tree = self.root / name
+        names = json.loads((stranger.ROOT / 'tools/stranger_sources.json').read_bytes())['files']
+        for n in ['tools/stranger_sources.json', 'packages/__init__.py',
+                  'packages/spine/__init__.py', *names]:
+            (tree / n).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(stranger.ROOT / n, tree / n)
+        return tree
+
+    def test_a_clone_register_with_another_selection_coverage_or_digest_refuses(self):
+        """Each register clause on a clone root, named by its own refusal (doors
+        4885 A1, 4889 A2): another selection, coverage dropped or added, and the
+        guard's digest tampered with its bytes intact, which a compare against this
+        root's bytes, or a guard exempt from the digest loop, would admit."""
+        clone = self.source_tree('contract')
+        register = clone / 'tools/stranger_sources.json'
+        honest = json.loads(register.read_bytes())
+        self.assertEqual(stranger.check_source(clone), honest)
+        (clone / 'tools/fictional_extra.py').write_text('')
+        guard = 'tools/ledger_disposition.py'
+        for case, edit, message in (
+                ('selection', lambda c: c['required_ids'].append('fictional.Test.test_example'),
+                 'source contract has another selection'),
+                ('coverage dropped', lambda c: c['files'].pop(guard),
+                 'source contract coverage changed'),
+                ('coverage added', lambda c: c['files'].update(
+                    {'tools/fictional_extra.py': capture.digest(b'')}),
+                 'source contract coverage changed'),
+                ('guard digest', lambda c: c['files'].update({guard: capture.digest(b'fictional')}),
+                 'source differs from reviewed contract: ' + guard)):
+            with self.subTest(case=case):
+                contract = json.loads(json.dumps(honest))
+                edit(contract)
+                register.write_text(json.dumps(contract))
+                with self.assertRaises(capture.Refused) as refused:
+                    stranger.check_source(clone)
+                self.assertEqual(str(refused.exception), message)
+
+    def test_a_source_drift_after_the_first_check_is_refused_by_the_child_and_the_parent(self):
+        """The child checks its source again after the replay, and the parent checks
+        it again (door 4885 A1, S4). No database worker: the loader, the replay and
+        the export run are stand-ins, the stand-in replay writes the drift, and
+        check_source's default root is pointed at a clone that holds it."""
+        guard = 'tools/ledger_disposition.py'
+        def drift(tree, repin):
+            (tree / guard).write_bytes((tree / guard).read_bytes() + b'# fictional drift\n')
+            if repin:
+                register = tree / 'tools/stranger_sources.json'
+                contract = json.loads(register.read_bytes())
+                contract['files'][guard] = capture.digest((tree / guard).read_bytes())
+                register.write_text(json.dumps(contract))
+        for case, repin, outcome in (
+                ('none', None, (0, None)),
+                ('file', False, (1, 'Refused: source differs from reviewed contract: ' + guard)),
+                ('file and register', True, (1, 'Refused: source changed during replay'))):
+            with self.subTest(case=case):
+                tree = self.source_tree('replay-' + case)
+                def replay(suite, required, store, tree=tree, repin=repin):
+                    if repin is not None:
+                        drift(tree, repin)
+                    return {'tests_complete': True}
+                output = self.root / ('child-' + case)
+                output.mkdir()  # as supervise makes it before the child starts
+                with mock.patch.object(stranger.check_source, '__defaults__', (tree,)), \
+                        mock.patch.object(unittest.TestLoader, 'loadTestsFromNames',
+                                          return_value=unittest.TestSuite()), \
+                        mock.patch.object(stranger, 'run_suite', replay), \
+                        mock.patch.object(capture.Capture, 'complete_exports', return_value={}):
+                    code = stranger.child(output, 'fictional-run')
+                report = json.loads((output / 'result.json').read_bytes())
+                self.assertEqual((code, report.get('error')), outcome)
+        output = self.completed_child('parent')
+        tree = self.source_tree('parent-root')
+        with mock.patch.object(stranger.check_source, '__defaults__', (tree,)):
+            self.assertTrue(stranger.validate_child(output, 'artifact-run')['evidence_complete'])
+            drift(tree, False)
+            with self.assertRaises(capture.Refused) as refused:
+                stranger.validate_child(output, 'artifact-run')
+        self.assertEqual(str(refused.exception), 'source differs from reviewed contract: ' + guard)
 
     def test_enabled_response_checks_do_not_trust_a_bundle_head(self):
         cap = self.populated_capture()
