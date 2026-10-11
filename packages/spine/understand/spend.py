@@ -36,6 +36,15 @@ absence of a rule is not a rule that refuses everything.
 provider's spend is a provider-clock fact, distinct from the tenant-local
 timezone (0075) that governs a person-facing concern like quiet hours.
 
+**AND IT IS THE DATABASE'S CLOCK (door 5001's A7, 2026-10-11).** Every row
+this sums is stamped by the database (`ai_runs.created_at DEFAULT now()`,
+0004), and the window used to come from the calling PROCESS's clock — so a
+worker whose clock ran a month behind summed last month's empty window and
+read a tripped month as open. With no `now` given, the window is the
+database's own `now()`, read as UTC: one clock stamps the rows and bounds
+the window. An explicit `now` is still honoured (a caller that names an
+instant asks about that instant).
+
 **ROUTED RUNS ARE PRICED BY THEIR RATIFIED ROW (D-094, 0105).** Since the
 mind is routed by ratified rows, `ai_runs.provider` names the vendor a run
 was dispatched to, and `_priced_spend` prices such a run by the
@@ -91,9 +100,9 @@ def _month_window(now: datetime) -> tuple[datetime, datetime]:
     result would silently follow the database session's timezone."""
     # `now` must be tz-aware, or the bounds compare naive against a
     # `timestamptz` column and silently mis-bucket a run at the month
-    # boundary. Every caller passes UTC (the public readers default to
-    # `datetime.now(timezone.utc)`); a naive `now` is a caller bug, so
-    # fail loud rather than miscount a budget.
+    # boundary. Every caller passes UTC (the public readers default to the
+    # database's `now()` in UTC, `_db_now`); a naive `now` is a caller bug,
+    # so fail loud rather than miscount a budget.
     assert now.tzinfo is not None, "spend month window needs a tz-aware `now`"
     start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     if start.month == 12:
@@ -101,6 +110,14 @@ def _month_window(now: datetime) -> tuple[datetime, datetime]:
     else:
         nxt = start.replace(month=start.month + 1)
     return start, nxt
+
+
+def _db_now(conn) -> datetime:
+    """The database's `now()` in UTC — the clock that stamped every row the
+    window sums (0004's `created_at DEFAULT now()`)."""
+    with conn.cursor() as cur:
+        cur.execute("SELECT now()")
+        return cur.fetchone()[0].astimezone(timezone.utc)
 
 
 def _ceiling(conn) -> tuple[float, float, float] | None:
@@ -186,7 +203,7 @@ def spend_this_month_usd(conn, *, tenant_id: str,
     if ceiling is None:
         return 0.0
     _, rate_in, rate_out = ceiling
-    start, nxt = _month_window(now or datetime.now(timezone.utc))
+    start, nxt = _month_window(now or _db_now(conn))
     return _priced_spend(conn, tenant_id, start, nxt, rate_in, rate_out)
 
 
@@ -200,6 +217,6 @@ def spend_ceiling_reached(conn, *, tenant_id: str,
     if ceiling is None:
         return False
     usd_month, rate_in, rate_out = ceiling
-    start, nxt = _month_window(now or datetime.now(timezone.utc))
+    start, nxt = _month_window(now or _db_now(conn))
     return _priced_spend(conn, tenant_id, start, nxt,
                          rate_in, rate_out) >= usd_month

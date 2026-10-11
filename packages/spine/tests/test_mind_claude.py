@@ -31,7 +31,7 @@ import logging
 import os
 import signal
 import unittest
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from unittest import mock
 
 import psycopg
@@ -44,7 +44,8 @@ from packages.spine.tests.test_living_loop import (
 from packages.spine.understand import router
 from packages.spine.understand.contracts import STEPS
 from packages.spine.understand.health_store import health_provider
-from packages.spine.understand.spend import spend_this_month_usd
+from packages.spine.understand.spend import (spend_ceiling_reached,
+                                             spend_this_month_usd)
 
 KEY_ENV = router.PROVIDERS["anthropic"].key_env
 FW_KEY_ENV = router.PROVIDERS["fireworks"].key_env
@@ -544,6 +545,30 @@ class ClaudeCampus(unittest.TestCase):
                             "WHERE policy_key = 'blast_radius_cap'")
                 self.assertEqual(cur.rowcount, 1)
                 raise _Rolled
+
+    def test_the_MONTH_is_the_DATABASES_clock(self):
+        """Door 5001's A7: `ai_runs.created_at` is the DATABASE's `now()`
+        (0004), and the window was the worker PROCESS's clock — so a process
+        clock one month behind read `reached=False` over a tripped month.
+        The window now comes from the database that stamped the rows."""
+        double = ClaudeDouble()
+        self.addCleanup(double.close)
+        card = self._report("The automatic door at the entrance is stuck "
+                            "shut again this afternoon.")
+        double.script = {card: _claims()}
+        out = worker.beat(self.conn, tenant_id=T1,
+                          understanding=self._mind(double), now=NOW)
+        self.assertEqual(out["errors"], {})
+        spent = spend_this_month_usd(self.conn, tenant_id=T1)
+        self.assertGreater(spent, 0.0)
+        self._trip(usd_month=spent / 2)
+        self.assertTrue(spend_ceiling_reached(self.conn, tenant_id=T1))
+        behind = datetime.now(timezone.utc) - timedelta(days=31)
+        with mock.patch("packages.spine.understand.spend.datetime") as clock:
+            clock.now.return_value = behind
+            self.assertTrue(
+                spend_ceiling_reached(self.conn, tenant_id=T1),
+                "a process clock a month behind reopened a tripped month")
 
     def test_UNCONFIGURED_names_the_ANTHROPIC_key_and_builds_nothing(self):
         with _env(**{KEY_ENV: None}), _captured() as lines:
