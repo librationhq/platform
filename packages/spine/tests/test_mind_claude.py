@@ -25,9 +25,11 @@ The failure modes, written before the code:
   7. A campus without the key changes its honest line.
 """
 import contextlib
+import io
 import json
 import logging
 import os
+import signal
 import unittest
 from datetime import date
 from unittest import mock
@@ -202,6 +204,17 @@ def _price(cur, model_id):
         (model_id, usd_in, usd_in, usd_out, CITE))
 
 
+def _console_health():
+    """`/api/console/health`, called directly as `test_model_routing` calls
+    it, so no session machinery stands between the route and the fact."""
+    from packages.spine.api.console_api import console_health
+    from packages.spine.api.session import WitnessedOperator
+    return console_health(operator=WitnessedOperator(
+        operator_id="00000000-0000-4000-8000-0000000000ff",
+        handle="dean-rivera", display_name="Dean Rivera", tenant_id=T1,
+        campus="Meridian Ridge"))
+
+
 class _Rolled(Exception):
     """Abandons a fixture transaction — the rows are insert-only at rest."""
 
@@ -237,6 +250,15 @@ class ShippedCampus(unittest.TestCase):
         built.assert_called_once()
         self.assertEqual(mind.provider, "fireworks")
         self.assertEqual(len({mind.model_for(s) for s in STEPS}), 1)
+
+    def test_the_CONSTANTS_are_RULING_253s_WORDS(self):
+        """Ruling 253 of 2026-10-11, his words: "claude-fable-5-1 for
+        understanding with claude-haiku-5-5 as the cheap first pass". The
+        witnesses seat whatever the constants say, so without these literals
+        a constant collapsed onto the expensive model stays green (door
+        5001's c1)."""
+        self.assertEqual(router.CLAUDE_FIRST_PASS, "claude-haiku-5-5")
+        self.assertEqual(router.CLAUDE_UNDERSTANDING, "claude-fable-5-1")
 
 
 class ClaudeCampus(unittest.TestCase):
@@ -326,12 +348,16 @@ class ClaudeCampus(unittest.TestCase):
             access: _claims(urgency="urgent"),
             irrelevant: _claims(relevant=False)}
         before = spend_this_month_usd(self.conn, tenant_id=T1)
-        with _captured() as lines:
+        with _captured() as lines, \
+                contextlib.redirect_stdout(io.StringIO()) as stdout, \
+                contextlib.redirect_stderr(io.StringIO()) as stderr:
             mind = self._mind(double)
             self.assertIsNotNone(mind, "the seated campus did not assemble")
             out = worker.beat(self.conn, tenant_id=T1, understanding=mind,
                               now=NOW)
             worker._log_beat(out)
+            with _env(**{KEY_ENV: KEY}):
+                health = _console_health()
         self.assertEqual(out["errors"], {})
         self.assertEqual(out["understanding"]["failures"], [])
 
@@ -385,7 +411,13 @@ class ClaudeCampus(unittest.TestCase):
         self.assertTrue(double.seen)
         self.assertTrue(all(ok for *_, ok in double.seen))
         self.assertFalse([ln for ln in lines if KEY in ln])
+        self.assertNotIn(KEY, stdout.getvalue())
+        self.assertNotIn(KEY, stderr.getvalue())
         self.assertNotIn(KEY, json.dumps(out, default=str))
+        self.assertEqual(health.mind, "configured")
+        self.assertFalse(health.spend_ceiling_reached)
+        self.assertGreater(health.spend_this_month_usd, 0.0)
+        self.assertNotIn(KEY, health.model_dump_json())
         with self.conn.cursor() as cur:
             cur.execute("SELECT count(*) FROM spine.ai_runs WHERE "
                         "tenant_id = %s AND (output::text || "
@@ -397,25 +429,53 @@ class ClaudeCampus(unittest.TestCase):
                         (T1, f"%{KEY}%"))
             self.assertEqual(cur.fetchone()[0], 0)
 
-    def test_the_MIND_answering_NORMAL_never_LOWERS_a_TRIPWIRE(self):
+    def test_NO_ANSWER_the_mind_gives_LOWERS_a_TRIPWIRE(self):
+        """Ruling 253: "the mind can only add, never remove, a tripwire".
+        One tripwire report per answer U1 can give (campus_relevant x
+        emergency_like) and, where the pass goes on past the gate, per U4
+        urgency — after the beat, every card keeps the lexicon's overlay and
+        tier (door 5001's A1: a lowering keyed on any one answer is red)."""
         double = ClaudeDouble()
         self.addCleanup(double.close)
-        card = self._report("Smell of gas near the entrance block loading "
-                            "dock.")
-        double.script = {card: _claims(emergency=False, urgency="routine")}
-        out = worker.beat(self.conn, tenant_id=T1,
-                          understanding=self._mind(double), now=NOW)
-        self.assertEqual(out["errors"], {})
-        self.assertIn((card, "u1", HAIKU, True), double.seen,
-                      "the mind was never asked, so it lowered nothing")
-        runs = {step: output for step, *_, output in self._runs(card)}
-        self.assertFalse(runs["u1"]["emergency_like"])
-        self.assertEqual(runs["u4"]["urgency"], "routine")
-        self.assertEqual(self._lane(card)[:2] + self._lane(card)[4:],
-                         ("tripwire_lexicon", "engaged", 1),
-                         "the mind's 'normal' lowered the lexicon's verdict")
+        answers = [(False, emergency, None) for emergency in (True, False)]
+        answers += [(True, emergency, urgency)
+                    for emergency in (True, False)
+                    for urgency in ("routine", "elevated", "urgent",
+                                    "critical")]
+        cards = {}
+        for i, (relevant, emergency, urgency) in enumerate(answers):
+            card = self._report(f"Smell of gas near the entrance block "
+                                f"loading dock, bay {i}.")
+            double.script[card] = _claims(relevant=relevant,
+                                          emergency=emergency,
+                                          urgency=urgency or "routine")
+            cards[card] = (relevant, emergency, urgency)
+        mind = self._mind(double)
+        for _ in range(3):                # CARDS_PER_BEAT may split them
+            out = worker.beat(self.conn, tenant_id=T1, understanding=mind,
+                              now=NOW)
+            self.assertEqual(out["errors"], {})
+        asked = {(c, s) for c, s, *_ in double.seen}
+        for card, (relevant, emergency, urgency) in cards.items():
+            with self.subTest(relevant=relevant, emergency=emergency,
+                              urgency=urgency):
+                self.assertIn((card, "u1"), asked,
+                              "the mind was never asked, so it lowered "
+                              "nothing")
+                runs = {step: o for step, *_, o in self._runs(card)}
+                self.assertEqual(runs["u1"]["campus_relevant"], relevant)
+                self.assertEqual(runs["u1"]["emergency_like"], emergency)
+                if relevant:
+                    self.assertEqual(runs["u4"]["urgency"], urgency)
+                lane = self._lane(card)
+                self.assertEqual(lane[:2] + lane[4:],
+                                 ("tripwire_lexicon", "engaged", 1),
+                                 "the mind's answer lowered the lexicon's "
+                                 "verdict")
 
-    def test_a_TRIPPED_breaker_is_SAID_at_boot_and_the_LEXICON_still_holds(self):
+    def _trip(self, usd_month=0):
+        """The ceiling moved to `usd_month` for this test, restored after —
+        the ratified row is lowered, never the immutable ledger seeded."""
         with self.conn.cursor() as cur:
             cur.execute("SELECT value FROM spine.send_policy "
                         "WHERE policy_key = 'ai_spend_ceiling'")
@@ -426,17 +486,20 @@ class ClaudeCampus(unittest.TestCase):
                 cur2.execute("UPDATE spine.send_policy SET value = %s "
                              "WHERE policy_key = 'ai_spend_ceiling'",
                              (json.dumps(ratified),))
+        self.addCleanup(restore)
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.send_policy SET value = %s "
+                        "WHERE policy_key = 'ai_spend_ceiling'",
+                        (json.dumps({**ratified, "usd_month": usd_month}),))
+
+    def test_a_TRIPPED_breaker_is_SAID_at_boot_and_the_LEXICON_still_holds(self):
         double = ClaudeDouble()
         self.addCleanup(double.close)
         with _captured() as lines:
             self.assertIsNotNone(self._mind(double, tenant_id=T1))
         self.assertFalse([ln for ln in lines if "spend ceiling" in ln],
                          "an untripped month said it was tripped")
-        self.addCleanup(restore)
-        with self.conn.cursor() as cur:
-            cur.execute("UPDATE spine.send_policy SET value = %s "
-                        "WHERE policy_key = 'ai_spend_ceiling'",
-                        (json.dumps({**ratified, "usd_month": 0}),))
+        self._trip()
         card = self._report("There is smoke in the east stairwell of the "
                             "entrance block.")
         double.script = {card: _claims(emergency=True)}
@@ -485,6 +548,37 @@ class ClaudeCampus(unittest.TestCase):
                         self.assertRaisesRegex(ValueError, "ONE provider"):
                     worker.understanding_gaps(self.conn, window_at=WINDOW)
                 raise _Rolled
+        # NOT ONLY THE FIRST PASS (door 5001's A4): a later step on another
+        # vendor under the anthropic wildcard is the same defect.
+        with self.assertRaises(_Rolled):
+            with self.conn.transaction(), self.conn.cursor() as cur:
+                _seat(cur, step="u4", provider="fireworks",
+                      model_id="accounts/fireworks/routers/kimi-k3-us",
+                      ratified_at=date(2026, 10, 12))
+                with _env(**{KEY_ENV: KEY}), \
+                        self.assertRaisesRegex(ValueError, "ONE provider"):
+                    worker.understanding_gaps(self.conn, window_at=WINDOW)
+                raise _Rolled
+
+    def test_the_PROCESS_ENTRY_says_a_TRIPPED_month_ALOUD(self):
+        """`python3 -m packages.spine.worker --once` with the key placed and
+        the month over its ceiling: the boot line comes from `main` itself
+        (door 5001's A13), and the key reaches no log, stdout or stderr. The
+        beat calls nothing — the tripped pass abstains before any wire."""
+        self._trip()
+        old = {s: signal.getsignal(s) for s in (signal.SIGTERM, signal.SIGINT)}
+        self.addCleanup(lambda: [signal.signal(s, h) for s, h in old.items()])
+        with _captured() as lines, \
+                contextlib.redirect_stdout(io.StringIO()) as stdout, \
+                contextlib.redirect_stderr(io.StringIO()) as stderr, \
+                _env(**{KEY_ENV: KEY, "SPINE_TENANT_ID": T1,
+                        "SPINE_LOCAL_TSA_DIR": None, "SPINE_TSA_CA": None}):
+            self.assertEqual(worker.main(["--once"]), 0)
+        self.assertIn("understanding: spend ceiling reached — every pass "
+                      "abstains to a named human until the UTC month turns",
+                      lines)
+        for text in (stdout.getvalue(), stderr.getvalue(), *lines):
+            self.assertNotIn(KEY, text)
 
 
 if __name__ == "__main__":
