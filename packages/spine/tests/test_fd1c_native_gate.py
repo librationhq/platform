@@ -902,7 +902,11 @@ class NativeFrontDoor(unittest.TestCase):
                 self.assertEqual(self._row(a["id"])[0], "ISSUED")
         self.assertEqual(self._counts(), reports)
 
-    def test_a_received_report_is_not_called_unsent_when_the_page_cannot_read_it(self):
+    # ponytail: the two witnesses below each land a report and are named to
+    # run after the legacy-intake witnesses, whose unpatched submission
+    # shares the damper's 60 s window with every report this module lands
+    # before it; a clean window per test is the upgrade.
+    def test_words_of_a_received_report_are_not_called_unsent_when_unread(self):
         """Door 4941 r2 A1. With the authority stopped the row cannot be
         read, so the 503 page cannot know that an own-cookie resend of a
         COMMITTED attempt already landed: its lead says a receipt means it
@@ -925,7 +929,7 @@ class NativeFrontDoor(unittest.TestCase):
                          [f"{STORY} (attempt {a['id'][:8]})", CONTACT, ""])
         self.assertEqual(self._counts(), (reports + 1, cards + 1))
 
-    def test_a_commit_time_error_is_never_answered_unsent(self):
+    def test_words_that_may_have_landed_at_a_failed_commit_are_never_unsent(self):
         """Door 4942 r2 A1. An error answered to the COMMIT itself, with a
         sqlstate outside 08 (57P01, an operator's shutdown), leaves the
         outcome unknown to the server: the report may have landed. The
