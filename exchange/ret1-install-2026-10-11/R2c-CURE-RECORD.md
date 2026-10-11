@@ -124,3 +124,14 @@ Both are bound by sha (R4:129 pins the allocator; CONFIG pins the runner). Movin
 - Whether R2-c installs over the rows the R5 preinstall seeds. The harness database carried only main's seed.
 - Whether any of the 68 functions behaves correctly at run time. §3 shows four that cannot take their lock.
 - Whether the founder will want (a), (b2) or neither.
+
+## 7. Added 16:48 IST: the fictional register reds on R2-c (inherited from R2)
+
+`packages.spine.tests.test_fictional_register`, run as worker 5002 on this branch, gave `Ran 13 tests` and `FAILED (failures=1)`. The failing test was `test_every_telephone_number_is_in_the_fictional_register`, and the only file it names is `exchange/ret1-install-2026-10-11/R2-c.sql`.
+
+- **The hit.** It is one bare ten-digit run, class "bare ten-digit run", at R2-c line 1499. That line is inside the PL/Python body of `retention_private.run_valid`, in the range check `0 <= v[k] <= <N>` for `tokens_in`, `tokens_out` and `latency_ms`. Compared as an integer without printing it, the value equals 2^31−1, the 32-bit signed maximum.
+- **Where it comes from.** R2 carries the same hit on the same line, so it is inherited byte for byte and none of the four cures touches it. It is an integer limit, not a telephone number. The register flags it by shape.
+- **Not cured here.** There are two cures, and neither is mine to make:
+  - a row in the register's `_VERBATIM_RECORD`, which is a checker change;
+  - a fifth line change in R2-c, for example writing the bound as `2**31-1`, which goes past the four cures founder item 20 names.
+- **The other modules** are green: `packages.spine.tests.test_suite_integrity` ran 6 tests, OK, and `tools/archmap.py --check` exited 0.
