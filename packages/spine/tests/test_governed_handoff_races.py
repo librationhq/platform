@@ -2840,7 +2840,8 @@ class GovernedHandoffCutCDrivenPaths(unittest.TestCase):
                 def borrowed():
                     yield producer
                 with patch.object(self.api, '_conn', borrowed):
-                    self.assertTrue(self.api.deflection_rendered(UUID(report)).sealed)
+                    self.assertTrue(self.api.deflection_rendered(UUID(report), self.api.DeflectionRenderIn(
+                        render_token=r.json()['render_token'])).sealed)  # J2
         before = gh.cutc_episode(self, card)
         self.assertEqual((before['origin_basis'], before['first_due_at']), ('discovery_only', None))
         out = gh.cutc_beat(self, None, 'fictional-paths-w1')

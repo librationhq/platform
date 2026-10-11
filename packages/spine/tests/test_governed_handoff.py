@@ -212,7 +212,8 @@ def handoff_web(case):
     case.assertEqual(data['disposition'], 'admitted')
     case.assertIs(data['emergency_redirect'], True)
     report, card = data['report_id'], data['card_id']
-    rendered = case.client.post('/api/reports/' + report + '/deflection-rendered')
+    rendered = case.client.post('/api/reports/' + report + '/deflection-rendered',
+                                json={'render_token': data['render_token']})  # J2
     case.assertEqual(rendered.status_code, 200, rendered.text)
     case.assertEqual(rendered.json(), {'sealed': True, 'already_sealed': False})
     return report, card
@@ -1788,7 +1789,8 @@ class GovernedHandoffCutBOrigin(unittest.TestCase):
                 # caller transaction. This is a timing fixture, not ordinary HTTP
                 # autocommit evidence; no timestamp is edited or invented.
                 with patch.object(self.api,'_conn',borrowed_connection):
-                    response=self.api.deflection_rendered(UUID(report))
+                    response=self.api.deflection_rendered(UUID(report),self.api.DeflectionRenderIn(
+                        render_token=r.json()['render_token']))  # J2
                 self.assertTrue(response.sealed)
             source=self.conn.execute("SELECT staging_id,staging_seq,created_at FROM spine.event_staging WHERE tenant_id=%s "
                 "AND card_id=%s AND literal='redirect.contact_attempted'",(db_util.TENANT,card)).fetchone()

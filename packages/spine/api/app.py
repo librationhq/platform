@@ -13,10 +13,13 @@
 # then the API accepts a SELF-ASSERTED reporter_ref and records the tier
 # it can actually witness — `unverified` — because §5.0's "a tier is
 # provenance, never a verdict" requires that provenance to be TRUE.
+import hashlib
+import hmac
 import json
 import logging
 import os
 import pathlib
+import secrets
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -373,10 +376,30 @@ class ReportOut(BaseModel):
     # `web/src/ReportPage.tsx`'s `Result` type omits the field (G-A14-f
     # owes the elevation, through the posture route).
     safety_line_elevated: bool = False
+    # J2: the one-time capability `deflection_rendered` asks for, handed
+    # only to the page that submitted a report whose card carries a live
+    # deflection; null otherwise. Only its SHA-256 is kept (0130).
+    render_token: str | None = None
+
+
+def _render_digest(token: str) -> bytes:
+    """J2's one digest: the report route stores it, the render route
+    compares against it."""
+    return hashlib.sha256(token.encode()).digest()
+
+
+class DeflectionRenderIn(BaseModel):
+    """J2: what the member surface sends back — the token its report
+    answer carried, and nothing else."""
+
+    model_config = ConfigDict(extra="forbid")
+    render_token: str = Field(min_length=1, max_length=256)
 
 
 class DeflectionSealOut(BaseModel):
     sealed: bool
+    # Always false since J2: a second confirmation of one deflection
+    # answers 409. Kept so the answer's shape does not move.
     already_sealed: bool = False
 
 
@@ -411,7 +434,9 @@ class SafetyPostureOut(BaseModel):
 
 @app.post("/api/reports/{report_id}/deflection-rendered",
           response_model=DeflectionSealOut)
-def deflection_rendered(report_id: uuid.UUID) -> DeflectionSealOut:
+def deflection_rendered(report_id: uuid.UUID,
+                        body: DeflectionRenderIn | None = None
+                        ) -> DeflectionSealOut:
     """The surface confirms the §5.8 deflection RENDERED to the reporter —
     only then does `redirect.deflection_sealed` stage (a seal for an
     unshown surface would be a false event). One seal per card, held
@@ -419,8 +444,21 @@ def deflection_rendered(report_id: uuid.UUID) -> DeflectionSealOut:
     check-then-insert (the leg-3 door reproduced the unlocked race and
     its duplicate landing in the INSERT-only chain). Refused 409 when
     the card carries no live deflection. Only reports created by member_web
-    intake are compatible with this incumbent callback. Source compatibility
-    does not authenticate its caller or prove that a person viewed guidance."""
+    intake are compatible with this incumbent callback.
+
+    **J2 (witness 4936, P1-c): THE ID IS NOT THE PROOF.** The open queue
+    serves every report id without a session (Q-13), and this route used to
+    seal on the id alone, so anyone could write "the reporter was shown the
+    911 guidance" into the chain the export proves. It now asks for the
+    one-time `render_token` the report answer handed the submitting page,
+    checked against the digest 0130 keeps. A missing or wrong token answers
+    exactly as an unknown id does. The token is spent by the seal itself: a
+    second confirmation answers 409 and stages nothing. The two 409s above
+    still answer before the token is read, as they did; the open queue
+    already shows a card's channel and overlay, so they tell nobody
+    anything new. What the token proves is that the caller holds what the
+    submitting page was handed. It still does not prove that a person
+    viewed guidance."""
     from fastapi import HTTPException
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
@@ -430,7 +468,8 @@ def deflection_rendered(report_id: uuid.UUID) -> DeflectionSealOut:
         with conn.transaction():
             with conn.cursor() as cur:
                 cur.execute(
-                    "SELECT r.card_id, c.overlay, r.source_channel "
+                    "SELECT r.card_id, c.overlay, r.source_channel, "
+                    "r.render_token_digest "
                     "FROM spine.reports r "
                     "JOIN spine.cards c ON c.tenant_id = r.tenant_id "
                     "AND c.card_id = r.card_id "
@@ -440,7 +479,7 @@ def deflection_rendered(report_id: uuid.UUID) -> DeflectionSealOut:
                 row = cur.fetchone()
                 if row is None:
                     raise HTTPException(404, "unknown report")
-                card_id, overlay, source_channel = row
+                card_id, overlay, source_channel, digest = row
                 if source_channel != MEMBER_WEB_CHANNEL:
                     raise HTTPException(
                         409, "This endpoint cannot confirm a web deflection "
@@ -453,34 +492,42 @@ def deflection_rendered(report_id: uuid.UUID) -> DeflectionSealOut:
                     raise HTTPException(
                         409, "no live deflection on this card — sealing "
                              "it would be a false event")
-                import json
+                if (body is None or digest is None
+                        or not hmac.compare_digest(
+                            _render_digest(body.render_token),
+                            bytes(digest))):
+                    raise HTTPException(404, "unknown report")
                 cur.execute(
                     "SELECT count(*) FROM spine.event_staging "
                     "WHERE tenant_id = %s AND card_id = %s "
                     "AND literal = 'redirect.deflection_sealed'",
                     (tenant_id, card_id))
-                already = cur.fetchone()[0] > 0
-                if not already:
-                    cur.execute(
-                        "INSERT INTO spine.event_staging (tenant_id, "
-                        "card_id, literal, payload) VALUES "
-                        "(%s, %s, 'redirect.deflection_sealed', %s)",
-                        (tenant_id, card_id, json.dumps({
-                            "surface": "member_web",
-                            "report_ref": str(report_id),
-                            "_actor": {"type": "system_job",
-                                       "ref": "member_web_surface"}})))
+                if cur.fetchone()[0] > 0:
+                    raise HTTPException(
+                        409, "This deflection was already confirmed.")
+                cur.execute(
+                    "INSERT INTO spine.event_staging (tenant_id, "
+                    "card_id, literal, payload) VALUES "
+                    "(%s, %s, 'redirect.deflection_sealed', %s)",
+                    (tenant_id, card_id, json.dumps({
+                        "surface": "member_web",
+                        "report_ref": str(report_id),
+                        "_actor": {"type": "system_job",
+                                   "ref": "member_web_surface"}})))
                 # ── RULING ④'s MACHINE HALF (M5a): the confirmed render
                 # IS the contact attempt — the surface genuinely showed
                 # the person the 911 guidance, and the machine records
                 # exactly what it did, nothing more. The CAS is the
                 # dedup (engaged → contact_attempted fires exactly once
                 # per engagement; seal and advance commit in ONE
-                # transaction, so no crash can split them — the window
+                # transaction, so no crash can split them). ~~"the window
                 # the already-sealed path actually heals is the DEPLOY
                 # boundary: a card sealed before M5a sits at `engaged`
-                # and advances the next time the surface re-confirms;
-                # there is no backfill, said plainly). The card stays
+                # and advances the next time the surface re-confirms"~~ —
+                # RETIRED by J2: a re-confirmation now answers 409, and a
+                # card from before 0130 carries no token digest, so
+                # nothing re-confirms it; there is no backfill, still said
+                # plainly. The card stays
                 # under a LIVE hold either way — only a named human's
                 # handoff-confirmed (triage/release.py) releases it.
                 #
@@ -513,9 +560,6 @@ def deflection_rendered(report_id: uuid.UUID) -> DeflectionSealOut:
                             "report_ref": str(report_id),
                             "_actor": {"type": "system_job",
                                        "ref": "member_web_surface"}})))
-                if already:
-                    return DeflectionSealOut(sealed=True,
-                                             already_sealed=True)
     return DeflectionSealOut(sealed=True)
 
 
@@ -654,10 +698,20 @@ def create_report(body: ReportIn) -> ReportOut:
                         "tenant_id = %s AND card_id = %s",
                         (tenant_id, out["card_id"]))
             overlay = cur.fetchone()[0]
+            # J2: the render confirmation's one-time capability, for this
+            # page only. 256 random bits; the store keeps the digest.
+            render_token = None
+            if overlay == "engaged":
+                render_token = secrets.token_urlsafe(32)
+                cur.execute("UPDATE spine.reports SET render_token_digest = "
+                            "%s WHERE tenant_id = %s AND report_id = %s",
+                            (_render_digest(render_token), tenant_id,
+                             out["report_id"]))
     return ReportOut(disposition="admitted", card_id=out["card_id"],
                      report_id=out["report_id"],
                      emergency_redirect=(overlay == "engaged"),
-                     safety_line_elevated=elevated)
+                     safety_line_elevated=elevated,
+                     render_token=render_token)
 
 
 # §5.6/§5.9's notice lifecycle (the CHECK in `0003_cards_and_tuple.sql`),

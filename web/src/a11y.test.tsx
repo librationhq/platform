@@ -573,3 +573,30 @@ describe('§5.1a leg (iv) — intake guidance on load', () => {
     expect(screen.getByRole('banner').textContent).toContain(CAMPUS_SAFETY)
   })
 })
+
+// J2 (witness 4936, P1-c): the server now refuses a render confirmation
+// that does not carry the one-time token the report answer handed this
+// page. The failure written before the change: the page drops the token,
+// so the honest render never seals and the hold never reaches the state a
+// named human's handoff can release.
+describe('§5.8 — the deflection seal carries the receipt token', () => {
+  it('sends the render_token the report answer gave', async () => {
+    const seal = '/api/reports/r/deflection-rendered'
+    const read = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) =>
+      new Response(JSON.stringify(input === '/api/intake/safety-posture'
+        ? { elevate_safety_line: false }
+        : input === '/api/reports'
+          ? { disposition: 'admitted', card_id: 'c', report_id: 'r',
+              emergency_redirect: true, render_token: 'fictional-render-token' }
+          : { sealed: true, already_sealed: false }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }))
+    const { container } = await at('/')
+    container.querySelector('form')!
+      .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    await waitFor(() => expect(read.mock.calls.map(([url]) => url)).toContain(seal))
+    const init = read.mock.calls.find(([url]) => url === seal)?.[1]
+    expect(init?.method).toBe('POST')
+    expect(JSON.parse(String(init?.body))).toEqual(
+      { render_token: 'fictional-render-token' })
+  })
+})

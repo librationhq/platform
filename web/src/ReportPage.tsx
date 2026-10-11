@@ -20,6 +20,9 @@ type Result = {
   card_id: string | null
   report_id: string | null
   emergency_redirect: boolean
+  // J2: the one-time token the seal below must carry; null without a
+  // live deflection.
+  render_token: string | null
 }
 
 export function ReportPage() {
@@ -94,6 +97,7 @@ export function ReportPage() {
     return (
       <Deflection
         reportId={result.report_id}
+        renderToken={result.render_token}
         queued={result.disposition === 'queued'}
       />
     )
@@ -186,9 +190,11 @@ export function ReportPage() {
 
 function Deflection({
   reportId,
+  renderToken,
   queued,
 }: {
   reportId: string | null
+  renderToken: string | null
   queued: boolean
 }) {
   // §5.8: the deflection RENDERED — seal it now, exactly once. The seal
@@ -200,12 +206,14 @@ function Deflection({
     // shown regardless (it is for the person, not the record), but there
     // is no report to seal against yet. Sealing anyway would attest a
     // deflection on a record that does not exist.
-    if (reportId === null || sealed.current) return
+    if (reportId === null || !renderToken || sealed.current) return
     sealed.current = true
     void fetch(`/api/reports/${reportId}/deflection-rendered`, {
       method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ render_token: renderToken }),
     })
-  }, [reportId])
+  }, [reportId, renderToken])
 
   return (
     <main className="deflection">

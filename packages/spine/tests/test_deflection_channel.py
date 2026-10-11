@@ -6,8 +6,10 @@ are observed, never human perception, handset delivery, folded or external proof
 The app-role case qualifies only rendering existing owner-created fixture rows.
 """
 import importlib
+import hashlib
 import json
 import os
+import secrets
 import threading
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -46,6 +48,8 @@ class DeflectionChannel(unittest.TestCase):
         self.addCleanup(env.stop)
         self.client = TestClient(self.api.app)
         self.addCleanup(self.client.close)
+        # J2: each web report's one-time render token, as its page holds it.
+        self.tokens = {}
 
     def _tenant(self):
         tenant = str(uuid4())
@@ -64,12 +68,19 @@ class DeflectionChannel(unittest.TestCase):
             card = str(self.conn.execute(
                 "INSERT INTO spine.cards (tenant_id,overlay) VALUES (%s,%s) "
                 "RETURNING card_id", (tenant, overlay)).fetchone()[0])
+        # J2: a web row is born holding a render token's digest, as the
+        # report route now writes one; the token is kept as its page would.
+        token = secrets.token_urlsafe(32) if channel == "member_web" else None
         report = str(self.conn.execute(
             "INSERT INTO spine.reports (tenant_id,card_id,source_channel,"
-            "verification_tier,content_text,provenance,intake_priority) "
+            "verification_tier,content_text,provenance,intake_priority,"
+            "render_token_digest) "
             "VALUES (%s,%s,%s,'unverified','Fictional channel fixture',"
-            "'{}','tripwire_lexicon') RETURNING report_id",
-            (tenant, card, channel)).fetchone()[0])
+            "'{}','tripwire_lexicon',%s) RETURNING report_id",
+            (tenant, card, channel,
+             token and hashlib.sha256(token.encode()).digest())).fetchone()[0])
+        if token:
+            self.tokens[report] = token
         self.conn.execute("SELECT set_config('app.tenant_id',%s,false)", (self.tenant,))
         return report, card
 
@@ -99,6 +110,8 @@ class DeflectionChannel(unittest.TestCase):
         body = response.json()
         self.assertEqual(body["disposition"], "admitted")
         self.assertIs(body["emergency_redirect"], emergency)
+        if body["render_token"]:  # J2
+            self.tokens[body["report_id"]] = body["render_token"]
         return body["report_id"], body["card_id"]
 
     def _snapshot(self, report, tenant=None):
@@ -115,8 +128,10 @@ class DeflectionChannel(unittest.TestCase):
         return {"report": row[0], "card": row[1], "events": events}
 
     def _call(self, report, client=None):
+        token = self.tokens.get(report)  # J2: what the page holds, if any
         return (client or self.client).post(
-            f"/api/reports/{report}/deflection-rendered")
+            f"/api/reports/{report}/deflection-rendered",
+            json={"render_token": token} if token else None)
 
     def _refuse(self, report):
         before = self._snapshot(report)

@@ -182,11 +182,15 @@ class ApiSliceTest(unittest.TestCase):
                 self.assertEqual(sum(literal == "redirect.deflection_sealed"
                                      for literal, _ in events), 0)
                 route = f"/api/reports/{body['report_id']}/deflection-rendered"
-                first = self.client.post(route)
+                # J2: the receipt's token rides the confirmation; a card
+                # with no live deflection is handed none.
+                held = ({"render_token": body["render_token"]}
+                        if body["render_token"] else None)
+                first = self.client.post(route, json=held)
                 self.assertEqual(first.status_code, 200 if hit else 409, first.text)
                 if hit:
                     self.assertFalse(first.json()["already_sealed"])
-                    second = self.client.post(route)
+                    second = self.client.post(route, json=held)
                     self.assertEqual(second.status_code, 200, second.text)
                     self.assertTrue(second.json()["already_sealed"])
                 _, overlay, events = state(body)
@@ -253,7 +257,9 @@ class ApiSliceTest(unittest.TestCase):
                             "the west stairwell."})
         self.assertTrue(r.json()["emergency_redirect"])
         report_id = r.json()["report_id"]
-        s = self.client.post(f"/api/reports/{report_id}/deflection-rendered")
+        held = {"render_token": r.json()["render_token"]}  # J2
+        s = self.client.post(f"/api/reports/{report_id}/deflection-rendered",
+                             json=held)
         self.assertEqual(s.status_code, 200, s.text)
         import psycopg
         with psycopg.connect(db_util.DSN, autocommit=True) as conn:
@@ -269,7 +275,7 @@ class ApiSliceTest(unittest.TestCase):
                 self.assertEqual(cur.fetchone()[0], 1)
         # Idempotent: a second confirmed render never double-seals.
         s2 = self.client.post(
-            f"/api/reports/{report_id}/deflection-rendered")
+            f"/api/reports/{report_id}/deflection-rendered", json=held)
         self.assertEqual(s2.status_code, 200)
         self.assertTrue(s2.json()["already_sealed"])
         with psycopg.connect(db_util.DSN, autocommit=True) as conn:
@@ -297,8 +303,9 @@ class ApiSliceTest(unittest.TestCase):
                             "entrance and is not responding."})
         self.assertTrue(r.json()["emergency_redirect"])
         report_id, card_id = r.json()["report_id"], r.json()["card_id"]
+        held = {"render_token": r.json()["render_token"]}  # J2
         s1 = self.client.post(
-            f"/api/reports/{report_id}/deflection-rendered")
+            f"/api/reports/{report_id}/deflection-rendered", json=held)
         self.assertEqual(s1.status_code, 200, s1.text)
         import psycopg
         with psycopg.connect(db_util.DSN, autocommit=True) as conn:
@@ -317,7 +324,7 @@ class ApiSliceTest(unittest.TestCase):
                     "card_id = %s::uuid", (card_id,))
                 self.assertEqual(cur.fetchone()[0], 1)
         s2 = self.client.post(
-            f"/api/reports/{report_id}/deflection-rendered")
+            f"/api/reports/{report_id}/deflection-rendered", json=held)
         self.assertEqual(s2.status_code, 200,
                          "a re-confirmed render under contact_attempted "
                          "must answer already_sealed, never a false 409")
@@ -353,13 +360,14 @@ class ApiSliceTest(unittest.TestCase):
                             "vents."})
         report_id = r.json()["report_id"]
         card_id = r.json()["card_id"]
+        held = {"render_token": r.json()["render_token"]}  # J2
         barrier = threading.Barrier(2)
         results = []
 
         def hit():
             barrier.wait()
             resp = self.client.post(
-                f"/api/reports/{report_id}/deflection-rendered")
+                f"/api/reports/{report_id}/deflection-rendered", json=held)
             results.append(resp.status_code)
 
         threads = [threading.Thread(target=hit) for _ in range(2)]
@@ -400,6 +408,184 @@ class ApiSliceTest(unittest.TestCase):
         self.assertEqual(s.status_code, 409,
                          "no live deflection on this card — sealing it "
                          "would be a false event")
+
+    # ── J2: THE RENDER IS A CAPABILITY, NOT AN ID (witness 4936, P1-c) ───
+    # The open queue serves every card's report_id without a session
+    # (Q-13), and the render route used to take that id alone as proof
+    # that a person was shown the 911 guidance. The ways the cure can
+    # fail, written before it:
+    #   F1 a bare id read from the open queue seals the deflection and
+    #      moves the hold to contact_attempted (the forgery itself);
+    #   F2 a token that is not this report's is accepted;
+    #   F3 the receipt's token replays: a second use answers 200 or seals;
+    #   F4 a bare id answers otherwise than an unknown id does, so the
+    #      route tells a stranger which deflections are live;
+    #   F5 the token leaks into the open queue, a log line, a stored row
+    #      or the export a stranger verifies.
+    # (F6, the member surface dropping the token it was given so that the
+    # honest render never seals, is witnessed in `web/src/a11y.test.tsx`.)
+
+    def _distress(self, who):
+        r = self.client.post("/api/reports", json={
+            "reporter_ref": f"member-{who}@example.edu",
+            "content_text": f"There is smoke pouring out of the {who} hall "
+                            "stairwell."})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertTrue(r.json()["emergency_redirect"], r.text)
+        return r.json()
+
+    def _render_facts(self, card_id):
+        """(overlay, deflection seals staged, contact attempts staged)."""
+        import psycopg
+        with psycopg.connect(db_util.DSN, autocommit=True) as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (db_util.TENANT,))
+                cur.execute("SELECT overlay FROM spine.cards WHERE "
+                            "tenant_id = %s AND card_id = %s::uuid",
+                            (db_util.TENANT, card_id))
+                overlay = cur.fetchone()[0]
+                counts = []
+                for literal in ("redirect.deflection_sealed",
+                                "redirect.contact_attempted"):
+                    cur.execute("SELECT count(*) FROM spine.event_staging "
+                                "WHERE tenant_id = %s AND card_id = %s::uuid "
+                                "AND literal = %s",
+                                (db_util.TENANT, card_id, literal))
+                    counts.append(cur.fetchone()[0])
+                return (overlay, *counts)
+
+    def test_J2a_a_BARE_ID_from_the_OPEN_QUEUE_seals_NOTHING(self):
+        """F1 + F4, the witness's own drive: a stranger with no session
+        reads the open queue, takes the distress card's report_id and posts
+        the render with that id alone. On main this answered 200 and staged
+        `redirect.deflection_sealed` and `redirect.contact_attempted`."""
+        from fastapi.testclient import TestClient
+        from packages.spine.api.app import app
+        card = self._distress("lark")["card_id"]
+        stranger = TestClient(app)
+        queue = stranger.get("/api/console/queue")
+        self.assertEqual(queue.status_code, 200, queue.text)
+        [report_id] = [row["report_id"] for row in queue.json()["rows"]
+                       if row["card_id"] == card]
+        unknown = stranger.post(
+            f"/api/reports/{uuid.uuid4()}/deflection-rendered")
+        forged = stranger.post(f"/api/reports/{report_id}/deflection-rendered")
+        self.assertEqual((forged.status_code, forged.json()),
+                         (404, unknown.json()),
+                         "a bare id from the open queue was answered "
+                         "otherwise than an unknown id")
+        self.assertEqual(self._render_facts(card), ("engaged", 0, 0),
+                         "a bare id sealed that the reporter was shown the "
+                         "911 guidance")
+
+    def test_J2b_the_RECEIPTS_token_renders_ONCE_and_no_other_does(self):
+        """F2 + F3: a wrong token (another live report's own) answers as an
+        unknown id and stages nothing; the receipt's token seals and
+        advances once; the same token again answers 409 and stages
+        nothing more."""
+        mine, theirs = self._distress("wren"), self._distress("rook")
+        quiet = self.client.post("/api/reports", json={
+            "reporter_ref": "member-moss@example.edu",
+            "content_text": "The corridor recycling bin is overflowing."})
+        self.assertIsNone(quiet.json()["render_token"],
+                          "a card with no live deflection was handed a "
+                          "render token")
+        token = mine["render_token"]
+        self.assertIsInstance(token, str)
+        self.assertGreaterEqual(len(token), 22, "under 128 bits of token")
+        self.assertNotEqual(token, theirs["render_token"])
+        route = "/api/reports/{}/deflection-rendered"
+        unknown = self.client.post(route.format(uuid.uuid4()),
+                                   json={"render_token": token})
+        wrong = self.client.post(route.format(theirs["report_id"]),
+                                 json={"render_token": token})
+        self.assertEqual((wrong.status_code, wrong.json()),
+                         (404, unknown.json()),
+                         "another report's token was not refused as an "
+                         "unknown id is")
+        self.assertEqual(self._render_facts(theirs["card_id"]),
+                         ("engaged", 0, 0))
+        first = self.client.post(route.format(mine["report_id"]),
+                                 json={"render_token": token})
+        self.assertEqual((first.status_code, first.json()),
+                         (200, {"sealed": True, "already_sealed": False}),
+                         first.text)
+        self.assertEqual(self._render_facts(mine["card_id"]),
+                         ("contact_attempted", 1, 1))
+        again = self.client.post(route.format(mine["report_id"]),
+                                 json={"render_token": token})
+        self.assertEqual(again.status_code, 409, again.text)
+        self.assertEqual(self._render_facts(mine["card_id"]),
+                         ("contact_attempted", 1, 1),
+                         "a spent token staged a fact")
+        # …and the refusal above was the token's, not a dead card's.
+        own = self.client.post(route.format(theirs["report_id"]),
+                               json={"render_token": theirs["render_token"]})
+        self.assertEqual(own.status_code, 200, own.text)
+
+    def test_J2c_the_token_reaches_NO_queue_log_row_or_export(self):
+        """F5: the token is the reporter's alone. It is absent from the open
+        queue and the card's evidence read, from every log line at DEBUG,
+        from every stored row of the card, and from the export a stranger
+        verifies — which is asserted to carry the seal, so the absence is
+        measured over a real proof."""
+        import json
+        import shutil
+        import tempfile
+        import psycopg
+        from packages.spine.proof.export import export_card
+        from packages.spine.store.anchor import (checkpoint_card,
+                                                 local_tsa_signer)
+        from packages.spine.store.fold import fold_staging
+        from packages.spine.tests.local_tsa import _generate_local_tsa
+        with self.assertLogs(level="DEBUG") as logs:
+            logging.getLogger(__name__).debug("probe")
+            receipt = self._distress("teal")
+            token, card = receipt["render_token"], receipt["card_id"]
+            rendered = self.client.post(
+                f"/api/reports/{receipt['report_id']}/deflection-rendered",
+                json={"render_token": token})
+            self.assertEqual(rendered.status_code, 200, rendered.text)
+            queue = self.client.get("/api/console/queue")
+            evidence = self.client.get(f"/api/console/cards/{card}/evidence")
+            tsa = tempfile.mkdtemp(prefix="libration-j2-tsa-")
+            self.addCleanup(shutil.rmtree, tsa, True)
+            _generate_local_tsa(tsa)
+            with psycopg.connect(db_util.DSN, autocommit=True) as conn:
+                with conn.cursor() as cur:
+                    cur.execute("SELECT set_config('app.tenant_id', %s, "
+                                "false)", (db_util.TENANT,))
+                    cur.execute(
+                        "SELECT to_jsonb(r)::text, to_jsonb(c)::text FROM "
+                        "spine.reports r JOIN spine.cards c ON c.tenant_id "
+                        "= r.tenant_id AND c.card_id = r.card_id WHERE "
+                        "r.tenant_id = %s AND r.card_id = %s::uuid",
+                        (db_util.TENANT, card))
+                    rows = list(cur.fetchone())
+                    cur.execute("SELECT payload::text FROM "
+                                "spine.event_staging WHERE tenant_id = %s "
+                                "AND card_id = %s::uuid",
+                                (db_util.TENANT, card))
+                    rows += [p for (p,) in cur.fetchall()]
+                fold_staging(conn, tenant_id=db_util.TENANT)
+                checkpoint_card(conn, tenant_id=db_util.TENANT, card_id=card,
+                                sign=local_tsa_signer(tsa))
+                export = export_card(conn, tenant_id=db_util.TENANT,
+                                     card_id=card)
+        self.assertEqual(queue.status_code, 200, queue.text)
+        self.assertIn(receipt["report_id"], queue.text)
+        self.assertEqual(evidence.status_code, 200, evidence.text)
+        self.assertIn("redirect.deflection_sealed",
+                      [e["literal"] for e in export["events"]
+                       if e["card_id"] == card])
+        for where, text in (("the open queue", queue.text),
+                            ("the evidence read", evidence.text),
+                            ("a log line", "\n".join(logs.output)),
+                            ("a stored row", "\n".join(rows)),
+                            ("the export", json.dumps(export))):
+            with self.subTest(where=where):
+                self.assertNotIn(token, text, f"the token reached {where}")
 
     def test_openapi_schema_emits_the_seam(self):
         r = self.client.get("/openapi.json")
