@@ -326,6 +326,17 @@ class Appeals(unittest.TestCase):
         self.assertEqual((first["priority"], "appeal_id" in first),
                          ("tripwire_lexicon", True),
                          "the queued alarm drained behind quieter reports")
+        # door 5064's A8: the moment it was RECEIVED survives the queue, as
+        # a report's does (door F5) — sealed before the row that drained it
+        [(payload, _)] = self._staged(first["appeal_id"], "appeal.opened",
+                                      tenant=T7)
+        [(opened_at,)] = self._q("SELECT created_at FROM spine.appeals WHERE "
+                                 "tenant_id = %s AND appeal_id = %s", T7,
+                                 first["appeal_id"], tenant=T7)
+        from datetime import datetime
+        self.assertEqual(payload["provenance"]["source"], "member_web")
+        self.assertLess(datetime.fromisoformat(payload["provenance"]["time"]),
+                        opened_at, "the queue erased when she was received")
 
     def test_APPEALS_ALONE_fill_the_cap_on_an_EMPTY_campus(self):
         """Door 5064's M1 (door 5063's A1): nothing witnessed that appeals

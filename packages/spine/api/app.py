@@ -780,7 +780,9 @@ def _appeal(body: ReportIn) -> ReportOut:
             return JSONResponse(status_code=422,
                                 content={"detail": "Invalid report input."})
     if out["disposition"] == "queued":
-        # past the web door's cap, as a report: received, not yet a card
+        # past the web door's cap, as a report: received, not yet a card —
+        # and, as a queued report has no report id, no appeal id: the
+        # overflow row is not a receipt (door 5063's A4; `submit_appeal`)
         return ReportOut(disposition="queued",
                          emergency_redirect=tripwire_hit(body.content_text),
                          safety_line_elevated=_safety_line_elevated())

@@ -923,7 +923,8 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
     return {"disposition": "overflowed", "overflow_id": str(overflow_id)}
 
 
-def _open_queued_appeal(conn, tenant_id: str, payload: dict) -> dict:
+def _open_queued_appeal(conn, tenant_id: str, payload: dict,
+                        queued_at) -> dict:
     """A queued un-anchored appeal, opened at the drain by the appeal organ
     (imported here, late: `appeal.py` imports this module). ponytail: a
     POISONED appeal row takes the queue's dead-letter path like a report's,
@@ -937,7 +938,12 @@ def _open_queued_appeal(conn, tenant_id: str, payload: dict) -> dict:
         when=said.get("when"), report_id=said.get("report_id"),
         # an anchored alarm's receipt, proved at the door, by its hash
         token_digest=bytes.fromhex(said["token_sha256"])
-        if said.get("token_sha256") else None)
+        if said.get("token_sha256") else None,
+        # the moment it was RECEIVED survives the queue, as the report
+        # branch's `arrived_at` keeps it (door F5; door 5064's A8)
+        provenance={**payload.get("provenance", {}),
+                    "time": payload.get("provenance", {}).get("time")
+                    or queued_at.isoformat()})
 
 
 def drain_overflow(conn, *, tenant_id: str, source_channel: str,
@@ -983,7 +989,8 @@ def _drain_locked(conn, *, tenant_id: str, source_channel: str,
                     if "appeal" in payload:
                         # ruling 252 (door 5050's B1): an un-anchored appeal
                         # queued past the web cap opens when it drains.
-                        out = _open_queued_appeal(conn, tenant_id, payload)
+                        out = _open_queued_appeal(conn, tenant_id, payload,
+                                                  queued_at)
                     else:
                         out = intake_report(
                             conn, tenant_id=tenant_id,
