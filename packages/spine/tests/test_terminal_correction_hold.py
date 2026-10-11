@@ -38,13 +38,18 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 from packages.spine import worker  # noqa: E402
 from packages.spine.console.holds import read_holds  # noqa: E402
-from packages.spine.notify.correction import issue_correction  # noqa: E402
+from packages.spine.notify.correction import (  # noqa: E402
+    correction_holds, issue_correction)
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests import test_terminal_organ as organ  # noqa: E402
 # by module, never by class name (the loader would collect RideBack here)
 from packages.spine.tests import test_verification as tv  # noqa: E402
 from packages.spine.tests.test_proof_export import (  # noqa: E402
     _generate_local_tsa)
+
+#: `test_terminal_organ.TheTerminalHolds`'s own namespace, for its fixtures
+#: (a mapping, never the class: bound here, the loader would run its tests)
+_ORGAN = vars(organ.TheTerminalHolds)
 
 
 class TheGateHoldsOnAHarmCorrection(unittest.TestCase):
@@ -64,6 +69,14 @@ class TheGateHoldsOnAHarmCorrection(unittest.TestCase):
         db_util.stop_db()
 
     _campus = organ.TheTerminalHolds._campus
+    # the reopened path's own fixtures, borrowed whole from the organ's
+    # module (door 5060 A5): `_reopened` and `_turned_away` stage through
+    # `_stage` and confess through `_confession`/`_harmed`, by `self`
+    MARK = _ORGAN["MARK"]
+    _stage, _harmed = _ORGAN["_stage"], _ORGAN["_harmed"]
+    _confession, _reopened = _ORGAN["_confession"], _ORGAN["_reopened"]
+    _harm_correction = _ORGAN["_harm_correction"]
+    _turned_away = _ORGAN["_turned_away"]
 
     def _gate_card(self, conn, tenant, base="active"):
         """A card at the gate with its one slot served (a confession
@@ -211,6 +224,59 @@ class TheGateHoldsOnAHarmCorrection(unittest.TestCase):
         self.assertEqual(self._holds(conn, tenant, card),
                          [(correction, "awaiting_confession", 1)])
 
+    @staticmethod
+    def _read(conn, tenant, card):
+        """`correction_holds` whole: (the first list, each hold as
+        (correction id, reason, people))."""
+        first, owed = correction_holds(conn, tenant_id=tenant, card_id=card)
+        return first, [(h["correction_event_id"], h["reason"], h["people"])
+                       for h in owed]
+
+    def test_every_REOPENED_shape_reads_as_BEFORE_TERM1_and_REOPEN_NOT_SEALED_holds(  # noqa: E501
+            self):
+        """Door 5060 A5 / door 5061 A5: TERM-1 re-keyed `reopen_not_sealed`,
+        the id-less `awaiting_confession` and `since` on the card's base
+        (`returns_to_triage` was base-gated already). On a REOPENED card
+        each must answer as it did before — the door's seven shapes, R1–R7,
+        whose answers it drove equal on `a2eed0dfb` and the tip — and
+        `reopen_not_sealed` is asserted here for the first time. A sabotage
+        that forces the new `reopen` False reds R2 first."""
+        tenant = "00000000-0000-4000-8000-000000005058"
+        conn = self._campus(tenant, "term1-reopened")
+        r1 = self._turned_away(conn, tenant)  # from closed_not_campus
+        r3 = self._turned_away(conn, tenant, prior="resolved",
+                               resolve="verified_resolved",
+                               protect="protect_complete")
+        r4, c4 = self._reopened(conn, tenant)
+        r5, c5 = self._reopened(conn, tenant, sealed_before_reopen=True)
+        r6, c6 = self._reopened(conn, tenant, reach="failed")
+        r7, c7 = self._reopened(conn, tenant, reach=None)
+        # R2: the reopen staged, not yet in the chain
+        self.assertEqual(self._read(conn, tenant, r3),
+                         ([], [(None, "reopen_not_sealed", 0)]))
+        worker.beat(conn, tenant_id=tenant, sign=self.sign)  # fold, anchor
+        sealed5 = self._sealed_correction(conn, tenant, r5)
+        self.assertEqual(
+            {name: self._read(conn, tenant, card) for name, card in (
+                ("R1", r1), ("R3", r3), ("R4", r4), ("R5", r5), ("R6", r6),
+                ("R7", r7))},
+            {"R1": ([], [(None, "returns_to_triage", 0)]),
+             "R3": ([], [(None, "awaiting_confession", 0)]),
+             "R4": ([c4], []),
+             "R5": ([c5], [(sealed5, "awaiting_confession", 1)]),
+             "R6": ([c6], [(c6, "last_inch_open", 1)]),
+             "R7": ([c7], [(c7, "no_last_inch", 1)])})
+        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+                          trusted_ca_pem=self.ca)
+        self.assertEqual(out["errors"], {})
+        self.assertEqual(out["terminal"],
+                         {"resolved": 0, "returned": 2, "held": []})
+        self.assertEqual(
+            [organ.TheTerminalHolds._base(conn, tenant, c)
+             for c in (r1, r3, r4, r5, r6, r7)],
+            ["triaged", "reopened_for_correction", "resolved",
+             "reopened_for_correction", "reopened_for_correction",
+             "reopened_for_correction"])
 
 class TheCloseLegHoldsOnAHarmCorrection(tv.RideBackWindowsEnd):
     """B1 (door 5060): the terminal organ's OTHER closing move. A card at
