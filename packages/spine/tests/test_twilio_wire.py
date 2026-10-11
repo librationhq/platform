@@ -999,6 +999,33 @@ class TheWireOnTheRecord(unittest.TestCase):
                         "reporter_ref = '+15550169'")
             self.assertEqual(cur.fetchone()[0], 1)
 
+    def _idle_in_transaction(self):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM pg_stat_activity WHERE "
+                        "datname = current_database() "
+                        "AND state LIKE 'idle in transaction%'")
+            return cur.fetchone()[0]
+
+    def test_a_REFUSED_claim_FAILS_CLOSED_and_leaks_NO_connection(self):
+        """Doors 5065 A4 and 5066 A3: a signed MessageSid the claim's own
+        table refuses (outside 0129's CHECK) is answered 503 with nothing
+        processed — the route never runs — and the claim's connection is
+        closed, not left idle in its transaction."""
+        form = {**_inbound_form("+15550170", "a vent is rattling in Wire "
+                                             "Hall w4979 refused claim"),
+                "MessageSid": "SM-not-a-sid"}
+        self.assertEqual(self._idle_in_transaction(), 0)
+        with mock.patch.dict(os.environ, PLACED):
+            r = self._post(form)
+        self.assertEqual(self._idle_in_transaction(), 0,
+                         "the refused claim left its connection open")
+        self.assertEqual(r.status_code, 503, r.text)
+        self.assertEqual(r.json(), {"detail": sms.REFUSED_UNCLAIMED})
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.reports WHERE "
+                        "reporter_ref = '+15550170'")
+            self.assertEqual(cur.fetchone()[0], 0, "the route ran")
+
     def test_the_ROUTE_refuses_UNSIGNED_with_the_outer_guard_INERT(self):
         """B1's guarantee is on the handler: with the ASGI guard made a
         pass-through, an unsigned JSON STOP to the exact path still meets

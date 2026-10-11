@@ -109,6 +109,10 @@ REFUSED_TOO_LARGE = "This request is larger than the provider sends."
 REFUSED_REPLAY = "This message was already processed."
 #: The whole 400 body, for a signed request with no `MessageSid` to key on.
 REFUSED_NO_SID = "This request carries no message id."
+#: The whole 503 body, when the claim on a sid could not be taken (doors
+#: 5065 A4, 5066 A3): nothing was processed, and Twilio may send it again.
+REFUSED_UNCLAIMED = ("This message could not be checked against those "
+                     "already taken; nothing was processed.")
 
 
 class SmsAdapter(Protocol):
@@ -376,9 +380,10 @@ class TwilioInbound:
     def __init__(self, app, *, claim):
         self.app = app
         #: `claim(sid)` — an async context manager yielding `(taken,
-        #: keep)`: `taken` is False for a sid the campus already took;
-        #: calling `keep()` makes the claim stand once the block ends, and
-        #: any other ending releases it. The app's is durable
+        #: keep)`: `taken` is False for a sid the campus already took, and
+        #: None when no claim could be taken (the guard then answers 503 and
+        #: runs nothing); calling `keep()` makes the claim stand once the
+        #: block ends, and any other ending releases it. The app's is durable
         #: (`api/app.py`'s `_claim_inbound`, 0129's table), so a restart, a
         #: second worker or a second process remembers it too.
         self._claim = claim
@@ -475,6 +480,12 @@ class TwilioInbound:
         # message, so two copies in flight cannot both pass and a message
         # the route did not take (J1's 503: nothing saved) may come again.
         async with self._claim(sid) as (taken, keep):
+            if taken is None:
+                _log.warning("sms webhook: refused 503 — no claim could be "
+                             "taken")
+                await _answer(send, 503, b"application/json", json.dumps(
+                    {"detail": REFUSED_UNCLAIMED}).encode())
+                return
             if not taken:
                 _log.warning("sms webhook: refused 409 — a MessageSid "
                              "already taken")

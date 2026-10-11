@@ -143,10 +143,19 @@ async def _claim_inbound(message_sid: str):
         if conn is not None:
             await conn.close()
         conn, taken = None, True
+    except psycopg.Error as exc:
+        # A claim the database REFUSES (a CHECK, a policy, a privilege)
+        # fails closed (doors 5065 A4, 5066 A3): `taken` None, and the
+        # guard answers 503 without running the route. The connection is
+        # closed below like every other.
+        logging.getLogger(__name__).warning(
+            "sms webhook: the replay claim was refused (%s); nothing is "
+            "processed", type(exc).__name__)
+        taken = None
     kept = []
     try:
         yield taken, (lambda: kept.append(True))
-        if conn is not None:
+        if conn is not None and taken is not None:
             try:
                 await (conn.commit() if taken and kept else conn.rollback())
             except psycopg.Error as exc:
