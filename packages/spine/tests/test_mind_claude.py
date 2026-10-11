@@ -30,6 +30,8 @@ import json
 import logging
 import os
 import signal
+import sys
+import tempfile
 import unittest
 from datetime import date, datetime, timedelta, timezone
 from unittest import mock
@@ -133,9 +135,11 @@ class ClaudeDouble(FakeProvider):
                 "usage": {"input_tokens": t_in, "output_tokens": 1}}}))
             c.sendall(_frame({"type": "content_block_start", "index": 0,
                               "content_block": {"type": "text", "text": ""}}))
+            answer = self.script[card][step]   # a str is sent raw: a
             c.sendall(_frame({"type": "content_block_delta", "index": 0,
                               "delta": {"type": "text_delta", "text":
-                                        json.dumps(self.script[card][step])}}))
+                                        answer if isinstance(answer, str)
+                                        else json.dumps(answer)}}))
             c.sendall(_frame({"type": "content_block_stop", "index": 0}))
             c.sendall(_frame({"type": "message_delta",
                               "delta": {"stop_reason": "end_turn"},
@@ -173,6 +177,32 @@ def _captured():
     finally:
         root.removeHandler(cap)
         root.setLevel(level)
+
+
+@contextlib.contextmanager
+def _fd_captured():
+    """Everything written to file descriptors 1 and 2 — `os.write`, a
+    subprocess, `sys.__stderr__` — into a temporary file (door 5001's A4:
+    `redirect_stderr` swaps only the `sys.stderr` object). Yields a dict
+    whose "text" is filled when the block ends."""
+    got = {}
+    with tempfile.TemporaryFile() as tmp:
+        sys.stdout.flush()
+        sys.stderr.flush()
+        saved = (os.dup(1), os.dup(2))
+        os.dup2(tmp.fileno(), 1)
+        os.dup2(tmp.fileno(), 2)
+        try:
+            yield got
+        finally:
+            sys.stdout.flush()
+            sys.stderr.flush()
+            os.dup2(saved[0], 1)
+            os.dup2(saved[1], 2)
+            os.close(saved[0])
+            os.close(saved[1])
+            tmp.seek(0)
+            got["text"] = tmp.read().decode("utf-8", "replace")
 
 
 @contextlib.contextmanager
@@ -366,7 +396,7 @@ class ClaudeCampus(unittest.TestCase):
             access: _claims(urgency="urgent"),
             irrelevant: _claims(relevant=False)}
         before = spend_this_month_usd(self.conn, tenant_id=T1)
-        with _captured() as lines, \
+        with _captured() as lines, _fd_captured() as fds, \
                 contextlib.redirect_stdout(io.StringIO()) as stdout, \
                 contextlib.redirect_stderr(io.StringIO()) as stderr:
             mind = self._mind(double)
@@ -431,6 +461,7 @@ class ClaudeCampus(unittest.TestCase):
         self.assertFalse([ln for ln in lines if KEY in ln])
         self.assertNotIn(KEY, stdout.getvalue())
         self.assertNotIn(KEY, stderr.getvalue())
+        self.assertNotIn(KEY, fds["text"])
         self.assertNotIn(KEY, json.dumps(out, default=str))
         self.assertEqual(health.mind, "configured")
         self.assertFalse(health.spend_ceiling_reached)
@@ -468,6 +499,23 @@ class ClaudeCampus(unittest.TestCase):
                                           emergency=emergency,
                                           urgency=urgency or "routine")
             cards[card] = (relevant, emergency, urgency)
+        # AND THE ANSWERS THAT SEND THE CARD TO A HUMAN PAST THE GATE (door
+        # 5001's A3, its n1): an ambiguous U3, an unroutable U2, a step that
+        # abstains on a malformed answer.
+        ambiguous = _claims()
+        ambiguous["u3"]["candidates"] = [
+            {"entity_ref": ENTRANCE, "rank": 1, "score": 0.55},
+            {"entity_ref": ANNEX, "rank": 2, "score": 0.50}]
+        abstaining = _claims()
+        abstaining["u2"] = "not a claim"
+        odd = {}
+        for label, script in (("an ambiguous U3", ambiguous),
+                              ("an unroutable U2", _claims(leaf="unknown")),
+                              ("an abstaining U2", abstaining)):
+            card = self._report(f"Smell of gas near the entrance block "
+                                f"loading dock, {label}.")
+            double.script[card] = script
+            odd[card] = label
         mind = self._mind(double)
         for _ in range(3):                # CARDS_PER_BEAT may split them
             out = worker.beat(self.conn, tenant_id=T1, understanding=mind,
@@ -490,6 +538,14 @@ class ClaudeCampus(unittest.TestCase):
                                  ("tripwire_lexicon", "engaged", 1),
                                  "the mind's answer lowered the lexicon's "
                                  "verdict")
+        for card, label in odd.items():
+            with self.subTest(odd=label):
+                lane = self._lane(card)
+                self.assertEqual(lane[2], "triage_review",
+                                 f"{label} did not reach a human")
+                self.assertEqual(lane[:2] + lane[4:],
+                                 ("tripwire_lexicon", "engaged", 1),
+                                 f"{label} lowered the lexicon's verdict")
 
     def _trip(self, usd_month=0):
         """The ceiling moved to `usd_month` for this test, restored after —
@@ -684,26 +740,25 @@ class ClaudeCampus(unittest.TestCase):
                                                   window_at=WINDOW),
                         ["model price (awaiting his number)"])
                 raise _Rolled
-        with self.assertRaises(_Rolled):
-            with self.conn.transaction(), self.conn.cursor() as cur:
-                _seat(cur, step="u1", provider="fireworks",
-                      model_id="accounts/fireworks/routers/kimi-k3-us",
-                      ratified_at=date(2026, 10, 12))
-                with _env(**{KEY_ENV: KEY}), \
-                        self.assertRaisesRegex(ValueError, "ONE provider"):
-                    worker.understanding_gaps(self.conn, window_at=WINDOW)
-                raise _Rolled
-        # NOT ONLY THE FIRST PASS (door 5001's A4): a later step on another
-        # vendor under the anthropic wildcard is the same defect.
-        with self.assertRaises(_Rolled):
-            with self.conn.transaction(), self.conn.cursor() as cur:
-                _seat(cur, step="u4", provider="fireworks",
-                      model_id="accounts/fireworks/routers/kimi-k3-us",
-                      ratified_at=date(2026, 10, 12))
-                with _env(**{KEY_ENV: KEY}), \
-                        self.assertRaisesRegex(ValueError, "ONE provider"):
-                    worker.understanding_gaps(self.conn, window_at=WINDOW)
-                raise _Rolled
+        # EVERY STEP, EVERY OTHER VENDOR (door 5001's A4, then A5 and its
+        # d2): one step routed off the anthropic wildcard is the defect,
+        # whichever step and whichever allowlisted vendor.
+        foreign = [p for p in router.PROVIDERS if p != "anthropic"]
+        self.assertEqual(sorted(foreign), ["fireworks", "moonshot"])
+        for step in STEPS:
+            for provider in foreign:
+                with self.subTest(step=step, provider=provider), \
+                        self.assertRaises(_Rolled):
+                    with self.conn.transaction(), self.conn.cursor() as cur:
+                        _seat(cur, step=step, provider=provider,
+                              model_id=f"{provider}-fixture-model",
+                              ratified_at=date(2026, 10, 12))
+                        with _env(**{KEY_ENV: KEY}), \
+                                self.assertRaisesRegex(ValueError,
+                                                       "ONE provider"):
+                            worker.understanding_gaps(self.conn,
+                                                      window_at=WINDOW)
+                        raise _Rolled
 
     def test_the_PROCESS_ENTRY_says_a_TRIPPED_month_ALOUD(self):
         """`python3 -m packages.spine.worker --once` with the key placed and
@@ -713,7 +768,7 @@ class ClaudeCampus(unittest.TestCase):
         self._trip()
         old = {s: signal.getsignal(s) for s in (signal.SIGTERM, signal.SIGINT)}
         self.addCleanup(lambda: [signal.signal(s, h) for s, h in old.items()])
-        with _captured() as lines, \
+        with _captured() as lines, _fd_captured() as fds, \
                 contextlib.redirect_stdout(io.StringIO()) as stdout, \
                 contextlib.redirect_stderr(io.StringIO()) as stderr, \
                 _env(**{KEY_ENV: KEY, "SPINE_TENANT_ID": T1,
@@ -722,7 +777,8 @@ class ClaudeCampus(unittest.TestCase):
         self.assertIn("understanding: spend ceiling reached — every pass "
                       "abstains to a named human until the UTC month turns",
                       lines)
-        for text in (stdout.getvalue(), stderr.getvalue(), *lines):
+        for text in (stdout.getvalue(), stderr.getvalue(), fds["text"],
+                     *lines):
             self.assertNotIn(KEY, text)
 
 
