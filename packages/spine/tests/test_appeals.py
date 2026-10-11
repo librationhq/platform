@@ -302,11 +302,12 @@ class Appeals(unittest.TestCase):
     # ── B3 (door 5011) · one sentence under thirty names ─────────────────
     def test_THIRTY_identical_appeals_under_thirty_refs_are_ONE(self):
         """Door 5011's B3, driven again: the same words under thirty
-        self-asserted refs. Canon's throttle is content-and-identity
-        (ARCHITECTURE.md, "Appeals + the door"; the threat row on scripted
-        appeal floods), so the flood is one reviewable item: one appeal, one
-        card, its two seals, and nothing permanent beyond them. The first
-        is never refused, and every caller is told the same."""
+        self-asserted refs are ONE reviewable item — one card. ~~one appeal,
+        one card, its two seals, and nothing permanent beyond them~~ — the
+        hand's interim on door 5050's A6 and door 5049's A2 (his batch item
+        39 pending): a second person's identical words are her own appeal,
+        joined to the same card, never dropped; the web door's cap is what
+        bounds the flood (door 5050's B1). The first is never refused."""
         def counts():
             return self._q(
                 "SELECT (SELECT count(*) FROM spine.appeals WHERE "
@@ -320,12 +321,49 @@ class Appeals(unittest.TestCase):
                  for n in range(30)]
         self.assertEqual({(r.status_code, r.json()["disposition"])
                           for r in flood}, {(200, "appealed")})
-        self.assertEqual(len({r.json()["appeal_id"] for r in flood}), 1,
-                         "identical words under varied refs opened many "
-                         "appeals")
+        # ~~len({…appeal_id…}) == 1 and deltas (1, 1, 2)~~ — the interim:
+        self.assertEqual(len({r.json()["appeal_id"] for r in flood}), 30,
+                         "a second person's identical words were dropped")
+        self.assertEqual(len({r.json()["card_id"] for r in flood}), 1,
+                         "identical words under varied refs birthed many "
+                         "cards")
         self.assertEqual(tuple(a - b for a, b in zip(counts(), before)),
-                         (1, 1, 2), "the flood wrote permanent rows beyond "
-                                    "its one reviewable item")
+                         (30, 1, 60), "the flood is not thirty appeals on "
+                                      "one card")
+
+    # ── 5050 A6 / 5049 A2 · two people, the same words ───────────────────
+    def test_TWO_PEOPLE_s_identical_claims_are_TWO_appeals_on_ONE_card(self):
+        """The ana/ben drive (doors 5049 A2, 5050 A6): ana and ben each say
+        the same thing. Ben is not folded into ana: he gets his own appeal
+        and his own receipt on ana's card, and an answer to ana is not his
+        answer. The same person's later, different claim inside the window
+        still collapses into her open appeal — canon's identity collapse,
+        disclosed in `appeal.py` (door 5049's A7). Interim, pending his
+        batch item 39."""
+        said = dict(where="Two Hall", when="Monday evening")
+        ana = self._appeal("ana@example.edu", "Nobody told me Two Hall was "
+                           "flooded.", **said).json()
+        ben = self._appeal("ben@example.edu", "Nobody told me Two Hall was "
+                           "flooded.", **said).json()
+        self.assertNotEqual(ben["appeal_id"], ana["appeal_id"],
+                            "a second person's claim was folded into the "
+                            "first's")
+        self.assertEqual(ben["card_id"], ana["card_id"])
+        self.assertEqual(self._row(ben["appeal_id"])[:2], ("routed", ONCALL))
+        self._sign_in()
+        self.assertEqual(self.client.post(
+            f"/api/console/appeals/{ana['appeal_id']}/answer",
+            json={"outcome": "correctly_not_covered",
+                  "reason": "Two Hall was not flooded on Monday."})
+            .status_code, 200)
+        self.assertEqual(
+            self.client.get(f"/api/reports/{ben['appeal_id']}").json(),
+            {"state": "contested", "words": HELD, "mark": MARK},
+            "an answer to ana was shown on ben's receipt")
+        later = self._appeal("ben@example.edu", "And the North Gym flooded "
+                             "too.", where="North Gym", when="Tuesday").json()
+        self.assertEqual(later["appeal_id"], ben["appeal_id"],
+                         "the same person's later claim was not collapsed")
 
     # ── B4 (door 5011) · an emergency in an appeal ───────────────────────
     def test_an_EMERGENCY_in_an_appeal_ENGAGES_its_card_and_SEALS_the_hit(self):
