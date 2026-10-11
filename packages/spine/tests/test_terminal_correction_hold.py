@@ -224,6 +224,44 @@ class TheGateHoldsOnAHarmCorrection(unittest.TestCase):
         self.assertEqual(self._holds(conn, tenant, card),
                          [(correction, "awaiting_confession", 1)])
 
+    def test_an_UNREADABLE_and_an_UNTIED_harm_HOLD_their_cards_at_the_gate_IN_THEIR_OWN_WORDS(  # noqa: E501
+            self):
+        """Door 5061 A2 (its S11 — the gate dropping `correction_unreadable`
+        — survived every witness) and A6 (the log line said `None`): a gate
+        card carrying a harm correction the fold QUARANTINED (no human on
+        it), and one whose UNTIED confession (no correction id, §11.1 E-d)
+        ended with its harmed resident unreached and the last inch open,
+        each hold at `correction`; an id-less hold is named by its reason
+        alone. A control resolves in the same beat."""
+        tenant = "00000000-0000-4000-8000-00000000505a"
+        conn = self._campus(tenant, "term1-unreadable-untied")
+        control = self._gate_card(conn, tenant)
+        unreadable = self._gate_card(conn, tenant)
+        untied = self._gate_card(conn, tenant)
+        nobody = self._harm_correction()
+        del nobody["_actor"]
+        self._stage(conn, tenant, unreadable, "correction.issued", nobody)
+        self._confession(conn, tenant, untied, reach="failed", tied=False)
+        out = worker.beat(conn, tenant_id=tenant, sign=self.sign)  # fold
+        self.assertEqual(out["chain"]["quarantined"], 1)
+        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+                          trusted_ca_pem=self.ca)
+        self.assertEqual(out["errors"], {})
+        self.assertEqual(out["terminal"], {"resolved": 1, "returned": 0,
+                                           "held": [
+            {"card_id": unreadable, "layer": "correction",
+             "detail": "correction_unreadable"},
+            {"card_id": untied, "layer": "correction",
+             "detail": "last_inch_open"}]})
+        self.assertEqual(
+            [organ.TheTerminalHolds._base(conn, tenant, c)
+             for c in (control, unreadable, untied)],
+            ["resolved", "active", "active"])
+        self.assertEqual((self._holds(conn, tenant, unreadable),
+                          self._holds(conn, tenant, untied)),
+                         ([(None, "correction_unreadable", 0)],
+                          [(None, "last_inch_open", 1)]))
+
     @staticmethod
     def _read(conn, tenant, card):
         """`correction_holds` whole: (the first list, each hold as
