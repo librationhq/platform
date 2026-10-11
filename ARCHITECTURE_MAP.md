@@ -497,7 +497,7 @@ The SMS adapter SEAM (G-23 D1) — the boundary where bytes leave.
 - `def inbound_guarded` — Whether the inbound webhook demands Twilio's signature: from the
 - `def sms_sender_from_env` — `TwilioSender` when all three names are placed, else `DryRunSender`
 - `def twilio_signature` — Twilio's request signature
-- `def wire_configured` — Whether the founder has placed the token: the predicate the
+- `def wire_configured` — Whether the sid, the token and the from-number are all placed: the
 
 ### `packages/spine/notify/templates.py`
 

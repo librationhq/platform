@@ -757,7 +757,7 @@ class TheWireOnTheRecord(unittest.TestCase):
     def test_UNCONFIGURED_the_sandbox_JSON_path_still_answers(self):
         with mock.patch.dict(os.environ):
             os.environ.pop(sms.AUTH_TOKEN_ENV, None)
-            self.assertFalse(sms.wire_configured())
+            self.assertFalse(sms.inbound_guarded())
             r = self.client.post(INBOUND, json={"from_number": "+15550164",
                                                 "body": "INFO"})
         self.assertEqual(r.status_code, 200, r.text)

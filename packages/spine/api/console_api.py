@@ -551,15 +551,17 @@ class ConsoleHealth(BaseModel):
     mind: Literal["configured", "unconfigured"]
 
     #: The SMS wire (WIRE_GATE_CHECKLIST 2b; rulings 254 and 256), named
-    #: `sms_wire` because email has a wire of its own (2c): `twilio`
-    #: once the founder places `TWILIO_AUTH_TOKEN` on the activation sheet —
-    #: the inbound webhook then refuses every request Twilio did not sign
-    #: (`notify/sms.py`'s `TwilioInbound`, the same `wire_configured`) — and
-    #: `unconfigured` until then, when the sandbox's unsigned path stands.
-    #: Like `mind`, `unconfigured` is the lawful state, not an error, and
-    #: only presence is read. **It says nothing about delivery:** nothing in
-    #: the running system constructs `TwilioSender`, and real delivery is a
-    #: Phase 2 activation act.
+    #: `sms_wire` because email has a wire of its own (2c): `twilio` once
+    #: the founder has placed all three of `TWILIO_ACCOUNT_SID`,
+    #: `TWILIO_AUTH_TOKEN` and `TWILIO_FROM_NUMBER` on the activation sheet
+    #: (`sms.wire_configured`, door 5010 A5), `unconfigured` otherwise.
+    #: Not the same fact as the inbound guard: that is on from the token
+    #: alone and also needs `TWILIO_WEBHOOK_URL`; while the token is unset
+    #: the webhook is open (the sandbox's unsigned path). Like `mind`,
+    #: `unconfigured` is the lawful state, not an error, and only presence
+    #: is read. **It says nothing about delivery:** nothing in the running
+    #: system constructs `TwilioSender`, and real delivery is a Phase 2
+    #: activation act.
     sms_wire: Literal["twilio", "unconfigured"]
 
 

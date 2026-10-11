@@ -71,8 +71,15 @@ from packages.spine.notify.provider import (  # noqa: F401
 
 _log = logging.getLogger(__name__)
 
-#: THE THREE NAMES ON THE ACTIVATION SHEET (ruling 256). He places the
+#: THE FOUR NAMES ON THE ACTIVATION SHEET (ruling 256). He places the
 #: values; this tree holds none and never reads one back into a record.
+#: While `TWILIO_AUTH_TOKEN` is unset the inbound webhook is OPEN — the
+#: sandbox's unsigned path — and the console reads `sms_wire:
+#: unconfigured`. From the moment it is placed the webhook refuses every
+#: request not signed over `TWILIO_WEBHOOK_URL`, and every request while
+#: that is unset. The console reads `twilio` only once the sid, the token
+#: and the from-number are all placed, the state in which
+#: `sms_sender_from_env` would build a live sender.
 ACCOUNT_SID_ENV = "TWILIO_ACCOUNT_SID"
 AUTH_TOKEN_ENV = "TWILIO_AUTH_TOKEN"
 FROM_NUMBER_ENV = "TWILIO_FROM_NUMBER"
@@ -125,10 +132,17 @@ class SmsAdapter(Protocol):
         ...
 
 
+def _unset(env) -> list[str]:
+    return [name for name in (ACCOUNT_SID_ENV, AUTH_TOKEN_ENV,
+                              FROM_NUMBER_ENV)
+            if not env.get(name, "").strip()]
+
+
 def wire_configured() -> bool:
-    """Whether the founder has placed the token: the predicate the
-    console's health line reads."""
-    return bool(os.environ.get(AUTH_TOKEN_ENV, "").strip())
+    """Whether the sid, the token and the from-number are all placed: the
+    predicate the console's health line reads (door 5010 A5), and exactly
+    when `sms_sender_from_env` would build a live sender."""
+    return not _unset(os.environ)
 
 
 def inbound_guarded() -> bool:
@@ -270,14 +284,12 @@ class DryRunSender:
 def sms_sender_from_env(env=os.environ):
     """`TwilioSender` when all three names are placed, else `DryRunSender`
     naming the unset ones: partial credentials never go live."""
-    names = (ACCOUNT_SID_ENV, AUTH_TOKEN_ENV, FROM_NUMBER_ENV)
-    values = {name: env.get(name, "").strip() for name in names}
-    missing = [name for name in names if not values[name]]
+    missing = _unset(env)
     if missing:
         return DryRunSender(missing)
-    return TwilioSender(account_sid=values[ACCOUNT_SID_ENV],
-                        auth_token=values[AUTH_TOKEN_ENV],
-                        from_number=values[FROM_NUMBER_ENV])
+    return TwilioSender(account_sid=env[ACCOUNT_SID_ENV].strip(),
+                        auth_token=env[AUTH_TOKEN_ENV].strip(),
+                        from_number=env[FROM_NUMBER_ENV].strip())
 
 
 async def _answer(send, status: int, content_type: bytes, body: bytes):

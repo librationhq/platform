@@ -434,21 +434,26 @@ class HealthSeam(unittest.TestCase):
         self.assertEqual(self._health()["mind"], "unconfigured")
 
     # ── 3c · the SMS wire: unconfigured is a STATE, never an error ─────────
-    def test_the_WIRE_reads_UNCONFIGURED_until_the_token_is_PLACED(self):
-        """2b's health line (rulings 254 and 256): `unconfigured` while
-        `TWILIO_AUTH_TOKEN` is unset or blank — the sandbox's unsigned
-        webhook stands — and `twilio` once it is placed, read through the
-        one predicate the inbound guard reads (`sms.wire_configured`)."""
+    def test_the_WIRE_reads_UNCONFIGURED_until_ALL_THREE_are_PLACED(self):
+        """2b's health line (rulings 254 and 256; door 5010 A5):
+        `unconfigured` while any of the sid, the token and the from-number
+        is unset or blank — the token alone included — and `twilio` once
+        all three are placed (`sms.wire_configured`)."""
         from unittest import mock
         from packages.spine.notify import sms
         self._sign_in()
         with mock.patch.dict(os.environ):
-            os.environ.pop(sms.AUTH_TOKEN_ENV, None)
-            self.assertEqual(self._health()["sms_wire"], "unconfigured")
-            os.environ[sms.AUTH_TOKEN_ENV] = "   "
+            for name in (sms.ACCOUNT_SID_ENV, sms.AUTH_TOKEN_ENV,
+                         sms.FROM_NUMBER_ENV):
+                os.environ.pop(name, None)
             self.assertEqual(self._health()["sms_wire"], "unconfigured")
             os.environ[sms.AUTH_TOKEN_ENV] = "test-token-w4979-not-a-secret"
+            self.assertEqual(self._health()["sms_wire"], "unconfigured")
+            os.environ[sms.ACCOUNT_SID_ENV] = "AC" + "4979" * 8
+            os.environ[sms.FROM_NUMBER_ENV] = "+15550199"
             self.assertEqual(self._health()["sms_wire"], "twilio")
+            os.environ[sms.AUTH_TOKEN_ENV] = "   "
+            self.assertEqual(self._health()["sms_wire"], "unconfigured")
 
     # ── 3b · db_reachable: false, and the ceiling that makes it narrow ─────
     def test_an_UNREACHABLE_database_reports_itself_and_does_not_guess(self):
