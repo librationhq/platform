@@ -216,13 +216,19 @@ def record_contact_attempt(conn, *, tenant_id: str, card_id: str,
                 # report, or holds one that did not"~~ — corrected
                 # 2026-10-11 (J6, ruling 246): a web card whose page never
                 # confirmed the guidance is accepted once old enough.
+                # DRAFT — not seated (SR-5; ruling 246; the design round
+                # locks it, ruling 147). ~~"and this card holds no report,
+                # or its page confirmed the guidance"~~ — corrected
+                # 2026-10-11 (J6 round 3, door 5042's A4): false for a card
+                # whose report came from another channel.
                 raise ValueError(
                     "a contact attempt is recorded here only for a card "
                     "whose every report arrived by text, or a web report "
-                    "whose page never confirmed the guidance, and this card "
-                    "holds no report, or its page confirmed the guidance — "
-                    "a rendered web report's contact attempt is the member "
-                    "surface's rendered deflection, not a recorded one")
+                    "whose page never confirmed the guidance; this card is "
+                    "neither — it holds no report, holds one from another "
+                    "channel, or its page confirmed the guidance (a rendered "
+                    "web report's contact attempt is the member surface's "
+                    "rendered deflection, not a recorded one)")
             state = row[0]
             if state not in ("engaged", "contact_attempted"):
                 raise ValueError(
@@ -231,6 +237,8 @@ def record_contact_attempt(conn, *, tenant_id: str, card_id: str,
                     "(engaged or contact_attempted)")
             # After the live-hold check (door 4992's A2): a young card with
             # no live hold is refused for its state, never promised a time.
+            # DRAFT — not seated (SR-5; ruling 246; the design round locks
+            # it, ruling 147): the sentence below.
             if web is not None and not web[1]:
                 raise ValueError(
                     "the page has not confirmed the guidance on this web "

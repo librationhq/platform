@@ -1766,6 +1766,10 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
             refused = self._attempt(card)
             self.assertEqual(refused.status_code, 409, name + ": " + refused.text)
             self.assertNotIn(" UTC", refused.json()["detail"], name)
+            # (J6 round 3, door 5042's A4: the refusal is true of each card —
+            # no report, or a report from another channel.)
+            self.assertIn("holds no report" if name == "report-less" else "another channel",
+                          refused.json()["detail"], name)
             self.assertEqual(self._staged(card, "redirect.contact_attempted"), 0, name)
             self.assertIs(self._holds(card).get("attempt_open"), False, name)
             self.assertIs(self._holds(card).get("unrendered_web"), False, name)
