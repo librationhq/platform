@@ -748,9 +748,11 @@ def _appeal(body: ReportIn) -> ReportOut:
     """Ruling 252: "this is wrong", through this door (`appeal.py`). An
     anchor not proved by its receipt's token — none, a wrong one, or a
     report that does not exist — is the receipt's own 404, one byte-for-byte
-    answer (door 5011's B1). The 911 guidance still
-    rides an emergency phrasing (§5.1a: guidance never waits); an appeal
-    engages no overlay, so nothing is held and no deflection is sealed."""
+    answer (door 5011's B1). The 911 guidance rides an emergency phrasing
+    (§5.1a: guidance never waits) ~~; an appeal engages no overlay, so
+    nothing is held and no deflection is sealed~~ — door 5011's B4: the
+    appeal's card is held as a report's is, and the hit is sealed
+    (`appeal.py`)."""
     tenant_id = os.environ["SPINE_TENANT_ID"]
     anchor = body.appeal.report_id
     with _conn() as conn:

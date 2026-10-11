@@ -213,6 +213,50 @@ class Appeals(unittest.TestCase):
                          (1, 1, 2), "the flood wrote permanent rows beyond "
                                     "its one reviewable item")
 
+    # ── B4 (door 5011) · an emergency in an appeal ───────────────────────
+    def test_an_EMERGENCY_in_an_appeal_ENGAGES_its_card_and_SEALS_the_hit(self):
+        """Door 5011's B4, driven again: smoke and a person trapped, written
+        into an un-anchored appeal. The appeal's card is a card: born
+        `engaged` with the hit sealed, as intake does for a report, and the
+        reply still leads with 911 — redirect is a state, not an exit. A
+        quieter appeal from the same person does not hold the emergency
+        behind it, and an anchored one engages its report's live card."""
+        from packages.spine.intake.tripwire import TRIPWIRE_VERSION
+
+        def overlay(card):
+            return self._q("SELECT overlay FROM spine.cards WHERE "
+                           "tenant_id = %s AND card_id = %s", T1, card)[0][0]
+
+        smoke = self._appeal("smoke@example.edu", "There is smoke and someone "
+                             "is trapped in the Loop Annex elevator.",
+                             where="Loop Annex", when="right now")
+        self.assertEqual(smoke.status_code, 200, smoke.text)
+        self.assertTrue(smoke.json()["emergency_redirect"])
+        self.assertEqual(overlay(smoke.json()["card_id"]), "engaged",
+                         "an emergency in an appeal left its card unheld")
+        [(payload, _)] = self._staged(smoke.json()["appeal_id"],
+                                      "appeal.opened")
+        self.assertEqual(payload["tripwire"],
+                         {"version": TRIPWIRE_VERSION, "hit": True})
+        calm = self._appeal("calm@example.edu", "I was not told about the "
+                            "annex.", where="Loop Annex", when="Monday")
+        alarm = self._appeal("calm@example.edu", "Now there is smoke on the "
+                             "annex stairs.", where="Loop Annex", when="now")
+        self.assertNotEqual(alarm.json()["appeal_id"],
+                            calm.json()["appeal_id"],
+                            "the emergency was held behind a quieter appeal")
+        self.assertEqual(overlay(alarm.json()["card_id"]), "engaged")
+        self.assertEqual(self._staged(calm.json()["appeal_id"],
+                                      "appeal.opened")[0][0]["tripwire"],
+                         {"version": TRIPWIRE_VERSION, "hit": False})
+        live = self._report("live@example.edu")
+        contest = self._contest(live, "There is smoke in the lounge now and "
+                                      "the alarm is silent.")
+        self.assertEqual(contest.status_code, 200, contest.text)
+        self.assertEqual(overlay(live["card_id"]), "engaged",
+                         "an emergency in an anchored appeal left her live "
+                         "card unheld")
+
     # ── F4 · the burst ───────────────────────────────────────────────────
     def test_a_BURST_from_one_identity_COLLAPSES_to_ONE_and_the_FIRST_is_never_refused(self):
         by = "burst@example.edu"
