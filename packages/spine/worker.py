@@ -1513,6 +1513,15 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     close leg sealed `verification.unobtainable` over an unconfessed harm.**
     The returns need no second read: `_corrected` IS this read, and a card
     `_verdict_errors` names goes back to triage, not to a terminal.
+    **Its three ceilings, as the doors graded them (5060, 5061):** (1) the
+    read-before-lock race, P2 — the `ponytail:` on `_correction_held` names
+    the upgrade; (2) the open-ended holds (`never_sent`, `no_last_inch`,
+    `correction_unreadable`, `reach_unreadable`) now bind the gate as they
+    bound the reopened return — no performer, no clock (D-031's timer is
+    unbuilt), only `held` and the panel's DRAFT line; what those people are
+    owed is the founder's (ruling 100; FOUNDER-BATCH-2026-10-11.md §42);
+    (3) a pending card held here clears only by a named human's reopen, and
+    nothing pages anyone to make it.
 
     **IT VERIFIES WHAT IS ALREADY ANCHORED, AND SIGNS NOTHING FIRST** (door
     4470 A1, A3). The first cut folded and re-anchored every pending card

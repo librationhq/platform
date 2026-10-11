@@ -20,10 +20,50 @@ hand decided the cure):
     reopened for correction, so an `active` card held for a correction read
     clear.
 
-Each leg has a CONTROL card beside it on the same campus that seals in the
-same beat, so a hold here is the correction's and never a broken export.
-The fixtures are `test_terminal_organ.py`'s, imported by module (never by
-class name, or the loader would run that class's tests here too).
+AND, FROM THE TWO DOORS OVER THE FIRST CUT (doors 5060 and 5061, round 2,
+2026-10-12):
+
+  * B1: the organ's OTHER closing move — `close_unverified` for a card whose
+    newest ride-back ask lapsed — never met the read, and closed a card
+    over an unconfessed harm (`TheCloseLegHoldsOnAHarmCorrection`);
+  * A2/A6: a quarantined correction (`correction_unreadable`) and an untied
+    confession's unreached resident (`last_inch_open`, no correction id)
+    must hold at the gate too, and an id-less hold is named by its reason
+    alone, never "None";
+  * A5: TERM-1 re-keyed `reopen_not_sealed`, the id-less
+    `awaiting_confession` and `since` on the card's base
+    (`returns_to_triage` was base-gated already); every reopened shape must
+    read as before, and `reopen_not_sealed` had no test at all;
+  * A3: keyed on "was ever reopened" instead of the base, a card reopened
+    once and back at the gate would hold for ever.
+
+Every gate and close leg has a CONTROL card beside it on the same campus
+that seals or closes in the same beat, so a hold there is the correction's
+and never a broken export; the two reopened-path witnesses read the
+reopened shapes themselves. The gate fixtures are `test_terminal_organ.py`'s,
+imported by module and by namespace (never by class name, or the loader
+would run that class's tests here too); the close leg borrows
+`test_verification.RideBackWindowsEnd`'s apparatus by inheritance, its
+inherited witnesses bound to `None`.
+
+THE THREE CEILINGS THE DOORS GRADED, NAMED HERE BECAUSE NO TEST PINS THEM:
+
+  1. the read-before-lock race (P2; doors 5060/5061 A1, driven by mock): a
+     correction staged between the organ's read and the seal folds ahead of
+     the terminal seal. Upgrade (the `ponytail:` on
+     `worker.py::_correction_held`): re-read under the card lock (`belt=`)
+     AND take the card lock in `issue_correction`;
+  2. the open-ended holds now bind the gate: `never_sent`, `no_last_inch`,
+     `correction_unreadable` and `reach_unreadable` have no performer, so a
+     card holds until an owed act or the founder's ruling — the reading
+     already recorded for the reopened return (ruling 100), with canon's
+     bounded timer (D-031) unbuilt: no clock, no escalation, only the
+     beat's `held` line and the panel's DRAFT line. What the people on such
+     a card are owed is his question (FOUNDER-BATCH-2026-10-11.md §42);
+  3. a `resolved_pending_proof` card held here is off the confession's span
+     (`notify/compose.py::OFF_SPAN`): only a named human's reopen clears it,
+     and nothing pages anyone to do so.
+
 Fictional campuses, no network, a local test authority (`openssl`) only.
 """
 import json
