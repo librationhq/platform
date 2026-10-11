@@ -49,7 +49,12 @@ def _run(*args: str, stdin: bytes | None = None, timeout: int = 120):
 _RM = ("docker", "rm", "-f", "-v")
 
 
-def start_db() -> None:
+#: Ruling 96's pinned small box (AC-5, AC-12, AC-15 for Phase 1). Asked for
+#: by `start_db(limits=True)` only; every other start is unpinned, as before.
+PINNED_BOX = ("--cpus", "2", "--memory", "8g")
+
+
+def start_db(limits: bool = False) -> None:
     _run(*_RM, CONTAINER)
     # timeout 600: a cold CI runner's first image pull rides this call
     # (the pass-1 door's F6).
@@ -58,6 +63,7 @@ def start_db() -> None:
     # the default 100 cap (minus reserved slots) would make the witness
     # flake on connect instead of measuring the lease.
     r = _run("docker", "run", "-d", "--name", CONTAINER,
+             *(PINNED_BOX if limits else ()),
              "-e", "POSTGRES_PASSWORD=test", "-p", f"{PORT}:5432", IMAGE,
              "-c", "max_connections=150",
              timeout=600)
