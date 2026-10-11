@@ -631,6 +631,27 @@ class Appeals(unittest.TestCase):
             "the clock took the appeal's card for a report nobody moved: "
             "it can never leave `received`, so it would escalate forever")
 
+    def test_a_CONTESTED_report_s_card_KEEPS_its_waiting_clock(self):
+        """Door 5050's A4 (its S7): the exclusion spares only the card an
+        un-anchored appeal births. A report's card that a member contested
+        is still a report nobody moved, and its clock still runs."""
+        from packages.spine.escalation import sweep_stale
+        mine = self._report("waiting@example.edu")
+        self.assertEqual(self._contest(mine, "Nobody has looked at this.")
+                         .status_code, 200)
+        self._q("UPDATE spine.cards SET created_at = now() - interval "
+                "'2 days' WHERE tenant_id = %s AND card_id = %s "
+                "RETURNING card_id", T1, mine["card_id"])
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (T1,))
+        sweep_stale(self.conn, tenant_id=T1)
+        self.assertEqual(
+            self._q("SELECT kind FROM spine.escalation_tasks WHERE "
+                    "tenant_id = %s AND card_id = %s", T1, mine["card_id"]),
+            [("card_waiting_received",)],
+            "a contested report's card lost its waiting clock")
+
     # ── F15 · what the seat sees ─────────────────────────────────────────
     def test_the_SEAT_sees_what_it_HOLDS_and_not_WHO_asked(self):
         by = "seen@example.edu"
