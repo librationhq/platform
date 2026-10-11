@@ -216,18 +216,20 @@ def record_contact_attempt(conn, *, tenant_id: str, card_id: str,
                     "holds no report, or its page confirmed the guidance — "
                     "a rendered web report's contact attempt is the member "
                     "surface's rendered deflection, not a recorded one")
-            if web is not None and not web[1]:
-                raise ValueError(
-                    "the page has not confirmed the guidance on this web "
-                    "report and may still do so; a named human may record "
-                    f"their own attempt here from {web[0]} UTC, "
-                    f"{UNRENDERED_MINUTES} minutes after the card was created")
             state = row[0]
             if state not in ("engaged", "contact_attempted"):
                 raise ValueError(
                     f"the overlay is {state!r}; a contact attempt can be "
                     "recorded only while the emergency hold is live "
                     "(engaged or contact_attempted)")
+            # After the live-hold check (door 4992's A2): a young card with
+            # no live hold is refused for its state, never promised a time.
+            if web is not None and not web[1]:
+                raise ValueError(
+                    "the page has not confirmed the guidance on this web "
+                    "report and may still do so; a named human may record "
+                    f"their own attempt here from {web[0]} UTC, "
+                    f"{UNRENDERED_MINUTES} minutes after the card was created")
             if state == "engaged":
                 cur.execute(
                     "UPDATE spine.cards SET overlay = 'contact_attempted' "
