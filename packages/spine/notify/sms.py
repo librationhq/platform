@@ -153,6 +153,14 @@ def twilio_signature(auth_token: str, url: str, params) -> str:
     return base64.b64encode(digest.digest()).decode()
 
 
+class _RefuseRedirect(urllib.request.HTTPRedirectHandler):
+    """A 3xx from the provider is answered, never followed, so the Basic
+    credential cannot travel to another address (door 5009 A3)."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(req.full_url, code, msg, headers, fp)
+
+
 class TwilioSender:
     """The real Twilio adapter. No phone is reached by it in Phase 1: it is
     qualified against test credentials, which never deliver, and nothing in
@@ -184,6 +192,7 @@ class TwilioSender:
             f"{account_sid}:{auth_token}".encode()).decode()
         self._from = from_number
         self._timeout = timeout
+        self._opener = urllib.request.build_opener(_RefuseRedirect)
 
     def __repr__(self) -> str:
         return "TwilioSender()"  # the credentials never print
@@ -200,8 +209,7 @@ class TwilioSender:
                      "Content-Type": "application/x-www-form-urlencoded"})
         try:
             try:
-                response = urllib.request.urlopen(request,
-                                                  timeout=self._timeout)
+                response = self._opener.open(request, timeout=self._timeout)
             except urllib.error.HTTPError as answered:
                 response = answered  # a status Twilio sent, read below
             with response:

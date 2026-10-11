@@ -130,6 +130,7 @@ class FakeTwilio:
 
     def __init__(self):
         self.requests, self.sids, self.mode = [], [], "twilio"
+        self.redirect_to = None
         fake = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -144,10 +145,21 @@ class FakeTwilio:
                 self.end_headers()
                 self.wfile.write(raw)
 
+            def do_GET(self):
+                fake.requests.append({"method": "GET", "authorization":
+                                      self.headers.get("Authorization")})
+                return self._answer(404, {"code": 20404, "status": 404})
+
             def do_POST(self):
                 length = int(self.headers.get("Content-Length", 0))
                 form = dict(parse_qsl(self.rfile.read(length).decode()))
                 fake.requests.append(form)
+                if fake.mode == "redirect":
+                    self.send_response(302)
+                    self.send_header("Location", fake.redirect_to)
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
                 if fake.mode == "stall":
                     time.sleep(1.0)
                     return
@@ -319,6 +331,20 @@ class TheSenderAgainstTheFake(unittest.TestCase):
             sender.send(endpoint="+15550160", body="b", client_ref="r")
         self.assertIn("never completed", str(cm.exception))
 
+    def test_a_REDIRECT_is_REFUSED_and_the_credential_goes_NOWHERE(self):
+        """Door 5009 A3: the provider's 3xx is never followed, so neither
+        the request nor its Basic credential reaches the other address."""
+        target = FakeTwilio()
+        self.addCleanup(target.close)
+        self.fake.mode, self.fake.redirect_to = "redirect", target.base + "/x"
+        with self.assertRaises(SendRefused) as cm:
+            self.fake.sender().send(endpoint="+15550160", body="b",
+                                    client_ref="r")
+        self.assertEqual(str(cm.exception),
+                         "twilio refused: HTTP 302, error None")
+        self.assertEqual(target.requests, [],
+                         "the request followed the redirect")
+
     def test_PARTIAL_credentials_are_a_DRY_RUN_never_live(self):
         full = {sms.ACCOUNT_SID_ENV: SID, sms.AUTH_TOKEN_ENV: TOKEN,
                 sms.FROM_NUMBER_ENV: magic("0006")}
@@ -326,7 +352,7 @@ class TheSenderAgainstTheFake(unittest.TestCase):
         # A factory that went live here would aim at api.twilio.com: the
         # opener refuses, so even that sabotage reaches no network (the
         # suite's own guard refuses the connect but not the DNS lookup).
-        with mock.patch("urllib.request.urlopen",
+        with mock.patch("urllib.request.OpenerDirector.open",
                         side_effect=AssertionError("a dry run sent")):
             for name in full:
                 env = {**full, name: ""}
@@ -864,7 +890,7 @@ class TheWireOnTheRecord(unittest.TestCase):
         from packages.spine.notify.send import run_send
         card, notice, outbox = self._authorized("dry", ["+15550162"])
         sender = sms.sms_sender_from_env({})
-        with mock.patch("urllib.request.urlopen",
+        with mock.patch("urllib.request.OpenerDirector.open",
                         side_effect=AssertionError("a dry run sent")):
             out = run_send(self.conn, tenant_id=T1, outbox_id=outbox,
                            claimant="w4979-dry", adapter=sender)
