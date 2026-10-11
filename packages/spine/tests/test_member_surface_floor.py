@@ -115,7 +115,12 @@
 # branches on the mode makes the gate test a different app than the one served
 # (door 4905, Zc1, Zc2; door 4917, Zc6, Zc7; door 4918, C2). Not caught: a mode
 # branch spelled another way (`import.meta['env']`, `globalThis`, a vite
-# `define`, a config file), and a file outside `web/` reached by an alias.
+# `define`, `.env*` files, or a config's `mode` or `define`), and a file
+# outside `web/` (reached by a relative import or an alias; door 4917, Zc10).
+# Nor are a source under the pruned `web/dist` or `web/.cache` reached by a
+# relative import (door 4918, ND), which needs a tracked file there (`git
+# ls-files web/dist web/.cache` prints nothing at 8f45b8306), or a symlinked
+# folder under `web/`, which `os.walk` does not follow (door 4918, SL).
 # Outside both pins: nothing in the gate reads `dist/index.html`, runs the
 # page's own scripts, loads a linked stylesheet or measures layout. The web
 # suite (FD-PF, FD-PM, FD-PE, W-SH) reaches the mounted app through
@@ -298,13 +303,16 @@ class MemberSurfaceFloorTest(unittest.TestCase):
         # carries one (maker 4912, S2b); an id or link in a comment, a moved
         # header and a late close passed a looser slice (door 4917, T1, T2;
         # door 4918, its comment and deleted-header decoys and `</HEADER>`
-        # pages; maker 4912, S2c). Other spellings a browser honours (`ID=`,
-        # `</HEADER>` alone) are false reds, never passes.
+        # pages; maker 4912, S2c). Other spellings of the id or the close tag
+        # that a browser honours (`ID=`, `</HEADER>` alone) are false reds,
+        # never passes.
         # ponytail: a decoy inside an attribute value still passes (maker
         # 4912, S2d: the whole header in a `<meta>` attribute, the real one
         # stripped); the web suite is the next line: FD-PF, FD-PE and FD-PM
         # refuse S2d, S2c and T2; FD-PE and FD-PM refuse T1, the
         # deleted-header decoy and the `</HEADER>` page that lost its 911.
+        # A bogus comment (`<?…>`, `<!x…>`) also passes the teeth (door 4917,
+        # T1b, T2b); FD-PE and FD-PM refuse both.
         raw = INDEX.read_bytes()
         self.assertEqual(
             raw.count(b'id="standing-safety"'), 1,
@@ -393,9 +401,12 @@ class MemberSurfaceFloorTest(unittest.TestCase):
         # raw: a comment naming it is a safe false red (`_strip_comments`
         # ends a line at any `//`, a string's too).
         # ponytail: other spellings (`import.meta['env']`, `globalThis`, a
-        # vite `define`, a config file) and a file outside `web/` reached by
-        # an alias pass; the upgrade is a real-browser run of the served
-        # bundle.
+        # vite `define`, `.env*` files, or a config's `mode` or `define`), a
+        # file outside `web/` (reached by a relative import or an alias; door
+        # 4917, Zc10), a tracked source under `web/dist` or `web/.cache`
+        # reached by a relative import (door 4918, ND) and a symlinked folder
+        # under `web/` (door 4918, SL; `os.walk` does not follow links) pass;
+        # the upgrade is a real-browser run of the served bundle.
         modes = []
         for top, dirs, files in os.walk(WEB.parent):
             if top == os.fspath(WEB.parent):
