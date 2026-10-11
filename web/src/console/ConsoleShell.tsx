@@ -417,6 +417,12 @@ function FreezeSwitch(
   // under the same hairline that separates the switch from the readout it
   // moves. A bare paragraph would float against the `Sends` rows as if it
   // were one of them.
+  // 2026-10-11, QG-1r: a defensive face, kept as ratified at the A43 sitting
+  // and unreachable from the shell since QG-1 under ruling 213. ThisSeat,
+  // the only caller, mounts inside SessionRead for a signed-in seat, so
+  // `seat` is never null here today. Not dead code to delete and not a
+  // live face: it is what this switch says if a future caller mounts it
+  // without a seat. Its words stay pinned by the sentence guard.
   if (!seat) {
     return (
       <div className="freezebox">
