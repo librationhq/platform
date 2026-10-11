@@ -200,6 +200,46 @@ class Appeals(unittest.TestCase):
             ({"type": "human", "ref": f"reporter-of:{dana['report_id']}"},
              "unverified", "receipt_token", dana["card_id"]))
 
+    # ── 5050 A2 · a report that was given no receipt ─────────────────────
+    def test_a_report_given_NO_RECEIPT_answers_the_ONE_404_to_any_token(self):
+        """Door 5050's A2: a texted report, and one filed the way the drain
+        and the re-admission file theirs (no token), store no hash. A guess
+        with any token on either is the one 404 an id that names nothing
+        gets, and writes nothing."""
+        from packages.spine.intake.intake import intake_report
+        texted = self.client.post("/webhooks/sms/inbound", json={
+            "from_number": "+15550146",
+            "body": "The Loop Hall lift is stuck between floors."})
+        self.assertEqual(texted.json()["disposition"], "admitted", texted.text)
+        [(sms,)] = self._q("SELECT report_id::text FROM spine.reports WHERE "
+                           "tenant_id = %s AND reporter_ref = %s", T1,
+                           "+15550146")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (T1,))
+        drained = intake_report(
+            self.conn, tenant_id=T1, source_channel="member_web",
+            reporter_ref="drained@example.edu", verification_tier="unverified",
+            content_text="The Loop Hall boiler room door is jammed.",
+            provenance={"source": "member_web", "chain": "direct"},
+            intake_priority="normal")["report_id"]
+        nowhere = self.client.get(f"/api/reports/{uuid.uuid4()}")
+
+        def rows():
+            return self._q(
+                "SELECT (SELECT count(*) FROM spine.appeals WHERE "
+                "tenant_id = %s), (SELECT count(*) FROM spine.event_staging "
+                "WHERE tenant_id = %s)", T1, T1)
+        before = rows()
+        for report_id in (sms, drained):
+            guess = self._contest({"report_id": report_id,
+                                   "receipt_token": "any-token-at-all"},
+                                  "A guess on a report with no receipt.")
+            self.assertEqual((guess.status_code, guess.content),
+                             (404, nowhere.content),
+                             "a report given no receipt was contested")
+        self.assertEqual(rows(), before, "a refused appeal wrote a row")
+
     # ── B1 (door 5050) · the web door's cap and validation ───────────────
     def test_an_APPEAL_is_held_by_the_web_door_s_CAP_and_its_VALIDATION(self):
         """Door 5050's B1, driven again on an empty campus at the real cap:
