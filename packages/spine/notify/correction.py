@@ -257,6 +257,14 @@ def correction_holds(conn, *, tenant_id: str,
     return to name). Everything else is the one rule: a harm correction
     staged, quarantined or with no ended confession holds, and every
     harmed person of every ended confession is reached or walked to.
+    *(Precision, door 5061 A5: `returns_to_triage` was base-gated already,
+    by its own `BACK_TO_TRIAGE` select, unchanged; what TERM-1 re-keys on
+    the base is `reopen_not_sealed`, the id-less `awaiting_confession` and
+    `since`. Keyed on the base, never on "was ever reopened": a card
+    reopened once and back at the gate reads clear, door 5061 A3.)* The
+    window's-end cards are read here too (`worker.py::_correction_held`,
+    doors 5060/5061 B1), and the gate's ceilings are named in
+    `worker.py::_terminal`.
 
     **CANON'S WHOLE CONDITION** (ARCHITECTURE.md:1443): *"every
     correction-notice terminal + confession-ordering guard satisfied"*:
