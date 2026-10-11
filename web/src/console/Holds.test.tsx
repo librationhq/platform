@@ -651,3 +651,23 @@ describe('a WEB card whose page never confirmed — a named human records '
     expect(container.textContent).not.toContain('the deflection was rendered')
   })
 })
+
+// ── J6 round 2 · the render that comes after the attempt (doors 4992 A1 and
+// 4993 A4; maker 4956, 2026-10-11) — NOT RUN by its maker, as above ─────────
+describe('a WEB card whose page confirmed AFTER the recorded attempt', () => {
+  it('J6-H3 says the render came after the attempt, marked, with the '
+     + 'confirmation and no attempt', async () => {
+    const { container } = await withActs(SEAT, [{}, 200],
+      { ...holds({ ...CLEAR, overlay: 'contact_attempted' }),
+        rendered_after_attempt: true } as CardHolds)
+    expect(container.textContent)
+      .toContain('The page confirmed the guidance after the attempt was '
+        + 'recorded.')
+    expect(container.textContent!.split('DRAFT, not locked').length - 1)
+      .toBe(1)
+    holdFor(container, 'confirm the handoff')
+    const acts = [...container.querySelectorAll('.signhold')]
+      .map((el) => el.textContent!)
+    expect(acts.some((t) => t.includes('record your attempt'))).toBe(false)
+  })
+})

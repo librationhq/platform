@@ -150,7 +150,13 @@ def web_unrendered(cur, tenant_id: str, card_id: str):
     surface staged (no `redirect.contact_attempted` with `surface:
     member_web`): `(opens, open_now)` — the moment, as UTC text, its card
     turns `UNRENDERED_MINUTES` old, and whether the database's clock has
-    passed it. `None` for any other card. Read on the caller's cursor."""
+    passed it. `None` for any other card. Read on the caller's cursor.
+    (2026-10-11, J6 round 2, the hand's decision on doors 4992 A1 and 4993
+    A4: ~~"no contact the member surface staged"~~ — no contact AND no
+    `redirect.deflection_sealed` the member surface staged, so a render
+    that lands after a human's attempt (it seals only its deflection) and
+    a card sealed before M5a (seal staged, still `engaged`) both read as
+    rendered.)"""
     # ponytail: the twin of `triage/handoff.py`'s `_UNRENDERED_ENGAGED`
     # clauses, spelled twice because that one is a nomination scan and this
     # a one-card read; if one changes, change the other. The surface clause
@@ -165,7 +171,8 @@ def web_unrendered(cur, tenant_id: str, card_id: str):
         " AND r.card_id = %(c)s AND r.source_channel = 'member_web')"
         " AND NOT EXISTS(SELECT 1 FROM spine.event_staging s"
         " WHERE s.tenant_id = %(t)s AND s.card_id = %(c)s"
-        " AND s.literal = 'redirect.contact_attempted'"
+        " AND s.literal IN ('redirect.contact_attempted',"
+        " 'redirect.deflection_sealed')"
         " AND s.payload->>'surface' = 'member_web')",
         {"t": tenant_id, "c": card_id, "n": UNRENDERED_MINUTES})
     return cur.fetchone()

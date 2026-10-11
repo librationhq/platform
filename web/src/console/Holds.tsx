@@ -169,6 +169,9 @@ export type CardHolds = {
   // or a web report whose page never confirmed the guidance, past the
   // provisional clock. Optional for the same reason.
   attempt_open?: boolean
+  // J6 round 2, always served (`holds.py`'s default is false): the page
+  // confirmed the guidance after a named human's recorded attempt.
+  rendered_after_attempt?: boolean
 }
 
 /** WHO IS AT THE SEAT — the server's own answer, passed down from the
@@ -392,9 +395,9 @@ const ATTEMPT_RECORDED = 'A named human recorded an attempt to reach this '
   + 'channel — or records another attempt.'
 
 function OverlayRow(
-  { cardId, overlay, smsOnly, attemptOpen, seat, onActed }:
+  { cardId, overlay, smsOnly, attemptOpen, renderedLate, seat, onActed }:
   { cardId: string; overlay: string; smsOnly: boolean; attemptOpen: boolean
-    seat: Seat | null; onActed: () => void },
+    renderedLate: boolean; seat: Seat | null; onActed: () => void },
 ) {
   const releasable = overlay === RELEASABLE_OVERLAY
   const attemptable = smsOnly || attemptOpen
@@ -433,7 +436,11 @@ function OverlayRow(
             An operator who read the old words concluded there was nothing
             to do here and left — the abandonment this lane was built to
             end. */}
-        {releasable && attemptOpen
+        {releasable && renderedLate
+          // DRAFT — not seated (SR-5; J6 round 2; the design round locks
+          // it, ruling 147): the render came after a recorded attempt.
+          ? 'The page confirmed the guidance after the attempt was recorded.'
+          : releasable && attemptOpen
           ? ATTEMPT_RECORDED
           : releasable
           ? 'the deflection was rendered — a named human confirms the '
@@ -450,7 +457,7 @@ function OverlayRow(
             + 'named human may record their own attempt here.'}
       </div>
       )}
-      {(attemptable || !releasable) && (
+      {(attemptable || renderedLate || !releasable) && (
         // RULING 147 — a changed operator screen carries his phrase
         // "DRAFT, not locked" once, as text an assistive technology reads.
         // ponytail: it wears the Ledger's quiet-note face (`.exportnote`)
@@ -778,6 +785,7 @@ export function Holds(
           <OverlayRow cardId={data.card_id} overlay={data.overlay}
                       smsOnly={data.sms_only === true}
                       attemptOpen={data.attempt_open === true}
+                      renderedLate={data.rendered_after_attempt === true}
                       seat={seat} onActed={onActed} />
         </div>
       )}
