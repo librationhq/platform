@@ -701,3 +701,47 @@ class NativeFrontDoor(unittest.TestCase):
         self.assertIn(overflow, [d["overflow_id"] for d in self._drain(5)],
                       "an earlier generation's queued report blocked the drain")
         self.assertEqual(self._linked(earlier), (None, 0))
+
+    def test_a_contradicted_queue_row_does_not_refuse_the_arriving_report(self):
+        """Door 4897's A2, against main's R2-2 law (damper.py): a poisoned
+        queue row must never take down the ARRIVING member's report. One
+        queued web report's attempt is tampered (its `current_report_id`
+        names another report, which no lawful path writes). The standing
+        worker still refuses it loudly; a person's native submission lands
+        anyway, and the contradicted row leaves the queue for quarantine
+        with its words, never landed under the wrong lineage."""
+        from unittest import mock
+
+        from packages.spine.intake import damper
+        landed = self._issue()
+        self.assertEqual(self._post(landed).status_code, 303)
+        other_report = self._row(landed["id"])[2]
+        self._drain(100)  # the contradicted row must be the queue's head
+        [queued] = self._queue_web_reports(1)
+        overflow = self._overflow_id(queued)
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.member_web_attempts SET "
+                        "current_report_id = %s WHERE tenant_id = %s AND "
+                        "attempt_id = %s", (other_report, T1, queued["id"]))
+        with self.assertRaisesRegex(RuntimeError, "FD1C_LINEAGE_CONFLICT"):
+            self._drain(5)
+        reports, _ = self._counts()
+        arriving = self._issue()
+        with mock.patch.dict(damper.ADMISSION, {"unverified_per_window": 1000}):
+            with self.assertLogs("packages.spine.intake.damper",
+                                 "ERROR") as logged:
+                sent = self._post(arriving)
+                self.assertEqual(
+                    (sent.status_code, sent.headers.get("location")),
+                    (303, arriving["receipt"]),
+                    "a contradicted queue row refused the arriving report")
+        self.assertEqual(self._counts()[0], reports + 1,
+                         "the contradicted row landed, or the arriving one did not")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.staging_quarantine WHERE "
+                        "tenant_id = %s AND staging_row->>'overflow_id' = %s",
+                        (T1, overflow))
+            self.assertEqual(cur.fetchone()[0], 1)
+        self.assertEqual(self._linked(queued), (other_report, 0))
+        for private in (STORY, CONTACT):
+            self.assertNotIn(private, " ".join(logged.output))

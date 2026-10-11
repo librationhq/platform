@@ -68,6 +68,7 @@
 # number. Both are recorded in the ledger, not silently deferred.
 import hashlib
 import json
+import logging
 import re
 import unicodedata
 from datetime import datetime
@@ -806,7 +807,8 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
             # keeps going; so does this.
             _drain_locked(conn, tenant_id=tenant_id,
                           source_channel=source_channel,
-                          limit=min(_DRAIN_BATCH, headroom))
+                          limit=min(_DRAIN_BATCH, headroom),
+                          opportunistic=True)
 
         landed, queued = window_counts(conn, tenant_id=tenant_id,
                                         source_channel=source_channel)
@@ -930,12 +932,14 @@ def drain_overflow(conn, *, tenant_id: str, source_channel: str,
 
 
 def _drain_locked(conn, *, tenant_id: str, source_channel: str,
-                  limit: int) -> list[dict]:
+                  limit: int, opportunistic: bool = False) -> list[dict]:
     drained = []
     for _ in range(limit):
         claimed: dict = {}
         # Lineage failures concern a valid claimed input, not poison payload.
-        # Preserve this phase through DELETE and the transaction's exit.
+        # Preserve this phase through DELETE and the transaction's exit:
+        # the standing worker raises it loudly; inside a submission it is
+        # quarantined like poison, because R2-2 above outranks it.
         lineage_phase = False
         try:
             with conn.transaction():
@@ -995,7 +999,7 @@ def _drain_locked(conn, *, tenant_id: str, source_channel: str,
                                     "overflow_id": str(overflow_id),
                                     **out})
         except Exception as exc:  # the row is poison, not the queue
-            if lineage_phase:
+            if lineage_phase and not opportunistic:
                 raise
             # TWO axes, and they narrow in OPPOSITE directions (doors
             # R3-A and R4-A). Over data SHAPES the catch must be WIDE:
@@ -1010,6 +1014,12 @@ def _drain_locked(conn, *, tenant_id: str, source_channel: str,
             # when the world recovers.
             if "id" not in claimed or isinstance(exc, WORLD):
                 raise
+            if lineage_phase:
+                # Ids and the class only: never the member's words.
+                logging.getLogger(__name__).error(
+                    "queued report quarantined on a receipt-lineage failure: "
+                    "tenant=%s channel=%s overflow=%s refusal=%s", tenant_id,
+                    source_channel, claimed["id"], type(exc).__name__)
             # FRESH transaction: the row's own has already rolled back,
             # so the dead-letter write cannot ride it.
             with conn.transaction():
