@@ -124,10 +124,24 @@ export type TaskHold = { task_id: string; kind: string; opened_at: string }
  *  it. */
 export type RestHold = { notice_id: string; state: string; reason: string }
 /** A correction hold (U11i; TERM-1) — `holds.py`'s `CorrectionHold`. The
- *  read also serves ids and a count; this surface reads only the machine
- *  word, to say the hold in one DRAFT line and to keep a card going back to
- *  triage (`returns_to_triage`) silent. */
-export type CorrectionHold = { reason: string }
+ *  read also serves the notice id and a count; this surface reads the
+ *  machine word and whether a correction stands behind it, to say the hold's
+ *  STAGE in a DRAFT line (round 3) and to keep a card going back to triage
+ *  (`returns_to_triage`) silent. */
+export type CorrectionHold = {
+  reason: string
+  correction_event_id?: string | null
+}
+/** THE STAGE A CORRECTION HOLD STANDS IN (TERM-1 round 3; doors 5060 A1 and
+ *  5061 A4), from `notify/correction.py::RETURN_HOLDS`' own comments: the
+ *  confession not yet ended (with a correction behind it — an id-less
+ *  `awaiting_confession` is a reopen nobody has corrected yet), or ended
+ *  with a harmed person not yet reached or walked to. `reopen_not_sealed`
+ *  and `returns_to_triage` are neither, and say nothing. */
+const CONFESSION_STAGE = new Set(
+  ['awaiting_confession', 'correction_not_sealed', 'correction_unreadable'])
+const REACH_STAGE = new Set(['last_inch_open', 'unreached', 'never_sent',
+  'no_last_inch', 'reach_unreadable'])
 /** The ride-back ask (2026-09-30; the founder's rulings 134–137) — the
  *  card's newest ask in raw row codes, `holds.py`'s `RideBackHold`. Not
  *  rendered (no sentence for it is seated); read only so the calm cannot
@@ -645,8 +659,8 @@ export function Holds(
   // terminal organ holds at `rest` (ruling 118), or a reopened card whose
   // return is held, reads four clauses clear. This surface renders the rest
   // list not at all — its sentences are his to seat — so it stays SILENT
-  // there, never calm; the correction list it says in one DRAFT line
-  // (TERM-1, below).
+  // there, never calm; the correction list it says in DRAFT lines, by the
+  // stage each hold stands in (TERM-1, below).
   const clear = data !== null && !overlayHolds
     && data.unserved.length === 0 && data.in_flight.length === 0
     && data.open_tasks.length === 0
@@ -655,6 +669,12 @@ export function Holds(
     // AND NO RIDE-BACK ASK (2026-09-30): an ask holds the card's
     // attestation, and its words are unseated — silent, never calm.
     && !data.ride_back?.length
+  // TERM-1 round 3: the stage each correction hold stands in.
+  const confessing = data !== null && data.correction_holds.some(
+    (h) => CONFESSION_STAGE.has(h.reason)
+      && (h.reason !== 'awaiting_confession' || !!h.correction_event_id))
+  const reaching = data !== null
+    && data.correction_holds.some((h) => REACH_STAGE.has(h.reason))
 
   return (
     // ⚑ the section's name to a screen-reader user.
@@ -739,17 +759,25 @@ export function Holds(
       {/* TERM-1 (2026-10-12; doors 5060 and 5061 A4): since TERM-1 the
           terminal organ holds a card on a correction nobody has confessed,
           on any base, and this panel was silent there — never calm, never
-          saying why. ONE line now says it: no id, no person, no count, in
-          this screen's own kicker face. It is build-authored and DRAFT under
-          ruling 147 until he locks or strikes it (the holds-lane sheet is
-          his and is not edited here). A card going back to triage
-          (`returns_to_triage`) owes no confession, so it stays silent. */}
-      {data && data.correction_holds.some(
-        (h) => h.reason !== 'returns_to_triage') && (
+          saying why. A line now says it, by STAGE (round 3): the
+          confession not yet ended, or a harmed person not yet reached — no
+          id, no person, no count, in this screen's own kicker face. Each is
+          build-authored and DRAFT under ruling 147 until he locks or strikes
+          it (the holds-lane sheet is his and is not edited here). A card
+          going back to triage, or reopened with no correction yet, says
+          nothing: silent, never calm. */}
+      {(confessing || reaching) && (
         <div className="card esccard">
-          <div className="escwhat">
-            A correction on this card waits for its confession.
-          </div>
+          {confessing && (
+            <div className="escwhat">
+              A correction on this card waits for its confession.
+            </div>
+          )}
+          {reaching && (
+            <div className="escwhat">
+              A harm correction on this card waits for a person to be reached.
+            </div>
+          )}
           <div className="escmeta">DRAFT, not locked</div>
         </div>
       )}
