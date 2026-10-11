@@ -1289,7 +1289,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | `0126_stored_terminal_holds.sql` | 0 | 2 | 0 | 0 | 0 |
 | `0127_governed_emergency_handoff.sql` | 7 | 30 | 37 | 7 | 0 |
 | `0128_the_reporter_is_asked.sql` | 1 | 2 | 7 | 1 | 0 |
-| `0130_the_render_is_a_capability.sql` | 0 | 0 | 1 | 0 | 0 |
+| `0129_the_render_is_a_capability.sql` | 0 | 0 | 1 | 0 | 0 |
 | **Total** | **65** | **92** | **234** | **64** | **52** |
 
 ## 3 · The state model — `packages/spine/statespec/`

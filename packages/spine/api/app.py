@@ -378,7 +378,7 @@ class ReportOut(BaseModel):
     safety_line_elevated: bool = False
     # J2: the one-time capability `deflection_rendered` asks for, handed
     # only to the page that submitted a report whose card carries a live
-    # deflection; null otherwise. Only its SHA-256 is kept (0130).
+    # deflection; null otherwise. Only its SHA-256 is kept (0129).
     render_token: str | None = None
 
 
@@ -398,8 +398,6 @@ class DeflectionRenderIn(BaseModel):
 
 class DeflectionSealOut(BaseModel):
     sealed: bool
-    # Always false since J2: a second confirmation of one deflection
-    # answers 409. Kept so the answer's shape does not move.
     already_sealed: bool = False
 
 
@@ -451,9 +449,11 @@ def deflection_rendered(report_id: uuid.UUID,
     seal on the id alone, so anyone could write "the reporter was shown the
     911 guidance" into the chain the export proves. It now asks for the
     one-time `render_token` the report answer handed the submitting page,
-    checked against the digest 0130 keeps. A missing or wrong token answers
-    exactly as an unknown id does. The token is spent by the seal itself: a
-    second confirmation answers 409 and stages nothing. The two 409s above
+    checked against the digest 0129 keeps, on EVERY call. A missing or wrong
+    token answers exactly as an unknown id does, before or after the seal.
+    The seal is the record of use and nothing is wiped: the same token again
+    answers already_sealed, as a repeat always has, so a page retrying over
+    a bad network is never told 409. The two 409s above
     still answer before the token is read, as they did; the open queue
     already shows a card's channel and overlay, so they tell nobody
     anything new. What the token proves is that the caller holds what the
@@ -502,32 +502,31 @@ def deflection_rendered(report_id: uuid.UUID,
                     "WHERE tenant_id = %s AND card_id = %s "
                     "AND literal = 'redirect.deflection_sealed'",
                     (tenant_id, card_id))
-                if cur.fetchone()[0] > 0:
-                    raise HTTPException(
-                        409, "This deflection was already confirmed.")
-                cur.execute(
-                    "INSERT INTO spine.event_staging (tenant_id, "
-                    "card_id, literal, payload) VALUES "
-                    "(%s, %s, 'redirect.deflection_sealed', %s)",
-                    (tenant_id, card_id, json.dumps({
-                        "surface": "member_web",
-                        "report_ref": str(report_id),
-                        "_actor": {"type": "system_job",
-                                   "ref": "member_web_surface"}})))
+                already = cur.fetchone()[0] > 0
+                if not already:
+                    cur.execute(
+                        "INSERT INTO spine.event_staging (tenant_id, "
+                        "card_id, literal, payload) VALUES "
+                        "(%s, %s, 'redirect.deflection_sealed', %s)",
+                        (tenant_id, card_id, json.dumps({
+                            "surface": "member_web",
+                            "report_ref": str(report_id),
+                            "_actor": {"type": "system_job",
+                                       "ref": "member_web_surface"}})))
                 # ── RULING ④'s MACHINE HALF (M5a): the confirmed render
                 # IS the contact attempt — the surface genuinely showed
                 # the person the 911 guidance, and the machine records
                 # exactly what it did, nothing more. The CAS is the
                 # dedup (engaged → contact_attempted fires exactly once
                 # per engagement; seal and advance commit in ONE
-                # transaction, so no crash can split them). ~~"the window
+                # transaction, so no crash can split them — the window
                 # the already-sealed path actually heals is the DEPLOY
                 # boundary: a card sealed before M5a sits at `engaged`
-                # and advances the next time the surface re-confirms"~~ —
-                # RETIRED by J2: a re-confirmation now answers 409, and a
-                # card from before 0130 carries no token digest, so
-                # nothing re-confirms it; there is no backfill, still said
-                # plainly. The card stays
+                # and advances the next time the surface re-confirms;
+                # there is no backfill, said plainly). (J2: such a card
+                # predates 0129 and carries no token digest, so no
+                # surface can re-confirm it any more; the path stays for
+                # a token-holding card.) The card stays
                 # under a LIVE hold either way — only a named human's
                 # handoff-confirmed (triage/release.py) releases it.
                 #
@@ -560,6 +559,9 @@ def deflection_rendered(report_id: uuid.UUID,
                             "report_ref": str(report_id),
                             "_actor": {"type": "system_job",
                                        "ref": "member_web_surface"}})))
+                if already:
+                    return DeflectionSealOut(sealed=True,
+                                             already_sealed=True)
     return DeflectionSealOut(sealed=True)
 
 

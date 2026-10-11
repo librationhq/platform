@@ -417,7 +417,8 @@ class ApiSliceTest(unittest.TestCase):
     #   F1 a bare id read from the open queue seals the deflection and
     #      moves the hold to contact_attempted (the forgery itself);
     #   F2 a token that is not this report's is accepted;
-    #   F3 the receipt's token replays: a second use answers 200 or seals;
+    #   F3 once the card is sealed, the token stops being checked: any
+    #      token is answered already_sealed, or a repeat stages again;
     #   F4 a bare id answers otherwise than an unknown id does, so the
     #      route tells a stranger which deflections are live;
     #   F5 the token leaks into the open queue, a log line, a stored row
@@ -482,8 +483,11 @@ class ApiSliceTest(unittest.TestCase):
     def test_J2b_the_RECEIPTS_token_renders_ONCE_and_no_other_does(self):
         """F2 + F3: a wrong token (another live report's own) answers as an
         unknown id and stages nothing; the receipt's token seals and
-        advances once; the same token again answers 409 and stages
-        nothing more."""
+        advances once; the same token again answers already_sealed (the
+        repeat stays idempotent, so a retrying page is never told 409) and
+        stages nothing more; and after the seal a different token of the
+        same shape still answers as an unknown id."""
+        import secrets
         mine, theirs = self._distress("wren"), self._distress("rook")
         quiet = self.client.post("/api/reports", json={
             "reporter_ref": "member-moss@example.edu",
@@ -515,10 +519,19 @@ class ApiSliceTest(unittest.TestCase):
                          ("contact_attempted", 1, 1))
         again = self.client.post(route.format(mine["report_id"]),
                                  json={"render_token": token})
-        self.assertEqual(again.status_code, 409, again.text)
+        self.assertEqual((again.status_code, again.json()),
+                         (200, {"sealed": True, "already_sealed": True}),
+                         again.text)
+        other = self.client.post(
+            route.format(mine["report_id"]),
+            json={"render_token": secrets.token_urlsafe(32)})
+        self.assertEqual((other.status_code, other.json()),
+                         (404, unknown.json()),
+                         "after the seal, a token that is not the receipt's "
+                         "was answered otherwise than an unknown id")
         self.assertEqual(self._render_facts(mine["card_id"]),
                          ("contact_attempted", 1, 1),
-                         "a spent token staged a fact")
+                         "a repeat staged a second fact")
         # …and the refusal above was the token's, not a dead card's.
         own = self.client.post(route.format(theirs["report_id"]),
                                json={"render_token": theirs["render_token"]})

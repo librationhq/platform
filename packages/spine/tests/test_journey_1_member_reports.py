@@ -643,11 +643,15 @@ class JourneyOne(unittest.TestCase):
             rendered.format(receipt["report_id"])).status_code, 409,
             "a deflection was sealed for a card that never had one")
         self.assertEqual(self._staged(first, "redirect.deflection_sealed"), 0)
+        held = {"render_token": smoke["render_token"]}
         self.assertEqual(self.client.post(
-            rendered.format(smoke["report_id"])).json(),
+            rendered.format(smoke["report_id"])).status_code, 404,
+            "a bare id sealed the deflection")
+        self.assertEqual(self.client.post(
+            rendered.format(smoke["report_id"]), json=held).json(),
             {"sealed": True, "already_sealed": False})
         self.assertEqual(self.client.post(
-            rendered.format(smoke["report_id"])).json(),
+            rendered.format(smoke["report_id"]), json=held).json(),
             {"sealed": True, "already_sealed": True})
         self.assertEqual(self._staged(fire, "redirect.deflection_sealed"), 1)
         self.assertEqual(self._card(fire), ("received", "contact_attempted"))
