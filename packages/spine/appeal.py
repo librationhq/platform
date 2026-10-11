@@ -68,8 +68,10 @@ un-anchored.
         door 5049's A7: a person's second, different claim inside the
         window is swallowed this way, said plainly);
       - ANOTHER identity with the same content key (the report door
-        damper's own `content_key` over the words, where and when) opens
-        her OWN appeal on the card the first one birthed: ~~collapses into
+        damper's own `content_key` over the words, where and when, kept on
+        0011's short clock in `intake_meta`, never in `concerns` — door
+        5049's A5; so this leg's window is the burst's, not seed #19's)
+        opens her OWN appeal on the card the first one birthed: ~~collapses into
         it and writes no permanent row beyond it~~ — the hand's interim on
         doors 5050 A6 and 5049 A2, pending his batch item 39: a second
         person's identical contest is never dropped and never answered by
@@ -191,6 +193,35 @@ def _named_human(cur, tenant_id, card_id) -> str | None:
     return row[0] if row else None
 
 
+def _same_words(cur, tenant_id, key) -> str | None:
+    """THE CONTENT LEG, on 0011's short clock (door 5049's A5): the digest
+    lives in `intake_meta.content_keys` under the namespace `appeal` and
+    expires with its burst (`damper.BURST`, pushed out by each hit; the
+    standing worker's `sweep_expired_keys` deletes it), never in the
+    immutable `concerns`. A repeat inside that clock names the card of the
+    earliest open un-anchored appeal with the same words, where and when,
+    found by recomputing the damper's `content_key` over the rows' own
+    words. The caller holds the campus's appeal lock (`record_content_key`
+    requires the arrival path's lock). ponytail: a scan of the window's
+    open un-anchored appeals, stopped at the first match and reached only
+    on a repeat; a keyed index if a campus ever carries thousands."""
+    if damper.record_content_key(cur.connection, tenant_id=tenant_id,
+                                 source_channel="appeal", key=key) < 2:
+        return None
+    cur.execute(
+        "SELECT card_id, concerns->'uncovered_claim' FROM spine.appeals "
+        "WHERE tenant_id = %s AND state <> 'answered' "
+        "AND concerns ? 'uncovered_claim' "
+        "AND created_at > now() - make_interval(secs => %s) "
+        "ORDER BY created_at, appeal_id",
+        (tenant_id, APPEAL_BURST["window_seconds"]))
+    for card, said in cur.fetchall():
+        parts = (said.get("description"), said.get("where"), said.get("when"))
+        if content_key(" ".join(p for p in parts if p)) == key:
+            return card
+    return None
+
+
 def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
                 report_id: str | None = None, token: str | None = None,
                 where: str | None = None, when: str | None = None) -> dict:
@@ -231,32 +262,31 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
         hit = tripwire_hit(words)
         cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
                     (f"{tenant_id}:appeal",))
-        # B4: a hit steps the identity leg aside (`mine` = NULL)
-        mine = None if hit else by
-        cur.execute(
-            "SELECT appeal_id, card_id, routed_to, concerns->>'report_id', "
-            "opened_by IS NOT DISTINCT FROM %s "
-            "FROM spine.appeals "
-            "WHERE tenant_id = %s AND state <> 'answered' "
-            "AND concerns->>'report_id' IS NOT DISTINCT FROM %s "
-            "AND (opened_by = %s OR concerns->>'content_key' = %s) "
-            "AND created_at > now() - make_interval(secs => %s) "
-            "ORDER BY opened_by IS NOT DISTINCT FROM %s DESC, created_at "
-            "LIMIT 1",
-            (mine, tenant_id, str(report_id) if report_id else None, mine,
-             key.hex(), APPEAL_BURST["window_seconds"], mine))
-        held = cur.fetchone()
-        if held is not None and held[4]:
-            # the same identity: canon's collapse into her open appeal
-            return {"appeal_id": str(held[0]), "card_id": str(held[1]),
-                    "report_id": held[3], "held_by": held[2],
-                    "collapsed": True}
-        if card_id is None and held is not None:
+        # THE IDENTITY LEG — a hit steps it aside (B4)
+        if not hit:
+            cur.execute(
+                "SELECT appeal_id, card_id, routed_to, "
+                "concerns->>'report_id' FROM spine.appeals "
+                "WHERE tenant_id = %s AND state <> 'answered' "
+                "AND concerns->>'report_id' IS NOT DISTINCT FROM %s "
+                "AND opened_by = %s "
+                "AND created_at > now() - make_interval(secs => %s) "
+                "ORDER BY created_at LIMIT 1",
+                (tenant_id, str(report_id) if report_id else None, by,
+                 APPEAL_BURST["window_seconds"]))
+            held = cur.fetchone()
+            if held is not None:
+                # the same identity: canon's collapse into her open appeal
+                return {"appeal_id": str(held[0]), "card_id": str(held[1]),
+                        "report_id": held[3], "held_by": held[2],
+                        "collapsed": True}
+        joined = card_id is None and _same_words(cur, tenant_id, key)
+        if joined:
             # ANOTHER person, the same words (the hand's interim on doors
             # 5050 A6 and 5049 A2; his batch item 39 pending): her own
             # appeal, joined to the card the first one birthed — never
             # dropped, and no second card
-            card_id = held[1]
+            card_id = joined
             concerns = {"uncovered_claim": {"description": words,
                                             "where": where, "when": when}}
             sealed = {"kind": "uncovered_claim"}
@@ -280,9 +310,6 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
                     "AND overlay = 'none' AND base NOT IN ('resolved', "
                     "'closed_unverified', 'closed_not_campus', 'merged')",
                     (tenant_id, card_id))
-        # the throttle's content leg reads it back (B3); a digest of words
-        # this row already holds, never sealed
-        concerns["content_key"] = key.hex()
         held_by = _named_human(cur, tenant_id, card_id)
         cur.execute(
             "INSERT INTO spine.appeals (tenant_id, card_id, opened_by, "
@@ -438,9 +465,6 @@ def open_appeals(conn, *, tenant_id: str) -> list[dict]:
             "ORDER BY c.overlay NOT IN ('engaged', 'contact_attempted'), "
             "a.created_at, a.appeal_id",
             (tenant_id,))
-        # the words and what they contest; the throttle's digest stays home
         return [{"appeal_id": a, "card_id": c, "state": s, "held_by": h,
-                 "concerns": {f: v for f, v in k.items()
-                              if f != "content_key"}, "opened_at": t,
-                 "overlay": o}
+                 "concerns": k, "opened_at": t, "overlay": o}
                 for a, c, s, h, k, t, o in cur.fetchall()]
