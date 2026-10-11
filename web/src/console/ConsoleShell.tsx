@@ -193,7 +193,9 @@ function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
           alone, so the mark is here and nowhere else on the shell: a
           signed-in seat sees none of the shell's own (with a card, only
           the Ledger's). His phrase verbatim, plain text, never a control;
-          it wears the Ledger mark's quiet-note face (`.exportnote`). */}
+          it wears the Ledger mark's quiet-note face (`.exportnote`).
+          (With a ?card=, LateDisposition's refusal also stands beside this
+          card; design door 4907's A5 leaves that seam to the founder.) */}
       <p className="exportnote">DRAFT, not locked</p>
       {state === 'refused' && (
         <p className="refused" role="status">
@@ -785,7 +787,9 @@ export function ConsoleShell() {
             composition it produces — a masthead capped at the calm reading
             column (L85) above a storm fixture — is the visible seam that
             resolves the day the screens arrive. Raised for his eye rather
-            than settled by widening his masthead. */}
+            than settled by widening his masthead.
+            2026-10-11, QG-1r: no longer unconditional. The rail (ThisSeat) mounts
+            only for a signed-in seat, inside SessionRead (ruling 213). */}
         {/* 2026-10-01 · QG-1: preceding and following open-read
             descriptions record earlier posture. All console data panels
             now require the observed witnessed seat; sign-in stays outside. */}
@@ -810,7 +814,11 @@ export function ConsoleShell() {
               operator. It is the room's one offer when no one is at the seat —
               an act needs a name (DON'T 11), and signing in is how the name
               arrives. The READS below (the rail's send-posture) stay open
-              regardless: the acting-plane guard gates acts, never reads. */}
+              regardless: the acting-plane guard gates acts, never reads.
+              2026-10-11, QG-1r: no read stays open now. Every console read, the
+              rail's send-posture included, refuses without a witnessed session
+              (ruling 213), so a signed-out room shows this sign-in card alone
+              (with a ?card=, LateDisposition's own refusal stands beside it). */}
           {/* THE LAST INCH stands FIRST and UNCONDITIONALLY (safety fork #2).
               It is a SEAT-scoped read — the tenant's OPEN restore-reach tasks,
               not this card's — so it does not wait on a `?card=` the way the
@@ -829,7 +837,10 @@ export function ConsoleShell() {
               resolver the server records comes from the signed cookie, never
               from this prop. (This read is itself gated (R3), so a signed-out
               browser meets the amber admission rather than a row; the prop
-              still travels because the seat can go while the page is open.) */}
+              still travels because the seat can go while the page is open.)
+              2026-10-11, QG-1r: this panel mounts only for a signed-in seat
+              (SessionRead, ruling 213): a signed-out browser meets the sign-in
+              card, not the amber admission, and the prop is always a seat here. */}
           <SessionRead session={seat}>
             <Escalations seat={seat.at === 'in' ? seat.who : null} />
           </SessionRead>
@@ -848,6 +859,9 @@ export function ConsoleShell() {
               reads — though this read is itself gated, so a signed-out
               browser meets the amber admission), and when it is empty it is
               §7.1's near-dark calm.
+              2026-10-11, QG-1r: it no longer stands for a signed-out seat; it
+              mounts only for a signed-in seat (SessionRead, ruling 213), so a
+              signed-out browser meets the sign-in card, not the amber admission.
 
               **THE SEAT TRAVELS INTO IT** for the last inch's own reason:
               each row carries the RE-ADMIT act, the act names the human who
@@ -883,7 +897,10 @@ export function ConsoleShell() {
               storm renders in calm order. Like the siblings it is
               a READ and stands whether or not anyone is signed in; its
               rows offer no acts (the act ceremonies are their own arc,
-              in the escalations grammar, with the seat's name). */}
+              in the escalations grammar, with the seat's name).
+              2026-10-11, QG-1r: it no longer stands for a signed-out seat; the
+              queue read refuses without a witnessed session (ruling 213) and
+              Storm mounts only for a signed-in seat, inside SessionRead. */}
           <SessionRead session={seat}>
             <Storm />
           </SessionRead>
@@ -897,6 +914,8 @@ export function ConsoleShell() {
               on sheets/DISPATCH_LANE.md rather than ruled here. Its read is
               gated (born beside its three acts), so a signed-out browser
               meets the amber admission, not a row.
+              2026-10-11, QG-1r: it now meets the sign-in card instead; this panel
+              mounts only for a signed-in seat (SessionRead, ruling 213).
 
               **THE SEAT TRAVELS INTO IT** for the case-room's own reason:
               every row carries an act, the act names the human, and a row
@@ -925,11 +944,15 @@ export function ConsoleShell() {
               people. An `<a download>` cannot show a 401 — the browser saves
               the refusal under the proof's own filename — so the ledger
               withholds the link and says why. The READ above it stands
-              regardless: the entries and the chain header are open. */}
+              regardless: the entries and the chain header are open.
+              2026-10-11, QG-1r: the ledger read is gated (since 2026-08-27, as
+              the note below says) and mounts only for a signed-in seat. */}
           {/* 2026-09-28 · PR-34 clarification: the preceding Ledger read
               comment is historical. The current ledger GET requires an
               operator (2026-08-27); its read now follows SessionRead too.
-              Queue, notice and send-posture GETs remain open. */}
+              Queue, notice and send-posture GETs remain open.
+              2026-10-11, QG-1r: no longer. Queue, notices and send-posture refuse
+              without a witnessed session too (ruling 213); every console read is gated. */}
           {/* THE HOLDS stand BETWEEN the case-room and the ledger, and the
               placement is a decision rather than a layout accident (THE
               LAST MILE · arc 1, his "close the loop before deploying it",
@@ -949,7 +972,9 @@ export function ConsoleShell() {
               server records comes from the signed cookie, never from this
               prop. (This read is itself gated, born beside its two new
               acts, so a signed-out browser meets the amber admission
-              rather than a row.) */}
+              rather than a row.)
+              2026-10-11, QG-1r: a signed-out browser now meets the sign-in card,
+              not the amber admission; this panel mounts only for a signed-in seat. */}
           {card && <SessionRead session={seat} cardId={card}>
             <Holds cardId={card} seat={seat.at === 'in' ? seat.who : null} />
           </SessionRead>}
@@ -963,7 +988,9 @@ export function ConsoleShell() {
               all when nobody is signed in (DON'T 11). It is only a LABEL —
               the human the server records comes from the signed cookie, never
               from this prop. The READ above it stands regardless: the
-              acting-plane guard gates acts, never reads. */}
+              acting-plane guard gates acts, never reads.
+              2026-10-11, QG-1r: the rail's send-posture read is gated too
+              (ruling 213), and ThisSeat mounts only for a signed-in seat. */}
           <SessionRead session={seat}>
             <ThisSeat seat={seat.at === 'in' ? seat.who : null} />
           </SessionRead>

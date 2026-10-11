@@ -822,6 +822,10 @@ describe('§5.8 — the freeze switch, built from the drawing', () => {
   it('offers NO ACT AT ALL when nobody is at the seat', async () => {
     // DON'T 11 / §5.9 — "asking is free; acting signs your name". A calm
     // sentence, never a disabled button teasing the gravest control.
+    // 2026-10-11, QG-1r: since ruling 213 no calm sentence renders here
+    // either. A signed-out seat gets the sign-in card alone: no rail, no
+    // freeze box, no protected request and no act, which is what this
+    // test asserts.
     const { container, calls } = await withFreeze({ session: null })
     expect(screen.getByRole('region', { name: 'Operator sign-in' })).toBeTruthy()
     expect(container.querySelector('.rail')).toBeNull()
