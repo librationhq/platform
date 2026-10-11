@@ -251,9 +251,15 @@ class AccessMatrixTest(unittest.TestCase):
         printing a diff, because the rubber-stamp failure mode is the
         one this file most has to survive."""
         self.assertEqual(
-            len(self.surfaces), 85,
+            len(self.surfaces), 86,
             f"the surface count moved to {len(self.surfaces)}. A table or "
-            "view entered or left the system. (84→85 on 2026-09-30, measured "
+            "view entered or left the system. (85→86 on 2026-10-11, measured "
+            "by maker 4979, is the Twilio wire's spine.sms_inbound_seen, a "
+            "provisional 0129 — the replay memory's INSERT-only row of "
+            "(tenant, MessageSid, first seen), tenant-scoped, RLS-ENABLED and "
+            "RLS-FORCED, GRANTED TO NO MATRIX ROLE: the migration writes no "
+            "GRANT, and spine_app's reach rides 0116's DEFAULT PRIVILEGES. "
+            "Before: 84→85 on 2026-09-30, measured "
             "by maker 4718, is 0128's spine.ride_back_asks — the ride-back "
             "ask's row, tenant-scoped, RLS-ENABLED and RLS-FORCED, GRANTED "
             "TO NO MATRIX ROLE: 0128 writes no GRANT, and spine_app's reach "

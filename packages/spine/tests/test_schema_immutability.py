@@ -172,7 +172,8 @@ INSERT_ONLY_TABLES = frozenset({
     "spine.events", "spine.graph_edges", "spine.graph_nodes",
     "spine.graph_releases", "spine.impact_snapshots",
     "spine.notice_templates", "spine.ontology_types", "spine.pipeline_claims",
-    "spine.releases", "spine.routing_records", "spine.taxonomy_leaves",
+    "spine.releases", "spine.routing_records", "spine.sms_inbound_seen",
+    "spine.taxonomy_leaves",
     "spine.taxonomy_vocab", "spine.verification_map",
     "spine.verification_params",
 })

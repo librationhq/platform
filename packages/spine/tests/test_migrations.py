@@ -1355,6 +1355,10 @@ _WEAKENING = re.compile(
     # Re-measured 2026-09-30 (maker 4718, the ride-back ask, 0128): the
     # stripped ALWAYS anchor is 106 (0128's two ride_back_asks triggers)
     # and ENABLE RLS is 64 (spine.ride_back_asks); 104 and 63 are history.
+    # Re-measured 2026-10-11 (maker 4979, the wire's replay memory, a
+    # provisional 0129): the stripped ALWAYS anchor is 107 (one statement,
+    # `sms_inbound_seen_insert_only`) and ENABLE RLS is 65
+    # (spine.sms_inbound_seen); 106 and 64 are history.
     # **NOT WIDENED BEYOND HIS WORDS:** bare `ALTER TABLE … ENABLE
     # TRIGGER` also downgrades an ALWAYS trigger to origin-only and is
     # the same harm; he ruled REPLICA, the corpus carries the bare form
@@ -1714,6 +1718,15 @@ class TestMigrationCorpus(unittest.TestCase):
         both on the table's OWN function) and one ENABLE/FORCE RLS table.
         104 and 63 above are history; the other counts were not
         re-measured here.
+
+        **Re-measured 2026-10-11 (maker 4979, the Twilio wire's replay
+        memory, a provisional 0129):** 129 migrations carry 107
+        comment-stripped ALWAYS occurrences and 65 ENABLE RLS. The
+        migration adds one literal ALWAYS statement naming one pair
+        (`spine.sms_inbound_seen`: `sms_inbound_seen_insert_only`, on
+        0007's shared `forbid_release_mutation`) and one ENABLE/FORCE RLS
+        table. 106 and 64 above are history; the other counts were not
+        re-measured here.
         """
         # THE ANCHOR NUMBERS, MEASURED — not trusted. This is what makes
         # the docstring above recomputable: it REDs the day either anchor
@@ -1726,15 +1739,18 @@ class TestMigrationCorpus(unittest.TestCase):
         # Re-measured 2026-09-30 (maker 4718, 0128): 106 = 104 plus the
         # ride-back ask's two triggers; ENABLE RLS 64 = 63 plus
         # spine.ride_back_asks.
+        # Re-measured 2026-10-11 (maker 4979, provisional 0129): 107 = 106
+        # plus sms_inbound_seen_insert_only; ENABLE RLS 65 = 64 plus
+        # spine.sms_inbound_seen.
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ALWAYS\s+TRIGGER", s, re.IGNORECASE))
-                for s in stripped), 106,
+                for s in stripped), 107,
             "the ENABLE ALWAYS TRIGGER anchor moved. Re-measure it here AND "
             "in the docstring above (and in `_WEAKENING`'s note) — a count "
             "that lives only in prose is one nobody recomputes")
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ROW\s+LEVEL\s+SECURITY", s,
-                               re.IGNORECASE)) for s in stripped), 64,
+                               re.IGNORECASE)) for s in stripped), 65,
             "the ENABLE ROW LEVEL SECURITY anchor moved — same rule, same "
             "two places")
 

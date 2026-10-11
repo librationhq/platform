@@ -18,7 +18,7 @@ import logging
 import os
 import pathlib
 import uuid
-from contextlib import contextmanager
+from contextlib import asynccontextmanager, contextmanager
 from datetime import datetime, timezone
 from typing import Literal
 
@@ -102,7 +102,63 @@ app.openapi = _openapi
 from packages.spine.notify.sms import (  # noqa: E402
     REFUSED_UNSIGNED, SIGNED_MARK, TwilioInbound, inbound_guarded)
 
-app.add_middleware(TwilioInbound)
+
+@asynccontextmanager
+async def _claim_inbound(message_sid: str):
+    """2b's replay memory, durable (the wire's round 3; doors 5053 A3, 5055
+    A6 and A8): `TwilioInbound`'s claim on one MessageSid, in 0129's
+    `spine.sms_inbound_seen`. The sid is INSERTed inside a transaction held
+    open while the route runs and COMMITted only if the route took the
+    message (`keep()`); any other ending rolls it back. A second copy's
+    INSERT waits on the first's uncommitted row, then finds it committed
+    (`taken` False: refused 409) or rolled back (handled). Every process on
+    the campus's database shares it, so a restart or a second worker
+    remembers what the first took.
+
+    **WHEN THE DATABASE CANNOT TAKE THE CLAIM, THE ROUTE RUNS UNCLAIMED.**
+    The route then meets the same database and answers what it answers
+    (J1's 503 with the 911 line), so a replay cannot change consent while
+    the database is gone. ponytail: a database that returns between the
+    failed claim and the route's write takes that one message unrecorded,
+    and so does a commit lost after the route's own; a later replay of it
+    is handled again. Logged each time; the upgrade is a claim written in
+    the route's own transaction.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    conn, taken = None, True
+    try:
+        conn = await psycopg.AsyncConnection.connect(_dsn())
+        async with conn.cursor() as cur:
+            await cur.execute("SELECT set_config('app.tenant_id', %s, true)",
+                              (tenant_id,))
+            await cur.execute(
+                "INSERT INTO spine.sms_inbound_seen (tenant_id, message_sid) "
+                "VALUES (%s, %s) ON CONFLICT DO NOTHING",
+                (tenant_id, message_sid))
+            taken = cur.rowcount == 1
+    except psycopg.OperationalError as exc:
+        logging.getLogger(__name__).warning(
+            "sms webhook: the replay memory is unreachable (%s); the route "
+            "runs unclaimed", type(exc).__name__)
+        if conn is not None:
+            await conn.close()
+        conn, taken = None, True
+    kept = []
+    try:
+        yield taken, (lambda: kept.append(True))
+        if conn is not None:
+            try:
+                await (conn.commit() if taken and kept else conn.rollback())
+            except psycopg.Error as exc:
+                logging.getLogger(__name__).warning(
+                    "sms webhook: the replay claim did not settle (%s)",
+                    type(exc).__name__)
+    finally:
+        if conn is not None:
+            await conn.close()
+
+
+app.add_middleware(TwilioInbound, claim=_claim_inbound)
 
 
 def _twilio_signed(request: Request) -> None:

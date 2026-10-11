@@ -55,7 +55,6 @@ import re
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections import OrderedDict
 from typing import Protocol
 from xml.sax.saxutils import escape
 
@@ -106,13 +105,11 @@ SIGNED_MARK = "libration.twilio_signed"
 INBOUND_MAX_BYTES = 64 * 1024
 #: The whole 413 body, for a request above that cap.
 REFUSED_TOO_LARGE = "This request is larger than the provider sends."
-#: The whole 409 body, for a signed message this process already handled
-#: (door 5009 A1, door 5010 A6: Twilio's signature carries no timestamp).
+#: The whole 409 body, for a signed message the campus already took
+#: (doors 5009 A1, 5010 A6, 5053 A3: Twilio's signature has no timestamp).
 REFUSED_REPLAY = "This message was already processed."
 #: The whole 400 body, for a signed request with no `MessageSid` to key on.
 REFUSED_NO_SID = "This request carries no message id."
-#: How many handled `MessageSid`s the guard remembers.
-SEEN_MAX = 10_000
 
 
 class SmsAdapter(Protocol):
@@ -336,6 +333,12 @@ class TwilioInbound:
         any other shape (the sandbox's JSON included) → 403 with
         `REFUSED_UNSIGNED`, before the route runs: nothing echoed, no
         connection, no row.
+      * **ONCE (doors 5009 A1, 5010 A6, 5053 A3).** A signed request with
+        no `MessageSid` → 400 `REFUSED_NO_SID`; a sid the campus already
+        took → 409 `REFUSED_REPLAY`, through the injected `claim` (the
+        app's is durable: 0129's `spine.sms_inbound_seen`, shared by every
+        process). The sid is claimed before the route runs and stands only
+        if the route answered 2xx.
       * **THE SHAPE.** Twilio's `From` and `Body` become the route's
         `{from_number, body}`; every other field is dropped. STOP, START
         and HELP are decided by the route exactly as on the sandbox path —
@@ -363,13 +366,15 @@ class TwilioInbound:
     deployment is refused whole, fail closed.
     """
 
-    def __init__(self, app):
+    def __init__(self, app, *, claim):
         self.app = app
-        # ponytail: per process and lost on restart — a replay after a
-        # restart, or to a second uvicorn worker, is processed again. The
-        # upgrade is a durable (tenant, MessageSid) unique row, a migration
-        # whose number the hand allocates (0129 is STORE's, ruling 239).
-        self._seen: OrderedDict[str, None] = OrderedDict()
+        #: `claim(sid)` — an async context manager yielding `(taken,
+        #: keep)`: `taken` is False for a sid the campus already took;
+        #: calling `keep()` makes the claim stand once the block ends, and
+        #: any other ending releases it. The app's is durable
+        #: (`api/app.py`'s `_claim_inbound`, 0129's table), so a restart, a
+        #: second worker or a second process remembers it too.
+        self._claim = claim
 
     async def __call__(self, scope, receive, send):
         if (scope["type"] != "http" or not inbound_guarded()
@@ -427,18 +432,6 @@ class TwilioInbound:
             await _answer(send, 400, b"application/json",
                           json.dumps({"detail": REFUSED_NO_SID}).encode())
             return
-        if sid in self._seen:
-            _log.warning("sms webhook: refused 409 — a MessageSid already "
-                         "handled")
-            await _answer(send, 409, b"application/json",
-                          json.dumps({"detail": REFUSED_REPLAY}).encode())
-            return
-        # Claimed BEFORE the route runs, with no await between the test and
-        # the claim, so two copies in flight cannot both pass; released if
-        # the route did not take the message (J1's 503: nothing saved).
-        self._seen[sid] = None
-        while len(self._seen) > SEEN_MAX:
-            self._seen.popitem(last=False)
         inner = json.dumps({key: fields[name] for key, name in
                             (("from_number", "From"), ("body", "Body"))
                             if name in fields}).encode()
@@ -466,11 +459,19 @@ class TwilioInbound:
             elif message["type"] == "http.response.body":
                 answer["body"] += message.get("body", b"")
 
-        try:
+        # Claimed BEFORE the route runs and kept only if the route took the
+        # message, so two copies in flight cannot both pass and a message
+        # the route did not take (J1's 503: nothing saved) may come again.
+        async with self._claim(sid) as (taken, keep):
+            if not taken:
+                _log.warning("sms webhook: refused 409 — a MessageSid "
+                             "already taken")
+                await _answer(send, 409, b"application/json",
+                              json.dumps({"detail": REFUSED_REPLAY}).encode())
+                return
             await self.app(inner_scope, inner_receive, inner_send)
-        finally:
-            if not 200 <= answer["status"] < 300:
-                self._seen.pop(sid, None)
+            if 200 <= answer["status"] < 300:
+                keep()
         reply = _reply_of(answer["body"])
         if reply is None:
             await send({"type": "http.response.start",

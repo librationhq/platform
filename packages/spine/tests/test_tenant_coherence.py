@@ -384,9 +384,14 @@ class TenantCoherenceTest(unittest.TestCase):
         # exactly the pre-cure list would have passed the floor added
         # to make that visible.
         self.assertEqual(
-            len(triggers), 456,
+            len(triggers), 460,
             f"the internal RI trigger count moved to {len(triggers)} "
-            "(440 → 456 on 2026-09-30, measured by maker 4718: 0128's "
+            "(456 → 460 on 2026-10-11, measured by maker 4979: the Twilio "
+            "wire's spine.sms_inbound_seen, a provisional 0129, adds ONE FK, "
+            "tenant_id→tenants, the registry's own edge (not a governed edge, "
+            "so the 53 above does not move), ×4 = +4, each RI ENABLE ALWAYS "
+            "like all. Before: 440 → 456 on 2026-09-30, measured by maker "
+            "4718: 0128's "
             "spine.ride_back_asks added FOUR FKs, every one into a "
             "tenant-scoped table — tenant_id→tenants and the three composite "
             "edges into cards, reports and approvals that move the "

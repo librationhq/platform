@@ -47,6 +47,7 @@ THE FAILURE MODES, WRITTEN BEFORE THE CODE (TESTING_DOCTRINE):
 """
 import asyncio
 import base64
+import contextlib
 import hashlib
 import hmac
 import json
@@ -257,6 +258,30 @@ def _drive(app, raw_path: bytes, chunks, headers: dict, query=b""):
     return out["status"], out["body"], time.monotonic() - started
 
 
+def _memory_claim():
+    """The guard's claim without a database, for the witnesses that drive
+    the guard around a stub route: the contract of the app's durable
+    `_claim_inbound` (claimed before the route, standing only if `keep()`
+    was called), held in a set. The durable claim itself is witnessed on
+    the database (`TheWireOnTheRecord`)."""
+    taken = set()
+
+    @contextlib.asynccontextmanager
+    async def claim(sid):
+        if sid in taken:
+            yield False, (lambda: None)
+            return
+        taken.add(sid)
+        kept = []
+        try:
+            yield True, (lambda: kept.append(True))
+        finally:
+            if not kept:
+                taken.discard(sid)
+
+    return claim
+
+
 def _twiml(response) -> str:
     """The one `<Message>` of a TwiML answer, or a failure saying why."""
     root = ET.fromstring(response.content)
@@ -388,7 +413,8 @@ class TheReplyContract(unittest.TestCase):
                         "headers": [(b"content-type", b"application/json")]})
             await send({"type": "http.response.body", "body": out})
 
-        return TestClient(sms.TwilioInbound(route)), seen
+        guard = sms.TwilioInbound(route, claim=_memory_claim())
+        return TestClient(guard), seen
 
     def _post(self, client, form):
         return client.post(INBOUND, content=urlencode(form), headers={
@@ -506,7 +532,8 @@ class NothingSecretInTheLogs(unittest.TestCase):
                             "headers": []})
                 await send({"type": "http.response.body",
                             "body": b'{"reply": "ok"}'})
-            client = TestClient(sms.TwilioInbound(route))
+            client = TestClient(
+                sms.TwilioInbound(route, claim=_memory_claim()))
             form = _inbound_form("+15550161", body)
             good = _sign(TOKEN, WEBHOOK, form)
             with mock.patch.dict(os.environ, PLACED):
