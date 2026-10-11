@@ -546,7 +546,10 @@ class ApiSliceTest(unittest.TestCase):
             "The outbound seam sends the reply of every answer that carries "
             "one, 2xx or 503: a 503 whose reply does not reach the wire drops "
             "the standing 911 line, so the wire gate's acceptance must check "
-            "that the adapter sends it.")
+            "that the adapter sends it. The provider must receive a 2xx that "
+            "carries the reply, or the reply goes out through the provider's "
+            "send API; this route's status is for the seam, never for the "
+            "provider.")
         self.assertIn(contract, sms["503"]["description"])
         self.assertIn(contract, " ".join(
             doc["paths"]["/webhooks/sms/inbound"]["post"]["description"]

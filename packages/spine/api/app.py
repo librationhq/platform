@@ -350,7 +350,9 @@ SMS_REPLY_CONTRACT = (
     "The outbound seam sends the reply of every answer that carries one, "
     "2xx or 503: a 503 whose reply does not reach the wire drops the "
     "standing 911 line, so the wire gate's acceptance must check that the "
-    "adapter sends it.")
+    "adapter sends it. The provider must receive a 2xx that carries the "
+    "reply, or the reply goes out through the provider's send API; this "
+    "route's status is for the seam, never for the provider.")
 
 
 class SmsUnrecorded(BaseModel):
@@ -813,7 +815,9 @@ def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
     carries it at the wire gate. The outbound seam sends the reply of every
     answer that carries one, 2xx or 503: a 503 whose reply does not reach
     the wire drops the standing 911 line, so the wire gate's acceptance
-    must check that the adapter sends it.
+    must check that the adapter sends it. The provider must receive a 2xx
+    that carries the reply, or the reply goes out through the provider's
+    send API; this route's status is for the seam, never for the provider.
 
     **A BODY THAT FAILS VALIDATION NEVER REACHES THIS FUNCTION (U2e; U2f).**
     The handler at the top of this file answers the fixed 400
