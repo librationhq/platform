@@ -1467,6 +1467,15 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
             "AND literal = 'report.stale_escalated'", (db_util.TENANT, card)).fetchall()]
         self.assertEqual([(s["kind"], s["episode_id"]) for s in seals],
                          [("handoff_unconfirmed", found["episode_id"])])
+        # (J6 round 3, door 5042's A1: the seal names what the clock measured
+        # — the third attempt's moment, not the fourth's, and never "the
+        # owner's last act".)
+        third = self.conn.execute(
+            "SELECT created_at FROM spine.event_staging WHERE tenant_id = %s AND card_id = %s "
+            "AND literal = 'redirect.contact_attempted' ORDER BY created_at OFFSET 2 LIMIT 1",
+            (db_util.TENANT, card)).fetchone()[0]
+        self.assertEqual((seals[0].get("cadence_from"), "owner_last_acted_at" in seals[0]),
+                         (third.isoformat(), False))
         self.assertIs(self.conn.execute(
             "SELECT stale_pending FROM spine.cards WHERE tenant_id = %s AND card_id = %s",
             (db_util.TENANT, card)).fetchone()[0], True)
