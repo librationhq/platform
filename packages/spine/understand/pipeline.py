@@ -1414,7 +1414,10 @@ def run_pipeline(conn, *, tenant_id: str, card_id: str, call,
     about the CALL, not about a step: one `build_call` serves the whole
     pass, and `model_for` keeps the `(model_id, model_version)` shape every
     caller and `_seal`'s loud unpack rely on. `None` seals NULL — the
-    legacy/history shape — and is never back-filled.
+    legacy/history shape — and is never back-filled. (AMENDED 2026-10-11,
+    ruling 253: a pass may now carry one `build_call` per routed MODEL —
+    `worker.assemble_understanding` — but always ONE provider, which is
+    what this argument names; `model_for` answers each step's own pair.)
     """
     with _card_lease(conn, tenant_id, card_id):
         try:

@@ -1,0 +1,491 @@
+# THE MIND ON CLAUDE — rulings 251, 253, 255 and 256 of 2026-10-11. RED FIRST.
+"""The understanding layer on Anthropic's wire, two models by role, witnessed
+end to end against a LOCAL double — never the live provider (this package's
+`__init__` refuses any non-loopback connect, and `build_call` refuses a
+non-loopback host override).
+
+What the founder ruled, in his words (ruling 253): *"claude-fable-5-1 for
+understanding with claude-haiku-5-5 as the cheap first pass, behind the
+existing adapter seam, with the lexicon kept as the floor beneath it (the
+recall-first law unchanged: the mind can only add, never remove, a
+tripwire)."* The routes stay RATIFIED ROWS (D-094, 0105): these witnesses seat
+them in their own database, exactly as an activation would, and NOTHING in
+this unit seats them on a real campus.
+
+The failure modes, written before the code:
+  1. U1 asks the expensive model (the first-pass row is ignored) — the double
+     records the model every request asked for, by step.
+  2. A first-pass model with no ratified price assembles anyway, and the
+     ledger prices its tokens at the global pair instead of its own.
+  3. Two providers in one pass: the breaker and `ai_runs.provider` can name
+     only one, so the second would be dispatched unmeasured.
+  4. The mind answering "normal" lowers a tripwire hit (the floor).
+  5. The key reaches a log line or a record.
+  6. A tripped month breaker is silent at boot.
+  7. A campus without the key changes its honest line.
+"""
+import contextlib
+import json
+import logging
+import os
+import unittest
+from datetime import date
+from unittest import mock
+
+import psycopg
+
+from packages.spine import worker
+from packages.spine.tests import db_util
+from packages.spine.tests.test_living_loop import (
+    ANNEX, DESK, HALL, NOW, RELEASE, T1, FakeProvider, prepare_living_campus,
+    _chunk, _frame)
+from packages.spine.understand import router
+from packages.spine.understand.contracts import STEPS
+from packages.spine.understand.health_store import health_provider
+from packages.spine.understand.spend import spend_this_month_usd
+
+KEY_ENV = router.PROVIDERS["anthropic"].key_env
+FW_KEY_ENV = router.PROVIDERS["fireworks"].key_env
+#: Obviously not a credential, and distinctive enough that finding it in a
+#: log line or a row cannot be a coincidence.
+KEY = "fictional-anthropic-key-4975-never-funded"
+HAIKU, FABLE = router.CLAUDE_FIRST_PASS, router.CLAUDE_UNDERSTANDING
+CITE = "WITNESS 2026-10-11"
+WINDOW = (lambda now: "business_hours")
+#: The node the routed reports resolve to — one `route_to` edge with no
+#: `issue_class`, so every class routes to the living campus's desk.
+ENTRANCE = "space-mind-entrance"
+#: What the double reports per model, (input, output) tokens: the first pass
+#: carries the 47 recorded U1 means (evals/mind_cost.py); the rest round.
+USAGE = {HAIKU: (1249, 212), FABLE: (1400, 300)}
+
+
+def _usd(model, t_in, t_out):
+    usd_in, usd_out = router.CLAUDE_PUBLISHED_USD_PER_MTOK[model]
+    return t_in / 1e6 * usd_in + t_out / 1e6 * usd_out
+
+
+def _prompt(conn, card_id, step, card_so_far, *, taxonomy_release=None,
+            graph_release=None):
+    """A SCRIPTED prompt the double can key to (card, step) — the founder's
+    texts are driven by `test_prompts`; here a prompt is an input."""
+    return f"card {card_id} asks {step}"
+
+
+def _claims(*, relevant=True, emergency=False, leaf="access.entrance",
+            urgency="routine", safety=False):
+    base = {"rationale": "because", "confidence": 0.9}
+    return {
+        "u1": {**base, "campus_relevant": relevant,
+               "emergency_like": emergency, "person_implicating": False},
+        "u2": {**base, "leaf": leaf},
+        "u3": {**base, "graph_release_ref": RELEASE,
+               "candidates": [{"entity_ref": ENTRANCE, "rank": 1,
+                               "score": 0.95},
+                              {"entity_ref": ANNEX, "rank": 2,
+                               "score": 0.20}]},
+        "u4": {**base, "urgency": urgency, "safety_adjacent": safety,
+               "person_implicating": False},
+        "u5": dict(base), "u6": dict(base),
+        "u7": {**base, "issue_description": "a fictional fault"},
+        "u8": dict(base)}
+
+
+class ClaudeDouble(FakeProvider):
+    """Anthropic's documented stream, answered per (card, step) from a
+    script; records the model each request asked for and whether the key
+    arrived as the `x-api-key` header — the only place it may go."""
+
+    def __init__(self):
+        self.script, self.seen = {}, []
+        super().__init__()
+
+    def _answer(self, c):
+        try:
+            raw = b""
+            while b"\r\n\r\n" not in raw:
+                chunk = c.recv(65536)
+                if not chunk:
+                    return
+                raw += chunk
+            head, _, body = raw.partition(b"\r\n\r\n")
+            headers = {k.strip().lower(): v.strip() for k, v in (
+                line.split(b":", 1) for line in head.split(b"\r\n")[1:]
+                if b":" in line)}
+            while len(body) < int(headers.get(b"content-length", b"0")):
+                chunk = c.recv(65536)
+                if not chunk:
+                    break
+                body += chunk
+            req = json.loads(body)
+            _, card, _, step = req["messages"][0]["content"].split()
+            model = req["model"]
+            self.seen.append((card, step, model,
+                              headers.get(b"x-api-key") == KEY.encode()))
+            t_in, t_out = USAGE[model]
+            c.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream"
+                      b"\r\nTransfer-Encoding: chunked\r\n\r\n")
+            c.sendall(_frame({"type": "message_start", "message": {
+                "id": "msg_1", "model": model,
+                "usage": {"input_tokens": t_in, "output_tokens": 1}}}))
+            c.sendall(_frame({"type": "content_block_start", "index": 0,
+                              "content_block": {"type": "text", "text": ""}}))
+            c.sendall(_frame({"type": "content_block_delta", "index": 0,
+                              "delta": {"type": "text_delta", "text":
+                                        json.dumps(self.script[card][step])}}))
+            c.sendall(_frame({"type": "content_block_stop", "index": 0}))
+            c.sendall(_frame({"type": "message_delta",
+                              "delta": {"stop_reason": "end_turn"},
+                              "usage": {"output_tokens": t_out}}))
+            c.sendall(_frame({"type": "message_stop"}))
+            c.sendall(_chunk(b""))
+        except Exception:      # noqa: BLE001 — a double, never the subject
+            pass
+        finally:
+            try:
+                c.close()
+            except OSError:
+                pass
+
+
+class _Capture(logging.Handler):
+    """Every record any logger emits, formatted with its traceback."""
+
+    def __init__(self):
+        super().__init__(logging.DEBUG)
+        self.lines = []
+
+    def emit(self, record):
+        self.lines.append(logging.Formatter().format(record))
+
+
+@contextlib.contextmanager
+def _captured():
+    root, cap = logging.getLogger(), _Capture()
+    level = root.level
+    root.addHandler(cap)
+    root.setLevel(logging.DEBUG)
+    try:
+        yield cap.lines
+    finally:
+        root.removeHandler(cap)
+        root.setLevel(level)
+
+
+@contextlib.contextmanager
+def _env(**values):
+    """The keys as a deploy would place them; `None` removes one."""
+    with mock.patch.dict(os.environ, {}):
+        for name, value in values.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
+        yield
+
+
+def _seat(cur, *, step, provider, model_id, ratified_at=date(2026, 10, 11)):
+    cur.execute(
+        "INSERT INTO spine.ai_model_routing (step, rank, provider, model_id, "
+        "model_version, authority, cite, ratified_at, note) VALUES "
+        "(%s, 0, %s, %s, %s, 'FOUNDER_RATIFIED', %s, %s, 'witness fixture')",
+        (step, provider, model_id, model_id, CITE, ratified_at))
+
+
+def _price(cur, model_id):
+    usd_in, usd_out = router.CLAUDE_PUBLISHED_USD_PER_MTOK[model_id]
+    cur.execute(
+        "INSERT INTO spine.ai_model_prices (provider, model_id, "
+        "usd_per_mtok_in, usd_per_mtok_cached_in, usd_per_mtok_out, "
+        "authority, cite, ratified_at, source) VALUES ('anthropic', %s, %s, "
+        "%s, %s, 'FOUNDER_RATIFIED', %s, '2026-10-11', 'witness fixture')",
+        (model_id, usd_in, usd_in, usd_out, CITE))
+
+
+class _Rolled(Exception):
+    """Abandons a fixture transaction — the rows are insert-only at rest."""
+
+
+class ShippedCampus(unittest.TestCase):
+    """The rows 0105 ships — one fireworks wildcard — and nothing else."""
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.conn.close()
+        db_util.stop_db()
+
+    def test_the_SHIPPED_rows_change_NOTHING_one_call_and_its_own_key(self):
+        with _env(**{KEY_ENV: None, FW_KEY_ENV: None}), _captured() as lines:
+            self.assertEqual(
+                worker.understanding_gaps(self.conn, window_at=WINDOW),
+                [FW_KEY_ENV])
+            self.assertIsNone(worker.assemble_understanding(
+                self.conn, window_at=WINDOW))
+        self.assertIn(f"understanding: unconfigured — missing {FW_KEY_ENV}",
+                      lines)
+        with _env(**{FW_KEY_ENV: "fictional-fireworks-key"}), \
+                mock.patch("packages.spine.worker.build_call",
+                           wraps=worker.build_call) as built:
+            mind = worker.assemble_understanding(
+                self.conn, window_at=WINDOW, host="127.0.0.1", port=1)
+        built.assert_called_once()
+        self.assertEqual(mind.provider, "fireworks")
+        self.assertEqual(len({mind.model_for(s) for s in STEPS}), 1)
+
+
+class ClaudeCampus(unittest.TestCase):
+    """The living campus with the founder's two models seated as an
+    activation would seat them: U1 → the first pass, the wildcard →
+    understanding, both priced at the published rates."""
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        prepare_living_campus(cls)
+        with cls.conn.cursor() as cur:
+            _seat(cur, step="u1", provider="anthropic", model_id=HAIKU)
+            _seat(cur, step=None, provider="anthropic", model_id=FABLE)
+            _price(cur, HAIKU)
+            _price(cur, FABLE)
+            cur.execute(
+                "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+                "ontology_release, node_id, node_type, label, "
+                "epistemic_class, provenance) VALUES (%s,%s,%s,%s,'space',"
+                "'Mind Entrance','asserted_fact',"
+                "'{\"source_document\":\"plan.pdf\"}')",
+                (T1, RELEASE, cls.ontology, ENTRANCE))
+            cur.execute(
+                "INSERT INTO spine.graph_edges (tenant_id, release_id, "
+                "ontology_release, edge_type, src_node, dst_node, "
+                "epistemic_class, provenance) VALUES (%s,%s,%s,'route_to',"
+                "%s,%s,'asserted_fact','{\"source_document\":\"plan.pdf\"}')",
+                (T1, RELEASE, cls.ontology, ENTRANCE, DESK))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.conn.close()
+        db_util.stop_db()
+
+    def setUp(self):
+        with self.conn.cursor() as cur:
+            cur.execute("DELETE FROM spine.provider_health WHERE provider = %s",
+                        (health_provider(self.conn),))
+
+    def _mind(self, double, **kw):
+        with _env(**{KEY_ENV: KEY}):
+            return worker.assemble_understanding(
+                self.conn, prompts_for=_prompt, window_at=WINDOW,
+                host="127.0.0.1", port=double.port, **kw)
+
+    def _report(self, text):
+        r = self.client.post("/api/reports",
+                             json={"reporter_ref": "wren@example.edu",
+                                   "content_text": text})
+        self.assertEqual(r.status_code, 200, r.text)
+        return r.json()["card_id"]
+
+    def _lane(self, card):
+        """(intake tier, overlay, base, resolve, the triage order's rank)."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT r.intake_priority, c.overlay, c.base, c.resolve, "
+                "s.tier_rank FROM spine.cards c JOIN spine.reports r ON "
+                "r.tenant_id = c.tenant_id AND r.card_id = c.card_id JOIN "
+                "spine.card_triage_signals s ON s.tenant_id = c.tenant_id "
+                "AND s.card_id = c.card_id WHERE c.tenant_id = %s AND "
+                "c.card_id = %s", (T1, card))
+            return cur.fetchone()
+
+    def _runs(self, card):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT step, provider, model_id, tokens_in, "
+                        "tokens_out, tokens_estimated, output FROM "
+                        "spine.ai_runs WHERE tenant_id = %s AND card_id = %s "
+                        "ORDER BY step", (T1, card))
+            return cur.fetchall()
+
+    def test_THREE_REPORTS_take_their_LANES_on_two_models_priced_per_report_and_the_KEY_stays_off_the_record(self):  # noqa: E501
+        double = ClaudeDouble()
+        self.addCleanup(double.close)
+        emergency = self._report("There is smoke in the east stairwell of "
+                                 "the entrance block and someone is coughing.")
+        access = self._report("The automatic door at the entrance is stuck "
+                              "shut and wheelchair users cannot get in.")
+        irrelevant = self._report("Can someone recommend a good pizza place "
+                                  "near campus for Friday?")
+        double.script = {
+            emergency: _claims(emergency=True,
+                               leaf="condition.life_safety_system",
+                               urgency="critical", safety=True),
+            access: _claims(urgency="urgent"),
+            irrelevant: _claims(relevant=False)}
+        before = spend_this_month_usd(self.conn, tenant_id=T1)
+        with _captured() as lines:
+            mind = self._mind(double)
+            self.assertIsNotNone(mind, "the seated campus did not assemble")
+            out = worker.beat(self.conn, tenant_id=T1, understanding=mind,
+                              now=NOW)
+            worker._log_beat(out)
+        self.assertEqual(out["errors"], {})
+        self.assertEqual(out["understanding"]["failures"], [])
+
+        # 1 · THE MODEL EACH STEP ASKED FOR, off the wire and off the row.
+        asked = {(card, step): model for card, step, model, _ in double.seen}
+        for card in (emergency, access):
+            for step in STEPS:
+                if step == "u5":          # never dispatched (C5-5)
+                    self.assertNotIn((card, step), asked)
+                    continue
+                self.assertEqual(asked[(card, step)],
+                                 HAIKU if step == "u1" else FABLE, step)
+        self.assertEqual([k for k in asked if k[0] == irrelevant],
+                         [(irrelevant, "u1")], "the gate let a step past")
+        self.assertEqual(asked[(irrelevant, "u1")], HAIKU)
+        for card in (emergency, access, irrelevant):
+            for step, provider, model_id, *_ in self._runs(card):
+                self.assertEqual(provider, "anthropic", step)
+                self.assertEqual(model_id, HAIKU if step == "u1" else FABLE)
+
+        # 2 · THE LANE EACH LANDS IN.
+        self.assertEqual(self._lane(emergency),
+                         ("tripwire_lexicon", "engaged", "active",
+                          "owner_assigned", 1))
+        self.assertEqual(self._lane(access),
+                         ("normal", "none", "active", "owner_assigned", 3))
+        self.assertEqual(self._lane(irrelevant),
+                         ("normal", "none", "triage_review", "none", 3))
+
+        # 3 · THE COST PER REPORT, from the sealed tokens at the published
+        # rates — and the month's breaker moved by exactly their sum.
+        per_report = {}
+        for card in (emergency, access, irrelevant):
+            usd = 0.0
+            for step, _p, model_id, t_in, t_out, est, _o in self._runs(card):
+                if t_in is None:
+                    continue
+                self.assertFalse(est, f"{step} sealed an estimate")
+                usd += _usd(model_id, t_in, t_out)
+            per_report[card] = usd
+        full = _usd(HAIKU, *USAGE[HAIKU]) + 6 * _usd(FABLE, *USAGE[FABLE])
+        self.assertAlmostEqual(per_report[emergency], full, places=9)
+        self.assertAlmostEqual(per_report[access], full, places=9)
+        self.assertAlmostEqual(per_report[irrelevant],
+                               _usd(HAIKU, *USAGE[HAIKU]), places=9)
+        self.assertAlmostEqual(
+            spend_this_month_usd(self.conn, tenant_id=T1) - before,
+            sum(per_report.values()), places=9)
+
+        # 4 · THE KEY: on the wire as its header, and nowhere else.
+        self.assertTrue(double.seen)
+        self.assertTrue(all(ok for *_, ok in double.seen))
+        self.assertFalse([ln for ln in lines if KEY in ln])
+        self.assertNotIn(KEY, json.dumps(out, default=str))
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.ai_runs WHERE "
+                        "tenant_id = %s AND (output::text || "
+                        "input_refs::text || prompt_hash) LIKE %s",
+                        (T1, f"%{KEY}%"))
+            self.assertEqual(cur.fetchone()[0], 0)
+            cur.execute("SELECT count(*) FROM spine.event_staging WHERE "
+                        "tenant_id = %s AND payload::text LIKE %s",
+                        (T1, f"%{KEY}%"))
+            self.assertEqual(cur.fetchone()[0], 0)
+
+    def test_the_MIND_answering_NORMAL_never_LOWERS_a_TRIPWIRE(self):
+        double = ClaudeDouble()
+        self.addCleanup(double.close)
+        card = self._report("Smell of gas near the entrance block loading "
+                            "dock.")
+        double.script = {card: _claims(emergency=False, urgency="routine")}
+        out = worker.beat(self.conn, tenant_id=T1,
+                          understanding=self._mind(double), now=NOW)
+        self.assertEqual(out["errors"], {})
+        self.assertIn((card, "u1", HAIKU, True), double.seen,
+                      "the mind was never asked, so it lowered nothing")
+        runs = {step: output for step, *_, output in self._runs(card)}
+        self.assertFalse(runs["u1"]["emergency_like"])
+        self.assertEqual(runs["u4"]["urgency"], "routine")
+        self.assertEqual(self._lane(card)[:2] + self._lane(card)[4:],
+                         ("tripwire_lexicon", "engaged", 1),
+                         "the mind's 'normal' lowered the lexicon's verdict")
+
+    def test_a_TRIPPED_breaker_is_SAID_at_boot_and_the_LEXICON_still_holds(self):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT value FROM spine.send_policy "
+                        "WHERE policy_key = 'ai_spend_ceiling'")
+            ratified = cur.fetchone()[0]
+
+        def restore():
+            with self.conn.cursor() as cur2:
+                cur2.execute("UPDATE spine.send_policy SET value = %s "
+                             "WHERE policy_key = 'ai_spend_ceiling'",
+                             (json.dumps(ratified),))
+        double = ClaudeDouble()
+        self.addCleanup(double.close)
+        with _captured() as lines:
+            self.assertIsNotNone(self._mind(double, tenant_id=T1))
+        self.assertFalse([ln for ln in lines if "spend ceiling" in ln],
+                         "an untripped month said it was tripped")
+        self.addCleanup(restore)
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.send_policy SET value = %s "
+                        "WHERE policy_key = 'ai_spend_ceiling'",
+                        (json.dumps({**ratified, "usd_month": 0}),))
+        card = self._report("There is smoke in the east stairwell of the "
+                            "entrance block.")
+        double.script = {card: _claims(emergency=True)}
+        with _captured() as lines:
+            mind = self._mind(double, tenant_id=T1)
+        self.assertIn("understanding: spend ceiling reached — every pass "
+                      "abstains to a named human until the UTC month turns",
+                      lines)
+        out = worker.beat(self.conn, tenant_id=T1, understanding=mind,
+                          now=NOW)
+        self.assertEqual(out["errors"], {})
+        self.assertEqual(double.connections, 0,
+                         "a tripped month still reached the provider")
+        self.assertEqual({o.get("cause") for *_, o in self._runs(card)},
+                         {"spend_ceiling"})
+        self.assertEqual(self._lane(card)[:2], ("tripwire_lexicon", "engaged"))
+
+    def test_UNCONFIGURED_names_the_ANTHROPIC_key_and_builds_nothing(self):
+        with _env(**{KEY_ENV: None}), _captured() as lines:
+            self.assertEqual(
+                worker.understanding_gaps(self.conn, window_at=WINDOW),
+                [KEY_ENV])
+            self.assertIsNone(worker.assemble_understanding(
+                self.conn, window_at=WINDOW))
+        self.assertIn(f"understanding: unconfigured — missing {KEY_ENV}",
+                      lines)
+
+    def test_an_UNPRICED_first_pass_or_a_SECOND_provider_REFUSES_the_mind(self):
+        with self.assertRaises(_Rolled):
+            with self.conn.transaction(), self.conn.cursor() as cur:
+                _seat(cur, step="u1", provider="anthropic",
+                      model_id="claude-unpriced-fixture",
+                      ratified_at=date(2026, 10, 12))
+                with _env(**{KEY_ENV: KEY}):
+                    self.assertEqual(
+                        worker.understanding_gaps(self.conn,
+                                                  window_at=WINDOW),
+                        ["model price (awaiting his number)"])
+                raise _Rolled
+        with self.assertRaises(_Rolled):
+            with self.conn.transaction(), self.conn.cursor() as cur:
+                _seat(cur, step="u1", provider="fireworks",
+                      model_id="accounts/fireworks/routers/kimi-k3-us",
+                      ratified_at=date(2026, 10, 12))
+                with _env(**{KEY_ENV: KEY}), \
+                        self.assertRaisesRegex(ValueError, "ONE provider"):
+                    worker.understanding_gaps(self.conn, window_at=WINDOW)
+                raise _Rolled
+
+
+if __name__ == "__main__":
+    unittest.main()

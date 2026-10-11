@@ -290,12 +290,14 @@ from packages.spine.triage.handoff_fake import GovernedHandoffFake
 from packages.spine.triage.ratify import RATIFICATION_LITERALS
 from packages.spine.understand.health_store import (
     HEALTH_PROVIDER, DbProviderHealth, health_provider)
+from packages.spine.understand.contracts import STEPS
 from packages.spine.understand.pipeline import BUDGETS
 from packages.spine.understand.prompts import (
     graph_release_in_force, prompts_for as ratified_prompts)
 from packages.spine.understand.router import (NoRatifiedRoute, PROVIDERS,
                                               UnpricedPair, build_call,
                                               price_in_force, route_in_force)
+from packages.spine.understand.spend import spend_ceiling_reached
 from packages.spine.window import assemble_window
 from packages.spine.walk import (_advance_to_triaged,
                                 understand_and_route)
@@ -1994,6 +1996,10 @@ def understanding_gaps(conn, *, model=None, window_at=None) -> list[str]:
         price. A ratified route naming a provider OUTSIDE the code allowlist
         RAISES `UnknownProvider` — loud, never a gap. An explicit `model`
         argument remains the witnesses' override and reads no route.
+        (AMENDED 2026-10-11, ruling 253: every U-step's route is read — its
+        own row, else the wildcard — so the price gap names ANY routed pair
+        without his number, and routes naming two providers RAISE
+        `ValueError`: one pass, one provider, one breaker.)
       * **`calendar_window`** (the seam is `window_at(now)` — the gap is the
         campus's window CLOCK, the argument is its shape) — the window whose
         seat answers now. The VOCABULARY is ratified (0032 seeds
@@ -2022,29 +2028,54 @@ def understanding_gaps(conn, *, model=None, window_at=None) -> list[str]:
 
 
 def _ingredients(conn, model, window_at):
-    """`(gaps, release, route)` — the ratified release and route read ONCE.
+    """`(gaps, release, routes)` — the ratified release and routes read ONCE.
 
     Both callers need the same answer, and asking twice is asking for the two
     to disagree: one of them is a boolean about whether to run at all, the
-    other is the id sealed into rows nothing can repair. `route` is the
-    `router.Route` in force for the wildcard, or `None` — when the caller
-    supplied an explicit `model` (no route consulted; the witnesses' path)
-    or when none is ratified (the gap names it).
+    other is the id sealed into rows nothing can repair. `routes` is
+    `{step: router.Route}` — every U-step's route in force (its own row, else
+    the wildcard) — or `None`: when the caller supplied an explicit `model`
+    (no route consulted; the witnesses' path) or when none is ratified (the
+    gap names it).
+
+    **PER STEP SINCE RULING 253 (2026-10-11)** — *"claude-fable-5-1 for
+    understanding with claude-haiku-5-5 as the cheap first pass"*: two models
+    by role means U1's own row must be read, where the wildcard alone used to
+    answer for every step. ~~"`route` is the `router.Route` in force for the
+    wildcard"~~ — AMENDED by this unit. On a campus whose only row is the
+    wildcard (0105's shipped row) every step reads that one row, so nothing
+    changes there.
     """
     release = _taxonomy_release_in_force(conn)
     gaps = []
-    route = None
+    routes = None
     if model is None:
         # THE RATIFIED ROWS (D-094, 0105). The gaps carry NAMES, never a
         # value: the SEED awaiting ratification is named by the reader's
         # own refusal, and an unknown provider RAISES rather than gapping —
         # a ratified row pointing off the allowlist is a defect, not an
-        # unconfigured campus.
+        # unconfigured campus. THE WILDCARD MUST STAND: it is what
+        # `health_provider` keys the breaker by, for writer and readers alike.
         try:
-            route = route_in_force(conn, step=None)
+            wildcard = route_in_force(conn, step=None)
+            routes = {s: route_in_force(conn, step=s) for s in STEPS}
         except NoRatifiedRoute:
             gaps.append("model route (awaiting ratification)")
-    key_env = PROVIDERS[route.provider].key_env if route is not None \
+    if routes is not None:
+        # ONE PROVIDER PER PASS. The breaker (`health_provider`, the
+        # wildcard's) and `ai_runs.provider` each name exactly one vendor, so
+        # a step routed elsewhere would be dispatched to a vendor whose
+        # outage nothing measures. A ratified mix is a defect: LOUD.
+        # ponytail: one provider per pass; per-step provider sealing and a
+        # breaker per routed provider are the upgrade if he rules a mix.
+        providers = {wildcard.provider} | {r.provider for r in routes.values()}
+        if len(providers) != 1:
+            raise ValueError(
+                "the routes in force name more than ONE provider for one pass "
+                f"({', '.join(sorted(providers))}); the breaker and "
+                "`ai_runs.provider` can measure only one — ratify one "
+                "provider for every step")
+    key_env = PROVIDERS[wildcard.provider].key_env if routes is not None \
         else PROVIDERS[HEALTH_PROVIDER].key_env
     # `has_visible_character`, not `.strip()`: a key set to a zero-width
     # character is NOT a configured provider, and the old spelling read it
@@ -2053,9 +2084,13 @@ def _ingredients(conn, model, window_at):
     # is the whole reason a secret may be asked this question at all.
     if not has_visible_character(os.environ.get(key_env, "")):
         gaps.insert(0, key_env)
-    if route is not None:
+    if routes is not None:
+        # EVERY ROUTED PAIR, not the wildcard's alone: an unpriced first pass
+        # would otherwise run and be priced at the 0080 global pair.
         try:
-            price_in_force(conn, route.provider, route.model_id)
+            for provider, model_id in sorted(
+                    {(r.provider, r.model_id) for r in routes.values()}):
+                price_in_force(conn, provider, model_id)
         except UnpricedPair:
             gaps.append("model price (awaiting his number)")
     # **`prompts` IS GONE FROM THIS LIST — AND SO IS THE ARGUMENT THAT
@@ -2073,12 +2108,12 @@ def _ingredients(conn, model, window_at):
         gaps.append("taxonomy_release")
     if window_at is None:
         gaps.append("calendar_window")
-    return gaps, release, route
+    return gaps, release, routes
 
 
 def assemble_understanding(conn, *, model=None, prompts_for=None,
-                           window_at=None, host=None,
-                           port=None) -> Understanding | None:
+                           window_at=None, host=None, port=None,
+                           tenant_id=None) -> Understanding | None:
     """The mind, or `None` and the reason — founder ruling C3-1a, THE THIRD
     COUNCIL: *"the Anthropic call factory + $200/mo breaker + router (D5,
     door-proven) wire into the worker's understanding seam — fictional
@@ -2135,48 +2170,85 @@ def assemble_understanding(conn, *, model=None, prompts_for=None,
     step of the pass. Per-step dispatch over `rank > 0` fallback rows is a
     later arc: a `dispatching_call(conn, step, …)` over one `build_call` per
     row is deliberately NOT stubbed (router.py says so; one route today).
+
+    ~~"so the wildcard route serves every step of the pass"~~ — AMENDED
+    2026-10-11 (ruling 253: two models by role). The call DOES receive the
+    step, so the pass now carries ONE `build_call` PER ROUTED MODEL, all for
+    the one provider `_ingredients` admits, and dispatches each step to its
+    own route's call; `model_for` answers each step's own pair, so the
+    sealed row names the model that really answered. A campus whose only row
+    is the wildcard gets exactly one call, as before. `rank > 0` fallback
+    dispatch is still the later arc named above. And where the paragraph on
+    THE PROVIDER says the wildcard "supplies provider, model id and version
+    in one row": the wildcard still supplies the provider (and with it the
+    breaker's key); each step's model id and version now come from its own
+    row, else the wildcard's.
+
+    **`tenant_id` LETS THE BOOT SAY A TRIPPED MONTH ALOUD** (ruling 255's
+    breaker): given, and the month's spend at or over the ratified ceiling,
+    one log line says so. The mind is still returned — the ceiling is asked
+    again before every pass, and the month turns.
     """
-    gaps, release, route = _ingredients(conn, model, window_at)
+    gaps, release, routes = _ingredients(conn, model, window_at)
     if gaps:
         # NAMES, never values: every item here is the NAME of a missing
         # ingredient, and the one that is a secret is named by its variable.
         log.info("understanding: unconfigured — missing %s", ", ".join(gaps))
         return None
     if model is None:
-        # THE RATIFIED ROW IS THE MODEL (D-094). `_ingredients` returned no
-        # gaps, so the route is in force, its provider is on the allowlist,
-        # and its pair is priced.
-        provider, model = route.provider, (route.model_id,
-                                           route.model_version)
+        # THE RATIFIED ROWS ARE THE MODELS (D-094; per step since ruling
+        # 253). `_ingredients` returned no gaps, so every step's route is in
+        # force, its one provider is on the allowlist, and every pair is
+        # priced.
+        provider = routes["u1"].provider
+        pairs = {s: (r.model_id, r.model_version) for s, r in routes.items()}
     else:
         provider = HEALTH_PROVIDER
+        pairs = {s: model for s in STEPS}
     # A LOUD REFUSAL BEATS A SILENT UNPACK. `_seal` does
     # `model_id, model_version = model_for(step)`, so a bare two-character
     # string would unpack into two one-character columns of an immutable row.
-    if not (isinstance(model, tuple) and len(model) == 2
-            and all(isinstance(p, str) and p for p in model)):
-        raise ValueError(
-            "model must be (model_id, model_version) — both non-empty "
-            "strings; they are sealed into `spine.ai_runs`, which cannot be "
-            f"repaired, and {model!r} is not that")
+    for pair in pairs.values():          # not a set: a list must refuse too
+        if not (isinstance(pair, tuple) and len(pair) == 2
+                and all(isinstance(p, str) and p for p in pair)):
+            raise ValueError(
+                "model must be (model_id, model_version) — both non-empty "
+                "strings; they are sealed into `spine.ai_runs`, which cannot "
+                f"be repaired, and {pair!r} is not that")
+    calls = {model_id: build_call(
+        provider=provider, model=model_id,
+        first_progress_seconds=BUDGETS["first_progress_seconds"],
+        hard_timeout_seconds=BUDGETS["hard_timeout_seconds"],
+        max_tokens=MAX_TOKENS_PER_STEP,
+        host=host, port=port, tls=host is None,
+        # FOUNDER-RATIFIED "medium" for the understand steps
+        # (D-137 ruling 2, 2026-08-26) — a reasoning control, not a
+        # sampling param; K3's measured default thinking (~8.3s)
+        # ate the card clock and most of the token budget. The Anthropic
+        # factory does not take it (router.build_call says why).
+        reasoning_effort="medium")
+        for model_id in sorted({m for m, _ in pairs.values()})}
+    if len(calls) == 1:
+        (call,) = calls.values()
+    else:
+        def call(step, prompt, on_progress):
+            return calls[pairs[step][0]](step, prompt, on_progress)
+    if tenant_id is not None and spend_ceiling_reached(conn,
+                                                       tenant_id=tenant_id):
+        # ponytail: the month's wall is the one dollar limiter in code; the
+        # per-report and per-minute ceilings (PROVISIONAL_SETTINGS, ruling
+        # 255) hold structurally — MAX_TOKENS_PER_STEP and CARDS_PER_BEAT x
+        # BEAT_SECONDS — until a measured storm earns a limiter of its own.
+        log.info("understanding: spend ceiling reached — every pass "
+                 "abstains to a named human until the UTC month turns")
     return Understanding(
-        call=build_call(
-            provider=provider, model=model[0],
-            first_progress_seconds=BUDGETS["first_progress_seconds"],
-            hard_timeout_seconds=BUDGETS["hard_timeout_seconds"],
-            max_tokens=MAX_TOKENS_PER_STEP,
-            host=host, port=port, tls=host is None,
-            # FOUNDER-RATIFIED "medium" for the understand steps
-            # (D-137 ruling 2, 2026-08-26) — a reasoning control, not a
-            # sampling param; K3's measured default thinking (~8.3s)
-            # ate the card clock and most of the token budget.
-            reasoning_effort="medium"),
+        call=call,
         # HIS TEXTS BY DEFAULT (P-1's builder). A witness may still hand in
         # its own — a scripted provider needs a prompt it can key a
         # transcript to — and that override is what keeps every existing
         # caller working.
         prompts_for=prompts_for or ratified_prompts,
-        model_for=lambda step: model,
+        model_for=lambda step: pairs[step],
         taxonomy_release=release,
         window_at=window_at,
         # THE CREDENTIALED DSN, from the one variable this process already
@@ -2454,7 +2526,8 @@ def main(argv=None) -> int:  # pragma: no cover
           "email (no provider)", flush=True)
     conn = _connect(dsn, tenant_id)
     try:
-        understanding = assemble_understanding(conn, window_at=window_at)
+        understanding = assemble_understanding(conn, window_at=window_at,
+                                               tenant_id=tenant_id)
     finally:
         conn.close()
     run_forever(dsn, tenant_id=tenant_id, interval=args.interval,

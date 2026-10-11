@@ -68,6 +68,32 @@ PROVIDERS: dict[str, ProviderSpec] = {
         "openai_compat", "FIREWORKS_API_KEY"),
 }
 
+#: **THE FOUNDER'S TWO MODELS FOR THE MIND, BY ROLE — ruling 253 of
+#: 2026-10-11, in his words: "claude-fable-5-1 for understanding with
+#: claude-haiku-5-5 as the cheap first pass".** NOT READ BY DISPATCH: the
+#: route in force is still the ratified ROW (`route_in_force`), and nothing
+#: here selects a model. These are the ONE place the activation rows (the
+#: first-pass steps → `CLAUDE_FIRST_PASS`, the wildcard →
+#: `CLAUDE_UNDERSTANDING`) and the cost measurement (`evals/mind_cost.py`)
+#: copy them from.
+CLAUDE_FIRST_PASS = "claude-haiku-5-5"
+CLAUDE_UNDERSTANDING = "claude-fable-5-1"
+#: The steps the first pass answers: U1, the gate (§5.1, "U1 gates
+#: everything") — the relevance and emergency screen.
+FIRST_PASS_STEPS = ("u1",)
+#: Anthropic's PUBLISHED first-party rates, USD per MTok as (input, output),
+#: read 2026-10-11 from the Claude API reference's model table (cached there
+#: 2026-10-06; no network in this unit, so not re-read at the vendor's
+#: page). Haiku 5.5's pair holds for prompts up to 100K tokens ($0.50/$2.50
+#: above; the measured U1 prompt is ~1.3K). MEASUREMENT WITH A SOURCE (P-8),
+#: never a ratified price: the ledger and the dispatch gate price by the
+#: FOUNDER_RATIFIED `ai_model_prices` row, and these numbers reach it only
+#: through such a row.
+CLAUDE_PUBLISHED_USD_PER_MTOK = {
+    CLAUDE_FIRST_PASS: (0.10, 0.50),
+    CLAUDE_UNDERSTANDING: (10.00, 50.00),
+}
+
 #: The route in force for a step — the ratified row's three wire facts.
 Route = namedtuple("Route", "provider model_id model_version")
 
