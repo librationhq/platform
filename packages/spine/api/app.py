@@ -27,9 +27,10 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import (BaseModel, ConfigDict, Field, field_validator,
+                      model_validator)
 
-from packages.spine import ride_back
+from packages.spine import appeal, ride_back
 from packages.spine.api import receipt_door, session
 from packages.spine.console.queue import (
     EvidenceRow, QueuePage, read_evidence, read_queue)
@@ -39,6 +40,7 @@ from packages.spine.notify.dispatch import EpochStale
 from packages.spine.notify.send import (read_email_stop_token, record_dlr,
                                         record_endpoint_suppression,
                                         stop_email_by_link)
+from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.understand.health_store import (
     DbProviderHealth, health_provider)
@@ -192,6 +194,29 @@ def _safety_line_elevated() -> bool:
         return True
 
 
+class AppealIn(BaseModel):
+    """An appeal through the report door (ruling 252): ANCHORED by the
+    `report_id` her receipt gave her, or UN-ANCHORED — canon's standing
+    question, `uncovered_claim{description, where, when}` — naming nothing,
+    the description being the report body's `content_text`."""
+
+    model_config = ConfigDict(extra="forbid")
+    report_id: uuid.UUID | None = None
+    where: str | None = Field(default=None, min_length=1, max_length=500)
+    when: str | None = Field(default=None, min_length=1, max_length=200)
+
+    @field_validator('where', 'when')
+    @classmethod
+    def storable_text(cls, value: str | None) -> str | None:
+        return session.storable_text(value)
+
+    @model_validator(mode="after")
+    def one_kind(self):
+        if self.report_id is not None and (self.where or self.when):
+            raise ValueError("an anchored appeal names its report only")
+        return self
+
+
 class ReportIn(BaseModel):
     """The member web channel's body — the TRUST BOUNDARY.
 
@@ -218,12 +243,24 @@ class ReportIn(BaseModel):
     # this channel's provenance is, the server knows and the client does
     # not get to claim.
 
+    # ruling 252: the same door says "this is wrong" (`appeal.py`).
+    appeal: AppealIn | None = None
+
     @field_validator('content_text', 'reporter_ref')
     @classmethod
     def storable_text(cls, value: str | None) -> str | None:
         # The rule itself moved to `session.storable_text` (U2g), where the
         # sign-in and console models can reach it too.
         return session.storable_text(value)
+
+    @model_validator(mode="after")
+    def an_appeal_carries_who_asks(self):
+        # canon: an appeal carries identity, which a report need not. The
+        # identity is the one this door has (`appeal.py`'s first ceiling).
+        if self.appeal is not None and not has_visible_character(
+                self.reporter_ref):
+            raise ValueError("an appeal carries the identity that asks it")
+        return self
 
 
 SMS_CHANNEL = "member_sms"
@@ -361,9 +398,13 @@ class ReportOut(BaseModel):
     # "queued" is the honest word when §5.0's damper defers intake under
     # flood: the submission is ON THE RECORD and will land, but it is
     # NOT yet a card — and the surface must not tell the member it is.
-    disposition: Literal["admitted", "queued"]
+    disposition: Literal["admitted", "queued", "appealed"]
     card_id: str | None = None
     report_id: str | None = None
+    # ruling 252: an appeal's own id (the receipt of an un-anchored one) and
+    # the words her receipt now shows, under the DRAFT mark.
+    appeal_id: str | None = None
+    words: str | None = None
     # The surface renders the §5.8 deflection on true; the seal is staged
     # at that render, not here.
     emergency_redirect: bool
@@ -381,6 +422,11 @@ class ReportOut(BaseModel):
 class DeflectionSealOut(BaseModel):
     sealed: bool
     already_sealed: bool = False
+
+
+#: The receipt's one refusal, shared by the appeal door so a stranger's
+#: anchor and an id that names nothing answer alike.
+NOTHING_TO_TELL = "Nothing to tell on this report."
 
 
 class SafetyPostureOut(BaseModel):
@@ -599,6 +645,8 @@ def console_card_evidence(card_id: uuid.UUID) -> list[EvidenceRow]:
 @app.post("/api/reports", response_model=ReportOut, responses={
     422: {"model": Refusal, "description": "Invalid report input."}})
 def create_report(body: ReportIn) -> ReportOut:
+    if body.appeal is not None:
+        return _appeal(body)
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
         with conn.cursor() as cur:
@@ -644,6 +692,34 @@ def create_report(body: ReportIn) -> ReportOut:
                      report_id=out["report_id"],
                      emergency_redirect=(overlay == "engaged"),
                      safety_line_elevated=elevated, receipt=receipt)
+
+
+def _appeal(body: ReportIn) -> ReportOut:
+    """Ruling 252: "this is wrong", through this door (`appeal.py`). A
+    stranger's anchor is the receipt's own 404. The 911 guidance still
+    rides an emergency phrasing (§5.1a: guidance never waits); an appeal
+    engages no overlay, so nothing is held and no deflection is sealed."""
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    anchor = body.appeal.report_id
+    with _conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (tenant_id,))
+        try:
+            out = appeal.open_appeal(
+                conn, tenant_id=tenant_id, by=body.reporter_ref,
+                words=body.content_text,
+                report_id=str(anchor) if anchor else None,
+                where=body.appeal.where, when=body.appeal.when)
+        except appeal.NotYours:
+            raise HTTPException(404, NOTHING_TO_TELL) from None
+    held = out["held_by"]
+    return ReportOut(
+        disposition="appealed", card_id=out["card_id"],
+        report_id=out["report_id"], appeal_id=out["appeal_id"],
+        words=appeal.HELD.format(who=held) if held else appeal.UNHELD,
+        emergency_redirect=tripwire_hit(body.content_text),
+        safety_line_elevated=_safety_line_elevated())
 
 
 # §5.6/§5.9's notice lifecycle (the CHECK in `0003_cards_and_tuple.sql`),

@@ -188,6 +188,14 @@ HUMAN_ACT_LITERALS = frozenset({
     # sibling `confirmed` is: nothing may answer for a reporter, and a No
     # the chain could not attribute would be the machine speaking for them.
     "verification.negative",
+    # appeal.py (ruling 252, 2026-10-11; maker 4976) — the appeal's two human
+    # acts, sealed at last: the appellant's own `opened` (by the identity
+    # the report door holds) and a witnessed seat's `answered`. HUMAN because
+    # an appeal nobody asked is the machine contesting itself, and an answer
+    # nobody gave is a verdict with no name on it. `appeal.routed` is the
+    # machine's act and stays in the default lane.
+    "appeal.opened",
+    "appeal.answered",
 })
 
 

@@ -1,0 +1,368 @@
+"""THE APPEAL'S FAILURE MODES, each named before its code (ruling 252;
+maker 4976, 2026-10-11).
+
+**THE END-TO-END VERDICT IS JOURNEY 1's ⑦ AND ⑧:** an anchored appeal on
+her own receipt and an un-anchored one, each routed to a named human,
+answered by a witnessed seat and shown on the receipt; a stranger's id
+refused as the receipt refuses; and the three seals of each in the chain the
+published verifier calls GREEN with the head pinned. This module holds only
+what that journey does not refuse (TESTING_DOCTRINE: a part tested alone is
+the named witness of a failure mode written down before the code):
+
+  F4  a burst from one identity floods the named human: it collapses into
+      the open appeal (no row, no seal, no card) and the first is never
+      refused; the collapse expires with its window, and an answered
+      appeal collapses nothing;
+  F6  an answer is sealed hollow or shown wrong: each of the four, with its
+      human, outcome and reason, is sealed and on the receipt;
+      record-expired cites a policy this campus runs and no date of the
+      record, and is refused without one; a second answer seals nothing;
+  F7  another campus's appeal is answered: the flat 404, nothing written;
+  F2  an appeal held by nobody is told it is held: with no on-call and no
+      assignee it stays opened, seals no route and the receipt names
+      nobody; with an assignee, that seat holds it before the on-call;
+  F14 the un-anchored appeal's card rots as a waiting report: the
+      waiting-card clock never takes a card that carries no report;
+  F15 the named human cannot see what they hold, or sees who asked: the
+      seat's read lists the open appeal and its words, never the
+      appellant's contact.
+
+Every identity, campus and policy here is fictional.
+"""
+import json
+import os
+import pathlib
+import sys
+import unittest
+import uuid
+from unittest import mock
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+
+import psycopg  # noqa: E402
+
+from packages.spine.tests import db_util  # noqa: E402
+
+T1 = db_util.TENANT
+#: A second fictional campus with no on-call contact and no seats.
+T2 = "00000000-0000-4000-8000-0000000000a2"
+SEAT, ONCALL, PW = "dean-rivera", "ops-lead", "meridian-sandbox"
+POLICY = "retention/v0:notice-delivery (fictional)"
+MARK = "DRAFT, not locked"
+HELD = "You said this was wrong. A named human holds that: {}."
+
+
+class Appeals(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_TENANT_ID"] = T1
+        os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
+        from fastapi.testclient import TestClient
+
+        from packages.spine.api.app import app
+        cls.client = TestClient(app)
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        with cls.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.tenants (tenant_id, slug, "
+                        "display_name, synthetic) VALUES (%s, 'appeal-two', "
+                        "'Appeal Two College', true)", (T2,))
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (T1,))
+            cur.execute("INSERT INTO spine.oncall_contacts (tenant_id, "
+                        "contact_ref) VALUES (%s, %s)", (T1, ONCALL))
+            # the one retention policy this campus runs (no producer of
+            # retention clocks exists yet; the row is the fixture)
+            cur.execute("INSERT INTO spine.retention_clocks (tenant_id, "
+                        "subject_ref, data_class, policy_ref, expires_at) "
+                        "VALUES (%s, 'fictional-subject', 'notice_delivery', "
+                        "%s, now() + interval '1 day')", (T1, POLICY))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.conn.close()
+        db_util.stop_db()
+
+    def setUp(self):
+        os.environ["SPINE_TENANT_ID"] = T1
+        self.client.cookies.clear()
+
+    # ── fixtures ─────────────────────────────────────────────────────────
+    def _q(self, sql, *params, tenant=T1):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (tenant,))
+            cur.execute(sql, params)
+            return cur.fetchall()
+
+    def _report(self, by):
+        # one text per identity: the damper's burst throttle queues a third
+        # identical report inside a minute (BURST, intake/damper.py)
+        r = self.client.post("/api/reports", json={
+            "reporter_ref": by,
+            "content_text": f"The Loop Hall lounge lights are out ({by})."})
+        self.assertEqual(r.json()["disposition"], "admitted", r.text)
+        return r.json()
+
+    def _appeal(self, by, words, **appeal):
+        return self.client.post("/api/reports", json={
+            "reporter_ref": by, "content_text": words, "appeal": appeal})
+
+    def _sign_in(self):
+        r = self.client.post("/api/console/session/login",
+                             json={"handle": SEAT, "password": PW})
+        self.assertEqual(r.status_code, 200, r.text)
+
+    def _staged(self, appeal_id, literal, tenant=T1):
+        return self._q(
+            "SELECT payload, card_id::text FROM spine.event_staging WHERE "
+            "tenant_id = %s AND literal = %s AND payload->>'appeal_id' = %s",
+            tenant, literal, appeal_id, tenant=tenant)
+
+    def _row(self, appeal_id, tenant=T1):
+        return self._q(
+            "SELECT state, routed_to, answer_class, answered_by, "
+            "card_id::text FROM spine.appeals WHERE tenant_id = %s AND "
+            "appeal_id = %s", tenant, appeal_id, tenant=tenant)[0]
+
+    # ── F4 · the burst ───────────────────────────────────────────────────
+    def test_a_BURST_from_one_identity_COLLAPSES_to_ONE_and_the_FIRST_is_never_refused(self):
+        by = "burst@example.edu"
+        mine = self._report(by)
+        first = self._appeal(by, "The lights were never fixed.",
+                             report_id=mine["report_id"])
+        self.assertEqual(first.status_code, 200, first.text)
+        self.assertEqual(first.json()["disposition"], "appealed")
+        cards = self._q("SELECT count(*) FROM spine.cards WHERE "
+                        "tenant_id = %s", T1)
+        again = self._appeal(by, "I was never told about the annex either.",
+                             where="Loop Annex", when="last Tuesday")
+        self.assertEqual(again.status_code, 200, again.text)
+        self.assertEqual(
+            (again.json()["appeal_id"], again.json()["words"],
+             again.json()["report_id"]),
+            (first.json()["appeal_id"], first.json()["words"],
+             mine["report_id"]),
+            "a second appeal inside the window was not collapsed into the "
+            "open one")
+        self.assertEqual(self._q("SELECT count(*) FROM spine.appeals WHERE "
+                                 "tenant_id = %s AND opened_by = %s", T1, by),
+                         [(1,)], "the burst grew the appeal table")
+        self.assertEqual(self._q("SELECT count(*) FROM spine.cards WHERE "
+                                 "tenant_id = %s", T1), cards,
+                         "the collapsed un-anchored appeal birthed a card")
+        for literal in ("appeal.opened", "appeal.routed"):
+            self.assertEqual(
+                len(self._staged(first.json()["appeal_id"], literal)), 1,
+                f"the burst sealed a second {literal}")
+        # …and the collapse expires with its window (Registry seed #19).
+        from packages.spine import appeal
+        with mock.patch.dict(appeal.APPEAL_BURST, {"window_seconds": 0}):
+            later = self._appeal(by, "Still dark, a day on.",
+                                 report_id=mine["report_id"])
+        self.assertEqual(later.status_code, 200, later.text)
+        self.assertNotEqual(later.json()["appeal_id"],
+                            first.json()["appeal_id"],
+                            "the collapse outlived its window")
+
+    def test_an_ANSWERED_appeal_collapses_NOTHING(self):
+        by = "answered@example.edu"
+        mine = self._report(by)
+        first = self._appeal(by, "The lights were never fixed.",
+                             report_id=mine["report_id"]).json()
+        self._sign_in()
+        answered = self.client.post(
+            f"/api/console/appeals/{first['appeal_id']}/answer",
+            json={"outcome": "covered",
+                  "reason": "The outage notice reached this address."})
+        self.assertEqual(answered.status_code, 200, answered.text)
+        again = self._appeal(by, "I still say I was not told.",
+                             report_id=mine["report_id"])
+        self.assertEqual(again.status_code, 200, again.text)
+        self.assertNotEqual(again.json()["appeal_id"], first["appeal_id"],
+                            "a genuine appellant was held behind an answer")
+
+    # ── F6 · the four answers ────────────────────────────────────────────
+    def test_EACH_of_the_FOUR_answers_is_SEALED_and_SHOWN(self):
+        reasons = {
+            "covered": ("The outage notice reached this address at 21:04.",
+                        "you were covered"),
+            "should_have_been": ("The notice missed the second floor.",
+                                 "you should have been covered, and a "
+                                 "correction follows"),
+            "correctly_not_covered": ("The outage was in the annex only.",
+                                      "you were correctly not covered"),
+            "record_expired": ("The desk can still tell you the outage "
+                               "lasted one evening.",
+                               f"the record has expired under {POLICY}"),
+        }
+        self._sign_in()
+        for outcome, (reason, said) in reasons.items():
+            with self.subTest(outcome=outcome):
+                by = f"four-{outcome}@example.edu"
+                mine = self._report(by)
+                opened = self._appeal(by, "I was not told.",
+                                      report_id=mine["report_id"]).json()
+                body = {"outcome": outcome, "reason": reason}
+                if outcome == "record_expired":
+                    body["policy"] = POLICY
+                r = self.client.post(
+                    f"/api/console/appeals/{opened['appeal_id']}/answer",
+                    json=body)
+                self.assertEqual(r.status_code, 200, r.text)
+                [(payload, card)] = self._staged(opened["appeal_id"],
+                                                 "appeal.answered")
+                self.assertEqual(card, mine["card_id"])
+                self.assertEqual(payload, {
+                    "appeal_id": opened["appeal_id"], "outcome": outcome,
+                    "reason": reason,
+                    **({"policy": POLICY} if outcome == "record_expired"
+                       else {}),
+                    "_actor": {"type": "human", "ref": SEAT}},
+                    "the answer is sealed without its human, outcome or "
+                    "reason, or carries a date of the record")
+                self.assertEqual(self._row(opened["appeal_id"])[:4],
+                                 ("answered", ONCALL, outcome, SEAT))
+                shown = self.client.get(f"/api/reports/{mine['report_id']}")
+                self.assertEqual(shown.json(), {
+                    "state": "answered",
+                    "words": f"{HELD.format(ONCALL)} Answered: {said}. "
+                             f"{reason}",
+                    "mark": MARK})
+
+    def test_an_answer_is_REFUSED_without_its_policy_or_TWICE_and_SEALS_NOTHING(self):
+        by = "refused@example.edu"
+        mine = self._report(by)
+        opened = self._appeal(by, "I was not told.",
+                              report_id=mine["report_id"]).json()
+        url = f"/api/console/appeals/{opened['appeal_id']}/answer"
+        self.assertEqual(self.client.post(url, json={
+            "outcome": "covered", "reason": "Told."}).status_code, 401)
+        self._sign_in()
+        for body in (
+                {"outcome": "record_expired", "reason": "Gone."},
+                {"outcome": "record_expired", "reason": "Gone.",
+                 "policy": "a policy this campus never ran"},
+                {"outcome": "covered", "reason": "Told.", "policy": POLICY},
+                {"outcome": "covered", "reason": "Told.",
+                 "by": "somebody-else"},
+                {"outcome": "maybe", "reason": "Told."},
+                {"outcome": "covered", "reason": "   "}):
+            with self.subTest(body=body):
+                r = self.client.post(url, json=body)
+                self.assertIn(r.status_code, (409, 422), r.text)
+                self.assertEqual(self._staged(opened["appeal_id"],
+                                              "appeal.answered"), [])
+                self.assertEqual(self._row(opened["appeal_id"])[0], "routed")
+        self.assertEqual(self.client.post(url, json={
+            "outcome": "covered", "reason": "Told."}).status_code, 200)
+        twice = self.client.post(url, json={
+            "outcome": "correctly_not_covered", "reason": "Not told."})
+        self.assertEqual(twice.status_code, 409, twice.text)
+        self.assertEqual(len(self._staged(opened["appeal_id"],
+                                          "appeal.answered")), 1)
+        self.assertEqual(self._row(opened["appeal_id"])[2], "covered")
+
+    # ── F7 · another campus ──────────────────────────────────────────────
+    def test_a_FOREIGN_campus_appeal_is_the_FLAT_404_and_WRITES_NOTHING(self):
+        os.environ["SPINE_TENANT_ID"] = T2
+        try:
+            theirs = self._appeal("foreign@example.edu", "Not told.",
+                                  where="Two Hall", when="Monday")
+        finally:
+            os.environ["SPINE_TENANT_ID"] = T1
+        self.assertEqual(theirs.status_code, 200, theirs.text)
+        self._sign_in()
+        for appeal_id in (theirs.json()["appeal_id"], str(uuid.uuid4())):
+            r = self.client.post(f"/api/console/appeals/{appeal_id}/answer",
+                                 json={"outcome": "covered", "reason": "Told."})
+            self.assertEqual(r.status_code, 404, r.text)
+            self.assertNotIn(appeal_id, r.text)
+        self.assertEqual(
+            self._row(theirs.json()["appeal_id"], tenant=T2)[:4],
+            ("opened", None, None, None))
+        self.assertEqual(self._staged(theirs.json()["appeal_id"],
+                                      "appeal.answered", tenant=T2), [])
+
+    # ── F2 · who holds it ────────────────────────────────────────────────
+    def test_NOBODY_to_hold_it_leaves_it_OPENED_and_the_receipt_names_NOBODY(self):
+        os.environ["SPINE_TENANT_ID"] = T2
+        try:
+            r = self._appeal("nobody@example.edu", "Not told.",
+                             where="Two Hall", when="Monday")
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertEqual(r.json()["words"], "You said this was wrong.")
+            shown = self.client.get(f"/api/reports/{r.json()['appeal_id']}")
+        finally:
+            os.environ["SPINE_TENANT_ID"] = T1
+        self.assertEqual(shown.json(), {"state": "contested",
+                                        "words": "You said this was wrong.",
+                                        "mark": MARK})
+        appeal_id = r.json()["appeal_id"]
+        self.assertEqual(self._row(appeal_id, tenant=T2)[:2],
+                         ("opened", None))
+        self.assertEqual(len(self._staged(appeal_id, "appeal.opened",
+                                          tenant=T2)), 1)
+        self.assertEqual(self._staged(appeal_id, "appeal.routed",
+                                      tenant=T2), [])
+
+    def test_the_ASSIGNEE_holds_it_before_the_ON_CALL(self):
+        by = "assigned@example.edu"
+        mine = self._report(by)
+        self._sign_in()
+        assigned = self.client.post(
+            f"/api/console/cards/{mine['card_id']}/assign",
+            json={"assignee_ref": SEAT, "ack_minutes": 30})
+        self.assertEqual(assigned.status_code, 200, assigned.text)
+        r = self._appeal(by, "The fix did not hold.",
+                         report_id=mine["report_id"])
+        self.assertEqual(r.json()["words"], HELD.format(SEAT))
+        [(payload, card)] = self._staged(r.json()["appeal_id"],
+                                         "appeal.routed")
+        self.assertEqual((payload["to"], card), (SEAT, mine["card_id"]))
+
+    # ── F14 · the bare card ──────────────────────────────────────────────
+    def test_an_UNANCHORED_appeal_s_card_is_NOT_taken_for_a_WAITING_report(self):
+        from packages.spine.escalation import sweep_stale
+        r = self._appeal("bare@example.edu", "I should have been told.",
+                         where="Loop Annex", when="last Tuesday")
+        card = r.json()["card_id"]
+        self._q("UPDATE spine.cards SET created_at = now() - interval "
+                "'2 days' WHERE tenant_id = %s AND card_id = %s "
+                "RETURNING card_id", T1, card)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (T1,))
+        sweep_stale(self.conn, tenant_id=T1)
+        self.assertEqual(
+            self._q("SELECT kind FROM spine.escalation_tasks WHERE "
+                    "tenant_id = %s AND card_id = %s", T1, card), [],
+            "the clock took the appeal's card for a report nobody moved: "
+            "it can never leave `received`, so it would escalate forever")
+
+    # ── F15 · what the seat sees ─────────────────────────────────────────
+    def test_the_SEAT_sees_what_it_HOLDS_and_not_WHO_asked(self):
+        by = "seen@example.edu"
+        r = self._appeal(by, "I should have been told about the annex.",
+                         where="Loop Annex", when="last Tuesday")
+        self.assertEqual(self.client.get("/api/console/appeals").status_code,
+                         401)
+        self._sign_in()
+        listed = self.client.get("/api/console/appeals")
+        self.assertEqual(listed.status_code, 200, listed.text)
+        [mine] = [a for a in listed.json()["appeals"]
+                  if a["appeal_id"] == r.json()["appeal_id"]]
+        self.assertEqual(
+            (mine["held_by"], mine["state"], mine["card_id"],
+             mine["concerns"]),
+            (ONCALL, "routed", r.json()["card_id"],
+             {"uncovered_claim": {
+                 "description": "I should have been told about the annex.",
+                 "where": "Loop Annex", "when": "last Tuesday"}}))
+        self.assertNotIn(by, json.dumps(listed.json()),
+                         "the seat's read names who appealed")
+
+
+if __name__ == "__main__":
+    unittest.main()
