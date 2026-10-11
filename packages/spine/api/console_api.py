@@ -236,7 +236,7 @@ from packages.spine.escalation import (
     read_stale_tasks, resolve_stale_task)
 from packages.spine.paging import acknowledge_page
 from packages.spine.notify.templates import PersonDataInNotice, render_body
-from packages.spine.route.apply import override
+from packages.spine.route.apply import UnknownDesk, override
 from packages.spine.triage.release import confirm_handoff
 from packages.spine.triage.ratify import (
     dispose_not_campus, ratify)
@@ -1251,7 +1251,8 @@ def console_route_card_manually(
     graph had routed. `override()` now names what the card is; and a body
     carrying `override: true` re-routes an `active` card nobody has
     acknowledged yet (`route/apply.py::override`, `reroute=`), answering
-    `routed: "override"`.
+    `routed: "override"` — to a duty seat of the graph release in force, or
+    422 (door 4952's A4: the owner it seals is printed on live notices).
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
@@ -1260,6 +1261,8 @@ def console_route_card_manually(
                               owner_ref=body.owner_ref,
                               actor_ref=operator.handle, reason=body.reason,
                               reroute=body.override)
+        except UnknownDesk as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
         except (ValueError, psycopg.errors.IntegrityError) as exc:
             raise HTTPException(status_code=409,
                                 detail=_a_refusal(exc)) from None

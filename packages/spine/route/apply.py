@@ -28,7 +28,8 @@ from __future__ import annotations
 import json
 
 from packages.spine.reasons import has_visible_character
-from packages.spine.route.resolve import Assignment, RoutingException, resolve
+from packages.spine.route.resolve import (
+    Assignment, RoutingException, _release_in_force, resolve)
 from packages.spine.statespec.model import (
     Aud, Base, CardState, INTERNAL_ACTIONS, NOTICE_IN_FLIGHT, Notice,
     NoticeObj, OVERLAY_LIVE, Overlay, Protect, Resolve, REFINEMENT, TERMINALS,
@@ -587,12 +588,16 @@ def override(conn, *, tenant_id: str, card_id: str, owner_ref: str,
     live ordinary notices to the named desk, in one transaction. The card's
     tuple does not move, so no statespec action runs and none is invented.
     The work order names no desk (`RedactedPacketView`) and is untouched.
-    The seal carries no `ack_deadline`, like the placement's: the routed
-    clock then falls to 0115's birth-age row (`escalation.py`, W14-4's
-    no-re-zero law), so a card bounced between desks cannot hold off its
-    escalation. An unrouted, closed or acknowledged card is refused with a
-    sentence about the card as it stood under the lock. Returns which
-    act ran: `"manual"` (the placement) or `"override"`.
+    The seal carries no `ack_deadline`, like the placement's, and so
+    restarts no clock: the escalation sweep reads the newest seal that
+    CARRIES one, which is still the graph's (`escalation.py`, door 4952's
+    B1 — the first cut of this paragraph said a re-route "cannot hold off
+    its escalation" while the sweep read the override's empty seal and did
+    exactly that). The named desk must be a duty seat of the graph release
+    in force (`UnknownDesk`): live notices print the owner. An unrouted,
+    closed or acknowledged card is refused with a sentence about the card
+    as it stood under the lock. Returns which act ran: `"manual"` (the
+    placement) or `"override"`.
 
     **THE REASON IS REQUIRED, AND EMPTINESS IS REFUSED.** An override
     with a blank reason is the same record as no reason at all, and the
@@ -650,7 +655,17 @@ def override(conn, *, tenant_id: str, card_id: str, owner_ref: str,
             return "manual"
         if not (reroute and base == Base.ACTIVE.value
                 and resolve_ == Resolve.OWNER_ASSIGNED.value):
-            raise ValueError(_no_override(base, resolve_, reroute))
+            raise ValueError(_no_override(base, resolve_))
+        release, _ontology = _release_in_force(cur, tenant_id)
+        cur.execute("SELECT 1 FROM graph.nodes WHERE tenant_id = %s AND "
+                    "release_id = %s AND node_id = %s AND node_type = "
+                    "'duty_seat'", (tenant_id, release, owner_ref))
+        if cur.fetchone() is None:
+            raise UnknownDesk(
+                "that owner is not a duty seat in the graph release in "
+                "force: a re-route hands the card to a desk the graph knows, "
+                "because every live notice shows the owner it seals. Nothing "
+                "was written")
         cur.execute(
             "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
             "payload) VALUES (%s, %s, %s, %s)",
@@ -669,7 +684,13 @@ def override(conn, *, tenant_id: str, card_id: str, owner_ref: str,
     return "override"
 
 
-def _no_override(base, resolve_, reroute) -> str:
+class UnknownDesk(ValueError):
+    """A re-route naming a desk the graph release in force does not hold —
+    a malformed request rather than a conflict, so the console answers
+    422."""
+
+
+def _no_override(base, resolve_) -> str:
     """The refusal a person reads: what the card IS, never "something else
     has moved it"."""
     if base is None:
@@ -684,18 +705,21 @@ def _no_override(base, resolve_, reroute) -> str:
         return (f"this card is closed (it is {base!r}, a §5.9 terminal): a "
                 "closed card has no live owner to change. Nothing was "
                 "written")
-    if base == Base.ACTIVE.value and not reroute:
-        return ("this card is already routed (it is 'active'): moving it to "
-                "another desk overrides that routing, and the act must say "
-                "so (`override: true`) with its reason. Nothing was written")
-    if base == Base.ACTIVE.value:
-        # ponytail: the reassign edge's own ruled refusal (the 4AM council,
-        # 2026-08-29), one act over; re-routing working cards needs a §5.9
-        # edge moving resolve back to owner_assigned, which is his word.
+    if base == Base.ACTIVE.value and resolve_ != Resolve.OWNER_ASSIGNED.value:
+        # ponytail: the reassign edge's own refusal, one act over — which the
+        # record calls UNRULED ("someone is working; that decision is
+        # unruled", fix_plan.md's 4AM-council row; `assign/store.py::
+        # reassign`). The decision is item 16 of the founder's batch of
+        # 2026-10-11; re-routing working cards needs a §5.9 edge moving
+        # resolve back to owner_assigned, which is his word.
         return (f"this card's work has been acknowledged (resolve "
                 f"{resolve_!r}): taking work off someone who said 'I have "
                 "it' is a different decision from correcting a routing, and "
                 "this act does not make it. Nothing was written")
+    if base == Base.ACTIVE.value:
+        return ("this card is already routed (it is 'active'): moving it to "
+                "another desk overrides that routing, and the act must say "
+                "so (`override: true`) with its reason. Nothing was written")
     return (f"this card is {base!r}: a human places a card in "
             "'routing_exception', or re-routes an 'active' card nobody has "
             "acknowledged yet. Nothing was written")

@@ -269,6 +269,13 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
     # guard admits `Base.ACTIVE`, and this sweep bypasses `commit_action`
     # by this module's own header; `assign.stale_escalated` is §5.4's word
     # for "`assigned` without ack", and no assignment exists here.
+    # **THE NEWEST SEAL THAT CARRIES A DEADLINE (2026-10-11, door 4952's
+    # B1).** A human's re-route of a routed card seals a newer
+    # `route.resolved` with no `ack_deadline`; read "newest first" whole, it
+    # hid the graph's sealed clock and dropped the card to the 240-minute
+    # row — the widening ruling 74 refused. Selected on the key's presence,
+    # a re-route restarts nothing and a hand-placed card, whose seals carry
+    # no deadline at all, still falls to the 240-minute row as ruled.
     opened_routed = 0
     with conn.cursor() as cur:
         cur.execute(
@@ -280,6 +287,7 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
             "  FROM spine.event_staging s "
             "  WHERE s.tenant_id = c.tenant_id AND s.card_id = c.card_id "
             "    AND s.literal = 'route.resolved' "
+            "    AND s.payload ? 'ack_deadline' "
             "  ORDER BY s.created_at DESC, s.staging_seq DESC LIMIT 1) r "
             "  ON true "
             "WHERE c.tenant_id = %s AND c.base = 'active' "

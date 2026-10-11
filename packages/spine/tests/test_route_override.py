@@ -23,6 +23,17 @@ The failure modes, enumerated before the cure:
   7. a refusal says something false about the card (main's 409);
   8. the sealed override is not in the export a stranger verifies.
 
+Round 2 (door 4952), three more, also written red first (on `651ff8e81`):
+
+  9. the override's seal, newest and carrying no deadline, hides the routed
+     card's sealed `ack_deadline` from the escalation sweep, so the card
+     waits 240 minutes from birth where ruling 74 says its own clock runs;
+ 10. a re-route rewrites a confession notice's owner, which is the human
+     who approved it (`notify/confession.py`), not the routed desk;
+ 11. a re-route writes free text into the "Owner:" line live notices show;
+     the plain refusal on an acknowledged card points at `override: true`,
+     which is then refused too.
+
 Two classes, each on its own database: the export carries the whole tenant
 chain, so the refusals' cards are kept out of the journey's export.
 """
@@ -31,6 +42,7 @@ import pathlib
 import sys
 import unittest
 from dataclasses import asdict
+from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -40,9 +52,13 @@ from packages.spine.tests import test_living_loop as loop  # noqa: E402
 from packages.spine.workorder.store import compose_packet  # noqa: E402
 
 T1, SEAT, DESK, HALL = loop.T1, loop.SEAT, loop.DESK, loop.HALL
-#: The desk the human moves the card to. The release has no node for it,
-#: and §5.2's override needs none: the human names the desk.
+#: The desk the human moves the card to: a duty seat each class adds to the
+#: living campus's release (failure mode 11).
 ANNEX_DESK = "seat-loop-annex-desk"
+UNKNOWN_DESK = (
+    "that owner is not a duty seat in the graph release in force: a re-route "
+    "hands the card to a desk the graph knows, because every live notice "
+    "shows the owner it seals. Nothing was written")
 REASON = "the annex desk runs the east corridor panels this term"
 TEXT = "The east corridor of Loop Hall lost power and the exit signs are dark."
 ROUTE = "/api/console/cards/{}/route"
@@ -68,6 +84,19 @@ ACKNOWLEDGED = (
 class _Campus(unittest.TestCase):
     """The living loop's fictional campus, sign-in, report and beat, reused
     whole; each subclass builds its own database."""
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        loop.prepare_living_campus(cls)
+        with cls.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+                "ontology_release, node_id, node_type, label, "
+                "epistemic_class, provenance) VALUES "
+                "(%s,%s,%s,%s,'duty_seat','Loop Annex Facilities',"
+                "'asserted_fact','{\"source_document\":\"plan.pdf\"}')",
+                (T1, loop.RELEASE, cls.ontology, ANNEX_DESK))
     _sign_in = loop.LivingLoop._sign_in
     _report = loop.LivingLoop._report
     _notice_of = loop.LivingLoop._notice_of
@@ -107,11 +136,6 @@ class _Campus(unittest.TestCase):
 
 
 class ARoutedCardIsReRouted(_Campus):
-    @classmethod
-    def setUpClass(cls):
-        db_util.start_db()
-        loop.prepare_living_campus(cls)
-
     def test_a_ROUTED_card_is_RE_ROUTED_by_a_NAMED_HUMAN_and_a_STRANGER_VERIFIES_IT(
             self):
         sign, _ca, ca_path = self._authority()
@@ -180,11 +204,6 @@ class ARoutedCardIsReRouted(_Campus):
 
 
 class TheRefusalsSayWhatIsTrue(_Campus):
-    @classmethod
-    def setUpClass(cls):
-        db_util.start_db()
-        loop.prepare_living_campus(cls)
-
     def test_an_UNROUTED_a_CLOSED_and_an_ACKNOWLEDGED_card_are_REFUSED_and_NOTHING_moves(
             self):
         worked = self._report(TEXT)
@@ -212,7 +231,7 @@ class TheRefusalsSayWhatIsTrue(_Campus):
         for card, flagged, plain in (
                 (unrouted, NOT_ROUTED, NOT_ROUTED),
                 (closed, CLOSED, CLOSED),
-                (worked, ACKNOWLEDGED, ALREADY_ROUTED)):
+                (worked, ACKNOWLEDGED, ACKNOWLEDGED)):
             for extra, sentence in (({"override": True}, flagged),
                                     ({}, plain)):
                 with self.subTest(card=self._tuple(card), **extra):
@@ -235,6 +254,94 @@ class TheRefusalsSayWhatIsTrue(_Campus):
                       blank.json()["detail"])
         self.assertEqual((self._routes(open_), self._owners(open_)),
                          (seals, [DESK]), "a refused override wrote")
+        # a desk the graph does not know is refused, and nothing moves.
+        nowhere = self._route(open_, override=True,
+                              owner_ref="seat-loop-nowhere")
+        self.assertEqual((nowhere.status_code, nowhere.json()["detail"]),
+                         (422, UNKNOWN_DESK))
+        self.assertEqual((self._routes(open_), self._owners(open_)),
+                         (seals, [DESK]), "a refused override wrote")
+
+
+class AReRouteKeepsWhatItDoesNotOwn(_Campus):
+    """Failure modes 9 and 10, on one campus: two cards routed with a sealed
+    deadline already due (the beat's `NOW` is in the database clock's past),
+    their clocks answered by a named human, then one re-routed."""
+
+    def _open_tasks(self, card):
+        return [t for t in self.client.get("/api/console/stale").json()[
+            "tasks"] if t["card_id"] == card]
+
+    def test_a_RE_ROUTE_keeps_the_ROUTED_CLOCK_and_the_CONFESSIONS_HUMAN(
+            self):
+        kept = self._report(TEXT)
+        moved = self._report("Loop Hall's lift lobby lights are out.")
+        self.assertEqual(self._beat(wire=loop.FakeWire())["errors"], {})
+        for card in (kept, moved):
+            self.assertEqual(self._tuple(card)[:2], ("active", "owner_assigned"))
+            self.assertIsNotNone(self._routes(card)[0]["ack_deadline"])
+        # ── a confession on `moved`: its notice signed and sent, the harm
+        #    named by one seat, the apology posted by another.
+        notice, _ = self._notice_of(moved)
+        self._sign_in()
+        self.assertEqual(self.client.post(
+            f"/api/console/notices/{notice}/approve",
+            json={"reason": "the lobby must be told"}).status_code, 200)
+        self.assertEqual(self._beat(wire=loop.FakeWire())["errors"], {})
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT event_id::text FROM spine.events WHERE "
+                        "tenant_id = %s AND card_id = %s AND literal = "
+                        "'notice.approved'", (T1, moved))
+            [(approved,)] = cur.fetchall()
+        corrected = self.client.post(
+            f"/api/console/cards/{moved}/corrections", json={
+                "reason": "the notice sent a resident to the dark west stair",
+                "corrects_event_id": approved, "corrects_notice_id": notice,
+                "harmed_recipients": [loop.OKAFOR]})
+        self.assertEqual(corrected.status_code, 200, corrected.text)
+        self.assertEqual(self._beat(wire=loop.FakeWire())["errors"], {})
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT event_id::text FROM spine.events WHERE "
+                        "tenant_id = %s AND card_id = %s AND literal = "
+                        "'correction.issued'", (T1, moved))
+            [(correction,)] = cur.fetchall()
+        self._sign_in(loop.OTHER_SEAT)
+        confessed = self.client.post(
+            f"/api/console/cards/{moved}/confessions", json={
+                "correction_event_id": correction,
+                "expiry": (datetime.now(timezone.utc)
+                           + timedelta(days=2)).isoformat()})
+        self.assertEqual(confessed.status_code, 200, confessed.text)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT harm_correction, owner_ref FROM spine.notices "
+                        "WHERE tenant_id = %s AND card_id = %s "
+                        "ORDER BY created_at", (T1, moved))
+            self.assertEqual(cur.fetchall(), [(False, DESK), (True, SEAT)])
+        # ── a named human answers both clocks, then re-routes `moved`.
+        self._sign_in()
+        for card in (kept, moved):
+            for task in self._open_tasks(card):
+                answered = self.client.post(
+                    f"/api/console/stale/{task['task_id']}/resolve",
+                    json={"reason": "the desk was told at the morning call"})
+                self.assertEqual(answered.status_code, 200, answered.text)
+            self.assertEqual(self._open_tasks(card), [])
+        self.assertEqual(self._tuple(moved)[:2], ("active", "owner_assigned"))
+        self.assertEqual(self._route(moved, override=True).status_code, 200)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT harm_correction, owner_ref FROM spine.notices "
+                        "WHERE tenant_id = %s AND card_id = %s "
+                        "ORDER BY created_at", (T1, moved))
+            self.assertEqual(cur.fetchall(),
+                             [(False, ANNEX_DESK), (True, SEAT)],
+                             "the confession lost the human who approved it")
+        # ── the routed deadline was due before the re-route and still is:
+        #    the next sweep escalates BOTH cards (main escalates both).
+        out = self._beat(wire=loop.FakeWire())
+        self.assertEqual(out["errors"], {})
+        self.assertEqual(out["stale"]["routed_tasks"], 2, out["stale"])
+        self.assertEqual([self._routed_tasks(c).count(True)
+                          for c in (kept, moved)], [1, 1])
 
 
 if __name__ == "__main__":
