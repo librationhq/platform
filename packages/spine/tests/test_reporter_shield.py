@@ -172,6 +172,32 @@ class ShieldFixture:
             taxonomy_release=TAXONOMY, calendar_window="business_hours",
             now=NOW, health=durable_health(self.conn))
 
+    def _no_owner_card(self, reporter):
+        """A person-implicating report whose route resolves NO owner
+        (asset-hvac-cedar has no route_to, 0032): the walk refuses it into a
+        plain routing_exception, sealed claims answering True."""
+        card, report = self._intake("My supervisor on the mech desk keeps "
+                                    "the cedar air handling off to punish "
+                                    "us.", reporter)
+        with self.conn.cursor() as cur:
+            cur.execute("DELETE FROM spine.provider_health")
+        call = scripted("mech", True)
+
+        def no_owner(step, prompt, on_progress):
+            out = call(step, prompt, on_progress)
+            if step == "u3":
+                out["candidates"][0]["entity_ref"] = "asset-hvac-cedar"
+            return out
+        walked = understand_and_route(
+            self.conn, tenant_id=T1, card_id=card, call=no_owner,
+            prompts={s: f"prompt for {s}" for s in STEPS},
+            input_refs=[report_ref(report)],
+            model_for=lambda s: ("stub-model", "v0"),
+            taxonomy_release=TAXONOMY, calendar_window="business_hours",
+            now=NOW, health=durable_health(self.conn))
+        assert isinstance(walked["outcome"], RoutingException)
+        return card, report
+
     def _shield(self, report):
         with self.conn.cursor() as cur:
             cur.execute("SELECT shield_level FROM spine.reports WHERE "
@@ -329,28 +355,7 @@ class ElevationAtRouteTest(ShieldFixture, unittest.TestCase):
                          "the route was refused and the raise stayed")
 
     def test_F6_ownership_resolving_LATER_raises_THEN(self):
-        # asset-hvac-cedar has no route_to (0032): no owner resolves, so
-        # there is no chain yet and nothing rises.
-        card, report = self._intake("My supervisor on the mech desk keeps "
-                                    "the cedar air handling off to punish "
-                                    "us.", "ac16-leg1-c@example.edu")
-        with self.conn.cursor() as cur:
-            cur.execute("DELETE FROM spine.provider_health")
-        call = scripted("mech", True)
-
-        def no_owner(step, prompt, on_progress):
-            out = call(step, prompt, on_progress)
-            if step == "u3":
-                out["candidates"][0]["entity_ref"] = "asset-hvac-cedar"
-            return out
-        walked = understand_and_route(
-            self.conn, tenant_id=T1, card_id=card, call=no_owner,
-            prompts={s: f"prompt for {s}" for s in STEPS},
-            input_refs=[report_ref(report)],
-            model_for=lambda s: ("stub-model", "v0"),
-            taxonomy_release=TAXONOMY, calendar_window="business_hours",
-            now=NOW, health=durable_health(self.conn))
-        self.assertIsInstance(walked["outcome"], RoutingException)
+        card, report = self._no_owner_card("ac16-leg1-c@example.edu")
         self.assertEqual(self._shield(report), "default",
                          "no owner resolved, so no own-chain owner exists")
         override(self.conn, tenant_id=T1, card_id=card,
@@ -363,6 +368,48 @@ class ElevationAtRouteTest(ShieldFixture, unittest.TestCase):
                          "and the shield did not rise then")
         [placed] = self._staged(card, "route.resolved")
         self.assertEqual(placed["shield_raised"]["reports"], [report])
+
+    def test_F5_the_PLACEMENTs_raise_is_ATOMIC_with_the_placement(self):
+        """F5 over `override` (door 5029 SB2): a placement the statespec
+        refuses — this card is `triaged`, not `routing_exception` — takes
+        its raise back with it."""
+        card, report = self._triaged_card_with_report()
+        with self.assertRaises(ValueError):
+            override(self.conn, tenant_id=T1, card_id=card,
+                     owner_ref="seat-doors-access",
+                     actor_ref="dispatch.rivera", reason="a refused placement",
+                     implicating=True)
+        self.assertEqual(self._shield(report), "default",
+                         "the placement was refused and the raise stayed")
+
+    def test_F8_the_CONSOLE_lane_raises_on_a_sealed_answer(self):
+        """F8 by VALUE, driven (door 5029 SB3): the console's manual route —
+        the production caller of a human placement — hands on the card's
+        sealed answer, so a person-implicating card placed through it
+        rises. A lane passing a constant `False` would not."""
+        import os
+        from fastapi.testclient import TestClient
+        from packages.spine.api.app import app
+        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_TENANT_ID"] = T1
+        os.environ["SPINE_SESSION_SECRET"] = "ac16-session-secret"
+        card, report = self._no_owner_card("ac16-leg1-f@example.edu")
+        client = TestClient(app)
+        signed = client.post("/api/console/session/login",
+                             json={"handle": "dean-rivera",
+                                   "password": "meridian-sandbox"})
+        self.assertEqual(signed.status_code, 200, signed.text)
+        placed = client.post(f"/api/console/cards/{card}/route",
+                             json={"owner_ref": "seat-mech-utilities",
+                                   "reason": "the mech desk owns it"})
+        self.assertEqual(placed.status_code, 200, placed.text)
+        self.assertEqual(self._shield(report), "elevated",
+                         "the console placed a sealed person-implicating "
+                         "card and the shield did not rise")
+        [sealed] = self._staged(card, "route.resolved")
+        self.assertEqual(sealed["_actor"], {"type": "human",
+                                            "ref": "dean-rivera"})
+        self.assertEqual(sealed["shield_raised"]["reports"], [report])
 
     def test_F7_a_REROUTE_AWAY_never_LOWERS(self):
         card, report = self._intake(implicating_text("doors", 2),
@@ -380,27 +427,46 @@ class ElevationAtRouteTest(ShieldFixture, unittest.TestCase):
                          "a placement that raised nothing sealed a raise")
 
     def test_F8_every_PRODUCTION_caller_hands_over_a_DETERMINATION(self):
-        """A caller that omits `implicating=` is the forgetting caller: the
-        default judges nothing and nothing rises. Census by AST over every
-        non-test module, so a fourth caller is caught the day it lands."""
-        calls, missing = 0, []
-        for path in sorted(SPINE.rglob("*.py")):
-            if "tests" in path.relative_to(SPINE).parts:
+        """A caller that omits `implicating=`, or hands a constant, is the
+        forgetting caller. Census by AST over every non-test module, BY
+        VALUE (the keyword must be a call to `card_implicating` or
+        `human_lane_implicating`) and BY ALIAS (`from … import route_card
+        as rc` is followed), so a fourth caller is caught the day it lands.
+        Ceiling: a rebinding (`f = route_card; f(…)`) is not followed."""
+        targets = ("route_card", "override")
+        judges = ("card_implicating", "human_lane_implicating")
+        calls, wrong = 0, []
+        for py in sorted(SPINE.rglob("*.py")):
+            if "tests" in py.relative_to(SPINE).parts:
                 continue
-            for node in ast.walk(ast.parse(path.read_text())):
+            tree = ast.parse(py.read_text())
+            names = set(targets)
+            for node in ast.walk(tree):
+                if isinstance(node, ast.ImportFrom):
+                    names |= {a.asname for a in node.names
+                              if a.name in targets and a.asname}
+            for node in ast.walk(tree):
                 if not isinstance(node, ast.Call):
                     continue
-                name = getattr(node.func, "id", None) or getattr(
-                    node.func, "attr", None)
-                if name not in ("route_card", "override"):
+                func = node.func
+                if not ((isinstance(func, ast.Name) and func.id in names)
+                        or (isinstance(func, ast.Attribute)
+                            and func.attr in targets)):
                     continue
                 calls += 1
-                if not any(k.arg == "implicating" for k in node.keywords):
-                    missing.append(f"{path.name}:{node.lineno} {name}")
+                given = [k.value for k in node.keywords
+                         if k.arg == "implicating"]
+                judged = (len(given) == 1 and isinstance(given[0], ast.Call)
+                          and (getattr(given[0].func, "id", None)
+                               or getattr(given[0].func, "attr", None))
+                          in judges)
+                if not judged:
+                    wrong.append(f"{py.name}:{node.lineno}")
         self.assertGreaterEqual(calls, 3, "the census found no caller — it "
                                           "is measuring nothing")
-        self.assertEqual(missing, [], "production callers that hand the "
-                                      "shield no determination")
+        self.assertEqual(wrong, [], "production callers that hand the "
+                                    "shield no determination, or a "
+                                    "constant one")
 
     def test_F9_the_RECORD_read_takes_U4s_raise_never_lowers_and_reads_abstention_as_NONE(self):
         def card_with(rows):
@@ -925,11 +991,11 @@ class ShieldTracesTest(unittest.TestCase):
         history stages `card.merged` or performs the `merge` action, so this
         goes red the day one lands."""
         hits = []
-        for path in sorted(SPINE.rglob("*.py")):
-            rel = path.relative_to(SPINE)
+        for py in sorted(SPINE.rglob("*.py")):
+            rel = py.relative_to(SPINE)
             if "tests" in rel.parts or rel.as_posix() == "statespec/model.py":
                 continue
-            src = path.read_text()
+            src = py.read_text()
             for node in ast.walk(ast.parse(src)):
                 if isinstance(node, ast.Constant) and node.value in (
                         "merge", "card.merged"):
