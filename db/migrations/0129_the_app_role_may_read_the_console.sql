@@ -2,9 +2,11 @@
 -- console reader's grantee is the app role (the founder's ruling 244 of
 -- 2026-10-11, which brings Gate A forward for the fictional deployment).
 --
--- THE NUMBER IS PROVISIONAL. Three other unlanded units also claim 0129
--- (OV-1's `0129_the_flood_queue_is_never_deleted_from.sql` among them);
--- the landing order renumbers, and this file's self-record moves with it.
+-- THE NUMBER IS PROVISIONAL. Six other `0129_*` names stand on local refs
+-- (OV-1's `0129_the_flood_queue_is_never_deleted_from.sql` among them;
+-- `git ls-tree` over refs/heads and refs/remotes, 2026-10-11); which of
+-- them land is not established here. The landing order renumbers, and
+-- this file's self-record moves with it.
 --
 -- WHY. 0015 grants `spine_console_reader` TO CURRENT_USER: whoever applied
 -- the migrations. While the fake connected as the superuser that grant was

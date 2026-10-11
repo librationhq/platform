@@ -627,7 +627,8 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # db/apply_harness.py §4b, named="permission denied"; and
     # test_the_fake_on_the_app_login walks the queue and evidence reads
     # on a real spine_app LOGIN, red without this grant.
-    # The number is provisional: three other unlanded units claim 0129.
+    # The number is provisional: six other `0129_*` names stand on local
+    # refs (door 4990's A4; which of them land is not established).
     "0129": ["GRANT"],
     # 0094's DROP CONSTRAINT is 0091's own allowlist act, one table over
     # and one word wider: the founder's R6 (frontier council 2026-08-12)
