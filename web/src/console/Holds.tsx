@@ -398,6 +398,13 @@ function ReleaseAct(
 const ATTEMPT_RECORDED = 'A named human recorded an attempt to reach this '
   + 'person. A named human confirms the person reached the emergency '
   + 'channel — or records another attempt.'
+// DRAFT — not seated (SR-5; J6 round 3, door 5042's A3; the design round
+// locks it, ruling 147): the web row's counterpart to the texted row's W-1 —
+// how anyone could reach a person who reported on the web.
+const WEB_REACH = 'This person reported on the web. This panel shows no way '
+  + 'to reach them, and nothing on this console can call, text or write to '
+  + 'them. If your campus tries to reach them by its own means, record here '
+  + 'what was tried and what happened.'
 
 function OverlayRow(
   { cardId, overlay, smsOnly, attemptOpen, renderedLate, unrendered, minutes,
@@ -460,9 +467,16 @@ function OverlayRow(
           // clock a named human's recorded attempt moves it.
           // (J6 round 2, door 4992's A5: the minutes are the read's,
           // PS-104's value, no longer a literal here.)
+          // (J6 round 3, door 5042's A3: ~~"after ${minutes} minutes a named
+          // human may record their own attempt here"~~ — anchored to when the
+          // minutes run, and followed by the web row's counterpart to the
+          // texted row's W-1. "Confirmed the guidance" means the page
+          // confirmed it SHOWED the guidance, never that anyone read it; the
+          // idiom is the design round's to settle, marked as such here.)
           : unrendered
-          ? `The page has not confirmed the guidance; after ${minutes} `
-            + 'minutes a named human may record their own attempt here.'
+          ? `The page has not confirmed the guidance. From ${minutes} minutes `
+            + 'after the report arrived, a named human may record their own '
+            + 'attempt here. ' + WEB_REACH
           // DRAFT — not seated (SR-5; J6 round 2, doors 4992 A3 and 4993
           // A7; the design round locks it, ruling 147): a card with no
           // report, or from another channel, takes no recorded attempt.
