@@ -635,6 +635,10 @@ export function Holds(
             && Array.isArray(h.unserved) && Array.isArray(h.in_flight)
             && Array.isArray(h.open_tasks)
             && Array.isArray(h.correction_holds)
+            // each item is read (`reason`, TERM-1), so each item is checked
+            // (door 5060 A6): a non-object is admitted amber, never thrown
+            && h.correction_holds.every((c) => c !== null
+              && typeof c === 'object' && typeof c.reason === 'string')
             && Array.isArray(h.rest_holds)
             && (h.ride_back === undefined || Array.isArray(h.ride_back))) {
           setData(h)
