@@ -305,7 +305,11 @@ class ApiSliceTest(unittest.TestCase):
                 (sms, "I'm in the Loop Hall elevator and I can't get out",
                  True),
                 (web, "we are going to shoot a video in the Loop Hall lounge",
-                 False))):
+                 False),
+                # v1.11, door 4949 round 3: B1's lost self-harm report, and
+                # a misspelling, which is what frightened people type
+                (sms, "I've cut myself a few times this week", True),
+                (web, "im stuk in the elavator in Loop Hall", True))):
             with self.subTest(words=words):
                 self.assertEqual(door(words, n), hit)
                 self.assertEqual(landed(words),

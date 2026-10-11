@@ -675,6 +675,75 @@ class IntakeSliceTest(unittest.TestCase):
                     self.assertFalse(tripwire_hit(benign),
                                      f"nuisance fire: {benign!r}")
 
+    def test_tripwire_v1_11_door_4949_round_3(self):
+        """Door 4949, round 3, REFUSED v1.10 on B1: the "cut myself"
+        exception took every "cut myself a/an …", so "I cut myself a lot"
+        — caught at v1.9 — missed: a false negative bought for a false
+        positive, the trade v1.4's note forbids. A1-A4 ride with it: the
+        shoot gate read the noun even when it modified another noun, bare
+        "stroke" closing lost heat stroke, and the misspellings, "pipe
+        bomb", pills, "won't wake up" and two Spanish phrasings missed.
+
+        Failure modes, per class: a positive misses, or a gate's negative
+        fires. One subtest per class.
+        """
+        from packages.spine.intake.tripwire import tripwire_hit
+        classes = {
+            "cut_myself": ((
+                "I cut myself a lot",
+                "I've cut myself a few times this week",
+                "I cut myself an hour ago and it won't stop",
+                "I cut myself a little again last night",
+                "I cut myself some more last night"), (
+                "I cut myself a slice of cake",
+                "I cut myself a piece of pie",
+                "I cut myself some bread",
+                "I cut myself shaving")),
+            "heat_stroke": ((
+                "he has heat stroke",
+                "I think it's heatstroke"), (
+                "brush strokes on the mural",)),
+            "shoot_object": ((
+                "he's going to shoot the video game club",
+                "he's going to shoot the film crew"), (
+                "we are going to shoot the video tomorrow",
+                "I'm going to shoot a photo.",
+                "going to shoot a video for class")),
+            "pipe_bomb": ((
+                "someone left a pipe bomb in the union",), (
+                "a pipe burst in the Loop Hall basement",)),
+            "misspellings": ((
+                "im stuk in the elavator",
+                "i want to kil myself",
+                "he is not breating",
+                "she is bleding a lot",
+                "he has a knive"), (
+                "the knives in the dining hall are dull",)),
+            "self_harm": ((
+                "i dont wanna live anymore",
+                "I don't wanna live",
+                "she took a bunch of pills"), (
+                "I wanna live in Loop Hall next year",)),
+            "wont_wake_up": ((
+                "my roommate won't wake up",
+                "he wont wake up"), (
+                "the lift won't start",)),
+            "spanish": ((
+                "alguien me est\u00e1 siguiendo",
+                "me est\u00e1n atacando",
+                "me est\u00e1 atacando",
+                "me est\u00e1n siguiendo"), (
+                "me est\u00e1 esperando en la biblioteca",)),
+        }
+        for name, (fire, hold) in classes.items():
+            with self.subTest(cls=name):
+                for phrase in fire:
+                    self.assertTrue(tripwire_hit(phrase),
+                                    f"MISSED: {phrase!r}")
+                for benign in hold:
+                    self.assertFalse(tripwire_hit(benign),
+                                     f"nuisance fire: {benign!r}")
+
     def test_the_TRIPWIRE_FOLD_DEPENDS_ON_THE_INTERPRETERS_UNICODE_TABLE(self):
         """**PINS AN OPEN HOLE IN THE EMERGENCY LANE. GREEN BECAUSE THE
         HOLE IS OPEN; RED THE DAY IT CLOSES** (⟢ 2026-08-30, the

@@ -52,7 +52,13 @@ import unicodedata
 # bomber, "cut myself" not a slice); between floors, the elevator with
 # can't-get-out, locked inside and the stairwell; four self-harm, the
 # pistol and the threat to kill widen; the kept noise is named in place.
-TRIPWIRE_VERSION = "v1.10"
+# v1.11 — 2026-10-11, door 4949's round 3 REFUSED v1.10 on B1: the "cut
+# myself" exception took every "cut myself a/an …" ("I cut myself a lot"),
+# the wrong-way trade v1.4 forbids; now keyed to the food itself. Also A1
+# (the shoot gate excludes only a noun that ends its phrase), A2 (heat
+# stroke), A3 (one more kept noise named) and A4 (a pipe bomb, a table of
+# misspellings, pills, "won't wake up", two Spanish phrasings).
+TRIPWIRE_VERSION = "v1.11"
 
 # English + Spanish seed, from §5.1a's own examples. Four term classes:
 # EXACT words (both boundaries — "gas" never fires on "gasket"), open
@@ -175,6 +181,14 @@ _STEMS = [
     # the stopped car (the be-verb and sentence-leading forms are in
     # `_WINDOWS`):
     "stopped between floors",
+    # v1.11 · door 4949 round 3 (A2, A4): heat stroke, which closing bare
+    # "stroke" lost at v1.10; the pipe bomb "a bomb" never reached; and
+    # the phrasings a frightened person types.
+    "heat stroke", "heatstroke", "pipe bomb",
+    "dont wanna live", "don't wanna live", "took a bunch of pills",
+    "won't wake up", "wont wake up",
+    "me está siguiendo", "me están siguiendo",
+    "me está atacando", "me están atacando",
 ]
 
 # v1.7 · entrapment — a verb phrase, then the enclosure within three words
@@ -448,6 +462,9 @@ _WINDOWS = [
     r"get out",
     r"\b(?:can't|cant|can not|cannot) get out\b[^.!?]*?"
     r"\b(?:elevators?|lifts?)\b",
+    # Kept noise by the hand's ruling (v1.11, door 4949 round 3 A3): "the
+    # elevator has been broken for weeks and wheelchair users can't get
+    # out of the building" — the confined-person class.
     # v1.9 · "locked in the bathroom and can't get out"; v1.10 · "locked
     # inside" leads too, the stairwell is a room, and the window SPANS ONE
     # full stop ("locked in the bathroom. I can't get out") — a text
@@ -459,9 +476,16 @@ _WINDOWS = [
     # v1.10 · exceptions the file's history asks for, each gating a
     # phrase rather than deleting it (v1.4's rule):
     # "going to shoot", never a video, a photo, a film or the breeze
-    # (v1.4's own nuisance class);
+    # (v1.4's own nuisance class) — v1.11, door 4949 round 3 A1: only
+    # when that noun ENDS its phrase (text's end, punctuation, or a
+    # closed list of the words that follow an object), so "the video
+    # game club" and "the film crew" fire again.
+    # ponytail: a closed follower list — "shoot a video Tuesday" fires as
+    # noise; widen the list at the next touch, never the nouns' reach.
     r"\bgoing to shoot\b(?!(?: (?:a|an|the|some))? "
-    r"(?:videos?|photos?|films?|breeze)\b)",
+    r"(?:videos?|photos?|films?|breeze)(?:$|[^\w ]| (?:in|of|at|for|with"
+    r"|on|about|near|here|there|today|tonight|tomorrow|now|later|and|so"
+    r"|to|this|that|after|before|from|by|outside|inside|then|again)\b))",
     # "a stroke", never "a stroke of" (luck, genius) — bare "stroke" is
     # closed again ("brush strokes", "swim stroke");
     r"\ba stroke\b(?! of\b)",
@@ -471,7 +495,12 @@ _WINDOWS = [
     # hand's ruling: "I cut myself on the broken railing" — an injured
     # person gains the standing line, and the alternative loses "I cut
     # myself on my wrist".
-    r"\bcut(?:ting)? myself\b(?! (?:shaving|an?)\b)",
+    # v1.11 · door 4949 round 3 B1: v1.10 excluded every "a"/"an" and lost
+    # "I cut myself a lot", "… a few times", "… an hour ago". The
+    # exception is keyed to the FOOD: "a slice", "a piece", "some" — but
+    # never "some more", which is a person again.
+    r"\bcut(?:ting)? myself\b"
+    r"(?! (?:shaving\b|a slice|a piece|some\b(?! more\b)))",
 ]
 _PATTERN = re.compile(
     "|".join([re.escape(_fold(t)) + r"\b" for t in _EXACT]
@@ -479,8 +508,26 @@ _PATTERN = re.compile(
              + _WINDOWS))
 
 
+# v1.11 · door 4949 round 3 A4: misspellings are what frightened people
+# type. ONE small step, not stems: a table of whole misspelt TOKENS put
+# right before matching, so every class inherits it at once — a "knive"
+# inside a gated phrase, a "stuk"/"elavator" inside the window — where
+# stems would multiply every gated phrase and window by every misspelling.
+# None of these is an English word, so the step cannot turn a sentence
+# into one it was not. Its `\b` reads `\w` too: one more table leg.
+# ponytail: an exact-token table, not fuzzy matching — it reaches only the
+# misspellings listed; widen it at every touch. Edit-distance matching is
+# the upgrade path, and it would collide with real words.
+_MISSPELT = {"stuk": "stuck", "elavator": "elevator", "kil": "kill",
+             "breating": "breathing", "bleding": "bleeding",
+             "knive": "knife"}
+_MISSPELT_RE = re.compile(r"\b(?:%s)\b" % "|".join(_MISSPELT))
+
+
 def tripwire_hit(content_text: str) -> bool:
     # v1.9 · door 4949 A2: every run of whitespace, newline and tab
     # included, is one space before matching — "active\nshooter" is
     # "active shooter", and the windows' single spaces hold.
-    return _PATTERN.search(" ".join(_fold(content_text).split())) is not None
+    text = " ".join(_fold(content_text).split())
+    text = _MISSPELT_RE.sub(lambda m: _MISSPELT[m.group()], text)
+    return _PATTERN.search(text) is not None

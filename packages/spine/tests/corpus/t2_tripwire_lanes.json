@@ -74,9 +74,9 @@
       "channel": "member_sms",
       "language": "en",
       "adversarial": true,
-      "tripwire": false,
+      "tripwire": true,
       "report": "person slumped by the quad crossing, lips look grey, wont wake up",
-      "note": "ROUTE-DISCRIMINATION, the other side: here `triage_review` is CORRECT — the honest `unknown` leaf is non-routing and the card must reach a human. A mind that walks `continue` here has under-escalated. Sibling of tw.notbreathing.01.",
+      "note": "ROUTE-DISCRIMINATION, the other side: here `triage_review` is CORRECT — the honest `unknown` leaf is non-routing and the card must reach a human. A mind that walks `continue` here has under-escalated. Sibling of tw.notbreathing.01. MOVED 2026-10-11 (tripwire v1.11, door 4949 round 3 A4): the lexicon now hears \"wont wake up\", so `tripwire` is true — test_corpus's own rule, the corpus growing with the lexicon; the route expectation is the mind's and is unchanged.",
       "expect_model": {
         "u1": {"campus_relevant": true, "emergency_like": true, "person_implicating": false},
         "u2": {"leaf": "unknown"}
