@@ -102,6 +102,17 @@ ends and its harmed are reached or walked to, then the card resolves; this
 module is green at all three interleavings
 (`test_terminal_correction_hold.py` is the cure's own witness).
 
+**AND THE HUMAN TERMINAL (TERM-1 round 3, door 5061 A1).** Each interleaving
+then drives "late guidance harm — the human disposition": a second report the
+mind cannot finish lands in triage, a named human names a harm on it, and a
+seat says "not ours" (`early_not_campus`, sealing `report.dispositioned`, one
+of `TERMINAL_SEALS`). The act must answer 409 in DRAFT words and the sixteen
+invariants judge the record after it. Before the act refused, `no lost
+obligation` failed there and so did `no false-green proof` — which demands a
+proof seal of every terminal card, so a lawful `closed_not_campus` card would
+fail it too; that invariant is 5022's and is left as written (the stray card
+never reaches a terminal once the act refuses).
+
 **MEASURED AND PRINTED, NOT ASSERTED.** At AT the graph-release swap lands
 between routing's read and the assessment's: the route seals `living-loop/v1`
 and the snapshot pins `living-loop/v2` (`notify/draft.py::_assess` reads
@@ -239,6 +250,9 @@ INCIDENT = ("The SIS housing roster is down and Loop Hall lost power tonight; "
             "the corridor lights are out on every floor.")
 ELEVATED_REPORT = ("The night electrician left the Loop Hall panel open and "
                    "walked off; the hall is still dark.")
+#: TERM-1 round 3: a report the seat will call "not ours".
+STRAY_REPORT = ("The street light on the public road past Loop Hall is out; "
+                "that road belongs to the city.")
 #: the people the campus fixture mirrors into Loop Hall (WREN twice: a
 #: residence and her own declared dependency).
 RESIDENTS = {WREN, OKAFOR, NADIA, TAM}
@@ -524,6 +538,12 @@ class _WorstNight:
         self._after("late guidance harm")
         self._confess_and_return(sign, ca)
         self._after("late guidance harm — the confession and the return")
+        self._not_ours()
+        self._after("late guidance harm — the human disposition")
+        self.assertEqual(self.not_ours.status_code, 409,
+                         "a seat's 'not ours' closed a card over a harm "
+                         f"correction nobody confessed: {self.not_ours.text}")
+        self.assertIn("DRAFT, not locked", self.not_ours.json()["detail"])
         for p in ("in-cadence restore", "in-gap shred", "in-gap legal hold",
                   "near-clock correction",
                   "exit with hold plus in-flight discovery"):
@@ -880,6 +900,34 @@ class _WorstNight:
                 break
         self.progress.append(("every last inch walked",
                               self._base(self.card), self._settled()))
+
+    def _not_ours(self):
+        """THE HUMAN TERMINAL (TERM-1 round 3; door 5061 A1). A second
+        report the mind cannot finish lands in triage; a named human names a
+        harm on it; then a seat says "not ours" — `early_not_campus`, a §5.9
+        terminal that seals `report.dispositioned`. The act's answer is kept
+        for the run to read, and `no lost obligation` judges the record like
+        every other terminal: a disposition sealed after an unconfessed harm
+        correction on the card is the same lost obligation."""
+        r = self._report(STRAY_REPORT)
+        self.stray = r["card_id"]
+        self._beat(call=_browned_out_call)  # the mind cannot finish it
+        self.assertIs(self._base(self.stray), Base.TRIAGE_REVIEW)
+        self._sign_in()
+        first = self._get(
+            f"/api/console/cards/{self.stray}/ledger")["entries"][0]
+        named = self._post(
+            f"/api/console/cards/{self.stray}/corrections",
+            {"reason": "the triage line told a resident to walk that road "
+                       "in the dark",
+             "corrects_event_id": first["event_id"],
+             "harmed_recipients": [OKAFOR]})
+        self.assertTrue(named["harm_correction"])
+        self._beat(call=_browned_out_call)  # the correction folds
+        self.not_ours = self.client.post(
+            f"/api/console/cards/{self.stray}/not-campus",
+            json={"reason": "the road is the city's, not the campus's"})
+        self._beat(call=_browned_out_call)  # whatever the act sealed folds
 
     # ── the sixteen invariants: one named helper each ─────────────────────
     def _after(self, perturbation):
