@@ -65,6 +65,16 @@ notice, by reading the worker: `_pending_items` drains only `pending`, and
 is never retried and the notice stays `approved`, sent to nobody, with no
 dead-letter or page (`dispatch.py`'s declared gap). A refused strand,
 visible on the rows and nowhere else.
+*Appended 2026-10-12 (door 5058's A2), correcting the citation above:*
+the exact gap is not `dispatch.py`'s declared one, which is about FAILING
+items whose `attempt_count` climbs; an `executed` item never climbs. It is
+that the item has no road back to the rail — migration 0097's unique index
+`outbox_one_dispatch_per_notice` is not partial on state, so no second
+`notice.dispatch` item can exist for the notice, and `_arm_approved` arms
+none — and that nothing pages it. A named human can still end it, from the
+console's withdraw route (`console_api.py:1617`,
+`console_withdraw_notice`: "a NAMED HUMAN ends an approved-but-undispatched
+notice"); nothing tells them to.
 
 **THE CANONICAL WRITE OF EACH MUTATION** (the most direct change to the
 authorization the human signed; the same write at both layers):
