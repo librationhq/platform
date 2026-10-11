@@ -142,6 +142,10 @@ def sms_only(cur, tenant_id: str, card_id: str) -> bool:
 #: human's recorded attempt may move it (ruling 246). 2 matches ruling 189's
 #: "2 min per contact". Read by `web_unrendered` below, by pass 1c
 #: (`triage/handoff.py`) and, as words, by `web/src/console/Holds.tsx`.
+#: (2026-10-11, J6 round 3, door 5040's A1: ~~"and, as words, by
+#: `web/src/console/Holds.tsx`"~~ — since round 2 `console/holds.py` serves
+#: it on the holds read as `unrendered_minutes`, and the page renders the
+#: served value; it is typed nowhere else.)
 UNRENDERED_MINUTES = 2
 
 
