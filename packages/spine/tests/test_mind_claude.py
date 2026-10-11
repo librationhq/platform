@@ -784,6 +784,8 @@ class ClaudeCampus(unittest.TestCase):
               f"spine.cards WHERE tenant_id = '{T1}' LIMIT 1), 'u1', 'm', "
               "'v', '\\x00', '[]', '{}', -100000000, 0)")
         t6b = t6.replace("-100000000, 0)", "0, -100000000)")
+        t6c = t6.replace("-100000000, 0)", "-1, 0)")
+        t6d = t6.replace("-100000000, 0)", "0, -1)")
         t7 = ("INSERT INTO spine.ai_model_prices (provider, model_id, "
               "usd_per_mtok_in, usd_per_mtok_cached_in, usd_per_mtok_out, "
               "authority, cite, ratified_at, source) VALUES ('anthropic', "
@@ -798,6 +800,10 @@ class ClaudeCampus(unittest.TestCase):
             # door 5001's A4 (its v1): the output count too
             "t6b negative output tokens": (
                 t6b, "ai_runs_tokens_are_not_negative"),
+            # door 5001's round-4 A4 (its v2): the floor is 0, not a
+            # little below it — ten small negatives also open the wall
+            "t6c tokens_in -1": (t6c, "ai_runs_tokens_are_not_negative"),
+            "t6d tokens_out -1": (t6d, "ai_runs_tokens_are_not_negative"),
             "t7 a $0 ratified price": (
                 t7, "spine_app may not write a FOUNDER_RATIFIED row of "
                     "ai_model_prices"),
