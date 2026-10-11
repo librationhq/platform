@@ -723,3 +723,45 @@ Evidence on record branch claude/checkpoint-continuation-20260923, beneath excha
 NAMED_CONDITIONS=() and G-A3 RED/UNMEASURED remain. No authoritative conditions, E* list, floor, proof/register/ledger/binding or Phase 1 acceptance is invented. Q39/R239 is saved/asked and unanswered: 44 specially held public inputs still need founder release for the unchanged combined fictional-register/PII reader and normal public CI. No narrower substitute, exception or CI trigger is selected. Final landing gate, PR, merge and candidate CI remain open; no full DL1/G-A3/floor/GREEN/landing verdict follows. This exact nine-file ordinary-record checkpoint completes custody only, with its eventual commit identity reported separately in the maker handback.
 
 No checker, gate, workflow, bound file, numbered register entry or instrument moved in this record append. The carried delivery-receipt test/model changes remain explicitly disclosed by the source-candidate identities above.
+
+## 32 · 2026-10-11 — the console health read names the on-call contact, and `test_health_seam`'s whole-set field check gains `oncall_contact`: one base statement, stricter (J5; rulings 64, 89 and 235)
+
+*Numbered 32 provisionally, by the maker, inside its own branch under ruling 235; the landing order may renumber it, and a renumbering is recorded by a later dated line pointing back. In this entry, #n is a commit's position in `git rev-list --reverse a2eed0dfb..7c15f23bc` on `claude/j5-oncall-health-4947` (local, not pushed), all by maker 4947 (Opus 5.5): #1 `84490ed13`, #2 `deeb8afb3`, #3 `7c15f23bc`; this entry is a fourth commit and changes no code. "R1" is door 4948's round-1 report, `exchange/session-2026-10-11-claude/journeys/DOOR-J5-oncall-health.md` (sha256 `abdcef097020e056…`), and "R2" its round-2 report, `…/journeys/DOOR-J5-round2.md` (sha256 `c6003c7929a4f0f9…`), both in the orchestrator's session checkout and not carried by this branch; `R1:n` is line n.*
+
+- **What changed (the branch whole, by `git diff --numstat a2eed0dfb 7c15f23bc`):** `packages/spine/api/console_api.py` (+33 −2): `ConsoleHealth` gains `oncall_contact` (`"configured"`, `"unconfigured"`, or `None` when the database was not read), computed through `paging.oncall_contact`. `packages/spine/paging.py` (+20 −4): the read of `spine.oncall_contacts` is lifted into `oncall_contact(cur, tenant_id)`, the same statement, which `sweep_pages` now calls. `packages/spine/triage/handoff.py` (+4 −3, #2): the governed handoff's page pass calls it instead of its own inline query (R2:5: "The query that runs is the same, on the same cursor."). `packages/spine/tests/test_paging.py` (+88 −0, #1): one helper and two witnesses, test_m (no on-call row: the beat's `unconfigured` value names the health field, and that field reads `unconfigured`) and test_n (the contact seated: `configured`, and an after-hours beat pages the breach once). `packages/spine/tests/test_health_seam.py` (+13 −8): the one base statement below, one assertion added to the outage test (`assertIsNone(out.oncall_contact, …)`), and the docstring's count struck `~~SEVEN~~ EIGHT` (#2). `ARCHITECTURE_MAP.md` (+2 −1, #1): the new public symbol.
+- **The one base statement changed** (`test_the_honest_picture_CARRIES_the_four_facts_with_a_session`, #1). Before, at `a2eed0dfb`:
+  ```
+          self.assertEqual(
+              set(body),
+              {"db_reachable", "last_beat_at", "last_beat_age_seconds",
+               "provider_breaker_open", "spend_ceiling_reached",
+               "spend_this_month_usd", "mind"})
+  ```
+  After, at `7c15f23bc`:
+  ```
+          self.assertEqual(
+              set(body),
+              {"db_reachable", "last_beat_at", "last_beat_age_seconds",
+               "provider_breaker_open", "spend_ceiling_reached",
+               "spend_this_month_usd", "mind", "oncall_contact"})
+  ```
+  Stricter, driven by door 4948 (R1:37): "field removed gives `Items in the second set but not the first: 'oncall_contact'` FAILED. Field renamed to `oncall` gives `first...: 'oncall'` / `second...: 'oncall_contact'` FAILED. Extra field `worker_healthy` added gives FAILED. The check is still a whole-set equality and is now stricter." The check was forced: with the field added and the set unchanged, the base check fails, `AssertionError: Items in the first set but not the second:` / `'oncall_contact'` (the maker's run, #1).
+- **Why:** witness 4936's P2-c: with no `spine.oncall_contacts` row the page sweep refuses every sending arm, the any-hour high-need arm included, and nothing an operator could see said so.
+- **Counts, by door 4948's definition** (R1:34: "the `ast.unparse` multiset of every call whose attribute starts with `assert` or `fail`, inside `def test*`. Helper functions are counted separately."): `test_health_seam` 31 → 31 test functions, calls 87 → 88, helpers 2 → 2, one removed and two added, "One base statement changed." (R1:35); `test_paging` 12 → 14 test functions, calls 53 → 64, helpers 0 → 2, "0 removed, 11 added, 0 base statements changed" (R1:36). Round 2 moved none: 88 → 88 and 64 → 64, "0 removed, 0 added and 0 statements changed outside docstrings" (R2:13). Round 3 is docstring only; the maker measured both test modules AST-equal to #2 and `paging.py` AST-equal to #2 with docstrings removed (no door measured #3).
+- **The controls — the reds, verbatim from door 4948:**
+  - Red first, base code under the tip's `test_paging.py` (R1:7): "`AssertionError: None != 'unconfigured' : the beat reported {... 'unconfigured': 'oncall_contact'} and the seat's health read {... 'mind': 'unconfigured'}` (line 413). `AssertionError: None != 'configured'` (line 452). `Ran 2 tests in 16.235s` / `FAILED (failures=2)`."
+  - Health hard-coded (R1:13): "test_m fails at line 413 with `'configured' != 'unconfigured'`, `FAILED (failures=1)`."
+  - A campus-blind health query (R1:14): "line 413, `'configured' != 'unconfigured'`, `FAILED (failures=1)`."; its control with the neighbour campus's contact removed (R1:15): "`Ran 2 tests` / `OK`."; and the same sabotage refused by the unchanged tenancy guard (R1:16): "`{'api/console_api.py': [('oncall_contacts', 'SELECT 1 FROM spine.oncall_contacts LIMIT 1')]} != {}`".
+- **The doors, by worker id, round and verdict:**
+  - Round 1, on #1 `84490ed13`: door 4948 (Opus 5.5; R1:3, "I built none of it."), an ordinary review with a 64(b) section (R1:33–38) whose words on the changed check are "No call was weakened, none narrowed, and none was moved under a condition." (R1:35); BLOCKING "**None.**" (R1:41); advisories A1–A5; **SAFE** (R1:58).
+  - Round 2, on #2 `deeb8afb3`: door 4948 (R2:3, "I built none of it."); A1–A4 of round 1 found cured (R2:5, 7, 9, 11); BLOCKING "**None.**" (R2:25); advisories A1–A2; **SAFE** (R2:40).
+  - Round 3, on #3 `7c15f23bc` (round 2's A1–A2, docstring only): no door judged it; named for the landing door.
+  - No second door was charged with the bypass question alone; the one 64(b) answer on record is door 4948's, above.
+- **Disclosed ceilings:**
+  - *R1's A5, open:* "'cannot disagree' is a property of the code's structure, and no test enforces it." — "A correct hand-copied query would pass every witness." (R1:52–53). The health route and the sweep call one function on separate connections at different moments, "So they agree on the same database state, not on one read." (R1:10).
+  - *`configured` is necessary, not sufficient* (R1's A4, cured on the field's docstring in #2): a campus whose calendar window is unconfigured has its page organ skipped whole, the any-hour arm included (R2:11), and the seam channel (0120) carries a page to no one physically.
+  - *`calendar_window` is not surfaced* (R1's A2, cured in #2's `ponytail:` comment): the worker assembles its window once, at boot (R2:7: "`assemble_window` is called once, inside `def main`"), so a live read in the health route could disagree with the running worker until it restarts. Owed: a field when the worker publishes the window it booted with.
+  - *Cured, recorded:* R1's A1 (a third inline reader, `triage/handoff.py`, routed through the one function in #2), A3 (the docstring's count, #2); R2's A1 (the docstring claims the one *product* Python read; test fixtures read the table directly) and A2 (`db/apply_harness.py` is a Python file that sends its SQL through psql), both in #3.
+  - *Not established:* CI's Python 3.12 (every run was 3.14 locally; R1:56, R2:35); "That production connects as `spine_app`: inferred from 0116 and `infra/migrate.sh`, not observed on a deployment." (R1:56); "I did not run a sabotage against the new outage `assertIsNone`." (R1:56); "A sabotage of the handoff's call." (R2:36). `test_paging` leaves its worker's container behind (its `tearDownClass` closes the connection and never calls `stop_db`); the maker removed it by hand.
+- **Revert:** the unit whole, newest first: `git revert` of the landed #3, #2, #1 (this entry's commit with them). The landed shas do not exist before the landing; the maker shas above are the ones this entry can name. No migration and no data. No reversal has been run.
+- **Digest:** the next digest after the landing.
