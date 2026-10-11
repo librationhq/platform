@@ -422,8 +422,10 @@ def space(conn, ontology, tag, channel, people=2) -> tuple[str, list]:
     return sp, reach
 
 
-def approved(conn, sp, reach, channel, *, approver=SEAT) -> dict:
-    """A card approved and armed over `sp`'s audience."""
+def approved(conn, sp, reach, channel, *, approver=SEAT,
+             case_token=True) -> dict:
+    """A card approved and armed over `sp`'s audience (with a live `case`
+    token unless `case_token` is False)."""
     with conn.cursor() as cur:
         cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
                     "(%s,'triaged') RETURNING card_id", (T1,))
@@ -436,7 +438,7 @@ def approved(conn, sp, reach, channel, *, approver=SEAT) -> dict:
                                approver_ref=approver,
                                reason="the AC-2 witness: the hall is shut")
     token = issue_token(conn, tenant_id=T1, approval_id=approval,
-                        kind="case")
+                        kind="case") if case_token else None
     with conn.cursor() as cur:
         cur.execute(
             "INSERT INTO spine.outbox (tenant_id, side_effect_type, "
@@ -765,10 +767,11 @@ class ThreeLockMatrix(unittest.TestCase):
         cls.conn.close()
         db_util.stop_db()
 
-    def _fresh(self, channel, approver=SEAT) -> dict:
+    def _fresh(self, channel, approver=SEAT, case_token=True) -> dict:
         type(self).n += 1
         sp, reach = space(self.conn, self.ontology, f"m{self.n}", channel)
-        return approved(self.conn, sp, reach, channel, approver=approver)
+        return approved(self.conn, sp, reach, channel, approver=approver,
+                        case_token=case_token)
 
     def _restore_cap(self):
         with self.conn.cursor() as cur:
@@ -1138,6 +1141,33 @@ class ThreeLockMatrix(unittest.TestCase):
                                "revoked CASE approval sendable") as caught:
             current_epoch(self.conn, tenant_id=T1, notice_id=fx["notice"])
         self.assertIn("REVOKED", str(caught.exception))
+
+    def test_j_a_revoked_POLICY_token_is_not_a_revoked_approval(self):
+        """**THE OTHER HALF OF THE CASE-ONLY RULE (door 5058's A1, round
+        4).** `test_g` holds the live check to the case token; this holds
+        the REVOKED check to it. An approval that never had a case token,
+        beside a revoked `addition_policy` token, is never-tokenized, not
+        revoked: the epoch is returned. Counting the policy token as the
+        revocation would refuse a send nobody revoked."""
+        fx = self._fresh("sms", case_token=False)
+        policy = issue_token(self.conn, tenant_id=T1,
+                             approval_id=fx["approval"],
+                             kind="addition_policy", policy={
+                                 "criteria_version": "criteria/v1",
+                                 "tolerance_bands": {"members": 0},
+                                 "template": "ordinary.urgent",
+                                 "expiry": "2026-12-31",
+                                 "revocation": "the approver's word",
+                                 "approver_ref": SEAT})
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.approval_tokens SET revoked_at = now() "
+                        "WHERE tenant_id = %s AND token_id = %s",
+                        (T1, policy))
+        epoch = current_epoch(self.conn, tenant_id=T1, notice_id=fx["notice"])
+        self.assertEqual(epoch["approval"]["live_tokens"], [],
+                         "the epoch should pin no live token: the case "
+                         "token was never issued and the policy token is "
+                         "revoked")
 
     # ── cures 3 and 4 standing alone (door 5058's A3, round 4) ──────────
     def test_h_a_CHANGED_render_refuses_BEFORE_the_mint(self):
