@@ -1,0 +1,24 @@
+{
+  "argv": [
+    "/opt/homebrew/bin/python3",
+    "-I",
+    "-S",
+    "-B",
+    "-c",
+    "import hashlib,pathlib,sys\np=pathlib.Path(sys.argv[1])\nif not p.is_absolute() or any(x.is_symlink() for x in (p,*p.parents)) or not p.is_file() or p.resolve(strict=True)!=p:raise SystemExit('RET1_INSTALL_LAUNCHER_PATH')\nb=p.read_bytes()\nif hashlib.sha256(b).hexdigest()!=sys.argv[2]:raise SystemExit('RET1_INSTALL_LAUNCHER_DRIFT')\nn={'__name__':'_ret1_install_launcher_private','__file__':str(p),'__package__':''}\nexec(compile(b,str(p),'exec',dont_inherit=True),n)\nraise SystemExit(n['main']())\n",
+    "/Users/deepankerseth/Work/.libration-platform-worktrees/ret1-install-4934/exchange/ret1-install-2026-10-11/launch-r4.py",
+    "9216c3a0b6759e2fa6367fe9095b9f2b382db529595fb68cfcececae9f89fd24"
+  ],
+  "bootstrap_from": {
+    "field": "argv[5]",
+    "path": "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/source/ret1-u4-installation-invocation-2026-10-03/MANIFEST-R2.json",
+    "sha256": "013d9e8226716c54bf15fbcca3b36d86b8a1840b12fa7eda5be6fee2cf2d5d57",
+    "unchanged": true
+  },
+  "cwd": "/Users/deepankerseth/Work/.libration-platform-worktrees/ret1-install-4934/exchange/ret1-install-2026-10-11",
+  "environment": {
+    "LANG": "C",
+    "LC_ALL": "C",
+    "PATH": "/usr/bin:/bin"
+  }
+}

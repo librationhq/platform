@@ -1,0 +1,11 @@
+{
+  "image_id": "sha256:be00fbbf7442f37197c6ae60ac62ba55782987850b884fc4190c2af98be030bd",
+  "kind": "BACKEND_ADMISSION",
+  "review_ref": {
+    "path": "/Users/deepankerseth/Work/.libration-platform-worktrees/ret1-install-4934/exchange/ret1-install-2026-10-11/R4-DIFF.md",
+    "sha256": "964427dcb7a45c98b53c5c1b72fecbf4e442c19c1e54659c05beb8ee9e1bb523"
+  },
+  "source_sha256": "3f04cc413e8b6d2d06d4280ed3790af8c47deb3fc4a7b6730d03a382e6bb961f",
+  "verdict": "PREPARED_PENDING_DOOR",
+  "version": 1
+}
