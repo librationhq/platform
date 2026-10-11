@@ -29,6 +29,7 @@ import io
 import json
 import logging
 import os
+import shutil
 import signal
 import sys
 import tempfile
@@ -37,6 +38,7 @@ from datetime import date, datetime, timedelta, timezone
 from unittest import mock
 
 import psycopg
+from psycopg import sql
 
 from packages.spine import worker
 from packages.spine.tests import db_util
@@ -46,6 +48,7 @@ from packages.spine.tests.test_living_loop import (
 from packages.spine.understand import router
 from packages.spine.understand.contracts import STEPS
 from packages.spine.understand.health_store import health_provider
+from packages.spine.understand.pipeline import BREAKER
 from packages.spine.understand.spend import (spend_ceiling_reached,
                                              spend_this_month_usd)
 
@@ -63,6 +66,9 @@ ENTRANCE = "space-mind-entrance"
 #: What the double reports per model, (input, output) tokens: the first pass
 #: carries the 47 recorded U1 means (evals/mind_cost.py); the rest round.
 USAGE = {HAIKU: (1249, 212), FABLE: (1400, 300)}
+#: A card scripted `DROP` has its request read and its connection closed with
+#: no answer: the provider is down, not wrong.
+DROP = object()
 
 
 def _usd(model, t_in, t_out):
@@ -127,6 +133,8 @@ class ClaudeDouble(FakeProvider):
             model = req["model"]
             self.seen.append((card, step, model,
                               headers.get(b"x-api-key") == KEY.encode()))
+            if self.script[card] is DROP:
+                return                         # the wire dies, unanswered
             t_in, t_out = USAGE[model]
             c.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream"
                       b"\r\nTransfer-Encoding: chunked\r\n\r\n")
@@ -203,6 +211,21 @@ def _fd_captured():
             os.close(saved[1])
             tmp.seek(0)
             got["text"] = tmp.read().decode("utf-8", "replace")
+
+
+@contextlib.contextmanager
+def _in_dir(fresh):
+    """The current directory, `TMPDIR` and `tempfile`'s own cache all pointed
+    at `fresh` for the block (door 5001's A2): a relative write or a
+    temporary file lands where the witness scans afterwards."""
+    old = os.getcwd()
+    os.chdir(fresh)
+    try:
+        with mock.patch.dict(os.environ, {"TMPDIR": fresh}), \
+                mock.patch.object(tempfile, "tempdir", fresh):
+            yield
+    finally:
+        os.chdir(old)
 
 
 @contextlib.contextmanager
@@ -353,6 +376,74 @@ class ClaudeCampus(unittest.TestCase):
                 self.conn, prompts_for=_prompt, window_at=WINDOW,
                 host="127.0.0.1", port=double.port, **kw)
 
+    def _assert_the_key_is_nowhere(self, fresh):
+        """Door 5001's A2 (its k4): every file under the directory the leg
+        ran in, and every row of every table in every non-system schema
+        (cast whole to text, matched plain and as hex for a `bytea`), as the
+        superuser, which no row-level policy hides from.
+
+        RESIDUALS, named rather than implied: a file written by absolute
+        path outside the leg's directory and `TMPDIR`; another process; a
+        database object that is not a table row (a function body, a
+        comment, a role, a setting); and the wire, where the double sees the
+        key as `x-api-key` by design (asserted above)."""
+        for root, _dirs, files in os.walk(fresh):
+            for name in files:
+                with open(os.path.join(root, name), "rb") as fh:
+                    self.assertNotIn(KEY.encode(), fh.read(), name)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT schemaname, tablename FROM pg_catalog.pg_tables "
+                        "WHERE schemaname NOT IN ('pg_catalog', "
+                        "'information_schema')")
+            tables = cur.fetchall()
+            hits = []
+            for schema, table in tables:
+                cur.execute(sql.SQL(
+                    "SELECT count(*) FROM {}.{} t WHERE t::text LIKE %s "
+                    "OR t::text LIKE %s").format(sql.Identifier(schema),
+                                                 sql.Identifier(table)),
+                    (f"%{KEY}%", f"%{KEY.encode().hex()}%"))
+                if cur.fetchone()[0]:
+                    hits.append(f"{schema}.{table}")
+        self.assertGreater(len(tables), 50, "the scan did not see the schema")
+        self.assertEqual(hits, [], "the key reached a table")
+
+    def test_a_FAILING_PROVIDER_never_LOWERS_a_TRIPWIRE(self):
+        """Door 5001's A1 (its n2): the provider fails rather than the mind
+        answering. One tripwire report meets a dropped connection; a second
+        is taken while the durable breaker is open, opened the way an outage
+        opens it. Each reaches a human with the lexicon's overlay and tier,
+        its own failure sealed as U1's cause."""
+        self.addCleanup(self.setUp)            # close the breaker after
+        double = ClaudeDouble()
+        self.addCleanup(double.close)
+        mind = self._mind(double)
+        dropped = self._report("Smell of gas near the entrance block loading "
+                               "dock, and the wire is down.")
+        double.script[dropped] = DROP
+        out = worker.beat(self.conn, tenant_id=T1, understanding=mind,
+                          now=NOW)
+        self.assertEqual(out["errors"], {})
+        writer = worker.durable_health(db_util.DSN, self.conn)
+        for _ in range(BREAKER["min_samples"]):
+            writer.record(False)
+        held = self._report("Smell of gas near the entrance block loading "
+                            "dock, and the breaker is open.")
+        double.script[held] = _claims()
+        out = worker.beat(self.conn, tenant_id=T1, understanding=mind,
+                          now=NOW)
+        self.assertEqual(out["errors"], {})
+        for card, cause in ((dropped, "transport_error"),
+                            (held, "breaker_open")):
+            with self.subTest(cause=cause):
+                runs = {step: o for step, *_, o in self._runs(card)}
+                self.assertEqual(runs["u1"].get("cause"), cause)
+                lane = self._lane(card)
+                self.assertEqual(lane[2], "triage_review")
+                self.assertEqual(lane[:2] + lane[4:],
+                                 ("tripwire_lexicon", "engaged", 1),
+                                 f"a {cause} lowered the lexicon's verdict")
+
     def _report(self, text):
         r = self.client.post("/api/reports",
                              json={"reporter_ref": "wren@example.edu",
@@ -396,7 +487,9 @@ class ClaudeCampus(unittest.TestCase):
             access: _claims(urgency="urgent"),
             irrelevant: _claims(relevant=False)}
         before = spend_this_month_usd(self.conn, tenant_id=T1)
-        with _captured() as lines, _fd_captured() as fds, \
+        fresh = tempfile.mkdtemp(prefix="mind-key-")
+        self.addCleanup(shutil.rmtree, fresh, True)
+        with _in_dir(fresh), _captured() as lines, _fd_captured() as fds, \
                 contextlib.redirect_stdout(io.StringIO()) as stdout, \
                 contextlib.redirect_stderr(io.StringIO()) as stderr:
             mind = self._mind(double)
@@ -477,6 +570,7 @@ class ClaudeCampus(unittest.TestCase):
                         "tenant_id = %s AND payload::text LIKE %s",
                         (T1, f"%{KEY}%"))
             self.assertEqual(cur.fetchone()[0], 0)
+        self._assert_the_key_is_nowhere(fresh)
 
     def test_NO_ANSWER_the_mind_gives_LOWERS_a_TRIPWIRE(self):
         """Ruling 253: "the mind can only add, never remove, a tripwire".
@@ -772,7 +866,9 @@ class ClaudeCampus(unittest.TestCase):
         self._trip()
         old = {s: signal.getsignal(s) for s in (signal.SIGTERM, signal.SIGINT)}
         self.addCleanup(lambda: [signal.signal(s, h) for s, h in old.items()])
-        with _captured() as lines, _fd_captured() as fds, \
+        fresh = tempfile.mkdtemp(prefix="mind-key-")
+        self.addCleanup(shutil.rmtree, fresh, True)
+        with _in_dir(fresh), _captured() as lines, _fd_captured() as fds, \
                 contextlib.redirect_stdout(io.StringIO()) as stdout, \
                 contextlib.redirect_stderr(io.StringIO()) as stderr, \
                 _env(**{KEY_ENV: KEY, "SPINE_TENANT_ID": T1,
@@ -784,6 +880,7 @@ class ClaudeCampus(unittest.TestCase):
         for text in (stdout.getvalue(), stderr.getvalue(), fds["text"],
                      *lines):
             self.assertNotIn(KEY, text)
+        self._assert_the_key_is_nowhere(fresh)
 
 
 if __name__ == "__main__":
