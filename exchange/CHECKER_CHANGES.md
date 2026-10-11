@@ -777,3 +777,35 @@ No checker, gate, workflow, bound file, numbered register entry or instrument mo
 - *Private custody and the image (4994 A3, 4995 A6).* The hand reports that the run's private evidence (the result, receipt, intent and acquisition) now sits in durable private custody on this machine, in the campaign folder's private-evidence directory. That is the location class only, and the maker has not verified it. The pinned image `sha256:d3e1620b…` is no longer on the daemon: `docker image inspect` answered `No such image` at 2026-10-11T16:51:03+0530, with Docker reporting `29.8.2 29.8.2` (the maker measured `29.8.1 29.8.1` before the run). A re-run therefore needs a Docker Hub pull, a network act that waits on the founder (batch item 25).
 - *A refusal can render as an error (4995 A5).* With `RECORD_PIN` moved to the empty-file pin and the record absent, the entry raises `IndexError`, which is an ERROR, not a FAILURE. It is red either way, and nothing private is on that path. The removed rendering witness's "exactly one failure, zero errors" property has no successor; disclosed, not cured.
 - *The brief's two pointers (4994 A7)* were the hand's; nothing in the unit changes.
+
+*Note, 2026-10-11 (round 3 of entry 32, by maker 4965 under ruling 235, after doors 5015 and 5016 signed the round-2 delta `1c3493671..ec14db437` SAFE): dated lines under the round-2 note, each pointing back to it; the round-2 note's lines are not edited.*
+
+- *The doors on `ec14db437`.* Ordinary door 5015, SAFE, `exchange/session-2026-10-11-claude/store/DOOR-STORE56-r2-a-ordinary.md`: "All nine items the hand listed are answered". Ruling-64(b) door 5016, SAFE, `exchange/session-2026-10-11-claude/store/DOOR-STORE56-r2-b-64b.md`: "The delta adds no bypass; it closes four names." Both are the hand's verbatim saves in its own worktree. **Owed on this round's delta (`ec14db437..` this note's commit):** one ordinary door and one ruling-64(b) door, because the launch witness's checks change again (below). Neither may be maker 4965.
+- *The launch witness's wording (5015 A2, 5016 A1).* The round-2 note's quoted comment, "Every way the entry could start a process", and `04a3ad30d`'s subject, "the launch witness patches every way to start a process", overstated it: door 5016 drove eight real-process bypasses past the five-name list. Since `2d24a5e14` the witness is **a deny-list of five launchers plus an allow-list of the entry's imports and call targets**, and the comment says so. `04a3ad30d`'s subject stays as history.
+- *The launch witness, changed again (5016 A1 and A2; commits `2d24a5e14` and `abb5f719c`).* Before, at `ec14db437`, the witness's checks after the run:
+  ```
+          self.assertTrue(result.wasSuccessful(), "the accepted native56 record does not bind this tree")
+          check.assert_called_once_with()
+          self.assertEqual([name for name, launch in zip(launchers, launches) if launch.called], [])
+  ```
+  After, at `abb5f719c`. These two come first, over the entry's source and before the entry is imported (`ENTRY_IMPORTS`, `ENTRY_CALLS` and `_entry_imports_and_calls` are new module-level names in the witness module):
+  ```
+          self.assertEqual(sorted(imports - ENTRY_IMPORTS), [], "an import outside the entry's allow-list")
+          self.assertEqual(sorted(calls - ENTRY_CALLS), [], "a call target outside the entry's allow-list")
+  ```
+  Then, after the run:
+  ```
+          self.assertEqual([name for name, launch in zip(launchers, launches) if launch.called], [])
+          self.assertTrue(result.wasSuccessful(), "the accepted native56 record does not bind this tree: "
+                          + "".join(text for _test, text in result.errors + result.failures))
+          check.assert_called_once_with()
+  ```
+  Red first:
+  - The round-2 witness gave `OK` under `import ctypes` plus `ctypes.CDLL(None).system(b"/usr/bin/true")`, and under `from os import system` plus `system("/usr/bin/true")`.
+  - The allow-list gave `AssertionError: Lists differ: ['ctypes'] != []` and `['os.system'] != []` respectively, each `FAILED (failures=1)`.
+  - Door 5016's other shapes were each refused by name: `multiprocessing`, `posix`, `os` (forkpty, execv), `subprocess.Popen as _P`, `subprocess` (a launch at import time), `unittest.mock.pkgutil.os.system`, and the `__builtins__` route.
+  - For the order, `subprocess.run` was planted bare and admitted to the allow-list. The old order gave `False is not true : the accepted native56 record does not bind this tree`; the new one gives `Lists differ: ['subprocess.Popen'] != []`.
+  - Unplanted: `OK` on local 3.14.3 and 3.12.14.
+  - Ceiling: the shard runner imports the entry too, so an `exec*` in the entry's text would still end that shard's process before this witness reports; the runner judges a shard by its return code (door 5016's A3, `evals/statespec_shards.py:522`, a sealed file). The allow-list refuses that text wherever the witness runs first.
+- *The cure's line count (5015 A1).* The round-2 note's five-line widening needs a sixth line, `import ast` in the entry, or it raises `NameError: name 'ast' is not defined`. Applying it also means adding `ast` to `ENTRY_IMPORTS` and its new call targets (`ast.parse`, `isinstance`, `getattr`, `ast.literal_eval`, `rows.items`) to `ENTRY_CALLS`; otherwise the allow-list refuses them by name.
+- *The trace's scope (5015 A3).* "None of them reads those records" in the round-2 note holds for the four files it names (`native/operate.py`, `native/case_caller.py`, the entry and the support module) and no further. Two history files that carry the old digest `150ba9b0dee1547a…` are outside its list: `exchange/CHECKER_CHANGES.md` itself and `exchange/store-gate-cures-2026-10-11/AUTHORITY-REPIN.md`. Also outside its words is the gate-swept witness module `test_notification_activation_store_support.py`. It reads `native-source.json`'s `product_graph`, which carries that digest, as synthetic input in `_structural_result` (`:149–158` at `ec14db437`, `:176–185` now). It also reads the `authority-index.json` bytes (`:151` and `:1039` at `ec14db437`, `:178` and `:1074` now).
