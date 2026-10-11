@@ -37,6 +37,18 @@
 -- `ENABLE ALWAYS`, like every guard on this table (0068, 0083): it survives
 -- `session_replication_role = replica`.
 --
+-- **IT BINDS THE RUNTIME ONCE GATE A SWAPS THE CONNECTION.** The shipped
+-- connection is a superuser via `SPINE_DATABASE_URL` (0116's header), and a
+-- superuser is a member of every role, so on that connection this guard
+-- passes exactly as RLS is inert there (doors 5023's A1 and 5001's A8); it
+-- refuses the moment the runtime connects as `spine_app` (ruling 244 brings
+-- that login forward for the fictional campus).
+--
+-- **NAMES ARE SCHEMA-QUALIFIED, 0009's HOUSE RULE** (0009:27–34): every
+-- function and catalog relation the body names is `pg_catalog.`-qualified,
+-- the table is the firing one (`TG_RELID`, never a name to resolve), and
+-- `search_path` is pinned to `pg_catalog` on the function as the belt.
+--
 -- **WHAT THIS DOES NOT DO, said here:** the sum the ceiling is compared with
 -- is still per tenant (`spend.py`, door 5001's A6) and still the mind's
 -- `ai_runs` only — paid reviews are not counted by code (ruling 255; the
@@ -45,12 +57,13 @@
 BEGIN;
 
 CREATE FUNCTION spine.the_spend_ceiling_moves_by_migration()
-RETURNS trigger LANGUAGE plpgsql AS $$
+RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog AS $$
 BEGIN
-    IF NOT pg_has_role(current_user,
-                       (SELECT relowner FROM pg_class
-                        WHERE oid = 'spine.send_policy'::regclass),
-                       'MEMBER') THEN
+    IF NOT pg_catalog.pg_has_role(
+               current_user,
+               (SELECT c.relowner FROM pg_catalog.pg_class c
+                WHERE c.oid = TG_RELID),
+               'MEMBER') THEN
         RAISE EXCEPTION
             'the model-spend ceiling (send_policy ai_spend_ceiling) is ruling '
             '255''s value and moves by migration; % may not change it',

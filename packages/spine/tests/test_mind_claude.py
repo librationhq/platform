@@ -518,26 +518,54 @@ class ClaudeCampus(unittest.TestCase):
                          {"spend_ceiling"})
         self.assertEqual(self._lane(card)[:2], ("tripwire_lexicon", "engaged"))
 
+    def _refused_as(self, setup, statement):
+        """`statement` after `setup`, in a transaction that is always rolled
+        back: the refusal, or None when it was admitted."""
+        try:
+            with self.conn.transaction(), self.conn.cursor() as cur:
+                for line in setup:
+                    cur.execute(line)
+                cur.execute(statement)
+                raise _Rolled          # never keep what was admitted
+        except psycopg.errors.InsufficientPrivilege as exc:
+            return exc
+        except _Rolled:
+            return None
+
     def test_the_APP_ROLE_cannot_RAISE_its_own_CEILING(self):
         """Door 5001's A8: as `spine_app` an UPDATE of the `ai_spend_ceiling`
         row to $1e9 returned rowcount 1 and the breaker read False. The
         ceiling is ruling 255's value and moves by migration; the runtime
         role is refused on that ROW, and still updates the table's other
         rows (the console's freeze switch writes `global_send_freeze`)."""
-        refused = None
-        try:
-            with self.conn.transaction(), self.conn.cursor() as cur:
-                cur.execute("SET LOCAL ROLE spine_app")
-                cur.execute(
-                    "UPDATE spine.send_policy SET value = jsonb_set(value, "
+        raise_it = ("UPDATE spine.send_policy SET value = jsonb_set(value, "
                     "'{usd_month}', '1000000000') "
                     "WHERE policy_key = 'ai_spend_ceiling'")
-                raise _Rolled          # never keep a raised ceiling
-        except psycopg.errors.InsufficientPrivilege as exc:
-            refused = exc
-        except _Rolled:
-            pass
-        self.assertIsNotNone(refused, "spine_app raised its own ceiling")
+        upsert = ("INSERT INTO spine.send_policy (policy_key, value, "
+                  "ratified_by, ratified_at) SELECT policy_key, "
+                  "jsonb_set(value, '{usd_month}', '1000000000'), "
+                  "ratified_by, ratified_at FROM spine.send_policy "
+                  "WHERE policy_key = 'ai_spend_ceiling' ON CONFLICT "
+                  "(policy_key) DO UPDATE SET value = EXCLUDED.value")
+        app = ["SET LOCAL ROLE spine_app"]
+        legs = {
+            # door 5023's D1, D2, D4 and D5, re-driven as witnesses
+            "D1 the UPDATE": (app, raise_it, "spine_app"),
+            "D2 the upsert": (app, upsert, "spine_app"),
+            "D4 replica mode": (["SET LOCAL session_replication_role = "
+                                 "replica"] + app, raise_it, "spine_app"),
+            "D5 a fresh non-member role": (
+                ["CREATE ROLE witness_nonmember NOSUPERUSER NOLOGIN",
+                 "GRANT USAGE ON SCHEMA spine TO witness_nonmember",
+                 "GRANT SELECT, UPDATE ON spine.send_policy TO "
+                 "witness_nonmember",
+                 "SET LOCAL ROLE witness_nonmember"],
+                raise_it, "witness_nonmember")}
+        for leg, (setup, statement, role) in legs.items():
+            with self.subTest(leg=leg):
+                refused = self._refused_as(setup, statement)
+                self.assertIsNotNone(refused, f"{leg}: the ceiling moved")
+                self.assertIn(f"{role} may not change it", str(refused))
         with self.assertRaises(_Rolled):
             with self.conn.transaction(), self.conn.cursor() as cur:
                 cur.execute("SET LOCAL ROLE spine_app")
