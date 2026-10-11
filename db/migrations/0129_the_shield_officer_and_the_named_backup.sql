@@ -19,9 +19,13 @@
 -- trigger and its function, two seed rows) and adds no table or view, so
 -- no surface census moves.
 -- WIDENED 2026-10-11 (round 2; doors 5028 A7, 5029 A7 — the paragraph
--- above understated it and stays as written): `git log --all
--- --diff-filter=A -- 'db/migrations/0129_*'` names TWELVE distinct 0129
--- files across local refs, this one among them. Beyond the number, a
+-- above understated it and stays as written). Other unlanded 0129 files
+-- exist; how many is a moving count that depends on the machine, so it is
+-- given as its command, never as a number:
+--     git log --all --format= --name-only --diff-filter=A \
+--         -- 'db/migrations/0129_*' | sort -u
+-- The landed number is the hand's to assign at integration; this file's
+-- 0129 is provisional until then (round 3; doors 5028 A2, 5029 A2). A
 -- landing beside any of them also collides on (a) test_migrations' ALWAYS
 -- anchor, which this file moves 106 → 107 and which any other 0129 that
 -- carries an `ENABLE ALWAYS TRIGGER` statement moves too — whichever lands
