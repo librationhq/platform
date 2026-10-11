@@ -160,3 +160,50 @@ here.
 - No `exchange/CHECKER_CHANGES.md` entry is written; the register entry
   (ruling 64(c)) belongs to the hand that lands it.
 - No door has read this; the maker does not judge its own work.
+
+## Correction, 2026-10-11 05:37 IST (by `date`), maker 4883: the re-cut
+
+*Appended; the text above is unchanged.* Disclosure door 4895 refused the 44
+Codex evidence files the four replays carried
+(`exchange/session-2026-10-11-claude/qg/DOOR-QG1r-disclosure.md`, B1 and B2:
+30 carry the account's home path or private invocation metadata, and 15 of
+those are pinned by clean records, so they cannot be redacted). Its advisory
+A1 was taken: this directory alone, with the four replays re-cut to carry only
+their code. The branch is now `claude/qg1r-code-4883` (base main `a2eed0df`);
+`claude/qg1r-session-guard-4883` is the superseded cut.
+
+**Where the text above says `c7fd906c8`** (the tree-of-record note near the
+top, the postimage heading, the HEAD-blob check, the table header, the red
+section and the scratch-copy section), read this branch's binding commit
+`35245baf1`. The old and new commits map as follows, the new `packages/` and
+`web/` trees being identical to the old (`git diff --quiet b6b0eef4f
+35245baf1 -- packages/ web/` exit 0):
+
+| superseded | re-cut | what |
+|---|---|---|
+| `ea89861cb` | `1624cb220` | replay of `438d4acfd`, code only |
+| `1d01b02a3` | `3953e142c` | replay of `9af00f684`, code only |
+| `ccd8faf91` | `4a547bfbc` | replay of `e41e0ff92`, code only |
+| `8e168924f` | `cb5f3e7b7` | replay of `a77776208`, code only |
+| `89a38f241` | `739af6067` | route-guard test from `b2dc6b289` |
+| `0b8d8f162` | `ba7fef1a2` | the integrity cure |
+| `c7fd906c8` | `d0b0c59c0` | test_api signs in |
+| `b6b0eef4f` | `8e0f57031` | test_sms_help signs in |
+| `d87ac506f` | `35245baf1` | this directory |
+
+**Re-measured at `35245baf1`.** The fourteen postimage digests equal their
+blobs (`git show HEAD:<file>`): 14 of 14. The frozen caller exits 1 with the
+same `Refused: source differs from reviewed contract:
+packages/spine/tests/test_journey_1_member_reports.py`; `test_stranger`:
+`Ran 34 tests in 1.516s` / `FAILED (errors=44)`, all 44 that line. In an
+export of `35245baf1` (walled paths excluded) with `REGISTER.forward.diff`
+applied (`cmp` against the postimage exit 0): the frozen caller printed
+`check_source OK; files bound: 14`; `test_stranger`: `Ran 34 tests in
+5.672s` / `OK`; the inverse diff gave back
+`5ad0f49208a540157adc439c2d2c00d776074dcd4da9e7c72a93548acd16e818`.
+The postimage, both diffs and their digests are unchanged.
+
+**One citation above does not resolve on main** (door 4895, A6): the
+serializer note names `exchange/led2-guard-binding-2026-10-11/HANDOFF.md` on
+`claude/led2-guard-witness-4861`, which is not on main; the serializer itself
+is printed above in full, so nothing here depends on that file.
