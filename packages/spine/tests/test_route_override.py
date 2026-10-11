@@ -34,8 +34,8 @@ Round 2 (door 4952), three more, also written red first (on `651ff8e81`):
      the plain refusal on an acknowledged card points at `override: true`,
      which is then refused too.
 
-Two classes, each on its own database: the export carries the whole tenant
-chain, so the refusals' cards are kept out of the journey's export.
+Three classes, each on its own database: the export carries the whole tenant
+chain, so no other class's cards reach the journey's export.
 """
 import json
 import pathlib
