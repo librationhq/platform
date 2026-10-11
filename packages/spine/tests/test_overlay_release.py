@@ -1284,6 +1284,113 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
         self.assertNotIn(" UTC", refused.json()["detail"])
         self.assertEqual(self._staged(card, "redirect.contact_attempted"), 0)
 
+    def _holds(self, card):
+        holds = self.client.get(f"/api/console/cards/{card}/holds")
+        self.assertEqual(holds.status_code, 200, holds.text)
+        return holds.json()
+
+    def test_W_J6_5_a_render_AFTER_the_humans_attempt_closes_the_attempt_and_the_row_SAYS_so(self):
+        """W-J6-5 — the attempt, then a late render (door 4992's A1, its P5
+        order; the hand's decision that both predicates read the seal).
+
+        Failure mode: the page confirms the guidance after a named human
+        recorded an attempt, and the record cannot tell — the act stays open
+        on a card the surface did render, inviting a second, invented
+        contact, and the operator is never told the guidance landed.
+
+        Construction: one fresh isolated campus; one web danger report,
+        never rendered, its card backdated three minutes; beat 1 takes it;
+        `dean-rivera` records an attempt; then the surface's late
+        `POST …/deflection-rendered`; the console's holds read.
+
+        Legs: R1 the attempt moves the card; R2 the late render seals only
+        its deflection (the card is already `contact_attempted`); R3 the
+        holds read closes the act and says the render came after the
+        attempt (`attempt_open` false, `rendered_after_attempt` true); R4 a
+        second attempt is refused 409 as on a rendered card, nothing staged;
+        R5 the confirmation still closes the episode.
+
+        σ: `web_unrendered` stops reading `redirect.deflection_sealed` → R3.
+        First assertion expected to fail before the cure: R3,
+        `(True, None) != (False, True)`.
+        """
+        gh.handoff_isolated_store_fixture(self)
+        report, card = self._web("chapel")
+        self._age(card)
+        gh.cutc_beat(self, None, "fictional-j6-w5")
+        self.assertEqual((gh.cutc_episode(self, card) or {}).get("phase"), "manual_required")
+        gh.handoff_login(self)
+        # R1
+        self.assertEqual(self._attempt(card).status_code, 200)
+        self.assertEqual(self._overlay_of(card), "contact_attempted")
+        # R2
+        late = self.client.post(f"/api/reports/{report}/deflection-rendered")
+        self.assertEqual(late.status_code, 200, late.text)
+        self.assertEqual(late.json(), {"sealed": True, "already_sealed": False})
+        self.assertEqual(self._overlay_of(card), "contact_attempted")
+        # R3
+        holds = self._holds(card)
+        self.assertEqual((holds.get("attempt_open"), holds.get("rendered_after_attempt")),
+                         (False, True))
+        # R4
+        again = self._attempt(card, _R2)
+        self.assertEqual(again.status_code, 409, again.text)
+        self.assertIn("rendered deflection", again.json()["detail"])
+        self.assertEqual(self._staged(card, "redirect.contact_attempted"), 1)
+        # R5
+        confirmed = self.client.post(f"/api/console/cards/{card}/handoff-confirmed",
+                                     json=gh.CUTC_CONFIRM)
+        self.assertEqual(confirmed.status_code, 200, confirmed.text)
+        self.assertEqual((gh.cutc_episode(self, card) or {}).get("phase"), "human_confirmed")
+
+    def test_W_J6_6_a_card_SEALED_before_M5a_is_NOT_treated_as_never_rendered(self):
+        """W-J6-6 — the pre-M5a shape (door 4993's A4; the hand's decision).
+
+        Failure mode: a web card whose deflection was sealed before M5a (the
+        seal staged, the overlay still `engaged`: `api/app.py`'s own
+        deploy-boundary case, "no backfill") is read as never rendered —
+        paged as a manual obligation and opened to a recorded attempt, as
+        if the guidance had never reached the person.
+
+        Construction: one fresh isolated campus; one web danger report;
+        its `redirect.deflection_sealed` staged directly, in the render
+        route's own payload (DIRECT FIXTURE — no product path writes the
+        seal without the advance since M5a); the card backdated three
+        minutes; one beat; the console as `dean-rivera`.
+
+        Legs: M1 the beat takes no episode; M2 the attempt is refused 409 as
+        on a rendered card, nothing staged; M3 the holds read opens no act.
+
+        σ: pass 1c stops reading the seal → M1; `web_unrendered` stops
+        reading it → M2. First assertion expected to fail before the cure:
+        M1, an episode where none is owed.
+        """
+        gh.handoff_isolated_store_fixture(self)
+        report, card = self._web("boathouse")
+        self.conn.execute(
+            "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) "
+            "VALUES (%s, %s, 'redirect.deflection_sealed', %s)",
+            (db_util.TENANT, card, json.dumps({
+                "surface": "member_web", "report_ref": report,
+                "_actor": {"type": "system_job", "ref": "member_web_surface"}})))
+        self.assertEqual(self._overlay_of(card), "engaged", "FIXTURE: the seal moved the card")
+        self._age(card)
+        # M1 (the beat's own errors first: an absence is no witness over a
+        # pass that failed)
+        beat = gh.cutc_beat(self, None, "fictional-j6-w6")
+        self.assertEqual(beat["errors"], {}, beat["errors"])
+        self.assertIsNone(gh.cutc_episode(self, card), "a sealed card was paged as never rendered")
+        # M2
+        gh.handoff_login(self)
+        refused = self._attempt(card)
+        self.assertEqual(refused.status_code, 409, refused.text)
+        self.assertIn("rendered deflection", refused.json()["detail"])
+        self.assertEqual(self._staged(card, "redirect.contact_attempted"), 0)
+        # M3
+        holds = self._holds(card)
+        self.assertEqual((holds.get("attempt_open"), holds.get("rendered_after_attempt")),
+                         (False, False))
+
 
 if __name__ == "__main__":
     unittest.main()
