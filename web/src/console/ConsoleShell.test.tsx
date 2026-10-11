@@ -1365,3 +1365,46 @@ function qgPanelMock(leaf: string, target: () => Promise<Response>) {
     }
   })
 })
+
+
+// Ruling 147 (2026-09-30, exchange/RULINGS_2026-09-30.md): a derived operator
+// screen lands marked "DRAFT, not locked" until the founder locks it. QG-1r
+// (ruling 213) derived one face of this shell: the signed-out room, where the
+// sign-in card stands alone and every panel and the rail are withheld. So the
+// mark sits in that card, once, as text an assistive technology reads, and
+// the signed-in console carries none of the shell's own (with a card, only the
+// Ledger's). Pinned the way Ledger.test.tsx pins the Ledger's mark.
+describe('ruling 147 — the derived signed-out face carries the DRAFT mark', () => {
+  afterEach(() => window.history.replaceState({}, '', '/'))
+
+  it('marks the sign-in card "DRAFT, not locked", once, inside it', async () => {
+    await mount({ posture: OPEN_POSTURE, session: null })
+    const region = await screen.findByRole('region', { name: 'Operator sign-in' })
+    const marks = screen.queryAllByText('DRAFT, not locked')
+    expect(marks).toHaveLength(1)
+    expect(region.contains(marks[0])).toBe(true)
+    expect(marks[0].closest('[aria-hidden="true"], [hidden]')).toBeNull()
+  })
+
+  it("carries none of the shell's own on the signed-in console", async () => {
+    const { container } = await mount({ posture: OPEN_POSTURE })
+    await waitFor(() => expect(container.querySelector('.rail')).toBeTruthy())
+    expect(container.querySelector('.console .mast .meta')!.textContent).toBe(OPERATOR.seat)
+    expect(screen.queryAllByText('DRAFT, not locked')).toHaveLength(0)
+  })
+
+  it("shows a signed-in seat with a card only the Ledger's mark", async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = String(input)
+      if (url.endsWith('/session/whoami')) return Promise.resolve(jsonResponse(OPERATOR))
+      if (url.endsWith('/late-disposition')) return Promise.resolve(jsonResponse({}, 404))
+      return Promise.resolve(jsonResponse(consoleReadBody(url)))
+    })
+    window.history.replaceState({}, '', `/console?card=${READ_CARD}`)
+    await at('/console')
+    const form = (await screen.findByLabelText('Recorded on or before')).closest('form')!
+    const marks = screen.queryAllByText('DRAFT, not locked')
+    expect(marks).toHaveLength(1)
+    expect(form.contains(marks[0])).toBe(true)
+  })
+})

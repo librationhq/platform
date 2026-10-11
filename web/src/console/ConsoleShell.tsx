@@ -187,6 +187,14 @@ function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
   return (
     <section className="card signin" aria-label="Operator sign-in">
       <h3>Sign in to the console</h3>
+      {/* RULING 147 (2026-09-30): a derived operator screen lands marked
+          "DRAFT, not locked" until the founder locks it. QG-1r (ruling 213)
+          derived this face, the signed-out room where this card stands
+          alone, so the mark is here and nowhere else on the shell: a
+          signed-in seat sees none of the shell's own (with a card, only
+          the Ledger's). His phrase verbatim, plain text, never a control;
+          it wears the Ledger mark's quiet-note face (`.exportnote`). */}
+      <p className="exportnote">DRAFT, not locked</p>
       {state === 'refused' && (
         <p className="refused" role="status">
           The handle and password did not match an active seat.
@@ -740,8 +748,6 @@ export function ConsoleShell() {
         <b>SANDBOX</b> — non-production · every person and place is
         fictional · nothing here can reach a phone
       </div>
-
-      <div className="quiet" role="note">DRAFT, not locked</div>
 
       {/* STRIP 2 · THE SAFETY LINE — NOT BUILT HERE, AND THAT IS THE
           MEASUREMENT, NOT AN OMISSION. DESIGN.md §6 names the existing
