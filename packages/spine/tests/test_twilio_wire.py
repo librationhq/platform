@@ -94,6 +94,10 @@ INBOUND = "/webhooks/sms/inbound"
 #: requests below go to the test client's own host, so a guard that signed
 #: the request's Host would refuse every one of them.
 WEBHOOK = "https://campus.example.edu/webhooks/sms/inbound"
+#: A second fictional campus whose id sorts BEFORE the seeded one, so a
+#: claim stored under "the first campus in the registry" lands on the wrong
+#: campus and the claim-row witness sees it (door 5066 A4, its X2).
+OTHER_CAMPUS = "00000000-0000-4000-8000-000000000000"
 #: The token and the webhook URL placed: the guard's working state.
 PLACED = {sms.AUTH_TOKEN_ENV: TOKEN, sms.WEBHOOK_URL_ENV: WEBHOOK}
 
@@ -675,6 +679,10 @@ class TheWireOnTheRecord(unittest.TestCase):
                     "mirrored_at) VALUES (%s,%s,'sms',%s,'sis.contacts',"
                     "%s,%s)", (T1, ref, endpoint, NOW - timedelta(hours=1),
                                NOW))
+            cur.execute(
+                "INSERT INTO spine.tenants (tenant_id, slug, display_name, "
+                "synthetic) VALUES (%s, 'wire-other-w4979', 'Fictional Other "
+                "Campus', true)", (OTHER_CAMPUS,))
 
     @classmethod
     def tearDownClass(cls):
@@ -1098,6 +1106,53 @@ class TheWireOnTheRecord(unittest.TestCase):
                         "tenant_id = %s AND message_sid = %s",
                         (T1, form["MessageSid"]))
             self.assertEqual(cur.fetchone()[0], 1)
+
+    def test_the_CLAIM_ROW_is_this_CAMPUS_and_the_FORM_sid(self):
+        """Door 5066 A4 and A5 (its X2 and X7): the row a taken message
+        leaves is this campus's and carries exactly the form's MessageSid —
+        not another campus's id, not a key widened with anything the
+        signature does not cover."""
+        form = _inbound_form("+15550173", "the claim row w4979")
+        with mock.patch.dict(os.environ, PLACED):
+            r = self._post(form)
+        self.assertEqual(r.status_code, 200, r.text)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT tenant_id::text, message_sid FROM "
+                        "spine.sms_inbound_seen WHERE "
+                        "starts_with(message_sid, %s)", (form["MessageSid"],))
+            self.assertEqual(cur.fetchall(), [(T1, form["MessageSid"])])
+
+    def test_the_CLAIM_runs_as_the_APP_ROLE_under_FORCED_RLS(self):
+        """Door 5066 A4: the suite's own connections are the superuser,
+        which row security does not bind. Here the claim runs as `spine_app`
+        (NOBYPASSRLS) — the role the deployment logs in as — and takes its
+        sid; and a row for another campus under this campus's context is
+        refused by the policy (door 5066's V2)."""
+        sid, other = "SM" + uuid.uuid4().hex, "SM" + uuid.uuid4().hex
+
+        async def claim_once():
+            async with self.api._claim_inbound(sid) as (taken, keep):
+                if taken:
+                    keep()
+                return taken
+
+        with mock.patch.dict(os.environ, {"PGOPTIONS": "-c role=spine_app"}):
+            taken = asyncio.run(claim_once())
+            with psycopg.connect(db_util.DSN, autocommit=True) as app_conn:
+                role = app_conn.execute("SELECT current_user").fetchone()[0]
+                app_conn.execute("SELECT set_config('app.tenant_id', %s, "
+                                 "false)", (T1,))
+                with self.assertRaises(psycopg.errors.InsufficientPrivilege):
+                    app_conn.execute(
+                        "INSERT INTO spine.sms_inbound_seen (tenant_id, "
+                        "message_sid) VALUES (%s, %s)", (OTHER_CAMPUS, other))
+        self.assertEqual(role, "spine_app")
+        self.assertIs(taken, True)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT tenant_id::text, message_sid FROM "
+                        "spine.sms_inbound_seen WHERE message_sid IN (%s, %s)",
+                        (sid, other))
+            self.assertEqual(cur.fetchall(), [(T1, sid)])
 
     def test_a_replay_with_a_CHANGED_QUERY_is_still_409(self):
         """Door 5055 A6: the signature does not cover the query string, so
