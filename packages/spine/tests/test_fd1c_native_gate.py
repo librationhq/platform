@@ -56,6 +56,9 @@ STORY = ("The ramp at the east entrance of Loop Hall is blocked by a fallen "
          "sign; a wheelchair cannot get in.")
 CONTACT = "member@example.edu"
 ADVERSE = "<script>alert('fictional')</script>&\"' \U0001f9ed"
+#: The one sentence above the words a dead attempt's POST gives back.
+RESCUE = ("Your earlier draft could not be sent as it was; your words are "
+          "below, unsent. Check them and send again.")
 
 
 class Page(html.parser.HTMLParser):
@@ -650,6 +653,200 @@ class NativeFrontDoor(unittest.TestCase):
                             (T1, attempt))
                 cur.execute("DELETE FROM spine.retention_clocks WHERE "
                             "tenant_id = %s AND clock_id = %s", (T1, clock))
+
+    # ── a dead attempt keeps the person's words (door 4897's B2, option 2) ─
+    def _kill(self, a):
+        """The attempt's row is gone, as its clock's cleanup leaves it."""
+        with self.conn.cursor() as cur:
+            cur.execute("DELETE FROM spine.member_web_attempts WHERE "
+                        "tenant_id = %s AND attempt_id = %s", (T1, a["id"]))
+
+    def _admitting(self):
+        """The resend must be ADMITTED (a report row), not queued by the
+        damper's per-minute window this module's other sends share."""
+        from unittest import mock
+
+        from packages.spine.intake import damper
+        return mock.patch.dict(damper.ADMISSION, {"unverified_per_window": 1000})
+
+    def _rescued(self, response, words, dead):
+        """A dead attempt's POST answered with a fresh form: the sentence
+        above it, the words refilled, a NEW attempt with its own cookie.
+        Returns that attempt, shaped as `_issue` returns one."""
+        self.assertEqual(response.status_code, 200, response.text[:300])
+        main = response.text.partition(MAIN)[2]
+        self.assertIn(f"<p>{RESCUE}</p>", main)
+        self.assertLess(main.index(RESCUE), main.index("<form"),
+                        "the sentence is not above the form")
+        page = Page(response.text)
+        self.assertEqual(len(page.forms), 1, "no single form came back")
+        action = page.forms[0]["action"]
+        prefix, suffix = "/report/attempts/", "/submissions"
+        self.assertTrue(action.startswith(prefix) and action.endswith(suffix),
+                        action)
+        fresh = action[len(prefix):-len(suffix)]
+        self.assertNotEqual(fresh, dead["id"], "the form posts to the dead attempt")
+        self.assertEqual(page.controls["content_text"], words)
+        self.assertEqual(page.controls["reporter_ref"], CONTACT)
+        cookie = response.headers.get("set-cookie", "").lower()
+        for part in ("secure", "httponly", "samesite=lax",
+                     f"path=/report/attempts/{fresh}/"):
+            self.assertIn(part, cookie)
+        return {"id": fresh, "csrf": page.controls["csrf_token"],
+                "action": action, "receipt": f"/report/attempts/{fresh}/receipt"}
+
+    def test_a_dead_attempt_keeps_the_words_in_a_fresh_form(self):
+        """Door 4897's B2, option 2. An attempt that can no longer be
+        honoured (its row gone, its cookie lost) must not cost the person
+        the words in their own request: they come back in a fresh form,
+        unsent, and nothing is stored until that form is sent."""
+        reports, cards = self._counts()
+        dead = self._issue()
+        self._kill(dead)
+        words = f"{STORY} (dead {dead['id'][:8]})"
+        fresh = self._rescued(self._post(dead, story=words), words, dead)
+        self.assertEqual(self._counts(), (reports, cards),
+                         "a dead attempt stored a report")
+        self.assertIsNone(self._row(dead["id"]), "the dead attempt came back")
+        # A browser that lost the cookie (restarted, or cleared) holds a
+        # form for a live attempt it can no longer send: the same answer.
+        live, bare = self._issue(), self.TestClient(self.api.app, base_url=ORIGIN)
+        lost = f"{STORY} (cookie lost {live['id'][:8]})"
+        self._rescued(self._post(live, story=lost, client=bare), lost, live)
+        # Another attempt's cookie on a COMMITTED attempt answers exactly
+        # as a missing attempt does, so the answer tells a stranger nothing.
+        done = self._issue()
+        with self._admitting():
+            self.assertEqual(self._post(done).status_code, 303)
+        stranger = self.TestClient(self.api.app, base_url=ORIGIN)
+        crossed = stranger.post(
+            done["action"], headers={"origin": ORIGIN,
+                                     "cookie": f"{COOKIE}={live['secret']}"},
+            data={"csrf_token": done["csrf"], "content_text": words,
+                  "reporter_ref": CONTACT, "occurred_at": ""},
+            follow_redirects=False)
+        self._rescued(crossed, words, done)
+        self.assertEqual(self._counts(), (reports + 1, cards + 1))
+        # The fresh form sends: one report, under the fresh attempt.
+        with self._admitting():
+            resend = self._post(fresh, story=words)
+        self.assertEqual((resend.status_code, resend.headers.get("location")),
+                         (303, fresh["receipt"]), resend.text[:300])
+        self.assertEqual(self._counts(), (reports + 2, cards + 2))
+        self.assertEqual(self._row(fresh["id"])[0], "COMMITTED")
+
+    def test_a_restart_keeps_the_words_in_a_fresh_form(self):
+        """Door 4897's B2 note: a restart gives every attempt a dead
+        generation, so a composer's submit lost the words the same way.
+        An attempt the cookie proves COMMITTED is not offered again: it
+        was sent, and its answer stays the honest 503."""
+        reports, cards = self._counts()
+        composing, sent = self._issue(), self._issue()
+        with self._admitting():
+            self.assertEqual(self._post(sent).status_code, 303)
+        self._serve(T1)  # a restart: new generation and key, old ones gone
+        words = f"{STORY} (restart {composing['id'][:8]})"
+        fresh = self._rescued(self._post(composing, story=words), words,
+                              composing)
+        self.assertEqual(self._counts(), (reports + 1, cards + 1))
+        with self._admitting():
+            resend = self._post(fresh, story=words)
+        self.assertEqual((resend.status_code, resend.headers.get("location")),
+                         (303, fresh["receipt"]), resend.text[:300])
+        self.assertEqual(self._counts(), (reports + 2, cards + 2))
+        again = self._post(sent)
+        self.assertEqual(again.status_code, 503, again.text[:300])
+        self.assertEqual(Page(again.text).forms, [],
+                         "a committed attempt was offered as unsent")
+        self.assertNotIn(RESCUE, again.text)
+        self.assertEqual(self._counts(), (reports + 2, cards + 2))
+
+    def test_a_dead_attempt_with_issuance_closed_echoes_the_words(self):
+        """With issuance closed at the cap, no fresh form can be issued:
+        the 503 page shows the words read-only, escaped, under the same
+        sentence and its standing guidance, so even then nothing is lost."""
+        import dataclasses
+        from unittest import mock
+        reports, cards = self._counts()
+        dead = self._issue()
+        self._kill(dead)
+        self._issue()  # one live attempt in the window fills a cap of 1
+        closed = dataclasses.replace(self.attempts.AUTHORITY._profile,
+                                     live_issued_limit=1)
+        with mock.patch.object(self.attempts.AUTHORITY, "_profile", closed):
+            refused = self._post(dead, story=ADVERSE)
+        self.assertEqual(refused.status_code, 503, refused.text[:300])
+        self.assertNotIn("set-cookie", refused.headers)
+        page = Page(refused.text)
+        self.assertEqual(page.forms, [], "a closed issuance gave a form")
+        self.assertEqual(page.readonly, [ADVERSE, CONTACT, ""],
+                         "the words are not shown read-only")
+        self.assertNotIn("<script>alert(", refused.text)
+        main = refused.text.partition(MAIN)[2]
+        self.assertLess(main.index(RESCUE), main.index("<textarea readonly"))
+        self.assertIn("Reporting or receipt access is unavailable.", main)
+        self.assertEqual(self._counts(), (reports, cards))
+
+    def test_the_rescued_words_are_escaped_and_nothing_is_stored(self):
+        """Family 6's injection string, given back by the fresh form: as
+        text, never markup, and the submission function never runs."""
+        reports, cards = self._counts()
+        dead = self._issue()
+        self._kill(dead)
+        from unittest import mock
+        with mock.patch.object(self.api, "submit_report",
+                               wraps=self.api.submit_report) as producer:
+            back = self._post(dead, story=ADVERSE, contact=ADVERSE)
+        self.assertEqual(producer.call_count, 0, "a dead attempt reached intake")
+        self.assertEqual(back.status_code, 200, back.text[:300])
+        page = Page(back.text)
+        self.assertEqual((page.controls["content_text"],
+                          page.controls["reporter_ref"]), (ADVERSE, ADVERSE))
+        self.assertNotIn("<script>alert(", back.text)
+        self.assertIn("&lt;script&gt;", back.text)
+        self.assertEqual(self._counts(), (reports, cards))
+
+    def test_every_refusal_still_answers_on_a_dead_attempt(self):
+        """Only a well-formed, same-origin page request is given its words
+        back. Every refusal that answered before still answers, unchanged,
+        and echoes nothing; a live attempt still refuses a forged token."""
+        dead, live = self._issue(), self._issue()
+        self._kill(dead)
+        marker = f"fictional-marker-{dead['id'][:8]}"
+        body = {"csrf_token": dead["csrf"], "content_text": marker,
+                "reporter_ref": CONTACT, "occurred_at": ""}
+        same = {"origin": ORIGIN}
+        cases = {
+            "wrong Origin": (403, dict(data=body, headers={
+                "origin": "https://elsewhere.example.edu"})),
+            "no Origin": (403, dict(data=body)),
+            "JSON": (403, dict(data=body, headers={
+                **same, "accept": "application/json"})),
+            "no anti-forgery token": (403, dict(data={
+                k: v for k, v in body.items() if k != "csrf_token"},
+                headers=same)),
+            "oversize": (413, dict(data={**body, "content_text": "x" * 262145},
+                                   headers=same)),
+            "unknown field": (400, dict(data={**body, "extra": "x"},
+                                        headers=same)),
+            "text/plain": (415, dict(content=f"content_text={marker}",
+                                     headers={**same,
+                                              "content-type": "text/plain"})),
+        }
+        reports = self._counts()
+        for name, (status, kwargs) in cases.items():
+            with self.subTest(refusal=name):
+                answer = self.client.post(dead["action"],
+                                          follow_redirects=False, **kwargs)
+                self.assertEqual(answer.status_code, status, answer.text[:300])
+                self.assertNotIn("set-cookie", answer.headers)
+                self.assertNotIn("<form", answer.text)
+                self.assertNotIn(marker, answer.text)
+        forged = self._post({**live, "csrf": dead["csrf"]}, story=marker)
+        self.assertEqual(forged.status_code, 403, forged.text[:300])
+        self.assertNotIn("<form", forged.text)
+        self.assertEqual(self._row(live["id"])[0], "ISSUED")
+        self.assertEqual(self._counts(), reports)
 
     # ── legacy intake must not depend on the web authority ───────────────
     def _queue_web_reports(self, n):

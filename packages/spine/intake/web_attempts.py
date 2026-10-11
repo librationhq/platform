@@ -47,6 +47,13 @@ class AuthorityLost(Unavailable):
     pass
 
 
+class AttemptDead(Unavailable):
+    """This request's attempt cannot be honoured (gone, its cookie unproven,
+    CLOSED, expired or of an earlier generation) and earned nothing, so the
+    caller may offer a fresh one. Never raised for a commit the request's
+    own cookie proves: that attempt was sent."""
+
+
 class RequestConflict(Exception):
     pass
 
@@ -569,8 +576,22 @@ def submit(conn, *, tenant_id, attempt, secret, csrf, fields, validate, producer
             with ordinary_receipt_transaction(conn), conn.transaction():
                 with conn.cursor() as cur:
                     _tenant(cur, tenant_id)
-                    row = _row(cur, tenant_id, attempt)
-                    authority.eligible(cur, row, admission=row["state"] == "ISSUED", secret=raw_secret)
+                    row = None
+                    try:
+                        row = _row(cur, tenant_id, attempt)
+                        authority.eligible(cur, row, admission=row["state"] == "ISSUED",
+                                           secret=raw_secret)
+                    except Unavailable as error:
+                        # Door 4897's B2, option 2. A wrong cookie gets the
+                        # same answer whatever the row, so it learns nothing.
+                        # ponytail: a row deleted with its clock cannot say it
+                        # was COMMITTED, so a resend after that clock is offered
+                        # as unsent; keeping the attempt id and state past it is
+                        # the upgrade, and a retention decision.
+                        if row is not None and row["state"] == "COMMITTED" and hmac.compare_digest(
+                                verifier(raw_secret, row), bytes(row["credential_verifier"])):
+                            raise
+                        raise AttemptDead() from error
                     authenticate_challenge(csrf, row, authority.key(row))
                     try:
                         content, contact, occurred = validate(fields)

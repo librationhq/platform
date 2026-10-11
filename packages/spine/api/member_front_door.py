@@ -45,6 +45,9 @@ HELP = ("<p><strong>Emergency? Call <a href='tel:911'>911</a> now.</strong> "
         "something that is not an emergency by phone, call Campus "
         "Facilities at <a href='tel:555-0100'>555-0100 (demo)</a>.</p>")
 MARK = "<p><small>DRAFT — not seated</small></p>"
+# Door 4897's B2, option 2: above the words a dead attempt's POST gives back.
+RESCUE = ("<p>Your earlier draft could not be sent as it was; your words are "
+          "below, unsent. Check them and send again.</p>")
 HEADERS = {
     "Cache-Control": "private, no-store",
     "Referrer-Policy": "no-referrer",
@@ -250,15 +253,28 @@ def page(title, main, *, attempt=None, status=200):
                         status_code=status, headers=HEADERS)
 
 
-def unavailable():
+def unavailable(lead=""):
     return page("Receipt cannot be confirmed",
-                "<p>Reporting or receipt access is unavailable. This does not establish "
+                lead + "<p>Reporting or receipt access is unavailable. This does not establish "
                 "whether an earlier submission was received. Do not resend automatically.</p>"
                 "<p>You may use Back to keep any text still available in your browser. "
                 "The service cannot recover a local draft or cleared credentials.</p>"
                 "<p><a href='/report'>Start a separate report</a> only if you intend a "
                 "separate submission; an earlier submission may already exist.</p>",
                 status=503)
+
+
+def readonly_words(values):
+    return "".join(
+        f"<p><label>{LABELS[name]}<textarea readonly>{escaped(value)}</textarea></label></p>"
+        for name, value in (values or {}).items()
+        if name in REASONS and representable(name, value))
+
+
+def attempt_cookie(response, attempt, secret):
+    response.set_cookie(attempts.COOKIE, secret, secure=True, httponly=True,
+                        samesite="lax", path=f"/report/attempts/{attempt}/")
+    return response
 
 
 def correction_form(attempt, csrf, values=None, errors=()):
@@ -337,10 +353,8 @@ def install(target, *, connection, report_model, admission_validator, producer,
             ctx = context()
             with connection() as conn:
                 attempt, secret = attempts.issue(conn, ctx.tenant_id, ctx.authority)
-            response = RedirectResponse(path(attempt, "form"), status_code=303, headers=HEADERS)
-            response.set_cookie(attempts.COOKIE, secret, secure=True, httponly=True,
-                                samesite="lax", path=f"/report/attempts/{attempt}/")
-            return response
+            return attempt_cookie(RedirectResponse(path(attempt, "form"), status_code=303,
+                                                   headers=HEADERS), attempt, secret)
         except Malformed as error:
             return page("Request unavailable", "<p>The request could not be accepted.</p>",
                         status=error.status)
@@ -368,6 +382,21 @@ def install(target, *, connection, report_model, admission_validator, producer,
         except Exception:
             return unavailable()
 
+    def rescued(ctx, values):
+        """Door 4897's B2, option 2: the person's words, from their own
+        request, in a fresh attempt's form; if none can be issued (the
+        same rules as GET /report), read-only on the 503 page. Nothing
+        from the dead attempt is sent or stored."""
+        try:
+            with connection() as conn:
+                fresh, secret = attempts.issue(conn, ctx.tenant_id, ctx.authority)
+                state = attempts.form_state(conn, ctx.tenant_id, fresh, secret, ctx.authority)
+        except Exception:
+            return unavailable(RESCUE + readonly_words(values))
+        return attempt_cookie(page("Send a report",
+                                   RESCUE + correction_form(fresh, state["challenge"], values),
+                                   attempt=fresh), fresh, secret)
+
     @target.post("/report/attempts/{attempt}/submissions", include_in_schema=False)
     async def report_submit(attempt: str, request: Request):
         ctx, earned = None, None
@@ -376,8 +405,14 @@ def install(target, *, connection, report_model, admission_validator, producer,
             response_kind = representation(request)
             ctx = context()
             transport(request, ctx)
-            secret = cookie_secret(request)
+            lost = None
+            try:
+                secret = cookie_secret(request)
+            except attempts.AuthorityLost as error:
+                lost = error  # a browser that lost the cookie still holds the words
             values = await fields_from(request)
+            if lost is not None:
+                raise attempts.AttemptDead() from lost
             try:
                 with connection() as conn:
                     earned = attempts.submit(
@@ -406,12 +441,8 @@ def install(target, *, connection, report_model, admission_validator, producer,
             except Exception:
                 return unavailable()
         except attempts.RequestConflict:
-            safe = "".join(
-                f"<p><label>{LABELS[name]}<textarea readonly>{escaped(value)}</textarea></label></p>"
-                for name, value in (values or {}).items()
-                if name in REASONS and representable(name, value))
             return page("This attempt already has a receipt",
-                        "<p>This changed request was not sent again.</p>" + safe
+                        "<p>This changed request was not sent again.</p>" + readonly_words(values)
                         + f"<p><a href='{path(attempt, 'receipt')}'>Open the existing receipt</a></p>"
                         "<p><a href='/report'>Start a separate report</a> only if you intend "
                         "another submission; the existing submission remains.</p>",
@@ -426,6 +457,16 @@ def install(target, *, connection, report_model, admission_validator, producer,
                         else outcome_page(model))
             except Exception:
                 return unavailable()
+        except attempts.AttemptDead as error:
+            # Only a well-formed page request from the campus's own Origin
+            # gets its words back (no pre-filled form for another site);
+            # anything else answers exactly as before.
+            if response_kind == "html" and request.headers.get("origin") == ctx.origin:
+                return rescued(ctx, values)
+            if isinstance(error.__cause__, attempts.AuthorityLost):
+                return page("Request unavailable", "<p>The request could not be accepted.</p>",
+                            status=403)
+            return unavailable()
         except Malformed as error:
             return page("Request unavailable", "<p>The request could not be accepted.</p>",
                         status=error.status)
