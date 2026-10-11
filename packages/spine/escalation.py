@@ -114,6 +114,17 @@ from packages.spine.tenancy import assert_session_tenant
 _CARD_WAITING_BASES = ("received", "understanding", "triage_review",
                        "routing_exception", "triaged")
 
+#: THE HANDOFF WAIT'S CADENCE, ratified (ruling 189 of 2026-09-30: Registry
+#: row 15's "2 min per contact, 3 attempts before next rung"): a claimed
+#: owner of a manual emergency episode has two minutes from the claim, and
+#: from each of the first three human-recorded attempts after it, to act
+#: again; the fourth does not reset it (the rung is spent).
+# ponytail: constants, not a read of 0127's settings row — that row does not
+# carry these values until the 0127 amendment ruling 189 names writes them;
+# read them from it then.
+HANDOFF_MINUTES_PER_CONTACT = 2
+HANDOFF_ATTEMPTS_PER_RUNG = 3
+
 
 def _clock_minutes(cur, key: str) -> dict:
     cur.execute(
@@ -307,8 +318,55 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
             literal="report.stale_escalated",
             payload={"resolve": "owner_assigned", "card_id": str(card_id),
                      **clock})
+    # ── the HANDOFF-UNCONFIRMED clock: a claimed emergency nobody ends ──
+    # (J6, 2026-10-11; the founder's ruling 246, and §5.8: "the handoff wait
+    # is a named member of the W3-2 floor-4 waiting-task clock class", with
+    # `handoff_unconfirmed past seed` on §8.1's page list by name — the page
+    # lane's arm 1 pages every open task after hours.) A manual episode a
+    # named human has CLAIMED, on a card whose hold is still live, whose
+    # owner has let the cadence run out: two minutes since the claim or the
+    # latest of the first three human-recorded attempts after it. The claim
+    # is the episode's newest `owner_claimed` fact (a re-claim restarts the
+    # rung). An unclaimed manual episode is pass 5's page, not this clock.
+    opened_handoffs = 0
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT h.card_id, h.episode_id, greatest(k.at, a.at) "
+            "FROM spine.emergency_handoffs h "
+            "JOIN spine.cards c ON c.tenant_id = h.tenant_id "
+            "  AND c.card_id = h.card_id "
+            "CROSS JOIN LATERAL (SELECT max(s.created_at) AS at "
+            "  FROM spine.event_staging s WHERE s.tenant_id = h.tenant_id "
+            "  AND s.card_id = h.card_id "
+            "  AND s.literal = 'redirect.handoff_progress' "
+            "  AND s.payload->>'episode_id' = h.episode_id::text "
+            "  AND s.payload->>'operation' = 'owner_claimed') k "
+            "CROSS JOIN LATERAL (SELECT max(f.created_at) AS at FROM ("
+            "  SELECT s.created_at FROM spine.event_staging s "
+            "  WHERE s.tenant_id = h.tenant_id AND s.card_id = h.card_id "
+            "  AND s.literal = 'redirect.contact_attempted' "
+            "  AND s.payload->>'variant' = 'human_recorded' "
+            "  AND s.created_at >= k.at "
+            "  ORDER BY s.created_at LIMIT %s) f) a "
+            "WHERE h.tenant_id = %s AND h.phase = 'manual_required' "
+            "  AND h.owner_operator_id IS NOT NULL "
+            "  AND c.overlay IN ('engaged', 'contact_attempted') "
+            "  AND now() - greatest(k.at, a.at) "
+            "      > make_interval(mins => %s)",
+            (HANDOFF_ATTEMPTS_PER_RUNG, tenant_id,
+             HANDOFF_MINUTES_PER_CONTACT))
+        unconfirmed = cur.fetchall()
+    for card_id, episode_id, since in unconfirmed:
+        opened_handoffs += _open(
+            conn, tenant_id=tenant_id, card_id=str(card_id),
+            kind="handoff_unconfirmed", literal="report.stale_escalated",
+            payload={"episode_id": str(episode_id),
+                     "owner_last_acted_at": since.isoformat(),
+                     "minutes_per_contact": HANDOFF_MINUTES_PER_CONTACT,
+                     "attempts_per_rung": HANDOFF_ATTEMPTS_PER_RUNG})
     return {"notice_tasks": opened_notices, "card_tasks": opened_cards,
-            "ack_tasks": opened_acks, "routed_tasks": opened_routed}
+            "ack_tasks": opened_acks, "routed_tasks": opened_routed,
+            "handoff_tasks": opened_handoffs}
 
 
 def open_task(cur, *, tenant_id: str, card_id: str, kind: str) -> str | None:

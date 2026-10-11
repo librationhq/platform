@@ -1176,7 +1176,14 @@ def console_contact_attempted(
     And the guard knows two kinds only, `email` and `phone`: a NAME typed
     into the reason passes this belt and is sealed into the chain and the
     export for good (2026-10-12, door 5078's A6; a name guard touches
-    person-data and is the founder's under ruling 236, so none is added)."""
+    person-data and is the founder's under ruling 236, so none is added).
+
+    (2026-10-11, J6 — the founder's ruling 246: the same door for a web
+    report whose page never confirmed the guidance, once its card is past
+    the provisional clock, `triage/release.py::UNRENDERED_MINUTES`; ~~"a
+    card that is not wholly texted"~~ in the 409 list now reads a card that
+    is neither wholly texted nor such a web card, and a younger such card is
+    refused 409 with the moment it opens.)"""
     # THE BELTS, before any connection opens (the instruction line's shape):
     # an invisible reason, then person-data, named by KIND and never echoed.
     if not has_visible_character(body.reason):
