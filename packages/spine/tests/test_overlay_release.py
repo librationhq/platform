@@ -1809,6 +1809,136 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
             ("manual_required", "no_compatible_predecessor", "discovery_only", None))
         self.assertEqual(gh.cutc_operations(self, card), ["discovered"])
 
+    def _claimed_episode(self, place, beat_name):
+        """An old never-rendered web card, taken by one beat and claimed by
+        `dean-rivera`: (report id, card id, the claim's staged moment SQL)."""
+        report, card = self._web(place)
+        self._age(card)
+        beat = gh.cutc_beat(self, None, beat_name)
+        self.assertEqual(beat["errors"], {}, beat["errors"])
+        found = gh.cutc_episode(self, card) or {}
+        self.assertEqual(found.get("phase"), "manual_required")
+        gh.handoff_login(self)
+        self._claim(found["episode_id"])
+        claimed = ("SELECT clock_timestamp() > max(created_at) + interval '{}' "
+                   "FROM spine.event_staging WHERE tenant_id = %s AND card_id = %s "
+                   "AND literal = 'redirect.handoff_progress' "
+                   "AND payload->>'operation' = 'owner_claimed'")
+        return report, card, claimed
+
+    def test_W_J6_11_two_attempts_and_NO_render_never_read_as_the_page_confirming(self):
+        """W-J6-11 — `rendered_after_attempt` is held false where no render
+        followed (door 5041's A1, its probe PA, σA).
+
+        Failure mode: the holds read takes any `redirect.*` seal after a
+        recorded attempt — the human's own second attempt included — for the
+        member surface's render, and the row tells the operator "The page
+        confirmed the guidance after the attempt was recorded." about a page
+        that never confirmed: false reassurance.
+
+        Construction: one fresh isolated campus; one old never-rendered web
+        card, taken by one beat; `dean-rivera` records two attempts; the
+        holds read.
+
+        Leg: `(attempt_open, rendered_after_attempt)` reads `(True, False)`.
+
+        σA: the read counts any `redirect.%` staged after the attempt →
+        `(True, True) != (True, False)`.
+        """
+        gh.handoff_isolated_store_fixture(self)
+        _, card = self._web("quad")
+        self._age(card)
+        beat = gh.cutc_beat(self, None, "fictional-j6-w11")
+        self.assertEqual(beat["errors"], {}, beat["errors"])
+        gh.handoff_login(self)
+        for reason in (_R1, _R2):
+            self.assertEqual(self._attempt(card, reason).status_code, 200, reason)
+        holds = self._holds(card)
+        self.assertEqual((holds.get("attempt_open"), holds.get("rendered_after_attempt")),
+                         (True, False), "two attempts and no render read as the page confirming")
+
+    def test_W_J6_12_neither_a_RENDER_nor_another_clocks_TASK_mutes_the_claimed_owners_clock(self):
+        """W-J6-12 — only a named human's recorded attempt restarts the two
+        minutes, and only a `handoff_unconfirmed` task stands (door 5041's
+        A1, its probes PC and PF, σC and σF).
+
+        Failure mode: the claimed owner does nothing, and the clock that
+        should notice is delayed by a late render (a staged event that is no
+        human's act), or silenced by an open task of another clock on the
+        same card — the person waits with no one told.
+
+        Construction: one fresh isolated campus; one old never-rendered web
+        card, taken by one beat and claimed by `dean-rivera`; a
+        `card_waiting_owner_assigned` task inserted on the card after the
+        claim (DIRECT FIXTURE: whether a product producer opens one on a
+        claimed emergency card is not established); at the claim's sixty
+        seconds (database clock, bound 90 s) the surface's late render; at
+        the claim's two minutes (bound 90 s), the render still under two
+        minutes old (FIXTURE), one beat. No human attempt is recorded.
+
+        Leg: the beat, with no organ error, opens the claimed owner's
+        `handoff_unconfirmed` task beside the other clock's.
+
+        σC: the clock's attempt read keeps any staged event after the claim
+        → the render restarts it, no task. σF: the re-open check counts a
+        task of any kind → the other clock's task mutes it, no task.
+        """
+        gh.handoff_isolated_store_fixture(self)
+        report, card, claimed = self._claimed_episode("terrace", "fictional-j6-w12")
+        self.conn.execute("INSERT INTO spine.escalation_tasks (tenant_id, card_id, kind) "
+                          "VALUES (%s, %s, 'card_waiting_owner_assigned')", (db_util.TENANT, card))
+        gh.cutc_until(self, claimed.format("60 seconds"), (db_util.TENANT, card), 90,
+                      "the claim sixty seconds old")
+        late = self.client.post(f"/api/reports/{report}/deflection-rendered")
+        self.assertEqual(late.status_code, 200, late.text)
+        gh.cutc_until(self, claimed.format("2 minutes"), (db_util.TENANT, card), 90,
+                      "the claim two minutes old")
+        self.assertTrue(self.conn.execute(
+            "SELECT clock_timestamp() < max(created_at) + interval '2 minutes' "
+            "FROM spine.event_staging WHERE tenant_id = %s AND card_id = %s "
+            "AND literal = 'redirect.deflection_sealed'",
+            (db_util.TENANT, card)).fetchone()[0], "FIXTURE: the render is already two minutes old")
+        beat = gh.cutc_beat(self, None, "fictional-j6-w12")
+        self.assertEqual(beat["errors"], {}, beat["errors"])
+        self.assertEqual(self._clock_tasks(card), ["card_waiting_owner_assigned", "handoff_unconfirmed"],
+                         "the claimed owner's clock was muted by something no human recorded")
+
+    def test_W_J6_13_an_owner_acting_on_the_SECOND_attempt_is_not_escalated(self):
+        """W-J6-13 — the three-attempt count held in the middle (door 5041's
+        A1, its probe PH, σH).
+
+        Failure mode: the rung counts only the first attempt, so an owner
+        who records a second attempt within their two minutes is escalated
+        two minutes after the first, while acting.
+
+        Construction: one fresh isolated campus; one old never-rendered web
+        card, taken by one beat and claimed by `dean-rivera`; attempt 1 at
+        once; attempt 2 at the claim's sixty seconds (database clock, bound
+        90 s); a wait until attempt 1 is past two minutes (bound 90 s),
+        attempt 2 still under two minutes old (FIXTURE); one beat.
+
+        Leg: the beat, with no organ error, opens no clock task.
+
+        σH: `HANDOFF_ATTEMPTS_PER_RUNG = 1` → `['handoff_unconfirmed'] != []`.
+        """
+        gh.handoff_isolated_store_fixture(self)
+        _, card, claimed = self._claimed_episode("orchard", "fictional-j6-w13")
+        self.assertEqual(self._attempt(card, _R1).status_code, 200)
+        gh.cutc_until(self, claimed.format("60 seconds"), (db_util.TENANT, card), 90,
+                      "the claim sixty seconds old")
+        self.assertEqual(self._attempt(card, _R2).status_code, 200)
+        attempts = ("SELECT clock_timestamp() {} min(created_at) + interval '2 minutes', "
+                    "clock_timestamp() < max(created_at) + interval '2 minutes' "
+                    "FROM spine.event_staging WHERE tenant_id = %s AND card_id = %s "
+                    "AND literal = 'redirect.contact_attempted'")
+        gh.cutc_until(self, attempts.format(">"), (db_util.TENANT, card), 90,
+                      "the first attempt two minutes old")
+        self.assertTrue(self.conn.execute(attempts.format(">"), (db_util.TENANT, card)).fetchone()[1],
+                        "FIXTURE: the second attempt is already two minutes old")
+        beat = gh.cutc_beat(self, None, "fictional-j6-w13")
+        self.assertEqual(beat["errors"], {}, beat["errors"])
+        self.assertEqual(self._clock_tasks(card), [], "an owner acting on attempt 2 was escalated")
+
 
 if __name__ == "__main__":
     unittest.main()
