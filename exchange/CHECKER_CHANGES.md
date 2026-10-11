@@ -744,3 +744,63 @@ No checker, gate, workflow, bound file, numbered register entry or instrument mo
 - **Sabotage, each restored byte for byte:** S9 drops `appeal.opened` from `HUMAN_ACT_LITERALS`: `test_human_act_actor` is RED at `test_EVERY_production_HUMAN_ACTOR_site_is_CLASSIFIED` and journey 1 stays green. S1 (the anchor's owner check removed), S4 (the receipt's reason dropped), S10 (the receipt's contest hidden), S11 (no route sealed) and S12 (the un-anchored appeal reuses another card) each turn journey 1 RED.
 - **Revert:** both commits, newest first: `git revert <this entry's commit> d79169e68`. Reverting either one alone turns the contract red: one leaves bytes it does not bind, the other binds bytes that do not exist. No revert has been run.
 - **Digest:** the next digest after the landing.
+
+## 33 · 2026-10-11 — the appeal's round 2: door 5011's four blocking findings cured, each with that door's own drive as its witness and red first; journey 1 moves again (a receipt token, no handle, the DRAFT mark) and the named replay re-binds it; the human-act census's `appeal.opened` fixture carries its new keys (maker 4976; rulings 64, 89, 123 and 235)
+
+*Written by the maker in its own branch under ruling 235; unlanded. The number is provisional and follows entry 32. Doors on record: door 5011, the ordinary door over `758fafd42`, answered **REFUSED** with four blocking findings (`exchange/session-2026-10-11-claude/appeals/DOOR-APPEALS-a-ordinary.md`). Door 5013, ruling 123's second door over `758fafd42`'s re-binding, answered "NO" and "Verdict: SAFE" (`…/DOOR-APPEALS-c-ruling123.md`). The ruling-64(b) door's report was withheld by a safety classifier and is to be re-dispatched (the coordinator's word).*
+
+- **The cures, each pointing at the door's own heading:**
+  - **B1**, "The anchored appeal is a public oracle on who filed a report, and a correct guess opens an appeal in the reporter's name that swallows her own." → `c87351785`. An anchored appeal is proved by an opaque per-report token, minted when the web door admits a report and returned once in that receipt. Only its sha256 is stored, in `spine.reports.receipt_token_sha256` (migration 0129, number provisional). The appeal names nobody and is sealed `reporter-of:<report id>` with `tier` (the report's own) and `via: "receipt_token"`. No token, a wrong token and a report that does not exist give one byte-identical 404, and none writes a row.
+    - Witness `test_a_GUESS_at_a_receipt_learns_NOTHING_and_writes_NOTHING`. Red at `856e29043`: `AssertionError: 200 unexpectedly found in [404, 404, 200] : a guessed identity opened an appeal on her report`. Green at `c87351785`.
+  - **B2**, "The identity-only collapse swallows a contest of a different report and answers it with the first report's ids." → `856e29043`. The collapse keys on (identity, report).
+    - Witness `test_a_contest_of_a_DIFFERENT_report_is_its_OWN_appeal`. Red at `758fafd42`: "a contest of B was swallowed by the contest of A". Green at `856e29043`.
+  - **B3**, "The appeal branch skips the report door's damper, and its only throttle keys on a self-asserted identity: identical words from varied refs are written without limit into tables nothing may delete." → `45379e52d`. The throttle's key: inside Registry seed #19's window (24 h), an appeal collapses into the open, unanswered appeal of the SAME anchor (one report, or none) that shares EITHER its identity OR its content key. The content key is `intake/damper.py::content_key` over the words, where and when.
+    - Witness `test_THIRTY_identical_appeals_under_thirty_refs_are_ONE`. Red at `c87351785`: `AssertionError: 30 != 1 : identical words under varied refs opened many appeals`. Green at `45379e52d`: one appeal, one card, two seals.
+    - The false sentence at `appeal.py:55-57` is struck in place. The leg still open, varied words under varied refs, is named there.
+  - **B4**, "An emergency written into an appeal gets the 911 line and nothing else: no engaged overlay, no tripwire priority, and no recorded hit." → `091192cd9`. `appeal.opened` seals `tripwire{version, hit}`. An un-anchored card is born `engaged`. An anchored card engages by `overlay_engage`'s guard, as a compare-and-swap. A hit is never held behind a quieter appeal of the same identity.
+    - Witness `test_an_EMERGENCY_in_an_appeal_ENGAGES_its_card_and_SEALS_the_hit`. Red at `45379e52d`: `AssertionError: 'none' != 'engaged'`. Green at `091192cd9`.
+  - **Door 5013's A1** (the ruling-215 fork; his batch item 26 pending) → `f28cbea00`. The interim sentence is "You said this was wrong. A named human holds that.". The reply now carries the DRAFT mark (door 5011's A2).
+    - Red at `091192cd9`: the read showed "that: ops-lead.", and the reply raised `KeyError: 'mark'`. Green at `f28cbea00`.
+- **Changed assertions, verbatim. Journey 1** (bound):
+  - `contest = {"reporter_ref": OKAFOR, "content_text": …, "appeal": {"report_id": smoke["report_id"]}}` → `contest = {"content_text": …, "appeal": {"report_id": smoke["report_id"], "token": smoke["receipt_token"]}}`.
+  - The one stranger probe `self.client.post("/api/reports", json={**contest, "reporter_ref": WREN})` → two probes, `{"report_id": smoke["report_id"]}` and `{"report_id": smoke["report_id"], "token": receipt["receipt_token"]}`. Each must equal `(404, nowhere.json())`.
+  - `held = appeal.HELD.format(who=SEAT)` → `held = appeal.HELD`.
+  - The reply's key set `("disposition", "card_id", "report_id", "words")` → `… "words", "mark")`, with `"mark": DRAFT_MARK` expected.
+  - `for kept in (OKAFOR, "the first answer was wrong"):` → `for kept in (OKAFOR, SEAT, "the first answer was wrong"):`.
+  - `("appeal.opened", "human", OKAFOR)` → `("appeal.opened", "human", f"reporter-of:{smoke['report_id']}")`.
+- **Changed assertions, verbatim. `test_human_act_actor.py`:** `_HUMAN_ACT_PAYLOADS["appeal.opened"]` gains `"tier": "unverified", "via": "receipt_token"`. The key count is unchanged at 26.
+- **Changed assertions, verbatim. `test_appeals.py`** (unlanded; the maker's own):
+  - Door 5011 cited `:139-148`. There, `again = self._appeal(by, "I was never told about the annex either.", where="Loop Annex", when="last Tuesday")` → `again = self._contest(mine, "I was never told the fix had failed.")`. The old line is kept struck in a comment. The assertion it feeds is unchanged in text: `self.assertEqual((again.json()["appeal_id"], again.json()["words"], again.json()["report_id"]), (first.json()["appeal_id"], first.json()["words"], mine["report_id"]), "a second appeal inside the window was not collapsed into the open one")`.
+  - `"tenant_id = %s AND opened_by = %s", T1, by)` → `…, T1, f"reporter-of:{mine['report_id']}")`.
+  - The message "the collapsed un-anchored appeal birthed a card" → "the collapsed appeal birthed a card".
+  - Eight anchored calls `self._appeal(by, <words>, report_id=mine["report_id"])` → `self._contest(mine, <words>)`.
+  - `HELD = "You said this was wrong. A named human holds that: {}."` → `HELD = "You said this was wrong. A named human holds that."`. `HELD.format(ONCALL)` → `HELD`.
+  - `self.assertEqual(r.json()["words"], HELD.format(SEAT))` → `self.assertEqual((r.json()["words"], r.json()["mark"]), (HELD, MARK), …)`.
+  - The foreign campus's words "Not told." → "Nobody told me about Two Hall.", so that the content leg does not join it to the unrouted test's appeal.
+  - Added: the four witnesses above.
+- **The re-binding, in this entry's commit:** `tools/stranger_sources.json` +1 −1. Journey 1's digest `1b5b2d8d008164e8ac53e7ee55008b9ea42b6ec8c6dddbcf3b7fd2885e443f43` → `7da094818e21e8c00c91fb6e74c47f5770deaa1e48e76eb2210ea1f0ceaa25f0`, the file's sha256 at `f28cbea00`. Journey 5 (`01591afc…`), `reviewed_base` and the other twelve digests are unchanged.
+  - **The refusal, recorded first:** over the working tree at `f28cbea00`, `check_source()` answered `packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_journey_1_member_reports.py` (Sun Oct 11 18:59:41 IST 2026, `date`). After the re-binding it answered `source contract OK`.
+  - **The guard:** the maker's `sed` edit of `tools/stranger_sources.json` was not refused (exit 0).
+- **Ruling 123's five conditions for this re-binding:**
+  1. An ordinary door over these bytes: owed (a fresh one).
+  2. A second door's NO: owed. Door 5013's NO covers `1b5b2d8d…` only.
+  3. One digest for one changed bound file: met.
+  4. The refusal recorded first: above.
+  5. This entry, the revert and the digest.
+- **Corrections to entry 32, kept beside it and never edited in:**
+  - Its condition 4 named `d79169e68` for a refusal taken over the working tree that became that commit (door 5013's A2).
+  - "Four docstring passages are struck": three are docstring and one is a code comment, and a fifth passage was qualified without a strike (door 5013's A3; door 5011's A9).
+  - "the fire card's ordered story" is checked by membership, not order (door 5011's A9).
+  - Reverting `758fafd42` alone leaves journeys 1 and 5 unbound. Reverting `d79169e68` alone leaves the index binding bytes no longer in the tree (door 5013's A5).
+- **Not done and owed, as the doors named them:**
+  - Varied words under varied refs (B3's open leg).
+  - The release of a bare engaged card.
+  - The two console sentences (door 5011's A3).
+  - 0004's comment and 0003's F-4 record for the un-anchored card (A4).
+  - An unheld appeal's clock (A5).
+  - The person-data choice on `concerns` (A7), which is inside ruling 236's privacy boundary and goes to him.
+  - The appeals read under the console reader role (A8).
+  - Record-expired accepting a paused clock's policy (A10).
+- **Doors owed on the cured tip:** a fresh ordinary door, a fresh ruling-64(b) door, and ruling 123's second door on this re-binding.
+- **Revert:** newest first, `git revert <this entry's commit> f28cbea00 091192cd9 45379e52d c87351785 856e29043`, then entry 32's own pair. No revert has been run.
+- **Digest:** the next digest after the landing.
