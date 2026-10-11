@@ -31,8 +31,8 @@ from packages.spine.reasons import has_visible_character
 from packages.spine.route.resolve import Assignment, RoutingException, resolve
 from packages.spine.statespec.model import (
     Aud, Base, CardState, INTERNAL_ACTIONS, NOTICE_IN_FLIGHT, Notice,
-    NoticeObj, OVERLAY_LIVE, Overlay, Protect, Resolve, REFINEMENT, actions,
-    live_notice, obligations_met)
+    NoticeObj, OVERLAY_LIVE, Overlay, Protect, Resolve, REFINEMENT, TERMINALS,
+    actions, live_notice, obligations_met)
 from packages.spine.tenancy import assert_session_tenant
 
 
@@ -572,9 +572,27 @@ def route_card(conn, *, tenant_id: str, card_id: str, issue_class: str,
 
 
 def override(conn, *, tenant_id: str, card_id: str, owner_ref: str,
-             actor_ref: str, reason: str) -> None:
+             actor_ref: str, reason: str, reroute: bool = False) -> str:
     """§5.2's "a human can always override (override recorded with
-    reason)" — `manual_route`, out of `routing_exception`.
+    reason)" — `manual_route`, out of `routing_exception`; and, when the
+    caller says `reroute`, a card the graph already routed.
+
+    **THE ROUTED CARD (2026-10-11, witness 4936's P1-b).** Until this date a
+    confidently routed `active` card had no override at all: this act
+    refused it with the engine's "something else has moved it", which was
+    false there. Now `reroute=True` re-routes an `(active, owner_assigned)`
+    card: it seals `manual_route`'s own word, `route.resolved`, with the
+    same four keys and `overrides: "route.resolved"` (the chain's earlier
+    seal names the desk it replaces), and moves the owner of the card's
+    live ordinary notices to the named desk, in one transaction. The card's
+    tuple does not move, so no statespec action runs and none is invented.
+    The work order names no desk (`RedactedPacketView`) and is untouched.
+    The seal carries no `ack_deadline`, like the placement's: the routed
+    clock then falls to 0115's birth-age row (`escalation.py`, W14-4's
+    no-re-zero law), so a card bounced between desks cannot hold off its
+    escalation. An unrouted, closed or acknowledged card is refused with a
+    sentence about the card as it stood under the lock. Returns which
+    act ran: `"manual"` (the placement) or `"override"`.
 
     **THE REASON IS REQUIRED, AND EMPTINESS IS REFUSED.** An override
     with a blank reason is the same record as no reason at all, and the
@@ -617,8 +635,67 @@ def override(conn, *, tenant_id: str, card_id: str, owner_ref: str,
     payload = {
         "owner_ref": owner_ref,
         "override_reason": reason,
-        "overrides": "routing_exception",
         "_actor": {"type": "human", "ref": actor_ref},
     }
-    commit_action(conn, tenant_id, card_id, "manual_route", payload,
-            expect_base="routing_exception")
+    with conn.transaction(), conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute("SELECT base, resolve FROM spine.cards WHERE "
+                    "tenant_id = %s AND card_id = %s FOR NO KEY UPDATE",
+                    (tenant_id, card_id))
+        base, resolve_ = cur.fetchone() or (None, None)
+        if base == Base.ROUTING_EXCEPTION.value:
+            commit_action(conn, tenant_id, card_id, "manual_route",
+                          {**payload, "overrides": "routing_exception"},
+                          expect_base="routing_exception")
+            return "manual"
+        if not (reroute and base == Base.ACTIVE.value
+                and resolve_ == Resolve.OWNER_ASSIGNED.value):
+            raise ValueError(_no_override(base, resolve_, reroute))
+        cur.execute(
+            "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
+            "payload) VALUES (%s, %s, %s, %s)",
+            (tenant_id, card_id, _literal("manual_route"),
+             json.dumps({**payload, "overrides": "route.resolved"})))
+        # The ORDINARY notices only: a confession's owner is the human who
+        # approved it (`notify/confession.py`), never the routed desk.
+        # ponytail: a notice the worker drafts in the instant between its
+        # routing and this act carries the old desk; upgrade: compose reads
+        # the newest route seal's owner under this card lock.
+        cur.execute(
+            "UPDATE spine.notices SET owner_ref = %s WHERE tenant_id = %s "
+            "AND card_id = %s AND NOT harm_correction AND state IN "
+            "('draft', 'pending_approval', 'approved', 'dispatching', "
+            "'notice_active')", (owner_ref, tenant_id, card_id))
+    return "override"
+
+
+def _no_override(base, resolve_, reroute) -> str:
+    """The refusal a person reads: what the card IS, never "something else
+    has moved it"."""
+    if base is None:
+        return ("no card with that id is readable in this campus. Nothing "
+                "was written")
+    if base in (Base.RECEIVED.value, Base.UNDERSTANDING.value,
+                Base.TRIAGE_REVIEW.value, Base.TRIAGED.value):
+        return (f"this card is not routed yet (it is {base!r}): the graph "
+                "routes a card once its claims are settled, and there is no "
+                "owner to override. Nothing was written")
+    if base in {b.value for b in TERMINALS}:
+        return (f"this card is closed (it is {base!r}, a §5.9 terminal): a "
+                "closed card has no live owner to change. Nothing was "
+                "written")
+    if base == Base.ACTIVE.value and not reroute:
+        return ("this card is already routed (it is 'active'): moving it to "
+                "another desk overrides that routing, and the act must say "
+                "so (`override: true`) with its reason. Nothing was written")
+    if base == Base.ACTIVE.value:
+        # ponytail: the reassign edge's own ruled refusal (the 4AM council,
+        # 2026-08-29), one act over; re-routing working cards needs a §5.9
+        # edge moving resolve back to owner_assigned, which is his word.
+        return (f"this card's work has been acknowledged (resolve "
+                f"{resolve_!r}): taking work off someone who said 'I have "
+                "it' is a different decision from correcting a routing, and "
+                "this act does not make it. Nothing was written")
+    return (f"this card is {base!r}: a human places a card in "
+            "'routing_exception', or re-routes an 'active' card nobody has "
+            "acknowledged yet. Nothing was written")

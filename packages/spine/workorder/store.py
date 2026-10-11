@@ -45,10 +45,15 @@ def compose_packet(conn, *, tenant_id: str, card_id: str) -> RedactedPacketView:
     uses — one shared reader, not a second opinion."""
     elevated = _card_is_elevated(conn, tenant_id, card_id)
     with conn.cursor() as cur:
+        # THE NEWEST SEAL THAT WALKED THE GRAPH, selected on the KEY's
+        # presence (`verification.py`'s rule): a human's placement or
+        # re-route seals `route.resolved` with no `reached`, and reading
+        # "the newest route seal" whole emptied the packet's places.
         cur.execute(
             "SELECT payload FROM spine.event_staging WHERE tenant_id = %s "
             "AND card_id = %s AND literal IN ('route.resolved', "
-            "'route.exception') ORDER BY created_at DESC LIMIT 1",
+            "'route.exception') AND payload ? 'reached' "
+            "ORDER BY created_at DESC LIMIT 1",
             (tenant_id, card_id))
         row = cur.fetchone()
         route = row[0] if row else {}

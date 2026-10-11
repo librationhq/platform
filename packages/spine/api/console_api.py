@@ -203,7 +203,7 @@ from typing import Annotated, Literal
 
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator
 
 from packages.spine import ride_back
 from packages.spine.api.session import (WitnessedOperator, require_operator,
@@ -1079,6 +1079,10 @@ class ManualRouteIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     owner_ref: str = Field(min_length=1, max_length=200)
     reason: str = Field(min_length=1, max_length=512)
+    #: Re-routing a card the graph routed is said, never inferred: without
+    #: it an `active` card is refused, so a placement aimed at the wrong card
+    #: cannot move a routed one.
+    override: StrictBool = False
     _text = field_validator("owner_ref", "reason")(storable_text)
 
 
@@ -1242,17 +1246,24 @@ def console_route_card_manually(
     The refusals: no session → 401; unknown field, blank owner or blank
     reason → 422 at the model; a card not in `routing_exception`, or one
     the store refuses → 409 carrying the CAS's own sentence.
+    ~~409 carrying the CAS's own sentence~~ — 2026-10-11 (witness 4936's
+    P1-b): that sentence said "something else has moved it" of a card the
+    graph had routed. `override()` now names what the card is; and a body
+    carrying `override: true` re-routes an `active` card nobody has
+    acknowledged yet (`route/apply.py::override`, `reroute=`), answering
+    `routed: "override"`.
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
         try:
-            override(conn, tenant_id=tenant_id, card_id=str(card_id),
-                     owner_ref=body.owner_ref, actor_ref=operator.handle,
-                     reason=body.reason)
+            routed = override(conn, tenant_id=tenant_id, card_id=str(card_id),
+                              owner_ref=body.owner_ref,
+                              actor_ref=operator.handle, reason=body.reason,
+                              reroute=body.override)
         except (ValueError, psycopg.errors.IntegrityError) as exc:
             raise HTTPException(status_code=409,
                                 detail=_a_refusal(exc)) from None
-    return {"routed": "manual", "card_id": str(card_id),
+    return {"routed": routed, "card_id": str(card_id),
             "owner_ref": body.owner_ref}
 
 
