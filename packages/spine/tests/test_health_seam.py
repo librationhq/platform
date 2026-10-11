@@ -434,26 +434,44 @@ class HealthSeam(unittest.TestCase):
         self.assertEqual(self._health()["mind"], "unconfigured")
 
     # ── 3c · the SMS wire: unconfigured is a STATE, never an error ─────────
-    def test_the_WIRE_reads_UNCONFIGURED_until_ALL_THREE_are_PLACED(self):
-        """2b's health line (rulings 254 and 256; door 5010 A5):
-        `unconfigured` while any of the sid, the token and the from-number
-        is unset or blank — the token alone included — and `twilio` once
-        all three are placed (`sms.wire_configured`)."""
+    def test_the_WIRE_reads_OPEN_GUARDED_and_LIVE_apart(self):
+        """2b's health line (rulings 254 and 256; doors 5010 A5, 5053 A4,
+        5054 A1, 5055 A5), driven through every leg `sms.wire_state` reads:
+        `unconfigured` while the token is unset or blank (the webhook is
+        open), `guarded` while the token is placed and any of the sid, the
+        from-number and the webhook URL is unset or blank, `twilio` only
+        with all four."""
         from unittest import mock
         from packages.spine.notify import sms
+        names = (sms.ACCOUNT_SID_ENV, sms.AUTH_TOKEN_ENV,
+                 sms.FROM_NUMBER_ENV, sms.WEBHOOK_URL_ENV)
+        placed = dict(zip(names, (
+            "AC" + "4979" * 8, "test-token-w4979-not-a-secret",
+            "+15550199", "https://campus.example.edu/webhooks/sms/inbound")))
+        legs = (
+            ("nothing placed", {}, "unconfigured"),
+            ("the token blank", {**placed, sms.AUTH_TOKEN_ENV: "   "},
+             "unconfigured"),
+            ("the token alone", {sms.AUTH_TOKEN_ENV:
+                                 placed[sms.AUTH_TOKEN_ENV]}, "guarded"),
+            ("sid and token, no from-number",
+             {k: placed[k] for k in (sms.ACCOUNT_SID_ENV,
+                                     sms.AUTH_TOKEN_ENV)}, "guarded"),
+            ("the sid blank", {**placed, sms.ACCOUNT_SID_ENV: "  "},
+             "guarded"),
+            ("the from-number blank", {**placed, sms.FROM_NUMBER_ENV: ""},
+             "guarded"),
+            ("the webhook URL unset",
+             {k: v for k, v in placed.items() if k != sms.WEBHOOK_URL_ENV},
+             "guarded"),
+            ("all four", placed, "twilio"))
         self._sign_in()
-        with mock.patch.dict(os.environ):
-            for name in (sms.ACCOUNT_SID_ENV, sms.AUTH_TOKEN_ENV,
-                         sms.FROM_NUMBER_ENV):
-                os.environ.pop(name, None)
-            self.assertEqual(self._health()["sms_wire"], "unconfigured")
-            os.environ[sms.AUTH_TOKEN_ENV] = "test-token-w4979-not-a-secret"
-            self.assertEqual(self._health()["sms_wire"], "unconfigured")
-            os.environ[sms.ACCOUNT_SID_ENV] = "AC" + "4979" * 8
-            os.environ[sms.FROM_NUMBER_ENV] = "+15550199"
-            self.assertEqual(self._health()["sms_wire"], "twilio")
-            os.environ[sms.AUTH_TOKEN_ENV] = "   "
-            self.assertEqual(self._health()["sms_wire"], "unconfigured")
+        for label, env, expected in legs:
+            with self.subTest(leg=label), mock.patch.dict(os.environ):
+                for name in names:
+                    os.environ.pop(name, None)
+                os.environ.update(env)
+                self.assertEqual(self._health()["sms_wire"], expected)
 
     # ── 3b · db_reachable: false, and the ceiling that makes it narrow ─────
     def test_an_UNREACHABLE_database_reports_itself_and_does_not_guess(self):

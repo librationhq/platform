@@ -76,9 +76,8 @@ _log = logging.getLogger(__name__)
 #: sandbox's unsigned path — and the console reads `sms_wire:
 #: unconfigured`. From the moment it is placed the webhook refuses every
 #: request not signed over `TWILIO_WEBHOOK_URL`, and every request while
-#: that is unset. The console reads `twilio` only once the sid, the token
-#: and the from-number are all placed, the state in which
-#: `sms_sender_from_env` would build a live sender.
+#: that is unset: the console reads `guarded`. It reads `twilio` only once
+#: all four are placed (`wire_state`).
 ACCOUNT_SID_ENV = "TWILIO_ACCOUNT_SID"
 AUTH_TOKEN_ENV = "TWILIO_AUTH_TOKEN"
 FROM_NUMBER_ENV = "TWILIO_FROM_NUMBER"
@@ -135,11 +134,19 @@ def _unset(env) -> list[str]:
             if not env.get(name, "").strip()]
 
 
-def wire_configured() -> bool:
-    """Whether the sid, the token and the from-number are all placed: the
-    predicate the console's health line reads (door 5010 A5), and exactly
-    when `sms_sender_from_env` would build a live sender."""
-    return not _unset(os.environ)
+def wire_state() -> str:
+    """The console's health line (doors 5010 A5, 5053 A4, 5054 A1, 5055
+    A5): `unconfigured` while the token is unset or blank — the webhook is
+    OPEN, the sandbox's unsigned path; `guarded` once the token is placed
+    and any of the sid, the from-number and `TWILIO_WEBHOOK_URL` is unset or
+    blank — the webhook demands a signature (and refuses everything while
+    the URL is unset) and no live sender could be built; `twilio` only when
+    all four are placed."""
+    if not inbound_guarded():
+        return "unconfigured"
+    if _unset(os.environ) or not os.environ.get(WEBHOOK_URL_ENV, "").strip():
+        return "guarded"
+    return "twilio"
 
 
 def inbound_guarded() -> bool:

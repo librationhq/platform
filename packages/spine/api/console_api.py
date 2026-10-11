@@ -232,7 +232,7 @@ from packages.spine.notify.freeze import set_freeze
 from packages.spine.notify.lifecycle import (
     reject_notice, resolve_notice, withdraw_from_approved_notice)
 from packages.spine.notify.restore_reach import resolve_restore_reach_task
-from packages.spine.notify.sms import wire_configured
+from packages.spine.notify.sms import wire_state
 from packages.spine.escalation import (
     read_stale_tasks, resolve_stale_task)
 from packages.spine.paging import acknowledge_page
@@ -551,18 +551,18 @@ class ConsoleHealth(BaseModel):
     mind: Literal["configured", "unconfigured"]
 
     #: The SMS wire (WIRE_GATE_CHECKLIST 2b; rulings 254 and 256), named
-    #: `sms_wire` because email has a wire of its own (2c): `twilio` once
-    #: the founder has placed all three of `TWILIO_ACCOUNT_SID`,
-    #: `TWILIO_AUTH_TOKEN` and `TWILIO_FROM_NUMBER` on the activation sheet
-    #: (`sms.wire_configured`, door 5010 A5), `unconfigured` otherwise.
-    #: Not the same fact as the inbound guard: that is on from the token
-    #: alone and also needs `TWILIO_WEBHOOK_URL`; while the token is unset
-    #: the webhook is open (the sandbox's unsigned path). Like `mind`,
-    #: `unconfigured` is the lawful state, not an error, and only presence
-    #: is read. **It says nothing about delivery:** nothing in the running
-    #: system constructs `TwilioSender`, and real delivery is a Phase 2
-    #: activation act.
-    sms_wire: Literal["twilio", "unconfigured"]
+    #: `sms_wire` because email has a wire of its own (2c), and read by
+    #: `sms.wire_state` (doors 5010 A5, 5053 A4, 5054 A1, 5055 A5):
+    #: `unconfigured` — `TWILIO_AUTH_TOKEN` unset, the inbound webhook OPEN
+    #: (the sandbox's unsigned path); `guarded` — the token placed and any
+    #: of `TWILIO_ACCOUNT_SID`, `TWILIO_FROM_NUMBER` and `TWILIO_WEBHOOK_URL`
+    #: unset: the webhook demands a signature (and refuses every request
+    #: while the URL is unset), and no live sender could be built;
+    #: `twilio` — all four placed on the activation sheet. Like `mind`,
+    #: none of them is an error, and only presence is read. **It says
+    #: nothing about delivery:** nothing in the running system constructs
+    #: `TwilioSender`, and real delivery is a Phase 2 activation act.
+    sms_wire: Literal["twilio", "guarded", "unconfigured"]
 
 
 @router.get("/health", response_model=ConsoleHealth)
@@ -603,7 +603,7 @@ def console_health(
             if has_visible_character(
                 os.environ.get(PROVIDERS[HEALTH_PROVIDER].key_env, ""))
             else "unconfigured")
-    sms_wire = "twilio" if wire_configured() else "unconfigured"
+    sms_wire = wire_state()
     tenant_id = os.environ["SPINE_TENANT_ID"]
     try:
         with _conn() as conn:
