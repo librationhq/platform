@@ -23,11 +23,52 @@
 -- means no token was ever issued — every report before this migration,
 -- every non-web report, every report without a live deflection — and then
 -- nothing can confirm a render for it.
+--
+-- WRITTEN ONCE, IN THE STORE AND NOT ONLY IN CODE (door 4954's A1).
+-- `spine_app` holds table-level UPDATE on `spine.reports` (0116), so the
+-- one-write rule above held only because no code path wrote the column a
+-- second time. The trigger below makes the store refuse it: NULL may become
+-- a digest once; a digest may never change and may never be cleared, by
+-- any role. ENABLE ALWAYS, the house discipline (0005/0006), so the refusal
+-- survives `session_replication_role = replica`; a plain CREATE FUNCTION,
+-- never OR REPLACE (0103's rule: a replaceable body can hijack a guard).
 BEGIN;
 
 ALTER TABLE spine.reports ADD COLUMN render_token_digest bytea
     CONSTRAINT reports_render_token_digest_is_sha256
         CHECK (octet_length(render_token_digest) = 32);
+
+CREATE FUNCTION spine.forbid_render_token_digest_change()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF OLD.render_token_digest IS NOT NULL
+       AND NEW.render_token_digest IS DISTINCT FROM OLD.render_token_digest
+    THEN
+        RAISE EXCEPTION USING ERRCODE = '23514',
+            CONSTRAINT = 'reports_render_token_digest_written_once',
+            MESSAGE = format('report %s: its render token digest is written '
+                'once and never changed or cleared - it is what the page '
+                'that submitted the report holds the key to, and a second '
+                'write would hand that key to someone else', OLD.report_id);
+    END IF;
+    RETURN NEW;
+END
+$$;
+
+COMMENT ON FUNCTION spine.forbid_render_token_digest_change() IS
+    'J2 (door 4954''s A1): spine.reports.render_token_digest is written '
+    'once. NULL may become a digest (the report route does this right '
+    'after intake); a digest may never change and may never be cleared, by '
+    'any role, because the render route reads it as the only proof that the '
+    'caller holds the token the submitting page was handed. Refused as '
+    'reports_render_token_digest_written_once (SQLSTATE 23514).';
+
+CREATE TRIGGER reports_render_token_digest_written_once
+    BEFORE UPDATE ON spine.reports
+    FOR EACH ROW
+    EXECUTE FUNCTION spine.forbid_render_token_digest_change();
+ALTER TABLE spine.reports
+    ENABLE ALWAYS TRIGGER reports_render_token_digest_written_once;
 
 INSERT INTO spine.schema_migrations (version, file_sha256)
 VALUES ('0129', '(computed by the apply harness at apply time)');

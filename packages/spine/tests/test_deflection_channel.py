@@ -307,5 +307,47 @@ class DeflectionChannel(unittest.TestCase):
         self.assertEqual(roles, ["spine_app", "spine_app"])
 
 
+    def test_J2_the_render_token_digest_is_WRITTEN_ONCE_even_for_the_app_role(self):
+        """Door 4954's A1: write-once held in code alone, and spine_app holds
+        table-level UPDATE. As the application role, the report route
+        inserts a report and writes its digest once (NULL to a value), and
+        the render route confirms it twice without touching the row; then a
+        direct change of the digest, and a clear of it, are each refused
+        with the trigger's named error, and the digest is unchanged."""
+        roles = []
+
+        def app_connection():
+            conn = psycopg.connect(db_util.DSN, autocommit=True)
+            try:
+                conn.execute("SET ROLE spine_app")
+                roles.append(conn.execute("SELECT current_user").fetchone()[0])
+                return conn
+            except BaseException:
+                conn.close()
+                raise
+
+        with patch.object(self.api, "_conn", app_connection):
+            report, _ = self._web()
+            first = self._web_success(report)
+            self.assertEqual(self._web_success(report, already=True), first)
+        self.assertEqual(set(roles), {"spine_app"})
+        digest = self._snapshot(report)["report"]["render_token_digest"]
+        self.assertIsNotNone(digest)
+        with psycopg.connect(db_util.DSN, autocommit=True) as conn:
+            conn.execute("SET ROLE spine_app")
+            conn.execute("SELECT set_config('app.tenant_id',%s,false)", (self.tenant,))
+            for label, value in (("changed", hashlib.sha256(b"another fictional token").digest()),
+                                 ("cleared", None)):
+                with self.subTest(label):
+                    with self.assertRaises(psycopg.errors.CheckViolation) as caught:
+                        conn.execute(
+                            "UPDATE spine.reports SET render_token_digest = %s "
+                            "WHERE tenant_id = %s AND report_id = %s",
+                            (value, self.tenant, report))
+                    self.assertEqual(caught.exception.diag.constraint_name,
+                                     "reports_render_token_digest_written_once")
+        self.assertEqual(self._snapshot(report)["report"]["render_token_digest"], digest)
+
+
 if __name__ == "__main__":
     unittest.main()
