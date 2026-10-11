@@ -530,7 +530,10 @@ class ShieldTracesTest(unittest.TestCase):
         _generate_local_tsa(cls.tsa_dir)
         cls.reporters = {"implicating": "ac16-trace-e@example.edu",
                          "not implicating": "ac16-trace-p@example.edu"}
-        cls.observed = cls._drive_every_surface()
+        cls.texts = {"implicating": implicating_text("doors"),
+                     "not implicating": condition_text("doors")}
+        cls.observed, cls.log_lines = cls._captured(cls._drive_and_beat)
+        cls.db_log_lines = cls._db_log()
         cls.rows = cls._table()
 
     @classmethod
@@ -561,8 +564,8 @@ class ShieldTracesTest(unittest.TestCase):
         d, conn = _Drive(cls.conn), cls.conn
         cards, reports = {}, {}
         for direction, implicating, text in (
-                ("implicating", True, implicating_text("doors")),
-                ("not implicating", False, condition_text("doors"))):
+                ("implicating", True, cls.texts["implicating"]),
+                ("not implicating", False, cls.texts["not implicating"])):
             card, report = d._intake(text, cls.reporters[direction])
             d._walk(card, report, "doors", implicating)
             cards[direction], reports[direction] = card, report
@@ -605,6 +608,7 @@ class ShieldTracesTest(unittest.TestCase):
             bundle = json.dumps(export_card(conn, tenant_id=T1,
                                             card_id=card))
             if direction == "implicating":
+                cls.elevated_bundle = bundle
                 seen[("export", direction)] = (
                     "REPORTER REF SERVED"
                     if cls.reporters["implicating"] in bundle
@@ -699,6 +703,67 @@ class ShieldTracesTest(unittest.TestCase):
                     seen[("U5 evidence", direction)] = f"mixed {withheld}"
         return seen
 
+    # ── leg 6: the log scan ───────────────────────────────────────────
+    @classmethod
+    def _drive_and_beat(cls):
+        """The traces, then one worker beat over the same campus whose
+        output goes through the worker's own beat log line (`_log_beat`,
+        what `run_forever` does after every beat)."""
+        from packages.spine import worker
+        seen = cls._drive_every_surface()
+        cls.beat = worker.beat(cls.conn, tenant_id=T1,
+                               window_at=lambda _n: "business_hours", now=NOW)
+        worker._log_beat(cls.beat)
+        return seen
+
+    @classmethod
+    def _captured(cls, fn):
+        """Run `fn` with EVERY log record at DEBUG and up (the root logger,
+        lowered for the call) and stdout/stderr captured; return `fn`'s
+        result and every captured line. A canary through a child logger
+        proves the capture was live."""
+        import contextlib
+        import io
+        import logging
+        lines = []
+
+        class Keep(logging.Handler):
+            def emit(self, record):
+                lines.append(self.format(record))
+        keep, root = Keep(level=logging.DEBUG), logging.getLogger()
+        was = root.level
+        out, err = io.StringIO(), io.StringIO()
+        root.addHandler(keep)
+        root.setLevel(logging.DEBUG)
+        try:
+            with contextlib.redirect_stdout(out), \
+                    contextlib.redirect_stderr(err):
+                result = fn()
+                logging.getLogger("packages.spine.ac16").warning(
+                    "ac16 capture canary %s", "live")
+        finally:
+            root.removeHandler(keep)
+            root.setLevel(was)
+        return result, (lines + out.getvalue().splitlines()
+                        + err.getvalue().splitlines())
+
+    @classmethod
+    def _db_log(cls):
+        """The PostgreSQL server's own log for this run's container."""
+        import subprocess
+        r = subprocess.run(["docker", "logs", db_util.CONTAINER],
+                           capture_output=True, text=True, timeout=60)
+        return (r.stdout + r.stderr).splitlines()
+
+    @classmethod
+    def _identifiers(cls):
+        return [*cls.reporters.values(), *cls.texts.values()]
+
+    @classmethod
+    def _hits(cls, lines):
+        return [line for line in lines
+                if any(i in line for i in cls._identifiers())]
+
     @classmethod
     def _table(cls):
         na = {"merge history": cls._merge_has_no_producer(),
@@ -790,6 +855,27 @@ class ShieldTracesTest(unittest.TestCase):
         shown = [r for r in self.rows if r["direction"] == "not implicating"
                  and r["outcome"] == "PASS"]
         self.assertEqual(len(shown), 12, [r["surface"] for r in shown])
+
+    def test_the_LOG_SCAN_finds_ZERO_seeded_reporter_identifiers(self):
+        """Leg 6. Every line the traces and a worker beat logged (Python
+        logging at DEBUG, stdout, stderr) and every line of the database
+        server's log, scanned for the two seeded reporter refs and the two
+        reports' words: zero hits."""
+        self.assertIn("ac16 capture canary live", self.log_lines,
+                      "the capture was not live — a scan of nothing")
+        self.assertTrue([l for l in self.log_lines if l.startswith("beat: ")],
+                        "the worker's own beat line never reached the scan")
+        self.assertTrue(self.db_log_lines, "the server log was not read")
+        self.assertTrue(self._hits([self.elevated_bundle]),
+                        "positive control: the scanner cannot find an "
+                        "identifier in a bundle known to carry it")
+        print(f"\nAC-16 LOG SCAN · {len(self.log_lines)} captured lines · "
+              f"{len(self.db_log_lines)} server-log lines · "
+              f"{len(self._identifiers())} identifiers · hits "
+              f"{len(self._hits(self.log_lines))} + "
+              f"{len(self._hits(self.db_log_lines))}")
+        self.assertEqual(self._hits(self.log_lines), [])
+        self.assertEqual(self._hits(self.db_log_lines), [])
 
     def test_the_export_of_ANOTHER_card_carries_the_elevated_reporter_too(self):
         """Part of the export finding, measured: the bundle is the tenant's
