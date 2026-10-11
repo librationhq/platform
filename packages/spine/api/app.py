@@ -23,7 +23,7 @@ from datetime import datetime, timezone
 from typing import Literal
 
 import psycopg
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -99,9 +99,22 @@ app.openapi = _openapi
 # webhook once the founder places `TWILIO_AUTH_TOKEN` (ruling 256); unset,
 # the sandbox's unsigned JSON path stands. The route's reply reaches Twilio
 # as TwiML. Imported here, beside its one use, like the routers below.
-from packages.spine.notify.sms import TwilioInbound  # noqa: E402
+from packages.spine.notify.sms import (  # noqa: E402
+    REFUSED_UNSIGNED, SIGNED_MARK, TwilioInbound, inbound_guarded)
 
 app.add_middleware(TwilioInbound)
+
+
+def _twilio_signed(request: Request) -> None:
+    """2b, bound to the route rather than to a path (doors 5008 and 5009,
+    B1): with the token placed, `sms_inbound` runs only for a request whose
+    own scope carries the guard's mark, which `TwilioInbound` writes only
+    after the signature matched. Matched by the routed endpoint, as the
+    validation handler above is, so no spelling of the path escapes it."""
+    if inbound_guarded() and request.scope.get(SIGNED_MARK) is not True:
+        logging.getLogger(__name__).warning(
+            "sms webhook: refused 403 at the route — no signature mark")
+        raise HTTPException(status_code=403, detail=REFUSED_UNSIGNED)
 
 # PILOT ARC A — the operator console's read edge lives in its OWN module, so
 # every console route from here on costs this shared file nothing. Imported
@@ -714,7 +727,8 @@ UNKNOWN_STATE = ("The status of this notice could not be determined, so "
                  "this page does not say whether it is still in effect.")
 
 
-@app.post("/webhooks/sms/inbound", response_model=SmsInboundOut, responses={
+@app.post("/webhooks/sms/inbound", response_model=SmsInboundOut,
+          dependencies=[Depends(_twilio_signed)], responses={
     400: {"model": Refusal, "description": "Invalid inbound message."}})
 def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
     """D4 — the inbound half of the founder's channel pivot. A member

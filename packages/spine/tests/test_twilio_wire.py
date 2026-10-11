@@ -722,6 +722,25 @@ class TheWireOnTheRecord(unittest.TestCase):
         self.assertEqual(self._consent("tw-path-00", "+15550165"), before,
                          "an unsigned STOP changed a member's consent")
 
+    def test_the_ROUTE_refuses_UNSIGNED_with_the_outer_guard_INERT(self):
+        """B1's guarantee is on the handler: with the ASGI guard made a
+        pass-through, an unsigned JSON STOP to the exact path still meets
+        `sms_inbound`'s own dependency, is refused 403, and writes nothing."""
+        async def inert(guard, scope, receive, send):
+            await guard.app(scope, receive, send)
+
+        before = (self._rows(), self._consent("tw-path-00", "+15550165"))
+        with mock.patch.dict(os.environ, {sms.AUTH_TOKEN_ENV: TOKEN}), \
+                mock.patch.object(sms.TwilioInbound, "__call__", inert):
+            status, body, _ = _drive(
+                self.api.app, INBOUND.encode(),
+                [b'{"from_number":"+15550165","body":"STOP"}'],
+                {"content-type": "application/json"})
+        self.assertEqual(status, 403, body)
+        self.assertEqual(json.loads(body), {"detail": sms.REFUSED_UNSIGNED})
+        self.assertEqual(
+            (self._rows(), self._consent("tw-path-00", "+15550165")), before)
+
     # ── the outbound half, through `run_send` ─────────────────────────────
     def test_the_MAGIC_numbers_land_on_LAWFUL_rungs_and_never_above_accept(
             self):

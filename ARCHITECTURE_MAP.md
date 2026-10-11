@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**98 modules · 501 public symbols**
+**98 modules · 502 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -494,9 +494,10 @@ The SMS adapter SEAM (G-23 D1) — the boundary where bytes leave.
 - `class SmsAdapter` — —
 - `class TwilioInbound` — WIRE_GATE_CHECKLIST 2b — the ASGI wrapper in front of the inbound
 - `class TwilioSender` — The real Twilio adapter. No phone is reached by it in Phase 1: it is
+- `def inbound_guarded` — Whether the inbound webhook demands Twilio's signature: from the
 - `def sms_sender_from_env` — `TwilioSender` when all three names are placed, else `DryRunSender`
 - `def twilio_signature` — Twilio's request signature
-- `def wire_configured` — Whether the founder has placed the token: the one predicate the
+- `def wire_configured` — Whether the founder has placed the token: the predicate the
 
 ### `packages/spine/notify/templates.py`
 

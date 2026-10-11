@@ -50,6 +50,8 @@ import http.client
 import json
 import logging
 import os
+import posixpath
+import re
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -80,6 +82,11 @@ TWILIO_API = "https://api.twilio.com"
 INBOUND_PATH = "/webhooks/sms/inbound"
 #: The whole 403 body: one fixed sentence, nothing of the request.
 REFUSED_UNSIGNED = "This request does not carry the provider's signature."
+#: The scope key the guard writes only after a signature matched. The
+#: route's own dependency (`app._twilio_signed`) refuses any request whose
+#: scope lacks it, so whatever path the router hands to `sms_inbound` is
+#: checked; a client cannot write the ASGI scope.
+SIGNED_MARK = "libration.twilio_signed"
 
 
 class SmsAdapter(Protocol):
@@ -100,8 +107,14 @@ class SmsAdapter(Protocol):
 
 
 def wire_configured() -> bool:
-    """Whether the founder has placed the token: the one predicate the
-    inbound guard and the console's health line both read."""
+    """Whether the founder has placed the token: the predicate the
+    console's health line reads."""
+    return bool(os.environ.get(AUTH_TOKEN_ENV, "").strip())
+
+
+def inbound_guarded() -> bool:
+    """Whether the inbound webhook demands Twilio's signature: from the
+    moment the token is placed, whatever else is unset (fail closed)."""
     return bool(os.environ.get(AUTH_TOKEN_ENV, "").strip())
 
 
@@ -248,6 +261,21 @@ async def _answer(send, status: int, content_type: bytes, body: bytes):
     await send({"type": "http.response.body", "body": body})
 
 
+def _names_inbound(scope) -> bool:
+    """Whether the path, under any spelling, names the inbound route:
+    percent-decoded or not, case-folded, whitespace dropped, slashes
+    collapsed, dot segments resolved. Over-matching only refuses (403 where
+    the router would have said 404 or 307); the route's own dependency is
+    the guarantee for anything this misses."""
+    raw = scope.get("raw_path") or scope["path"].encode("utf-8", "replace")
+    for text in (scope["path"], urllib.parse.unquote(raw.decode("latin-1"))):
+        tidy = posixpath.normpath(
+            re.sub(r"/+", "/", "/" + "".join(text.split()).lower()))
+        if tidy.endswith(INBOUND_PATH):
+            return True
+    return False
+
+
 def _reply_of(raw: bytes) -> str | None:
     try:
         doc = json.loads(raw)
@@ -284,18 +312,30 @@ class TwilioInbound:
         inside an inbound one, no second credential use, and the reply can
         only go to the sender Twilio just vouched for.
 
-    The path is matched by suffix so a `root_path` prefix cannot unguard
-    it; a non-route path that merely ends the same way is refused 403
-    where it would have been 404 — the fail-closed direction.
+    **THE PATH, BYTE FOR BYTE (doors 5008 and 5009, B1).** A spelling the
+    router still hands to `sms_inbound` — `%0A` decodes to a trailing
+    newline and a route regex's `$` matches before it — once passed an
+    end-of-path test unsigned. Now any spelling that names the route
+    (`_names_inbound`) is refused 403 before the body is read unless its
+    `raw_path` is exactly `INBOUND_PATH`; and the route itself refuses
+    any request this guard did not mark signed (`SIGNED_MARK`), so the
+    guarantee sits on the handler, not on a path test. A `root_path`
+    deployment is refused whole, fail closed.
     """
 
     def __init__(self, app):
         self.app = app
 
     async def __call__(self, scope, receive, send):
-        if (scope["type"] != "http" or not wire_configured()
-                or not scope["path"].endswith(INBOUND_PATH)):
+        if (scope["type"] != "http" or not inbound_guarded()
+                or not _names_inbound(scope)):
             await self.app(scope, receive, send)
+            return
+        if scope.get("raw_path") != INBOUND_PATH.encode():
+            _log.warning("sms webhook: refused 403 — another spelling of "
+                         "the inbound path")
+            await _answer(send, 403, b"application/json",
+                          json.dumps({"detail": REFUSED_UNSIGNED}).encode())
             return
         raw, more = b"", True
         while more:
@@ -327,7 +367,7 @@ class TwilioInbound:
         inner = json.dumps({key: fields[name] for key, name in
                             (("from_number", "From"), ("body", "Body"))
                             if name in fields}).encode()
-        inner_scope = dict(scope, headers=[
+        inner_scope = dict(scope, **{SIGNED_MARK: True}, headers=[
             (k, v) for k, v in scope["headers"]
             if k not in (b"content-type", b"content-length")] + [
             (b"content-type", b"application/json"),
