@@ -848,3 +848,22 @@ No checker, gate, workflow, bound file, numbered register entry or instrument mo
   - **`ReportPage.test.tsx`**: new.
 - **Doors owed on this tip:** a fresh ordinary door and a fresh ruling-64(b) door. Ruling 123's second door is owed only if a later round moves a bound file.
 - **Revert**, newest first: `git revert <this note's commit> 9c0cf699f ec034bf99 90e82925e 3c0e5dcb1 de8adeb00 e1a5db29d fcc922db1 a4e61bb6f 35803ca96 5fb080e8f 57b80fc3d 59a97554a 8f3a90bf8`, then entry 33's list. No revert has been run.
+
+### 33 · corrections to the round-3 note — 2026-10-12 (maker 4976)
+
+*Appended. The round-3 note above stands as written. Each bullet points back at what it corrects.*
+
+- **The round-3 note never recorded that `3c0e5dcb1` removed the anchored content leg** (doors 5063 and 5064, B1; 5064's A10).
+  - Round 2's collapse query kept `concerns->>'content_key' = %s` for every anchor. `3c0e5dcb1` moved the digest to `intake_meta`, and with it confined the content leg to un-anchored appeals (`joined = card_id is None and _same_words(…)`).
+  - Since a hit steps the identity leg aside (B4), thirty identical emergency contests from one receipt wrote thirty permanent rows; round 2 wrote one.
+  - The cure is `642912203`.
+- **The round-3 note records 5049's A3 as cured by `e1a5db29d` (pass 1d). That is true of the bare card only** (5064's A10).
+  - The anchored half — a member's contest that engages her live report's card — reaches pass 1 only once its deflection renders. The page dropped the contest's redirect (B2).
+  - The cure is `d04e181d1`: the page renders the deflection, and that render's seal is what moves the card to `contact_attempted`.
+- **The round-3 note omits a ceiling** (5064's A7): a queued appeal whose row is poisoned is dead-lettered like a report's. A named human's re-admission then files it through `submit_report`, as an ordinary report: no appeal row, no `appeal.opened`, absent from the seat's list (door 5064's drive F).
+  - It is named in `damper.py::_open_queued_appeal`.
+  - The upgrade is an appeal-aware re-admission.
+- **The round-3 note's "every test but the flood" for setUp's cap** is corrected in `2bbbf6787`: every test runs under 500, and each cap witness re-patches 20.
+- **The round-3 tip's long sha, as my round-3 report gave it, names no object.** The report (`exchange/session-2026-10-11-claude/appeals/M-APPEALS-4976-round3-report.md` in the session record) gives `d099d4a21dcdbfdd0aeeda8a5f2f16fd2dc42c14` twice.
+  - The tip was `d099d4a21b5dea6a82281ebbe9c123c3a1fb31ce` (`git rev-parse HEAD`).
+  - I wrote the long form without reading it from the tool. The short prefix was right.
