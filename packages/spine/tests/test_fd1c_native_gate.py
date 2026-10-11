@@ -606,8 +606,9 @@ class NativeFrontDoor(unittest.TestCase):
     def test_an_abandoned_attempt_leaves_with_its_issued_clock(self):
         """The storage bound once nothing deletes at the window: issuance
         runs the cleanup owner, which deletes every attempt whose clock has
-        expired. The row here is inside the window, so only the clock can
-        remove it."""
+        expired. The row here is inside the window and its metadata clock
+        is the binding's running one, so only its expired ISSUED clock can
+        remove it (door 4915's A5, door 4916's A2)."""
         import uuid
         attempt = str(uuid.uuid4())
         policy = self.api.FICTIONAL_MEMBER_WEB_POLICY
@@ -630,7 +631,8 @@ class NativeFrontDoor(unittest.TestCase):
                 (T1, attempt, str(uuid.uuid4()), "A" * 43,
                  self.attempts.utc(self.attempts.datetime.now(
                      self.attempts.timezone.utc)),
-                 bytes(32), bytes(32), policy, policy, clock, clock))
+                 bytes(32), bytes(32), policy, policy, clock,
+                 self.attempts.AUTHORITY._profile.metadata_clock_id))
         self._issue()
         with self.conn.cursor() as cur:
             cur.execute("SELECT count(*) FROM spine.member_web_attempts "
