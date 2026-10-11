@@ -175,6 +175,8 @@ export type CardHolds = {
   // J6 round 2, always served (default false): a web report whose page has
   // not confirmed the guidance — the row's attempt promise is for it alone.
   unrendered_web?: boolean
+  // J6 round 2, always served: PS-104's minutes (`UNRENDERED_MINUTES`).
+  unrendered_minutes?: number
 }
 
 /** WHO IS AT THE SEAT — the server's own answer, passed down from the
@@ -398,11 +400,11 @@ const ATTEMPT_RECORDED = 'A named human recorded an attempt to reach this '
   + 'channel — or records another attempt.'
 
 function OverlayRow(
-  { cardId, overlay, smsOnly, attemptOpen, renderedLate, unrendered, seat,
-    onActed }:
+  { cardId, overlay, smsOnly, attemptOpen, renderedLate, unrendered, minutes,
+    seat, onActed }:
   { cardId: string; overlay: string; smsOnly: boolean; attemptOpen: boolean
-    renderedLate: boolean; unrendered: boolean; seat: Seat | null
-    onActed: () => void },
+    renderedLate: boolean; unrendered: boolean; minutes: number | undefined
+    seat: Seat | null; onActed: () => void },
 ) {
   const releasable = overlay === RELEASABLE_OVERLAY
   const attemptable = smsOnly || attemptOpen
@@ -456,11 +458,11 @@ function OverlayRow(
           // been attempted; this row will offer its act once the member
           // surface records the attempt."~~ — false since J6: past the
           // clock a named human's recorded attempt moves it.
-          // ponytail: "2 minutes" repeats `triage/release.py`'s
-          // UNRENDERED_MINUTES (PS-104); serve it on the read if it moves.
+          // (J6 round 2, door 4992's A5: the minutes are the read's,
+          // PS-104's value, no longer a literal here.)
           : unrendered
-          ? 'The page has not confirmed the guidance; after 2 minutes a '
-            + 'named human may record their own attempt here.'
+          ? `The page has not confirmed the guidance; after ${minutes} `
+            + 'minutes a named human may record their own attempt here.'
           // DRAFT — not seated (SR-5; J6 round 2, doors 4992 A3 and 4993
           // A7; the design round locks it, ruling 147): a card with no
           // report, or from another channel, takes no recorded attempt.
@@ -797,6 +799,7 @@ export function Holds(
                       attemptOpen={data.attempt_open === true}
                       renderedLate={data.rendered_after_attempt === true}
                       unrendered={data.unrendered_web === true}
+                      minutes={data.unrendered_minutes}
                       seat={seat} onActed={onActed} />
         </div>
       )}
