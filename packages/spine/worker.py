@@ -1474,6 +1474,14 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     card whose protect track still owes people is not named, so it holds
     nowhere here and its reason is on its own holds read.
 
+    **AND NOTHING CLOSES OVER A KNOWN HARM (TERM-1, 2026-10-11).** A card at
+    the gate, `active` or `resolved_pending_proof`, on which a harm
+    correction stands unconfessed (`notify/correction.py::correction_holds`
+    returns holds) neither moves nor seals: it is named in `held` at layer
+    `correction` with each hold's reason and correction id. The confession
+    clears it on an `active` card; a pending card is off the confession's
+    span (`notify/compose.py::OFF_SPAN`), so a named human reopens it.
+
     **IT VERIFIES WHAT IS ALREADY ANCHORED, AND SIGNS NOTHING FIRST** (door
     4470 A1, A3). The first cut folded and re-anchored every pending card
     BEFORE exporting, so its own fresh signature over what the rows say now
@@ -1523,6 +1531,23 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
         closing = ride_back.closable(cur, tenant_id)
     held, pending = [], []
     for card_id, base in rows:
+        # TERM-1 (maker 5022's AC-15 witness): a harm correction standing
+        # unconfessed on the card holds it here WHATEVER its base — neither
+        # an `active` card's move to pending nor a pending card's seal goes
+        # over people the record says were harmed. The same read as the
+        # reopened return's and the card's own holds read. ponytail: read
+        # before the engine's lock, and `issue_correction` takes no card
+        # lock — a correction staged between this read and the seal folds
+        # ahead of the finalization; re-read under the lock (`belt=`) AND
+        # lock the card in `issue_correction` if that window ever matters.
+        _none, owed = correction_holds(conn, tenant_id=tenant_id,
+                                       card_id=card_id)
+        if owed:
+            held.append({"card_id": card_id, "layer": "correction",
+                         "detail": "; ".join(
+                             f"{h['reason']} {h['correction_event_id']}"
+                             for h in owed)})
+            continue
         if base == "active":
             # RULING 118: a card whose protection reached nobody rests only
             # when nothing it armed is still on the rail — otherwise it

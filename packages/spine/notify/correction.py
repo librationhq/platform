@@ -236,11 +236,27 @@ def correction_holds(conn, *, tenant_id: str,
     """For a card reopened for correction: the sealed corrections it would
     return from, and EVERYTHING that still holds that return. The card may
     return exactly when the second list is empty (U11i; door 4525 B1/B2).
+    For any other card (TERM-1, below): an empty first list, and every
+    harm correction still holding it at the terminal gate.
 
     ONE READ FOR BOTH SIDES: the terminal organ decides with it
     (`worker.py::_corrected`) and the card's read shows it
     (`console/holds.py`), so the screen and the store cannot describe one
     card two ways.
+
+    **AND FOR A CARD AT THE TERMINAL GATE, WHATEVER ITS BASE (TERM-1,
+    2026-10-11; maker 5022's AC-15 witness).** A harm correction sealed
+    while the card stood `active` at the gate was read by nothing, and the
+    terminal sealed `card.proof_finalized` over people the record already
+    said were harmed. So the gate (`worker.py::_terminal`) asks this same
+    read of every card it would move, and the card's read shows it on any
+    base. On a card NOT reopened the reopen's own words do not apply —
+    `returns_to_triage`, `reopen_not_sealed` and F1b's id-less
+    `awaiting_confession` hold only a card whose base is
+    `reopened_for_correction` — and the first list is empty (there is no
+    return to name). Everything else is the one rule: a harm correction
+    staged, quarantined or with no ended confession holds, and every
+    harmed person of every ended confession is reached or walked to.
 
     **CANON'S WHOLE CONDITION** (ARCHITECTURE.md:1443): *"every
     correction-notice terminal + confession-ordering guard satisfied"*:
@@ -328,11 +344,17 @@ def correction_holds(conn, *, tenant_id: str,
                     + BACK_TO_TRIAGE, (tenant_id, card_id, DISPATCHED))
         if cur.fetchone() is not None:
             return [], [_hold(None, None, "returns_to_triage", 0)]
+        # TERM-1: the reopen's own holds bind only a REOPENED card; a card
+        # at the gate is read for its corrections alone
+        cur.execute("SELECT base = 'reopened_for_correction' FROM spine.cards "
+                    "WHERE tenant_id = %s AND card_id = %s",
+                    (tenant_id, card_id))
+        reopen = bool((cur.fetchone() or (False,))[0])
         cur.execute("SELECT max(seq) FROM spine.events WHERE tenant_id = %s "
                     "AND card_id = %s AND literal = 'card.reopened'",
                     (tenant_id, card_id))
         reopened = cur.fetchone()[0]
-        if reopened is None:
+        if reopen and reopened is None:
             return [], [_hold(None, None, "reopen_not_sealed", 0)]
         # every confession on the card whose honest end is sealed, ANY
         # stretch (B4) and tied to a sealed correction OR NOT (§11.1 E-d:
@@ -407,8 +429,8 @@ def correction_holds(conn, *, tenant_id: str,
               else _hold(correction, notice, "correction_unreadable", 0)
               for correction, n, notice in named]
     since = [(notice, correction) for notice, correction, seq in ended
-             if seq > reopened and correction is not None]
-    if not since and not holds:
+             if reopen and seq > reopened and correction is not None]
+    if reopen and not since and not holds:
         holds.append(_hold(None, None, "awaiting_confession", 0))
     for notice, correction, _seq in ended:
         holds += _reach_holds(conn, tenant_id, notice, correction)

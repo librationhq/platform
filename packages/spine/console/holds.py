@@ -164,7 +164,8 @@ class TaskHold(BaseModel):
 
 class CorrectionHold(BaseModel):
     """One thing holding a card REOPENED FOR CORRECTION from returning to
-    the base it left (U11i; door 4525 B1/B2) — §5.9's *"every
+    the base it left — or, since TERM-1, any card from the terminal gate
+    (U11i; door 4525 B1/B2) — §5.9's *"every
     correction-notice terminal + confession-ordering guard satisfied"*, read
     by `notify/correction.py::correction_holds`, the SAME function the
     terminal organ decides with. Ids, a machine word and a count; never a
@@ -226,7 +227,8 @@ class RideBackHold(BaseModel):
 
 class CardHolds(BaseModel):
     """One card's four clauses, as facts — and, for a card reopened for
-    correction, what holds its return (a fifth list, empty otherwise); and,
+    correction, what holds its return (a fifth list; since TERM-1 it also
+    carries any other card's unconfessed harm corrections); and,
     for a card whose protection reached nobody, what holds its rest (a
     sixth, ruling 118, empty otherwise); and the ride-back ask (a seventh,
     2026-09-30, empty when none was made or a YES ended it)."""
@@ -250,7 +252,7 @@ class CardHolds(BaseModel):
     unserved: list[AudienceHold]
     in_flight: list[NoticeHold]
     open_tasks: list[TaskHold]
-    #: U11i (door 4525): empty unless `base` is `reopened_for_correction`.
+    #: U11i (door 4525); on ANY base since TERM-1 (2026-10-11).
     correction_holds: list[CorrectionHold] = []
     #: Ruling 118: empty unless the card is at the rest gate, no audience
     #: slot is `served`, and a notice's rail item is still live.
@@ -307,9 +309,12 @@ def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
             cur, tenant_id=tenant_id, card_id=wanted)]
         asks = [RideBackHold(**a) for a in holds_rows(cur, tenant_id,
                                                       wanted)]
-    corrections = ([CorrectionHold(**h) for h in correction_holds(
+    # TERM-1: on ANY base (the condition `base = reopened_for_correction` is
+    # dropped, not widened) — the gate holds `active` and pending cards on
+    # this read, and a terminal card's unconfessed correction is a fact its
+    # reopen must answer, never a calm panel.
+    corrections = [CorrectionHold(**h) for h in correction_holds(
         conn, tenant_id=tenant_id, card_id=wanted)[1]]
-        if card[1] == "reopened_for_correction" else [])
     # THE CANONICAL FORM, not the caller's spelling — the sibling reads'
     # own reason: the surface builds its act URLs from it.
     return CardHolds(card_id=wanted, overlay=card[0], unserved=unserved,
