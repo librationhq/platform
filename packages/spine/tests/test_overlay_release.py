@@ -1433,6 +1433,38 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
         self.assertEqual(self._clock_tasks(card), ["handoff_unconfirmed"])
         self.assertEqual(self._staged(card, "report.stale_escalated"), 1)
 
+    def test_W_J6_4_a_YOUNG_web_card_with_NO_live_hold_is_refused_for_its_STATE_never_promised_a_TIME(self):
+        """W-J6-4 — the act's order of refusals (door 4992's A2).
+
+        Failure mode: a web report that tripped no wire (overlay `none`) is
+        told, while young, that "a named human may record their own attempt
+        here from" a moment — a promise the act will break, because at that
+        moment it refuses the state instead.
+
+        Construction: one fresh isolated campus; one ordinary web report
+        through `POST /api/reports` whose overlay is read `none` (FIXTURE),
+        not backdated; the console as `dean-rivera`.
+
+        Leg: the attempt is refused 409 naming the state `'none'`, with no
+        moment in it, and nothing is staged.
+
+        σ: the live-hold check moved back below the age check (`release.py`)
+        → the refusal names a moment. First assertion expected to fail
+        before the cure: `"'none'" not found in` the young-card sentence.
+        """
+        gh.handoff_isolated_store_fixture(self)
+        response = self.client.post("/api/reports", json={
+            "content_text": "The fictional study lamp needs a new shade " + _label()})
+        self.assertEqual(response.status_code, 200, response.text)
+        card = response.json()["card_id"]
+        self.assertEqual(self._overlay_of(card), "none", "FIXTURE: the text tripped the wire")
+        gh.handoff_login(self)
+        refused = self._attempt(card)
+        self.assertEqual(refused.status_code, 409, refused.text)
+        self.assertIn("'none'", refused.json()["detail"])
+        self.assertNotIn(" UTC", refused.json()["detail"])
+        self.assertEqual(self._staged(card, "redirect.contact_attempted"), 0)
+
 
 if __name__ == "__main__":
     unittest.main()
