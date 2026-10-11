@@ -1007,3 +1007,47 @@ No checker, gate, workflow, bound file, numbered register entry or instrument mo
 - **Doors owed on the cured tip:** a fresh ordinary door, a fresh ruling-64(b) door, and ruling 123's second door on this re-binding.
 - **Revert:** newest first, `git revert <this entry's commit> f28cbea00 091192cd9 45379e52d c87351785 856e29043`, then entry 32's own pair. No revert has been run.
 - **Digest:** the next digest after the landing.
+
+### 33 · round-3 note — 2026-10-11 (maker 4976; rulings 64, 89 and 235)
+
+*Appended under entry 33, which it extends and does not edit. Unlanded. The doors over round 2 (`8a8d15817`), saved verbatim in the session record at `exchange/session-2026-10-11-claude/appeals/`:*
+- door 5049, the ordinary door: "**None.**" blocking and "SAFE", with nine advisories (`DOOR-APPEALS-a-r2-5049.md`);
+- door 5050, the ruling-64(b) vantage over both rounds: one blocking finding and "REFUSED" (`DOOR-APPEALS-b-r2-5050.md`);
+- door 5051, ruling 123's second door over journey 1 at `7da09481…`: "NO" and "SAFE" (`DOOR-APPEALS-c-r2-ruling123-5051.md`).
+
+**Re-binding: none owed this round.** No bound file moved from `8a8d15817` to this note's commit (`git diff --stat` over the fourteen bound paths printed nothing). `check_source()` answered `source contract OK`.
+
+- **The cures, red first, each its own commit:**
+  - **5050's B1**, "The appeal branch lets something through `POST /api/reports` that the report door's damper holds back: card births past the structural cap, and invisible content that its validation refuses." → `8f3a90bf8`. `appeal.submit_appeal` runs the damper's `_validate` first; an invisible body gets the route's fixed 422. An un-anchored appeal counts against `member_web`'s cap: `damper.window_counts` adds `_APPEAL_COUNT_SQL`, run under the same per-channel lock. Past the cap it is queued in `spine.intake_overflow`, and the drain's `_open_queued_appeal` opens it.
+    - Red: `(200, 'appealed') … an appeal was let past the web door's cap`.
+    - Green: 40 queued, then 40 appeals after the drain.
+  - **5049's A1 / 5050's A1** → `59a97554a`, witness only. Red with the anchor predicate removed: "a contest of B was swallowed by the contest of A".
+  - **5050's A2** → `57b80fc3d`, witness only. Red under `coalesce(receipt_token_sha256 = %s, true)`: `(200, …appealed…) != (404, …Nothing to tell on this report.)`.
+  - **5050's A3** → `5fb080e8f`, witness only. Red with the terminal guard dropped: `psycopg.errors.CheckViolation … "overlay_blocks_terminals"`.
+  - **5050's A4** → `35803ca96`, witness only. Red with the exclusion widened: `[] != [('card_waiting_received',)]`.
+  - **5050's A5** → `a4e61bb6f`, witness only. Three reds: an `x-seen` header ("Lists differ"), `token_urlsafe(1)` ("Regex didn't match … 'KA'"), and minutes for seconds ("the collapse outlived its window").
+  - **5050's A6 / 5049's A2 and A7** → `fcc922db1`. The hand's interim, pending batch item 39: the collapse stays within one identity. Another identity's identical claim gets her own appeal on the same card. The same person's later, different claim stays collapsed and disclosed.
+    - Red: "a second person's claim was folded into the first's"; and `1 != 30`.
+  - **5049's A3** → `e1a5db29d`. **The maker built the path rather than stating why `appeal.routed{to}` is the escalation.** The governed handoff's pass 1d (`_APPEAL_ENGAGED`) treats the bare engaged appeal card as a manual obligation, exactly pass 1b's situation, and pass 5 pages the on-call. The 0127 guard needed no change. Its release by a named human stays owed (J-1.distress).
+    - Red: `[] != [('manual_required', 'no_compatible_predecessor', 'discovery_only')]`.
+  - **5049's A4** → `de8adeb00`. Red: `[False, True] != [True, False]`.
+  - **5049's A5** → `3c0e5dcb1`. The digest moved to `intake_meta.content_keys` (namespace `appeal`, 0011's clock), and `concerns` holds the words only.
+    - Red: `['content_key', 'uncovered_claim'] != ['uncovered_claim']`.
+  - **5049's A6 and A8, 5050's A9** → `90e82925e`, words only, no witness possible.
+    - The omissions this note now records: reports given no receipt (texted, queued, drained or re-admitted) can be contested only un-anchored. "Re-opens it" is read as the routed row, with the card's tuple untouched (`appeal.py`). A collapsed hit no longer leaves its tripwire unrecorded, because identical words now join as their own appeal.
+  - **5049's A9** → `ec034bf99`. `web/src/ReportPage.tsx` keeps `receipt_token` in its state and offers the contest. Red (vitest): "Unable to find a label with the text of: /what is wrong/i".
+  - **5050's A10** → `9c0cf699f`. Red on three checkers before the product moved.
+- **Changed assertions, verbatim before → after:**
+  - **`test_appeals.py`** (unlanded):
+    - `x = self._contest(a, "A was wrong.").json()` / `y = self._contest(b, "B was wrong too.")` → both `"This was wrong."`.
+    - `with mock.patch.dict(appeal.APPEAL_BURST, {"window_seconds": 0}):` → `self.assertEqual(appeal.APPEAL_BURST, {"window_seconds": 24 * 60 * 60})`, then `{"window_seconds": 1}` with `time.sleep(1.2)`.
+    - `len({r.json()["appeal_id"] for r in flood}), 1` → `…, 30`, plus `len({r.json()["card_id"] …}), 1`.
+    - `(1, 1, 2)` → `(30, 1, 60)`.
+    - `setUp` gains `self.enterContext(mock.patch.dict(damper.ADMISSION, {"unverified_per_window": 500}))` for every test but the flood, which sets 20 on its own empty campus.
+    - Added: the guess test's header and token pins, and eight new witnesses (above).
+  - **`test_console_panel_sentences.py`**: in `LATE_DISPOSITION_PENDING`, in both places, `'Reporter return and appeal are not available for this disposition. Proof …'` → `'Reporter return is not available for this disposition. The reporter can appeal it through the report door. Proof …'`.
+  - **`test_disposition_preflight.py`**: `self.assertEqual(facts['capabilities']['appeal'],'unavailable')` → `…,'report_door')`.
+  - **`LateDisposition.test.tsx`**: the fixture's `appeal: 'unavailable'` → `appeal: 'report_door'`. `toContain('Reporter return and appeal are not available')` → `toContain('Reporter return is not available')` and `toContain('The reporter can appeal it through the report door.')`.
+  - **`ReportPage.test.tsx`**: new.
+- **Doors owed on this tip:** a fresh ordinary door and a fresh ruling-64(b) door. Ruling 123's second door is owed only if a later round moves a bound file.
+- **Revert**, newest first: `git revert <this note's commit> 9c0cf699f ec034bf99 90e82925e 3c0e5dcb1 de8adeb00 e1a5db29d fcc922db1 a4e61bb6f 35803ca96 5fb080e8f 57b80fc3d 59a97554a 8f3a90bf8`, then entry 33's list. No revert has been run.
