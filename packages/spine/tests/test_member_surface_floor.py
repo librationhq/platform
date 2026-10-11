@@ -90,30 +90,39 @@
 # Campus Safety's `tel:555-0199` and `/emergency-help`; then `#root`,
 # whose served fallback names 911, 555-0199 and Campus Facilities'
 # 555-0100; then the one script, `<script type="module"
-# src="/src/main.tsx">`, last in `<body>`, so no script runs before the
-# header. FD-PF, FD-PM and FD-PE import `./main` directly and never load
-# that tag, so its `src` is held by the byte pin alone (door 4905, Zc3).
-# Two substring checks on the raw bytes, `id="standing-safety"` exactly
-# once and `href="tel:911"` between it and the next `</header>`, are red on
-# a re-pin of a page that has lost either. They parse nothing, and say
-# nothing more of a page that passes them.
-# Past the two pinned files the floor reads `SafetyLine.tsx` and
-# `router.tsx` for the frame and the routes, the `.ts/.tsx/.js/.jsx`
-# files under `web/src` but `*.test.tsx` for the census, and, for one more
-# rule, EVERY script file under `web/` (suffix `.ts .tsx .js .jsx .mts
-# .cts .mjs .cjs`, tests and config included) but `node_modules`, `dist`
-# and `.cache`: none may name `import.meta.env` or `process.env.NODE_ENV`,
-# because a source that branches on the mode makes the gate test a
-# different app than the one served (door 4905, Zc1, Zc2; door 4917, Zc6,
-# Zc7; door 4918, C2). Not caught: a mode branch spelled another way
-# (`import.meta['env']`, `globalThis`, a vite `define`, a config file),
-# and a file outside `web/` reached by an alias.
-# Outside both pins: what a browser renders, the CSS cascade, what a
-# script does once it runs, the build output (`dist/index.html` is
-# vite's, not this file) and the mounted app. Those are the web suite's
-# (FD-PF, FD-PM, FD-PE, W-SH), which renders in jsdom; jsdom has no
+# src="/src/main.tsx">`, last in `<body>`. FD-PF, FD-PM and FD-PE import
+# `./main` directly and never load that tag, so its `src` is held by the
+# byte pin alone (door 4905, Zc3).
+# The build moves that tag. vite (`tsc -b && vite build`; `web/vite.config.ts`
+# holds the React plugin and a dev proxy, no HTML plugin) writes a
+# `dist/index.html` whose body module script is replaced by a hashed module
+# script and a stylesheet link in `<head>`. It still runs after the header
+# because a module script runs once parsing ends, not because of where it sits.
+# `web/vite.config.ts` is not pinned, and only the mode rule below reads it: a
+# `transformIndexHtml` plugin or a `build.rollupOptions.input` could change the
+# served page without touching `index.html` (door 4919, A1, A2).
+# The teeth at (1) below are byte searches that hold a re-pin to the
+# page's shape; they parse nothing, and say nothing more of a page that
+# passes them. Both pins compare bytes, so both are newline-sensitive: a
+# checkout that turns LF into CRLF reads a false red, never a pass (door
+# 4919, A5).
+# Past the two pinned files the floor reads `SafetyLine.tsx` and `router.tsx`
+# for the frame and the routes, the `.ts/.tsx/.js/.jsx` files under `web/src`
+# but `*.test.tsx` for the census, and, for one more rule, EVERY script file
+# under `web/` (suffix `.ts .tsx .js .jsx .mts .cts .mjs .cjs`, tests and
+# config included) but `web/node_modules`, `web/dist` and `web/.cache`: none
+# may name `import.meta.env` or `process.env.NODE_ENV`, because a source that
+# branches on the mode makes the gate test a different app than the one served
+# (door 4905, Zc1, Zc2; door 4917, Zc6, Zc7; door 4918, C2). Not caught: a mode
+# branch spelled another way (`import.meta['env']`, `globalThis`, a vite
+# `define`, a config file), and a file outside `web/` reached by an alias.
+# Outside both pins: nothing in the gate reads `dist/index.html`, runs the
+# page's own scripts, loads a linked stylesheet or measures layout. The web
+# suite (FD-PF, FD-PM, FD-PE, W-SH) reaches the mounted app through
+# `import('./main')`, and the head's inline cascade, in jsdom; jsdom has no
 # layout, so `opacity:0`, `color:transparent` or an off-screen box is
-# reached by no gate, only by a real-browser run of the served page.
+# reached by no gate, only by a real-browser run of the served page (door
+# 4917, A1).
 # The opening paragraph's "`web/` is outside every gate"
 # describes the gate as it stood then; the web suite is gated now (the
 # two corrections dated 2026-10-11 below).
