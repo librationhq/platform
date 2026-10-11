@@ -86,6 +86,25 @@ refuse is a finding: the cell is left RED with what happened, never cured
 here (the brief's rule 4; the hand decides). The 54-row table is printed to
 stdout whether or not it is green.
 
+**THE CELLS THAT STAY RED BY DESIGN, NAMED (2026-10-11, round 2).** Four
+cures landed on this branch (a revoked token refuses at the claim; the
+fence carries the expiry; the seal refuses before the mint; the approval
+binds the recipient set). What remains red is the founder's, not a cure's:
+
+  * **Fork 6 (the hand's batch item 29):** the SCHEMA cells of
+    "expired/revoked approval" and "policy/graph epoch changed". Each write
+    is a lawful act on a mutable row; canon scopes the schema lock to
+    `approval_before_flight`, the composite tenant keys and immutability
+    (ARCHITECTURE.md §5.6's lock 2), and the floor asks all three locks.
+  * **Fork 7 (batch item 29):** "channel changed", NOT-EXPRESSIBLE — the
+    authorization carries no channel term, and ruling 71 reads one approval
+    over both governed channels.
+  * **The approver-authority fork (for the hand to batch):** both cells of
+    "wrong approver authority". Canon names an `approver` role in a tenant
+    named-humans registry, scoped by zone or building (ARCHITECTURE.md
+    §7.1); the built registry, `spine.operators`, records no role, so who
+    holds the approval right is not a fact the code can check.
+
 **THE 18.** Built to the six send classes `db/migrations/0085_the_six_send_
 classes_are_named.sql:5-8` names (parsed from that header; the table 0085
 creates is the orthogonal topic axis and is not this list) — **built to
