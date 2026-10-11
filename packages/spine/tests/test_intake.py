@@ -744,6 +744,34 @@ class IntakeSliceTest(unittest.TestCase):
                     self.assertFalse(tripwire_hit(benign),
                                      f"nuisance fire: {benign!r}")
 
+    def test_tripwire_v1_12_cut_myself_keyed_to_the_food_door_4949_round_4(self):
+        """Door 4949, round 4, REFUSED v1.11 on B1: its "some" exception
+        took "I cut myself some nights when it gets bad", "… some days",
+        "… some times this month", "… some of the time" — all caught at
+        v1.10 — the same wrong-way trade again. The hand's ruling, final
+        for this class: the exception names the food and nothing wider.
+
+        Failure modes: a "cut myself …" report misses (a positive goes
+        red), or the food fires (a negative goes red).
+        """
+        from packages.spine.intake.tripwire import tripwire_hit
+        for phrase in ("I cut myself some nights when it gets bad",
+                       "I cut myself some days",
+                       "I've cut myself some times this month",
+                       "I cut myself some of the time",
+                       "I cut myself some more last night",
+                       "I cut myself a lot"):
+            self.assertTrue(tripwire_hit(phrase), f"MISSED: {phrase!r}")
+        for benign in ("I cut myself some bread",
+                       "I cut myself some cake",
+                       "I cut myself some pie",
+                       "I cut myself some toast",
+                       "I cut myself a slice of cake",
+                       "I cut myself a piece of pie",
+                       "I cut myself shaving"):
+            self.assertFalse(tripwire_hit(benign),
+                             f"nuisance fire: {benign!r}")
+
     def test_the_TRIPWIRE_FOLD_DEPENDS_ON_THE_INTERPRETERS_UNICODE_TABLE(self):
         """**PINS AN OPEN HOLE IN THE EMERGENCY LANE. GREEN BECAUSE THE
         HOLE IS OPEN; RED THE DAY IT CLOSES** (⟢ 2026-08-30, the

@@ -58,7 +58,12 @@ import unicodedata
 # (the shoot gate excludes only a noun that ends its phrase), A2 (heat
 # stroke), A3 (one more kept noise named) and A4 (a pipe bomb, a table of
 # misspellings, pills, "won't wake up", two Spanish phrasings).
-TRIPWIRE_VERSION = "v1.11"
+# v1.12 — 2026-10-11, door 4949's round 4 REFUSED v1.11 on B1: its
+# "some" exception took "I cut myself some nights", "… some days", "…
+# some of the time" — the same trade again. The hand's ruling, final for
+# this class: the exception names the food and nothing wider. A1: the
+# misspelling table's comment now says what it does outside English.
+TRIPWIRE_VERSION = "v1.12"
 
 # English + Spanish seed, from §5.1a's own examples. Four term classes:
 # EXACT words (both boundaries — "gas" never fires on "gasket"), open
@@ -499,8 +504,13 @@ _WINDOWS = [
     # "I cut myself a lot", "… a few times", "… an hour ago". The
     # exception is keyed to the FOOD: "a slice", "a piece", "some" — but
     # never "some more", which is a person again.
-    r"\bcut(?:ting)? myself\b"
-    r"(?! (?:shaving\b|a slice|a piece|some\b(?! more\b)))",
+    # v1.12 · door 4949 round 4 B1: "some" was still wider than the food
+    # and lost "some nights", "some days", "some of the time". The hand's
+    # ruling, FINAL for this class: the exception names the food itself
+    # and nothing wider — shaving, a slice, a piece, some bread, some
+    # cake, some pie, some toast — and every other "cut myself …" fires.
+    r"\bcut(?:ting)? myself\b(?! (?:shaving|a slice|a piece|some bread"
+    r"|some cake|some pie|some toast)\b)",
 ]
 _PATTERN = re.compile(
     "|".join([re.escape(_fold(t)) + r"\b" for t in _EXACT]
@@ -513,8 +523,14 @@ _PATTERN = re.compile(
 # right before matching, so every class inherits it at once — a "knive"
 # inside a gated phrase, a "stuk"/"elavator" inside the window — where
 # stems would multiply every gated phrase and window by every misspelling.
-# None of these is an English word, so the step cannot turn a sentence
-# into one it was not. Its `\b` reads `\w` too: one more table leg.
+# Each correction is an exact whole word and ENGLISH-ONLY by design: none
+# of the six is an English word. v1.12 correction (door 4949 round 4 A1):
+# v1.11 said here that the step "cannot turn a sentence into one it was
+# not", and that is false outside English — "stuk" is a Dutch and
+# Afrikaans word ("piece", "broken"), so "het stuk in de lift is kapot"
+# becomes "stuck in de lift" and fires. Kept noise by the hand's ruling,
+# under the recall-first law; the entry stays. Its `\b` reads `\w` too:
+# one more table leg.
 # ponytail: an exact-token table, not fuzzy matching — it reaches only the
 # misspellings listed; widen it at every touch. Edit-distance matching is
 # the upgrade path, and it would collide with real words.
