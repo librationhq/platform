@@ -852,6 +852,12 @@ class TextedEmergencyEndsByANamedHumansOwnAttempt(unittest.TestCase):
         holds a report that did not arrive by text, a card with no report, a
         hold that is not live, a card of another campus — or it seals an
         invisible reason, or a real person's number typed into the reason.
+        (2026-10-12, J6 round 3, door 5041's A6: ~~"a card that holds a
+        report that did not arrive by text"~~ — since the founder's ruling
+        246 an old web or mixed card whose page never confirmed the guidance
+        takes the attempt, past `UNRENDERED_MINUTES`; (b) and (d) here are
+        refused because they are young, which I2 now asserts by name, and
+        `NeverRenderedWebCardIsOwnedAndEnds` witnesses the old ones.)
 
         Construction: one fresh isolated campus: (a) a danger text through
         the real webhook, `engaged`; (b) a mixed card and (c) a report-less

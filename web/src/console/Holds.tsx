@@ -463,10 +463,15 @@ function OverlayRow(
           // texted row's W-1. "Confirmed the guidance" means the page
           // confirmed it SHOWED the guidance, never that anyone read it; the
           // idiom is the design round's to settle, marked as such here.)
+          // (J6 round 3, door 5041's A5: a read without the minutes keeps
+          // the true half and never prints "undefined".)
           : unrendered
-          ? `The page has not confirmed the guidance. From ${minutes} minutes `
-            + 'after the report arrived, a named human may record their own '
-            + 'attempt here. ' + WEB_REACH
+          ? 'The page has not confirmed the guidance. '
+            + (Number.isFinite(minutes)
+              ? `From ${minutes} minutes after the report arrived, a named `
+                + 'human may record their own attempt here. '
+              : '')
+            + WEB_REACH
           // DRAFT — not seated (SR-5; J6 round 2, doors 4992 A3 and 4993
           // A7; the design round locks it, ruling 147): a card with no
           // report, or from another channel, takes no recorded attempt.
