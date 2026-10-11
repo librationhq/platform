@@ -1833,9 +1833,8 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
             # sealed — `model_for(step)` is what the call was built with
             # (`worker.assemble_understanding` builds each step's call for
             # `pairs[step][0]`, the id `model_for(step)` answers), so this
-            # compares the request to the answer and
-            # nothing in between. A provider that echoed nothing (`None`)
-            # disagrees with nobody.
+            # compares the request to the answer and nothing in between. A
+            # provider that echoed nothing (`None`) disagrees with nobody.
             if served is not None and served != model_for(step)[0]:
                 served_mismatch.append(step)
             # A NEVER-ASKED STEP IS NOT A DEGRADED PASS (C5-5). Left in,
