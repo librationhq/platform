@@ -739,3 +739,26 @@ No checker, gate, workflow, bound file, numbered register entry or instrument mo
 - **Doors owed:** one ordinary door and one bypass door (rulings 64 and 89). Not yet run.
 - **Revert:** `git revert 81b64c90e`. No migration and no data.
 - **Digest:** the next digest after the landing.
+
+*Round-4 note under entry 32, 2026-10-12 (maker 5005; unit branch `claude/ac2-matrix-5005`), unnumbered: no checker moves in this note.*
+
+- **The doors over round 3 (`64f38b349`), in their words:**
+  - Door 5058, ordinary, `exchange/session-2026-10-11-claude/floors/DOOR-AC2-a-r3-5058.md` (the hand's session record): "**Verdict: SAFE.** Round 3 changes no product logic, and every witness the maker added turns red when its sabotage is applied, as claimed." Blocking: "**None.**"
+  - Door 5070, ruling-64(b) bypass, `exchange/session-2026-10-11-claude/floors/DOOR-AC2-b-5070.md` (same record): "**Result: nothing was removed or loosened** in any existing checker." Blocking: "**None.**" Verdict: `SAFE`.
+- **The landing shape:** door 5058's A3, taken by the hand under founder batch item 45's addendum. The four cures land with standalone witnesses that contain no fork cell, on `claude/ac2-landing-5005`; `test_ac2_three_lock_matrix.py` stays on this unit branch until batch items 29 and 34 are ruled.
+- **Round 4's reds, each before its green (all `SPINE_TEST_WORKER=5005`, sabotages uncommitted and restored):**
+  - `test_h` (cure 3 alone): run_send's pre-mint `_signed_seal` call removed, `Ran 2 tests in 34.872s` / `FAILED (failures=2)`.
+  - `test_i` (cure 4's comparison alone): the comparison behind `if False`, `Ran 2 tests in 41.638s` / `FAILED (failures=4)`. Green for both: `Ran 2 tests in 41.983s` / `OK`.
+  - `test_j` (the revoked check's case-only partition, door 5058's A1): `kind = 'case'` dropped from `current_epoch`'s REVOKED check, `Ran 3 tests in 34.156s` / `FAILED (errors=1)`; green `Ran 3 tests in 32.141s` / `OK`.
+  - The race count (door 5070's A2): before, `AC2_RACE_TRIALS_PER_CHANNEL=0` gave `Ran 1 test in 31.097s` / `OK` on 0 trials; after, the same run `Ran 1 test in 35.750s` / `FAILED (failures=1)` ("0 != 400"), and a smoke run named `zero-check` at 0 `FAILED (failures=1)`; a named 14-per-channel smoke run `OK` (28 trials); the default `OK` (400 trials, 0 failed).
+  - On the landing branch, the carried witnesses with all four cures sabotaged: `Ran 8 tests in 98.982s` / `FAILED (failures=10)`; green `Ran 8 tests in 93.634s` / `OK`.
+- **The landing-branch map** (`claude/ac2-landing-5005`, off `a2eed0dfb`, no fetch), unit commit → landing commit:
+  - cherry-picked with `-x`: `f7cb0cf94` → `d51bc042c` (dispatch.py docstring); `a79486270` → `8d336ddd0` (cure 1); `5d6f3bab4` → `f04dbb431` (cure 2); `f967f05a5` → `5d627ba80` (cure 3); `d84beb519` → `7c5417099` (cure 4); `81b64c90e` → `237271b26` (this entry's list change); `f85058473` → `3d63f5872` (dispatch.py, door 5058's A1); `f310ebf04` → `929eb2c85` (dispatch.py, door 5070's A4).
+  - moved into a new module, not cherry-picked: `test_d` (`72a13764f`, its count from `184d0e84c`), `test_e` (`dbddf6fc1`), `test_f` and `test_g` (`2a4774978`), `test_j` (`afddf138a`), `test_h` and `test_i` (`dc856820a`), with their helpers (`b22ef4016`) and a worker-road control → `210c36a11` (`test_ac2_cures.py`).
+  - regenerated, not carried: the map → `ff5fbff84` (the unit's `b22ef4016` and `34374d566` list the matrix module).
+  - re-written: entry 32's register half of `64f38b349` → `c07e2577b`, its revert re-pointed to `237271b26` and the doors named.
+  - not carried (the matrix module and this note): `b22ef4016`, `72a13764f`, `6c9b72795`, `5bc99802a`, `34374d566`, `dbddf6fc1`, `2a4774978`, `68cb7f669`, `4f0cdcd82`, `64f38b349`, `dc856820a`, `afddf138a`, `184d0e84c`, `5ff67f8d4`, `5d5ae4c80` and this note's commit.
+  - `git diff --stat claude/ac2-matrix-5005 claude/ac2-landing-5005 -- packages/spine/notify packages/spine/tests/test_notify_compose.py`: empty.
+- **Revert orders, newest first:**
+  - landing branch: `git revert c07e2577b ff5fbff84 210c36a11 929eb2c85 3d63f5872 237271b26 7c5417099 5d627ba80 f04dbb431 8d336ddd0 d51bc042c`.
+  - unit branch: this note's commit, then `5d5ae4c80 5ff67f8d4 f310ebf04 184d0e84c afddf138a dc856820a 64f38b349 4f0cdcd82 68cb7f669 f85058473 2a4774978 81b64c90e dbddf6fc1 34374d566 5bc99802a d84beb519 f967f05a5 5d6f3bab4 a79486270 f7cb0cf94 6c9b72795 72a13764f b22ef4016`.

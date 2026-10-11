@@ -147,6 +147,18 @@ NOT BUILT ride-back cell stay plain failing subtests, each printed in its
 table; this module is red at landing until the forks are ruled or the
 founder records that amendment.
 
+**ROUND 4 (2026-10-12): THIS MODULE STAYS HERE.** Both doors signed round
+3 SAFE (door 5058, ordinary; door 5070, ruling-64(b) bypass). Under the
+landing shape the hand took (door 5058's A3; founder batch item 45's
+addendum) the four cures land on `claude/ac2-landing-5005` with their
+standalone witnesses moved into `test_ac2_cures.py` — `test_d` to `test_j`,
+none of which holds a fork cell — and this module stays on its unit branch
+until batch items 29 and 34 are ruled. Added this round: `test_h` and
+`test_i` (cures 3 and 4 standing alone), `test_j` (the revoked check's
+case-only partition), the race leg's own count, and the executed strand's
+exact gap. The commit map and both revert orders are in the round-4 note
+under register entry 32.
+
 **THE 18.** Built to the six send classes `db/migrations/0085_the_six_send_
 classes_are_named.sql:5-8` names (parsed from that header; the table 0085
 creates is the orthogonal topic axis and is not this list) — **built to
