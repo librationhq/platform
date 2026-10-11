@@ -94,9 +94,9 @@
 # header. FD-PF, FD-PM and FD-PE import `./main` directly and never load
 # that tag, so its `src` is held by the byte pin alone (door 4905, Zc3).
 # Two substring checks on the raw bytes, `href="tel:911"` present and
-# `id="standing-safety"` exactly once, keep a re-pin from dropping the
-# line silently; they parse nothing and say nothing more of a page that
-# passes them.
+# `id="standing-safety"` exactly once, are red on a re-pin of a page that
+# has lost either. They parse nothing, so they cannot say the link sits in
+# the header, and they say nothing more of a page that passes them.
 # Outside both pins: what a browser renders, the CSS cascade, what a
 # script does once it runs, the build output (`dist/index.html` is
 # vite's, not this file) and the mounted app. Those are the web suite's
@@ -268,8 +268,13 @@ class MemberSurfaceFloorTest(unittest.TestCase):
         it replaces, so neither passes on the frame's name alone. (2), the
         frame rendered unconditionally, is each calling test's own check."""
         # (1) THE SERVED HEADER IS THE UNGUARDED LINE. The page is pinned
-        # whole by its bytes, beside main.tsx below; these two teeth keep a
-        # re-pin from dropping the line, and parse nothing.
+        # whole by its bytes, beside main.tsx below. Two teeth, parsing
+        # nothing, are red on a re-pin of a page with no `href="tel:911"`
+        # anywhere, or with the header's id missing or doubled.
+        # ponytail: the 911 tooth reads the whole page, and `#root`'s served
+        # fallback carries a tel:911 link too, so a re-pin that drops only
+        # the header's passes it (maker 4912, S2b; FD-PM and FD-PE refuse
+        # that page). Upgrade: look between the id and the next `</header>`.
         raw = INDEX.read_bytes()
         self.assertIn(b'href="tel:911"', raw,
                       "the served page has no tel:911 link: before any "
