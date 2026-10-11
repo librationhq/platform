@@ -176,3 +176,55 @@ Measured in a copy of `8f5acd95a` (walled paths excluded; Python 3.14.3):
 
 The application commands and the revert above are unchanged; they read the regenerated
 files. Who applies it is unchanged: the hand, under ruling 194 with ruling 123's conditions.
+
+## LED-4 of 2026-10-11 (05:56 IST by `date`): three instrument witnesses and `samefile`. This section supersedes the digests above
+
+*Added by maker 4896 on this branch, stacked on `a0b48b8a8`, after the LED-3 doors named
+three instrument-quality items: door 4885's A1 and door 4889's A3 (no witness for the
+selection, coverage or re-check clauses), door 4889's A2 (the drift witness proves the
+digest compare fired, not that it compared against the register), and door 4889's A1 (on
+a case-folding filesystem a case-variant spelling of the import root fell into the clone
+branch). The door reports sit under `exchange/session-2026-10-11-claude/led/`
+(`DOOR-LED3-b-bypass.md`, `DOOR-LED3-d-cure-ordinary.md`, `DOOR-LED3-e-cure-bypass.md`),
+untracked at this tip, as door 4888's A4 notes. The text above is left as written; where
+it disagrees with this section, this section is current.*
+
+- Commit `931db784a` adds two tests to `packages/spine/tests/test_stranger.py` (not bound;
+  no pin moves): a clone register with another selection, with coverage dropped or added,
+  or with the guard's digest tampered (bytes intact), each refused by its own message; and
+  a drift written during a stand-in replay, refused by the child's re-check and by the
+  parent's `validate_child`.
+- Commit `445101d7c` changes `tools/stranger.py`: the origin clause runs when
+  `root.samefile(ROOT)`, and compares `Path(spec.origin).samefile(root / name)`, so any
+  spelling of the import root is the import root. It adds the witness
+  `test_another_spelling_of_the_import_root_is_the_import_root`.
+
+`tools/stranger.py` moved, so the three register files in this directory were regenerated
+in place by the same commands, against the same current register `288e0021…`. The recipe
+first reproduced the previous three files byte for byte from the previous postimage.
+
+- `REGISTER-POSTIMAGE.json`: 2706 bytes, sha256
+  `e888bba85de2a977fe7ced0e39858b01d681dcaeda27dbf8c4b2475b3a2bdc30` (was `63d7cf94…`)
+- `REGISTER.forward.diff`: 1869 bytes, sha256
+  `0bb14cd49ac64c1f6f0f484a09d555057d1e1cbda208665f85780dcf8c38c54e` (was `ca082cb1…`)
+- `REGISTER.inverse.diff`: 1869 bytes, sha256
+  `b88ccf17e11510732613fdf22ebb6b909d61fc244c636f37ee6cc95e0bd62c3a` (was `5608e173…`)
+
+The postimage differs from the previous one in one value: `tools/stranger.py` is now
+`616ab94653dbba7175fef2d2416f21f99a8f5f65de505bf2af93cf2f90a402d9` (was `e8e8c995…`;
+against the current register it is still "changed"). The other 14 digests are unchanged.
+All 15 equal `git show HEAD:<file>` at `445101d7c`: 15 of 15.
+
+Measured in a copy of `445101d7c` (walled paths excluded; Python 3.14.3; macOS APFS):
+
+- **Register not applied:** the frozen caller refuses `source contract coverage changed`;
+  `test_stranger` `Ran 38 tests` / `FAILED (failures=9, errors=46)`. Every failure and
+  error reads `source contract coverage changed`: one cause, as above.
+- **Register applied:** `git apply --check`, `git apply` and `cmp` exit 0. The frozen caller
+  prints `check_source OK; files bound: 15`. `test_stranger` `Ran 38 tests` / `OK`,
+  `test_stranger_ceremony` `Ran 14 tests` / `OK`, `test_stranger_namespace` `Ran 14 tests` /
+  `OK`, `test_suite_integrity` `Ran 6 tests` / `OK`, `test_capability_ledger` `Ran 4 tests` /
+  `OK`. The inverse diff gives back `288e00212f35ca264750b96dfd89b6c5f5b3607206898dd91031811a2a15e6f3`.
+
+The application commands and the revert above are unchanged; they read the regenerated
+files. Who applies it is unchanged: the hand, under ruling 194 with ruling 123's conditions.

@@ -14,7 +14,7 @@
      "packages/spine/tests/test_living_loop.py": "2ad86c75ef65a5f532ffae6f2048d94db50995065f0487724a2ab7e0c541c8d6",
      "packages/spine/tests/test_third_party_verifier.py": "823143676d9b60593d9012948f98d7e8912676b9a8b1fb76faf46a8c05ca8e4a",
 -    "tools/ledger_disposition.py": "b990539eb0d25c2663c0a5a054c054fdb30073edd678146a8120bde93a424d58",
--    "tools/stranger.py": "e8e8c995ede142ce298e6e03a0ad32828b68e92306fc18a02d5205d9b7e9218b",
+-    "tools/stranger.py": "616ab94653dbba7175fef2d2416f21f99a8f5f65de505bf2af93cf2f90a402d9",
 +    "tools/stranger.py": "e5bb2bbf80e15a9193f4da662a3b4f19de5abe3da1cf65395f581f2460cebae5",
      "verifier/verify_libration_export.py": "8efda8b728381e0602aee9b0dbe945efe72a585383ced30d453ef57af5d5f049"
    }
