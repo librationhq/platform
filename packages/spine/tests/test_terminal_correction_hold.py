@@ -37,6 +37,14 @@ AND, FROM THE TWO DOORS OVER THE FIRST CUT (doors 5060 and 5061, round 2,
   * A3: keyed on "was ever reopened" instead of the base, a card reopened
     once and back at the gate would hold for ever.
 
+AND, FROM THE DOORS OVER ROUND 2 (door 5061 A1, taken in by the hand):
+
+  * the HUMAN terminal: a seat's "not ours" (`triage/ratify.py::
+    dispose_not_campus`, sealing `report.dispositioned`) closed a card over
+    an unconfessed harm correction — V1, a card sent back to triage by the
+    organ still holding `awaiting_confession`, and V2, a card that never
+    left triage. It is refused now, in DRAFT words, the card untouched.
+
 Every gate and close leg has a CONTROL card beside it on the same campus
 that seals or closes in the same beat, so a hold there is the correction's
 and never a broken export; the two reopened-path witnesses read the
