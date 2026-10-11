@@ -5,7 +5,7 @@
     "path": "/Users/deepankerseth/Work/Libration AI Platform/.claude/worktrees/libration-phase-1-784211/exchange/session-2026-10-11-claude/ret1/DOOR-RET1-transport-r1.md",
     "sha256": "d0da973dc6430215a1e1569ac293cd82eb1d8f326c676eac36f9f819027c635c"
   },
-  "source_sha256": "3f04cc413e8b6d2d06d4280ed3790af8c47deb3fc4a7b6730d03a382e6bb961f",
-  "verdict": "SOURCE_READY_FOR_NATIVE_QUALIFICATION",
+  "source_sha256": "0404ca3028011f71accfd11eb27697d42b3ebb990effc061a5996f23b1846826",
+  "verdict": "PREPARED_PENDING_DOOR",
   "version": 1
 }

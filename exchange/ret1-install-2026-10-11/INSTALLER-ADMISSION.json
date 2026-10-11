@@ -902,11 +902,11 @@
       "source_path": "db/migrations/0128_the_reporter_is_asked.sql"
     },
     {
-      "bytes": 206470,
-      "path": "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/source/ret1-rx2-report-2026-10-03/migration/UNALLOCATED.sql",
+      "bytes": 206569,
+      "path": "/Users/deepankerseth/Work/.libration-platform-worktrees/ret1-install-4934/exchange/ret1-install-2026-10-11/R2-c.sql",
       "phase": "successor",
-      "sha256": "9ac2ae9518f10b79ccac435f24e7f2eb93a78132f2867a5d1ac1ef7054245432",
-      "source_path": "migration/UNALLOCATED.sql"
+      "sha256": "e85fab91fa141d0a134ccd87f746fb94531c8e36773e66d279132cb05d53d6de",
+      "source_path": "exchange/ret1-install-2026-10-11/R2-c.sql"
     }
   ],
   "preinstall": {
@@ -995,7 +995,7 @@
     "path": "/Users/deepankerseth/Work/Libration AI Platform/.claude/worktrees/libration-phase-1-784211/exchange/session-2026-10-11-claude/ret1/DOOR-RET1-transport-r1.md",
     "sha256": "d0da973dc6430215a1e1569ac293cd82eb1d8f326c676eac36f9f819027c635c"
   },
-  "successor_sha256": "9ac2ae9518f10b79ccac435f24e7f2eb93a78132f2867a5d1ac1ef7054245432",
-  "verdict": "SOURCE_READY_FOR_NATIVE_QUALIFICATION",
+  "successor_sha256": "e85fab91fa141d0a134ccd87f746fb94531c8e36773e66d279132cb05d53d6de",
+  "verdict": "PREPARED_PENDING_DOOR",
   "version": 1
 }

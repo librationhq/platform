@@ -110,7 +110,7 @@ class OwnedBackend:
                 expected=baseline['files'][index]
                 if ref['phase']!='base' or (ref['source_path'],ref['sha256'],ref['bytes'])!=(expected['path'],expected['sha256'],expected['bytes']):
                     raise BackendReadiness('RET1_BACKEND_BASELINE_ORDER')
-            elif ref['phase']!='successor' or ref['sha256']!='9ac2ae9518f10b79ccac435f24e7f2eb93a78132f2867a5d1ac1ef7054245432' or ref['bytes']!=206470 or ref['source_path']!='migration/UNALLOCATED.sql':
+            elif ref['phase']!='successor' or ref['sha256']!='e85fab91fa141d0a134ccd87f746fb94531c8e36773e66d279132cb05d53d6de' or ref['bytes']!=206569 or ref['source_path']!='exchange/ret1-install-2026-10-11/R2-c.sql':  # ponytail: R2-c here, but :499 keeps R2's digest because P's frozen allocator and runner emit and check it; a new allocator and runner outside P, with their own admission, if the allocation must name R2-c
                 raise BackendReadiness('RET1_BACKEND_SUCCESSOR_UNBOUND')
             data=_read_pin(ref['path'],ref['sha256'])
             if len(data)!=ref['bytes']:raise BackendReadiness('RET1_BACKEND_INSTALLER_SIZE')

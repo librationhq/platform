@@ -1,14 +1,14 @@
 {
   "backend_qualification": {
     "path": "/Users/deepankerseth/Work/.libration-platform-worktrees/ret1-install-4934/exchange/ret1-install-2026-10-11/BACKEND-ADMISSION.json",
-    "sha256": "63870141e550335d0df42e07fece747d49989441d61e1dc522d0f98e380a72b0"
+    "sha256": "99a8b3298fddf83385a224abbaf82d96ec376f0dd8490788bfe1a15e9e9c8351"
   },
   "docker_host": "unix:///var/run/docker.sock",
   "docker_path": "/usr/local/bin/docker",
   "image_id": "sha256:be00fbbf7442f37197c6ae60ac62ba55782987850b884fc4190c2af98be030bd",
   "installer_qualification": {
     "path": "/Users/deepankerseth/Work/.libration-platform-worktrees/ret1-install-4934/exchange/ret1-install-2026-10-11/INSTALLER-ADMISSION.json",
-    "sha256": "152db9549795bb6df50dae34c7ea7206759b977a3ca384b30dbb4931d9e58cfe"
+    "sha256": "e6e777f8da2ce16013ab1d69368991267e56ad8f7f6b81effaa34722bff0c299"
   },
   "instance_id": "9e38c4eb-b381-417a-9018-3f63e0c09669",
   "output_dir": "/private/tmp/claude-501/-Users-deepankerseth-Work-Libration-AI-Platform--claude-worktrees-libration-phase-1-784211/aa26989d-8186-45a9-ad0a-25bf7602d819/scratchpad/4934/ret1-full-install-output-20261011",
@@ -987,11 +987,11 @@
       "source_path": "db/migrations/0128_the_reporter_is_asked.sql"
     },
     {
-      "bytes": 206470,
-      "path": "/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/source/ret1-rx2-report-2026-10-03/migration/UNALLOCATED.sql",
+      "bytes": 206569,
+      "path": "/Users/deepankerseth/Work/.libration-platform-worktrees/ret1-install-4934/exchange/ret1-install-2026-10-11/R2-c.sql",
       "phase": "successor",
-      "sha256": "9ac2ae9518f10b79ccac435f24e7f2eb93a78132f2867a5d1ac1ef7054245432",
-      "source_path": "migration/UNALLOCATED.sql"
+      "sha256": "e85fab91fa141d0a134ccd87f746fb94531c8e36773e66d279132cb05d53d6de",
+      "source_path": "exchange/ret1-install-2026-10-11/R2-c.sql"
     }
   ],
   "version": 2,

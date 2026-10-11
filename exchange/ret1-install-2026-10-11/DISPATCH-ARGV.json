@@ -7,7 +7,7 @@
     "-c",
     "import hashlib,pathlib,sys\np=pathlib.Path(sys.argv[1])\nif not p.is_absolute() or any(x.is_symlink() for x in (p,*p.parents)) or not p.is_file() or p.resolve(strict=True)!=p:raise SystemExit('RET1_INSTALL_LAUNCHER_PATH')\nb=p.read_bytes()\nif hashlib.sha256(b).hexdigest()!=sys.argv[2]:raise SystemExit('RET1_INSTALL_LAUNCHER_DRIFT')\nn={'__name__':'_ret1_install_launcher_private','__file__':str(p),'__package__':''}\nexec(compile(b,str(p),'exec',dont_inherit=True),n)\nraise SystemExit(n['main']())\n",
     "/Users/deepankerseth/Work/.libration-platform-worktrees/ret1-install-4934/exchange/ret1-install-2026-10-11/launch-r4.py",
-    "1025baab9439e6cdc06325c43e7e0fe5847e5e338ffbcb34253e51a697d80e90"
+    "f68c271cbf1fd27ad1f65e90d61d74ae777b85ed3cddf400489281b3ebd08386"
   ],
   "bootstrap_from": {
     "field": "argv[5]",

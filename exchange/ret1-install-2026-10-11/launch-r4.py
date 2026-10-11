@@ -5,9 +5,9 @@ import hashlib,json,os,platform,re,sys,time,types
 from datetime import datetime,timezone
 from uuid import UUID
 CONFIG_PATH='/Users/deepankerseth/Work/.libration-platform-worktrees/ret1-install-4934/exchange/ret1-install-2026-10-11/CONFIG.json'
-CONFIG_SHA='0bbea5f22a26a4718bb3a6dfb0e90f2a07ef6730d3a161f6b3dd4dccd92affcc'
+CONFIG_SHA='1bfbf9e61262e1dfd5f70792f3cc8c95119d7e3a7dde41a98e5608fa3d3d7cd5'
 BACKEND_PATH='/Users/deepankerseth/Work/.libration-platform-worktrees/ret1-install-4934/exchange/ret1-install-2026-10-11/ret1_owned_backend_r4.py'
-BACKEND_SHA='3f04cc413e8b6d2d06d4280ed3790af8c47deb3fc4a7b6730d03a382e6bb961f'
+BACKEND_SHA='0404ca3028011f71accfd11eb27697d42b3ebb990effc061a5996f23b1846826'
 OUTPUT=Path('/private/tmp/claude-501/-Users-deepankerseth-Work-Libration-AI-Platform--claude-worktrees-libration-phase-1-784211/aa26989d-8186-45a9-ad0a-25bf7602d819/scratchpad/4934/ret1-full-install-output-20261011')
 class InvocationFailure(RuntimeError):pass
 
