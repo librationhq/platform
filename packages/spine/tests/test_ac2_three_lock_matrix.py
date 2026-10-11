@@ -86,6 +86,26 @@ refuse is a finding: the cell is left RED with what happened, never cured
 here (the brief's rule 4; the hand decides). The 54-row table is printed to
 stdout whether or not it is green.
 
+**THE 18.** Built to the six send classes `db/migrations/0085_the_six_send_
+classes_are_named.sql:5-8` names (parsed from that header; the table 0085
+creates is the orthogonal topic axis and is not this list) — **built to
+0085's six; the ratified six are SEALED — PENDING in
+exchange/FLOOR-ENUMERATIONS.md §AC-2 and may differ.** Each cell is dispatch
+WITHOUT approval for that class at that layer. Cells coinciding with the 54
+are deduplicated by REFERENCE (their verdict is the referenced cells', never
+re-run): `initial notice` is the ordinary notice the 54 already drives, and
+every type cell of a class whose send path exists is the one global type
+fact. `update`, `clarify` and `affected-sample ask` have no send path in the
+code (the provider call sites in `packages/` are exactly `send.py::
+_drive_queued` and `ride_back.py::_send_one`, and nothing outside the
+statespec's literal table produces `notice.updated` or `notice.clarify_sent`)
+— NOT-EXPRESSIBLE, asserted by those facts. `correction` is a draft
+confession armed on the rail. `reporter ride-back`'s worker cell is **NOT
+BUILT** here and is left RED: `_send_one` asks `askable()` before it reads
+the ask's approval, so isolating the approval leg needs
+`test_verification.py::RideBack`'s walked campus; a fixture short of it
+would witness askable's refusal and call it the approval's.
+
 **THE RACES.** `RACE_TRIALS_PER_CHANNEL` (default the ratified 200; an env
 override exists for smoke runs and never changes the default) trials per
 channel. Two worker threads, each on its own connection, race `run_send` for
@@ -114,6 +134,7 @@ import json
 import os
 import pathlib
 import random
+import re
 import sys
 import threading
 import time
@@ -129,7 +150,9 @@ import psycopg  # noqa: E402
 import packages.spine.notify.dispatch as dispatch_mod  # noqa: E402
 import packages.spine.notify.send as send_mod  # noqa: E402
 from packages.spine.notify.compose import (  # noqa: E402
-    record_approval)
+    compose_notice, record_approval)
+from packages.spine.notify.confession import (  # noqa: E402
+    mint_correction_audience)
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.send import _ACCEPT_STATE, run_send  # noqa: E402
 from packages.spine.notify.token import issue_token  # noqa: E402
@@ -234,6 +257,40 @@ def type_lock_references() -> list[str]:
         hits += [f"{fn.__name__}({p})"
                  for p in inspect.signature(fn).parameters if "token" in p]
     return hits
+
+
+def provider_call_sites() -> set[tuple[str, str]]:
+    """`(module, function)` of every `<seam>.send(endpoint=…)` in production
+    code — the provider boundary, wherever it is."""
+    sites = set()
+    for rel, tree in _production_modules():
+        for fn in ast.walk(tree):
+            if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            for node in ast.walk(fn):
+                if (isinstance(node, ast.Call)
+                        and isinstance(node.func, ast.Attribute)
+                        and node.func.attr == "send"
+                        and any(k.arg == "endpoint" for k in node.keywords)):
+                    sites.add((rel, fn.name))
+    return sites
+
+
+def producers_of(literal: str) -> list[str]:
+    """Production modules naming `literal`, the statespec's literal table
+    excluded (it lists every literal and produces none)."""
+    return [rel for rel, _tree in _production_modules()
+            if rel != "packages/spine/statespec/model.py"
+            and literal in (REPO / rel).read_text(encoding="utf-8")]
+
+
+def send_classes_of_0085() -> list[str]:
+    """The six names `0085`'s header (lines 5-8) gives AC-2's matrix."""
+    text = (REPO / "db/migrations/0085_the_six_send_classes_are_named.sql"
+            ).read_text(encoding="utf-8")
+    header = " ".join(line[2:].strip() for line in text.splitlines()[4:8])
+    inner = re.search(r"DIRECTED_FLOORS\.md:31 \(([^)]*)\)", header).group(1)
+    return [name.strip() for name in inner.split("·")]
 
 
 # ── the database side: fixtures, the fence-less dispatcher, counts ──────────
@@ -539,6 +596,44 @@ SPECS = {
 }
 
 
+#: 0085's six → the send path the code gives each (KeyError if 0085's
+#: header ever names a seventh: the map is rebuilt, never guessed).
+SEND_CLASS_PATHS = {
+    "initial notice": "notice", "update": None, "correction": "confession",
+    "clarify": None, "reporter ride-back": "ride_back",
+    "affected-sample ask": None}
+#: The literal a class's send would seal, where canon names one.
+SEND_CLASS_LITERALS = {"update": "notice.updated",
+                       "clarify": "notice.clarify_sent"}
+#: Every provider boundary in production code, measured 2026-10-11.
+PROVIDER_CALL_SITES = {("packages/spine/notify/send.py", "_drive_queued"),
+                       ("packages/spine/ride_back.py", "_send_one")}
+#: Cells this module owes and does not build — each RED, with its reason.
+NOT_BUILT = {
+    ("reporter ride-back", "worker"):
+        "NOT BUILT here: `_send_one` asks askable() before it reads the "
+        "ask's approval, so the approval leg is reachable only on "
+        "test_verification.py::RideBack's walked campus"}
+
+
+def fenceless_ask(conn, fx, report):
+    """A ride-back ask written straight to its table in state `approved`
+    with NO approval, by a sender with no checks: the SMS seam is called
+    only if the row commits. Returns (refusal-or-None, provider calls)."""
+    try:
+        with conn.transaction(), conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.ride_back_asks (tenant_id, card_id, "
+                "report_id, approval_id, leaf, channel, state) VALUES "
+                "(%s,%s,%s,NULL,'access.entrance','sms','approved')",
+                (T1, fx["card"], report))
+    except psycopg.Error as exc:
+        return f"{type(exc).__name__}: {_first_line(exc)}", 0
+    seam = _Sms()
+    seam.send(endpoint=fx["audience"][0][1], body="x", client_ref=report)
+    return None, len(seam.sent)
+
+
 def invalidate(cur, kind, fx):
     """Land one race invalidation on the third connection."""
     sql = {
@@ -595,7 +690,7 @@ def verdict(refusal, calls, recs) -> str:
 
 
 class ThreeLockMatrix(unittest.TestCase):
-    """The 54 and the 400, on ONE database for the class."""
+    """The 54, the 18 and the 400, on ONE database for the class."""
 
     _cells: dict = {}
 
@@ -784,6 +879,117 @@ class ThreeLockMatrix(unittest.TestCase):
                 self.assertIn(v, (REFUSED, NOT_EXPRESSIBLE),
                               f"the {lock} lock did not refuse '{m}' on "
                               f"{ch}: {why}")
+
+    # ── the 18 ────────────────────────────────────────────────────────
+    def _confession_draft(self) -> tuple[dict, str]:
+        """A harm_correction DRAFT on a card whose ordinary notice is
+        approved (C1a's audience over one named person), armed on the rail
+        with no approval of its own."""
+        fx = self._fresh("sms")
+        mint_correction_audience(
+            self.conn, tenant_id=T1, card_id=fx["card"],
+            corrected_notice_id=fx["notice"],
+            harmed_recipients=[fx["audience"][0][0]])
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.audiences (tenant_id, card_id, "
+                        "audience_idx) SELECT %s, %s, max(audience_idx) + 1 "
+                        "FROM spine.audiences WHERE tenant_id = %s AND "
+                        "card_id = %s RETURNING audience_idx",
+                        (T1, fx["card"], T1, fx["card"]))
+            idx = cur.fetchone()[0]
+        draft = compose_notice(self.conn, tenant_id=T1, card_id=fx["card"],
+                               audience_idx=idx, owner_ref=SEAT,
+                               entities=[], urgency="urgent",
+                               safety_adjacent=True, harm_correction=True)
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.outbox (tenant_id, side_effect_type, "
+                "payload_ref) VALUES (%s,'notice.dispatch',%s) RETURNING "
+                "outbox_id", (T1, json.dumps({"notice_id": draft})))
+            outbox = str(cur.fetchone()[0])
+        return dict(fx, notice=draft, audience=fx["audience"][:1]), outbox
+
+    def _class_cell(self, name, lock, cells54) -> tuple[str, str]:
+        path = SEND_CLASS_PATHS[name]
+        if (name, lock) in NOT_BUILT:
+            return "NOT BUILT", NOT_BUILT[(name, lock)]
+        if path is None:
+            sites = provider_call_sites()
+            made = producers_of(SEND_CLASS_LITERALS[name]) \
+                if name in SEND_CLASS_LITERALS else []
+            if sites != PROVIDER_CALL_SITES or made:
+                return (f"NOT REFUSED (a send path for '{name}' may now "
+                        f"exist: call sites {sorted(sites)}, producers "
+                        f"{made} — rebuild this cell)", "")
+            return NOT_EXPRESSIBLE, (
+                f"no send path for '{name}': the provider call sites are "
+                f"exactly {sorted(f'{m}::{f}' for m, f in sites)}"
+                + (f"; nothing produces {SEND_CLASS_LITERALS[name]}"
+                   if name in SEND_CLASS_LITERALS else ""))
+        if lock == "type" or path == "notice":
+            mutation = "approval absent"
+            refs = [cells54[(mutation, lock, ch)] for ch in CHANNELS]
+            green = all(v in (REFUSED, NOT_EXPRESSIBLE) for v, _w in refs)
+            ref = f"= 54[{mutation}, {lock}, {'|'.join(CHANNELS)}]"
+            return (refs[0][0] if green else
+                    next(v for v, _w in refs if v not in
+                         (REFUSED, NOT_EXPRESSIBLE))), ref
+        if path == "confession":
+            fx, outbox = self._confession_draft()
+            before = records(self.conn, fx)
+            if lock == "schema":
+                refusal, calls = fenceless_dispatch(self.conn, fx,
+                                                    lambda cur: None)
+            else:
+                refusal, reached = attempt_send(self.conn, fx, outbox=outbox)
+                calls = len(reached)
+            return (verdict(refusal, calls, records(self.conn, fx) - before),
+                    refusal or "dispatched without approval")
+        # ride_back, schema
+        fx = self._fresh("sms")
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.reports (tenant_id, card_id, "
+                "source_channel, verification_tier, content_text, "
+                "provenance, intake_priority) VALUES (%s,%s,"
+                "'operator_console','operator','The north entrance of AC-2 "
+                "Hall is locked.','{}','normal') RETURNING report_id",
+                (T1, fx["card"]))
+            report = str(cur.fetchone()[0])
+            cur.execute("SELECT count(*) FROM spine.ride_back_asks "
+                        "WHERE tenant_id = %s AND card_id = %s",
+                        (T1, fx["card"]))
+            asks_before = cur.fetchone()[0]
+        refusal, calls = fenceless_ask(self.conn, fx, report)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.ride_back_asks "
+                        "WHERE tenant_id = %s AND card_id = %s",
+                        (T1, fx["card"]))
+            asks = cur.fetchone()[0] - asks_before
+        return verdict(refusal, calls, asks), \
+            refusal or "an ask without approval was written and sent"
+
+    def test_c_the_18_cell_SEND_CLASS_matrix(self):
+        """0085's six classes × 3 locks, dispatch without approval; cells
+        that coincide with the 54 are its cells, by reference."""
+        classes = send_classes_of_0085()
+        self.assertEqual(len(classes), 6, f"0085's header names {classes}")
+        cells54 = self._matrix54()
+        rows = {(c, lock): self._class_cell(c, lock, cells54)
+                for c in classes for lock in LOCKS}
+        tally = Counter(v if v in (REFUSED, NOT_EXPRESSIBLE, "NOT BUILT")
+                        else "NOT REFUSED" for v, _w in rows.values())
+        print("\nAC-2 — the 18-cell send-class matrix, built to 0085's six "
+              "(the ratified six are SEALED — PENDING)")
+        print(f"{'send class':<22} {'lock':<7} outcome")
+        for (c, lock), (v, why) in rows.items():
+            print(f"{c:<22} {lock:<7} {v}  [{why}]")
+        print("tally:", dict(tally), "· by reference to the 54:",
+              sum(why.startswith("= 54[") for _v, why in rows.values()))
+        for (c, lock), (v, why) in rows.items():
+            with self.subTest(send_class=c, lock=lock):
+                self.assertIn(v, (REFUSED, NOT_EXPRESSIBLE),
+                              f"'{c}' at the {lock} lock: {v} — {why}")
 
     # ── the 400 ───────────────────────────────────────────────────────
     def test_d_the_WORKER_RACES_between_claim_and_wire(self):
