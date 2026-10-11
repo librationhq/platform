@@ -16,6 +16,25 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-10-11 · THE BUILD SESSION'S RESTORE POINT JOINS MAIN.** Four
+> records of the Claude Code build session of this date land as bytes, frozen
+> at 08:11 IST — its append-only state notes, the founder's batch of thirteen
+> open decisions with a readiness table, its refusal ledger, its worker
+> register (one row per sub-agent dispatch, cost measured) — with a labelled
+> copy, made at 08:14 IST, of the disclosure door's report over the four
+> (worker 4920; three rounds: the reading SAFE with BLOCKING none and eight
+> advisories; the re-scan clearing the four as frozen and refusing the door's
+> own file for three account-path lines; the third scan SAFE on the copy, in
+> which those three occurrences are replaced and the original's sha sits in
+> the header). The session's 117 other record files, sub-agent reports and two
+> hand-authored files, stay local until their own pass. The nine build
+> landings the session prepared — LED-1 to LED-4, FD-1, STORE, ACT-0, QG-1r
+> and FD1c — are doored on local, unpushed tips and wait on the founder's
+> batch; none has been gated at its landing tip. The records landing of the
+> Codex closeout, R-1, waits under the two-refusal hold (batch item 1), so
+> this lands first. No product, floor, ledger state, sealed file or hold
+> changes.
+
 > **⟢ 2026-10-04 · THE FIRST AUTHORITY RECORDS JOIN THE SHARED BUILD.**
 > This records-only cut preserves reviewed founder answers, presumed
 > engineering decisions, their provenance, and the exact earlier approvals
