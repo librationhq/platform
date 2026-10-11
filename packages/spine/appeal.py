@@ -268,7 +268,8 @@ def _same_words(cur, tenant_id, key, report_id=None):
 def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
                 report_id: str | None = None, token: str | None = None,
                 where: str | None = None, when: str | None = None,
-                token_digest: bytes | None = None) -> dict:
+                token_digest: bytes | None = None,
+                provenance: dict | None = None) -> dict:
     """Open (or collapse into) this identity's appeal. Returns
     `{appeal_id, card_id, report_id, held_by, collapsed}` — of the open
     appeal when collapsed, so the receipt named is that contest's. Raises
@@ -366,7 +367,11 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
         _stage(cur, tenant_id, card_id, "appeal.opened",
                {"appeal_id": appeal_id, "concerns": sealed, "tier": tier,
                 "via": via,
-                "tripwire": {"version": TRIPWIRE_VERSION, "hit": hit}},
+                "tripwire": {"version": TRIPWIRE_VERSION, "hit": hit},
+                # the server's own {source, chain, time}, as report.received
+                # seals it — for a queued appeal, the moment it was RECEIVED
+                # (door 5064's A8; door F5's law for a report)
+                **({"provenance": provenance} if provenance else {})},
                {"type": "human", "ref": by})
         if held_by:
             _stage(cur, tenant_id, card_id, "appeal.routed",
@@ -406,7 +411,7 @@ def submit_appeal(conn, *, tenant_id: str, by: str | None, words: str,
         if not tripwire_hit(words):
             return {"disposition": "appealed", **open_appeal(
                 conn, tenant_id=tenant_id, by=by, words=words,
-                report_id=report_id, token=token)}
+                report_id=report_id, token=token, provenance=provenance)}
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
             _proved(cur, tenant_id, report_id, digest)
@@ -431,10 +436,16 @@ def submit_appeal(conn, *, tenant_id: str, by: str | None, words: str,
                                    "token_sha256": digest.hex()
                                    if digest else None}}),
                      damper.priority_of(words)))
+            # ponytail: the overflow row is NOT a receipt — a queued appeal
+            # gets no appeal id, as a queued report gets no report id
+            # (door 5063's A4): once drained, an un-anchored one's author
+            # cannot read its contest by id. A queued-row receipt is the
+            # upgrade, for reports and appeals alike.
             return {"disposition": "queued"}
         return {"disposition": "appealed", **open_appeal(
             conn, tenant_id=tenant_id, by=by, words=words, where=where,
-            when=when, report_id=report_id, token_digest=digest)}
+            when=when, report_id=report_id, token_digest=digest,
+            provenance=provenance)}
 
 
 def answer_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
