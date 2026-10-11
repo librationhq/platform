@@ -287,11 +287,12 @@ class HealthSeam(unittest.TestCase):
 
     def test_the_honest_picture_CARRIES_the_four_facts_with_a_session(self):
         """**"THE FOUR FACTS" IS THE RULING'S FOUR, AND THE ROUTE NOW CARRIES
-        SEVEN FIELDS — measured, and said here rather than left as a name that
+        EIGHT FIELDS — measured, and said here rather than left as a name that
         reads like a count.** The founder's 2026-08-14 ruling names four
         (*"last beat age, DB reachable, breaker state, mind
         configured-or-idle"*); `last_beat_at` (the stamp the age derives
-        from) and the D5 spend pair were added after it. The assertion is a
+        from) and the D5 spend pair were added after it, and the wire unit's
+        `sms_wire` (2b; rulings 254 and 256) on 2026-10-11. The assertion is a
         WHOLE-SET equality for the same reason `/healthz`'s body is asserted
         whole: a field-by-field check stays green through every field a later
         hand adds, and every field here is an inference about a real campus.
@@ -304,7 +305,7 @@ class HealthSeam(unittest.TestCase):
             set(body),
             {"db_reachable", "last_beat_at", "last_beat_age_seconds",
              "provider_breaker_open", "spend_ceiling_reached",
-             "spend_this_month_usd", "mind"})
+             "spend_this_month_usd", "mind", "sms_wire"})
         self.assertTrue(body["db_reachable"])
         self.assertFalse(body["provider_breaker_open"],
                          "a provider that has never failed reads CLOSED")
@@ -431,6 +432,23 @@ class HealthSeam(unittest.TestCase):
         os.environ[self.ROUTED_KEY_ENV] = "   "
         self._sign_in()
         self.assertEqual(self._health()["mind"], "unconfigured")
+
+    # ── 3c · the SMS wire: unconfigured is a STATE, never an error ─────────
+    def test_the_WIRE_reads_UNCONFIGURED_until_the_token_is_PLACED(self):
+        """2b's health line (rulings 254 and 256): `unconfigured` while
+        `TWILIO_AUTH_TOKEN` is unset or blank — the sandbox's unsigned
+        webhook stands — and `twilio` once it is placed, read through the
+        one predicate the inbound guard reads (`sms.wire_configured`)."""
+        from unittest import mock
+        from packages.spine.notify import sms
+        self._sign_in()
+        with mock.patch.dict(os.environ):
+            os.environ.pop(sms.AUTH_TOKEN_ENV, None)
+            self.assertEqual(self._health()["sms_wire"], "unconfigured")
+            os.environ[sms.AUTH_TOKEN_ENV] = "   "
+            self.assertEqual(self._health()["sms_wire"], "unconfigured")
+            os.environ[sms.AUTH_TOKEN_ENV] = "test-token-w4979-not-a-secret"
+            self.assertEqual(self._health()["sms_wire"], "twilio")
 
     # ── 3b · db_reachable: false, and the ceiling that makes it narrow ─────
     def test_an_UNREACHABLE_database_reports_itself_and_does_not_guess(self):
