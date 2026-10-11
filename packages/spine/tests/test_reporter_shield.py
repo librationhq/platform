@@ -1063,5 +1063,112 @@ class ShieldSeatTest(ShieldFixture, unittest.TestCase):
             self._set_active("backup", True)
 
 
+
+#: The fields this proof treats as REPORTER-IDENTIFYING, each with why. A
+#: foreign projection carrying any of them — or any name containing
+#: "reporter" — could tell its reader who reported.
+IDENTIFYING = {
+    "reporter_ref": "the reporter's own ref (spine.reports, 0004)",
+    "person_ref": "a content envelope's owner — the reporter for "
+                  "report_content and ai_prose (intake.py ensure_envelope; "
+                  "0124: person_ref is reporter identity)",
+    "actor_ref": "a sealed act's actor — the reporter on report.received "
+                 "(intake/intake.py:141)",
+    "content_text": "the raw report: content re-identifies (W4-P2a)",
+    "provenance": "the report's source, chain and intake facts (§5.0)",
+}
+#: NOT treated as identifying, and why: a delivery projection's
+#: `recipient_ref`/`endpoint` address the person the notice is FOR — the
+#: projection's own subject, linked to no report; the one delivery whose
+#: recipient IS the reporter (the ride-back ask) is refused for an elevated
+#: report at ride_back.py:251-256 and writes no delivery_projections row.
+
+
+def identifying(names):
+    return sorted(n for n in names if n in IDENTIFYING or "reporter" in n)
+
+
+class StaticSchemaProofTest(unittest.TestCase):
+    """Leg 5 — the static proof: every FOREIGN projection type carries zero
+    reporter-identifying fields. The CMMS packet (workorder/contract.py:107
+    `RedactedPacketView`, its wire envelope `CreateRequest` :203, the
+    manual-entry form workorder/store.py:852, and our stored half
+    `spine.work_orders`, 0040) and the delivery projection (the row
+    `spine.delivery_projections`, 0006:107 and its alterations, and the
+    console's read type `DeliveryRung`, console/notice_read.py:140).
+
+    The export is NOT in this proof: it is the tenant's whole sealed chain
+    (proof/export.py:11-14) and carries `actor_ref`, the reporter on every
+    `report.received` — the finding ShieldTracesTest pins."""
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.conn.close()
+        db_util.stop_db()
+
+    def _columns(self, table):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT column_name FROM information_schema.columns "
+                        "WHERE table_schema = 'spine' AND table_name = %s",
+                        (table,))
+            return {c for (c,) in cur.fetchall()}
+
+    @staticmethod
+    def _fields(kind, seen=None):
+        """Every field name of a dataclass/pydantic type, recursing into
+        nested projection types, so a field hidden one level down counts."""
+        import dataclasses
+        import typing
+        seen = set() if seen is None else seen
+        if kind in seen:
+            return set()
+        seen.add(kind)
+        if dataclasses.is_dataclass(kind):
+            fields = {f.name: f.type for f in dataclasses.fields(kind)}
+            hints = typing.get_type_hints(kind)
+        else:
+            fields = dict(kind.model_fields)
+            hints = typing.get_type_hints(kind)
+        names = set(fields)
+        for name in fields:
+            inner = hints.get(name)
+            if dataclasses.is_dataclass(inner) or hasattr(inner,
+                                                          "model_fields"):
+                names |= StaticSchemaProofTest._fields(inner, seen)
+        return names
+
+    def test_the_identifying_names_are_REAL_columns_of_the_store(self):
+        """Non-vacuity: a list of names nothing has would pass every proof
+        below. Each identifying name is a live column somewhere."""
+        live = (self._columns("reports") | self._columns("events")
+                | self._columns("ai_prose"))
+        self.assertEqual(sorted(set(IDENTIFYING) - live), [])
+
+    def test_the_CMMS_packet_types_carry_ZERO_identifying_fields(self):
+        from packages.spine.workorder.contract import (CreateRequest,
+                                                       RedactedPacketView)
+        packet = self._fields(RedactedPacketView)
+        self.assertGreaterEqual(len(packet), 9, packet)
+        self.assertEqual(identifying(packet), [])
+        self.assertEqual(identifying(self._fields(CreateRequest)), [])
+        self.assertEqual(identifying({"work_order", "correlation_key",
+                                      "packet"}), [])
+        stored = self._columns("work_orders")
+        self.assertGreater(len(stored), 3)
+        self.assertEqual(identifying(stored), [])
+
+    def test_the_delivery_projection_types_carry_ZERO_identifying_fields(self):
+        from packages.spine.console.notice_read import DeliveryRung
+        row = self._columns("delivery_projections")
+        self.assertIn("recipient_ref", row, "the row was not read")
+        self.assertEqual(identifying(row), [])
+        self.assertEqual(identifying(self._fields(DeliveryRung)), [])
+
+
 if __name__ == "__main__":
     unittest.main()
