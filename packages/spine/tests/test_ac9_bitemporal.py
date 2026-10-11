@@ -38,6 +38,8 @@ id, seq and `recorded_at`, read back by this module's own SELECT (ruling 132:
 | F6 | the proof is wrong: a missing correction id, an extra one, the wrong release | every comparison is over `justified_by` exactly |
 | F7 | a card with no sealed events answered "nothing known" | `test_a_card_NOTHING_SEALED_...` |
 | F8 | a sealed value misread | every comparison carries the payload |
+| F9 | two live beliefs of one key with overlapping valid windows both stand | `test_two_LIVE_OVERLAPPING_...` (23P01, by the constraint's name) |
+| F10 | the constraint refuses the lawful: a supersede-then-insert correction, or two windows that only meet | `test_a_belief_SUPERSEDED_first_...`, `test_two_ADJACENT_windows_...` |
 
 **THE 24 BOUNDARY PROBES — the hand's derivation of the shape; the sealed
 lane's fixed 24 are pending.** The founder lane gives the shape ("immediately
@@ -68,6 +70,22 @@ domains are SEALED — PENDING** (`FLOOR-ENUMERATIONS.md` §AC-9): when they are
 published they are passed as strata (and the domains as `FIELDS` rows in the
 product); until then this harness counts the six kinds and no shape.
 
+**RED-FIRST AND SABOTAGE — MEASURED by maker 5024 on 2026-10-11, one module
+run each, the file restored after each.** With `as_of.py` absent: the probes,
+F2, F7 and the harness ERROR (`ModuleNotFoundError`). Before 0129: F9 FAILS,
+"ExclusionViolation not raised". Green: 5,024 of 5,024 (1,000 histories,
+20,134 events, sealed in 29.5 s; the harness 33.6 s; the module 51.4 s).
+Under each sabotage of `as_of.py`: the bound `<` for `<=` → the harness
+4,816 and 12 probes red; the known set as a seq prefix → only F2 red (the
+harness's folds are serial, so it cannot see E-30); no effective filter →
+2,593 and all 24 probes; rank by seq alone → 2,593, then 2,536 on a re-run,
+and 9 probes; corrections ignored → 4,591 and 4 probes; corrections dropped
+from the proof → 4,613 and 4 probes; an unsealed card answered → only F7
+red. Under each sabotage of 0129: a closed range `[]` → only the adjacent
+witness; superseded rows compared → only the supersede-first witness. The
+random questions are drawn relative to the real recorded instants, so a
+sabotaged count varies by run; green is 5,024 on every run.
+
 **WHAT THIS DOES NOT ESTABLISH:** the effective axis on any producer's real
 record — no producer seals `effective_at` today, so every history here
 stages it directly (the product reads it; nothing writes it yet); the
@@ -76,7 +94,9 @@ graph's or the memberships' valid time beyond the 23P01 leg.
 """
 import json
 import pathlib
+import random
 import sys
+import time
 import unittest
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -156,6 +176,128 @@ def _fact(tag, literal, owner, release, eff):
         payload["reason"] = "no owner for this asset in the release"
     return {"tag": tag, "literal": literal, "corrects": None, "eff": eff,
             "release": release, "payload": payload}
+
+
+#: printed with the count; a failing run is rebuilt from it
+SEED = 20261011
+#: the floor's count (MERGED_FLOORS_PROPOSAL.md:61) — never lowered silently
+HISTORIES = 1000
+MIN_EVENTS = 20
+QUESTIONS = 5
+#: the default strata: the six kinds, in the lane's words. The sealed lane's
+#: 8 shapes × 4 domains are SEALED — PENDING and arrive as this parameter.
+KINDS = ("backfill", "correction", "late_arrival", "supersession", "tie",
+         "graph_release_change")
+
+
+def _between(rng, lo, hi):
+    """A random instant in [lo, hi] at the timestamp's grain."""
+    return lo + US * rng.randrange(int((hi - lo) / US) + 1)
+
+
+def generate(rng, h, strata=KINDS, min_events=MIN_EVENTS):
+    """One card's history as ticks of facts (one tick = one fold), mixing
+    every kind in `strata` at least once and holding at least `min_events`.
+    Returns (ticks, the kinds realised in order)."""
+    ticks, facts, retracted, kinds = [], [], set(), []
+    rel = n = 0
+
+    def make(eff, release):
+        nonlocal n
+        n += 1
+        literal = "route.exception" if rng.random() < 0.2 else "route.resolved"
+        f = _fact(f"h{h}-e{n}", literal, rng.choice(SEATS), release, eff)
+        facts.append(f)
+        return f
+
+    def forward():
+        return max(f["eff"] for f in facts) + _between(rng, US * 10**6, 5 * H)
+
+    # Two forward facts under two releases open every history, so the first
+    # backfill always has a gap to land in.
+    for _ in range(2):
+        rel += 1
+        ticks.append([make(forward() if facts else B, f"graph-rel-{rel}")])
+    todo = list(strata)
+    rng.shuffle(todo)
+    while todo or sum(map(len, ticks)) < min_events:
+        kind = todo.pop() if todo else rng.choice(strata)
+        standing = [f for f in facts if f["tag"] not in retracted]
+        effs = [f["eff"] for f in facts]
+        if kind in ("correction", "supersession") and not standing:
+            todo.append(kind)  # acted on next, once a fact stands
+            kind = "graph_release_change"
+        kinds.append(kind)
+        if kind == "correction":
+            target = rng.choice(standing)
+            retracted.add(target["tag"])
+            n += 1
+            ticks.append([_fact(f"h{h}-e{n}", "correction.issued",
+                                target["tag"], None, None)])
+        elif kind == "late_arrival":    # before every fact already known
+            ticks.append([make(min(effs) - _between(rng, US, 5 * H),
+                               f"graph-rel-{rng.randint(1, rel)}")])
+        elif kind == "backfill":        # inside the known timeline
+            lo, hi = min(effs), max(effs)
+            ticks.append([make(_between(rng, lo + US, hi - US),
+                               f"graph-rel-{rng.randint(1, rel)}")])
+        elif kind == "supersession":    # a standing fact's instant, a later release
+            target = rng.choice(standing)
+            rel += 1
+            ticks.append([make(target["eff"], f"graph-rel-{rel}")])
+        elif kind == "tie":             # one fold, one effective instant
+            eff = rng.choice(effs) if rng.random() < 0.5 else forward()
+            ticks.append([make(eff, f"graph-rel-{rel}"),
+                          make(eff, f"graph-rel-{rel}")])
+        elif kind == "graph_release_change":
+            rel += 1
+            ticks.append([make(forward(), f"graph-rel-{rel}")])
+        else:  # a stratum with no generator is refused, never approximated
+            raise ValueError(f"no generator for the stratum {kind!r}")
+    return ticks, kinds
+
+
+def _reference(facts, sealed, recorded, effective):
+    """THE INDEPENDENT PURE REFERENCE MODEL. An ascending dictionary fold over
+    the generator's own plain list — each standing fact overwrites the one
+    before it in (effective, seq) order — where the product ranks descending
+    and takes the first. From the database it takes only id, seq and stamp."""
+    upto = recorded if effective is None else effective
+    known = [f for f in facts if sealed[f["tag"]]["rec"] <= recorded]
+    retractions = {}
+    for f in known:
+        if f["corrects"]:
+            retractions.setdefault(f["corrects"], []).append(f)
+    winner, pending = None, []
+    for f in sorted((f for f in known if not f["corrects"] and f["eff"] <= upto),
+                    key=lambda f: (f["eff"], sealed[f["tag"]]["seq"])):
+        if f["tag"] in retractions:
+            pending += retractions[f["tag"]]
+        else:
+            winner, pending = f, []
+    if winner is None and not pending:
+        return {}
+    proof = ([(winner["release"], sealed[winner["tag"]]["event_id"])]
+             if winner else [])
+    proof += [(None, sealed[c["tag"]]["event_id"])
+              for c in sorted(pending, key=lambda c: sealed[c["tag"]]["seq"])]
+    return {"routing": (winner["literal"] if winner else None,
+                        winner["payload"] if winner else None, tuple(proof))}
+
+
+def _question(q, recs, effs):
+    """One random as-recorded question: T, and E (None = T). Four in ten land
+    on a recorded instant or one microsecond either side of it."""
+    if q.random() < 0.4:
+        t = q.choice(recs) + q.choice(tuple(STEP.values()))
+    else:
+        t = _between(q, recs[0] - 1000 * US, recs[-1] + 1000 * US)
+    r = q.random()
+    if r < 0.3:
+        return t, None
+    if r < 0.6:
+        return t, q.choice(effs) + q.choice(tuple(STEP.values()))
+    return t, _between(q, min(effs) - H, max(effs) + H)
 
 
 def _believe(cur, member, start, end=None):
@@ -304,3 +446,59 @@ class Bitemporal(unittest.TestCase):
         for card in (str(uuid.uuid4()), "not-a-card"):
             with self.subTest(card=card), self.assertRaises(LookupError):
                 card_events(self.conn, tenant_id=TENANT, card_id=card)
+
+    def test_1000_HISTORIES_5024_EXACT_MATCHES_against_the_reference(self):
+        from packages.spine.store.as_of import as_of, card_events
+        started = time.monotonic()
+        rng = random.Random(SEED)
+        histories = []
+        for h in range(HISTORIES):
+            card = str(uuid.UUID(int=rng.getrandbits(128), version=4))
+            ticks, kinds = generate(rng, h)
+            self.assertGreaterEqual(sum(map(len, ticks)), MIN_EVENTS)
+            self.assertEqual(set(kinds) & set(KINDS), set(KINDS), h)
+            histories.append((card, ticks))
+        events = sum(len(t) for _, ticks in histories for t in ticks)
+        for k in range(max(len(ticks) for _, ticks in histories)):
+            self._seal([(card, f) for card, ticks in histories
+                        if k < len(ticks) for f in ticks[k]])
+        sealed_s = time.monotonic() - started
+
+        matches, misses, shapes = 0, [], {"fact": 0, "retracted": 0, "none": 0}
+
+        def ask(rows, facts, t, e, label):
+            nonlocal matches
+            got = {k: tuple(v) for k, v in as_of(
+                rows, recorded_at=t, effective_at=e).items()}
+            want = _reference(facts, self.sealed, t, e)
+            if got == want:
+                matches += 1
+                shapes["none" if not got else
+                       "fact" if got["routing"][0] else "retracted"] += 1
+            else:
+                misses.append((label, t, e, got, want))
+
+        for h, (card, ticks) in enumerate(histories):
+            facts = [f for tick in ticks for f in tick]
+            rows = card_events(self.conn, tenant_id=TENANT, card_id=card)
+            q = random.Random(f"{SEED}:{h}")
+            recs = sorted({self.sealed[f["tag"]]["rec"] for f in facts})
+            effs = [f["eff"] for f in facts if not f["corrects"]]
+            for i in range(QUESTIONS):
+                ask(rows, facts, *_question(q, recs, effs),
+                    f"seed {SEED} history {h} question {i}")
+        fixed = [f for tick in self.fixed for f in tick]
+        rows = card_events(self.conn, tenant_id=TENANT, card_id=self.fixed_card)
+        for n, (change, axis, position, tag, corrections) in enumerate(PROBES, 1):
+            t, e = self._probe_instants(change, axis, position)
+            # the reference is held to the hand's table before it judges
+            self.assertEqual(
+                _reference(fixed, self.sealed, t, e),
+                {} if tag is None else self._expected(tag, corrections), n)
+            ask(rows, fixed, t, e, f"probe {n}")
+        print(f"\nAC-9 seed {SEED}: {matches} exact matches of "
+              f"{HISTORIES * QUESTIONS + len(PROBES)} ({HISTORIES} histories, "
+              f"{events} events; answers {shapes}); sealed in {sealed_s:.1f}s, "
+              f"{time.monotonic() - started:.1f}s in all", flush=True)
+        self.assertEqual(misses[:3], [], f"{len(misses)} answers differ")
+        self.assertEqual(matches, 5024)
