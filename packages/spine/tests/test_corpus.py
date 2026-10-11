@@ -29,6 +29,7 @@ import sys
 import tempfile
 import unicodedata
 import unittest
+from unittest import mock
 from datetime import datetime, timezone
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
@@ -2862,19 +2863,48 @@ def _tree_files(root):
     `git add` would add, and it is never a nested worktree: one hidden by
     `.git/info/exclude` is ignored, and one that is not is listed as a
     single directory entry, which the walk's `is_file()` passes over.
+
+    Git answers only for `root` itself: no `GIT_*` is inherited (a stray
+    `GIT_DIR` re-points every answer, the class of F43 at
+    `evals/records/door-the-census-tooth-cure-three-2026-08-30.md:28`, and
+    `crucible/boot.sh:45` unsets it), and the listing is trusted only when
+    `git rev-parse --show-toplevel` is `root`. Otherwise (no git, not a
+    repository, or a tree inside another repository) the walk is the
+    filesystem walk this replaced. **The fallback is silent and only ever
+    wider; at worst it restores the local red over nested worktrees.**
     """
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+    def git(*args):
+        return subprocess.run(["git", *args], cwd=root, env=env,
+                              capture_output=True, check=True).stdout
+
     try:
-        out = subprocess.run(
-            ["git", "ls-files", "-z", "--cached", "--others",
-             "--exclude-standard"],
-            cwd=root, capture_output=True, check=True).stdout
+        top = os.fsdecode(git("rev-parse", "--show-toplevel").rstrip(b"\n"))
+        if pathlib.Path(top).resolve() != pathlib.Path(root).resolve():
+            return root.rglob("*")
+        out = git("ls-files", "-z", "--cached", "--others",
+                  "--exclude-standard")
     except (OSError, subprocess.CalledProcessError):
-        # ponytail: no git binary, or not a repository -> the filesystem
-        # walk this replaced. It is only ever WIDER, so the fallback can red
-        # a nested worktree again but can never hide a tracked file.
+        # ponytail: silent fallback to the filesystem walk this replaced; it
+        # is only ever WIDER, so it can red a nested worktree again but can
+        # never hide a file. Add a notice if a silent fallback ever misleads.
         return root.rglob("*")
     return [root / rel for rel in sorted(set(os.fsdecode(out).split("\0")))
             if rel]
+
+
+def _fixture_git(cwd, *args):
+    """git for a witness's scratch repository: no inherited `GIT_*`, no user
+    or system config, a fictional identity."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
+               GIT_AUTHOR_NAME="Witness",
+               GIT_AUTHOR_EMAIL="witness@example.edu",
+               GIT_COMMITTER_NAME="Witness",
+               GIT_COMMITTER_EMAIL="witness@example.edu")
+    subprocess.run(["git", *args], cwd=cwd, env=env, check=True,
+                   capture_output=True)
 
 
 class TheLiveSeamRefusesHonestly(unittest.TestCase):
@@ -3022,24 +3052,14 @@ class TheLiveSeamRefusesHonestly(unittest.TestCase):
         guard = inspect.getsource(
             TheLiveSeamRefusesHonestly
             .test_the_STALE_REFUSAL_IS_GONE_FROM_THE_WHOLE_TREE)
-        env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull,
-               "GIT_CONFIG_NOSYSTEM": "1",
-               "GIT_AUTHOR_NAME": "Witness",
-               "GIT_AUTHOR_EMAIL": "witness@example.edu",
-               "GIT_COMMITTER_NAME": "Witness",
-               "GIT_COMMITTER_EMAIL": "witness@example.edu"}
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
-
-            def git(*args):
-                subprocess.run(["git", *args], cwd=tmp, env=env, check=True,
-                               capture_output=True)
-
-            git("init", "-q")
+            _fixture_git(tmp, "init", "-q")
             (root / "tracked.md").write_text("tracked\n", encoding="utf-8")
-            git("add", "tracked.md")
-            git("commit", "-q", "-m", "seed")
-            git("worktree", "add", "-q", ".claude/worktrees/planted")
+            _fixture_git(tmp, "add", "tracked.md")
+            _fixture_git(tmp, "commit", "-q", "-m", "seed")
+            _fixture_git(tmp, "worktree", "add", "-q",
+                         ".claude/worktrees/planted")
             (root / ".claude/worktrees/planted/fix_plan.md").write_text(
                 guard, encoding="utf-8")
             (root / "untracked.md").write_text("new\n", encoding="utf-8")
@@ -3052,6 +3072,64 @@ class TheLiveSeamRefusesHonestly(unittest.TestCase):
             "tree")
         self.assertIn("tracked.md", walked)
         self.assertIn("untracked.md", walked)
+
+    def test_the_TREE_WALK_trusts_git_only_for_the_TREE_s_OWN_root(self):
+        """**A WALK THAT ASKS GIT INHERITS GIT'S ENVIRONMENT, AND THE OLD
+        WALK DID NOT** (door 4940's A1, driven on scratch repositories). A
+        stray `GIT_DIR` re-points the listing at another repository's index;
+        a copy of the tree without `.git` inside another repository answers
+        with the parent's ignores. Either way files the old walk read drop
+        out silently and no fallback fires. The campaign met this class
+        before: F43 at
+        `evals/records/door-the-census-tooth-cure-three-2026-08-30.md:28`,
+        and `crucible/boot.sh:45` unsets the same variables.
+
+        THE FAILURE MODE, NAMED: the walk reads fewer files than the old
+        walk because git answered for a tree other than `root`. Each case
+        asserts that every file the old walk reads outside `.git/` is
+        walked. RED on `97fc8131`'s helper; GREEN once it drops `GIT_*` and
+        trusts a listing only when `git rev-parse --show-toplevel` is
+        `root`.
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            # Case 1: the tree is a repository; GIT_DIR points elsewhere.
+            stray = pathlib.Path(tmp, "stray")
+            other = pathlib.Path(tmp, "other")
+            for repo in (stray, other):
+                repo.mkdir()
+                _fixture_git(repo, "init", "-q")
+            (stray / ".gitignore").write_text("ignored-*.md\n",
+                                              encoding="utf-8")
+            (stray / "kept.md").write_text("kept\n", encoding="utf-8")
+            (stray / "ignored-but-tracked.md").write_text(
+                "forced\n", encoding="utf-8")
+            _fixture_git(stray, "add", ".gitignore", "kept.md")
+            _fixture_git(stray, "add", "-f", "ignored-but-tracked.md")
+            # Case 2: a copy without `.git` inside a repository ignoring *.md.
+            parent = pathlib.Path(tmp, "parent")
+            copy = parent / "copy"
+            (copy / "docs").mkdir(parents=True)
+            _fixture_git(parent, "init", "-q")
+            (parent / ".gitignore").write_text("*.md\n", encoding="utf-8")
+            (copy / "docs" / "a.md").write_text("a\n", encoding="utf-8")
+            (copy / "x.txt").write_text("x\n", encoding="utf-8")
+            cases = (("a stray GIT_DIR", stray,
+                      {"GIT_DIR": str(other / ".git")}),
+                     ("a copy inside another repository", copy, {}))
+            for case, root, env in cases:
+                with self.subTest(case=case):
+                    old = {p.relative_to(root).as_posix()
+                           for p in root.rglob("*")
+                           if p.is_file()
+                           and ".git" not in p.relative_to(root).parts}
+                    with mock.patch.dict(os.environ, env):
+                        walked = {p.relative_to(root).as_posix()
+                                  for p in _tree_files(root)}
+                    self.assertEqual(
+                        [], sorted(old - walked),
+                        f"{case}: git answered for a tree other than root "
+                        "and the walk silently read fewer files than the "
+                        "filesystem walk it replaced")
 
     def test_the_COST_accounting_has_NO_SEAM_a_WIRE_COULD_ENTER(self):
         """**THE STRUCTURAL HALF OF "NO LIVE CALL", AND IT IS A SHAPE
