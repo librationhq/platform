@@ -1139,6 +1139,58 @@ class ThreeLockMatrix(unittest.TestCase):
             current_epoch(self.conn, tenant_id=T1, notice_id=fx["notice"])
         self.assertIn("REVOKED", str(caught.exception))
 
+    # ── cures 3 and 4 standing alone (door 5058's A3, round 4) ──────────
+    def test_h_a_CHANGED_render_refuses_BEFORE_the_mint(self):
+        """**CURE 3, OUTSIDE THE 54.** The notice's words move under the
+        signature past the 0106 trigger (canon lock 3's "replaying an
+        approval onto a changed notice fails at the worker"); the send must
+        refuse at the seal BEFORE the dispatch transaction — no row, no
+        move, no `notice.dispatched` — on both channels. No fork cell is in
+        this test, so it can stand where the matrix cannot yet."""
+        for ch in CHANNELS:
+            with self.subTest(channel=ch):
+                fx = self._fresh(ch)
+                past_trigger(self.conn, "spine.notices",
+                             "notices_content_sealed_after_approval",
+                             "UPDATE spine.notices SET instruction = 'Use "
+                             "the north entrance.' WHERE tenant_id = %s AND "
+                             "notice_id = %s", (T1, fx["notice"]))
+                before = records(self.conn, fx)
+                refusal, reached = attempt_send(self.conn, fx)
+                self.assertEqual(reached, [])
+                self.assertEqual(records(self.conn, fx) - before, 0,
+                                 "the broken seal refused only after the "
+                                 "dispatch transaction minted its records")
+                self.assertIn("another notice's signed content",
+                              refusal or "")
+
+    def test_i_a_REWRITTEN_signed_set_refuses_at_the_DIGEST(self):
+        """**CURE 4's COMPARISON, OUTSIDE THE 54.** The signed snapshot is
+        rewritten past its INSERT-only trigger — one person added, then one
+        swapped under a constant count — and the approval's digest is left
+        alone: `run_send` must refuse at the recipient digest before
+        anything is minted, and the outsider is never reached."""
+        for ch in CHANNELS:
+            for label, rewrite in (("one added", _added),
+                                   ("one swapped", _swapped)):
+                with self.subTest(channel=ch, rewrite=label):
+                    fx = self._fresh(ch)
+                    traces, count = rewrite(self.conn, fx)
+                    past_trigger(self.conn, *SNAP_TRIGGER,
+                                 "UPDATE spine.impact_snapshots SET "
+                                 "inclusion_traces = %s, recipient_count = "
+                                 "%s WHERE tenant_id = %s AND snapshot_id "
+                                 "= %s", (traces, count, T1, fx["signed"]))
+                    before = records(self.conn, fx)
+                    refusal, reached = attempt_send(self.conn, fx)
+                    self.assertNotIn(fx["outsider"][1], reached,
+                                     "the outsider nobody signed for was "
+                                     "reached")
+                    self.assertEqual(reached, [])
+                    self.assertEqual(records(self.conn, fx) - before, 0)
+                    self.assertIn("does not match the digest its approval "
+                                  "sealed", refusal or "")
+
     # ── the 400 ───────────────────────────────────────────────────────
     def test_d_the_WORKER_RACES_between_claim_and_wire(self):
         """D-057's race leg: invalidate between the claim and the wire, on
