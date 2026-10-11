@@ -258,7 +258,7 @@ class TheRefusalsSayWhatIsTrue(_Campus):
         nowhere = self._route(open_, override=True,
                               owner_ref="seat-loop-nowhere")
         self.assertEqual((nowhere.status_code, nowhere.json()["detail"]),
-                         (422, UNKNOWN_DESK))
+                         (409, UNKNOWN_DESK))
         self.assertEqual((self._routes(open_), self._owners(open_)),
                          (seals, [DESK]), "a refused override wrote")
 

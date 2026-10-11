@@ -250,7 +250,9 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
     # THE CLOCK IS THE SEALED `ack_deadline` — the value `route_card` seals
     # into `route.resolved` at routing, per urgency from the graph's policy
     # node (§5.2: "acknowledgment clocks start at assignment") — and this
-    # arm is that sealed value's FIRST READER. An OVERRIDE-routed card
+    # arm is that sealed value's FIRST READER. An ~~OVERRIDE-routed~~
+    # hand-PLACED card (corrected 2026-10-11: since `override(reroute=True)`
+    # a RE-ROUTED card keeps the graph's sealed deadline, read below)
     # carries no sealed deadline (`route/apply.py::override` seals
     # `owner_ref`, `override_reason`, `overrides` and `_actor` — never an
     # `ack_deadline`) and falls to the ratified `waiting_card_escalation`

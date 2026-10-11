@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**98 modules · 496 public symbols**
+**98 modules · 495 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -643,7 +643,6 @@ THE REPORTER IS ASKED WHETHER THE FIX HELD — the ride-back ask (unit U-RP).
 §5.2's remaining sentences: the seals, the state machine, the override.
 
 - `class ActionRefused` — The statespec refused this act on the card AS IT STANDS — the card
-- `class UnknownDesk` — A re-route naming a desk the graph release in force does not hold —
 - `def commit_action` — One transaction, §5.7: the card moves and its proof event stages
 - `def override` — §5.2's "a human can always override (override recorded with
 - `def route_card` — Resolve, then move the card and seal the reason — atomically.

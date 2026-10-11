@@ -594,7 +594,14 @@ def override(conn, *, tenant_id: str, card_id: str, owner_ref: str,
     B1 — the first cut of this paragraph said a re-route "cannot hold off
     its escalation" while the sweep read the override's empty seal and did
     exactly that). The named desk must be a duty seat of the graph release
-    in force (`UnknownDesk`): live notices print the owner. An unrouted,
+    in force, refused otherwise on the CONFLICT mold like a ghost assignee
+    (`assign/store.py`): live notices print the owner. A placement out of
+    `routing_exception` is NOT held to it — ponytail: base fixtures place
+    to seats no release in their database holds (`seat-locksmith-day` in
+    test_route, test_stale_clock, test_verification and test_workorder;
+    `seat-facilities-oncall` after test_console_text_boundary's newer
+    release); upgrade: those fixtures seat their desk, then this check
+    moves above the placement branch. An unrouted,
     closed or acknowledged card is refused with a sentence about the card
     as it stood under the lock. Returns which act ran: `"manual"` (the
     placement) or `"override"`.
@@ -661,7 +668,7 @@ def override(conn, *, tenant_id: str, card_id: str, owner_ref: str,
                     "release_id = %s AND node_id = %s AND node_type = "
                     "'duty_seat'", (tenant_id, release, owner_ref))
         if cur.fetchone() is None:
-            raise UnknownDesk(
+            raise ValueError(
                 "that owner is not a duty seat in the graph release in "
                 "force: a re-route hands the card to a desk the graph knows, "
                 "because every live notice shows the owner it seals. Nothing "
@@ -682,12 +689,6 @@ def override(conn, *, tenant_id: str, card_id: str, owner_ref: str,
             "('draft', 'pending_approval', 'approved', 'dispatching', "
             "'notice_active')", (owner_ref, tenant_id, card_id))
     return "override"
-
-
-class UnknownDesk(ValueError):
-    """A re-route naming a desk the graph release in force does not hold —
-    a malformed request rather than a conflict, so the console answers
-    422."""
 
 
 def _no_override(base, resolve_) -> str:
