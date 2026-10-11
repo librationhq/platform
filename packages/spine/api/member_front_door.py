@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import html
 import json
+import logging
 import re
 from dataclasses import dataclass
 from datetime import datetime
@@ -328,6 +329,7 @@ def install(target, *, connection, report_model, admission_validator, producer,
 
     @target.get("/report", include_in_schema=False)
     def report_entry(request: Request):
+        ctx = None
         try:
             representation(request)
             ctx = context()
@@ -340,7 +342,13 @@ def install(target, *, connection, report_model, admission_validator, producer,
         except Malformed as error:
             return page("Request unavailable", "<p>The request could not be accepted.</p>",
                         status=error.status)
-        except Exception:
+        except Exception as error:
+            # The operator's only sign that issuance is closed (a full cap
+            # among them): the campus id and the refusal's class, never a
+            # request value.
+            logging.getLogger(__name__).warning(
+                "native issuance refused: tenant=%s refusal=%s",
+                ctx.tenant_id if ctx else None, type(error).__name__)
             return unavailable()
 
     @target.get("/report/attempts/{attempt}/form", include_in_schema=False)

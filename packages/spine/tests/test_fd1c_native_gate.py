@@ -500,10 +500,17 @@ class NativeFrontDoor(unittest.TestCase):
             # is refused.
             self.assertEqual(held + self._crawl(cap), cap,
                              "issuance did not close at the profile's cap")
-            closed = self.client.get("/report", follow_redirects=False)
+            with self.assertLogs("packages.spine.api.member_front_door",
+                                 "WARNING") as logged:
+                closed = self.client.get("/report", follow_redirects=False)
             self.assertEqual(closed.status_code, 503)
             self.assertIn("Reporting or receipt access is unavailable.",
                           closed.text)
+            # Door 4897's A4: the operator learns the cap closed, from the
+            # campus id and the refusal's class, and nothing else.
+            self.assertEqual(logged.output, [
+                "WARNING:packages.spine.api.member_front_door:native "
+                f"issuance refused: tenant={T1} refusal=Unavailable"])
 
             # A day later every one of those attempts is abandoned. The cap
             # does not count them even when cleanup removes nothing (a lagging
