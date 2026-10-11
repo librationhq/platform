@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**98 modules · 495 public symbols**
+**98 modules · 496 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -515,6 +515,7 @@ The words a member reads: SELECTED from a release, FILLED from the record.
 - `def commit_policy` — A commitment to the terms the named human signed.
 - `def issue_token` — Persist a token against an existing approval; return its id.
 - `def load_token` — **THE ONLY LAWFUL PRODUCER OF AN `ApprovalToken`.**
+- `def recipient_digest` — The RECIPIENT SET an approval binds: the signed snapshot's count and
 - `def snapshot_commitment` — The composite §5.6 calls *"the impact.assessed snapshot digest"*.
 
 ### `packages/spine/operations/__init__.py`
@@ -986,7 +987,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 ### The tests — `packages/spine/tests/`, by name only
 
-**163 files** (`*.py` directly under the directory; 154 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
+**164 files** (`*.py` directly under the directory; 155 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
 
 - `__init__.py`
 - `beat_watch_receiver.py`
@@ -997,6 +998,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `oidc_expiry_rsa.py`
 - `sqltext.py`
 - `stranger_capture.py`
+- `test_ac2_cures.py`
 - `test_access_matrix.py`
 - `test_adapter_sources.py`
 - `test_api.py`
