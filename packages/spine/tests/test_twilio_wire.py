@@ -231,10 +231,13 @@ def _inbound_form(frm: str, body: str) -> dict:
 def _drive(app, raw_path: bytes, chunks, headers: dict, query=b""):
     """One request with the scope uvicorn builds — `path` is
     `unquote(raw_path)` — so a spelling reaches the app exactly as it would
-    through the server. Returns `(status, body, seconds)`."""
-    out, pending = {"status": None, "body": b""}, list(chunks)
+    through the server. Returns `(status, body, seconds, reads)`, `reads`
+    being how many times the app called `receive()` (doors 5053 A1, 5055
+    A2 and A3: "refused before any read" is a count, not a status)."""
+    out, pending = {"status": None, "body": b"", "reads": 0}, list(chunks)
 
     async def receive():
+        out["reads"] += 1
         if not pending:
             return {"type": "http.disconnect"}
         return {"type": "http.request", "body": pending.pop(0),
@@ -255,7 +258,8 @@ def _drive(app, raw_path: bytes, chunks, headers: dict, query=b""):
                  (k.encode(), v.encode()) for k, v in headers.items()]}
     started = time.monotonic()
     asyncio.run(app(scope, receive, send))
-    return out["status"], out["body"], time.monotonic() - started
+    return (out["status"], out["body"], time.monotonic() - started,
+            out["reads"])
 
 
 def _memory_claim():
@@ -563,12 +567,16 @@ class TheGuardReadsLittle(unittest.TestCase):
                      {**form, "content-length": str(64 * 1024 * 1024)}),
                     ("streamed", [chunk] * 1024, form)):
                 with self.subTest(body=label):
-                    status, body, seconds = _drive(
+                    status, body, seconds, reads = _drive(
                         api.app, INBOUND.encode(), chunks, headers)
                     self.assertEqual(status, 413, body)
                     self.assertEqual(json.loads(body),
                                      {"detail": sms.REFUSED_TOO_LARGE})
                     self.assertLess(seconds, 1.0)
+                    # declared: not one read; streamed: the chunk that
+                    # reaches the cap and the one that passes it, no more
+                    self.assertEqual(reads, {"declared": 0,
+                                             "streamed": 2}[label])
 
 
 class TheWireOnTheRecord(unittest.TestCase):
@@ -634,13 +642,13 @@ class TheWireOnTheRecord(unittest.TestCase):
             return cur.fetchone()
 
     def _post(self, form, *, query="", signature=None, sign_url=None):
-        path = INBOUND + (f"?{query}" if query else "")
+        target = INBOUND + (f"?{query}" if query else "")
         headers = {"content-type": "application/x-www-form-urlencoded"}
         sig = (_sign(TOKEN, sign_url or WEBHOOK, form)
                if signature is None else signature)
         if sig:
             headers["x-twilio-signature"] = sig
-        return self.client.post(path, content=urlencode(form),
+        return self.client.post(target, content=urlencode(form),
                                 headers=headers)
 
     def _refused(self, response, logs, *marks):
@@ -819,13 +827,16 @@ class TheWireOnTheRecord(unittest.TestCase):
                      b"/webhooks/sms/x/../inbound", b"/WEBHOOKS/SMS/INBOUND")
         with mock.patch.dict(os.environ, PLACED):
             for raw in spellings:
-                with self.subTest(path=raw):
-                    status, body, _ = _drive(self.api.app, raw, [stop],
-                                             json_type)
+                with self.subTest(spelling=raw):
+                    status, body, _, reads = _drive(self.api.app, raw,
+                                                    [stop], json_type)
                     self.assertEqual(status, 403, body)
-            with self.subTest(path="with a query string"):
-                status, body, _ = _drive(self.api.app, INBOUND.encode(),
-                                         [stop], json_type, query=b"x=1")
+                    self.assertEqual(reads, 0, "a spelling was read")
+            # The exact path with a query is the webhook itself (raw_path
+            # carries no query): its body is read, capped, then refused.
+            with self.subTest(spelling="with a query string"):
+                status, body, _, _ = _drive(self.api.app, INBOUND.encode(),
+                                            [stop], json_type, query=b"x=1")
                 self.assertEqual(status, 403, body)
         self.assertEqual(
             (self._rows(), self._consent("tw-path-00", "+15550165")), before,
@@ -910,7 +921,7 @@ class TheWireOnTheRecord(unittest.TestCase):
         before = (self._rows(), self._consent("tw-path-00", "+15550165"))
         with mock.patch.dict(os.environ, PLACED), \
                 mock.patch.object(sms.TwilioInbound, "__call__", inert):
-            status, body, _ = _drive(
+            status, body, _, _ = _drive(
                 self.api.app, INBOUND.encode(),
                 [b'{"from_number":"+15550165","body":"STOP"}'],
                 {"content-type": "application/json"})
