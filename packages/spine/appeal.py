@@ -426,14 +426,17 @@ def open_appeals(conn, *, tenant_id: str) -> list[dict]:
     minimization, kept)."""
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
-        # tripwire first (§5.1a(iv)): an engaged card leads the list
+        # tripwire first (§5.1a(iv)): a LIVE hold leads the list — ~~the
+        # overlay not `none`~~, which grouped a released `handoff_confirmed`
+        # with live holds (door 5049's A4)
         cur.execute(
             "SELECT a.appeal_id::text, a.card_id::text, a.state, "
             "a.routed_to, a.concerns, a.created_at, c.overlay "
             "FROM spine.appeals a JOIN spine.cards c "
             "ON c.tenant_id = a.tenant_id AND c.card_id = a.card_id "
             "WHERE a.tenant_id = %s AND a.state <> 'answered' "
-            "ORDER BY c.overlay = 'none', a.created_at, a.appeal_id",
+            "ORDER BY c.overlay NOT IN ('engaged', 'contact_attempted'), "
+            "a.created_at, a.appeal_id",
             (tenant_id,))
         # the words and what they contest; the throttle's digest stays home
         return [{"appeal_id": a, "card_id": c, "state": s, "held_by": h,

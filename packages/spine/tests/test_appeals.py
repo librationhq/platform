@@ -730,6 +730,29 @@ class Appeals(unittest.TestCase):
             [("card_waiting_received",)],
             "a contested report's card lost its waiting clock")
 
+    def test_the_SEAT_s_list_puts_a_LIVE_hold_before_a_RELEASED_one(self):
+        """Door 5049's A4: the seat's list grouped a released hold
+        (`handoff_confirmed`) with live ones, so an older released card led
+        a newer engaged one. A live hold (`engaged`, `contact_attempted`)
+        leads, always."""
+        released = self._report("released@example.edu")
+        self._q("UPDATE spine.cards SET overlay = 'handoff_confirmed' WHERE "
+                "tenant_id = %s AND card_id = %s RETURNING card_id", T1,
+                released["card_id"])
+        old = self._contest(released, "The handoff was not enough.").json()
+        live = self._appeal("liveholder@example.edu", "There is smoke in "
+                            "the Loop Annex basement now.",
+                            where="Loop Annex", when="now").json()
+        self._sign_in()
+        listed = self.client.get("/api/console/appeals").json()["appeals"]
+        overlays = [a["overlay"] for a in listed]
+        held = [o in ("engaged", "contact_attempted") for o in overlays]
+        self.assertEqual(held, sorted(held, reverse=True),
+                         f"a live hold is not first: {overlays}")
+        ids = [a["appeal_id"] for a in listed]
+        self.assertLess(ids.index(live["appeal_id"]),
+                        ids.index(old["appeal_id"]))
+
     # ── F15 · what the seat sees ─────────────────────────────────────────
     def test_the_SEAT_sees_what_it_HOLDS_and_not_WHO_asked(self):
         by = "seen@example.edu"
