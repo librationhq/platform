@@ -93,10 +93,10 @@
 # src="/src/main.tsx">`, last in `<body>`, so no script runs before the
 # header. FD-PF, FD-PM and FD-PE import `./main` directly and never load
 # that tag, so its `src` is held by the byte pin alone (door 4905, Zc3).
-# Two substring checks on the raw bytes, `href="tel:911"` present and
-# `id="standing-safety"` exactly once, are red on a re-pin of a page that
-# has lost either. They parse nothing, so they cannot say the link sits in
-# the header, and they say nothing more of a page that passes them.
+# Two substring checks on the raw bytes, `id="standing-safety"` exactly
+# once and `href="tel:911"` between it and the next `</header>`, are red on
+# a re-pin of a page that has lost either. They parse nothing, and say
+# nothing more of a page that passes them.
 # Outside both pins: what a browser renders, the CSS cascade, what a
 # script does once it runs, the build output (`dist/index.html` is
 # vite's, not this file) and the mounted app. Those are the web suite's
@@ -269,19 +269,22 @@ class MemberSurfaceFloorTest(unittest.TestCase):
         frame rendered unconditionally, is each calling test's own check."""
         # (1) THE SERVED HEADER IS THE UNGUARDED LINE. The page is pinned
         # whole by its bytes, beside main.tsx below. Two teeth, parsing
-        # nothing, are red on a re-pin of a page with no `href="tel:911"`
-        # anywhere, or with the header's id missing or doubled.
-        # ponytail: the 911 tooth reads the whole page, and `#root`'s served
-        # fallback carries a tel:911 link too, so a re-pin that drops only
-        # the header's passes it (maker 4912, S2b; FD-PM and FD-PE refuse
-        # that page). Upgrade: look between the id and the next `</header>`.
+        # nothing, are red on a re-pin of a page whose header id is missing
+        # or doubled, or has no `href="tel:911"` before the next `</header>`:
+        # `#root`'s fallback carries a tel:911 link too, so a whole-page
+        # search passed a header that had lost its own (maker 4912, S2b).
+        # ponytail: the teeth take the id's element to be the static header
+        # outside `#root`; a re-pin that moves the id to a header inside
+        # `#root`, around that tel:911, passes them (maker 4912, S2c; FD-PF,
+        # FD-PM and FD-PE refuse it). Upgrade: require the id before
+        # `<div id="root">`.
         raw = INDEX.read_bytes()
-        self.assertIn(b'href="tel:911"', raw,
-                      "the served page has no tel:911 link: before any "
-                      "script runs there is no 911 line at all")
         self.assertEqual(
             raw.count(b'id="standing-safety"'), 1,
             "the served page has no standing header (or two)")
+        i = raw.index(b'id="standing-safety"')
+        self.assertIn(b'href="tel:911"', raw[i:raw.index(b"</header>", i)],
+                      "the standing header carries no tel:911 link")
         # (3) THE FRAME'S ONE GUARD IS "A LINE IS ALREADY PRESENT".
         line = _strip_comments((WEB / "SafetyLine.tsx").read_text())
         self.assertRegex(
