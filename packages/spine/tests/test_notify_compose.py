@@ -846,6 +846,9 @@ class TheSignedContent(unittest.TestCase):
             "rendered_body": artifact["rendered_body"].replace(
                 "north", "south"),
             "link_rule": "{base}/x/{page_token}",
+            # the recipient set the approval binds (AC-2 cure 4; door
+            # 5058's A2) — the hash must be blind to none of it either
+            "recipient_digest": "0" * 64,
         }
         for field, dirty in tampered_variants.items():
             with self.subTest(field=field):
