@@ -1687,11 +1687,13 @@ def bind_fictional_member_web(tenant_id: str, origin: str) -> None:
     of 1000 ISSUED attempts inside the issued window below.
 
     ponytail: the issued window is 3600 s, a fictional provisional number:
-    an attempt not sent within an hour stops counting against the cap and
-    the next issuance's cleanup deletes it (its form then answers 503; the
-    person's words survive only in their browser). So a burst of `cap`
-    attempts delays issuance by at most an hour and never closes it. The
-    approved policy names the real window.
+    an attempt not sent within an hour stops counting against the cap, and
+    it is not deleted for that: it stays sendable until the attempt clock
+    above expires, when the cleanup deletes it. So a burst of `cap`
+    attempts delays issuance by at most an hour and never closes it, and a
+    slow composer's report still lands. The storage ceiling is a crawler
+    at the cap for the clock's 30 days (about 720,000 rows). The approved
+    policy names the real window and clock.
     """
     global _member_web_context
     if _member_web_context is not None:

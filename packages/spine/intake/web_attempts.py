@@ -168,8 +168,8 @@ class PolicyProfile:
     live_issued_limit: int
     issued_clock_id: str
     metadata_clock_id: str
-    # How long an ISSUED attempt counts against the cap; past it the attempt
-    # is abandoned and the next cleanup deletes it.
+    # How long an ISSUED attempt counts against the cap. Past it the attempt
+    # stops counting but stays sendable until its issued clock expires.
     issued_seconds: int
 
     def validate(self):
@@ -434,13 +434,15 @@ class Authority:
                         "(a.state='ISSUED' AND c.clock_id=a.issued_clock_id)) "
                         "AND c.state='running' AND c.expires_at<=clock_timestamp()",
                         (self._profile.tenant_id,))
-                    # Abandoned: issued, never sent, older than the window.
-                    # Deleted, not CLOSED: 0129's state CHECK admits CLOSED
-                    # only with an outcome, which an ISSUED row never has.
-                    cur.execute(
-                        "DELETE FROM spine.member_web_attempts WHERE tenant_id=%s "
-                        "AND state='ISSUED' AND issued_at_canonical::timestamptz<%s",
-                        (self._profile.tenant_id, _issued_since(self._profile)))
+                    # Nothing is deleted for being older than the issued
+                    # window: a slow composer's attempt looks exactly like an
+                    # abandoned one (door 4897's B2). The window only stops
+                    # an attempt counting against the cap (issue()).
+                    # ponytail: ISSUED rows live until their issued clock
+                    # expires, so the ceiling is a 1000-per-hour crawler for
+                    # the clock's whole life (30 days under the fictional
+                    # binding, about 720,000 rows); a shorter issued clock
+                    # in the approved policy is the upgrade.
 
 
 # A missing real policy/generation/key/readiness owner leaves service closed.
@@ -486,8 +488,10 @@ def issue(conn, tenant_id, authority=AUTHORITY):
     _outer_connection(conn)
     canonical_uuid(tenant_id)
     with authority.lease(tenant_id, admission=True):
-        # The cleanup owner runs on every issuance, so abandoned attempts
-        # leave before the cap is counted; a refused cleanup refuses issuance.
+        # The cleanup owner runs on every issuance, so attempts whose clock
+        # has expired leave before the cap is counted; a refused cleanup
+        # refuses issuance. Abandoned attempts inside their clock stay and
+        # are kept out of the count by the window filter below.
         authority.cleanup(conn)
         with conn.transaction():
             with conn.cursor() as cur:

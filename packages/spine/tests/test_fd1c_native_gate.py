@@ -516,12 +516,15 @@ class NativeFrontDoor(unittest.TestCase):
                     person = self.client.get("/report", follow_redirects=False)
                 self.assertEqual(person.status_code, 303,
                                  "abandoned attempts closed reporting for good")
-                # ... and the cleanup that runs on issuance deletes them.
+                # ... and none of them is deleted for being old: an attempt
+                # leaves with its issued clock, never at the window, because
+                # a slow composer's attempt looks exactly like an abandoned
+                # one (door 4897's B2).
                 self.assertEqual(self.client.get(
                     "/report", follow_redirects=False).status_code, 303)
-            self.assertEqual(self._issued_count(), (2, committed),
-                             "cleanup kept an abandoned attempt, or touched "
-                             "a committed one")
+            self.assertEqual(self._issued_count(), (cap + 2, committed),
+                             "an attempt was deleted at the window, or a "
+                             "committed one was touched")
 
             # The cap still refuses a real burst inside the window ...
             window = timedelta(
@@ -542,6 +545,71 @@ class NativeFrontDoor(unittest.TestCase):
             with self.conn.cursor() as cur:
                 cur.execute("DELETE FROM spine.member_web_attempts WHERE "
                             "tenant_id = %s AND state = 'ISSUED'", (T1,))
+
+    def test_a_slow_composer_keeps_the_report_when_someone_else_issues(self):
+        """Door 4897's B2. A person who takes longer than the issued window
+        to write must still land the report, whatever anyone else on the
+        campus does meanwhile. Before the cure, the next person's issuance
+        deleted the slow composer's attempt and the submit answered 403
+        with the words gone."""
+        from datetime import datetime, timedelta, timezone
+        reports, _ = self._counts()
+        slow = self._issue()
+        window = timedelta(
+            seconds=self.attempts.AUTHORITY._profile.issued_seconds)
+        later = datetime.now(timezone.utc) + window + timedelta(seconds=1)
+        other = self.TestClient(self.api.app, base_url=ORIGIN)
+        try:
+            with self._frozen_clock(later):
+                self.assertEqual(other.get(
+                    "/report", follow_redirects=False).status_code, 303)
+                sent = self._post(slow)
+            self.assertEqual(
+                (sent.status_code, sent.headers.get("location")),
+                (303, slow["receipt"]),
+                "another person's issuance cost a slow composer the report")
+            self.assertEqual(self._counts()[0], reports + 1)
+        finally:
+            # The other attempt is stamped in the frozen future.
+            with self.conn.cursor() as cur:
+                cur.execute("DELETE FROM spine.member_web_attempts WHERE "
+                            "tenant_id = %s AND state = 'ISSUED'", (T1,))
+
+    def test_an_abandoned_attempt_leaves_with_its_issued_clock(self):
+        """The storage bound once nothing deletes at the window: issuance
+        runs the cleanup owner, which deletes every attempt whose clock has
+        expired. The row here is inside the window, so only the clock can
+        remove it."""
+        import uuid
+        attempt = str(uuid.uuid4())
+        policy = self.api.FICTIONAL_MEMBER_WEB_POLICY
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.retention_clocks (tenant_id, subject_ref, "
+                "data_class, policy_ref, expires_at) VALUES (%s, "
+                "'fd1c-test-expired', 'member_web_attempt', %s, "
+                "now() - interval '1 second') RETURNING clock_id",
+                (T1, policy))
+            clock = cur.fetchone()[0]
+            cur.execute(
+                "INSERT INTO spine.member_web_attempts (tenant_id, attempt_id, "
+                "key_id, generation_id, issuance_nonce, issued_at_canonical, "
+                "credential_verifier, issuance_signature, issued_policy_ref, "
+                "issued_policy_version, metadata_policy_ref, "
+                "metadata_policy_version, issued_clock_id, metadata_clock_id) "
+                "VALUES (%s, %s, 'fictional-v2', %s, %s, %s, %s, %s, %s, '1', "
+                "%s, '1', %s, %s)",
+                (T1, attempt, str(uuid.uuid4()), "A" * 43,
+                 self.attempts.utc(self.attempts.datetime.now(
+                     self.attempts.timezone.utc)),
+                 bytes(32), bytes(32), policy, policy, clock, clock))
+        self._issue()
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.member_web_attempts "
+                        "WHERE tenant_id = %s AND attempt_id = %s",
+                        (T1, attempt))
+            self.assertEqual(cur.fetchone()[0], 0,
+                             "an attempt outlived its expired issued clock")
 
     # ── legacy intake must not depend on the web authority ───────────────
     def _queue_web_reports(self, n):
