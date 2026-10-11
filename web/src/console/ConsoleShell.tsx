@@ -195,7 +195,9 @@ function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
           the Ledger's). His phrase verbatim, plain text, never a control;
           it wears the Ledger mark's `.exportnote` face (console-shell.css:251-255).
           (With a ?card=, LateDisposition's refusal also stands beside this
-          card; design door 4907's A5 leaves that seam to the founder.) */}
+          card; design door 4907's A5 leaves that seam to the founder.)
+          2026-10-11, QG-1r: for "His phrase verbatim" above, read: the phrase
+          the option he selected carries (§147), as the Ledger's mark does on main. */}
       <p className="exportnote">DRAFT, not locked</p>
       {state === 'refused' && (
         <p className="refused" role="status">
@@ -824,7 +826,11 @@ export function ConsoleShell() {
               2026-10-11, QG-1r: no read stays open now. Every console read, the
               rail's send-posture included, refuses without a witnessed session
               (ruling 213), so a signed-out room shows this sign-in card alone
-              (with a ?card=, LateDisposition's own refusal stands beside it). */}
+              (with a ?card=, LateDisposition's own refusal stands beside it).
+              2026-10-11, QG-1r, correcting the line above: every console data
+              read, the rail's send-posture included, refuses without a witnessed
+              session (the OIDC start and callback GETs stay public by
+              RATIFIED_PUBLIC). */}
           {/* THE LAST INCH stands FIRST and UNCONDITIONALLY (safety fork #2).
               It is a SEAT-scoped read — the tenant's OPEN restore-reach tasks,
               not this card's — so it does not wait on a `?card=` the way the
