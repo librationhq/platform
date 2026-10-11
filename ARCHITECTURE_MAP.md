@@ -1290,8 +1290,8 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | `0127_governed_emergency_handoff.sql` | 7 | 30 | 37 | 7 | 0 |
 | `0128_the_reporter_is_asked.sql` | 1 | 2 | 7 | 1 | 0 |
 | `0129_the_app_role_cannot_raise_its_own_ceiling.sql` | 0 | 1 | 0 | 0 | 0 |
-| `0130_the_runtime_cannot_unprice_its_own_spend.sql` | 0 | 2 | 1 | 0 | 0 |
-| **Total** | **65** | **95** | **234** | **64** | **52** |
+| `0130_the_runtime_cannot_unprice_its_own_spend.sql` | 0 | 2 | 2 | 0 | 0 |
+| **Total** | **65** | **95** | **235** | **64** | **52** |
 
 ## 3 · The state model — `packages/spine/statespec/`
 

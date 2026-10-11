@@ -25,6 +25,12 @@
 -- the row itself is 0129's). So:
 --   (a) the two token counts may not be negative (NULL stays lawful: it is
 --       the never-dispatched step, and the reader prices it at 0);
+--   (a′) a price is a number: `numeric … CHECK (… >= 0)` (0105) admits
+--       'NaN', which sorts above every number, and one NaN price makes the
+--       month's sum NaN, never `>=` the ceiling — the wall fails open (door
+--       5052's A6). The three price columns refuse NaN, to every role, the
+--       owner included. (+Infinity passes `>= 0` and trips the wall: the
+--       safe direction, left as it is.)
 --   (b) a FOUNDER_RATIFIED row of either authority table — his price, his
 --       route — is written only by a role holding the table owner's
 --       privileges (`pg_has_role(…, 'USAGE')`, as 0129 asks): the migrating
@@ -60,6 +66,12 @@ BEGIN;
 ALTER TABLE spine.ai_runs
     ADD CONSTRAINT ai_runs_tokens_are_not_negative
     CHECK (tokens_in >= 0 AND tokens_out >= 0);
+
+ALTER TABLE spine.ai_model_prices
+    ADD CONSTRAINT ai_model_prices_are_numbers
+    CHECK (usd_per_mtok_in <> 'NaN'::numeric
+           AND usd_per_mtok_cached_in <> 'NaN'::numeric
+           AND usd_per_mtok_out <> 'NaN'::numeric);
 
 CREATE FUNCTION spine.a_ratified_row_is_written_by_migration()
 RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog AS $$

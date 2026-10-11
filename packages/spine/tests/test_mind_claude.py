@@ -951,6 +951,29 @@ class ClaudeCampus(unittest.TestCase):
                 self.assertIsNotNone(refused, f"{leg}: admitted")
                 self.assertIn(name, str(refused))
 
+    def test_a_NaN_PRICE_is_REFUSED_even_to_the_OWNER(self):
+        """Door 5052's A6: `numeric … CHECK (… >= 0)` admits 'NaN' (it
+        sorts above every number), and a NaN price makes the month's sum
+        NaN, which is never `>=` the ceiling — the wall fails open. Only the
+        owner may seat a FOUNDER_RATIFIED price since 0130, so the owner is
+        the one asked: each of the three price columns refuses NaN by name."""
+        for column in ("usd_per_mtok_in", "usd_per_mtok_cached_in",
+                       "usd_per_mtok_out"):
+            values = {"usd_per_mtok_in": "1", "usd_per_mtok_cached_in": "1",
+                      "usd_per_mtok_out": "1", column: "'NaN'"}
+            statement = (
+                "INSERT INTO spine.ai_model_prices (provider, model_id, "
+                "usd_per_mtok_in, usd_per_mtok_cached_in, usd_per_mtok_out, "
+                "authority, cite, ratified_at, source) VALUES ('anthropic', "
+                f"'{HAIKU}', {values['usd_per_mtok_in']}, "
+                f"{values['usd_per_mtok_cached_in']}, "
+                f"{values['usd_per_mtok_out']}, 'FOUNDER_RATIFIED', "
+                "'WITNESS 2026-10-12', '2026-10-12', 'a NaN witness')")
+            with self.subTest(column=column):
+                refused = self._refused_as([], statement)
+                self.assertIsNotNone(refused, f"NaN {column}: admitted")
+                self.assertIn("ai_model_prices_are_numbers", str(refused))
+
     def test_a_GATE_A_LOGIN_is_REFUSED_by_NAME(self):
         """Door 5001's A7: every other leg runs from the superuser session,
         where `SET ROLE` back to the owner succeeds. Gate A's shape is a
