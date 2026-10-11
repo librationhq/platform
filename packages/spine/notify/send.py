@@ -125,6 +125,7 @@ from packages.spine.notify.compose import artifact_hash
 from packages.spine.notify.dispatch import (
     EpochStale, claim_for_send, proceed_to_wire, verify_hold_epoch)
 from packages.spine.notify.sms import SendAmbiguous, SendRefused
+from packages.spine.notify.token import recipient_digest
 from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
 
@@ -555,7 +556,9 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
         notice_id = cur.fetchone()[0]["notice_id"]
         cur.execute(
             "SELECT n.card_id, s.inclusion_traces, n.urgency, "
-            "       n.safety_adjacent, n.harm_correction "
+            "       n.safety_adjacent, n.harm_correction, "
+            "       s.recipient_count, s.inclusion_traces::text, "
+            "       a.artifact->>'recipient_digest' "
             "FROM spine.notices n "
             "JOIN spine.approvals a ON a.approval_id = n.approval_id "
             "JOIN spine.impact_snapshots s "
@@ -572,8 +575,23 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                 f"notice {notice_id!r} has no approved signed snapshot — "
                 "the fence should have refused this; refusing to send to "
                 "an audience nobody signed")
-        card_id, traces, urgency, safety_adjacent, harm_correction = row
+        (card_id, traces, urgency, safety_adjacent, harm_correction,
+         count, traces_text, signed_digest) = row
         card_id = str(card_id)
+        # THE RECIPIENT SET, HELD TO WHAT WAS SIGNED (the AC-2 matrix,
+        # 2026-10-11). The fence compares snapshot IDENTITY, so a signed
+        # snapshot rewritten in place past its trigger — one person added,
+        # or one swapped under a constant count — passed it, and this
+        # worker sent to whoever the rewrite named. The approval's
+        # artifact carries `recipient_digest` (inside `artifact_hash`);
+        # re-derived here from the rows about to be read, before anything
+        # is minted. An artifact without one is refused, never trusted.
+        if recipient_digest(count, traces_text) != signed_digest:
+            raise ValueError(
+                f"notice {notice_id!r}: the signed snapshot's recipient "
+                "set does not match the digest its approval sealed — the "
+                "people this would reach are not the people a named human "
+                "signed for, and nothing is minted or sent")
         # THE SIGNED AUDIENCE, through the shield: the two reads and the
         # law beside them live in `_signed_audience` now (arc 5b), because
         # the drive derives the same withdrawn set from the same sealed

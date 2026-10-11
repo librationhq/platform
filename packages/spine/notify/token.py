@@ -421,6 +421,12 @@ def snapshot_commitment(conn, *, tenant_id: str, snapshot_id: str) -> bytes:
     artifact, not by this commitment, and lock 3 is where that check
     belongs — named here where its reader will be rather than left to
     read as coverage.
+    **BOUND SINCE 2026-10-11 (the AC-2 matrix), appended rather than
+    rewritten:** the count and the traces are now committed by
+    `recipient_digest` below, carried in the approval's artifact (inside
+    `artifact_hash`) and re-checked by `send.run_send` before anything is
+    minted — a signed snapshot rewritten past its trigger (one person
+    added, or one swapped under a constant count) had reached the wire.
 
     **AND EVERY FIELD IS LENGTH-PREFIXED**, because concatenation alone
     lets two different rows produce identical bytes: `("ab","c")` and
@@ -454,6 +460,19 @@ def snapshot_commitment(conn, *, tenant_id: str, snapshot_id: str) -> bytes:
         bytes(memberships),
         thresholds.encode(),
     ))
+
+
+def recipient_digest(recipient_count: int, inclusion_traces_text: str) -> str:
+    """The RECIPIENT SET an approval binds: the signed snapshot's count and
+    its traces, as Postgres renders the `jsonb` (`::text`, the same
+    inherited canonical form `snapshot_commitment` reads), committed
+    field by field. Hex, because it rides in the approval's JSON artifact.
+
+    §5.6: *"the approval binds the recipient SET, not a summary"*; the
+    worker re-derives it from the snapshot it is about to send to, so the
+    people reached are the people signed for — byte for byte."""
+    return commit_fields((str(recipient_count).encode(),
+                          inclusion_traces_text.encode())).hex()
 
 
 def commit_fields(parts: tuple[bytes, ...]) -> bytes:

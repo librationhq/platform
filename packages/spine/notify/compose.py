@@ -80,7 +80,8 @@ from packages.spine.notify.locking import lock_notice_parent
 # notice, a dirty body all refuse AT THE SIGNATURE).
 from packages.spine.notify.templates import (
     as_json, render_body, select_and_fill)
-from packages.spine.notify.token import commit_fields, snapshot_commitment
+from packages.spine.notify.token import (commit_fields, recipient_digest,
+                                         snapshot_commitment)
 from packages.spine.reasons import has_visible_character
 from packages.spine.statespec.model import Aud, Base, Protect, TERMINALS
 from packages.spine.tenancy import assert_session_tenant
@@ -168,13 +169,14 @@ def rendering_artifact(conn, *, tenant_id: str, snapshot_id: str,
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
-            "SELECT recipient_count, inclusion_traces, criteria_version "
+            "SELECT recipient_count, inclusion_traces, criteria_version, "
+            "inclusion_traces::text "
             "FROM spine.impact_snapshots WHERE tenant_id = %s AND "
             "snapshot_id = %s", (tenant_id, snapshot_id))
         row = cur.fetchone()
     if row is None:
         raise ValueError(f"no impact snapshot {snapshot_id!r} in this tenant")
-    count, traces, criteria_version = row
+    count, traces, criteria_version, traces_text = row
 
     # **THE TRACE IS SHAPES, NOT PEOPLE AND NOT PLACES.** §5.5's sealed
     # traces already carry references rather than the person↔place pair
@@ -317,6 +319,11 @@ def rendering_artifact(conn, *, tenant_id: str, snapshot_id: str,
         "instruction": instruction,
         "rendered_body": rendered,
         "link_rule": LINK_RULE,
+        # THE RECIPIENT SET ITSELF (the AC-2 matrix, 2026-10-11): a digest
+        # of the count and the traces — references only, no person — so
+        # `run_send` can hold the snapshot it sends to against what was
+        # signed (`token.recipient_digest`).
+        "recipient_digest": recipient_digest(count, traces_text),
     }
 
 
@@ -356,6 +363,12 @@ def artifact_hash(artifact: dict) -> bytes:
         json.dumps(artifact["instruction"]).encode(),
         artifact["rendered_body"].encode(),
         artifact["link_rule"].encode(),
+        # `.get`, appended last: an artifact sealed before 2026-10-11
+        # carries no digest, so its stored hash no longer matches and the
+        # wire refuses it — the compatibility break `dispatch.py`'s header
+        # already names for the snapshot_id change, fail-closed, harmless
+        # at T0 with no persisted approvals.
+        str(artifact.get("recipient_digest")).encode(),
     ))
 
 
