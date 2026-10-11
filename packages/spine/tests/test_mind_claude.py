@@ -744,7 +744,13 @@ class ClaudeCampus(unittest.TestCase):
         negative token count, a $0 FOUNDER_RATIFIED price and a
         FOUNDER_RATIFIED route each made the ceiling inert or re-routed the
         mind. 0130 refuses each BY NAME; a SEED row (refused for dispatch,
-        priced nowhere) stays the runtime's to write."""
+        priced nowhere) stays the runtime's to write.
+
+        THE CEILING, STATED (door 5052's A5): a run sealed with NULL counts
+        stays lawful and prices at 0. The runtime can under-record a new run
+        of its own, never lower one already sealed; 0130's header says why
+        the bytes refuse a CHECK (an existing fixture seals a claim through
+        `record_step`'s NULL default)."""
         app = ["SET LOCAL ROLE spine_app",
                f"SELECT set_config('app.tenant_id', '{T1}', true)",
                f"INSERT INTO spine.cards (tenant_id) VALUES ('{T1}')"]

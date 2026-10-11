@@ -60,6 +60,21 @@
 -- (ruling 255; the founder's item 27 is pending). The runtime may still
 -- INSERT a non-negative `ai_runs` row of its own: that can only raise the
 -- sum, the fail-safe direction.
+--
+-- **A NULL COUNT STAYS LAWFUL: A STATED CEILING, NOT A CHECK** (door 5052's
+-- A5, round 4). The database cannot tell a dispatched run sealed with NULL
+-- counts from a step never dispatched, and the bytes refuse the narrower
+-- rule ("a claim carries both counts or is flagged estimated"):
+-- `runs.record_step` defaults both counts to NULL, and an existing fixture
+-- seals a claim through that default (`test_understand.py`,
+-- `test_a_run_and_its_proof_event_commit_together`). The product does not:
+-- every dispatched step seals the vendor's counts or a flagged estimate
+-- (H5 in `pipeline._run_pass`; 0117's `estimated_rows_carry_tokens` holds an
+-- estimate to both counts). So the runtime can UNDER-RECORD a new run of its
+-- own — `_priced_spend` prices a NULL count at 0 — as it could by sealing
+-- nothing; it cannot lower what is recorded (0007, insert-only) or move a
+-- price, a route or the ceiling. "Cannot unprice" means that, and not
+-- "cannot under-record".
 
 BEGIN;
 
