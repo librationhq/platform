@@ -109,6 +109,16 @@ class Appeals(unittest.TestCase):
         return self.client.post("/api/reports", json={
             "reporter_ref": by, "content_text": words, "appeal": appeal})
 
+    def _contest(self, mine, words, token=...):
+        """An anchored appeal, proved by the receipt's token (door 5011's
+        B1) and naming nobody. `token=None` sends none."""
+        appeal = {"report_id": mine["report_id"]}
+        token = mine["receipt_token"] if token is ... else token
+        if token is not None:
+            appeal["token"] = token
+        return self.client.post("/api/reports", json={
+            "content_text": words, "appeal": appeal})
+
     def _sign_in(self):
         r = self.client.post("/api/console/session/login",
                              json={"handle": SEAT, "password": PW})
@@ -126,12 +136,60 @@ class Appeals(unittest.TestCase):
             "card_id::text FROM spine.appeals WHERE tenant_id = %s AND "
             "appeal_id = %s", tenant, appeal_id, tenant=tenant)[0]
 
+    # ── B1 (door 5011) · a guess at a receipt ────────────────────────────
+    def test_a_GUESS_at_a_receipt_learns_NOTHING_and_writes_NOTHING(self):
+        """Door 5011's B1, driven again. The open queue serves her report's
+        id (Q-13). Three callers guess who filed it — the door's drive —
+        and three guess her receipt's token, one with no token and one
+        naming a report that does not exist. No guess opens anything,
+        each kind answers alike, and nothing is written. Her own token
+        opens her appeal, sealed as the receipt's holder with the tier the
+        report was witnessed at and the proof the door took."""
+        dana = self._report("dana@example.edu")
+        self.assertIn(dana["report_id"],
+                      self.client.get("/api/console/queue").text)
+
+        def rows():
+            return self._q(
+                "SELECT (SELECT count(*) FROM spine.appeals WHERE "
+                "tenant_id = %s), (SELECT count(*) FROM spine.event_staging "
+                "WHERE tenant_id = %s), (SELECT count(*) FROM spine.cards "
+                "WHERE tenant_id = %s)", T1, T1, T1)
+        before = rows()
+        named = [self._appeal(ref, "A guess.", report_id=dana["report_id"])
+                 for ref in ("lee@example.edu", "kim@example.edu",
+                             "dana@example.edu")]
+        self.assertNotIn(200, [r.status_code for r in named],
+                         "a guessed identity opened an appeal on her report")
+        self.assertEqual(len({(r.status_code, r.content) for r in named}), 1,
+                         "the guesses at who filed it answered apart")
+        nowhere = self.client.get(f"/api/reports/{uuid.uuid4()}")
+        guessed = [
+            self._contest(dana, "A guess.", token="not-her-receipt-token"),
+            self._contest(dana, "A guess.", token=None),
+            self._contest({"report_id": str(uuid.uuid4()),
+                           "receipt_token": dana["receipt_token"]},
+                          "A guess.")]
+        self.assertEqual(
+            [(r.status_code, r.content, r.headers["content-type"])
+             for r in guessed],
+            [(404, nowhere.content, nowhere.headers["content-type"])] * 3,
+            "a wrong token, no token and no report answered apart")
+        self.assertEqual(rows(), before, "a refused appeal wrote a row")
+        own = self._contest(dana, "My own words: the lounge stayed dark.")
+        self.assertEqual(own.status_code, 200, own.text)
+        [(payload, card)] = self._staged(own.json()["appeal_id"],
+                                         "appeal.opened")
+        self.assertEqual(
+            (payload["_actor"], payload["tier"], payload["via"], card),
+            ({"type": "human", "ref": f"reporter-of:{dana['report_id']}"},
+             "unverified", "receipt_token", dana["card_id"]))
+
     # ── F4 · the burst ───────────────────────────────────────────────────
     def test_a_BURST_from_one_identity_COLLAPSES_to_ONE_and_the_FIRST_is_never_refused(self):
         by = "burst@example.edu"
         mine = self._report(by)
-        first = self._appeal(by, "The lights were never fixed.",
-                             report_id=mine["report_id"])
+        first = self._contest(mine, "The lights were never fixed.")
         self.assertEqual(first.status_code, 200, first.text)
         self.assertEqual(first.json()["disposition"], "appealed")
         cards = self._q("SELECT count(*) FROM spine.cards WHERE "
@@ -140,8 +198,7 @@ class Appeals(unittest.TestCase):
         # either.", where="Loop Annex", when="last Tuesday")~~ — door 5011's
         # B2 (2026-10-11): an un-anchored appeal is not the same contest, and
         # collapsing it swallowed its subject. The burst is the SAME report.
-        again = self._appeal(by, "I was never told the fix had failed.",
-                             report_id=mine["report_id"])
+        again = self._contest(mine, "I was never told the fix had failed.")
         self.assertEqual(again.status_code, 200, again.text)
         self.assertEqual(
             (again.json()["appeal_id"], again.json()["words"],
@@ -150,8 +207,10 @@ class Appeals(unittest.TestCase):
              mine["report_id"]),
             "a second appeal inside the window was not collapsed into the "
             "open one")
+        # the anchored appeal's identity is its receipt's holder (B1)
         self.assertEqual(self._q("SELECT count(*) FROM spine.appeals WHERE "
-                                 "tenant_id = %s AND opened_by = %s", T1, by),
+                                 "tenant_id = %s AND opened_by = %s", T1,
+                                 f"reporter-of:{mine['report_id']}"),
                          [(1,)], "the burst grew the appeal table")
         self.assertEqual(self._q("SELECT count(*) FROM spine.cards WHERE "
                                  "tenant_id = %s", T1), cards,
@@ -163,8 +222,7 @@ class Appeals(unittest.TestCase):
         # …and the collapse expires with its window (Registry seed #19).
         from packages.spine import appeal
         with mock.patch.dict(appeal.APPEAL_BURST, {"window_seconds": 0}):
-            later = self._appeal(by, "Still dark, a day on.",
-                                 report_id=mine["report_id"])
+            later = self._contest(mine, "Still dark, a day on.")
         self.assertEqual(later.status_code, 200, later.text)
         self.assertNotEqual(later.json()["appeal_id"],
                             first.json()["appeal_id"],
@@ -177,8 +235,8 @@ class Appeals(unittest.TestCase):
         collapse keys on (identity, report), never on the identity alone."""
         by = "two@example.edu"
         a, b = self._report(by), self._report(by, where="annex")
-        x = self._appeal(by, "A was wrong.", report_id=a["report_id"]).json()
-        y = self._appeal(by, "B was wrong too.", report_id=b["report_id"])
+        x = self._contest(a, "A was wrong.").json()
+        y = self._contest(b, "B was wrong too.")
         self.assertEqual(y.status_code, 200, y.text)
         self.assertNotEqual(y.json()["appeal_id"], x["appeal_id"],
                             "a contest of B was swallowed by the contest of A")
@@ -198,16 +256,14 @@ class Appeals(unittest.TestCase):
     def test_an_ANSWERED_appeal_collapses_NOTHING(self):
         by = "answered@example.edu"
         mine = self._report(by)
-        first = self._appeal(by, "The lights were never fixed.",
-                             report_id=mine["report_id"]).json()
+        first = self._contest(mine, "The lights were never fixed.").json()
         self._sign_in()
         answered = self.client.post(
             f"/api/console/appeals/{first['appeal_id']}/answer",
             json={"outcome": "covered",
                   "reason": "The outage notice reached this address."})
         self.assertEqual(answered.status_code, 200, answered.text)
-        again = self._appeal(by, "I still say I was not told.",
-                             report_id=mine["report_id"])
+        again = self._contest(mine, "I still say I was not told.")
         self.assertEqual(again.status_code, 200, again.text)
         self.assertNotEqual(again.json()["appeal_id"], first["appeal_id"],
                             "a genuine appellant was held behind an answer")
@@ -231,8 +287,7 @@ class Appeals(unittest.TestCase):
             with self.subTest(outcome=outcome):
                 by = f"four-{outcome}@example.edu"
                 mine = self._report(by)
-                opened = self._appeal(by, "I was not told.",
-                                      report_id=mine["report_id"]).json()
+                opened = self._contest(mine, "I was not told.").json()
                 body = {"outcome": outcome, "reason": reason}
                 if outcome == "record_expired":
                     body["policy"] = POLICY
@@ -263,8 +318,7 @@ class Appeals(unittest.TestCase):
     def test_an_answer_is_REFUSED_without_its_policy_or_TWICE_and_SEALS_NOTHING(self):
         by = "refused@example.edu"
         mine = self._report(by)
-        opened = self._appeal(by, "I was not told.",
-                              report_id=mine["report_id"]).json()
+        opened = self._contest(mine, "I was not told.").json()
         url = f"/api/console/appeals/{opened['appeal_id']}/answer"
         self.assertEqual(self.client.post(url, json={
             "outcome": "covered", "reason": "Told."}).status_code, 401)
@@ -344,8 +398,7 @@ class Appeals(unittest.TestCase):
             f"/api/console/cards/{mine['card_id']}/assign",
             json={"assignee_ref": SEAT, "ack_minutes": 30})
         self.assertEqual(assigned.status_code, 200, assigned.text)
-        r = self._appeal(by, "The fix did not hold.",
-                         report_id=mine["report_id"])
+        r = self._contest(mine, "The fix did not hold.")
         self.assertEqual(r.json()["words"], HELD.format(SEAT))
         [(payload, card)] = self._staged(r.json()["appeal_id"],
                                          "appeal.routed")

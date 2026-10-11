@@ -472,7 +472,8 @@ _HUMAN_ACT_PAYLOADS = {
     "appeal.opened": {
         "appeal_id": "00000000-0000-4000-8000-0000000000a6",
         "concerns": {"kind": "report",
-                     "report_id": "00000000-0000-4000-8000-0000000000a7"}},
+                     "report_id": "00000000-0000-4000-8000-0000000000a7"},
+        "tier": "unverified", "via": "receipt_token"},
     "appeal.answered": {
         "appeal_id": "00000000-0000-4000-8000-0000000000a6",
         "outcome": "covered",

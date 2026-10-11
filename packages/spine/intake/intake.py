@@ -4,6 +4,7 @@
 # Only content HASHES enter the proof payload (§5.0 step 2's law); the
 # content itself lives in the domain row (per-column person-content
 # handling hardens at its own slices).
+import hashlib
 from datetime import datetime, timezone
 from typing import Any
 
@@ -37,7 +38,8 @@ def intake_report(conn, *, tenant_id: str, source_channel: str,
                   reporter_ref: str | None, verification_tier: str,
                   content_text: str | None, provenance: dict[str, Any],
                   intake_priority: str,
-                  occurred_at=None, arrived_at=None) -> dict[str, str]:
+                  occurred_at=None, arrived_at=None,
+                  receipt_token: str | None = None) -> dict[str, str]:
     # REQUIRED, with no default. §5.1a(iv)'s triage floor sorts by this
     # tier, so a default would silently write `normal` for any caller
     # that forgot — the same class of bug a door found in `model_for`'s
@@ -163,12 +165,16 @@ def intake_report(conn, *, tenant_id: str, source_channel: str,
                 "INSERT INTO spine.reports (tenant_id, card_id, "
                 "source_channel, reporter_ref, verification_tier, "
                 "content_text, occurred_at, provenance, "
-                "intake_priority) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) "
+                "intake_priority, receipt_token_sha256) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
                 "RETURNING report_id",
                 (tenant_id, card_id, source_channel, reporter_ref,
                  verification_tier, content_text, occurred_at,
-                 json.dumps(provenance), intake_priority))
+                 json.dumps(provenance), intake_priority,
+                 # 0129 (ruling 252, door 5011's B1): only the token's hash
+                 # is kept; the caller that minted it returns it once.
+                 hashlib.sha256(receipt_token.encode()).digest()
+                 if receipt_token else None))
             report_id = cur.fetchone()[0]
             cur.execute(
                 "INSERT INTO spine.event_staging (tenant_id, card_id, "
