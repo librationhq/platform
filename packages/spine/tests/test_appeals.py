@@ -364,6 +364,28 @@ class Appeals(unittest.TestCase):
                          "an emergency in an anchored appeal left her live "
                          "card unheld")
 
+    def test_an_EMERGENCY_contest_of_a_CLOSED_report_answers_911_never_500(self):
+        """Door 5050's A3 (its S6): a closed card cannot carry a live hold
+        (0003's I2), so the engagement's terminal guard is what keeps an
+        emergency-worded contest of a closed report from becoming a 500
+        with no 911 line. It answers 200 with the redirect, seals the hit,
+        and leaves the card as it was."""
+        from packages.spine.intake.tripwire import TRIPWIRE_VERSION
+        closed = self._report("closed@example.edu")
+        self._q("UPDATE spine.cards SET base = 'closed_not_campus' WHERE "
+                "tenant_id = %s AND card_id = %s RETURNING card_id", T1,
+                closed["card_id"])
+        r = self._contest(closed, "There is smoke in the lounge right now.")
+        self.assertEqual((r.status_code, r.json()["emergency_redirect"]),
+                         (200, True), r.text)
+        self.assertEqual(
+            self._q("SELECT base, overlay FROM spine.cards WHERE tenant_id = "
+                    "%s AND card_id = %s", T1, closed["card_id"]),
+            [("closed_not_campus", "none")])
+        [(payload, _)] = self._staged(r.json()["appeal_id"], "appeal.opened")
+        self.assertEqual(payload["tripwire"],
+                         {"version": TRIPWIRE_VERSION, "hit": True})
+
     # ── F4 · the burst ───────────────────────────────────────────────────
     def test_a_BURST_from_one_identity_COLLAPSES_to_ONE_and_the_FIRST_is_never_refused(self):
         by = "burst@example.edu"
