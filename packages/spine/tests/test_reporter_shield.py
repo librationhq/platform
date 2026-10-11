@@ -1,6 +1,16 @@
 """AC-16 · THE REPORTER SHIELD, END TO END (ruling 242; ruling 200: built to
 exactly the published list, `exchange/FLOOR-ENUMERATIONS.md` §AC-16).
 
+**WHAT LIST THIS IS, AND WHAT IT IS NOT.** The traces are the FOUNDER
+LANE's eight named surfaces (FLOOR-ENUMERATIONS §AC-16, from the founder
+lane `:110`) × 2 predicate directions × 2 role outcomes. **The sealed lane's
+8×2×2 — "the sealed 8×2×2 as mandatory members" (MERGED_FLOORS_PROPOSAL.md
+:68) — is SEALED — PENDING and NOT BUILT here (ruling 200: its floors count
+nothing until it is read);** whether its eight surfaces are these eight is
+unconfirmed. Nor is the floor's "registry-generated full matrix" this
+module's: that leg is G-16's `test_access_matrix.py`, which this unit
+neither built nor changed (it proves grants, not what a surface shows).
+
 **THE PRODUCER (leg 1).** §5.0 (ARCHITECTURE.md): retro-elevation "fires when
 routing resolves an own-chain owner AND the report is person-implicating";
 TCR-1's negative direction — "a pure CONDITION report routed to the
@@ -605,7 +615,8 @@ EXPECTED = {
     ("card", "not implicating"): "evidence shown",
     ("CMMS packet", "not implicating"): "packet drafted, operational fields",
     ("delivery projection", "not implicating"): "shield term passed",
-    ("export", "not implicating"): "chain exported",
+    ("export", "not implicating"): "chain exported, the card's own filing "
+                                   "in it",
     ("U5 evidence", "not implicating"): "u5 claim shown (own and sibling)",
 }
 #: THE FINDINGS, pinned so that a cure or a new leak moves this test. The
@@ -670,8 +681,10 @@ class ShieldTracesTest(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         import shutil
-        print("\nAC-16 · 8 × 2 × 2 TRACES (surface | direction | role | "
-              "expected | observed | outcome)")
+        print("\nAC-16 · THE FOUNDER-LANE LIST'S 32 TRACES (8 named "
+              "surfaces × 2 directions × 2 roles; the sealed 8×2×2 is "
+              "SEALED — PENDING, not built) · surface | direction | role | "
+              "expected | observed | outcome")
         for r in cls.rows:
             print(" | ".join((r["surface"], r["direction"], r["role"],
                               r["expected"], r["observed"], r["outcome"])))
@@ -748,8 +761,11 @@ class ShieldTracesTest(unittest.TestCase):
         for card in cards.values():
             checkpoint_card(conn, tenant_id=T1, card_id=card, sign=sign)
         for direction, card in cards.items():
-            bundle = json.dumps(export_card(conn, tenant_id=T1,
-                                            card_id=card))
+            exported = export_card(conn, tenant_id=T1, card_id=card)
+            bundle = json.dumps(exported)
+            own_filing = any(e["card_id"] == card
+                             and e["literal"] == "report.received"
+                             for e in exported["events"])
             if direction == "implicating":
                 cls.elevated_bundle = bundle
                 seen[("export", direction)] = (
@@ -757,7 +773,9 @@ class ShieldTracesTest(unittest.TestCase):
                     if cls.reporters["implicating"] in bundle
                     else "no reporter ref")
             else:
-                seen[("export", direction)] = "chain exported"
+                seen[("export", direction)] = (
+                    "chain exported, the card's own filing in it"
+                    if own_filing else "THE CARD'S FILING IS MISSING")
         cls.export_of_the_pure_card_carries_the_elevated_ref = (
             cls.reporters["implicating"] in bundle)
 
@@ -1025,9 +1043,20 @@ class ShieldTracesTest(unittest.TestCase):
 
     @classmethod
     def _merge_has_no_producer(cls):
-        """A NAMED not-applicable check: any producer of merged-predecessor
-        history stages `card.merged` or performs the `merge` action, so this
-        goes red the day one lands."""
+        """A NAMED not-applicable check, two halves: the SOURCE (no non-test
+        module names the `merge` action or its `card.merged` word) and the
+        STATE after the whole drive and a worker beat (no card reached
+        `merged`, no `card.merged` was staged). Its ceiling, named (door
+        5029 A6): a producer that spells the act otherwise AND did not run
+        in this drive escapes both halves."""
+        with cls.conn.cursor() as cur:
+            cur.execute("SELECT (SELECT count(*) FROM spine.cards WHERE "
+                        "tenant_id = %s AND base = 'merged'), (SELECT "
+                        "count(*) FROM spine.event_staging WHERE tenant_id = "
+                        "%s AND literal = 'card.merged')", (T1, T1))
+            merged, staged = cur.fetchone()
+        if (merged, staged) != (0, 0):
+            return f"PRODUCER RAN {merged} {staged}"
         hits = []
         for py in sorted(SPINE.rglob("*.py")):
             rel = py.relative_to(SPINE)
@@ -1060,7 +1089,7 @@ class ShieldTracesTest(unittest.TestCase):
         self.assertEqual(self.shields, {"implicating": "elevated",
                                         "not implicating": "default"})
 
-    def test_the_table_is_the_FULL_product_8_x_2_x_2(self):
+    def test_the_table_is_the_FULL_product_of_the_published_list(self):
         self.assertEqual(len(self.rows), 32)
         self.assertEqual(
             {(r["surface"], r["direction"], r["role"]) for r in self.rows},
