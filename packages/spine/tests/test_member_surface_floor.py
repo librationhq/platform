@@ -280,22 +280,38 @@ class MemberSurfaceFloorTest(unittest.TestCase):
         it replaces, so neither passes on the frame's name alone. (2), the
         frame rendered unconditionally, is each calling test's own check."""
         # (1) THE SERVED HEADER IS THE UNGUARDED LINE. The page is pinned
-        # whole by its bytes, beside main.tsx below. Two teeth, parsing
-        # nothing, are red on a re-pin of a page whose header id is missing
-        # or doubled, or has no `href="tel:911"` before the next `</header>`:
-        # `#root`'s fallback carries a tel:911 link too, so a whole-page
-        # search passed a header that had lost its own (maker 4912, S2b).
-        # ponytail: the teeth take the id's element to be the static header
-        # outside `#root`; a re-pin that moves the id to a header inside
-        # `#root`, around that tel:911, passes them (maker 4912, S2c; FD-PF,
-        # FD-PM and FD-PE refuse it). Upgrade: require the id before
-        # `<div id="root">`.
+        # whole by its bytes, beside main.tsx below. The teeth, byte searches
+        # that parse nothing, hold a re-pin to the page's shape: one id, on
+        # `<header id="standing-safety">` itself; no comment before `<div
+        # id="root">`; that header closed by a lowercase `</header>` before
+        # the root; `href="tel:911"` inside it. A whole-page search passed a
+        # header that had lost its own tel:911, since `#root`'s fallback
+        # carries one (maker 4912, S2b); an id or link in a comment, a moved
+        # header and a late close passed a looser slice (door 4917, T1, T2;
+        # door 4918, its comment and deleted-header decoys and `</HEADER>`
+        # pages; maker 4912, S2c). Other spellings a browser honours (`ID=`,
+        # `</HEADER>` alone) are false reds, never passes.
+        # ponytail: a decoy inside an attribute value still passes (maker
+        # 4912, S2d: the whole header in a `<meta>` attribute, the real one
+        # stripped); the web suite is the next line: FD-PF, FD-PE and FD-PM
+        # refuse S2d, S2c and T2; FD-PE and FD-PM refuse T1, the
+        # deleted-header decoy and the `</HEADER>` page that lost its 911.
         raw = INDEX.read_bytes()
         self.assertEqual(
             raw.count(b'id="standing-safety"'), 1,
             "the served page has no standing header (or two)")
-        i = raw.index(b'id="standing-safety"')
-        self.assertIn(b'href="tel:911"', raw[i:raw.index(b"</header>", i)],
+        self.assertEqual(
+            raw.count(b'<header id="standing-safety">'), 1,
+            "the standing id is not on the header's own start tag")
+        root = raw.find(b'<div id="root"')
+        self.assertNotEqual(root, -1, 'the served page has no <div id="root">')
+        self.assertNotIn(b"<!--", raw[:root], "a comment opens before the root")
+        i = raw.index(b'<header id="standing-safety">')
+        j = raw.find(b"</header>", i)
+        self.assertNotEqual(j, -1, "the standing header is not closed")
+        self.assertLess(j, root,
+                        "the standing header does not close before the root")
+        self.assertIn(b'href="tel:911"', raw[i:j],
                       "the standing header carries no tel:911 link")
         # (3) THE FRAME'S ONE GUARD IS "A LINE IS ALREADY PRESENT".
         line = _strip_comments((WEB / "SafetyLine.tsx").read_text())
