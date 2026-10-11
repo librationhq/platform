@@ -59,10 +59,15 @@ THE THREE CEILINGS THE DOORS GRADED, NAMED HERE BECAUSE NO TEST PINS THEM:
      already recorded for the reopened return (ruling 100), with canon's
      bounded timer (D-031) unbuilt: no clock, no escalation, only the
      beat's `held` line and the panel's DRAFT line. What the people on such
-     a card are owed is his question (FOUNDER-BATCH-2026-10-11.md §42);
+     a card are owed is his question (FOUNDER-BATCH-2026-10-11.md §42, in the
+     hand's session records, not yet in this tree). An `active` card held
+     by one has no exit in the tree (door 5061, by reading): `active` is not
+     reopenable and a second confession of the same correction is refused;
   3. a `resolved_pending_proof` card held here is off the confession's span
-     (`notify/compose.py::OFF_SPAN`): only a named human's reopen clears it,
-     and nothing pages anyone to do so.
+     (`notify/compose.py::OFF_SPAN`): a named human's reopen lets a
+     confession run — it clears an `awaiting_confession` hold once that
+     confession ends, and clears nothing for an open-ended hold, which then
+     holds the return (door 5061 A3) — and nothing pages anyone to reopen.
 
 Fictional campuses, no network, a local test authority (`openssl`) only.
 """

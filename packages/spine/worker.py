@@ -1519,9 +1519,18 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     `correction_unreadable`, `reach_unreadable`) now bind the gate as they
     bound the reopened return — no performer, no clock (D-031's timer is
     unbuilt), only `held` and the panel's DRAFT line; what those people are
-    owed is the founder's (ruling 100; FOUNDER-BATCH-2026-10-11.md §42);
-    (3) a pending card held here clears only by a named human's reopen, and
-    nothing pages anyone to make it.
+    owed is the founder's (ruling 100; FOUNDER-BATCH-2026-10-11.md §42, in
+    the hand's session records and not yet in this tree). **An `active` card
+    held by one has NO exit in this tree** (door 5061 round 2, item 4(2), by
+    reading, not driven): `active` is not in `REOPENABLE`, a second
+    confession of the same correction is refused once the first has left
+    `approved`, and nothing tasks those people — so it holds until his
+    ruling or an act not yet built; (3) a pending card held here is off the
+    confession's span: a named human's reopen lets a confession RUN, and
+    clears the hold only where a confession can satisfy it
+    (`awaiting_confession`); for an open-ended hold the reopen clears
+    nothing and the same hold then holds the return (door 5061 A3). Nothing
+    pages anyone to make the reopen.
 
     **IT VERIFIES WHAT IS ALREADY ANCHORED, AND SIGNS NOTHING FIRST** (door
     4470 A1, A3). The first cut folded and re-anchored every pending card
