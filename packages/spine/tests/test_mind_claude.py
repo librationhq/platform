@@ -332,11 +332,11 @@ class ClaudeWire(unittest.TestCase):
                 [start({"input_tokens": 2 ** 40, "output_tokens": 1}),
                  delta({"output_tokens": 5})], (None, None)),
             "one past the integer column": (
-                [start({"input_tokens": 2147483648, "output_tokens": 1}),
+                [start({"input_tokens": 2 ** 31, "output_tokens": 1}),
                  delta({"output_tokens": 5})], (None, None)),
             "the integer column's largest count": (
-                [start({"input_tokens": 2147483647, "output_tokens": 1}),
-                 delta({"output_tokens": 5})], (2147483647, 5)),
+                [start({"input_tokens": 2 ** 31 - 1, "output_tokens": 1}),
+                 delta({"output_tokens": 5})], (2 ** 31 - 1, 5)),
             "a list as the text delta": (
                 [start({"input_tokens": 5, "output_tokens": 1}),
                  json.dumps({"type": "content_block_delta", "delta": [1]}),
