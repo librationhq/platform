@@ -936,5 +936,321 @@ class TextedEmergencyEndsByANamedHumansOwnAttempt(unittest.TestCase):
         refuses("I4b", "".join(("+1", "212", "555", "4242")))
 
 
+# ═════════════════════════════════════════════════════════════════════════
+# A WEB DISTRESS CARD WHOSE PAGE NEVER CONFIRMED THE GUIDANCE — the
+# founder's ruling 246 of 2026-10-11 (`exchange/RULINGS_2026-10-11.md`), as
+# offered and selected: "After the new sweep pass finds and pages such a
+# card (N minutes, provisional under ruling 72; 2 minutes matches ruling
+# 189), ruling 126's act applies to it exactly as to a texted card". Found
+# by investigator 4955 (INV-J6): a closed tab, a crash, a queued report or an
+# old bundle leaves the card `engaged` with no episode, no page, no clock and
+# no human. Written by maker 4956 on 2026-10-11, RED on EM-1's tip
+# `df4ffa79` before pass 1c, the widened act and the claimed owner's clock.
+#
+# THE CLOCKS, AND HOW EACH IS CONTROLLED. A card's age is
+# `spine.cards.created_at`, which no trigger guards; these witnesses
+# backdate it (`test_paging`'s and `test_stale_clock`'s precedent) — three
+# minutes for a card past the provisional two, nothing for a young one. The
+# claimed owner's clock starts at the claim, a staged fact the 0127 guard
+# keeps immutable, so W-J6-3 waits on the DATABASE clock instead
+# (`gh.cutc_until`, test_governed_handoff's own way). No trigger disabled,
+# no skip. Fictional campuses, handles and wording only.
+# ═════════════════════════════════════════════════════════════════════════
+_R3 = "Fictional: third call-back from the desk; line busy."
+_R4 = "Fictional: fourth call-back from the desk; no answer."
+#: The never-rendered web card's whole verified chain once it has ended.
+_WEB_END = ["report.received", "redirect.handoff_progress", "page.sent",
+            "redirect.handoff_progress", "redirect.contact_attempted",
+            "redirect.handoff_confirmed", "redirect.handoff_progress"]
+
+
+class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
+    """Ruling 246: a web distress card whose page never confirmed the
+    guidance is found and paged once it is older than the provisional clock,
+    a named human may then record their own attempt exactly as on a texted
+    card, and a claimed owner's silence escalates on ruling 189's cadence.
+
+    The class builds its own database. W-J6-1 runs on the seed campus (the
+    one the living loop's stranger exports); W-J6-2 and W-J6-3 each on a
+    fresh isolated campus.
+    """
+    _sign_in = living.LivingLoop._sign_in
+    _authority = living.LivingLoop._authority
+    _skeptic = living.LivingLoop._skeptic
+    _overlay_of = SmsDistressCardIsSeenByTheHumanOnCall._overlay_of
+    _attempt = TextedEmergencyEndsByANamedHumansOwnAttempt._attempt
+
+    @classmethod
+    def setUpClass(cls):
+        cls.addClassCleanup(db_util.stop_db)
+        db_util.start_db()
+        cls.api = importlib.import_module("packages.spine.api.app")
+
+    def _web(self, place):
+        """One web danger report through the real intake, never rendered:
+        (its report id, its card id)."""
+        response = self.client.post("/api/reports", json={
+            "content_text": "There is a fire near the fictional " + place + " " + _label()})
+        self.assertEqual(response.status_code, 200, response.text)
+        data = response.json()
+        self.assertIs(data["emergency_redirect"], True, "FIXTURE: no danger word read")
+        self.assertEqual(self._overlay_of(data["card_id"]), "engaged",
+                         "FIXTURE: the wire did not trip")
+        return data["report_id"], data["card_id"]
+
+    def _age(self, card, minutes=3):
+        """Backdate a card's birth: the clock this unit reads (FIXTURE)."""
+        self.conn.execute(
+            "UPDATE spine.cards SET created_at = now() - make_interval(mins => %s) "
+            "WHERE tenant_id = %s AND card_id = %s", (minutes, db_util.TENANT, card))
+
+    def _staged(self, card, literal):
+        return self.conn.execute(
+            "SELECT count(*) FROM spine.event_staging WHERE tenant_id = %s "
+            "AND card_id = %s AND literal = %s", (db_util.TENANT, card, literal)).fetchone()[0]
+
+    def _clock_tasks(self, card):
+        return [r[0] for r in self.conn.execute(
+            "SELECT kind FROM spine.escalation_tasks WHERE tenant_id = %s "
+            "AND card_id = %s ORDER BY opened_at", (db_util.TENANT, card)).fetchall()]
+
+    def _claim(self, episode):
+        claim = self.client.post(f"/api/console/emergency-handoffs/{episode}/claim", json={
+            "request_id": str(uuid.uuid4()),
+            "reason": "Fictional on-call takes the web report."})
+        self.assertEqual(claim.status_code, 200, claim.text)
+        self.assertEqual((claim.json()["owner_handle"], claim.json()["owner_status"]),
+                         ("dean-rivera", "active"))
+
+    def test_a_WEB_card_whose_page_NEVER_CONFIRMED_the_guidance_is_PAGED_OWNED_and_ENDED_by_a_HUMANS_OWN_ATTEMPT(self):
+        """W-J6-1 — end to end (ruling 246; INV-J6 §1's drive, reproduced),
+        witnesses (a), (b) and (c) of the unit.
+
+        Failure mode: a person reports danger on the web and her page never
+        confirms the guidance; her card sits `engaged` with no episode, no
+        page and no human — or, once seen, it can never end lawfully; or it
+        is taken, or its act opened, before its page could still render; or
+        the record claims a render, a send or a reach.
+
+        Construction: the seed campus (`gh.handoff_fixture`), one on-call
+        row, the local test TSA; two web danger reports through
+        `POST /api/reports`, neither rendered — `old`, its card backdated
+        three minutes, and `young`, not backdated; the worker's own beat,
+        signed; every human act a console route as `dean-rivera`.
+
+        Legs: 1 beat 1; 2 the operator's list names exactly `old`, manual /
+        `no_compatible_predecessor` / `discovery_only`, paged; `young` has no
+        episode; 3 one page, for `old`; 4 a named human claims it; 5 the
+        young card's attempt is refused 409, the sentence naming the moment
+        it becomes eligible, nothing staged; 6 the holds read opens the act
+        on `old` (`attempt_open`) and not on `young`; 7 the named human
+        records their own attempt on `old` → `contact_attempted`; 8 the
+        incumbent confirmation applies; 9 the beat ends the episode
+        `human_confirmed`; 10 the stranger verifies the route's export GREEN:
+        the human's attempt in their name, and no deflection.
+
+        σ (the builder's, once green): σ1 delete pass 1c's loop → leg 2;
+        σ2 drop pass 1c's age clause → leg 2 (`young` listed too); σ3 drop
+        the act's web branch → leg 7 (409); σ4 drop the act's age check →
+        leg 5 (200).
+
+        First assertion expected to fail before the build: leg 2, the list
+        naming `old` (`[] != [old]`). A red before leg 2 is a fixture failure.
+        """
+        gh.handoff_fixture(self)
+        seed = db_util.TENANT
+        self.sign, _ca, ca_path = self._authority()
+        self.conn.execute("INSERT INTO spine.oncall_contacts(tenant_id,contact_ref) "
+                          "VALUES(%s,%s)", (seed, "fictional-web-oncall"))
+        _, old = self._web("hall")
+        _, young = self._web("annex")
+        self._age(old)
+        # 1. BEAT 1
+        first = gh.cutc_beat(self, None, "fictional-j6-w1", sign=self.sign)
+        self.assertEqual(first["errors"], {}, first["errors"])
+        # 2. the operator's list names exactly the card past the clock
+        gh.handoff_login(self)
+        listed = self.client.get("/api/console/emergency-handoffs")
+        self.assertEqual(listed.status_code, 200, listed.text)
+        items = listed.json()["items"]
+        self.assertEqual([i["card_id"] for i in items], [old],
+                         "the web report whose page never confirmed is on no human's list")
+        item = items[0]
+        self.assertEqual(
+            (item["phase"], item["manual_reason"], item["origin_basis"],
+             item["first_due_at"], item["predecessor"], item["artifact_id"],
+             item["owner_status"], item["attempts"], item["page_status"]),
+            ("manual_required", "no_compatible_predecessor", "discovery_only",
+             None, None, None, "unassigned", [], "recorded_seam"))
+        episode = item["episode_id"]
+        self.assertIsNone(gh.cutc_episode(self, young), "a card whose page may still render was taken")
+        # 3. one page, for the old card
+        pages = gh.cutc_pages(self)
+        self.assertEqual([(p["subject_id"], p["card_id"]) for p in pages], [(episode, old)])
+        # 4. a named human claims it
+        self._claim(episode)
+        # 5. the young card: refused, the sentence naming when it opens
+        opens = self.conn.execute(
+            "SELECT to_char((created_at + interval '2 minutes') AT TIME ZONE 'UTC', "
+            "'YYYY-MM-DD HH24:MI:SS') FROM spine.cards WHERE tenant_id = %s AND card_id = %s",
+            (seed, young)).fetchone()[0]
+        early = self._attempt(young)
+        self.assertEqual(early.status_code, 409, early.text)
+        self.assertIn(opens + " UTC", early.json()["detail"])
+        self.assertEqual(self._staged(young, "redirect.contact_attempted"), 0)
+        self.assertEqual(self._overlay_of(young), "engaged")
+        # 6. the holds read opens the act on the old card only
+        for card, open_ in ((old, True), (young, False)):
+            holds = self.client.get(f"/api/console/cards/{card}/holds")
+            self.assertEqual(holds.status_code, 200, holds.text)
+            self.assertEqual((holds.json().get("attempt_open"), holds.json().get("sms_only")),
+                             (open_, False), card)
+        # 7. the named human records their own attempt
+        attempted = self._attempt(old)
+        self.assertEqual(attempted.status_code, 200, attempted.text)
+        self.assertEqual(self._overlay_of(old), "contact_attempted")
+        # 8. the incumbent confirmation applies
+        confirmed = self.client.post(f"/api/console/cards/{old}/handoff-confirmed",
+                                     json=gh.CUTC_CONFIRM)
+        self.assertEqual(confirmed.status_code, 200, confirmed.text)
+        self.assertEqual(self._overlay_of(old), "handoff_confirmed")
+        # 9. the beat ends the episode by the human's confirmation
+        second = gh.cutc_beat(self, None, "fictional-j6-w1", sign=self.sign)
+        self.assertEqual(second["errors"], {}, second["errors"])
+        self.assertEqual((gh.cutc_episode(self, old) or {}).get("phase"), "human_confirmed")
+        self.assertEqual(gh.cutc_operations(self, old),
+                         ["discovered", "owner_claimed", "human_confirmed"])
+        self.assertEqual(self._clock_tasks(old), [], "the claimed owner's clock fired early")
+        # 10. the stranger: the route's export, the published verifier, GREEN
+        events = self._skeptic(old, ca_path)
+        chain = [e for e in events if e["card_id"] == old]
+        self.assertEqual([e["literal"] for e in chain], _WEB_END)
+        self.assertEqual(
+            [(e["actor_type"], e["actor_ref"], e["payload"]) for e in chain
+             if e["literal"] == "redirect.contact_attempted"],
+            [("human", "dean-rivera",
+              {"variant": "human_recorded", "by": "dean-rivera", "reason": _R1})])
+
+    def test_a_LATE_render_after_the_MANUAL_episode_still_ends_by_the_HUMANS_confirmation(self):
+        """W-J6-2 — witness (d) of the unit.
+
+        Failure mode: a web card taken as a manual obligation past the clock
+        and then rendered late (the tab came back) is stranded — the episode
+        never closes, the render's own advance is refused, or the late
+        render re-arms an automatic ladder that the episode can no longer
+        enter; or a human's recorded attempt is accepted on a card the
+        surface did render, claiming a second, invented contact.
+
+        Construction: one fresh isolated campus; one web danger report,
+        never rendered, its card backdated three minutes; beat 1 takes it;
+        then the surface's late `POST …/deflection-rendered`; a beat; the
+        console as `dean-rivera`.
+
+        Legs: D1 beat 1 → manual / `no_compatible_predecessor`; D2 the late
+        render seals and advances the card to `contact_attempted`; D3 a beat
+        leaves the episode manual (the card lost the automatic ladder, said
+        plainly); D4 the human's attempt is refused 409 — the render is this
+        card's contact — with nothing staged; D5 the confirmation applies and
+        the episode reads `human_confirmed` (0127's `eh_existing_fact_mirror`).
+
+        σ: drop the act's render check (the `surface` clause in
+        `web_unrendered`) → D4 200. First assertion expected to fail before
+        the build: D1, no episode.
+        """
+        gh.handoff_isolated_store_fixture(self)
+        report, card = self._web("library")
+        self._age(card)
+        # D1
+        gh.cutc_beat(self, None, "fictional-j6-w2")
+        found = gh.cutc_episode(self, card) or {}
+        self.assertEqual((found.get("phase"), found.get("manual_reason")),
+                         ("manual_required", "no_compatible_predecessor"))
+        # D2. the page comes back and confirms the guidance, late
+        late = self.client.post(f"/api/reports/{report}/deflection-rendered")
+        self.assertEqual(late.status_code, 200, late.text)
+        self.assertEqual(late.json(), {"sealed": True, "already_sealed": False})
+        self.assertEqual(self._overlay_of(card), "contact_attempted")
+        # D3. the episode stays the manual obligation it was
+        gh.cutc_beat(self, None, "fictional-j6-w2")
+        kept = gh.cutc_episode(self, card) or {}
+        self.assertEqual((kept.get("phase"), kept.get("manual_reason")),
+                         ("manual_required", "no_compatible_predecessor"))
+        # D4. the render is this card's contact: a recorded one is refused
+        gh.handoff_login(self)
+        refused = self._attempt(card)
+        self.assertEqual(refused.status_code, 409, refused.text)
+        self.assertEqual(self.conn.execute(
+            "SELECT count(*) FROM spine.event_staging WHERE tenant_id = %s AND card_id = %s "
+            "AND literal = 'redirect.contact_attempted' AND payload->>'variant' = 'human_recorded'",
+            (db_util.TENANT, card)).fetchone()[0], 0)
+        # D5. the confirmation closes the episode
+        confirmed = self.client.post(f"/api/console/cards/{card}/handoff-confirmed",
+                                     json=gh.CUTC_CONFIRM)
+        self.assertEqual(confirmed.status_code, 200, confirmed.text)
+        gh.cutc_beat(self, None, "fictional-j6-w2")
+        self.assertEqual((gh.cutc_episode(self, card) or {}).get("phase"), "human_confirmed")
+        self.assertEqual(gh.cutc_operations(self, card), ["discovered", "human_confirmed"])
+
+    def test_a_CLAIMED_owners_silence_ESCALATES_on_the_CADENCE(self):
+        """W-J6-3 — witness (f) of the unit: ruling 189's "2 min per contact,
+        3 attempts before next rung", on a claimed manual episode.
+
+        Failure mode: a named human claims the emergency and then nothing
+        happens — no attempt, no confirmation — and no clock notices; or the
+        clock fires before the owner had their two minutes; or an owner who
+        keeps recording attempts and never confirms holds it forever.
+
+        Construction: one fresh isolated campus; one web danger report,
+        never rendered, its card backdated three minutes; beat 1 takes it;
+        `dean-rivera` claims it and records three attempts; then a wait on
+        the DATABASE clock until the third attempt is two minutes old
+        (bound 150 s); a fourth attempt; the worker's beat.
+
+        Legs: F1 a beat right after the claim and three attempts opens no
+        clock task; F2 past the cadence, with a fourth attempt just made, one
+        beat opens ONE `handoff_unconfirmed` task on floor 4's own engine —
+        its seal `report.stale_escalated` names the episode, and the card's
+        `stale_pending` is set; F3 a further beat opens nothing more.
+
+        σ (the builder's, once green): σf1 delete the clock's arm → F2;
+        σf2 the cadence's minutes to 0 → F1; σf3 count every attempt, not the
+        first three (drop the `LIMIT`) → F2. First assertion expected to
+        fail before the build: the episode (no pass 1c), before any wait.
+        """
+        gh.handoff_isolated_store_fixture(self)
+        _, card = self._web("gym")
+        self._age(card)
+        gh.cutc_beat(self, None, "fictional-j6-w3")
+        found = gh.cutc_episode(self, card) or {}
+        self.assertEqual(found.get("phase"), "manual_required")
+        gh.handoff_login(self)
+        self._claim(found["episode_id"])
+        for reason in (_R1, _R2, _R3):
+            self.assertEqual(self._attempt(card, reason).status_code, 200, reason)
+        # F1. within the owner's two minutes: no clock
+        gh.cutc_beat(self, None, "fictional-j6-w3")
+        self.assertEqual(self._clock_tasks(card), [])
+        # F2. past the third attempt's two minutes, a fourth does not reset it
+        gh.cutc_until(self, "SELECT clock_timestamp() > max(created_at) + interval '2 minutes' "
+                      "FROM spine.event_staging WHERE tenant_id = %s AND card_id = %s "
+                      "AND literal = 'redirect.contact_attempted'",
+                      (db_util.TENANT, card), 150, "the third attempt two minutes old")
+        self.assertEqual(self._attempt(card, _R4).status_code, 200)
+        gh.cutc_beat(self, None, "fictional-j6-w3")
+        self.assertEqual(self._clock_tasks(card), ["handoff_unconfirmed"])
+        seals = [r[0] for r in self.conn.execute(
+            "SELECT payload FROM spine.event_staging WHERE tenant_id = %s AND card_id = %s "
+            "AND literal = 'report.stale_escalated'", (db_util.TENANT, card)).fetchall()]
+        self.assertEqual([(s["kind"], s["episode_id"]) for s in seals],
+                         [("handoff_unconfirmed", found["episode_id"])])
+        self.assertIs(self.conn.execute(
+            "SELECT stale_pending FROM spine.cards WHERE tenant_id = %s AND card_id = %s",
+            (db_util.TENANT, card)).fetchone()[0], True)
+        # F3. told once
+        gh.cutc_beat(self, None, "fictional-j6-w3")
+        self.assertEqual(self._clock_tasks(card), ["handoff_unconfirmed"])
+        self.assertEqual(self._staged(card, "report.stale_escalated"), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
