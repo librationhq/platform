@@ -159,7 +159,8 @@ would witness askable's refusal and call it the approval's.
 
 **THE RACES.** `RACE_TRIALS_PER_CHANNEL` (default the ratified 200; an env
 override exists for smoke runs and never changes the default) trials per
-channel. Two worker threads, each on its own connection, race `run_send` for
+channel — and `test_d` asserts the count it ran: the ratified 400 unless
+`AC2_RACE_SMOKE` names the run a smoke run, which must still run some. Two worker threads, each on its own connection, race `run_send` for
 one armed item; the claim decides the winner. The winner is held at a
 landing point between its claim and the wire — `after_claim` (claim
 committed, `proceed_to_wire` not begun) or `at_the_seam` (the epoch
@@ -231,8 +232,14 @@ MUTATIONS = (
 LOCKS = ("type", "schema", "worker")
 CHANNELS = tuple(_ACCEPT_STATE)          # ('sms', 'email') — send.py:154
 
-RACE_TRIALS_PER_CHANNEL = int(os.environ.get("AC2_RACE_TRIALS_PER_CHANNEL",
-                                             "200"))
+#: The ratified count (MERGED_FLOORS_PROPOSAL.md:54, "200×2"); `test_d`
+#: asserts it is the count it ran unless the run names itself a smoke run.
+RATIFIED_RACE_TRIALS_PER_CHANNEL = 200
+RACE_TRIALS_PER_CHANNEL = int(os.environ.get(
+    "AC2_RACE_TRIALS_PER_CHANNEL", str(RATIFIED_RACE_TRIALS_PER_CHANNEL)))
+#: A smoke run says so BY NAME (`AC2_RACE_SMOKE=<name>`); without it, any
+#: count but the ratified one fails `test_d` (door 5070's A2).
+RACE_SMOKE = os.environ.get("AC2_RACE_SMOKE", "")
 RACE_SEED = int(os.environ.get("AC2_RACE_SEED", "20261011"))
 LANDINGS = ("after_claim", "at_the_seam")
 INVALIDATIONS = ("revoke_token", "withdraw_notice", "unapprove",
@@ -1234,6 +1241,20 @@ class ThreeLockMatrix(unittest.TestCase):
                       for i in range(RACE_TRIALS_PER_CHANNEL)]
             rng.shuffle(trials)
             plan += [(ch, lnd, k) for lnd, k in trials]
+        # THE LEG COUNTS ITSELF (door 5070's A2): a count of 0 made this
+        # test green on zero trials, and only the printed line showed it.
+        self.assertEqual(len(plan), 2 * RACE_TRIALS_PER_CHANNEL)
+        if RACE_SMOKE:
+            self.assertGreater(len(plan), 0, f"smoke run {RACE_SMOKE!r} "
+                               "has zero trials and measures nothing")
+            print(f"\nSMOKE RUN {RACE_SMOKE!r}: {len(plan)} trials — not "
+                  f"the ratified {2 * RATIFIED_RACE_TRIALS_PER_CHANNEL}")
+        else:
+            self.assertEqual(
+                len(plan), 2 * RATIFIED_RACE_TRIALS_PER_CHANNEL,
+                f"the race leg would run {len(plan)} trials, not the "
+                f"ratified {2 * RATIFIED_RACE_TRIALS_PER_CHANNEL}, outside "
+                "a named smoke run (AC2_RACE_SMOKE=<name>)")
         spaces = {ch: space(self.conn, self.ontology, f"race-{ch}", ch)
                   for ch in CHANNELS}
         conns = [psycopg.connect(db_util.DSN, autocommit=True)
