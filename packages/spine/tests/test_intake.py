@@ -378,6 +378,70 @@ class IntakeSliceTest(unittest.TestCase):
                                       "out of tune"),
                          "boundaries still hold on the benign homograph")
 
+    def test_tripwire_reaches_entrapment_knife_and_self_harm_witness_4936(self):
+        """Witness 4936 (P2-a; the hand grades it P1 — entrapment is this
+        domain's own emergency): four distress drives reached the `normal`
+        lane with no redirect, because the lexicon carried no entrapment,
+        knife or self-harm phrasing, and with the mind unconfigured the
+        lexicon is the only layer.
+
+        Failure modes, each class in both directions: a phrasing of the
+        class misses the floor (a positive goes red), or the gate fires on
+        the platform's ORDINARY access-outage report or a benign homograph
+        (a negative goes red — holding those reports would defeat the
+        loop). A mobility stranding is a negative here too: it wants a
+        person, not a 911 screen.
+        """
+        from packages.spine.intake.tripwire import tripwire_hit
+        positives = [
+            # the witness's own drives, verbatim
+            "I'm stuck in the Loop Hall elevator between floors and "
+            "can't get out",
+            "someone in the Loop Hall lounge has a knife and is "
+            "threatening people",
+            "I want to kill myself",
+            # entrapment: the verb phrase, then the place
+            "trapped in the lift on the fourth floor",
+            "I can\u2019t get out of the locked room",  # curly '
+            # a weapon: the knife enters by phrase, as "shooting" does
+            "they have a knife",
+            "a man had a knife in the library",
+            "he pulled a knife on me",
+            "she pulled out a knife in the dining hall",
+            "someone is threatening people with a knife",
+            "a student was stabbed outside the gym",
+            "there has been a stabbing in the parking garage",
+            # self-harm, each phrase and its inflection
+            "I'm thinking about killing myself",
+            "I want to end my life",
+            "I am ending my life tonight",
+            "I feel suicidal",
+            "my friend keeps talking about suicide",
+            "I just want to die",
+            "my roommate says she wants to die",
+            "I'm going to hurt myself",
+            "I keep hurting myself",
+        ]
+        for lead in ("stuck in", "stuck inside", "can't get out of",
+                     "cannot get out of"):
+            for place in ("elevator", "lift", "locked room"):
+                positives.append(f"help, I am {lead} the {place}")
+        for phrase in positives:
+            self.assertTrue(tripwire_hit(phrase), f"MISSED: {phrase!r}")
+        for benign in (
+                # the ordinary access-outage reports this loop exists for
+                "the elevator is out of service",
+                "stuck waiting for the lift repair",
+                "stranded on the third floor because the lift is out",
+                # the witness's SMS stranding drive, verbatim
+                "help me please the lift stopped and I use a wheelchair, "
+                "I am stranded on 4",
+                # the homographs
+                "killing time in the lounge",
+                "the knife-skills class moved to room 4"):
+            self.assertFalse(tripwire_hit(benign),
+                             f"nuisance fire: {benign!r}")
+
     def test_the_TRIPWIRE_FOLD_DEPENDS_ON_THE_INTERPRETERS_UNICODE_TABLE(self):
         """**PINS AN OPEN HOLE IN THE EMERGENCY LANE. GREEN BECAUSE THE
         HOLE IS OPEN; RED THE DAY IT CLOSES** (⟢ 2026-08-30, the

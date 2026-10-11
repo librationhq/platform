@@ -36,7 +36,9 @@ import unicodedata
 # its leading boundary. Its trailing boundary, STEMS and fold are unchanged.
 # The seed description below records the pre-ruling two-boundary behavior;
 # now xgas reaches the floor, while gasket still does not.
-TRIPWIRE_VERSION = "v1.6"
+# v1.7 — 2026-10-11, witness 4936: entrapment, knife and self-harm widened,
+# phrase-gated — four distress drives had landed `normal` with no redirect.
+TRIPWIRE_VERSION = "v1.7"
 
 # English + Spanish seed, from §5.1a's own examples. Three term classes:
 # EXACT words (both boundaries — "gas" never fires on "gasket"), open
@@ -77,7 +79,33 @@ _STEMS = [
     "no respira", "tirador", "disparo", "balaz", "sobredosis",
     "atragant", "convulsion", "desmayad", "ahogand", "infarto",
     "no reacciona", "no se mueve",
+    # v1.7 · witness 4936. A weapon: bare "knife" is the knife-skills
+    # class's word, so the knife enters BY PHRASE, the way "shooting"
+    # does; "stabbed"/"stabbing" carry no benign campus sense worth a
+    # false negative and enter open.
+    "has a knife", "have a knife", "had a knife", "pulled a knife",
+    "pulled out a knife", "with a knife", "stabbed", "stabbing",
+    # Self-harm, each phrase WITH its inflection (the v1.1→v1.2 and
+    # v1.5 class: "kill myself" does not reach "killing myself").
+    # "suicid" is suicide · suicidal · suicidio.
+    "kill myself", "killing myself", "end my life", "ending my life",
+    "suicid", "want to die", "wants to die", "hurt myself",
+    "hurting myself",
 ]
+
+# v1.7 · entrapment — a verb phrase, then the enclosure within three words
+# of it ("stuck in the Loop Hall elevator"). Bare "stuck", "lift" and
+# "elevator" are the ordinary access-outage report's own words ("the lift
+# is out", "stuck waiting for the lift repair"), and holding those would
+# defeat the loop, so neither half fires alone. "trapped" already fires
+# open, above. Words count only across spaces, so a comma closes the
+# window ("stuck in my room, the lift is out" does not fire).
+# ponytail: a three-word window — a longer place name leaks recall and
+# "stuck in my room the lift is out" fires as kept noise; widen the
+# window or the leads at the next touch, never narrow them.
+_ENTRAPPED = ["stuck in", "stuck inside", "can't get out of",
+              "cannot get out of"]
+_ENCLOSURES = ["elevator", "lift", "locked room"]
 
 
 # **THE LEXICON PATH READS THE UNICODE TABLE ON FOUR LEGS. THREE ARE IN
@@ -299,7 +327,11 @@ def _fold(text: str) -> str:
 # retains its trailing boundary, so Unicode-table dependencies remain.
 _PATTERN = re.compile(
     "|".join([re.escape(_fold(t)) + r"\b" for t in _EXACT]
-             + [r"\b" + re.escape(_fold(t)) for t in _STEMS]))
+             + [r"\b" + re.escape(_fold(t)) for t in _STEMS]
+             # v1.7's window reads `\w` too: the same table, one more leg.
+             + [r"\b(?:%s)(?: +[\w'-]+){0,3} +(?:%s)" % (
+                 "|".join(re.escape(_fold(t)) for t in _ENTRAPPED),
+                 "|".join(re.escape(_fold(t)) for t in _ENCLOSURES))]))
 
 
 def tripwire_hit(content_text: str) -> bool:

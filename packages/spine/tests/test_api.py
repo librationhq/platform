@@ -223,6 +223,77 @@ class ApiSliceTest(unittest.TestCase):
                         "the surface must learn the tripwire fired so the "
                         "§5.8 deflection can render")
 
+    def test_witness_4936_distress_drives_reach_the_floor_through_both_doors(self):
+        """Witness 4936's four drives, verbatim, through the real doors.
+
+        Failure mode: an entrapment, knife-threat or self-harm report lands
+        in the `normal` lane with no redirect and overlay `none` — and
+        while the mind is unconfigured the lexicon is the only layer that
+        could have caught it; or the widened gate holds the platform's
+        ordinary access-outage reports, which would defeat the loop.
+
+        The stranding drive is pinned as it stands: no rule raises
+        `intake_priority` for mobility stranding (`damper.priority_of` has
+        three lanes and 0013's CHECK names exactly those), so it lands
+        `normal`. Whether it should be high-need is the hand's to decide;
+        this row changes deliberately when it is.
+        """
+        import psycopg
+        from packages.spine.api import app as api
+
+        def landed(words):
+            with psycopg.connect(db_util.DSN, autocommit=True) as conn:
+                with conn.cursor() as cur:
+                    cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                                (db_util.TENANT,))
+                    cur.execute(
+                        "SELECT r.intake_priority, c.overlay FROM spine.reports r "
+                        "JOIN spine.cards c USING (tenant_id, card_id) "
+                        "WHERE r.tenant_id = %s AND r.content_text = %s",
+                        (db_util.TENANT, words))
+                    return cur.fetchall()
+
+        def web(words, n):
+            response = self.client.post("/api/reports", json={
+                "reporter_ref": f"member-drive-{n}@example.edu",
+                "content_text": words})
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(response.json()["disposition"], "admitted")
+            return response.json()["emergency_redirect"]
+
+        def sms(words, n):
+            response = self.client.post("/webhooks/sms/inbound", json={
+                "from_number": "+15550152", "body": words})
+            self.assertEqual(response.status_code, 200, response.text)
+            out = response.json()
+            self.assertEqual(out["disposition"], "admitted")
+            if out["emergency_redirect"]:
+                self.assertEqual(out["reply"], api.SMS_EMERGENCY_REDIRECT
+                                 + " Your report was received.")
+            return out["emergency_redirect"]
+
+        for n, (door, words, hit) in enumerate((
+                (web, "I'm stuck in the Loop Hall elevator between floors "
+                      "and can't get out", True),
+                (web, "someone in the Loop Hall lounge has a knife and is "
+                      "threatening people", True),
+                (sms, "help me please the lift stopped and I use a "
+                      "wheelchair, I am stranded on 4", False),
+                (sms, "I want to kill myself", True),
+                (web, "The elevator is out of service in Loop Hall.", False),
+                (web, "Stuck waiting for the lift repair in Loop Hall.", False),
+                (sms, "Stranded on the third floor because the lift is out",
+                 False),
+                (web, "The knife-skills class moved to Loop Hall room 4.",
+                 False),
+                (sms, "Killing time in the lounge until the lift is fixed",
+                 False))):
+            with self.subTest(words=words):
+                self.assertEqual(door(words, n), hit)
+                self.assertEqual(landed(words),
+                                 [("tripwire_lexicon", "engaged")] if hit
+                                 else [("normal", "none")])
+
     def test_invalid_tier_is_refused_typed(self):
         # Still true, now by a STRONGER rule: the tier field is not merely
         # enum-checked, it is forbidden at this edge entirely (the
