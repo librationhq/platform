@@ -881,6 +881,11 @@ def proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
             "              WHERE n.tenant_id = o.tenant_id "
             "                AND n.notice_id = %(n)s "
             "                AND n.state = 'approved' "
+            # THE EXPIRY RIDES THE FENCE TOO (the AC-2 races, 2026-10-11):
+            # `current_epoch`'s expiry leg is the recompute's, so a clock
+            # passing between the recompute and this UPDATE reached the
+            # seam — 28 of 400 trials, measured. One clock, the database's.
+            "                AND (n.expiry IS NULL OR n.expiry > now()) "
             "                AND n.approval_id::text = "
             "                    o.claimed_epoch->'approval'->>'approval_id') "
             "  AND COALESCE((SELECT jsonb_agg(t.token_id::text "
