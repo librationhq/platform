@@ -1197,6 +1197,19 @@ class ClaudeCampus(unittest.TestCase):
                         self.assertRaisesRegex(ValueError, "ONE provider"):
                     worker.understanding_gaps(self.conn, window_at=WINDOW)
                 raise _Rolled
+        # THROUGH THE ASSEMBLER TOO (door 5001's round-4 A3, its d5): the
+        # refusal `main` meets, not only the gaps reader's — an assembler
+        # that skipped the check would send a fireworks model id over
+        # anthropic's wire.
+        with self.assertRaises(_Rolled):
+            with self.conn.transaction(), self.conn.cursor() as cur:
+                _seat(cur, step="u4", provider="fireworks", model_id=KIMI,
+                      ratified_at=date(2026, 10, 12))
+                with _env(**{KEY_ENV: KEY}), \
+                        self.assertRaisesRegex(ValueError, "ONE provider"):
+                    worker.assemble_understanding(
+                        self.conn, window_at=WINDOW, host="127.0.0.1", port=1)
+                raise _Rolled
 
     def test_the_PROCESS_ENTRY_says_a_TRIPPED_month_ALOUD(self):
         """`python3 -m packages.spine.worker --once` with the key placed and
