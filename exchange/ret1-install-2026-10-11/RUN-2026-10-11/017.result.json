@@ -1,0 +1,38 @@
+{
+  "sequence": 17,
+  "phase": "HOST_PORTS",
+  "argv": [
+    "/usr/local/bin/docker",
+    "--config",
+    "<scratchpad>/4934/ret1-full-install-output-20261011/docker-config",
+    "--host",
+    "unix:///var/run/docker.sock",
+    "container",
+    "inspect",
+    "ad2a6c3037dfc9c8f4b980a05160085f09bfc4c8a8f47df81a4b2c049258fe29",
+    "--format",
+    "{{json .NetworkSettings.Ports}}"
+  ],
+  "environment": {
+    "PATH": "/usr/bin:/bin",
+    "LANG": "C",
+    "LC_ALL": "C",
+    "DOCKER_CONFIG": "<scratchpad>/4934/ret1-full-install-output-20261011/docker-config"
+  },
+  "utc_start": "2026-10-11T09:27:10.043451+00:00",
+  "utc_end": "2026-10-11T09:27:10.073360+00:00",
+  "duration_seconds": 0.029127791989594698,
+  "timeout_seconds": 30,
+  "returncode": 0,
+  "outcome": "EXITED",
+  "capture_outcome": "SAVED",
+  "stdout_complete": true,
+  "stderr_complete": true,
+  "stdin_bytes": 0,
+  "stdin_sha256": null,
+  "stdout_bytes": 56,
+  "stderr_bytes": 0,
+  "stdout_sha256": "fc4f8fbbe996438617fcc710a1ff9dbdd4a207455824c4f76e327802ddbfde5f",
+  "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "capture_failures": []
+}

@@ -1,0 +1,36 @@
+{
+  "sequence": 18,
+  "phase": "HOST_TRANSPORT",
+  "argv": [
+    "/opt/homebrew/bin/python3",
+    "-I",
+    "-S",
+    "-B",
+    "-c",
+    "import hashlib,json,pathlib,sys\np=pathlib.Path(sys.argv[1])\nif not p.is_absolute() or any(x.is_symlink() for x in (p,*p.parents)) or not p.is_file() or p.resolve(strict=True)!=p:raise SystemExit('RET1_TRANSPORT_RUNNER_PATH')\nb=p.read_bytes()\nif hashlib.sha256(b).hexdigest()!=sys.argv[2]:raise SystemExit('RET1_TRANSPORT_RUNNER_DRIFT')\nn={'__name__':'_ret1_transport_probe_private','__file__':str(p),'__package__':''}\nexec(compile(b,str(p),'exec',dont_inherit=True),n)\nr=json.loads(sys.stdin.buffer.read(),object_pairs_hook=n['pairs'])\nh=pathlib.Path(r['home']);h.mkdir(mode=0o700)\npsycopg=n['load_driver'](r['preinstall'],h,{})\nc=psycopg.connect(host='127.0.0.1',port=r['port'],dbname='postgres',user='postgres',password='<fixture-literal>',autocommit=True,connect_timeout=5,sslmode='disable',gssencmode='disable',passfile='/dev/null')\ntry:i=c.execute('SELECT session_user,current_user,inet_server_addr()::text,inet_server_port(),current_database()').fetchone()\nfinally:c.close()\nprint(json.dumps(list(i)))\n",
+    "~/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/session-prepared-2026-09-25/source/ret1-u4-fixture-2026-10-03/legacy_seed_runner_r5.py",
+    "1874398e1963963e786f17d20d3ae82c21f3c58a4b313b84a452298bb41d8b2f"
+  ],
+  "environment": {
+    "PATH": "/usr/bin:/bin",
+    "LANG": "C",
+    "LC_ALL": "C",
+    "PSYCOPG_IMPL": "binary"
+  },
+  "utc_start": "2026-10-11T09:27:10.074887+00:00",
+  "utc_end": "2026-10-11T09:27:12.570992+00:00",
+  "duration_seconds": 2.495506166946143,
+  "timeout_seconds": 120,
+  "returncode": 0,
+  "outcome": "EXITED",
+  "capture_outcome": "SAVED",
+  "stdout_complete": true,
+  "stderr_complete": true,
+  "stdin_bytes": 3779,
+  "stdin_sha256": "9db851dfd6a621bb49efdeff8962fe069c0daad1f4cb5038acc156d09c3c3cd2",
+  "stdout_bytes": 60,
+  "stderr_bytes": 0,
+  "stdout_sha256": "649c22b1fd8d9665460a40458d8117ec7d9dab96f64f937a16646ac8bab7ac65",
+  "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "capture_failures": []
+}

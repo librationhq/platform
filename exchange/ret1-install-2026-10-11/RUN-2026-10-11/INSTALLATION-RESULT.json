@@ -1,0 +1,62 @@
+{
+  "backend_failures": [
+    {
+      "code": "RET1_BACKEND_NATIVE_FAILURE",
+      "failure_type": "BackendFailure",
+      "installation_phase": "SUCCESSOR",
+      "phase": "START",
+      "seed_commit_state": "OBSERVED_COMPLETED_SEED"
+    }
+  ],
+  "cleanup_attempted_by_launcher": false,
+  "cleanup_failure": null,
+  "creation_intents": [
+    {
+      "identity": "ret1-fixture-94-9e38c4ebb381417a90183f63e0c09669-data",
+      "kind": "volume",
+      "label": "9e38c4eb-b381-417a-9018-3f63e0c09669",
+      "name": "ret1-fixture-94-9e38c4ebb381417a90183f63e0c09669-data",
+      "sequence": 5,
+      "state": "REMOVED"
+    },
+    {
+      "identity": "800efd80eb5ec094e6ce1fbce7814fd9d81d9e674126698c4223fdcc81eda447",
+      "kind": "container",
+      "label": "9e38c4eb-b381-417a-9018-3f63e0c09669",
+      "name": "ret1-fixture-94-9e38c4ebb381417a90183f63e0c09669-init",
+      "sequence": 7,
+      "state": "REMOVED"
+    },
+    {
+      "identity": "da09aff4706e015ed1586c3f1d1131548113e676bfef911a89593dca71df6935",
+      "kind": "network",
+      "label": "9e38c4eb-b381-417a-9018-3f63e0c09669",
+      "name": "ret1-fixture-94-9e38c4ebb381417a90183f63e0c09669-net",
+      "sequence": 11,
+      "state": "REMOVED"
+    },
+    {
+      "identity": "ad2a6c3037dfc9c8f4b980a05160085f09bfc4c8a8f47df81a4b2c049258fe29",
+      "kind": "container",
+      "label": "9e38c4eb-b381-417a-9018-3f63e0c09669",
+      "name": "ret1-fixture-94-9e38c4ebb381417a90183f63e0c09669",
+      "sequence": 13,
+      "state": "REMOVED"
+    }
+  ],
+  "duration_seconds": 23.66008570906706,
+  "host_port": 5595,
+  "installation_phase": "SUCCESSOR",
+  "instance_id": "9e38c4eb-b381-417a-9018-3f63e0c09669",
+  "primary_failure": {
+    "code": "RET1_BACKEND_NATIVE_FAILURE",
+    "type": "BackendFailure"
+  },
+  "remaining_resources": [],
+  "scope": "INSTALLATION_ONLY_PENDING_INDEPENDENT_REVIEW",
+  "status": "FAILED",
+  "utc_end": "2026-10-11T09:27:30.820297+00:00",
+  "utc_start": "2026-10-11T09:27:07.159978+00:00",
+  "version": 1,
+  "worker": 94
+}
