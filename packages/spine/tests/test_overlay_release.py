@@ -258,6 +258,18 @@ _SEALS = ("redirect.deflection_sealed", "redirect.contact_attempted",
           "redirect.handoff_confirmed")
 
 
+def _young(case, card):
+    """True while `card` is younger than pass 1c's provisional clock
+    (`triage/release.py::UNRENDERED_MINUTES`), by the database's clock.
+    (J6 round 2, door 4993's A2: four legs below hold only while their
+    cards are young, and say so by name.)"""
+    from packages.spine.triage.release import UNRENDERED_MINUTES
+    return case.conn.execute(
+        "SELECT clock_timestamp() - created_at < make_interval(mins => %s) "
+        "FROM spine.cards WHERE tenant_id = %s AND card_id = %s",
+        (UNRENDERED_MINUTES, db_util.TENANT, card)).fetchone()[0]
+
+
 def _label():
     """An alphabetic suffix, so no digit trips an unrelated input guard."""
     return uuid.uuid4().hex.translate(str.maketrans("0123456789", "ghijklmnop"))
@@ -375,6 +387,12 @@ class SmsDistressCardIsSeenByTheHumanOnCall(unittest.TestCase):
         # 4. BEAT 1
         first = gh.cutc_beat(self, None, "fictional-sms-w1", sign=self.sign)
         self.assertEqual(first["errors"], {}, first["errors"])
+        # (2026-10-11, J6 round 2, door 4993's A2: since ruling 246 the web
+        # control stays off the list below only while its card is younger
+        # than pass 1c's clock; asserted by name, so a clock change or a slow
+        # run cannot flip leg 5 silently.)
+        self.assertTrue(_young(self, web_card),
+                        "the web control is past UNRENDERED_MINUTES: pass 1c may take it")
         # 5. the operator's list names EXACTLY the SMS card
         gh.handoff_login(self)
         listed = self.client.get("/api/console/emergency-handoffs")
@@ -552,6 +570,10 @@ class SmsDistressCardIsSeenByTheHumanOnCall(unittest.TestCase):
         self.assertEqual(self._overlay_of(d), "none",
                          "FIXTURE (d): the ordinary text tripped the wire")
         gh.cutc_beat(self, None, "fictional-sms-w2")
+        # (2026-10-11, J6 round 2, door 4993's A2: since ruling 246 pass 1c
+        # leaves `b_mixed` untaken only while its card is younger than the
+        # clock; asserted by name.)
+        self.assertTrue(_young(self, b), "b_mixed is past UNRENDERED_MINUTES: pass 1c may take it")
         names = {a: "a_danger_sms", b: "b_mixed", c: "c_reportless", d: "d_ordinary_sms"}
         self.assertEqual(self._taken(), {a}, "WITNESS: the taken set is "
                          + repr(sorted(names.get(x, x) for x in self._taken())))
@@ -905,10 +927,19 @@ class TextedEmergencyEndsByANamedHumansOwnAttempt(unittest.TestCase):
         # I1. the texted card whose hold is live takes the attempt
         first = self._attempt(a)
         self.assertEqual(first.status_code, 200, first.text)
+        # (2026-10-11, J6 round 2, door 4993's A2: since ruling 246 (b) and
+        # (d) are refused below only because their cards are younger than
+        # the clock; asserted by name here, and their refusal is the
+        # young-card one, after the loop.)
+        for name, card in (("b mixed", b), ("d web", d)):
+            self.assertTrue(_young(self, card), name + " is past UNRENDERED_MINUTES")
         # I2. a card that is not wholly texted, or whose hold is not live
         for name, card in (("b mixed", b), ("c report-less", c), ("d web", d)):
             refused = self._attempt(card)
             self.assertEqual(refused.status_code, 409, name)
+            self.assertEqual(self._attempts_staged(card), 0, name)
+        for name, card in (("b mixed", b), ("d web", d)):
+            self.assertIn("may still do so", self._attempt(card).json()["detail"], name)
             self.assertEqual(self._attempts_staged(card), 0, name)
         not_live = self._attempt(e)
         self.assertEqual(not_live.status_code, 409, "e ordinary text")
