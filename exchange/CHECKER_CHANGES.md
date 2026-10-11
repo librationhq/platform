@@ -1121,3 +1121,12 @@ No checker, gate, workflow, bound file, numbered register entry or instrument mo
   + expect(container.textContent).not.toContain('undefined')
   + expect(container.textContent) .toContain('The page has not confirmed the guidance.')
 ```
+- **The hand's three readings, cited as the hand's.** The round-2 addendum recorded ruling 189's reading in the maker's voice ("recorded, no code change"); door 5042's A5 asked the hand to own it, and the hand did. Its record is `exchange/session-2026-10-11-claude/STATE-2026-10-11.md` in the hand's own checkout (not carried here):
+  - section "19:53 IST — J6's design door SAFE; two readings the hand owns on the record": "**Ruling 189 is read per episode.**" — "any named human's attempt resets the clock and counts — because the promise is to the person in harm's way, not to a seat, and a second seat's attempt is still a human reaching for them."
+  - the same section: "**A pre-M5a card (a render seal staged while the overlay still reads `engaged`) is outside J6.**"
+  - section "20:27 IST — J6's ordinary door SAFE; a third reading the hand owns; J6's round 3 shaped": "**The hand owns it:** an answered task is a named human's custody of the episode — the answer is their sealed reason, the hold stays live and listed on the console, and the person is not left without a named owner; re-arming the clock on their silence after an answer is a second clock on a human, which ruling 189 does not state".
+  Each is the hand's under ruling 236 (reversible by a revert; no boundary touched), recorded for the founder's batch.
+- **The three round-2 doors on `685fe4f5`, each SAFE**, saved verbatim by the hand under `exchange/session-2026-10-11-claude/journeys/` in its checkout (not carried here):
+  - ordinary door 5040, `DOOR-J6-a-r2-5040.md`: "## BLOCKING" / "**None.**"; its web run, "`Tests  378 passed (378)`"; last line "SAFE".
+  - ruling 64(b) door 5041, `DOOR-J6-b-r2-5041.md`: "**Nothing of main's, EM-1's or round 1's is removed or loosened by round 2.**"; last line "SAFE".
+  - design door 5042 (ruling 147), `DOOR-J6-c-design-5042.md`: "**Does J6 narrow a covenant promise?** No."; last line "SAFE".
