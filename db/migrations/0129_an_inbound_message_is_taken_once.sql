@@ -3,13 +3,14 @@
 --
 -- **THE NUMBER IS PROVISIONAL, AND IT COLLIDES ON PURPOSE.** `test_migrations`
 -- (L3) holds this branch's files gapless, so the file is the next after
--- `main`'s 0128. Sibling branches not yet on `main` claim 0129 too — the
--- activation STORE (ruling 239), FD1c's member web attempts, the chain head,
--- the flood queue, the living audience, the reconcile, the bitemporal
--- window, the render token, the receipt token, the shield officer, Gate A's
--- console grant, the mind's role ceiling — and the mind's branch also claims
--- 0130. The hand assigns the landed number at integration; the version
--- string below moves with the file name.
+-- `main`'s 0128. Sibling branches not yet on `main` claim 0129 too, and at
+-- least one claims 0130; the claimants change as branches come and go, so
+-- they are read, not listed (door 5066 A8):
+--   for r in $(git for-each-ref --format='%(refname:short)' refs/heads); do
+--     git ls-tree --name-only "$r" db/migrations/ | grep -E '/01(29|3[0-9])_'
+--   done | sort -u
+-- The hand assigns the landed number at integration; the version string
+-- below moves with the file name.
 --
 -- WHY A ROW. Twilio's request signature carries no timestamp, so a captured,
 -- validly signed request can be sent again. The wire's guard

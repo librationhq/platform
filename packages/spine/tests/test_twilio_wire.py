@@ -399,11 +399,14 @@ class TheSenderAgainstTheFake(unittest.TestCase):
         so neither the request nor its Basic credential reaches the other
         address — 301, 302 and 303, the three urllib would follow for a
         POST (it refuses 307 and 308 on a POST by itself)."""
-        target = FakeTwilio()
-        self.addCleanup(target.close)
-        self.fake.mode, self.fake.redirect_to = "redirect", target.base + "/x"
+        self.fake.mode = "redirect"
         for code in (301, 302, 303):
+            # one target per code, so a subtest reads only its own arrivals
+            # (door 5065 A6)
+            target = FakeTwilio()
+            self.addCleanup(target.close)
             self.fake.redirect_code = code
+            self.fake.redirect_to = target.base + "/x"
             with self.subTest(code=code):
                 with self.assertRaises(SendRefused) as cm:
                     self.fake.sender().send(endpoint="+15550160", body="b",
