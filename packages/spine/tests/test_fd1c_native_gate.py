@@ -107,10 +107,15 @@ class Page(html.parser.HTMLParser):
 class NativeFrontDoor(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        # Door 4898's A8: a class cleanup runs even when setUpClass raises
+        # (tearDownClass does not), and it is registered before anything
+        # here can raise, so neither the origin nor the binding can reach a
+        # later module's TestClient in the same process.
+        cls.addClassCleanup(cls._restore)
+        os.environ["SPINE_MEMBER_WEB_ORIGIN"] = ORIGIN
         db_util.start_db()
         os.environ["SPINE_DATABASE_URL"] = db_util.DSN
         os.environ["SPINE_TENANT_ID"] = T1
-        os.environ["SPINE_MEMBER_WEB_ORIGIN"] = ORIGIN
         from fastapi.testclient import TestClient
 
         from packages.spine.api import app as api
@@ -128,10 +133,17 @@ class NativeFrontDoor(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
-        cls._forget()
-        os.environ.pop("SPINE_MEMBER_WEB_ORIGIN", None)
         cls.conn.close()
         db_util.stop_db()
+
+    @classmethod
+    def _restore(cls):
+        if hasattr(cls, "attempts"):
+            cls._forget()
+        os.environ.pop("SPINE_MEMBER_WEB_ORIGIN", None)
+        assert "SPINE_MEMBER_WEB_ORIGIN" not in os.environ and not (
+            hasattr(cls, "api") and cls.api._member_web_context), (
+            "FD1c's origin or binding outlived its class")
 
     @classmethod
     def _forget(cls):
