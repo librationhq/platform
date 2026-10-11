@@ -37,7 +37,7 @@ write the schema refuses.
 | ② the wire (J-3, J-3.delivery) | one beat, four fates, each recorded as what it is: Okafor `gateway_accepted`, Wren `failed` with the carrier's refusal, Tam `outcome_ambiguous`, Nadia `endpoint_suppressed` · `opted_out`; Okafor's phone carries exactly the signed words and her own link | Nadia's STOPped number never reaches the wire |
 | ③ the page (J-3, J-all.privacy) | the link off her phone opens §5.6's triad (owner, approver, validity), the 911 line, and the page's own statement that the notice's content is not published there; her tap inside the ruled ten seconds is not counted (Q-28) | an unknown token is a flat 404; the page names no other resident (ref, number or link) and not her own number or ref; the card's notices read — open by declared posture (Q-13) — carries no resident's ref, number or link |
 | ④ the last inch (J-3.delivery) | the dispatching beat opened Wren's task — high-need, `channel_failed`, first on the seat's queue — and Nadia's (`endpoint_suppressed`); Tam is on no queue (the pin below); a named human closes Wren's | a cookieless queue read is 401 (R3); a body naming the resolver is 422 |
-| ⑤ the unknown (J-3.delivery) | Tam's row is `outcome_ambiguous` | the move a reconcile would make (`→ queued`) is refused by the schema (0089's edge list) |
+| ⑤ the unknown (J-3.delivery, AC-10) | Tam's row is `outcome_ambiguous`, and inside the 15-minute window, with no provider message list, the beat neither reconciles nor resends it | a move above an accept rung (`→ carrier_delivered`) is refused by the schema (0129's edge list) |
 | ⑥ one channel (ruling 116, R1) | Okafor texts STOP; a named human names her and Nadia harmed; the apology flies to Okafor's email — carrying ruling 116's opt-out link, which opens — and to no phone; the stopped channels open a last inch for each of them | a body naming the correction's human is 422; a harmed set that is not a list is 422 |
 | ⑦ the clock (J-3.stale-approval) | an apology with a three-second expiry, held on a campus with no wire (T0), is not sent once its clock has passed, and stays `approved` | the beat's refusal names the EXPIRY |
 | ⑧ the second tap | counted, and the page says a fetch is no claim anyone read it; her row does not move | — |
@@ -48,6 +48,14 @@ and Tam is not on it: `restore_reach.py` opens no task for a person whose
 only row is `outcome_ambiguous` ("that gap is the wire-refusal gap one state
 over, it is NOT ruled"), and the schema forbids the move a reconcile would
 make (⑤). The day a cure lands, ④ must move with it.
+
+**CORRECTION 2026-10-11 (AC-10, maker 5021):** the cure is in the schema and
+the beat — 0129 admits the reconcile's two exits and `reconcile_ambiguous`
+runs in the dispatch organ — and ④ does not move: inside the 15-minute
+window Tam's row is still `outcome_ambiguous` (⑤ now witnesses exactly that)
+and `restore_reach.py` still opens no task for it. Past the window — one
+resend, then B-14's operator task, which is not built — is
+`test_ac10_crash_replay`'s to witness.
 
 **NAMED, NOT ASSERTED:** after a named human closes Wren's last inch, the
 next beat opens a new task for her (door 4525's A7, docketed as a follow-up
@@ -78,7 +86,10 @@ stubbed** (rows of `exchange/CAPABILITY_LEDGER.md`):
   * **The reconcile of an ambiguous send** (J-3.delivery; G-A10-b): no
     organ resends on ambiguity; `delivery.resent_on_ambiguity` is ratified
     and 0089's edge list forbids the move (⑤); `mark_ambiguous` is not run
-    by the worker.
+    by the worker. *(Corrected 2026-10-11, AC-10: the beat's dispatch organ
+    now reconciles or resends an ambiguous row on the ratified window —
+    0129, `test_ac10_crash_replay`; `mark_ambiguous` is still not run, and
+    the operator task after the one resend is not built.)*
   * **A dead-letter and a reaper** (J-3.delivery, AC-10; G-A10-a): an item
     the fence refuses goes back to `pending` and is retried on every beat
     (`worker.py::_dispatch`'s own words) — ⑦'s refused apology among them;
@@ -130,7 +141,8 @@ none green.** By leg, what each broke and where the module went red:
     `ResolveIn` taking extra fields → 200, not 422; the resolve's
     compare-and-swap never matching → the resolve raises;
   * ⑤ `outcome_ambiguous → queued` added to 0089's edge list → the move is
-    not refused;
+    not refused *(the sabotage as run before AC-10; 0129 admits that edge,
+    and ⑤'s re-bound assertions are not yet re-sabotaged — owed)*;
   * ⑥ `CorrectionIn` taking extra fields, or a string for the harmed set →
     200, not 422; R1's veto dropped → the apology on both phones; one STOP
     withholding every channel → no email; the apology's withheld rows
@@ -370,15 +382,30 @@ class RecipientGuided(unittest.TestCase):
         self.assertEqual(owed(notice), [(NADIA, "endpoint_suppressed", False)])
 
         # ── ⑤ THE UNKNOWN. Tam's send died after the bytes left, and the
-        # record says exactly that; the move a reconcile would make is not
-        # in the schema's edge list.
+        # record says exactly that. Since 0129 an ambiguous row leaves
+        # ambiguity two ways only (§5.6/B-14): onto its channel's accept
+        # rung when the provider's message list holds it, or back to
+        # `queued` once the 15-minute window elapses with no evidence.
+        # Phones keeps no message list and this walk runs well inside the
+        # window, so Tam's row has done neither, and no move above an
+        # accept rung is open to it.
+        self.assertEqual(self._rows(notice)[TAM],
+                         ("outcome_ambiguous",
+                          "the transport died after the bytes left"),
+                         "Tam's ambiguous row moved inside the window")
         with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.event_staging WHERE "
+                        "tenant_id = %s AND card_id = %s AND literal = "
+                        "'delivery.resent_on_ambiguity'", (T1, card))
+            self.assertEqual(cur.fetchone()[0], 0,
+                             "Tam was resent inside the window")
             with self.assertRaises(psycopg.errors.RaiseException) as edge:
                 cur.execute(
-                    "UPDATE spine.delivery_projections SET state = 'queued' "
-                    "WHERE tenant_id = %s AND notice_id = %s "
-                    "AND recipient_ref = %s", (T1, notice, TAM))
-        self.assertIn("may not move outcome_ambiguous → queued",
+                    "UPDATE spine.delivery_projections SET state = "
+                    "'carrier_delivered' WHERE tenant_id = %s AND "
+                    "notice_id = %s AND recipient_ref = %s AND "
+                    "channel = 'sms'", (T1, notice, TAM))
+        self.assertIn("may not move outcome_ambiguous → carrier_delivered",
                       str(edge.exception))
 
         # ── ⑥ ONE CHANNEL. Okafor texts STOP; the named human's apology to

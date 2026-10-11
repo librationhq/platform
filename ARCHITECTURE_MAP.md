@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**98 modules · 495 public symbols**
+**98 modules · 496 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -478,6 +478,7 @@ G-23 slice D1 — THE SEND WORKER: authorized wire → honest per-person record.
 - `def email_stop_token` — The opt-out link's token for ONE email row: the tenant's and the
 - `def mark_ambiguous` — Crash schedule (iii)'s recovery: rows STUCK in `sending` (the
 - `def read_email_stop_token` — The delivery row a token names, when THIS campus's key signed it for
+- `def reconcile_ambiguous` — §5.6/B-14: every `outcome_ambiguous` row leaves ambiguity one of two
 - `def record_dlr` — The PROVIDER's half (webhook-shaped): `delivered` or `failed` for a
 - `def record_endpoint_suppression` — THE ONE SUPPRESSION STORE'S ONE WRITE IDIOM (0081; founder ruling
 - `def release_deferred` — Drive every delivery whose HOLD HAS ELAPSED — the other half of the
@@ -1157,7 +1158,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 *Each count is `len(re.findall(REGEX, code, re.IGNORECASE))` over the file's code: the file with every `--` comment and every single-quoted literal removed by `'(?:[^']|'')*'|--[^\n]*`, left to right. The regexes: `CREATE POLICY` = `\bCREATE\s+POLICY\b`; `CREATE TRIGGER` = `\bCREATE\s+TRIGGER\b`; `CHECK (` = `\bCHECK\s*\(`; `FORCE ROW LEVEL SECURITY` = `\bFORCE\s+ROW\s+LEVEL\s+SECURITY\b`; `GRANT` = `\bGRANT\b`.*
 
-**128 migrations**
+**129 migrations**
 
 | Migration | CREATE POLICY | CREATE TRIGGER | CHECK ( | FORCE ROW LEVEL SECURITY | GRANT |
 |---|---:|---:|---:|---:|---:|
@@ -1289,6 +1290,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | `0126_stored_terminal_holds.sql` | 0 | 2 | 0 | 0 | 0 |
 | `0127_governed_emergency_handoff.sql` | 7 | 30 | 37 | 7 | 0 |
 | `0128_the_reporter_is_asked.sql` | 1 | 2 | 7 | 1 | 0 |
+| `0129_an_ambiguous_send_reconciles_or_resends.sql` | 0 | 0 | 0 | 0 | 0 |
 | **Total** | **65** | **92** | **233** | **64** | **52** |
 
 ## 3 · The state model — `packages/spine/statespec/`

@@ -198,6 +198,9 @@ is now IMPOSSIBLE rather than merely refused.
     docstring calls *"the operator's promise"* — an unratified number. A
     worker that picked one would be inventing the moment at which we stop
     waiting for a provider to answer about a person.
+    *(AC-10, 2026-10-11: a row ALREADY `outcome_ambiguous` is now worked
+    on every beat — `reconcile_ambiguous` in `_dispatch`, on the ratified
+    15-minute window. The two above still are not run.)*
   * **No dead-letter, no reaper.** `dispatch.py` declares both as missing
     and they still are: an item the fence refuses returns to `pending` and
     is retried on the NEXT beat, forever, with `attempt_count` climbing and
@@ -271,7 +274,8 @@ from packages.spine.notify.lifecycle import (complete_recalls,
 from packages.spine.notify.correction import (BACK_TO_TRIAGE, DISPATCHED,
                                               correction_holds)
 from packages.spine.notify.restore_reach import open_restore_reach_tasks
-from packages.spine.notify.send import release_deferred, run_send
+from packages.spine.notify.send import (reconcile_ambiguous,
+                                        release_deferred, run_send)
 from packages.spine.proof.export import export_card, read_export, write_export
 from packages.spine.proof.verify import VerifyResult, verify_export
 from packages.spine.reasons import has_visible_character
@@ -873,6 +877,16 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
                             "error": f"{type(exc).__name__}: {exc}"})
             continue
         dispatched.append(out)
+    # THE AMBIGUOUS ROWS (AC-10; §5.6/B-14), BEFORE THE RELEASE, so a row
+    # the window sends back to `queued` is driven by the release below on
+    # this same beat. In its own catch, like the asks: a reconcile that
+    # raises must not stop the held rows' release.
+    try:
+        reconciled = reconcile_ambiguous(conn, tenant_id=tenant_id,
+                                         adapter=adapter,
+                                         email_adapter=email_adapter)
+    except Exception as exc:  # noqa: BLE001 — the reconcile, never the release
+        reconciled = {"error": f"{type(exc).__name__}: {exc}"}
     # THE HELD ROWS. `release_deferred` re-verifies the epoch per notice
     # across the hold (Q-33) and refuses LOUDLY-IN-ITS-RETURN, so its own
     # per-notice isolation is the one that matters and this call needs no
@@ -891,7 +905,9 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     except Exception as exc:  # noqa: BLE001 — the asks, never the notices
         asks = {"errors": [{"code": "send", "error": type(exc).__name__}]}
     return {"armed": armed, "dispatched": dispatched, "refused": refused,
-            "released": released, **({"ride_back": asks} if asks else {})}
+            "released": released, **({"ride_back": asks} if asks else {}),
+            **({"reconcile": reconciled} if any(reconciled.values())
+               else {})}
 
 
 # ── organ 6: the ratified card ───────────────────────────────────────────

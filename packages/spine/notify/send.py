@@ -104,6 +104,14 @@ a guarantee about a PERSON's record, only about what a CHANNEL may claim.
 makes `outcome_ambiguous` TERMINAL — that worker will need its own
 declared L6 widening, and this sentence exists so the next hand meets the
 constraint before the design.
+**ANSWERED 2026-10-11 (AC-10; migration 0129):** the widening is declared
+and the worker exists — `reconcile_ambiguous`, run by the beat's dispatch
+organ before its release. A row the provider's message list holds is
+reconciled onto its own channel's accept rung; one with no such evidence
+once the ratified 15-minute window has elapsed is resent ONCE through the
+drive, sealed `delivery.resent_on_ambiguity`. What B-14 says comes after
+the bound — "then an operator task" — is not built: which task and which
+human are the founder's.
 """
 from __future__ import annotations
 
@@ -114,7 +122,7 @@ import json
 import os
 import secrets
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from packages.spine.notify.cascade import plan_channels
 # **THE SEAL'S OWN ARITHMETIC, reused, never re-spelled**: the send
@@ -1773,3 +1781,141 @@ def mark_ambiguous(conn, *, tenant_id: str,
               to="outcome_ambiguous",
               detail=f"stuck in sending > {older_than_seconds}s")
     return len(stuck)
+
+
+#: §5.6/B-14's RECONCILIATION WINDOW — GROUNDWORK §7d row 8, 15 min,
+#: RATIFIED wholesale with the Registry seed table (D-048, 2026-07-28). An
+#: `outcome_ambiguous` row waits this long for the provider's message list
+#: before the duplicates-over-drops law forces a resend.
+#: ponytail: a constant, where the other ratified seeds are `send_policy`
+#: rows; a row costs a full restatement of `send_policy_value_is_typed`, and
+#: it becomes one (version 1, D-048 row 8) in the next migration that
+#: restates that CHECK anyway.
+RECONCILIATION_WINDOW = timedelta(minutes=15)
+
+#: B-14's "bounded retries": how many resends the law forces per row. ONE
+#: is the bound that sends the fewest duplicates, and it is NOT a ratified
+#: number. A row ambiguous again after its resend stays `outcome_ambiguous`
+#: and is COUNTED `exhausted` on every beat; B-14's next step, "then an
+#: operator task", names neither the task nor the human, and that is the
+#: founder's to rule (AC-10, maker 5021's fork).
+RESENDS_ON_AMBIGUITY = 1
+
+
+def reconcile_ambiguous(conn, *, tenant_id: str, adapter, email_adapter=None,
+                        now: datetime | None = None) -> dict:
+    """§5.6/B-14: every `outcome_ambiguous` row leaves ambiguity one of two
+    ways, and only two — the edges 0129 admits.
+
+      * RECONCILED — the provider's message list holds the send: the seam's
+        `lookup(client_ref=<delivery_id>)` returns the provider's ref (the
+        client ref the drive handed it, so the list is asked about THIS
+        row), and the row moves to its own channel's accept rung
+        (`_ACCEPT_STATE`) carrying that receipt, sealed as `_move` seals,
+        naming the wire that answered. A late carrier answer then matches it
+        in `record_dlr`, which finds a row by its receipt and found none
+        while the row was ambiguous.
+      * RESENT — the window has elapsed with no such evidence: the row moves
+        `outcome_ambiguous → queued` and seals `delivery.resent_on_ambiguity`
+        in the same transaction, and the next drive (`release_deferred`,
+        later on the same beat) sends it through every law a first send
+        meets: the freeze legs, the epoch across the hold (Q-33), consent
+        asked again, the signed words. If the provider DID take the first
+        send, this is the duplicate canon tolerates (ARCHITECTURE.md §5.6: "a
+        duplicate is a tolerated harm, a drop is not"), and it is VISIBLE
+        (`attempt_count` 2, the seal) and LINKED (the same `delivery_id`
+        rides both provider calls as the client ref, and the seal names it).
+
+    A seam with no `lookup`, or one that raises, is canon's degraded
+    evidence source (X-13: "the bound STILL HOLDS FOR EVERY RECIPIENT"), so
+    only the window can move such a row. A resend is only for a notice still
+    in effect (`dispatching`/`notice_active`, the states `release_deferred`
+    drives): an ended notice's ambiguous row stays as it is, COUNTED
+    `ended`, because nothing may be sent for a notice a human ended. Every
+    move is its own compare-and-swap, so a concurrent reconciler's win is
+    COUNTED `raced` and never written over. Returns
+    `{reconciled, resent, waiting, exhausted, ended, raced}`.
+
+    ponytail: the reconcile stamps `accepted_at` at the reconcile, which is
+    later than the provider's own accept; Q-28's ten-second prefetch window
+    therefore opens late for a reconciled row. The provider's accept time
+    rides `lookup`'s answer the day a real adapter returns one.
+
+    `now` is the window's clock, injectable for its witness; the beat passes
+    none."""
+    seams = {"sms": adapter, "email": email_adapter}
+    wires = _declared_wires(seams)
+    now = now or datetime.now(timezone.utc)
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "SELECT d.delivery_id, n.card_id, d.notice_id, d.channel, "
+            "d.updated_at, d.attempt_count, n.state "
+            "FROM spine.delivery_projections d "
+            "JOIN spine.notices n ON n.tenant_id = d.tenant_id "
+            "AND n.notice_id = d.notice_id "
+            "WHERE d.tenant_id = %s AND d.state = 'outcome_ambiguous' "
+            "ORDER BY d.updated_at, d.delivery_id", (tenant_id,))
+        rows = cur.fetchall()
+    counts = dict.fromkeys(("reconciled", "resent", "waiting", "exhausted",
+                            "raced", "ended"), 0)
+    for (delivery_id, card_id, notice_id, channel, since, attempts,
+         notice_state) in rows:
+        lookup = getattr(seams.get(channel), "lookup", None)
+        try:
+            ref = lookup(client_ref=str(delivery_id)) if lookup else None
+        except Exception:  # noqa: BLE001 — a dead list is X-13's degraded source
+            ref = None
+        try:
+            if ref:
+                _move(conn, tenant_id=tenant_id, card_id=str(card_id),
+                      delivery_id=delivery_id, expect="outcome_ambiguous",
+                      to=_ACCEPT_STATE[channel], provider_ref=ref,
+                      detail="reconciled: the provider's message list holds "
+                             "this send", wire=wires[channel], channel=channel)
+                counts["reconciled"] += 1
+            elif now - since < RECONCILIATION_WINDOW:
+                counts["waiting"] += 1
+            elif notice_state not in ("dispatching", "notice_active"):
+                counts["ended"] += 1
+            elif attempts > RESENDS_ON_AMBIGUITY:
+                counts["exhausted"] += 1
+            else:
+                _resend_on_ambiguity(conn, tenant_id=tenant_id,
+                                     card_id=str(card_id),
+                                     notice_id=str(notice_id),
+                                     delivery_id=delivery_id,
+                                     channel=channel, attempt=attempts + 1)
+                counts["resent"] += 1
+        except EpochStale:
+            counts["raced"] += 1
+    return counts
+
+
+def _resend_on_ambiguity(conn, *, tenant_id, card_id, notice_id, delivery_id,
+                         channel, attempt) -> None:
+    """`outcome_ambiguous → queued` and BOTH its seals in ONE transaction
+    (§5.7's atomicity law): the state move every move seals, and the
+    ratified word for why this one happened. The CAS refuses a row something
+    else moved, as `_move` does."""
+    window = int(RECONCILIATION_WINDOW.total_seconds() // 60)
+    detail = (f"resent on ambiguity: no provider evidence within the "
+              f"{window}-minute reconciliation window")
+    with conn.transaction(), conn.cursor() as cur:
+        cur.execute(
+            "UPDATE spine.delivery_projections SET state = 'queued', "
+            "detail = %s, updated_at = now() WHERE tenant_id = %s "
+            "AND delivery_id = %s AND state = 'outcome_ambiguous'",
+            (detail, tenant_id, delivery_id))
+        if cur.rowcount != 1:
+            raise EpochStale(
+                f"delivery {delivery_id!r} was not 'outcome_ambiguous' — "
+                "a concurrent reconciler moved it, and this one must not "
+                "write over whatever that was")
+        _seal(cur, tenant_id, card_id, "delivery.state_changed",
+              {"delivery_id": str(delivery_id), "from": "outcome_ambiguous",
+               "to": "queued", "detail": detail})
+        _seal(cur, tenant_id, card_id, "delivery.resent_on_ambiguity",
+              {"delivery_id": str(delivery_id), "notice_id": notice_id,
+               "channel": channel, "attempt": attempt,
+               "window_minutes": window})

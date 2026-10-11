@@ -1314,6 +1314,29 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # That is 0107's NOT VALID -> VALIDATE proof kept by the only means a
     # replace has, and it is checked at apply time only.
     "0109": ["CREATE OR REPLACE FUNCTION"],
+    # 0129 replaces the delivery guard for the THIRD declared reason in its
+    # history (0088: the ESP accept's inbound edge; 0089: the accept moment)
+    # and the widening is three edges OUT of `outcome_ambiguous`, which
+    # 0070's list made terminal. WHY: canon's §5.6/B-14 — an ambiguous
+    # projection "waits one reconciliation window (Registry seed: 15 min)
+    # for the provider message-list API before the duplicates-over-drops
+    # law forces a resend", sealed `delivery.resent_on_ambiguity`; a
+    # terminal ambiguity is the indefinite hold canon calls a drop. The
+    # edges: `→ gateway_accepted` and `→ dispatched` (the RECONCILE onto
+    # the channel's own accept rung, carrying the provider's receipt) and
+    # `→ queued` (the RESEND, which re-enters the drive and meets the
+    # freeze legs, the hold epoch, consent and the signed words again).
+    # NOT A WEAKENING IN ANY OTHER RESPECT: the fourteen prior edges, the
+    # mutable array and the seven refusal sentences are 0089's; nothing
+    # above an accept rung is reachable from ambiguity (`→ carrier_
+    # delivered`, `→ confirmed_read`, `→ failed` stay "no such edge").
+    # MEASURED, NOT ASSERTED: a unified diff of 0089's and 0129's function
+    # texts is eleven added lines and one removed (the last edge line,
+    # re-spelled with a comma). RE-WITNESSED by the delivery-receipt
+    # matrix's every-ordered-pair walk (its edge model carries the three)
+    # and by `test_ac10_crash_replay`; NOT yet in db/apply_harness.py —
+    # the probe there is owed (AC-10 maker 5021 could not run db-apply).
+    "0129": ["CREATE OR REPLACE FUNCTION"],
 }
 
 #: Non-capturing groups ONLY — `findall` returns group tuples otherwise,

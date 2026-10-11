@@ -41,8 +41,11 @@ READ_CHANNELS = ("in_app", "push", "voice")
 HISTORY = frozenset({"recipient_ref", "channel", "endpoint", "notice_id",
                      "page_token", "delivery_id", "tenant_id", "created_at"})
 
-#: Every (from, to) a delivery row may walk, as 0089's trigger lists them.
-#: A same-state write is lawful too (the trigger's identity clause).
+#: Every (from, to) a delivery row may walk, as the trigger lists them:
+#: 0089's fourteen, and since AC-10 (2026-10-11) 0129's three out of
+#: `outcome_ambiguous` — the reconcile onto either accept rung, and the
+#: resend back to `queued`. A same-state write is lawful too (the trigger's
+#: identity clause).
 STORE_EDGES = frozenset({
     ("queued", "sending"), ("queued", "endpoint_suppressed"),
     ("sending", "dispatched"), ("sending", "gateway_accepted"),
@@ -51,6 +54,8 @@ STORE_EDGES = frozenset({
     ("gateway_accepted", READ), ("carrier_delivered", READ),
     ("dispatched", "gateway_accepted"), ("dispatched", "failed"),
     ("dispatched", READ), ("dispatched", "outcome_ambiguous"),
+    ("outcome_ambiguous", "gateway_accepted"),
+    ("outcome_ambiguous", "dispatched"), ("outcome_ambiguous", "queued"),
 })
 
 #: The store's own ladder of evidence, from the wire's first answer up. The

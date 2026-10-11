@@ -129,6 +129,8 @@ from packages.spine.notify import send as send_mod  # noqa: E402
 from packages.spine.notify.compose import record_approval  # noqa: E402
 from packages.spine.notify.dispatch import EpochStale  # noqa: E402
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
+from packages.spine.notify.lifecycle import expire_due_notices  # noqa: E402
+from packages.spine.notify.provider import SendAmbiguous  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 
 T1 = db_util.TENANT
@@ -251,6 +253,13 @@ class Provider:
             return [r for c, r in self.log if c == client_ref]
 
 
+def _uid():
+    """A fixture id with no digits: a run of hex digits is phone-shaped, and
+    0111's guard refuses a graph node id that could reach a person."""
+    return uuid.uuid4().hex[:10].translate(str.maketrans("0123456789",
+                                                         "ghijklmnop"))
+
+
 def _connect():
     conn = psycopg.connect(db_util.DSN, autocommit=True)
     conn.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
@@ -271,10 +280,19 @@ class CrashReplay(unittest.TestCase):
             patcher = mock.patch.object(send_mod, name, hook)
             patcher.start()
             cls.addClassCleanup(patcher.stop)
-        with cls.conn.cursor() as cur:
+        cls._graph(cls.conn, cls)
+        cls.table = []
+        if TRIALS < 100:
+            print(f"\nAC-10 SMOKE RUN: {TRIALS} trials per point per channel "
+                  "— below the ratified 100 (SPINE_AC10_TRIALS)", flush=True)
+
+    @staticmethod
+    def _graph(conn, owner):
+        """The campus's graph release; `owner.ontology` is set on the class."""
+        with conn.cursor() as cur:
             cur.execute("SELECT release_id FROM spine.ontology_types "
                         "WHERE kind='edge' LIMIT 1")
-            cls.ontology = cur.fetchone()[0]
+            owner.ontology = cur.fetchone()[0]
             cur.execute(
                 "INSERT INTO spine.releases (release_id, kind, ratified_by, "
                 "ratified_at, note) VALUES (%s,'graph','founder (AC-10)',"
@@ -282,12 +300,8 @@ class CrashReplay(unittest.TestCase):
             cur.execute(
                 "INSERT INTO spine.graph_releases (tenant_id, release_id, "
                 "ontology_release, compiled_from) VALUES (%s,%s,%s,%s)",
-                (T1, RELEASE, cls.ontology,
+                (T1, RELEASE, owner.ontology,
                  '{"source":"synthetic fixture","ingestion_run":"ac10"}'))
-        cls.table = []
-        if TRIALS < 100:
-            print(f"\nAC-10 SMOKE RUN: {TRIALS} trials per point per channel "
-                  "— below the ratified 100 (SPINE_AC10_TRIALS)", flush=True)
 
     @classmethod
     def tearDownClass(cls):
@@ -378,7 +392,7 @@ class CrashReplay(unittest.TestCase):
                                               rng.random() < 0.5,
                                               rng.random() < 0.5)
         target_person = rng.randrange(people)
-        uid = uuid.uuid4().hex[:10]
+        uid = _uid()
         card, notice, outbox = self._notice(uid, people)
         sms, email = Provider("sms"), Provider("email")
         seams = {"adapter": sms, "email_adapter": email}
@@ -563,6 +577,230 @@ class CrashReplay(unittest.TestCase):
     def test_K5_killed_after_the_local_record_before_the_ACKNOWLEDGEMENT(
             self):
         self._boundary(BOUNDARIES[4])
+
+
+class Lost(Provider):
+    """A provider whose transport dies after the bytes leave: `send` raises
+    `SendAmbiguous`, having accepted the message (`took`) or not. Its message
+    list shows an accepted send only once `receipt_arrived` — the late
+    receipt — or never, if it never took it."""
+
+    def __init__(self, channel, *, took):
+        super().__init__(channel)
+        self.took, self.receipt_arrived, self.losing = took, False, True
+
+    def send(self, *, endpoint, body, client_ref, subject=None):
+        if not self.losing:
+            return super().send(endpoint=endpoint, body=body,
+                                client_ref=client_ref)
+        if self.took:
+            self._accept(client_ref)
+        raise SendAmbiguous("the transport died after the bytes left")
+
+    def lookup(self, *, client_ref):
+        return super().lookup(client_ref=client_ref) if (
+            self.receipt_arrived or not self.took) else None
+
+
+class AmbiguityReconciles(unittest.TestCase):
+    """The reconcile-or-resend leg: §5.6/B-14 (ARCHITECTURE.md) — "an
+    `outcome_ambiguous` projection waits one reconciliation window (Registry
+    seed: 15 min) for the provider message-list API before the
+    duplicates-over-drops law forces a resend … sealed as
+    `delivery.resent_on_ambiguity`; bounded retries then an operator task".
+
+    Failure modes, enumerated before the code: (1) a late receipt never
+    reaches the row, so a message the person has reads UNKNOWN forever;
+    (2) a reconcile lands on the wrong channel's rung (email's ESP accept
+    dressed as the recipient MX's answer); (3) the window does not bind —
+    a resend before 15 minutes (a duplicate the law did not force), or none
+    after (a drop); (4) the resend goes around the drive's laws, or its
+    record is invisible (no seal, no second attempt); (5) the resend is
+    unbounded — a row ambiguous every time is texted every window, forever;
+    (6) the beat never runs any of it."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.addClassCleanup(db_util.stop_db)
+        db_util.start_db()
+        cls.conn = _connect()
+        cls.addClassCleanup(cls.conn.close)
+        CrashReplay._graph(cls.conn, cls)
+
+    _notice = CrashReplay._notice
+
+    def _rows(self, notice):
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT channel, delivery_id, state, receipt_ref, "
+                "attempt_count, updated_at FROM spine.delivery_projections "
+                "WHERE tenant_id = %s AND notice_id = %s", (T1, notice))
+            return {r[0]: r[1:] for r in cur.fetchall()}
+
+    def _staged(self, card, literal):
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT payload FROM spine.event_staging WHERE tenant_id = %s "
+                "AND card_id = %s AND literal = %s ORDER BY created_at",
+                (T1, card, literal))
+            return [p for (p,) in cur.fetchall()]
+
+    def _ambiguous(self, *, took):
+        card, notice, outbox = self._notice(_uid(), 1)
+        sms, email = Lost("sms", took=took), Lost("email", took=took)
+        out = send_mod.run_send(self.conn, tenant_id=T1, outbox_id=outbox,
+                                claimant="ac10-amb", adapter=sms,
+                                email_adapter=email)
+        self.assertEqual(out["ambiguous"], 2, out)
+        return card, notice, sms, email
+
+    def test_a_LATE_RECEIPT_reconciles_each_row_onto_its_OWN_channels_rung(
+            self):
+        """Modes (1) and (2). The provider took both sends and the transport
+        died; its message list shows them only once the receipt arrives."""
+        card, notice, sms, email = self._ambiguous(took=True)
+        first = send_mod.reconcile_ambiguous(
+            self.conn, tenant_id=T1, adapter=sms, email_adapter=email)
+        self.assertEqual((first["reconciled"], first["waiting"]), (0, 2),
+                         first)
+        self.assertEqual({ch: r[1] for ch, r in self._rows(notice).items()},
+                         {"sms": "outcome_ambiguous",
+                          "email": "outcome_ambiguous"})
+        sms.receipt_arrived = email.receipt_arrived = True
+        done = send_mod.reconcile_ambiguous(
+            self.conn, tenant_id=T1, adapter=sms, email_adapter=email)
+        self.assertEqual(done["reconciled"], 2, done)
+        rows = self._rows(notice)
+        for channel, provider in (("sms", sms), ("email", email)):
+            delivery, state, receipt, attempts, _ = rows[channel]
+            self.assertEqual(
+                (state, receipt, attempts),
+                (ACCEPT[channel], provider.refs(str(delivery))[0], 1),
+                f"{channel}: the late receipt did not land on its own rung")
+        self.assertIn(
+            {"from": "outcome_ambiguous", "to": "dispatched",
+             "wire": "fake", "channel": "email"},
+            [{k: p.get(k) for k in ("from", "to", "wire", "channel")}
+             for p in self._staged(card, "delivery.state_changed")])
+        self.assertEqual(self._staged(card, "delivery.resent_on_ambiguity"),
+                         [], "a reconciled row was resent")
+        # the receipt is on the record now, so the carrier's answer matches.
+        send_mod.record_dlr(self.conn, tenant_id=T1, status="delivered",
+                            provider_ref=rows["sms"][2])
+        self.assertEqual(self._rows(notice)["sms"][1], "carrier_delivered")
+
+    def test_with_NO_receipt_the_15_minute_window_binds_then_ONE_resend(self):
+        """Modes (3), (4) and (5). The provider never took the sends."""
+        card, notice, sms, email = self._ambiguous(took=False)
+        times = [r[4] for r in self._rows(notice).values()]
+        early = send_mod.reconcile_ambiguous(
+            self.conn, tenant_id=T1, adapter=sms, email_adapter=email,
+            now=min(times) + WINDOW - timedelta(microseconds=1))
+        self.assertEqual((early["waiting"], early["resent"]), (2, 0), early)
+        due = send_mod.reconcile_ambiguous(
+            self.conn, tenant_id=T1, adapter=sms, email_adapter=email,
+            now=max(times) + WINDOW)
+        self.assertEqual(due["resent"], 2, due)
+        rows = self._rows(notice)
+        self.assertEqual({ch: r[1] for ch, r in rows.items()},
+                         {"sms": "queued", "email": "queued"})
+        self.assertEqual(
+            sorted((p["delivery_id"], p["channel"], p["attempt"])
+                   for p in self._staged(card,
+                                         "delivery.resent_on_ambiguity")),
+            sorted((str(r[0]), ch, 2) for ch, r in rows.items()))
+        # the resend rides the drive's own laws, on the beat's release.
+        sms.losing = email.losing = False
+        send_mod.release_deferred(self.conn, tenant_id=T1, adapter=sms,
+                                  email_adapter=email)
+        rows = self._rows(notice)
+        for channel, provider in (("sms", sms), ("email", email)):
+            delivery, state, receipt, attempts, _ = rows[channel]
+            self.assertEqual((state, attempts, provider.refs(str(delivery))),
+                             (ACCEPT[channel], 2, [receipt]))
+        # (5): a second ambiguity after the one resend is not resent again.
+        card, notice, sms, email = self._ambiguous(took=False)
+        since = max(r[4] for r in self._rows(notice).values())
+        send_mod.reconcile_ambiguous(
+            self.conn, tenant_id=T1, adapter=sms, email_adapter=email,
+            now=since + WINDOW)
+        send_mod.release_deferred(self.conn, tenant_id=T1, adapter=sms,
+                                  email_adapter=email)
+        rows = self._rows(notice)
+        self.assertEqual({ch: (r[1], r[3]) for ch, r in rows.items()},
+                         {"sms": ("outcome_ambiguous", 2),
+                          "email": ("outcome_ambiguous", 2)})
+        since = max(r[4] for r in rows.values())
+        again = send_mod.reconcile_ambiguous(
+            self.conn, tenant_id=T1, adapter=sms, email_adapter=email,
+            now=since + 4 * WINDOW)
+        self.assertEqual((again["exhausted"], again["resent"]), (2, 0), again)
+        self.assertEqual(len(self._staged(card,
+                                          "delivery.resent_on_ambiguity")), 2)
+
+    def test_an_ENDED_notices_ambiguous_row_is_never_resent(self):
+        """Mode (3)'s other face: past the window, a notice a human's own
+        clock ended (`expire_due_notices`, Q-35) is over, and the law has
+        nothing left to force — its ambiguous rows stay as they are, counted
+        `ended`, with no resend seal (a queued row on an ended notice would be
+        refused at every release, and seal that refusal, forever)."""
+        card, notice, sms, email = self._ambiguous(took=False)
+        later = datetime.now(timezone.utc) + timedelta(days=8)
+        expire_due_notices(self.conn, tenant_id=T1, now=later)
+        out = send_mod.reconcile_ambiguous(
+            self.conn, tenant_id=T1, adapter=sms, email_adapter=email,
+            now=later)
+        self.assertEqual((out["ended"], out["resent"]), (2, 0), out)
+        self.assertEqual({ch: r[1] for ch, r in self._rows(notice).items()},
+                         {"sms": "outcome_ambiguous",
+                          "email": "outcome_ambiguous"})
+        self.assertEqual(self._staged(card, "delivery.resent_on_ambiguity"),
+                         [])
+
+    def test_the_BEAT_reconciles_and_resends_and_its_chain_folds_the_seal(
+            self):
+        """Mode (6), end to end: one `worker.beat` with the two seams. One
+        notice's rows are found in the provider's list and reconciled; the
+        other's clock is past the window with nothing in the list, and the
+        same beat resends and drives them; the chain organ then folds every
+        seal the beat staged, `delivery.resent_on_ambiguity` among them."""
+        found_card, found, sms, email = self._ambiguous(took=True)
+        sms.receipt_arrived = email.receipt_arrived = True
+        lost_card, lost, lost_sms, lost_email = self._ambiguous(took=False)
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.delivery_projections SET updated_at = "
+                "updated_at - %s WHERE tenant_id = %s AND notice_id = %s",
+                (WINDOW + timedelta(minutes=1), T1, lost))
+        lost_sms.losing = lost_email.losing = False
+        # one seam per channel carries both providers' message lists, as
+        # one real provider account would.
+        lost_sms.log, lost_email.log = sms.log, email.log
+        out = worker.beat(self.conn, tenant_id=T1, adapter=lost_sms,
+                          email_adapter=lost_email)
+        self.assertNotIn("dispatch", out["errors"], out["errors"])
+        self.assertNotIn("chain", out["errors"], out["errors"])
+        # this class's other witnesses leave ambiguous rows behind, inside
+        # their window; the counts this beat's two notices own are these.
+        self.assertEqual({k: out["dispatch"].get("reconcile", {}).get(k)
+                          for k in ("reconciled", "resent", "raced")},
+                         {"reconciled": 2, "resent": 2, "raced": 0},
+                         out["dispatch"])
+        self.assertEqual({ch: (r[1], r[3]) for ch, r in
+                          self._rows(found).items()},
+                         {"sms": ("gateway_accepted", 1),
+                          "email": ("dispatched", 1)})
+        self.assertEqual({ch: (r[1], r[3]) for ch, r in
+                          self._rows(lost).items()},
+                         {"sms": ("gateway_accepted", 2),
+                          "email": ("dispatched", 2)})
+        self.assertEqual(out["chain"]["quarantined"], 0, out["chain"])
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.events WHERE "
+                        "tenant_id = %s AND card_id = %s AND literal = "
+                        "'delivery.resent_on_ambiguity'", (T1, lost_card))
+            self.assertEqual(cur.fetchone()[0], 2,
+                             "the resend's seal did not fold into the chain")
 
 
 if __name__ == "__main__":
