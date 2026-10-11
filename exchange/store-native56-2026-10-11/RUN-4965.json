@@ -1,0 +1,643 @@
+{
+  "schema_version": 1,
+  "record": "STORE native56: the one by-hand run of the 56 native cases (the founder's ruling 239 of 2026-10-11)",
+  "made_by": "maker 4965 (Claude Opus 5.5), branch claude/store-native56-4965",
+  "dispatch": "ACT1-STORE-INSTALLED-56-R1",
+  "mode": "binding schema 1, the accepted run's mode; the normal mode (schema 2) needs a deadline record no oracle writes",
+  "subject": "ad1460fbfbd2e1e2221b0ab0d1dcd1df628164eb",
+  "tree": "8676a2cc4daabfc0569f1f2500b10999867d1bcb",
+  "invocation": "umask 077; set -C; /usr/bin/env -i PATH=/usr/bin:/bin LC_ALL=C LANG=C TZ=UTC PIP_CONFIG_FILE=/dev/null /opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/bin/python3.14 -I -S -B <worktree>/exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/native/operate.py --dispatch ACT1-STORE-INSTALLED-56-R1 --binding <scratch>/BINDING.json </dev/null",
+  "binding": {
+    "schema_version": 1,
+    "repository": "<worktree>",
+    "subject": "ad1460fbfbd2e1e2221b0ab0d1dcd1df628164eb",
+    "tree": "8676a2cc4daabfc0569f1f2500b10999867d1bcb",
+    "acquisition": "<scratch>/stage-a/A-root (exchange/store-native56-2026-10-11/STAGE-A-INTENT.json)",
+    "attempt": "<scratch>/run/attempt",
+    "native_paths": {
+      "python": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/bin/python3.14",
+      "framework": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/Python",
+      "pip": "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/ensurepip/_bundled/pip-26.0-py3-none-any.whl",
+      "docker": "/Applications/Docker.app/Contents/Resources/bin/docker"
+    },
+    "port": 55497,
+    "run_prefix": "act1-store-i56-4965",
+    "authority_paths": {
+      "product_handback": {
+        "source": "claude/checkpoint-continuation-20260923 at e884b36e9",
+        "identity": [
+          8872,
+          "d2776506f3905ccda89fb29c67ac8465cfa97d3cb1b359f36199f876872d9b7a"
+        ]
+      },
+      "fixture_handback": {
+        "source": "claude/checkpoint-continuation-20260923 at e884b36e9",
+        "identity": [
+          12668,
+          "7e95154285ffde6807ac43c4d7f0335f7009f7ebe9f37932e7da27d02a94f3e8"
+        ]
+      },
+      "witness_handback": {
+        "source": "claude/checkpoint-continuation-20260923 at e884b36e9",
+        "identity": [
+          34203,
+          "9d78aa670ea7acb64c9539ccf9d9b08705655b1d41fe5c41183b600168451afe"
+        ]
+      },
+      "contract": {
+        "source": "claude/checkpoint-continuation-20260923 at e884b36e9",
+        "identity": [
+          63185,
+          "84573b35949845284d94262165865ad79e0c47cff106d4c91413463391cdb391"
+        ]
+      },
+      "product_door": {
+        "source": "claude/checkpoint-continuation-20260923 at e884b36e9",
+        "identity": [
+          13174,
+          "ec7909acfbc5bbe3f48a278126b173481c5d07a2db0a66e1af0d8f7e9c8cd4d4"
+        ]
+      },
+      "fixture_door": {
+        "source": "claude/checkpoint-continuation-20260923 at e884b36e9",
+        "identity": [
+          7701,
+          "69531c2264dd5df10fd17ffaddbd1013f8c953a449dbe38058222084196cb054"
+        ]
+      }
+    },
+    "file": [
+      2513,
+      "735dd4e28338c683a40e99dfcb8611a2cfa92333826b30c1553521275d50ff7a"
+    ]
+  },
+  "clock": {
+    "start": "2026-10-11T15:14:13+0530",
+    "finish": "2026-10-11T15:33:33+0530",
+    "seconds": 1160,
+    "source": "date, IST, one-second resolution; per-case seconds are the creation times of each case's intent and result files"
+  },
+  "controller_exit": 0,
+  "stdout": "{\"overall\": \"all_56_pass\", \"unrun\": []}",
+  "stderr_bytes": 0,
+  "result_private": [
+    22646503,
+    "b806848a0558c937d81037818136359f6b19c1cc9cff85252729feb548710aa1"
+  ],
+  "overall": "all_56_pass",
+  "unrun": [],
+  "controller": {
+    "operate": "276b288a2be764582a1123c5c022665e50c869ea5377921e75d6b8a2c413165e",
+    "case_caller": "f4ee8dd6638e06af8e41cd45b0acd20dc923655e7017a46cfe673e76d51ee942"
+  },
+  "acquisition": {
+    "receipt": [
+      174098,
+      "ad71b7bfb46e1f62a36a1dece7d1b4e932e32da4254ba7d8aa022deb920064e7"
+    ],
+    "intent": [
+      286,
+      "9e9fa9b9c2b3d79aa38e3c280baeffcb042a113c9097465ffabfb5152aa348bb"
+    ],
+    "producer": {
+      "operate": "a4abc7cf4f8c6318252474ea19275cf624d40841bd8d37b997f5b76b810e9ba9",
+      "case_caller": "604d75c4a9a28c60309107461ea464f8064d7b4be417eeeccf3f895930275750"
+    },
+    "wheels": [
+      [
+        "psycopg-3.3.4-py3-none-any.whl",
+        213001,
+        "b6bbc25ccf05c8fad3b061d9db2ef0909a555171b84b07f29458a447253d679a"
+      ],
+      [
+        "psycopg_binary-3.3.4-cp314-cp314-macosx_11_0_arm64.whl",
+        4687023,
+        "1fbaa292a3c8bb61b45df1ad3da1908ccee7cb889db9425e3557d9e34e2a4829"
+      ],
+      [
+        "pydantic-2.13.5-py3-none-any.whl",
+        472589,
+        "346a034f080da3755d8e9cb5e00e8b07de1d39e4f6e2c87d8ab7cafa0b269a73"
+      ],
+      [
+        "pydantic_core-2.46.5-cp314-cp314-macosx_11_0_arm64.whl",
+        1920497,
+        "1a353f84de772f423b5ffb11d7ae352fbbef0f446f3c0b0af0f8236d7233606e"
+      ],
+      [
+        "annotated_types-0.8.0-py3-none-any.whl",
+        13427,
+        "f072f4d804ea359e4eaf198b1af7a8b0943881a87f31bb764f8bf219bb9419e0"
+      ],
+      [
+        "typing_inspection-0.4.4-py3-none-any.whl",
+        14750,
+        "65b8397ba37ccbce054456aaccddfc91e6e3083c92824df348d96ca832f3f147"
+      ],
+      [
+        "typing_extensions-4.16.0-py3-none-any.whl",
+        45571,
+        "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8"
+      ]
+    ],
+    "installed_file_count": 1153
+  },
+  "inputs": {
+    "fixture": [
+      "PACKAGE:native/fixture.py",
+      18880,
+      "a9bfa93371e8c051291ad0e5cfb4810e3e0801a51291e47e893941b2245058ce"
+    ],
+    "witness": [
+      "PACKAGE:test_notification_activation_store.py",
+      131778,
+      "4a59a428fc0220a5fa1df3a16a2ef16756bbaaccd0d8b48ce46367ac28a68bba"
+    ],
+    "sql": [
+      "REPO:db/migrations/0129_notification_activation_store.sql",
+      56040,
+      "93465f2498a932df8b4fecf40396e8bed6630348a52b647109b18c7950b09330"
+    ],
+    "authority": [
+      "REPO:packages/spine/activation/authority.py",
+      17671,
+      "c2edd67dc8a5c97030a7c814629d3c89a72db343bab67baf8bbf62555335730e"
+    ],
+    "init": [
+      "REPO:packages/spine/activation/__init__.py",
+      81,
+      "b2ae040e6749c8bcecd189cd79b2165992db4b82b718a9abb9508404379c3a58"
+    ]
+  },
+  "source_after": {
+    "subject": "ad1460fbfbd2e1e2221b0ab0d1dcd1df628164eb",
+    "tree": "8676a2cc4daabfc0569f1f2500b10999867d1bcb",
+    "clean": true
+  },
+  "server_and_pgcrypto": [
+    "PostgreSQL 18.6 on aarch64-unknown-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit",
+    "pgcrypto|1.4"
+  ],
+  "psql_version": "psql (PostgreSQL) 18.6",
+  "case_seconds": {
+    "min": 17.7,
+    "median": 20.4,
+    "max": 27.9,
+    "sum": 1154.9
+  },
+  "cases": [
+    {
+      "ordinal": 1,
+      "selector": "test_positive_chain_and_actual_reader_role",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 21.4
+    },
+    {
+      "ordinal": 2,
+      "selector": "test_actual_app_and_registrar_cannot_set_role_invalidator",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 18.0
+    },
+    {
+      "ordinal": 3,
+      "selector": "test_actual_creator_future_sequence_defaults",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 18.3
+    },
+    {
+      "ordinal": 4,
+      "selector": "test_actual_mixed_write_40P01_victim",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 18.8
+    },
+    {
+      "ordinal": 5,
+      "selector": "test_application_dml_and_definer_call_denied",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 18.5
+    },
+    {
+      "ordinal": 6,
+      "selector": "test_apply_fixture_act_actual_mixed_cycle",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 19.7
+    },
+    {
+      "ordinal": 7,
+      "selector": "test_case_token_revocation_source_hook",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 18.1
+    },
+    {
+      "ordinal": 8,
+      "selector": "test_complete_admitted_source_hook_matrix",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 20.0
+    },
+    {
+      "ordinal": 9,
+      "selector": "test_constructor_and_trusted_context_errors",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 19.6
+    },
+    {
+      "ordinal": 10,
+      "selector": "test_cross_tenant_tables_and_function_refuse",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 18.5
+    },
+    {
+      "ordinal": 11,
+      "selector": "test_denied_signed_content_preserves_epoch_and_decision",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 18.4
+    },
+    {
+      "ordinal": 12,
+      "selector": "test_deterministic_reader_rollback_survivor",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 17.8
+    },
+    {
+      "ordinal": 13,
+      "selector": "test_deterministic_writer_rollback_survivor",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 18.7
+    },
+    {
+      "ordinal": 14,
+      "selector": "test_exact_replay_and_changed_request_bytes",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 18.2
+    },
+    {
+      "ordinal": 15,
+      "selector": "test_exact_sql_nested_numeric_text_vector",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 17.7
+    },
+    {
+      "ordinal": 16,
+      "selector": "test_expiry_change_stales_and_expired_revoke_commits",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 18.3
+    },
+    {
+      "ordinal": 17,
+      "selector": "test_fresh_ratify_authorize_after_elapsed_and_frozen_readiness",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 20.6
+    },
+    {
+      "ordinal": 18,
+      "selector": "test_global_cap_version_source_hook",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 20.4
+    },
+    {
+      "ordinal": 19,
+      "selector": "test_global_change_and_frozen_stop",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 19.8
+    },
+    {
+      "ordinal": 20,
+      "selector": "test_grant_chain_error_rolls_back_and_explicit_same_request_retry",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 19.4
+    },
+    {
+      "ordinal": 21,
+      "selector": "test_guard_update_zero_rows_and_self_assignment_refuse",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 19.6
+    },
+    {
+      "ordinal": 22,
+      "selector": "test_helper_acl_closure_and_actual_creator_future_objects",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 21.6
+    },
+    {
+      "ordinal": 23,
+      "selector": "test_immutable_history_and_registrar_source_ddl_denial",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 22.1
+    },
+    {
+      "ordinal": 24,
+      "selector": "test_independent_request_and_act_canonical_vectors",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 21.6
+    },
+    {
+      "ordinal": 25,
+      "selector": "test_independent_six_source_arrays",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 25.5
+    },
+    {
+      "ordinal": 26,
+      "selector": "test_invalidator_has_no_authority_or_source_acl",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 24.8
+    },
+    {
+      "ordinal": 27,
+      "selector": "test_lock_success_is_separate_from_guard_writes",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 20.8
+    },
+    {
+      "ordinal": 28,
+      "selector": "test_missing_authorize_in_otherwise_eligible_fixture",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 24.8
+    },
+    {
+      "ordinal": 29,
+      "selector": "test_missing_owner_provisioned_control_refuses",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 19.6
+    },
+    {
+      "ordinal": 30,
+      "selector": "test_non_synthetic_gate_evidence_is_missing_binding",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 22.9
+    },
+    {
+      "ordinal": 31,
+      "selector": "test_notice_safety_source_hook",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 20.2
+    },
+    {
+      "ordinal": 32,
+      "selector": "test_notice_urgency_source_hook",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 22.0
+    },
+    {
+      "ordinal": 33,
+      "selector": "test_null_expiry_cannot_persist_positive",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 21.9
+    },
+    {
+      "ordinal": 34,
+      "selector": "test_operator_name_source_hook",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 22.9
+    },
+    {
+      "ordinal": 35,
+      "selector": "test_per_call_time_advances_inside_one_transaction",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 21.0
+    },
+    {
+      "ordinal": 36,
+      "selector": "test_production_reader_owns_global_tenant_control_order",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 20.6
+    },
+    {
+      "ordinal": 37,
+      "selector": "test_published_fixed_bundle_vector_and_null_predecessor",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 20.8
+    },
+    {
+      "ordinal": 38,
+      "selector": "test_record_fixture_bundle_actual_mixed_cycle",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 19.8
+    },
+    {
+      "ordinal": 39,
+      "selector": "test_registrar_authorize_without_ratify_and_pointer_bypass",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 21.6
+    },
+    {
+      "ordinal": 40,
+      "selector": "test_registrar_direct_chain_and_generated_input_acl",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 27.9
+    },
+    {
+      "ordinal": 41,
+      "selector": "test_registrar_grant_attempt_leaves_forbidden_effective_acl_unchanged",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 22.4
+    },
+    {
+      "ordinal": 42,
+      "selector": "test_revoke_after_ended_notice_and_source_restore",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 22.3
+    },
+    {
+      "ordinal": 43,
+      "selector": "test_revoke_after_synthetic_flip",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 19.9
+    },
+    {
+      "ordinal": 44,
+      "selector": "test_revoke_disabled_actor_and_nonrevival",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 20.4
+    },
+    {
+      "ordinal": 45,
+      "selector": "test_revoke_exact_target_and_no_second_revoke",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 23.2
+    },
+    {
+      "ordinal": 46,
+      "selector": "test_revoke_tenant_then_control_and_no_global_readiness_lock",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 23.3
+    },
+    {
+      "ordinal": 47,
+      "selector": "test_revoke_when_global_policy_is_missing",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 21.2
+    },
+    {
+      "ordinal": 48,
+      "selector": "test_role_membership_table_ownership_and_force_rls",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 21.7
+    },
+    {
+      "ordinal": 49,
+      "selector": "test_same_tenant_actor_prior_bundle_binding_negatives",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 18.7
+    },
+    {
+      "ordinal": 50,
+      "selector": "test_source_change_rollback_is_coherent",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 21.3
+    },
+    {
+      "ordinal": 51,
+      "selector": "test_source_helper_return_shape_and_application_encoder_denial",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 20.6
+    },
+    {
+      "ordinal": 52,
+      "selector": "test_stale_revision_and_competing_live_scope_refuse",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 21.3
+    },
+    {
+      "ordinal": 53,
+      "selector": "test_state_only_bookkeeping_preserves_bundle",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 18.9
+    },
+    {
+      "ordinal": 54,
+      "selector": "test_installed_function_trigger_and_constraint_closure",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 19.0
+    },
+    {
+      "ordinal": 55,
+      "selector": "test_ordinary_bypass_and_hostile_search_path_controls",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 19.1
+    },
+    {
+      "ordinal": 56,
+      "selector": "test_stored_foreign_and_self_bundle_predecessors_refuse",
+      "child": "pass",
+      "effective": "pass",
+      "retired": true,
+      "seconds": 19.4
+    }
+  ],
+  "containers": {
+    "created_one_per_case_named": "act1-store-i56-4965-01..-56",
+    "present_after": 0,
+    "retired": 56
+  }
+}
