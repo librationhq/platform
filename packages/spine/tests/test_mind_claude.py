@@ -1084,6 +1084,34 @@ class ClaudeCampus(unittest.TestCase):
                 self.assertIsNotNone(refused, f"{leg}: admitted")
                 self.assertIn(name, str(refused))
 
+    def test_a_NON_FINITE_CEILING_is_REFUSED_at_the_READ(self):
+        """Door 5052's A1 sibling: `_ceiling` reads the row's jsonb numbers
+        through Python `float()`, so a finite jsonb `1e400` becomes `inf` —
+        a month that can never be reached, or a rate that meets `0 × inf`.
+        Each of the three is refused at the read, by name, by both readers.
+        Only the table's owner can move that row (0129)."""
+        for key in ("usd_month", "usd_per_mtok_in", "usd_per_mtok_out"):
+            for reader in (spend_ceiling_reached, spend_this_month_usd):
+                with self.subTest(key=key, reader=reader.__name__):
+                    refused, got = None, None
+                    try:
+                        with self.conn.transaction(), \
+                                self.conn.cursor() as cur:
+                            cur.execute(
+                                "UPDATE spine.send_policy SET value = "
+                                "jsonb_set(value, %s::text[], '1e400'::jsonb) "
+                                "WHERE policy_key = 'ai_spend_ceiling'",
+                                ([key],))
+                            try:
+                                got = reader(self.conn, tenant_id=T1)
+                            except ValueError as exc:
+                                refused = exc
+                            raise _Rolled
+                    except _Rolled:
+                        pass
+                    self.assertIsNotNone(refused, f"{key}=1e400 read {got}")
+                    self.assertIn(key, str(refused))
+
     def test_UNCONFIGURED_names_the_ANTHROPIC_key_and_builds_nothing(self):
         with _env(**{KEY_ENV: None}), _captured() as lines:
             self.assertEqual(

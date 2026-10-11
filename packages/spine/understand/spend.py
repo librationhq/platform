@@ -90,6 +90,7 @@ schema act with its own door.
 
 from __future__ import annotations
 
+import math
 from datetime import datetime, timezone
 
 
@@ -125,7 +126,16 @@ def _ceiling(conn) -> tuple[float, float, float] | None:
     `(usd_month, usd_per_mtok_in, usd_per_mtok_out)` — or `None` when no
     `ai_spend_ceiling` row exists. The `send_policy_value_is_typed`
     constraint (0080) has already guaranteed all three keys are present
-    and numeric on any row that exists, so the cast is total."""
+    and numeric on any row that exists, so the cast is total.
+
+    **AND FINITE, OR REFUSED (door 5052's A1 sibling, 2026-10-12).** A
+    jsonb number is exact and unbounded, and Python's `float()` turns a
+    finite `1e400` into `inf`: a `usd_month` no spend can reach, or a rate
+    that meets `0 × inf` = NaN on every NULL-count row — the wall open
+    either way. A non-finite value raises here, naming its key, so both
+    readers refuse rather than answer: the gate's pass lands in front of a
+    named human (`run_pipeline`'s landing), the console says so loudly.
+    Only the table's owner can move that row (0129)."""
     with conn.cursor() as cur:
         cur.execute(
             "SELECT value->>'usd_month', value->>'usd_per_mtok_in', "
@@ -134,7 +144,15 @@ def _ceiling(conn) -> tuple[float, float, float] | None:
         row = cur.fetchone()
     if row is None:
         return None
-    return (float(row[0]), float(row[1]), float(row[2]))
+    basis = tuple(float(v) for v in row)
+    for key, value in zip(("usd_month", "usd_per_mtok_in",
+                           "usd_per_mtok_out"), basis):
+        if not math.isfinite(value):
+            raise ValueError(
+                f"the ai_spend_ceiling row's {key} is not a finite number; "
+                "the wall refuses to compute rather than fail open — only "
+                "a migration (the table's owner, 0129) can correct it")
+    return basis
 
 
 def _priced_spend(conn, tenant_id: str, start: datetime, nxt: datetime,
