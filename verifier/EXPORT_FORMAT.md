@@ -131,7 +131,7 @@ section at the end):
 
 | field       | type   | meaning                          |
 |-------------|--------|----------------------------------|
-| `card_id`   | string or null | the card; null: the campus (since 2026-10-11) |
+| `card_id`   | string | the card — or, equal to the event's `tenant_id`, the campus (since 2026-10-11) |
 | `event_id`  | string | the event this leaf commits to   |
 | `leaf_hash` | base64 | the stored leaf                  |
 
@@ -478,7 +478,7 @@ sorted, and the bundle is UNUSABLE as before) is RED at CANONICAL, `event
 seq <seq> — [<field>] missing`; an event whose `card_id` is neither a
 string nor null is RED at MERKLE, `event seq <seq> — [card_id] not a
 string`; a `card_merkle` row whose `card_id` or `event_id` is not a string
-(since 2026-10-11: a `card_id` neither a string nor null) is no card's leaf, and an event whose `event_id` is not a string has none,
+is no card's leaf, and an event whose `event_id` is not a string has none,
 so its card is RED at MERKLE for the leaf. Each was a traceback and no
 verdict line — or, for a `card_id` that was a JSON number, a GREEN the
 `events[]` table above does not allow.
@@ -597,15 +597,16 @@ this one changes them. Libration's exporter used to name card-less events
 as a residual it could not anchor, so a campus that ratified its standing
 emergency-handoff artifact — a card-free, tenant-scoped fact — could never
 hand over an export that verified. It anchors them now, under the
-**campus**: the card whose id is `null`.
+**campus**: the card-less events' own checkpoint, keyed by their tenant.
 
-- **The leaves.** A `card_merkle` row whose `card_id` is present and `null`
-  is a campus leaf. A row with no `card_id` key at all is no leaf.
-- **MERKLE and TIMESTAMP.** The campus's events are the card-less events a
-  campus leaf names, in `seq` order; their leaves must re-derive, their
-  root must equal a checkpoint's `root_hash`, and that checkpoint's token
-  must verify over the root bound to its signed seq range — exactly a
-  card's rule. The verdict prints the campus as `card None`
+- **The leaves.** A `card_merkle` row whose `card_id` is the campus's own
+  `tenant_id` is a campus leaf: the campus is keyed by its tenant. (The
+  store's key admits no null card, and no card carries its campus's id.)
+- **MERKLE and TIMESTAMP.** The campus's events are the card-less events
+  a campus leaf names — a leaf keyed by that event's own `tenant_id` — in
+  `seq` order; their leaves must re-derive, their root must equal a
+  checkpoint's `root_hash`, and that checkpoint's token must verify over
+  the root bound to its signed seq range — exactly a card's rule. The verdict prints the campus as `card None`
   (`anchored: card None at …`), and the GREEN line's count of anchored
   cards counts it as one.
 - **COVERAGE.** A card-less event is covered only when a campus leaf names

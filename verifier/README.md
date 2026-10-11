@@ -129,8 +129,9 @@ leaf, and the line names the field (door 4624's A6).
    directory, which `cms -verify` adds beside `-CAfile`, is switched off.)
 5. **coverage** — every event sits under a verified card; at least one
    card verified. Nothing rides unanchored. An event with no card sits
-   under the campus — the card `null` — only when a campus leaf names it
-   (since 2026-10-11; `EXPORT_FORMAT.md`'s last section).
+   under the campus — a leaf whose `card_id` is the event's own
+   `tenant_id` — only when such a leaf names it (since 2026-10-11;
+   `EXPORT_FORMAT.md`'s last section).
 6. **head** (only with `--head`) — genesis-rooting proves the chain's
    START, not its END: deleting a whole TRAILING card leaves a validly
    rooted prefix that reads as the complete record. This is the one

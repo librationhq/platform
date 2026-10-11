@@ -44,11 +44,12 @@ the order a forger would have to beat them:
                   `-CAfile`, is switched off (P-2c).
   5. COVERAGE   — every event lies under a verified card; at least one
                   card verified. Nothing rides unanchored. An event with
-                  no card lies under the CAMPUS — the card `null`, whose
-                  leaves are the card_merkle rows with a null card_id,
-                  checked at layers 3 and 4 as a card's — only when a
-                  campus leaf names it (since CHAIN-1, 2026-10-11): one no
-                  campus leaf names rides under nothing, campus or not.
+                  no card lies under the CAMPUS — printed `card None`,
+                  its leaves the card_merkle rows whose card_id is the
+                  event's own tenant_id, checked at layers 3 and 4 as a
+                  card's — only when a campus leaf names it (since
+                  CHAIN-1, 2026-10-11): one no campus leaf names rides
+                  under nothing, campus or not.
   6. HEAD       — genesis-rooting (layer 2) binds the chain's START, not
                   its END: a whole TRAILING card can be deleted and the
                   remainder still reads as the complete record. Pass
@@ -510,22 +511,21 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
     # neither is refused here, on one line. ponytail: such a leaf row is
     # passed over unnamed, as one whose event_id no event carries is; name it
     # in a `malformed:` line if a stranger needs to see it.
-    # THE CAMPUS (CHAIN-1) is the card None: a leaf whose card_id is present
-    # and null is the campus's, and a card-less event rides under the campus
-    # only when a campus leaf names it — one sealed after the campus
-    # checkpoint is left to COVERAGE, never blessed.
+    # THE CAMPUS (CHAIN-1) is the card None: a card-less event rides under it
+    # only when a campus leaf — keyed by the event's own tenant_id — names
+    # it, so one sealed after the campus checkpoint is left to COVERAGE,
+    # never blessed. Its leaves are re-keyed to None below, so the card loop
+    # reads them as any card's.
     leaves_by_card = {}
     for m in merkle:
-        if (isinstance(m.get("card_id"), str)
-                or m.get("card_id", "") is None) and isinstance(
-                    m.get("event_id"), str):
+        if isinstance(m.get("card_id"), str) and isinstance(
+                m.get("event_id"), str):
             leaves_by_card.setdefault(m["card_id"], {})[m["event_id"]] = \
                 m["leaf_hash"]
-    campus = leaves_by_card.get(None, {})
 
     def under_campus(e):
         return (e["card_id"] is None and isinstance(e.get("event_id"), str)
-                and e["event_id"] in campus)
+                and e["event_id"] in leaves_by_card.get(e["tenant_id"], {}))
 
     cards = {}
     for e in events:
@@ -536,6 +536,8 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
             cards.setdefault(e["card_id"], []).append(e)
         elif under_campus(e):
             cards.setdefault(None, []).append(e)
+            leaves_by_card.setdefault(None, {})[e["event_id"]] = \
+                leaves_by_card[e["tenant_id"]][e["event_id"]]
 
     # lines: the verdict's lines after its first — the malformed rows first
     verified, lines = set(), [f"malformed: checkpoint {m}" for m in malformed]

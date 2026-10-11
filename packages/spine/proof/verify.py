@@ -47,11 +47,12 @@ COVERAGE floor so nothing rides unanchored:
       exists, such an export fails COVERAGE rather than passing a partial
       proof as whole.~~ **THE CAMPUS (CHAIN-1):** a `card_id=NULL` event is
       covered only when a campus leaf — a `card_merkle` row whose
-      `card_id` is null — carries it and the campus root over those leaves
-      matches a checkpoint that verifies, at (c) and (d) exactly as a
-      card's; the campus is printed `card None` and counted among the
-      anchored cards. A card-less event no campus leaf carries — one sealed
-      after the campus checkpoint, or forged — is still UNCOVERED.
+      `card_id` is the event's own `tenant_id` — names it and the campus
+      root over those events matches a checkpoint that verifies, at (c)
+      and (d) exactly as a card's; the campus is printed `card None` and
+      counted among the anchored cards. A card-less event no campus leaf
+      names — one sealed after the campus checkpoint, or forged — is still
+      UNCOVERED.
 
 **ANY CHECKPOINT OVER THE ROOT (P-1, door 4470 §7 + A2, 2026-09-24).** A
 card's root may be carried by several checkpoints — a card re-anchored with
@@ -108,8 +109,8 @@ its card's leaf refusal (A6).
                  actor_type:str, actor_ref:str, payload:dict,
                  canonical_bytes:bytes, prev_hash:bytes|None,
                  row_hash:bytes, event_id:str}, ... ],   # genesis-rooted
-    "card_merkle": [ {card_id:str|None, event_id:str,   # None: the campus
-                      leaf_hash:bytes}, ... ],
+    "card_merkle": [ {card_id:str, event_id:str, leaf_hash:bytes}, ... ],
+                    # card_id = the events' tenant_id: a campus leaf
     "checkpoints": [ {root_hash:bytes, tsa1_ref:str(base64),
                       seq_from:int, seq_to:int,
                       checkpoint_id:str (a name only; optional)}, ... ],
@@ -457,22 +458,21 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
     #     whose card_id is neither is refused here, on one line. ponytail:
     #     such a leaf row is passed over unnamed, as in the CLI; name it in a
     #     `malformed:` line if a reader needs to see it.
-    #     THE CAMPUS (CHAIN-1) is the card `None`: a leaf whose card_id is
-    #     present and null is the campus's, and a card-less event rides
-    #     under the campus only when a campus leaf names it — so one sealed
-    #     after the campus checkpoint is left to (e), never blessed.
+    #     THE CAMPUS (CHAIN-1) is the card `None`: a card-less event rides
+    #     under it only when a campus leaf — keyed by the event's own
+    #     tenant_id — names it, so one sealed after the campus checkpoint is
+    #     left to (e), never blessed. Its leaves are re-keyed to `None`
+    #     below, so the card loop reads them as any card's.
     leaves_by_card = {}
     for m in export["card_merkle"]:
-        if (isinstance(m.get("card_id"), str)
-                or m.get("card_id", "") is None) and isinstance(
-                    m.get("event_id"), str):
+        if isinstance(m.get("card_id"), str) and isinstance(
+                m.get("event_id"), str):
             leaves_by_card.setdefault(m["card_id"], {})[m["event_id"]] = \
                 m["leaf_hash"]
-    campus = leaves_by_card.get(None, {})
 
     def under_campus(e):
         return (e["card_id"] is None and isinstance(e.get("event_id"), str)
-                and e["event_id"] in campus)
+                and e["event_id"] in leaves_by_card.get(e["tenant_id"], {}))
 
     cards = {}
     for e in events:
@@ -483,6 +483,8 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
             cards.setdefault(e["card_id"], []).append(e)
         elif under_campus(e):
             cards.setdefault(None, []).append(e)
+            leaves_by_card.setdefault(None, {})[e["event_id"]] = \
+                leaves_by_card[e["tenant_id"]][e["event_id"]]
 
     verified_cards = set()
     # the verdict's lines after its first (P-1) — the malformed rows first
