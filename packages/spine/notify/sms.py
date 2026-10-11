@@ -76,6 +76,10 @@ _log = logging.getLogger(__name__)
 ACCOUNT_SID_ENV = "TWILIO_ACCOUNT_SID"
 AUTH_TOKEN_ENV = "TWILIO_AUTH_TOKEN"
 FROM_NUMBER_ENV = "TWILIO_FROM_NUMBER"
+#: The fourth name (door 5009 A2): the public URL entered in Twilio's console
+#: for this webhook, exactly as Twilio signs it. The guard verifies against
+#: it and never against the request's own Host or scheme.
+WEBHOOK_URL_ENV = "TWILIO_WEBHOOK_URL"
 TWILIO_API = "https://api.twilio.com"
 
 #: The route `TwilioInbound` guards. `test_twilio_wire` holds it equal to
@@ -139,12 +143,11 @@ def twilio_signature(auth_token: str, url: str, params) -> str:
     full URL, then each POST parameter's name and value, sorted by name,
     appended with no delimiters; HMAC-SHA1 keyed with the auth token;
     base64."""
-    # ponytail: sorts (name, value) pairs, so a repeated name's values sort
-    # too (Twilio's SMS webhook repeats none), and the URL is taken exactly
-    # as this process received it — Twilio's own library also retries with
-    # the default port added or removed. Either mismatch refuses 403, fail
-    # closed; behind a TLS-terminating proxy run uvicorn `--proxy-headers`
-    # so the scheme is the one Twilio signed.
+    # The guard refuses a repeated name before this runs and passes the
+    # configured `TWILIO_WEBHOOK_URL`, so no proxy header (uvicorn trusts
+    # those only from `FORWARDED_ALLOW_IPS`) can change what is verified.
+    # ponytail: Twilio's own library also retries the URL with the default
+    # port added or removed; here a mismatch refuses 403, fail closed.
     data = url + "".join(name + value for name, value in sorted(params))
     digest = hmac.new(auth_token.encode(), data.encode(), hashlib.sha1)
     return base64.b64encode(digest.digest()).decode()
@@ -307,10 +310,12 @@ class TwilioInbound:
     `sms_wire: unconfigured`. With it placed, on `INBOUND_PATH`:
 
       * **THE SIGNATURE.** Only a form post whose `X-Twilio-Signature`
-        equals `twilio_signature` over the URL this process received and
-        every form field is admitted. Absent, wrong, or any other shape
-        (the sandbox's JSON included) → 403 with `REFUSED_UNSIGNED`, before
-        the route runs: nothing echoed, no connection, no row.
+        equals `twilio_signature` over the configured `TWILIO_WEBHOOK_URL`
+        — never the request's own Host or scheme — and every form field is
+        admitted. Absent, wrong, a repeated field name, the URL unset, or
+        any other shape (the sandbox's JSON included) → 403 with
+        `REFUSED_UNSIGNED`, before the route runs: nothing echoed, no
+        connection, no row.
       * **THE SHAPE.** Twilio's `From` and `Body` become the route's
         `{from_number, body}`; every other field is dropped. STOP, START
         and HELP are decided by the route exactly as on the sandbox path —
@@ -378,16 +383,18 @@ class TwilioInbound:
         params = (urllib.parse.parse_qsl(raw.decode("latin-1"),
                                          keep_blank_values=True)
                   if form else None)
-        query = scope.get("query_string", b"").decode("latin-1")
-        url = (f"{scope.get('scheme', 'http')}://"
-               f"{headers.get(b'host', b'').decode('latin-1')}"
-               f"{scope['path']}" + (f"?{query}" if query else ""))
+        url = os.environ.get(WEBHOOK_URL_ENV, "").strip()
         given = headers.get(b"x-twilio-signature", b"")
-        if params is None or not given or not hmac.compare_digest(
-                given, twilio_signature(os.environ[AUTH_TOKEN_ENV].strip(),
-                                        url, params).encode()):
+        repeated = params is not None and len(
+            {name for name, _ in params}) != len(params)
+        if (params is None or repeated or not url or not given
+                or not hmac.compare_digest(given, twilio_signature(
+                    os.environ[AUTH_TOKEN_ENV].strip(), url,
+                    params).encode())):
             _log.warning("sms webhook: refused 403 — %s", (
                 "not a form post" if params is None else
+                "a repeated parameter name" if repeated else
+                f"{WEBHOOK_URL_ENV} unset" if not url else
                 "no provider signature" if not given else
                 "the provider signature does not match"))
             await _answer(send, 403, b"application/json",

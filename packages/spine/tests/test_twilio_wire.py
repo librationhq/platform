@@ -88,6 +88,12 @@ BASIC = base64.b64encode(f"{SID}:{TOKEN}".encode()).decode()
 #: body (which carries the recipient's capability link) is found by it.
 BODY_MARK = "w4979-body-mark"
 INBOUND = "/webhooks/sms/inbound"
+#: The URL entered in Twilio's console (fiction), which Twilio signs; the
+#: requests below go to the test client's own host, so a guard that signed
+#: the request's Host would refuse every one of them.
+WEBHOOK = "https://campus.example.edu/webhooks/sms/inbound"
+#: The token and the webhook URL placed: the guard's working state.
+PLACED = {sms.AUTH_TOKEN_ENV: TOKEN, sms.WEBHOOK_URL_ENV: WEBHOOK}
 
 
 def magic(suffix: str) -> str:
@@ -360,13 +366,12 @@ class TheReplyContract(unittest.TestCase):
     def _post(self, client, form):
         return client.post(INBOUND, content=urlencode(form), headers={
             "content-type": "application/x-www-form-urlencoded",
-            "x-twilio-signature": _sign(TOKEN, "http://testserver" + INBOUND,
-                                        form)})
+            "x-twilio-signature": _sign(TOKEN, WEBHOOK, form)})
 
     def test_a_503_REPLY_reaches_the_provider_as_a_2xx_TwiML(self):
         reply = "Call 911 now & resend <later>: nothing was saved."
         client, seen = self._client(503, {"reply": reply})
-        with mock.patch.dict(os.environ, {sms.AUTH_TOKEN_ENV: TOKEN}):
+        with mock.patch.dict(os.environ, PLACED):
             r = self._post(client, _inbound_form("+15550161", "help me"))
         self.assertEqual(r.status_code, 200, r.text)
         self.assertTrue(r.headers["content-type"].startswith(
@@ -380,24 +385,52 @@ class TheReplyContract(unittest.TestCase):
     def test_a_2xx_REPLY_reaches_the_provider_as_TwiML(self):
         client, _ = self._client(200, {"reply": "Received. Call 911 if <x>.",
                                        "disposition": "admitted"})
-        with mock.patch.dict(os.environ, {sms.AUTH_TOKEN_ENV: TOKEN}):
+        with mock.patch.dict(os.environ, PLACED):
             r = self._post(client, _inbound_form("+15550161", "a leak"))
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual(_twiml(r), "Received. Call 911 if <x>.")
 
     def test_an_answer_with_NO_reply_passes_through_unchanged(self):
         client, _ = self._client(400, {"detail": "Invalid inbound message."})
-        with mock.patch.dict(os.environ, {sms.AUTH_TOKEN_ENV: TOKEN}):
+        with mock.patch.dict(os.environ, PLACED):
             r = self._post(client, _inbound_form("+15550161", "x"))
         self.assertEqual(r.status_code, 400)
         self.assertEqual(r.json(), {"detail": "Invalid inbound message."})
+
+    def test_a_REPEATED_name_or_an_UNSET_url_is_403_even_signed(self):
+        """Door 5009 A2: a form that repeats a field name is refused though
+        signed over every pair, and with `TWILIO_WEBHOOK_URL` unset there is
+        nothing to verify against, so even a request signed over its own
+        URL is refused."""
+        client, seen = self._client(200, {"reply": "processed"})
+        pairs = [*_inbound_form("+15550161", "STOP").items(),
+                 ("Body", "START")]
+        doubled = base64.b64encode(hmac.new(
+            TOKEN.encode(), (WEBHOOK + "".join(
+                k + v for k, v in sorted(pairs))).encode(),
+            hashlib.sha1).digest()).decode()
+        form = _inbound_form("+15550161", "STOP")
+        with mock.patch.dict(os.environ, PLACED):
+            twice = client.post(INBOUND, content=urlencode(pairs), headers={
+                "content-type": "application/x-www-form-urlencoded",
+                "x-twilio-signature": doubled})
+        with mock.patch.dict(os.environ, {sms.AUTH_TOKEN_ENV: TOKEN}):
+            os.environ.pop(sms.WEBHOOK_URL_ENV, None)
+            unset = client.post(INBOUND, content=urlencode(form), headers={
+                "content-type": "application/x-www-form-urlencoded",
+                "x-twilio-signature": _sign(
+                    TOKEN, "http://testserver" + INBOUND, form)})
+        for r in (twice, unset):
+            self.assertEqual(r.status_code, 403, r.text)
+            self.assertEqual(r.json(), {"detail": sms.REFUSED_UNSIGNED})
+        self.assertEqual(seen, {}, "a refused request reached the route")
 
     def test_a_message_the_route_did_NOT_take_may_come_AGAIN(self):
         """The replay memory keeps only what the route took: after J1's 503
         (nothing saved) the same message is handled again, not refused."""
         client, _ = self._client(503, {"reply": "Nothing was saved."})
         form = _inbound_form("+15550161", "help me")
-        with mock.patch.dict(os.environ, {sms.AUTH_TOKEN_ENV: TOKEN}):
+        with mock.patch.dict(os.environ, PLACED):
             answers = [self._post(client, form) for _ in range(2)]
         self.assertEqual([r.status_code for r in answers], [200, 200])
         self.assertEqual([_twiml(r) for r in answers],
@@ -448,8 +481,8 @@ class NothingSecretInTheLogs(unittest.TestCase):
                             "body": b'{"reply": "ok"}'})
             client = TestClient(sms.TwilioInbound(route))
             form = _inbound_form("+15550161", body)
-            good = _sign(TOKEN, "http://testserver" + INBOUND, form)
-            with mock.patch.dict(os.environ, {sms.AUTH_TOKEN_ENV: TOKEN}):
+            good = _sign(TOKEN, WEBHOOK, form)
+            with mock.patch.dict(os.environ, PLACED):
                 for signature in (good, good[::-1]):
                     client.post(INBOUND, content=urlencode(form), headers={
                         "content-type": "application/x-www-form-urlencoded",
@@ -470,7 +503,7 @@ class TheGuardReadsLittle(unittest.TestCase):
         from packages.spine.api import app as api
         chunk = bytes(64 * 1024)
         form = {"content-type": "application/x-www-form-urlencoded"}
-        with mock.patch.dict(os.environ, {sms.AUTH_TOKEN_ENV: TOKEN}):
+        with mock.patch.dict(os.environ, PLACED):
             for label, chunks, headers in (
                     ("declared", [chunk * 1024],
                      {**form, "content-length": str(64 * 1024 * 1024)}),
@@ -548,7 +581,7 @@ class TheWireOnTheRecord(unittest.TestCase):
     def _post(self, form, *, query="", signature=None, sign_url=None):
         path = INBOUND + (f"?{query}" if query else "")
         headers = {"content-type": "application/x-www-form-urlencoded"}
-        sig = (_sign(TOKEN, sign_url or "http://testserver" + path, form)
+        sig = (_sign(TOKEN, sign_url or WEBHOOK, form)
                if signature is None else signature)
         if sig:
             headers["x-twilio-signature"] = sig
@@ -623,7 +656,7 @@ class TheWireOnTheRecord(unittest.TestCase):
     # ── the inbound half, through the real route ──────────────────────────
     def test_a_SIGNED_STOP_reaches_the_CONSENT_STORE_and_the_PROVIDER(
             self):
-        with mock.patch.dict(os.environ, {sms.AUTH_TOKEN_ENV: TOKEN}):
+        with mock.patch.dict(os.environ, PLACED):
             r = self._post(_inbound_form("+15550161", "STOP"),
                            query="campus=wire")
         self.assertEqual(r.status_code, 200, r.text)
@@ -644,7 +677,7 @@ class TheWireOnTheRecord(unittest.TestCase):
 
     def test_a_SIGNED_report_is_RECORDED_and_its_reply_rides_back_as_TwiML(
             self):
-        with mock.patch.dict(os.environ, {sms.AUTH_TOKEN_ENV: TOKEN}):
+        with mock.patch.dict(os.environ, PLACED):
             r = self._post(_inbound_form(
                 "+15550163", "the elevator in Wire Hall is stuck between "
                              "floors with nobody inside"))
@@ -660,19 +693,19 @@ class TheWireOnTheRecord(unittest.TestCase):
         wrong = base64.b64encode(b"sig-w4979-echo").decode()
         form = _inbound_form("+15550161", f"START {mark}")
         before = self._rows()
-        with mock.patch.dict(os.environ, {sms.AUTH_TOKEN_ENV: TOKEN}), \
+        with mock.patch.dict(os.environ, PLACED), \
                 mock.patch.object(self.api, "_conn",
                                   wraps=self.api._conn) as opened, \
                 self.assertLogs(level="DEBUG") as logs:
             logging.getLogger(__name__).debug("probe")
             refusals = [
                 self._post(form, signature=wrong),
-                # the right token over the WRONG url: the query is signed
-                self._post(form, query="campus=wire",
-                           sign_url="http://testserver" + INBOUND),
+                # the right token over the request's OWN url, not the one
+                # entered in Twilio's console (door 5009 A2)
+                self._post(form, sign_url="http://testserver" + INBOUND),
                 # the right url and form under another token
                 self._post(form, signature=_sign(
-                    "another-token", "http://testserver" + INBOUND, form)),
+                    "another-token", WEBHOOK, form)),
             ]
         for r in refusals:
             self._refused(r, logs, mark, wrong)
@@ -682,7 +715,7 @@ class TheWireOnTheRecord(unittest.TestCase):
     def test_an_ABSENT_signature_is_403_and_the_JSON_shape_is_CLOSED_too(self):
         mark = "w4979-absent-mark"
         before = self._rows()
-        with mock.patch.dict(os.environ, {sms.AUTH_TOKEN_ENV: TOKEN}), \
+        with mock.patch.dict(os.environ, PLACED), \
                 self.assertLogs(level="DEBUG") as logs:
             logging.getLogger(__name__).debug("probe")
             refusals = [
@@ -729,7 +762,7 @@ class TheWireOnTheRecord(unittest.TestCase):
                      b"/webhooks/sms/inbound/", b"//webhooks//sms//inbound",
                      b"/webhooks%2Fsms%2Finbound",
                      b"/webhooks/sms/x/../inbound", b"/WEBHOOKS/SMS/INBOUND")
-        with mock.patch.dict(os.environ, {sms.AUTH_TOKEN_ENV: TOKEN}):
+        with mock.patch.dict(os.environ, PLACED):
             for raw in spellings:
                 with self.subTest(path=raw):
                     status, body, _ = _drive(self.api.app, raw, [stop],
@@ -748,7 +781,7 @@ class TheWireOnTheRecord(unittest.TestCase):
         """Door 5008's own end-to-end drive of B1, on the database."""
         before = self._consent("tw-path-00", "+15550165")
         self.assertEqual(before, ([(False, "sis.contacts")], 0))
-        with mock.patch.dict(os.environ, {sms.AUTH_TOKEN_ENV: TOKEN}):
+        with mock.patch.dict(os.environ, PLACED):
             _drive(self.api.app, b"/webhooks/sms/inbound%0A",
                    [b'{"from_number":"+15550165","body":"STOP"}'],
                    {"content-type": "application/json"})
@@ -764,7 +797,7 @@ class TheWireOnTheRecord(unittest.TestCase):
             cur.execute("SELECT count(*) FROM spine.reports WHERE "
                         "reporter_ref = '+15550166'")
             self.assertEqual(cur.fetchone()[0], 0)
-        with mock.patch.dict(os.environ, {sms.AUTH_TOKEN_ENV: TOKEN}):
+        with mock.patch.dict(os.environ, PLACED):
             first, second = self._post(form), self._post(form)
         self.assertEqual(first.status_code, 200, first.text)
         self.assertEqual(second.status_code, 409, second.text)
@@ -782,7 +815,7 @@ class TheWireOnTheRecord(unittest.TestCase):
             await guard.app(scope, receive, send)
 
         before = (self._rows(), self._consent("tw-path-00", "+15550165"))
-        with mock.patch.dict(os.environ, {sms.AUTH_TOKEN_ENV: TOKEN}), \
+        with mock.patch.dict(os.environ, PLACED), \
                 mock.patch.object(sms.TwilioInbound, "__call__", inert):
             status, body, _ = _drive(
                 self.api.app, INBOUND.encode(),
