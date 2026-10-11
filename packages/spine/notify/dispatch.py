@@ -782,6 +782,20 @@ def proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
     recompute and the UPDATE below is refused by `current_epoch` only, not
     by the fence, and those trials reach the seam. It is still not to be
     reported as met.
+    **CORRECTED AGAIN 2026-10-12 (door 5058's A1), pointing back to the
+    paragraph above:** its last two sentences stopped being true at
+    `5d6f3bab4`. The fence's UPDATE now carries the expiry, and the races
+    run 400 of 400 green, so the leg as those trials define it (claim →
+    this UPDATE) is measured and met. What is still NOT to be reported as
+    met is the window AFTER this UPDATE and before `adapter.send`: no
+    trial lands an invalidation there. By reading, not measured, two of
+    the epoch's legs bite in that window — the dispatch transaction's
+    `state = 'approved'` CAS (a withdrawal or un-approval) and `_move`'s
+    freeze legs, per row — and nothing re-reads the tokens or the expiry
+    (the seal and recipient checks after this UPDATE are about content,
+    not about the authorization moving). §5.7's two transactions make
+    this UPDATE the authorization point; whether the window after it must
+    refuse too is not ruled.
     """
     _assert_connection_contract(conn)
     with conn.cursor() as cur:
