@@ -376,7 +376,7 @@
 
 `FIREWORKS_API_KEY` is not a placeholder. It is the name in the code today.
 
-**`SPINE_DATABASE_URL`, Gate A for the fictional deployment (rulings 244 and 256 of 2026-10-11):** once the Q-12 grant (the migration after 0128, `GRANT spine_console_reader TO spine_app`) has landed, you run `ALTER ROLE spine_app LOGIN PASSWORD '‹password›'` on the fictional campus's own database and set `SPINE_DATABASE_URL=postgresql://spine_app:‹password›@‹host›:‹port›/‹database›` in the `.env` the fake's API and worker run from; the password is chosen and placed by you, never in the repository and never in a record, and the migrations keep their own `SPINE_MIGRATE_DATABASE_URL`; what you hand back is **"the fake is on the app login"** (a phrase proposed by this line, not ruled).
+**`SPINE_DATABASE_URL`, Gate A for the fictional deployment (rulings 244 and 256 of 2026-10-11):** (DRAFT, awaiting his word) once the Q-12 grant (the migration after 0128, `GRANT spine_console_reader TO spine_app`) has landed, you run `ALTER ROLE spine_app LOGIN PASSWORD '‹password›'` on the fictional campus's own database and set `SPINE_DATABASE_URL=postgresql://spine_app:‹password›@‹host›:‹port›/‹database›` in the `.env` the fake's API and worker run from; the password is chosen and placed by you, never in the repository and never in a record, and the migrations keep their own `SPINE_MIGRATE_DATABASE_URL`; until unit OV-1 lands, a report the damper queues past the cap does not drain on the login, because the intake worker reads the same `SPINE_DATABASE_URL` (`packages/spine/intake/worker.py:266`) and `spine_app` holds DELETE on no spine table; what you hand back is **"the fake is on the app login"** (a phrase proposed by this line, not ruled).
 
 ## What activation is not
 
