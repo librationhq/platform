@@ -279,6 +279,12 @@ class CardHolds(BaseModel):
     #: `human_recorded` attempt. The act is then closed (`attempt_open`),
     #: and the row says the render came after the attempt.
     rendered_after_attempt: bool = False
+    #: J6 round 2 (doors 4992 A3, 4993 A7): the card is not wholly texted
+    #: and is a web report whose page has not confirmed the guidance
+    #: (`web_unrendered` reads it), so its row may promise a recorded
+    #: attempt after the clock; a card of any other channel, or with no
+    #: report, is told no attempt can be recorded for it.
+    unrendered_web: bool = False
 
 
 def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
@@ -352,4 +358,5 @@ def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
                      correction_holds=corrections, rest_holds=waits,
                      ride_back=asks, sms_only=texted,
                      attempt_open=texted or bool(web and web[1]),
-                     rendered_after_attempt=rendered_late)
+                     rendered_after_attempt=rendered_late,
+                     unrendered_web=web is not None)
