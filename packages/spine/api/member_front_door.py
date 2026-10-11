@@ -45,9 +45,15 @@ HELP = ("<p><strong>Emergency? Call <a href='tel:911'>911</a> now.</strong> "
         "something that is not an emergency by phone, call Campus "
         "Facilities at <a href='tel:555-0100'>555-0100 (demo)</a>.</p>")
 MARK = "<p><small>DRAFT — not seated</small></p>"
-# Door 4897's B2, option 2: above the words a dead attempt's POST gives back.
-RESCUE = ("<p>Your earlier draft could not be sent as it was; your words are "
-          "below, unsent. Check them and send again.</p>")
+# Door 4897's B2, option 2: the lead above the words a dead attempt's POST
+# gives back in a fresh form, and the 503 page's lead when no form can open
+# (the hand's wording; each true whether or not an earlier send landed).
+RESCUE = ("<p>Your draft could not be sent from that page. If you already have a "
+          "receipt for it, it was received. Otherwise your words are below, "
+          "unsent: check them and send again.</p>")
+RESCUE_CLOSED = ("<p>Your draft could not be sent from that page, and a new form "
+                 "cannot open right now. Your words are below, unsent. Copy them "
+                 "somewhere safe and send them later from the report page.</p>")
 HEADERS = {
     "Cache-Control": "private, no-store",
     "Referrer-Policy": "no-referrer",
@@ -107,7 +113,8 @@ def transport(request, context):
     context.validate()
     # Forwarded/Host are never tenant or origin authority.
     origin = request.headers.get("origin")
-    if origin is not None and origin != context.origin:
+    if origin is not None and (origin != context.origin
+                               or len(request.headers.getlist("origin")) != 1):
         raise attempts.AuthorityLost()
 
 
@@ -391,8 +398,12 @@ def install(target, *, connection, report_model, admission_validator, producer,
             with connection() as conn:
                 fresh, secret = attempts.issue(conn, ctx.tenant_id, ctx.authority)
                 state = attempts.form_state(conn, ctx.tenant_id, fresh, secret, ctx.authority)
-        except Exception:
-            return unavailable(RESCUE + readonly_words(values))
+        except Exception as error:
+            # As report_entry logs it: the campus id and the class, no words.
+            logging.getLogger(__name__).warning(
+                "native issuance refused: tenant=%s refusal=%s",
+                ctx.tenant_id, type(error).__name__)
+            return unavailable(RESCUE_CLOSED + readonly_words(values))
         return attempt_cookie(page("Send a report",
                                    RESCUE + correction_form(fresh, state["challenge"], values),
                                    attempt=fresh), fresh, secret)
@@ -400,7 +411,7 @@ def install(target, *, connection, report_model, admission_validator, producer,
     @target.post("/report/attempts/{attempt}/submissions", include_in_schema=False)
     async def report_submit(attempt: str, request: Request):
         ctx, earned = None, None
-        values = None
+        values, echo = None, False
         try:
             response_kind = representation(request)
             ctx = context()
@@ -411,6 +422,9 @@ def install(target, *, connection, report_model, admission_validator, producer,
             except attempts.AuthorityLost as error:
                 lost = error  # a browser that lost the cookie still holds the words
             values = await fields_from(request)
+            # Only a well-formed page request from the campus's own Origin
+            # is given its words back (no pre-filled page for another site).
+            echo = response_kind == "html" and request.headers.get("origin") == ctx.origin
             if lost is not None:
                 raise attempts.AttemptDead() from lost
             try:
@@ -458,14 +472,14 @@ def install(target, *, connection, report_model, admission_validator, producer,
             except Exception:
                 return unavailable()
         except attempts.AttemptDead as error:
-            # Only a well-formed page request from the campus's own Origin
-            # gets its words back (no pre-filled form for another site);
-            # anything else answers exactly as before.
-            if response_kind == "html" and request.headers.get("origin") == ctx.origin:
+            # Anything not echoed answers exactly as before.
+            if echo:
                 return rescued(ctx, values)
             if isinstance(error.__cause__, attempts.AuthorityLost):
                 return page("Request unavailable", "<p>The request could not be accepted.</p>",
                             status=403)
+            return unavailable()
+        except attempts.AttemptSent:
             return unavailable()
         except Malformed as error:
             return page("Request unavailable", "<p>The request could not be accepted.</p>",
@@ -474,6 +488,10 @@ def install(target, *, connection, report_model, admission_validator, producer,
             return page("Request unavailable", "<p>The request could not be accepted.</p>",
                         status=403)
         except Exception:
+            # Door 4941's A4: a stopped authority or a database fault sends
+            # nothing, so the words come back read-only.
+            if echo:
+                return unavailable(RESCUE_CLOSED + readonly_words(values))
             return unavailable()
 
     @target.get("/report/attempts/{attempt}/receipt", include_in_schema=False)

@@ -56,9 +56,15 @@ STORY = ("The ramp at the east entrance of Loop Hall is blocked by a fallen "
          "sign; a wheelchair cannot get in.")
 CONTACT = "member@example.edu"
 ADVERSE = "<script>alert('fictional')</script>&\"' \U0001f9ed"
-#: The one sentence above the words a dead attempt's POST gives back.
-RESCUE = ("Your earlier draft could not be sent as it was; your words are "
-          "below, unsent. Check them and send again.")
+#: The lead above the words a dead attempt's POST gives back in a fresh
+#: form, and the lead of the 503 page that shows them read-only when no form
+#: can open (the hand's wording, doors 4941 A2/A3 and 4942).
+RESCUE = ("Your draft could not be sent from that page. If you already have a "
+          "receipt for it, it was received. Otherwise your words are below, "
+          "unsent: check them and send again.")
+RESCUE_CLOSED = ("Your draft could not be sent from that page, and a new form "
+                 "cannot open right now. Your words are below, unsent. Copy "
+                 "them somewhere safe and send them later from the report page.")
 
 
 class Page(html.parser.HTMLParser):
@@ -759,12 +765,17 @@ class NativeFrontDoor(unittest.TestCase):
         self.assertEqual(Page(again.text).forms, [],
                          "a committed attempt was offered as unsent")
         self.assertNotIn(RESCUE, again.text)
+        self.assertNotIn(RESCUE_CLOSED, again.text)
+        self.assertEqual(Page(again.text).readonly, [],
+                         "a committed attempt's words were called unsent")
         self.assertEqual(self._counts(), (reports + 2, cards + 2))
 
     def test_a_dead_attempt_with_issuance_closed_echoes_the_words(self):
         """With issuance closed at the cap, no fresh form can be issued:
-        the 503 page shows the words read-only, escaped, under the same
-        sentence and its standing guidance, so even then nothing is lost."""
+        the 503 page shows the words read-only, escaped, under its own lead
+        and the standing guidance, so even then nothing is lost. The refused
+        issuance is logged as GET /report logs it, without the words (door
+        4942's A4)."""
         import dataclasses
         from unittest import mock
         reports, cards = self._counts()
@@ -774,7 +785,14 @@ class NativeFrontDoor(unittest.TestCase):
         closed = dataclasses.replace(self.attempts.AUTHORITY._profile,
                                      live_issued_limit=1)
         with mock.patch.object(self.attempts.AUTHORITY, "_profile", closed):
-            refused = self._post(dead, story=ADVERSE)
+            with self.assertLogs("packages.spine.api.member_front_door",
+                                 "WARNING") as logged:
+                refused = self._post(dead, story=ADVERSE)
+        self.assertEqual(logged.output, [
+            "WARNING:packages.spine.api.member_front_door:native "
+            f"issuance refused: tenant={T1} refusal=Unavailable"])
+        self.assertFalse(any("alert" in line or CONTACT in line
+                             for line in logged.output), "the log carries words")
         self.assertEqual(refused.status_code, 503, refused.text[:300])
         self.assertNotIn("set-cookie", refused.headers)
         page = Page(refused.text)
@@ -783,7 +801,9 @@ class NativeFrontDoor(unittest.TestCase):
                          "the words are not shown read-only")
         self.assertNotIn("<script>alert(", refused.text)
         main = refused.text.partition(MAIN)[2]
-        self.assertLess(main.index(RESCUE), main.index("<textarea readonly"))
+        self.assertIn(f"<p>{RESCUE_CLOSED}</p>", main)
+        self.assertNotIn(RESCUE, main)
+        self.assertLess(main.index(RESCUE_CLOSED), main.index("<textarea readonly"))
         self.assertIn("Reporting or receipt access is unavailable.", main)
         self.assertEqual(self._counts(), (reports, cards))
 
@@ -806,6 +826,78 @@ class NativeFrontDoor(unittest.TestCase):
         self.assertIn("&lt;script&gt;", back.text)
         self.assertEqual(self._counts(), (reports, cards))
 
+    def test_a_closed_attempt_its_cookie_proves_is_not_offered_again(self):
+        """Doors 4941 and 4942, A1: CLOSED is set only from COMMITTED
+        (`web_attempts.close_source_mapping`), so a CLOSED attempt was sent.
+        Its own cookie's re-POST answers the standing 503: no fresh form,
+        and its words are not called unsent."""
+        reports, cards = self._counts()
+        a = self._issue()
+        with self._admitting():
+            self.assertEqual(self._post(a).status_code, 303)
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.member_web_attempts SET state = 'CLOSED' "
+                        "WHERE tenant_id = %s AND attempt_id = %s", (T1, a["id"]))
+        again = self._post(a)
+        self.assertEqual(again.status_code, 503, again.text[:300])
+        page = Page(again.text)
+        self.assertEqual(page.forms, [], "a sent attempt was offered as unsent")
+        self.assertEqual(page.readonly, [], "a sent attempt's words were called unsent")
+        self.assertNotIn(RESCUE, again.text)
+        self.assertNotIn(RESCUE_CLOSED, again.text)
+        self.assertNotIn("set-cookie", again.headers)
+        self.assertEqual(self._counts(), (reports + 1, cards + 1))
+
+    def test_a_stopped_authority_or_a_database_fault_keeps_the_words(self):
+        """Door 4941's A4: the two paths that still reached the bare 503.
+        A same-Origin page request now shows its words read-only under the
+        503 lead; a request with no Origin keeps the bare page; nothing is
+        stored."""
+        import contextlib
+        from unittest import mock
+
+        @contextlib.contextmanager
+        def stopped():
+            self.attempts.AUTHORITY.stop_and_wait()
+            try:
+                yield
+            finally:
+                self._serve(T1)
+
+        faults = {
+            "authority stopped": stopped,
+            "database fault": lambda: mock.patch.object(
+                self.attempts, "_tenant",
+                side_effect=psycopg.OperationalError("fictional database fault")),
+        }
+        reports = self._counts()
+        for name, fault in faults.items():
+            with self.subTest(path=name):
+                a = self._issue()
+                words = f"{STORY} ({name} {a['id'][:8]})"
+                body = {"csrf_token": a["csrf"], "content_text": words,
+                        "reporter_ref": CONTACT, "occurred_at": ""}
+                with fault():
+                    held = self._post(a, story=words)
+                    bare = self.client.post(a["action"], data=body,
+                                            follow_redirects=False)
+                self.assertEqual(held.status_code, 503, held.text[:300])
+                self.assertNotIn("set-cookie", held.headers)
+                page = Page(held.text)
+                self.assertEqual(page.forms, [])
+                self.assertEqual(page.readonly, [words, CONTACT, ""],
+                                 "the words are not shown read-only")
+                main = held.text.partition(MAIN)[2]
+                self.assertIn(f"<p>{RESCUE_CLOSED}</p>", main)
+                self.assertLess(main.index(RESCUE_CLOSED),
+                                main.index("<textarea readonly"))
+                self.assertIn("Reporting or receipt access is unavailable.", main)
+                self.assertEqual(bare.status_code, 503, bare.text[:300])
+                self.assertEqual(Page(bare.text).readonly, [],
+                                 "a request with no Origin was given its words")
+                self.assertEqual(self._row(a["id"])[0], "ISSUED")
+        self.assertEqual(self._counts(), reports)
+
     def test_every_refusal_still_answers_on_a_dead_attempt(self):
         """Only a well-formed, same-origin page request is given its words
         back. Every refusal that answered before still answers, unchanged,
@@ -820,6 +912,8 @@ class NativeFrontDoor(unittest.TestCase):
             "wrong Origin": (403, dict(data=body, headers={
                 "origin": "https://elsewhere.example.edu"})),
             "no Origin": (403, dict(data=body)),
+            "two Origin headers": (403, dict(data=body, headers=[
+                ("origin", ORIGIN), ("origin", "https://elsewhere.example.edu")])),
             "JSON": (403, dict(data=body, headers={
                 **same, "accept": "application/json"})),
             "no anti-forgery token": (403, dict(data={

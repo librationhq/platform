@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**100 modules · 545 public symbols**
+**100 modules · 546 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -370,6 +370,7 @@ E5.3 FLOOR 4's ENGINE — the clock over waiting (Movement 2 of THE
 Attempt-scoped member reporting; legacy intake retains its own contract.
 
 - `class AttemptDead` — This request's attempt cannot be honoured (gone, its cookie unproven,
+- `class AttemptSent` — The request's own cookie proves this attempt was sent (COMMITTED, or
 - `class Authority` — Nonrestored process owner, serialized with owned attempt/drain transactions.
 - `class AuthorityLost` — —
 - `class CommitUnconfirmed` — The producer is never retried after an uncertain transaction exit.
@@ -1677,8 +1678,8 @@ where the wire belongs, so the layers stay independently true.
 
 **5 shapes**
 
-- `packages/spine/api/member_front_door.py:338` — a route on a receiver not bound at module level to `APIRouter(…)` or `FastAPI(…)`
-- `packages/spine/api/member_front_door.py:348` — a route on a receiver not bound at module level to `APIRouter(…)` or `FastAPI(…)`
-- `packages/spine/api/member_front_door.py:370` — a route on a receiver not bound at module level to `APIRouter(…)` or `FastAPI(…)`
-- `packages/spine/api/member_front_door.py:400` — a route on a receiver not bound at module level to `APIRouter(…)` or `FastAPI(…)`
-- `packages/spine/api/member_front_door.py:479` — a route on a receiver not bound at module level to `APIRouter(…)` or `FastAPI(…)`
+- `packages/spine/api/member_front_door.py:345` — a route on a receiver not bound at module level to `APIRouter(…)` or `FastAPI(…)`
+- `packages/spine/api/member_front_door.py:355` — a route on a receiver not bound at module level to `APIRouter(…)` or `FastAPI(…)`
+- `packages/spine/api/member_front_door.py:377` — a route on a receiver not bound at module level to `APIRouter(…)` or `FastAPI(…)`
+- `packages/spine/api/member_front_door.py:411` — a route on a receiver not bound at module level to `APIRouter(…)` or `FastAPI(…)`
+- `packages/spine/api/member_front_door.py:497` — a route on a receiver not bound at module level to `APIRouter(…)` or `FastAPI(…)`
