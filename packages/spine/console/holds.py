@@ -98,7 +98,8 @@ from packages.spine.notify.lifecycle import REST_HOLDS, rest_holds
 from packages.spine.ride_back import holds_rows
 from packages.spine.statespec.model import NOTICE_IN_FLIGHT, OVERLAY_LIVE
 from packages.spine.tenancy import assert_session_tenant
-from packages.spine.triage.release import sms_only, web_unrendered
+from packages.spine.triage.release import (
+    UNRENDERED_MINUTES, sms_only, web_unrendered)
 
 #: **DERIVED FROM THE STATESPEC, NEVER RESTATED.** `terminals_unblocked`
 #: reads `s.overlay not in OVERLAY_LIVE` and `n.state in NOTICE_IN_FLIGHT`;
@@ -285,6 +286,9 @@ class CardHolds(BaseModel):
     #: attempt after the clock; a card of any other channel, or with no
     #: report, is told no attempt can be recorded for it.
     unrendered_web: bool = False
+    #: J6 round 2 (door 4992's A5): PS-104's value, so the row's "after N
+    #: minutes" is read, never typed into the page.
+    unrendered_minutes: int = UNRENDERED_MINUTES
 
 
 def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
