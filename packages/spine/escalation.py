@@ -328,6 +328,11 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
     # latest of the first three human-recorded attempts after it. The claim
     # is the episode's newest `owner_claimed` fact (a re-claim restarts the
     # rung). An unclaimed manual episode is pass 5's page, not this clock.
+    # (J6 round 2, door 4993's A5: a task this clock opened — open, or
+    # answered by a named human — after the claim and after every recorded
+    # attempt since stands; the clock opens another only once a new attempt
+    # or a re-claim follows it, so at most one task per attempt count and an
+    # answer is not undone by the next sweep.)
     opened_handoffs = 0
     with conn.cursor() as cur:
         cur.execute(
@@ -352,7 +357,16 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
             "  AND h.owner_operator_id IS NOT NULL "
             "  AND c.overlay IN ('engaged', 'contact_attempted') "
             "  AND now() - greatest(k.at, a.at) "
-            "      > make_interval(mins => %s)",
+            "      > make_interval(mins => %s) "
+            "  AND NOT EXISTS (SELECT 1 FROM spine.escalation_tasks t "
+            "    WHERE t.tenant_id = h.tenant_id AND t.card_id = h.card_id "
+            "    AND t.kind = 'handoff_unconfirmed' "
+            "    AND t.opened_at >= greatest(k.at, (SELECT max(s.created_at) "
+            "      FROM spine.event_staging s WHERE s.tenant_id = h.tenant_id "
+            "      AND s.card_id = h.card_id "
+            "      AND s.literal = 'redirect.contact_attempted' "
+            "      AND s.payload->>'variant' = 'human_recorded' "
+            "      AND s.created_at >= k.at)))",
             (HANDOFF_ATTEMPTS_PER_RUNG, tenant_id,
              HANDOFF_MINUTES_PER_CONTACT))
         unconfirmed = cur.fetchall()
