@@ -10,8 +10,12 @@ wording under the DRAFT mark."*
 
 **WHAT THIS DOES.** `open_appeal` is called by the member's report door
 (`POST /api/reports` with an `appeal` body). ANCHORED, it names a report by
-the id her receipt gave her, and only the identity that filed that report
-may contest it (anything else is the receipt's own flat refusal).
+the id her receipt gave her and proves it with the receipt's opaque token
+(0129): the appellant is the receipt's holder, sealed `reporter-of:<report
+id>` as the ride-back answer is, and a missing token, a wrong one and a
+report that does not exist are one flat refusal that writes nothing (door
+5011's B1). ~~only the identity that filed that report may contest it~~ —
+that identity was a self-asserted ref the open queue let anyone guess.
 UN-ANCHORED (canon's standing question, "I believe I should have been
 covered for X"), it names nothing and births a bare card of its own. Either
 way one `spine.appeals` row (0004) and, in the same transaction, a sealed
@@ -45,13 +49,15 @@ so the appeal births the card its seals ride, and `concerns` says it is
 un-anchored.
 
 **CEILINGS, NAMED.**
-  * ponytail: the identity is what the door has today — the web body's
-    self-asserted `reporter_ref` (tier `unverified`; no member session
-    exists on main). Anchoring needs it to equal the report's own
-    `reporter_ref`, so a stranger must know both; the burst collapse keys
-    on it, so a caller who varies it opens a new appeal each time. The
-    upgrade is FD-1's member session raising the key to an authenticated
-    identity (canon: "rate-limited per authenticated member").
+  * ponytail: UN-ANCHORED, the identity is what the door has today — the
+    web body's self-asserted `reporter_ref` (tier `unverified`; no member
+    session exists on main), so a caller who varies it opens a new appeal
+    each time. ~~Anchoring needs it to equal the report's own
+    `reporter_ref`, so a stranger must know both~~ — door 5011's B1: the
+    ref was the guessable half and the open queue serves the other; the
+    anchor is the receipt's token now. The upgrade is FD-1's member
+    session raising the key to an authenticated identity (canon:
+    "rate-limited per authenticated member").
   * ponytail: the collapse keeps the open appeal of the same (identity,
     report) and drops a later submission's words (B2's cure: never another
     report's appeal). ~~a flood cannot grow a table 0112 makes
@@ -69,6 +75,7 @@ un-anchored.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 
 from packages.spine.reasons import has_visible_character
@@ -98,8 +105,9 @@ OUTCOME_WORDS = {
 
 
 class NotYours(LookupError):
-    """The anchor names no report this identity filed. The door answers it
-    exactly as the receipt answers an id that names nothing."""
+    """The anchor is not proved — no token, a wrong one, or no such report.
+    The door answers every one exactly as the receipt answers an id that
+    names nothing."""
 
 
 def _stage(cur, tenant_id, card_id, literal, payload, actor) -> None:
@@ -130,29 +138,35 @@ def _named_human(cur, tenant_id, card_id) -> str | None:
     return row[0] if row else None
 
 
-def open_appeal(conn, *, tenant_id: str, by: str, words: str,
-                report_id: str | None = None, where: str | None = None,
-                when: str | None = None) -> dict:
+def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
+                report_id: str | None = None, token: str | None = None,
+                where: str | None = None, when: str | None = None) -> dict:
     """Open (or collapse into) this identity's appeal. Returns
     `{appeal_id, card_id, report_id, held_by, collapsed}` — of the open
     appeal when collapsed, so the receipt named is that contest's. Raises
-    `NotYours` for an
-    anchor this identity did not file; never refuses for volume."""
-    if not has_visible_character(by):
+    `NotYours` for an anchor its token does not prove; never refuses for
+    volume."""
+    if report_id is None and not has_visible_character(by):
         raise ValueError("an appeal carries the identity that asks it")
-    by = by.strip()
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         card_id = None
         if report_id is not None:
+            if not token:
+                raise NotYours("no token proves this anchor")
             cur.execute(
-                "SELECT card_id FROM spine.reports WHERE tenant_id = %s "
-                "AND report_id = %s AND reporter_ref = %s",
-                (tenant_id, report_id, by))
+                "SELECT card_id, verification_tier FROM spine.reports "
+                "WHERE tenant_id = %s AND report_id = %s "
+                "AND receipt_token_sha256 = %s",
+                (tenant_id, report_id,
+                 hashlib.sha256(token.encode()).digest()))
             row = cur.fetchone()
             if row is None:
-                raise NotYours("no report of this identity's has that id")
-            card_id = row[0]
+                raise NotYours("no receipt of that report holds that token")
+            card_id, tier = row
+            by, via = f"reporter-of:{report_id}", "receipt_token"
+        else:
+            by, tier, via = by.strip(), "unverified", "self_asserted"
         # ONE DECISION PER IDENTITY: two concurrent first appeals from one
         # identity must not both open (damper.submit_report's lock, keyed
         # here by the identity canon allows an appeal to carry). The burst
@@ -193,8 +207,11 @@ def open_appeal(conn, *, tenant_id: str, by: str, words: str,
             (tenant_id, card_id, by, json.dumps(concerns),
              "routed" if held_by else "opened", held_by))
         appeal_id = str(cur.fetchone()[0])
+        # `tier` is the reporter's tier as witnessed at intake (anchored) or
+        # the door's (un-anchored); `via` is the proof this door took.
         _stage(cur, tenant_id, card_id, "appeal.opened",
-               {"appeal_id": appeal_id, "concerns": sealed},
+               {"appeal_id": appeal_id, "concerns": sealed, "tier": tier,
+                "via": via},
                {"type": "human", "ref": by})
         if held_by:
             _stage(cur, tenant_id, card_id, "appeal.routed",

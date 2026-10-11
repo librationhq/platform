@@ -177,7 +177,7 @@ THE OPERATOR SESSION SEAM — where the witnessed name becomes real.
 
 THE APPEAL — "this is wrong", said through the door she reported through
 
-- `class NotYours` — The anchor names no report this identity filed. The door answers it
+- `class NotYours` — The anchor is not proved — no token, a wrong one, or no such report.
 - `def answer_appeal` — A witnessed seat's sealed answer. LookupError → no such appeal in
 - `def open_appeal` — Open (or collapse into) this identity's appeal. Returns
 - `def open_appeals` — The seat's read: every unanswered appeal on this campus, with what
@@ -1183,7 +1183,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 *Each count is `len(re.findall(REGEX, code, re.IGNORECASE))` over the file's code: the file with every `--` comment and every single-quoted literal removed by `'(?:[^']|'')*'|--[^\n]*`, left to right. The regexes: `CREATE POLICY` = `\bCREATE\s+POLICY\b`; `CREATE TRIGGER` = `\bCREATE\s+TRIGGER\b`; `CHECK (` = `\bCHECK\s*\(`; `FORCE ROW LEVEL SECURITY` = `\bFORCE\s+ROW\s+LEVEL\s+SECURITY\b`; `GRANT` = `\bGRANT\b`.*
 
-**128 migrations**
+**129 migrations**
 
 | Migration | CREATE POLICY | CREATE TRIGGER | CHECK ( | FORCE ROW LEVEL SECURITY | GRANT |
 |---|---:|---:|---:|---:|---:|
@@ -1315,6 +1315,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | `0126_stored_terminal_holds.sql` | 0 | 2 | 0 | 0 | 0 |
 | `0127_governed_emergency_handoff.sql` | 7 | 30 | 37 | 7 | 0 |
 | `0128_the_reporter_is_asked.sql` | 1 | 2 | 7 | 1 | 0 |
+| `0129_the_receipt_holds_a_token.sql` | 0 | 0 | 0 | 0 | 0 |
 | **Total** | **65** | **92** | **233** | **64** | **52** |
 
 ## 3 · The state model — `packages/spine/statespec/`

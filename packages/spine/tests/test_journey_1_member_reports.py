@@ -949,16 +949,23 @@ class JourneyOne(unittest.TestCase):
                           "POST /api/console/appeals/{appeal_id}/answer"])
         self.assertTrue(all(_is_gated(dep) for v, dep, _ in resolved
                             if "appeal" in v), "an appeal route is open")
-        contest = {"reporter_ref": OKAFOR,
-                   "content_text": "The smoke was the hall's own; the first "
+        # ~~contest = {"reporter_ref": OKAFOR, …}; the stranger was `{**contest,
+        # "reporter_ref": WREN}`~~ — door 5011's B1 (2026-10-11): a guessed
+        # ref opened her appeal. The receipt's token proves the contest now,
+        # and the body names nobody.
+        contest = {"content_text": "The smoke was the hall's own; the first "
                                    "answer was wrong.",
-                   "appeal": {"report_id": smoke["report_id"]}}
-        strange = self.client.post("/api/reports",
-                                   json={**contest, "reporter_ref": WREN})
-        self.assertEqual((strange.status_code, strange.json()),
-                         (404, nowhere.json()),
-                         "a stranger contested her report, or learned that "
-                         "it exists")
+                   "appeal": {"report_id": smoke["report_id"],
+                              "token": smoke["receipt_token"]}}
+        for guess in ({"report_id": smoke["report_id"]},
+                      {"report_id": smoke["report_id"],
+                       "token": receipt["receipt_token"]}):
+            strange = self.client.post("/api/reports", json={
+                **contest, "appeal": guess})
+            self.assertEqual((strange.status_code, strange.json()),
+                             (404, nowhere.json()),
+                             "a stranger contested her report, or learned "
+                             "that it exists")
         with self.conn.cursor() as cur:
             cur.execute("SELECT count(*) FROM spine.appeals WHERE "
                         "tenant_id = %s", (T1,))
@@ -1062,7 +1069,8 @@ class JourneyOne(unittest.TestCase):
         for act in (("card.reopened", "human", SEAT),
                     ("card.reterminalized", "system_job", "worker.terminal"),
                     ("claim.reratified", "human", SEAT),
-                    ("appeal.opened", "human", OKAFOR),
+                    ("appeal.opened", "human",
+                     f"reporter-of:{smoke['report_id']}"),
                     ("appeal.routed", "system_job", "appeal.route"),
                     ("appeal.answered", "human", SEAT)):
             self.assertIn(act, by_card[fire])

@@ -739,7 +739,7 @@ def headroom(conn, *, tenant_id: str, source_channel: str) -> int:
 def submit_report(conn, *, tenant_id: str, source_channel: str,
                   reporter_ref, verification_tier: str,
                   content_text: str, provenance: dict,
-                  occurred_at=None) -> dict:
+                  occurred_at=None, receipt_token: str | None = None) -> dict:
     """The damped intake door. Returns a disposition — NEVER a refusal.
 
     `admitted`  → the report landed on the sealed path immediately.
@@ -858,12 +858,15 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
                   and (landed + queued >= cap
                        or burst > BURST["identical_tolerance"]))
         if not damped:
+            # the receipt token (0129) rides the fast path only: a queued
+            # report has no receipt to hold, and the queue never sees it.
             out = intake_report(
                 conn, tenant_id=tenant_id, source_channel=source_channel,
                 reporter_ref=reporter_ref,
                 verification_tier=verification_tier,
                 content_text=content_text, provenance=provenance,
-                occurred_at=occurred_at, intake_priority=priority)
+                occurred_at=occurred_at, intake_priority=priority,
+                receipt_token=receipt_token)
             return {"disposition": "admitted", **out}
 
         payload = {
