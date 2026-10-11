@@ -132,7 +132,7 @@ class FakeTwilio:
 
     def __init__(self):
         self.requests, self.sids, self.mode = [], [], "twilio"
-        self.redirect_to = None
+        self.redirect_to, self.redirect_code = None, 302
         fake = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -157,7 +157,7 @@ class FakeTwilio:
                 form = dict(parse_qsl(self.rfile.read(length).decode()))
                 fake.requests.append(form)
                 if fake.mode == "redirect":
-                    self.send_response(302)
+                    self.send_response(fake.redirect_code)
                     self.send_header("Location", fake.redirect_to)
                     self.send_header("Content-Length", "0")
                     self.end_headers()
@@ -362,18 +362,23 @@ class TheSenderAgainstTheFake(unittest.TestCase):
         self.assertIn("never completed", str(cm.exception))
 
     def test_a_REDIRECT_is_REFUSED_and_the_credential_goes_NOWHERE(self):
-        """Door 5009 A3: the provider's 3xx is never followed, so neither
-        the request nor its Basic credential reaches the other address."""
+        """Door 5009 A3, door 5055 A4: the provider's 3xx is never followed,
+        so neither the request nor its Basic credential reaches the other
+        address — 301, 302 and 303, the three urllib would follow for a
+        POST (it refuses 307 and 308 on a POST by itself)."""
         target = FakeTwilio()
         self.addCleanup(target.close)
         self.fake.mode, self.fake.redirect_to = "redirect", target.base + "/x"
-        with self.assertRaises(SendRefused) as cm:
-            self.fake.sender().send(endpoint="+15550160", body="b",
-                                    client_ref="r")
-        self.assertEqual(str(cm.exception),
-                         "twilio refused: HTTP 302, error None")
-        self.assertEqual(target.requests, [],
-                         "the request followed the redirect")
+        for code in (301, 302, 303):
+            self.fake.redirect_code = code
+            with self.subTest(code=code):
+                with self.assertRaises(SendRefused) as cm:
+                    self.fake.sender().send(endpoint="+15550160", body="b",
+                                            client_ref="r")
+                self.assertEqual(str(cm.exception),
+                                 f"twilio refused: HTTP {code}, error None")
+                self.assertEqual(target.requests, [],
+                                 "the request followed the redirect")
 
     def test_PARTIAL_credentials_are_a_DRY_RUN_never_live(self):
         full = {sms.ACCOUNT_SID_ENV: SID, sms.AUTH_TOKEN_ENV: TOKEN,
