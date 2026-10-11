@@ -123,6 +123,11 @@ export type TaskHold = { task_id: string; kind: string; opened_at: string }
  *  (its sentences are his to seat); read only so the calm cannot speak over
  *  it. */
 export type RestHold = { notice_id: string; state: string; reason: string }
+/** A correction hold (U11i; TERM-1) — `holds.py`'s `CorrectionHold`. The
+ *  read also serves ids and a count; this surface reads only the machine
+ *  word, to say the hold in one DRAFT line and to keep a card going back to
+ *  triage (`returns_to_triage`) silent. */
+export type CorrectionHold = { reason: string }
 /** The ride-back ask (2026-09-30; the founder's rulings 134–137) — the
  *  card's newest ask in raw row codes, `holds.py`'s `RideBackHold`. Not
  *  rendered (no sentence for it is seated); read only so the calm cannot
@@ -143,9 +148,10 @@ export type CardHolds = {
   in_flight: NoticeHold[]
   open_tasks: TaskHold[]
   // The read's fifth and sixth lists (U11i; ruling 118), always served
-  // (`holds.py`'s defaults are `[]`). Not rendered here; each silences the
-  // calm when it holds.
-  correction_holds: unknown[]
+  // (`holds.py`'s defaults are `[]`). Each silences the calm when it holds;
+  // since TERM-1 the fifth is SAID in one DRAFT line (below), and the sixth
+  // is not rendered.
+  correction_holds: CorrectionHold[]
   rest_holds: RestHold[]
   // The seventh (2026-09-30), always served (`holds.py`'s default is
   // `[]`); optional here only so a read from before it still types.
@@ -637,9 +643,10 @@ export function Holds(
     && data.live_overlays.includes(data.overlay)
   // AND NOTHING HOLDS ITS REST OR ITS RETURN (door 4613 A1): a card the
   // terminal organ holds at `rest` (ruling 118), or a reopened card whose
-  // return is held, reads four clauses clear. This surface renders neither
-  // list yet — their sentences are his to seat — so it stays SILENT there,
-  // never calm.
+  // return is held, reads four clauses clear. This surface renders the rest
+  // list not at all — its sentences are his to seat — so it stays SILENT
+  // there, never calm; the correction list it says in one DRAFT line
+  // (TERM-1, below).
   const clear = data !== null && !overlayHolds
     && data.unserved.length === 0 && data.in_flight.length === 0
     && data.open_tasks.length === 0
@@ -726,6 +733,24 @@ export function Holds(
           {data.open_tasks.map((t) => (
             <TaskRow key={t.task_id} t={t} seat={seat} onActed={onActed} />
           ))}
+        </div>
+      )}
+
+      {/* TERM-1 (2026-10-12; doors 5060 and 5061 A4): since TERM-1 the
+          terminal organ holds a card on a correction nobody has confessed,
+          on any base, and this panel was silent there — never calm, never
+          saying why. ONE line now says it: no id, no person, no count, in
+          this screen's own kicker face. It is build-authored and DRAFT under
+          ruling 147 until he locks or strikes it (the holds-lane sheet is
+          his and is not edited here). A card going back to triage
+          (`returns_to_triage`) owes no confession, so it stays silent. */}
+      {data && data.correction_holds.some(
+        (h) => h.reason !== 'returns_to_triage') && (
+        <div className="card esccard">
+          <div className="escwhat">
+            A correction on this card waits for its confession.
+          </div>
+          <div className="escmeta">DRAFT, not locked</div>
         </div>
       )}
     </section>
