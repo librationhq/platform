@@ -558,6 +558,7 @@ class ShieldTracesTest(unittest.TestCase):
                          "not implicating": "ac16-trace-p@example.edu"}
         cls.texts = {"implicating": implicating_text("doors"),
                      "not implicating": condition_text("doors")}
+        cls._log_every_statement()
         cls.observed, cls.log_lines = cls._captured(cls._drive_and_beat)
         cls.db_log_lines = cls._db_log()
         cls.rows = cls._table()
@@ -746,23 +747,48 @@ class ShieldTracesTest(unittest.TestCase):
     def _drive_and_beat(cls):
         """The traces, then one worker beat over the same campus whose
         output goes through the worker's own beat log line (`_log_beat`,
-        what `run_forever` does after every beat)."""
+        what `run_forever` does after every beat), then the query half's
+        positive control: one statement that carries an identifier outside
+        every home, marked so the scan can name it."""
         from packages.spine import worker
         seen = cls._drive_every_surface()
         cls.beat = worker.beat(cls.conn, tenant_id=T1,
                                window_at=lambda _n: "business_hours", now=NOW)
         worker._log_beat(cls.beat)
+        with cls.conn.cursor() as cur:
+            cur.execute("SELECT %s::text /* ac16-query-control */",
+                        (cls.reporters["implicating"],))
         return seen
 
     @classmethod
+    def _log_every_statement(cls):
+        """THE QUERY HALF'S SOURCE: the server logs every statement, with
+        its bound parameters (`log_statement = 'all'`; parameters are logged
+        whole by default), for the rest of this class's database. Set by
+        ALTER SYSTEM on this class's own throwaway container, so `db_util`
+        is untouched; polled on fresh sessions until it holds."""
+        import time
+        with cls.conn.cursor() as cur:
+            cur.execute("ALTER SYSTEM SET log_statement = 'all'")
+            cur.execute("SELECT pg_reload_conf()")
+        for _ in range(100):
+            with psycopg.connect(db_util.DSN, autocommit=True) as probe:
+                if probe.execute("SHOW log_statement").fetchone()[0] == "all":
+                    return
+            time.sleep(0.05)
+        raise AssertionError("log_statement = 'all' never took")
+
+    @classmethod
     def _captured(cls, fn):
-        """Run `fn` with EVERY log record at DEBUG and up (the root logger,
-        lowered for the call) and stdout/stderr captured; return `fn`'s
-        result and every captured line. A canary through a child logger
-        proves the capture was live."""
-        import contextlib
-        import io
+        """Run `fn` with EVERY log record at DEBUG and up captured (the
+        root logger, lowered for the call) AND file descriptors 1 and 2
+        redirected (`os.dup2`), so a logger that does not propagate and
+        writes to the real stderr is caught too; return `fn`'s result and
+        every captured line. A canary through a child logger and one
+        written straight to fd 2 prove both captures were live."""
         import logging
+        import os
+        import tempfile
         lines = []
 
         class Keep(logging.Handler):
@@ -770,27 +796,40 @@ class ShieldTracesTest(unittest.TestCase):
                 lines.append(self.format(record))
         keep, root = Keep(level=logging.DEBUG), logging.getLogger()
         was = root.level
-        out, err = io.StringIO(), io.StringIO()
-        root.addHandler(keep)
-        root.setLevel(logging.DEBUG)
-        try:
-            with contextlib.redirect_stdout(out), \
-                    contextlib.redirect_stderr(err):
+        sys.stdout.flush()
+        sys.stderr.flush()
+        saved = (os.dup(1), os.dup(2))
+        with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+            os.dup2(out.fileno(), 1)
+            os.dup2(err.fileno(), 2)
+            root.addHandler(keep)
+            root.setLevel(logging.DEBUG)
+            try:
                 result = fn()
                 logging.getLogger("packages.spine.ac16").warning(
                     "ac16 capture canary %s", "live")
-        finally:
-            root.removeHandler(keep)
-            root.setLevel(was)
-        return result, (lines + out.getvalue().splitlines()
-                        + err.getvalue().splitlines())
+                os.write(2, b"ac16 fd canary live\n")
+            finally:
+                sys.stdout.flush()
+                sys.stderr.flush()
+                os.dup2(saved[0], 1)
+                os.dup2(saved[1], 2)
+                os.close(saved[0])
+                os.close(saved[1])
+                root.removeHandler(keep)
+                root.setLevel(was)
+            fds = []
+            for f in (out, err):
+                f.seek(0)
+                fds += f.read().decode("utf-8", "replace").splitlines()
+        return result, lines + fds
 
     @classmethod
     def _db_log(cls):
         """The PostgreSQL server's own log for this run's container."""
         import subprocess
         r = subprocess.run(["docker", "logs", db_util.CONTAINER],
-                           capture_output=True, text=True, timeout=60)
+                           capture_output=True, text=True, timeout=120)
         return (r.stdout + r.stderr).splitlines()
 
     @classmethod
@@ -801,6 +840,57 @@ class ShieldTracesTest(unittest.TestCase):
     def _hits(cls, lines):
         return [line for line in lines
                 if any(i in line for i in cls._identifiers())]
+
+    @classmethod
+    def _queries(cls):
+        """The server log as STATEMENT RECORDS: each LOG/ERROR/STATEMENT
+        entry with its continuation lines, and the DETAIL (bound
+        parameters) the same backend logged next."""
+        import re
+        head = re.compile(r"^\d{4}-\d\d-\d\d \S+ \S+ \[(\d+)\] "
+                          r"([A-Z]+):\s+(.*)$")
+        records, last, current, part = [], {}, None, "stmt"
+        for line in cls.db_log_lines:
+            m = head.match(line)
+            if not m:
+                if current is not None:
+                    current[part] += "\n" + line
+                continue
+            pid, level, text = m.groups()
+            if level == "DETAIL" and pid in last:
+                current, part = last[pid], "detail"
+                current["detail"] += " " + text
+                continue
+            current, part = {"level": level, "stmt": text, "detail": ""}, \
+                "stmt"
+            records.append(current)
+            last[pid] = current
+        return records
+
+    #: WHERE AN IDENTIFIER MAY LAWFULLY TRAVEL IN A STATEMENT: the homes
+    #: the store files it in — the report row (0004), the person's envelope
+    #: registry (store/envelope.py), the prose home (0124), and the
+    #: reporter's own filing, staged (intake/intake.py:141) and folded
+    #: (store/fold.py:472). Anywhere else is a leak.
+    HOMES = (r"INSERT INTO spine\.reports\b", r"\bspine\.dek_registry\b",
+             r"INSERT INTO spine\.ai_prose\b",
+             r"INSERT INTO spine\.event_staging\b[\s\S]*'report\.received'")
+
+    @classmethod
+    def _at_home(cls, record):
+        import re
+        if any(re.search(h, record["stmt"], re.I) for h in cls.HOMES):
+            return True
+        return (re.search(r"INSERT INTO spine\.events\b", record["stmt"],
+                          re.I) is not None
+                and "'report.received'" in record["detail"])
+
+    @classmethod
+    def _query_leaks(cls):
+        return [r for r in cls._queries()
+                if any(i in r["stmt"] + r["detail"]
+                       for i in cls._identifiers())
+                and not cls._at_home(r)]
 
     @classmethod
     def _table(cls):
@@ -895,25 +985,46 @@ class ShieldTracesTest(unittest.TestCase):
         self.assertEqual(len(shown), 12, [r["surface"] for r in shown])
 
     def test_the_LOG_SCAN_finds_ZERO_seeded_reporter_identifiers(self):
-        """Leg 6. Every line the traces and a worker beat logged (Python
-        logging at DEBUG, stdout, stderr) and every line of the database
-        server's log, scanned for the two seeded reporter refs and the two
-        reports' words: zero hits."""
+        """Leg 6, the log half. Every line the traces and a worker beat
+        wrote — Python logging at DEBUG, and file descriptors 1 and 2 —
+        scanned for the two seeded reporter refs and the two reports'
+        words: zero hits."""
         self.assertIn("ac16 capture canary live", self.log_lines,
-                      "the capture was not live — a scan of nothing")
+                      "the logging capture was not live")
+        self.assertIn("ac16 fd canary live", self.log_lines,
+                      "the descriptor capture was not live")
         self.assertTrue([l for l in self.log_lines if l.startswith("beat: ")],
                         "the worker's own beat line never reached the scan")
-        self.assertTrue(self.db_log_lines, "the server log was not read")
         self.assertTrue(self._hits([self.elevated_bundle]),
                         "positive control: the scanner cannot find an "
                         "identifier in a bundle known to carry it")
-        print(f"\nAC-16 LOG SCAN · {len(self.log_lines)} captured lines · "
-              f"{len(self.db_log_lines)} server-log lines · "
-              f"{len(self._identifiers())} identifiers · hits "
-              f"{len(self._hits(self.log_lines))} + "
-              f"{len(self._hits(self.db_log_lines))}")
         self.assertEqual(self._hits(self.log_lines), [])
-        self.assertEqual(self._hits(self.db_log_lines), [])
+
+    def test_the_QUERY_SCAN_finds_identifiers_ONLY_where_the_store_files_them(self):
+        """Leg 6, the query half. Every statement the drive sent, as the
+        server logged it with its bound parameters (`log_statement =
+        'all'`), scanned: an identifier may travel only to its homes
+        (`HOMES`); anywhere else is a leak. Zero leaks but the marked
+        control."""
+        queries = self._queries()
+        leaks = self._query_leaks()
+        home = [r for r in queries if self._at_home(r) and any(
+            i in r["stmt"] + r["detail"] for i in self._identifiers())]
+        control = [r for r in leaks if "ac16-query-control" in r["stmt"]]
+        print(f"\nAC-16 LOG + QUERY SCAN · {len(self.log_lines)} captured "
+              f"lines · {len(queries)} logged statements · "
+              f"{len(self._identifiers())} identifiers · log hits "
+              f"{len(self._hits(self.log_lines))} · identifiers at home in "
+              f"{len(home)} statements · leaks "
+              f"{len(leaks) - len(control)} (+{len(control)} control)")
+        self.assertGreater(len(queries), 100, "the statements were not "
+                                              "logged — a scan of nothing")
+        self.assertTrue(home, "no identifier seen even at home: parameters "
+                              "are not in the log, so the scan is blind")
+        self.assertEqual(len(control), 1, "positive control: the scan did "
+                                          "not see the marked statement")
+        self.assertEqual([r["stmt"][:120] for r in leaks
+                          if r not in control], [])
 
     def test_the_export_carries_the_elevated_cards_EXISTENCE_and_scope(self):
         """Part of the finding (door 5028 A2): the elevated card's sealed
