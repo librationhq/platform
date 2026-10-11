@@ -286,6 +286,35 @@ def _memory_claim():
     return claim
 
 
+async def _asgi_post(app, form: dict) -> int:
+    """One signed form post straight to an ASGI app (a guard around a stub
+    route), signed over `WEBHOOK`; returns the status the provider sees."""
+    raw = urlencode(form).encode()
+    out, sent = {}, []
+
+    async def receive():
+        if sent:
+            return {"type": "http.disconnect"}
+        sent.append(1)
+        return {"type": "http.request", "body": raw, "more_body": False}
+
+    async def send(message):
+        if message["type"] == "http.response.start":
+            out["status"] = message["status"]
+
+    await app({"type": "http", "method": "POST", "scheme": "http",
+               "path": INBOUND, "raw_path": INBOUND.encode(),
+               "root_path": "", "query_string": b"",
+               "headers": [(b"host", b"127.0.0.1:8000"),
+                           (b"content-type",
+                            b"application/x-www-form-urlencoded"),
+                           (b"content-length", str(len(raw)).encode()),
+                           (b"x-twilio-signature",
+                            _sign(TOKEN, WEBHOOK, form).encode())]},
+              receive, send)
+    return out["status"]
+
+
 def _twiml(response) -> str:
     """The one `<Message>` of a TwiML answer, or a failure saying why."""
     root = ET.fromstring(response.content)
@@ -1035,6 +1064,40 @@ class TheWireOnTheRecord(unittest.TestCase):
             statuses = sorted(asyncio.run(both()))
         self.assertIn(statuses, ([200, 409], [200, 503]))
         self.assertEqual(len(calls), 1, "both copies reached the route")
+
+    def test_a_message_the_route_did_NOT_take_is_RELEASED_on_the_database(
+            self):
+        """Doors 5065 A3 and 5066 A2: the durable claim stands only if the
+        route answered 2xx. The route fails once (500, nothing taken), and
+        the same signed message sent again is handled, not refused — the
+        claim was rolled back, and only the second, taken, stands."""
+        answers = iter([(500, b'{"detail": "boom"}'),
+                        (200, b'{"reply": "taken"}')])
+        calls = []
+
+        async def flaky_route(scope, receive, send):
+            calls.append(1)
+            status, body = next(answers)
+            await send({"type": "http.response.start", "status": status,
+                        "headers": [(b"content-type", b"application/json")]})
+            await send({"type": "http.response.body", "body": body})
+
+        guard = sms.TwilioInbound(flaky_route, claim=self.api._claim_inbound)
+        form = _inbound_form("+15550172", "released then taken w4979")
+
+        async def twice():
+            return [await _asgi_post(guard, form) for _ in range(2)]
+
+        with mock.patch.dict(os.environ, PLACED):
+            statuses = asyncio.run(twice())
+        self.assertEqual(statuses, [500, 200], "the failed answer's claim "
+                         "stood, so the retry was refused")
+        self.assertEqual(len(calls), 2)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.sms_inbound_seen WHERE "
+                        "tenant_id = %s AND message_sid = %s",
+                        (T1, form["MessageSid"]))
+            self.assertEqual(cur.fetchone()[0], 1)
 
     def test_a_replay_with_a_CHANGED_QUERY_is_still_409(self):
         """Door 5055 A6: the signature does not cover the query string, so
