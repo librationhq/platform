@@ -54,6 +54,7 @@ import logging
 import os
 import pathlib
 import socket
+import subprocess
 import sys
 import threading
 import time
@@ -594,6 +595,7 @@ class TheWireOnTheRecord(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.conn.close()
+        db_util.stop_db()  # door 5054: the class left its container up
 
     # ── helpers ────────────────────────────────────────────────────────────
     def _rows(self):
@@ -813,6 +815,44 @@ class TheWireOnTheRecord(unittest.TestCase):
                    {"content-type": "application/json"})
         self.assertEqual(self._consent("tw-path-00", "+15550165"), before,
                          "an unsigned STOP changed a member's consent")
+
+    def test_a_SECOND_PROCESS_refuses_the_sid_the_first_TOOK(self):
+        """Door 5053 A3, door 5055 A6 and A8: Twilio's signature carries no
+        timestamp, so a memory that dies with its process lets a captured
+        signed START opt a member back in after their STOP. A second Python
+        process — its own guard, nothing shared but the database — must
+        refuse the MessageSid the first one took, and file nothing."""
+        form = _inbound_form("+15550167", "the Wire Hall lift is stuck "
+                                          "w4979 second process")
+        headers = {"content-type": "application/x-www-form-urlencoded",
+                   "x-twilio-signature": _sign(TOKEN, WEBHOOK, form)}
+        with mock.patch.dict(os.environ, PLACED):
+            first = self.client.post(INBOUND, content=urlencode(form),
+                                     headers=headers)
+        self.assertEqual(first.status_code, 200, first.text)
+        script = (
+            "import json, sys\n"
+            "import packages.spine.tests  # the suite's no-network guard\n"
+            "from fastapi.testclient import TestClient\n"
+            "from packages.spine.api import app as api\n"
+            "ask = json.load(sys.stdin)\n"
+            "r = TestClient(api.app).post(ask['url'], content=ask['body'],"
+            " headers=ask['headers'])\n"
+            "print(r.status_code)\n")
+        second = subprocess.run(
+            [sys.executable, "-P", "-c", script], capture_output=True,
+            text=True, timeout=300, input=json.dumps(
+                {"url": INBOUND, "body": urlencode(form),
+                 "headers": headers}),
+            env={**os.environ, **PLACED, "PYTHONDONTWRITEBYTECODE": "1",
+                 "PYTHONPATH": str(pathlib.Path(__file__).resolve()
+                                   .parents[3])})
+        self.assertEqual(second.stdout.split()[-1:], ["409"],
+                         second.stderr[-2000:])
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.reports WHERE "
+                        "reporter_ref = '+15550167'")
+            self.assertEqual(cur.fetchone()[0], 1, "the second process filed")
 
     def test_a_REPLAYED_signed_message_is_REFUSED_and_writes_NOTHING(self):
         """Door 5009 A1, door 5010 A6: a captured, validly signed request
