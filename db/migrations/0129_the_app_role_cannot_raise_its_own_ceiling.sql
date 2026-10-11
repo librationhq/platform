@@ -27,9 +27,12 @@
 -- **WHO MAY MOVE IT:** a role that holds the table OWNER's privileges —
 -- `pg_has_role(…, 'USAGE')`: the owner itself (the migrating identity, which
 -- is how 0080 and 0082 set it and how his next number will land), a
--- superuser, or a member that inherits. A member in name only (granted
--- `WITH INHERIT FALSE`) holds none of them and is refused (door 5052's A2;
--- `'MEMBER'` admitted it). Asked of the catalog at statement time
+-- superuser, or a member that inherits — and a member granted `SET TRUE`
+-- once it has done `SET ROLE` to the owner, when it simply IS the owner
+-- (`current_user`), admitted by design (door 5001's round-4 A7, its u3). A
+-- member in name only (granted `WITH INHERIT FALSE, SET FALSE`) holds none
+-- of the owner's privileges and is refused (door 5052's A2; `'MEMBER'`
+-- admitted it). Asked of the catalog at statement time
 -- (`relowner`), never a role name spelled here.
 --
 -- DELETE needs nothing new: `spine_app` holds no DELETE anywhere in `spine`
