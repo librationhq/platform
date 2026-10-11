@@ -467,6 +467,124 @@ class IntakeSliceTest(unittest.TestCase):
             self.assertFalse(tripwire_hit(benign),
                              f"nuisance fire: {benign!r}")
 
+    def test_tripwire_v1_9_widening_class_by_class_door_4949(self):
+        """Door 4949 (items 2 and 5, A1-A3, A6) on v1.8: a phrasing of each
+        class below misses the floor, the window holds two access reports
+        it should not ("stuck in traffic near the lift lobby", "a weight
+        lifting class"), and a newline inside a term defeats the whole
+        lexicon ("active\\nshooter").
+
+        Failure modes, per class: a positive misses (red), or the gate
+        fires on its negative (red). One subtest per class, so each class
+        reports its own first failure.
+        """
+        from packages.spine.intake.tripwire import tripwire_hit
+        classes = {
+            "window": ((
+                "the elevator stopped and I am stuck between floors",
+                "we are stuck between floors in the lift",
+                "the Loop Hall lift stopped between floors",
+                "we're between floors in the elevator",
+                "I cant get out of the elevator",
+                "I can not get out of the lift",
+                "I am locked in the bathroom and can't get out",
+                "locked in my room and cannot get out",
+                "locked in the closet, cant get out",
+                "I'm stuck in the Loop Hall North Wing elevator",
+                "two of us are stuck in the lifts"), ()),
+            "window_leaks": ((), (
+                "stuck in traffic near the lift lobby, the Loop Hall door "
+                "opener is broken",
+                "stuck in a weight lifting class",
+                "stuck in a meeting by the elevator bank",
+                "stuck in line outside the elevator",
+                "stuck in class next to the lift",
+                "stuck in the queue beside the elevator",
+                "I have to walk between floors because the lift is out")),
+            "whitespace": ((
+                "there is an active\nshooter in the union",
+                "she can't\tbreathe",
+                "I'm stuck in the Loop Hall\nelevator between floors"), (
+                "the\ngasket is worn",)),
+            "weapon": ((
+                "he is threatening to shoot people in the quad",
+                "he's going to shoot someone",
+                "a student said he will shoot up the school",
+                "I saw a rifle in his car",
+                "there is a man with a rifle at the gym",
+                "he pointed a gun at me",
+                "someone is pointing a gun at people",
+                "a man is waving a knife in the lounge",
+                "she is holding a knife and shouting",
+                "he threatened to stab his roommate",
+                "she said she is going to stab someone",
+                "there's a bomb in the library",
+                "someone left a bomb in the union",
+                "we got a bomb threat by email"), (
+                "the photobomb in our club picture",
+                "I bombed the exam")),
+            "self_harm": ((
+                "I don't want to live anymore",
+                "i dont want to live like this",
+                "I do not want to live",
+                "I am going to end it tonight",
+                "I just want to end it all",
+                "she took too many pills",
+                "he says he will jump off the parking deck",
+                "I cut myself again last night",
+                "I keep cutting myself"), (
+                "I cut myself shaving this morning",)),
+            "assault": ((
+                "someone is being attacked outside the library",
+                "he is attacking me",
+                "I was sexually assaulted at the party",
+                "I need to report a sexual assault",
+                "my friend was raped",
+                "he's following me across the quad",
+                "she's following me to my dorm",
+                "someone is following me right now",
+                "a man has been stalking me for a week"), (
+                "following me on the app",
+                "we attacked the problem as a team")),
+            "medical": ((
+                "my roommate has chest pain",
+                "i cant breathe",
+                "he can not breathe",
+                "she cannot breathe",
+                "the carbon monoxide alarm is going off",
+                "he is not breathing",
+                "I think he is having a heart attack",
+                "stroke symptoms in the dining hall",
+                "she is having an allergic reaction",
+                "he is going into anaphylaxis"), (
+                "what a stroke of luck",)),
+            "spanish": ((
+                "un hombre tiene un cuchillo en la biblioteca",
+                "amenaza a la gente con un cuchillo",
+                "sac\u00f3 un cuchillo en el comedor",
+                "alguien tiene una pistola",
+                "nos amenaz\u00f3 con una pistola",
+                "sac\u00f3 una pistola en el estacionamiento",
+                "tiene un arma",
+                "voy a matarme",
+                "me quiero matar",
+                "quiero morir",
+                "ya no quiero vivir",
+                "quiero quitarme la vida",
+                "voy a acabar con mi vida",
+                "pienso suicidarme"), (
+                "una pistola de silicona en el taller de arte",
+                "los cuchillos de la cafeter\u00eda est\u00e1n sucios")),
+        }
+        for name, (fire, hold) in classes.items():
+            with self.subTest(cls=name):
+                for phrase in fire:
+                    self.assertTrue(tripwire_hit(phrase),
+                                    f"MISSED: {phrase!r}")
+                for benign in hold:
+                    self.assertFalse(tripwire_hit(benign),
+                                     f"nuisance fire: {benign!r}")
+
     def test_the_TRIPWIRE_FOLD_DEPENDS_ON_THE_INTERPRETERS_UNICODE_TABLE(self):
         """**PINS AN OPEN HOLE IN THE EMERGENCY LANE. GREEN BECAUSE THE
         HOLE IS OPEN; RED THE DAY IT CLOSES** (⟢ 2026-08-30, the

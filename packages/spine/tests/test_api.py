@@ -291,7 +291,15 @@ class ApiSliceTest(unittest.TestCase):
                 # round 2: a gun by phrase; an injury that is an access report
                 (web, "someone in the Loop Hall lobby has a gun", True),
                 (sms, "I hurt myself on the broken ramp outside Loop Hall",
-                 False))):
+                 False),
+                # v1.9, door 4949: the stopped car, the access report the
+                # v1.8 window held, a newline inside a term, and Spanish
+                (web, "we are stuck between floors in the Loop Hall lift",
+                 True),
+                (web, "stuck in traffic near the lift lobby, the Loop Hall "
+                      "door opener is broken", False),
+                (sms, "there is an active\nshooter in Loop Hall", True),
+                (sms, "un hombre tiene un cuchillo en Loop Hall", True))):
             with self.subTest(words=words):
                 self.assertEqual(door(words, n), hit)
                 self.assertEqual(landed(words),

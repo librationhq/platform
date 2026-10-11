@@ -40,16 +40,27 @@ import unicodedata
 # phrase-gated — four distress drives had landed `normal` with no redirect.
 # v1.8 — 2026-10-11, the hand's round 2: the gun enters by phrase as the
 # knife does; "hurt myself" is gated to intent, so a fall is not held.
-TRIPWIRE_VERSION = "v1.8"
+# v1.9 — 2026-10-11, door 4949's evidence on v1.8 (items 2 and 5, A1-A3,
+# A6): the entrapment window widens to five words, bars near/by/outside/
+# beside/next to and bounds "lift"; "between floors", "locked in … can't
+# get out" and cant/can not join it; whitespace runs are one space before
+# matching; weapon-event, self-harm, assault and pursuit, medical and
+# Spanish phrasings widen; the fourth term class is named below.
+TRIPWIRE_VERSION = "v1.9"
 
-# English + Spanish seed, from §5.1a's own examples. Three term classes:
+# English + Spanish seed, from §5.1a's own examples. Four term classes:
 # EXACT words (both boundaries — "gas" never fires on "gasket"), open
-# STEMS ("weapon" fires on weapons; "atrapad" on atrapada/atrapado), and
-# multi-word phrases (open tail like stems). Case- and accent-fold.
+# STEMS ("weapon" fires on weapons; "atrapad" on atrapada/atrapado),
+# multi-word phrases (open tail like stems), and — v1.7, named here at
+# v1.9 (door 4949 A6) — the WINDOW terms in `_WINDOWS`: a regex over the
+# folded text for a phrase with a gap or with an exception. Case- and
+# accent-fold, and (v1.9) every run of whitespace is one space.
 # "gas" needs the trailing boundary ("gasket"); "stroke" is genuinely
 # ambiguous in English (of midnight, of luck, of a pen), so the medical
 # sense enters by phrase below instead of as a bare word — precision
-# where the word itself is ambiguous, recall everywhere else.
+# where the word itself is ambiguous, recall everywhere else. (v1.9: bare
+# "stroke" enters too, with its exception — never "stroke of …" — in
+# `_WINDOWS`.)
 _EXACT = ["gas"]
 _STEMS = [
     "fire", "smoke", "trapped", "unconscious", "weapon", "bleeding",
@@ -103,6 +114,33 @@ _STEMS = [
     # the nail gun's and the glue gun's word. "gunshot" is open since v1.3.
     "has a gun", "have a gun", "had a gun", "pulled a gun",
     "pulled out a gun", "with a gun", "got a gun", "carrying a gun",
+    # v1.9 · door 4949 (item 5, A3), class by class. Weapon-event, the
+    # gravest class: the threat to shoot or stab, the rifle, the gun
+    # pointed, the knife held up, the bomb. "a rifle" already covers
+    # "with a rifle", and "a bomb" covers "there's a bomb" without
+    # reaching "photobomb" or "bombed the exam".
+    "threatening to shoot", "going to shoot", "shoot up", "a rifle",
+    "pointed a gun", "pointing a gun", "waving a knife", "holding a knife",
+    "threatened to stab", "going to stab", "a bomb", "bomb threat",
+    # Self-harm ("cut myself", with its exception, is in `_WINDOWS`):
+    "don't want to live", "dont want to live", "do not want to live",
+    "going to end it", "end it all", "too many pills", "jump off",
+    # Assault and pursuit:
+    "being attacked", "attacking me", "sexually assaulted",
+    "sexual assault", "raped", "he's following me", "she's following me",
+    "someone is following me", "stalking me",
+    # Medical ("stroke", with its exception, is in `_WINDOWS`):
+    "chest pain", "cant breathe", "can not breathe", "carbon monoxide",
+    "allergic reaction", "anaphyla",
+    # Entrapment that needs no window:
+    "stuck between floors",
+    # Spanish — the hand's list and the self-harm of
+    # `evidence/briefs/drive_d02_claims.py`'s draft; the knife and the gun
+    # by phrase, as in English ("suicid" and "arma" already fire):
+    "tiene un cuchillo", "con un cuchillo", "sacó un cuchillo",
+    "tiene una pistola", "con una pistola", "sacó una pistola",
+    "matarme", "me quiero matar", "quiero morir", "no quiero vivir",
+    "quitarme la vida", "acabar con mi vida",
 ]
 
 # v1.7 · entrapment — a verb phrase, then the enclosure within three words
@@ -112,12 +150,21 @@ _STEMS = [
 # defeat the loop, so neither half fires alone. "trapped" already fires
 # open, above. Words count only across spaces, so a comma closes the
 # window ("stuck in my room, the lift is out" does not fire).
-# ponytail: a three-word window — a longer place name leaks recall and
-# "stuck in my room the lift is out" fires as kept noise; widen the
-# window or the leads at the next touch, never narrow them.
+# v1.9 · door 4949 (A1, A2): FIVE words, not three ("stuck in the Loop
+# Hall North Wing elevator"), and none of them may be near · by · outside
+# · beside · next to ("stuck in traffic near the lift lobby" is an access
+# report); "lift" takes a trailing boundary ("weight lifting"); cant and
+# can not join the leads. Five, not any-words-to-the-sentence's-end: the
+# open form would hold every long "stuck in X … the elevator …" report,
+# and five covers a building, a wing and an article.
+# ponytail: five words and a closed list of barred words — a six-word
+# place name, or "nearby", leaks; "stuck in my room the lift is out" and
+# "stuck in my dorm because the elevator is broken" fire as kept noise.
+# Widen the window, the leads or the list at the next touch; never narrow.
 _ENTRAPPED = ["stuck in", "stuck inside", "can't get out of",
-              "cannot get out of"]
-_ENCLOSURES = ["elevator", "lift", "locked room"]
+              "cant get out of", "can not get out of", "cannot get out of"]
+_ENCLOSURE = r"(?:elevator|lifts?\b|locked room)"
+_GAP = r"(?: (?!(?:near|by|outside|beside|next to)\b)[\w'-]+){0,5}"
 
 
 # **THE LEXICON PATH READS THE UNICODE TABLE ON FOUR LEGS. THREE ARE IN
@@ -337,14 +384,35 @@ def _fold(text: str) -> str:
 # The measured prefix misses/counts describe the prior matcher; they have
 # not been remeasured here. STEMS still have a leading boundary and EXACT
 # retains its trailing boundary, so Unicode-table dependencies remain.
+# The fourth class. Each reads `\w` too: the same table, one more leg.
+_WINDOWS = [
+    # v1.7/v1.9 · entrapment: a lead, at most five words, an enclosure
+    r"\b(?:%s)%s %s" % ("|".join(re.escape(_fold(t)) for t in _ENTRAPPED),
+                         _GAP, _ENCLOSURE),
+    # v1.9 · the stopped car, in either order ("the lift stopped between
+    # floors", "between floors in the elevator"); "stuck between floors"
+    # is a stem. Walking between floors because the lift is out is not.
+    r"\b(?:elevators?|lifts?)\b(?: [\w'-]+){0,3} between floors",
+    r"\bbetween floors (?:in|inside)(?: (?:the|a|an))? "
+    r"(?:elevator|lifts?\b)",
+    # v1.9 · "locked in the bathroom and can't get out", in one sentence
+    r"\blocked in(?: [\w'-]+){0,3} (?:rooms?|bathrooms?|closets?)\b"
+    r"[^.!?]*?\b(?:can't|cant|can not|cannot) get out",
+    # v1.9 · exceptions: the medical "stroke", never "stroke of …" (luck,
+    # midnight, a pen); "cut myself", never "… shaving". "I cut myself on
+    # the broken railing" still fires — kept noise: this phrase was gated
+    # by its exception, not to intent as v1.8 gated "hurt myself".
+    r"\bstrokes?\b(?! of\b)",
+    r"\bcut(?:ting)? myself\b(?! shaving)",
+]
 _PATTERN = re.compile(
     "|".join([re.escape(_fold(t)) + r"\b" for t in _EXACT]
              + [r"\b" + re.escape(_fold(t)) for t in _STEMS]
-             # v1.7's window reads `\w` too: the same table, one more leg.
-             + [r"\b(?:%s)(?: +[\w'-]+){0,3} +(?:%s)" % (
-                 "|".join(re.escape(_fold(t)) for t in _ENTRAPPED),
-                 "|".join(re.escape(_fold(t)) for t in _ENCLOSURES))]))
+             + _WINDOWS))
 
 
 def tripwire_hit(content_text: str) -> bool:
-    return _PATTERN.search(_fold(content_text)) is not None
+    # v1.9 · door 4949 A2: every run of whitespace, newline and tab
+    # included, is one space before matching — "active\nshooter" is
+    # "active shooter", and the windows' single spaces hold.
+    return _PATTERN.search(" ".join(_fold(content_text).split())) is not None
