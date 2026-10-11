@@ -4,7 +4,9 @@
 # owns the container for its lifetime; start_db force-removes any prior).
 import logging
 import pathlib
+import subprocess
 import sys
+import time
 import unittest
 import uuid
 from unittest import mock
@@ -543,6 +545,155 @@ class ApiSliceTest(unittest.TestCase):
                          {"detail": {"type": "string", "title": "Detail"}})
         self.assertEqual(sorted(schemas["ValidationError"]["required"]),
                          ["loc", "msg", "type"])
+
+    # ── J1: THE TWO INTAKE DOORS WHEN THE WORLD OR THE BODY FAILS ──────────
+    # Witness 4936's P1-a, P2-b and P3 (2026-10-11). Failure modes, written
+    # before the cure: (1) the database down answers 500 on both doors and
+    # the SMS sender gets no reply, so no 911 line; (2) the answer echoes or
+    # logs the body; (3) the answer says "received" when nothing was saved;
+    # (4) the catch is wider than the submit, so a report that DID land is
+    # told nothing was saved; (5) a whitespace-only or zero-width body
+    # answers 500; (6) the tripwire reply says "received" twice.
+
+    #: The 503 sentences, pinned whole.
+    UNRECORDED_WEB = (
+        "The report could not be recorded right now; nothing was saved. "
+        "Please try again in a few minutes. If this is an emergency, call "
+        "911 or campus safety now.")
+    UNRECORDED_SMS = (
+        "If this is an emergency, call 911 or campus safety now — do not "
+        "wait for this channel. Your message could not be recorded right "
+        "now; nothing was saved. Please send it again in a few minutes.")
+
+    def _restart_db(self):
+        """The class's server started again and answering, for the tests
+        after this one; returns the intake rows once it answers. A refused
+        connect is retried, as `test_worker_seams`' `_mark` does."""
+        import psycopg
+        subprocess.run(["docker", "start", db_util.CONTAINER],
+                       capture_output=True, timeout=120)
+        for _ in range(120):
+            try:
+                return self._intake_rows()
+            except psycopg.OperationalError:
+                time.sleep(0.5)
+        self.fail("the database never came back")
+
+    def test_a_STOPPED_database_answers_503_with_the_911_line_and_saves_nothing(
+            self):
+        """P1-a (drive D4.2): with the database down, both doors answered
+        500, and the SMS sender got no reply and so no 911 line. Now each
+        answers 503 with a fixed body: the SMS reply leads with
+        `SMS_EMERGENCY_REDIRECT`, neither says "received", nothing of the
+        body reaches the answer or a log line at DEBUG, and no row exists
+        once the server is back. The server is STOPPED (`docker stop`, as
+        `test_worker_seams` F5 does), not a wrong DSN."""
+        from fastapi.testclient import TestClient
+        import packages.spine.api.app as api
+        before = self._intake_rows()
+        self.addCleanup(self._restart_db)
+        stopped = subprocess.run(["docker", "stop", db_util.CONTAINER],
+                                 capture_output=True, text=True, timeout=120)
+        self.assertEqual(stopped.returncode, 0, stopped.stderr)
+        quiet = TestClient(api.app, raise_server_exceptions=False)
+        with self.assertLogs(level="DEBUG") as logs:
+            logging.getLogger(__name__).debug("probe")
+            web = quiet.post("/api/reports", json={
+                "reporter_ref": "member-j1-dead@example.edu",
+                "content_text": "j1-dead-web The Loop Hall lift is stuck."})
+            sms = quiet.post("/webhooks/sms/inbound", json={
+                "from_number": "+15550149",
+                "body": "j1-dead-sms There is a fire in the west stairwell."})
+        self.assertEqual(web.status_code, 503, web.text)
+        self.assertEqual(web.json(), {"detail": self.UNRECORDED_WEB})
+        self.assertEqual(sms.status_code, 503, sms.text)
+        self.assertEqual(sms.json(), {"reply": self.UNRECORDED_SMS})
+        self.assertTrue(sms.json()["reply"].startswith(
+            api.SMS_EMERGENCY_REDIRECT + " "), sms.text)
+        for answer in (web.text, sms.text):
+            self.assertNotIn("received", answer,
+                             "it said received when nothing was saved")
+        for said in (web.text, sms.text, "\n".join(logs.output)):
+            self.assertNotIn("j1-dead", said, "the body was echoed or logged")
+        self.assertEqual(self._restart_db(), before,
+                         "a row was written while the database was down")
+        doc = api.app.openapi()
+        for path, model in (("/api/reports", "Refusal"),
+                            ("/webhooks/sms/inbound", "SmsUnrecorded")):
+            self.assertEqual(
+                doc["paths"][path]["post"]["responses"]["503"]["content"]
+                ["application/json"]["schema"],
+                {"$ref": f"#/components/schemas/{model}"},
+                f"{path} answers a 503 its OpenAPI document does not declare")
+
+    def test_a_world_failure_AFTER_the_report_landed_is_never_told_nothing_was_saved(
+            self):
+        """Failure mode 4. The connection is closed on the way out of the
+        real `submit_report`, after its transaction committed, so the
+        route's next read fails with `OperationalError`. "Nothing was saved"
+        would be false: the answer stays the 500 and the report is there."""
+        from fastapi.testclient import TestClient
+        import packages.spine.api.app as api
+        real = api.submit_report
+
+        def landed_then_lost(conn, **kw):
+            out = real(conn, **kw)
+            conn.close()
+            return out
+        quiet = TestClient(api.app, raise_server_exceptions=False)
+        before = self._intake_rows()
+        with mock.patch.object(api, "submit_report",
+                               side_effect=landed_then_lost):
+            r = quiet.post("/api/reports", json={
+                "reporter_ref": "member-j1-lost@example.edu",
+                "content_text": "The Loop Hall lounge light is out."})
+        self.assertEqual(r.status_code, 500, r.text)
+        self.assertNotIn("nothing was saved", r.text)
+        self.assertEqual(self._intake_rows()[0], before[0] + 1,
+                         "the report did not land, so this proves nothing")
+
+    def test_an_INVISIBLE_body_gets_each_doors_fixed_refusal_and_stores_nothing(
+            self):
+        """P2-b (drive D1.2): a whitespace-only or zero-width body passed the
+        models, reached `damper._validate`'s `ValueError` and answered 500 on
+        both doors. Each door's own fixed refusal answers now (the report
+        route's 422, the webhook's 400), before any connection opens."""
+        from fastapi.testclient import TestClient
+        import packages.spine.api.app as api
+        quiet = TestClient(api.app, raise_server_exceptions=False)
+        for blank in (" ", "​", "\n\t"):
+            for path, body, code, refusal in (
+                    ("/api/reports", {"content_text": blank}, 422,
+                     {"detail": "Invalid report input."}),
+                    ("/webhooks/sms/inbound",
+                     {"from_number": "+15550149", "body": blank}, 400,
+                     {"detail": "Invalid inbound message."})):
+                with self.subTest(path=path, blank=repr(blank)):
+                    before = self._intake_rows()
+                    with mock.patch.object(api, "_conn",
+                                           wraps=api._conn) as opened:
+                        r = quiet.post(path, json=body)
+                    self.assertEqual(r.status_code, code, r.text)
+                    self.assertEqual(r.json(), refusal)
+                    self.assertFalse(opened.called, "a refused body opened "
+                                     "a database connection")
+                    self.assertEqual(self._intake_rows(), before,
+                                     "a refused body wrote a row")
+
+    def test_the_TRIPWIRE_reply_says_received_ONCE_pinned_WHOLE(self):
+        """P3: the reply read "… Your report was still received. Your report
+        was received." The journey test checks only `startswith`, and the
+        tests that compare whole replies build them from the same constant,
+        so the doubled sentence passed every one. Pinned here as text."""
+        r = self.client.post("/webhooks/sms/inbound", json={
+            "from_number": "+15550149",
+            "body": "There is a fire in the west stairwell."})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json(), {
+            "reply": "If this is an emergency, call 911 or campus safety "
+                     "now — do not wait for this channel. Your report was "
+                     "received.",
+            "disposition": "admitted", "emergency_redirect": True})
 
 
 class ApiEvidenceTest(unittest.TestCase):

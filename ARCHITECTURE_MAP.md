@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**98 modules · 495 public symbols**
+**98 modules · 496 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -37,6 +37,7 @@
 - `class SafetyPostureOut` — —
 - `class SmsInboundIn` — The inbound webhook's body — fake-Twilio shape (From/Body), typed.
 - `class SmsInboundOut` — —
+- `class SmsUnrecorded` — The webhook's 503 body: `SMS_UNRECORDED_REPLY`, and nothing else.
 - `def console_card_evidence` — WHY the system concluded what it did, for one card.
 - `def console_queue` — The operator's queue — this system's FIRST read path.
 - `def create_report` — —

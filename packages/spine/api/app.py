@@ -33,12 +33,13 @@ from packages.spine import ride_back
 from packages.spine.api import session
 from packages.spine.console.queue import (
     EvidenceRow, QueuePage, read_evidence, read_queue)
-from packages.spine.intake.damper import submit_report
+from packages.spine.intake.damper import WORLD, submit_report
 from packages.spine.intake.tripwire import tripwire_hit
 from packages.spine.notify.dispatch import EpochStale
 from packages.spine.notify.send import (read_email_stop_token, record_dlr,
                                         record_endpoint_suppression,
                                         stop_email_by_link)
+from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.understand.health_store import (
     DbProviderHealth, health_provider)
@@ -225,6 +226,18 @@ class ReportIn(BaseModel):
         # sign-in and console models can reach it too.
         return session.storable_text(value)
 
+    @field_validator('content_text')
+    @classmethod
+    def visible_text(cls, value: str) -> str:
+        # `damper._validate`'s own rule, met at the door (witness 4936
+        # P2-b): a body of only whitespace or zero-width characters passed
+        # the length bound, reached the damper's `ValueError` and answered
+        # 500. Refused here, it gets the route's fixed refusal and no
+        # connection opens.
+        if not has_visible_character(value):
+            raise ValueError("Text has no visible character.")
+        return value
+
 
 SMS_CHANNEL = "member_sms"
 
@@ -236,9 +249,25 @@ SMS_SAFETY_LINE = ("If this is an emergency, call 911 or campus safety "
 
 #: §5.1a(ii)'s redirect, leading the reply when the tripwire fires — the
 #: SMS cannot render an interstitial, so the reply's FIRST words are it.
+#: It says nothing about the report: every reply it leads goes on to say
+#: what happened to the message (witness 4936 P3: it ended "Your report was
+#: still received.", so the receipt after it said so twice, and the 503
+#: below would have said received about a message nothing saved).
 SMS_EMERGENCY_REDIRECT = (
     "If this is an emergency, call 911 or campus safety now — do not "
-    "wait for this channel. Your report was still received.")
+    "wait for this channel.")
+
+#: The whole reply when the database cannot take the message (503, witness
+#: 4936 P1-a): the redirect first, then the truth. It never says received.
+SMS_UNRECORDED_REPLY = (
+    SMS_EMERGENCY_REDIRECT + " Your message could not be recorded right "
+    "now; nothing was saved. Please send it again in a few minutes.")
+
+#: The member web door's whole 503 detail, for the same failure.
+REPORT_UNRECORDED = (
+    "The report could not be recorded right now; nothing was saved. Please "
+    "try again in a few minutes. If this is an emergency, call 911 or "
+    "campus safety now.")
 
 #: The anti-oracle STOP confirmation: ONE text whether the number matched
 #: a member or not. A confirmation that varies is a member-directory
@@ -292,11 +321,21 @@ class SmsInboundIn(BaseModel):
         # here, before `_conn()` opens, whatever bounds the fields carry.
         return ReportIn.storable_text(value)
 
+    @field_validator('body')
+    @classmethod
+    def visible_body(cls, value: str) -> str:
+        return ReportIn.visible_text(value)
+
 
 class SmsInboundOut(BaseModel):
     reply: str
     disposition: Literal["admitted", "queued", "consent", "help"]
     emergency_redirect: bool = False
+
+
+class SmsUnrecorded(BaseModel):
+    """The webhook's 503 body: `SMS_UNRECORDED_REPLY`, and nothing else."""
+    reply: str
 
 
 #: The ESP's OWN event vocabulary → the ratified word `record_dlr` takes.
@@ -621,39 +660,60 @@ def console_card_evidence(card_id: uuid.UUID) -> list[EvidenceRow]:
 
 
 @app.post("/api/reports", response_model=ReportOut, responses={
-    422: {"model": Refusal, "description": "Invalid report input."}})
+    422: {"model": Refusal, "description": "Invalid report input."},
+    503: {"model": Refusal, "description": "Nothing was saved."}})
 def create_report(body: ReportIn) -> ReportOut:
+    # The database unable to take the report (`WORLD`, while the connection
+    # opens or inside `submit_report`'s one transaction) is the fixed 503
+    # (witness 4936 P1-a). `sms_inbound` says why the class decides it,
+    # and names the one ceiling both doors share (a commit whose answer
+    # was lost).
     tenant_id = os.environ["SPINE_TENANT_ID"]
-    with _conn() as conn:
-        with conn.cursor() as cur:
-            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
-                        (tenant_id,))
-        out = submit_report(
-            conn, tenant_id=tenant_id,
-            source_channel=MEMBER_WEB_CHANNEL,
-            reporter_ref=body.reporter_ref,
-            verification_tier=_witnessed_tier(),
-            content_text=body.content_text,
-            occurred_at=body.occurred_at,
-            provenance=_server_provenance())
-        # §5.1a(iii): does the surface elevate the 911 line? Read once — the
-        # breaker may have opened while the form was up. Fail-toward-open.
-        elevated = _safety_line_elevated()
-        if out["disposition"] == "overflowed":
-            # The §5.1a floor does NOT wait on the queue: an emergency
-            # phrasing still gets the deflection immediately, because the
-            # deflection is guidance to a person, not a record of work.
-            return ReportOut(disposition="queued",
-                             emergency_redirect=tripwire_hit(
-                                 body.content_text),
-                             safety_line_elevated=elevated)
-        with conn.cursor() as cur:
-            # census R7: the overlay drives the member-facing
-            # emergency_redirect — scoped to the campus that took the report.
-            cur.execute("SELECT overlay FROM spine.cards WHERE "
-                        "tenant_id = %s AND card_id = %s",
-                        (tenant_id, out["card_id"]))
-            overlay = cur.fetchone()[0]
+    out = None  # set only once the report is on the record
+    try:
+        with _conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (tenant_id,))
+            out = submit_report(
+                conn, tenant_id=tenant_id,
+                source_channel=MEMBER_WEB_CHANNEL,
+                reporter_ref=body.reporter_ref,
+                verification_tier=_witnessed_tier(),
+                content_text=body.content_text,
+                occurred_at=body.occurred_at,
+                provenance=_server_provenance())
+            # §5.1a(iii): does the surface elevate the 911 line? Read once —
+            # the breaker may have opened while the form was up.
+            # Fail-toward-open.
+            elevated = _safety_line_elevated()
+            if out["disposition"] == "overflowed":
+                # The §5.1a floor does NOT wait on the queue: an emergency
+                # phrasing still gets the deflection immediately, because the
+                # deflection is guidance to a person, not a record of work.
+                return ReportOut(disposition="queued",
+                                 emergency_redirect=tripwire_hit(
+                                     body.content_text),
+                                 safety_line_elevated=elevated)
+            with conn.cursor() as cur:
+                # census R7: the overlay drives the member-facing
+                # emergency_redirect — scoped to the campus that took the
+                # report.
+                cur.execute("SELECT overlay FROM spine.cards WHERE "
+                            "tenant_id = %s AND card_id = %s",
+                            (tenant_id, out["card_id"]))
+                overlay = cur.fetchone()[0]
+    except WORLD as exc:
+        if out is not None:
+            # ponytail: on the record, then the world failed (the overlay
+            # read): an honest 500, never "nothing was saved". A receipt
+            # that needs no read after the commit is the upgrade.
+            raise
+        logging.getLogger(__name__).warning(
+            "a member_web report could not be recorded: %s",
+            type(exc).__name__)
+        raise HTTPException(status_code=503,
+                            detail=REPORT_UNRECORDED) from None
     return ReportOut(disposition="admitted", card_id=out["card_id"],
                      report_id=out["report_id"],
                      emergency_redirect=(overlay == "engaged"),
@@ -703,7 +763,8 @@ UNKNOWN_STATE = ("The status of this notice could not be determined, so "
 
 
 @app.post("/webhooks/sms/inbound", response_model=SmsInboundOut, responses={
-    400: {"model": Refusal, "description": "Invalid inbound message."}})
+    400: {"model": Refusal, "description": "Invalid inbound message."},
+    503: {"model": SmsUnrecorded, "description": "Nothing was saved."}})
 def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
     """D4 — the inbound half of the founder's channel pivot. A member
     texts the campus number; the message walks THE SAME damped intake
@@ -734,8 +795,10 @@ def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
     The handler at the top of this file answers the fixed 400
     `{"detail": "Invalid inbound message."}` for every validation refusal
     on this route: a NUL or a lone surrogate in `from_number` or `body`, a
-    missing or extra field, malformed JSON, or a missing or non-JSON content
-    type. A body that does not decode as UTF-8 at all (a bare 0xFF byte)
+    `body` with no visible character (only whitespace or zero-width
+    characters; witness 4936 P2-b), a missing or extra field, malformed
+    JSON, or a missing or non-JSON content type. A body that does not
+    decode as UTF-8 at all (a bare 0xFF byte)
     is refused earlier, by FastAPI's own constant 400, `{"detail": "There
     was an error parsing the body"}`. (Door 4455 A2/A8: this paragraph first
     named only the NUL and the surrogate.) Either way the input is neither
@@ -745,6 +808,20 @@ def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
     this repository witnesses the provider's own opt-out handling either:
     there is no provider adapter yet (`notify/sms.py`: the real Twilio
     adapter lands at the wire gate). That is a gap, named, not closed.
+
+    **THE DATABASE DOWN IS A 503 THAT STILL CARRIES THE 911 LINE (witness
+    4936 P1-a).** When the database cannot take the message — `WORLD`,
+    raised while the connection opens or inside `submit_report`, which
+    writes in one transaction — the answer is 503 `{"reply":
+    SMS_UNRECORDED_REPLY}`: the redirect first, then that nothing was saved.
+    Nothing of the body is echoed or logged. The CLASS decides it here,
+    where the standing worker keys on the connection's state
+    (`worker.py`'s beat): the worker is deciding whether to RECONNECT, and a
+    statement timeout on a live connection is one organ's error there. This
+    route decides only what the member is told, and every error of that
+    class inside that transaction means it did not commit. STOP and START
+    are outside this (`_sms_consent` is unchanged) and still answer 500 with
+    the database down.
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     keyword = body.body.strip().upper()
@@ -766,43 +843,57 @@ def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
     # leads with the redirect below via `forced_redirect`.
     forced_redirect = keyword in SMS_EMERGENCY_KEYWORDS
 
-    with _conn() as conn:
-        with conn.cursor() as cur:
-            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
-                        (tenant_id,))
-            # the structural lint's own law, and it caught this line's
-            # first version: a set computed from a tenant-scoped table
-            # without asserting the session tenant reads EMPTY under an
-            # unset GUC, and "no match" would be silently false.
-            assert_session_tenant(cur, tenant_id)
-            # the phone-match FACT — provenance, never a tier. EXISTS
-            # only: the report carries no member_ref, because the match
-            # is a claim about the ENDPOINT and minimization says the
-            # minimum that makes it true.
-            cur.execute(
-                "SELECT EXISTS(SELECT 1 FROM spine.member_contacts "
-                "WHERE tenant_id = %s AND channel = 'sms' AND "
-                "endpoint = %s AND superseded_at IS NULL)",
-                (tenant_id, body.from_number))
-            matched = cur.fetchone()[0]
-        out = submit_report(
-            conn, tenant_id=tenant_id,
-            source_channel=SMS_CHANNEL,
-            reporter_ref=body.from_number,
-            verification_tier=_witnessed_tier(),
-            content_text=body.body,
-            occurred_at=None,
-            provenance={**_server_provenance(),
-                        "source": SMS_CHANNEL,
-                        # a relay channel records its OWN chain: this
-                        # message came carrier→Twilio→webhook, and sealing
-                        # it 'direct' (the typed-web-form word) on the one
-                        # channel where sender identity is unverified would
-                        # be a false provenance.
-                        "chain": "relay",
-                        "endpoint_matched": bool(matched),
-                        **({"sms_keyword": "HELP"}
-                           if keyword == "HELP" else {})})
+    try:
+        with _conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (tenant_id,))
+                # the structural lint's own law, and it caught this line's
+                # first version: a set computed from a tenant-scoped table
+                # without asserting the session tenant reads EMPTY under an
+                # unset GUC, and "no match" would be silently false.
+                assert_session_tenant(cur, tenant_id)
+                # the phone-match FACT — provenance, never a tier. EXISTS
+                # only: the report carries no member_ref, because the match
+                # is a claim about the ENDPOINT and minimization says the
+                # minimum that makes it true.
+                cur.execute(
+                    "SELECT EXISTS(SELECT 1 FROM spine.member_contacts "
+                    "WHERE tenant_id = %s AND channel = 'sms' AND "
+                    "endpoint = %s AND superseded_at IS NULL)",
+                    (tenant_id, body.from_number))
+                matched = cur.fetchone()[0]
+            out = submit_report(
+                conn, tenant_id=tenant_id,
+                source_channel=SMS_CHANNEL,
+                reporter_ref=body.from_number,
+                verification_tier=_witnessed_tier(),
+                content_text=body.body,
+                occurred_at=None,
+                provenance={**_server_provenance(),
+                            "source": SMS_CHANNEL,
+                            # a relay channel records its OWN chain: this
+                            # message came carrier→Twilio→webhook, and sealing
+                            # it 'direct' (the typed-web-form word) on the one
+                            # channel where sender identity is unverified would
+                            # be a false provenance.
+                            "chain": "relay",
+                            "endpoint_matched": bool(matched),
+                            **({"sms_keyword": "HELP"}
+                               if keyword == "HELP" else {})})
+    except WORLD as exc:
+        # The submit is the block's last statement, so the failure came
+        # before its commit returned: nothing of this message is on the
+        # record. ponytail: unless the connection was lost DURING the
+        # commit, which cannot say whether it landed; the reply then says
+        # nothing was saved and asks for a resend, so the cost is a
+        # duplicate report, never a lost one. An idempotency key on the
+        # message is the upgrade.
+        logging.getLogger(__name__).warning(
+            "a member_sms report could not be recorded: %s",
+            type(exc).__name__)
+        return JSONResponse(status_code=503,
+                            content={"reply": SMS_UNRECORDED_REPLY})
     disposition = ("admitted" if out["disposition"] == "admitted"
                    else "queued")
     if keyword == "HELP":
