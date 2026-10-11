@@ -374,8 +374,12 @@ class Appeals(unittest.TestCase):
         collapse keys on (identity, report), never on the identity alone."""
         by = "two@example.edu"
         a, b = self._report(by), self._report(by, where="annex")
-        x = self._contest(a, "A was wrong.").json()
-        y = self._contest(b, "B was wrong too.")
+        # ~~x = self._contest(a, "A was wrong.").json(); y = self._contest(b,
+        # "B was wrong too.")~~ — doors 5049 A1 and 5050 A1: distinct words
+        # pass on the identities alone; the SAME words on two reports are what
+        # only the anchor predicate keeps apart.
+        x = self._contest(a, "This was wrong.").json()
+        y = self._contest(b, "This was wrong.")
         self.assertEqual(y.status_code, 200, y.text)
         self.assertNotEqual(y.json()["appeal_id"], x["appeal_id"],
                             "a contest of B was swallowed by the contest of A")
