@@ -13,8 +13,9 @@ password minted at run time and held in memory), points
 loop's campus with every act of the fake on it.
 
 **THE FAILURE MODES, WRITTEN BEFORE THE CODE** (ruling 99's doctrine):
-  F1 the witness runs as the superuser or another BYPASSRLS role, so every
-     green below would be about the wrong role: step 0;
+  F1 the witness, or the routes it drives, run as the superuser or another
+     BYPASSRLS role, so every green below would be about the wrong role:
+     step 0, which asks the login AND each API module's own connection;
   F2 the console's queue and evidence reads cannot assume the reduced reader
      on the app login (0015 grants it to the migrating role only; Q-12):
      step 4, RED before the Q-12 grant;
@@ -132,6 +133,15 @@ class TheFakeOnTheAppLogin(unittest.TestCase):
         self.assertEqual(self.app.execute(
             "SELECT count(*) FROM spine.tenants WHERE tenant_id = %s",
             (T1,)).fetchone()[0], 1)
+        # ...and the ROUTES connect as it too (door 4991's A1): each API
+        # module's own `_conn`, the one its handlers open per request.
+        from packages.spine.api import app as api_app
+        from packages.spine.api import console_api, session
+        for api in (api_app, console_api, session):
+            with api._conn() as routed:
+                self.assertEqual(routed.execute(
+                    "SELECT current_user, session_user").fetchone(),
+                    ("spine_app", "spine_app"), api.__name__)
 
         # 1: a member reports, through the route, on the login.
         card = self._report("The whole of Loop Hall lost power tonight and "
