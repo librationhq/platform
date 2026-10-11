@@ -53,7 +53,10 @@
 -- **0009's HOUSE RULE:** every function, catalog relation and operator in
 -- the body is `pg_catalog.`-qualified (`OPERATOR(pg_catalog.=)`), the table is
 -- the firing one (`TG_RELID`), and the function pins
--- `search_path = pg_catalog` as the belt (door 5052's A3; its S3s bite). `ENABLE ALWAYS` on both, like
+-- `search_path = pg_catalog` as the belt (door 5052's A3; its S3s bite).
+-- The two CHECKs' operators are qualified as well: they are bound by OID
+-- once, at apply time, and the qualification removes even the applying
+-- session's path from that choice (door 5052's round-2 A3). `ENABLE ALWAYS` on both, like
 -- every guard on these tables (0105): they survive
 -- `session_replication_role = replica`.
 --
@@ -91,16 +94,17 @@ BEGIN;
 
 ALTER TABLE spine.ai_runs
     ADD CONSTRAINT ai_runs_tokens_are_not_negative
-    CHECK (tokens_in >= 0 AND tokens_out >= 0);
+    CHECK (tokens_in OPERATOR(pg_catalog.>=) 0
+           AND tokens_out OPERATOR(pg_catalog.>=) 0);
 
 ALTER TABLE spine.ai_model_prices
     ADD CONSTRAINT ai_model_prices_are_numbers
-    CHECK (usd_per_mtok_in <> 'NaN'::numeric
-           AND usd_per_mtok_in <> 'Infinity'::numeric
-           AND usd_per_mtok_cached_in <> 'NaN'::numeric
-           AND usd_per_mtok_cached_in <> 'Infinity'::numeric
-           AND usd_per_mtok_out <> 'NaN'::numeric
-           AND usd_per_mtok_out <> 'Infinity'::numeric);
+    CHECK (usd_per_mtok_in OPERATOR(pg_catalog.<>) 'NaN'::numeric
+           AND usd_per_mtok_in OPERATOR(pg_catalog.<>) 'Infinity'::numeric
+           AND usd_per_mtok_cached_in OPERATOR(pg_catalog.<>) 'NaN'::numeric
+           AND usd_per_mtok_cached_in OPERATOR(pg_catalog.<>) 'Infinity'::numeric
+           AND usd_per_mtok_out OPERATOR(pg_catalog.<>) 'NaN'::numeric
+           AND usd_per_mtok_out OPERATOR(pg_catalog.<>) 'Infinity'::numeric);
 
 CREATE FUNCTION spine.a_ratified_row_is_written_by_migration()
 RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog AS $$

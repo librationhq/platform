@@ -52,7 +52,10 @@
 -- `pg_catalog.`-qualified (`OPERATOR(pg_catalog.=)`), the table is the firing
 -- one (`TG_RELID`, never a name to resolve), and `search_path` is pinned to
 -- `pg_catalog` on the function as the belt — so a reset pin and a shadowing
--- schema capture nothing (door 5052's A3; its S2s bite).
+-- schema capture nothing (door 5052's A3; its S2s bite). The trigger's WHEN
+-- is qualified too: PostgreSQL binds it by OID once, at apply time, and the
+-- qualification removes even the applying session's path from that choice
+-- (door 5052's round-2 A3).
 --
 -- **WHAT THIS DOES NOT DO, said here:** the sum the ceiling is compared with
 -- is still per tenant (`spend.py`, door 5001's A6) and still the mind's
@@ -81,7 +84,7 @@ $$;
 
 CREATE TRIGGER send_policy_ceiling_moves_by_migration BEFORE UPDATE
     ON spine.send_policy FOR EACH ROW
-    WHEN (OLD.policy_key = 'ai_spend_ceiling')
+    WHEN (OLD.policy_key OPERATOR(pg_catalog.=) 'ai_spend_ceiling')
     EXECUTE FUNCTION spine.the_spend_ceiling_moves_by_migration();
 ALTER TABLE spine.send_policy
     ENABLE ALWAYS TRIGGER send_policy_ceiling_moves_by_migration;
