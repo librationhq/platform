@@ -112,9 +112,10 @@ already refused to default, and the refusals are not mine:
     nothing ratifies: the funded key, an unratified route or price, and
     the calendar window. `understanding_gaps` returns those BY NAME, so an
     unconfigured campus says what is owed rather than only that it is off.
-  * `adapter` — the SMS seam. There is no provider, no credential and no
-    network behind it in this repo (`sms.py`); the real Twilio adapter
-    lands at the wire gate. Unconfigured ⇒ nothing is claimed, nothing is
+  * `adapter` — the SMS seam. `sms.py` holds the real Twilio adapter
+    (`TwilioSender`, qualified against a fake of Twilio's test credentials,
+    ruling 254), and `main()` does not construct it: real delivery is a
+    Phase 2 activation act. Unconfigured ⇒ nothing is claimed, nothing is
     driven, and the rail is left exactly where it was.
   * `email_adapter` — the email seam (`email.py`), the fallback channel
     `cascade.py` staggers behind SMS unless the class fires in parallel.

@@ -39,14 +39,15 @@ RECORDED per person:
      mutation from its event, not minting redundant ones. A door may refuse
      this reading.
 
-The ADAPTER IS A SEAM (`sms.py`): no provider, credential, or network
-exists behind it in this repo — the real Twilio adapter lands at the wire
-gate. `record_dlr` is the PROVIDER's half — the carrier's DLR on SMS and
-the ESP's bounce/delivery event on email, each moved to the rung ITS OWN
-channel earns. Email's half now has a door: `POST /webhooks/email/events`
-in `api/app.py` translates the ESP's event names into this function's
-ratified words (SMS's inbound DLR callback lands with the real Twilio
-adapter at the wire gate).
+The ADAPTER IS A SEAM (`sms.py`): the real Twilio adapter
+(`sms.TwilioSender`, 2026-10-11) sits behind it, and nothing in the
+running system constructs it — real delivery is a Phase 2 activation act
+(ruling 254). `record_dlr` is the PROVIDER's half — the carrier's DLR on
+SMS and the ESP's bounce/delivery event on email, each moved to the rung
+ITS OWN channel earns. Email's half now has a door:
+`POST /webhooks/email/events` in `api/app.py` translates the ESP's event
+names into this function's ratified words (SMS's DLR callback, Twilio's
+StatusCallback, has no route yet: the wire unit of 2026-10-11 built none).
 
 **THE THREE CRASH SCHEDULES, ALL NAMED, ALL RECOVERABLE (the D1 door's
 F3):** (i) a worker death mid-loop leaves rows `queued` and the notice

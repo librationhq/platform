@@ -95,6 +95,14 @@ def _openapi() -> dict:
 
 app.openapi = _openapi
 
+# WIRE_GATE_CHECKLIST 2b — Twilio's request signature, in front of the SMS
+# webhook once the founder places `TWILIO_AUTH_TOKEN` (ruling 256); unset,
+# the sandbox's unsigned JSON path stands. The route's reply reaches Twilio
+# as TwiML. Imported here, beside its one use, like the routers below.
+from packages.spine.notify.sms import TwilioInbound  # noqa: E402
+
+app.add_middleware(TwilioInbound)
+
 # PILOT ARC A — the operator console's read edge lives in its OWN module, so
 # every console route from here on costs this shared file nothing. Imported
 # late (after `app`) purely for readability; `console_api` does not import
@@ -161,8 +169,10 @@ def _safety_line_elevated() -> bool:
     pipeline cannot be trusted to triage, so every reporter should see the
     crisis line prominently even if the tripwire missed their phrasing.
     The SMS webhook acts on it: when it is true, the reply text
-    `sms_inbound` returns leads with the emergency redirect (returned, not
-    sent: nothing in this repo can reach a phone yet, `notify/sms.py`).
+    `sms_inbound` returns leads with the emergency redirect (returned by
+    the route; `notify/sms.py`'s `TwilioInbound` hands it to Twilio as TwiML
+    once the token is placed, and Phase 1 places test credentials only,
+    which deliver nothing — ruling 254).
     Current-state correction, 2026-09-28 (G-A14-f): ReportPage now reads
     the posture route on mount and keeps guidance prominent unless that
     read explicitly returns false. The earlier "not built" description
@@ -273,12 +283,14 @@ SMS_EMERGENCY_KEYWORDS = ("EMERGENCY", "911", "URGENT", "SOS")
 class SmsInboundIn(BaseModel):
     """The inbound webhook's body — fake-Twilio shape (From/Body), typed.
 
-    **UNAUTHENTICATED IN THE SANDBOX, AND SAID PLAINLY:** the real
-    endpoint validates Twilio's request signature at the wire gate (the
-    founder's creds); until then anything that can reach this port can
-    claim any From number. That is why the STOP reply is an anti-oracle,
-    why a match never raises the TIER, and why nothing here sends — the
-    reply is RETURNED text the outbound seam carries later.
+    **UNAUTHENTICATED IN THE SANDBOX, AND SAID PLAINLY:** while
+    `TWILIO_AUTH_TOKEN` is unset, anything that can reach this port can
+    claim any From number. Once the founder places it (ruling 256),
+    `notify/sms.py`'s `TwilioInbound` refuses 403 every request Twilio did
+    not sign and hands this model Twilio's `From`/`Body` (2b). Either way
+    the STOP reply is an anti-oracle and a match never raises the TIER;
+    nothing here sends — the reply is RETURNED text, and `TwilioInbound`
+    carries it to Twilio as TwiML.
     """
 
     model_config = ConfigDict(extra="forbid")

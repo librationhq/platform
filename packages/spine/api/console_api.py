@@ -232,6 +232,7 @@ from packages.spine.notify.freeze import set_freeze
 from packages.spine.notify.lifecycle import (
     reject_notice, resolve_notice, withdraw_from_approved_notice)
 from packages.spine.notify.restore_reach import resolve_restore_reach_task
+from packages.spine.notify.sms import wire_configured
 from packages.spine.escalation import (
     read_stale_tasks, resolve_stale_task)
 from packages.spine.paging import acknowledge_page
@@ -483,7 +484,7 @@ class ConsoleHealth(BaseModel):
     #: open, the posture route and each web receipt answer ELEVATED and the
     #: SMS webhook's reply text leads with the emergency redirect. No member
     #: sees that yet: no web page renders the elevation (G-A14-f), and
-    #: nothing in this repo can reach a phone yet (`notify/sms.py`).
+    #: no phone is reached in Phase 1 (`notify/sms.py`; ruling 254).
     #: That consequence is the reason this is the breaker the seat is shown:
     #: it is the one whose state is meant to change what strangers see.
     #:
@@ -549,6 +550,18 @@ class ConsoleHealth(BaseModel):
     #: configured-or-idle. This answers exactly that, and no more.
     mind: Literal["configured", "unconfigured"]
 
+    #: The SMS wire (WIRE_GATE_CHECKLIST 2b; rulings 254 and 256), named
+    #: `sms_wire` because email has a wire of its own (2c): `twilio`
+    #: once the founder places `TWILIO_AUTH_TOKEN` on the activation sheet —
+    #: the inbound webhook then refuses every request Twilio did not sign
+    #: (`notify/sms.py`'s `TwilioInbound`, the same `wire_configured`) — and
+    #: `unconfigured` until then, when the sandbox's unsigned path stands.
+    #: Like `mind`, `unconfigured` is the lawful state, not an error, and
+    #: only presence is read. **It says nothing about delivery:** nothing in
+    #: the running system constructs `TwilioSender`, and real delivery is a
+    #: Phase 2 activation act.
+    sms_wire: Literal["twilio", "unconfigured"]
+
 
 @router.get("/health", response_model=ConsoleHealth)
 def console_health(
@@ -588,6 +601,7 @@ def console_health(
             if has_visible_character(
                 os.environ.get(PROVIDERS[HEALTH_PROVIDER].key_env, ""))
             else "unconfigured")
+    sms_wire = "twilio" if wire_configured() else "unconfigured"
     tenant_id = os.environ["SPINE_TENANT_ID"]
     try:
         with _conn() as conn:
@@ -619,14 +633,16 @@ def console_health(
                 lambda: psycopg.connect(_dsn(), autocommit=True),
                 provider=health_provider(conn)).is_open
     except psycopg.Error:
-        return ConsoleHealth(db_reachable=False, mind=mind)
+        return ConsoleHealth(db_reachable=False, mind=mind,
+                             sms_wire=sms_wire)
     age = (None if beat is None
            else (datetime.now(timezone.utc) - beat).total_seconds())
     return ConsoleHealth(db_reachable=True, last_beat_at=beat,
                          last_beat_age_seconds=age,
                          provider_breaker_open=breaker,
                          spend_ceiling_reached=over,
-                         spend_this_month_usd=spent, mind=mind)
+                         spend_this_month_usd=spent, mind=mind,
+                         sms_wire=sms_wire)
 
 
 @router.get("/escalations", response_model=OpenEscalations)

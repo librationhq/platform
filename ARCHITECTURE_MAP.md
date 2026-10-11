@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**98 modules · 495 public symbols**
+**98 modules · 501 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -488,9 +488,15 @@ G-23 slice D1 — THE SEND WORKER: authorized wire → honest per-person record.
 
 ### `packages/spine/notify/sms.py`
 
-The SMS adapter SEAM (G-23 D1) — the boundary where bytes would leave.
+The SMS adapter SEAM (G-23 D1) — the boundary where bytes leave.
 
+- `class DryRunSender` — The seam while the wire is unconfigured: it records and never sends.
 - `class SmsAdapter` — —
+- `class TwilioInbound` — WIRE_GATE_CHECKLIST 2b — the ASGI wrapper in front of the inbound
+- `class TwilioSender` — The real Twilio adapter. No phone is reached by it in Phase 1: it is
+- `def sms_sender_from_env` — `TwilioSender` when all three names are placed, else `DryRunSender`
+- `def twilio_signature` — Twilio's request signature
+- `def wire_configured` — Whether the founder has placed the token: the one predicate the
 
 ### `packages/spine/notify/templates.py`
 
@@ -1463,9 +1469,10 @@ already refused to default, and the refusals are not mine:
     nothing ratifies: the funded key, an unratified route or price, and
     the calendar window. `understanding_gaps` returns those BY NAME, so an
     unconfigured campus says what is owed rather than only that it is off.
-  * `adapter` — the SMS seam. There is no provider, no credential and no
-    network behind it in this repo (`sms.py`); the real Twilio adapter
-    lands at the wire gate. Unconfigured ⇒ nothing is claimed, nothing is
+  * `adapter` — the SMS seam. `sms.py` holds the real Twilio adapter
+    (`TwilioSender`, qualified against a fake of Twilio's test credentials,
+    ruling 254), and `main()` does not construct it: real delivery is a
+    Phase 2 activation act. Unconfigured ⇒ nothing is claimed, nothing is
     driven, and the rail is left exactly where it was.
   * `email_adapter` — the email seam (`email.py`), the fallback channel
     `cascade.py` staggers behind SMS unless the class fires in parallel.
@@ -1505,10 +1512,12 @@ already refused to default, and the refusals are not mine:
 
 *Every class in a module of §1 that declares or assigns an attribute named `wire`, as its source reads. A seam without one is refused before any row moves (`notify/send.py::_declared_wires`).*
 
-**3 declarations**
+**5 declarations**
 
 - `packages/spine/notify/email.py::EmailAdapter` — `wire: str`
+- `packages/spine/notify/sms.py::DryRunSender` — `wire = 'dry_run'`
 - `packages/spine/notify/sms.py::SmsAdapter` — `wire: str`
+- `packages/spine/notify/sms.py::TwilioSender` — `wire = 'twilio'`
 - `packages/spine/triage/handoff_fake.py::GovernedHandoffFake` — `wire = 'governed_handoff_fake'`
 
 ### Modules whose docstring's first line names a seam, an adapter or a stub
@@ -1517,7 +1526,7 @@ already refused to default, and the refusals are not mine:
 
 - `packages/spine/api/session.py` — THE OPERATOR SESSION SEAM — where the witnessed name becomes real.
 - `packages/spine/notify/email.py` — The EMAIL adapter SEAM (G-23 D3) — the fallback channel's boundary.
-- `packages/spine/notify/sms.py` — The SMS adapter SEAM (G-23 D1) — the boundary where bytes would leave.
+- `packages/spine/notify/sms.py` — The SMS adapter SEAM (G-23 D1) — the boundary where bytes leave.
 - `packages/spine/understand/client.py` — The client seam — §5.1's budgets made REAL, on the socket.
 - `packages/spine/understand/provider.py` — The real provider `call`, assembled behind the seam (D5 piece 3).
 - `packages/spine/walk.py` — The walk orchestrators — the seams that carry a real card across the

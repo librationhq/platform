@@ -1,11 +1,34 @@
-"""The SMS adapter SEAM (G-23 D1) — the boundary where bytes would leave.
+"""The SMS adapter SEAM (G-23 D1) — the boundary where bytes leave.
 
-The worker (`send.py`) takes any object with this `send` shape. The REAL
-Twilio adapter lands at the wire gate (founder credentials + the runway) —
-and will be witnessed the understand-client way, against a local fake HTTP
-server that stalls, refuses, and dies mid-call. Until then NOTHING in this
-repo can reach a phone: there is no provider, no credential, no network
-call anywhere behind this Protocol.
+The worker (`send.py`) takes any object with this `send` shape. Since the
+wire unit (founder rulings 251, 254 and 256 of 2026-10-11) the Twilio wire
+sits on both sides of it, and **in Phase 1 none of it delivers a message to
+any phone**:
+
+  * `TwilioSender` — Twilio's Messages API (`POST /2010-04-01/Accounts/
+    {sid}/Messages.json`, Basic auth, form `To`/`From`/`Body`), standard
+    library only. Ruling 254 qualifies it against Twilio's TEST credentials
+    and documented magic numbers
+    (https://www.twilio.com/docs/iam/test-credentials): test credentials
+    exercise the real API and never deliver, and the magic numbers make
+    each outcome documented. The qualification here runs against a local
+    fake of that behaviour (`tests/test_twilio_wire.py`); the live run
+    against his test credentials is a later, witnessed act. **Nothing in the
+    running system constructs it** — the worker's `main` passes no SMS seam
+    — so placing credentials sends nothing by itself: real delivery is a
+    Phase 2 activation act.
+  * `DryRunSender` — what `sms_sender_from_env` returns while any of the
+    three names is unset: it sends nothing, and raises `SendRefused` so the
+    row lands `failed` with the reason, never at an accept.
+  * `TwilioInbound` — the inbound half (WIRE_GATE_CHECKLIST 2b), in front
+    of `POST /webhooks/sms/inbound`: once `TWILIO_AUTH_TOKEN` is placed,
+    a request Twilio did not sign is refused 403; the route's reply reaches
+    Twilio as TwiML.
+
+The credentials are read from the three env names below, which the founder
+places on the activation sheet (ruling 256). No line here logs them, the
+request URL that carries the account sid, or a message body — the body
+carries the recipient's capability link.
 
 The two exception types are the seam's honest vocabulary, and the split is
 load-bearing (§5.7's provider boundary):
@@ -20,7 +43,18 @@ load-bearing (§5.7's provider boundary):
 """
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
+import http.client
+import json
+import logging
+import os
+import urllib.error
+import urllib.parse
+import urllib.request
 from typing import Protocol
+from xml.sax.saxutils import escape
 
 # **THESE MOVED, AND THE RE-EXPORT IS THE POINT.** D1 defined both here
 # when SMS was the only seam. D3 added email, and `send.py` catches by
@@ -32,12 +66,27 @@ from typing import Protocol
 from packages.spine.notify.provider import (  # noqa: F401
     SendAmbiguous, SendRefused)
 
+_log = logging.getLogger(__name__)
+
+#: THE THREE NAMES ON THE ACTIVATION SHEET (ruling 256). He places the
+#: values; this tree holds none and never reads one back into a record.
+ACCOUNT_SID_ENV = "TWILIO_ACCOUNT_SID"
+AUTH_TOKEN_ENV = "TWILIO_AUTH_TOKEN"
+FROM_NUMBER_ENV = "TWILIO_FROM_NUMBER"
+TWILIO_API = "https://api.twilio.com"
+
+#: The route `TwilioInbound` guards. `test_twilio_wire` holds it equal to
+#: `sms_inbound`'s own path: a drift would leave that route unsigned.
+INBOUND_PATH = "/webhooks/sms/inbound"
+#: The whole 403 body: one fixed sentence, nothing of the request.
+REFUSED_UNSIGNED = "This request does not carry the provider's signature."
+
 
 class SmsAdapter(Protocol):
     #: WHICH WIRE THIS IS, sealed on every answer out of `sending` so the
-    #: export says who answered (ruling 71; N2b): `"fake"` on a fake, and
-    #: `"twilio"` on the real Twilio adapter when it lands at the wire
-    #: gate. Declared, never defaulted — a seam without it is refused
+    #: export says who answered (ruling 71; N2b): `"fake"` on a fake,
+    #: `"twilio"` on `TwilioSender` and `"dry_run"` on `DryRunSender`.
+    #: Declared, never defaulted — a seam without it is refused
     #: before any row moves (`send._drive_queued`), and a default HERE
     #: would be inherited by any fake that subclassed this Protocol,
     #: sealing "twilio" over a fake's accept.
@@ -48,3 +97,268 @@ class SmsAdapter(Protocol):
         Raise `SendRefused` on a clean refusal, `SendAmbiguous` on a
         transport death after dispatch."""
         ...
+
+
+def wire_configured() -> bool:
+    """Whether the founder has placed the token: the one predicate the
+    inbound guard and the console's health line both read."""
+    return bool(os.environ.get(AUTH_TOKEN_ENV, "").strip())
+
+
+def twilio_signature(auth_token: str, url: str, params) -> str:
+    """Twilio's request signature
+    (https://www.twilio.com/docs/usage/webhooks/webhooks-security): the
+    full URL, then each POST parameter's name and value, sorted by name,
+    appended with no delimiters; HMAC-SHA1 keyed with the auth token;
+    base64."""
+    # ponytail: sorts (name, value) pairs, so a repeated name's values sort
+    # too (Twilio's SMS webhook repeats none), and the URL is taken exactly
+    # as this process received it — Twilio's own library also retries with
+    # the default port added or removed. Either mismatch refuses 403, fail
+    # closed; behind a TLS-terminating proxy run uvicorn `--proxy-headers`
+    # so the scheme is the one Twilio signed.
+    data = url + "".join(name + value for name, value in sorted(params))
+    digest = hmac.new(auth_token.encode(), data.encode(), hashlib.sha1)
+    return base64.b64encode(digest.digest()).decode()
+
+
+class TwilioSender:
+    """The real Twilio adapter. No phone is reached by it in Phase 1: it is
+    qualified against test credentials, which never deliver, and nothing in
+    the running system constructs it (this module's docstring).
+
+    Twilio's answers, mapped to the seam (and so to 0089's edges out of
+    `sending`):
+      * 2xx with a message sid → the sid: `gateway_accepted`. Twilio's
+        `status` word is never read; the rung is `send.py`'s to decide.
+      * 4xx — the magic numbers' documented errors (21211, 21612, 21408,
+        21610, 21614, 21212, 21606, 21611), a bad credential (20003) —
+        → `SendRefused` naming the status and Twilio's numeric code only:
+        `failed`. A 21610 (the recipient's opt-out at Twilio) suppresses
+        nothing here: consent is the route's to record, never the adapter's.
+      * 5xx, a 2xx without a sid, or a connection that died after the
+        request left → `SendAmbiguous`: `outcome_ambiguous`.
+      * a request that never completed (refused connection, DNS, connect
+        timeout) → `SendRefused`: nothing left, so `failed`.
+    """
+
+    wire = "twilio"
+
+    def __init__(self, *, account_sid: str, auth_token: str,
+                 from_number: str, api_base: str = TWILIO_API,
+                 timeout: float = 10.0):
+        self._url = (f"{api_base}/2010-04-01/Accounts/{account_sid}"
+                     "/Messages.json")
+        self._auth = "Basic " + base64.b64encode(
+            f"{account_sid}:{auth_token}".encode()).decode()
+        self._from = from_number
+        self._timeout = timeout
+
+    def __repr__(self) -> str:
+        return "TwilioSender()"  # the credentials never print
+
+    def send(self, *, endpoint: str, body: str, client_ref: str) -> str:
+        # ponytail: `client_ref` is unused — the Messages API takes no
+        # client reference or idempotency key; a StatusCallback carrying it
+        # lands with the SMS DLR route, which does not exist yet.
+        request = urllib.request.Request(
+            self._url, method="POST",
+            data=urllib.parse.urlencode(
+                {"To": endpoint, "From": self._from, "Body": body}).encode(),
+            headers={"Authorization": self._auth,
+                     "Content-Type": "application/x-www-form-urlencoded"})
+        try:
+            try:
+                response = urllib.request.urlopen(request,
+                                                  timeout=self._timeout)
+            except urllib.error.HTTPError as answered:
+                response = answered  # a status Twilio sent, read below
+            with response:
+                status, raw = response.status, response.read()
+        except urllib.error.URLError as exc:
+            # urllib raises URLError only while SENDING the request
+            # (`do_open` wraps `h.request`); a death while waiting for the
+            # answer arrives unwrapped, below.
+            raise SendRefused(
+                f"twilio: the request never completed "
+                f"({type(exc.reason).__name__}) — nothing was accepted"
+            ) from None
+        except (OSError, http.client.HTTPException) as exc:
+            raise SendAmbiguous(
+                f"twilio: the connection died after the request left "
+                f"({type(exc).__name__}) — accepted or not is unknown"
+            ) from None
+        _log.debug("twilio send: HTTP %d", status)
+        try:
+            doc = json.loads(raw)
+        except ValueError:
+            doc = None
+        doc = doc if isinstance(doc, dict) else {}
+        if 200 <= status < 300:
+            sid = doc.get("sid")
+            if isinstance(sid, str) and sid:
+                return sid
+            raise SendAmbiguous(
+                f"twilio answered HTTP {status} with no message sid — it may "
+                "have accepted, and no receipt could match it")
+        if status >= 500:
+            raise SendAmbiguous(f"twilio answered HTTP {status} — whether it "
+                                "accepted the message is unknown")
+        code = doc.get("code") if isinstance(doc.get("code"), int) else None
+        _log.warning("twilio send refused: HTTP %d, error %s", status, code)
+        raise SendRefused(f"twilio refused: HTTP {status}, error {code}")
+
+
+class DryRunSender:
+    """The seam while the wire is unconfigured: it records and never sends.
+    The row lands `failed` with what was held — the character count, never
+    the body, which carries the recipient's capability link — and which
+    names are unset."""
+
+    wire = "dry_run"
+
+    def __init__(self, missing: list[str]):
+        self._missing = ", ".join(missing)
+
+    def send(self, *, endpoint: str, body: str, client_ref: str) -> str:
+        _log.info("sms dry-run: delivery %s not sent, %d characters held",
+                  client_ref, len(body))
+        raise SendRefused(
+            f"dry-run: not sent — {len(body)} characters held because the "
+            f"twilio wire is unconfigured ({self._missing} unset)")
+
+
+def sms_sender_from_env(env=os.environ):
+    """`TwilioSender` when all three names are placed, else `DryRunSender`
+    naming the unset ones: partial credentials never go live."""
+    names = (ACCOUNT_SID_ENV, AUTH_TOKEN_ENV, FROM_NUMBER_ENV)
+    values = {name: env.get(name, "").strip() for name in names}
+    missing = [name for name in names if not values[name]]
+    if missing:
+        return DryRunSender(missing)
+    return TwilioSender(account_sid=values[ACCOUNT_SID_ENV],
+                        auth_token=values[AUTH_TOKEN_ENV],
+                        from_number=values[FROM_NUMBER_ENV])
+
+
+async def _answer(send, status: int, content_type: bytes, body: bytes):
+    await send({"type": "http.response.start", "status": status,
+                "headers": [(b"content-type", content_type),
+                            (b"content-length", str(len(body)).encode())]})
+    await send({"type": "http.response.body", "body": body})
+
+
+def _reply_of(raw: bytes) -> str | None:
+    try:
+        doc = json.loads(raw)
+    except ValueError:
+        return None
+    reply = doc.get("reply") if isinstance(doc, dict) else None
+    return reply if isinstance(reply, str) else None
+
+
+class TwilioInbound:
+    """WIRE_GATE_CHECKLIST 2b — the ASGI wrapper in front of the inbound
+    webhook. With `TWILIO_AUTH_TOKEN` unset it is a pass-through: the
+    sandbox's unsigned JSON path stands, and the console's health line says
+    `sms_wire: unconfigured`. With it placed, on `INBOUND_PATH`:
+
+      * **THE SIGNATURE.** Only a form post whose `X-Twilio-Signature`
+        equals `twilio_signature` over the URL this process received and
+        every form field is admitted. Absent, wrong, or any other shape
+        (the sandbox's JSON included) → 403 with `REFUSED_UNSIGNED`, before
+        the route runs: nothing echoed, no connection, no row.
+      * **THE SHAPE.** Twilio's `From` and `Body` become the route's
+        `{from_number, body}`; every other field is dropped. STOP, START
+        and HELP are decided by the route exactly as on the sandbox path —
+        this wrapper never decides consent.
+      * **THE REPLY (J1's contract: "the provider must receive a 2xx that
+        carries the reply").** Any answer whose JSON carries a `reply` —
+        200, or J1's 503 that carries the 911 line while nothing was saved
+        — reaches Twilio as `200` TwiML, `<Response><Message>reply
+        </Message></Response>`, which Twilio sends to the texter: the
+        route's status is for this seam, never the provider. An answer
+        with no reply (the fixed 400) passes through unchanged, so the
+        failure shows in Twilio's own console. TwiML on the webhook's own
+        answer, not a second call to the send API: no outbound request
+        inside an inbound one, no second credential use, and the reply can
+        only go to the sender Twilio just vouched for.
+
+    The path is matched by suffix so a `root_path` prefix cannot unguard
+    it; a non-route path that merely ends the same way is refused 403
+    where it would have been 404 — the fail-closed direction.
+    """
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if (scope["type"] != "http" or not wire_configured()
+                or not scope["path"].endswith(INBOUND_PATH)):
+            await self.app(scope, receive, send)
+            return
+        raw, more = b"", True
+        while more:
+            message = await receive()
+            raw += message.get("body", b"")
+            more = message.get("more_body", False)
+        headers = dict(scope["headers"])
+        form = (headers.get(b"content-type", b"").split(b";")[0].strip()
+                .lower() == b"application/x-www-form-urlencoded")
+        params = (urllib.parse.parse_qsl(raw.decode("latin-1"),
+                                         keep_blank_values=True)
+                  if form else None)
+        query = scope.get("query_string", b"").decode("latin-1")
+        url = (f"{scope.get('scheme', 'http')}://"
+               f"{headers.get(b'host', b'').decode('latin-1')}"
+               f"{scope['path']}" + (f"?{query}" if query else ""))
+        given = headers.get(b"x-twilio-signature", b"")
+        if params is None or not given or not hmac.compare_digest(
+                given, twilio_signature(os.environ[AUTH_TOKEN_ENV].strip(),
+                                        url, params).encode()):
+            _log.warning("sms webhook: refused 403 — %s", (
+                "not a form post" if params is None else
+                "no provider signature" if not given else
+                "the provider signature does not match"))
+            await _answer(send, 403, b"application/json",
+                          json.dumps({"detail": REFUSED_UNSIGNED}).encode())
+            return
+        fields = dict(params)
+        inner = json.dumps({key: fields[name] for key, name in
+                            (("from_number", "From"), ("body", "Body"))
+                            if name in fields}).encode()
+        inner_scope = dict(scope, headers=[
+            (k, v) for k, v in scope["headers"]
+            if k not in (b"content-type", b"content-length")] + [
+            (b"content-type", b"application/json"),
+            (b"content-length", str(len(inner)).encode())])
+        handed = False
+
+        async def inner_receive():
+            nonlocal handed
+            if handed:
+                return await receive()
+            handed = True
+            return {"type": "http.request", "body": inner,
+                    "more_body": False}
+
+        answer = {"status": 500, "headers": [], "body": b""}
+
+        async def inner_send(message):
+            if message["type"] == "http.response.start":
+                answer["status"] = message["status"]
+                answer["headers"] = message.get("headers", [])
+            elif message["type"] == "http.response.body":
+                answer["body"] += message.get("body", b"")
+
+        await self.app(inner_scope, inner_receive, inner_send)
+        reply = _reply_of(answer["body"])
+        if reply is None:
+            await send({"type": "http.response.start",
+                        "status": answer["status"],
+                        "headers": answer["headers"]})
+            await send({"type": "http.response.body", "body": answer["body"]})
+            return
+        await _answer(send, 200, b"application/xml", (
+            '<?xml version="1.0" encoding="UTF-8"?><Response><Message>'
+            + escape(reply) + "</Message></Response>").encode())
