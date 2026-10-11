@@ -1425,7 +1425,8 @@ def _correction_held(conn, tenant_id: str, card_id: str, held: list) -> bool:
     if owed:
         held.append({"card_id": card_id, "layer": "correction",
                      "detail": "; ".join(
-                         f"{h['reason']} {h['correction_event_id']}"
+                         " ".join(filter(None, (h["reason"],
+                                                h["correction_event_id"])))
                          for h in owed)})
     return bool(owed)
 
@@ -1501,7 +1502,9 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     the gate, `active` or `resolved_pending_proof`, on which a harm
     correction stands unconfessed (`notify/correction.py::correction_holds`
     returns holds) neither moves nor seals: it is named in `held` at layer
-    `correction` with each hold's reason and correction id. The confession
+    `correction` with each hold's reason and, where the hold has one, its
+    correction id (a staged, quarantined or untied hold has none and is
+    named by its reason alone; door 5061 A6). The confession
     clears it on an `active` card; a pending card is off the confession's
     span (`notify/compose.py::OFF_SPAN`), so a named human reopens it.
     ~~The first cut read only the gate's selection.~~ **The window's-end
