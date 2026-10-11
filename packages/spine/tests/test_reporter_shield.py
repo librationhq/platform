@@ -1229,23 +1229,117 @@ def identifying(names):
     return sorted(n for n in names if n in IDENTIFYING or "reporter" in n)
 
 
-class StaticSchemaProofTest(unittest.TestCase):
-    """Leg 5 — the static proof: every FOREIGN projection type carries zero
-    reporter-identifying fields. The CMMS packet (workorder/contract.py:107
-    `RedactedPacketView`, its wire envelope `CreateRequest` :203, the
-    manual-entry form workorder/store.py:852, and our stored half
-    `spine.work_orders`, 0040) and the delivery projection (the row
-    `spine.delivery_projections`, 0006:107 and its alterations, and the
-    console's read type `DeliveryRung`, console/notice_read.py:140).
+def walk_names(hint, seen=None):
+    """Every field name reachable from a type hint: a dataclass's fields, a
+    pydantic model's fields, and — through `Optional`, unions, `Annotated`
+    and every container — the same of each argument, recursively. A field
+    hidden one level down, inside `X | None` or `list[X]`, counts."""
+    import dataclasses
+    import typing
+    seen = set() if seen is None else seen
+    if typing.get_origin(hint) is not None:
+        names = set()
+        for arg in typing.get_args(hint):
+            names |= walk_names(arg, seen)
+        return names
+    if not isinstance(hint, type) or hint in seen:
+        return set()
+    if dataclasses.is_dataclass(hint):
+        fields = [f.name for f in dataclasses.fields(hint)]
+    elif hasattr(hint, "model_fields"):
+        fields = list(hint.model_fields)
+    else:
+        return set()
+    seen.add(hint)
+    hints = typing.get_type_hints(hint)
+    names = set(fields)
+    for name in fields:
+        names |= walk_names(hints.get(name), seen)
+    return names
 
-    The export is NOT in this proof: it is the tenant's whole sealed chain
-    (proof/export.py:11-14) and carries `actor_ref`, the reporter on every
-    `report.received` — the finding ShieldTracesTest pins."""
+
+def wire_ports():
+    """Every `typing.Protocol` port in the product — DERIVED by syntax
+    tree, not listed: a port is the one place a projection crosses to a
+    foreign party (§5.3's `WorkOrderPort`; §5.6's SMS and email adapters),
+    so a new port is inside the proof the day it lands."""
+    import importlib
+    found = {}
+    for py in sorted(SPINE.rglob("*.py")):
+        rel = py.relative_to(SPINE)
+        if "tests" in rel.parts:
+            continue
+        for node in ast.parse(py.read_text()).body:
+            if isinstance(node, ast.ClassDef) and any(
+                    getattr(b, "id", None) == "Protocol"
+                    or getattr(b, "attr", None) == "Protocol"
+                    for b in node.bases):
+                module = importlib.import_module(
+                    "packages.spine." + ".".join(rel.with_suffix("").parts))
+                found[f"{rel}::{node.name}"] = getattr(module, node.name)
+    return found
+
+
+def port_names(port):
+    """A port's attribute names, every method's parameter names, and every
+    name reachable from their annotated types (returns included)."""
+    import inspect
+    import typing
+    names = set(typing.get_type_hints(port))
+    for fn in vars(port).values():
+        if not inspect.isfunction(fn):
+            continue
+        names |= {p for p in inspect.signature(fn).parameters if p != "self"}
+        for hint in typing.get_type_hints(fn).values():
+            names |= walk_names(hint)
+    return names
+
+
+def keys_of(value):
+    """Every key of a JSON-shaped value, recursively."""
+    if isinstance(value, dict):
+        out = set(value)
+        for v in value.values():
+            out |= keys_of(v)
+        return out
+    if isinstance(value, (list, tuple)):
+        out = set()
+        for v in value:
+            out |= keys_of(v)
+        return out
+    return set()
+
+
+class StaticSchemaProofTest(ShieldFixture, unittest.TestCase):
+    """Leg 5 — the static proof: every FOREIGN projection type carries zero
+    reporter-identifying fields.
+
+    WHAT IS DERIVED AND WHAT IS LISTED. The types that cross a wire are
+    DERIVED: every `typing.Protocol` port in the product (`wire_ports`),
+    each method's parameters and the full reachable type graph of their
+    annotations — so `WorkOrderPort.create`'s `CreateRequest` carries
+    `RedactedPacketView` into the proof by recursion, and a new port joins
+    it the day it lands. LISTED BY HAND, because no registry of them
+    exists: the stored halves (`spine.work_orders`, 0040;
+    `spine.delivery_projections`, 0006:107 and its alterations), the
+    console's delivery read type (`DeliveryRung`, console/notice_read.py
+    :140), and the manual-entry form — read from `manual_entry_packet`'s
+    real output (workorder/store.py:852), driven on a push_failed order.
+
+    THE CEILING, NAMED (door 5029 SB4): this is a proof over NAMES. A
+    reporter-identifying value carried under a name outside `IDENTIFYING`
+    (say `submitted_by`) passes it; the composed packet's bytes are held by
+    `test_workorder.py`'s byte witnesses, not here. The export is NOT in
+    this proof: it is the tenant's whole sealed chain (proof/export.py
+    :11-14) and carries `actor_ref` — finding X-1, pinned by
+    ShieldTracesTest."""
 
     @classmethod
     def setUpClass(cls):
         db_util.start_db()
         cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        with cls.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
 
     @classmethod
     def tearDownClass(cls):
@@ -1259,30 +1353,6 @@ class StaticSchemaProofTest(unittest.TestCase):
                         (table,))
             return {c for (c,) in cur.fetchall()}
 
-    @staticmethod
-    def _fields(kind, seen=None):
-        """Every field name of a dataclass/pydantic type, recursing into
-        nested projection types, so a field hidden one level down counts."""
-        import dataclasses
-        import typing
-        seen = set() if seen is None else seen
-        if kind in seen:
-            return set()
-        seen.add(kind)
-        if dataclasses.is_dataclass(kind):
-            fields = {f.name: f.type for f in dataclasses.fields(kind)}
-            hints = typing.get_type_hints(kind)
-        else:
-            fields = dict(kind.model_fields)
-            hints = typing.get_type_hints(kind)
-        names = set(fields)
-        for name in fields:
-            inner = hints.get(name)
-            if dataclasses.is_dataclass(inner) or hasattr(inner,
-                                                          "model_fields"):
-                names |= StaticSchemaProofTest._fields(inner, seen)
-        return names
-
     def test_the_identifying_names_are_REAL_columns_of_the_store(self):
         """Non-vacuity: a list of names nothing has would pass every proof
         below. Each identifying name is a live column somewhere."""
@@ -1290,25 +1360,48 @@ class StaticSchemaProofTest(unittest.TestCase):
                 | self._columns("ai_prose"))
         self.assertEqual(sorted(set(IDENTIFYING) - live), [])
 
-    def test_the_CMMS_packet_types_carry_ZERO_identifying_fields(self):
-        from packages.spine.workorder.contract import (CreateRequest,
-                                                       RedactedPacketView)
-        packet = self._fields(RedactedPacketView)
-        self.assertGreaterEqual(len(packet), 9, packet)
-        self.assertEqual(identifying(packet), [])
-        self.assertEqual(identifying(self._fields(CreateRequest)), [])
-        self.assertEqual(identifying({"work_order", "correlation_key",
-                                      "packet"}), [])
-        stored = self._columns("work_orders")
-        self.assertGreater(len(stored), 3)
-        self.assertEqual(identifying(stored), [])
+    def test_every_WIRE_PORT_carries_ZERO_identifying_fields(self):
+        ports = wire_ports()
+        self.assertTrue({"workorder/contract.py::WorkOrderPort",
+                         "notify/sms.py::SmsAdapter",
+                         "notify/email.py::EmailAdapter"} <= set(ports),
+                        f"the port census is blind: {sorted(ports)}")
+        for name, port in ports.items():
+            names = port_names(port)
+            self.assertTrue(names, name)
+            self.assertEqual(identifying(names), [], name)
+        packet = port_names(ports["workorder/contract.py::WorkOrderPort"])
+        self.assertTrue({"packet", "locations", "elevated"} <= packet,
+                        "the walk never reached RedactedPacketView through "
+                        "CreateRequest — the recursion is blind")
 
-    def test_the_delivery_projection_types_carry_ZERO_identifying_fields(self):
+    def test_the_MANUAL_ENTRY_form_as_it_is_REALLY_produced(self):
+        from packages.spine.workorder.store import (draft_work_order,
+                                                    manual_entry_packet)
+        from packages.spine.workorder.stub import StubbedVendor
+        card, report = self._intake(condition_text("doors"),
+                                    "ac16-proof@example.edu")
+        self._walk(card, report, "doors", False)
+        out = draft_work_order(self.conn, tenant_id=T1, card_id=card,
+                               port=StubbedVendor())
+        wo_id = out[0]
+        form = manual_entry_packet(self.conn, tenant_id=T1, wo_id=wo_id)
+        keys = keys_of(form)
+        self.assertTrue({"packet", "locations"} <= keys, keys)
+        self.assertEqual(identifying(keys), [])
+        self.assertNotIn("ac16-proof@example.edu", json.dumps(form))
+
+    def test_the_STORED_and_READ_projection_types_carry_ZERO_identifying_fields(self):
         from packages.spine.console.notice_read import DeliveryRung
         row = self._columns("delivery_projections")
         self.assertIn("recipient_ref", row, "the row was not read")
         self.assertEqual(identifying(row), [])
-        self.assertEqual(identifying(self._fields(DeliveryRung)), [])
+        stored = self._columns("work_orders")
+        self.assertGreater(len(stored), 3)
+        self.assertEqual(identifying(stored), [])
+        rung = walk_names(DeliveryRung)
+        self.assertIn("claims_read", rung)
+        self.assertEqual(identifying(rung), [])
 
 
 if __name__ == "__main__":
