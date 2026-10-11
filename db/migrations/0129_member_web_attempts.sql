@@ -148,12 +148,16 @@ REVOKE ALL ON spine.member_web_attempts FROM PUBLIC,spine_app;
 GRANT SELECT,INSERT,UPDATE ON spine.member_web_attempts TO spine_app;
 REVOKE ALL ON FUNCTION spine.member_web_attempt_guard() FROM PUBLIC,spine_app;
 
--- Separately seated lifecycle principal; no LOGIN/password or app membership.
+-- Separately seated lifecycle principal; no LOGIN/password.
 -- Its existing tenant context still faces FORCE RLS. Deployment binds the
 -- cleanup scheduler and policy/erasure owner before enabling issuance.
+-- Ruling 240 (2026-10-11) admits it as the ONE deleting principal, scoped to
+-- this table: spine_app may SET ROLE into it for the cleanup transaction and
+-- never inherits it, so spine_app itself still holds no DELETE (0116's rule).
 CREATE ROLE spine_member_web_cleanup NOLOGIN NOSUPERUSER NOBYPASSRLS
     NOCREATEDB NOCREATEROLE NOREPLICATION;
 GRANT spine_member_web_cleanup TO CURRENT_USER;
+GRANT spine_member_web_cleanup TO spine_app WITH INHERIT FALSE, SET TRUE;
 GRANT USAGE ON SCHEMA spine TO spine_member_web_cleanup;
 GRANT SELECT,DELETE ON spine.member_web_attempts TO spine_member_web_cleanup;
 GRANT UPDATE(state) ON spine.member_web_attempts TO spine_member_web_cleanup;

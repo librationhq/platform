@@ -142,7 +142,7 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     "0127": ["DROP CONSTRAINT", "DROP CONSTRAINT"],
     # FD1c / 0129 (PROVISIONAL number: renamed 0130 at integration if
     # STORE's 0129 lands first, and this key moves with it). The order is
-    # the file's: one GRANT to spine_app, the CREATE ROLE, six GRANTs.
+    # the file's: one GRANT to spine_app, the CREATE ROLE, seven GRANTs.
     # CREATE ROLE mints `spine_member_web_cleanup` NOLOGIN NOSUPERUSER
     # NOBYPASSRLS, the separately seated lifecycle principal; it is
     # re-witnessed LIVE in db/apply_harness.py step 4b, which asks
@@ -156,7 +156,14 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # one of those tables is FORCE-RLS'd on the one tenant predicate, and
     # step 3b asserts that expression on every policy, both directions,
     # so a NOBYPASSRLS holder of these grants is held to one campus.
-    "0129": ["GRANT", "CREATE ROLE"] + ["GRANT"] * 6,
+    # The seventh, added 2026-10-11 under the founder's ruling 240, grants
+    # the cleanup role to spine_app WITH INHERIT FALSE, SET TRUE: the
+    # runtime may SET ROLE into the one admitted deleting principal and
+    # never inherits its DELETE. Re-witnessed in the gate by
+    # test_access_matrix (`test_the_ONE_deleting_principal_is_reached_by_
+    # SET_ROLE_and_never_inherited`, and 0116's rule test, which refuses
+    # any spine_app DELETE in spine); no apply-harness probe is added.
+    "0129": ["GRANT", "CREATE ROLE"] + ["GRANT"] * 7,
 
     # 0009 re-defines spine.current_tenant() to be resolution-proof
     # (schema-qualified body + pinned search_path) after the fourth door

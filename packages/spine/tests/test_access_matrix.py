@@ -109,6 +109,30 @@ GRANTED = {
         "IN FORCE is the most recently RATIFIED one (a door measured "
         "the id sort inverting at v10). The registry is global — ids, "
         "kinds, dates; nothing tenant- or person-shaped.",
+    ("spine_member_web_cleanup", "spine.member_web_attempts", "SELECT"):
+        "0129, admitted by the founder's ruling 240 (2026-10-11): the "
+        "cleanup principal must read an attempt's clocks to find the rows "
+        "whose retention clock has expired. FORCE RLS holds it to the "
+        "campus in context.",
+    ("spine_member_web_cleanup", "spine.member_web_attempts", "DELETE"):
+        "0129, ruling 240: THE ONE ADMITTED WRITE of any application role "
+        "but the runtime's. An attempt row is physically deleted when its "
+        "retention clock expires (the policy's `physical-delete` rule); "
+        "this principal is that deleter, scoped to this one table, and "
+        "spine_app reaches it only by SET ROLE, never by inheritance "
+        "(0129's grant is INHERIT FALSE). Its UPDATE(state), a column "
+        "grant, is below this file's table granularity (point 3 above).",
+    ("spine_member_web_cleanup", "spine.retention_clocks", "SELECT"):
+        "0129, ruling 240: the delete joins each attempt to its retention "
+        "clock and takes only rows whose clock has expired, so the "
+        "principal reads the clocks it never writes.",
+}
+
+#: The ONE write cell the no-write law admits for a role other than the
+#: runtime's, by the founder's ruling 240 of 2026-10-11 (its reason is
+#: pinned in GRANTED above).
+ADMITTED_WRITE = {
+    ("spine_member_web_cleanup", "spine.member_web_attempts", "DELETE"),
 }
 
 
@@ -261,10 +285,10 @@ class AccessMatrixTest(unittest.TestCase):
             "INSERT and UPDATE on it are 0129's own GRANT after its REVOKE "
             "ALL, outside this sweep like every spine_app cell. Its other "
             "cells belong to 0129's new role spine_member_web_cleanup "
-            "(SELECT and DELETE on it, SELECT on spine.retention_clocks): "
-            "they are NOT pinned here, and the two role tests in this file "
-            "refuse them until the founder rules on that principal. Two more "
-            "of its grants are invisible here and wait on the same ruling: "
+            "(SELECT and DELETE on it, SELECT on spine.retention_clocks), "
+            "pinned in GRANTED since the founder's ruling 240 (2026-10-11) "
+            "admitted that principal. Two more of its grants are invisible "
+            "here: "
             "UPDATE(state) on it, a COLUMN grant below this file's table "
             "granularity (point 3 of the header), and EXECUTE on "
             "spine.current_tenant() (0129:161), a function, which this "
@@ -382,10 +406,16 @@ class AccessMatrixTest(unittest.TestCase):
             "+ the orthogonal re-rule) — the six-class reference, GLOBAL "
             "+ GRANTED TO NO ROLE.)")
         self.assertEqual(
-            len(self.roles), 5,
+            len(self.roles), 6,
             f"the role count moved to {len(self.roles)}. A role is the "
             "widest possible change to who can reach anything; it does "
-            "not move without a decision record. (4→5 on 2026-08-27 is "
+            "not move without a decision record. (5→6 on 2026-10-11 is "
+            "0129's spine_member_web_cleanup, NOLOGIN NOSUPERUSER "
+            "NOBYPASSRLS, admitted by the founder's ruling 240 as the ONE "
+            "named deleting principal, scoped to spine.member_web_attempts "
+            "and granted to spine_app INHERIT FALSE; its cells are pinned "
+            "in GRANTED and its one write in ADMITTED_WRITE. Before: "
+            "4→5 on 2026-08-27 is "
             "0116's spine_app — THE RUNTIME ROLE, Q8's founder-ruled arc "
             "executed by THE THIRTEENTH COUNCIL's Movement 3: NOLOGIN "
             "NOSUPERUSER NOBYPASSRLS, the identity the application "
@@ -403,10 +433,15 @@ class AccessMatrixTest(unittest.TestCase):
         # document written to be careful, was wrong.
 
     def test_NO_application_role_may_WRITE_anywhere(self):
-        """Every application role in this system is a READER. A writer
-        would be a design change, not a grant — the write paths run as
+        """Every application role in this system is a READER, but one. A
+        writer is a design change, not a grant — the write paths run as
         the migration/owner identity, and nothing that serves a request
-        holds INSERT, UPDATE or DELETE on anything.
+        holds INSERT, UPDATE or DELETE on anything. **The one admitted
+        writer** is spine_member_web_cleanup's DELETE on
+        spine.member_web_attempts, by the founder's ruling 240 of
+        2026-10-11 (ADMITTED_WRITE): the deleting principal of 0129,
+        scoped to that one table, which spine_app may SET ROLE into and
+        never inherits. Any other write cell is still a design change.
 
         **Ownership is derived from `pg_class.relowner`, not from a name
         list**, because an owner holds every privilege implicitly and
@@ -422,7 +457,7 @@ class AccessMatrixTest(unittest.TestCase):
         # surface (INSERT+UPDATE, never DELETE) is held by the RULE test.
         writes = {cell for cell, ok in self.matrix.items()
                   if ok and cell[2] != "SELECT" and cell[0] != "spine_app"
-                  and not self._is_owner(cell)}
+                  and not self._is_owner(cell) and cell not in ADMITTED_WRITE}
         self.assertEqual(
             writes, set(),
             f"application roles hold WRITE privileges: {sorted(writes)}. "
@@ -470,6 +505,26 @@ class AccessMatrixTest(unittest.TestCase):
             f"{mismatches}. A widening is a new power needing its "
             "restraint in the same breath; a narrowing is an app that "
             "can no longer serve its own campus.")
+
+    def test_the_ONE_deleting_principal_is_reached_by_SET_ROLE_and_never_inherited(self):
+        """Ruling 240 (2026-10-11): spine_app may SET ROLE into 0129's
+        cleanup principal for the cleanup transaction, and never inherits
+        its DELETE, so 0116's rule (spine_app never deletes in spine) and
+        the runtime role's own catalog answer both stay true. Asked of
+        the catalog, like every cell here."""
+        self.assertFalse(
+            self.matrix[("spine_app", "spine.member_web_attempts", "DELETE")],
+            "spine_app holds DELETE on spine.member_web_attempts — the "
+            "cleanup principal's grant is inherited")
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT pg_has_role('spine_app', 'spine_member_web_cleanup', 'SET'), "
+                "pg_has_role('spine_app', 'spine_member_web_cleanup', 'USAGE')")
+            can_set, inherits = cur.fetchone()
+        self.assertTrue(can_set, "spine_app cannot SET ROLE into the cleanup "
+                                 "principal, so the runtime's cleanup is refused")
+        self.assertFalse(inherits, "spine_app inherits the cleanup principal's "
+                                   "privileges (the grant is not INHERIT FALSE)")
 
     def test_the_ROUTING_READER_cannot_reach_the_BASE_TABLES_it_reads_through(self):
         """The matrix's own witness that the gate is structural.
