@@ -46,6 +46,8 @@ from packages.spine.tests import db_util  # noqa: E402
 T1 = db_util.TENANT
 #: A second fictional campus with no on-call contact and no seats.
 T2 = "00000000-0000-4000-8000-0000000000a2"
+#: A third, empty, for the flood at the web door's real cap (door 5050's B1).
+T3 = "00000000-0000-4000-8000-0000000000a3"
 SEAT, ONCALL, PW = "dean-rivera", "ops-lead", "meridian-sandbox"
 POLICY = "retention/v0:notice-delivery (fictional)"
 MARK = "DRAFT, not locked"
@@ -71,7 +73,8 @@ class Appeals(unittest.TestCase):
         with cls.conn.cursor() as cur:
             cur.execute("INSERT INTO spine.tenants (tenant_id, slug, "
                         "display_name, synthetic) VALUES (%s, 'appeal-two', "
-                        "'Appeal Two College', true)", (T2,))
+                        "'Appeal Two College', true), (%s, 'appeal-three', "
+                        "'Appeal Three College', true)", (T2, T3))
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                         (T1,))
             cur.execute("INSERT INTO spine.oncall_contacts (tenant_id, "
@@ -91,6 +94,14 @@ class Appeals(unittest.TestCase):
     def setUp(self):
         os.environ["SPINE_TENANT_ID"] = T1
         self.client.cookies.clear()
+        # ISOLATION, NAMED: every web report and every un-anchored appeal
+        # counts against the web door's cap (20 a minute; door 5050's B1),
+        # and this class files more than 20 in a minute on one campus. Each
+        # test but the flood runs under a cap it cannot reach; the flood
+        # sets the real one on its own empty campus.
+        from packages.spine.intake import damper
+        self.enterContext(mock.patch.dict(
+            damper.ADMISSION, {"unverified_per_window": 500}))
 
     # ── fixtures ─────────────────────────────────────────────────────────
     def _q(self, sql, *params, tenant=T1):
@@ -188,6 +199,58 @@ class Appeals(unittest.TestCase):
             (payload["_actor"], payload["tier"], payload["via"], card),
             ({"type": "human", "ref": f"reporter-of:{dana['report_id']}"},
              "unverified", "receipt_token", dana["card_id"]))
+
+    # ── B1 (door 5050) · the web door's cap and validation ───────────────
+    def test_an_APPEAL_is_held_by_the_web_door_s_CAP_and_its_VALIDATION(self):
+        """Door 5050's B1, driven again on an empty campus at the real cap:
+        forty varied reports fill the window (twenty admitted, twenty
+        queued); then forty varied un-anchored appeals under forty refs are
+        QUEUED as a report would be — no card, no appeal, no seal past the
+        cap — and drain into appeals once the queue is worked, so none is
+        dropped. A body of invisible characters is refused by the damper's
+        own validation, before anything is written."""
+        from packages.spine.intake import damper
+        os.environ["SPINE_TENANT_ID"] = T3
+
+        def counts():
+            return self._q(
+                "SELECT (SELECT count(*) FROM spine.cards WHERE tenant_id = "
+                "%s), (SELECT count(*) FROM spine.appeals WHERE tenant_id = "
+                "%s), (SELECT count(*) FROM spine.event_staging WHERE "
+                "tenant_id = %s), (SELECT count(*) FROM spine.intake_overflow "
+                "WHERE tenant_id = %s)", T3, T3, T3, T3, tenant=T3)[0]
+        with mock.patch.dict(damper.ADMISSION, {"unverified_per_window": 20}):
+            reports = [self.client.post("/api/reports", json={
+                "reporter_ref": f"r{n}@example.edu",
+                "content_text": f"Room {n} in Three Hall has no heat."})
+                for n in range(40)]
+            self.assertEqual(
+                sorted(r.json()["disposition"] for r in reports),
+                ["admitted"] * 20 + ["queued"] * 20)
+            before = counts()
+            appeals = [self._appeal(f"a{n}@example.edu",
+                                    f"Nobody told me Room {n} would be cold.",
+                                    where=f"Three Hall {n}", when="Friday")
+                       for n in range(40)]
+            self.assertEqual({(r.status_code, r.json()["disposition"])
+                              for r in appeals}, {(200, "queued")},
+                             "an appeal was let past the web door's cap")
+            self.assertEqual(tuple(a - b for a, b in zip(counts(), before)),
+                             (0, 0, 0, 40), "an appeal past the cap wrote a "
+                                            "card, an appeal or a seal")
+            blank = self._appeal("blank@example.edu", "   ",
+                                 where="Three Hall", when="now")
+            self.assertEqual((blank.status_code, blank.json()),
+                             (422, {"detail": "Invalid report input."}))
+            self.assertEqual(counts()[3] - before[3], 40,
+                             "an invisible appeal was queued")
+        drained = damper.drain_overflow(self.conn, tenant_id=T3,
+                                        source_channel="member_web",
+                                        limit=100)
+        self.assertEqual(len(drained), 60)
+        self.assertEqual(self._q("SELECT count(*) FROM spine.appeals WHERE "
+                                 "tenant_id = %s", T3, tenant=T3), [(40,)],
+                         "a queued appeal was dropped by the drain")
 
     # ── B3 (door 5011) · one sentence under thirty names ─────────────────
     def test_THIRTY_identical_appeals_under_thirty_refs_are_ONE(self):

@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**99 modules · 504 public symbols**
+**99 modules · 505 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -171,6 +171,7 @@ THE APPEAL — "this is wrong", said through the door she reported through
 - `def open_appeal` — Open (or collapse into) this identity's appeal. Returns
 - `def open_appeals` — The seat's read: every unanswered appeal on this campus, with what
 - `def receipt` — What her read shows: the newest appeal anchored on that report, or
+- `def submit_appeal` — The web door's discipline for an appeal (door 5050's B1): it is a
 
 ### `packages/spine/assign/__init__.py`
 
