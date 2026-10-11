@@ -63,7 +63,14 @@ import unicodedata
 # some of the time" — the same trade again. The hand's ruling, final for
 # this class: the exception names the food and nothing wider. A1: the
 # misspelling table's comment now says what it does outside English.
-TRIPWIRE_VERSION = "v1.12"
+# v1.13 — 2026-10-11, door 4989's A1 (the 64(b) vantage): three gates
+# were wider than the harmless sentences they exist to silence — the
+# shape door 4949 refused twice on "cut myself". Under v1.5's rule each
+# now excludes only its harmless sentence: "shoot" loses "of" and "and"
+# from its follower list, "a stroke of" is silent only before luck,
+# genius, the pen and midnight (and minor, mini and possible stroke and
+# stroke signs open), and "a bomber" is silent only as a jacket or plane.
+TRIPWIRE_VERSION = "v1.13"
 
 # English + Spanish seed, from §5.1a's own examples. Four term classes:
 # EXACT words (both boundaries — "gas" never fires on "gasket"), open
@@ -183,6 +190,11 @@ _STEMS = [
     # stroke of some kind" is a person, and narrowing them would buy a
     # false negative.
     "stroke symptoms",
+    # v1.13 · door 4989 A1: the medical phrasings v1.10's closing of bare
+    # "stroke" left out ("had a minor stroke", "having a mini stroke",
+    # "showing stroke signs", "possible stroke in room 204").
+    "minor stroke", "mini stroke", "mini-stroke", "stroke signs",
+    "possible stroke",
     # the stopped car (the be-verb and sentence-leading forms are in
     # `_WINDOWS`):
     "stopped between floors",
@@ -487,15 +499,22 @@ _WINDOWS = [
     # game club" and "the film crew" fire again.
     # ponytail: a closed follower list — "shoot a video Tuesday" fires as
     # noise; widen the list at the next touch, never the nouns' reach.
+    # v1.13 · door 4989 A1: "of" and "and" leave the list — "shoot a photo
+    # of me and then kill me", "shoot a video and then shoot everyone"
+    # fall through otherwise. Kept noise: "shoot a photo of the ramp".
     r"\bgoing to shoot\b(?!(?: (?:a|an|the|some))? "
-    r"(?:videos?|photos?|films?|breeze)(?:$|[^\w ]| (?:in|of|at|for|with"
-    r"|on|about|near|here|there|today|tonight|tomorrow|now|later|and|so"
+    r"(?:videos?|photos?|films?|breeze)(?:$|[^\w ]| (?:in|at|for|with"
+    r"|on|about|near|here|there|today|tonight|tomorrow|now|later|so"
     r"|to|this|that|after|before|from|by|outside|inside|then|again)\b))",
     # "a stroke", never "a stroke of" (luck, genius) — bare "stroke" is
-    # closed again ("brush strokes", "swim stroke");
-    r"\ba stroke\b(?! of\b)",
-    # "a bomb", never "a bomber" (the jacket);
-    r"\ba bomb(?!er)",
+    # closed again ("brush strokes", "swim stroke"); v1.13 · door 4989
+    # A1: silent only before the harmless nouns themselves, so "a stroke
+    # of some kind" fires;
+    r"\ba stroke\b(?! of (?:luck|genius|the pen|midnight)\b)",
+    # "a bomb", never "a bomber" (the jacket); v1.13 · door 4989 A1:
+    # silent only as the jacket or the plane — "there is a bomber in the
+    # library" fires;
+    r"\ba bomb(?!ers? (?:jackets?|planes?)\b)",
     # "cut myself", never "… shaving" nor "… a slice". Kept noise by the
     # hand's ruling: "I cut myself on the broken railing" — an injured
     # person gains the standing line, and the alternative loses "I cut

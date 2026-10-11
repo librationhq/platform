@@ -612,7 +612,6 @@ class IntakeSliceTest(unittest.TestCase):
                 "he is going to shoot someone",
                 "she said she's going to shoot us"), (
                 "we are going to shoot a video in the quad",
-                "I'm going to shoot a photo of the ramp",
                 "they are going to shoot a film here",
                 "just going to shoot the breeze")),
             "bomb": ((
@@ -825,6 +824,14 @@ class IntakeSliceTest(unittest.TestCase):
                 for benign in hold:
                     self.assertFalse(tripwire_hit(benign),
                                      f"nuisance fire: {benign!r}")
+        # KNOWINGLY-KEPT NOISE, asserted rather than deleted so the trade
+        # stays visible (the v1.4 precedent): taking "of" off the follower
+        # list catches a photographer of a ramp too. v1.10's witness held
+        # this sentence silent; v1.13 moves it here, because silencing it
+        # would buy back "shoot a photo of me and then kill me".
+        self.assertTrue(tripwire_hit("I'm going to shoot a photo of the ramp"),
+                        "expected noise: the follower list no longer holds "
+                        "'of' — kept on purpose")
 
     def test_the_TRIPWIRE_FOLD_DEPENDS_ON_THE_INTERPRETERS_UNICODE_TABLE(self):
         """**PINS AN OPEN HOLE IN THE EMERGENCY LANE. GREEN BECAUSE THE
