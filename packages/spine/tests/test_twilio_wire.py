@@ -45,6 +45,7 @@ THE FAILURE MODES, WRITTEN BEFORE THE CODE (TESTING_DOCTRINE):
   F18 the dry run sends, or claims an accept;
   F19 partial credentials go live instead of dry-run.
 """
+import asyncio
 import base64
 import hashlib
 import hmac
@@ -62,7 +63,7 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest import mock
-from urllib.parse import parse_qsl, urlencode
+from urllib.parse import parse_qsl, unquote, urlencode
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -205,6 +206,36 @@ def _inbound_form(frm: str, body: str) -> dict:
     return {"MessageSid": "SM" + "a1" * 16, "AccountSid": SID, "From": frm,
             "To": "+15550199", "Body": body, "NumMedia": "0",
             "ApiVersion": "2010-04-01"}
+
+
+def _drive(app, raw_path: bytes, chunks, headers: dict, query=b""):
+    """One request with the scope uvicorn builds — `path` is
+    `unquote(raw_path)` — so a spelling reaches the app exactly as it would
+    through the server. Returns `(status, body, seconds)`."""
+    out, pending = {"status": None, "body": b""}, list(chunks)
+
+    async def receive():
+        if not pending:
+            return {"type": "http.disconnect"}
+        return {"type": "http.request", "body": pending.pop(0),
+                "more_body": bool(pending)}
+
+    async def send(message):
+        if message["type"] == "http.response.start":
+            out["status"] = message["status"]
+        elif message["type"] == "http.response.body":
+            out["body"] += message.get("body", b"")
+
+    scope = {"type": "http", "asgi": {"version": "3.0"},
+             "http_version": "1.1", "method": "POST", "scheme": "http",
+             "path": unquote(raw_path.decode("ascii")), "raw_path": raw_path,
+             "root_path": "", "query_string": query,
+             "server": ("127.0.0.1", 8000), "client": ("127.0.0.1", 50000),
+             "headers": [(b"host", b"127.0.0.1:8000")] + [
+                 (k.encode(), v.encode()) for k, v in headers.items()]}
+    started = time.monotonic()
+    asyncio.run(app(scope, receive, send))
+    return out["status"], out["body"], time.monotonic() - started
 
 
 def _twiml(response) -> str:
@@ -457,12 +488,16 @@ class TheWireOnTheRecord(unittest.TestCase):
                     "'{\"source_document\":\"plan.pdf\"}')",
                     (T1, RELEASE, ontology, f"space-tw-{sfx}",
                      f"Wire Hall {sfx}"))
-            # the member whose STOP the provider carries
-            cur.execute(
-                "INSERT INTO spine.member_contacts (tenant_id, member_ref, "
-                "channel, endpoint, source, as_of, mirrored_at) VALUES "
-                "(%s,'tw-stop-00','sms','+15550161','sis.contacts',%s,%s)",
-                (T1, NOW - timedelta(hours=1), NOW))
+            # the member whose STOP the provider carries, and the one
+            # whose consent no unsigned spelling of the path may touch
+            for ref, endpoint in (("tw-stop-00", "+15550161"),
+                                  ("tw-path-00", "+15550165")):
+                cur.execute(
+                    "INSERT INTO spine.member_contacts (tenant_id, "
+                    "member_ref, channel, endpoint, source, as_of, "
+                    "mirrored_at) VALUES (%s,%s,'sms',%s,'sis.contacts',"
+                    "%s,%s)", (T1, ref, endpoint, NOW - timedelta(hours=1),
+                               NOW))
 
     @classmethod
     def tearDownClass(cls):
@@ -635,6 +670,57 @@ class TheWireOnTheRecord(unittest.TestCase):
                                                 "body": "INFO"})
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual(r.json()["disposition"], "help")
+
+    def _consent(self, ref, endpoint):
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT opted_out, source FROM spine.member_contacts WHERE "
+                "tenant_id = %s AND member_ref = %s AND channel = 'sms' "
+                "AND superseded_at IS NULL", (T1, ref))
+            live = cur.fetchall()
+            cur.execute(
+                "SELECT count(*) FROM spine.channel_suppressions WHERE "
+                "tenant_id = %s AND channel = 'sms' AND endpoint = %s",
+                (T1, endpoint))
+            return live, cur.fetchone()[0]
+
+    def test_every_SPELLING_of_the_path_is_403_UNSIGNED(self):
+        """B1 (doors 5008, 5009): the router reaches `sms_inbound` from
+        spellings a path test can miss — a decoded trailing newline matches
+        a route regex's `$`. Every spelling, unsigned, with the token
+        placed, is refused 403, and nothing is written."""
+        stop = b'{"from_number":"+15550165","body":"STOP"}'
+        json_type = {"content-type": "application/json"}
+        before = (self._rows(), self._consent("tw-path-00", "+15550165"))
+        spellings = (b"/webhooks/sms/inbound%0A", b"/webhooks/sms/inbound%0a",
+                     b"/webhooks/sms/inbound/", b"//webhooks//sms//inbound",
+                     b"/webhooks%2Fsms%2Finbound",
+                     b"/webhooks/sms/x/../inbound", b"/WEBHOOKS/SMS/INBOUND")
+        with mock.patch.dict(os.environ, {sms.AUTH_TOKEN_ENV: TOKEN}):
+            for raw in spellings:
+                with self.subTest(path=raw):
+                    status, body, _ = _drive(self.api.app, raw, [stop],
+                                             json_type)
+                    self.assertEqual(status, 403, body)
+            with self.subTest(path="with a query string"):
+                status, body, _ = _drive(self.api.app, INBOUND.encode(),
+                                         [stop], json_type, query=b"x=1")
+                self.assertEqual(status, 403, body)
+        self.assertEqual(
+            (self._rows(), self._consent("tw-path-00", "+15550165")), before,
+            "an unsigned spelling of the path wrote")
+
+    def test_an_unsigned_STOP_to_the_NEWLINE_path_leaves_CONSENT_untouched(
+            self):
+        """Door 5008's own end-to-end drive of B1, on the database."""
+        before = self._consent("tw-path-00", "+15550165")
+        self.assertEqual(before, ([(False, "sis.contacts")], 0))
+        with mock.patch.dict(os.environ, {sms.AUTH_TOKEN_ENV: TOKEN}):
+            _drive(self.api.app, b"/webhooks/sms/inbound%0A",
+                   [b'{"from_number":"+15550165","body":"STOP"}'],
+                   {"content-type": "application/json"})
+        self.assertEqual(self._consent("tw-path-00", "+15550165"), before,
+                         "an unsigned STOP changed a member's consent")
 
     # ── the outbound half, through `run_send` ─────────────────────────────
     def test_the_MAGIC_numbers_land_on_LAWFUL_rungs_and_never_above_accept(
