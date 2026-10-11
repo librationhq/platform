@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**98 modules · 498 public symbols**
+**98 modules · 499 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -800,6 +800,7 @@ The overlay's HUMAN release — ruling ④'s second half (M5a, THE
 - `def confirm_handoff` — `overlay_handoff_confirmed` — the named human's acknowledgment
 - `def record_contact_attempt` — Ruling 126's act: a NAMED human records their own attempt to reach a
 - `def sms_only` — True iff the card holds at least one report and EVERY report on it
+- `def web_unrendered` — For a card holding a `member_web` report and no contact the member
 
 ### `packages/spine/understand/__init__.py`
 
