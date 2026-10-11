@@ -431,6 +431,35 @@ class Appeals(unittest.TestCase):
         self.assertEqual(payload["tripwire"],
                          {"version": TRIPWIRE_VERSION, "hit": True})
 
+    def test_an_EMERGENCY_appeal_card_is_DISCOVERED_and_PAGED_by_machine(self):
+        """Door 5049's A3: a bare engaged appeal card was nominated by no
+        handoff pass and paged by nothing. It has no report, so no render
+        can ever give it a compatible predecessor — pass 1b's situation
+        exactly — and the governed handoff's pass 1d discovers it as a
+        manual obligation, after which pass 5 pages the campus's on-call.
+        Nothing is sent to the person."""
+        from packages.spine.triage.handoff import sweep
+        bare = self._appeal("trapped@example.edu", "There is smoke and a "
+                            "child is trapped in the Loop Annex lift.",
+                            where="Loop Annex", when="right now").json()
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (T1,))
+        sweep(self.conn, tenant_id=T1, fake=None,
+              claimant="fictional-appeal-w1")
+        self.assertEqual(
+            self._q("SELECT phase, manual_reason, origin_basis FROM "
+                    "spine.emergency_handoffs WHERE tenant_id = %s AND "
+                    "card_id = %s", T1, bare["card_id"]),
+            [("manual_required", "no_compatible_predecessor",
+              "discovery_only")],
+            "the emergency in an appeal reached no human by machine")
+        self.assertEqual(
+            self._q("SELECT contact_ref FROM spine.pages WHERE tenant_id = "
+                    "%s AND card_id = %s AND subject_kind = "
+                    "'emergency_handoff'", T1, bare["card_id"]),
+            [(ONCALL,)], "the on-call was not paged")
+
     # ── F4 · the burst ───────────────────────────────────────────────────
     def test_a_BURST_from_one_identity_COLLAPSES_to_ONE_and_the_FIRST_is_never_refused(self):
         by = "burst@example.edu"
