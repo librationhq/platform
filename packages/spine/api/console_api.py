@@ -1172,7 +1172,14 @@ def console_contact_attempted(
     lands only after PII-1. Even with PII-1 it does not see an eleven-digit
     run starting 1 with no `+`, or a number written together after the `00`
     international prefix (each measured `[]` against PII-1's pattern on
-    2026-10-01); PII-1's own `pii.py` lists the shapes it does not check."""
+    2026-10-01); PII-1's own `pii.py` lists the shapes it does not check.
+
+    (2026-10-11, J6 — the founder's ruling 246: the same door for a web
+    report whose page never confirmed the guidance, once its card is past
+    the provisional clock, `triage/release.py::UNRENDERED_MINUTES`; ~~"a
+    card that is not wholly texted"~~ in the 409 list now reads a card that
+    is neither wholly texted nor such a web card, and a younger such card is
+    refused 409 with the moment it opens.)"""
     # THE BELTS, before any connection opens (the instruction line's shape):
     # an invisible reason, then person-data, named by KIND and never echoed.
     if not has_visible_character(body.reason):

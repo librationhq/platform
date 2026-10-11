@@ -34,7 +34,15 @@ was tried, in their words — which moves `engaged → contact_attempted` by a
 human act; `confirm_handoff` then applies unchanged. Each attempt is
 sealed; only the first moves the overlay. It never claims a machine act, a
 send, a reach or an artifact: it records a human's statement of their own
-attempt, and nothing else."""
+attempt, and nothing else.
+
+**(J6, 2026-10-11 — the founder's ruling 246: the same act, for a web card
+whose page never confirmed the guidance.)** A closed tab, a crash, a queued
+report or an old bundle leaves a web card `engaged` with no render to move
+it. Once its card is `UNRENDERED_MINUTES` old, with no contact the member
+surface staged, `record_contact_attempt` accepts it exactly as a texted
+card; younger, it refuses, because its page may still render, and says
+when it opens. §5.8's order holds: the machine never asserts the contact."""
 from __future__ import annotations
 
 import json
@@ -128,6 +136,41 @@ def sms_only(cur, tenant_id: str, card_id: str) -> bool:
     return cur.fetchone()[0]
 
 
+#: PROVISIONAL (rulings 72 and 209; `exchange/PROVISIONAL_SETTINGS.md`,
+#: PS-104, number provisional): how old a web card whose page never confirmed
+#: the guidance must be before the sweep's pass 1c takes it and a named
+#: human's recorded attempt may move it (ruling 246). 2 matches ruling 189's
+#: "2 min per contact". Read by `web_unrendered` below, by pass 1c
+#: (`triage/handoff.py`) and, as words, by `web/src/console/Holds.tsx`.
+UNRENDERED_MINUTES = 2
+
+
+def web_unrendered(cur, tenant_id: str, card_id: str):
+    """For a card holding a `member_web` report and no contact the member
+    surface staged (no `redirect.contact_attempted` with `surface:
+    member_web`): `(opens, open_now)` — the moment, as UTC text, its card
+    turns `UNRENDERED_MINUTES` old, and whether the database's clock has
+    passed it. `None` for any other card. Read on the caller's cursor."""
+    # ponytail: the twin of `triage/handoff.py`'s `_UNRENDERED_ENGAGED`
+    # clauses, spelled twice because that one is a nomination scan and this
+    # a one-card read; if one changes, change the other. The surface clause
+    # is narrower than the scan's: a human's own attempt is staged without
+    # `surface`, so it does not close this card to a second attempt.
+    cur.execute(
+        "SELECT to_char((c.created_at + make_interval(mins => %(n)s))"
+        " AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'),"
+        " c.created_at + make_interval(mins => %(n)s) <= clock_timestamp()"
+        " FROM spine.cards c WHERE c.tenant_id = %(t)s AND c.card_id = %(c)s"
+        " AND EXISTS(SELECT 1 FROM spine.reports r WHERE r.tenant_id = %(t)s"
+        " AND r.card_id = %(c)s AND r.source_channel = 'member_web')"
+        " AND NOT EXISTS(SELECT 1 FROM spine.event_staging s"
+        " WHERE s.tenant_id = %(t)s AND s.card_id = %(c)s"
+        " AND s.literal = 'redirect.contact_attempted'"
+        " AND s.payload->>'surface' = 'member_web')",
+        {"t": tenant_id, "c": card_id, "n": UNRENDERED_MINUTES})
+    return cur.fetchone()
+
+
 def record_contact_attempt(conn, *, tenant_id: str, card_id: str,
                            actor_ref: str, reason: str) -> None:
     """Ruling 126's act: a NAMED human records their own attempt to reach a
@@ -137,7 +180,11 @@ def record_contact_attempt(conn, *, tenant_id: str, card_id: str,
     that human as actor. Refuses a card that is not wholly texted, a hold
     that is not live, and (as `LookupError`) a card this tenant cannot
     see — the lock below is tenant-scoped, so a real card of another
-    campus reads exactly like no card at all."""
+    campus reads exactly like no card at all.
+    (2026-10-11, J6, ruling 246: ~~"a card that is not wholly texted"~~ —
+    a card that is neither wholly texted nor `web_unrendered` and open; a
+    `web_unrendered` card younger than the clock is refused with the moment
+    it opens.)"""
     if not has_visible_character(actor_ref):
         raise ValueError(
             "a contact attempt is a HUMAN act and carries the human's name "
@@ -154,13 +201,27 @@ def record_contact_attempt(conn, *, tenant_id: str, card_id: str,
             row = cur.fetchone()
             if row is None:
                 raise LookupError(card_id)
-            if not sms_only(cur, tenant_id, card_id):
+            texted = sms_only(cur, tenant_id, card_id)
+            web = None if texted else web_unrendered(cur, tenant_id, card_id)
+            if not texted and web is None:
+                # ~~"a contact attempt is recorded here only for a card
+                # whose every report arrived by text, and this card holds no
+                # report, or holds one that did not"~~ — corrected
+                # 2026-10-11 (J6, ruling 246): a web card whose page never
+                # confirmed the guidance is accepted once old enough.
                 raise ValueError(
                     "a contact attempt is recorded here only for a card "
-                    "whose every report arrived by text, and this card "
-                    "holds no report, or holds one that did not — a web "
-                    "report's contact attempt is the member surface's "
-                    "rendered deflection, not a recorded one")
+                    "whose every report arrived by text, or a web report "
+                    "whose page never confirmed the guidance, and this card "
+                    "holds no report, or its page confirmed the guidance — "
+                    "a rendered web report's contact attempt is the member "
+                    "surface's rendered deflection, not a recorded one")
+            if web is not None and not web[1]:
+                raise ValueError(
+                    "the page has not confirmed the guidance on this web "
+                    "report and may still do so; a named human may record "
+                    f"their own attempt here from {web[0]} UTC, "
+                    f"{UNRENDERED_MINUTES} minutes after the card was created")
             state = row[0]
             if state not in ("engaged", "contact_attempted"):
                 raise ValueError(
