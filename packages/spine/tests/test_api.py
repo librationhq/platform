@@ -540,6 +540,17 @@ class ApiSliceTest(unittest.TestCase):
             sms["400"]["content"]["application/json"]["schema"], refusal)
         self.assertNotIn("422", sms, "the webhook still advertises a 422 it "
                                      "never answers")
+        # Door 4950 A6: a provider drops a reply carried by a non-2xx, so the
+        # outbound seam's contract is stated where its builder reads it.
+        contract = (
+            "The outbound seam sends the reply of every answer that carries "
+            "one, 2xx or 503: a 503 whose reply does not reach the wire drops "
+            "the standing 911 line, so the wire gate's acceptance must check "
+            "that the adapter sends it.")
+        self.assertIn(contract, sms["503"]["description"])
+        self.assertIn(contract, " ".join(
+            doc["paths"]["/webhooks/sms/inbound"]["post"]["description"]
+            .split()), "the route's docstring does not state the contract")
         schemas = doc["components"]["schemas"]
         self.assertEqual(schemas["Refusal"]["properties"],
                          {"detail": {"type": "string", "title": "Detail"}})
@@ -615,6 +626,8 @@ class ApiSliceTest(unittest.TestCase):
                              "it said received when nothing was saved")
         for said in (web.text, sms.text, "\n".join(logs.output)):
             self.assertNotIn("j1-dead", said, "the body was echoed or logged")
+        self.assertNotIn("15550149", "\n".join(logs.output),
+                         "the sender's number reached the log")
         self.assertEqual(self._restart_db(), before,
                          "a row was written while the database was down")
         doc = api.app.openapi()
@@ -651,6 +664,46 @@ class ApiSliceTest(unittest.TestCase):
         self.assertNotIn("nothing was saved", r.text)
         self.assertEqual(self._intake_rows()[0], before[0] + 1,
                          "the report did not land, so this proves nothing")
+        # The SMS door (door 4950 A3): nothing follows its submit inside the
+        # block, so the failure is raised by the connection's own exit, after
+        # the commit.
+        import contextlib
+        import psycopg
+        real_conn = api._conn
+
+        @contextlib.contextmanager
+        def lost_on_the_way_out():
+            with real_conn() as conn:
+                yield conn
+            raise psycopg.OperationalError("lost after the commit")
+        before = self._intake_rows()
+        with mock.patch.object(api, "_conn", lost_on_the_way_out):
+            r = quiet.post("/webhooks/sms/inbound", json={
+                "from_number": "+15550149",
+                "body": "The Loop Hall lounge light is out."})
+        self.assertEqual(r.status_code, 500, r.text)
+        self.assertNotIn("nothing was saved", r.text)
+        self.assertEqual(self._intake_rows()[0], before[0] + 1,
+                         "the SMS report did not land, so this proves nothing")
+
+    def test_a_ROW_shaped_error_inside_the_submit_stays_a_500_on_both_doors(
+            self):
+        """Door 4950 A2: the catch is `WORLD`, not `Exception`. An
+        `IntegrityError` says something about the row, not the world, so
+        "please try again" would be false; it stays the 500 on both doors."""
+        import psycopg
+        from fastapi.testclient import TestClient
+        import packages.spine.api.app as api
+        quiet = TestClient(api.app, raise_server_exceptions=False)
+        with mock.patch.object(api, "submit_report", side_effect=(
+                psycopg.IntegrityError("a row-shaped fixture failure"))):
+            web = quiet.post("/api/reports", json={
+                "content_text": "The Loop Hall lounge light is out."})
+            sms = quiet.post("/webhooks/sms/inbound", json={
+                "from_number": "+15550149",
+                "body": "The Loop Hall lounge light is out."})
+        self.assertEqual(web.status_code, 500, web.text)
+        self.assertEqual(sms.status_code, 500, sms.text)
 
     def test_an_INVISIBLE_body_gets_each_doors_fixed_refusal_and_stores_nothing(
             self):
@@ -749,9 +802,15 @@ class ApiSliceTest(unittest.TestCase):
                                  capture_output=True, text=True, timeout=120)
         self.assertEqual(stopped.returncode, 0, stopped.stderr)
         quiet = TestClient(api.app, raise_server_exceptions=False)
-        got = {(number, word): quiet.post("/webhooks/sms/inbound", json={
-                   "from_number": number, "body": word})
-               for number in (matched, stranger) for word in ("STOP", "START")}
+        with self.assertLogs(level="DEBUG") as logs:
+            logging.getLogger(__name__).debug("probe")
+            got = {(number, word): quiet.post("/webhooks/sms/inbound", json={
+                       "from_number": number, "body": word})
+                   for number in (matched, stranger)
+                   for word in ("STOP", "START")}
+        for number in ("15550141", "15550148"):
+            self.assertNotIn(number, "\n".join(logs.output),
+                             "a sender's number reached the log")
         for (number, word), r in got.items():
             with self.subTest(number=number, word=word):
                 self.assertEqual(r.status_code, 503, r.text)

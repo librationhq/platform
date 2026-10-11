@@ -342,6 +342,17 @@ class SmsInboundOut(BaseModel):
     emergency_redirect: bool = False
 
 
+#: The outbound seam's contract for this webhook (door 4950 A6). A provider
+#: drops a reply carried by a non-2xx answer, and the 503's reply is the one
+#: that carries the 911 line while nothing could be saved. The route's
+#: docstring states the same sentence.
+SMS_REPLY_CONTRACT = (
+    "The outbound seam sends the reply of every answer that carries one, "
+    "2xx or 503: a 503 whose reply does not reach the wire drops the "
+    "standing 911 line, so the wire gate's acceptance must check that the "
+    "adapter sends it.")
+
+
 class SmsUnrecorded(BaseModel):
     """The webhook's 503 body: one fixed reply saying it was not recorded."""
     reply: str
@@ -773,7 +784,8 @@ UNKNOWN_STATE = ("The status of this notice could not be determined, so "
 
 @app.post("/webhooks/sms/inbound", response_model=SmsInboundOut, responses={
     400: {"model": Refusal, "description": "Invalid inbound message."},
-    503: {"model": SmsUnrecorded, "description": "Nothing was saved."}})
+    503: {"model": SmsUnrecorded,
+          "description": "Nothing was saved. " + SMS_REPLY_CONTRACT}})
 def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
     """D4 — the inbound half of the founder's channel pivot. A member
     texts the campus number; the message walks THE SAME damped intake
@@ -798,7 +810,10 @@ def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
     follows durable admission or queueing (ruling 19).
 
     Nothing here SENDS: the reply is returned text; the outbound seam
-    carries it at the wire gate.
+    carries it at the wire gate. The outbound seam sends the reply of every
+    answer that carries one, 2xx or 503: a 503 whose reply does not reach
+    the wire drops the standing 911 line, so the wire gate's acceptance
+    must check that the adapter sends it.
 
     **A BODY THAT FAILS VALIDATION NEVER REACHES THIS FUNCTION (U2e; U2f).**
     The handler at the top of this file answers the fixed 400
@@ -864,6 +879,7 @@ def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
     # leads with the redirect below via `forced_redirect`.
     forced_redirect = keyword in SMS_EMERGENCY_KEYWORDS
 
+    out = None  # set only once the report is on the record
     try:
         with _conn() as conn:
             with conn.cursor() as cur:
@@ -903,6 +919,8 @@ def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
                             **({"sms_keyword": "HELP"}
                                if keyword == "HELP" else {})})
     except WORLD as exc:
+        if out is not None:
+            raise  # on the record, then the world failed: the web route's 500
         # The submit is the block's last statement, so the failure came
         # before its commit returned: nothing of this message is on the
         # record. ponytail: unless the connection was lost DURING the
