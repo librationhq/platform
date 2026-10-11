@@ -693,6 +693,7 @@ class ShieldTracesTest(unittest.TestCase):
         import os
         os.environ["SPINE_DATABASE_URL"] = db_util.DSN
         os.environ["SPINE_TENANT_ID"] = T1
+        os.environ["SPINE_SESSION_SECRET"] = "ac16-session-secret"
         cls.reporters = {"implicating": "ac16-trace-e@example.edu",
                          "not implicating": "ac16-trace-p@example.edu"}
         cls.texts = {"implicating": implicating_text("doors"),
@@ -750,7 +751,16 @@ class ShieldTracesTest(unittest.TestCase):
         from packages.spine.console.queue import read_queue
         page = {r.card_id: (r.content_withheld, r.content_text)
                 for r in read_queue(conn, tenant_id=T1).rows}
-        served = TestClient(app).get("/api/console/queue")
+        # SIGNED IN FIRST (round 3, door 5029 A3): the route's claim under
+        # test is that it serves what `read_queue` reads; whether it
+        # answers WITHOUT a session is QUEUE-AUTH-1's question (docketed),
+        # and an unsigned client here would pin that open door.
+        client = TestClient(app)
+        cls.queue_login = client.post(
+            "/api/console/session/login",
+            json={"handle": "dean-rivera",
+                  "password": "meridian-sandbox"}).status_code
+        served = client.get("/api/console/queue")
         cls.queue_route = (served.status_code, {
             r["card_id"]: (r["content_withheld"], r["content_text"])
             for r in served.json().get("rows", [])})
@@ -1191,6 +1201,11 @@ class ShieldTracesTest(unittest.TestCase):
             self.assertIn(f'"{key}"', self.elevated_bundle, key)
 
     def test_the_QUEUE_ROUTE_serves_exactly_what_read_queue_reads(self):
+        """Read by a SIGNED-IN fictional seat (round 3), so this pins the
+        route's equality with the function and not the unauthenticated 200
+        QUEUE-AUTH-1 owns. Changed in a module that has not landed — no
+        register entry."""
+        self.assertEqual(self.queue_login, 200, "the seat did not sign in")
         status, served = self.queue_route
         self.assertEqual(status, 200)
         self.assertEqual(served, self.queue_page,
