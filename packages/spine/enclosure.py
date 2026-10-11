@@ -4,8 +4,9 @@
 campus's own row for every capability `CAPABILITIES` declares, and today that
 is `ride_back.terminal` alone. The older readings of the same column stay
 their own. In Python: `ride_back._fictional` (through `askable`: approve,
-send, a YES, the housekeeping's withdraw), `ride_back.receivable`'s join and
-`ride_back._LIVE_TOKEN` (a sent ask's page and answers),
+send, a YES, the housekeeping's withdraw, `attestation_refusal`),
+`ride_back.receivable`'s join and `ride_back._LIVE_TOKEN` (a sent ask's page
+and answers),
 `triage/handoff.py::_fictional` and `claim_handoff`'s operator join (the
 governed handoff). In the database: 0127's handoff guards. Routing the two
 `_fictional` readings through this function as thin domain wrappers (the
@@ -57,7 +58,9 @@ from packages.spine.tenancy import assert_session_tenant
 # the owner/gate data an inventory reads lands with that inventory.
 CAPABILITIES = {
     "ride_back.terminal": {
-        "terminal_select": False,  # `ride_back.closable`: a plain read
+        # a plain read: `ride_back.closable`'s, and the terminal's own
+        # before it (`worker._terminal`, which names a refusal)
+        "terminal_select": False,
         "terminal_commit": True,   # the terminal's close, under the lock
     },
 }

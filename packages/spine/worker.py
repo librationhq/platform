@@ -1625,9 +1625,11 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
             # row is held for the whole close, the openssl checkpoint walk
             # included: a flip and another worker's `_mark_beat` wait it
             # out, while a handoff writer gives up at its 250 ms
-            # `lock_timeout` (55P03), which the console answers with a
-            # replayable 503. Move the openssl walk out from under the lock
-            # if that wait is ever measured; the order itself is E3's.
+            # `lock_timeout` (55P03): an operator's act through the console
+            # gets a replayable 503, and the performer counts `contention`
+            # and takes its next row (`handoff._isolated`). Move the openssl
+            # walk out from under the lock if that wait is ever measured;
+            # the order itself is E3's.
             with conn.transaction():
                 if action == "close_unverified":
                     with conn.cursor() as cur:
