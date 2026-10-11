@@ -590,6 +590,9 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                 f"shield join resolved {len(signed_people)} — refusing to "
                 "send an audience that does not match what the approver "
                 "signed")
+        # THE SEAL, BEFORE ANYTHING IS MINTED (`_signed_seal`'s docstring):
+        # a broken seal refuses here with no row, no move and no seal.
+        _signed_seal(conn, tenant_id=tenant_id, notice_id=notice_id)
         # **THE PLAN: policy rows (slates G/H, ratified 2026-08-07) +
         # the campus's own clock (Q-31) + the notice's class (0075) →
         # when each channel may fire.** Nothing here is defaulted: a
@@ -800,6 +803,65 @@ def signed_words(artifact) -> str | None:
     return artifact.get("rendered_body")
 
 
+def _signed_seal(conn, *, tenant_id, notice_id):
+    """D-086 (2)'s seal, asked in ONE place: the approval's artifact
+    through `notices.approval_id`, its four refusals by name (no artifact;
+    no signed words; a hash mismatch; the re-pointed-approval belt).
+    Returns `(artifact, urgency, safety_adjacent, harm_correction)`.
+
+    **TWO CALLERS, BECAUSE A REFUSAL AFTER THE MINT LEAVES A FALSE RECORD
+    (the AC-2 matrix, 2026-10-11).** `_drive_queued` asked it alone, AFTER
+    `run_send`'s dispatch transaction had moved the notice to
+    `dispatching`, minted the rows and sealed `notice.dispatched` — so a
+    broken seal refused with zero provider calls and five dispatch
+    records, a chain saying "dispatched" over nothing sent. `run_send` now
+    asks it before that transaction; the drive keeps asking, because
+    `resume_send` and `release_deferred` reach it by no other road."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT a.artifact, a.rendering_hash, n.urgency, "
+            "n.safety_adjacent, n.harm_correction, n.template_release, "
+            "n.template_id, n.template_slots, n.instruction "
+            "FROM spine.notices n "
+            "JOIN spine.approvals a ON a.approval_id = n.approval_id "
+            "WHERE n.tenant_id = %s AND n.notice_id = %s",
+            (tenant_id, notice_id))
+        sealed = cur.fetchone()
+    if sealed is None:
+        raise ValueError(
+            f"notice {notice_id!r} has no approved rendering artifact to "
+            "source the wire text from — the wire carries only words a "
+            "named human signed (D-086 (2)), and there is no generic "
+            "line to fall back to")
+    (artifact, rendering_hash, urgency, safety_adjacent, harm_correction,
+     *own_content) = sealed
+    if signed_words(artifact) is None:
+        raise ValueError(f"notice {notice_id!r}{NO_SIGNED_WORDS}")
+    if artifact_hash(artifact) != bytes(rendering_hash):
+        raise ValueError(
+            f"notice {notice_id!r}'s stored artifact does not match its "
+            "sealed rendering_hash: the content moved after approval, "
+            "and §5.6 makes that an INVALID approval — nothing sends "
+            "under a broken seal")
+    # **THE BELT (a door's blocking finding): the hash check alone is
+    # beatable by RE-POINTING `approval_id` at another approval, whose
+    # artifact matches its OWN rendering_hash.** So the wire ALSO holds
+    # the artifact's four content fields to THIS notice's own frozen
+    # columns — the independent layer that stands even where the trigger
+    # sealing the pointer could be bypassed. Nothing here trusts the
+    # pointer; the artifact must be FOR these columns.
+    if [artifact.get(k) for k in ("template_release", "template_id",
+                                  "template_slots", "instruction")] \
+            != own_content:
+        raise ValueError(
+            f"notice {notice_id!r}'s approval carries another notice's "
+            "signed content: the artifact's selection and instruction do "
+            "not match this notice's own frozen columns — a re-pointed "
+            "approval is a forged seal made of two real ones, and "
+            "nothing sends under it")
+    return artifact, urgency, safety_adjacent, harm_correction
+
+
 def _drive_queued(conn, *, tenant_id, card_id, notice_id,
                   adapters) -> dict:
     """The wire loop: every DUE queued row → one adapter call → one
@@ -871,48 +933,8 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
     answer: that would come after the bytes left — a sent message whose
     row is stranded `sending`."""
     wires = _declared_wires(adapters)
-    with conn.cursor() as cur:
-        cur.execute(
-            "SELECT a.artifact, a.rendering_hash, n.urgency, "
-            "n.safety_adjacent, n.harm_correction, n.template_release, "
-            "n.template_id, n.template_slots, n.instruction "
-            "FROM spine.notices n "
-            "JOIN spine.approvals a ON a.approval_id = n.approval_id "
-            "WHERE n.tenant_id = %s AND n.notice_id = %s",
-            (tenant_id, notice_id))
-        sealed = cur.fetchone()
-    if sealed is None:
-        raise ValueError(
-            f"notice {notice_id!r} has no approved rendering artifact to "
-            "source the wire text from — the wire carries only words a "
-            "named human signed (D-086 (2)), and there is no generic "
-            "line to fall back to")
-    (artifact, rendering_hash, urgency, safety_adjacent, harm_correction,
-     *own_content) = sealed
-    if signed_words(artifact) is None:
-        raise ValueError(f"notice {notice_id!r}{NO_SIGNED_WORDS}")
-    if artifact_hash(artifact) != bytes(rendering_hash):
-        raise ValueError(
-            f"notice {notice_id!r}'s stored artifact does not match its "
-            "sealed rendering_hash: the content moved after approval, "
-            "and §5.6 makes that an INVALID approval — nothing sends "
-            "under a broken seal")
-    # **THE BELT (a door's blocking finding): the hash check alone is
-    # beatable by RE-POINTING `approval_id` at another approval, whose
-    # artifact matches its OWN rendering_hash.** So the wire ALSO holds
-    # the artifact's four content fields to THIS notice's own frozen
-    # columns — the independent layer that stands even where the trigger
-    # sealing the pointer could be bypassed. Nothing here trusts the
-    # pointer; the artifact must be FOR these columns.
-    if [artifact.get(k) for k in ("template_release", "template_id",
-                                  "template_slots", "instruction")] \
-            != own_content:
-        raise ValueError(
-            f"notice {notice_id!r}'s approval carries another notice's "
-            "signed content: the artifact's selection and instruction do "
-            "not match this notice's own frozen columns — a re-pointed "
-            "approval is a forged seal made of two real ones, and "
-            "nothing sends under it")
+    artifact, urgency, safety_adjacent, harm_correction = _signed_seal(
+        conn, tenant_id=tenant_id, notice_id=notice_id)
     rendered = artifact["rendered_body"]
     with conn.cursor() as cur:
         # **THE CLOCK IS PART OF "QUEUED", AND THIS LINE IS WHERE QUIET
