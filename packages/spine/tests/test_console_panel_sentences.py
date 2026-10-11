@@ -969,6 +969,10 @@ def surface_fragments() -> dict[str, set[str]]:
 #: What changes is that the hole is now the exact size of the queue: 26
 #: strings, each written out, each re-checked above for still being on the
 #: surface. A twenty-seventh is a new sentence and reds.
+#: **2026-10-11 · QG-1r: 27.** The twenty-seventh is ruling 147's own mark,
+#: `DRAFT, not locked` (`exchange/RULINGS_2026-09-30.md` §147: derived
+#: operator screens "land marked 'DRAFT, not locked'"), on the shell's
+#: derived signed-out face. A twenty-eighth is a new sentence and reds.
 #:
 #: **FOUR OF THEM ARE MACHINERY, NOT PROSE, AND ARE NAMED AS SUCH** — the
 #: region splitter's `_LEADING_OPEN` class is quote-free by construction,
@@ -1008,6 +1012,12 @@ SHELL_DOCKET: set[str] = {
     "LIBRATION",
     "— non-production · every person and place is fictional · nothing "
     "here can reach a phone",
+    # ruling 147's mark on the derived signed-out face (QG-1r, 2026-10-11).
+    # His words, not a panel row: §147 says derived operator screens "land
+    # marked 'DRAFT, not locked'". Precedent: the Ledger's identical mark
+    # passes only because `Ledger.tsx` is in UNRULED_SURFACES; the shell is
+    # a ruled surface, so its docket carries the sentence.
+    "DRAFT, not locked",
     # MACHINERY — expression opens the region splitter cannot strike.
     "{state === 'refused' && (",
     "{state === 'failed' && (",
@@ -1258,9 +1268,12 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
         # `CaseRoom.tsx`'s `RefusePanel`) and 79 on the three-surface one —
         # Quarantine 20 · CaseRoom 41 · Escalations 18. It reads **110** now
         # that `ConsoleShell.tsx`'s 31 are scanned rather than exempt.
+        # 2026-10-11 · QG-1r: it reads **111** — the shell's 32nd string is
+        # ruling 147's `DRAFT, not locked` on the signed-out face, docketed
+        # in SHELL_DOCKET, re-measured at this tip.
         self.assertEqual(
-            110, found, f"the JSX-text scan found {found} human-readable "
-            "strings across the ruled surfaces — it reads 110, so the regex "
+            111, found, f"the JSX-text scan found {found} human-readable "
+            "strings across the ruled surfaces — it reads 111, so the regex "
             "has gone deaf or a panel has lost its words")
         # AND THE DOCKET IS A LIST OF THINGS THAT ARE REALLY THERE. An
         # entry that stops matching is a sentence that moved — the exemption
