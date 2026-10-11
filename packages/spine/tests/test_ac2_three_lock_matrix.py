@@ -86,6 +86,24 @@ refuse is a finding: the cell is left RED with what happened, never cured
 here (the brief's rule 4; the hand decides). The 54-row table is printed to
 stdout whether or not it is green.
 
+**THE RACES.** `RACE_TRIALS_PER_CHANNEL` (default the ratified 200; an env
+override exists for smoke runs and never changes the default) trials per
+channel. Two worker threads, each on its own connection, race `run_send` for
+one armed item; the claim decides the winner. The winner is held at a
+landing point between its claim and the wire — `after_claim` (claim
+committed, `proceed_to_wire` not begun) or `at_the_seam` (the epoch
+recomputed, the fence's UPDATE not yet run) — while the loser finishes; a
+third connection then invalidates the approval — the `case` token revoked,
+the notice withdrawn, the notice un-approved (`reassess.py`'s machine edge:
+`pending_approval`, approval cleared), a newer assessment sealed on the card,
+the notice's expiry moved into the past — or sets the send-freeze (tenant,
+global); the winner resumes. The plan is every (landing, invalidation) pair
+repeated to the count and shuffled by the seed, so each pair occurs.
+"Between claim and wire" is `dispatch.py`'s own vocabulary:
+`proceed_to_wire`'s fence is the authorization of the provider call.
+Each trial asserts zero provider calls and zero dispatch records; the seed,
+the count and the interleaving histogram are printed.
+
 ponytail: one DB for the whole module (one class) — split into classes only
 if the wall time ever demands parallel shards.
 """
@@ -95,17 +113,21 @@ import inspect
 import json
 import os
 import pathlib
+import random
 import sys
+import threading
 import time
 import unittest
 from collections import Counter
 from datetime import datetime, timedelta, timezone
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 import psycopg  # noqa: E402
 
 import packages.spine.notify.dispatch as dispatch_mod  # noqa: E402
+import packages.spine.notify.send as send_mod  # noqa: E402
 from packages.spine.notify.compose import (  # noqa: E402
     record_approval)
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
@@ -131,6 +153,14 @@ MUTATIONS = (
     "one recipient identity swapped under a constant count")
 LOCKS = ("type", "schema", "worker")
 CHANNELS = tuple(_ACCEPT_STATE)          # ('sms', 'email') — send.py:153
+
+RACE_TRIALS_PER_CHANNEL = int(os.environ.get("AC2_RACE_TRIALS_PER_CHANNEL",
+                                             "200"))
+RACE_SEED = int(os.environ.get("AC2_RACE_SEED", "20261011"))
+LANDINGS = ("after_claim", "at_the_seam")
+INVALIDATIONS = ("revoke_token", "withdraw_notice", "unapprove",
+                 "newer_assessment", "expire", "tenant_freeze",
+                 "global_freeze")
 
 _TYPE_SYMBOLS = ("load_token", "issue_token", "ApprovalToken")
 REFUSED, NOT_EXPRESSIBLE = "REFUSED", "NOT-EXPRESSIBLE"
@@ -509,6 +539,53 @@ SPECS = {
 }
 
 
+def invalidate(cur, kind, fx):
+    """Land one race invalidation on the third connection."""
+    sql = {
+        "revoke_token": ("UPDATE spine.approval_tokens SET revoked_at = "
+                         "now() WHERE tenant_id = %s AND token_id = %s",
+                         (T1, fx["token"])),
+        "withdraw_notice": ("UPDATE spine.notices SET state = 'withdrawn' "
+                            "WHERE tenant_id = %s AND notice_id = %s",
+                            (T1, fx["notice"])),
+        "unapprove": ("UPDATE spine.notices SET state = 'pending_approval', "
+                      "approval_id = NULL WHERE tenant_id = %s AND "
+                      "notice_id = %s", (T1, fx["notice"])),
+        "newer_assessment": (
+            "INSERT INTO spine.impact_snapshots (tenant_id, card_id, "
+            "criteria_version, graph_release_ref, memberships_digest, "
+            "threshold_versions, recipient_count, inclusion_traces) "
+            "SELECT tenant_id, card_id, criteria_version, graph_release_ref, "
+            "memberships_digest, threshold_versions, recipient_count, "
+            "inclusion_traces FROM spine.impact_snapshots "
+            "WHERE tenant_id = %s AND snapshot_id = %s",
+            (T1, fx["signed"])),
+        "expire": ("UPDATE spine.notices SET expiry = now() - interval "
+                   "'1 second' WHERE tenant_id = %s AND notice_id = %s",
+                   (T1, fx["notice"])),
+        "tenant_freeze": ("INSERT INTO spine.tenant_send_freeze (tenant_id, "
+                          "frozen, reason) VALUES (%s, true, 'the AC-2 race "
+                          "witness') ON CONFLICT (tenant_id) DO UPDATE SET "
+                          "frozen = true", (T1,)),
+        "global_freeze": ("UPDATE spine.send_policy SET value = jsonb_set("
+                          "value, '{frozen}', 'true') WHERE policy_key = "
+                          "'global_send_freeze'", ()),
+    }[kind]
+    cur.execute(*sql)
+
+
+def thaw(cur, kind):
+    """Lift a race's freeze (0083 refuses a write that puts a switch where
+    it already is, hence the guards)."""
+    if kind == "tenant_freeze":
+        cur.execute("UPDATE spine.tenant_send_freeze SET frozen = false "
+                    "WHERE tenant_id = %s AND frozen", (T1,))
+    elif kind == "global_freeze":
+        cur.execute("UPDATE spine.send_policy SET value = jsonb_set(value, "
+                    "'{frozen}', 'false') WHERE policy_key = "
+                    "'global_send_freeze' AND (value->>'frozen')::boolean")
+
+
 def verdict(refusal, calls, recs) -> str:
     if refusal is not None and calls == 0 and recs == 0:
         return REFUSED
@@ -518,7 +595,7 @@ def verdict(refusal, calls, recs) -> str:
 
 
 class ThreeLockMatrix(unittest.TestCase):
-    """The 54, on ONE database for the class."""
+    """The 54 and the 400, on ONE database for the class."""
 
     _cells: dict = {}
 
@@ -707,6 +784,132 @@ class ThreeLockMatrix(unittest.TestCase):
                 self.assertIn(v, (REFUSED, NOT_EXPRESSIBLE),
                               f"the {lock} lock did not refuse '{m}' on "
                               f"{ch}: {why}")
+
+    # ── the 400 ───────────────────────────────────────────────────────
+    def test_d_the_WORKER_RACES_between_claim_and_wire(self):
+        """D-057's race leg: invalidate between the claim and the wire, on
+        two concurrent workers; zero provider calls and zero dispatch
+        records on every trial."""
+        rng = random.Random(RACE_SEED)
+        combos = [(lnd, k) for lnd in LANDINGS for k in INVALIDATIONS]
+        plan = []
+        for ch in CHANNELS:
+            trials = [combos[i % len(combos)]
+                      for i in range(RACE_TRIALS_PER_CHANNEL)]
+            rng.shuffle(trials)
+            plan += [(ch, lnd, k) for lnd, k in trials]
+        spaces = {ch: space(self.conn, self.ontology, f"race-{ch}", ch)
+                  for ch in CHANNELS}
+        conns = [psycopg.connect(db_util.DSN, autocommit=True)
+                 for _ in range(3)]
+        for c in conns:
+            self.addCleanup(c.close)
+            with c.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id',%s,false), "
+                            "set_config('app.freeze_actor','ac2-race',false),"
+                            " set_config('app.freeze_reason','the AC-2 race "
+                            "witness',false)", (T1,))
+        wa, wb, inv = conns
+        gate, local = {}, threading.local()
+        real_claim, real_epoch = send_mod.claim_for_send, \
+            dispatch_mod.current_epoch
+
+        def claim(conn, **kw):
+            epoch = real_claim(conn, **kw)        # the loser raises here
+            local.claimed = True
+            gate["winner"].append(threading.current_thread().name)
+            if gate["landing"] == "after_claim":
+                gate["held"].set()
+                gate["go"].wait(30)
+            return epoch
+
+        def recompute(conn, **kw):
+            epoch = real_epoch(conn, **kw)
+            if (getattr(local, "claimed", False) and not
+                    getattr(local, "held", False)
+                    and gate["landing"] == "at_the_seam"):
+                local.held = True                 # recomputed, fence unrun
+                gate["held"].set()
+                gate["go"].wait(30)
+            return epoch
+
+        hist, failures, wall, failed = Counter(), [], Counter(), Counter()
+        with mock.patch.object(send_mod, "claim_for_send", claim), \
+                mock.patch.object(dispatch_mod, "current_epoch", recompute):
+            for i, (ch, landing, kind) in enumerate(plan):
+                t0 = time.monotonic()
+                fx = approved(self.conn, *spaces[ch], ch)
+                gate.clear()
+                gate.update(landing=landing, winner=[],
+                            held=threading.Event(), go=threading.Event())
+                sms, mail, results = _Sms(), _Mail(), {}
+                barrier = threading.Barrier(2)
+
+                def work(name, c, fx=fx, sms=sms, mail=mail, results=results,
+                         barrier=barrier):
+                    try:
+                        barrier.wait(10)
+                        results[name] = run_send(
+                            c, tenant_id=T1, outbox_id=fx["outbox"],
+                            claimant=f"ac2-race-{name}", adapter=sms,
+                            email_adapter=mail)
+                    except Exception as exc:   # a refusal is the expectation
+                        results[name] = exc
+                threads = {n: threading.Thread(target=work, args=(n, c),
+                                               name=n)
+                           for n, c in (("A", wa), ("B", wb))}
+                for t in threads.values():
+                    t.start()
+                held = gate["held"].wait(30)
+                if held:
+                    loser = "B" if gate["winner"][0] == "A" else "A"
+                    threads[loser].join(30)       # it lost the claim first
+                    with inv.cursor() as cur:
+                        invalidate(cur, kind, fx)
+                gate["go"].set()
+                for t in threads.values():
+                    t.join(30)
+                calls = len(sms.sent) + len(mail.sent)
+                recs = records(self.conn, fx)
+                state = outbox_state(self.conn, fx["outbox"])
+                with inv.cursor() as cur:
+                    thaw(cur, kind)
+                win = gate["winner"][0] if gate["winner"] else "-"
+                hist[(ch, landing, kind, win)] += 1
+                wall[ch] += time.monotonic() - t0
+                problems = [p for p, bad in (
+                    ("the race did not happen (no claim was held)",
+                     not held),
+                    ("a worker thread did not finish",
+                     any(t.is_alive() for t in threads.values())),
+                    (f"{len(gate['winner'])} claims",
+                     len(gate["winner"]) != 1),
+                    (f"{calls} provider calls", calls != 0),
+                    (f"{recs} dispatch records", recs != 0),
+                    ("a worker returned a send", any(
+                        not isinstance(r, Exception)
+                        for r in results.values())),
+                    ("the fence executed the item", state == "executed"),
+                ) if bad]
+                if problems:
+                    failed[(ch, landing, kind)] += 1
+                    failures.append(f"trial {i} {ch} {landing} {kind} "
+                                    f"(winner {win}): {'; '.join(problems)}")
+        print(f"\nAC-2 — worker races: {len(plan)} trials "
+              f"({RACE_TRIALS_PER_CHANNEL} per channel × {len(CHANNELS)}), "
+              f"seed {RACE_SEED}, "
+              + ", ".join(f"{ch} {wall[ch]:.1f} s" for ch in CHANNELS))
+        print("interleaving histogram (channel, landing, invalidation, "
+              "claim winner): trials")
+        for key in sorted(hist):
+            print(f"  {key}: {hist[key]}")
+        print(f"failed trials: {len(failures)} — by (channel, landing, "
+              f"invalidation): {dict(sorted(failed.items()))}")
+        for line in failures[:20]:
+            print("  " + line)
+        self.assertEqual(failures, [], f"{len(failures)} of {len(plan)} "
+                         f"trials reached a provider or left a dispatch "
+                         f"record; first: {failures[:5]}")
 
 
 if __name__ == "__main__":
