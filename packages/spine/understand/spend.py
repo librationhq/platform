@@ -207,16 +207,22 @@ def spend_this_month_usd(conn, *, tenant_id: str,
     return _priced_spend(conn, tenant_id, start, nxt, rate_in, rate_out)
 
 
-def spend_ceiling_reached(conn, *, tenant_id: str,
-                          now: datetime | None = None) -> bool:
+def spend_ceiling_reached(conn, *, tenant_id: str) -> bool:
     """True iff `tenant_id`'s month-to-date spend is AT OR ABOVE the
     ratified ceiling. `>=` makes the ceiling a wall — a pass that would
     land exactly on it does not run. No ceiling row → `False` (nothing to
-    enforce)."""
+    enforce).
+
+    **THE GATE TAKES NO `now`** (door 5001's A7, 2026-10-11): the month is
+    always the database's own (`_db_now`). An explicit `now` a month behind
+    reopened a tripped month; no caller passed one (0 of 30 calls, the
+    door's census), so the parameter is gone rather than guarded.
+    `spend_this_month_usd` keeps its `now`: it shows a figure, it gates
+    nothing."""
     ceiling = _ceiling(conn)
     if ceiling is None:
         return False
     usd_month, rate_in, rate_out = ceiling
-    start, nxt = _month_window(now or _db_now(conn))
+    start, nxt = _month_window(_db_now(conn))
     return _priced_spend(conn, tenant_id, start, nxt,
                          rate_in, rate_out) >= usd_month

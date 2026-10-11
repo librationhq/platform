@@ -717,6 +717,10 @@ class ClaudeCampus(unittest.TestCase):
             self.assertTrue(
                 spend_ceiling_reached(self.conn, tenant_id=T1),
                 "a process clock a month behind reopened a tripped month")
+        # AND NO CALLER CAN NAME ANOTHER MONTH (door 5001's A7, its R4): the
+        # gate's reader takes no `now` at all.
+        with self.assertRaises(TypeError):
+            spend_ceiling_reached(self.conn, tenant_id=T1, now=behind)
 
     def test_UNCONFIGURED_names_the_ANTHROPIC_key_and_builds_nothing(self):
         with _env(**{KEY_ENV: None}), _captured() as lines:
