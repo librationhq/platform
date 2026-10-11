@@ -633,13 +633,23 @@ class NativeFrontDoor(unittest.TestCase):
                      self.attempts.timezone.utc)),
                  bytes(32), bytes(32), policy, policy, clock,
                  self.attempts.AUTHORITY._profile.metadata_clock_id))
-        self._issue()
-        with self.conn.cursor() as cur:
-            cur.execute("SELECT count(*) FROM spine.member_web_attempts "
-                        "WHERE tenant_id = %s AND attempt_id = %s",
-                        (T1, attempt))
-            self.assertEqual(cur.fetchone()[0], 0,
-                             "an attempt outlived its expired issued clock")
+        try:
+            self._issue()
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT count(*) FROM spine.member_web_attempts "
+                            "WHERE tenant_id = %s AND attempt_id = %s",
+                            (T1, attempt))
+                self.assertEqual(cur.fetchone()[0], 0,
+                                 "an attempt outlived its expired issued clock")
+        finally:
+            # A red here must not spread: the cap test counts every ISSUED
+            # row (door 4916's A1).
+            with self.conn.cursor() as cur:
+                cur.execute("DELETE FROM spine.member_web_attempts WHERE "
+                            "tenant_id = %s AND attempt_id = %s",
+                            (T1, attempt))
+                cur.execute("DELETE FROM spine.retention_clocks WHERE "
+                            "tenant_id = %s AND clock_id = %s", (T1, clock))
 
     # ── legacy intake must not depend on the web authority ───────────────
     def _queue_web_reports(self, n):
