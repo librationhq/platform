@@ -2393,6 +2393,14 @@ def main() -> int:
         # stays postgres: 0083's BEFORE seat refuses it, so 0129's AFTER hook
         # never fires. The global episodes still carry tenant_id NULL (0083
         # writes them so), so the count below is unchanged.
+        # …and the hook's own half of the bind (door 4875 A3): the global
+        # epoch is read on both sides, because only 0129's global branch
+        # moves it, once per admitted send_policy change.
+        # ponytail: assumes 0129 is applied, as this tree carries it; guard on
+        # to_regclass if the harness ever runs on a tree without the STORE.
+        epoch_sql = ("SELECT epoch FROM activation.global_source_epoch"
+                     " WHERE singleton = 1;")
+        epoch_before = int(psql(epoch_sql, user="postgres"))
         psql("SET app.freeze_actor = 'harness';"
              "SET app.freeze_reason = 'probe: the bind is real';"
              "UPDATE spine.send_policy SET value = '{\"frozen\": true}'"
@@ -2405,6 +2413,12 @@ def main() -> int:
                     user="postgres") == "2", \
             "the freeze trigger did not write the episodes it claims to " \
             "— 'every freeze is an EPISODE' is back to being a claim"
+        moved = int(psql(epoch_sql, user="postgres")) - epoch_before
+        assert moved == 2, \
+            f"activation.global_source_epoch moved by {moved} across the " \
+            "named throw and lift, not 2: 0129's activation_policy_source " \
+            "hook did not take its global branch once per admitted " \
+            "send_policy change (D6), so the bind witnessed 0083 alone"
         psql("DELETE FROM spine.send_freeze_episodes;", user="postgres",
              expect_fail=True, named="a freeze episode is history")
         # and the replica-mode bypass, probed shut on the newest sealed
