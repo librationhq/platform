@@ -1199,6 +1199,31 @@ class DamperTest(unittest.TestCase):
             f"MATCHES _CLAIM_SQL's — bind the list and it silently "
             f"stops being used:\n{plan}")
 
+    def test_appeal_count_is_indexed_at_flood_scale(self):
+        # Door 5064's A9 (2026-10-11, ruling 252; maker 4976): the THIRD hot
+        # statement — every `member_web` arrival counts the window's appeals
+        # (`window_counts`), twice, under the per-channel lock, and
+        # `spine.appeals` is permanent (0112), so a seq scan grows forever.
+        # Old appeals at flood scale, as the reports above: the window's
+        # selectivity is what makes the index win.
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.appeals (tenant_id, opened_by, concerns, "
+                "created_at) SELECT %s, 'flood@example.edu', '{}', "
+                "now() - interval '1 day' FROM generate_series(1, %s)",
+                (T, self.FLOOD))
+            cur.execute("ANALYZE spine.appeals")
+        plan = self._plan(damper._APPEAL_COUNT_SQL,
+                          (T, ADMISSION["window_seconds"]))
+        self.assertNotIn(
+            "Seq Scan on appeals", plan,
+            "every arrival counts every appeal ever written — the cap's own "
+            f"cost grows with a table nothing may delete from:\n{plan}")
+        self.assertRegex(
+            plan, r"using appeals_by_clock\b",
+            "served by SOME index is not the claim — it must be the one "
+            f"0129 built for this predicate:\n{plan}")
+
     def test_queue_age_read_is_indexed_at_flood_scale(self):
         # The alarm must not slow down as the queue it watches grows.
         # `enqueued_at` sits THIRD in the claim index, behind an

@@ -18,9 +18,23 @@
 -- drain or by a named human's re-admission was given no receipt to hold,
 -- and can be contested only by the un-anchored standing question.
 
+-- AND THE APPEAL COUNT'S INDEX (door 5064's A9, round 4 of the same unit):
+-- every `member_web` arrival now counts the window's appeals
+-- (`intake/damper.py::_APPEAL_COUNT_SQL`, twice, under the per-channel lock),
+-- and `spine.appeals` is permanent (0112), so without this the damper's own
+-- cost grew with a table nothing may delete from (measured by that door:
+-- a parallel seq scan, 1.57 ms at 0 rows, 23.88 ms at 400,000). It lives
+-- HERE rather than in a migration of its own on purpose: this unit is
+-- unlanded and already owns one provisional number; a second would double
+-- the renumbering at landing for one index. `test_damper.py::
+-- test_appeal_count_is_indexed_at_flood_scale` EXPLAINs the constant and
+-- names this index.
+
 BEGIN;
 
 ALTER TABLE spine.reports ADD COLUMN receipt_token_sha256 bytea;
+
+CREATE INDEX appeals_by_clock ON spine.appeals (tenant_id, created_at);
 
 COMMENT ON COLUMN spine.reports.receipt_token_sha256 IS
     'sha256 of the opaque token returned once in the web receipt; proves an '
