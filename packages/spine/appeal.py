@@ -84,6 +84,26 @@ un-anchored.
     shred reaches them yet. An `appeal_content` class with a registered
     location is the upgrade, and it needs a ruling, since 0112 refuses the
     rewrite a scrub is.
+  * AN EMERGENCY IN AN APPEAL (door 5011's B4; ARCHITECTURE.md:258 —
+    "redirect is a state, not an exit"; §5.1a(iv) tripwire-first). The
+    tripwire runs on the appeal's words before anything else. Its verdict
+    is sealed on `appeal.opened` as intake seals it on `report.received`
+    (`{version, hit}`); a hit is never held behind an earlier, quieter
+    appeal of the same identity (the identity leg steps aside; identical
+    words still collapse, into a card the same words engaged). The
+    un-anchored appeal's card is born `engaged`, as intake births a
+    report's; an anchored one engages its report's card by the
+    statespec's own `overlay_engage` guard (overlay `none`, base not a
+    terminal), a compare-and-swap.
+  * ponytail: a card whose hold already ran (`handoff_confirmed`) or is
+    live, or one that is terminal (0003's I2 refuses a live overlay
+    there), is not engaged: the hit is sealed and the reply leads with
+    911, nothing more. `overlay_reengage` exists in the statespec but no
+    performer seals a second engagement's deflection yet (app.py's render
+    route says so). And a bare engaged card has no report, so no render
+    can seal its deflection and no handoff can release it — the seat sees
+    it first on `GET /api/console/appeals`; its release is owed with the
+    J-1.distress lane.
   * Not built: the SMS door (its receipt carries no id to anchor on, and a
     keyword needs new reply sentences), a page or an escalation clock for
     an unanswered appeal, and the departed member's non-SSO door.
@@ -94,6 +114,7 @@ import hashlib
 import json
 
 from packages.spine.intake.damper import content_key
+from packages.spine.intake.tripwire import TRIPWIRE_VERSION, tripwire_hit
 from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
 
@@ -191,6 +212,7 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
         # an open contest of report A and answered with A's ids) and on
         # identity OR content inside it (B3: see the module's throttle).
         key = content_key(" ".join(p for p in (words, where, when) if p))
+        hit = tripwire_hit(words)
         cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
                     (f"{tenant_id}:appeal",))
         cur.execute(
@@ -201,16 +223,20 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
             "AND (opened_by = %s OR concerns->>'content_key' = %s) "
             "AND created_at > now() - make_interval(secs => %s) "
             "ORDER BY created_at LIMIT 1",
-            (tenant_id, str(report_id) if report_id else None, by,
-             key.hex(), APPEAL_BURST["window_seconds"]))
+            # B4: a hit steps the identity leg aside (opened_by = NULL)
+            (tenant_id, str(report_id) if report_id else None,
+             None if hit else by, key.hex(),
+             APPEAL_BURST["window_seconds"]))
         open_ = cur.fetchone()
         if open_ is not None:
             return {"appeal_id": str(open_[0]), "card_id": str(open_[1]),
                     "report_id": open_[3], "held_by": open_[2],
                     "collapsed": True}
         if card_id is None:
-            cur.execute("INSERT INTO spine.cards (tenant_id) VALUES (%s) "
-                        "RETURNING card_id", (tenant_id,))
+            # born held, as intake births a report's card (intake.py)
+            cur.execute("INSERT INTO spine.cards (tenant_id, overlay) "
+                        "VALUES (%s, %s) RETURNING card_id",
+                        (tenant_id, "engaged" if hit else "none"))
             card_id = cur.fetchone()[0]
             concerns = {"uncovered_claim": {"description": words,
                                             "where": where, "when": when}}
@@ -218,6 +244,14 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
         else:
             concerns = {"report_id": str(report_id), "description": words}
             sealed = {"kind": "report", "report_id": str(report_id)}
+            if hit:
+                # the statespec's `overlay_engage` guard, as a CAS
+                cur.execute(
+                    "UPDATE spine.cards SET overlay = 'engaged' "
+                    "WHERE tenant_id = %s AND card_id = %s "
+                    "AND overlay = 'none' AND base NOT IN ('resolved', "
+                    "'closed_unverified', 'closed_not_campus', 'merged')",
+                    (tenant_id, card_id))
         # the throttle's content leg reads it back (B3); a digest of words
         # this row already holds, never sealed
         concerns["content_key"] = key.hex()
@@ -233,7 +267,8 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
         # the door's (un-anchored); `via` is the proof this door took.
         _stage(cur, tenant_id, card_id, "appeal.opened",
                {"appeal_id": appeal_id, "concerns": sealed, "tier": tier,
-                "via": via},
+                "via": via,
+                "tripwire": {"version": TRIPWIRE_VERSION, "hit": hit}},
                {"type": "human", "ref": by})
         if held_by:
             _stage(cur, tenant_id, card_id, "appeal.routed",
@@ -318,13 +353,18 @@ def open_appeals(conn, *, tenant_id: str) -> list[dict]:
     minimization, kept)."""
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        # tripwire first (§5.1a(iv)): an engaged card leads the list
         cur.execute(
-            "SELECT appeal_id::text, card_id::text, state, routed_to, "
-            "concerns, created_at FROM spine.appeals WHERE tenant_id = %s "
-            "AND state <> 'answered' ORDER BY created_at, appeal_id",
+            "SELECT a.appeal_id::text, a.card_id::text, a.state, "
+            "a.routed_to, a.concerns, a.created_at, c.overlay "
+            "FROM spine.appeals a JOIN spine.cards c "
+            "ON c.tenant_id = a.tenant_id AND c.card_id = a.card_id "
+            "WHERE a.tenant_id = %s AND a.state <> 'answered' "
+            "ORDER BY c.overlay = 'none', a.created_at, a.appeal_id",
             (tenant_id,))
         # the words and what they contest; the throttle's digest stays home
         return [{"appeal_id": a, "card_id": c, "state": s, "held_by": h,
                  "concerns": {f: v for f, v in k.items()
-                              if f != "content_key"}, "opened_at": t}
-                for a, c, s, h, k, t in cur.fetchall()]
+                              if f != "content_key"}, "opened_at": t,
+                 "overlay": o}
+                for a, c, s, h, k, t, o in cur.fetchall()]
