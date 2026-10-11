@@ -1,0 +1,213 @@
+"""TERM-1 · a harm correction standing unconfessed holds its card at the
+terminal gate, whatever the card's base.
+
+THE FAILURE MODES THIS NAMES (maker 5022's AC-15 trace found the first; the
+hand decided the cure):
+
+  * an `active` card at the gate — `(active, verified_resolved,
+    protect_complete)` — carrying a sealed harm correction nobody has
+    confessed: the gate read only `rest_holds` and the statespec's guard,
+    moved the card to `resolved_pending_proof` and sealed
+    `card.proof_finalized` over people the record already said were harmed;
+  * the same card once its confession's honest end is sealed and its harmed
+    resident reached must NOT stay held — a hold that never clears is a
+    deadlock, the other half of canon's bound (ARCHITECTURE §5.7, B-7);
+  * a `resolved_pending_proof` card (held a beat by a verdict short of
+    GREEN) on which a harm correction lands late: the next GREEN beat sealed
+    its proof over the correction;
+  * the card's own holds read (`console/holds.py::read_holds`, behind
+    `GET /cards/{id}/holds`) returned correction holds only for a card
+    reopened for correction, so an `active` card held for a correction read
+    clear.
+
+Each leg has a CONTROL card beside it on the same campus that seals in the
+same beat, so a hold here is the correction's and never a broken export.
+The fixtures are `test_terminal_organ.py`'s, imported by module (never by
+class name, or the loader would run that class's tests here too).
+Fictional campuses, no network, a local test authority (`openssl`) only.
+"""
+import json
+import pathlib
+import shutil
+import sys
+import tempfile
+import unittest
+import uuid
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+
+from packages.spine import worker  # noqa: E402
+from packages.spine.console.holds import read_holds  # noqa: E402
+from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests import test_terminal_organ as organ  # noqa: E402
+from packages.spine.tests.test_proof_export import (  # noqa: E402
+    _generate_local_tsa)
+
+
+class TheGateHoldsOnAHarmCorrection(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        tsa = tempfile.mkdtemp(prefix="libration-term1-tsa-")
+        cls.addClassCleanup(shutil.rmtree, tsa, ignore_errors=True)
+        _generate_local_tsa(tsa)
+        sign, _ = worker.assemble_signer({"SPINE_LOCAL_TSA_DIR": tsa})
+        cls.sign = staticmethod(sign)
+        with open(pathlib.Path(tsa) / "ca.crt", "rb") as f:
+            cls.ca = f.read()
+
+    @classmethod
+    def tearDownClass(cls):
+        db_util.stop_db()
+
+    _campus = organ.TheTerminalHolds._campus
+
+    def _gate_card(self, conn, tenant, base="active"):
+        """A card at the gate with its one slot served (a confession
+        composes on it), carrying one staged event to fold and anchor."""
+        card = organ.TheTerminalHolds._card(conn, tenant, base=base)
+        with conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.audiences (tenant_id, card_id, "
+                        "audience_idx, status) VALUES (%s,%s,0,'served')",
+                        (tenant, card))
+        return card
+
+    @staticmethod
+    def _correct(conn, tenant, card):
+        """A harm correction naming one fictional resident, staged in
+        `correction.py::issue_correction`'s payload shape."""
+        organ.TheTerminalHolds._stage(conn, tenant, card, "correction.issued", {
+            "corrects_event_id": str(uuid.uuid4()),
+            "reason": "the notice sent residents to the dark west stair",
+            "harmed_recipients": [f"rt-{uuid.uuid4().hex[:8]}"],
+            "_actor": {"type": "human", "ref": "dean-rivera"}})
+
+    @staticmethod
+    def _sealed_correction(conn, tenant, card):
+        with conn.cursor() as cur:
+            cur.execute("SELECT event_id::text FROM spine.events WHERE "
+                        "tenant_id = %s AND card_id = %s "
+                        "AND literal = 'correction.issued'", (tenant, card))
+            [(event,)] = cur.fetchall()
+            return event
+
+    @staticmethod
+    def _confess(conn, tenant, card, correction):
+        """The confession of `correction`, ended by a named human, its one
+        harmed resident's sealed set reached at gateway-accepted — the
+        approval's snapshot, the notice tied to the sealed correction, the
+        delivery row, and the `notice.resolved` staged."""
+        member, snapshot = organ.TheTerminalHolds._harmed(conn, tenant, card)
+        with conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.approvals (tenant_id, card_id, "
+                "approver_ref, reason, rendering_hash, artifact) "
+                "VALUES (%s,%s,'dean-rivera','we were wrong','\\x00'::bytea,"
+                "%s::jsonb) RETURNING approval_id",
+                (tenant, card, json.dumps({"snapshot_id": snapshot})))
+            cur.execute(
+                "INSERT INTO spine.notices (tenant_id, card_id, audience_idx, "
+                "state, owner_ref, approval_id, expiry, harm_correction, "
+                "correction_event_id) VALUES (%s,%s,0,'notice_resolved',"
+                "'facilities-day',%s,now() + interval '2 days',true,%s) "
+                "RETURNING notice_id::text",
+                (tenant, card, cur.fetchone()[0], correction))
+            notice = cur.fetchone()[0]
+            cur.execute(
+                "INSERT INTO spine.delivery_projections (tenant_id, "
+                "notice_id, recipient_ref, channel, state) "
+                "VALUES (%s,%s,%s,'sms','gateway_accepted')",
+                (tenant, notice, member))
+        organ.TheTerminalHolds._stage(conn, tenant, card, "notice.resolved", {
+            "notice_id": notice, "actor_ref": "dean-rivera",
+            "reason": "the residents were told", "held_rows_withdrawn": 0,
+            "_actor": {"type": "human", "ref": "dean-rivera"}})
+
+    @staticmethod
+    def _finalized(conn, tenant, card):
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT (SELECT count(*) FROM spine.events WHERE "
+                "tenant_id = %s AND card_id = %s "
+                "AND literal = 'card.proof_finalized') + (SELECT count(*) "
+                "FROM spine.event_staging WHERE tenant_id = %s "
+                "AND card_id = %s AND literal = 'card.proof_finalized')",
+                (tenant, card, tenant, card))
+            return cur.fetchone()[0]
+
+    @staticmethod
+    def _holds(conn, tenant, card):
+        return [(h.correction_event_id, h.reason, h.people) for h in
+                read_holds(conn, tenant_id=tenant, card_id=card)
+                .correction_holds]
+
+    def test_an_ACTIVE_card_with_an_UNCONFESSED_harm_correction_HOLDS_at_correction_until_its_CONFESSION_ends(  # noqa: E501
+            self):
+        tenant = "00000000-0000-4000-8000-000000005056"
+        conn = self._campus(tenant, "term1-active")
+        control = self._gate_card(conn, tenant)
+        card = self._gate_card(conn, tenant)
+        self._correct(conn, tenant, card)
+        worker.beat(conn, tenant_id=tenant, sign=self.sign)  # fold, anchor
+        correction = self._sealed_correction(conn, tenant, card)
+
+        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+                          trusted_ca_pem=self.ca)
+        self.assertEqual(out["errors"], {})
+        self.assertEqual(out["terminal"], {"resolved": 1, "returned": 0,
+                                           "held": [{
+            "card_id": card, "layer": "correction",
+            "detail": f"awaiting_confession {correction}"}]},
+            "the gate moved a card over a harm correction nobody confessed")
+        self.assertEqual(organ.TheTerminalHolds._base(conn, tenant, card),
+                         "active", "the held card left `active`")
+        self.assertEqual(self._finalized(conn, tenant, card), 0)
+        self.assertEqual(organ.TheTerminalHolds._base(conn, tenant, control),
+                         "resolved", "the control did not seal: the hold is "
+                         "not the correction's")
+        self.assertEqual(self._holds(conn, tenant, card),
+                         [(correction, "awaiting_confession", 1)],
+                         "the card's own read is clear over its hold")
+
+        self._confess(conn, tenant, card, correction)
+        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+                          trusted_ca_pem=self.ca)
+        self.assertEqual(out["errors"], {})
+        self.assertEqual(out["terminal"],
+                         {"resolved": 1, "returned": 0, "held": []},
+                         "a confessed, reached correction still holds — "
+                         "a hold that never clears is a deadlock")
+        self.assertEqual(organ.TheTerminalHolds._base(conn, tenant, card),
+                         "resolved")
+        self.assertEqual(self._holds(conn, tenant, card), [])
+
+    def test_a_PENDING_PROOF_card_with_a_LATE_harm_correction_HOLDS_and_SEALS_nothing(  # noqa: E501
+            self):
+        tenant = "00000000-0000-4000-8000-000000005057"
+        conn = self._campus(tenant, "term1-pending")
+        control = self._gate_card(conn, tenant, "resolved_pending_proof")
+        card = self._gate_card(conn, tenant, "resolved_pending_proof")
+        self._correct(conn, tenant, card)
+        worker.beat(conn, tenant_id=tenant, sign=self.sign)  # fold, anchor
+        correction = self._sealed_correction(conn, tenant, card)
+
+        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+                          trusted_ca_pem=self.ca)
+        self.assertEqual(out["errors"], {})
+        self.assertEqual(out["terminal"], {"resolved": 1, "returned": 0,
+                                           "held": [{
+            "card_id": card, "layer": "correction",
+            "detail": f"awaiting_confession {correction}"}]},
+            "the gate sealed a pending card's proof over a late harm "
+            "correction")
+        self.assertEqual(organ.TheTerminalHolds._base(conn, tenant, card),
+                         "resolved_pending_proof")
+        self.assertEqual(self._finalized(conn, tenant, card), 0)
+        self.assertEqual(organ.TheTerminalHolds._base(conn, tenant, control),
+                         "resolved")
+        self.assertEqual(self._holds(conn, tenant, card),
+                         [(correction, "awaiting_confession", 1)])
+
+
+if __name__ == "__main__":
+    unittest.main()
