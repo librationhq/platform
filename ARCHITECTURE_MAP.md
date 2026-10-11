@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**98 modules · 495 public symbols**
+**98 modules · 496 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -563,6 +563,7 @@ Independent, explicitly configured observation of recorded beat completion.
 THE PAGE LANE — the law runs and records; no page reaches anyone yet.
 
 - `def acknowledge_page` — `page.acknowledged` — the on-call human answers, by name.
+- `def oncall_contact` — The campus's one on-call `(contact_ref, channel)`, or `None`.
 - `def sweep_pages` — One pass of the page lane. Returns counts:
 
 ### `packages/spine/pii.py`

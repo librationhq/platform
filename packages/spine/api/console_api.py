@@ -234,7 +234,7 @@ from packages.spine.notify.lifecycle import (
 from packages.spine.notify.restore_reach import resolve_restore_reach_task
 from packages.spine.escalation import (
     read_stale_tasks, resolve_stale_task)
-from packages.spine.paging import acknowledge_page
+from packages.spine.paging import acknowledge_page, oncall_contact
 from packages.spine.notify.templates import PersonDataInNotice, render_body
 from packages.spine.route.apply import override
 from packages.spine.triage.release import confirm_handoff
@@ -549,6 +549,19 @@ class ConsoleHealth(BaseModel):
     #: configured-or-idle. This answers exactly that, and no more.
     mind: Literal["configured", "unconfigured"]
 
+    #: The campus's on-call contact (`spine.oncall_contacts`, 0120):
+    #: **`unconfigured` means NO PAGE CAN BE SENT, at any hour** — the page
+    #: sweep refuses every sending arm for want of a recipient, the any-hour
+    #: high-need arm included, and reports `unconfigured: "oncall_contact"`
+    #: in the beat log (J5, witness 4936's P2-c: until this field nothing an
+    #: operator could see said so). Read through `paging.oncall_contact`,
+    #: the one function the sweep reads it through, so the seat and the
+    #: sweep cannot disagree; the field is NAMED for the value the sweep
+    #: reports, which is what `test_paging.py`'s agreement witness holds.
+    #: Like `mind`, `unconfigured` is a lawful mid-setup state, not an
+    #: error. `None` when `db_reachable` is false — not read.
+    oncall_contact: Literal["configured", "unconfigured"] | None = None
+
 
 @router.get("/health", response_model=ConsoleHealth)
 def console_health(
@@ -618,6 +631,16 @@ def console_health(
             breaker = DbProviderHealth(
                 lambda: psycopg.connect(_dsn(), autocommit=True),
                 provider=health_provider(conn)).is_open
+            # ponytail: `configured` means a row exists — the channel is the
+            # seam (0120), so it never claims a page physically reaches anyone;
+            # and the beat's OTHER page gap, an unconfigured calendar window,
+            # is not surfaced because this route assembles no window. Add a
+            # field per gap when the wire gate lands a real channel, or when
+            # the window is read from the database rather than the worker.
+            with conn.cursor() as cur:
+                oncall = ("unconfigured"
+                          if oncall_contact(cur, tenant_id) is None
+                          else "configured")
     except psycopg.Error:
         return ConsoleHealth(db_reachable=False, mind=mind)
     age = (None if beat is None
@@ -626,7 +649,8 @@ def console_health(
                          last_beat_age_seconds=age,
                          provider_breaker_open=breaker,
                          spend_ceiling_reached=over,
-                         spend_this_month_usd=spent, mind=mind)
+                         spend_this_month_usd=spent, mind=mind,
+                         oncall_contact=oncall)
 
 
 @router.get("/escalations", response_model=OpenEscalations)

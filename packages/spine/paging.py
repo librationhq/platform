@@ -83,6 +83,21 @@ def _ack_minutes(cur) -> int:
     return row[0]["minutes"]
 
 
+def oncall_contact(cur, tenant_id: str):
+    """The campus's one on-call `(contact_ref, channel)`, or `None`.
+
+    THE ONE READ of `spine.oncall_contacts` (J5, witness 4936's P2-c): the
+    sweep below pages through it, and the console's health route
+    (`console_api.console_health`) reports `oncall_contact` through it, so
+    the seat cannot say "configured" while the sweep refuses every arm for
+    want of a recipient. A second hand-written query here is how the two
+    would start telling an operator two things."""
+    cur.execute(
+        "SELECT contact_ref, channel FROM spine.oncall_contacts "
+        "WHERE tenant_id = %s", (tenant_id,))
+    return cur.fetchone()
+
+
 def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
     """One pass of the page lane. Returns counts:
     `{"stale_pages": s, "pages_sent": n, "quarantine_pages": q,
@@ -153,10 +168,7 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
     # ── the on-call contact (unconfigured-honest; every sending arm
     # needs a recipient, the any-hour arm included) ────────────────────
     with conn.cursor() as cur:
-        cur.execute(
-            "SELECT contact_ref, channel FROM spine.oncall_contacts "
-            "WHERE tenant_id = %s", (tenant_id,))
-        contact = cur.fetchone()
+        contact = oncall_contact(cur, tenant_id)
     if contact is None:
         out["unconfigured"] = "oncall_contact"
         return out

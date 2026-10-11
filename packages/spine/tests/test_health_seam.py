@@ -300,11 +300,14 @@ class HealthSeam(unittest.TestCase):
         """
         self._sign_in()
         body = self._health()
+        # EIGHT since J5 (2026-10-11, maker 4947): `oncall_contact` joined,
+        # and this whole-set guard went red until it was named here, as its
+        # docstring says it must. Its witnesses are in `test_paging.py`.
         self.assertEqual(
             set(body),
             {"db_reachable", "last_beat_at", "last_beat_age_seconds",
              "provider_breaker_open", "spend_ceiling_reached",
-             "spend_this_month_usd", "mind"})
+             "spend_this_month_usd", "mind", "oncall_contact"})
         self.assertTrue(body["db_reachable"])
         self.assertFalse(body["provider_breaker_open"],
                          "a provider that has never failed reads CLOSED")
@@ -479,6 +482,9 @@ class HealthSeam(unittest.TestCase):
                           "not read — never reported as UNDER the ceiling")
         self.assertIsNone(out.spend_this_month_usd,
                           "not read — never reported as $0 spent")
+        self.assertIsNone(out.oncall_contact,
+                          "not read — never reported as configured, and "
+                          "never as unconfigured either")
 
     def test_a_dead_database_is_a_LOUD_500_and_not_a_quiet_false(self):
         """THE CEILING, DRIVEN. With the database gone, the operator gate

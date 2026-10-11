@@ -365,6 +365,94 @@ class PageLane(unittest.TestCase):
                                         "calendar_window (the page fires "
                                         "after hours)"})
 
+    # ── J5 · the seat sees what the beat sees (witness 4936, P2-c) ────
+    def _console_health(self):
+        """`GET /api/console/health` over HTTP, signed in as a seat of THIS
+        campus (setUpClass already binds `SPINE_TENANT_ID` and the session
+        secret to it). The seat is minted 0092's way; the password is a
+        fixture, like every sandbox seat's."""
+        from fastapi.testclient import TestClient
+
+        from packages.spine.api.app import app
+        seat, pw = "page-lane-desk", "page-lane-sandbox"
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.operators (tenant_id, handle, "
+                "display_name, password_hash) VALUES (%s,%s,'Night Desk',"
+                "crypt(%s,gen_salt('bf'))) ON CONFLICT DO NOTHING",
+                (TENANT, seat, pw))
+        client = TestClient(app)
+        r = client.post("/api/console/session/login",
+                        json={"handle": seat, "password": pw})
+        self.assertEqual(r.status_code, 200, r.text)
+        r = client.get("/api/console/health")
+        self.assertEqual(r.status_code, 200, r.text)
+        return r.json()
+
+    def test_m_no_oncall_row_the_seat_reads_what_the_beat_refused_on(self):
+        """With no on-call row every sending arm refuses, the any-hour
+        high-need arm included, and the operator's health read had no field
+        that said so. The beat's `unconfigured` names the gap; the health
+        field of that SAME name must read `unconfigured`. A NEIGHBOUR campus
+        carries a contact on purpose: a health read that stopped asking
+        about THIS campus would find it, say `configured`, and the agreement
+        below goes red."""
+        with self.conn.cursor() as cur:
+            cur.execute("DELETE FROM spine.oncall_contacts WHERE "
+                        "tenant_id = %s", (TENANT,))
+            cur.execute(
+                "INSERT INTO spine.oncall_contacts (tenant_id, "
+                "contact_ref) VALUES (%s,%s) ON CONFLICT DO NOTHING",
+                (db_util.TENANT, "neighbour-warden"))
+        try:
+            out = beat(self.conn, tenant_id=TENANT, window_at=AFTER_HOURS)
+            self.assertNotIn("page", out["errors"], out["errors"])
+            page = out["page"]
+            health = self._console_health()
+            # THE AGREEMENT, first: the gap the beat names IS the field.
+            self.assertEqual(
+                health.get(page.get("unconfigured")), "unconfigured",
+                f"the beat reported {page!r} and the seat's health read "
+                f"{health!r} - they disagree about this campus's on-call")
+            self.assertEqual(page["unconfigured"], "oncall_contact", page)
+            self.assertEqual(page["pages_sent"], 0, page)
+            self.assertEqual(health["oncall_contact"], "unconfigured")
+        finally:
+            with self.conn.cursor() as cur:
+                cur.execute("DELETE FROM spine.oncall_contacts WHERE "
+                            "tenant_id = %s", (db_util.TENANT,))
+                cur.execute(
+                    "INSERT INTO spine.oncall_contacts (tenant_id, "
+                    "contact_ref) VALUES (%s,%s) ON CONFLICT DO NOTHING",
+                    (TENANT, ONCALL))
+
+    def test_n_with_the_campus_contact_the_seat_reads_configured_and_pages(
+            self):
+        """The other half: the campus contact seated (the
+        `test_governed_handoff` way: insert, then read it back), the seat
+        reads `configured`, the beat names no gap, and an after-hours beat
+        pages this breach exactly once."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.oncall_contacts (tenant_id, "
+                "contact_ref) VALUES (%s,%s) ON CONFLICT DO NOTHING",
+                (TENANT, ONCALL))
+            cur.execute("SELECT contact_ref FROM spine.oncall_contacts "
+                        "WHERE tenant_id = %s", (TENANT,))
+            self.assertEqual(cur.fetchone()[0], ONCALL)
+        # Page whatever an earlier test left open, so the count below is
+        # this test's one breach and nothing an ordering change brings in.
+        sweep_pages(self.conn, tenant_id=TENANT, window_at=AFTER_HOURS)
+        card, task = self._breach()
+        out = beat(self.conn, tenant_id=TENANT, window_at=AFTER_HOURS)
+        self.assertNotIn("page", out["errors"], out["errors"])
+        page = out["page"]
+        health = self._console_health()
+        self.assertNotIn("unconfigured", page, page)
+        self.assertEqual(health.get("oncall_contact"), "configured", health)
+        self.assertEqual(page["pages_sent"], 1, page)
+        self.assertEqual(len(self._pages(task)), 1)
+
 
 if __name__ == "__main__":
     unittest.main()
