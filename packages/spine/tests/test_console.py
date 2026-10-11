@@ -1778,6 +1778,9 @@ class ConsoleReadPathTest(unittest.TestCase):
                         "LANGUAGE plpgsql COST 0.0000001 AS "
                         "$$ BEGIN RAISE NOTICE 'LEAKED:%', t; RETURN true; "
                         "END $$")
+                    # 2026-10-11: 0129 revokes PUBLIC EXECUTE on new functions globally (Q92 R2 defaults row), so the reader must be granted it.
+                    cur.execute("GRANT EXECUTE ON FUNCTION pg_temp.leak(text) "
+                                f"TO {READER_ROLE}")
                 with attacker.transaction():
                     with attacker.cursor() as cur:
                         cur.execute(f"SET LOCAL ROLE {READER_ROLE}")
