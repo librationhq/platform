@@ -415,6 +415,11 @@ class TwilioInbound:
         params = (urllib.parse.parse_qsl(raw.decode("latin-1"),
                                          keep_blank_values=True)
                   if form else None)
+        # THE QUERY STRING IS NOT SIGNED (doors 5054 A5, 5055 A7): the
+        # signature covers the configured URL and the form fields, never
+        # the query this request arrived with, and `sms_inbound` reads no
+        # query parameter. A later handler that reads one reads an unsigned
+        # input, and must sign it or refuse it first.
         url = os.environ.get(WEBHOOK_URL_ENV, "").strip()
         given = headers.get(b"x-twilio-signature", b"")
         repeated = params is not None and len(
