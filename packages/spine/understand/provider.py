@@ -94,7 +94,15 @@ def _assemble(events: list[str]) -> tuple[str, int | None, int | None,
     `None`. The pipeline then seals a flagged estimate (H5) instead of the
     honest-looking remainder: before this, a negative delta after an honest
     start left the start's placeholder output count (`1`) sealed unflagged,
-    and a list-shaped block raised."""
+    and a list-shaped block raised.
+
+    **AND A SILENT DELTA IS NOT A COUNT (round 5, door 5023's round-4 A1).**
+    The cumulative output count lives in `message_delta`; a delta with no
+    `usage`, or one without `output_tokens`, leaves the start's placeholder
+    standing as if the provider had reported it — so it too makes both
+    counts `None`. THE CEILING, STATED: a stream with no `message_delta` at
+    all keeps the start's counts (a completed Anthropic stream always sends
+    one before `message_stop`; the transport refuses a truncated one)."""
     text: list[str] = []
     tokens_in: int | None = None
     tokens_out: int | None = None
@@ -132,7 +140,8 @@ def _assemble(events: list[str]) -> tuple[str, int | None, int | None,
                 model_served = served    # Q-40: the provider's own echo
         elif kind == "message_delta":
             good, bad = _counts(obj.get("usage"), ("output_tokens",))
-            lied = lied or bad
+            # a lie, or silence on the cumulative count, both poison
+            lied = lied or bad or "output_tokens" not in good
             # cumulative — the last honest count wins
             tokens_out = good.get("output_tokens", tokens_out)
     if lied:

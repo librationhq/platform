@@ -315,6 +315,16 @@ class ClaudeWire(unittest.TestCase):
                         delta({"output_tokens": 250})], (100, 250)),
             "zeros": ([start({"input_tokens": 0, "output_tokens": 0})],
                       (0, 0)),
+            # door 5023's round-4 A1: SILENCE in the delta after an honest
+            # start is not the provider's final count either
+            "an empty usage in the delta after an honest start": (
+                [start({"input_tokens": 100, "output_tokens": 1}),
+                 delta({})], (None, None)),
+            "no usage in the delta after an honest start": (
+                [start({"input_tokens": 100, "output_tokens": 1}),
+                 json.dumps({"type": "message_delta",
+                             "delta": {"stop_reason": "end_turn"}})],
+                (None, None)),
             "a list as the text delta": (
                 [start({"input_tokens": 5, "output_tokens": 1}),
                  json.dumps({"type": "content_block_delta", "delta": [1]}),
