@@ -216,7 +216,7 @@ SESSIONLESS = {
     #: attempt gets the same 503 bytes (`test_fd1c_native_gate`, family
     #: 12). The GETs below are asked with her report id in the attempt
     #: slot; the POST is not probed here.
-    "GET /emergency-help", "GET /report",
+    "GET /report/emergency-help", "GET /report",
     "GET /report/attempts/{attempt}/form",
     "POST /report/attempts/{attempt}/submissions",
     "GET /report/attempts/{attempt}/receipt"}

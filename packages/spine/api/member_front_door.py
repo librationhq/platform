@@ -240,7 +240,7 @@ def document(title, main, attempt=None):
             "<meta name='viewport' content='width=device-width,initial-scale=1'>"
             f"<title>{escaped(title)}</title></head><body>"
             f"<header>{help_fragment(attempt)}"
-            "<a href='/emergency-help'>Emergency help page</a></header>"
+            "<a href='/report/emergency-help'>Emergency help page</a></header>"
             f"<main id='member-main'><h1>{escaped(title)}</h1>{main}{MARK}"
             "</main></body></html>")
 
@@ -286,7 +286,7 @@ def correction_form(attempt, csrf, values=None, errors=()):
             "accept-charset='UTF-8' data-member-attempt-form>"
             f"<input type='hidden' name='csrf_token' value='{escaped(csrf)}'>"
             + "".join(controls) + "<button type='submit'>Send report</button></form>"
-            f"<p><a href='/emergency-help?return={attempt}'>Emergency help and return</a></p>"
+            f"<p><a href='/report/emergency-help?return={attempt}'>Emergency help and return</a></p>"
             "<p><a href='/report'>Start a separate report</a> only for a separate submission.</p>")
 
 
@@ -317,7 +317,9 @@ def install(target, *, connection, report_model, admission_validator, producer,
         value.validate()
         return value
 
-    @target.get("/emergency-help", include_in_schema=False)
+    # Under the native prefix: `/emergency-help` belongs to the member SPA
+    # (web/src/router.tsx), and a native route there would shadow it.
+    @target.get("/report/emergency-help", include_in_schema=False)
     def emergency_help(request: Request):
         return_locator = request.query_params.get("return")
         try:

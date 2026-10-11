@@ -418,7 +418,10 @@ class NativeFrontDoor(unittest.TestCase):
         import uuid
         a, b = self._issue(), self._issue()
         pages = {
-            "help": self.client.get("/emergency-help"),
+            # Under the native prefix: `/emergency-help` is the member
+            # SPA's own route (web/src/router.tsx), which this must not
+            # shadow (door 4898's B3; test_health_seam's deep links).
+            "help": self.client.get("/report/emergency-help"),
             "form": a["form"],
             "422": self._post(b, story=""),
             "503": self.client.get(f"/report/attempts/{uuid.uuid4()}/receipt",
@@ -435,6 +438,8 @@ class NativeFrontDoor(unittest.TestCase):
                 header, _, main = response.text.partition(MAIN)
                 for tel in ("tel:911", "tel:555-0199", "tel:555-0100"):
                     self.assertIn(f"href='{tel}'", header, f"{name}: {tel}")
+                self.assertIn("href='/report/emergency-help'", header,
+                              f"{name}: the help link leaves the native pages")
                 self.assertIn("555-0199 (demo)", header)
                 self.assertIn("555-0100 (demo)", header)
                 self.assertIn("DRAFT — not seated", header,
@@ -454,6 +459,8 @@ class NativeFrontDoor(unittest.TestCase):
             "This is a receipt, not confirmation of processing, delivery, or "
             "human response.",
             "Refresh this receipt", "DRAFT — not seated"})
+        self.assertIn(f"/report/emergency-help?return={a['id']}",
+                      a["page"].links, "the form's help link cannot return")
         # The 409 names the fields as the form does, never by their keys.
         conflict = Page(pages["409"].text)
         self.assertIn("What happened?", conflict.text)
