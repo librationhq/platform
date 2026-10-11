@@ -132,6 +132,16 @@ def scripted(chain, implicating, ambiguous=False):
     return answer
 
 
+def durable_health(conn):
+    """The DURABLE breaker the walk requires, under the routed provider's
+    key (test_walk_front's form). Module-level, so the fixture mixin below
+    names no database itself (test_suite_integrity's own-database law reads
+    every class)."""
+    return DbProviderHealth(
+        lambda: psycopg.connect(db_util.DSN, autocommit=True),
+        provider=health_provider(conn))
+
+
 class ShieldFixture:
     """The shared drive: the REAL intake, the REAL walk, the REAL routing."""
 
@@ -160,9 +170,7 @@ class ShieldFixture:
             input_refs=[report_ref(report)],
             model_for=lambda s: ("stub-model", "v0"),
             taxonomy_release=TAXONOMY, calendar_window="business_hours",
-            now=NOW, health=DbProviderHealth(
-                lambda: psycopg.connect(db_util.DSN, autocommit=True),
-                provider=health_provider(self.conn)))
+            now=NOW, health=durable_health(self.conn))
 
     def _shield(self, report):
         with self.conn.cursor() as cur:
@@ -338,9 +346,7 @@ class ElevationAtRouteTest(ShieldFixture, unittest.TestCase):
             input_refs=[report_ref(report)],
             model_for=lambda s: ("stub-model", "v0"),
             taxonomy_release=TAXONOMY, calendar_window="business_hours",
-            now=NOW, health=DbProviderHealth(
-                lambda: psycopg.connect(db_util.DSN, autocommit=True),
-                provider=health_provider(self.conn)))
+            now=NOW, health=durable_health(self.conn))
         self.assertIsInstance(walked["outcome"], RoutingException)
         self.assertEqual(self._shield(report), "default",
                          "no owner resolved, so no own-chain owner exists")
