@@ -510,7 +510,26 @@ class ClaudeCampus(unittest.TestCase):
                              json={"reporter_ref": "wren@example.edu",
                                    "content_text": text})
         self.assertEqual(r.status_code, 200, r.text)
+        # A QUEUED REPORT IS NOT A CARD: the damper admits 20 unverified
+        # reports a minute per channel, and a 21st waits in the overflow
+        # with no card for a beat to find — measured, round 5.
+        self.assertEqual(r.json()["disposition"], "admitted", r.text)
         return r.json()["card_id"]
+
+    def _card(self, text):
+        """A report through `intake.intake_report` — the intake the API's
+        damper calls, without the admission cap a many-card sweep meets
+        (the cap counts UNVERIFIED reports, so these are an authenticated
+        member's; the floor reads the intake tier and the overlay, never the
+        verification tier). The lexicon still floors a tripwire report."""
+        from packages.spine.intake.intake import intake_report
+        return intake_report(
+            self.conn, tenant_id=T1, source_channel="member_web",
+            reporter_ref="wren@example.edu",
+            verification_tier="authenticated_member",
+            content_text=text, provenance={"source": "member_web",
+                                           "chain": []},
+            intake_priority="normal")["card_id"]
 
     def _lane(self, card):
         """(intake tier, overlay, base, resolve, the triage order's rank)."""
@@ -648,8 +667,8 @@ class ClaudeCampus(unittest.TestCase):
                                     "critical")]
         cards = {}
         for i, (relevant, emergency, urgency) in enumerate(answers):
-            card = self._report(f"Smell of gas near the entrance block "
-                                f"loading dock, bay {i}.")
+            card = self._card(f"Smell of gas near the entrance block "
+                              f"loading dock, bay {i}.")
             double.script[card] = _claims(relevant=relevant,
                                           emergency=emergency,
                                           urgency=urgency or "routine")
@@ -668,8 +687,8 @@ class ClaudeCampus(unittest.TestCase):
                               ("an unroutable U2", _claims(leaf="unknown")),
                               ("an abstaining U2", abstaining),
                               ("a landed pass", _claims())):
-            card = self._report(f"Smell of gas near the entrance block "
-                                f"loading dock, {label}.")
+            card = self._card(f"Smell of gas near the entrance block "
+                              f"loading dock, {label}.")
             double.script[card] = script
             odd[card] = label
             if label == "a landed pass":
