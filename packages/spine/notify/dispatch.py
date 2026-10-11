@@ -796,6 +796,13 @@ def proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
     not about the authorization moving). §5.7's two transactions make
     this UPDATE the authorization point; whether the window after it must
     refuse too is not ruled.
+    **APPENDED 2026-10-12 (door 5070's A4), completing the sentence
+    above:** the blast-radius cap and the newer-assessment / graph-release
+    legs are not re-read after this UPDATE either; once the dispatch
+    transaction commits, only `_move`'s per-row CAS and its freeze legs
+    act. By reading, not measured. And where the 2026-10-11 paragraph
+    names a test module, the trials are the AC-2 test
+    `test_d_the_WORKER_RACES_between_claim_and_wire`, wherever it lives.
     """
     _assert_connection_contract(conn)
     with conn.cursor() as cur:
