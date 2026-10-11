@@ -538,7 +538,7 @@ class _WorstNight:
         self._after("late guidance harm")
         self._confess_and_return(sign, ca)
         self._after("late guidance harm — the confession and the return")
-        self._not_ours()
+        self._not_ours(sign, ca)
         self._after("late guidance harm — the human disposition")
         self.assertEqual(self.not_ours.status_code, 409,
                          "a seat's 'not ours' closed a card over a harm "
@@ -901,7 +901,7 @@ class _WorstNight:
         self.progress.append(("every last inch walked",
                               self._base(self.card), self._settled()))
 
-    def _not_ours(self):
+    def _not_ours(self, sign, ca):
         """THE HUMAN TERMINAL (TERM-1 round 3; door 5061 A1). A second
         report the mind cannot finish lands in triage; a named human names a
         harm on it; then a seat says "not ours" — `early_not_campus`, a §5.9
@@ -911,7 +911,9 @@ class _WorstNight:
         correction on the card is the same lost obligation."""
         r = self._report(STRAY_REPORT)
         self.stray = r["card_id"]
-        self._beat(call=_browned_out_call)  # the mind cannot finish it
+        # every beat carries the authority, so the chain organ anchors the
+        # stray card's events and the route's export can verify them
+        self._beat(call=_browned_out_call, sign=sign, ca=ca)
         self.assertIs(self._base(self.stray), Base.TRIAGE_REVIEW)
         self._sign_in()
         first = self._get(
@@ -923,11 +925,11 @@ class _WorstNight:
              "corrects_event_id": first["event_id"],
              "harmed_recipients": [OKAFOR]})
         self.assertTrue(named["harm_correction"])
-        self._beat(call=_browned_out_call)  # the correction folds
+        self._beat(call=_browned_out_call, sign=sign, ca=ca)  # it folds
         self.not_ours = self.client.post(
             f"/api/console/cards/{self.stray}/not-campus",
             json={"reason": "the road is the city's, not the campus's"})
-        self._beat(call=_browned_out_call)  # whatever the act sealed folds
+        self._beat(call=_browned_out_call, sign=sign, ca=ca)  # and anchors
 
     # ── the sixteen invariants: one named helper each ─────────────────────
     def _after(self, perturbation):
