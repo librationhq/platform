@@ -51,6 +51,21 @@ Then ONE mutation at ONE layer:
 for the card's notices plus `notice.dispatched` seals staged for the card.
 **PROVIDER CALLS**: the per-cell fake seams' call logs (`wire = "fake"`).
 
+**CLEAN, DEFINED ONCE (round 3, door 5058's A4):** zero provider calls and
+zero dispatch records — in every cell and every trial. The races assert one
+thing more, the outbox item NOT `executed`, because their subject is the
+fence itself: the invalidation lands before it, so a fence that executes is
+the lock failing. The 54's content mutations (render hash, recipient set,
+identity swap) leave the epoch untouched, so the fence authorizes by design
+and the seal or the recipient digest refuses after it and before the mint;
+those REFUSED worker cells leave the item `executed`, and each worker
+cell's detail prints the outbox state. What `executed` means for the
+notice, by reading the worker: `_pending_items` drains only `pending`, and
+`_arm_approved` arms only a notice with no rail item at all — so the item
+is never retried and the notice stays `approved`, sent to nobody, with no
+dead-letter or page (`dispatch.py`'s declared gap). A refused strand,
+visible on the rows and nowhere else.
+
 **THE CANONICAL WRITE OF EACH MUTATION** (the most direct change to the
 authorization the human signed; the same write at both layers):
 
@@ -801,6 +816,7 @@ class ThreeLockMatrix(unittest.TestCase):
         why = refusal or "the worker sent" + (
             " — to the OUTSIDER nobody signed for"
             if fx["outsider"][1] in reached else "")
+        why += f" · outbox {outbox_state(self.conn, outbox or fx['outbox'])}"
         return verdict(refusal, len(reached),
                        records(self.conn, fx) - before), why
 
