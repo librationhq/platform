@@ -19,11 +19,18 @@ type Result = {
   disposition: 'admitted' | 'queued'
   card_id: string | null
   report_id: string | null
+  // ruling 252 (door 5049's A9): returned ONCE, on an admitted report. It
+  // lives in this component's state and nowhere else — never a URL, never
+  // storage — and proves the contest below.
+  receipt_token?: string | null
   emergency_redirect: boolean
   // Her key to that one report's status (ruling 144); null when queued or
   // on a campus that is not fictional.
   receipt: string | null
 }
+
+// The contest's reply: the server's own words and DRAFT mark, shown as sent.
+type Contest = { words: string | null; mark: string | null }
 
 export function ReportPage() {
   const [text, setText] = useState('')
@@ -31,6 +38,10 @@ export function ReportPage() {
     'idle',
   )
   const [result, setResult] = useState<Result | null>(null)
+  const [why, setWhy] = useState('')
+  const [contest, setContest] = useState<Contest | 'sending' | 'failed' | null>(
+    null,
+  )
   const statusRef = useRef<HTMLDivElement>(null)
   // §5.1a(iv): uncertainty keeps help prominent. Only a successful,
   // explicit false can reduce it to the permanent root safety strip.
@@ -81,6 +92,29 @@ export function ReportPage() {
       setState('done')
     } catch {
       setState('failed')
+    }
+  }
+
+  // ruling 252: "this is wrong", through the same door, proved by the
+  // receipt's token and naming nobody (the server refuses a named body).
+  async function contestIt(e: React.FormEvent) {
+    e.preventDefault()
+    if (!result?.report_id || !result.receipt_token) return
+    setContest('sending')
+    try {
+      const r = await fetch('/api/reports', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          content_text: why,
+          appeal: { report_id: result.report_id, token: result.receipt_token },
+        }),
+      })
+      if (!r.ok) throw new Error(r.statusText)
+      const reply = await r.json()
+      setContest({ words: reply.words ?? null, mark: reply.mark ?? null })
+    } catch {
+      setContest('failed')
     }
   }
 
@@ -181,7 +215,37 @@ export function ReportPage() {
             anyone is in danger.
           </div>
         )}
+        {contest === 'failed' && (
+          <div className="banner banner--pending">
+            <strong>Not received.</strong> Please try again.
+          </div>
+        )}
+        {contest && typeof contest === 'object' && (
+          <div className="banner banner--ok">
+            {contest.words} {contest.mark && <small>{contest.mark}</small>}
+          </div>
+        )}
       </div>
+      {state === 'done' && result?.report_id && result.receipt_token &&
+        contest !== 'sending' && !(contest && typeof contest === 'object') && (
+        <form onSubmit={contestIt} aria-describedby="report-status">
+          <label htmlFor="contest-why">
+            What is wrong with how this was handled?
+          </label>
+          <textarea
+            id="contest-why"
+            required
+            rows={3}
+            maxLength={20000}
+            value={why}
+            onChange={(e) => setWhy(e.target.value)}
+          />
+          <button type="submit" disabled={!why.trim()}>
+            Say this is wrong
+          </button>
+          <p className="dim"><small>DRAFT, not locked</small></p>
+        </form>
+      )}
     </main>
   )
 }
