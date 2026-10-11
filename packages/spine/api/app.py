@@ -809,8 +809,9 @@ def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
     retains its keyword in provenance for human intake; the HELP reply
     follows durable admission or queueing (ruling 19).
 
-    Nothing here SENDS: the reply is returned text; the outbound seam
-    carries it at the wire gate.
+    Nothing here SENDS: the reply is returned text, which
+    `notify/sms.py`'s `TwilioInbound` carries to Twilio as TwiML once the
+    token is placed.
 
     **A BODY THAT FAILS VALIDATION NEVER REACHES THIS FUNCTION (U2e; U2f).**
     The handler at the top of this file answers the fixed 400

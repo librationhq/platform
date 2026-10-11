@@ -746,9 +746,11 @@ def proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
     match nothing, and the claimant fails closed rather than reaching
     the wire on a comparison that was true a moment ago.
 
-    **This authorizes a call it does not make.** There is no provider in
-    this repo, which is exactly why "zero provider calls" is trivially
-    true here and must NOT be reported as AC-2's worker-race leg met.
+    **This authorizes a call it does not make.** No provider is wired to
+    the worker in this repo (the Twilio adapter is in the tree and
+    unconstructed, `notify/sms.py`), which is exactly why "zero provider
+    calls" is trivially true here and must NOT be reported as AC-2's
+    worker-race leg met.
     """
     _assert_connection_contract(conn)
     with conn.cursor() as cur:

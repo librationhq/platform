@@ -1779,7 +1779,7 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     organ("dispatch",
           lambda: _dispatch(conn, tenant_id=tenant_id, adapter=sms_adapter,
                             email_adapter=email_adapter, claimant=claimant),
-          sms_adapter, "adapter (the SMS seam — no provider exists at T0)")
+          sms_adapter, "adapter (the SMS seam — none given to this worker)")
     organ("last_inch",
           lambda: _sweep(conn, tenant_id=tenant_id))
     organ("chain", lambda: _seal(conn, tenant_id=tenant_id, sign=sign))

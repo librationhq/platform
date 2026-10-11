@@ -1430,7 +1430,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | 1 | `emergency_handoff` | `_handoff` | — | — |
 | 2 | `understanding` | `_understand` | `understanding` | understanding (call · prompts · model · release · breaker) |
 | 3 | `lifecycle` | `_expire` | — | — |
-| 4 | `dispatch` | `_dispatch` | `sms_adapter` | adapter (the SMS seam — no provider exists at T0) |
+| 4 | `dispatch` | `_dispatch` | `sms_adapter` | adapter (the SMS seam — none given to this worker) |
 | 5 | `last_inch` | `_sweep` | — | — |
 | 6 | `chain` | `_seal` | — | — |
 | 7 | `terminal` | `_terminal` | `trusted_ca_pem if sign is not None else None` | sign + trusted_ca_pem (the anchor, and the authority the export is verified against) |

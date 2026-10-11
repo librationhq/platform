@@ -18,10 +18,11 @@ projection.
 
 **THE SEAM IS THE ADAPTER PROTOCOL, and that is the measured choice:** the
 WORKER is this slice's subject, so the witness drives a fake ADAPTER
-object (accepts / refuses / dies ambiguous); the real Twilio adapter —
-and the local fake HTTP server that will witness IT the understand-client
-way — land at the wire gate with the founder's credentials. NOTHING here
-can reach a real phone: there is no provider, no credential, no network.
+object (accepts / refuses / dies ambiguous). The real Twilio adapter
+(`notify/sms.py`'s `TwilioSender`) now exists and is witnessed against a
+local fake of Twilio's API in `test_twilio_wire`; NOTHING here can reach a
+real phone: this module drives a fake adapter, with no credential and no
+network.
 
 **THE WORDS ON THE WIRE ARE THE SIGNED ONES (D-086 clause (2), piece 2).**
 `_drive_queued` sources subject+body from the approval's SIGNED artifact —

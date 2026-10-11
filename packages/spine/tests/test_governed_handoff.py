@@ -3688,7 +3688,7 @@ class GovernedHandoffCutCOrganBoundaries(unittest.TestCase):
         cutc_card(self)
         path, fake = cutc_fake(self)
         out = cutc_beat(self, fake, 'fictional-cutc-w28')
-        self.assertEqual(out.get('dispatch'), {'unconfigured': 'adapter (the SMS seam — no provider exists at T0)'}, out)
+        self.assertEqual(out.get('dispatch'), {'unconfigured': 'adapter (the SMS seam — none given to this worker)'}, out)
         self.assertEqual(len(cutc_store(path, db_util.TENANT)[0]), 1)
         for label, seam in (('subclass', lambda p, f: FictionalSubclass(p, store_uuid=f.store_uuid)),
                             ('look-alike', lambda p, f: FictionalLookAlike())):
