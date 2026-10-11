@@ -45,10 +45,13 @@ def native56_drift(root=ROOT, record=RECORD, record_pin=RECORD_PIN):
     if (bound["overall"] != "all_56_pass" or sorted(verdicts) != sorted(approved_selectors())
             or any(value != "pass" for value in verdicts.values())):
         drift.append("verdicts")
-    # ponytail: the controller's 159 incumbent MANIFEST rows (0001-0128 and the
-    # product modules the witnesses import) are pinned inside the controller's
-    # bytes and checked by the controller at run time, not here; add them to
-    # the record's pins if a change to them must force a new by-hand run.
+    # ponytail: the record's eleven pins are what ruling 239's "pinned input"
+    # names (the hand's reading; the founder's word on the wider reading is
+    # pending, batch item 24). The other 158 rows of the controller's MANIFEST
+    # (migrations 0001-0128 and 30 package files) are checked by the controller
+    # at run time, not here: drift there keeps this entry green while a re-run
+    # would refuse. Upgrade, if he takes the wider reading: also compare every
+    # MANIFEST row, parsed with ast from the pinned controller, with the tree.
     return drift
 
 
