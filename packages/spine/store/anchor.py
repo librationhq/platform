@@ -162,7 +162,8 @@ def local_tsa_signer(tsa_dir: str):
     return sign
 
 
-def checkpoint_card(conn, *, tenant_id: str, card_id: str, sign) -> str:
+def checkpoint_card(conn, *, tenant_id: str, card_id: str | None,
+                    sign) -> str:
     """Checkpoint AND anchor a card in one immutable record: compute the
     per-card Merkle root over its folded events, have `sign` (a TSA)
     produce a REAL RFC-3161 token over that root, and INSERT the leaves +
@@ -179,12 +180,25 @@ def checkpoint_card(conn, *, tenant_id: str, card_id: str, sign) -> str:
     card's event → one leaf, forever); each call writes a NEW checkpoint
     (a longitudinal record), because the store is INSERT-only and a fresh
     anchor is a new proof, never an edit of the old one.
+
+    **`card_id=None` IS THE CAMPUS (CHAIN-1, migration 0130).** The tenant's
+    events sealed with no card — the standing artifact's proof among them —
+    are checkpointed exactly as a card's are: their leaves carry `card_id`
+    NULL, their root is signed bound to their seq range, and the verifiers
+    cover a card-less event only by such a leaf under a verified checkpoint.
     """
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
-        cur.execute("SELECT event_id, seq, row_hash FROM spine.events "
-                    "WHERE tenant_id = %s AND card_id = %s ORDER BY seq",
-                    (tenant_id, card_id))
+        # `card_id = NULL` matches nothing, so the campus asks `IS NULL`;
+        # a card keeps its `= %s` (and its index).
+        if card_id is None:
+            cur.execute("SELECT event_id, seq, row_hash FROM spine.events "
+                        "WHERE tenant_id = %s AND card_id IS NULL "
+                        "ORDER BY seq", (tenant_id,))
+        else:
+            cur.execute("SELECT event_id, seq, row_hash FROM spine.events "
+                        "WHERE tenant_id = %s AND card_id = %s ORDER BY seq",
+                        (tenant_id, card_id))
         rows = cur.fetchall()
     if not rows:
         raise ValueError(

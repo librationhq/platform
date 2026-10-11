@@ -1208,8 +1208,9 @@ def _draft_work_orders(conn, *, tenant_id: str) -> dict:
 
 
 # ── organ 5: the chain ───────────────────────────────────────────────────
-def _unanchored_cards(conn, *, tenant_id: str) -> list[str]:
-    """Cards carrying folded events that no Merkle leaf covers yet.
+def _unanchored_cards(conn, *, tenant_id: str) -> list[str | None]:
+    """Cards carrying folded events that no Merkle leaf covers yet — and
+    `None`, the CAMPUS, when an event sealed with no card has none.
 
     **THE CADENCE IS DERIVED FROM THE RECORD, NOT INVENTED.**
     `checkpoint_card` is per-card, re-runnable and additive (leaves are
@@ -1217,6 +1218,14 @@ def _unanchored_cards(conn, *, tenant_id: str) -> list[str]:
     nothing in this repo states how often a card should be anchored. So
     the rule is the only one that needs no number: anchor what is not yet
     anchored. A campus with nothing new to seal signs nothing.
+
+    **THE CAMPUS IS ANCHORED TOO (CHAIN-1).** ~~`WHERE … e.card_id IS NOT
+    NULL`~~: a card-less event — the standing artifact's proof
+    `emergency_handoff.artifact_ratified` is one — was never anchored, the
+    terminal organ exports the whole chain, and the verifier's coverage
+    floor refused every export of a campus that had ratified its artifact
+    (maker 5006's F2, AC-4). Such events are now `checkpoint_card`'s
+    `card_id=None`: the tenant's campus checkpoint (migration 0130).
     """
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
@@ -1224,9 +1233,8 @@ def _unanchored_cards(conn, *, tenant_id: str) -> list[str]:
             "SELECT DISTINCT e.card_id FROM spine.events e "
             "LEFT JOIN spine.card_merkle m ON m.tenant_id = e.tenant_id "
             "  AND m.event_id = e.event_id "
-            "WHERE e.tenant_id = %s AND e.card_id IS NOT NULL "
-            "  AND m.event_id IS NULL", (tenant_id,))
-        return [str(c) for (c,) in cur.fetchall()]
+            "WHERE e.tenant_id = %s AND m.event_id IS NULL", (tenant_id,))
+        return [None if c is None else str(c) for (c,) in cur.fetchall()]
 
 
 class _Partial(Exception):
@@ -1502,7 +1510,9 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     # openssl per card) and the gate has no per-beat bound (a bound would
     # let ten guard-blocked cards starve every younger one — organ 9's
     # lesson); a per-tenant head checkpoint (export.py's named residual) and
-    # a skip while the chain head has not moved are the upgrades.
+    # a skip while the chain head has not moved are the upgrades. (CHAIN-1
+    # struck that residual for COVERAGE with a campus checkpoint over the
+    # card-less events, which is no head checkpoint: this cost stands.)
     # RULING 118 (door 4613 A3): the rail lets go of every recall first,
     # here and not in the dispatch organ, which is gated on the SMS seam — a
     # campus without one would otherwise hold its zero-audience cards on a
