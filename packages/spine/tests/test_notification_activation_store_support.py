@@ -89,6 +89,33 @@ def _normal():
     return importlib.import_module("packages.spine.tests.test_notification_activation_store")
 
 
+#: The entry's whole vocabulary, by its source text (door 5016's A1). Any import
+#: or call target not listed here, a launcher among them, is refused by name; a
+#: change to the entry's calls is a change to this list, which shows in the diff.
+ENTRY_IMPORTS = frozenset({"hashlib", "json", "unittest", "pathlib.Path",
+                           ".notification_activation_store_support.approved_selectors"})
+ENTRY_CALLS = frozenset({
+    "Path", "Path(__file__).resolve", "_pin", "_read", "native56_drift", "approved_selectors",
+    "hashlib.sha256", "hashlib.sha256(body).hexdigest", "json.loads", "path.is_file", "path.read_bytes",
+    "body.split", "body.split(b'```json\\n', 1)[1].split", "bound['pins'].items", "drift.append",
+    "verdicts.values", "sorted", "len", "any", "self.assertEqual"})
+
+
+def _entry_imports_and_calls(source):
+    """Every import (with any alias) and every call target, decorator or metaclass, as text."""
+    imports, calls = set(), set()
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            base = "." * node.level + (node.module + "." if node.module else "") if isinstance(node, ast.ImportFrom) else ""
+            imports |= {base + alias.name + ("" if alias.asname is None else " as " + alias.asname) for alias in node.names}
+        elif isinstance(node, ast.Call):
+            calls.add(ast.unparse(node.func))
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            calls |= {ast.unparse(decorator) for decorator in node.decorator_list}
+            calls |= {ast.unparse(keyword.value) for keyword in getattr(node, "keywords", [])}
+    return imports, calls
+
+
 def _ack(identity=None):
     # All receipts below are synthetic predicate operands, never actual evidence.
     if identity is None:
@@ -438,10 +465,17 @@ class NotificationActivationStoreSupport(unittest.TestCase):
         return root, body, bound
 
     def test_one_normal_case_checks_the_record_and_launches_nothing(self):
+        # A deny-list of five launchers plus an allow-list of the entry's imports
+        # and call targets (doors 4995's A3 and 5016's A1). The allow-list reads
+        # the entry's source before the entry is imported, so a launcher at import
+        # time is refused by name before it can run.
+        source = (Path(__file__).resolve().parent / "test_notification_activation_store.py").read_text()
+        imports, calls = _entry_imports_and_calls(source)
+        self.assertEqual(sorted(imports - ENTRY_IMPORTS), [], "an import outside the entry's allow-list")
+        self.assertEqual(sorted(calls - ENTRY_CALLS), [], "a call target outside the entry's allow-list")
         normal = _normal()
         suite = unittest.TestLoader().loadTestsFromTestCase(normal.NotificationActivationStoreNormal)
         self.assertEqual(suite.countTestCases(), 1)
-        # Every way the entry could start a process (door 4995's A3).
         launchers = ("subprocess.Popen", "os.system", "os.posix_spawn", "os.posix_spawnp", "os.fork")
         with ExitStack() as stack:
             launches = [stack.enter_context(mock.patch(name)) for name in launchers]
