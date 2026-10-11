@@ -1391,6 +1391,133 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
         self.assertEqual((holds.get("attempt_open"), holds.get("rendered_after_attempt")),
                          (False, False))
 
+    def _taken(self):
+        return {r[0] for r in self.conn.execute(
+            "SELECT card_id::text FROM spine.emergency_handoffs WHERE tenant_id = %s",
+            (db_util.TENANT,)).fetchall()}
+
+    def test_W_J6_7_the_TWENTY_FIRST_never_rendered_web_card_is_TAKEN_on_the_NEXT_beat(self):
+        """W-J6-7 — pass 1c does not starve itself (door 4993's A1(b); pass
+        1b's W3 for pass 1c).
+
+        Failure mode: in a backlog larger than the batch (a deploy, a worker
+        that was down), pass 1c's LIMIT fills with cards it already took,
+        ON CONFLICT creates nothing, and the twenty-first person whose page
+        never confirmed is never paged.
+
+        Construction: one fresh isolated campus; twenty-one `engaged` cards,
+        each with one `member_web` report (direct fixture, the SMS class's
+        `_engaged_card`), each backdated three minutes in creation order;
+        beat 1, then beat 2, no seam. The batch is twenty
+        (`SETTINGS['batch_limit']`, a FIXTURE assertion).
+
+        Legs: S1 beat 1 takes the oldest twenty; S2 beat 2 takes the
+        twenty-first, each beat with no organ error.
+
+        σ: drop pass 1c's `NOT EXISTS emergency_handoffs` clause → S2
+        (twenty, never twenty-one).
+        """
+        from packages.spine.triage.handoff import SETTINGS
+        self.assertEqual(SETTINGS["batch_limit"], 20, "FIXTURE: the batch moved")
+        gh.handoff_isolated_store_fixture(self)
+        cards = [SmsDistressCardIsSeenByTheHumanOnCall._engaged_card(self, "member_web")
+                 for _ in range(21)]
+        for card in cards:
+            self._age(card)
+        first = gh.cutc_beat(self, None, "fictional-j6-w7")
+        self.assertEqual(first["errors"], {}, first["errors"])
+        self.assertEqual(self._taken(), set(cards[:20]))
+        second = gh.cutc_beat(self, None, "fictional-j6-w7")
+        self.assertEqual(second["errors"], {}, second["errors"])
+        self.assertEqual(self._taken(), set(cards), "the twenty-first was never taken")
+
+    def test_W_J6_8_an_attempt_AFTER_the_claim_restarts_the_owners_two_minutes(self):
+        """W-J6-8 — the attempt resets the claimed owner's clock (door
+        4993's A1(c)).
+
+        Failure mode: the owner records an attempt a minute after claiming
+        and the clock still fires two minutes after the claim, escalating an
+        owner who is acting — the clock reads the claim alone.
+
+        Construction: one fresh isolated campus; one web danger report,
+        never rendered, its card backdated three minutes; beat 1 takes it;
+        `dean-rivera` claims it; a wait on the DATABASE clock until the
+        claim is sixty seconds old (bound 90 s); one attempt; a wait until
+        the claim is past two minutes (bound 90 s), the attempt still under
+        two minutes old (FIXTURE); one beat.
+
+        Leg: the beat, with no organ error, opens no clock task.
+
+        σ: `HANDOFF_ATTEMPTS_PER_RUNG = 0` (no attempt counts) → the leg
+        (`['handoff_unconfirmed'] != []`).
+        """
+        gh.handoff_isolated_store_fixture(self)
+        _, card = self._web("annex")
+        self._age(card)
+        gh.cutc_beat(self, None, "fictional-j6-w8")
+        found = gh.cutc_episode(self, card) or {}
+        self.assertEqual(found.get("phase"), "manual_required")
+        gh.handoff_login(self)
+        self._claim(found["episode_id"])
+        claimed = ("SELECT clock_timestamp() > max(created_at) + interval '{}' "
+                   "FROM spine.event_staging WHERE tenant_id = %s AND card_id = %s "
+                   "AND literal = 'redirect.handoff_progress' "
+                   "AND payload->>'operation' = 'owner_claimed'")
+        gh.cutc_until(self, claimed.format("60 seconds"), (db_util.TENANT, card), 90,
+                      "the claim sixty seconds old")
+        self.assertEqual(self._attempt(card).status_code, 200)
+        gh.cutc_until(self, claimed.format("2 minutes"), (db_util.TENANT, card), 90,
+                      "the claim two minutes old")
+        self.assertTrue(self.conn.execute(
+            "SELECT clock_timestamp() < max(created_at) + interval '2 minutes' "
+            "FROM spine.event_staging WHERE tenant_id = %s AND card_id = %s "
+            "AND literal = 'redirect.contact_attempted'",
+            (db_util.TENANT, card)).fetchone()[0], "FIXTURE: the attempt is already two minutes old")
+        beat = gh.cutc_beat(self, None, "fictional-j6-w8")
+        self.assertEqual(beat["errors"], {}, beat["errors"])
+        self.assertEqual(self._clock_tasks(card), [], "an acting owner was escalated")
+
+    def test_W_J6_9_a_card_with_NO_web_report_is_neither_TAKEN_nor_ATTEMPTED_at_any_age(self):
+        """W-J6-9 — the `member_web` clauses carry weight (door 4993's
+        A1(d)).
+
+        Failure mode: an old `engaged` card that holds no web report — no
+        report at all, or one from the operator console or the campus email
+        intake — is paged as a web report whose page never confirmed, and
+        takes a recorded attempt by a path ruling 246 never opened.
+
+        Construction: one fresh isolated campus; three `engaged` cards by
+        direct fixture (the SMS class's `_engaged_card`): report-less, one
+        `operator_console` report, one `campus_email` report; each backdated
+        three minutes; one beat; the console as `dean-rivera`.
+
+        Legs: C1 the beat, with no organ error, takes none of them; C2 each
+        attempt is refused 409 with no moment in it, nothing staged, and the
+        holds read opens no act.
+
+        σ: drop pass 1c's `member_web` EXISTS → C1; drop `web_unrendered`'s
+        → C2 (200).
+        """
+        gh.handoff_isolated_store_fixture(self)
+        engaged = SmsDistressCardIsSeenByTheHumanOnCall._engaged_card
+        cards = {"report-less": engaged(self), "operator_console": engaged(self, "operator_console"),
+                 "campus_email": engaged(self, "campus_email")}
+        for card in cards.values():
+            self._age(card)
+        # C1
+        beat = gh.cutc_beat(self, None, "fictional-j6-w9")
+        self.assertEqual(beat["errors"], {}, beat["errors"])
+        self.assertEqual(self._taken() & set(cards.values()), set(),
+                         "a card with no web report was paged as never rendered")
+        # C2
+        gh.handoff_login(self)
+        for name, card in cards.items():
+            refused = self._attempt(card)
+            self.assertEqual(refused.status_code, 409, name + ": " + refused.text)
+            self.assertNotIn(" UTC", refused.json()["detail"], name)
+            self.assertEqual(self._staged(card, "redirect.contact_attempted"), 0, name)
+            self.assertIs(self._holds(card).get("attempt_open"), False, name)
+
 
 if __name__ == "__main__":
     unittest.main()
