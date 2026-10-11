@@ -158,6 +158,16 @@ def _fact(tag, literal, owner, release, eff):
             "release": release, "payload": payload}
 
 
+def _believe(cur, member, start, end=None):
+    """One live membership belief on one fictional key (0050's columns)."""
+    cur.execute(
+        "INSERT INTO spine.memberships (tenant_id, member_ref, entity_ref, "
+        "relation, valid_from, valid_to, source, as_of) VALUES "
+        "(%s, %s, 'bldg-meridian-hall', 'residence', %s, %s, 'sis-fictional', %s) "
+        "RETURNING membership_id", (TENANT, member, start, end, start))
+    return cur.fetchone()[0]
+
+
 class Bitemporal(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -220,6 +230,37 @@ class Bitemporal(unittest.TestCase):
         if axis == "recorded":
             return rec + STEP[position], eff
         return rec, eff + STEP[position]
+
+    def test_two_LIVE_OVERLAPPING_beliefs_are_REFUSED_23P01_by_name(self):
+        """THE 23P01 LEG (ruling 133; ARCHITECTURE §6.6: temporal violations
+        "surface as exclusion-constraint errors (SQLSTATE 23P01)"). Two live
+        beliefs of one source about one member's one relation to one place,
+        whose valid windows overlap, are one of them a lie: 0129 refuses the
+        second, and the refusal names its constraint."""
+        with self.conn.cursor() as cur:
+            _believe(cur, "member-ridge-0041", B)
+            with self.assertRaises(psycopg.errors.ExclusionViolation) as no:
+                _believe(cur, "member-ridge-0041", B + 5 * 24 * H)
+        self.assertEqual(no.exception.sqlstate, "23P01")
+        self.assertEqual(no.exception.diag.constraint_name,
+                         "memberships_one_live_window_per_source")
+
+    def test_a_belief_SUPERSEDED_first_is_NOT_refused(self):
+        """What the constraint must not refuse: a correction that supersedes
+        the old belief and then mirrors the new window, in one transaction."""
+        with self.conn.cursor() as cur:
+            old = _believe(cur, "member-ridge-0042", B)
+            with self.conn.transaction():
+                cur.execute(
+                    "UPDATE spine.memberships SET superseded_at = now() "
+                    "WHERE tenant_id = %s AND membership_id = %s", (TENANT, old))
+                _believe(cur, "member-ridge-0042", B + 5 * 24 * H)
+
+    def test_two_ADJACENT_windows_are_NOT_refused(self):
+        """Nor two windows that meet at an instant: [a, b) then [b, ...)."""
+        with self.conn.cursor() as cur:
+            _believe(cur, "member-ridge-0043", B, B + 5 * 24 * H)
+            _believe(cur, "member-ridge-0043", B + 5 * 24 * H)
 
     def test_the_24_BOUNDARY_PROBES_answer_as_the_hand_written_table(self):
         from packages.spine.store.as_of import as_of, card_events
