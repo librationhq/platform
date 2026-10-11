@@ -25,12 +25,19 @@
 -- the row itself is 0129's). So:
 --   (a) the two token counts may not be negative (NULL stays lawful: it is
 --       the never-dispatched step, and the reader prices it at 0);
---   (a′) a price is a number: `numeric … CHECK (… >= 0)` (0105) admits
---       'NaN', which sorts above every number, and one NaN price makes the
---       month's sum NaN, never `>=` the ceiling — the wall fails open (door
---       5052's A6). The three price columns refuse NaN, to every role, the
---       owner included. (+Infinity passes `>= 0` and trips the wall: the
---       safe direction, left as it is.)
+--   (a′) a price is a finite number: `numeric … CHECK (… >= 0)` (0105)
+--       admits 'NaN', which sorts above every number, and one NaN price
+--       makes the month's sum NaN, never `>=` the ceiling — the wall fails
+--       open (door 5052's A6). It admits 'Infinity' too, and that fails the
+--       same way: in numeric `0 * 'Infinity'` is NaN, and the product seals
+--       NULL-count rows on every pass (u5, the ceiling's abstentions, the
+--       breaker's skips), which `_priced_spend` prices as `0 × price` — so
+--       one Infinity price turns the month's sum NaN after the first pass
+--       and the wall never trips again (door 5023's B1, door 5052's A1,
+--       driven: `(spend, reached) = (nan, False)`). ~~"+Infinity passes
+--       `>= 0` and trips the wall: the safe direction"~~ was false and is
+--       struck. The three price columns refuse NaN and 'Infinity', to every
+--       role, the owner included; '-Infinity' already fails `>= 0`.
 --   (b) a FOUNDER_RATIFIED row of either authority table — his price, his
 --       route — is written only by a role holding the table owner's
 --       privileges (`pg_has_role(…, 'USAGE')`, as 0129 asks): the migrating
@@ -85,8 +92,11 @@ ALTER TABLE spine.ai_runs
 ALTER TABLE spine.ai_model_prices
     ADD CONSTRAINT ai_model_prices_are_numbers
     CHECK (usd_per_mtok_in <> 'NaN'::numeric
+           AND usd_per_mtok_in <> 'Infinity'::numeric
            AND usd_per_mtok_cached_in <> 'NaN'::numeric
-           AND usd_per_mtok_out <> 'NaN'::numeric);
+           AND usd_per_mtok_cached_in <> 'Infinity'::numeric
+           AND usd_per_mtok_out <> 'NaN'::numeric
+           AND usd_per_mtok_out <> 'Infinity'::numeric);
 
 CREATE FUNCTION spine.a_ratified_row_is_written_by_migration()
 RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog AS $$

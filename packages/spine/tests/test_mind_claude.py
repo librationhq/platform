@@ -980,6 +980,56 @@ class ClaudeCampus(unittest.TestCase):
                 self.assertIsNotNone(refused, f"NaN {column}: admitted")
                 self.assertIn("ai_model_prices_are_numbers", str(refused))
 
+    def test_an_INFINITE_PRICE_is_REFUSED_even_to_the_OWNER(self):
+        """Door 5023's B1 and door 5052's A1: in numeric `0 * 'Infinity'` is
+        NaN, and the product seals NULL-count rows on every pass (u5, the
+        ceiling's abstentions, the breaker's skips), so one Infinity price
+        turns the month's sum NaN and the wall never trips again. Each price
+        column refuses 'Infinity' by name, the owner asked. Were a price
+        admitted, the leg replays door 5023's S-b (a priced run, then a
+        NULL-count run on the pair) and reports what the wall read."""
+        for column in ("usd_per_mtok_in", "usd_per_mtok_cached_in",
+                       "usd_per_mtok_out"):
+            values = {"usd_per_mtok_in": "1", "usd_per_mtok_cached_in": "1",
+                      "usd_per_mtok_out": "1", column: "'Infinity'"}
+            price = (
+                "INSERT INTO spine.ai_model_prices (provider, model_id, "
+                "usd_per_mtok_in, usd_per_mtok_cached_in, usd_per_mtok_out, "
+                "authority, cite, ratified_at, source) VALUES ('anthropic', "
+                f"'{HAIKU}', {values['usd_per_mtok_in']}, "
+                f"{values['usd_per_mtok_cached_in']}, "
+                f"{values['usd_per_mtok_out']}, 'FOUNDER_RATIFIED', "
+                "'WITNESS 2026-10-12', '2026-10-12', 'an Infinity witness')")
+            with self.subTest(column=column):
+                refused, wall = None, None
+                try:
+                    with self.conn.transaction(), self.conn.cursor() as cur:
+                        cur.execute(price)
+                        cur.execute("INSERT INTO spine.cards (tenant_id) "
+                                    "VALUES (%s) RETURNING card_id", (T1,))
+                        card = cur.fetchone()[0]
+                        for t_in, t_out in ((100, 10), (None, None)):
+                            cur.execute(
+                                "INSERT INTO spine.ai_runs (tenant_id, "
+                                "card_id, step, model_id, model_version, "
+                                "prompt_hash, input_refs, output, tokens_in, "
+                                "tokens_out, provider) VALUES (%s, %s, 'u1', "
+                                "%s, %s, '\\x00', '[]', '{}', %s, %s, "
+                                "'anthropic')",
+                                (T1, card, HAIKU, HAIKU, t_in, t_out))
+                        wall = (spend_this_month_usd(self.conn, tenant_id=T1),
+                                spend_ceiling_reached(self.conn, tenant_id=T1))
+                        raise _Rolled
+                except psycopg.errors.CheckViolation as exc:
+                    refused = exc
+                except _Rolled:
+                    pass
+                self.assertIsNotNone(
+                    refused, f"Infinity {column}: admitted, and after a "
+                    f"priced run and a NULL-count run the wall read "
+                    f"(spend, reached) = {wall}")
+                self.assertIn("ai_model_prices_are_numbers", str(refused))
+
     def test_a_GATE_A_LOGIN_is_REFUSED_by_NAME(self):
         """Door 5001's A7: every other leg runs from the superuser session,
         where `SET ROLE` back to the owner succeeds. Gate A's shape is a
