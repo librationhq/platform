@@ -1170,6 +1170,7 @@ class TextedEmergencyEndsByANamedHumansOwnAttempt(unittest.TestCase):
 # ═════════════════════════════════════════════════════════════════════════
 _R3 = "Fictional: third call-back from the desk; line busy."
 _R4 = "Fictional: fourth call-back from the desk; no answer."
+_R5 = "Fictional: fifth call-back from the desk; voicemail left."
 #: The never-rendered web card's whole verified chain once it has ended.
 _WEB_END = ["report.received", "redirect.handoff_progress", "page.sent",
             "redirect.handoff_progress", "redirect.contact_attempted",
@@ -1440,8 +1441,10 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
         self._claim(found["episode_id"])
         for reason in (_R1, _R2, _R3):
             self.assertEqual(self._attempt(card, reason).status_code, 200, reason)
-        # F1. within the owner's two minutes: no clock
-        gh.cutc_beat(self, None, "fictional-j6-w3")
+        # F1. within the owner's two minutes: no clock (the beat's errors
+        # first, J6 round 2: an absence is no witness over a failed organ)
+        quiet = gh.cutc_beat(self, None, "fictional-j6-w3")
+        self.assertEqual(quiet["errors"], {}, quiet["errors"])
         self.assertEqual(self._clock_tasks(card), [])
         # F2. past the third attempt's two minutes, a fourth does not reset it
         gh.cutc_until(self, "SELECT clock_timestamp() > max(created_at) + interval '2 minutes' "
@@ -1463,6 +1466,25 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
         gh.cutc_beat(self, None, "fictional-j6-w3")
         self.assertEqual(self._clock_tasks(card), ["handoff_unconfirmed"])
         self.assertEqual(self._staged(card, "report.stale_escalated"), 1)
+        # F4 (J6 round 2, door 4993's A5). A named human answers the clock;
+        # the next beat does not undo the answer while no attempt is new.
+        task = self.conn.execute(
+            "SELECT task_id::text FROM spine.escalation_tasks WHERE tenant_id = %s "
+            "AND card_id = %s AND resolved_at IS NULL", (db_util.TENANT, card)).fetchone()[0]
+        answered = self.client.post(f"/api/console/stale/{task}/resolve", json={
+            "reason": "Fictional: the on-call desk took over the call-backs."})
+        self.assertEqual(answered.status_code, 200, answered.text)
+        after = gh.cutc_beat(self, None, "fictional-j6-w3")
+        self.assertEqual(after["errors"], {}, after["errors"])
+        self.assertEqual(self._clock_tasks(card), ["handoff_unconfirmed"],
+                         "a named human's answer was undone by the next sweep")
+        self.assertEqual(self._staged(card, "report.stale_escalated"), 1)
+        # F5. a new attempt, the cadence still spent: one new task
+        self.assertEqual(self._attempt(card, _R5).status_code, 200)
+        rearmed = gh.cutc_beat(self, None, "fictional-j6-w3")
+        self.assertEqual(rearmed["errors"], {}, rearmed["errors"])
+        self.assertEqual(self._clock_tasks(card), ["handoff_unconfirmed", "handoff_unconfirmed"])
+        self.assertEqual(self._staged(card, "report.stale_escalated"), 2)
 
     def test_W_J6_4_a_YOUNG_web_card_with_NO_live_hold_is_refused_for_its_STATE_never_promised_a_TIME(self):
         """W-J6-4 — the act's order of refusals (door 4992's A2).
