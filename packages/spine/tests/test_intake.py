@@ -772,6 +772,60 @@ class IntakeSliceTest(unittest.TestCase):
             self.assertFalse(tripwire_hit(benign),
                              f"nuisance fire: {benign!r}")
 
+    def test_tripwire_v1_13_gates_no_wider_than_their_noise_door_4989(self):
+        """Door 4989 (the 64(b) vantage, A1) on v1.12: three gates were
+        wider than the harmless sentences they exist to silence — the
+        shape door 4949 refused twice on "cut myself". Its table's
+        fall-throughs: "shoot a photo of me and then kill me", "shoot a
+        video of himself shooting people", "shoot a video and then shoot
+        everyone"; "had a minor stroke", "showing stroke signs", "possible
+        stroke in room 204", "having a mini stroke", "a stroke of some
+        kind"; "there is a bomber in the library" and two more like it.
+        The file's v1.5 rule governs: a cheap recall gain always beats
+        carrying a known miss.
+
+        Failure modes, per gate: a frightened sentence falls through (a
+        positive goes red), or the harmless sentence the gate exists for
+        fires again (a negative goes red). One subtest per gate.
+        """
+        from packages.spine.intake.tripwire import tripwire_hit
+        classes = {
+            "shoot": ((
+                "he said he's going to shoot a photo of me and then kill me",
+                "he is going to shoot a video of himself shooting people",
+                "he's going to shoot a video and then shoot everyone"), (
+                "we are going to shoot a video in the quad",
+                "they're going to shoot the film tomorrow",
+                "going to shoot some photos for the yearbook",
+                "just going to shoot the breeze")),
+            "stroke": ((
+                "my roommate had a minor stroke",
+                "he is showing stroke signs",
+                "possible stroke in room 204",
+                "I think she is having a mini stroke",
+                "it looks like a stroke of some kind"), (
+                "what a stroke of luck",
+                "a stroke of genius from the coach",
+                "with a stroke of the pen the policy changed",
+                "brush strokes on the mural",
+                "swim stroke practice is at six")),
+            "bomber": ((
+                "there is a bomber in the library",
+                "a bomber just walked into the dining hall",
+                "someone says there's a bomber on campus"), (
+                "a bomber jacket was left in the lounge",
+                "she wore a bomber jacket to class",
+                "a bomber plane flew over the air show")),
+        }
+        for name, (fire, hold) in classes.items():
+            with self.subTest(cls=name):
+                for phrase in fire:
+                    self.assertTrue(tripwire_hit(phrase),
+                                    f"MISSED: {phrase!r}")
+                for benign in hold:
+                    self.assertFalse(tripwire_hit(benign),
+                                     f"nuisance fire: {benign!r}")
+
     def test_the_TRIPWIRE_FOLD_DEPENDS_ON_THE_INTERPRETERS_UNICODE_TABLE(self):
         """**PINS AN OPEN HOLE IN THE EMERGENCY LANE. GREEN BECAUSE THE
         HOLE IS OPEN; RED THE DAY IT CLOSES** (⟢ 2026-08-30, the
