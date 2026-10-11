@@ -49,6 +49,11 @@ T1 = db_util.TENANT
 T2 = "00000000-0000-4000-8000-0000000000a2"
 #: A third, empty, for the flood at the web door's real cap (door 5050's B1).
 T3 = "00000000-0000-4000-8000-0000000000a3"
+#: Three more, empty, for round 4's cap witnesses (doors 5063 and 5064): the
+#: anchored flood at a full window, appeals alone, and appeals at once.
+T4 = "00000000-0000-4000-8000-0000000000a4"
+T5 = "00000000-0000-4000-8000-0000000000a5"
+T6 = "00000000-0000-4000-8000-0000000000a6"
 SEAT, ONCALL, PW = "dean-rivera", "ops-lead", "meridian-sandbox"
 POLICY = "retention/v0:notice-delivery (fictional)"
 MARK = "DRAFT, not locked"
@@ -75,7 +80,10 @@ class Appeals(unittest.TestCase):
             cur.execute("INSERT INTO spine.tenants (tenant_id, slug, "
                         "display_name, synthetic) VALUES (%s, 'appeal-two', "
                         "'Appeal Two College', true), (%s, 'appeal-three', "
-                        "'Appeal Three College', true)", (T2, T3))
+                        "'Appeal Three College', true), (%s, 'appeal-four', "
+                        "'Appeal Four College', true), (%s, 'appeal-five', "
+                        "'Appeal Five College', true), (%s, 'appeal-six', "
+                        "'Appeal Six College', true)", (T2, T3, T4, T5, T6))
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                         (T1,))
             cur.execute("INSERT INTO spine.oncall_contacts (tenant_id, "
@@ -246,6 +254,121 @@ class Appeals(unittest.TestCase):
                              (404, nowhere.content),
                              "a report given no receipt was contested")
         self.assertEqual(rows(), before, "a refused appeal wrote a row")
+
+    # ── round 4 · doors 5063 B1 and 5064 B1: one receipt, many alarms ────
+    def test_one_RECEIPT_s_identical_ALARMS_are_ONE_appeal(self):
+        """Doors 5063 and 5064, B1: since `3c0e5dcb1` thirty identical
+        emergency contests from one receipt wrote thirty permanent rows
+        (round 2 wrote one). A hit still steps the identity leg aside, but
+        the content leg does not, on the same anchor: the same words from
+        the same receipt inside the burst are that receipt's one appeal."""
+        mine = self._report("alarm@example.edu")
+        alarms = [self._contest(mine, "There is smoke in the lounge and the "
+                                      "alarm is silent.") for _ in range(30)]
+        self.assertEqual({(r.status_code, r.json()["emergency_redirect"])
+                          for r in alarms}, {(200, True)})
+        self.assertEqual(len({r.json()["appeal_id"] for r in alarms}), 1,
+                         "one receipt's identical alarms opened many appeals")
+
+    def test_one_RECEIPT_s_varied_ALARMS_are_held_by_the_CAP(self):
+        """Doors 5063 and 5064, B1, the varied half: on a window the campus
+        has filled, two hundred different emergency contests from one
+        receipt are queued as reports are — no permanent row past the cap —
+        and every reply still leads with 911 (door 5064's M12)."""
+        from packages.spine.intake import damper
+        os.environ["SPINE_TENANT_ID"] = T4
+        with mock.patch.dict(damper.ADMISSION, {"unverified_per_window": 20}):
+            reports = [self.client.post("/api/reports", json={
+                "reporter_ref": f"f{n}@example.edu",
+                "content_text": f"Room {n} in Four Hall is dark."}).json()
+                for n in range(20)]
+            mine = reports[0]
+            self.assertEqual(mine["disposition"], "admitted")
+            before = self._q("SELECT count(*) FROM spine.appeals WHERE "
+                             "tenant_id = %s", T4, tenant=T4)
+            alarms = [self._contest(mine, f"There is smoke in room {n} "
+                                          "right now.") for n in range(200)]
+            self.assertEqual(
+                {(r.status_code, r.json()["disposition"],
+                  r.json()["emergency_redirect"]) for r in alarms},
+                {(200, "queued", True)},
+                "one receipt's alarms were let past the cap, or lost 911")
+            self.assertEqual(self._q("SELECT count(*) FROM spine.appeals WHERE "
+                                     "tenant_id = %s", T4, tenant=T4), before)
+
+    def test_APPEALS_ALONE_fill_the_cap_on_an_EMPTY_campus(self):
+        """Door 5064's M1 (door 5063's A1): nothing witnessed that appeals
+        count against the cap — the witness above filled it with reports
+        first. Forty appeals alone on an empty campus: twenty open, twenty
+        queue."""
+        from packages.spine.intake import damper
+        os.environ["SPINE_TENANT_ID"] = T5
+        with mock.patch.dict(damper.ADMISSION, {"unverified_per_window": 20}):
+            out = [self._appeal(f"e{n}@example.edu",
+                                f"Nobody told me Five Hall room {n} was shut.",
+                                where=f"Five Hall {n}", when="Monday").json()
+                   for n in range(40)]
+        self.assertEqual(sorted(r["disposition"] for r in out),
+                         ["appealed"] * 20 + ["queued"] * 20)
+
+    def test_FORTY_appeals_AT_ONCE_open_exactly_the_cap(self):
+        """Door 5064's M2: nothing witnessed the appeal's per-channel lock.
+        Forty appeals at once, each on its own connection: exactly twenty
+        open, twenty queue."""
+        import threading
+
+        from packages.spine import appeal
+        from packages.spine.intake import damper
+        out, gate = [], threading.Barrier(40)
+
+        def one(n):
+            conn = psycopg.connect(db_util.DSN, autocommit=True)
+            try:
+                conn.execute("SELECT set_config('app.tenant_id', %s, false)",
+                             (T6,))
+                gate.wait()
+                out.append(appeal.submit_appeal(
+                    conn, tenant_id=T6, by=f"g{n}@example.edu",
+                    words=f"Nobody told me Six Hall room {n} was shut.",
+                    provenance={"source": "member_web", "chain": "direct"},
+                    where=f"Six Hall {n}", when="Tuesday")["disposition"])
+            finally:
+                conn.close()
+        with mock.patch.dict(damper.ADMISSION, {"unverified_per_window": 20}):
+            threads = [threading.Thread(target=one, args=(n,))
+                       for n in range(40)]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join()
+        self.assertEqual(sorted(out), ["appealed"] * 20 + ["queued"] * 20)
+
+    def test_an_ANCHORED_blank_is_refused_and_writes_NOTHING(self):
+        """Door 5064's M3: nothing witnessed that an anchored appeal passes
+        the damper's validation too. A blank contest is the route's fixed
+        422, and nothing is written."""
+        mine = self._report("blank-anchor@example.edu")
+        before = self._q("SELECT count(*) FROM spine.appeals WHERE "
+                         "tenant_id = %s", T1)
+        r = self._contest(mine, "   ")
+        self.assertEqual((r.status_code, r.json()),
+                         (422, {"detail": "Invalid report input."}))
+        self.assertEqual(self._q("SELECT count(*) FROM spine.appeals WHERE "
+                                 "tenant_id = %s", T1), before)
+
+    def test_an_ANCHORED_contest_never_lands_on_ANOTHER_s_card(self):
+        """Door 5064's S3′: a content leg that crossed anchors would move
+        her contest onto another person's un-anchored card. Hers lands on
+        her own report's card and shows on her own receipt."""
+        self._appeal("other@example.edu", "Nobody told me.",
+                     where=None, when=None)
+        mine = self._report("own-card@example.edu")
+        r = self._contest(mine, "Nobody told me.").json()
+        self.assertEqual((r["card_id"], r["report_id"]),
+                         (mine["card_id"], mine["report_id"]))
+        self.assertEqual(
+            self.client.get(f"/api/reports/{mine['report_id']}")
+            .json()["state"], "contested")
 
     # ── B1 (door 5050) · the web door's cap and validation ───────────────
     def test_an_APPEAL_is_held_by_the_web_door_s_CAP_and_its_VALIDATION(self):

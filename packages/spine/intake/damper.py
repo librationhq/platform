@@ -545,14 +545,14 @@ _BACKLOG_COUNT_SQL = (
     "SELECT 1 FROM spine.intake_overflow WHERE tenant_id = %s LIMIT %s) q")
 
 # THE APPEAL IS A REPORT-CLASS WRITE ON THE WEB DOOR (ruling 252; door 5050's
-# B1): an un-anchored appeal births a permanent card and row, so it is load
-# against `member_web`'s cap exactly as a landed report is. Anchored appeals
-# are not counted: each needs a receipt token, and only an admitted report
-# mints one. ponytail: a scan of the campus's appeals by clock; a partial
-# index on (tenant_id, created_at) for un-anchored rows when appeals grow.
+# B1): an appeal writes permanent rows, so every appeal landed in the window
+# is load against `member_web`'s cap exactly as a landed report is.
+# ~~Anchored appeals are not counted: each needs a receipt token, and only an
+# admitted report mints one.~~ — doors 5063 and 5064, B1: one receipt bounded
+# nothing once its words tripped the wire, so anchored appeals count too, and
+# an anchored alarm is gated by this cap (`appeal.submit_appeal`).
 _APPEAL_COUNT_SQL = (
     "SELECT count(*) FROM spine.appeals WHERE tenant_id = %s "
-    "AND concerns ? 'uncovered_claim' "
     "AND created_at > now() - make_interval(secs => %s)")
 
 
@@ -927,10 +927,14 @@ def _open_queued_appeal(conn, tenant_id: str, payload: dict) -> dict:
     and a re-admission would file it as a report; an appeal-aware readmit
     when one is ever quarantined."""
     from packages.spine import appeal
+    said = payload["appeal"]
     return appeal.open_appeal(
         conn, tenant_id=tenant_id, by=payload["reporter_ref"],
-        words=payload["content_text"], where=payload["appeal"].get("where"),
-        when=payload["appeal"].get("when"))
+        words=payload["content_text"], where=said.get("where"),
+        when=said.get("when"), report_id=said.get("report_id"),
+        # an anchored alarm's receipt, proved at the door, by its hash
+        token_digest=bytes.fromhex(said["token_sha256"])
+        if said.get("token_sha256") else None)
 
 
 def drain_overflow(conn, *, tenant_id: str, source_channel: str,
