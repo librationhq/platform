@@ -875,3 +875,200 @@ No checker, gate, workflow, bound file, numbered register entry or instrument mo
 - **The doors:** none yet. The ordinary door and the door charged only with the bypass question (rulings 64 and 89) are the orchestrator's to dispatch; the maker judges none of this.
 - **Revert:** `git revert 421f0e0d` restores both assertions and the incumbent sentence together (with the unit, newest first); reverting the test file alone would leave the vitest red on the new sentence.
 - **Digest:** the next digest after the landing.
+
+*Round 2 addendum to entry 32 (provisional), 2026-10-11T13:35:54Z — written by maker 4956 in its branch under ruling 235, after both doors signed round 1 at `4d211a9f` with advisories; nothing above is edited. The entry's truth is the doors'.*
+
+- **The doors on round 1 (`df4ffa79..4d211a9f`), each SAFE, saved verbatim by the orchestrating hand at `exchange/session-2026-10-11-claude/journeys/` in its own checkout (not carried here):**
+  - Ordinary door 4992 (`DOOR-J6-a-ordinary.md`): "## BLOCKING" / "**None.**"; on the one red module: "**The maker's claim holds:** the failure is present on the base bytes and comes from EM-1 depending on PII-1, not from J6."; last line "SAFE".
+  - Ruling 64(b) door 4993 (`DOOR-J6-b-64b.md`): "**Removed:** none." / "**Weakened by bytes:** none." / "**Silently changed in meaning: yes.** The bytes did not move, but four base legs now pass only because their cards are younger than `UNRENDERED_MINUTES`; set the clock to 0 and they redden (drive (a)). Entry 32 says "No Python base assertion moved", which is true of the bytes and silent on this."; last line "SAFE".
+- **Correction of "27 base methods, 0 changed, 0 removed" above (door 4992's A6, door 4993's A3):** at `df4ffa79`, `test_overlay_release.py` holds **14 test methods and 13 helpers**. Definition: a `def` directly in the module or directly in a module-level class; a name beginning `test` is a test method, any other a helper; nested defs (W-I1's `refuses`) are not counted. By the same definition: 17 and 19 at `4d211a9f`, **24 and 22 at this addendum's head**. Assertion calls inside test methods (an `ast.Call` whose function, a `Name` or an `Attribute`, is named `assert…` or `fail…`, found by `ast.walk`): 137 at the base, 178 at round 1, 241 at the head. TSX (`Holds.test.tsx`), by door 4993's definition (a non-comment line containing `expect(`, joined with following lines while its parentheses are unbalanced or the next begins with `.` or `+`, whitespace-collapsed): 80 statements at the base, 97 at the head; `it(` lines (`^\s*it\(`): 27 and 32.
+- **Four base legs changed meaning without changing bytes, and round 1 did not record it.** Door 4993's A2: "Four base legs changed meaning without any change to their bytes, and entry 32 does not record it. Each now passes only because its card is younger than `UNRENDERED_MINUTES`; set the clock to 0 and they redden." The legs: W1 (its web card), W2 (`b_mixed`), W-I1's I2 `b mixed` and `d web`. Round 2 (`99c29e0a`) makes the meaning explicit: each leg asserts its card young by name (`_young`, by the database's clock) before the leg, and W-I1 asserts that `b` and `d` take the young-card refusal; under `UNRENDERED_MINUTES = 0` each reds at that named assertion (the commit message pastes the three reds). Assertions added; none changed or removed.
+- **Ruling 189's reading (door 4993's A6), recorded, no code change:** "2 min per contact, 3 attempts" is read **per episode, across every named human's recorded attempts**: any human's attempt after the newest claim resets the two minutes and counts toward the three, not the claimed owner's alone. Door 4993's drive (f) measured it ("The second seat's attempt reset the claimed owner's clock.").
+- **Not built here: a trigger refusing a change to `spine.cards.created_at` (door 4992's A8).** It is a separate schema act with its own unit and its own door: `test_paging` and `test_stale_clock` backdate `created_at`, as J6's witnesses do, so such a trigger needs its own way for witnesses to age a card.
+- **Every assertion this unit changed or added, verbatim.** Python by `ast.unparse`, per (class, def): "−" is before, "+" after; a def marked ADDED is new.
+  - *Round 1, `df4ffa79` → `4d211a9f`:*
+```
+## ADDED NeverRenderedWebCardIsOwnedAndEnds.setUpClass (0 calls)
+
+## ADDED NeverRenderedWebCardIsOwnedAndEnds._web (3 calls)
+  + self.assertEqual(response.status_code, 200, response.text)
+  + self.assertIs(data['emergency_redirect'], True, 'FIXTURE: no danger word read')
+  + self.assertEqual(self._overlay_of(data['card_id']), 'engaged', 'FIXTURE: the wire did not trip')
+
+## ADDED NeverRenderedWebCardIsOwnedAndEnds._age (0 calls)
+
+## ADDED NeverRenderedWebCardIsOwnedAndEnds._staged (0 calls)
+
+## ADDED NeverRenderedWebCardIsOwnedAndEnds._clock_tasks (0 calls)
+
+## ADDED NeverRenderedWebCardIsOwnedAndEnds._claim (2 calls)
+  + self.assertEqual(claim.status_code, 200, claim.text)
+  + self.assertEqual((claim.json()['owner_handle'], claim.json()['owner_status']), ('dean-rivera', 'active'))
+
+## ADDED NeverRenderedWebCardIsOwnedAndEnds.test_a_WEB_card_whose_page_NEVER_CONFIRMED_the_guidance_is_PAGED_OWNED_and_ENDED_by_a_HUMANS_OWN_ATTEMPT (22 calls)
+  + self.assertEqual(first['errors'], {}, first['errors'])
+  + self.assertEqual(listed.status_code, 200, listed.text)
+  + self.assertEqual([i['card_id'] for i in items], [old], "the web report whose page never confirmed is on no human's list")
+  + self.assertEqual((item['phase'], item['manual_reason'], item['origin_basis'], item['first_due_at'], item['predecessor'], item['artifact_id'], item['owner_status'], item['attempts'], item['page_status']), ('manual_required', 'no_compatible_predecessor', 'discovery_only', None, None, None, 'unassigned', [], 'recorded_seam'))
+  + self.assertIsNone(gh.cutc_episode(self, young), 'a card whose page may still render was taken')
+  + self.assertEqual([(p['subject_id'], p['card_id']) for p in pages], [(episode, old)])
+  + self.assertEqual(early.status_code, 409, early.text)
+  + self.assertIn(opens + ' UTC', early.json()['detail'])
+  + self.assertEqual(self._staged(young, 'redirect.contact_attempted'), 0)
+  + self.assertEqual(self._overlay_of(young), 'engaged')
+  + self.assertEqual(attempted.status_code, 200, attempted.text)
+  + self.assertEqual(self._overlay_of(old), 'contact_attempted')
+  + self.assertEqual(confirmed.status_code, 200, confirmed.text)
+  + self.assertEqual(self._overlay_of(old), 'handoff_confirmed')
+  + self.assertEqual(second['errors'], {}, second['errors'])
+  + self.assertEqual((gh.cutc_episode(self, old) or {}).get('phase'), 'human_confirmed')
+  + self.assertEqual(gh.cutc_operations(self, old), ['discovered', 'owner_claimed', 'human_confirmed'])
+  + self.assertEqual(self._clock_tasks(old), [], "the claimed owner's clock fired early")
+  + self.assertEqual([e['literal'] for e in chain], _WEB_END)
+  + self.assertEqual([(e['actor_type'], e['actor_ref'], e['payload']) for e in chain if e['literal'] == 'redirect.contact_attempted'], [('human', 'dean-rivera', {'variant': 'human_recorded', 'by': 'dean-rivera', 'reason': _R1})])
+  + self.assertEqual(holds.status_code, 200, holds.text)
+  + self.assertEqual((holds.json().get('attempt_open'), holds.json().get('sms_only')), (open_, False), card)
+
+## ADDED NeverRenderedWebCardIsOwnedAndEnds.test_a_LATE_render_after_the_MANUAL_episode_still_ends_by_the_HUMANS_confirmation (10 calls)
+  + self.assertEqual((found.get('phase'), found.get('manual_reason')), ('manual_required', 'no_compatible_predecessor'))
+  + self.assertEqual(late.status_code, 200, late.text)
+  + self.assertEqual(late.json(), {'sealed': True, 'already_sealed': False})
+  + self.assertEqual(self._overlay_of(card), 'contact_attempted')
+  + self.assertEqual((kept.get('phase'), kept.get('manual_reason')), ('manual_required', 'no_compatible_predecessor'))
+  + self.assertEqual(refused.status_code, 409, refused.text)
+  + self.assertEqual(self.conn.execute("SELECT count(*) FROM spine.event_staging WHERE tenant_id = %s AND card_id = %s AND literal = 'redirect.contact_attempted' AND payload->>'variant' = 'human_recorded'", (db_util.TENANT, card)).fetchone()[0], 0)
+  + self.assertEqual(confirmed.status_code, 200, confirmed.text)
+  + self.assertEqual((gh.cutc_episode(self, card) or {}).get('phase'), 'human_confirmed')
+  + self.assertEqual(gh.cutc_operations(self, card), ['discovered', 'human_confirmed'])
+
+## ADDED NeverRenderedWebCardIsOwnedAndEnds.test_a_CLAIMED_owners_silence_ESCALATES_on_the_CADENCE (9 calls)
+  + self.assertEqual(found.get('phase'), 'manual_required')
+  + self.assertEqual(self._clock_tasks(card), [])
+  + self.assertEqual(self._attempt(card, _R4).status_code, 200)
+  + self.assertEqual(self._clock_tasks(card), ['handoff_unconfirmed'])  ×2
+  + self.assertEqual([(s['kind'], s['episode_id']) for s in seals], [('handoff_unconfirmed', found['episode_id'])])
+  + self.assertIs(self.conn.execute('SELECT stale_pending FROM spine.cards WHERE tenant_id = %s AND card_id = %s', (db_util.TENANT, card)).fetchone()[0], True)
+  + self.assertEqual(self._staged(card, 'report.stale_escalated'), 1)
+  + self.assertEqual(self._attempt(card, reason).status_code, 200, reason)
+```
+  - *Round 2, `4d211a9f` → head:*
+```
+## ADDED ._young (0 calls)
+
+## CHANGED SmsDistressCardIsSeenByTheHumanOnCall.test_A_PERSON_WHO_TEXTS_A_DANGER_WORD_is_PAGED_and_OWNED_and_the_RECORD_says_she_CANNOT_yet_be_CLOSED
+  + self.assertTrue(_young(self, web_card), 'the web control is past UNRENDERED_MINUTES: pass 1c may take it')
+
+## CHANGED SmsDistressCardIsSeenByTheHumanOnCall.test_ONLY_an_engaged_card_whose_EVERY_report_is_SMS_is_TAKEN
+  + self.assertTrue(_young(self, b), 'b_mixed is past UNRENDERED_MINUTES: pass 1c may take it')
+
+## CHANGED TextedEmergencyEndsByANamedHumansOwnAttempt.test_ONLY_a_TEXTED_card_whose_hold_is_LIVE_and_in_THIS_campus_takes_a_HUMANS_ATTEMPT
+  + self.assertTrue(_young(self, card), name + ' is past UNRENDERED_MINUTES')
+  + self.assertEqual(self._attempts_staged(card), 0, name)
+  + self.assertIn('may still do so', self._attempt(card).json()['detail'], name)
+
+## CHANGED NeverRenderedWebCardIsOwnedAndEnds.test_a_WEB_card_whose_page_NEVER_CONFIRMED_the_guidance_is_PAGED_OWNED_and_ENDED_by_a_HUMANS_OWN_ATTEMPT
+  + self.assertIs(holds.json().get('unrendered_web'), True, card)
+  + self.assertEqual(holds.json().get('unrendered_minutes'), UNRENDERED_MINUTES, card)
+
+## CHANGED NeverRenderedWebCardIsOwnedAndEnds.test_a_CLAIMED_owners_silence_ESCALATES_on_the_CADENCE
+  + self.assertEqual(quiet['errors'], {}, quiet['errors'])
+  + self.assertEqual(self._staged(card, 'report.stale_escalated'), 1)
+  + self.assertEqual(answered.status_code, 200, answered.text)
+  + self.assertEqual(after['errors'], {}, after['errors'])
+  + self.assertEqual(self._clock_tasks(card), ['handoff_unconfirmed'], "a named human's answer was undone by the next sweep")
+  + self.assertEqual(self._attempt(card, _R5).status_code, 200)
+  + self.assertEqual(rearmed['errors'], {}, rearmed['errors'])
+  + self.assertEqual(self._clock_tasks(card), ['handoff_unconfirmed', 'handoff_unconfirmed'])
+  + self.assertEqual(self._staged(card, 'report.stale_escalated'), 2)
+
+## ADDED NeverRenderedWebCardIsOwnedAndEnds.test_W_J6_4_a_YOUNG_web_card_with_NO_live_hold_is_refused_for_its_STATE_never_promised_a_TIME (6 calls)
+  + self.assertEqual(response.status_code, 200, response.text)
+  + self.assertEqual(self._overlay_of(card), 'none', 'FIXTURE: the text tripped the wire')
+  + self.assertEqual(refused.status_code, 409, refused.text)
+  + self.assertIn("'none'", refused.json()['detail'])
+  + self.assertNotIn(' UTC', refused.json()['detail'])
+  + self.assertEqual(self._staged(card, 'redirect.contact_attempted'), 0)
+
+## ADDED NeverRenderedWebCardIsOwnedAndEnds._holds (1 calls)
+  + self.assertEqual(holds.status_code, 200, holds.text)
+
+## ADDED NeverRenderedWebCardIsOwnedAndEnds.test_W_J6_5_a_render_AFTER_the_humans_attempt_closes_the_attempt_and_the_row_SAYS_so (12 calls)
+  + self.assertEqual((gh.cutc_episode(self, card) or {}).get('phase'), 'manual_required')
+  + self.assertEqual(self._attempt(card).status_code, 200)
+  + self.assertEqual(self._overlay_of(card), 'contact_attempted')  ×2
+  + self.assertEqual(late.status_code, 200, late.text)
+  + self.assertEqual(late.json(), {'sealed': True, 'already_sealed': False})
+  + self.assertEqual((holds.get('attempt_open'), holds.get('rendered_after_attempt')), (False, True))
+  + self.assertEqual(again.status_code, 409, again.text)
+  + self.assertIn('rendered deflection', again.json()['detail'])
+  + self.assertEqual(self._staged(card, 'redirect.contact_attempted'), 1)
+  + self.assertEqual(confirmed.status_code, 200, confirmed.text)
+  + self.assertEqual((gh.cutc_episode(self, card) or {}).get('phase'), 'human_confirmed')
+
+## ADDED NeverRenderedWebCardIsOwnedAndEnds.test_W_J6_6_a_card_SEALED_before_M5a_is_NOT_treated_as_never_rendered (7 calls)
+  + self.assertEqual(self._overlay_of(card), 'engaged', 'FIXTURE: the seal moved the card')
+  + self.assertEqual(beat['errors'], {}, beat['errors'])
+  + self.assertIsNone(gh.cutc_episode(self, card), 'a sealed card was paged as never rendered')
+  + self.assertEqual(refused.status_code, 409, refused.text)
+  + self.assertIn('rendered deflection', refused.json()['detail'])
+  + self.assertEqual(self._staged(card, 'redirect.contact_attempted'), 0)
+  + self.assertEqual((holds.get('attempt_open'), holds.get('rendered_after_attempt')), (False, False))
+
+## ADDED NeverRenderedWebCardIsOwnedAndEnds._taken (0 calls)
+
+## ADDED NeverRenderedWebCardIsOwnedAndEnds.test_W_J6_7_the_TWENTY_FIRST_never_rendered_web_card_is_TAKEN_on_the_NEXT_beat (5 calls)
+  + self.assertEqual(SETTINGS['batch_limit'], 20, 'FIXTURE: the batch moved')
+  + self.assertEqual(first['errors'], {}, first['errors'])
+  + self.assertEqual(self._taken(), set(cards[:20]))
+  + self.assertEqual(second['errors'], {}, second['errors'])
+  + self.assertEqual(self._taken(), set(cards), 'the twenty-first was never taken')
+
+## ADDED NeverRenderedWebCardIsOwnedAndEnds.test_W_J6_8_an_attempt_AFTER_the_claim_restarts_the_owners_two_minutes (5 calls)
+  + self.assertEqual(found.get('phase'), 'manual_required')
+  + self.assertEqual(self._attempt(card).status_code, 200)
+  + self.assertTrue(self.conn.execute("SELECT clock_timestamp() < max(created_at) + interval '2 minutes' FROM spine.event_staging WHERE tenant_id = %s AND card_id = %s AND literal = 'redirect.contact_attempted'", (db_util.TENANT, card)).fetchone()[0], 'FIXTURE: the attempt is already two minutes old')
+  + self.assertEqual(beat['errors'], {}, beat['errors'])
+  + self.assertEqual(self._clock_tasks(card), [], 'an acting owner was escalated')
+
+## ADDED NeverRenderedWebCardIsOwnedAndEnds.test_W_J6_9_a_card_with_NO_web_report_is_neither_TAKEN_nor_ATTEMPTED_at_any_age (7 calls)
+  + self.assertEqual(beat['errors'], {}, beat['errors'])
+  + self.assertEqual(self._taken() & set(cards.values()), set(), 'a card with no web report was paged as never rendered')
+  + self.assertEqual(refused.status_code, 409, name + ': ' + refused.text)
+  + self.assertNotIn(' UTC', refused.json()['detail'], name)
+  + self.assertEqual(self._staged(card, 'redirect.contact_attempted'), 0, name)
+  + self.assertIs(self._holds(card).get('attempt_open'), False, name)
+  + self.assertIs(self._holds(card).get('unrendered_web'), False, name)
+
+## ADDED NeverRenderedWebCardIsOwnedAndEnds.test_W_J6_10_CEILING_an_attempt_before_ANY_beat_is_taken_by_pass_1_as_a_manual_obligation (5 calls)
+  + self.assertEqual(self._attempt(card).status_code, 200)
+  + self.assertEqual(self._overlay_of(card), 'contact_attempted')
+  + self.assertEqual(beat['errors'], {}, beat['errors'])
+  + self.assertEqual((found.get('phase'), found.get('manual_reason'), found.get('origin_basis'), found.get('predecessor')), ('manual_required', 'no_compatible_predecessor', 'discovery_only', None))
+  + self.assertEqual(gh.cutc_operations(self, card), ['discovered'])
+```
+  - *TSX, `df4ffa79` → head, by the statement definition above:*
+```
+  - expect(container.textContent) .toContain('has not been rendered to the person yet')
+  - expect(container.textContent) .toContain('this row will offer its act once the member surface ' + 'records the attempt')
+  + expect(container.textContent) .toContain('The page has not confirmed the guidance')  ×2
+  + expect(container.querySelector('.signhold')).toBeNull()
+  + expect(container.textContent) .toContain('after 2 minutes a named human may record their own ' + 'attempt here')
+  + expect(c).toBeTruthy()
+  + expect(acts.some((t) => t.includes('confirm the handoff'))).toBe(false)
+  + expect(container.textContent!.split('DRAFT, not locked').length - 1) .toBe(1)  ×3
+  + expect(post.url).toBe(`/api/console/cards/${CARD}/contact-attempted`)
+  + expect(container.textContent).not.toContain('the deflection was rendered')
+  + expect(container.textContent).not.toContain('reported by text')
+  + expect(container.textContent) .toContain('A named human recorded an attempt to reach this person')
+  + expect(container.textContent) .toContain('The page confirmed the guidance after the attempt was ' + 'recorded.')
+  + expect(acts.some((t) => t.includes('record your attempt'))).toBe(false)
+  + expect(container.textContent) .toContain('No attempt can be recorded here for this channel.')
+  + expect(container.textContent) .not.toContain('may record their own attempt here')
+  + expect(container.textContent) .toContain('after 7 minutes a named human may record their own ' + 'attempt here')
+  + expect(container.textContent).not.toContain('after 2 minutes')
+```
+  - *TSX fixtures changed in base cases (expectations unchanged):* in "an ENGAGED overlay says why there is no act, and offers none" and in "an ENGAGED overlay says the row will OFFER ITS ACT — never that it clears", `holds({ ...CLEAR, overlay: 'engaged' })` → `{ ...holds({ ...CLEAR, overlay: 'engaged' }), unrendered_web: true, unrendered_minutes: 2 }` (the row's promise is now for a web report alone, and the minutes are the read's). The round-1 helper `UNRENDERED` gains `unrendered_web: true, unrendered_minutes: 2`.
+- **Not run:** the vitest file, J6-H1 to J6-H5 and the fixture changes included. The brief allows no web run and the maker's worktree has no `node_modules`; all unmeasured until a web run or the gate reads them.
+- **Round 2's commits (product and witnesses):** `fcf24f82` (the live-hold check before the age check, door 4992 A2), `1dc1f35f` (both predicates read the seal; `rendered_after_attempt`; doors 4992 A1, 4993 A4), `52d6000f` (three bypass witnesses, door 4993 A1), `99c29e0a` (the four legs, door 4993 A2), `281ee11f` (an answered task is not re-opened, door 4993 A5), `f21bc703` (the channel sentence, doors 4992 A3, 4993 A7), `cc9616ce` (the minutes from the read, door 4992 A5), `7ae38f5c` (the before-any-beat ceiling, door 4992 A7).
+- **The doors owed:** the ordinary door and the 64(b) door on round 2 (`4d211a9f..` this head); and the design door ruling 147 names ("checked by a design door that did not build them", door 4992's A4) for the operator sentences this unit adds — the engaged web sentence, "No attempt can be recorded here for this channel.", "The page confirmed the guidance after the attempt was recorded.", W-2's reuse, and the act's two 409 sentences.
+- **Revert:** round 2, newest first: `git revert` of this records commit, then `7ae38f5c cc9616ce f21bc703 281ee11f 99c29e0a 52d6000f 1dc1f35f fcf24f82`; the whole unit continues with round 1's `4d211a9f c45e7c60 d06b3191 421f0e0d 955afe89 a13e487f`.
