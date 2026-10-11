@@ -448,6 +448,10 @@ class SpendTest(unittest.TestCase):
         # reading a number no migration wrote.
         with psycopg.connect(db_util.DSN, autocommit=False) as c2:
             with c2.cursor() as cur:
+                # 0129's hook needs a campus context on any send_policy
+                # write (D6, Road B): the fixture campus, as a writer acts.
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (db_util.TENANT,))
                 cur.execute(
                     "UPDATE spine.send_policy SET value = %s "
                     "WHERE policy_key = 'ai_spend_ceiling'",

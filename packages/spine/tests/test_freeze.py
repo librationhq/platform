@@ -440,6 +440,14 @@ class FreezeEpisodes(unittest.TestCase):
                     "display_name, synthetic) VALUES (%s,%s,%s,true)",
                     (tenant, f"q25-{slug}",
                      f"Q-25 Arrival College ({slug}, synthetic)"))
+            # 0129's hook refuses a campus row written under another
+            # campus's context (own-row rule), so each arrival is thrown as a
+            # real writer throws it: from a connection bound to that campus.
+            seat = psycopg.connect(db_util.DSN, autocommit=True)
+            self.addCleanup(seat.close)
+            with seat.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                            (tenant,))
             if refused:
                 with self.assertRaisesRegex(
                         psycopg.errors.RaiseException,
@@ -448,7 +456,7 @@ class FreezeEpisodes(unittest.TestCase):
                             "write landed — the fence already reads that "
                             "campus as open, so the row records an act "
                             "that never happened"):
-                    set_freeze(self.conn, actor_ref=f"arrival-{slug}",
+                    set_freeze(seat, actor_ref=f"arrival-{slug}",
                                reason=f"probe: a campus row {slug}",
                                frozen=frozen, tenant_id=tenant)
                 self.assertEqual(
@@ -456,7 +464,7 @@ class FreezeEpisodes(unittest.TestCase):
                             "WHERE tenant_id = %s", tenant)[0][0], 0,
                     "the refused arrival left a row behind")
             else:
-                set_freeze(self.conn, actor_ref=f"arrival-{slug}",
+                set_freeze(seat, actor_ref=f"arrival-{slug}",
                            reason=f"probe: a campus row {slug}",
                            frozen=frozen, tenant_id=tenant)
                 # and the BEFORE seat still STAMPS on arrival: there is no

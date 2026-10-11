@@ -908,7 +908,15 @@ class GovernedHandoffCutCAuthorityChange(unittest.TestCase):
 
     def _freeze(self, tenant, reason, frozen=True):
         from packages.spine.notify.freeze import set_freeze
-        set_freeze(self.side, actor_ref='dean-rivera', reason=reason, frozen=frozen, tenant_id=tenant)
+        # 0129's hook needs a campus context on every switch write: the campus
+        # thrown (its own-row rule), or for the global switch the fixture
+        # campus (D6, Road B). The side connection's prior context is restored.
+        prior = self.side.execute("SELECT current_setting('app.tenant_id', true)").fetchone()[0]
+        self.side.execute("SELECT set_config('app.tenant_id',%s,false)", (tenant or db_util.TENANT,))
+        try:
+            set_freeze(self.side, actor_ref='dean-rivera', reason=reason, frozen=frozen, tenant_id=tenant)
+        finally:
+            self.side.execute("SELECT set_config('app.tenant_id',%s,false)", (prior or '',))
 
     def _campus_frozen(self, tenant):
         row = self.side.execute('SELECT frozen FROM spine.tenant_send_freeze WHERE tenant_id=%s', (tenant,)).fetchone()
@@ -965,8 +973,10 @@ class GovernedHandoffCutCAuthorityChange(unittest.TestCase):
         specs = [(lambda x: gh.cutc_revoke(self, x.artifact['artifact_id']), 'artifact_revoked'),
                  (lambda x: gh.cutc_ratify(self, fold=False), 'artifact_revoked'),
                  (release, 'release_changed'),
-                 (lambda x: side.execute("UPDATE spine.operators SET active=false WHERE tenant_id=%s "
-                                         "AND handle='dean-rivera'", (x.tenant,)), 'owner_unavailable')]
+                 (lambda x: (side.execute("SELECT set_config('app.tenant_id',%s,false)", (x.tenant,)),
+                             # 0129's hook: an operator row is written under its own campus.
+                             side.execute("UPDATE spine.operators SET active=false WHERE tenant_id=%s "
+                                          "AND handle='dean-rivera'", (x.tenant,))), 'owner_unavailable')]
         campuses = []
         for index, (act, reason) in enumerate(specs):
             x = self._ready(db_util.TENANT if index == 0 else self._second_tenant())
@@ -1011,6 +1021,9 @@ class GovernedHandoffCutCAuthorityChange(unittest.TestCase):
         side = self.side
 
         def cap_change(x):
+            # 0129's hook needs a campus context on any send_policy write (D6,
+            # Road B); it stays bound for the restoring cleanup below.
+            side.execute("SELECT set_config('app.tenant_id',%s,false)", (x.tenant,))
             value = side.execute("SELECT value FROM spine.send_policy WHERE policy_key='blast_radius_cap'").fetchone()[0]
             self.addCleanup(side.execute, "UPDATE spine.send_policy SET value=%s WHERE policy_key='blast_radius_cap'",
                             (json.dumps(value),))

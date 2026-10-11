@@ -2590,7 +2590,15 @@ class GovernedHandoffCutBRemaining(unittest.TestCase):
             names=','.join('"'+c.replace('"','""')+'"' for c in columns)
             select=','.join('%s::uuid' if c=='tenant_id' else 'g."'+c.replace('"','""')+'"' for c in columns)
             self.assertGreater(self.conn.execute('INSERT INTO spine.'+table+'('+names+') SELECT '+select+' FROM spine.'+table+' g WHERE tenant_id=%s',(tenant,db_util.TENANT)).rowcount,0)
-        self.assertEqual(self.conn.execute('INSERT INTO spine.operators(tenant_id,handle,display_name,password_hash,active) SELECT %s,handle,display_name,password_hash,true FROM spine.operators WHERE tenant_id=%s AND handle=%s',(tenant,db_util.TENANT,'dean-rivera')).rowcount,1)
+        # 0129's hook refuses an operator row written under another campus's
+        # context (its own-row rule), so the copy is seated under the campus
+        # it seats, as a real writer would, and the prior context restored.
+        prior=self.conn.execute("SELECT current_setting('app.tenant_id',true)").fetchone()[0]
+        self.conn.execute("SELECT set_config('app.tenant_id',%s,false)",(tenant,))
+        try:
+            self.assertEqual(self.conn.execute('INSERT INTO spine.operators(tenant_id,handle,display_name,password_hash,active) SELECT %s,handle,display_name,password_hash,true FROM spine.operators WHERE tenant_id=%s AND handle=%s',(tenant,db_util.TENANT,'dean-rivera')).rowcount,1)
+        finally:
+            self.conn.execute("SELECT set_config('app.tenant_id',%s,false)",(prior or '',))
         return tenant
 
     def test_all_seven_tenant_writers_have_reachable_scope_opposites(self):

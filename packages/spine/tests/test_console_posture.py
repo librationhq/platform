@@ -114,9 +114,19 @@ class SendPostureTest(unittest.TestCase):
         return read_send_posture(self.conn,
                                  tenant_id=tenant_id or self.campus)
 
+    def _campus_freeze(self, campus, **kw):
+        """A campus switch is thrown under that campus's own context, as a
+        real writer throws it: 0129's hook refuses a campus row written
+        under another campus's context (its own-row rule). The SAME
+        connection is re-bound, so a caller's transaction still wraps the
+        throw; reads here carry their own tenant predicate."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (campus,))
+        set_freeze(self.conn, tenant_id=campus, **kw)
+
     def _throw(self, campus, who, why, *, frozen):
-        set_freeze(self.conn, actor_ref=who, reason=why, frozen=frozen,
-                   tenant_id=campus)
+        self._campus_freeze(campus, actor_ref=who, reason=why, frozen=frozen)
 
     def _fence_says_open(self, tenant_id=None) -> bool:
         with self.conn.cursor() as cur:
@@ -129,15 +139,15 @@ class SendPostureTest(unittest.TestCase):
         seen = set()
         steps = [
             ("seeded — neither switch thrown", lambda: None),
-            ("campus frozen", lambda: set_freeze(
-                self.conn, actor_ref="R.Okafor", reason="provider outage",
-                frozen=True, tenant_id=self.campus)),
+            ("campus frozen", lambda: self._campus_freeze(
+                self.campus, actor_ref="R.Okafor", reason="provider outage",
+                frozen=True)),
             ("campus AND platform frozen", lambda: set_freeze(
                 self.conn, actor_ref="founder", reason="platform incident",
                 frozen=True, tenant_id=None)),
-            ("platform only", lambda: set_freeze(
-                self.conn, actor_ref="R.Okafor", reason="campus restored",
-                frozen=False, tenant_id=self.campus)),
+            ("platform only", lambda: self._campus_freeze(
+                self.campus, actor_ref="R.Okafor", reason="campus restored",
+                frozen=False)),
             ("reopened", lambda: set_freeze(
                 self.conn, actor_ref="founder", reason="incident closed",
                 frozen=False, tenant_id=None)),
@@ -187,9 +197,8 @@ class SendPostureTest(unittest.TestCase):
 
     # ── the attribution the gravest switch owes ──────────────────────────
     def test_a_campus_freeze_carries_its_NAMED_HUMAN_and_REASON(self):
-        set_freeze(self.conn, actor_ref="R.Okafor",
-                   reason="gateway returning 500s", frozen=True,
-                   tenant_id=self.campus)
+        self._campus_freeze(self.campus, actor_ref="R.Okafor",
+                            reason="gateway returning 500s", frozen=True)
         p = self._posture()
         self.assertFalse(p.sends_open)
         self.assertTrue(p.frozen_for_campus)
@@ -300,10 +309,10 @@ class SendPostureTest(unittest.TestCase):
         # A lifted freeze is history. Rendering the last freeze's name and
         # reason beside an OPEN switch reads as a live freeze — the same class
         # of lie as showing prepared guidance as delivered.
-        set_freeze(self.conn, actor_ref="R.Okafor", reason="outage",
-                   frozen=True, tenant_id=self.campus)
-        set_freeze(self.conn, actor_ref="R.Okafor", reason="service restored",
-                   frozen=False, tenant_id=self.campus)
+        self._campus_freeze(self.campus, actor_ref="R.Okafor", reason="outage",
+                            frozen=True)
+        self._campus_freeze(self.campus, actor_ref="R.Okafor",
+                            reason="service restored", frozen=False)
         p = self._posture()
         self.assertTrue(p.sends_open)
         self.assertIsNone(p.thrown_by)
@@ -355,8 +364,8 @@ class SendPostureTest(unittest.TestCase):
             cur.execute("INSERT INTO spine.tenants (tenant_id, slug, "
                         "display_name, synthetic) VALUES (%s, %s, %s, true)",
                         (other, f"c-{other[:8]}", "Neighbouring Campus"))
-        set_freeze(self.conn, actor_ref="D.Rivera", reason="their outage",
-                   frozen=True, tenant_id=other)
+        self._campus_freeze(other, actor_ref="D.Rivera", reason="their outage",
+                            frozen=True)
         self.assertTrue(self._posture().sends_open,
                         "a neighbouring campus's freeze closed this seat")
         foreign = self._posture(other)
