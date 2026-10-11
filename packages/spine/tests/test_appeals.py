@@ -96,12 +96,12 @@ class Appeals(unittest.TestCase):
             cur.execute(sql, params)
             return cur.fetchall()
 
-    def _report(self, by):
+    def _report(self, by, where="lounge"):
         # one text per identity: the damper's burst throttle queues a third
         # identical report inside a minute (BURST, intake/damper.py)
         r = self.client.post("/api/reports", json={
             "reporter_ref": by,
-            "content_text": f"The Loop Hall lounge lights are out ({by})."})
+            "content_text": f"The Loop Hall {where} lights are out ({by})."})
         self.assertEqual(r.json()["disposition"], "admitted", r.text)
         return r.json()
 
@@ -136,8 +136,12 @@ class Appeals(unittest.TestCase):
         self.assertEqual(first.json()["disposition"], "appealed")
         cards = self._q("SELECT count(*) FROM spine.cards WHERE "
                         "tenant_id = %s", T1)
-        again = self._appeal(by, "I was never told about the annex either.",
-                             where="Loop Annex", when="last Tuesday")
+        # ~~again = self._appeal(by, "I was never told about the annex
+        # either.", where="Loop Annex", when="last Tuesday")~~ — door 5011's
+        # B2 (2026-10-11): an un-anchored appeal is not the same contest, and
+        # collapsing it swallowed its subject. The burst is the SAME report.
+        again = self._appeal(by, "I was never told the fix had failed.",
+                             report_id=mine["report_id"])
         self.assertEqual(again.status_code, 200, again.text)
         self.assertEqual(
             (again.json()["appeal_id"], again.json()["words"],
@@ -151,7 +155,7 @@ class Appeals(unittest.TestCase):
                          [(1,)], "the burst grew the appeal table")
         self.assertEqual(self._q("SELECT count(*) FROM spine.cards WHERE "
                                  "tenant_id = %s", T1), cards,
-                         "the collapsed un-anchored appeal birthed a card")
+                         "the collapsed appeal birthed a card")
         for literal in ("appeal.opened", "appeal.routed"):
             self.assertEqual(
                 len(self._staged(first.json()["appeal_id"], literal)), 1,
@@ -165,6 +169,31 @@ class Appeals(unittest.TestCase):
         self.assertNotEqual(later.json()["appeal_id"],
                             first.json()["appeal_id"],
                             "the collapse outlived its window")
+
+    def test_a_contest_of_a_DIFFERENT_report_is_its_OWN_appeal(self):
+        """Door 5011's B2, driven again: one identity files reports A and B
+        and contests each, then asks the standing question. Each is its own
+        appeal, naming its own report, shown on its own receipt — the
+        collapse keys on (identity, report), never on the identity alone."""
+        by = "two@example.edu"
+        a, b = self._report(by), self._report(by, where="annex")
+        x = self._appeal(by, "A was wrong.", report_id=a["report_id"]).json()
+        y = self._appeal(by, "B was wrong too.", report_id=b["report_id"])
+        self.assertEqual(y.status_code, 200, y.text)
+        self.assertNotEqual(y.json()["appeal_id"], x["appeal_id"],
+                            "a contest of B was swallowed by the contest of A")
+        self.assertEqual(y.json()["report_id"], b["report_id"])
+        self.assertEqual(
+            self.client.get(f"/api/reports/{b['report_id']}").json()["state"],
+            "contested", "B's receipt does not show B's contest")
+        [(_, card)] = self._staged(y.json()["appeal_id"], "appeal.opened")
+        self.assertEqual(card, b["card_id"])
+        z = self._appeal(by, "And nobody told me about the annex.",
+                         where="Loop Annex", when="last Tuesday")
+        self.assertEqual(z.status_code, 200, z.text)
+        self.assertNotIn(z.json()["appeal_id"],
+                         (x["appeal_id"], y.json()["appeal_id"]))
+        self.assertIsNone(z.json()["report_id"])
 
     def test_an_ANSWERED_appeal_collapses_NOTHING(self):
         by = "answered@example.edu"

@@ -52,8 +52,11 @@ un-anchored.
     on it, so a caller who varies it opens a new appeal each time. The
     upgrade is FD-1's member session raising the key to an authenticated
     identity (canon: "rate-limited per authenticated member").
-  * ponytail: the collapse keeps the open appeal and drops a later
-    submission's words — a flood cannot grow a table 0112 makes permanent.
+  * ponytail: the collapse keeps the open appeal of the same (identity,
+    report) and drops a later submission's words (B2's cure: never another
+    report's appeal). ~~a flood cannot grow a table 0112 makes
+    permanent.~~ — false for a flood that varies the identity (door 5011's
+    B3).
     A corroboration count on the held appeal is the upgrade (a column).
   * ponytail: the appellant's words live in `concerns`, which 0112 holds
     immutable ("the appellant's own words"), and in no sealed payload; no
@@ -152,16 +155,21 @@ def open_appeal(conn, *, tenant_id: str, by: str, words: str,
             card_id = row[0]
         # ONE DECISION PER IDENTITY: two concurrent first appeals from one
         # identity must not both open (damper.submit_report's lock, keyed
-        # here by the identity canon allows an appeal to carry).
+        # here by the identity canon allows an appeal to carry). The burst
+        # it guards keys on (identity, report) — door 5011's B2: on the
+        # identity alone, a contest of report B was swallowed by an open
+        # contest of report A and answered with A's ids.
         cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
                     (f"{tenant_id}:appeal:{by}",))
         cur.execute(
             "SELECT appeal_id, card_id, routed_to, concerns->>'report_id' "
             "FROM spine.appeals "
             "WHERE tenant_id = %s AND opened_by = %s AND state <> 'answered' "
+            "AND concerns->>'report_id' IS NOT DISTINCT FROM %s "
             "AND created_at > now() - make_interval(secs => %s) "
             "ORDER BY created_at LIMIT 1",
-            (tenant_id, by, APPEAL_BURST["window_seconds"]))
+            (tenant_id, by, str(report_id) if report_id else None,
+             APPEAL_BURST["window_seconds"]))
         open_ = cur.fetchone()
         if open_ is not None:
             return {"appeal_id": str(open_[0]), "card_id": str(open_[1]),
