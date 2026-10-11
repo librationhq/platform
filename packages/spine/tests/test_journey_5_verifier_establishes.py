@@ -40,6 +40,12 @@ stubbed:**
     answers "what did the system know about card X at time T". The CLI
     judges only the checkpoints over a card's CURRENT root, so an earlier
     state of a card is not verifiable from the bundle either;
+    **DATED 2026-10-11 (AC-9, maker 5024): the first sentence above is no
+    longer true of the tree.** `packages/spine/store/as_of.py`'s `as_of`
+    answers it over the card's sealed events for one domain, routing, each
+    answer carrying its release and event ids, held to an independent
+    reference model by `test_ac9_bitemporal.py`. This journey still does not
+    walk it, and the sentence about the CLI stands;
   * **the appeal** (J-1.appeals; AC-13; G-A13-b): nothing produces one.
     The table (0004), its literals (0002) and its permanence guard (0112)
     are the whole of it: no route, service or organ opens, routes or

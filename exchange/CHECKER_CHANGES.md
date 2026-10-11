@@ -723,3 +723,20 @@ Evidence on record branch claude/checkpoint-continuation-20260923, beneath excha
 NAMED_CONDITIONS=() and G-A3 RED/UNMEASURED remain. No authoritative conditions, E* list, floor, proof/register/ledger/binding or Phase 1 acceptance is invented. Q39/R239 is saved/asked and unanswered: 44 specially held public inputs still need founder release for the unchanged combined fictional-register/PII reader and normal public CI. No narrower substitute, exception or CI trigger is selected. Final landing gate, PR, merge and candidate CI remain open; no full DL1/G-A3/floor/GREEN/landing verdict follows. This exact nine-file ordinary-record checkpoint completes custody only, with its eventual commit identity reported separately in the maker handback.
 
 No checker, gate, workflow, bound file, numbered register entry or instrument moved in this record append. The carried delivery-receipt test/model changes remain explicitly disclosed by the source-candidate identities above.
+
+## 32 (provisional) · 2026-10-11 — journey 5's as-of bullet carries a dated correction, and the named replay re-binds the file (AC-9; rulings 64, 89 and 123; PR-187 (1))
+
+*Written by maker 5024 inside its branch `claude/ac9-bitemporal-5024`, under ruling 235; the number is provisional and is taken at landing. None of these sentences is the founder's.*
+
+- **What changed:** words only, two paths, in the branch's fourth commit. `packages/spine/tests/test_journey_5_verifier_establishes.py` (+6 −0): the docstring's "LEGS NOT WALKED" bullet "the as-of question" opens "no query, function or route answers "what did the system know about card X at time T""; its four lines stay byte-identical and six lines follow them: "**DATED 2026-10-11 (AC-9, maker 5024): the first sentence above is no longer true of the tree.** `packages/spine/store/as_of.py`'s `as_of` answers it over the card's sealed events for one domain, routing, each answer carrying its release and event ids, held to an independent reference model by `test_ac9_bitemporal.py`. This journey still does not walk it, and the sentence about the CLI stands;". `tools/stranger_sources.json` (+1 −1): journey 5's digest `f81a6049022ac2bb856fdc4463b5b7fabb2b137530fbce0ec67f9f977a96057c` → `fe490f7efb88faadbcb83b649075594cb4fe307c70341a20cc7c47fba906e93a`, the file's sha256 after the edit (`shasum -a 256`); nothing else in the contract moves.
+- **Each changed assertion, verbatim:** none. No assertion and no code line of journey 5 changes; only its docstring and the contract's one digest move.
+- **Why:** the branch's first commit adds `store/as_of.py`, which answers that question for the routing domain, so the bullet's first sentence turns false in the same landing. PR-187 (1): "a unit that makes a sentence in a bound file false carries that file's words-only, dated correction in the SAME landing".
+- **Ruling 123 — its five conditions:**
+  1. **The changed file signed by an ordinary door:** OWED; no door has read these bytes.
+  2. **A second door answering NO in writing**, charged only with "does this bind unreviewed bytes or weaken the instrument?": OWED.
+  3. **One digest per changed bound file:** one, journey 5's.
+  4. **The refusal recorded first:** `stranger.check_source()` run at 19:32:35 IST (from `date`) after the words and before the digest moved: `packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_journey_5_verifier_establishes.py`, exit 1. After the digest moved: `check_source: the contract holds`, exit 0.
+  5. **A register entry, a revert path and the digest:** this entry; the revert and the digest below.
+- **Revert:** `git revert` of the branch's fourth commit, which carries the words, the digest and this entry together; the digest is never reverted without the words. Not run.
+- **Doors owed:** the ordinary door on the bytes, and the bypass door with ruling 123's one question.
+- **Digest:** the next digest after the landing.
