@@ -1580,6 +1580,45 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
             self.assertIs(self._holds(card).get("attempt_open"), False, name)
             self.assertIs(self._holds(card).get("unrendered_web"), False, name)
 
+    def test_W_J6_10_CEILING_an_attempt_before_ANY_beat_is_taken_by_pass_1_as_a_manual_obligation(self):
+        """W-J6-10 — a named ceiling, held (door 4992's A7; EM-1's comment
+        at pass 1 says the same of texted cards, "held by no witness").
+
+        Failure mode: an old web card whose page never confirmed is attempted
+        by a named human before any beat has found it; the beat then loses
+        it (no pass takes a `contact_attempted` card with no web render) —
+        or takes it as if the surface had rendered, with a predecessor and
+        the automatic ladder.
+
+        THE CEILING, stated: pass 1 takes it as `manual_required /
+        no_compatible_predecessor / discovery_only`. The human's attempt is
+        not a web render, so the guard derives no predecessor; the card has
+        lost the automatic ladder for good. The product is not changed here.
+
+        Construction: one fresh isolated campus; one web danger report,
+        never rendered, its card backdated three minutes; `dean-rivera`
+        records an attempt before any beat; one beat, no seam.
+
+        Leg: the beat, with no organ error, discovers the card once, manual,
+        `no_compatible_predecessor`, `discovery_only`, no predecessor.
+
+        σ: delete pass 1's loop (`_UNDISCOVERED`) → no episode.
+        """
+        gh.handoff_isolated_store_fixture(self)
+        _, card = self._web("forge")
+        self._age(card)
+        gh.handoff_login(self)
+        self.assertEqual(self._attempt(card).status_code, 200)
+        self.assertEqual(self._overlay_of(card), "contact_attempted")
+        beat = gh.cutc_beat(self, None, "fictional-j6-w10")
+        self.assertEqual(beat["errors"], {}, beat["errors"])
+        found = gh.cutc_episode(self, card) or {}
+        self.assertEqual(
+            (found.get("phase"), found.get("manual_reason"), found.get("origin_basis"),
+             found.get("predecessor")),
+            ("manual_required", "no_compatible_predecessor", "discovery_only", None))
+        self.assertEqual(gh.cutc_operations(self, card), ["discovered"])
+
 
 if __name__ == "__main__":
     unittest.main()
