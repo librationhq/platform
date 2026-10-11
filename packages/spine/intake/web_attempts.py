@@ -60,6 +60,11 @@ class AttemptSent(Unavailable):
     now; its words are never offered back as unsent."""
 
 
+class AttemptUnsent(Unavailable):
+    """A fresh read, under the row lock and the request's own cookie, found
+    the attempt still ISSUED: nothing from it was sent."""
+
+
 class RequestConflict(Exception):
     pass
 
@@ -672,6 +677,8 @@ def receipt(conn, tenant_id, attempt, secret, authority=AUTHORITY):
                 _tenant(cur, tenant_id)
                 row = _row(cur, tenant_id, attempt)
                 authority.eligible(cur, row, admission=False, secret=raw_secret)
+                if row["state"] == "ISSUED":
+                    raise AttemptUnsent()
                 original = initial_outcome(row)
                 report = row["current_report_id"]
                 source_live = True

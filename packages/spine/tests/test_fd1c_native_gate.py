@@ -902,11 +902,7 @@ class NativeFrontDoor(unittest.TestCase):
                 self.assertEqual(self._row(a["id"])[0], "ISSUED")
         self.assertEqual(self._counts(), reports)
 
-    # ponytail: the two witnesses below each land a report and are named to
-    # run after the legacy-intake witnesses, whose unpatched submission
-    # shares the damper's 60 s window with every report this module lands
-    # before it; a clean window per test is the upgrade.
-    def test_words_of_a_received_report_are_not_called_unsent_when_unread(self):
+    def test_a_received_report_is_not_called_unsent_when_the_page_cannot_read_it(self):
         """Door 4941 r2 A1. With the authority stopped the row cannot be
         read, so the 503 page cannot know that an own-cookie resend of a
         COMMITTED attempt already landed: its lead says a receipt means it
@@ -929,13 +925,15 @@ class NativeFrontDoor(unittest.TestCase):
                          [f"{STORY} (attempt {a['id'][:8]})", CONTACT, ""])
         self.assertEqual(self._counts(), (reports + 1, cards + 1))
 
-    def test_words_that_may_have_landed_at_a_failed_commit_are_never_unsent(self):
+    def test_a_commit_time_error_is_never_answered_unsent(self):
         """Door 4942 r2 A1. An error answered to the COMMIT itself, with a
         sqlstate outside 08 (57P01, an operator's shutdown), leaves the
         outcome unknown to the server: the report may have landed. The
         person is never told those words are unsent. A report that landed
-        shows its receipt; one that did not answers the standing 503 and
-        its attempt stays open to send again."""
+        shows its receipt (to a JSON client, the ordinary send's status);
+        one the fresh read proves unsent answers the standing 503, with the
+        words read-only for a page request, and its attempt stays open to
+        send again."""
         from unittest import mock
         real_exit = psycopg.Transaction.__exit__
 
@@ -954,19 +952,25 @@ class NativeFrontDoor(unittest.TestCase):
                 return real_exit(tx, exc_type, exc, tb)
             return mock.patch.object(psycopg.Transaction, "__exit__", exit_)
 
-        for landed in (True, False):
-            with self.subTest(landed=landed):
+        for landed, kind in ((True, "html"), (False, "html"),
+                             (True, "json"), (False, "json")):
+            with self.subTest(landed=landed, kind=kind):
                 reports, cards = self._counts()
                 a = self._issue()
-                words = f"{STORY} (commit {landed} {a['id'][:8]})"
+                words = f"{STORY} (commit {landed} {kind} {a['id'][:8]})"
                 with self._admitting(), failing_commit(landed):
-                    told = self._post(a, story=words)
-                self.assertEqual(Page(told.text).readonly, [],
-                                 "words that may have landed were called unsent")
-                self.assertNotIn("unsent", told.text)
+                    told = self.client.post(
+                        a["action"], data={"csrf_token": a["csrf"],
+                                           "content_text": words,
+                                           "reporter_ref": CONTACT,
+                                           "occurred_at": ""},
+                        headers={"origin": ORIGIN, "accept": "application/json"
+                                 if kind == "json" else "text/html"},
+                        follow_redirects=False)
                 if landed:
-                    self.assertEqual(told.status_code, 200, told.text[:300])
-                    self.assertIn("The report was initially admitted.", told.text)
+                    self.assertEqual(Page(told.text).readonly, [],
+                                     "words that may have landed were called unsent")
+                    self.assertNotIn("unsent", told.text)
                     self.assertEqual(self._row(a["id"])[0], "COMMITTED")
                     self.assertEqual(self._counts(), (reports + 1, cards + 1))
                 else:
@@ -975,6 +979,23 @@ class NativeFrontDoor(unittest.TestCase):
                                   "submission was received.", told.text)
                     self.assertEqual(self._row(a["id"])[0], "ISSUED")
                     self.assertEqual(self._counts(), (reports, cards))
+                if (landed, kind) == (True, "html"):
+                    self.assertEqual(told.status_code, 200, told.text[:300])
+                    self.assertIn("The report was initially admitted.", told.text)
+                elif (landed, kind) == (True, "json"):
+                    # Door 4942 r3 A1: the ordinary send's status, 201 admitted.
+                    self.assertEqual(told.status_code, 201, told.text[:300])
+                    self.assertEqual(told.json()["initial_outcome"]
+                                     ["initial_disposition"], "admitted")
+                elif kind == "html":
+                    # Door 4941 r3 A1: the fresh read, under the row lock and
+                    # the person's own cookie, proves nothing was sent.
+                    self.assertEqual(Page(told.text).readonly, [words, CONTACT, ""],
+                                     "words proven unsent were dropped")
+                    self.assertIn(f"<p>{RESCUE_CLOSED}</p>", told.text)
+                else:
+                    self.assertEqual(Page(told.text).readonly, [],
+                                     "a JSON request was given its words")
 
     def test_every_refusal_still_answers_on_a_dead_attempt(self):
         """Only a well-formed, same-origin page request is given its words
@@ -1064,23 +1085,24 @@ class NativeFrontDoor(unittest.TestCase):
             return cur.fetchone()
 
     def test_web_authority_stopped_legacy_reports_still_land(self):
-        reports, _ = self._counts()
-        self.attempts.AUTHORITY.stop_and_wait()
-        try:
-            web = self.client.post("/api/reports", json={
-                "content_text": "Fictional: the Loop Hall lift is stuck "
-                                "between the second and third floors.",
-                "reporter_ref": CONTACT})
-            self.assertEqual((web.status_code, web.json()["disposition"]),
-                             (200, "admitted"))
-            sms = self.client.post("/webhooks/sms/inbound", json={
-                "from_number": "+15550142",
-                "body": "Fictional: the Loop Annex doors will not open."})
-            self.assertEqual((sms.status_code, sms.json()["disposition"]),
-                             (200, "admitted"))
-            self.assertEqual(self._counts()[0], reports + 2)
-        finally:
-            self._serve(T1)
+        with self._admitting():
+            reports, _ = self._counts()
+            self.attempts.AUTHORITY.stop_and_wait()
+            try:
+                web = self.client.post("/api/reports", json={
+                    "content_text": "Fictional: the Loop Hall lift is stuck "
+                                    "between the second and third floors.",
+                    "reporter_ref": CONTACT})
+                self.assertEqual((web.status_code, web.json()["disposition"]),
+                                 (200, "admitted"))
+                sms = self.client.post("/webhooks/sms/inbound", json={
+                    "from_number": "+15550142",
+                    "body": "Fictional: the Loop Annex doors will not open."})
+                self.assertEqual((sms.status_code, sms.json()["disposition"]),
+                                 (200, "admitted"))
+                self.assertEqual(self._counts()[0], reports + 2)
+            finally:
+                self._serve(T1)
 
     def test_web_authority_stopped_a_queued_web_report_still_lands(self):
         linked, unlinked = self._queue_web_reports(2)

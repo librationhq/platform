@@ -467,9 +467,15 @@ def install(target, *, connection, report_model, admission_validator, producer,
             try:
                 with connection() as conn:
                     model = attempts.receipt(conn, ctx.tenant_id, attempt, secret, ctx.authority)
-                return (JSONResponse(model, headers=HEADERS)
-                        if response_kind == "json"
-                        else outcome_page(model))
+                if response_kind == "json":
+                    # Door 4942 r3 A1: the ordinary send's status.
+                    admitted = model["initial_outcome"]["initial_disposition"] == "admitted"
+                    return JSONResponse(model, status_code=201 if admitted else 202,
+                                        headers=HEADERS)
+                return outcome_page(model)
+            except attempts.AttemptUnsent:
+                # Door 4941 r3 A1: proven unsent, so the words come back.
+                return unavailable(RESCUE_CLOSED + readonly_words(values)) if echo else unavailable()
             except Exception:
                 return unavailable()
         except attempts.AttemptDead as error:
