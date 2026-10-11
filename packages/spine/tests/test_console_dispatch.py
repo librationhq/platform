@@ -341,9 +341,11 @@ class Dispatch(unittest.TestCase):
 
     def test_a_SECOND_page_ack_refuses_409_with_the_STORES_own_sentence(
             self):
-        """A page answers ONCE. The second operator learns a colleague (or
-        their own earlier hand) already answered — the store's own sentence,
-        surfaced whole, never narrowed — and nothing is double-sealed."""
+        """A page answers ONCE. The addressed seat's own second try learns
+        its earlier hand already answered — the store's own sentence,
+        surfaced whole, never narrowed — and nothing is double-sealed. (Since
+        OP-2, ruling 248, a colleague's try never reaches the store: the
+        route refuses another seat 403 first.)"""
         page_id = self._page(card_id=self._card(), contact=HANDLE)
         self._sign_in()
         first = self.client.post(

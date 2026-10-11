@@ -2893,7 +2893,9 @@ def console_acknowledge_page(
     measured reason: string-matching would make the 404/409 boundary a
     property of prose); a page addressed to another seat → 403 before the
     store is called, so nothing is written; a page already answered → 409
-    carrying the store's own sentence, which names nobody. **The residual,
+    carrying the store's own sentence, which names nobody — for the
+    addressed seat only, since another seat meets the 403 first, answered
+    page or not (404 → 403 → 409). **The residual,
     named:** a page answered between the ask and the act lands as that same
     409 — honest, since the sentence says what actually happened; nothing
     deletes a page row, so the reverse race cannot fire.

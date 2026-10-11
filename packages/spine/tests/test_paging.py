@@ -34,7 +34,8 @@ from packages.spine.worker import beat  # noqa: E402
 # …f7 — minted HERE, claimed nowhere else (the tenant-squatting door).
 TENANT = "00000000-0000-4000-8000-0000000000f7"
 ONCALL = "night-warden-imani"
-#: A seat on this campus the pages are NOT addressed to (OP-2).
+#: A handle the pages are NOT addressed to (OP-2). No operators row is
+#: minted for it: the store's backstop keys on `contact_ref`, not on seats.
 OTHER_SEAT = "day-desk-omar"
 
 AFTER_HOURS = lambda now: "after_hours"        # noqa: E731 — the seam's

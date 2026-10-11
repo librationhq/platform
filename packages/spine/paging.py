@@ -87,7 +87,9 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
     """One pass of the page lane. Returns counts:
     `{"stale_pages": s, "pages_sent": n, "quarantine_pages": q,
     "high_need_pages": h}` plus a `reason`/`unconfigured` key where an
-    arm did not run.
+    arm did not run — and `unconfigured: "oncall_contact_seat"` (OP-2) on
+    any beat whose on-call contact names no active operator, even one in
+    which every arm ran and pages were sent.
 
     `window_at` is the campus-window seam (`window.assemble_window`) —
     the organ's own seam guard means this is never called without one.
