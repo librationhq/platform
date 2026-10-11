@@ -24,7 +24,9 @@ import json
 import os
 import pathlib
 import socket
+import subprocess
 import sys
+import tempfile
 import unicodedata
 import unittest
 from datetime import datetime, timezone
@@ -2853,6 +2855,28 @@ class TheGradingLaw(unittest.TestCase):
         self.assertEqual(report["verdict"], "pass")
 
 
+def _tree_files(root):
+    """The repository's files as git names them: everything tracked, plus
+    every untracked file git does not ignore (`git ls-files --cached
+    --others --exclude-standard`). That is what a clone holds and what a
+    `git add` would add, and it is never a nested worktree: one hidden by
+    `.git/info/exclude` is ignored, and one that is not is listed as a
+    single directory entry, which the walk's `is_file()` passes over.
+    """
+    try:
+        out = subprocess.run(
+            ["git", "ls-files", "-z", "--cached", "--others",
+             "--exclude-standard"],
+            cwd=root, capture_output=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        # ponytail: no git binary, or not a repository -> the filesystem
+        # walk this replaced. It is only ever WIDER, so the fallback can red
+        # a nested worktree again but can never hide a tracked file.
+        return root.rglob("*")
+    return [root / rel for rel in sorted(set(os.fsdecode(out).split("\0")))
+            if rel]
+
+
 class TheLiveSeamRefusesHonestly(unittest.TestCase):
     def test_LIVE_grading_REFUSES_and_names_THE_ONE_THING_it_lacks(self):
         """**NOT A SKIP, AND THAT IS DELIBERATE.** A skipped test reports
@@ -2929,7 +2953,7 @@ class TheLiveSeamRefusesHonestly(unittest.TestCase):
         #: a third sentinel line here is a third hole and reds.
         declaring = "packages/spine/tests/test_corpus.py"
         offenders, read, sentinels = [], 0, 0
-        for path in root.rglob("*"):
+        for path in _tree_files(root):
             rel = path.relative_to(root).as_posix()
             if not path.is_file() or rel == "fix_plan.md":
                 continue
@@ -2973,6 +2997,61 @@ class TheLiveSeamRefusesHonestly(unittest.TestCase):
             read, 300, f"the tree walk read {read} text files — the repo "
             "carries far more, so the walk has gone lame and this check is "
             "passing over a tree it never opened")
+
+    def test_the_TREE_WALK_reads_what_a_CLONE_holds_never_a_NESTED_WORKTREE(
+            self):
+        """**THE GUARD ABOVE WAS RED ON EVERY LOCAL LANDING AND GREEN IN CI,
+        AND EACH WAS TRUE OF A DIFFERENT TREE.** Its walk was
+        `root.rglob("*")`. The desktop app nests each session's worktree in
+        the main checkout at `.claude/worktrees/<name>/`, hidden from git
+        only by `.git/info/exclude`, so from the main checkout the walk read
+        other sessions' older `fix_plan.md` and `test_corpus.py` and found
+        the retired claims in them; a clean clone has no nested worktrees.
+        Found by the hand's R-2 gate run 1 (`scripts/land.sh` in the main
+        checkout, RED, 2026-10-11).
+
+        THE FAILURE MODE, NAMED: the tree walk reads a file no clone of this
+        repository holds. This plants a REAL nested worktree whose
+        `fix_plan.md` carries both retired claims (the guard's own source,
+        so neither string is typed a third time) and asserts the walk never
+        yields it, while a tracked file and an untracked, unignored one are
+        still read, so the cure cannot pass by going blind or by narrowing
+        to committed files. RED on `root.rglob("*")`; GREEN on
+        `git ls-files` (`_tree_files`).
+        """
+        guard = inspect.getsource(
+            TheLiveSeamRefusesHonestly
+            .test_the_STALE_REFUSAL_IS_GONE_FROM_THE_WHOLE_TREE)
+        env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull,
+               "GIT_CONFIG_NOSYSTEM": "1",
+               "GIT_AUTHOR_NAME": "Witness",
+               "GIT_AUTHOR_EMAIL": "witness@example.edu",
+               "GIT_COMMITTER_NAME": "Witness",
+               "GIT_COMMITTER_EMAIL": "witness@example.edu"}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+
+            def git(*args):
+                subprocess.run(["git", *args], cwd=tmp, env=env, check=True,
+                               capture_output=True)
+
+            git("init", "-q")
+            (root / "tracked.md").write_text("tracked\n", encoding="utf-8")
+            git("add", "tracked.md")
+            git("commit", "-q", "-m", "seed")
+            git("worktree", "add", "-q", ".claude/worktrees/planted")
+            (root / ".claude/worktrees/planted/fix_plan.md").write_text(
+                guard, encoding="utf-8")
+            (root / "untracked.md").write_text("new\n", encoding="utf-8")
+            walked = {p.relative_to(root).as_posix()
+                      for p in _tree_files(root)}
+        self.assertNotIn(
+            ".claude/worktrees/planted/fix_plan.md", walked,
+            "the tree walk read a NESTED WORKTREE's file: no clone holds it, "
+            "so the guard above reds a local landing over another session's "
+            "tree")
+        self.assertIn("tracked.md", walked)
+        self.assertIn("untracked.md", walked)
 
     def test_the_COST_accounting_has_NO_SEAM_a_WIRE_COULD_ENTER(self):
         """**THE STRUCTURAL HALF OF "NO LIVE CALL", AND IT IS A SHAPE
