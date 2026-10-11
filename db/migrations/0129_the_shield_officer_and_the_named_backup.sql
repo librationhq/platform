@@ -18,6 +18,16 @@
 -- touches `spine.operators` alone (one column, one CHECK, one UNIQUE, one
 -- trigger and its function, two seed rows) and adds no table or view, so
 -- no surface census moves.
+-- WIDENED 2026-10-11 (round 2; doors 5028 A7, 5029 A7 — the paragraph
+-- above understated it and stays as written): `git log --all
+-- --diff-filter=A -- 'db/migrations/0129_*'` names TWELVE distinct 0129
+-- files across local refs, this one among them. Beyond the number, a
+-- landing beside any of them also collides on (a) test_migrations' ALWAYS
+-- anchor, which this file moves 106 → 107 and which any other 0129 that
+-- carries an `ENABLE ALWAYS TRIGGER` statement moves too — whichever lands
+-- second re-measures it; (b) ARCHITECTURE_MAP.md's regenerated totals;
+-- and (c) the checker-change register's entry number (this unit's entry
+-- 32 is provisional).
 --
 -- WHY A COLUMN ON THE DIRECTORY AND NOT A TABLE. `spine.operators` is the
 -- tenant registry of witnessed seats (0092) and the authority every acting
@@ -31,6 +41,16 @@
 -- any tenant that is not `synthetic` — the refusal ruling 140 names. It
 -- refuses everyone, the founder included, because his path to a real seat
 -- does not exist yet; building it is his act (a later migration).
+--
+-- THE ENCLOSURE'S CEILINGS, NAMED (door 5029 A7, door 5028 A4). The
+-- trigger fires only on a write of `shield_seat` — `BEFORE INSERT OR
+-- UPDATE OF shield_seat`. It does not fire when a seated row's
+-- `tenant_id` is moved, nor when `spine.tenants.synthetic` is flipped
+-- after a seat exists (a synthetic tenant flipped to false keeps its
+-- seats), and the app role holds UPDATE on both columns (0116:50). That is
+-- the house pattern for the enclosure (0127:455 and :496 read the flag;
+-- `ride_back.py::_fictional` reads the same flag at the act); it is named
+-- here, not closed.
 --
 -- WHAT THIS DOES NOT DO. It gives the seat no new read: no surface shows
 -- an elevated report's content or reporter to a shield seat yet. It
