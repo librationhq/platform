@@ -485,6 +485,17 @@ def human_lane_implicating(conn, *, tenant_id: str, card_id: str):
     return NOT_JUDGED if judged is None else judged
 
 
+def _judged(implicating) -> str:
+    """The determination a routing seal carries as `shield_judged` (door
+    5028 A6): a lane that judged nothing says so, so a card routed WITHOUT
+    a determination is never read as one judged "no"."""
+    if implicating is NOT_JUDGED:
+        return "not_judged"
+    if implicating is None:
+        return "no_determination"
+    return "implicating" if implicating is not False else "not_implicating"
+
+
 def _raises(implicating) -> bool:
     """§5.0: retro-elevation fires on a person-implicating report; `None`
     (no determination) fails SAFE; only a sealed `False` keeps default."""
@@ -626,6 +637,7 @@ def _route_resolved(conn, tenant_id, card_id, outcome, issue_class,
             "reached": list(outcome.reached),
             "unknown_entities": list(outcome.unknown_entities),
             "graph_release": outcome.release_id,
+            "shield_judged": _judged(implicating),
             **_actor("route.resolve"),
         }
         if raised:
@@ -675,6 +687,7 @@ def _route_resolved(conn, tenant_id, card_id, outcome, issue_class,
             # is the one who pays.
             "reached": list(outcome.reached),
             "unknown_entities": list(outcome.unknown_entities),
+            "shield_judged": _judged(implicating),
             **_actor("route.resolve"),
         }
         commit_action(conn, tenant_id, card_id, "routing_success", payload,
@@ -688,6 +701,7 @@ def _route_resolved(conn, tenant_id, card_id, outcome, issue_class,
             "partial_path": [list(step) for step in outcome.partial_path],
             "unknown_entities": list(outcome.unknown_entities),
             "graph_release": outcome.release_id,
+            "shield_judged": _judged(implicating),
             **_actor("route.resolve"),
         }
         commit_action(conn, tenant_id, card_id, "routing_exception", payload,
@@ -749,6 +763,7 @@ def override(conn, *, tenant_id: str, card_id: str, owner_ref: str,
         "owner_ref": owner_ref,
         "override_reason": reason,
         "overrides": "routing_exception",
+        "shield_judged": _judged(implicating),
         "_actor": {"type": "human", "ref": actor_ref},
     }
     with conn.transaction():

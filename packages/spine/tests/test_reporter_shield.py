@@ -468,6 +468,44 @@ class ElevationAtRouteTest(ShieldFixture, unittest.TestCase):
                                     "shield no determination, or a "
                                     "constant one")
 
+    def test_F11_every_ROUTE_seal_says_what_was_JUDGED_not_judged_included(self):
+        """Door 5028 A6: a human lane that judges nothing must leave a
+        record of it, so a card routed WITHOUT a determination is told
+        apart from one judged "no" — `shield_judged` on every routing seal:
+        `implicating` · `no_determination` · `not_implicating` ·
+        `not_judged`. No behaviour changes."""
+        def seal(card, implicating):
+            route_card(self.conn, tenant_id=T1, card_id=card,
+                       issue_class="access.entrance",
+                       entities=["asset-opener-aspen-w"], urgency="urgent",
+                       calendar_window="business_hours", now=NOW,
+                       implicating=implicating)
+            [payload] = (self._staged(card, "route.resolved")
+                         or self._staged(card, "route.exception"))
+            return payload.get("shield_judged")
+        unjudged, _r = self._triaged_card_with_report()
+        judged_no, _r2 = self._triaged_card_with_report()
+        with self.conn.cursor() as cur:
+            for step in ("u1", "u4"):
+                cur.execute(
+                    "INSERT INTO spine.ai_runs (tenant_id, card_id, step, "
+                    "model_id, model_version, prompt_hash, input_refs, "
+                    "output, source_refs) VALUES (%s, %s, %s, 'stub', 'v0', "
+                    "%s, '[]', %s, '[\"report:fixture\"]')",
+                    (T1, judged_no, step, b"\x03" * 32,
+                     json.dumps({"person_implicating": False})))
+        lane = route_apply.human_lane_implicating
+        self.assertEqual(seal(unjudged, lane(self.conn, tenant_id=T1,
+                                             card_id=unjudged)),
+                         "not_judged")
+        self.assertEqual(seal(judged_no, lane(self.conn, tenant_id=T1,
+                                              card_id=judged_no)),
+                         "not_implicating")
+        failed_safe, _r3 = self._triaged_card_with_report()
+        self.assertEqual(seal(failed_safe, None), "no_determination")
+        raised, _r4 = self._triaged_card_with_report()
+        self.assertEqual(seal(raised, True), "implicating")
+
     def test_F9_the_RECORD_read_takes_U4s_raise_never_lowers_and_reads_abstention_as_NONE(self):
         def card_with(rows):
             with self.conn.cursor() as cur:
