@@ -428,7 +428,8 @@ def histogram(xs: list[float]) -> dict[str, int]:
     return out
 
 
-def grade_mode(subs: list[dict], obs: Observation) -> dict:
+def grade_mode(subs: list[dict], obs: Observation,
+               names: dict[str, str] | None = None) -> dict:
     """One mode's grade over its TIMED submissions. Every latency is
     observed-actionable minus sealed receipt. Pure: the rows it measures are
     copies, returned under `rows`."""
@@ -451,6 +452,10 @@ def grade_mode(subs: list[dict], obs: Observation) -> dict:
             mismatched.append(s["seq"])
     ids = {s["card_id"]: s["seq"] for s in subs if s.get("card_id")}
     inverted = sorted(ids[c] for c in obs.inversions if c in ids)
+    names = names or {}
+    evidence = {ids[c]: {"behind": names.get(v["behind"], "another card"),
+                         "first_at": _iso(v["first_at"]), "polls": v["polls"]}
+                for c, v in obs.inversions.items() if c in ids}
     reasons = []
     if unadmitted:
         reasons.append(f"{len(unadmitted)} submission(s) without a receipt")
@@ -468,6 +473,7 @@ def grade_mode(subs: list[dict], obs: Observation) -> dict:
             "max_s": max(lat) if lat else None, "p95_s": p95(lat),
             "histogram": histogram(lat), "lost": lost, "over_floor": slow,
             "unadmitted": unadmitted, "inverted": inverted,
+            "inversion_evidence": evidence,
             "shape_mismatch": mismatched,
             "verdict": "RED" if reasons or not lat else "GREEN",
             "reasons": reasons or ([] if lat else ["nothing measured"]),
@@ -809,12 +815,19 @@ class Campaign:
         return n
 
     def warmup(self, seconds: float):
+        """Paced healthy traffic through the whole system; the operator
+        clears it once a minute, so the open queue never nears page one's
+        200-row limit."""
         self._set_shape("healthy", "warmup")
         subs, end = [], time.monotonic() + seconds
+        cleared, last = 0, time.monotonic()
         while time.monotonic() < end:
             subs.append(self.submit(_pick(WARMUP_MIX, self.rng), "warmup",
                                     "warmup", "healthy"))
-        self._dispose(subs)
+            if time.monotonic() - last >= 60:
+                self._dispose(subs[cleared:-1])
+                cleared, last = len(subs) - 1, time.monotonic()
+        self._dispose(subs[cleared:])
         return subs
 
     def episode(self, shape: str, n: int, index: int, *,
@@ -969,8 +982,10 @@ class Campaign:
     def _record(self, warm, a, b) -> dict:
         timed_a = [s for s in a if s["role"] == "timed"]
         timed_b = [s for s in b if s["role"] == "timed"]
-        grade = {"mode_a": grade_mode(timed_a, self.obs),
-                 "mode_b": grade_mode(timed_b, self.obs)}
+        names = {s["card_id"]: s["seq"] for s in self.subs
+                 if s.get("card_id")}
+        grade = {"mode_a": grade_mode(timed_a, self.obs, names),
+                 "mode_b": grade_mode(timed_b, self.obs, names)}
         created = len(warm) + len(a) + len(b)
         pins = _pins(self.host_config or {})
         pinned = pins["cpus"] == 2 and pins["memory_gib"] == 8
