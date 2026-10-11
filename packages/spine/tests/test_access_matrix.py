@@ -109,6 +109,35 @@ GRANTED = {
         "IN FORCE is the most recently RATIFIED one (a door measured "
         "the id sort inverting at v10). The registry is global — ids, "
         "kinds, dates; nothing tenant- or person-shaped.",
+    ("spine_activation_registrar", "activation.global_source_epoch", "SELECT"):
+        "0129:644 (Q92 R2, D3's closure: db/apply_harness.py "
+        "STORE_RELATION_GRANTS row (spine_activation_registrar, SELECT, "
+        "activation.global_source_epoch) -> table-level): the registrar "
+        "reads the one global source epoch it compares a bundle against "
+        "before it records an act. A singleton counter (0129:25), GLOBAL, "
+        "no tenant rows, no person data.",
+    ("spine_activation_registrar", "activation.campus_control", "SELECT"):
+        "0129:644 (Q92 R2, D3's closure: db/apply_harness.py "
+        "STORE_RELATION_GRANTS row (spine_activation_registrar, SELECT, "
+        "activation.campus_control) -> table-level): the registrar reads "
+        "its campus's source epoch and authority revision; it advances "
+        "the revision only through its column-level UPDATE grant "
+        "(0129:649), invisible here. Tenant-scoped, RLS ENABLE+FORCE "
+        "(0129:101-102).",
+    ("spine_activation_registrar", "activation.notice_bundles", "SELECT"):
+        "0129:644 (Q92 R2, D3's closure: db/apply_harness.py "
+        "STORE_RELATION_GRANTS row (spine_activation_registrar, SELECT, "
+        "activation.notice_bundles) -> table-level): the registrar reads "
+        "the bundles it supersedes and chains acts onto; its INSERT is "
+        "column-level (0129:653), invisible to has_table_privilege. "
+        "Tenant-scoped, RLS ENABLE+FORCE (0129:105-106).",
+    ("spine_activation_registrar", "activation.notice_acts", "SELECT"):
+        "0129:644 (Q92 R2, D3's closure: db/apply_harness.py "
+        "STORE_RELATION_GRANTS row (spine_activation_registrar, SELECT, "
+        "activation.notice_acts) -> table-level): the registrar reads the "
+        "act chain it extends; its INSERT is column-level (0129:654), "
+        "invisible to has_table_privilege. Tenant-scoped, RLS ENABLE+FORCE "
+        "(0129:109-110).",
 }
 
 
@@ -251,9 +280,20 @@ class AccessMatrixTest(unittest.TestCase):
         printing a diff, because the rubber-stamp failure mode is the
         one this file most has to survive."""
         self.assertEqual(
-            len(self.surfaces), 85,
+            len(self.surfaces), 89,
             f"the surface count moved to {len(self.surfaces)}. A table or "
-            "view entered or left the system. (84→85 on 2026-09-30, measured "
+            "view entered or left the system. (85→89 on 2026-10-11, measured "
+            "by maker 4862, is 0129's four activation tables, Q92 R2's "
+            "STORE: activation.global_source_epoch (0129:25), the GLOBAL "
+            "singleton counter, no tenant rows, no person data, no RLS; and "
+            "activation.campus_control, notice_bundles and notice_acts "
+            "(0129:31, 41, 71), tenant-scoped, RLS-ENABLED and RLS-FORCED "
+            "(0129:101-110). 0129:644 grants table-level SELECT on all four "
+            "to spine_activation_registrar (pinned cell by cell in GRANTED) "
+            "and to spine_app (ruled by test_the_RUNTIME_role_holds_exactly_"
+            "its_RULE as a read surface). Every other 0129 relation grant is "
+            "column-level, which has_table_privilege cannot see. Before: "
+            "84→85 on 2026-09-30, measured "
             "by maker 4718, is 0128's spine.ride_back_asks — the ride-back "
             "ask's row, tenant-scoped, RLS-ENABLED and RLS-FORCED, GRANTED "
             "TO NO MATRIX ROLE: 0128 writes no GRANT, and spine_app's reach "
@@ -366,10 +406,19 @@ class AccessMatrixTest(unittest.TestCase):
             "+ the orthogonal re-rule) — the six-class reference, GLOBAL "
             "+ GRANTED TO NO ROLE.)")
         self.assertEqual(
-            len(self.roles), 5,
+            len(self.roles), 7,
             f"the role count moved to {len(self.roles)}. A role is the "
             "widest possible change to who can reach anything; it does "
-            "not move without a decision record. (4→5 on 2026-08-27 is "
+            "not move without a decision record. (5→7 on 2026-10-11, "
+            "measured by maker 4862, is 0129's spine_activation_registrar "
+            "and spine_activation_invalidator (0129:6-9), under Q92 R2, the "
+            "definer-gate policy the founder released on 2026-10-11 as "
+            "db/apply_harness.py records it. Both NOLOGIN NOSUPERUSER "
+            "NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION, asserted "
+            "live by the harness's D2 (check_d2_custody). The registrar's "
+            "table-level reach is the four SELECT cells pinned in GRANTED; "
+            "the invalidator holds only column-level grants, which this "
+            "matrix cannot see. Before: 4→5 on 2026-08-27 is "
             "0116's spine_app — THE RUNTIME ROLE, Q8's founder-ruled arc "
             "executed by THE THIRTEENTH COUNCIL's Movement 3: NOLOGIN "
             "NOSUPERUSER NOBYPASSRLS, the identity the application "
