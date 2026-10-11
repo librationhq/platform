@@ -116,6 +116,9 @@ class NativeFrontDoor(unittest.TestCase):
         # later module's TestClient in the same process.
         cls.addClassCleanup(cls._restore)
         os.environ["SPINE_MEMBER_WEB_ORIGIN"] = ORIGIN
+        # Door 4915's A4, likewise: the container (registered first, so a
+        # start that fails half-way is removed too) and the connection.
+        cls.addClassCleanup(db_util.stop_db)
         db_util.start_db()
         os.environ["SPINE_DATABASE_URL"] = db_util.DSN
         os.environ["SPINE_TENANT_ID"] = T1
@@ -125,6 +128,7 @@ class NativeFrontDoor(unittest.TestCase):
         from packages.spine.intake import web_attempts as attempts
         cls.TestClient, cls.api, cls.attempts = TestClient, api, attempts
         cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        cls.addClassCleanup(cls.conn.close)
         with cls.conn.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.tenants (tenant_id, slug, display_name, "
@@ -133,11 +137,6 @@ class NativeFrontDoor(unittest.TestCase):
                 (T_REAL,))
         cls.client = TestClient(api.app, base_url=ORIGIN)
         cls._serve(T1)
-
-    @classmethod
-    def tearDownClass(cls):
-        cls.conn.close()
-        db_util.stop_db()
 
     @classmethod
     def _restore(cls):
