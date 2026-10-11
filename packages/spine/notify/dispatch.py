@@ -746,9 +746,19 @@ def proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
     match nothing, and the claimant fails closed rather than reaching
     the wire on a comparison that was true a moment ago.
 
-    **This authorizes a call it does not make.** There is no provider in
+    **This authorizes a call it does not make.** ~~There is no provider in
     this repo, which is exactly why "zero provider calls" is trivially
-    true here and must NOT be reported as AC-2's worker-race leg met.
+    true here and must NOT be reported as AC-2's worker-race leg met.~~
+    **CORRECTED 2026-10-11 (the AC-2 unit, maker 5005), appended rather
+    than rewritten:** the call this authorizes is `send.run_send`'s, at
+    the seams (`sms.py`, `email.py`), so "zero provider calls" is no
+    longer trivially true here — `tests/test_ac2_three_lock_matrix.py`
+    measures it: 200 two-worker races per channel, the approval
+    invalidated or the freeze set between the claim and this function's
+    UPDATE. **The leg is NOT met:** an expiry that passes between the
+    recompute and the UPDATE below is refused by `current_epoch` only, not
+    by the fence, and those trials reach the seam. It is still not to be
+    reported as met.
     """
     _assert_connection_contract(conn)
     with conn.cursor() as cur:
