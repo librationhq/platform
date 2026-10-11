@@ -23,6 +23,8 @@
 # appended to any of its sentences was invisible to tooth 4 — the exemption is
 # now a LIST of the exact strings his queue has not reached (`SHELL_DOCKET`),
 # and a twenty-seventh sentence on that surface reds.
+# 2026-10-11 · QG-1r: 27 entries — 26 un-ruled plus ruling 147's
+# `DRAFT, not locked`; a twenty-eighth reds.
 #
 # **WHY A NEW SIBLING AND NOT A WIDENING OF `test_console_lexicon.py`.**
 # That guard's power is a DERIVED domain: it reads the migrations, computes
@@ -117,6 +119,8 @@
 #     than as prose. **An exemption is not a cite and this file does not
 #     pretend otherwise;** what changed is that the hole is exactly the size
 #     of the queue instead of the size of a file.
+#     2026-10-11 · QG-1r: 27 entries — 26 un-ruled plus ruling 147's
+#     `DRAFT, not locked`; a twenty-eighth reds.
 #
 # The residual is the reason tooth 4 is *bounded totality* and not
 # *totality*. Named, not claimed closed.
@@ -940,6 +944,9 @@ def _scan_pieces(fragment: str) -> set[str]:
     110 scanned strings equals a piece of a fragment of a row belonging to
     the surface it was read from.
     """
+    # 2026-10-11 · QG-1r: the scan reads 111 now (the count control below);
+    # the 111th, ruling 147's `DRAFT, not locked`, is matched by SHELL_DOCKET,
+    # not by a row.
     out = {flat(fragment)}
     for text in _JSX_TEXT.findall(">" + fragment + "<"):
         said = _LEADING_OPEN.sub("", _TRAILING_CLOSE.sub("",
@@ -1013,10 +1020,11 @@ SHELL_DOCKET: set[str] = {
     "— non-production · every person and place is fictional · nothing "
     "here can reach a phone",
     # ruling 147's mark on the derived signed-out face (QG-1r, 2026-10-11).
-    # His words, not a panel row: §147 says derived operator screens "land
-    # marked 'DRAFT, not locked'". Precedent: the Ledger's identical mark
-    # passes only because `Ledger.tsx` is in UNRULED_SURFACES; the shell is
-    # a ruled surface, so its docket carries the sentence.
+    # Not a panel row: the option he selected (§147) says derived operator
+    # screens "land marked 'DRAFT, not locked'". Precedent: the Ledger's
+    # identical mark passes only because `Ledger.tsx` is in
+    # UNRULED_SURFACES; the shell is a ruled surface, so its docket carries
+    # the sentence.
     "DRAFT, not locked",
     # MACHINERY — expression opens the region splitter cannot strike.
     "{state === 'refused' && (",

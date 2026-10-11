@@ -193,7 +193,7 @@ function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
           alone, so the mark is here and nowhere else on the shell: a
           signed-in seat sees none of the shell's own (with a card, only
           the Ledger's). His phrase verbatim, plain text, never a control;
-          it wears the Ledger mark's quiet-note face (`.exportnote`).
+          it wears the Ledger mark's `.exportnote` face (console-shell.css:251-255).
           (With a ?card=, LateDisposition's refusal also stands beside this
           card; design door 4907's A5 leaves that seam to the founder.) */}
       <p className="exportnote">DRAFT, not locked</p>
@@ -958,7 +958,8 @@ export function ConsoleShell() {
               operator (2026-08-27); its read now follows SessionRead too.
               Queue, notice and send-posture GETs remain open.
               2026-10-11, QG-1r: no longer. Queue, notices and send-posture refuse
-              without a witnessed session too (ruling 213); every console read is gated. */}
+              without a witnessed session too (ruling 213); every console data read is
+              gated (the OIDC start and callback GETs stay public by RATIFIED_PUBLIC). */}
           {/* THE HOLDS stand BETWEEN the case-room and the ledger, and the
               placement is a decision rather than a layout accident (THE
               LAST MILE · arc 1, his "close the loop before deploying it",
