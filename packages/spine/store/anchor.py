@@ -186,7 +186,10 @@ def checkpoint_card(conn, *, tenant_id: str, card_id: str | None,
     checkpointed exactly as a card's are, their root signed bound to their
     seq range. Their leaves are KEYED BY THE TENANT: `card_id` = the
     tenant's id, because 0002's key `(tenant_id, card_id, event_id)` admits
-    no NULL and no card carries its campus's id. The verifiers cover a
+    no NULL, and a card's id is `gen_random_uuid()` (0003) — nothing mints
+    one equal to its campus's, though an INSERT naming it could (a card
+    sharing the key with its campus: each still needs its own signed root,
+    read as fail-safe and not driven). The verifiers cover a
     card-less event only by such a leaf under a verified checkpoint.
     ponytail: a sentinel in a uuid column, not a nullable key — a NULL card
     in `card_merkle` is a reviewed schema weakening (test_migrations' L6
