@@ -723,3 +723,24 @@ Evidence on record branch claude/checkpoint-continuation-20260923, beneath excha
 NAMED_CONDITIONS=() and G-A3 RED/UNMEASURED remain. No authoritative conditions, E* list, floor, proof/register/ledger/binding or Phase 1 acceptance is invented. Q39/R239 is saved/asked and unanswered: 44 specially held public inputs still need founder release for the unchanged combined fictional-register/PII reader and normal public CI. No narrower substitute, exception or CI trigger is selected. Final landing gate, PR, merge and candidate CI remain open; no full DL1/G-A3/floor/GREEN/landing verdict follows. This exact nine-file ordinary-record checkpoint completes custody only, with its eventual commit identity reported separately in the maker handback.
 
 No checker, gate, workflow, bound file, numbered register entry or instrument moved in this record append. The carried delivery-receipt test/model changes remain explicitly disclosed by the source-candidate identities above.
+
+## 32 (provisional; the hand numbers it at landing) · 2026-10-12 — `test_notify_compose`'s content-field list gains `recipient_digest` (AC-2; door 5058's A2; ruling 235; rulings 64 and 89)
+
+*Carried to the landing branch `claude/ac2-landing-5005` from the unit branch's entry (`64f38b349` on `claude/ac2-matrix-5005`), with the revert re-pointed to this branch's own commit and the doors named, as door 5070's A1 asks.*
+
+- **What changed:** `packages/spine/tests/test_notify_compose.py`, `test_EVERY_content_field_moves_the_hash` (+3 −0). Its hand list, `tampered_variants`, gains one entry and a two-line comment. No existing entry moves, and the assertion is unchanged; it now runs over seven fields instead of six.
+  - Before, the dict's last two lines, verbatim:
+    `            "link_rule": "{base}/x/{page_token}",` / `        }`
+  - After, verbatim:
+    `            "link_rule": "{base}/x/{page_token}",` / `            # the recipient set the approval binds (AC-2 cure 4; door` / `            # 5058's A2) — the hash must be blind to none of it either` / `            "recipient_digest": "0" * 64,` / `        }`
+  - The unchanged assertion: `self.assertNotEqual(compose_mod.artifact_hash({**artifact, field: dirty}), sealed, …)`.
+- **Why:** AC-2's cure 4 put `recipient_digest` inside `artifact_hash`; door 5058's round-1 A2 measured that removing it survived five modules. This entry gives the list the field. `test_e_the_DIGEST_rides_INSIDE_the_seal`, in `test_ac2_cures.py` on this branch (new here, so not entered), catches the same sabotage end to end; door 5058's round-2 A5 notes the overlap and leaves to the register's door whether this entry "earns its place beside `test_e`" — neither door's text rules on that.
+- **Commits:** on this branch, `237271b26` (cherry-picked with `-x` from `81b64c90e` on the unit branch; maker 5005, Claude Opus 5.5). Local, not pushed.
+- **The refusal recorded first:** on the unit branch, with the field removed from `artifact_hash` (an uncommitted sabotage of `compose.py`), `Ran 1 test in 21.463s` / `FAILED (failures=1)`, subtest `field='recipient_digest'`; restored, `Ran 1 test in 21.131s` / `OK`. Door 5070 reproduced it over the whole module: "`Ran 21 tests in 71.461s` / `FAILED (failures=1)`. Only that subtest failed."
+- **Checks before and after:** one tooth added, none removed or weakened. Door 5070, by an AST multiset of every test: "**Result: nothing was removed or loosened** in any existing checker."
+- **The doors:**
+  - *Ordinary:* door 5058 (Opus 5.5), on the unit branch at `64f38b349`: "**Verdict: SAFE.**"; on this entry's subtest, "`TheSignedContent.test_EVERY_content_field_moves_the_hash` → `FAILED (failures=1)`, subtest `field='recipient_digest'`"; blocking findings "**None.**" — `exchange/session-2026-10-11-claude/floors/DOOR-AC2-a-r3-5058.md` in the hand's session record (not on this branch).
+  - *Bypass (ruling 64(b)):* door 5070 (Opus 5.5), on the unit branch at `64f38b349`: blocking findings "**None.**", verdict `SAFE` — `exchange/session-2026-10-11-claude/floors/DOOR-AC2-b-5070.md`, same record.
+  - Both doors read the unit branch; the product and checker bytes here are the same bytes (`git diff` of the two branches' `packages/spine/notify/` and `test_notify_compose.py`: empty).
+- **Revert:** `git revert 237271b26` on this branch (after its landing, the landed sha). No migration and no data.
+- **Digest:** the next digest after the landing.
