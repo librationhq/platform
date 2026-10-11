@@ -613,7 +613,8 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # 0129 is Q-12, decided by the founder's ruling 244 of 2026-10-11:
     # the reduced console reader's grantee is the app role. ONE grant,
     # a ROLE MEMBERSHIP: `spine_console_reader` TO `spine_app`, WITH INHERIT
-    # FALSE, SET TRUE (ruling 240's spelling; door 4990's A2), so the app
+    # FALSE, SET TRUE (the spelling ruling 240 chose for FD1c's cleanup
+    # role, applied here by analogy; door 4990's A2), so the app
     # role may become the reader and inherits nothing from it. No table,
     # column, schema or function privilege moves. SET ROLE replaces the
     # privilege set, so the app under the reader sees only the reader's
