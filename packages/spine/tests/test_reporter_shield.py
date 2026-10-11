@@ -191,9 +191,12 @@ class ShieldFixture:
                         "ORDER BY staging_seq", (T1, card, literal))
             return [p for (p,) in cur.fetchall()]
 
-    def _queue_as(self, seat):
-        """`console.queue` under the console reader, claiming `seat` — the
-        input 0038's existence predicate reads. card_id -> (withheld,
+    def _queue_claiming(self, seat):
+        """`console.queue` under the console reader, CLAIMING `seat` in
+        `app.reader_seat` — the input 0038's existence predicate reads. A
+        claim, not authentication, and no production read sets it (Q-13):
+        this witnesses the predicate given the claim; the production read is
+        `read_queue`, driven in ShieldTracesTest. card_id -> (withheld,
         content_text)."""
         with self.conn.transaction():
             with self.conn.cursor() as cur:
@@ -276,11 +279,11 @@ class ElevationAtRouteTest(ShieldFixture, unittest.TestCase):
             {"reports": [report], "person_implicating": True,
              "own_chain": "unestablished_fail_safe"},
             "F4: the row moved and the record does not say so")
-        chain_view = self._queue_as("seat-doors-access")
+        chain_view = self._queue_claiming("seat-doors-access")
         self.assertNotIn(card, chain_view,
-                         "the implicated seat can see the elevated card "
-                         "exists (0038's predicate never engaged)")
-        outside = self._queue_as(OUTSIDE_SEAT)
+                         "under a CLAIMED implicated seat the elevated card's "
+                         "row is visible (0038's predicate never engaged)")
+        outside = self._queue_claiming(OUTSIDE_SEAT)
         self.assertEqual(outside.get(card), (True, None),
                          "an outside seat lost the row, or saw the content")
         withheld = self._evidence_withheld(card)
@@ -296,7 +299,7 @@ class ElevationAtRouteTest(ShieldFixture, unittest.TestCase):
         self.assertEqual(out["outcome"].owner_ref, "seat-doors-access")
         self.assertEqual(self._shield(report), "default",
                          "TCR-1: a pure condition report was elevated")
-        self.assertEqual(self._queue_as("seat-doors-access").get(card),
+        self.assertEqual(self._queue_claiming("seat-doors-access").get(card),
                          (False, text),
                          "the owning desk lost the operational narrative")
         self.assertFalse(any(self._evidence_withheld(card)))
@@ -463,8 +466,10 @@ CHAIN_SEAT = "seat-doors-access"
 #: Each surface's READ PATH, named with its line on this branch, and whether
 #: the read takes any reader input at all (only the queue's does).
 READ_PATHS = {
-    "queue": "console.queue (0038 predicate on app.reader_seat) via "
-             "console/queue.py:285 read_queue · api/app.py:567",
+    "queue": "console/queue.py:285 read_queue and api/app.py:567 "
+             "GET /api/console/queue (the production read; no reader input "
+             "— 0038's predicate reads app.reader_seat, a claim no "
+             "production read sets, Q-13)",
     "card": "console/queue.py:354 read_evidence (api/app.py:594) + "
             "console/ledger.py read_ledger (api/console_api.py:905)",
     "CMMS packet": "worker.py:1106 _draft_work_orders → workorder/store.py:169 "
@@ -506,7 +511,19 @@ EXPECTED = {
 #: every witnessed seat, the implicated chain included (proof/export.py:91-
 #: 106; console/ledger.py:250, :328 `actor_ref=r["actor_ref"]`). Reported,
 #: not cured here: the brief forbids redesigning the export in this unit.
+#:
+#: AND THE QUEUE'S EXISTENCE LEG (doors 5028 A1, 5029 A1; round 2): through
+#: the production read (`read_queue`, `/api/console/queue`) the implicated
+#: seat sees the elevated card's ROW, content withheld — existence shown.
+#: 0038's predicate withholds the row only from a reader CLAIMING a seat in
+#: `app.reader_seat`, and no production read sets that claim (0038:46-56:
+#: "a CLAIM, not authentication ... Q-13 owns making the console's identity
+#: real"). Pinned as a finding pending Q-13, never counted as a PASS. The
+#: export and the ledger carry the same existence, with its scope, to every
+#: witnessed seat (the `route.exception` payload's `implicated_scope`,
+#: `shield_raised`, `shield_holder`; door 5028 A2) — pinned below.
 KNOWN_FINDINGS = {
+    ("queue", "implicating", "implicated-chain reader"),
     ("card", "implicating", "implicated-chain reader"),
     ("card", "implicating", "outside reader"),
     ("export", "implicating", "implicated-chain reader"),
@@ -534,6 +551,9 @@ class ShieldTracesTest(unittest.TestCase):
             cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
         cls.tsa_dir = tempfile.mkdtemp(prefix="ac16-tsa-")
         _generate_local_tsa(cls.tsa_dir)
+        import os
+        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_TENANT_ID"] = T1
         cls.reporters = {"implicating": "ac16-trace-e@example.edu",
                          "not implicating": "ac16-trace-p@example.edu"}
         cls.texts = {"implicating": implicating_text("doors"),
@@ -578,14 +598,26 @@ class ShieldTracesTest(unittest.TestCase):
         cls.shields = {k: d._shield(r) for k, r in reports.items()}
         seen = {}
 
-        # queue — the one read that takes a reader input.
-        views = {"implicated-chain reader": d._queue_as(CHAIN_SEAT),
-                 "outside reader": d._queue_as(OUTSIDE_SEAT)}
+        # queue — THE PRODUCTION READ: `read_queue` and the route that
+        # serves it. Neither takes a reader input (0038's existence
+        # predicate reads `app.reader_seat`, a claim nothing in production
+        # sets — Q-13), so the implicated seat and the outside seat read
+        # the same page; the two must also agree with each other.
+        from fastapi.testclient import TestClient
+        from packages.spine.api.app import app
+        from packages.spine.console.queue import read_queue
+        page = {r.card_id: (r.content_withheld, r.content_text)
+                for r in read_queue(conn, tenant_id=T1).rows}
+        served = TestClient(app).get("/api/console/queue")
+        cls.queue_route = (served.status_code, {
+            r["card_id"]: (r["content_withheld"], r["content_text"])
+            for r in served.json().get("rows", [])})
+        cls.queue_page = page
         for direction, card in cards.items():
-            for role, view in views.items():
-                if card not in view:
+            for role in ROLES:
+                if card not in page:
                     seen[("queue", direction, role)] = "row withheld"
-                elif view[card][1] is None and view[card][0]:
+                elif page[card][1] is None and page[card][0]:
                     seen[("queue", direction, role)] = (
                         "row shown, content withheld")
                 else:
@@ -841,7 +873,7 @@ class ShieldTracesTest(unittest.TestCase):
             {(s, d, r) for s in SURFACES for d in DIRECTIONS for r in ROLES})
         self.assertNotIn("NOT DRIVEN", [r["observed"] for r in self.rows])
 
-    def test_no_trace_FAILS_and_the_findings_are_exactly_the_pinned_four(self):
+    def test_no_trace_FAILS_and_the_findings_are_exactly_the_pinned_five(self):
         failed = [r for r in self.rows if r["outcome"] == "FAIL"]
         self.assertEqual(failed, [], "a surface showed the implicated chain "
                                      "what it must not, or over-elevated a "
@@ -855,7 +887,7 @@ class ShieldTracesTest(unittest.TestCase):
     def test_the_NON_DISCLOSURE_half_holds_where_the_shield_reaches(self):
         withheld = [r for r in self.rows if r["direction"] == "implicating"
                     and r["outcome"] == "PASS"]
-        self.assertEqual(len(withheld), 8, [r["surface"] for r in withheld])
+        self.assertEqual(len(withheld), 7, [r["surface"] for r in withheld])
 
     def test_the_NON_OVER_ELEVATION_half_holds_on_every_produced_surface(self):
         shown = [r for r in self.rows if r["direction"] == "not implicating"
@@ -883,6 +915,19 @@ class ShieldTracesTest(unittest.TestCase):
         self.assertEqual(self._hits(self.log_lines), [])
         self.assertEqual(self._hits(self.db_log_lines), [])
 
+    def test_the_export_carries_the_elevated_cards_EXISTENCE_and_scope(self):
+        """Part of the finding (door 5028 A2): the elevated card's sealed
+        refusal travels in the bundle every witnessed seat downloads, with
+        the scope that names the implicated chain."""
+        for key in ("implicated_scope", "shield_raised", "shield_holder"):
+            self.assertIn(f'"{key}"', self.elevated_bundle, key)
+
+    def test_the_QUEUE_ROUTE_serves_exactly_what_read_queue_reads(self):
+        status, served = self.queue_route
+        self.assertEqual(status, 200)
+        self.assertEqual(served, self.queue_page,
+                         "the route and the function it serves disagree")
+
     def test_the_export_of_ANOTHER_card_carries_the_elevated_reporter_too(self):
         """Part of the export finding, measured: the bundle is the tenant's
         whole chain (proof/export.py:11-14), so the PURE card's export also
@@ -904,7 +949,10 @@ class SeededChainsTest(unittest.TestCase):
     RETRO-ELEVATED means, per report: `default` at intake; `elevated` after
     the route; its card refused into `routing_exception` with the owner seat
     in the sealed scope; every pre-route U-step copy withheld at read time
-    (X-2); and the card's row withheld from that owner seat's queue read.
+    (X-2); and the card's row withheld from that owner seat's queue read
+    UNDER THE SEAT CLAIM 0038's predicate reads (no production read sets
+    it — Q-13; the production read shows the row, content withheld: the
+    finding ShieldTracesTest pins).
     NON-ELEVATED means: `default` after the route; assigned to the chain's
     owner seat; every U-step copy shown; and the owner seat's queue read
     carrying the report's own words."""
@@ -942,7 +990,8 @@ class SeededChainsTest(unittest.TestCase):
                 "scope": (d._staged(card, "route.exception") or [{}])[-1]
                 .get("implicated_scope", [])})
         cls.walk_seconds = time.monotonic() - started
-        cls.queue = {CHAINS[c][2]: d._queue_as(CHAINS[c][2]) for c in chains}
+        cls.queue = {CHAINS[c][2]: d._queue_claiming(CHAINS[c][2])
+                     for c in chains}
         with cls.conn.transaction():
             with cls.conn.cursor() as cur:
                 cur.execute(f"SET LOCAL ROLE {READER_ROLE}")
