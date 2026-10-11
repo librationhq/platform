@@ -153,7 +153,7 @@ describe('§7.1 / §7.3 — the calm is EARNED, the admission is AMBER', () => {
   })
 
   it('a card held at REST or at its RETURN is never read as calm (door '
-     + '4613 A1) — the panel stays silent', async () => {
+     + '4613 A1) — no calm line, whatever else the panel says', async () => {
     const rest = {
       notice_id: NOTICE, state: 'withdrawn', reason: 'recall_in_flight' }
     for (const held of [{ rest_holds: [rest] },
