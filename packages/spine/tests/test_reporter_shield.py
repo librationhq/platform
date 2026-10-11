@@ -1648,5 +1648,82 @@ class StaticSchemaProofTest(ShieldFixture, unittest.TestCase):
         self.assertEqual(identifying(rung), [])
 
 
+
+class AbstainingJourneyTest(ShieldFixture, unittest.TestCase):
+    """Round 2, door 5029 A10: ONE run where U1 and U4 both ABSTAIN while
+    U2 and U3 answer, walked as a journey — the real intake, the real walk,
+    a named human's ratification, the ratified organ — to measure where
+    elevation's fail-safe on `None` fires.
+
+    What it measures: NOWHERE on this path. A non-structural abstention
+    sends the card to a named human (`pipeline._needs_an_operator`,
+    understand/pipeline.py:718-729), so the walk never reaches `route_card`
+    with `None`; the ratified lane then hands `NOT_JUDGED` (fork F-1) and
+    the card routes to its owner at `default`, its seal saying
+    `not_judged`. The fail-safe on `None` is reached only by a direct call
+    (witness F3). Journey 4's human lane — F-1's own site — is untouched."""
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        with cls.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.conn.close()
+        db_util.stop_db()
+
+    def test_U1_and_U4_ABSTAIN_the_walk_parks_it_and_the_human_lane_routes_it_NOT_JUDGED(self):
+        from packages.spine.store.fold import fold_staging
+        from packages.spine.triage.ratify import ratify
+        from packages.spine.worker import _route_ratified
+        card, report = self._intake(implicating_text("doors", 1),
+                                    "ac16-journey@example.edu")
+        answers = scripted("doors", True)
+
+        def abstaining(step, prompt, on_progress):
+            if step in ("u1", "u4"):
+                return {"abstained": True, "cause": "low_confidence"}
+            return answers(step, prompt, on_progress)
+        with self.conn.cursor() as cur:
+            cur.execute("DELETE FROM spine.provider_health")
+        walked = understand_and_route(
+            self.conn, tenant_id=T1, card_id=card, call=abstaining,
+            prompts={s: f"prompt for {s}" for s in STEPS},
+            input_refs=[report_ref(report)],
+            model_for=lambda s: ("stub-model", "v0"),
+            taxonomy_release=TAXONOMY, calendar_window="business_hours",
+            now=NOW, health=durable_health(self.conn))
+        self.assertEqual(walked["route"], "triage_review",
+                         "two abstentions and the walk routed anyway")
+        self.assertIsNone(route_apply.card_implicating(
+            self.conn, tenant_id=T1, card_id=card))
+        self.assertEqual(self._base(card), "triage_review")
+        self.assertEqual(self._staged(card, "route.exception")
+                         + self._staged(card, "route.resolved"), [],
+                         "the walk reached route_card with no determination")
+        self.assertEqual(self._shield(report), "default")
+        leaf, entity, seat, _thing = CHAINS["doors"]
+        ratify(self.conn, tenant_id=T1, card_id=card, issue_class=leaf,
+               entity_ref=entity, urgency="urgent", safety_adjacent=False,
+               actor_ref="dispatch.rivera", reason="the west opener it is")
+        fold_staging(self.conn, tenant_id=T1)
+        out = _route_ratified(self.conn, tenant_id=T1,
+                              window_at=lambda _n: "business_hours", now=NOW)
+        print(f"\nAC-16 ABSTAINING JOURNEY · walk route={walked['route']} · "
+              f"ratified organ {out} · card {self._base(card)} · shield "
+              f"{self._shield(report)}")
+        self.assertEqual((out["routed"], out["failures"]), (1, []), out)
+        self.assertEqual(self._base(card), "active")
+        self.assertEqual(self._shield(report), "default",
+                         "fork F-1 was decided by the build: the human lane "
+                         "raised on no determination")
+        [sealed] = self._staged(card, "route.resolved")
+        self.assertEqual((sealed["owner_ref"], sealed["shield_judged"]),
+                         (seat, "not_judged"))
+
+
 if __name__ == "__main__":
     unittest.main()
