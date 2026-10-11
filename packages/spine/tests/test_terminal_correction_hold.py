@@ -38,8 +38,11 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 from packages.spine import worker  # noqa: E402
 from packages.spine.console.holds import read_holds  # noqa: E402
+from packages.spine.notify.correction import issue_correction  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests import test_terminal_organ as organ  # noqa: E402
+# by module, never by class name (the loader would collect RideBack here)
+from packages.spine.tests import test_verification as tv  # noqa: E402
 from packages.spine.tests.test_proof_export import (  # noqa: E402
     _generate_local_tsa)
 
@@ -207,6 +210,63 @@ class TheGateHoldsOnAHarmCorrection(unittest.TestCase):
                          "resolved")
         self.assertEqual(self._holds(conn, tenant, card),
                          [(correction, "awaiting_confession", 1)])
+
+
+class TheCloseLegHoldsOnAHarmCorrection(tv.RideBackWindowsEnd):
+    """B1 (door 5060): the terminal organ's OTHER closing move. A card at
+    `(active, work_done, protect_complete)` whose newest ride-back ask
+    lapsed is closed `closed_unverified` by `close_unverified` — and the
+    first cut of TERM-1 read `correction_holds` only over the cards the gate
+    selects at `verified_resolved`, so the close leg sealed
+    `verification.unobtainable` over a harm correction nobody confessed.
+
+    The apparatus is `RideBackWindowsEnd`'s (its campus, walk, beat and
+    lapsed-ask fixture), borrowed by inheritance; its witnesses and
+    `RideBack`'s are bound to `None` here, so only this class's own test
+    runs, on this class's own database (the inherited `setUpClass`)."""
+
+    locals().update(dict.fromkeys(
+        name for name in dir(tv.RideBackWindowsEnd)
+        if name.startswith("test_")))
+
+    def test_a_LAPSED_ask_card_with_an_UNCONFESSED_harm_correction_is_HELD_never_CLOSED(  # noqa: E501
+            self):
+        [harmed, control] = self._walk("c1", "c2")
+        card = harmed["card"]
+        self._silent(harmed)
+        self._silent(control)
+        [(approved,)] = self._q(
+            "SELECT event_id::text FROM spine.events WHERE tenant_id = %s "
+            "AND card_id = %s AND literal = 'notice.approved'", tv.T, card)
+        [(notice,)] = self._q("SELECT notice_id::text FROM spine.notices "
+                              "WHERE tenant_id = %s AND card_id = %s",
+                              tv.T, card)
+        self.assertTrue(issue_correction(
+            self.conn, tenant_id=tv.T, card_id=card,
+            corrects_event_id=approved,
+            reason="the notice sent the resident to a closed door",
+            actor_ref=tv.HANDLE, harmed_recipients=["rb-c1"],
+            corrects_notice_id=notice))
+        out = self._beat()  # the LAPSE pass ends both asks; the fold seals
+        self.assertEqual(out["errors"], {}, out)
+        [(correction,)] = self._q(
+            "SELECT event_id::text FROM spine.events WHERE tenant_id = %s "
+            "AND card_id = %s AND literal = 'correction.issued'", tv.T, card)
+        self._answer_clocks([card, control["card"]])
+        out = self._beat(proof=True)
+        self.assertEqual(out["errors"], {}, out)
+        self.assertEqual(self._tuple(card),
+                         ("active", "work_done", "protect_complete"),
+                         "the close leg closed a card over a harm "
+                         "correction nobody confessed")
+        self.assertEqual(self._unobtainable(card), [])
+        self.assertEqual(out["terminal"]["held"], [{
+            "card_id": card, "layer": "correction",
+            "detail": f"awaiting_confession {correction}"}])
+        self.assertEqual(self._tuple(control["card"]), self.CLOSED,
+                         "the control did not close: the hold is not the "
+                         "correction's")
+        self.assertEqual(out["terminal"].get("closed"), 1, out["terminal"])
 
 
 if __name__ == "__main__":
