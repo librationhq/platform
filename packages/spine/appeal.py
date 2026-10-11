@@ -77,9 +77,15 @@ un-anchored.
         doors 5050 A6 and 5049 A2, pending his batch item 39: a second
         person's identical contest is never dropped and never answered by
         the first person's answer. One reviewable item is one card.
-    Anchored, the identity is the report's receipt, so only the identity
-    leg applies there. What bounds a flood is the web door's cap (door
-    5050's B1, `submit_appeal`): un-anchored appeals count against it.
+    Anchored, the identity is the report's receipt. ~~so only the identity
+    leg applies there~~ — doors 5063 and 5064, B1: a hit steps the identity
+    leg aside, and `3c0e5dcb1` had confined the content leg to un-anchored
+    appeals, so one receipt's identical alarms wrote a row each. The content
+    leg runs on the SAME ANCHOR too: a receipt's identical words inside the
+    burst are its one appeal; it never crosses to another anchor's card.
+    What bounds a flood is the web door's cap (door 5050's B1,
+    `submit_appeal`): every appeal counts against it, and an un-anchored
+    appeal or an anchored alarm is gated by it.
   * ponytail: the identity collapse keeps the held appeal and drops a
     later submission's words (B2's cure: never another report's appeal).
     ~~a flood cannot grow a table 0112 makes permanent.~~ — false for a
@@ -170,6 +176,26 @@ OUTCOME_WORDS = {
 }
 
 
+def _digest(token: str | None) -> bytes | None:
+    return hashlib.sha256(token.encode()).digest() if token else None
+
+
+def _proved(cur, tenant_id, report_id, digest) -> tuple:
+    """The anchor's proof (0129; door 5011's B1): the receipt's token hash
+    names this report. Returns `(card_id, verification_tier)`; NotYours
+    otherwise, one answer for no token, a wrong one and no such report."""
+    if not digest:
+        raise NotYours("no token proves this anchor")
+    cur.execute(
+        "SELECT card_id, verification_tier FROM spine.reports "
+        "WHERE tenant_id = %s AND report_id = %s "
+        "AND receipt_token_sha256 = %s", (tenant_id, report_id, digest))
+    row = cur.fetchone()
+    if row is None:
+        raise NotYours("no receipt of that report holds that token")
+    return row
+
+
 class NotYours(LookupError):
     """The anchor is not proved — no token, a wrong one, or no such report.
     The door answers every one exactly as the receipt answers an id that
@@ -204,38 +230,45 @@ def _named_human(cur, tenant_id, card_id) -> str | None:
     return row[0] if row else None
 
 
-def _same_words(cur, tenant_id, key) -> str | None:
-    """THE CONTENT LEG, on 0011's short clock (door 5049's A5): the digest
-    lives in `intake_meta.content_keys` under the namespace `appeal` and
+def _same_words(cur, tenant_id, key, report_id=None):
+    """THE CONTENT LEG, on 0011's short clock (door 5049's A5), and on ONE
+    ANCHOR: the digest lives in `intake_meta.content_keys` under the
+    namespace `appeal` (un-anchored) or `appeal:<report id>` (anchored) and
     expires with its burst (`damper.BURST`, pushed out by each hit; the
     standing worker's `sweep_expired_keys` deletes it), never in the
-    immutable `concerns`. A repeat inside that clock names the card of the
-    earliest open un-anchored appeal with the same words, where and when,
-    found by recomputing the damper's `content_key` over the rows' own
-    words. The caller holds the campus's appeal lock (`record_content_key`
-    requires the arrival path's lock). ponytail: a scan of the window's
-    open un-anchored appeals, stopped at the first match and reached only
-    on a repeat; a keyed index if a campus ever carries thousands."""
+    immutable `concerns`. A repeat inside that clock names the earliest open
+    appeal ON THE SAME ANCHOR with the same words (and, un-anchored, the
+    same where and when), found by recomputing the damper's `content_key`
+    over the rows' own words — so it can never cross to another anchor's
+    card (door 5064's S3′). Returns `(appeal_id, card_id, routed_to)` or
+    None. The caller holds the campus's appeal lock (`record_content_key`
+    requires the arrival path's lock). ponytail: a scan of the anchor's
+    window of open appeals, stopped at the first match and reached only on
+    a repeat; a keyed index if a campus ever carries thousands."""
+    namespace = "appeal" if report_id is None else f"appeal:{report_id}"
     if damper.record_content_key(cur.connection, tenant_id=tenant_id,
-                                 source_channel="appeal", key=key) < 2:
+                                 source_channel=namespace, key=key) < 2:
         return None
     cur.execute(
-        "SELECT card_id, concerns->'uncovered_claim' FROM spine.appeals "
+        "SELECT appeal_id, card_id, routed_to, concerns FROM spine.appeals "
         "WHERE tenant_id = %s AND state <> 'answered' "
-        "AND concerns ? 'uncovered_claim' "
+        "AND concerns->>'report_id' IS NOT DISTINCT FROM %s "
         "AND created_at > now() - make_interval(secs => %s) "
         "ORDER BY created_at, appeal_id",
-        (tenant_id, APPEAL_BURST["window_seconds"]))
-    for card, said in cur.fetchall():
+        (tenant_id, str(report_id) if report_id else None,
+         APPEAL_BURST["window_seconds"]))
+    for appeal_id, card, held_by, concerns in cur.fetchall():
+        said = concerns.get("uncovered_claim", concerns)
         parts = (said.get("description"), said.get("where"), said.get("when"))
         if content_key(" ".join(p for p in parts if p)) == key:
-            return card
+            return appeal_id, card, held_by
     return None
 
 
 def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
                 report_id: str | None = None, token: str | None = None,
-                where: str | None = None, when: str | None = None) -> dict:
+                where: str | None = None, when: str | None = None,
+                token_digest: bytes | None = None) -> dict:
     """Open (or collapse into) this identity's appeal. Returns
     `{appeal_id, card_id, report_id, held_by, collapsed}` — of the open
     appeal when collapsed, so the receipt named is that contest's. Raises
@@ -247,18 +280,10 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
         assert_session_tenant(cur, tenant_id)
         card_id = None
         if report_id is not None:
-            if not token:
-                raise NotYours("no token proves this anchor")
-            cur.execute(
-                "SELECT card_id, verification_tier FROM spine.reports "
-                "WHERE tenant_id = %s AND report_id = %s "
-                "AND receipt_token_sha256 = %s",
-                (tenant_id, report_id,
-                 hashlib.sha256(token.encode()).digest()))
-            row = cur.fetchone()
-            if row is None:
-                raise NotYours("no receipt of that report holds that token")
-            card_id, tier = row
+            # `token_digest`: a queued anchored alarm, proved at the door
+            # and carried through the queue as its hash (`submit_appeal`)
+            card_id, tier = _proved(cur, tenant_id, report_id,
+                                    token_digest or _digest(token))
             by, via = f"reporter-of:{report_id}", "receipt_token"
         else:
             by, tier, via = by.strip(), "unverified", "self_asserted"
@@ -291,13 +316,20 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
                 return {"appeal_id": str(held[0]), "card_id": str(held[1]),
                         "report_id": held[3], "held_by": held[2],
                         "collapsed": True}
-        joined = card_id is None and _same_words(cur, tenant_id, key)
-        if joined:
+        same = _same_words(cur, tenant_id, key, report_id)
+        if same is not None and report_id is not None:
+            # THE SAME RECEIPT, the same words, inside the burst (doors 5063
+            # and 5064, B1): a hit steps the identity leg aside, never this
+            # one — the receipt's identical alarms are its one appeal
+            return {"appeal_id": str(same[0]), "card_id": str(same[1]),
+                    "report_id": str(report_id), "held_by": same[2],
+                    "collapsed": True}
+        if same is not None:
             # ANOTHER person, the same words (the hand's interim on doors
             # 5050 A6 and 5049 A2; his batch item 39 pending): her own
             # appeal, joined to the card the first one birthed — never
             # dropped, and no second card
-            card_id = joined
+            card_id = same[1]
             concerns = {"uncovered_claim": {"description": words,
                                             "where": where, "when": when}}
             sealed = {"kind": "uncovered_claim"}
@@ -351,21 +383,33 @@ def submit_appeal(conn, *, tenant_id: str, by: str | None, words: str,
                   when: str | None = None) -> dict:
     """The web door's discipline for an appeal (door 5050's B1): it is a
     report-class write. The damper's `_validate` runs first (an invisible
-    body is refused before anything is written). An UN-ANCHORED appeal
-    then counts against `member_web`'s cap (`damper.window_counts` counts
-    such appeals as landed) under the same per-channel lock, and past the
-    cap it is QUEUED in `spine.intake_overflow` as a report is — never
-    dropped, opened when the queue drains. An ANCHORED appeal births no
-    card and is bounded by the receipts admitted reports were given.
-    Returns `{"disposition": "appealed", …open_appeal}` or
-    `{"disposition": "queued"}`."""
+    body is refused before anything is written). An UN-ANCHORED appeal,
+    and an ANCHORED one whose words trip the wire, then count against
+    `member_web`'s cap (`damper.window_counts` counts every appeal as
+    landed) under the same per-channel lock, and past the cap are QUEUED in
+    `spine.intake_overflow` as a report is — never dropped, opened when the
+    queue drains. ~~An ANCHORED appeal births no card and is bounded by the
+    receipts admitted reports were given.~~ — doors 5063 and 5064, B1: one
+    receipt bounded nothing once its words tripped the wire. A calm
+    anchored appeal is bounded by its receipt's identity collapse (one open
+    appeal per receipt inside the window) and is not gated. An anchored
+    alarm's receipt is proved at the door, so a guess never queues; the
+    queue row carries the token's hash, never the token. Returns
+    `{"disposition": "appealed", …open_appeal}` or `{"disposition":
+    "queued"}`."""
     channel = "member_web"
     damper._validate(source_channel=channel, verification_tier="unverified",
                      content_text=words, provenance=provenance)
+    digest = None
     if report_id is not None:
-        return {"disposition": "appealed", **open_appeal(
-            conn, tenant_id=tenant_id, by=by, words=words,
-            report_id=report_id, token=token)}
+        digest = _digest(token)
+        if not tripwire_hit(words):
+            return {"disposition": "appealed", **open_appeal(
+                conn, tenant_id=tenant_id, by=by, words=words,
+                report_id=report_id, token=token)}
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            _proved(cur, tenant_id, report_id, digest)
     with conn.transaction():
         with conn.cursor() as cur:
             cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
@@ -382,12 +426,15 @@ def submit_appeal(conn, *, tenant_id: str, by: str | None, words: str,
                         "verification_tier": "unverified",
                         "content_text": words, "provenance": provenance,
                         "occurred_at": None,
-                        "appeal": {"where": where, "when": when}}),
+                        "appeal": {"where": where, "when": when,
+                                   "report_id": report_id,
+                                   "token_sha256": digest.hex()
+                                   if digest else None}}),
                      damper.priority_of(words)))
             return {"disposition": "queued"}
         return {"disposition": "appealed", **open_appeal(
             conn, tenant_id=tenant_id, by=by, words=words, where=where,
-            when=when)}
+            when=when, report_id=report_id, token_digest=digest)}
 
 
 def answer_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
