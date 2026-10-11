@@ -99,12 +99,28 @@ ENTRY_CALLS = frozenset({
     "hashlib.sha256", "hashlib.sha256(body).hexdigest", "json.loads", "path.is_file", "path.read_bytes",
     "body.split", "body.split(b'```json\\n', 1)[1].split", "bound['pins'].items", "drift.append",
     "verdicts.values", "sorted", "len", "any", "self.assertEqual"})
+#: Every name the entry reads and every attribute chain it spells (door 5020's
+#: A1): a launcher reached as a value, or a rebinding through `__builtins__`,
+#: has to spell a name or chain that is not here.
+ENTRY_NAMES = frozenset({
+    "NAMED", "Path", "RECORD", "RECORD_PIN", "ROOT", "__file__", "_pin", "_read", "any",
+    "approved_selectors", "body", "bound", "drift", "hashlib", "json", "len", "name", "native56_drift",
+    "path", "record", "record_pin", "root", "self", "sorted", "unittest", "value", "verdicts", "want",
+    "Path(__file__).resolve", "Path(__file__).resolve().parents", "body.split",
+    "body.split(b'```json\\n', 1)[1].split", "bound['pins'].items", "drift.append", "hashlib.sha256",
+    "hashlib.sha256(body).hexdigest", "json.loads", "path.is_file", "path.read_bytes", "self.assertEqual",
+    "unittest.TestCase", "verdicts.values"})
 
 
-def _entry_imports_and_calls(source):
-    """Every import (with any alias) and every call target, decorator or metaclass, as text."""
-    imports, calls = set(), set()
+def _entry_vocabulary(source):
+    """Every import (with any alias); every call target, decorator or metaclass;
+    and every name read and attribute chain, each as text."""
+    imports, calls, names = set(), set(), set()
     for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
+            names.add(node.id)
+        elif isinstance(node, ast.Attribute):
+            names.add(ast.unparse(node))
         if isinstance(node, (ast.Import, ast.ImportFrom)):
             base = "." * node.level + (node.module + "." if node.module else "") if isinstance(node, ast.ImportFrom) else ""
             imports |= {base + alias.name + ("" if alias.asname is None else " as " + alias.asname) for alias in node.names}
@@ -113,7 +129,7 @@ def _entry_imports_and_calls(source):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             calls |= {ast.unparse(decorator) for decorator in node.decorator_list}
             calls |= {ast.unparse(keyword.value) for keyword in getattr(node, "keywords", [])}
-    return imports, calls
+    return imports, calls, names
 
 
 def _ack(identity=None):
@@ -470,9 +486,10 @@ class NotificationActivationStoreSupport(unittest.TestCase):
         # the entry's source before the entry is imported, so a launcher at import
         # time is refused by name before it can run.
         source = (Path(__file__).resolve().parent / "test_notification_activation_store.py").read_text()
-        imports, calls = _entry_imports_and_calls(source)
+        imports, calls, names = _entry_vocabulary(source)
         self.assertEqual(sorted(imports - ENTRY_IMPORTS), [], "an import outside the entry's allow-list")
         self.assertEqual(sorted(calls - ENTRY_CALLS), [], "a call target outside the entry's allow-list")
+        self.assertEqual(sorted(names - ENTRY_NAMES), [], "a name or attribute chain outside the entry's allow-list")
         normal = _normal()
         suite = unittest.TestLoader().loadTestsFromTestCase(normal.NotificationActivationStoreNormal)
         self.assertEqual(suite.countTestCases(), 1)
