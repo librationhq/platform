@@ -774,3 +774,56 @@ class NativeFrontDoor(unittest.TestCase):
         self.assertEqual(self._linked(queued), (other_report, 0))
         for private in (STORY, CONTACT):
             self.assertNotIn(private, " ".join(logged.output))
+
+    def test_an_owner_failure_leaves_the_queued_report_queued(self):
+        """Door 4915's A1. Inside a submission, only a fault of the row
+        itself sends a queued report to quarantine. When the source owner
+        cannot associate the drained report (here it answers nothing, and
+        only on the drain's call), the row stays queued under its receipt,
+        that drain stops, the arriving report still lands, and the standing
+        worker still raises."""
+        from unittest import mock
+
+        from packages.spine.intake import damper
+        self._drain(100)  # this report must be the queue's head
+        [queued] = self._queue_web_reports(1)
+        overflow = self._overflow_id(queued)
+        owner = self.attempts.AUTHORITY._source_owner
+
+        def no_association_on_the_drain(cur, tenant, report, overflow_id):
+            if report and overflow_id:
+                return None
+            return owner(cur, tenant, report, overflow_id)
+
+        reports, _ = self._counts()
+        arriving = self._issue()
+        with mock.patch.object(self.attempts.AUTHORITY, "_source_owner",
+                               no_association_on_the_drain):
+            with self.assertRaisesRegex(RuntimeError, "FD1C_LINEAGE_POLICY"):
+                self._drain(5)
+            with mock.patch.dict(damper.ADMISSION,
+                                 {"unverified_per_window": 1000}):
+                with self.assertLogs("packages.spine.intake.damper",
+                                     "ERROR") as logged:
+                    sent = self._post(arriving)
+                    self.assertEqual(
+                        (sent.status_code, sent.headers.get("location")),
+                        (303, arriving["receipt"]),
+                        "an owner failure refused the arriving report")
+        self.assertEqual(self._counts()[0], reports + 1)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.staging_quarantine WHERE "
+                        "tenant_id = %s AND staging_row->>'overflow_id' = %s",
+                        (T1, overflow))
+            self.assertEqual(cur.fetchone()[0], 0, "a report the owner "
+                             "could not associate was quarantined")
+        self.assertEqual(self._linked(queued), (None, 1))
+        self.assertEqual(logged.output, [
+            "ERROR:packages.spine.intake.damper:leaving a queued report "
+            "queued on a receipt-lineage owner failure and stopping this "
+            "drain (the arriving submission continues): "
+            f"tenant={T1} channel=member_web overflow={overflow} "
+            "refusal=RuntimeError"])
+        # Once the owner answers again, the worker lands and links it.
+        self.assertIn(overflow, [d["overflow_id"] for d in self._drain(5)])
+        self.assertIsNotNone(self._linked(queued)[0])

@@ -931,6 +931,11 @@ def drain_overflow(conn, *, tenant_id: str, source_channel: str,
                              source_channel=source_channel, limit=limit)
 
 
+#: The lineage faults that belong to the queued row itself, and so are
+#: quarantined from inside a submission (web_attempts.link_ordinary_receipt).
+_ROW_LINEAGE_FAULTS = frozenset(("FD1C_LINEAGE_CONFLICT", "FD1C_LINEAGE_STATE"))
+
+
 def _drain_locked(conn, *, tenant_id: str, source_channel: str,
                   limit: int, opportunistic: bool = False) -> list[dict]:
     drained = []
@@ -938,8 +943,9 @@ def _drain_locked(conn, *, tenant_id: str, source_channel: str,
         claimed: dict = {}
         # Lineage failures concern a valid claimed input, not poison payload.
         # Preserve this phase through DELETE and the transaction's exit:
-        # the standing worker raises it loudly; inside a submission it is
-        # quarantined like poison, because R2-2 above outranks it.
+        # the standing worker raises it loudly; inside a submission, where
+        # R2-2 above outranks it, a fault of the row is quarantined like
+        # poison and an owner failure leaves the row queued.
         lineage_phase = False
         try:
             with conn.transaction():
@@ -1014,8 +1020,20 @@ def _drain_locked(conn, *, tenant_id: str, source_channel: str,
             # when the world recovers.
             if "id" not in claimed or isinstance(exc, WORLD):
                 raise
+            if lineage_phase and not (isinstance(exc, RuntimeError)
+                                      and str(exc) in _ROW_LINEAGE_FAULTS):
+                # The owner failed, not the row (door 4915's A1): its
+                # payload is good, so it stays queued for the worker,
+                # which raises, and this drain stops so it is not
+                # re-claimed. Ids and the class only: never the words.
+                logging.getLogger(__name__).error(
+                    "leaving a queued report queued on a receipt-lineage "
+                    "owner failure and stopping this drain (the arriving "
+                    "submission continues): tenant=%s channel=%s "
+                    "overflow=%s refusal=%s", tenant_id, source_channel,
+                    claimed["id"], type(exc).__name__)
+                break
             if lineage_phase:
-                # Ids and the class only: never the member's words.
                 logging.getLogger(__name__).error(
                     "queued report quarantined on a receipt-lineage failure: "
                     "tenant=%s channel=%s overflow=%s refusal=%s", tenant_id,
