@@ -2871,7 +2871,8 @@ def _tree_files(root):
     `git rev-parse --show-toplevel` is `root`. Otherwise (no git, not a
     repository, or a tree inside another repository) the walk is the
     filesystem walk this replaced. **The fallback is silent and only ever
-    wider; at worst it restores the local red over nested worktrees.**
+    wider; at worst it restores the old walk's local reds (nested
+    worktrees and ignored files).**
     """
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
 
