@@ -1319,6 +1319,10 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
             self.assertEqual(holds.status_code, 200, holds.text)
             self.assertEqual((holds.json().get("attempt_open"), holds.json().get("sms_only")),
                              (open_, False), card)
+            # (J6 round 2, doors 4992 A3 and 4993 A7: the read says the card
+            # is a web report whose page has not confirmed, so the row may
+            # promise the attempt; a card of another channel is told none.)
+            self.assertIs(holds.json().get("unrendered_web"), True, card)
         # 7. the named human records their own attempt
         attempted = self._attempt(old)
         self.assertEqual(attempted.status_code, 200, attempted.text)
@@ -1751,6 +1755,7 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
             self.assertNotIn(" UTC", refused.json()["detail"], name)
             self.assertEqual(self._staged(card, "redirect.contact_attempted"), 0, name)
             self.assertIs(self._holds(card).get("attempt_open"), False, name)
+            self.assertIs(self._holds(card).get("unrendered_web"), False, name)
 
 
 if __name__ == "__main__":
