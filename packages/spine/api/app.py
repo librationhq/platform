@@ -111,51 +111,51 @@ async def _claim_inbound(message_sid: str):
     open while the route runs and COMMITted only if the route took the
     message (`keep()`); any other ending rolls it back. A second copy's
     INSERT waits on the first's uncommitted row, then finds it committed
-    (`taken` False: refused 409) or rolled back (handled). Every process on
+    (`taken` False: refused 409) or rolled back (handled) — or, past a lock
+    timeout, fails closed (503, below). Every process on
     the campus's database shares it, so a restart or a second worker
     remembers what the first took.
 
-    **WHEN THE DATABASE CANNOT TAKE THE CLAIM, THE ROUTE RUNS UNCLAIMED.**
-    The route then meets the same database and answers what it answers
-    (J1's 503 with the 911 line), so a replay cannot change consent while
-    the database is gone. ponytail: a database that returns between the
-    failed claim and the route's write takes that one message unrecorded,
-    and so does a commit lost after the route's own; a later replay of it
-    is handled again. Logged each time; the upgrade is a claim written in
-    the route's own transaction.
+    **ONLY A FAILED CONNECT RUNS THE ROUTE UNCLAIMED (doors 5065 A1, 5066
+    A1).** When `connect` itself raises, the route runs without a claim and
+    meets the same database for its own write. Once the connection is open,
+    every error — a lock or statement timeout, a deadlock, a serialization
+    failure, a refused row — fails closed: `taken` None, nothing processed,
+    and the guard answers 503 so the message may come again. ponytail: a
+    connect that fails while the route's own connections succeed (too many
+    clients) takes that message with no claim row.
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
-    conn, taken = None, True
     try:
         conn = await psycopg.AsyncConnection.connect(_dsn())
-        async with conn.cursor() as cur:
-            await cur.execute("SELECT set_config('app.tenant_id', %s, true)",
-                              (tenant_id,))
-            await cur.execute(
-                "INSERT INTO spine.sms_inbound_seen (tenant_id, message_sid) "
-                "VALUES (%s, %s) ON CONFLICT DO NOTHING",
-                (tenant_id, message_sid))
-            taken = cur.rowcount == 1
     except psycopg.OperationalError as exc:
         logging.getLogger(__name__).warning(
-            "sms webhook: the replay memory is unreachable (%s); the route "
-            "runs unclaimed", type(exc).__name__)
-        if conn is not None:
-            await conn.close()
-        conn, taken = None, True
-    except psycopg.Error as exc:
-        # A claim the database REFUSES (a CHECK, a policy, a privilege)
-        # fails closed (doors 5065 A4, 5066 A3): `taken` None, and the
-        # guard answers 503 without running the route. The connection is
-        # closed below like every other.
-        logging.getLogger(__name__).warning(
-            "sms webhook: the replay claim was refused (%s); nothing is "
-            "processed", type(exc).__name__)
-        taken = None
-    kept = []
+            "sms webhook: the replay memory cannot be reached (%s); the "
+            "route runs unclaimed", type(exc).__name__)
+        yield True, (lambda: None)
+        return
+    taken = True
     try:
+        try:
+            async with conn.cursor() as cur:
+                await cur.execute(
+                    "SELECT set_config('app.tenant_id', %s, true)",
+                    (tenant_id,))
+                await cur.execute(
+                    "INSERT INTO spine.sms_inbound_seen (tenant_id, "
+                    "message_sid) VALUES (%s, %s) ON CONFLICT DO NOTHING",
+                    (tenant_id, message_sid))
+                taken = cur.rowcount == 1
+        except psycopg.Error as exc:
+            # Fail closed: a timeout, a deadlock, a refused row (a CHECK, a
+            # policy, a privilege) — the guard answers 503 and runs nothing.
+            logging.getLogger(__name__).warning(
+                "sms webhook: the replay claim failed (%s); nothing is "
+                "processed", type(exc).__name__)
+            taken = None
+        kept = []
         yield taken, (lambda: kept.append(True))
-        if conn is not None and taken is not None:
+        if taken is not None:
             try:
                 await (conn.commit() if taken and kept else conn.rollback())
             except psycopg.Error as exc:
@@ -163,8 +163,7 @@ async def _claim_inbound(message_sid: str):
                     "sms webhook: the replay claim did not settle (%s)",
                     type(exc).__name__)
     finally:
-        if conn is not None:
-            await conn.close()
+        await conn.close()
 
 
 app.add_middleware(TwilioInbound, claim=_claim_inbound)

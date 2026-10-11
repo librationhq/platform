@@ -983,6 +983,59 @@ class TheWireOnTheRecord(unittest.TestCase):
         self.assertEqual(sorted(statuses), [200, 409])
         self.assertEqual(len(calls), 1, "both copies reached the route")
 
+    def test_TWO_COPIES_past_a_LOCK_TIMEOUT_never_BOTH_pass(self):
+        """Doors 5065 A1 and 5066 A1 (its E1): with a lock timeout on the
+        claim's session, the second copy's wait ends in an error after the
+        connection is open. It must fail closed — 409 or 503 — never run
+        the route a second time."""
+        calls = []
+
+        async def slow_route(scope, receive, send):
+            calls.append(1)
+            await asyncio.sleep(0.5)
+            await send({"type": "http.response.start", "status": 200,
+                        "headers": [(b"content-type", b"application/json")]})
+            await send({"type": "http.response.body",
+                        "body": b'{"reply": "taken"}'})
+
+        guard = sms.TwilioInbound(slow_route, claim=self.api._claim_inbound)
+        form = _inbound_form("+15550171", "in flight past a lock timeout")
+        raw = urlencode(form).encode()
+        headers = [(b"host", b"127.0.0.1:8000"),
+                   (b"content-type", b"application/x-www-form-urlencoded"),
+                   (b"content-length", str(len(raw)).encode()),
+                   (b"x-twilio-signature",
+                    _sign(TOKEN, WEBHOOK, form).encode())]
+
+        async def one():
+            out, sent = {}, []
+
+            async def receive():
+                if sent:
+                    return {"type": "http.disconnect"}
+                sent.append(1)
+                return {"type": "http.request", "body": raw,
+                        "more_body": False}
+
+            async def send(message):
+                if message["type"] == "http.response.start":
+                    out["status"] = message["status"]
+
+            await guard({"type": "http", "method": "POST", "scheme": "http",
+                         "path": INBOUND, "raw_path": INBOUND.encode(),
+                         "root_path": "", "query_string": b"",
+                         "headers": headers}, receive, send)
+            return out["status"]
+
+        async def both():
+            return await asyncio.gather(one(), one())
+
+        with mock.patch.dict(os.environ, {
+                **PLACED, "PGOPTIONS": "-c lock_timeout=100"}):
+            statuses = sorted(asyncio.run(both()))
+        self.assertIn(statuses, ([200, 409], [200, 503]))
+        self.assertEqual(len(calls), 1, "both copies reached the route")
+
     def test_a_replay_with_a_CHANGED_QUERY_is_still_409(self):
         """Door 5055 A6: the signature does not cover the query string, so
         neither may the replay key — the same signed message under another
