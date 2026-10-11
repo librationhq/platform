@@ -299,7 +299,13 @@ class ApiSliceTest(unittest.TestCase):
                 (web, "stuck in traffic near the lift lobby, the Loop Hall "
                       "door opener is broken", False),
                 (sms, "there is an active\nshooter in Loop Hall", True),
-                (sms, "un hombre tiene un cuchillo en Loop Hall", True))):
+                (sms, "un hombre tiene un cuchillo en Loop Hall", True),
+                # v1.10, door 4949 round 2: the car and the can't-get-out
+                # window; v1.4's nuisance class, gated again
+                (sms, "I'm in the Loop Hall elevator and I can't get out",
+                 True),
+                (web, "we are going to shoot a video in the Loop Hall lounge",
+                 False))):
             with self.subTest(words=words):
                 self.assertEqual(door(words, n), hit)
                 self.assertEqual(landed(words),

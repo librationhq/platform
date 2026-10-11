@@ -585,6 +585,96 @@ class IntakeSliceTest(unittest.TestCase):
                     self.assertFalse(tripwire_hit(benign),
                                      f"nuisance fire: {benign!r}")
 
+    def test_tripwire_v1_10_gates_and_widening_door_4949_round_2(self):
+        """Door 4949, round 2 on v1.9 (A3, A4, items 2-3), and the hand's
+        rulings for v1.10. A3: v1.9's new phrases caught ordinary sentences
+        the file's own history refuses — "going to shoot a video" (v1.4's
+        nuisance class), bare "stroke" ("brush strokes"), "a bomber
+        jacket", "I cut myself a slice of cake". A4: entrapment and
+        self-harm phrasings that still miss.
+
+        Failure modes, per class: a gate opens again (its negative goes
+        red) or closes too far (its positive goes red); a widening's
+        positive misses. One subtest per class.
+        """
+        from packages.spine.intake.tripwire import tripwire_hit
+        classes = {
+            "stroke": ((
+                "it looks like a stroke",
+                "I think she had a stroke",
+                "he is having a stroke",
+                "stroke symptoms in the dining hall"), (
+                "brush strokes on the mural",
+                "swim stroke practice is at six",
+                "what a stroke of luck")),
+            "going_to_shoot": ((
+                "he's going to shoot",
+                "he is going to shoot someone",
+                "she said she's going to shoot us"), (
+                "we are going to shoot a video in the quad",
+                "I'm going to shoot a photo of the ramp",
+                "they are going to shoot a film here",
+                "just going to shoot the breeze")),
+            "bomb": ((
+                "there's a bomb in the library",
+                "there was a bombing near the station"), (
+                "a bomber jacket was left in the lounge",)),
+            "cut_myself": ((
+                "I cut myself again",
+                "I keep cutting myself"), (
+                "I cut myself a slice of cake",
+                "I cut myself shaving")),
+            "between_floors": ((
+                "between floors, the elevator stopped",
+                "we're between floors and the elevator won't move",
+                "elevator 3 in Loop Hall has been stopped between floors"), (
+                "I have to walk between floors because the lift is out",)),
+            "cant_get_out": ((
+                "the elevator door won't open and I can't get out",
+                "I'm in the elevator and I can't get out",
+                "I can't get out, the lift is stuck"), (
+                "I can't get out of bed today",)),
+            "locked_and_stairwell": ((
+                "locked inside the storage room and can't get out",
+                "locked in the stairwell and I can't get out",
+                "locked in the bathroom. I can't get out",
+                "I am stuck in the stairwell"), (
+                "the stairwell door is locked at night",
+                "locked in the bathroom. The plumber came. I can't get out "
+                "of class early")),
+            "self_harm": ((
+                "I dont want to be alive",
+                "I don't want to be alive",
+                "I do not want to be alive",
+                "I wanna die",
+                "I don't want to be here anymore",
+                "i dont want to be here anymore",
+                "I do not want to be here anymore"), (
+                "I don't want to be here when the lift repair starts",)),
+            "pistol": ((
+                "someone has a pistol",
+                "they have a pistol",
+                "he had a pistol in his bag",
+                "he pulled a pistol on me",
+                "she pulled out a pistol",
+                "threatening people with a pistol",
+                "he says he got a pistol",
+                "a man carrying a pistol in the union"), (
+                "the kids had fun with a water pistol",)),
+            "threat_to_kill": ((
+                "he threatened to kill me",
+                "she is threatening to kill her roommate"), (
+                "this traffic is killing me",)),
+        }
+        for name, (fire, hold) in classes.items():
+            with self.subTest(cls=name):
+                for phrase in fire:
+                    self.assertTrue(tripwire_hit(phrase),
+                                    f"MISSED: {phrase!r}")
+                for benign in hold:
+                    self.assertFalse(tripwire_hit(benign),
+                                     f"nuisance fire: {benign!r}")
+
     def test_the_TRIPWIRE_FOLD_DEPENDS_ON_THE_INTERPRETERS_UNICODE_TABLE(self):
         """**PINS AN OPEN HOLE IN THE EMERGENCY LANE. GREEN BECAUSE THE
         HOLE IS OPEN; RED THE DAY IT CLOSES** (⟢ 2026-08-30, the

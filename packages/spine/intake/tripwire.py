@@ -46,7 +46,13 @@ import unicodedata
 # get out" and cant/can not join it; whitespace runs are one space before
 # matching; weapon-event, self-harm, assault and pursuit, medical and
 # Spanish phrasings widen; the fourth term class is named below.
-TRIPWIRE_VERSION = "v1.9"
+# v1.10 — 2026-10-11, door 4949's round 2 on v1.9 (A1-A4, items 2-3)
+# and the hand's rulings: the gates the file's history asks for ("going
+# to shoot" not a video, "a stroke" not bare stroke, "a bomb" not a
+# bomber, "cut myself" not a slice); between floors, the elevator with
+# can't-get-out, locked inside and the stairwell; four self-harm, the
+# pistol and the threat to kill widen; the kept noise is named in place.
+TRIPWIRE_VERSION = "v1.10"
 
 # English + Spanish seed, from §5.1a's own examples. Four term classes:
 # EXACT words (both boundaries — "gas" never fires on "gasket"), open
@@ -119,28 +125,56 @@ _STEMS = [
     # pointed, the knife held up, the bomb. "a rifle" already covers
     # "with a rifle", and "a bomb" covers "there's a bomb" without
     # reaching "photobomb" or "bombed the exam".
-    "threatening to shoot", "going to shoot", "shoot up", "a rifle",
+    "threatening to shoot", "shoot up", "a rifle",
     "pointed a gun", "pointing a gun", "waving a knife", "holding a knife",
-    "threatened to stab", "going to stab", "a bomb", "bomb threat",
+    "threatened to stab", "going to stab", "bomb threat",
+    # (v1.10 · "going to shoot" and "a bomb" moved to `_WINDOWS`, each
+    # with the exception the file's own history asks for.)
     # Self-harm ("cut myself", with its exception, is in `_WINDOWS`):
     "don't want to live", "dont want to live", "do not want to live",
-    "going to end it", "end it all", "too many pills", "jump off",
+    "going to end it", "end it all", "too many pills",
+    # Kept noise by the hand's ruling (v1.10): "jump off the loading dock".
+    "jump off",
     # Assault and pursuit:
     "being attacked", "attacking me", "sexually assaulted",
     "sexual assault", "raped", "he's following me", "she's following me",
     "someone is following me", "stalking me",
     # Medical ("stroke", with its exception, is in `_WINDOWS`):
-    "chest pain", "cant breathe", "can not breathe", "carbon monoxide",
+    "chest pain", "cant breathe", "can not breathe",
+    # Kept noise by the hand's ruling (v1.10): "the carbon monoxide
+    # detector needs a battery".
+    "carbon monoxide",
     "allergic reaction", "anaphyla",
     # Entrapment that needs no window:
     "stuck between floors",
     # Spanish — the hand's list and the self-harm of
     # `evidence/briefs/drive_d02_claims.py`'s draft; the knife and the gun
     # by phrase, as in English ("suicid" and "arma" already fire):
+    # Kept noise by the hand's ruling (v1.10): "corta el pan con un
+    # cuchillo".
     "tiene un cuchillo", "con un cuchillo", "sacó un cuchillo",
     "tiene una pistola", "con una pistola", "sacó una pistola",
     "matarme", "me quiero matar", "quiero morir", "no quiero vivir",
     "quitarme la vida", "acabar con mi vida",
+    # v1.10 · door 4949 round 2 (item 3, A4), and the hand's word:
+    "dont want to be alive", "don't want to be alive",
+    "do not want to be alive", "wanna die",
+    "don't want to be here anymore", "dont want to be here anymore",
+    "do not want to be here anymore",
+    # the pistol, gated as the gun ("a water pistol" never reaches it):
+    "has a pistol", "have a pistol", "had a pistol", "pulled a pistol",
+    "pulled out a pistol", "with a pistol", "got a pistol",
+    "carrying a pistol",
+    "threatened to kill", "threatening to kill",
+    # the medical stroke by phrase (bare "stroke" closed again at v1.10;
+    # "a stroke", never "a stroke of", is in `_WINDOWS`). v1.3's "having
+    # / had / suffering a stroke" stay open as they were: "he had a
+    # stroke of some kind" is a person, and narrowing them would buy a
+    # false negative.
+    "stroke symptoms",
+    # the stopped car (the be-verb and sentence-leading forms are in
+    # `_WINDOWS`):
+    "stopped between floors",
 ]
 
 # v1.7 · entrapment — a verb phrase, then the enclosure within three words
@@ -161,9 +195,14 @@ _STEMS = [
 # place name, or "nearby", leaks; "stuck in my room the lift is out" and
 # "stuck in my dorm because the elevator is broken" fire as kept noise.
 # Widen the window, the leads or the list at the next touch; never narrow.
+# v1.10 · kept noise by the hand's ruling: "stuck in my apartment because
+# the lift is out" — a confined person. "nobody inside" is NEVER a
+# negative (door 4949 round 2): "the elevator is stuck between floors and
+# nobody inside is answering" must fire, so excluding it would buy a false
+# negative. The stairwell joins the enclosures.
 _ENTRAPPED = ["stuck in", "stuck inside", "can't get out of",
               "cant get out of", "can not get out of", "cannot get out of"]
-_ENCLOSURE = r"(?:elevator|lifts?\b|locked room)"
+_ENCLOSURE = r"(?:elevator|lifts?\b|locked room|stairwell)"
 _GAP = r"(?: (?!(?:near|by|outside|beside|next to)\b)[\w'-]+){0,5}"
 
 
@@ -395,15 +434,44 @@ _WINDOWS = [
     r"\b(?:elevators?|lifts?)\b(?: [\w'-]+){0,3} between floors",
     r"\bbetween floors (?:in|inside)(?: (?:the|a|an))? "
     r"(?:elevator|lifts?\b)",
-    # v1.9 · "locked in the bathroom and can't get out", in one sentence
-    r"\blocked in(?: [\w'-]+){0,3} (?:rooms?|bathrooms?|closets?)\b"
-    r"[^.!?]*?\b(?:can't|cant|can not|cannot) get out",
-    # v1.9 · exceptions: the medical "stroke", never "stroke of …" (luck,
-    # midnight, a pen); "cut myself", never "… shaving". "I cut myself on
-    # the broken railing" still fires — kept noise: this phrase was gated
-    # by its exception, not to intent as v1.8 gated "hurt myself".
-    r"\bstrokes?\b(?! of\b)",
-    r"\bcut(?:ting)? myself\b(?! shaving)",
+    # v1.10 · door 4949 round 2: "we're between floors…" (a be-verb, any
+    # subject) and a sentence that LEADS with "between floors" and names
+    # the car ("between floors, the elevator stopped"). Walking between
+    # floors because the lift is out is neither. Kept noise: "the lounge
+    # is between floors 2 and 3".
+    r"(?:'re|'m|'s|\bare|\bam|\bis|\bwas|\bwere|\bbeen) between floors",
+    r"(?:^|[.!?] )between floors[^.!?]*?\b(?:elevators?|lifts?)\b",
+    # v1.10 · the car and "can't get out", either order, in one sentence
+    # ("the elevator door won't open and I can't get out", "I can't get
+    # out, the lift is stuck").
+    r"\b(?:elevators?|lifts?)\b[^.!?]*?\b(?:can't|cant|can not|cannot) "
+    r"get out",
+    r"\b(?:can't|cant|can not|cannot) get out\b[^.!?]*?"
+    r"\b(?:elevators?|lifts?)\b",
+    # v1.9 · "locked in the bathroom and can't get out"; v1.10 · "locked
+    # inside" leads too, the stairwell is a room, and the window SPANS ONE
+    # full stop ("locked in the bathroom. I can't get out") — a text
+    # breaks one thought into two short sentences, and one stop is that;
+    # two stops join sentences that need not be about the same room.
+    r"\blocked in(?:side)?(?: [\w'-]+){0,3} "
+    r"(?:rooms?|bathrooms?|closets?|stairwells?)\b"
+    r"[^.!?]*?(?:[.!?]+ [^.!?]*?)?\b(?:can't|cant|can not|cannot) get out",
+    # v1.10 · exceptions the file's history asks for, each gating a
+    # phrase rather than deleting it (v1.4's rule):
+    # "going to shoot", never a video, a photo, a film or the breeze
+    # (v1.4's own nuisance class);
+    r"\bgoing to shoot\b(?!(?: (?:a|an|the|some))? "
+    r"(?:videos?|photos?|films?|breeze)\b)",
+    # "a stroke", never "a stroke of" (luck, genius) — bare "stroke" is
+    # closed again ("brush strokes", "swim stroke");
+    r"\ba stroke\b(?! of\b)",
+    # "a bomb", never "a bomber" (the jacket);
+    r"\ba bomb(?!er)",
+    # "cut myself", never "… shaving" nor "… a slice". Kept noise by the
+    # hand's ruling: "I cut myself on the broken railing" — an injured
+    # person gains the standing line, and the alternative loses "I cut
+    # myself on my wrist".
+    r"\bcut(?:ting)? myself\b(?! (?:shaving|an?)\b)",
 ]
 _PATTERN = re.compile(
     "|".join([re.escape(_fold(t)) + r"\b" for t in _EXACT]
