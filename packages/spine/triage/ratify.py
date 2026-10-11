@@ -43,6 +43,7 @@ may follow later if a read ever needs one.
 """
 from __future__ import annotations
 
+from packages.spine.notify.correction import correction_holds
 from packages.spine.reasons import has_visible_character
 from packages.spine.route.apply import _action, commit_action
 from packages.spine.statespec.model import REFINEMENT, Base, CardState
@@ -406,6 +407,18 @@ def dispose_not_campus(conn, *, tenant_id: str, card_id: str,
     escalation, an owed audience and a live notice here — the last two
     never had a CHECK — as `ActionRefused`, a `ValueError`; the console
     keeps the overlay's and the escalation's own sentences (`_a_refusal`).
+
+    **AND NEVER OVER A KNOWN HARM (TERM-1 round 3; door 5061 A1, round 2).**
+    "Not ours" is a §5.9 terminal (`report.dispositioned`), and a harm
+    correction standing unconfessed on the card — `notify/correction.py::
+    correction_holds` non-empty, the same read the terminal organ and the
+    card's holds read use — refuses it, in DRAFT words naming each hold's
+    machine word (ruling 147: his to lock or strike), before anything is
+    written. A card on triage is not off the confession's span
+    (`confession.py::_refuse_off_span`), so the confession can run first.
+    ponytail: read before the engine's lock, as the organ's is — a
+    correction staged between this read and the write lands ahead of the
+    seal; re-read under the card lock if that window ever matters.
     """
     _named(actor_ref, "a disposition")
     _reasoned(reason, "a disposition")
@@ -424,6 +437,15 @@ def dispose_not_campus(conn, *, tenant_id: str, card_id: str,
             f"early disposition; §5.9 allows it from {_NOT_CAMPUS_BASES!r}. "
             "A card already routed or notified is ended by the acts that "
             "own those tracks, never by re-classing its origin")
+    _first, owed = correction_holds(conn, tenant_id=tenant_id,
+                                    card_id=card_id)
+    if owed:
+        raise ValueError(
+            "DRAFT, not locked: a harm correction on this card is not yet "
+            "made right ("
+            + ", ".join(dict.fromkeys(h["reason"] for h in owed))
+            + "), and 'not ours' would close the card over the people it "
+            "names. Nothing was written.")
     payload = {
         "disposition": "not_campus",
         "disposition_reason": reason,
