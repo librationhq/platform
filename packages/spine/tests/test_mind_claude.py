@@ -517,6 +517,34 @@ class ClaudeCampus(unittest.TestCase):
                          {"spend_ceiling"})
         self.assertEqual(self._lane(card)[:2], ("tripwire_lexicon", "engaged"))
 
+    def test_the_APP_ROLE_cannot_RAISE_its_own_CEILING(self):
+        """Door 5001's A8: as `spine_app` an UPDATE of the `ai_spend_ceiling`
+        row to $1e9 returned rowcount 1 and the breaker read False. The
+        ceiling is ruling 255's value and moves by migration; the runtime
+        role is refused on that ROW, and still updates the table's other
+        rows (the console's freeze switch writes `global_send_freeze`)."""
+        refused = None
+        try:
+            with self.conn.transaction(), self.conn.cursor() as cur:
+                cur.execute("SET LOCAL ROLE spine_app")
+                cur.execute(
+                    "UPDATE spine.send_policy SET value = jsonb_set(value, "
+                    "'{usd_month}', '1000000000') "
+                    "WHERE policy_key = 'ai_spend_ceiling'")
+                raise _Rolled          # never keep a raised ceiling
+        except psycopg.errors.InsufficientPrivilege as exc:
+            refused = exc
+        except _Rolled:
+            pass
+        self.assertIsNotNone(refused, "spine_app raised its own ceiling")
+        with self.assertRaises(_Rolled):
+            with self.conn.transaction(), self.conn.cursor() as cur:
+                cur.execute("SET LOCAL ROLE spine_app")
+                cur.execute("UPDATE spine.send_policy SET value = value "
+                            "WHERE policy_key = 'blast_radius_cap'")
+                self.assertEqual(cur.rowcount, 1)
+                raise _Rolled
+
     def test_UNCONFIGURED_names_the_ANTHROPIC_key_and_builds_nothing(self):
         with _env(**{KEY_ENV: None}), _captured() as lines:
             self.assertEqual(
