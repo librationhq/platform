@@ -481,9 +481,10 @@ class NotificationActivationStoreSupport(unittest.TestCase):
             launches = [stack.enter_context(mock.patch(name)) for name in launchers]
             check = stack.enter_context(mock.patch.object(normal, "native56_drift", wraps=normal.native56_drift))
             result = unittest.TextTestRunner(stream=io.StringIO()).run(suite)
-        self.assertTrue(result.wasSuccessful(), "the accepted native56 record does not bind this tree")
-        check.assert_called_once_with()
         self.assertEqual([name for name, launch in zip(launchers, launches) if launch.called], [])
+        self.assertTrue(result.wasSuccessful(), "the accepted native56 record does not bind this tree: "
+                        + "".join(text for _test, text in result.errors + result.failures))
+        check.assert_called_once_with()
 
     def test_a_drifted_or_missing_pinned_input_is_refused_by_name(self):
         normal = _normal()
