@@ -54,6 +54,8 @@ T3 = "00000000-0000-4000-8000-0000000000a3"
 T4 = "00000000-0000-4000-8000-0000000000a4"
 T5 = "00000000-0000-4000-8000-0000000000a5"
 T6 = "00000000-0000-4000-8000-0000000000a6"
+#: …and one for the queued alarm's place in the drain (door 5064's M11).
+T7 = "00000000-0000-4000-8000-0000000000a7"
 SEAT, ONCALL, PW = "dean-rivera", "ops-lead", "meridian-sandbox"
 POLICY = "retention/v0:notice-delivery (fictional)"
 MARK = "DRAFT, not locked"
@@ -83,7 +85,9 @@ class Appeals(unittest.TestCase):
                         "'Appeal Three College', true), (%s, 'appeal-four', "
                         "'Appeal Four College', true), (%s, 'appeal-five', "
                         "'Appeal Five College', true), (%s, 'appeal-six', "
-                        "'Appeal Six College', true)", (T2, T3, T4, T5, T6))
+                        "'Appeal Six College', true), (%s, 'appeal-seven', "
+                        "'Appeal Seven College', true)",
+                        (T2, T3, T4, T5, T6, T7))
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                         (T1,))
             cur.execute("INSERT INTO spine.oncall_contacts (tenant_id, "
@@ -295,6 +299,33 @@ class Appeals(unittest.TestCase):
                 "one receipt's alarms were let past the cap, or lost 911")
             self.assertEqual(self._q("SELECT count(*) FROM spine.appeals WHERE "
                                      "tenant_id = %s", T4, tenant=T4), before)
+
+    def test_a_QUEUED_alarm_DRAINS_before_quieter_reports(self):
+        """Door 5064's M11: a queued emergency appeal's priority was
+        unwitnessed, and forced to `normal` it drained last. Past a full
+        window, three quiet reports queue and then an appeal that names a
+        person trapped; the first row the drain takes is the appeal."""
+        from packages.spine.intake import damper
+        os.environ["SPINE_TENANT_ID"] = T7
+        with mock.patch.dict(damper.ADMISSION, {"unverified_per_window": 20}):
+            for n in range(23):
+                self.client.post("/api/reports", json={
+                    "reporter_ref": f"s{n}@example.edu",
+                    "content_text": f"Room {n} in Seven Hall is cold."})
+            alarm = self._appeal("trapped7@example.edu", "Someone is trapped "
+                                 "in the Seven Hall lift.",
+                                 where="Seven Hall", when="now").json()
+            self.assertEqual((alarm["disposition"],
+                              alarm["emergency_redirect"]), ("queued", True))
+        # the drain's connection carries its campus, as the standing
+        # worker's does (`intake/worker.py::_connect`)
+        self.conn.execute("SELECT set_config('app.tenant_id', %s, false)",
+                          (T7,))
+        [first] = damper.drain_overflow(self.conn, tenant_id=T7,
+                                        source_channel="member_web", limit=1)
+        self.assertEqual((first["priority"], "appeal_id" in first),
+                         ("tripwire_lexicon", True),
+                         "the queued alarm drained behind quieter reports")
 
     def test_APPEALS_ALONE_fill_the_cap_on_an_EMPTY_campus(self):
         """Door 5064's M1 (door 5063's A1): nothing witnessed that appeals
