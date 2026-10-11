@@ -24,7 +24,11 @@ fault double as its mind, the paced one-bar generator, the observer on
   `test_a_LATE_card_*`;
 * the instrument measures from the wrong moment, or a planned shape never
   happens — `test_every_timed_submission_is_measured_from_its_sealed_receipt`;
-* the record lacks a field law 2 names — `test_the_record_carries_law_two`.
+* the record lacks a field law 2 names — `test_the_record_carries_law_two`;
+* the record carries a number the person-data register reads as a
+  telephone number, so it cannot be committed (measured on the first full
+  record, 2026-10-11) — `TheRecordReadsAsNoPersonData`,
+  `test_the_smoke_record_renders_without_a_phone_shape`.
 
 **WHAT THIS MODULE ASSERTS OF THE PRODUCT: zero silent loss, and nothing
 else.** The floor's maximum and its zero-inversion clause are graded in the
@@ -44,6 +48,7 @@ from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
+from packages.spine.pii import ALLOWED_PHONE, PHONE  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 
 _SRC = pathlib.Path(__file__).resolve().parents[3] / "evals" / "ac5_campaign.py"
@@ -87,6 +92,24 @@ class ThePinnedBoxIsAsked(unittest.TestCase):
         self.assertEqual(argv[i:i + 4], ("--cpus", "2", "--memory", "8g"))
         self.assertLess(i, argv.index(db_util.IMAGE),
                         "the pin must be a docker flag, not a postgres arg")
+
+
+def _phone_shapes(text: str) -> list:
+    """What `test_fictional_register` would refuse in a committed record."""
+    return [h for h in PHONE.findall(text.encode())
+            if not ALLOWED_PHONE.search(h)]
+
+
+class TheRecordReadsAsNoPersonData(unittest.TestCase):
+    """FAILURE MODE, MEASURED: the first full record carried load averages
+    such as 4.3623046875 — a bare ten-digit run the person-data register
+    reads as a telephone number — and could not be committed. The writer
+    rounds every float it emits."""
+
+    def test_a_ten_digit_fraction_is_rounded_away(self):
+        text = C.render({"loadavg": [4.3623046875, 28.8173828125]})
+        self.assertEqual(_phone_shapes(text), [])
+        self.assertIn("4.362305", text)
 
 
 class TheSmokeCampaign(unittest.TestCase):
@@ -233,6 +256,10 @@ class TheSmokeCampaign(unittest.TestCase):
                 s = next(r for r in rows if r["seq"] == seq)
                 self.assertLess(ep["onset_at"], s["received_at"],
                                 "a timed receipt predates its own onset")
+
+    def test_the_smoke_record_renders_without_a_phone_shape(self):
+        self.assertEqual(_phone_shapes(C.render(self.record)), [])
+        self.assertEqual(_phone_shapes(C.render(self.env)), [])
 
     def test_zero_silent_loss(self):
         """THE PRODUCT: every receipt reaches the queue, actionable."""

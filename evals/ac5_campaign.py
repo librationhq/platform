@@ -1036,6 +1036,25 @@ def _iso(x):
     return x.isoformat() if hasattr(x, "isoformat") else x
 
 
+def _round(x):
+    """Every float to six decimals: a raw load average (4.3623046875) is a
+    bare ten-digit run, which the person-data register reads as a
+    telephone number — the first full record could not be committed."""
+    if isinstance(x, float):
+        return round(x, 6)
+    if isinstance(x, dict):
+        return {k: _round(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [_round(v) for v in x]
+    return x
+
+
+def render(obj, indent: int | None = 1) -> str:
+    """The writer's one serializer, for the record and for each raw row."""
+    return json.dumps(_round(obj), indent=indent, sort_keys=True,
+                      default=_iso)
+
+
 def _row(s: dict) -> dict:
     keep = ("run", "seq", "mode", "shape", "episode", "priority",
             "http_status", "disposition", "received_at", "landed_record_at",
@@ -1159,11 +1178,10 @@ def main(argv=None) -> int:
     stem = f"ac5-{cfg['name']}-{stamp}"
     rows = [r for run in record["runs"] for r in run.pop("submissions", [])]
     raw = out / f"{stem}.submissions.jsonl"
-    raw.write_text("".join(json.dumps(r, sort_keys=True) + "\n" for r in rows))
+    raw.write_text("".join(render(r, None) + "\n" for r in rows))
     record["artifacts"] = {raw.name: _sha256(raw)}
     path = out / f"{stem}.json"
-    path.write_text(json.dumps(record, indent=1, sort_keys=True,
-                               default=_iso) + "\n")
+    path.write_text(render(record) + "\n")
     print(f"{record['verdict']} · {path} · sha256 {_sha256(path)}")
     return 0 if record["verdict"] == "GREEN" else 1
 
