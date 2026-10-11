@@ -534,7 +534,7 @@ def _execute_normal_native56(envelope: Path) -> Native56Result:
     finish, operation = qualified_normal_deadline(binding["normal"], repository, binding=binding)
     admission = verify_normal_source(binding, repository)
     profile_bytes = (DATA / "cached-local-profile.json").read_bytes()
-    if (len(profile_bytes), hashlib.sha256(profile_bytes).hexdigest()) != (175945, "dfdcb97c1fbf6a928e7fb269e7da2cb1c23e54022666183c65a4df25462eb7f9"):
+    if (len(profile_bytes), hashlib.sha256(profile_bytes).hexdigest()) != (176054, "88759cb8d4e893c453820ca39f019e0b6274d983f016c586a1e4c6778ac9afc0"):
         raise StoreNormalFailure("RUNTIME")
     profile = json.loads(profile_bytes)
     refs = normal_authority_refs(repository)

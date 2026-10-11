@@ -1,0 +1,246 @@
+{
+  "schema_version": 1,
+  "record": "STORE native56 Stage-A re-acquisition: the new intent and its outcome",
+  "authority": "the founder's ruling 239 of 2026-10-11, exchange/RULINGS_2026-10-11.md: a fresh Stage-A acquisition of the runtime from PyPI, recorded as a new intent",
+  "made_by": "maker 4965 (Claude Opus 5.5), branch claude/store-native56-4965, on 830c3c1575e0f8dc2ec3785a6294b0ab89aa74b9",
+  "stage": "A",
+  "dispatch": "ACT1-ACQUIRE-ONLY-20261004",
+  "producer": {
+    "base": {
+      "commit": "f23254d03",
+      "path": "exchange/session-prepared-2026-09-25/source/act1-two-case-native-2026-10-04/operate.py",
+      "identity": [
+        48596,
+        "01aca2bd52e482427d6061d0c52b294945c90efe9bb0350ab520802e8ef529b9"
+      ]
+    },
+    "delta_U0": "@@ -18,2 +18,2 @@\n-SOURCE = P / \"source/act1-two-case-native-2026-10-04\"\n-R = Path(\"/private/tmp/libration-act1-f2-20261004\")\n+SOURCE = Path(__file__).resolve().parent\n+R = SOURCE / \"A-root\"\n",
+    "result": [
+      48553,
+      "a4abc7cf4f8c6318252474ea19275cf624d40841bd8d37b997f5b76b810e9ba9"
+    ],
+    "why_the_delta": "the base's literal acquisition root holds the pruned remains of the earlier acquisition, which is another actor's custody; the base refuses an existing root and never adopts or removes one, so the root moves beside the producer's own copy, and the case caller is read from beside it too because the base's literal source directory now holds a later caller (12637 bytes) its pin refuses",
+    "case_caller": {
+      "commit": "f23254d03",
+      "path": "exchange/session-prepared-2026-09-25/source/act1-two-case-native-2026-10-04/case_caller.py",
+      "identity": [
+        12588,
+        "604d75c4a9a28c60309107461ea464f8064d7b4be417eeeccf3f895930275750"
+      ]
+    },
+    "unchanged": "every other byte: the seven literal URLs, redirect and proxy refusal, exact length and digest checks, venv with -I -S -B, offline install --no-index --no-deps --no-cache-dir --no-compile --require-hashes, the receipt"
+  },
+  "command": "umask 077; set -C; /usr/bin/env -i PATH=/usr/bin:/bin LC_ALL=C LANG=C TZ=UTC PIP_CONFIG_FILE=/dev/null /opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/bin/python3.14 -I -S -B <stage-a>/operate.py --stage A --dispatch ACT1-ACQUIRE-ONLY-20261004 </dev/null",
+  "egress": "PyPI's file host only, once: the producer's seven fetch children each made one HTTPS GET of one URL below, redirects and proxies refused; the venv bootstrap used the interpreter's bundled pip 26.0 and the install read only the seven local files (--no-index); nothing else was fetched",
+  "fetched": [
+    {
+      "name": "psycopg-3.3.4-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/5c/e0/7b3dee031daae7743609ce3c746565d4a3ed7c2c186479eb48e34e838c64/psycopg-3.3.4-py3-none-any.whl",
+      "pinned": [
+        213001,
+        "b6bbc25ccf05c8fad3b061d9db2ef0909a555171b84b07f29458a447253d679a"
+      ],
+      "fetched": [
+        213001,
+        "b6bbc25ccf05c8fad3b061d9db2ef0909a555171b84b07f29458a447253d679a"
+      ],
+      "match": true
+    },
+    {
+      "name": "psycopg_binary-3.3.4-cp314-cp314-macosx_11_0_arm64.whl",
+      "url": "https://files.pythonhosted.org/packages/92/58/5b40dbc9d839045c9dae956960e4fb6d20bcabe6c59a2aa34fc3a371913f/psycopg_binary-3.3.4-cp314-cp314-macosx_11_0_arm64.whl",
+      "pinned": [
+        4687023,
+        "1fbaa292a3c8bb61b45df1ad3da1908ccee7cb889db9425e3557d9e34e2a4829"
+      ],
+      "fetched": [
+        4687023,
+        "1fbaa292a3c8bb61b45df1ad3da1908ccee7cb889db9425e3557d9e34e2a4829"
+      ],
+      "match": true
+    },
+    {
+      "name": "pydantic-2.13.5-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/eb/47/c95ffc2009878c7aac0c5e08528022dcb885933252a88b5f170058014464/pydantic-2.13.5-py3-none-any.whl",
+      "pinned": [
+        472589,
+        "346a034f080da3755d8e9cb5e00e8b07de1d39e4f6e2c87d8ab7cafa0b269a73"
+      ],
+      "fetched": [
+        472589,
+        "346a034f080da3755d8e9cb5e00e8b07de1d39e4f6e2c87d8ab7cafa0b269a73"
+      ],
+      "match": true
+    },
+    {
+      "name": "pydantic_core-2.46.5-cp314-cp314-macosx_11_0_arm64.whl",
+      "url": "https://files.pythonhosted.org/packages/ae/d5/d8a4eb6d6c7f66b91dd37c576d76e9e60fba900caf5372c17bcf949febc2/pydantic_core-2.46.5-cp314-cp314-macosx_11_0_arm64.whl",
+      "pinned": [
+        1920497,
+        "1a353f84de772f423b5ffb11d7ae352fbbef0f446f3c0b0af0f8236d7233606e"
+      ],
+      "fetched": [
+        1920497,
+        "1a353f84de772f423b5ffb11d7ae352fbbef0f446f3c0b0af0f8236d7233606e"
+      ],
+      "match": true
+    },
+    {
+      "name": "annotated_types-0.8.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/99/91/8acff4f5e50511b911bbccb72b8628a49c68ce14148cd9f6431094859a90/annotated_types-0.8.0-py3-none-any.whl",
+      "pinned": [
+        13427,
+        "f072f4d804ea359e4eaf198b1af7a8b0943881a87f31bb764f8bf219bb9419e0"
+      ],
+      "fetched": [
+        13427,
+        "f072f4d804ea359e4eaf198b1af7a8b0943881a87f31bb764f8bf219bb9419e0"
+      ],
+      "match": true
+    },
+    {
+      "name": "typing_inspection-0.4.4-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/67/81/4add07e5172b7ac40d8ed5ff580409a7801a4fe26d529bdd915401dabfbe/typing_inspection-0.4.4-py3-none-any.whl",
+      "pinned": [
+        14750,
+        "65b8397ba37ccbce054456aaccddfc91e6e3083c92824df348d96ca832f3f147"
+      ],
+      "fetched": [
+        14750,
+        "65b8397ba37ccbce054456aaccddfc91e6e3083c92824df348d96ca832f3f147"
+      ],
+      "match": true
+    },
+    {
+      "name": "typing_extensions-4.16.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl",
+      "pinned": [
+        45571,
+        "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8"
+      ],
+      "fetched": [
+        45571,
+        "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8"
+      ],
+      "match": true
+    }
+  ],
+  "outcome": {
+    "start": "2026-10-11T15:08:33+0530",
+    "finish": "2026-10-11T15:08:38+0530",
+    "clock": "date, one-second resolution",
+    "exit": 0,
+    "stdout": "{\"overall\": \"acquisition_complete\", \"receipt_sha256\": \"ad71b7bfb46e1f62a36a1dece7d1b4e932e32da4254ba7d8aa022deb920064e7\"}",
+    "stderr_bytes": 0,
+    "private_intent": {
+      "identity": [
+        286,
+        "9e9fa9b9c2b3d79aa38e3c280baeffcb042a113c9097465ffabfb5152aa348bb"
+      ],
+      "stage": "A",
+      "source": {
+        "operate": "a4abc7cf4f8c6318252474ea19275cf624d40841bd8d37b997f5b76b810e9ba9",
+        "case_caller": "604d75c4a9a28c60309107461ea464f8064d7b4be417eeeccf3f895930275750"
+      }
+    },
+    "receipt": {
+      "identity": [
+        174098,
+        "ad71b7bfb46e1f62a36a1dece7d1b4e932e32da4254ba7d8aa022deb920064e7"
+      ],
+      "complete": true,
+      "installed_file_count": 1153,
+      "installed_bytes": 35350236
+    },
+    "site_rows_differing_from_the_profile_it_replaces": {
+      "rows": 416,
+      "by_kind": {
+        "RECORD": 8,
+        "direct_url.json": 7,
+        "pyc": 401
+      }
+    },
+    "custody": "the acquisition root, its receipt and intent stay private in the maker's scratch; no cache path or private body is copied here"
+  },
+  "repins": [
+    {
+      "path": "packages/spine/tests/notification_activation_store_data/cached-local-profile.json",
+      "before": [
+        175945,
+        "dfdcb97c1fbf6a928e7fb269e7da2cb1c23e54022666183c65a4df25462eb7f9"
+      ],
+      "after": [
+        176054,
+        "88759cb8d4e893c453820ca39f019e0b6274d983f016c586a1e4c6778ac9afc0"
+      ],
+      "fields": [
+        "receipt_pin",
+        "intent_pin",
+        "producer",
+        "installed_site_identity (416 of 1153 rows)",
+        "source"
+      ]
+    },
+    {
+      "path": "packages/spine/tests/notification_activation_store_support.py",
+      "before": [
+        42683,
+        "cdac95a1529c91a39523a2ace39be4d41e0f41179845430e5003a598de698889"
+      ],
+      "after": [
+        42683,
+        "c4d88fabc9ec115cb0a6346212ba28e8f352a979267f9d0c1dfe7c74e77138a7"
+      ],
+      "fields": [
+        "the cached profile's pin in _execute_normal_native56"
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_notification_activation_store_support.py",
+      "before": [
+        71883,
+        "7b435653b3a6bfd743ff3c95aedc5943eefc11b24e71afd076943dc49a5af013"
+      ],
+      "after": [
+        71883,
+        "76cfa91b9507471b9e84bc843c8649f53eaaa948c0bce27ed5f73cecc34a74a2"
+      ],
+      "fields": [
+        "DATA_PINS['cached-local-profile.json']",
+        "the profile pin in test_actual_dispatcher_retains_live_original_streams_until_terminal"
+      ]
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/native/case_caller.py",
+      "before": [
+        46925,
+        "efa83184549f6e9770355c73274093251e0cebae710551c875b0050432d71a53"
+      ],
+      "after": [
+        46925,
+        "0aa2b6d0c1627569db51423aafa1a69bd6290b7a31d9f173a49f99c25a1baa9c"
+      ],
+      "fields": [
+        "the acquired.json receipt pin"
+      ]
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/source/act1-store-integration-2026-10-06/native/operate.py",
+      "before": [
+        61484,
+        "c01cbdfdd9f22442be12547274af2fff4ec27b378c96c1b08d9853c772544927"
+      ],
+      "after": [
+        61484,
+        "d4bad416b592b1fbecff8a46c487dc1b7fa28b31aad7f504eb9d19ea849d9dee"
+      ],
+      "fields": [
+        "A_RECEIPT_PIN",
+        "A_INTENT_PIN",
+        "A_PRODUCER['operate']",
+        "CALLER_PIN",
+        "NORMAL_SUPPORT_PIN"
+      ]
+    }
+  ]
+}

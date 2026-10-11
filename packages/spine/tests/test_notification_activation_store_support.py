@@ -102,7 +102,7 @@ MODEL_COMMIT = "ee6ace945e50c7d64c7db1294b95b5444b9b93b0"
 MODEL_TREE = "ad1830487b5465484ec4fc66c9cb9c83dcd56bc5"
 DATA_PINS = {
     "native-source.json": (29548, "c987d2271ebaafad6370be22921278e91d638acfee0b0206817cad6ff957b283"),
-    "cached-local-profile.json": (175945, "dfdcb97c1fbf6a928e7fb269e7da2cb1c23e54022666183c65a4df25462eb7f9"),
+    "cached-local-profile.json": (176054, "88759cb8d4e893c453820ca39f019e0b6274d983f016c586a1e4c6778ac9afc0"),
     "authority-index.json": (2683, "a54cb2573e902d69f24cb4f7a2b851d432dc1c5199f39c67489034473cb96cec"),
 }
 
@@ -992,8 +992,8 @@ class NotificationActivationStoreSupport(unittest.TestCase):
         profile_bytes = public_profile_path.read_bytes()
         index_bytes = public_index_path.read_bytes()
         profile, index = json.loads(profile_bytes), json.loads(index_bytes)
-        self.assertEqual(_model_pin(profile_bytes), (175945,
-            "dfdcb97c1fbf6a928e7fb269e7da2cb1c23e54022666183c65a4df25462eb7f9"))
+        self.assertEqual(_model_pin(profile_bytes), (176054,
+            "88759cb8d4e893c453820ca39f019e0b6274d983f016c586a1e4c6778ac9afc0"))
         self.assertEqual(_model_pin(index_bytes), (2683,
             "a54cb2573e902d69f24cb4f7a2b851d432dc1c5199f39c67489034473cb96cec"))
         # Opaque fictional bodies plus explicit mocked hash observations; no

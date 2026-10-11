@@ -186,7 +186,7 @@ def main():
             value=owned[key]
             if type(value) is not str or len(value)!=64 or any(c not in "0123456789abcdef" for c in value):
                 raise ValueError("generated fixture credential shape mismatch")
-        receipt=json.loads(checked(R/"acquired.json",(174090,"506e230a7d02dd409f4ccb461274184ac1971508644268c9b86e48abb2d72544")))
+        receipt=json.loads(checked(R/"acquired.json",(174098,"ad71b7bfb46e1f62a36a1dece7d1b4e932e32da4254ba7d8aa022deb920064e7")))
         checked(Path(sys.executable).resolve(),(52448,"cbf84109626aa1013bbe408fbb9590bd0f1c1548f038b2221c6b8b87de26ca43"))
         if sys.version_info[:3]!=(3,14,3): raise ValueError("pinned CPython version mismatch")
         product=ATTEMPT/"product"
