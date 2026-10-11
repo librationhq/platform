@@ -121,9 +121,16 @@ async def _claim_inbound(message_sid: str):
     meets the same database for its own write. Once the connection is open,
     every error — a lock or statement timeout, a deadlock, a serialization
     failure, a refused row — fails closed: `taken` None, nothing processed,
-    and the guard answers 503 so the message may come again. ponytail: a
-    connect that fails while the route's own connections succeed (too many
-    clients) takes that message with no claim row.
+    and the guard answers 503 so the message may come again.
+
+    ponytail: a message taken while the claim cannot connect but the
+    route's own connections can (too many clients; an outage the claim
+    alone meets) is never claimed, so every later replay of that captured
+    request is processed again — and a replayed START after the member's
+    own later STOP puts them back on (door 5065 drove it: consent `[True]`
+    then `[False]`). Each such message is logged. The upgrade is the claim
+    written in the route's own transaction, so a message cannot be taken
+    without its claim.
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     try:
