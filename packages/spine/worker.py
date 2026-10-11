@@ -1407,6 +1407,29 @@ def _verdict_errors(conn, *, tenant_id: str) -> list[str]:
         return [c for (c,) in cur.fetchall()]
 
 
+def _correction_held(conn, tenant_id: str, card_id: str, held: list) -> bool:
+    """TERM-1 (maker 5022's AC-15 witness; doors 5060 and 5061 B1): a harm
+    correction standing unconfessed on a card the terminal would move holds
+    it WHATEVER its base — no `active` card moves to pending, no pending card
+    seals its proof, and no lapsed-ask card closes `closed_unverified` over
+    people the record says were harmed. The same read as the reopened
+    return's (`_corrected`) and the card's own holds read. Appends the hold
+    to `held` and says whether there was one.
+
+    ponytail: read before the engine's lock, and `issue_correction` takes no
+    card lock — a correction staged between this read and the seal folds
+    ahead of the terminal seal (doors 5060/5061 A1, driven; P2); re-read
+    under the lock (`belt=`) AND lock the card in `issue_correction` if
+    that window ever matters."""
+    _none, owed = correction_holds(conn, tenant_id=tenant_id, card_id=card_id)
+    if owed:
+        held.append({"card_id": card_id, "layer": "correction",
+                     "detail": "; ".join(
+                         f"{h['reason']} {h['correction_event_id']}"
+                         for h in owed)})
+    return bool(owed)
+
+
 def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     """§5.9's ending: `(active, verified_resolved, protect_complete)` →
     `resolved_pending_proof` → the export VERIFIED against the pinned
@@ -1481,6 +1504,12 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     `correction` with each hold's reason and correction id. The confession
     clears it on an `active` card; a pending card is off the confession's
     span (`notify/compose.py::OFF_SPAN`), so a named human reopens it.
+    ~~The first cut read only the gate's selection.~~ **The window's-end
+    cards (`ride_back.closable`, below) are read the same way before their
+    `close_unverified` is built (doors 5060 and 5061 B1, 2026-10-12): the
+    close leg sealed `verification.unobtainable` over an unconfessed harm.**
+    The returns need no second read: `_corrected` IS this read, and a card
+    `_verdict_errors` names goes back to triage, not to a terminal.
 
     **IT VERIFIES WHAT IS ALREADY ANCHORED, AND SIGNS NOTHING FIRST** (door
     4470 A1, A3). The first cut folded and re-anchored every pending card
@@ -1531,22 +1560,7 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
         closing = ride_back.closable(cur, tenant_id)
     held, pending = [], []
     for card_id, base in rows:
-        # TERM-1 (maker 5022's AC-15 witness): a harm correction standing
-        # unconfessed on the card holds it here WHATEVER its base — neither
-        # an `active` card's move to pending nor a pending card's seal goes
-        # over people the record says were harmed. The same read as the
-        # reopened return's and the card's own holds read. ponytail: read
-        # before the engine's lock, and `issue_correction` takes no card
-        # lock — a correction staged between this read and the seal folds
-        # ahead of the finalization; re-read under the lock (`belt=`) AND
-        # lock the card in `issue_correction` if that window ever matters.
-        _none, owed = correction_holds(conn, tenant_id=tenant_id,
-                                       card_id=card_id)
-        if owed:
-            held.append({"card_id": card_id, "layer": "correction",
-                         "detail": "; ".join(
-                             f"{h['reason']} {h['correction_event_id']}"
-                             for h in owed)})
+        if _correction_held(conn, tenant_id, card_id, held):  # TERM-1
             continue
         if base == "active":
             # RULING 118: a card whose protection reached nobody rests only
@@ -1575,6 +1589,9 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
                              "detail": "resolve_pending_proof"})
                 continue
         pending.append(card_id)
+    # TERM-1 B1 (doors 5060, 5061): the close leg is a terminal commit too
+    closing = {card_id: ask for card_id, ask in closing.items()
+               if not _correction_held(conn, tenant_id, card_id, held)}
     returning = _corrected(conn, tenant_id=tenant_id)
     reentering = _verdict_errors(conn, tenant_id=tenant_id)
     if not pending and not returning and not reentering and not closing:
