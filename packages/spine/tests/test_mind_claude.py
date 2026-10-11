@@ -59,6 +59,8 @@ FW_KEY_ENV = router.PROVIDERS["fireworks"].key_env
 KEY = "fictional-anthropic-key-4975-never-funded"
 HAIKU, FABLE = router.CLAUDE_FIRST_PASS, router.CLAUDE_UNDERSTANDING
 CITE = "WITNESS 2026-10-11"
+#: 0105's shipped fireworks route id — priced FOUNDER_RATIFIED by 0105 itself.
+KIMI = "accounts/fireworks/routers/kimi-k3-us"
 WINDOW = (lambda now: "business_hours")
 #: The node the routed reports resolve to — one `route_to` edge with no
 #: `issue_class`, so every class routes to the living campus's desk.
@@ -714,6 +716,7 @@ class ClaudeCampus(unittest.TestCase):
               f"tokens_in, tokens_out) VALUES ('{T1}', (SELECT card_id FROM "
               f"spine.cards WHERE tenant_id = '{T1}' LIMIT 1), 'u1', 'm', "
               "'v', '\\x00', '[]', '{}', -100000000, 0)")
+        t6b = t6.replace("-100000000, 0)", "0, -100000000)")
         t7 = ("INSERT INTO spine.ai_model_prices (provider, model_id, "
               "usd_per_mtok_in, usd_per_mtok_cached_in, usd_per_mtok_out, "
               "authority, cite, ratified_at, source) VALUES ('anthropic', "
@@ -725,6 +728,9 @@ class ClaudeCampus(unittest.TestCase):
                  "{authority}, '2026-10-12', 'door 5001 t8')")
         legs = {
             "t6 negative tokens": (t6, "ai_runs_tokens_are_not_negative"),
+            # door 5001's A4 (its v1): the output count too
+            "t6b negative output tokens": (
+                t6b, "ai_runs_tokens_are_not_negative"),
             "t7 a $0 ratified price": (
                 t7, "spine_app may not write a FOUNDER_RATIFIED row of "
                     "ai_model_prices"),
@@ -816,6 +822,60 @@ class ClaudeCampus(unittest.TestCase):
         with self.assertRaises(TypeError):
             spend_ceiling_reached(self.conn, tenant_id=T1, now=behind)
 
+    def test_a_GATE_A_LOGIN_is_REFUSED_by_NAME(self):
+        """Door 5001's A7: every other leg runs from the superuser session,
+        where `SET ROLE` back to the owner succeeds. Gate A's shape is a
+        session that LOGS IN as a `spine_app` member (ruling 244): from it
+        the ceiling UPDATE and a FOUNDER_RATIFIED INSERT are refused by
+        name, and the owner's role cannot be taken."""
+        login, secret = "witness_gate_a", "fictional-gate-a-login-4975"
+        with self.conn.cursor() as cur:
+            cur.execute(sql.SQL(
+                "CREATE ROLE {} LOGIN PASSWORD {} IN ROLE spine_app").format(
+                    sql.Identifier(login), sql.Literal(secret)))
+
+        def drop():
+            with self.conn.cursor() as cur:
+                cur.execute(sql.SQL("DROP ROLE {}").format(
+                    sql.Identifier(login)))
+        self.addCleanup(drop)
+        session = psycopg.connect(host="127.0.0.1", port=db_util.PORT,
+                                  dbname="postgres", user=login,
+                                  password=secret, autocommit=True)
+        self.addCleanup(session.close)
+        with session.cursor() as cur:
+            cur.execute("SELECT session_user, current_user")
+            self.assertEqual(cur.fetchone(), (login, login))
+        legs = {
+            "the ceiling UPDATE": (
+                "UPDATE spine.send_policy SET value = jsonb_set(value, "
+                "'{usd_month}', '1000000000') "
+                "WHERE policy_key = 'ai_spend_ceiling'",
+                f"{login} may not change it"),
+            "a ratified price": (
+                "INSERT INTO spine.ai_model_prices (provider, model_id, "
+                "usd_per_mtok_in, usd_per_mtok_cached_in, usd_per_mtok_out, "
+                "authority, cite, ratified_at, source) VALUES ('anthropic', "
+                f"'{HAIKU}', 0, 0, 0, 'FOUNDER_RATIFIED', "
+                "'WITNESS 2026-10-12', '2026-10-12', 'gate a login')",
+                f"{login} may not write a FOUNDER_RATIFIED row of "
+                "ai_model_prices"),
+            "the owner's role": ("SET ROLE postgres",
+                                 "permission denied to set role")}
+        for leg, (statement, name) in legs.items():
+            with self.subTest(leg=leg):
+                refused = None
+                try:
+                    with session.transaction(), session.cursor() as cur:
+                        cur.execute(statement)
+                        raise _Rolled
+                except psycopg.errors.InsufficientPrivilege as exc:
+                    refused = exc
+                except _Rolled:
+                    pass
+                self.assertIsNotNone(refused, f"{leg}: admitted")
+                self.assertIn(name, str(refused))
+
     def test_UNCONFIGURED_names_the_ANTHROPIC_key_and_builds_nothing(self):
         with _env(**{KEY_ENV: None}), _captured() as lines:
             self.assertEqual(
@@ -843,20 +903,40 @@ class ClaudeCampus(unittest.TestCase):
         # whichever step and whichever allowlisted vendor.
         foreign = [p for p in router.PROVIDERS if p != "anthropic"]
         self.assertEqual(sorted(foreign), ["fireworks", "moonshot"])
-        for step in STEPS:
-            for provider in foreign:
-                with self.subTest(step=step, provider=provider), \
-                        self.assertRaises(_Rolled):
-                    with self.conn.transaction(), self.conn.cursor() as cur:
-                        _seat(cur, step=step, provider=provider,
-                              model_id=f"{provider}-fixture-model",
-                              ratified_at=date(2026, 10, 12))
-                        with _env(**{KEY_ENV: KEY}), \
-                                self.assertRaisesRegex(ValueError,
-                                                       "ONE provider"):
-                            worker.understanding_gaps(self.conn,
-                                                      window_at=WINDOW)
-                        raise _Rolled
+        cases = [(step, provider, f"{provider}-fixture-model")
+                 for step in STEPS for provider in foreign]
+        # AND ONE PRICED PAIR (door 5001's A5): 0105's own fireworks route,
+        # which passes the price check, so the refusal is the provider
+        # check's and not the price gap's.
+        cases.append(("u1", "fireworks", KIMI))
+        for step, provider, model_id in cases:
+            with self.subTest(step=step, provider=provider,
+                              model_id=model_id), \
+                    self.assertRaises(_Rolled):
+                with self.conn.transaction(), self.conn.cursor() as cur:
+                    _seat(cur, step=step, provider=provider,
+                          model_id=model_id,
+                          ratified_at=date(2026, 10, 12))
+                    with _env(**{KEY_ENV: KEY}), \
+                            self.assertRaisesRegex(ValueError,
+                                                   "ONE provider"):
+                        worker.understanding_gaps(self.conn,
+                                                  window_at=WINDOW)
+                    raise _Rolled
+        # A FOREIGN WILDCARD (door 5001's A3, its d3): eight anthropic step
+        # rows under a fireworks wildcard dispatch to anthropic while the
+        # breaker, keyed by the wildcard, measures fireworks.
+        with self.assertRaises(_Rolled):
+            with self.conn.transaction(), self.conn.cursor() as cur:
+                _seat(cur, step=None, provider="fireworks", model_id=KIMI,
+                      ratified_at=date(2026, 10, 12))
+                for step in STEPS:
+                    _seat(cur, step=step, provider="anthropic",
+                          model_id=FABLE, ratified_at=date(2026, 10, 12))
+                with _env(**{KEY_ENV: KEY}), \
+                        self.assertRaisesRegex(ValueError, "ONE provider"):
+                    worker.understanding_gaps(self.conn, window_at=WINDOW)
+                raise _Rolled
 
     def test_the_PROCESS_ENTRY_says_a_TRIPPED_month_ALOUD(self):
         """`python3 -m packages.spine.worker --once` with the key placed and
