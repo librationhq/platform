@@ -170,8 +170,9 @@ would witness askable's refusal and call it the approval's.
 **THE RACES.** `RACE_TRIALS_PER_CHANNEL` (default the ratified 200; an env
 override exists for smoke runs and never changes the default) trials per
 channel — and `test_d` asserts the count it ran: the ratified 400 unless
-`AC2_RACE_SMOKE` names the run a smoke run, which must still run some. Two worker threads, each on its own connection, race `run_send` for
-one armed item; the claim decides the winner. The winner is held at a
+`AC2_RACE_SMOKE` names the run a smoke run, which must still run some.
+Two worker threads, each on its own connection, race `run_send` for one
+armed item; the claim decides the winner. The winner is held at a
 landing point between its claim and the wire — `after_claim` (claim
 committed, `proceed_to_wire` not begun) or `at_the_seam` (the epoch
 recomputed, the fence's UPDATE not yet run) — while the loser finishes; a
