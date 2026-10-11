@@ -375,7 +375,12 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
             conn, tenant_id=tenant_id, card_id=str(card_id),
             kind="handoff_unconfirmed", literal="report.stale_escalated",
             payload={"episode_id": str(episode_id),
-                     "owner_last_acted_at": since.isoformat(),
+                     # J6 round 3, door 5042's A1: the moment the cadence
+                     # ran from — the claim, or the latest of the first
+                     # three recorded attempts after it, by any named human;
+                     # never "the owner's last act" (the waiting-card arm's
+                     # own rule: no label finer than the clock that ran).
+                     "cadence_from": since.isoformat(),
                      "minutes_per_contact": HANDOFF_MINUTES_PER_CONTACT,
                      "attempts_per_rung": HANDOFF_ATTEMPTS_PER_RUNG})
     return {"notice_tasks": opened_notices, "card_tasks": opened_cards,
