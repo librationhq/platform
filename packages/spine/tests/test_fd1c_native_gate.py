@@ -179,6 +179,19 @@ class NativeFrontDoor(unittest.TestCase):
         finally:
             os.environ["SPINE_TENANT_ID"] = T1
 
+    def setUp(self):
+        # Door 4942 r4 A2: the damper's 20-per-minute window is shared by
+        # every report this module lands, so each test raises it for itself
+        # and no answer depends on the order the others ran in. Tests that
+        # mean to queue still patch it lower inside.
+        super().setUp()
+        from unittest import mock
+
+        from packages.spine.intake import damper
+        admitting = mock.patch.dict(damper.ADMISSION, {"unverified_per_window": 1000})
+        admitting.start()
+        self.addCleanup(admitting.stop)
+
     # ── helpers ──────────────────────────────────────────────────────────
     def _issue(self, client=None):
         """GET /report, then the form it redirects to. Returns the attempt."""
@@ -671,14 +684,6 @@ class NativeFrontDoor(unittest.TestCase):
             cur.execute("DELETE FROM spine.member_web_attempts WHERE "
                         "tenant_id = %s AND attempt_id = %s", (T1, a["id"]))
 
-    def _admitting(self):
-        """The resend must be ADMITTED (a report row), not queued by the
-        damper's per-minute window this module's other sends share."""
-        from unittest import mock
-
-        from packages.spine.intake import damper
-        return mock.patch.dict(damper.ADMISSION, {"unverified_per_window": 1000})
-
     def _rescued(self, response, words, dead):
         """A dead attempt's POST answered with a fresh form: the sentence
         above it, the words refilled, a NEW attempt with its own cookie.
@@ -726,8 +731,7 @@ class NativeFrontDoor(unittest.TestCase):
         # Another attempt's cookie on a COMMITTED attempt answers exactly
         # as a missing attempt does, so the answer tells a stranger nothing.
         done = self._issue()
-        with self._admitting():
-            self.assertEqual(self._post(done).status_code, 303)
+        self.assertEqual(self._post(done).status_code, 303)
         stranger = self.TestClient(self.api.app, base_url=ORIGIN)
         crossed = stranger.post(
             done["action"], headers={"origin": ORIGIN,
@@ -738,8 +742,7 @@ class NativeFrontDoor(unittest.TestCase):
         self._rescued(crossed, words, done)
         self.assertEqual(self._counts(), (reports + 1, cards + 1))
         # The fresh form sends: one report, under the fresh attempt.
-        with self._admitting():
-            resend = self._post(fresh, story=words)
+        resend = self._post(fresh, story=words)
         self.assertEqual((resend.status_code, resend.headers.get("location")),
                          (303, fresh["receipt"]), resend.text[:300])
         self.assertEqual(self._counts(), (reports + 2, cards + 2))
@@ -752,15 +755,13 @@ class NativeFrontDoor(unittest.TestCase):
         was sent, and its answer stays the honest 503."""
         reports, cards = self._counts()
         composing, sent = self._issue(), self._issue()
-        with self._admitting():
-            self.assertEqual(self._post(sent).status_code, 303)
+        self.assertEqual(self._post(sent).status_code, 303)
         self._serve(T1)  # a restart: new generation and key, old ones gone
         words = f"{STORY} (restart {composing['id'][:8]})"
         fresh = self._rescued(self._post(composing, story=words), words,
                               composing)
         self.assertEqual(self._counts(), (reports + 1, cards + 1))
-        with self._admitting():
-            resend = self._post(fresh, story=words)
+        resend = self._post(fresh, story=words)
         self.assertEqual((resend.status_code, resend.headers.get("location")),
                          (303, fresh["receipt"]), resend.text[:300])
         self.assertEqual(self._counts(), (reports + 2, cards + 2))
@@ -837,8 +838,7 @@ class NativeFrontDoor(unittest.TestCase):
         and its words are not called unsent."""
         reports, cards = self._counts()
         a = self._issue()
-        with self._admitting():
-            self.assertEqual(self._post(a).status_code, 303)
+        self.assertEqual(self._post(a).status_code, 303)
         with self.conn.cursor() as cur:
             cur.execute("UPDATE spine.member_web_attempts SET state = 'CLOSED' "
                         "WHERE tenant_id = %s AND attempt_id = %s", (T1, a["id"]))
@@ -909,8 +909,7 @@ class NativeFrontDoor(unittest.TestCase):
         was received, above the read-only words."""
         reports, cards = self._counts()
         a = self._issue()
-        with self._admitting():
-            self.assertEqual(self._post(a).status_code, 303)
+        self.assertEqual(self._post(a).status_code, 303)
         self.attempts.AUTHORITY.stop_and_wait()
         try:
             again = self._post(a)
@@ -958,7 +957,7 @@ class NativeFrontDoor(unittest.TestCase):
                 reports, cards = self._counts()
                 a = self._issue()
                 words = f"{STORY} (commit {landed} {kind} {a['id'][:8]})"
-                with self._admitting(), failing_commit(landed):
+                with failing_commit(landed):
                     told = self.client.post(
                         a["action"], data={"csrf_token": a["csrf"],
                                            "content_text": words,
@@ -1085,24 +1084,23 @@ class NativeFrontDoor(unittest.TestCase):
             return cur.fetchone()
 
     def test_web_authority_stopped_legacy_reports_still_land(self):
-        with self._admitting():
-            reports, _ = self._counts()
-            self.attempts.AUTHORITY.stop_and_wait()
-            try:
-                web = self.client.post("/api/reports", json={
-                    "content_text": "Fictional: the Loop Hall lift is stuck "
-                                    "between the second and third floors.",
-                    "reporter_ref": CONTACT})
-                self.assertEqual((web.status_code, web.json()["disposition"]),
-                                 (200, "admitted"))
-                sms = self.client.post("/webhooks/sms/inbound", json={
-                    "from_number": "+15550142",
-                    "body": "Fictional: the Loop Annex doors will not open."})
-                self.assertEqual((sms.status_code, sms.json()["disposition"]),
-                                 (200, "admitted"))
-                self.assertEqual(self._counts()[0], reports + 2)
-            finally:
-                self._serve(T1)
+        reports, _ = self._counts()
+        self.attempts.AUTHORITY.stop_and_wait()
+        try:
+            web = self.client.post("/api/reports", json={
+                "content_text": "Fictional: the Loop Hall lift is stuck "
+                                "between the second and third floors.",
+                "reporter_ref": CONTACT})
+            self.assertEqual((web.status_code, web.json()["disposition"]),
+                             (200, "admitted"))
+            sms = self.client.post("/webhooks/sms/inbound", json={
+                "from_number": "+15550142",
+                "body": "Fictional: the Loop Annex doors will not open."})
+            self.assertEqual((sms.status_code, sms.json()["disposition"]),
+                             (200, "admitted"))
+            self.assertEqual(self._counts()[0], reports + 2)
+        finally:
+            self._serve(T1)
 
     def test_web_authority_stopped_a_queued_web_report_still_lands(self):
         linked, unlinked = self._queue_web_reports(2)
