@@ -287,6 +287,43 @@ class ClaudeWire(unittest.TestCase):
         _text, t_in, t_out, _served = provider._assemble(events)
         self.assertEqual((t_in, t_out), (None, None))
 
+    def test_a_USAGE_block_that_is_not_an_OBJECT_or_LIES_late_poisons_the_PAIR(self):
+        """Door 5023's A1 and A2: a `usage` block that is not an object must
+        not raise (the OpenAI reader's shape guard), and a dishonest count
+        in a delta after an honest start must not leave the start's
+        placeholder sealed as if it were the provider's word. Either makes
+        the pair NULL, which the pipeline seals as a flagged estimate (H5);
+        honest counts, zeros included, pass untouched."""
+        from packages.spine.understand import provider
+
+        def start(usage):
+            return json.dumps({"type": "message_start",
+                               "message": {"usage": usage}})
+
+        def delta(usage):
+            return json.dumps({"type": "message_delta", "usage": usage})
+
+        cases = {
+            "a list in the start": ([start([1, 2])], (None, None)),
+            "a list in a delta": ([start({"input_tokens": 100,
+                                          "output_tokens": 1}),
+                                   delta([250])], (None, None)),
+            "a negative delta after an honest start": (
+                [start({"input_tokens": 100, "output_tokens": 1}),
+                 delta({"output_tokens": -3})], (None, None)),
+            "honest": ([start({"input_tokens": 100, "output_tokens": 1}),
+                        delta({"output_tokens": 250})], (100, 250)),
+            "zeros": ([start({"input_tokens": 0, "output_tokens": 0})],
+                      (0, 0)),
+            "a list as the text delta": (
+                [start({"input_tokens": 5, "output_tokens": 1}),
+                 json.dumps({"type": "content_block_delta", "delta": [1]}),
+                 delta({"output_tokens": 9})], (5, 9))}
+        for case, (events, want) in cases.items():
+            with self.subTest(case=case):
+                _text, t_in, t_out, _served = provider._assemble(events)
+                self.assertEqual((t_in, t_out), want)
+
 
 class _Rolled(Exception):
     """Abandons a fixture transaction — the rows are insert-only at rest."""

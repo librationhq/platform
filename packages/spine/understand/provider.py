@@ -69,16 +69,37 @@ def _a_count(value) -> bool:
         and value >= 0
 
 
+def _counts(usage, keys) -> tuple[dict, bool]:
+    """`(the honest counts among keys, whether the block lied)`. An absent
+    block is silence, not a lie; a block that is not an object, or a key
+    whose value fails `_a_count`, is a lie (door 5023's A1 and A2)."""
+    if usage is None:
+        return {}, False
+    if not isinstance(usage, dict):
+        return {}, True
+    good = {k: usage[k] for k in keys if k in usage and _a_count(usage[k])}
+    return good, any(k in usage and k not in good for k in keys)
+
+
 def _assemble(events: list[str]) -> tuple[str, int | None, int | None,
                                           str | None]:
     """The model's text and its token usage, read out of the streamed
     events. Unparseable frames are skipped (the transport already refused
     the ones that matter); a missing usage field stays `None` and seals as
-    NULL rather than a fabricated zero."""
+    NULL rather than a fabricated zero.
+
+    **ONE LIE POISONS THE PAIR (round 4, door 5023's A1 and A2).** A
+    `usage` block that is not an object, or any count that fails
+    `_a_count` — in the start or in a later delta — makes BOTH counts
+    `None`. The pipeline then seals a flagged estimate (H5) instead of the
+    honest-looking remainder: before this, a negative delta after an honest
+    start left the start's placeholder output count (`1`) sealed unflagged,
+    and a list-shaped block raised."""
     text: list[str] = []
     tokens_in: int | None = None
     tokens_out: int | None = None
     model_served: str | None = None
+    lied = False
     for raw in events:
         try:
             obj = json.loads(raw)
@@ -88,7 +109,8 @@ def _assemble(events: list[str]) -> tuple[str, int | None, int | None,
             continue
         kind = obj.get("type")
         if kind == "content_block_delta":
-            delta = obj.get("delta") or {}
+            delta = obj.get("delta")
+            delta = delta if isinstance(delta, dict) else {}
             if delta.get("type") == "text_delta":
                 piece = delta.get("text")
                 # ONLY a real string is the model's text. A hostile or
@@ -98,18 +120,23 @@ def _assemble(events: list[str]) -> tuple[str, int | None, int | None,
                 if isinstance(piece, str):
                     text.append(piece)
         elif kind == "message_start":
-            usage = (obj.get("message") or {}).get("usage") or {}
-            if _a_count(usage.get("input_tokens")):
-                tokens_in = usage["input_tokens"]
-            if _a_count(usage.get("output_tokens")):
-                tokens_out = usage["output_tokens"]
-            served = (obj.get("message") or {}).get("model")
+            message = obj.get("message")
+            message = message if isinstance(message, dict) else {}
+            good, bad = _counts(message.get("usage"),
+                                ("input_tokens", "output_tokens"))
+            lied = lied or bad
+            tokens_in = good.get("input_tokens", tokens_in)
+            tokens_out = good.get("output_tokens", tokens_out)
+            served = message.get("model")
             if isinstance(served, str) and served:
                 model_served = served    # Q-40: the provider's own echo
         elif kind == "message_delta":
-            usage = obj.get("usage") or {}
-            if _a_count(usage.get("output_tokens")):  # cumulative — last wins
-                tokens_out = usage["output_tokens"]
+            good, bad = _counts(obj.get("usage"), ("output_tokens",))
+            lied = lied or bad
+            # cumulative — the last honest count wins
+            tokens_out = good.get("output_tokens", tokens_out)
+    if lied:
+        tokens_in = tokens_out = None
     return "".join(text), tokens_in, tokens_out, model_served
 
 
