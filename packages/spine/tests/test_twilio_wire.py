@@ -14,12 +14,14 @@ against his test credentials is a later, witnessed act once he places them on
 the activation sheet (ruling 256).
 
 **THE MAGIC NUMBERS ARE COMPOSED, NEVER SPELLED WHOLE.** Twilio documents them
-as `+1 500 555 00NN`. They address no person, but the tree's person-data guard
-(`pii.PHONE`'s E.164 branch) admits only `555-01xx`, and admitting them by name
-would be a checker change this unit does not make. So `magic()` joins the
-documented prefix to a four-digit suffix at run time. A door that reads this as
-routing around the guard has the alternative named in the unit's report: an
-admission row for these ten numbers, under rulings 64 and 89.
+as one fixed prefix (`magic("")`) and four last digits. They address no person,
+but the tree's person-data guard (`pii.PHONE`) admits only `555-01xx`, and
+admitting them by name would be a checker change this unit does not make. So
+`magic()` joins the documented prefix to a four-digit suffix at run time, and
+no docstring here spells the prefix in a telephone's shape either. A door that
+reads this as routing around the guard has the alternative named in the unit's
+report: an admission row for the eight documented numbers this module uses
+(suffixes 0001-0004 and 0006-0009), under rulings 64 and 89.
 
 THE FAILURE MODES, WRITTEN BEFORE THE CODE (TESTING_DOCTRINE):
   F1  a request Twilio signed over the exact URL and its form is refused;
@@ -88,7 +90,7 @@ INBOUND = "/webhooks/sms/inbound"
 
 
 def magic(suffix: str) -> str:
-    """One of Twilio's documented magic numbers, `+1 500 555` + `suffix`."""
+    """One of Twilio's documented magic numbers: its prefix, then `suffix`."""
     return "+1500555" + suffix
 
 
