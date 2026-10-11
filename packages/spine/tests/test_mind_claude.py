@@ -111,7 +111,7 @@ class ClaudeDouble(FakeProvider):
     arrived as the `x-api-key` header — the only place it may go."""
 
     def __init__(self):
-        self.script, self.seen, self.delays = {}, [], {}
+        self.script, self.seen, self.delays, self.usage = {}, [], {}, {}
         super().__init__()
 
     def _answer(self, c):
@@ -139,7 +139,7 @@ class ClaudeDouble(FakeProvider):
             if self.script[card] is DROP:
                 return                         # the wire dies, unanswered
             time.sleep(self.delays.get(card, 0.0))  # a slow provider
-            t_in, t_out = USAGE[model]
+            t_in, t_out = self.usage.get(card, USAGE[model])
             c.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream"
                       b"\r\nTransfer-Encoding: chunked\r\n\r\n")
             c.sendall(_frame({"type": "message_start", "message": {
@@ -327,6 +327,16 @@ class ClaudeWire(unittest.TestCase):
                  json.dumps({"type": "message_delta",
                              "delta": {"stop_reason": "end_turn"}})],
                 (None, None)),
+            # door 5001's round-4 A5: past the integer column it is a lie
+            "a count beyond the integer column": (
+                [start({"input_tokens": 2 ** 40, "output_tokens": 1}),
+                 delta({"output_tokens": 5})], (None, None)),
+            "one past the integer column": (
+                [start({"input_tokens": 2147483648, "output_tokens": 1}),
+                 delta({"output_tokens": 5})], (None, None)),
+            "the integer column's largest count": (
+                [start({"input_tokens": 2147483647, "output_tokens": 1}),
+                 delta({"output_tokens": 5})], (2147483647, 5)),
             "a list as the text delta": (
                 [start({"input_tokens": 5, "output_tokens": 1}),
                  json.dumps({"type": "content_block_delta", "delta": [1]}),
@@ -1141,6 +1151,31 @@ class ClaudeCampus(unittest.TestCase):
                         pass
                     self.assertIsNotNone(refused, f"{key}=1e400 read {got}")
                     self.assertIn(key, str(refused))
+
+    def test_a_COUNT_beyond_INTEGER_is_SEALED_as_a_flagged_ESTIMATE(self):
+        """Door 5001's round-4 A5 (its u5): a usage count past the
+        `integer` column passed `_a_count`, the seal failed
+        `NumericValueOutOfRange`, and the pass left no `ai_runs` row — a
+        call the vendor billed, priced at nothing (against H5). Such a
+        count is now a lie: every dispatched step seals a flagged estimate,
+        and the pass reports no failure."""
+        double = ClaudeDouble()
+        self.addCleanup(double.close)
+        card = self._report("The automatic door at the entrance sticks "
+                            "halfway open.")
+        double.script[card] = _claims()
+        double.usage[card] = (2 ** 40, 300)
+        out = worker.beat(self.conn, tenant_id=T1,
+                          understanding=self._mind(double), now=NOW)
+        self.assertEqual(out["errors"], {})
+        self.assertEqual(out["understanding"]["failures"], [])
+        dispatched = [r for r in self._runs(card) if r[0] != "u5"]
+        self.assertEqual(len(dispatched), 7, "the pass sealed no rows")
+        for step, _p, _m, t_in, _t_out, estimated, _o in dispatched:
+            with self.subTest(step=step):
+                self.assertTrue(estimated)
+                self.assertIsNotNone(t_in)
+                self.assertLess(t_in, 2 ** 31)
 
     def test_UNCONFIGURED_names_the_ANTHROPIC_key_and_builds_nothing(self):
         with _env(**{KEY_ENV: None}), _captured() as lines:

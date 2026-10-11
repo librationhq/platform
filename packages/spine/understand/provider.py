@@ -60,13 +60,24 @@ _PATH = "/v1/messages"
 _VERSION = "2023-06-01"
 
 
+#: `ai_runs.tokens_in`/`tokens_out` are `integer` (0004): a larger count
+#: cannot be sealed at all.
+_LARGEST_SEALABLE_COUNT = 2 ** 31 - 1
+
+
 def _a_count(value) -> bool:
     """A usage count the ledger may seal: an int, never a bool, never
     negative — the OpenAI reader's law, held here too since 0130 refuses a
     negative count at the table (a hostile frame must seal NULL, then a
-    flagged estimate, never a number the provider did not honestly give)."""
+    flagged estimate, never a number the provider did not honestly give).
+
+    **AND NO LARGER THAN THE COLUMN (round 5, door 5001's round-4 A5).** A
+    count past `integer` failed the seal with `NumericValueOutOfRange` and
+    the pass left no `ai_runs` row — a billed call priced at nothing. It is
+    now a lie like any other: both counts `None`, then the flagged
+    estimate, sealed."""
     return isinstance(value, int) and not isinstance(value, bool) \
-        and value >= 0
+        and 0 <= value <= _LARGEST_SEALABLE_COUNT
 
 
 def _counts(usage, keys) -> tuple[dict, bool]:
