@@ -364,6 +364,29 @@ def current_epoch(conn, *, tenant_id: str, notice_id: str) -> dict:
             "tenant_id = %s AND approval_id = %s AND revoked_at IS NULL "
             "ORDER BY token_id", (tenant_id, approval_id))
         live = [str(t[0]) for t in cur.fetchall()]
+        # **REVOKED MEANS REVOKED AT THE CLAIM TOO (the AC-2 matrix,
+        # 2026-10-11).** The live list above is compared claim → wire, so
+        # it sees a revocation landing BETWEEN them and nothing earlier: a
+        # `case` token revoked before the claim pinned `[]`, the fence
+        # compared `[] = []`, and the send flew — measured, both channels.
+        # The fact is `verify_hold_epoch`'s own, partitioned the same way:
+        # a revoked CASE token exists and no live one does. Never-tokenized
+        # is not revoked, and a rotation (revoke + reissue) reads live.
+        cur.execute(
+            "SELECT EXISTS(SELECT 1 FROM spine.approval_tokens WHERE "
+            "  tenant_id = %s AND approval_id = %s AND kind = 'case' "
+            "  AND revoked_at IS NOT NULL), "
+            "EXISTS(SELECT 1 FROM spine.approval_tokens WHERE "
+            "  tenant_id = %s AND approval_id = %s AND kind = 'case' "
+            "  AND revoked_at IS NULL)",
+            (tenant_id, approval_id, tenant_id, approval_id))
+        any_revoked, any_live = cur.fetchone()
+        if any_revoked and not any_live:
+            raise EpochStale(
+                f"notice {notice_id!r}: the approval that authorized this "
+                "send has been REVOKED — a revoked authorization does not "
+                "reach a wire, whether the revocation came before the "
+                "claim or after it")
     with conn.cursor() as cur:
         # **THE APPROVAL'S OWN SNAPSHOT — what the human actually
         # signed.** Without it the epoch was SELF-REFERENTIAL: it pinned
