@@ -753,6 +753,30 @@ class Appeals(unittest.TestCase):
         self.assertLess(ids.index(live["appeal_id"]),
                         ids.index(old["appeal_id"]))
 
+    def test_the_THROTTLE_s_digest_lives_on_its_SHORT_clock_never_in_concerns(self):
+        """Door 5049's A5: the content key is an unsalted digest that 0011
+        keeps in `intake_meta` and lets expire with its burst; round 2 wrote
+        it into the immutable `concerns` for good. It lives on 0011's clock
+        now, and `concerns` holds the appellant's words and nothing derived
+        from them."""
+        from packages.spine.intake.damper import BURST, content_key
+        said = ("Nobody told me the Loop Annex lift was out.", "Loop Annex",
+                "Wednesday")
+        r = self._appeal("clock@example.edu", said[0], where=said[1],
+                         when=said[2]).json()
+        [(concerns,)] = self._q("SELECT concerns FROM spine.appeals WHERE "
+                                "tenant_id = %s AND appeal_id = %s", T1,
+                                r["appeal_id"])
+        self.assertEqual(sorted(concerns), ["uncovered_claim"],
+                         "a digest of her words was written into concerns")
+        self.assertEqual(
+            self._q("SELECT expires_at <= now() + make_interval(secs => %s) "
+                    "FROM intake_meta.content_keys WHERE tenant_id = %s AND "
+                    "source_channel = 'appeal' AND content_key = %s",
+                    BURST["window_seconds"] + 1, T1,
+                    content_key(" ".join(said))),
+            [(True,)], "the throttle's digest is not on 0011's short clock")
+
     # ── F15 · what the seat sees ─────────────────────────────────────────
     def test_the_SEAT_sees_what_it_HOLDS_and_not_WHO_asked(self):
         by = "seen@example.edu"
