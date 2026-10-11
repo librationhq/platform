@@ -1225,7 +1225,8 @@ def _unanchored_cards(conn, *, tenant_id: str) -> list[str | None]:
     terminal organ exports the whole chain, and the verifier's coverage
     floor refused every export of a campus that had ratified its artifact
     (maker 5006's F2, AC-4). Such events are now `checkpoint_card`'s
-    `card_id=None`: the tenant's campus checkpoint (migration 0130).
+    `card_id=None`: the tenant's campus checkpoint, its leaves keyed by the
+    tenant's id. A campus leaf joins below on `event_id` like any other.
     """
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)

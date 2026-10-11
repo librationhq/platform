@@ -20,11 +20,11 @@ BLOCKER); it is caught only when the true head is pinned. ~~**NOT DONE (named
 residual):** a tenant carrying `card_id=NULL` system events would need a
 per-tenant checkpoint over the chain head to cover them — until that exists,
 such an export fails COVERAGE rather than passing a partial proof as whole.~~
-**DONE BY THE CAMPUS CHECKPOINT (CHAIN-1, migration 0130):** a `card_id=NULL`
-event is anchored under the tenant's own campus checkpoint — its leaf a
-`card_merkle` row whose `card_id` is null, travelling as JSON `null` — and the
-verifiers cover it only by such a leaf under a verified checkpoint. One that
-no campus leaf carries still fails COVERAGE.
+**DONE BY THE CAMPUS CHECKPOINT (CHAIN-1):** a `card_id=NULL` event is
+anchored under the tenant's own campus checkpoint — its leaf a `card_merkle`
+row whose `card_id` is the TENANT's id (`store/anchor.py::checkpoint_card`
+says why) — and the verifiers cover it only by such a leaf under a verified
+checkpoint. One that no campus leaf carries still fails COVERAGE.
 
 `export_card` refuses only the TOTAL-ABSENCE case (no checkpoint at all in the
 tenant — the export would anchor nothing). Rejecting an unanchored card is the
@@ -117,9 +117,8 @@ def export_card(conn, *, tenant_id: str, card_id: str) -> dict:
         cur.execute("SELECT card_id, event_id, leaf_hash FROM "
                     "spine.card_merkle WHERE tenant_id = %s "
                     "ORDER BY card_id, event_id", (tenant_id,))
-        # a campus leaf's card is null (CHAIN-1), never the string "None"
-        card_merkle = [{"card_id": None if c is None else str(c),
-                        "event_id": str(e), "leaf_hash": _enc(bytes(le))}
+        card_merkle = [{"card_id": str(c), "event_id": str(e),
+                        "leaf_hash": _enc(bytes(le))}
                        for c, e, le in cur.fetchall()]
         cur.execute("SELECT checkpoint_id, root_hash, tsa1_ref, seq_from, "
                     "seq_to FROM spine.checkpoints WHERE tenant_id = %s "
