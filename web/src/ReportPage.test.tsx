@@ -58,6 +58,8 @@ describe('the receipt offers the contest', () => {
     expect(window.location.href).not.toContain(TOKEN)
     expect(JSON.stringify({ ...window.localStorage })).not.toContain(TOKEN)
     expect(JSON.stringify({ ...window.sessionStorage })).not.toContain(TOKEN)
+    // door 5064's M7d: a cookie is storage too, and a year-long one passed
+    expect(document.cookie).toBe('')
   })
 
   it('renders the 911 deflection when the contest names an emergency', async () => {
