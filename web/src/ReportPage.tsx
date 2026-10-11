@@ -26,8 +26,13 @@ type Result = {
   emergency_redirect: boolean
 }
 
-// The contest's reply: the server's own words and DRAFT mark, shown as sent.
-type Contest = { words: string | null; mark: string | null }
+// The contest's reply: the server's own words and DRAFT mark, shown as sent,
+// and its §5.8 verdict (doors 5063 and 5064, B2: it was dropped).
+type Contest = {
+  words: string | null
+  mark: string | null
+  emergency_redirect: boolean
+}
 
 export function ReportPage() {
   const [text, setText] = useState('')
@@ -109,7 +114,8 @@ export function ReportPage() {
       })
       if (!r.ok) throw new Error(r.statusText)
       const reply = await r.json()
-      setContest({ words: reply.words ?? null, mark: reply.mark ?? null })
+      setContest({ words: reply.words ?? null, mark: reply.mark ?? null,
+                   emergency_redirect: reply.emergency_redirect === true })
     } catch {
       setContest('failed')
     }
@@ -118,6 +124,15 @@ export function ReportPage() {
   useEffect(() => {
     if (state === 'done' || state === 'failed') statusRef.current?.focus()
   }, [state])
+
+  // ruling 252 (doors 5063 and 5064, B2): a contest that names an emergency
+  // gets the §5.8 deflection exactly as a report does, and its render seals
+  // against her report — so her engaged card reaches contact_attempted and
+  // the governed handoff's pass 1, as a report's would.
+  if (state === 'done' && result?.report_id && contest
+      && typeof contest === 'object' && contest.emergency_redirect) {
+    return <Deflection reportId={result.report_id} queued={false} />
+  }
 
   if (state === 'done' && result?.emergency_redirect) {
     // A queued submission has no report_id yet — the deflection still

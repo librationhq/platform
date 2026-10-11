@@ -59,4 +59,41 @@ describe('the receipt offers the contest', () => {
     expect(JSON.stringify({ ...window.localStorage })).not.toContain(TOKEN)
     expect(JSON.stringify({ ...window.sessionStorage })).not.toContain(TOKEN)
   })
+
+  it('renders the 911 deflection when the contest names an emergency', async () => {
+    // doors 5063 and 5064, B2: the contest's own `emergency_redirect` was
+    // dropped — no §5.8 deflection, no render seal, a hold no sweep takes
+    const calls: { url: string; body: unknown }[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      const body = init?.body ? JSON.parse(String(init.body)) : null
+      calls.push({ url, body })
+      const reply = url === '/api/intake/safety-posture'
+        ? { elevate_safety_line: false }
+        : url.endsWith('/deflection-rendered')
+          ? { sealed: true, already_sealed: false }
+          : body?.appeal
+            ? { disposition: 'appealed', card_id: 'c-1', report_id: 'r-1',
+                appeal_id: 'a-1', words: HELD, mark: 'DRAFT, not locked',
+                emergency_redirect: true }
+            : { disposition: 'admitted', card_id: 'c-1', report_id: 'r-1',
+                receipt_token: TOKEN, emergency_redirect: false }
+      return new Response(JSON.stringify(reply), {
+        status: 200, headers: { 'Content-Type': 'application/json' } })
+    })
+    router.update({ history: createMemoryHistory({ initialEntries: ['/'] }) })
+    render(<RouterProvider router={router} />)
+    fireEvent.change(await screen.findByRole('textbox'),
+      { target: { value: 'The fictional lounge lights are out.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send report' }))
+    await waitFor(() =>
+      expect(screen.getByRole('status').textContent).toContain('Received'))
+    fireEvent.change(screen.getByLabelText(/what is wrong/i),
+      { target: { value: 'There is smoke in the lounge now.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Say this is wrong' }))
+    expect(await screen.findByRole('heading', {
+      name: 'If someone may be in danger, call 911 now' })).toBeTruthy()
+    await waitFor(() => expect(calls.map((c) => c.url))
+      .toContain('/api/reports/r-1/deflection-rendered'))
+  })
 })
