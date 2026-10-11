@@ -168,6 +168,8 @@ import psycopg  # noqa: E402
 
 import packages.spine.notify.dispatch as dispatch_mod  # noqa: E402
 import packages.spine.notify.send as send_mod  # noqa: E402
+from packages.spine.notify.dispatch import (  # noqa: E402
+    EpochStale, current_epoch)
 from packages.spine.notify.compose import (  # noqa: E402
     compose_notice, record_approval)
 from packages.spine.notify.confession import (  # noqa: E402
@@ -1063,6 +1065,46 @@ class ThreeLockMatrix(unittest.TestCase):
                 self.assertEqual(records(self.conn, fx) - before, 0)
                 self.assertIn("does not match its sealed rendering_hash",
                               refusal or "")
+
+    # ── cure 1's two promises, at `current_epoch` (door 5058's A3) ───
+    def test_f_a_REISSUED_case_token_reads_LIVE_at_the_claim(self):
+        """Cure 1 refuses a revoked approval; it must not refuse a ROTATED
+        one. Revoke the case token and issue its replacement: the epoch is
+        returned, pinning the new token alone (round 3, door 5058's A3)."""
+        fx = self._fresh("sms")
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.approval_tokens SET revoked_at = now() "
+                        "WHERE tenant_id = %s AND token_id = %s",
+                        (T1, fx["token"]))
+        fresh = issue_token(self.conn, tenant_id=T1,
+                            approval_id=fx["approval"], kind="case")
+        epoch = current_epoch(self.conn, tenant_id=T1, notice_id=fx["notice"])
+        self.assertEqual(epoch["approval"]["live_tokens"], [fresh],
+                         "a revoke-and-reissue was read as a revocation, "
+                         "or the reissued token is not the one pinned")
+
+    def test_g_a_revoked_CASE_token_refuses_beside_a_live_POLICY_token(self):
+        """The revocation fact is the CASE token's: a live
+        `addition_policy` token authorizes later additions, never this
+        send, so it must not keep a revoked approval alive (0064's two
+        kinds; `verify_hold_epoch`'s same partition; door 5058's A3)."""
+        fx = self._fresh("sms")
+        issue_token(self.conn, tenant_id=T1, approval_id=fx["approval"],
+                    kind="addition_policy", policy={
+                        "criteria_version": "criteria/v1",
+                        "tolerance_bands": {"members": 0},
+                        "template": "ordinary.urgent",
+                        "expiry": "2026-12-31",
+                        "revocation": "the approver's word",
+                        "approver_ref": SEAT})
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.approval_tokens SET revoked_at = now() "
+                        "WHERE tenant_id = %s AND token_id = %s",
+                        (T1, fx["token"]))
+        with self.assertRaises(EpochStale, msg="a live POLICY token kept a "
+                               "revoked CASE approval sendable") as caught:
+            current_epoch(self.conn, tenant_id=T1, notice_id=fx["notice"])
+        self.assertIn("REVOKED", str(caught.exception))
 
     # ── the 400 ───────────────────────────────────────────────────────
     def test_d_the_WORKER_RACES_between_claim_and_wire(self):
