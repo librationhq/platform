@@ -612,7 +612,9 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     "0124": ["GRANT", "CREATE OR REPLACE VIEW"],
     # 0129 is Q-12, decided by the founder's ruling 244 of 2026-10-11:
     # the reduced console reader's grantee is the app role. ONE grant,
-    # a ROLE MEMBERSHIP: `spine_console_reader` TO `spine_app`. No table,
+    # a ROLE MEMBERSHIP: `spine_console_reader` TO `spine_app`, WITH INHERIT
+    # FALSE, SET TRUE (ruling 240's spelling; door 4990's A2), so the app
+    # role may become the reader and inherits nothing from it. No table,
     # column, schema or function privilege moves. SET ROLE replaces the
     # privilege set, so the app under the reader sees only the reader's
     # three console views (test_console's reader-reach pin), and the

@@ -20,9 +20,13 @@
 -- table, column, schema or function privilege moves. `SET ROLE` replaces
 -- the privilege set, so under the reader the app sees exactly the reader's
 -- three console views and no base table (`test_console`'s reader-reach pin);
--- and the reader holds nothing the app role does not already hold by 0116
--- (SELECT on every console relation, `test_access_matrix`'s runtime rule),
--- so the inherited membership widens nothing. No DELETE, no LOGIN and no
+-- and the membership is granted WITH INHERIT FALSE, SET TRUE (ruling 240's
+-- spelling for a role granted to the app role; door 4990's A2), so the
+-- app role may SET ROLE to the reader and inherits none of its privileges:
+-- a later grant to the reader cannot flow to the app role. (Today the
+-- reader holds nothing the app role does not already hold by 0116, SELECT
+-- on every console relation, so neither spelling widens anything now.)
+-- No DELETE, no LOGIN and no
 -- password here: the LOGIN and its password are the founder's act on the
 -- activation sheet (0116's `ALTER ROLE spine_app LOGIN PASSWORD …`), never
 -- a migration's.
@@ -35,7 +39,7 @@
 
 BEGIN;
 
-GRANT spine_console_reader TO spine_app;
+GRANT spine_console_reader TO spine_app WITH INHERIT FALSE, SET TRUE;
 
 INSERT INTO spine.schema_migrations (version, file_sha256)
 VALUES ('0129', '(computed by the apply harness at apply time)');
