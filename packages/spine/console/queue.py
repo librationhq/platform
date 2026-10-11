@@ -352,7 +352,7 @@ def read_queue(conn, *, tenant_id: str, limit: int = 200,
             try:
                 _assume_reader(cur)
             except psycopg.errors.InsufficientPrivilege as exc:
-                # P1-4, MADE LEGIBLE RATHER THAN DECIDED. 0015 grants the
+                # P1-4, MADE LEGIBLE FIRST AND DECIDED SINCE. 0015 grants the
                 # reader `TO CURRENT_USER` — whoever APPLIED the
                 # migration. Under a superuser that grant is a no-op
                 # (a superuser may assume any role), so nothing exercises
@@ -368,9 +368,10 @@ def read_queue(conn, *, tenant_id: str, limit: int = 200,
                 # 500 nobody can read.
                 raise RuntimeError(
                     f"the connected role cannot assume {READER_ROLE!r}: "
-                    "its members are the migrating role (0015) and the "
-                    "app role spine_app (Q-12, ruling 244), so connect "
-                    "as spine_app."
+                    "0015 makes the migrating role its member, and the "
+                    "Q-12 grant (ruling 244), where it has been applied, "
+                    "makes the app role spine_app one; connect as "
+                    "spine_app or as a login that is a member of it."
                 ) from exc
             cur.execute("SELECT set_config('app.tenant_id', %s, true)",
                         (tenant_id,))
@@ -454,9 +455,10 @@ def read_evidence(conn, *, tenant_id: str, card_id: str) -> list[EvidenceRow]:
                 # way so an operator meets one explanation, not two.
                 raise RuntimeError(
                     f"the connected role cannot assume {READER_ROLE!r}: "
-                    "its members are the migrating role (0015) and the "
-                    "app role spine_app (Q-12, ruling 244), so connect "
-                    "as spine_app."
+                    "0015 makes the migrating role its member, and the "
+                    "Q-12 grant (ruling 244), where it has been applied, "
+                    "makes the app role spine_app one; connect as "
+                    "spine_app or as a login that is a member of it."
                 ) from exc
             cur.execute("SELECT set_config('app.tenant_id', %s, true)",
                         (tenant_id,))
