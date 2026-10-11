@@ -486,7 +486,11 @@ class ElevationAtRouteTest(ShieldFixture, unittest.TestCase):
         record of it, so a card routed WITHOUT a determination is told
         apart from one judged "no" — `shield_judged` on every routing seal:
         `implicating` · `no_determination` · `not_implicating` ·
-        `not_judged`. No behaviour changes."""
+        `not_judged`. No behaviour changes. EVERY seal means all four
+        (round 3, doors 5028 A1 / 5029 A1): the success branch and the
+        elevated refusal (driven through `seal` below), the no-owner
+        `routing_exception` (`_no_owner_card`) and the human's placement
+        (`override`, fork F-1's `not_judged`)."""
         def seal(card, implicating):
             route_card(self.conn, tenant_id=T1, card_id=card,
                        issue_class="access.entrance",
@@ -518,6 +522,23 @@ class ElevationAtRouteTest(ShieldFixture, unittest.TestCase):
         self.assertEqual(seal(failed_safe, None), "no_determination")
         raised, _r4 = self._triaged_card_with_report()
         self.assertEqual(seal(raised, True), "implicating")
+        # the no-owner routing_exception, through the walk
+        no_owner, _r5 = self._no_owner_card("ac16-leg1-g@example.edu")
+        [excepted] = self._staged(no_owner, "route.exception")
+        self.assertEqual(excepted["shield_judged"], "implicating",
+                         "the no-owner refusal sealed no determination")
+        # the human's placement of a card no U-step judged (fork F-1)
+        placed, report = self._triaged_card_with_report(
+            base="routing_exception")
+        override(self.conn, tenant_id=T1, card_id=placed,
+                 owner_ref="seat-doors-access", actor_ref="dispatch.rivera",
+                 reason="placed with no determination on record",
+                 implicating=lane(self.conn, tenant_id=T1, card_id=placed))
+        [placement] = self._staged(placed, "route.resolved")
+        self.assertEqual(placement["shield_judged"], "not_judged",
+                         "the placement left no record that nothing was "
+                         "judged")
+        self.assertEqual(self._shield(report), "default")
 
     def test_F9_the_RECORD_read_takes_U4s_raise_never_lowers_and_reads_abstention_as_NONE(self):
         def card_with(rows):
