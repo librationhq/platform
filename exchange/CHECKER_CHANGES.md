@@ -723,3 +723,19 @@ Evidence on record branch claude/checkpoint-continuation-20260923, beneath excha
 NAMED_CONDITIONS=() and G-A3 RED/UNMEASURED remain. No authoritative conditions, E* list, floor, proof/register/ledger/binding or Phase 1 acceptance is invented. Q39/R239 is saved/asked and unanswered: 44 specially held public inputs still need founder release for the unchanged combined fictional-register/PII reader and normal public CI. No narrower substitute, exception or CI trigger is selected. Final landing gate, PR, merge and candidate CI remain open; no full DL1/G-A3/floor/GREEN/landing verdict follows. This exact nine-file ordinary-record checkpoint completes custody only, with its eventual commit identity reported separately in the maker handback.
 
 No checker, gate, workflow, bound file, numbered register entry or instrument moved in this record append. The carried delivery-receipt test/model changes remain explicitly disclosed by the source-candidate identities above.
+
+## 32 (provisional; the hand numbers it at landing) · 2026-10-12 — `test_notify_compose`'s content-field list gains `recipient_digest` (AC-2 round 3; door 5058's A2; ruling 235; rulings 64 and 89)
+
+- **What changed:** `packages/spine/tests/test_notify_compose.py`, `test_EVERY_content_field_moves_the_hash` (+3 −0). Its hand list, `tampered_variants`, gains one entry and a two-line comment. No existing entry moves, and the assertion is unchanged; it now runs over seven fields instead of six.
+  - Before, the dict's last two lines, verbatim:
+    `            "link_rule": "{base}/x/{page_token}",` / `        }`
+  - After, verbatim:
+    `            "link_rule": "{base}/x/{page_token}",` / `            # the recipient set the approval binds (AC-2 cure 4; door` / `            # 5058's A2) — the hash must be blind to none of it either` / `            "recipient_digest": "0" * 64,` / `        }`
+  - The unchanged assertion: `self.assertNotEqual(compose_mod.artifact_hash({**artifact, field: dirty}), sealed, …)`.
+- **Why:** AC-2's cure 4 (`d84beb519`) put `recipient_digest` inside `artifact_hash`. Door 5058's A2 measured that removing it survived five modules. This entry gives the list the field; the AC-2 module's own new witness (`test_e_the_DIGEST_rides_INSIDE_the_seal`, `dbddf6fc1`) is in a module new to this branch and is not entered here.
+- **Commit:** `81b64c90e` on `claude/ac2-matrix-5005` (maker 5005, Claude Opus 5.5), local, not pushed.
+- **The refusal recorded first:** with the field removed from `artifact_hash` (an uncommitted sabotage of `compose.py`), `Ran 1 test in 21.463s` / `FAILED (failures=1)`, subtest `field='recipient_digest'`; restored, `Ran 1 test in 21.131s` / `OK`.
+- **Checks before and after:** one tooth added, none removed or weakened.
+- **Doors owed:** one ordinary door and one bypass door (rulings 64 and 89). Not yet run.
+- **Revert:** `git revert 81b64c90e`. No migration and no data.
+- **Digest:** the next digest after the landing.

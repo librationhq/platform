@@ -120,6 +120,23 @@ binds the recipient set). What remains red is the founder's, not a cure's:
     §7.1); the built registry, `spine.operators`, records no role, so who
     holds the approval right is not a fact the code can check.
 
+  *Appended 2026-10-12: the hand has batched the approver-authority fork
+  as item 34.*
+
+**ROUND 3 (2026-10-12, door 5058's advisories).** Added here: the digest
+inside the seal (`test_e`, A2), cure 1's rotation and case-only partition
+at `current_epoch` (`test_f`, `test_g`, A3), one definition of clean (A4),
+re-pointed line references (A7). Changed outside this module: one entry in
+`test_notify_compose`'s content-field list (register entry 32, provisional,
+ruling 235). **A5 is NOT built, and why:** `unittest` marks an expected
+failure per method, never per subtest, and `test_suite_integrity`'s
+`test_NO_test_is_SKIPPED_or_EXPECTED_to_FAIL` refuses the marker in any
+case ("If a skip is ever genuinely right, that is a founder decision — a
+recorded amendment, not a decorator"). So the eight fork cells and the
+NOT BUILT ride-back cell stay plain failing subtests, each printed in its
+table; this module is red at landing until the forks are ruled or the
+founder records that amendment.
+
 **THE 18.** Built to the six send classes `db/migrations/0085_the_six_send_
 classes_are_named.sql:5-8` names (parsed from that header; the table 0085
 creates is the orthogonal topic axis and is not this list) — **built to
