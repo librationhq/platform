@@ -77,7 +77,11 @@
 -- `test_a_run_and_its_proof_event_commit_together`). The product does not:
 -- every dispatched step seals the vendor's counts or a flagged estimate
 -- (H5 in `pipeline._run_pass`; 0117's `estimated_rows_carry_tokens` holds an
--- estimate to both counts). So the runtime can UNDER-RECORD a new run of its
+-- estimate to both counts) — save the sliver that function discloses for
+-- itself, where "an expired-but-alive thread completing between these two
+-- attribute reads can tear actual-in/NULL-out sealing unflagged" (door
+-- 5052's A2): an under-count, and, with no Infinity price admissible
+-- (above), not a NaN. So the runtime can UNDER-RECORD a new run of its
 -- own — `_priced_spend` prices a NULL count at 0 — as it could by sealing
 -- nothing; it cannot lower what is recorded (0007, insert-only) or move a
 -- price, a route or the ceiling. "Cannot unprice" means that, and not
