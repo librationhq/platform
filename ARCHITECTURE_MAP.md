@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**98 modules · 495 public symbols**
+**98 modules · 500 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -70,6 +70,7 @@ The operator console's OWN read edge.
 - `class FreezeIn` — The throw/lift body — a REASON, and only a reason.
 - `class HandoffIn` — Ruling ④'s human half: the reason is the record — 'how do we know
 - `class InstructionIn` — The operator's typed line, and only the line. `null` clears it.
+- `class LastInchIn` — The last-inch opening body — a REASON, and only a reason; the seat is
 - `class ManualRouteIn` — —
 - `class OnBehalfIn` — The on-behalf close body — a REASON, and only a reason.
 - `class RatifyIn` — The three claims §5.1 could not close, plus the one flag only a
@@ -111,6 +112,7 @@ The operator console's OWN read edge.
 - `def console_issue_correction` — **A NAMED HUMAN SAYS OUR GUIDANCE HARMED THESE PEOPLE.**
 - `def console_late_disposition` — Gated historical facts only; no preparation or terminal authorization.
 - `def console_lift_freeze` — **THE SAME CEREMONY, REVERSED** — a named human lets this campus send
+- `def console_open_last_inch` — **A SEAT OPENS THE LAST INCH NOTHING ELSE WOULD** (TERM-1 round 6;
 - `def console_quarantine` — **WHAT THE MACHINE DESTROYED** — the OPEN `spine.staging_quarantine`
 - `def console_ratify_card` — **THE FIRST HANDS THIS MACHINE HAS EVER HAD ON A CARD** (founder
 - `def console_readmit_quarantined` — **A NAMED HUMAN PUTS A DESTROYED REPORT BACK** (founder ruling C4-3:
@@ -388,8 +390,10 @@ harm_correction PIECE C1a — THE CONFESSION'S AUDIENCE, sealed against the
 
 Piece B of §5.6's confession machinery — CORRECTIONS ARE EVENTS, NEVER
 
+- `class AnswerRefused` — A re-issue that cannot answer the hold it names (TERM-1 round 6):
 - `def correction_holds` — For a card reopened for correction: the sealed corrections it would
 - `def issue_correction` — Stage a `correction.issued` event; return whether it is a
+- `def open_last_inch_for_hold` — **A NAMED SEAT OPENS THE LAST INCH THE MACHINE NEVER WILL** (TERM-1
 - `def reopen_for_correction` — §5.9's reopen row (cures B-8), PERFORMED — the statespec's
 
 ### `packages/spine/notify/dispatch.py`
@@ -469,6 +473,7 @@ RESTORE-REACH — the person the machine did not reach gets a human.
 - `class UnclassifiablePerson` — A person the sealed traces cannot place in or out of §5.5's most-at-
 - `def derive_unreached` — WHO IS STILL OWED THIS NOTICE — a read, and only a read.
 - `def open_restore_reach_tasks` — THE SWEEP. Worker-callable, `mark_ambiguous`'s shape — a cadence
+- `def open_task_on_request` — **ONE TASK, OPENED BECAUSE A SEAT ASKED** (TERM-1 round 6; item 42,
 - `def resolve_restore_reach_task` — **THE RESOLVE ACT — A NAMED HUMAN CLOSES THE LAST INCH** (founder
 
 ### `packages/spine/notify/send.py`
@@ -1340,7 +1345,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 *Read by `ast` over the route decorators — `@<receiver>.<verb>("<path>")` on any function in `packages/spine/` — never by importing the app: `api/app.py` imports psycopg and FastAPI and registers its SPA catch-all only when a console build exists on disk, so an import would make this list depend on the machine. A receiver bound once at module level to `APIRouter(prefix=…)` has its literal prefix prepended; a parameter annotated `FastAPI` is an app, with none; `include_router` is read as prefix-free. The shapes the header names as listed go under *Could not read*; a shape this reader does not recognise is not seen at all (the header says which are which). Sorted by path, then method.*
 
-**63 routes** — `api/app.py::app` 13 · `api/app.py::target` (inside `mount_console`) 1 · `api/console_api.py::router` 44 · `api/session.py::router` 5
+**64 routes** — `api/app.py::app` 13 · `api/app.py::target` (inside `mount_console`) 1 · `api/console_api.py::router` 45 · `api/session.py::router` 5
 
 | Method | Path | Router | Handler |
 |---|---|---|---|
@@ -1377,6 +1382,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | GET | `/api/console/health` | `api/console_api.py::router` | `console_health` |
 | POST | `/api/console/notices/{notice_id}/approve` | `api/console_api.py::router` | `console_approve_notice` |
 | POST | `/api/console/notices/{notice_id}/instruction` | `api/console_api.py::router` | `console_set_notice_instruction` |
+| POST | `/api/console/notices/{notice_id}/last-inch/{hold}` | `api/console_api.py::router` | `console_open_last_inch` |
 | POST | `/api/console/notices/{notice_id}/reject` | `api/console_api.py::router` | `console_reject_notice` |
 | POST | `/api/console/notices/{notice_id}/resolve` | `api/console_api.py::router` | `console_resolve_notice` |
 | POST | `/api/console/notices/{notice_id}/withdraw` | `api/console_api.py::router` | `console_withdraw_notice` |
