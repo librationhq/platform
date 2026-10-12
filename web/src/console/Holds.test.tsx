@@ -652,10 +652,14 @@ describe('a WEB card whose page never confirmed — a named human records '
 
   it('J6-H2 at CONTACT_ATTEMPTED: both acts, the recorded attempt named, '
      + 'and no word of a rendered deflection', async () => {
-    const { container } = await withActs(SEAT, [{}, 200],
+    const { container, queryAllByText } = await withActs(SEAT, [{}, 200],
       UNRENDERED('contact_attempted'))
     holdFor(container, 'record your attempt')
     holdFor(container, 'confirm the handoff')
+    // (J6 round 4, door 5042's round-3 A2: the mark at contact_attempted
+    // with the attempt open, ruling 147's failure mode; EM-1's H-2 holds it
+    // for a texted card.)
+    expect(queryAllByText('DRAFT, not locked')).toHaveLength(1)
     expect(container.textContent)
       .toContain('A named human recorded an attempt to reach this person')
     expect(container.textContent).not.toContain('the deflection was rendered')
