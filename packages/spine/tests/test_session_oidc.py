@@ -618,6 +618,16 @@ class OidcCrossingTest(unittest.TestCase):
             cannot sign in. (The bcrypt path itself verifies correctly:
             `h = crypt('x', h)` is TRUE for a real `gen_salt('bf')` hash.)
 
+        **2026-10-13 (LOGIN-LOG-1): BOTH BULLETS ABOVE ARE NOW HISTORY.** The
+        login reads the stored hash and checks it with `bcrypt.checkpw` in
+        Python (`session._password_matches`; `bcrypt==5.0.0` pinned under
+        rulings 259 class 6 and 270), so the password never reaches SQL. A
+        plaintext at rest still FAILS CLOSED, by a new mechanism: bcrypt
+        raises `ValueError` on a stored value that is not a hash and the
+        login answers its flat 401 (the broken-hash leg of
+        `test_login_never_logs_the_password.py`). The reason the CHECK is
+        kept, below, is unchanged.
+
         **THE CHECK IS KEPT AND THIS WITNESS IS UNCHANGED.** Fail-closed is
         not the same as harmless: a column that will accept a clear password
         is a column an operator will one day be seeded into by hand, and
