@@ -220,11 +220,12 @@ class OperatorRoles(unittest.TestCase):
                         "'reg1-seat', 'Reg1 Seat', crypt('x', "
                         "gen_salt('bf')))", (REAL,))
             for role in ("shield_officer", "shield_backup"):
-                with self.subTest(role=role), \
-                        self.assertRaises(psycopg.errors.CheckViolation) \
-                        as caught, self.conn.transaction():
-                    self._grant(cur, "reg1-seat", role, tenant=REAL)
-                self.assertIn("fictional enclosure", str(caught.exception))
+                with self.subTest(role=role):
+                    with self.assertRaises(psycopg.errors.CheckViolation) \
+                            as caught, self.conn.transaction():
+                        self._grant(cur, "reg1-seat", role, tenant=REAL)
+                    self.assertIn("fictional enclosure",
+                                  str(caught.exception))
             self._grant(cur, "reg1-seat", "approver", "zone-north",
                         tenant=REAL)
 
