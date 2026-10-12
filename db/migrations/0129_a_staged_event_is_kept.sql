@@ -81,9 +81,12 @@
 -- insert-only (0002, ENABLE ALWAYS). From this migration (0129,
 -- provisional) the staged copy —
 -- the read model — is kept too, from its INSERT, for every writer short of
--- the ceilings below, and the one move it admits is the fold's. Whether
--- E5.4's "proof-bearing" reaches a staged row is the founder's (item 52,
--- decision 1); this migration decides nothing about that reading.
+-- the ceilings below, and the one move it admits is the fold's. Item 52's
+-- decision 1 (whether E5.4's "proof-bearing" reaches a staged row) is
+-- RULED: ruling 262 of 2026-10-13 (`exchange/RULINGS_2026-10-13.md`), the
+-- option he selected, "Confirm, land the guard, commit shape b wide" —
+-- "The record's reading stands": permanence begins at the fold, and this
+-- guard is the hardening above it.
 -- The dated corrections to 0116's and 0013's over-broad headers (5099's
 -- F6) are in `exchange/CHECKER_CHANGES.md`'s entry for this unit, because
 -- a migration is immutable.
@@ -101,13 +104,18 @@
 --   boundary that stages it; not a table guard.
 -- ponytail: `spine_app`'s DIRECT write of the chain — an INSERT into
 --   `spine.events` and an UPDATE of `chain_state` (row 47), which no
---   staging guard can see. Upgrade: shape (b wide), the fold under its own
---   role or a SECURITY DEFINER and `spine_app` losing those grants — a
---   deployment change, the founder's (item 52, decision 2).
+--   staging guard can see. Upgrade, RULED: ruling 262 commits shape (b
+--   wide) — the fold under its own role, the chain closed to the app role
+--   — as "a committed hardening before the first real campus, built when
+--   your deployment hand is available" (item 52, decision 2). The hand's
+--   docket carries it after this lands.
 -- ponytail: the table OWNER's `ALTER TABLE … DISABLE TRIGGER` (any owner,
---   superuser or not; p2-9) and a superuser. Upgrade: Q-7's posture —
---   migrations and the app under roles that own nothing (item 52,
---   decision 3).
+--   superuser or not; p2-9) and a superuser. Upgrade, RULED: ruling 262
+--   commits "the owner's DISABLE TRIGGER refused" to non-superusers in the
+--   same hardening (item 52, decision 3; Q-7's posture — migrations and the
+--   app under roles that own nothing); the hand's docket carries it after
+--   this lands. A superuser stays outside any schema guard (the apply
+--   harness's own honest scope).
 
 BEGIN;
 
