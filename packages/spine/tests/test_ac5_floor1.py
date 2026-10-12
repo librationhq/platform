@@ -376,16 +376,27 @@ class Floor1(unittest.TestCase):
     def test_FM7_at_the_SHIPPED_beat_a_card_is_picked_up_inside_the_pickup_cadence(  # noqa: E501
             self):
         watch = self._watch()
+        # Every chain seal, timed (door 5098 B2): PS-11's "two `_seal` calls
+        # per beat" holds only if a pickup runs NO organ but understanding.
+        seals = []
+        sealing = worker._seal
+
+        def counted(*args, **kwargs):
+            seals.append(time.monotonic())
+            return sealing(*args, **kwargs)
+        self.enterContext(mock.patch.object(worker, "_seal", counted))
         before = self._mark()
         stop = self._standing(self._mind(self._hang(), P.ProviderHealth()),
                               interval=worker.BEAT_SECONDS)
         self.assertTrue(self._until(lambda: self._mark() != before, 60),
                         "the standing worker never beat")
         first = self._mark()
+        opened = time.monotonic()        # after the first beat's own seal
         card = self._report("floor1 cadence card: the second floor lounge "
                             "door is jammed")
         self._until(lambda: card in watch.actionable, 10)
         still = self._mark()
+        closed = time.monotonic()
         stop()
         self._concluded(card)
         got = watch.actionable.get(card)
@@ -399,6 +410,12 @@ class Floor1(unittest.TestCase):
             "the card was not picked up inside the pickup cadence")
         self.assertEqual(still, first, "a FULL beat ran inside the interval: "
                                        "the other organs left their cadence")
+        inside = sum(opened <= t <= closed for t in seals)
+        self.assertEqual(
+            inside, 0,
+            f"{inside} chain seal(s) inside the {closed - opened:.2f} s "
+            "window after the first beat: a pickup ran organs other than "
+            "understanding, and PS-11's two seals per beat no longer hold")
 
 
 
