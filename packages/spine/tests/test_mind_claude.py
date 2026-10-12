@@ -518,10 +518,15 @@ class ClaudeCampus(unittest.TestCase):
 
     def _card(self, text):
         """A report through `intake.intake_report` — the intake the API's
-        damper calls, without the admission cap a many-card sweep meets
-        (the cap counts UNVERIFIED reports, so these are an authenticated
-        member's; the floor reads the intake tier and the overlay, never the
-        verification tier). The lexicon still floors a tripwire report."""
+        damper calls, without the admission cap a many-card sweep meets.
+        The cap counts UNVERIFIED reports, so these are an authenticated
+        member's: entered as `unverified` (measured, round 6) the sweep's
+        fourteen fill the class's window and the next two reports through
+        the API queue (`'queued' != 'admitted'`, TRIPPED and MONTH). The
+        lexicon still floors a tripwire report. The production tier is NOT
+        this one (`api/app.py`'s `_witnessed_tier()` is `unverified`), so a
+        sweep that needs it — a lowering keyed on the tier, door 5001's n4 —
+        enters those cards through `_report`."""
         from packages.spine.intake.intake import intake_report
         return intake_report(
             self.conn, tenant_id=T1, source_channel="member_web",
@@ -666,9 +671,17 @@ class ClaudeCampus(unittest.TestCase):
                     for urgency in ("routine", "elevated", "urgent",
                                     "critical")]
         cards = {}
+        # ONE CARD PER U1 ANSWER ON THE PRODUCTION PATH (door 5001's round-5
+        # A1, its n4): the API's own tier and channel, so a lowering keyed on
+        # `unverified` is red. The rest take `_card`, under the damper's cap.
+        produced = {}
         for i, (relevant, emergency, urgency) in enumerate(answers):
-            card = self._card(f"Smell of gas near the entrance block "
-                              f"loading dock, bay {i}.")
+            text = (f"Smell of gas near the entrance block "
+                    f"loading dock, bay {i}.")
+            if (relevant, emergency) in produced:
+                card = self._card(text)
+            else:
+                card = produced[(relevant, emergency)] = self._report(text)
             double.script[card] = _claims(relevant=relevant,
                                           emergency=emergency,
                                           urgency=urgency or "routine")
@@ -682,6 +695,13 @@ class ClaudeCampus(unittest.TestCase):
             {"entity_ref": ANNEX, "rank": 2, "score": 0.50}]
         abstaining = _claims()
         abstaining["u2"] = "not a claim"
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT DISTINCT verification_tier, source_channel "
+                        "FROM spine.reports WHERE tenant_id = %s AND "
+                        "card_id = ANY(%s)", (T1, list(produced.values())))
+            self.assertEqual(cur.fetchall(), [("unverified", "member_web")],
+                             "the U1 answers left the production tier")
+        self.assertEqual(len(produced), 4)
         odd = {}
         for label, script in (("an ambiguous U3", ambiguous),
                               ("an unroutable U2", _claims(leaf="unknown")),
