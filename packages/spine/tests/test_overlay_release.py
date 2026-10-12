@@ -456,13 +456,24 @@ class SmsDistressCardIsSeenByTheHumanOnCall(unittest.TestCase):
         # beside the text is the POSITIVE CONTROL — the same beat and the same
         # fake send it, so the text's no-send is not a campus where nothing
         # sends; its one accepted call and one receipt are the web card's.)
+        # (2026-10-12, door 5077's A2 and door 5079's A6: the text first runs
+        # ALONE — one beat on this campus, the authority ratified and the
+        # fake in the seam, and the fake's store must read empty — so a defect
+        # that sends a texted card only when no other eligible card shares its
+        # beat is refused too. Then the web control is added and the beat
+        # runs again; the control's assertions below are unchanged.)
         other = self._second_tenant()
         with gh.cutc_on(self, other):
             gh.cutc_ratify(self)
             path, fake = gh.cutc_fake(self)
-            _, web_there = gh.cutc_card(self)
             _, other_sms = self._text("+15550148",
                                       "There is smoke in the fictional annex " + _label())
+            gh.cutc_beat(self, fake, "fictional-sms-w1")
+            self.assertEqual((gh.cutc_episode(self, other_sms) or {}).get("phase"),
+                             "manual_required", "FIXTURE: the lone beat did not take the text")
+            self.assertEqual(gh.cutc_store(path, other), ([], {}),
+                             "the text sent when it was alone on the campus")
+            _, web_there = gh.cutc_card(self)
             gh.cutc_beat(self, fake, "fictional-sms-w1")
             there = gh.cutc_episode(self, other_sms) or {}
             self.assertEqual(
