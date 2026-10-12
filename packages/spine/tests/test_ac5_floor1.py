@@ -81,6 +81,10 @@ the j-th lands at about 4.5 + (j-1)(setup + landing) s and j >= 3 can pass
 5.0 s (the investigator's estimate, unmeasured; the `ponytail:` in
 `worker._off_the_beat`). Whether AC-5's per-report promise covers admitted
 bursts is the hand's reading; C3 is the upgrade if it does.
+That file is the campaign session's record of investigator 5091's report:
+untracked in the repository when this was written, it lands with the
+session's records, under the same path, so a reader of the repository alone
+finds it there once they have landed.
 
 **WHAT THIS DOES NOT PROVE.** It is not the AC-5 campaign: one host,
 unpinned, three cards, an in-memory breaker. The floor's verdict is the
