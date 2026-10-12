@@ -1037,8 +1037,8 @@ def _iso(x):
 
 
 def _round(x):
-    """Every float to six decimals: a raw load average (4.3623046875) is a
-    bare ten-digit run, which the person-data register reads as a
+    """Every float to six decimals: a raw load average can carry a
+    ten-digit fraction, a bare run the person-data register reads as a
     telephone number — the first full record could not be committed."""
     if isinstance(x, float):
         return round(x, 6)

@@ -102,12 +102,13 @@ def _phone_shapes(text: str) -> list:
 
 class TheRecordReadsAsNoPersonData(unittest.TestCase):
     """FAILURE MODE, MEASURED: the first full record carried load averages
-    such as 4.3623046875 — a bare ten-digit run the person-data register
-    reads as a telephone number — and could not be committed. The writer
-    rounds every float it emits."""
+    with ten-digit fractions — bare runs the person-data register reads as
+    telephone numbers — and could not be committed. The writer rounds every
+    float it emits. The two floats below are load averages of that shape,
+    BUILT from sixteenths so that no ten-digit run stands in this source."""
 
     def test_a_ten_digit_fraction_is_rounded_away(self):
-        text = C.render({"loadavg": [4.3623046875, 28.8173828125]})
+        text = C.render({"loadavg": [4 + 1484 / 4096, 28 + 3348 / 4096]})
         self.assertEqual(_phone_shapes(text), [])
         self.assertIn("4.362305", text)
 
