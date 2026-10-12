@@ -86,6 +86,14 @@ un-anchored.
     What bounds a flood is the web door's cap (door 5050's B1,
     `submit_appeal`): every appeal counts against it, and an un-anchored
     appeal or an anchored alarm is gated by it.
+    Corrected 2026-10-12 (door 5063's A2; the sentences above stand as
+    written): the regression was `fcc922db1`'s, not `3c0e5dcb1`'s.
+    `fcc922db1` let a content match collapse only into the SAME identity's
+    appeal and join only an un-anchored card, and a hit steps the identity
+    aside, so an anchored alarm's repeat opened a row of its own;
+    `3c0e5dcb1` carried that into `_same_words`. Measured in exports, 30
+    identical alarms from one receipt: 1 row at `a4e61bb6f`, 30 at
+    `fcc922db1`.
   * ponytail: the identity collapse keeps the held appeal and drops a
     later submission's words (B2's cure: never another report's appeal).
     ~~a flood cannot grow a table 0112 makes permanent.~~ — false for a

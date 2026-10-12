@@ -268,6 +268,9 @@ class Appeals(unittest.TestCase):
         (round 2 wrote one). A hit still steps the identity leg aside, but
         the content leg does not, on the same anchor: the same words from
         the same receipt inside the burst are that receipt's one appeal."""
+        # Corrected 2026-10-12 (door 5063's A2): since `fcc922db1`, not
+        # `3c0e5dcb1` — 1 row at `a4e61bb6f`, 30 at `fcc922db1`, measured in
+        # exports (CHECKER_CHANGES.md, entry 33's corrections)
         mine = self._report("alarm@example.edu")
         alarms = [self._contest(mine, "There is smoke in the lounge and the "
                                       "alarm is silent.") for _ in range(30)]
