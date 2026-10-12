@@ -805,3 +805,59 @@ No checker, gate, workflow, bound file, numbered register entry or instrument mo
   - *Owed over this head:* an ordinary door, which owns this replacement, and the ruling-64(b) door.
 - **Revert:** with the unit, newest first. The leg-12 change is one hunk of commit A, so `git revert 34d02bc51` restores the struck assertion and removes the web control together, and also removes W-E1, W-I1 and W-E28, leaving EM-1's product without its witnesses: never alone. The other direction — `main`'s assertion restored while the web control stays — is not measured by any hand on record. No reversal has been run.
 - **Digest:** the next digest after the landing.
+
+*Round 2 note to entries 32a, 32b and 32c (provisional), 2026-10-12 — written by maker 5072 in its branch `claude/em1-recut-5072` under ruling 235, after three doors each signed SAFE on `50385f18f` with advisories the hand adopted. Nothing above is edited. The entries' truth is the doors'. The three reports are saved verbatim in the orchestrating hand's checkout under `exchange/session-2026-10-11-claude/journeys/`, untracked there and not carried here:*
+- *`DOOR-EM1-b-5077.md`, the ruling-64(b)/123 door: blocking findings "**None.**" (`:159`), last lines "NO" / "SAFE" (`:188-189`);*
+- *`DOOR-EM1-design-5078.md`, the ruling-147 design door over `Holds.tsx`'s texted branch: "**No EM-1 sentence is unmarked.**" (`:40`), blocking findings "**None.**" (`:142`), "SAFE" (`:194`);*
+- *`DOOR-EM1-a-5079.md`, the ordinary door: blocking findings "**None.**" (`:188`), "SAFE" (`:224`).*
+
+- **32b, ruling 123 on this base.**
+  - *Condition 2* is answered by door 5077: "**I am that second door on this re-cut.** I was charged with "does this bind unreviewed bytes or weaken the instrument?", and I answer NO below." (`DOOR-EM1-b-5077.md:96`).
+  - *Condition 4* is re-run at this head by door 5077: "On a planted root of the tip's 14 bound files with **main's** contract: `REFUSED (Refused): source differs from reviewed contract: packages/spine/tests/test_journey_1_member_reports.py`, rc=1." (`:82`).
+  - *Condition 1* is not signed in those words by any door on this base. Door 5077 says it "is the ordinary door's to give" (`:95`). Ordinary door 5079 records "Its A5 is cured on this tip. The contract holds `c3284e34…`, the export's `shasum -a 256` of journey 1 prints the same, and `test_stranger` is 34 OK." (`DOOR-EM1-a-5079.md:148`) and runs journey 1 green, but it does not write that it signs the file's bytes. This is named for the hand. Round 2 does not change journey 1 or the contract.
+- **32c, appended: the reverse direction is now measured, by door 5079, on `50385f18f`** (`DOOR-EM1-a-5079.md:128-129`). This supersedes 32c's "is not measured by any hand on record" from this note on; that line is not edited.
+  - "**Main's assertion restored beside the web control** (inserted after the struck comment at `:476`, with the replacements left in place): **FAIL**. `test_overlay_release.py", line 477` / `AssertionError: Tuples differ: ([{'accepted_at_fake': …}], {…: 1}) != ([], {})`, `Ran 1 test in 22.153s` `FAILED (failures=1)`."
+  - "**Main's own shape on the re-cut's product** (`_, web_there = gh.cutc_card(self)` removed, and the three replacements swapped back for main's one assertion): **PASS**, `Ran 1 test in 20.153s` / `OK`."
+  - Its reading: "**The replacement is the precise form, not a weakening.**" (`:131`). That is the ordinary door's judgment 32c said was owed.
+- **32c's ceiling, in door 5077's words, and its cure.** "A defect that sends a texted card only when no other eligible card shares its beat would pass the new leg 12." (`DOOR-EM1-b-5077.md:167`).
+  - Round 2 (`4c9edc7c9`) runs the text ALONE first — one beat on the ratified campus with the fake in the seam — and asserts the fake's store empty before the web control is added.
+  - Measured by maker 5072 with scratch edits of `triage/handoff.py`'s pass 1b, each restored:
+    - a texted card that always sends reds the new leg at `line 474`: `Tuples differ: ([], {'accepted': 1}) != ([], {})`;
+    - a texted card that sends only when no card on the campus is at `contact_attempted` (the ceiling's defect) reds the new leg at the same line, while the pre-round-2 leg stays GREEN under it (`Ran 1 test in 22.182s` / `OK`).
+  - The lone beat closes the ceiling.
+- **Every assertion round 2 changed or added in a checker file, verbatim.** "Before" is `50385f18f`. No assertion was changed or removed: every item below is an addition.
+  - `web/src/console/Holds.test.tsx`, H-1 (`e125285c3`), added:
+    1. `expect([...container.querySelectorAll('.escmeta')].map((el) => el.textContent)).toContain('This person reported by text. This panel shows no number for them, and nothing on this console can call or text them. If you try to reach them by your campus\'s own means, record here what you tried and what happened. Then the handoff can be confirmed.')`
+    2. `expect([...container.querySelectorAll('.wmeta')].map((el) => el.textContent)).toContain('your record of what was tried — never a claim that anyone was reached. The emergency hold stays until a named human confirms the handoff')`
+
+    Each string is quoted here joined; the file writes it as a `+` concatenation of literals.
+  - `web/src/console/Holds.test.tsx`, H-2 (`cd233dfbb`), added:
+    1. `expect(queryAllByText('DRAFT, not locked')).toHaveLength(1)`
+    2. `expect(container.textContent).toContain('A named human recorded an attempt to reach this person.')`
+
+    The one changed line, `const { container } =` → `const { container, queryAllByText } =`, is not an assertion.
+  - `packages/spine/tests/test_overlay_release.py`, W1 leg 12 (`4c9edc7c9`), added before the web control:
+    1. `self.assertEqual((gh.cutc_episode(self, other_sms) or {}).get("phase"), "manual_required", "FIXTURE: the lone beat did not take the text")`
+    2. `self.assertEqual(gh.cutc_store(path, other), ([], {}), "the text sent when it was alone on the campus")`
+
+    `_, web_there = gh.cutc_card(self)` moves after them, and a second `gh.cutc_beat(self, fake, "fictional-sms-w1")` follows it. The text's episode, `cutc_attempts(self, other_sms) == []` and the control's three assertions are unchanged.
+  - W-I1 (`00164e167`), added after I4 while the hold is live: `refuses("I4b-live", "".join(("+1", "212", "555", "4242")))` — `refuses`' own three assertions (422; the number not in the response text; (a)'s staged count unchanged). The after-I7 I4b is kept.
+  - Two new methods, added coverage: W-L1, the card lock (`12aa1bebd`), and W-B1, the act's own belts (`a435fa7a9`).
+  - **Counted** by 32c's definition, at `50385f18f` against this head: test methods 14 → 16, helpers 13 → 13, assertion calls in test methods 137 → 151. `refuses` is a nested helper, so I4b-live adds no direct call. Of the round-1 methods two differ: W1 (0 removed, 2 added) and W-I1 (0 removed, 0 direct added). None is removed.
+  - In `Holds.test.tsx`, counting lines matching `^\s*it\(` and occurrences of `expect(`: `it` 27 → 27, `expect(` 80 → 84.
+- **Words changed in product files, not checkers:**
+  - W-1's third sentence and W-7 in `web/src/console/Holds.tsx` (`e125285c3`; door 5078's A1, A3);
+  - the attempt route's ceiling sentence on names in `packages/spine/api/console_api.py` (`2abc977d1`; door 5078's A6);
+  - `Holds.tsx`'s header comment (`4af6affa8`; door 4801's A4, door 5078's A7).
+- **The partition, re-derived at this head** with `evals/statespec_shards.py`'s own `discover`, `partition(mods, 6)` and `check_complete`:
+  - 154 modules, widths `[26, 26, 26, 26, 25, 25]`, `check_complete` `[]`;
+  - `test_journey_1_member_reports` in shard 1, `test_human_act_actor` and `test_console` in 4, `test_overlay_release` in 5.
+  - The same over `main`'s `packages/spine/tests` exported from `a2eed0dfb`: 154, the same widths, `[]`, and the six shard lists equal (`diff` exit 0).
+  - EM-1 adds no test module (`git diff --diff-filter=A --name-only a2eed0dfb..HEAD -- packages/spine/tests`: 0 lines).
+- **Advisories not taken in round 2, and whose they are:**
+  - door 5077's A1 and A3 and door 5079's A1: the landing message's, which the hand writes;
+  - door 5078's A4: the DRAFT mark's face, TERM-1's door's question;
+  - door 5078's A7: screenshots for the weekly lock, the hand's;
+  - door 5078's A8: one report per card, a note;
+  - door 4801's A3, A6 and A7, which door 5079's A5 found standing: the attempt before any beat is still unwitnessed; `sms_only`'s twin is still unpinned and its ponytail names no upgrade path; W-9 still names no case.
+- **Revert, round 2 only, newest first:** `git revert` of this note's commit, `a435fa7a9`, `12aa1bebd`, `00164e167`, `4c9edc7c9`, `4af6affa8`, `2abc977d1`, `cd233dfbb`, `e125285c3`. Each is independent of the others except that `e125285c3`'s strings and H-1's two assertions revert together. No reversal has been run.
