@@ -1526,6 +1526,30 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
         self.assertEqual(rearmed["errors"], {}, rearmed["errors"])
         self.assertEqual(self._clock_tasks(card), ["handoff_unconfirmed", "handoff_unconfirmed"])
         self.assertEqual(self._staged(card, "report.stale_escalated"), 2)
+        # F6 (J6 round 5, door 5041's round-4 A1, its probe PS2, σS2: the
+        # hand's ruling-189 reading holds for the re-arm too). The second task
+        # is answered; a second fictional seat (a copy of the fixture's
+        # operator row, DIRECT FIXTURE) records an attempt; the next beat
+        # opens one new task.
+        task = self.conn.execute(
+            "SELECT task_id::text FROM spine.escalation_tasks WHERE tenant_id = %s "
+            "AND card_id = %s AND resolved_at IS NULL", (db_util.TENANT, card)).fetchone()[0]
+        answered = self.client.post(f"/api/console/stale/{task}/resolve", json={
+            "reason": "Fictional: the desk handed the call-backs to a colleague."})
+        self.assertEqual(answered.status_code, 200, answered.text)
+        self.conn.execute(
+            "INSERT INTO spine.operators(tenant_id,handle,display_name,password_hash,active) "
+            "SELECT %s,'fictional-second-seat','Fictional Second Seat',password_hash,true "
+            "FROM spine.operators WHERE tenant_id=%s AND handle='dean-rivera'",
+            (db_util.TENANT, db_util.TENANT))
+        second = self.client.post("/api/console/session/login", json={
+            "handle": "fictional-second-seat", "password": "meridian-sandbox"})
+        self.assertEqual(second.status_code, 200, second.text)
+        self.assertEqual(self._attempt(card, _R2).status_code, 200)
+        rearmed = gh.cutc_beat(self, None, "fictional-j6-w3")
+        self.assertEqual(rearmed["errors"], {}, rearmed["errors"])
+        self.assertEqual(self._clock_tasks(card), ["handoff_unconfirmed"] * 3,
+                         "a second seat's attempt after an answer did not re-arm the clock")
 
     def test_W_J6_4_a_YOUNG_web_card_with_NO_live_hold_is_refused_for_its_STATE_never_promised_a_TIME(self):
         """W-J6-4 — the act's order of refusals (door 4992's A2).
@@ -2061,6 +2085,61 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
             "SELECT payload->>'by' FROM spine.event_staging WHERE tenant_id = %s AND card_id = %s "
             "AND literal = 'redirect.contact_attempted' ORDER BY staging_seq",
             (db_util.TENANT, card)).fetchall()], ["dean-rivera", "fictional-second-seat"])
+
+    def test_W_J6_16_a_RE_CLAIM_restarts_the_rung(self):
+        """W-J6-16 — "a re-claim restarts the rung", held (door 5041's
+        round-4 A1, its probe PM, σM).
+
+        Failure mode: the first owner goes inactive and a second named human
+        re-claims the episode, and the clock still runs from the first claim
+        — the new owner is escalated on the previous owner's minutes.
+
+        Construction: one fresh isolated campus with a second fictional
+        operator, `fictional-second-seat` (a copy of the fixture's operator
+        row, DIRECT FIXTURE); one old never-rendered web card, taken by one
+        beat and claimed by `dean-rivera`; at the claim's sixty seconds
+        (database clock, bound 90 s) `dean-rivera` is deactivated (DIRECT
+        FIXTURE) and the second seat signs in and re-claims; a wait until
+        the first claim is two minutes and five seconds old (bound 90 s),
+        the second still under two minutes (FIXTURE); one beat.
+
+        Leg: the beat, with no organ error, opens no clock task.
+
+        σM: the clock reads the first claim, not the newest
+        (`max(s.created_at)` → `min(…)`) → `['handoff_unconfirmed'] != []`.
+        """
+        gh.handoff_isolated_store_fixture(self)
+        self.conn.execute(
+            "INSERT INTO spine.operators(tenant_id,handle,display_name,password_hash,active) "
+            "SELECT %s,'fictional-second-seat','Fictional Second Seat',password_hash,true "
+            "FROM spine.operators WHERE tenant_id=%s AND handle='dean-rivera'",
+            (db_util.TENANT, db_util.TENANT))
+        _, card, claimed = self._claimed_episode("chapterhouse", "fictional-j6-w16")
+        episode = gh.cutc_episode(self, card)["episode_id"]
+        gh.cutc_until(self, claimed.format("60 seconds"), (db_util.TENANT, card), 90,
+                      "the claim sixty seconds old")
+        self.conn.execute("UPDATE spine.operators SET active = false WHERE tenant_id = %s "
+                          "AND handle = 'dean-rivera'", (db_util.TENANT,))
+        second = self.client.post("/api/console/session/login", json={
+            "handle": "fictional-second-seat", "password": "meridian-sandbox"})
+        self.assertEqual(second.status_code, 200, second.text)
+        reclaim = self.client.post(f"/api/console/emergency-handoffs/{episode}/claim", json={
+            "request_id": str(uuid.uuid4()),
+            "reason": "Fictional second seat takes the web report over."})
+        self.assertEqual(reclaim.status_code, 200, reclaim.text)
+        self.assertEqual(reclaim.json()["owner_handle"], "fictional-second-seat")
+        claims = ("SELECT clock_timestamp() > min(created_at) + interval '125 seconds', "
+                  "clock_timestamp() < max(created_at) + interval '2 minutes' "
+                  "FROM spine.event_staging WHERE tenant_id = %s AND card_id = %s "
+                  "AND literal = 'redirect.handoff_progress' "
+                  "AND payload->>'operation' = 'owner_claimed'")
+        gh.cutc_until(self, claims, (db_util.TENANT, card), 90,
+                      "the first claim two minutes and five seconds old")
+        self.assertTrue(self.conn.execute(claims, (db_util.TENANT, card)).fetchone()[1],
+                        "FIXTURE: the re-claim is already two minutes old")
+        beat = gh.cutc_beat(self, None, "fictional-j6-w16")
+        self.assertEqual(beat["errors"], {}, beat["errors"])
+        self.assertEqual(self._clock_tasks(card), [], "a new owner was escalated on the old owner's clock")
 
 
 if __name__ == "__main__":
