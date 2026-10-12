@@ -1463,6 +1463,23 @@ def main() -> int:
               "namespace and REFUSED a card-free seal by card_scope; the "
               "task's reason allowlist admits the ratified "
               "`channel_failed` and still refuses an unruled word")
+        # 0129's reason re-witness (ruling 131): the re-added allowlist
+        # admits the fourth word — and the unruled word above still dies by
+        # the constraint's own name, because this harness applies every
+        # migration before any probe runs.
+        psql("UPDATE spine.restore_reach_tasks SET resolved_at = now(),"
+             " resolved_by = 'ops-lead',"
+             " resolved_reason = 'reached by hand (harness 0129 probe)'"
+             f" WHERE tenant_id = '{TENANT}'"
+             " AND member_ref = 'member-fictional-rr' AND resolved_at IS NULL;"
+             " INSERT INTO spine.restore_reach_tasks (tenant_id, notice_id,"
+             " member_ref, reason, high_need) SELECT %s, notice_id,"
+             " 'member-fictional-rr', 'outcome_unknown', false FROM"
+             " spine.notices WHERE tenant_id = %s LIMIT 1;"
+             % (f"'{TENANT}'", f"'{TENANT}'"),
+             tenant=TENANT, user="spine_app")
+        print("• the exhausted send's word (0129, ruling 131): the task's "
+              "reason allowlist admits `outcome_unknown`")
         # 0095's re-witness — R4a (the same council). The RESOLVE act's
         # schema half: a task closes with its human and their reason or it
         # does not close. The three probes are the three ways a caller can
@@ -1807,6 +1824,71 @@ def main() -> int:
         print("• the accept anchor (0089): `accepted_at` is writable ONCE "
               "— the re-stamp and the erase both refused BY NAME, which is "
               "what makes it an anchor a suppression window can trust")
+        # 0129's re-witness (AC-10 round 2, item 8; the L6 entry's bar) —
+        # the edges OUT of `outcome_ambiguous`, each lawful move proven
+        # first so no refusal below is a row that never moves:
+        #  (1) the RECONCILE lands on the row's OWN channel's accept rung
+        #      (sms `gateway_accepted`, email `dispatched`) and on no other
+        #      channel's — the swapped pair dies by the edge sentence;
+        #  (2) the CONTROL: `→ carrier_delivered`, a rung a reconcile never
+        #      earns, still dies by the edge sentence — three edges, not a
+        #      hole;
+        #  (3) the RESEND's own trigger: under a notice that may no longer
+        #      be served (this fixture's notice is `approved`) it dies by
+        #      its own sentence; under a live notice, inside one rolled-back
+        #      transaction, the first resend is lawful and stages its seal,
+        #      and the second dies by the once-bound's sentence.
+        for ref, ch in (("member-fictional-10", "sms"),
+                        ("member-fictional-11", "email"),
+                        ("member-fictional-12", "sms"),
+                        ("member-fictional-13", "email")):
+            psql("INSERT INTO spine.delivery_projections (tenant_id, "
+                 f"notice_id, recipient_ref, channel, state) VALUES "
+                 f"('{TENANT}', '{notice}', '{ref}', '{ch}', "
+                 "'outcome_ambiguous');", tenant=TENANT, user="spine_app")
+        for ref, to in (("member-fictional-10", "gateway_accepted"),
+                        ("member-fictional-11", "dispatched")):
+            psql(f"UPDATE spine.delivery_projections SET state = '{to}' "
+                 f"WHERE tenant_id = '{TENANT}' AND recipient_ref = '{ref}';",
+                 tenant=TENANT, user="spine_app")
+        for ref, to in (("member-fictional-12", "dispatched"),
+                        ("member-fictional-13", "gateway_accepted"),
+                        ("member-fictional-12", "carrier_delivered")):
+            psql(f"UPDATE spine.delivery_projections SET state = '{to}' "
+                 f"WHERE tenant_id = '{TENANT}' AND recipient_ref = '{ref}';",
+                 tenant=TENANT, user="spine_app", expect_fail=True,
+                 named="no such edge")
+        psql("UPDATE spine.delivery_projections SET state = 'queued' "
+             f"WHERE tenant_id = '{TENANT}' "
+             "AND recipient_ref = 'member-fictional-12';",
+             tenant=TENANT, user="spine_app", expect_fail=True,
+             named="may still be served")
+        live = ("BEGIN; UPDATE spine.notices SET state = 'dispatching', "
+                "expiry = now() + interval '1 day' "
+                f"WHERE tenant_id = '{TENANT}' AND notice_id = '{notice}'; ")
+        move = ("UPDATE spine.delivery_projections SET state = '%s' "
+                f"WHERE tenant_id = '{TENANT}' "
+                "AND recipient_ref = 'member-fictional-12'; ")
+        sealed = psql(live + move % "queued"
+                      + "SELECT count(*) FROM spine.event_staging WHERE "
+                      f"tenant_id = '{TENANT}' AND literal = "
+                      "'delivery.resent_on_ambiguity' AND payload->>"
+                      "'delivery_id' = (SELECT delivery_id::text FROM "
+                      "spine.delivery_projections WHERE recipient_ref = "
+                      "'member-fictional-12'); ROLLBACK;",
+                      tenant=TENANT, user="spine_app")
+        assert sealed == "1", \
+            f"a lawful resend staged {sealed!r} seals, not exactly one"
+        psql(live + "".join(move % s for s in (
+                 "queued", "sending", "outcome_ambiguous", "queued"))
+             + "ROLLBACK;", tenant=TENANT, user="spine_app",
+             expect_fail=True, named="already resent on ambiguity once")
+        print("• the ambiguous send leaves (0129): reconciled onto its OWN "
+              "channel's rung and refused onto the other's BY NAME · "
+              "`→ carrier_delivered` still refused BY NAME · the resend "
+              "refused under a notice that may not be served, lawful once "
+              "under a live one with its seal staged by the schema, and the "
+              "second refused BY NAME")
         # 0090's re-witness — founder ruling 5, in the LIVE catalog rather
         # than in prose. A marker nobody reads is the same defect as the
         # comment that claimed a guard existed; this makes the declaration

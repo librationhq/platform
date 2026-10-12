@@ -1346,13 +1346,22 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # lines and one removed. RE-WITNESSED by the delivery-receipt matrix's
     # every-ordered-pair walk (its model carries the three edges and the
     # two channel checks), by `test_ac10_crash_replay`'s schema witness
-    # (owner and spine_app); the db/apply_harness.py probe is round 2 item 8.
+    # (owner and spine_app), and LIVE in db/apply_harness.py (round 2,
+    # item 8): each reconcile edge lawful on its own channel and refused on
+    # the other's named="no such edge", the `→ carrier_delivered` control
+    # refused named="no such edge", the resend refused under an `approved`
+    # notice named="may still be served", lawful once under a live notice
+    # with its seal staged, and the second refused
+    # named="already resent on ambiguity once".
     # AND ONE DROP CONSTRAINT (round 2, item 4; ruling 131 of 2026-09-30,
     # "A human reaches them, under a true word"): `restore_reach_tasks.
     # reason` is dropped and re-added WIDER in the same BEGIN, 0094's three
     # arms byte for byte plus `outcome_unknown` — the reason a last-inch task
     # carries for a person whose row is still `outcome_ambiguous` after its
     # one resend. Declared in KNOWN_WIDENINGS beside this entry.
+    # Re-witnessed LIVE in db/apply_harness.py: the fourth word admitted,
+    # and the unruled word still refused
+    # named="restore_reach_tasks_reason_check" (the re-added constraint).
     "0129": ["CREATE OR REPLACE FUNCTION", "DROP CONSTRAINT"],
 }
 
