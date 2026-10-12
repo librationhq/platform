@@ -99,9 +99,11 @@ import { hasVisibleCharacter } from './reason'
 // four well labels, the four act-refusal fallbacks, and the section's aria
 // label. Chrome, not wire words; none claims a person was told anything.
 // (2026-10-01, EM-1, ruling 126: the texted attempt's sentences are NOT on
-// that sheet. Each is marked "DRAFT — not seated" in its own comment and
-// goes to his weekly batch, and the row that carries them shows the mark
-// "DRAFT, not locked" once, ruling 147.)
+// that sheet. Each is marked "DRAFT — not seated" ~~in its own comment~~ in
+// a comment that names it, and goes to his weekly batch, and the row that
+// carries them shows the mark "DRAFT, not locked" once, ruling 147.)
+// (2026-10-12, door 4801's A4 and door 5078's A7: three comments mark the
+// eight sentences — one names W-2 and W-1, one W-3 to W-7, and one W-8.)
 //
 // **THE POINTER WAS THE PROCESS DEFECT (the door's F7), and it is cured
 // here rather than argued.** "The arc report" is not a document his hand
