@@ -564,7 +564,7 @@ describe('TERM-1 — a correction hold says why the card holds, marked DRAFT', (
 
   it('a card going back to TRIAGE owes no confession: no line, no calm',
      async () => {
-       const { container, queryByText } = await withRead(
+       const { container, queryByText, queryAllByText } = await withRead(
          holds({ ...CLEAR,
                  correction_holds: [{ reason: 'returns_to_triage' }] }))
        await waitFor(() =>
@@ -572,6 +572,9 @@ describe('TERM-1 — a correction hold says why the card holds, marked DRAFT', (
        expect(queryByText(
          'A harm correction on this card waits for its confession.'))
          .toBeNull()
+       // round 5 (door 5084 r2 A1): no neutral line and no mark either
+       expect(queryByText(NEUTRAL_LINE)).toBeNull()
+       expect(queryAllByText('DRAFT, not locked')).toHaveLength(0)
        expect(container.querySelector('.esccalm')).toBeNull()
      })
 
@@ -591,12 +594,15 @@ describe('TERM-1 — a correction hold says why the card holds, marked DRAFT', (
        for (const held of [
          [{ reason: 'awaiting_confession', correction_event_id: null }],
          [{ reason: 'reopen_not_sealed', correction_event_id: null }]]) {
-         const { container, queryByText, unmount } = await withRead(
-           holds({ ...CLEAR, correction_holds: held }))
+         const { container, queryByText, queryAllByText, unmount } =
+           await withRead(holds({ ...CLEAR, correction_holds: held }))
          await waitFor(() =>
            expect(container.querySelector('section.holds')).toBeTruthy())
          expect(queryByText(CONFESSION_LINE)).toBeNull()
          expect(queryByText(REACH_LINE)).toBeNull()
+         // round 5 (door 5084 r2 A1): no neutral line and no mark either
+         expect(queryByText(NEUTRAL_LINE)).toBeNull()
+         expect(queryAllByText('DRAFT, not locked')).toHaveLength(0)
          expect(container.querySelector('.esccalm')).toBeNull()
          unmount()
          vi.restoreAllMocks()
