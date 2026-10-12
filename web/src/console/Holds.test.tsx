@@ -537,7 +537,9 @@ describe('the ride-back ask — a holding ask is never read as calm', () => {
 // stays silent, never calm. The first case's fixture gains the correction id
 // the read really serves. σ: the stage filter dropped — the reach case reds.
 const CORRECTION = 'dddddddd-0000-4000-8000-000000000001'
-const CONFESSION_LINE = 'A correction on this card waits for its confession.'
+// ROUND 4 (door 5084 A4): every hold this read counts is a HARM correction.
+const CONFESSION_LINE =
+  'A harm correction on this card waits for its confession.'
 const REACH_LINE =
   'A harm correction on this card waits for a person to be reached.'
 // ROUND 4 (door 5084 B1, B2): two words no stage line is true of — a
@@ -553,7 +555,8 @@ describe('TERM-1 — a correction hold says why the card holds, marked DRAFT', (
                  correction_holds: [{ reason: 'awaiting_confession',
                                       correction_event_id: CORRECTION }] }))
        expect(await findByText(
-         'A correction on this card waits for its confession.')).toBeTruthy()
+         'A harm correction on this card waits for its confession.'))
+         .toBeTruthy()
        expect(queryAllByText('DRAFT, not locked')).toHaveLength(1)
        expect(container.querySelector('.esccalm')).toBeNull()
        expect(container.querySelector('.escrefused')).toBeNull()
@@ -567,7 +570,8 @@ describe('TERM-1 — a correction hold says why the card holds, marked DRAFT', (
        await waitFor(() =>
          expect(container.querySelector('section.holds')).toBeTruthy())
        expect(queryByText(
-         'A correction on this card waits for its confession.')).toBeNull()
+         'A harm correction on this card waits for its confession.'))
+         .toBeNull()
        expect(container.querySelector('.esccalm')).toBeNull()
      })
 
