@@ -799,6 +799,10 @@ describe('an open handoff_unconfirmed task', () => {
     expect(wells).toContain('What you did after the handoff went unconfirmed, '
       + 'in your words')
     expect(wells).toContain('What you did about the silence, in your words')
+    // (J6 round 5, door 5042's round-4 A3: one placement for the mark —
+    // after the row's lines, as in the overlay row.)
+    const mark = container.querySelector('.esc .exportnote')!
+    expect(mark.previousElementSibling!.className).toBe('escmeta')
   })
 })
 

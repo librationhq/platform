@@ -709,15 +709,17 @@ function TaskRow(
           ? 'escalation · the handoff went unconfirmed past its clock'
           : 'escalation · the clock noticed silence'}
       </div>
-      {t.kind === 'handoff_unconfirmed' && (
-        <p className="exportnote">DRAFT, not locked</p>
-      )}
       <div className="escwho">{t.kind}</div>
       <div className="escmeta">
         <span className="mono">{t.task_id}</span>
         {' · open '}
         <span className="mono">{age(t.opened_at)}</span>
       </div>
+      {/* (2026-10-12, J6 round 5, door 5042's round-4 A3: the mark moves
+          from under the kicker to after the row's lines, as in OverlayRow.) */}
+      {t.kind === 'handoff_unconfirmed' && (
+        <p className="exportnote">DRAFT, not locked</p>
+      )}
       {seat
         ? (
           <ReleaseAct
