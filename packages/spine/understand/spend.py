@@ -139,7 +139,8 @@ def _ceiling(conn) -> tuple[float, float, float] | None:
       and re-raises (`run_pipeline`'s landing).
     - THE BOOT: a configured worker's `assemble_understanding` asks the gate
       with its tenant, and `main` has no handler, so the worker exits before
-      its first beat — loud, and the owner's to cure.
+      its first beat — loud, and the owner's to cure. (2026-10-12: driven
+      by door 5023, round 6 (`mind/DOOR-MIND-a-r6-5023.md`).)
     - THE CONSOLE: the health read catches it and the ceiling field carries
       these words, with no spend figure (`console_api.console_health`).
     Only the table's owner can move that row (0129)."""
