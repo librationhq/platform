@@ -1374,6 +1374,10 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # staged), which `test_ac10_crash_replay`'s schema witness carries for
     # the owner; and spine_app's DELETE, which is refused by privilege
     # (42501 — 0116 grants spine_app no DELETE), not by this guard.
+    # CORRECTION 2026-10-12 (round 5; door 5074's round-4 A-r4-2), to the
+    # clause just above: spine_app's DELETE is now LIVE in
+    # db/apply_harness.py as well, beside the owner's, refused in the
+    # privilege's own words, named="permission denied".
     # AND ONE DROP CONSTRAINT (round 2, item 4; ruling 131 of 2026-09-30,
     # "A human reaches them, under a true word"): `restore_reach_tasks.
     # reason` is dropped and re-added WIDER in the same BEGIN, 0094's three

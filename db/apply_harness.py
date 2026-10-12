@@ -1918,6 +1918,11 @@ def main() -> int:
                      named="resend_seal_immutable")
         psql(resent + "DELETE FROM " + seal + "; ROLLBACK;", tenant=TENANT,
              user="postgres", expect_fail=True, named="resend_seal_immutable")
+        # …and `spine_app`'s DELETE, refused before the guard is asked: 0116
+        # grants it no DELETE at all, so the refusal is the privilege's own
+        # (42501), in its own words (round 5; door 5074's round-4 A-r4-2).
+        psql(resent + "DELETE FROM " + seal + "; ROLLBACK;", tenant=TENANT,
+             user="spine_app", expect_fail=True, named="permission denied")
         flipped = psql(resent + "UPDATE " + seal.replace(
                            "WHERE", "SET folded = true WHERE", 1)
                        + " RETURNING folded; ROLLBACK;",
@@ -1926,8 +1931,9 @@ def main() -> int:
             f"the fold's one write on a resend seal returned {flipped!r}"
         print("• the resend's seal is kept (0129 round 3): its literal and "
               "its delivery_id rewritten refused BY NAME for spine_app and "
-              "the owner, the owner's DELETE refused BY NAME, and the fold's "
-              "`folded` flip admitted")
+              "the owner, the owner's DELETE refused BY NAME, spine_app's "
+              "refused by privilege (42501), and the fold's `folded` flip "
+              "admitted")
         # 0090's re-witness — founder ruling 5, in the LIVE catalog rather
         # than in prose. A marker nobody reads is the same defect as the
         # comment that claimed a guard existed; this makes the declaration
