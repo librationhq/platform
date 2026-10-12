@@ -444,8 +444,8 @@ def dispose_not_campus(conn, *, tenant_id: str, card_id: str,
             "DRAFT, not locked: a harm correction on this card is not yet "
             "made right ("
             + ", ".join(dict.fromkeys(h["reason"] for h in owed))
-            + "), and 'not ours' would close the card over the people it "
-            "names. Nothing was written.")
+            + "). 'Not ours' would close the card over the people it names. "
+            "Nothing was written.")
     payload = {
         "disposition": "not_campus",
         "disposition_reason": reason,
