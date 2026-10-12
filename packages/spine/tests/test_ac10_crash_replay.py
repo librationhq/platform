@@ -952,6 +952,13 @@ class AmbiguityReconciles(unittest.TestCase):
         refusal must be counted on its row, never abort the loop for the
         rows after it, and the person must still get their task — the
         exhaustion is keyed on the seal as well as on the count."""
+        # the campus's residue, counted at the same clock BEFORE this
+        # witness's notices exist (round 4; door 5074's round-3 A-new-3 =
+        # door 5075's round-3 A5), so every count below is exact.
+        at = datetime.now(timezone.utc) + timedelta(minutes=1)
+        base = send_mod.reconcile_ambiguous(
+            self.conn, tenant_id=T1, adapter=Provider("sms"),
+            email_adapter=Provider("email"), now=at)
         card_a, a, sms_a, email_a = self._ambiguous(took=False)
         times = [r[4] for r in self._rows(a).values()]
         send_mod.reconcile_ambiguous(self.conn, tenant_id=T1, adapter=sms_a,
@@ -967,8 +974,11 @@ class AmbiguityReconciles(unittest.TestCase):
         card_b, b, sms_b, email_b = self._ambiguous(took=False)
         self._age(b, WINDOW + timedelta(minutes=1))
         out = send_mod.reconcile_ambiguous(self.conn, tenant_id=T1,
-                                           adapter=sms_b, email_adapter=email_b)
-        self.assertGreaterEqual(out.get("refused", 0), 2, out)
+                                           adapter=sms_b, email_adapter=email_b,
+                                           now=at)
+        self.assertEqual({k: out[k] - base[k] for k in out},
+                         {**dict.fromkeys(out, 0), "refused": 2, "resent": 2},
+                         (base, out))
         self.assertEqual({ch: (r[1], r[3]) for ch, r in self._rows(a).items()},
                          {"sms": ("outcome_ambiguous", 0),
                           "email": ("outcome_ambiguous", 0)})
