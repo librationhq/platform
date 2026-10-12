@@ -132,6 +132,15 @@ export function ReportPage() {
   // gets the §5.8 deflection exactly as a report does, and its render seals
   // against her report — so her engaged card reaches contact_attempted and
   // the governed handoff's pass 1, as a report's would.
+  // Corrected 2026-10-12 (door 5063's A1, door 5064's A2): that holds for
+  // an ADMITTED contest only. A contest queued in a flood has engaged
+  // nothing yet, so this render's seal is refused (409, door 5063's drive);
+  // the drain engages the card and no sweep on main takes it, as a queued
+  // emergency report's (ruling 246's lane; J6's unlanded pass 1c would
+  // take it, by reading). ponytail: this branch passes queued={false}, so a
+  // queued contest reads "continues on the normal path", not "waiting in
+  // line"; the upgrade keeps the reply's disposition in `Contest` and
+  // passes it as `queued`.
   if (state === 'done' && result?.report_id && contest
       && typeof contest === 'object' && contest.emergency_redirect) {
     return <Deflection reportId={result.report_id} queued={false} />
