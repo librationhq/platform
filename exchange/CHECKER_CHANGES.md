@@ -816,3 +816,64 @@ The one round-4 assertion the round-4 note had listed as added (the CONTROL disp
 **Revert order, newest first** (the code and docs of round 5; the two register commits `378c019eb` and this note stay, because the register is append-only and a revert is recorded by a later dated line): `git revert --no-edit bbfab05dd 633dd7130 fef690935 264adf030 a81d101fe`.
 
 **Doors owed on round 5:** the three doors re-read by message (the hand's brief).
+
+
+## TERM-1 · 2026-10-13 — ordinary no-instrument note, round 6 (maker 5056; rulings 64, 89, 235, 259, 265 and 267)
+
+*Written by the maker in its own branch at 02:53 IST by `date`. No checker, gate, guard, workflow or `tools/` instrument moved, so this is not a numbered entry. One fixture in a pre-existing test module moved; it is recorded below with the precedent this register already holds.*
+
+**What drove this round, by ruling:**
+- **Ruling 265** (the founder's delegation; `exchange/RULINGS_2026-10-13.md`) puts item 42 with the hand. **The decision is the hand's, not the founder's:** every correction hold word that holds a card at the terminal gets a named human performer, and the fourth shape closes by requiring the corrected notice's id.
+- **Ruling 267** locked TERM-1's three console lines as rendered.
+- **Ruling 259, class 3:** a new DRAFT sentence ships under the mark.
+
+**What changed, and why** (branch `claude/term1-correction-hold-5056`, from `a9e3f5363`):
+1. **Ruling 267, the lock.** The DRAFT mark comes off the three seated lines (`a74588899` red, `f66166eba`). The lines are carried for his paste in `exchange/SHEET-DRAFTS.md` (`141a2f65c`).
+2. **The fourth shape** (the 07:21 correction of item 42's 06:58 addendum, option (1)). The corrections route refuses a harm correction naming no `corrects_notice_id`, 422, by the field's name. The two fixtures that posted one were moved first (`2ceda343e`), then the witness (`fa79d1d62` red) and the route check (`a73fd5788`).
+3. **`never_sent`, `no_last_inch`, `reach_unreadable` (tied).**
+   - `POST /api/console/notices/{id}/last-inch/{word}` lets a seat open one last-inch task per person the machine never tasks. Each task is sealed `restore_reach.opened` with the word, `requested_by` and `request_reason`. The seat then walks each person through the existing escalations resolve, sealed `restore_reach.resolved`.
+   - The reach read now holds a tied `reach_unreadable` per person named in its correction.
+   - Commits: `3f144fcc6` (red), `59ba3f4f6`; the console act `cf1ccfccf` (red), `4aaced412`.
+4. **`correction_unreadable` and the legacy fourth shape.**
+   - The corrections route takes `answers_correction_event_id` / `answers_quarantine_id`. A seat re-issues the record readably, naming its notice. The sealed answer clears that hold only, and the re-issue holds until its own confession ends.
+   - A re-issue answering a confessable correction is refused 409.
+   - Commits: `22437f6fb` (red), `c2caa9775`; the bypass witness `c33ddaedd`.
+5. **Words.** The ceilings each performer cures, and the one that stands: `reach_unreadable` on an untied confession, or on one whose correction's list is unreadable too. No production path writes either. Commit `a3d6e5cef`. The map was regenerated in `65456f406`.
+
+**Every changed assertion, before and after:**
+- **`web/src/console/Holds.test.tsx`** (new in this branch, `a74588899`). Each change re-pins a mark count, or one title, to the founder's lock:
+  - `expect(queryAllByText('DRAFT, not locked')).toHaveLength(1)` → `….toHaveLength(0)`, in the first case, the reach case, both unreadable-word cases and the both-lines case (five places);
+  - the face case: `const mark = getByText('DRAFT, not locked')` / `expect(mark.tagName).toBe('P')` / `expect(mark.className).toBe('exportnote')` → `expect(queryAllByText('DRAFT, not locked')).toHaveLength(0)`;
+  - titles: `'TERM-1 — a correction hold says why the card holds, marked DRAFT'` → `'TERM-1 — a correction hold says why the card holds'`; `'names the hold in one line, marked "DRAFT, not locked", never calm'` → `'names the hold in one seated line, with no DRAFT mark, never calm'`; `'… no stage line, one mark'` → `'… no stage line, no mark'`; `'each line wears the sibling rows\' face, and the mark the ledger\'s'` → `'… and carries no mark'`; `'… both lines, one mark'` → `'… both lines, no mark'`.
+- **`packages/spine/tests/test_ac15_worst_night.py`** (new in this branch, `2ceda343e`). `named = self._post(f"/api/console/cards/{self.stray}/corrections", {…, "harmed_recipients": [OKAFOR]})` / `self.assertTrue(named["harm_correction"])` → `self.assertTrue(issue_correction(self.conn, tenant_id=T1, card_id=self.stray, corrects_event_id=first["event_id"], reason=…, actor_ref=SEAT, harmed_recipients=[OKAFOR]))`. The stray card never drafted a notice, so the route can no longer stage its harm correction. The step stages it through the act itself, as a correction written before the rule would be.
+- **`packages/spine/tests/test_console_text_boundary.py`** (pre-existing on `main`, `2ceda343e`). **No assertion changed**, only the `_correction()` fixture: the triaged card gains one drafted notice (`INSERT INTO spine.audiences …`, `INSERT INTO spine.notices … RETURNING notice_id`), and the body gains `"corrects_notice_id": str(notice)`. B2's well-formed control is still admitted and every refused probe is still refused (`Ran 8 tests … OK` before and after the route rule). This follows the register's 2026-09-24 note on unit T-1: a fixture change that moves no check's teeth is not a checker change. If the 64(b) door reads it otherwise, it says so and the hand numbers it.
+- **Assertions added** (none removed):
+  - the route-refusal witness;
+  - the last-inch witness (three words);
+  - the re-issue witness (three shapes);
+  - the bypass witness;
+  - three vitest cases for the console act.
+
+**Every red, verbatim** (worker 5056):
+- **The lock.** Each of six cases: "expected [ <p class="exportnote"></p> ] to have a length of +0 but got 1" (`Tests 6 failed`).
+- **The route rule.** "200 != 422 : {"staged":true,"harm_correction":true,"issued_by":"dean-rivera"}".
+- **The last inch.** "404 != 200 : {"detail":"Not Found"}" for `never_sent` and `no_last_inch`; for `reach_unreadable`, "Lists differ: [(…, 'reach_unreadable', 0)] != [(…, 'reach_unreadable', 1)]"; the cards stayed 'active' (`failures=4`).
+- **The re-issue.** "422 != 200 : {"detail":[{"type":"extra_forbidden",…}]}" for each shape; the cards stayed 'active' (`failures=4`).
+- **The bypass, by sabotage** (the UNCONFESSABLE guard dropped from both the write and the read, then restored, `cmp` 0): "200 != 409 : {"staged":true,"harm_correction":true,"issued_by":"dean-rivera"}".
+- **The console act.** "expected [] to have a length of 1 but got +0" and the missing sign-in line (`Tests 2 failed | 41 passed`).
+
+**DRAFT sentences added this round** (ruling 259, class 3; for next week's frames), with words counted by hand:
+- well: "Why you will walk to these people, in your words" (10);
+- label: "Hold to open the last inch" (6);
+- lead: "Opens one task for each person this confession never reached." (10);
+- meta: "the tasks keep your name and your sentence" (8);
+- small: "opened" (1), which renders as "opened by ‹seat› · reason required · sealed";
+- the sign-in act: "open the last inch" (4), inside the house line "Asking is free; acting signs your name. Sign in to open the last inch.";
+- refusals the act can answer, which have no screen today: "opening the last inch carries its reason — why this seat takes these people on" (14), and the act's own 409 sentences.
+
+**Doors owed on round 6:**
+- door 5060 (ordinary);
+- door 5061 (64(b): the route rule, the re-issue's bypass direction, and the fixture above);
+- door 5084 (ruling 147's design door: the lock, and the new act's DRAFT words and face).
+
+**Revert order, newest first** (the code; the records `141a2f65c` and this note stay, append-only): `git revert --no-edit 65456f406 a3d6e5cef 4aaced412 cf1ccfccf c33ddaedd c2caa9775 22437f6fb 59ba3f4f6 3f144fcc6 a73fd5788 fa79d1d62 2ceda343e f66166eba a74588899`.
