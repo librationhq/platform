@@ -432,6 +432,8 @@ class ReportOut(BaseModel):
     safety_line_elevated: bool = False
     # Her key to that one report's status (ruling 144; `receipt_door`),
     # minted only on a fictional campus; None when queued or not minted.
+    # On an opened un-anchored appeal's reply: that appeal's own receipt
+    # (ruling 252; the appeals' round 5b).
     receipt: str | None = None
 
 
@@ -579,18 +581,30 @@ def report_read(receipt: str) -> HTMLResponse:
     refused = HTMLResponse(receipt_door.refused_page(), status_code=404,
                            headers=dict(_PAGE_HEADERS))
     report_id = receipt_door.read(receipt, tenant_id)
-    if report_id is None:
+    # ruling 252 (the appeals' round 5b): an un-anchored appeal's own
+    # receipt opens that appeal's page here too — no new surface
+    appeal_id = None if report_id else receipt_door.read(
+        receipt, tenant_id, receipt_door.APPEAL_DOMAIN)
+    if report_id is None and appeal_id is None:
         return refused
     try:
         with _conn() as conn:
             with conn.cursor() as cur:
                 cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                             (tenant_id,))
-            st = receipt_door.status(conn, tenant_id, report_id)
+            if report_id is not None:
+                st = receipt_door.status(conn, tenant_id, report_id)
+            else:
+                said = receipt_door.appeal_said(conn, tenant_id, appeal_id)
     except psycopg.Error as exc:
         logging.getLogger(__name__).warning(
             "receipt door: the status read failed (%s)", type(exc).__name__)
         return HTMLResponse(receipt_door.unavailable_page(), status_code=503,
+                            headers=dict(_PAGE_HEADERS))
+    if report_id is None:
+        if said is None:
+            return refused
+        return HTMLResponse(receipt_door.render_appeal(said),
                             headers=dict(_PAGE_HEADERS))
     if st is None:
         return refused
@@ -739,6 +753,22 @@ def _appeal(body: ReportIn) -> ReportOut:
             # unit's regression, and not changed by it.)
             return JSONResponse(status_code=422,
                                 content={"detail": "Invalid report input."})
+        # ruling 252 (round 5b): an UN-ANCHORED appeal's own receipt, on a
+        # fictional campus as MB-1's are (SR-5), only when it OPENED — a
+        # collapse into an open appeal hands out none, so no one who names
+        # the same self-asserted ref ever holds another's receipt ("We
+        # cannot give it to you again", MB-1's words). Anchored: her
+        # report's receipt already opens her contest.
+        receipt = None
+        if (out["disposition"] == "appealed" and out["report_id"] is None
+                and not out["collapsed"]):
+            with conn.cursor() as cur:
+                cur.execute("SELECT synthetic FROM spine.tenants "
+                            "WHERE tenant_id = %s", (tenant_id,))
+                if cur.fetchone()[0]:
+                    receipt = receipt_door.token(
+                        tenant_id, out["appeal_id"],
+                        receipt_door.APPEAL_DOMAIN)
     if out["disposition"] == "queued":
         # past the web door's cap, as a report: received, not yet a card —
         # and, as a queued report has no report id, no appeal id: the
@@ -751,7 +781,7 @@ def _appeal(body: ReportIn) -> ReportOut:
         disposition="appealed", card_id=out["card_id"],
         report_id=out["report_id"], appeal_id=out["appeal_id"],
         words=appeal.HELD if held else appeal.UNHELD,
-        mark=ride_back.DRAFT_MARK,
+        mark=ride_back.DRAFT_MARK, receipt=receipt,
         emergency_redirect=tripwire_hit(body.content_text),
         safety_line_elevated=_safety_line_elevated())
 

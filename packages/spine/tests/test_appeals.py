@@ -32,6 +32,7 @@ Every identity, campus and policy here is fictional.
 import json
 import os
 import pathlib
+import re
 import sys
 import time
 import unittest
@@ -178,6 +179,16 @@ class Appeals(unittest.TestCase):
         r = self.client.get(f"/r/{receipt}")
         return r.status_code, _page_texts(r.text), r.text
 
+    def _page(self, said):
+        """An un-anchored appeal's page as she reads it: the safety line,
+        the title, what it says of her appeal, D12, and the page's mark
+        (`receipt_door.render_appeal`)."""
+        from packages.spine import ride_back
+        from packages.spine.api import receipt_door as door
+        return [ride_back.SAFETY, door.TITLE, said,
+                f"{door.ANYONE_WITH_THE_LINK} {door.NOT_SEATED}",
+                ride_back.DRAFT_MARK]
+
     def _contested(self, words):
         """The contest's line as her page prints it: the hand's draft and
         ruling 69's mark (`receipt_door._drafted`)."""
@@ -241,7 +252,9 @@ class Appeals(unittest.TestCase):
         self.assertEqual([dict(r.headers) for r in guessed],
                          [dict(nowhere.headers)] * 4,
                          "a refusal's headers told the guesses apart")
-        self.assertRegex(dana["receipt"], r"^[A-Za-z0-9_-]{43}$")
+        # (a failure must print no receipt: not assertRegex)
+        self.assertTrue(re.fullmatch(r"[A-Za-z0-9_-]{43}", dana["receipt"]),
+                        "her receipt is not 43 URL-safe characters")
         self.assertEqual(rows(), before, "a refused appeal wrote a row")
         own = self._contest(dana, "My own words: the lounge stayed dark.")
         self.assertEqual(own.status_code, 200, own.text)
@@ -682,14 +695,39 @@ class Appeals(unittest.TestCase):
             json={"outcome": "correctly_not_covered",
                   "reason": "Two Hall was not flooded on Monday."})
             .status_code, 200)
+        # ~~self.client.get(f"/api/reports/{ben['appeal_id']}").json() ==
+        # {"state": "contested", "words": HELD, "mark": MARK}~~ — round 5b:
+        # MB-1 deleted the read by id; each un-anchored appeal that opens is
+        # handed its own receipt, and ben's opens ben's page only
+        # (each check is written so that a failure prints no receipt)
+        self.assertTrue(ana["receipt"] and ben["receipt"],
+                        "an opened appeal was handed no receipt")
+        self.assertTrue(ana["receipt"] != ben["receipt"],
+                        "two appeals were handed one receipt")
+        self.assertEqual(self._shown(ben["receipt"])[:2],
+                         (200, self._page(self._contested(HELD))),
+                         "an answer to ana was shown on ben's receipt")
         self.assertEqual(
-            self.client.get(f"/api/reports/{ben['appeal_id']}").json(),
-            {"state": "contested", "words": HELD, "mark": MARK},
-            "an answer to ana was shown on ben's receipt")
+            self._shown(ana["receipt"])[1][2],
+            self._contested(f"{HELD} Answered: you were correctly not "
+                            "covered."), "ana's receipt lost her answer")
+        # an appeal id alone opens nothing, and an appeal's receipt is no
+        # report's: it opens no contest (the receipt door's one refusal)
+        nowhere = self.client.get("/r/" + "A" * 43)
+        self.assertEqual(self._shown(ben["appeal_id"])[2], nowhere.text,
+                         "an appeal id alone opened its page")
+        self.assertEqual(
+            self._contest(ben, "Contesting with an appeal's receipt.")
+            .content, nowhere.content, "an appeal's receipt contested")
         later = self._appeal("ben@example.edu", "And the North Gym flooded "
                              "too.", where="North Gym", when="Tuesday").json()
         self.assertEqual(later["appeal_id"], ben["appeal_id"],
                          "the same person's later claim was not collapsed")
+        # round 5b: a collapse hands out no receipt, so whoever names ben's
+        # self-asserted ref never holds his (`api/app.py::_appeal`)
+        # assertTrue, not assertIsNone: a failure must not print a receipt
+        self.assertTrue(later["receipt"] is None,
+                        "a collapse handed out the open appeal's receipt")
 
     # ── B4 (door 5011) · an emergency in an appeal ───────────────────────
     def test_an_EMERGENCY_in_an_appeal_ENGAGES_its_card_and_SEALS_the_hit(self):
@@ -996,12 +1034,15 @@ class Appeals(unittest.TestCase):
                              where="Two Hall", when="Monday")
             self.assertEqual(r.status_code, 200, r.text)
             self.assertEqual(r.json()["words"], "You said this was wrong.")
-            shown = self.client.get(f"/api/reports/{r.json()['appeal_id']}")
+            # ~~self.client.get(f"/api/reports/{r.json()['appeal_id']}")~~ —
+            # round 5b: the appeal's own receipt opens its page
+            shown = self._shown(r.json()["receipt"])
         finally:
             os.environ["SPINE_TENANT_ID"] = T1
-        self.assertEqual(shown.json(), {"state": "contested",
-                                        "words": "You said this was wrong.",
-                                        "mark": MARK})
+        # ~~shown.json() == {"state": "contested", "words": "You said this
+        # was wrong.", "mark": MARK}~~
+        self.assertEqual(shown[:2], (200, self._page(
+            self._contested("You said this was wrong."))))
         appeal_id = r.json()["appeal_id"]
         self.assertEqual(self._row(appeal_id, tenant=T2)[:2],
                          ("opened", None))

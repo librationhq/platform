@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**100 modules · 511 public symbols**
+**100 modules · 513 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -150,9 +150,11 @@ THE CAMPUS IdP — the identity half of the T1 crossing, and ONLY that half.
 THE RECEIPT'S DOOR — a receipt opens that one report's status and nothing
 
 - `class Status` — —
+- `def appeal_said` — An un-anchored appeal's words for its own receipt's page, on a
 - `def read` — The report id THIS campus's key signed, or None — touching no
 - `def refused_page` — The one page for every link that opens nothing here.
 - `def render` — Her status page: the safety line, the title, what it says of her
+- `def render_appeal` — An un-anchored appeal's page: the safety line, the title, what it
 - `def status` — Her report's status on this fictional campus, or None — no such
 - `def token` — Her receipt: the report's 16 bytes and 16 of their MAC, base64url
 - `def unavailable_page` — The page when the database cannot answer.

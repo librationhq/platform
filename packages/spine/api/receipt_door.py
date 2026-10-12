@@ -165,25 +165,31 @@ ROLE_TYPES = ("duty_seat", "response_team", "org_unit")
 #: The MAC's own prefix: no other signature under the same key (the operator
 #: session's, the email stop link's) can read as a receipt.
 _DOMAIN = b"libration.receipt\x00"
+#: An un-anchored appeal's own receipt (ruling 252; the appeals' round 5b,
+#: 2026-10-12): the same shape over the appeal's id, under its own prefix,
+#: so a report's receipt never reads as an appeal's, nor the reverse.
+APPEAL_DOMAIN = b"libration.appeal\x00"
 
 
-def _mac(tenant_id: str, report: bytes) -> bytes:
+def _mac(tenant_id: str, report: bytes, domain: bytes = _DOMAIN) -> bytes:
     # ponytail: one key, no keyring — the operator-session secret; the
     # upgrade is the module docstring's "Before any real campus" line.
     return hmac.new(session._secret(),
-                    _DOMAIN + uuid.UUID(str(tenant_id)).bytes + report,
+                    domain + uuid.UUID(str(tenant_id)).bytes + report,
                     hashlib.sha256).digest()[:16]
 
 
-def token(tenant_id: str, report_id: str) -> str:
+def token(tenant_id: str, report_id: str, domain: bytes = _DOMAIN) -> str:
     """Her receipt: the report's 16 bytes and 16 of their MAC, base64url
-    without padding — 43 characters."""
+    without padding — 43 characters. (`domain=APPEAL_DOMAIN`: an
+    un-anchored appeal's, over its id.)"""
     report = uuid.UUID(str(report_id)).bytes
-    return base64.urlsafe_b64encode(report + _mac(tenant_id, report)).rstrip(
-        b"=").decode("ascii")
+    return base64.urlsafe_b64encode(
+        report + _mac(tenant_id, report, domain)).rstrip(b"=").decode("ascii")
 
 
-def read(receipt: str, tenant_id: str) -> str | None:
+def read(receipt: str, tenant_id: str,
+         domain: bytes = _DOMAIN) -> str | None:
     """The report id THIS campus's key signed, or None — touching no
     database. One spelling opens: the decoded bytes must re-encode to the
     receipt exactly, which refuses the sibling last characters, `+`, `/`
@@ -197,7 +203,8 @@ def read(receipt: str, tenant_id: str) -> str | None:
         return None
     if (len(raw) != 32
             or base64.urlsafe_b64encode(raw).rstrip(b"=").decode() != receipt
-            or not hmac.compare_digest(raw[16:], _mac(tenant_id, raw[:16]))):
+            or not hmac.compare_digest(raw[16:],
+                                       _mac(tenant_id, raw[:16], domain))):
         return None
     return str(uuid.UUID(bytes=raw[:16]))
 
@@ -310,6 +317,26 @@ def render(st: Status) -> str:
         said.append(_drafted(NO_NEED_TO_REPORT_AGAIN))
     said.append(_drafted(ANYONE_WITH_THE_LINK))
     return _page(*said)
+
+
+def appeal_said(conn, tenant_id: str, appeal_id: str) -> str | None:
+    """An un-anchored appeal's words for its own receipt's page, on a
+    fictional campus only (as `status`); None otherwise. Its receipt is
+    minted only for the person whose appeal opened (`api/app.py::_appeal`),
+    so each reads her own appeal and never another's answer."""
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute("SELECT 1 FROM spine.tenants WHERE tenant_id = %s "
+                    "AND synthetic", (tenant_id,))
+        if cur.fetchone() is None:
+            return None
+        return appeal.receipt(cur, tenant_id=tenant_id, appeal_id=appeal_id)
+
+
+def render_appeal(said: str) -> str:
+    """An un-anchored appeal's page: the safety line, the title, what it
+    says of her appeal, D12, and the page's mark."""
+    return _page(_drafted(said), _drafted(ANYONE_WITH_THE_LINK))
 
 
 def refused_page() -> str:

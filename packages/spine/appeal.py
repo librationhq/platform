@@ -520,23 +520,36 @@ def answer_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
     return {"appeal_id": appeal_id, "outcome": outcome, "answered_by": by}
 
 
-def receipt(cur, *, tenant_id: str, report_id: str) -> str | None:
+def receipt(cur, *, tenant_id: str, report_id: str | None = None,
+            appeal_id: str | None = None) -> str | None:
     """The words her receipt's page shows of a contest (`receipt_door.status`,
-    first on the page): of the newest appeal anchored on her report. None
-    when there is none. ~~What her read shows: the newest appeal anchored on
+    first on the page): of the newest appeal anchored on her report — or,
+    by `appeal_id`, of the un-anchored appeal its own receipt names
+    (`receipt_door.appeal_said`). None when there is none. ~~What her read shows: the newest appeal anchored on
     that report, or an un-anchored appeal by its own id.~~ — round 5b
     (2026-10-12): MB-1 deleted the read keyed by an id (`GET
     /api/reports/{report_id}`), so the contest is read through the
     capability her receipt carries, and an id alone opens nothing."""
-    cur.execute(
-        "SELECT a.routed_to, a.answer_class, s.payload "
-        "FROM spine.appeals a LEFT JOIN spine.event_staging s "
-        "  ON s.tenant_id = a.tenant_id AND s.card_id = a.card_id "
-        "  AND s.literal = 'appeal.answered' "
-        "  AND s.payload->>'appeal_id' = a.appeal_id::text "
-        "WHERE a.tenant_id = %s AND a.concerns->>'report_id' = %s "
-        "ORDER BY a.created_at DESC LIMIT 1",
-        (tenant_id, str(report_id)))
+    if appeal_id is not None:
+        cur.execute(
+            "SELECT a.routed_to, a.answer_class, s.payload "
+            "FROM spine.appeals a LEFT JOIN spine.event_staging s "
+            "  ON s.tenant_id = a.tenant_id AND s.card_id = a.card_id "
+            "  AND s.literal = 'appeal.answered' "
+            "  AND s.payload->>'appeal_id' = a.appeal_id::text "
+            "WHERE a.tenant_id = %s AND a.appeal_id = %s "
+            "AND a.concerns ? 'uncovered_claim'",
+            (tenant_id, appeal_id))
+    else:
+        cur.execute(
+            "SELECT a.routed_to, a.answer_class, s.payload "
+            "FROM spine.appeals a LEFT JOIN spine.event_staging s "
+            "  ON s.tenant_id = a.tenant_id AND s.card_id = a.card_id "
+            "  AND s.literal = 'appeal.answered' "
+            "  AND s.payload->>'appeal_id' = a.appeal_id::text "
+            "WHERE a.tenant_id = %s AND a.concerns->>'report_id' = %s "
+            "ORDER BY a.created_at DESC LIMIT 1",
+            (tenant_id, str(report_id)))
     row = cur.fetchone()
     return None if row is None else _said(*row)
 
