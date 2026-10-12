@@ -109,10 +109,6 @@ REFUSED_TOO_LARGE = "This request is larger than the provider sends."
 REFUSED_REPLAY = "This message was already processed."
 #: The whole 400 body, for a signed request with no `MessageSid` to key on.
 REFUSED_NO_SID = "This request carries no message id."
-#: The whole 503 body, when the claim on a sid could not be taken (doors
-#: 5065 A4, 5066 A3): nothing was processed, and Twilio may send it again.
-REFUSED_UNCLAIMED = ("This message could not be checked against those "
-                     "already taken; nothing was processed.")
 
 
 class SmsAdapter(Protocol):
@@ -326,6 +322,12 @@ def _names_inbound(scope) -> bool:
     return False
 
 
+def _twiml(reply: str) -> bytes:
+    """The TwiML answer that has Twilio send `reply` to the texter."""
+    return ('<?xml version="1.0" encoding="UTF-8"?><Response><Message>'
+            + escape(reply) + "</Message></Response>").encode()
+
+
 def _reply_of(raw: bytes) -> str | None:
     try:
         doc = json.loads(raw)
@@ -381,13 +383,19 @@ class TwilioInbound:
     deployment is refused whole, fail closed.
     """
 
-    def __init__(self, app, *, claim):
+    def __init__(self, app, *, claim, unclaimed_reply):
         self.app = app
+        #: `unclaimed_reply()` — the words the texter gets when no claim
+        #: could be taken and nothing was processed: the app's own ruled
+        #: reply (`api/app.py`'s `SMS_UNRECORDED_REPLY`), never this
+        #: module's, because the guard authors no member-facing sentence.
+        self._unclaimed_reply = unclaimed_reply
         #: `claim(sid)` — an async context manager yielding `(taken,
         #: keep)`: `taken` is False for a sid the campus already took, and
-        #: None when no claim could be taken (the guard then answers 503 and
-        #: runs nothing); calling `keep()` makes the claim stand once the
-        #: block ends, and any other ending releases it. The app's is durable
+        #: None when no claim could be taken (the guard then answers with
+        #: `unclaimed_reply` and runs nothing); calling `keep()` makes the
+        #: claim stand once the block ends, and any other ending releases
+        #: it. The app's is durable
         #: (`api/app.py`'s `_claim_inbound`, 0129's table), so a restart, a
         #: second worker or a second process remembers it too.
         self._claim = claim
@@ -485,10 +493,15 @@ class TwilioInbound:
         # the route did not take (J1's 503: nothing saved) may come again.
         async with self._claim(sid) as (taken, keep):
             if taken is None:
-                _log.warning("sms webhook: refused 503 — no claim could be "
-                             "taken")
-                await _answer(send, 503, b"application/json", json.dumps(
-                    {"detail": REFUSED_UNCLAIMED}).encode())
+                # §5.1a: guidance never waits. Nothing is processed, and the
+                # texter still gets the standing emergency line in the
+                # app's unrecorded reply — as 2xx TwiML, the only answer
+                # Twilio delivers (J1's reply contract: "the provider must
+                # receive a 2xx that carries the reply").
+                _log.warning("sms webhook: no claim could be taken; nothing "
+                             "processed, the unrecorded reply sent")
+                await _answer(send, 200, b"application/xml",
+                              _twiml(self._unclaimed_reply()))
                 return
             if not taken:
                 _log.warning("sms webhook: refused 409 — a MessageSid "
@@ -506,6 +519,4 @@ class TwilioInbound:
                         "headers": answer["headers"]})
             await send({"type": "http.response.body", "body": answer["body"]})
             return
-        await _answer(send, 200, b"application/xml", (
-            '<?xml version="1.0" encoding="UTF-8"?><Response><Message>'
-            + escape(reply) + "</Message></Response>").encode())
+        await _answer(send, 200, b"application/xml", _twiml(reply))

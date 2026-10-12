@@ -319,6 +319,16 @@ async def _asgi_post(app, form: dict) -> int:
     return out["status"]
 
 
+def _message_of(body: bytes):
+    """The one `<Message>` of a TwiML body, or None for any other body."""
+    try:
+        root = ET.fromstring(body)
+    except ET.ParseError:
+        return None
+    message = root.find("Message") if root.tag == "Response" else None
+    return None if message is None else message.text
+
+
 def _twiml(response) -> str:
     """The one `<Message>` of a TwiML answer, or a failure saying why."""
     root = ET.fromstring(response.content)
@@ -458,7 +468,8 @@ class TheReplyContract(unittest.TestCase):
                         "headers": [(b"content-type", b"application/json")]})
             await send({"type": "http.response.body", "body": out})
 
-        guard = sms.TwilioInbound(route, claim=_memory_claim())
+        guard = sms.TwilioInbound(route, claim=_memory_claim(),
+                                  unclaimed_reply=lambda: "unclaimed")
         return TestClient(guard), seen
 
     def _post(self, client, form):
@@ -593,7 +604,8 @@ class NothingSecretInTheLogs(unittest.TestCase):
                 await send({"type": "http.response.body",
                             "body": b'{"reply": "ok"}'})
             client = TestClient(
-                sms.TwilioInbound(route, claim=_memory_claim()))
+                sms.TwilioInbound(route, claim=_memory_claim(),
+                                  unclaimed_reply=lambda: "unclaimed"))
             form = _inbound_form("+15550161", body)
             good = _sign(TOKEN, WEBHOOK, form)
             with mock.patch.dict(os.environ, PLACED):
@@ -986,7 +998,9 @@ class TheWireOnTheRecord(unittest.TestCase):
             await send({"type": "http.response.body",
                         "body": b'{"reply": "taken"}'})
 
-        guard = sms.TwilioInbound(slow_route, claim=self.api._claim_inbound)
+        guard = sms.TwilioInbound(
+            slow_route, claim=self.api._claim_inbound,
+            unclaimed_reply=lambda: self.api.SMS_UNRECORDED_REPLY)
         form = _inbound_form("+15550168", "in flight twice w4979")
         raw = urlencode(form).encode()
         headers = [(b"host", b"127.0.0.1:8000"),
@@ -1026,8 +1040,9 @@ class TheWireOnTheRecord(unittest.TestCase):
     def test_TWO_COPIES_past_a_LOCK_TIMEOUT_never_BOTH_pass(self):
         """Doors 5065 A1 and 5066 A1 (its E1): with a lock timeout on the
         claim's session, the second copy's wait ends in an error after the
-        connection is open. It must fail closed — 409 or 503 — never run
-        the route a second time."""
+        connection is open. It must fail closed — refused 409, or answered
+        with the unrecorded reply and nothing processed — never run the
+        route a second time."""
         calls = []
 
         async def slow_route(scope, receive, send):
@@ -1038,7 +1053,9 @@ class TheWireOnTheRecord(unittest.TestCase):
             await send({"type": "http.response.body",
                         "body": b'{"reply": "taken"}'})
 
-        guard = sms.TwilioInbound(slow_route, claim=self.api._claim_inbound)
+        guard = sms.TwilioInbound(
+            slow_route, claim=self.api._claim_inbound,
+            unclaimed_reply=lambda: self.api.SMS_UNRECORDED_REPLY)
         form = _inbound_form("+15550171", "in flight past a lock timeout")
         raw = urlencode(form).encode()
         headers = [(b"host", b"127.0.0.1:8000"),
@@ -1060,20 +1077,26 @@ class TheWireOnTheRecord(unittest.TestCase):
             async def send(message):
                 if message["type"] == "http.response.start":
                     out["status"] = message["status"]
+                elif message["type"] == "http.response.body":
+                    out["body"] = out.get("body", b"") + message.get(
+                        "body", b"")
 
             await guard({"type": "http", "method": "POST", "scheme": "http",
                          "path": INBOUND, "raw_path": INBOUND.encode(),
                          "root_path": "", "query_string": b"",
                          "headers": headers}, receive, send)
-            return out["status"]
+            return out["status"], out.get("body", b"")
 
         async def both():
             return await asyncio.gather(one(), one())
 
         with mock.patch.dict(os.environ, {
                 **PLACED, "PGOPTIONS": "-c lock_timeout=100"}):
-            statuses = sorted(asyncio.run(both()))
-        self.assertIn(statuses, ([200, 409], [200, 503]))
+            answers = asyncio.run(both())
+        said = sorted((status, _message_of(body)) for status, body in answers)
+        self.assertIn(said, ([(200, "taken"), (409, None)],
+                             [(200, self.api.SMS_UNRECORDED_REPLY),
+                              (200, "taken")]))
         self.assertEqual(len(calls), 1, "both copies reached the route")
 
     def test_a_message_the_route_did_NOT_take_is_RELEASED_on_the_database(
@@ -1093,7 +1116,9 @@ class TheWireOnTheRecord(unittest.TestCase):
                         "headers": [(b"content-type", b"application/json")]})
             await send({"type": "http.response.body", "body": body})
 
-        guard = sms.TwilioInbound(flaky_route, claim=self.api._claim_inbound)
+        guard = sms.TwilioInbound(
+            flaky_route, claim=self.api._claim_inbound,
+            unclaimed_reply=lambda: self.api.SMS_UNRECORDED_REPLY)
         form = _inbound_form("+15550172", "released then taken w4979")
 
         async def twice():
@@ -1193,8 +1218,13 @@ class TheWireOnTheRecord(unittest.TestCase):
             r = self._post(form)
         self.assertEqual(self._idle_in_transaction(), 0,
                          "the refused claim left its connection open")
-        self.assertEqual(r.status_code, 503, r.text)
-        self.assertEqual(r.json(), {"detail": sms.REFUSED_UNCLAIMED})
+        # §5.1a: guidance never waits. The texter still gets the standing
+        # emergency line, in J1's own unrecorded reply, as 2xx TwiML — the
+        # only answer Twilio delivers (`SMS_REPLY_CONTRACT`).
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertTrue(r.headers["content-type"].startswith(
+            "application/xml"), r.headers)
+        self.assertEqual(_twiml(r), self.api.SMS_UNRECORDED_REPLY)
         with self.conn.cursor() as cur:
             cur.execute("SELECT count(*) FROM spine.reports WHERE "
                         "reporter_ref = '+15550170'")

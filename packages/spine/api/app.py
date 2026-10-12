@@ -173,7 +173,10 @@ async def _claim_inbound(message_sid: str):
         await conn.close()
 
 
-app.add_middleware(TwilioInbound, claim=_claim_inbound)
+# The unclaimed reply is read per request: the constant sits with its
+# siblings below, where J1 defines the same words.
+app.add_middleware(TwilioInbound, claim=_claim_inbound,
+                   unclaimed_reply=lambda: SMS_UNRECORDED_REPLY)
 
 
 def _twilio_signed(request: Request) -> None:
@@ -333,6 +336,18 @@ SMS_SAFETY_LINE = ("If this is an emergency, call 911 or campus safety "
 SMS_EMERGENCY_REDIRECT = (
     "If this is an emergency, call 911 or campus safety now — do not "
     "wait for this channel. Your report was still received.")
+
+#: The whole reply when nothing of the message could be taken: the redirect
+#: first, then the truth; it never says received. J1's words verbatim
+#: (`claude/j1-intake-doors-4943` at `c4f105b96`, `SMS_UNRECORDED_REPLY`,
+#: built there on its corrected `SMS_EMERGENCY_REDIRECT`), spelled whole here
+#: because this branch's redirect still ends "Your report was still
+#: received."; the integration keeps J1's definition, byte-equal. The wire's
+#: guard sends it when no claim can be taken (`notify/sms.py`).
+SMS_UNRECORDED_REPLY = (
+    "If this is an emergency, call 911 or campus safety now — do not wait "
+    "for this channel. Your message could not be recorded right now; "
+    "nothing was saved. Please send it again in a few minutes.")
 
 #: The anti-oracle STOP confirmation: ONE text whether the number matched
 #: a member or not. A confirmation that varies is a member-directory
