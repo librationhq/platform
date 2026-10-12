@@ -99,6 +99,13 @@ works"), and it is bounded by the machine actually working: the leg — EXCEPT `
 either accepts (reached, or a clock starts) or fails (dead, closed). A
 worker that has stopped is a different failure, and §8.4's honest
 visibility is where it belongs — not a task opened on a guess.
+*(CORRECTION 2026-10-12, AC-10 (maker 5021, round 2), to the EXCEPT clause
+above: `outcome_ambiguous` is no longer terminal by schema. 0129 lets it
+leave — reconciled onto its channel's accept rung, or resent once after the
+15-minute window — and a row still ambiguous after that one resend is a
+CLOSED channel here (`_EXHAUSTED`), opening the person's task under
+`outcome_unknown` (ruling 131). Inside the window an ambiguous leg is still
+open, like `queued`: pending, not dropped.)*
 
 **WHAT THE STATES MEAN HERE, measured against the ladder as built.** The
 bar is `gateway-accepted-or-better` and the built rungs above it are

@@ -15,7 +15,7 @@ escalates within the ratified 15-minute window". 1,000 = 5 kill points ×
 the list this harness walks, the five as its default, and a boundary added
 to it needs its own injection in `Plan` and its own test method.
 
-**THE TWO GOVERNED CHANNELS, FROM THE CODE:** `notify/send.py:153`,
+**THE TWO GOVERNED CHANNELS, FROM THE CODE:** `notify/send.py`'s
 `_ACCEPT_STATE = {"sms": "gateway_accepted", "email": "dispatched"}` — the
 two wires the send path drives through §5.7's fence (founder ruling 71 reads
 AC-1's two Phase-1 channels as these two, `worker.py`'s seam notes). An
@@ -28,21 +28,24 @@ delivery row — one person, one channel, one notice — the grain the dropped
 and the duplicated are counted in. Its boundaries in `send._drive_queued`:
 
   1. `before_claim` — the claim is the row's `queued → sending` move
-     (`send.py:1018`; 0070: "bytes move only after queued→sending COMMITS,
+     (`_drive_queued`'s `_move(... expect="queued", to="sending")`; 0070:
+     "bytes move only after queued→sending COMMITS,
      so a crash leaves evidence, never a guess"). The worker dies before
      that move (seeded: before its transaction opens, or inside it after
      the UPDATE and before COMMIT).
   2. `after_claim_before_call` — the move committed; the worker dies on
-     entering the provider call (`send.py:1022`/`:1025`), before the
+     entering the provider call (`_drive_queued`'s `seam.send`), before the
      provider holds anything.
   3. `call_in_flight` — the worker dies inside the call; seeded, the
      provider had or had not accepted the message when it did.
   4. `accepted_before_record` — the provider returned its ref; the worker
-     dies before the `sending → <accept rung>` move (`send.py:1045`)
+     dies before the `sending → <accept rung>` move (`_drive_queued`'s
+     `_move(... to=_ACCEPT_STATE[channel])`)
      commits (seeded: before its transaction or inside it before COMMIT).
   5. `record_before_ack` — the local record committed; the worker dies
      before acknowledging: it drives no further row and never reaches
-     `_activate` (`send.py:761`), the dispatch act's own completion.
+     `_activate` (`run_send`'s last act), the dispatch act's own
+     completion.
 
 **HOW THE KILL IS INJECTED, AND WHY THIS SEAM.** Through the seams the code
 already exposes, never a product flag: `send._move` and `send._seal` are
@@ -96,9 +99,9 @@ not measured here.
     send's).
 
 **WHAT THIS HARNESS DOES NOT REACH, NAMED.** The notice-level rail sits
-above every intent: a death after `claim_for_send` (`send.py:545`) leaves the
-outbox item `claimed` forever (`worker.py:201`, "No dead-letter, no
-reaper"), and a death after `proceed_to_wire` (`send.py:547`) and before the
+above every intent: a death after `run_send`'s `claim_for_send` leaves the
+outbox item `claimed` forever (`worker.py`'s "No dead-letter, no reaper"),
+and a death after `run_send`'s `proceed_to_wire` and before the
 dispatch transaction leaves it `executed` with the notice `approved` —
 `resume_send` refuses an approved notice and 0097's unique index refuses a
 second rail item for it. Those are boundaries above the per-channel intent,

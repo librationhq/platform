@@ -63,6 +63,16 @@ crossed through `TestClient` in this process.
     by schema, `delivery.resent_on_ambiguity` has no producer, and an
     ordinary person whose only row is ambiguous gets no last-inch task
     (`restore_reach.py`, door P1-1);
+    *(CORRECTION 2026-10-12, AC-10 (maker 5021, round 2), for the two
+    bullets above: the beat now resumes a stranded `dispatching` notice
+    and sweeps a row stranded `sending` (`worker._dispatch`, PS-5's
+    PROVISIONAL 60 s); 0129 lets an ambiguous row leave — reconciled onto
+    its channel's accept rung, or resent once after the 15-minute window
+    with `delivery.resent_on_ambiguity` staged by the schema; and a person
+    whose row is still ambiguous after that resend gets a last-inch task
+    under `outcome_unknown` (ruling 131). Inside the window an ambiguous
+    person still has no task. None of it is walked here:
+    `test_ac10_crash_replay` walks it.)*
   * **a repeatedly refused item** (J-3.delivery, AC-10): no dead-letter
     and no retry ceiling;
   * **a watcher that pages on a stopped beat** (G-J4-c): nothing watches
