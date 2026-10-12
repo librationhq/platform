@@ -131,6 +131,10 @@ export type RestHold = { notice_id: string; state: string; reason: string }
 export type CorrectionHold = {
   reason: string
   correction_event_id?: string | null
+  // TERM-1 round 6: the confession a reach-stage hold stands on, which the
+  // last-inch act posts against; the read serves it (ids, never a person)
+  notice_id?: string | null
+  people?: number
 }
 /** THE STAGE A CORRECTION HOLD STANDS IN (TERM-1 round 3; doors 5060 A1 and
  *  5061 A4), from `notify/correction.py::RETURN_HOLDS`' own comments: the
@@ -155,6 +159,12 @@ const REACH_STAGE = new Set(['last_inch_open', 'unreached', 'never_sent',
  *  `issue_correction` always writes a list, so only a row that writer did
  *  not produce has this shape.) */
 const UNSTAGED = new Set(['correction_unreadable', 'reach_unreadable'])
+/** ROUND 6 (item 42, decided by the hand under ruling 265): the three words
+ *  whose people the machine never tasks, each given its performer — a seat
+ *  opens their last inch (`POST /notices/{id}/last-inch/{word}`) and walks
+ *  each person on the escalations surface. `last_inch_open` and `unreached`
+ *  already have one (the escalations resolve; the sweep's clock). */
+const LAST_INCH = new Set(['never_sent', 'no_last_inch', 'reach_unreadable'])
 /** The ride-back ask (2026-09-30; the founder's rulings 134–137) — the
  *  card's newest ask in raw row codes, `holds.py`'s `RideBackHold`. Not
  *  rendered (no sentence for it is seated); read only so the calm cannot
@@ -813,6 +823,35 @@ export function Holds(
               </div>
             )}
           </div>
+          {/* ROUND 6 — THE LAST INCH, OPENED BY A SEAT (item 42; ruling
+              265). One act per reach-stage hold the machine never tasks,
+              on its confession's notice. Its words are build-authored and
+              DRAFT under ruling 259's class 3, so its row carries the mark;
+              the three seated lines above do not (ruling 267). */}
+          {data !== null && data.correction_holds
+            .filter((h) => LAST_INCH.has(h.reason) && !!h.notice_id)
+            .map((h) => (
+              <div className="esc" key={`${h.notice_id}-${h.reason}`}>
+                {seat
+                  ? (
+                    <ReleaseAct
+                      id={`lastinch-${h.notice_id}-${h.reason}`}
+                      url={`/api/console/notices/${h.notice_id}`
+                           + `/last-inch/${h.reason}`}
+                      well="Why you will walk to these people, in your words"
+                      label="Hold to open the last inch"
+                      small="opened"
+                      lead={'Opens one task for each person this confession '
+                            + 'never reached.'}
+                      meta="the tasks keep your name and your sentence"
+                      seat={seat}
+                      onActed={onActed}
+                    />
+                  )
+                  : <Unsigned act="open the last inch" />}
+                <p className="exportnote">DRAFT, not locked</p>
+              </div>
+            ))}
         </div>
       )}
     </section>
