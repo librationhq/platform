@@ -1340,3 +1340,11 @@ No checker, gate, workflow, bound file, numbered register entry or instrument mo
 - The page's `queued={false}` and door 5063's earlier A3 stand as recorded.
 
 **Revert**, newest first: `git revert <this note's commit> 3fc069e34 5d8376437 e037cbafd beed4aca6 ba8bcd52a 071204109 d91efacdb 4bc431cd5 7bae2bb16 cf7dc3272`, then the round-5b lists. No revert has been run.
+
+### 33 · a correction to the round-6 note — 2026-10-13 (maker 4976)
+
+*Appended. The round-6 note stands as written.*
+
+- **It says "Two campuses are added, T8's neighbour T9." That is wrong: round 6 adds one campus, T9.** T8 was added in round 5b.
+  - Measured: `git diff 3a45ca946 HEAD -- packages/spine/tests/test_appeals.py` adds one `T9 = …` line and no `T8 = …` line.
+- **The rest of the note is final.** The session limit cut this maker at about 14:15 IST on 2026-10-12, after `c53ad7f69` and while the runs were under way. It resumed at 01:46 IST on 2026-10-13 with the tree as it stood (`c53ad7f69`, porcelain 0), and re-ran every module at the tip.
