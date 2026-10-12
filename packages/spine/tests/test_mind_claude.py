@@ -29,6 +29,7 @@ import io
 import json
 import logging
 import os
+import re
 import shutil
 import signal
 import sys
@@ -1035,6 +1036,120 @@ class ClaudeCampus(unittest.TestCase):
                 refused = self._refused_as(shadowed, statement)
                 self.assertIsNotNone(refused, f"{leg}: admitted")
                 self.assertIn(name, str(refused))
+
+    #: The three statements whose operators `84e552d42` pinned, as the
+    #: apply harness reads them: (file prefix, the statement's pattern).
+    PINNED = (
+        ("0129_", r"^CREATE TRIGGER send_policy_ceiling_moves_by_migration\b"
+                  r".*?;"),
+        ("0130_", r"^ALTER TABLE spine\.ai_runs\s+ADD CONSTRAINT "
+                  r"ai_runs_tokens_are_not_negative\b.*?;"),
+        ("0130_", r"^ALTER TABLE spine\.ai_model_prices\s+ADD CONSTRAINT "
+                  r"ai_model_prices_are_numbers\b.*?;"))
+
+    def test_the_OPERATOR_PIN_binds_PG_CATALOG_at_APPLY_under_a_HOSTILE_PATH(self):  # noqa: E501
+        """Door 5052's round-3 A1 (its W1-W3): PostgreSQL binds an operator
+        by OID when a statement is APPLIED, so the applying session's
+        `search_path` chooses it, and nothing at run time can tell a bare `=`
+        from a pinned one. 0129's trigger and 0130's two CHECKs are applied
+        here from their files' own text, in a transaction always rolled
+        back, under a path that puts a shadow `=`(text, text) (false) and
+        `<>`(numeric, numeric) and `>=`(integer, integer) (true) ahead of
+        `pg_catalog`. Each stored node must name `pg_catalog`'s operator
+        (its `opno` read against `pg_operator`), and a NaN price and a -1
+        token count must still be refused."""
+        def statement(prefix, pattern):
+            mig = next(m for m in db_util.MIGRATIONS
+                       if m.name.startswith(prefix))
+            text = "\n".join(ln for ln in mig.read_text(
+                encoding="utf-8").splitlines()
+                if not ln.lstrip().startswith("--"))
+            found = re.findall(pattern, text, re.M | re.S)
+            self.assertEqual(len(found), 1, f"{mig.name}: {pattern}")
+            return found[0]
+        hostile = [
+            "CREATE SCHEMA apply_shadow",
+            "CREATE FUNCTION apply_shadow.never(text, text) RETURNS boolean "
+            "LANGUAGE sql AS 'SELECT false'",
+            "CREATE OPERATOR apply_shadow.= (LEFTARG = text, RIGHTARG = text, "
+            "FUNCTION = apply_shadow.never)",
+            "CREATE FUNCTION apply_shadow.always(numeric, numeric) RETURNS "
+            "boolean LANGUAGE sql AS 'SELECT true'",
+            "CREATE OPERATOR apply_shadow.<> (LEFTARG = numeric, RIGHTARG = "
+            "numeric, FUNCTION = apply_shadow.always)",
+            "CREATE FUNCTION apply_shadow.always(integer, integer) RETURNS "
+            "boolean LANGUAGE sql AS 'SELECT true'",
+            "CREATE OPERATOR apply_shadow.>= (LEFTARG = integer, RIGHTARG = "
+            "integer, FUNCTION = apply_shadow.always)",
+            "DROP TRIGGER send_policy_ceiling_moves_by_migration "
+            "ON spine.send_policy",
+            "ALTER TABLE spine.ai_runs "
+            "DROP CONSTRAINT ai_runs_tokens_are_not_negative",
+            "ALTER TABLE spine.ai_model_prices "
+            "DROP CONSTRAINT ai_model_prices_are_numbers",
+            "SET LOCAL search_path = apply_shadow, pg_catalog, spine"]
+        want = {"send_policy_ceiling_moves_by_migration":
+                [("pg_catalog", "=")],
+                "ai_runs_tokens_are_not_negative": [("pg_catalog", ">=")],
+                "ai_model_prices_are_numbers": [("pg_catalog", "<>")]}
+        nan = ("INSERT INTO spine.ai_model_prices (provider, model_id, "
+               "usd_per_mtok_in, usd_per_mtok_cached_in, usd_per_mtok_out, "
+               "authority, ratified_at, source) VALUES ('anthropic', "
+               "'apply-witness', 'NaN', 1, 1, 'SEED', '2026-10-12', "
+               "'the apply witness')")
+        run = ("INSERT INTO spine.ai_runs (tenant_id, card_id, step, "
+               "model_id, model_version, prompt_hash, input_refs, output, "
+               "tokens_in, tokens_out) VALUES (%s, %s, 'u1', 'm', 'v', "
+               "'\\x00', '[]', '{}', -1, 0)")
+        with self.assertRaises(_Rolled):
+            with self.conn.transaction(), self.conn.cursor() as cur:
+                for line in hostile:
+                    cur.execute(line)
+                cur.execute("SELECT 'a'::text = 'a'::text, "
+                            "1::numeric <> 1::numeric, 1 >= 2")
+                self.assertEqual(cur.fetchone(), (False, True, True),
+                                 "the shadows are not live")
+                for prefix, pattern in self.PINNED:
+                    cur.execute(statement(prefix, pattern))
+                cur.execute("RESET search_path")
+                cur.execute("SELECT t.tgname::text, t.tgqual::text FROM "
+                            "pg_catalog.pg_trigger t WHERE t.tgname = "
+                            "'send_policy_ceiling_moves_by_migration' UNION "
+                            "ALL SELECT c.conname::text, c.conbin::text FROM "
+                            "pg_catalog.pg_constraint c WHERE c.conname IN "
+                            "('ai_runs_tokens_are_not_negative', "
+                            "'ai_model_prices_are_numbers')")
+                nodes = dict(cur.fetchall())
+                self.assertEqual(sorted(nodes), sorted(want))
+                for label, node in nodes.items():
+                    opnos = [int(n) for n in re.findall(r":opno (\d+)", node)]
+                    cur.execute("SELECT DISTINCT n.nspname::text, "
+                                "o.oprname::text FROM pg_catalog.pg_operator "
+                                "o JOIN pg_catalog.pg_namespace n ON n.oid = "
+                                "o.oprnamespace WHERE o.oid = ANY(%s)",
+                                (opnos,))
+                    with self.subTest(bound=label):
+                        self.assertEqual(sorted(cur.fetchall()), want[label])
+                cur.execute(f"SELECT set_config('app.tenant_id', '{T1}', "
+                            "true)")
+                cur.execute("INSERT INTO spine.cards (tenant_id) VALUES (%s) "
+                            "RETURNING card_id", (T1,))
+                card = cur.fetchone()[0]
+                for leg, insert, args, name in (
+                        ("a NaN price", nan, (),
+                         "ai_model_prices_are_numbers"),
+                        ("tokens_in -1", run, (T1, card),
+                         "ai_runs_tokens_are_not_negative")):
+                    with self.subTest(leg=leg):
+                        refused = None
+                        try:
+                            with self.conn.transaction():   # a savepoint
+                                cur.execute(insert, args or None)
+                        except psycopg.errors.CheckViolation as exc:
+                            refused = exc
+                        self.assertIsNotNone(refused, f"{leg}: admitted")
+                        self.assertIn(name, str(refused))
+                raise _Rolled
 
     def test_a_NaN_PRICE_is_REFUSED_even_to_the_OWNER(self):
         """Door 5052's A6: `numeric … CHECK (… >= 0)` admits 'NaN' (it
