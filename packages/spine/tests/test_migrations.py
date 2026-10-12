@@ -1326,16 +1326,27 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # the channel's own accept rung, carrying the provider's receipt) and
     # `→ queued` (the RESEND, which re-enters the drive and meets the
     # freeze legs, the hold epoch, consent and the signed words again).
-    # NOT A WEAKENING IN ANY OTHER RESPECT: the fourteen prior edges, the
-    # mutable array and the seven refusal sentences are 0089's; nothing
-    # above an accept rung is reachable from ambiguity (`→ carrier_
-    # delivered`, `→ confirmed_read`, `→ failed` stay "no such edge").
-    # MEASURED, NOT ASSERTED: a unified diff of 0089's and 0129's function
-    # texts is eleven added lines and one removed (the last edge line,
-    # re-spelled with a comma). RE-WITNESSED by the delivery-receipt
-    # matrix's every-ordered-pair walk (its edge model carries the three)
-    # and by `test_ac10_crash_replay`; NOT yet in db/apply_harness.py —
-    # the probe there is owed (AC-10 maker 5021 could not run db-apply).
+    # ROUND 2 (2026-10-12; doors 5074 A5 and 5075 A1, the hand's decision
+    # that the wall stays in the schema): the two reconcile edges are
+    # CHANNEL-CHECKED (sms → `gateway_accepted`, email → `dispatched`
+    # only), and the resend has its own ENABLE ALWAYS trigger,
+    # `delivery_resend_is_once_and_live` — a new function, not a
+    # replacement, so it adds no shape here — which refuses a second resend
+    # of a row (the chain already names it, staged or folded), refuses a
+    # resend under a notice that may no longer be served, and stages the
+    # resend's seal itself. WHAT THIS WIDENING LEAVES TO CODE, said at the
+    # level of the guarantees: the 15-minute window and the provider
+    # evidence behind a reconcile live only in `reconcile_ambiguous`; the
+    # once-bound, the live notice, the seal and the rung are the schema's
+    # for every writer. `attempt_count` stays resettable (a ceiling 0129's
+    # header names). The fourteen prior edges, the mutable array and the
+    # seven refusal sentences are 0089's; nothing above an accept rung is
+    # reachable from ambiguity. MEASURED, NOT ASSERTED: a unified diff of
+    # 0089's and 0129's `delivery_moves_are_lawful` texts is eight added
+    # lines and one removed. RE-WITNESSED by the delivery-receipt matrix's
+    # every-ordered-pair walk (its model carries the three edges and the
+    # two channel checks), by `test_ac10_crash_replay`'s schema witness
+    # (owner and spine_app); the db/apply_harness.py probe is round 2 item 8.
     "0129": ["CREATE OR REPLACE FUNCTION"],
 }
 
@@ -1378,6 +1389,10 @@ _WEAKENING = re.compile(
     # Re-measured 2026-09-30 (maker 4718, the ride-back ask, 0128): the
     # stripped ALWAYS anchor is 106 (0128's two ride_back_asks triggers)
     # and ENABLE RLS is 64 (spine.ride_back_asks); 104 and 63 are history.
+    # Re-measured 2026-10-12 (maker 5021, AC-10 round 2, 0129): the
+    # stripped ALWAYS anchor is 107 (0129's `delivery_resend_is_once_and_
+    # live` on spine.delivery_projections); ENABLE RLS stays 64; 106 is
+    # history.
     # **NOT WIDENED BEYOND HIS WORDS:** bare `ALTER TABLE … ENABLE
     # TRIGGER` also downgrades an ALWAYS trigger to origin-only and is
     # the same harm; he ruled REPLICA, the corpus carries the bare form
@@ -1737,6 +1752,13 @@ class TestMigrationCorpus(unittest.TestCase):
         both on the table's OWN function) and one ENABLE/FORCE RLS table.
         104 and 63 above are history; the other counts were not
         re-measured here.
+
+        **Re-measured 2026-10-12 (maker 5021, AC-10 round 2, 0129):** 129
+        migrations carry 107 comment-stripped ALWAYS occurrences and 64
+        ENABLE RLS. 0129 adds one literal ALWAYS statement naming one pair
+        (`spine.delivery_projections`: `delivery_resend_is_once_and_live`,
+        the resend's own row trigger) and no RLS table. 106 above is
+        history; the other counts were not re-measured here.
         """
         # THE ANCHOR NUMBERS, MEASURED — not trusted. This is what makes
         # the docstring above recomputable: it REDs the day either anchor
@@ -1749,9 +1771,11 @@ class TestMigrationCorpus(unittest.TestCase):
         # Re-measured 2026-09-30 (maker 4718, 0128): 106 = 104 plus the
         # ride-back ask's two triggers; ENABLE RLS 64 = 63 plus
         # spine.ride_back_asks.
+        # Re-measured 2026-10-12 (maker 5021, 0129): 107 = 106 plus the
+        # resend's trigger; ENABLE RLS stays 64.
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ALWAYS\s+TRIGGER", s, re.IGNORECASE))
-                for s in stripped), 106,
+                for s in stripped), 107,
             "the ENABLE ALWAYS TRIGGER anchor moved. Re-measure it here AND "
             "in the docstring above (and in `_WEAKENING`'s note) — a count "
             "that lives only in prose is one nobody recomputes")

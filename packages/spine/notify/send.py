@@ -1816,8 +1816,10 @@ def reconcile_ambiguous(conn, *, tenant_id: str, adapter, email_adapter=None,
         in `record_dlr`, which finds a row by its receipt and found none
         while the row was ambiguous.
       * RESENT — the window has elapsed with no such evidence: the row moves
-        `outcome_ambiguous → queued` and seals `delivery.resent_on_ambiguity`
-        in the same transaction, and the next drive (`release_deferred`,
+        `outcome_ambiguous → queued` and `delivery.resent_on_ambiguity` is
+        sealed in the same transaction (by 0129's trigger, which also
+        refuses a second resend of the row and a resend for an ended
+        notice, for every writer), and the next drive (`release_deferred`,
         later on the same beat) sends it through every law a first send
         meets: the freeze legs, the epoch across the hold (Q-33), consent
         asked again, the signed words. If the provider DID take the first
@@ -1898,9 +1900,11 @@ def reconcile_ambiguous(conn, *, tenant_id: str, adapter, email_adapter=None,
 def _resend_on_ambiguity(conn, *, tenant_id, card_id, notice_id, delivery_id,
                          channel, read_attempts, read_since) -> str:
     """`outcome_ambiguous → queued` and BOTH its seals in ONE transaction
-    (§5.7's atomicity law): the state move every move seals, and the
-    ratified word for why this one happened. Returns `resent`, `raced` or
-    `ended`, and writes nothing unless it returns `resent`.
+    (§5.7's atomicity law): the state move every move seals, staged here,
+    and the ratified word for why this one happened,
+    `delivery.resent_on_ambiguity`, staged by 0129's trigger in the same
+    statement as the move. Returns `resent`, `raced` or `ended`, and writes
+    nothing unless it returns `resent`.
 
     **THE COMPARE-AND-SWAP CARRIES WHAT THE DECISION READ (B1, door 5074).**
     The window and the once-bound were decided from `read_since` and
@@ -1934,11 +1938,10 @@ def _resend_on_ambiguity(conn, *, tenant_id, card_id, notice_id, delivery_id,
             (detail, tenant_id, delivery_id, read_attempts, read_since))
         if cur.rowcount != 1:
             return "raced"
+        # `delivery.resent_on_ambiguity` is NOT staged here: 0129's trigger
+        # `delivery_resend_is_once_and_live` stages it with the move, for
+        # every writer, and refuses a second (round 2, door 5075's A1).
         _seal(cur, tenant_id, card_id, "delivery.state_changed",
               {"delivery_id": str(delivery_id), "from": "outcome_ambiguous",
                "to": "queued", "detail": detail})
-        _seal(cur, tenant_id, card_id, "delivery.resent_on_ambiguity",
-              {"delivery_id": str(delivery_id), "notice_id": notice_id,
-               "channel": channel, "attempt": read_attempts + 1,
-               "window_minutes": window})
     return "resent"

@@ -123,6 +123,7 @@ from unittest import mock
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 import psycopg  # noqa: E402
+from psycopg.conninfo import make_conninfo  # noqa: E402
 
 from packages.spine import worker  # noqa: E402
 from packages.spine.notify import send as send_mod  # noqa: E402
@@ -853,6 +854,65 @@ class AmbiguityReconciles(unittest.TestCase):
                           "email": "outcome_ambiguous"})
         self.assertEqual(self._staged(card, "delivery.resent_on_ambiguity"),
                          [])
+
+    def _as(self, conn, statements):
+        """`statements` in ONE transaction on `conn`, always rolled back:
+        None when the store admits all of them, else the refusal's first line."""
+        try:
+            with conn.transaction(force_rollback=True), conn.cursor() as cur:
+                for sql, args in statements:
+                    cur.execute(sql, args)
+            return None
+        except psycopg.errors.RaiseException as exc:
+            return str(exc).splitlines()[0]
+
+    def test_the_SCHEMA_holds_the_once_the_live_notice_and_the_rung(self):
+        """Door 5075's A1, the hand's decision: the wall stays in the schema,
+        for the owner and for `spine_app` alike. Three writes no code path
+        makes, each refused by the store itself: (1) two resends of one row
+        in one transaction with no seal written by the writer — the first
+        resend's seal is staged by the schema, so the second meets it;
+        (2) a resend of a row whose notice has ended; (3) a reconcile onto the
+        other channel's accept rung."""
+        card, notice, _sms, _email = self._ambiguous(took=False)
+        rows = self._rows(notice)
+        move = ("UPDATE spine.delivery_projections SET state = %s "
+                "WHERE tenant_id = %s AND delivery_id = %s")
+        sms, email = rows["sms"][0], rows["email"][0]
+        app = psycopg.connect(make_conninfo(db_util.DSN,
+                                            options="-c role=spine_app"),
+                              autocommit=True)
+        self.addCleanup(app.close)
+        app.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+        for who, conn in (("owner", self.conn), ("spine_app", app)):
+            with self.subTest(who=who, probe="twice"):
+                twice = self._as(conn, [(move, (s, T1, sms)) for s in (
+                    "queued", "sending", "outcome_ambiguous", "queued")])
+                self.assertIsNotNone(twice, f"{who}: a second resend admitted")
+                self.assertIn("already resent on ambiguity once", twice)
+            with self.subTest(who=who, probe="ended"):
+                ended = self._as(conn, [
+                    ("UPDATE spine.notices SET state = 'expired' "
+                     "WHERE tenant_id = %s AND notice_id = %s", (T1, notice)),
+                    (move, ("queued", T1, email)), (move, ("sending", T1, email))])
+                self.assertIsNotNone(ended,
+                                     f"{who}: an ended notice's row resent")
+                self.assertIn("its notice is expired", ended)
+            for delivery, rung in ((email, "gateway_accepted"),
+                                   (sms, "dispatched")):
+                with self.subTest(who=who, probe=rung):
+                    wrong = self._as(conn, [(move, (rung, T1, delivery))])
+                    self.assertIsNotNone(wrong, f"{who}: {rung} admitted")
+                    self.assertIn(f"may not move outcome_ambiguous → {rung}",
+                                  wrong)
+            with self.subTest(who=who, probe="the lawful single resend"):
+                # admitted, for contrast — its seal is staged with the move.
+                self.assertIsNone(self._as(conn, [(move, ("queued", T1, sms))]))
+        self.assertEqual({ch: (r[1], r[3]) for ch, r in self._rows(notice).items()},
+                         {"sms": ("outcome_ambiguous", 1),
+                          "email": ("outcome_ambiguous", 1)},
+                         "a probe left a trace")
+        self.assertEqual(self._staged(card, "delivery.resent_on_ambiguity"), [])
 
     def test_the_BEAT_reconciles_and_resends_and_its_chain_folds_the_seal(
             self):

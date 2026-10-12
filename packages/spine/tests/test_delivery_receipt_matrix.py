@@ -78,6 +78,8 @@ OUTCOMES = ("accept", "refused", "ambiguous")
 #: AC-10 (2026-10-11) — 0089's seven guards and fourteen edges byte for byte
 #: plus 0129's three out of `outcome_ambiguous` (the diff is measured in
 #: 0129's header). "0089" below names the guards, which 0129 did not move.
+#: Round 2 (2026-10-12): two of the three are channel-checked (the model's
+#: `CHANNEL_EDGES`), and the resend has its own trigger, outside this text.
 LAW = db_util.REPO / "db" / "migrations" / "0129_an_ambiguous_send_reconciles_or_resends.sql"
 #: Writes each 0089 guard must refuse, keyed by a phrase of the guard's own
 #: sentence: every direction its predicate forbids, not one. The first guard's

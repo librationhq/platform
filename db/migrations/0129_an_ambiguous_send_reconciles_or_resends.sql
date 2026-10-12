@@ -1,4 +1,4 @@
--- 0129 — AN AMBIGUOUS SEND RECONCILES OR RESENDS (AC-10; §5.6/B-14).
+-- 0129 — AN AMBIGUOUS SEND RECONCILES OR RESENDS ONCE (AC-10; §5.6/B-14).
 --
 -- **THE COLLISION CLASS, NAMED BEFORE THE BODY.** Numbered after main's last
 -- (0128) on a branch cut from `a2eed0dfb`; any sibling branch cut from the
@@ -6,8 +6,10 @@
 -- `spine.schema_migrations.version` is the PRIMARY KEY (0001), so two files
 -- that both insert '0129' fail the apply at the second, and `db_util` and
 -- the apply harness both apply in filename order. The cure at landing is a
--- rename of whichever lands second (and its ALLOWED_WEAKENINGS key), never
--- a merge of two bodies: both would replace this same function.
+-- rename of whichever lands second, carried with everything that names this
+-- number (its ALLOWED_WEAKENINGS key and KNOWN_WIDENINGS row, the matrix's
+-- LAW path, the model's comment, journey 3's prose and its stranger digest,
+-- the architecture map), never a merge of two bodies.
 --
 -- **THE DEFECT, IN THIS REPO'S OWN WORDS.** `notify/send.py`'s docstring:
 -- "THE RECONCILE WORKER'S MOVE IS CURRENTLY FORBIDDEN BY THE SCHEMA.
@@ -16,31 +18,72 @@
 -- rules what leaving it means: "an `outcome_ambiguous` projection waits one
 -- reconciliation window (Registry seed: 15 min) for the provider
 -- message-list API before the duplicates-over-drops law forces a resend …
--- sealed as `delivery.resent_on_ambiguity`". A terminal ambiguity is the
--- "indefinite visible hold" canon calls "a drop with a dashboard entry".
+-- sealed as `delivery.resent_on_ambiguity`; bounded retries then an operator
+-- task". A terminal ambiguity is the "indefinite visible hold" canon calls
+-- "a drop with a dashboard entry".
 --
--- **THE THREE EDGES, AND NOTHING ELSE.**
---   * `outcome_ambiguous → gateway_accepted` and `→ dispatched` — the
---     RECONCILE: the provider's message list holds the send, so the row
---     takes the rung its channel's accept earns (§5.6a; `send.py`'s
---     `_ACCEPT_STATE`: sms `gateway_accepted`, email `dispatched`) with the
---     provider's receipt, which fills once (0071's law, untouched).
---   * `outcome_ambiguous → queued` — the RESEND: the window elapsed with no
---     such evidence. The row goes back through the drive, so the resend
---     meets every law a first send meets (the freeze legs on
---     `queued → sending`, the epoch across the hold, consent asked again,
---     the signed words), and `attempt_count` makes it visible.
+-- **THE EDGES, AND NOTHING ELSE** (in `delivery_moves_are_lawful`, whose text
+-- the delivery-receipt matrix pins):
+--   * the RECONCILE, channel-checked: `outcome_ambiguous → gateway_accepted`
+--     for sms only and `→ dispatched` for email only — each row's OWN
+--     accept rung (§5.6a; `send.py`'s `_ACCEPT_STATE`), carrying the
+--     provider's receipt, which fills once (0071, untouched);
+--   * the RESEND: `outcome_ambiguous → queued`, back through the drive, so
+--     the resend meets every law a first send meets.
 -- No edge above an accept rung is admitted from ambiguity:
--- `outcome_ambiguous → carrier_delivered`, `→ confirmed_read` and
--- `→ failed` stay refused "no such edge" (a reconcile proves acceptance,
--- never delivery, never a failure).
+-- `→ carrier_delivered`, `→ confirmed_read`, `→ failed`, `→ sending` and
+-- `→ endpoint_suppressed` stay "no such edge".
 --
--- **THE BODY IS 0089's, AND THE DIFF IS MEASURED, NOT DESCRIBED.** A
--- unified diff of 0089's function text and this one is ELEVEN ADDED LINES —
--- the last 0089 edge line re-spelled with a trailing comma, seven of
--- comment, three edges — and ONE REMOVED, that same line's prior spelling.
--- Every other byte, including all fourteen prior edges, the mutable array
--- and all seven refusal sentences, is 0089's.
+-- **THE RESEND'S OWN TRIGGER, `delivery_resend_is_once_and_live`** (round 2,
+-- door 5075's A1, the hand's decision that the wall stays in the schema):
+-- before `outcome_ambiguous → queued` is admitted, for every writer —
+--   (a) the row's notice must be one a send may still serve (`dispatching`
+--       or `notice_active`), read FOR SHARE so an ending waits or is seen;
+--   (b) no `delivery.resent_on_ambiguity` may already name the row, read in
+--       BOTH homes of the chain: `spine.event_staging` (a seal staged and
+--       not yet folded — the only home of a resend made since the last fold)
+--       and `spine.events` (the folded chain — the home that survives,
+--       because the owner can delete a staged row and nobody can delete an
+--       event). Each read is narrowed by tenant, the notice's card and the
+--       literal before the jsonb `delivery_id` is compared;
+--   (c) and THE TRIGGER STAGES THAT SEAL ITSELF, in the same statement.
+--       Why the schema writes it and the code no longer does: a seal the
+--       writer stages AFTER its move is invisible to that move's own BEFORE
+--       trigger, and a writer may stage none — so (b) alone would admit two
+--       resends of one row in one transaction by a writer that writes no
+--       seal (door 5075's probe). Staged here, the first resend's seal is
+--       what the second meets. Its `_actor` names the trigger
+--       (`system_job` / `spine.an_ambiguous_send_is_resent_once`), because
+--       the schema knows a resend happened and does not know who made it.
+--
+-- **WHAT THE SCHEMA HOLDS AND WHAT THE CODE HOLDS — said at the level of
+-- the guarantees (door 5075's A1).**
+--   * HELD BY THE SCHEMA, for the owner and `spine_app` alike: at most one
+--     resend per row, ever; a resend only while its notice may still be
+--     served; every resend carries its `delivery.resent_on_ambiguity`; a
+--     reconcile only onto the row's own channel's accept rung, never above.
+--   * HELD BY THE CODE ALONE (`notify/send.py::reconcile_ambiguous`): the
+--     15-minute window (it reads `updated_at`, which any writer may move);
+--     that a reconcile has PROVIDER EVIDENCE (the schema cannot see a
+--     provider); and the order lookup-then-window. The code's own bound
+--     (`RESENDS_ON_AMBIGUITY`) and its compare-and-swap on the attempt and
+--     the clock it read stand in front of the schema's, which is the wall
+--     behind them.
+--   * CEILINGS, NAMED: `attempt_count` stays writable by any writer (0089's
+--     mutable array), so it can be reset — the schema's once-bound does not
+--     read it, and the seal's `attempt` is `OLD.attempt_count + 1`, so a
+--     reset makes the seal's number wrong, never the bound. The owner can
+--     DELETE an unfolded staged seal (0116 grants `spine_app` no DELETE),
+--     which re-opens a resend until the next fold. A superuser can disable
+--     any of this (the apply harness's own honest scope).
+--
+-- **THE BODY OF `delivery_moves_are_lawful` IS 0089's, AND THE DIFF IS
+-- MEASURED, NOT DESCRIBED.** A unified diff of 0089's function text and this
+-- one is EIGHT ADDED LINES (the last 0089 edge line re-spelled with a
+-- trailing comma, three of comment, the resend edge, the line that opens
+-- the channel-checked list, and its two edges) and ONE REMOVED (that same
+-- line's prior spelling). Every other byte, including all fourteen prior
+-- edges, the mutable array and all seven refusal sentences, is 0089's.
 
 BEGIN;
 
@@ -114,16 +157,13 @@ BEGIN
         ('carrier_delivered','confirmed_read'),
         ('dispatched','gateway_accepted'), ('dispatched','failed'),
         ('dispatched','confirmed_read'), ('dispatched','outcome_ambiguous'),
-        -- 0129's THREE additions (AC-10; §5.6/B-14): an ambiguous send
-        -- leaves ambiguity two ways and only two. The provider's
-        -- message list holds it → its channel's own accept rung (sms
-        -- `gateway_accepted`, email `dispatched`); the ratified window
-        -- elapses with no such evidence → `queued`, the resend the
-        -- duplicates-over-drops law forces, sealed beside the move as
-        -- `delivery.resent_on_ambiguity`.
-        ('outcome_ambiguous','gateway_accepted'),
-        ('outcome_ambiguous','dispatched'),
+        -- 0129 (AC-10; §5.6/B-14): the resend; its own trigger below
+        -- admits it once per row, while the notice may still be served.
         ('outcome_ambiguous','queued')
+    ) OR (OLD.state, NEW.state, NEW.channel) IN (
+        -- 0129: the reconcile, onto the row's own channel's accept rung.
+        ('outcome_ambiguous','gateway_accepted','sms'),
+        ('outcome_ambiguous','dispatched','email')
     ) OR OLD.state = NEW.state THEN
         RETURN NEW;
     END IF;
@@ -132,6 +172,59 @@ BEGIN
         'dressing one fact as another', OLD.delivery_id, OLD.state,
         NEW.state;
 END $$;
+
+-- ── THE RESEND'S OWN TRIGGER: once per row, while the notice is live ────
+CREATE FUNCTION spine.an_ambiguous_send_is_resent_once() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+    notice spine.notices;
+BEGIN
+    -- the share lock first: an ending (which takes the notice FOR UPDATE)
+    -- either committed before this read or waits for this transaction.
+    PERFORM 1 FROM spine.notices n
+     WHERE n.tenant_id = NEW.tenant_id AND n.notice_id = NEW.notice_id
+       FOR SHARE;
+    notice := (SELECT x FROM spine.notices x
+                WHERE x.tenant_id = NEW.tenant_id
+                  AND x.notice_id = NEW.notice_id);
+    IF notice.state IS NULL
+       OR notice.state NOT IN ('dispatching', 'notice_active') THEN
+        RAISE EXCEPTION 'delivery %: its notice is % — an ambiguous send is '
+            'resent only while its notice may still be served', NEW.delivery_id,
+            coalesce(notice.state, 'not visible to this writer');
+    END IF;
+    IF EXISTS (SELECT 1 FROM spine.event_staging s
+                WHERE s.tenant_id = NEW.tenant_id AND s.card_id = notice.card_id
+                  AND s.literal = 'delivery.resent_on_ambiguity'
+                  AND s.payload->>'delivery_id' = NEW.delivery_id::text)
+       OR EXISTS (SELECT 1 FROM spine.events e
+                   WHERE e.tenant_id = NEW.tenant_id AND e.card_id = notice.card_id
+                     AND e.literal = 'delivery.resent_on_ambiguity'
+                     AND e.payload->>'delivery_id' = NEW.delivery_id::text) THEN
+        RAISE EXCEPTION 'delivery %: it was already resent on ambiguity once — '
+            'the bound is one resend, and the first one''s seal is on the '
+            'record', NEW.delivery_id;
+    END IF;
+    INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload)
+    VALUES (NEW.tenant_id, notice.card_id, 'delivery.resent_on_ambiguity',
+            jsonb_build_object(
+                'delivery_id', NEW.delivery_id::text,
+                'notice_id', NEW.notice_id::text,
+                'channel', NEW.channel,
+                'attempt', OLD.attempt_count + 1,
+                '_actor', jsonb_build_object(
+                    'type', 'system_job',
+                    'ref', 'spine.an_ambiguous_send_is_resent_once')));
+    RETURN NEW;
+END $$;
+
+CREATE TRIGGER delivery_resend_is_once_and_live
+    BEFORE UPDATE OF state ON spine.delivery_projections
+    FOR EACH ROW
+    WHEN (OLD.state = 'outcome_ambiguous' AND NEW.state = 'queued')
+    EXECUTE FUNCTION spine.an_ambiguous_send_is_resent_once();
+ALTER TABLE spine.delivery_projections
+    ENABLE ALWAYS TRIGGER delivery_resend_is_once_and_live;
 
 INSERT INTO spine.schema_migrations (version, file_sha256)
 VALUES ('0129', '(computed by the apply harness at apply time)');

@@ -58,6 +58,16 @@ STORE_EDGES = frozenset({
     ("outcome_ambiguous", "dispatched"), ("outcome_ambiguous", "queued"),
 })
 
+#: The edges the trigger admits for ONE channel only (0129, round 2: door
+#: 5074's A5): the reconcile lands on the row's own channel's accept rung.
+#: Any other channel walking one of these is refused by the edge sentence.
+#: (`outcome_ambiguous → queued`'s own trigger — once per row, live notice —
+#: reads the chain and the notice, which no single ordered pair can carry;
+#: `test_ac10_crash_replay` witnesses it, and the pair walk here meets it
+#: only on its admitted face: a fresh row under a live notice.)
+CHANNEL_EDGES = {("outcome_ambiguous", "gateway_accepted"): "sms",
+                 ("outcome_ambiguous", "dispatched"): "email"}
+
 #: The store's own ladder of evidence, from the wire's first answer up. The
 #: pre-wire states (`queued`, `sending`) and the three fates (`failed`,
 #: `outcome_ambiguous`, `endpoint_suppressed`) claim no rung.
@@ -82,6 +92,8 @@ def store_move(channel, frm, to):
     if frm == to:
         return None
     if (frm, to) not in STORE_EDGES:
+        return "edge"
+    if CHANNEL_EDGES.get((frm, to), channel) != channel:
         return "edge"
     if to == READ and channel not in READ_CHANNELS:
         return "ceiling"
