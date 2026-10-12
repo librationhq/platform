@@ -52,6 +52,12 @@ FM-8  a card ALREADY PAST the floor at pickup (received more than 4.5 s
       hanging mind it lands no earlier than pass start + 4.5 s, and with a
       mind that answers it is ROUTED, not landed. RED on `54f07d2a5`, where
       such a card landed as soon as its first round was on the wire.
+FM-9  the off-beat path for a card whose pass FINISHES before its deadline
+      (door 5097 A2): under `run_forever`, a mind that answers in about a
+      second; the card is routed on the tail's connection and drafted on
+      the beat's, both in the database, and the picker handed it off the
+      beat once and got its result back. Its red is by sabotage (the beat
+      dropping the tail's result); the path holds on `54f07d2a5`.
 FM-10 a stop with a MIND at the shipped interval is prompt and drained
       (door 5098 B3 and A3): taken during the pickup wait, it returns within
       one 1 s stop slice (door 4588 A1) + the hold before a landing (a
@@ -619,6 +625,39 @@ class Floor1Campus(unittest.TestCase):
                          "routed it and organ 1 drafted nothing")
         self.assertEqual(self._card_state(card)[1], "owner_assigned",
                          f"not routed: {self._card_state(card)}")
+
+    # ── FM-9 ─────────────────────────────────────────────────────────────
+    def test_FM9_a_card_whose_pass_FINISHES_off_the_beat_is_ROUTED_and_DRAFTED(  # noqa: E501
+            self):
+        mind = self._understanding()
+
+        def answers_in_a_third(step, prompt, on_progress):
+            time.sleep(0.3)              # three rounds: about a second
+            return mind.call(step, prompt, on_progress)
+        handed = []
+        off_the_beat = worker._off_the_beat
+
+        def counted(walk, connect, tenant_id, card_id):
+            walked = off_the_beat(walk, connect, tenant_id, card_id)
+            handed.append((card_id, walked is not None))
+            return walked
+        self.enterContext(mock.patch.object(worker, "_off_the_beat",
+                                            counted))
+        card = self._report("The Loop Annex corridor lights went out.")
+        worker.run_forever(db_util.DSN, tenant_id=T, once=True,
+                           understanding=mind._replace(
+                               call=answers_in_a_third))
+        self.assertEqual([h for h in handed if h[0] == card], [(card, True)],
+                         "the picker did not hand the card off the beat "
+                         "once and take its result back")
+        self.assertEqual(self._staged(card, "understand.card_landed"), 0,
+                         "a pass of about a second landed its card")
+        self.assertEqual(self._card_state(card)[1], "owner_assigned",
+                         f"not routed: {self._card_state(card)}")
+        drafted = self._notice_of(card)
+        self.assertIsNotNone(drafted, "routed off the beat, but organ 1 "
+                                      "drafted no notice on the beat")
+        self.assertEqual(drafted[1], "draft")
 
 
 if __name__ == "__main__":
