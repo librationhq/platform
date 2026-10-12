@@ -595,5 +595,61 @@ class TheCloseLegHoldsOnAHarmCorrection(tv.RideBackWindowsEnd):
         self.assertEqual(out["terminal"].get("closed"), 1, out["terminal"])
 
 
+class TheSeatAnswersEveryHold(tv.RideBack):
+    """ROUND 6 (ruling 265, item 42 decided by the hand): no card holds at
+    the terminal with no one able to act. Every correction hold word gets a
+    named human performer at the console, a seat's act with a reason,
+    sealed, clearing that hold and only that hold; and a harm correction
+    must name the notice its confession answers (the fourth shape).
+
+    The apparatus is `RideBack`'s (its campus, its signed-in seat
+    `dean-rivera`, its test client), borrowed by inheritance with its
+    witnesses bound to `None`; the cards are the organ's own fixtures, on
+    this class's own database."""
+
+    locals().update(dict.fromkeys(
+        name for name in dir(tv.RideBack) if name.startswith("test_")))
+
+    def _fold(self):
+        sign, _ca, _path = self._authority()
+        out = worker.beat(self.conn, tenant_id=tv.T, sign=sign)
+        self.assertEqual(out["errors"], {}, out)
+
+    def _gate(self):
+        """A card at the terminal gate with its one slot served."""
+        card = organ.TheTerminalHolds._card(self.conn, tv.T)
+        self._q("INSERT INTO spine.audiences (tenant_id, card_id, "
+                "audience_idx, status) VALUES (%s,%s,0,'served')", tv.T, card)
+        return card
+
+    def test_a_HARM_correction_naming_NO_notice_is_REFUSED_at_the_route_BY_NAME(  # noqa: E501
+            self):
+        """The fourth shape (door 5084 A5; item 42's addendum, option (1)):
+        a harm correction staged naming no corrected notice held its card
+        as `awaiting_confession`, and its confession is refused for naming
+        none. The route now refuses the staging, by the field's name, and
+        stages nothing; a correction naming nobody needs no notice."""
+        card = self._gate()
+        self._fold()
+        [(event,)] = self._q("SELECT event_id::text FROM spine.events WHERE "
+                             "tenant_id = %s AND card_id = %s", tv.T, card)
+        staged = ("SELECT count(*) FROM spine.event_staging WHERE "
+                  "tenant_id = %s AND card_id = %s "
+                  "AND literal = 'correction.issued'")
+        self._sign_in()
+        r = self.client.post(f"/api/console/cards/{card}/corrections", json={
+            "reason": "the line we gave sent a resident the wrong way",
+            "corrects_event_id": event, "harmed_recipients": ["rb-c1"]})
+        self.assertEqual(r.status_code, 422, r.text)
+        self.assertIn("corrects_notice_id", r.text)
+        self.assertEqual(self._q(staged, tv.T, card)[0][0], 0,
+                         "a refused harm correction was staged")
+        r = self.client.post(f"/api/console/cards/{card}/corrections", json={
+            "reason": "a typo in the building name",
+            "corrects_event_id": event})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self._q(staged, tv.T, card)[0][0], 1)
+
+
 if __name__ == "__main__":
     unittest.main()
