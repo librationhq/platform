@@ -351,6 +351,23 @@ CARDS_PER_BEAT = 10
 #: names a dispatch cadence. Shorter only means work starts sooner.
 BEAT_SECONDS = 30
 
+#: **PROVISIONAL (PS-106, the hand's, for his batch).** The understanding
+#: organ's own pickup cadence BETWEEN beats (AC5-FLOOR-1, investigator 5091
+#: §5): at `BEAT_SECONDS` a card received just after a beat sat on
+#: `received` up to 30 s, and AC-5's floor (<=5.0 s from durable receipt)
+#: cannot be met from there. So `run_forever` runs understanding ALONE every
+#: this many seconds inside the interval, and every other organ keeps the
+#: beat — the figures that key on it are untouched: PS-4's "must exceed a
+#: beat widely", PS-11's two `_seal` calls per beat (the chain and terminal
+#: organs, which a pickup never runs), and PS-14's stamp ceiling set beside it.
+#: ponytail: the pickup cadence, plus the other organs' time (a full beat
+#: runs them all before the next pickup), plus a pass's setup must stay under
+#: about 3.2 s (the damper's paced arrivals) or a card can wait past its
+#: 4.5 s clock — an understanding thread of its own is the upgrade if the
+#: other organs ever take that long. Below 1 s it rounds up to the 1 s stop
+#: slice of `_sleep_unless_stopped`.
+UNDERSTAND_PICKUP_SECONDS = 2
+
 #: **PROVISIONAL (PS-106, the hand's, for his batch).** How long a stop waits
 #: for passes still running off the beat (`_off_the_beat`) before it counts
 #: them as strands. Above the 1.5 s an extreme-latency tail runs past its
@@ -1855,8 +1872,14 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
          understanding: Understanding | None = None, sign=None,
          window_at=None,
          now: datetime | None = None, claimant: str | None = None,
-         trusted_ca_pem: bytes | None = None) -> dict:
+         trusted_ca_pem: bytes | None = None,
+         only: str | None = None) -> dict:
     """ONE beat. Returns what moved, per organ, plus what refused.
+
+    `only` names the one organ to run, and the mark is NOT stamped: that is
+    `run_forever`'s understanding pickup between beats (AC5-FLOOR-1,
+    `UNDERSTAND_PICKUP_SECONDS`). No beat completed, so the mark does not
+    say one did.
 
     Nothing here is a schedule: this is the unit, and `run_forever` is the
     clock. An organ whose seam is not configured reports `unconfigured`
@@ -1883,6 +1906,8 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     sms_adapter = None if handoff_fake is not None else adapter
 
     def organ(name, fn, seam=None, seam_name=""):
+        if only is not None and name != only:
+            return
         # A stop asked for BETWEEN organs is honored between organs: the
         # current organ finishes, and nothing new is started. Never
         # mid-transaction, because there is no transaction open here — the
@@ -2007,6 +2032,8 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     # A failure to stamp is named in `errors` like any other, and never ends
     # the beat: liveness is a readout, and losing the readout must not stop
     # the machine it describes.
+    if only is not None:
+        return out              # a pickup between beats, not a beat
     try:
         _mark_beat(conn, tenant_id=tenant_id)
     except Exception as exc:  # noqa: BLE001 — the mark, never the beat
@@ -2454,6 +2481,25 @@ def _log_beat(out: dict) -> None:
                            else {})}, default=str))
 
 
+def _pick_up_between_beats(conn, seconds: float, *, tenant_id: str,
+                           seams: dict) -> bool:
+    """`run_forever`'s wait between beats. With a mind, the understanding
+    organ runs ALONE every `UNDERSTAND_PICKUP_SECONDS` inside it (no mark,
+    no other organ — `beat(only=...)`); without one, the plain sliced sleep
+    it always was. True means a stop was asked for. A dead connection
+    raises out of the pickup as out of a beat, for the reconnect."""
+    if seams.get("understanding") is None:
+        return _sleep_unless_stopped(seconds)
+    end = time.monotonic() + seconds
+    while (left := end - time.monotonic()) > 0:
+        if _sleep_unless_stopped(min(UNDERSTAND_PICKUP_SECONDS, left)):
+            return True
+        if time.monotonic() < end:
+            _log_beat(beat(conn, tenant_id=tenant_id, only="understanding",
+                           **seams))
+    return _stop_requested()
+
+
 def run_forever(dsn: str, *, tenant_id: str, interval: int = BEAT_SECONDS,
                 once: bool = False, **seams) -> dict:  # pragma: no cover
     """The standing loop, or ONE beat under `--once`.
@@ -2492,7 +2538,9 @@ def run_forever(dsn: str, *, tenant_id: str, interval: int = BEAT_SECONDS,
                     return out
                 # A STOP BETWEEN BEATS IS HONOURED NOW (door 4588 A1), and no
                 # further beat runs: the mark stays the last completed one's.
-                if _sleep_unless_stopped(interval):
+                # Understanding picks up inside the interval (AC5-FLOOR-1).
+                if _pick_up_between_beats(conn, interval, tenant_id=tenant_id,
+                                          seams=seams):
                     log.info("beat: stop requested between beats — exiting")
                     return out
             except WORLD as exc:
