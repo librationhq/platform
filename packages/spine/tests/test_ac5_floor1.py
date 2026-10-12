@@ -25,7 +25,9 @@ FM-2  "the clock starts at pass start, so pickup and setup spend the
       receipt + 6.5).
 FM-3  a failure mode the cure itself introduces: the tail must still record
       exactly ONE breaker sample per U1 and stage `pipeline_degraded`, and
-      the lease must still refuse a second pass while it runs. TRUE ON MAIN
+      the lease must still refuse a second pass while it runs — and (round
+      2, door 5098 A1) the picker hands the card off the beat exactly ONCE,
+      the single-picker invariant, not the lease, keeping it. TRUE ON MAIN
       (the pass is inline there); this is the witness that the cure keeps
       it, and its red is shown by sabotage on the cured code.
 FM-4  a tail that raises after landing is named in the worker log with the
@@ -282,6 +284,14 @@ class Floor1(unittest.TestCase):
     def test_FM3_the_TAIL_keeps_ONE_breaker_sample_its_DEGRADED_seal_and_its_LEASE(  # noqa: E501
             self):
         health = P.ProviderHealth()
+        handed = []                   # every card the picker hands off-beat
+        off_the_beat = worker._off_the_beat
+
+        def counted(walk, connect, tenant_id, card_id):
+            handed.append(card_id)
+            return off_the_beat(walk, connect, tenant_id, card_id)
+        self.enterContext(mock.patch.object(worker, "_off_the_beat",
+                                            counted))
         watch = self._watch()
         stop = self._standing(self._mind(self._hang(), health))
         card = self._report("floor1 lease card: the loading dock lift is "
@@ -308,6 +318,11 @@ class Floor1(unittest.TestCase):
         self.assertEqual(self._staged(card, "understand.pipeline_degraded"),
                          1, "the tail did not seal the degraded conclusion")
         self.assertEqual(self._staged(card, "understand.card_landed"), 1)
+        self.assertEqual(
+            handed.count(card), 1,
+            f"the picker handed one card off the beat {handed.count(card)} "
+            "times: it took the card again while its pass was in flight, "
+            "and only the lease refused the second pass")
 
     # ── FM-4 ─────────────────────────────────────────────────────────────
     def test_FM4_a_TAIL_that_RAISES_after_landing_is_NAMED_in_the_log(self):
