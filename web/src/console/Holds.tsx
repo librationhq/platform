@@ -723,7 +723,17 @@ function TaskRow(
           <ReleaseAct
             id={`task-${t.task_id}`}
             url={`/api/console/stale/${t.task_id}/resolve`}
-            well="What you did about the silence, in your words"
+            // (2026-10-12, J6 round 5, door 5042's round-4 A2: for a
+            // `handoff_unconfirmed` task "the silence" was untrue — it opens
+            // when no handoff is confirmed on the cadence, often just after
+            // a human acted. DRAFT — not seated (SR-5; the lock's, item 48).
+            // The raw kind stays in `.escwho` above: every row on this panel
+            // shows its machine word under its kicker, the overlay row its
+            // overlay and this row its kind, and that word is what the
+            // Ledger and the record carry.)
+            well={t.kind === 'handoff_unconfirmed'
+              ? 'What you did after the handoff went unconfirmed, in your words'
+              : 'What you did about the silence, in your words'}
             label="Hold to answer the clock"
             small="answered"
             lead="This escalation stops waiting."

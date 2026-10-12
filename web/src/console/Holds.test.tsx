@@ -792,6 +792,13 @@ describe('an open handoff_unconfirmed task', () => {
       + 'its clock')
     expect(kicks).toContain('escalation · the clock noticed silence')
     expect(queryAllByText('DRAFT, not locked')).toHaveLength(1)
+    // (J6 round 5, door 5042's round-4 A2: the answer's reason box is true
+    // of this kind too; other clocks keep the incumbent question.)
+    const wells = [...container.querySelectorAll('.reasonlabel')]
+      .map((el) => el.textContent!)
+    expect(wells).toContain('What you did after the handoff went unconfirmed, '
+      + 'in your words')
+    expect(wells).toContain('What you did about the silence, in your words')
   })
 })
 
