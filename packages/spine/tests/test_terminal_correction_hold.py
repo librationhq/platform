@@ -763,6 +763,106 @@ class TheSeatAnswersEveryHold(tv.RideBack):
             dict.fromkeys(cards, "resolved"),
             "a card whose every hold was answered did not close")
 
+    # ── a correction nothing could confess, re-issued by a seat ───────────
+    def _guidance_notice(self, card):
+        """The notice whose guidance the correction corrects: approved,
+        ended, on slot 0."""
+        [(approval,)] = self._q(
+            "INSERT INTO spine.approvals (tenant_id, card_id, approver_ref, "
+            "reason, rendering_hash, artifact) VALUES (%s,%s,%s,"
+            "'the east wing must be told','\\x00'::bytea,'{}'::jsonb) "
+            "RETURNING approval_id::text", tv.T, card, tv.HANDLE)
+        [(notice,)] = self._q(
+            "INSERT INTO spine.notices (tenant_id, card_id, audience_idx, "
+            "state, owner_ref, approval_id, expiry) VALUES (%s,%s,0,"
+            "'notice_resolved','facilities-day',%s,"
+            "now() + interval '2 days') RETURNING notice_id::text",
+            tv.T, card, approval)
+        return notice
+
+    def test_a_SEAT_reissues_a_correction_nothing_could_confess_and_the_card_CLOSES(  # noqa: E501
+            self):
+        """`correction_unreadable` (a sealed correction whose harmed field
+        is not a list, or one the fold QUARANTINED) and the fourth shape (a
+        sealed harm correction naming no notice, `awaiting_confession` with
+        no exit) could never be confessed: nothing could clear them. A seat
+        now re-issues the correction readably, naming its notice, through
+        the corrections route with `answers_correction_event_id` or
+        `answers_quarantine_id`; the sealed answer clears that hold and only
+        that hold, and the new correction holds as `awaiting_confession`
+        until its own confession ends. Then the card closes."""
+        cards = {}
+        for shape in ("sealed_unreadable", "quarantined", "no_notice"):
+            card = self._gate()
+            self._fold()
+            notice = self._guidance_notice(card)
+            [(event,)] = self._q(
+                "SELECT event_id::text FROM spine.events WHERE tenant_id = %s "
+                "AND card_id = %s ORDER BY seq LIMIT 1", tv.T, card)
+            payload = {"corrects_event_id": event,
+                       "reason": "the line we gave sent residents astray",
+                       "harmed_recipients": (
+                           "rt-not-a-list" if shape == "sealed_unreadable"
+                           else [f"rt-{uuid.uuid4().hex[:8]}"]),
+                       "_actor": {"type": "human", "ref": tv.HANDLE}}
+            if shape == "quarantined":
+                del payload["_actor"]  # the fold quarantines it
+            organ.TheTerminalHolds._stage(self.conn, tv.T, card,
+                                          "correction.issued", payload)
+            self._fold()
+            sealed = self._q(
+                "SELECT event_id::text FROM spine.events WHERE tenant_id = %s "
+                "AND card_id = %s AND literal = 'correction.issued'",
+                tv.T, card)
+            quarantined = self._q(
+                "SELECT quarantine_id::text FROM spine.staging_quarantine "
+                "WHERE tenant_id = %s AND staging_row->>'card_id' = %s",
+                tv.T, card)
+            cards[shape] = (card, notice, event,
+                            sealed[0][0] if sealed else None,
+                            quarantined[0][0] if quarantined else None)
+        self._sign_in()
+        for shape, (card, notice, event, sealed, quarantine) in cards.items():
+            with self.subTest(shape=shape):
+                self.assertEqual(self._holds(card), [{
+                    "sealed_unreadable": (sealed, "correction_unreadable", 0),
+                    "quarantined": (None, "correction_unreadable", 0),
+                    "no_notice": (sealed, "awaiting_confession", 1),
+                }[shape]])
+                answers = ({"answers_quarantine_id": quarantine}
+                           if shape == "quarantined"
+                           else {"answers_correction_event_id": sealed})
+                r = self.client.post(
+                    f"/api/console/cards/{card}/corrections", json={
+                        "reason": "re-issued so its confession can run",
+                        "corrects_event_id": event,
+                        "corrects_notice_id": notice,
+                        "harmed_recipients": [f"rt-{uuid.uuid4().hex[:8]}"],
+                        **answers})
+                self.assertEqual(r.status_code, 200, r.text)
+                self._fold()
+                [answer] = [e for (e,) in self._q(
+                    "SELECT event_id::text FROM spine.events WHERE "
+                    "tenant_id = %s AND card_id = %s "
+                    "AND literal = 'correction.issued' ORDER BY seq",
+                    tv.T, card) if e != sealed]
+                self.assertEqual(self._holds(card),
+                                 [(answer, "awaiting_confession", 1)],
+                                 "the answered hold still stands, or the "
+                                 "answer holds as something other than a "
+                                 "correction awaiting its confession")
+                self._ended_confession(card, answer,
+                                       row=("gateway_accepted", None))
+                self.assertEqual(self._holds(card), [])
+        _sign, ca, _path = self._authority()
+        out = worker.beat(self.conn, tenant_id=tv.T, sign=_sign,
+                          trusted_ca_pem=ca)
+        self.assertEqual(out["errors"], {}, out)
+        self.assertEqual(
+            {s: self._tuple(c[0])[0] for s, c in cards.items()},
+            dict.fromkeys(cards, "resolved"),
+            "a card whose every hold was answered did not close")
+
 
 if __name__ == "__main__":
     unittest.main()
