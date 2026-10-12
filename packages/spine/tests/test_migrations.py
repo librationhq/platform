@@ -1353,6 +1353,17 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # notice named="may still be served", lawful once under a live notice
     # with its seal staged, and the second refused
     # named="already resent on ambiguity once".
+    # CORRECTION 2026-10-12 (round 3; door 5075's round-2 B1): "the
+    # once-bound, the live notice, the seal and the rung are the schema's
+    # for every writer" was not true as first built — `spine_app`'s UPDATE
+    # and the owner's DELETE of the staged seal reopened the bound. Since
+    # round 3, 0129's `resend_seal_immutable` (row) and
+    # `resend_seal_no_truncate` (statement) keep a staged
+    # `delivery.resent_on_ambiguity`: only `folded` false → true is
+    # admitted; every other UPDATE, a DELETE and a TRUNCATE are refused
+    # named="resend_seal_immutable", LIVE in db/apply_harness.py as
+    # spine_app and as the owner. New functions and triggers add no L6
+    # shape, so this entry's list is unchanged.
     # AND ONE DROP CONSTRAINT (round 2, item 4; ruling 131 of 2026-09-30,
     # "A human reaches them, under a true word"): `restore_reach_tasks.
     # reason` is dropped and re-added WIDER in the same BEGIN, 0094's three
@@ -1408,6 +1419,10 @@ _WEAKENING = re.compile(
     # stripped ALWAYS anchor is 107 (0129's `delivery_resend_is_once_and_
     # live` on spine.delivery_projections); ENABLE RLS stays 64; 106 is
     # history.
+    # Re-measured 2026-10-12 (maker 5021, AC-10 round 3, 0129): the
+    # stripped ALWAYS anchor is 109 (0129's `resend_seal_immutable` and
+    # `resend_seal_no_truncate` on spine.event_staging); ENABLE RLS stays
+    # 64; 107 is history.
     # **NOT WIDENED BEYOND HIS WORDS:** bare `ALTER TABLE … ENABLE
     # TRIGGER` also downgrades an ALWAYS trigger to origin-only and is
     # the same harm; he ruled REPLICA, the corpus carries the bare form
@@ -1778,6 +1793,14 @@ class TestMigrationCorpus(unittest.TestCase):
         (`spine.delivery_projections`: `delivery_resend_is_once_and_live`,
         the resend's own row trigger) and no RLS table. 106 above is
         history; the other counts were not re-measured here.
+
+        **Re-measured 2026-10-12 (maker 5021, AC-10 round 3, 0129):** 129
+        migrations carry 109 comment-stripped ALWAYS occurrences and 64
+        ENABLE RLS. Round 3 adds two literal ALWAYS statements naming two
+        pairs on `spine.event_staging` (`resend_seal_immutable`, the row
+        trigger, and `resend_seal_no_truncate`, the statement trigger, both
+        on the one function `a_resend_seal_is_kept`). 107 above is history;
+        the other counts were not re-measured here.
         """
         # THE ANCHOR NUMBERS, MEASURED — not trusted. This is what makes
         # the docstring above recomputable: it REDs the day either anchor
@@ -1792,9 +1815,11 @@ class TestMigrationCorpus(unittest.TestCase):
         # spine.ride_back_asks.
         # Re-measured 2026-10-12 (maker 5021, 0129): 107 = 106 plus the
         # resend's trigger; ENABLE RLS stays 64.
+        # Re-measured 2026-10-12 (maker 5021, 0129 round 3): 109 = 107 plus
+        # the staged seal's two guards; ENABLE RLS stays 64.
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ALWAYS\s+TRIGGER", s, re.IGNORECASE))
-                for s in stripped), 107,
+                for s in stripped), 109,
             "the ENABLE ALWAYS TRIGGER anchor moved. Re-measure it here AND "
             "in the docstring above (and in `_WEAKENING`'s note) — a count "
             "that lives only in prose is one nobody recomputes")

@@ -85,6 +85,22 @@
 --     DELETE an unfolded staged seal (0116 grants `spine_app` no DELETE),
 --     which re-opens a resend until the next fold. A superuser can disable
 --     any of this (the apply harness's own honest scope).
+--   * CORRECTION 2026-10-12 (round 3; door 5075's round-2 B1, door 5074's
+--     A7), to "HELD BY THE SCHEMA, for the owner and `spine_app` alike" and
+--     to the ceiling above: as first written, both overstated. `spine_app`
+--     holds UPDATE on `spine.event_staging` (0116) and the owner also
+--     DELETE, and nothing guarded this literal there (0127's
+--     `eh_staging_guard` covers only its own), so a writer could rewrite
+--     the staged seal's `literal` or `delivery_id` — or the owner delete it,
+--     folded or not — between two resends, and the second was admitted
+--     unsealed. Since round 3 the trigger `resend_seal_immutable` (below)
+--     keeps a staged `delivery.resent_on_ambiguity`: DELETE, TRUNCATE while
+--     one is staged, and every UPDATE are refused BY NAME, except the
+--     fold's one write, `folded` false → true, which is the ONLY write a
+--     staged resend seal admits. A folded seal is also in `spine.events`,
+--     which is insert-only (0002). The ceiling that remains: a writer may
+--     INSERT a forged seal, which can only BLOCK a lawful resend (the
+--     person then gets an `outcome_unknown` task), never admit a second.
 --
 -- **THE BODY OF `delivery_moves_are_lawful` IS 0089's, AND THE DIFF IS
 -- MEASURED, NOT DESCRIBED.** A unified diff of 0089's function text and this
@@ -234,6 +250,58 @@ CREATE TRIGGER delivery_resend_is_once_and_live
     EXECUTE FUNCTION spine.an_ambiguous_send_is_resent_once();
 ALTER TABLE spine.delivery_projections
     ENABLE ALWAYS TRIGGER delivery_resend_is_once_and_live;
+
+-- ── THE RESEND'S SEAL IS KEPT (round 3; door 5075's round-2 B1) ──────────
+-- The once-bound above reads the chain, so the chain's staged seal must not
+-- be movable: `spine_app` holds UPDATE on every spine table (0116) and the
+-- owner also DELETE, and 0127's `eh_staging_guard` guards only its own
+-- literals. This is 0127's shape for this literal: no DELETE, no TRUNCATE
+-- while such a seal is staged, and no UPDATE except `folded` false → true
+-- (the fold's one write), each refused BY NAME, `resend_seal_immutable`
+-- (0127's convention: ERRCODE 23514 with the name as the constraint). No
+-- WHEN clause, deliberately: an UPDATE that relabels another staged row AS a
+-- resend seal is the same tamper from the other side, and a DELETE trigger's
+-- WHEN may not read NEW, so the function asks both sides itself.
+CREATE FUNCTION spine.a_resend_seal_is_kept() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    IF TG_OP = 'TRUNCATE' THEN
+        IF EXISTS (SELECT 1 FROM spine.event_staging
+                    WHERE literal = 'delivery.resent_on_ambiguity') THEN
+            RAISE EXCEPTION USING ERRCODE = '23514',
+                CONSTRAINT = 'resend_seal_immutable',
+                MESSAGE = 'resend_seal_immutable: a delivery.resent_on_ambiguity '
+                    'seal is staged, and the once-bound reads it';
+        END IF;
+        RETURN NULL;
+    END IF;
+    IF OLD.literal IS DISTINCT FROM 'delivery.resent_on_ambiguity'
+       AND (TG_OP = 'DELETE'
+            OR NEW.literal IS DISTINCT FROM 'delivery.resent_on_ambiguity') THEN
+        RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+    END IF;
+    IF TG_OP = 'DELETE'
+       OR (to_jsonb(OLD) - 'folded') IS DISTINCT FROM (to_jsonb(NEW) - 'folded')
+       OR (OLD.folded AND NOT NEW.folded) THEN
+        RAISE EXCEPTION USING ERRCODE = '23514',
+            CONSTRAINT = 'resend_seal_immutable',
+            MESSAGE = 'resend_seal_immutable: a delivery.resent_on_ambiguity '
+                'seal is what the once-bound reads — it is never deleted, and '
+                'only its folded flag may move, false to true';
+    END IF;
+    RETURN NEW;
+END $$;
+
+CREATE TRIGGER resend_seal_immutable
+    BEFORE UPDATE OR DELETE ON spine.event_staging
+    FOR EACH ROW EXECUTE FUNCTION spine.a_resend_seal_is_kept();
+ALTER TABLE spine.event_staging
+    ENABLE ALWAYS TRIGGER resend_seal_immutable;
+CREATE TRIGGER resend_seal_no_truncate
+    BEFORE TRUNCATE ON spine.event_staging
+    FOR EACH STATEMENT EXECUTE FUNCTION spine.a_resend_seal_is_kept();
+ALTER TABLE spine.event_staging
+    ENABLE ALWAYS TRIGGER resend_seal_no_truncate;
 
 -- ── THE EXHAUSTED ROW'S HUMAN: the last-inch reason gains its fourth word ─
 -- Ruling 131 (2026-09-30, "A human reaches them, under a true word"): a

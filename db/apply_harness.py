@@ -1889,6 +1889,41 @@ def main() -> int:
               "refused under a notice that may not be served, lawful once "
               "under a live one with its seal staged by the schema, and the "
               "second refused BY NAME")
+        # 0129 round 3 (door 5075's round-2 B1): the staged seal the
+        # once-bound reads is kept — each tamper refused BY NAME as
+        # `spine_app` (UPDATE) and as the owner (UPDATE and DELETE), and the
+        # fold's one write, `folded` false → true, admitted. Each runs in a
+        # rolled-back transaction that first resends the row, so the seal
+        # exists to be tampered with.
+        seal = ("spine.event_staging WHERE tenant_id = "
+                f"'{TENANT}' AND literal = 'delivery.resent_on_ambiguity' "
+                "AND payload->>'delivery_id' = (SELECT delivery_id::text "
+                "FROM spine.delivery_projections WHERE recipient_ref = "
+                "'member-fictional-12')")
+        resent = live + move % "queued"
+        for who in ("spine_app", "postgres"):
+            for tamper in ("UPDATE " + seal.replace(
+                               "WHERE", "SET literal = "
+                               "'delivery.state_changed' WHERE", 1),
+                           "UPDATE " + seal.replace(
+                               "WHERE", "SET payload = jsonb_set(payload, "
+                               "'{delivery_id}', to_jsonb(gen_random_uuid()"
+                               "::text)) WHERE", 1)):
+                psql(resent + tamper + "; ROLLBACK;", tenant=TENANT,
+                     user=who, expect_fail=True,
+                     named="resend_seal_immutable")
+        psql(resent + "DELETE FROM " + seal + "; ROLLBACK;", tenant=TENANT,
+             user="postgres", expect_fail=True, named="resend_seal_immutable")
+        flipped = psql(resent + "UPDATE " + seal.replace(
+                           "WHERE", "SET folded = true WHERE", 1)
+                       + " RETURNING folded; ROLLBACK;",
+                       tenant=TENANT, user="spine_app")
+        assert flipped == "t", \
+            f"the fold's one write on a resend seal returned {flipped!r}"
+        print("• the resend's seal is kept (0129 round 3): its literal and "
+              "its delivery_id rewritten refused BY NAME for spine_app and "
+              "the owner, the owner's DELETE refused BY NAME, and the fold's "
+              "`folded` flip admitted")
         # 0090's re-witness — founder ruling 5, in the LIVE catalog rather
         # than in prose. A marker nobody reads is the same defect as the
         # comment that claimed a guard existed; this makes the declaration

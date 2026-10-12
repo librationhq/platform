@@ -973,6 +973,32 @@ class AmbiguityReconciles(unittest.TestCase):
                              adapter=Provider("sms"),
                              email_adapter=Provider("email"))
 
+    def _tamper(self, conn, delivery, tamper):
+        """In ONE rolled-back transaction on `conn`: resend `delivery` (the
+        schema stages its seal), try `tamper` on that seal inside a savepoint,
+        then drive the row, lose it and resend it again (door 5075's round-2
+        chain). Returns (the tamper's refusal or its rowcount, the second
+        resend's refusal or None)."""
+        move = ("UPDATE spine.delivery_projections SET state = %s "
+                "WHERE tenant_id = %s AND delivery_id = %s")
+        tampered = second = None
+        with conn.transaction(force_rollback=True), conn.cursor() as cur:
+            cur.execute(move, ("queued", T1, delivery))
+            try:
+                with conn.transaction():
+                    cur.execute(tamper, (T1, str(delivery))
+                                if "%s" in tamper else None)
+                    tampered = cur.rowcount
+            except psycopg.Error as exc:
+                tampered = str(exc).splitlines()[0]
+            try:
+                with conn.transaction():
+                    for state in ("sending", "outcome_ambiguous", "queued"):
+                        cur.execute(move, (state, T1, delivery))
+            except psycopg.errors.RaiseException as exc:
+                second = str(exc).splitlines()[0]
+        return tampered, second
+
     def test_the_SCHEMA_holds_the_once_the_live_notice_and_the_rung(self):
         """Door 5075's A1, the hand's decision: the wall stays in the schema,
         for the owner and for `spine_app` alike. Three writes no code path
@@ -1015,6 +1041,37 @@ class AmbiguityReconciles(unittest.TestCase):
             with self.subTest(who=who, probe="the lawful single resend"):
                 # admitted, for contrast — its seal is staged with the move.
                 self.assertIsNone(self._as(conn, [(move, ("queued", T1, sms))]))
+            # door 5075's round-2 B1: the seal itself is what the once-bound
+            # reads, so a writer that rewrites or removes it between two
+            # resends must meet a refusal by name, and the second resend is
+            # still refused.
+            seal = ("spine.event_staging WHERE tenant_id = %s AND literal = "
+                    "'delivery.resent_on_ambiguity' AND "
+                    "payload->>'delivery_id' = %s")
+            tampers = [
+                ("the seal's literal rewritten",
+                 "UPDATE " + seal.replace("WHERE", "SET literal = "
+                                          "'delivery.state_changed' WHERE", 1)),
+                ("the seal's delivery_id rewritten",
+                 "UPDATE " + seal.replace("WHERE", "SET payload = jsonb_set("
+                                          "payload, '{delivery_id}', to_jsonb("
+                                          "gen_random_uuid()::text)) WHERE", 1))]
+            if who == "owner":   # 0116 grants spine_app no DELETE at all
+                tampers.append(("the seal deleted", "DELETE FROM " + seal))
+                # and no TRUNCATE either (a statement; it names no row).
+                tampers.append(("the staging table truncated",
+                                "TRUNCATE spine.event_staging"))
+            for label, tamper in tampers:
+                with self.subTest(who=who, probe=label):
+                    tampered, second = self._tamper(conn, sms, tamper)
+                    self.assertIsInstance(
+                        tampered, str, f"{who}: {label} ADMITTED "
+                        f"(rowcount {tampered})")
+                    self.assertIn("resend_seal_immutable", tampered)
+                    self.assertIsNotNone(
+                        second, f"{who}: a second resend admitted after "
+                                f"{label}")
+                    self.assertIn("already resent on ambiguity once", second)
         self.assertEqual({ch: (r[1], r[3]) for ch, r in self._rows(notice).items()},
                          {"sms": ("outcome_ambiguous", 1),
                           "email": ("outcome_ambiguous", 1)},
