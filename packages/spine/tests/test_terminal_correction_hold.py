@@ -383,6 +383,11 @@ class TheGateHoldsOnAHarmCorrection(unittest.TestCase):
                                               "light")
                 self.assertIn("DRAFT, not locked", str(refused.exception))
                 self.assertIn("awaiting_confession", str(refused.exception))
+                # round 4 (door 5084 A3): AC-7's 20-word bar, per sentence
+                self.assertEqual(
+                    [n for n in (len(sentence.split()) for sentence in
+                                 str(refused.exception).split(". "))
+                     if n > 20], [], str(refused.exception))
                 self.assertEqual(
                     (organ.TheTerminalHolds._base(conn, tenant, card),
                      self._dispositioned(conn, tenant, card)),
