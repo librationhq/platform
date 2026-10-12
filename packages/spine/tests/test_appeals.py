@@ -1293,6 +1293,23 @@ class Appeals(unittest.TestCase):
         self.assertEqual(self._staged(appeal_id, "appeal.routed",
                                       tenant=T2), [])
 
+    def test_an_UNHELD_contest_s_REPORT_page_is_pinned_WHOLE(self):
+        """Door 5064's round-5 A1 (its W1): no byte compare pinned the
+        report page of an unheld anchored contest, on a campus with no
+        holder. On T2 (no on-call, no seats), her contest of her own report
+        leads her page with the UNHELD sentence, and the page is compared
+        whole with its headers like the four answers'."""
+        os.environ["SPINE_TENANT_ID"] = T2
+        try:
+            mine = self._report("unheld-anchor@example.edu")
+            r = self._contest(mine, "Nobody looked at this.").json()
+            self.assertEqual((r["disposition"], r["words"]),
+                             ("appealed", "You said this was wrong."))
+            self.assertEqual(self._whole(mine["receipt"], self._report_page(
+                self._contested("You said this was wrong."))), 200)
+        finally:
+            os.environ["SPINE_TENANT_ID"] = T1
+
     def test_the_ASSIGNEE_holds_it_before_the_ON_CALL(self):
         by = "assigned@example.edu"
         mine = self._report(by)
