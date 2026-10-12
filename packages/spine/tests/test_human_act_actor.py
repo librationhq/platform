@@ -530,9 +530,14 @@ class HumanActActor(unittest.TestCase):
             # authority's proof). Driven: with the unnarrowed DELETE, every
             # test after tooth one's card-free arm ERRORED here. They are
             # left, FOLDED — and a folded row is inert to every later fold.
-            cur.execute("DELETE FROM spine.event_staging WHERE tenant_id=%s "
-                        "AND literal <> ALL(%s)",
-                        (T, sorted(_CARD_FREE_HUMAN_ACTS)))
+            # 2026-10-12 (STAGING-1, maker 5100): and now every staged row
+            # is — 0131 keeps them all, the owner's DELETE included. So
+            # nothing is deleted: whatever an earlier test left UNFOLDED is
+            # FOLDED here, by the fold's own write, which makes it inert to
+            # this test's fold in the same way. Each test then starts as it
+            # did — nothing pending for this campus — and the quarantine is
+            # cleared after, so a row this fold quarantines is gone too.
+            fold_staging(self.conn, tenant_id=T)
             cur.execute("DELETE FROM spine.staging_quarantine WHERE "
                         "tenant_id=%s", (T,))
 
