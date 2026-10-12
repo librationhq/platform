@@ -66,6 +66,15 @@
 --       what the second meets. Its `_actor` names the trigger
 --       (`system_job` / `spine.an_ambiguous_send_is_resent_once`), because
 --       the schema knows a resend happened and does not know who made it.
+--   (d) EACH REFUSAL CARRIES A NAME (round 5; door 5075's round-4 A1): (a)
+--       is raised under `delivery_resend_is_live` and (b) under
+--       `delivery_resend_is_once`, both ERRCODE 23514 — 0127's convention,
+--       which `resend_seal_immutable` below follows — and each sentence is
+--       unchanged. The reconcile (`notify/send.py`) knows them by these
+--       names. It knew them by two phrases, and a foreign trigger whose
+--       sentence merely contained one was counted as theirs. The lines that
+--       closed those two RAISEs are the only lines this round removes from
+--       this file: each `;` moved below its new USING clause.
 --
 -- **AND THE EXHAUSTED ROW GETS A HUMAN** (round 2, item 4; ruling 131 of
 -- 2026-09-30, "A human reaches them, under a true word"): the last-inch
@@ -257,7 +266,8 @@ BEGIN
        OR notice.state NOT IN ('dispatching', 'notice_active') THEN
         RAISE EXCEPTION 'delivery %: its notice is % — an ambiguous send is '
             'resent only while its notice may still be served', NEW.delivery_id,
-            coalesce(notice.state, 'not visible to this writer');
+            coalesce(notice.state, 'not visible to this writer')
+            USING ERRCODE = '23514', CONSTRAINT = 'delivery_resend_is_live';
     END IF;
     IF EXISTS (SELECT 1 FROM spine.event_staging s
                 WHERE s.tenant_id = NEW.tenant_id AND s.card_id = notice.card_id
@@ -269,7 +279,8 @@ BEGIN
                      AND e.payload->>'delivery_id' = NEW.delivery_id::text) THEN
         RAISE EXCEPTION 'delivery %: it was already resent on ambiguity once — '
             'the bound is one resend, and the first one''s seal is on the '
-            'record', NEW.delivery_id;
+            'record', NEW.delivery_id
+            USING ERRCODE = '23514', CONSTRAINT = 'delivery_resend_is_once';
     END IF;
     INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload)
     VALUES (NEW.tenant_id, notice.card_id, 'delivery.resent_on_ambiguity',

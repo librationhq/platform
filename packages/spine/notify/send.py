@@ -125,7 +125,7 @@ import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from psycopg.errors import RaiseException
+from psycopg.errors import CheckViolation, RaiseException
 
 from packages.spine.notify.cascade import plan_channels
 # **THE SEAL'S OWN ARITHMETIC, reused, never re-spelled**: the send
@@ -1880,8 +1880,10 @@ def reconcile_ambiguous(conn, *, tenant_id: str, adapter, email_adapter=None,
     including one that resent the row and saw it go ambiguous again while
     this loop waited on a lookup — is COUNTED `raced` and never written
     over. A refusal by the schema itself (0129's trigger) is COUNTED
-    `refused` on its row and never stops the loop. Returns
-    `{reconciled, resent, waiting, exhausted, ended, raced, refused}`.
+    `refused` on its row and never stops the loop; so is any other
+    trigger's, COUNTED `refused_other` and said at ERROR (round 5). Returns
+    `{reconciled, resent, waiting, exhausted, ended, raced, refused,
+    refused_other}`.
 
     ponytail: ONE `lookup` per ambiguous row per beat, with no cap and no
     timeout of this loop's own, and it runs before the beat's release — so
@@ -1912,7 +1914,7 @@ def reconcile_ambiguous(conn, *, tenant_id: str, adapter, email_adapter=None,
             "ORDER BY d.updated_at, d.delivery_id", (tenant_id,))
         rows = cur.fetchall()
     counts = dict.fromkeys(("reconciled", "resent", "waiting", "exhausted",
-                            "raced", "ended", "refused"), 0)
+                            "raced", "ended", "refused", "refused_other"), 0)
     for delivery_id, card_id, notice_id, channel, since, attempts in rows:
         lookup = getattr(seams.get(channel), "lookup", None)
         try:
@@ -1941,33 +1943,53 @@ def reconcile_ambiguous(conn, *, tenant_id: str, adapter, email_adapter=None,
                     read_since=since)] += 1
         except EpochStale:
             counts["raced"] += 1
-        except RaiseException as exc:
+        except (CheckViolation, RaiseException) as exc:
             # THE SCHEMA SAID NO TO THIS ROW (door 5075's round-2 A2): 0129's
             # trigger refuses a resend the chain already records — which a
             # reset `attempt_count` (a named ceiling) makes this loop try —
             # or one under an ended notice. Counted on its row; the rows
             # after it are still reached, and the person's task is keyed on
             # the seal (`restore_reach._EXHAUSTED`), not on the count alone.
-            # **ONLY 0129's OWN REFUSAL, AND IT IS SAID (round 4; door
-            # 5074's round-3 A-new-2):** any other trigger's refusal on this
-            # path (0089's receipt guard, say) propagates as before, and each
-            # counted one logs its row's delivery id and the trigger's own
-            # sentence — records, never people (no name, number or address).
-            said = exc.diag.message_primary or ""
-            if not any(word in said for word in _RESEND_REFUSALS):
-                raise
-            _LOG.warning("reconcile: the schema refused the resend of "
-                         "delivery %s: %s", delivery_id, said)
-            counts["refused"] += 1
+            # **EVERY ONE IS SAID (round 4; door 5074's round-3 A-new-2):**
+            # each logs its row's delivery id and the trigger's own sentence
+            # — records, never people (no name, number or address). Round 4
+            # also let any other trigger's refusal propagate; round 5 counts
+            # it instead:
+            # **KNOWN BY NAME, AND NEVER A STOP (round 5).** 0129's two are
+            # matched by the constraint name each is raised under, never by
+            # its words (door 5075's round-4 A1: a foreign sentence holding
+            # either phrase was counted as theirs). Any other refusal —
+            # raised plainly, or with 23514 and a name of its own — is
+            # counted `refused_other` on its row and said at ERROR, and the
+            # loop goes on (door 5074's round-4 A-r4-1: a foreign refusal
+            # that propagated stopped the loop at that row on every beat,
+            # and the ambiguous people after it were never reached).
+            # ponytail: a `refused_other` row is said, never closed — it is
+            # not `restore_reach._EXHAUSTED` (attempt 1, no seal), so no task
+            # opens from it, and a person whose every other channel closed
+            # waits on it (the tamper class: no product path writes a
+            # receipt onto an ambiguous row). The upgrade, if it ever
+            # matters: the refused row counts as a closed channel.
+            said = exc.diag.message_primary
+            if exc.diag.constraint_name in _RESEND_GUARDS:
+                _LOG.warning("reconcile: the schema refused the resend of "
+                             "delivery %s: %s", delivery_id, said)
+                counts["refused"] += 1
+            else:
+                _LOG.error("reconcile: a trigger not 0129's refused delivery "
+                           "%s, and the loop went on: %s", delivery_id, said)
+                counts["refused_other"] += 1
     return counts
 
 
-#: The two sentences 0129's `an_ambiguous_send_is_resent_once` raises — the
-#: refusals `reconcile_ambiguous` counts on their row. Matched by phrase
-#: because a plpgsql RAISE carries no constraint name (`diag.constraint_name`
-#: is None; the sqlstate, P0001, is every RAISE's).
-_RESEND_REFUSALS = ("already resent on ambiguity once",
-                    "may still be served")
+#: The names 0129's `an_ambiguous_send_is_resent_once` raises its two
+#: refusals under (ERRCODE 23514) — the refusals `reconcile_ambiguous`
+#: counts `refused`. (Corrected 2026-10-12, round 5; door 5075's round-4
+#: A1: this replaced `_RESEND_REFUSALS`, the two sentences matched by
+#: phrase, whose comment said "a plpgsql RAISE carries no constraint name".
+#: That was true of those two RAISEs as written, never of plpgsql:
+#: `RAISE … USING CONSTRAINT` sets it, as 0129's own seal guard did.)
+_RESEND_GUARDS = ("delivery_resend_is_live", "delivery_resend_is_once")
 
 
 def _resend_on_ambiguity(conn, *, tenant_id, card_id, notice_id, delivery_id,

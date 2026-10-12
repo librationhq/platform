@@ -127,7 +127,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 import psycopg  # noqa: E402
 from psycopg.conninfo import make_conninfo  # noqa: E402
-from psycopg.errors import RaiseException  # noqa: E402
+from psycopg.errors import CheckViolation, RaiseException  # noqa: E402
 
 from packages.spine import worker  # noqa: E402
 from packages.spine.notify import send as send_mod  # noqa: E402
@@ -900,6 +900,61 @@ class AmbiguityReconciles(unittest.TestCase):
                           self._staged(card, "restore_reach.opened")],
                          ["outcome_unknown"])
 
+    def test_a_FOREIGN_refusal_is_known_by_its_NAME_never_by_its_WORDS(self):
+        """Door 5075's round-4 A1, its own sabotage kept as a witness: the
+        catch knew 0129's two refusals by two phrases, so a foreign trigger
+        whose sentence merely CONTAINED one was counted `refused` and logged
+        as a resend refusal. Now 0129 raises each under a name of its own
+        (ERRCODE 23514, `CONSTRAINT`), and the catch matches the name alone:
+        a foreign refusal carrying either phrase — raised plainly, or with
+        23514 and a name of its own — is counted `refused_other`, said at
+        ERROR, and the row is left as it was. Each trigger lives inside a
+        rolled-back transaction."""
+        at = datetime.now(timezone.utc) + timedelta(minutes=1)
+        base = send_mod.reconcile_ambiguous(
+            self.conn, tenant_id=T1, adapter=Provider("sms"),
+            email_adapter=Provider("email"), now=at)
+        card, notice, sms, email = self._ambiguous(took=False)
+        self._age(notice, WINDOW + timedelta(minutes=1))
+        ids = sorted(str(r[0]) for r in self._rows(notice).values())
+        for words in ("this write is refused, although the row may still be "
+                      "served by another wire",
+                      "this write is refused: it was already resent on "
+                      "ambiguity once elsewhere"):
+            for using in ("", " USING ERRCODE = '23514', "
+                              "CONSTRAINT = 'ac10_foreign_guard'"):
+                with self.subTest(words=words, named=bool(using)), \
+                        self.conn.transaction(force_rollback=True):
+                    self.conn.execute(
+                        "CREATE FUNCTION spine.ac10_foreign_guard() RETURNS "
+                        "trigger LANGUAGE plpgsql AS $f$ BEGIN RAISE "
+                        f"EXCEPTION 'a foreign guard: {words}'{using}; "
+                        "END $f$")
+                    self.conn.execute(
+                        "CREATE TRIGGER ac10_foreign_guard BEFORE UPDATE ON "
+                        "spine.delivery_projections FOR EACH ROW WHEN "
+                        "(OLD.state = 'outcome_ambiguous') EXECUTE FUNCTION "
+                        "spine.ac10_foreign_guard()")
+                    with self.assertLogs("packages.spine.notify.send",
+                                         level="ERROR") as logged:
+                        out = send_mod.reconcile_ambiguous(
+                            self.conn, tenant_id=T1, adapter=sms,
+                            email_adapter=email, now=at)
+                        self.assertEqual(
+                            {k: out[k] - base[k] for k in out},
+                            {**dict.fromkeys(out, 0), "refused_other": 2},
+                            (base, out))
+                    for delivery_id in ids:
+                        self.assertTrue(
+                            [m for m in logged.output
+                             if delivery_id in m and words in m],
+                            f"no ERROR line for {delivery_id}: "
+                            f"{logged.output}")
+        self.assertEqual({ch: (r[1], r[3]) for ch, r in
+                          self._rows(notice).items()},
+                         {"sms": ("outcome_ambiguous", 1),
+                          "email": ("outcome_ambiguous", 1)})
+
     def test_a_REFUSAL_is_logged_by_its_row_and_a_FOREIGN_one_is_not_swallowed(
             self):
         """Door 5074's round-3 A-new-2: the per-row catch counted ANY trigger
@@ -908,7 +963,16 @@ class AmbiguityReconciles(unittest.TestCase):
         logs a WARNING carrying the row's delivery id and the refusal's
         sentence — records, never people; (2) any other refusal propagates,
         here 0089's receipt guard ("fills once") meeting a row whose receipt
-        a writer already set."""
+        a writer already set.
+
+        (Corrected 2026-10-12, round 5; door 5074's round-4 A-r4-1: (2) no
+        longer propagates. A foreign refusal that stopped the loop stopped it
+        at that row on every beat, and the ambiguous people after it were
+        never reached. It is now COUNTED `refused_other` on its row and said
+        at ERROR with the row's delivery id and the trigger's sentence, and
+        the loop goes on: (2) carries a later ambiguous person, who must be
+        resent. Since round 5 (1) also knows 0129's refusal by its NAME —
+        door 5075's round-4 A1.)"""
         # (1) an exhausted row whose count a writer reset
         card, notice, sms, email = self._ambiguous(took=False)
         times = [r[4] for r in self._rows(notice).values()]
@@ -932,7 +996,14 @@ class AmbiguityReconciles(unittest.TestCase):
                 [m for m in logged.output if delivery_id in m and
                  "already resent on ambiguity once" in m],
                 f"no refusal line for {delivery_id}: {logged.output}")
-        # (2) a foreign refusal on the same path is not swallowed
+        # (2) a foreign refusal on the same path is counted on its row, said
+        # at ERROR, and the loop goes on to the person after it (round 5;
+        # door 5074's round-4 A-r4-1). The residue, counted at the same clock
+        # before these notices exist, keeps every count exact.
+        at = datetime.now(timezone.utc) + timedelta(minutes=1)
+        base = send_mod.reconcile_ambiguous(
+            self.conn, tenant_id=T1, adapter=Provider("sms"),
+            email_adapter=Provider("email"), now=at)
         card, notice, sms, email = self._ambiguous(took=True)
         sms.receipt_arrived = email.receipt_arrived = True
         with self.conn.cursor() as cur:
@@ -940,10 +1011,30 @@ class AmbiguityReconciles(unittest.TestCase):
                         "'SM-forged-' || delivery_id::text WHERE tenant_id = "
                         "%s AND notice_id = %s AND channel = 'sms'",
                         (T1, notice))
-        with self.assertRaises(RaiseException) as foreign:
-            send_mod.reconcile_ambiguous(self.conn, tenant_id=T1,
-                                         adapter=sms, email_adapter=email)
-        self.assertIn("fills once", str(foreign.exception))
+        forged = str(self._rows(notice)["sms"][0])
+        self._age(notice, WINDOW + timedelta(minutes=10))
+        _, later, _, _ = self._ambiguous(took=False)
+        self._age(later, WINDOW + timedelta(minutes=1))
+        with self.assertLogs("packages.spine.notify.send",
+                             level="ERROR") as logged:
+            try:
+                out = send_mod.reconcile_ambiguous(
+                    self.conn, tenant_id=T1, adapter=sms,
+                    email_adapter=email, now=at)
+            except psycopg.Error as exc:  # round 4's shape: the loop stopped
+                out = exc
+            self.assertEqual({ch: r[1] for ch, r in self._rows(later).items()},
+                             {"sms": "queued", "email": "queued"},
+                             "the person after the foreign refusal was never "
+                             f"reached: {out!r}")
+            self.assertEqual({k: out[k] - base[k] for k in out},
+                             {**dict.fromkeys(out, 0), "reconciled": 1,
+                              "refused_other": 1, "resent": 2}, (base, out))
+        self.assertTrue([m for m in logged.output
+                         if forged in m and "fills once" in m],
+                        f"no ERROR line for {forged}: {logged.output}")
+        self.assertEqual(self._rows(notice)["sms"][1:3],
+                         ("outcome_ambiguous", "SM-forged-" + forged))
 
     def test_a_REFUSED_row_neither_stops_the_loop_nor_loses_its_human(self):
         """Door 5075's round-2 A2 / door 5074's A3: `attempt_count` is a named
@@ -1030,7 +1121,7 @@ class AmbiguityReconciles(unittest.TestCase):
                 for sql, args in statements:
                     cur.execute(sql, args)
             return None
-        except psycopg.errors.RaiseException as exc:
+        except (CheckViolation, RaiseException) as exc:
             return str(exc).splitlines()[0]
 
     def test_the_SWEEP_never_takes_a_row_that_came_back_to_sending(self):
@@ -1100,7 +1191,7 @@ class AmbiguityReconciles(unittest.TestCase):
                 with conn.transaction():
                     for state in ("sending", "outcome_ambiguous", "queued"):
                         cur.execute(move, (state, T1, delivery))
-            except psycopg.errors.RaiseException as exc:
+            except (CheckViolation, RaiseException) as exc:
                 second = str(exc).splitlines()[0]
         return tampered, second
 
