@@ -1161,3 +1161,93 @@ No checker, gate, workflow, bound file, numbered register entry or instrument mo
 - **Not this round:** round 5b, after MB-1's two doors sign: the contest re-homed onto `GET /r/{receipt}`, the two-capability question, journey 1 ⑦'s legs and the re-binding. Also left as recorded ceilings rather than changed: door 5063's A3 (varied alarms from one receipt become a row each once drained) and the page's `queued={false}`.
 - **Doors owed on this tip:** a fresh ordinary door and a fresh ruling-64(b) door. Ruling 123's second door is not owed, since no bound file moved.
 - **Revert**, newest first: `git revert <this note's commit> 1bf83259b c2f5cff5b 0e46f7632 ce59cbac0 5d3c89f8b`, then round 4's list (the round-4 note). No revert has been run.
+
+### 33 · round-5b note — 2026-10-12 (maker 4976; rulings 64, 89, 123 and 235)
+
+*Appended under entry 33, on a new branch. Nothing above is edited. Entries 32 and 33 follow MB-1's 32a–32e here, and every number is provisional: the landing renumbers.*
+
+- **The re-cut.** Branch `claude/appeals-recut-4976` starts from MB-1's doored tip `db89321a77e298cbfa467c5c88e9bcd054e9a361`. The appeals' 37 commits `a2eed0dfb..f18b868ee` were re-applied in order with `git cherry-pick -x`, so each new commit carries git's own "(cherry picked from commit …)" line.
+  - Counted by whether git stopped on a conflict: 32 applied clean, 5 were resolved. Every collision was resolved in favour of what MB-1 deletes staying deleted:
+    - `d79169e68` → `728997bf7`: MB-1's `GET /r/{receipt}` kept, `ReportReadOut` and `REENTERED_TRIAGE` left deleted, the contest hunk of the deleted read dropped (re-homed in `b0d89b152`), the imports merged, journey 1's docstring kept from both sides, the map regenerated;
+    - `758fafd42` → `4ecae6f17`: the register appended behind MB-1's entries; journey 5's re-binding applied; journey 1's binding left at MB-1's digest;
+    - `8a8d15817` → `df96856de`: the register only; journey 1's binding left at MB-1's digest;
+    - `8f3a90bf8` → `af527f432`: the map regenerated;
+    - `90e82925e` → `f27ba4ae4`: its only `app.py` hunk extended the deleted read's docstring and is dropped; `appeal.py` applied.
+  - Among the clean ones, `c87351785` → `af0e3dca2`: git merged `create_report`'s tail itself, MB-1's receipt beside my token, and `81dc11280` later drops the token.
+  - None was re-made in place. No commit only extended what MB-1 deletes: `90e82925e`'s `app.py` hunk did, but beside a change to `appeal.py`. The dropped hunks' re-homed form is `b0d89b152`.
+  - So the intermediate commits carry journey 1's binding at MB-1's digest, and the re-cut's intermediate trees are not each green. Only the tip is the claim.
+- **The decision this round rests on**, the hand's, recorded for the founder in the session record: `exchange/session-2026-10-11-claude/FOUNDER-BATCH-2026-10-11.md`, "Addendum to item 38 (07:13 IST, 2026-10-12) — how the appeals' contest will be proved after MB-1, and why the hand reads that as settled by your ruling 144 rather than by its own choice".
+  - It answers door 5063 r3's warning that the move "may be decided silently" (`appeals/DOOR-APPEALS-a-r3-5063.md` §7).
+  - The commits that rest on it are `81dc11280` (the receipt proves the contest; the token is dropped) and the three after it.
+  - If the founder answers item 38 the other way, revert newest first back through `81dc11280`. That restores the token's proof, with the contest still read on her receipt page (`b0d89b152`). Journey 1's ⑦ and the un-anchored read then need re-cutting on the token.
+- **What 5b changed, each its own commit:**
+  - `a896d82fd`: the contest's `Deflection` passes MB-1's required `receipt` (door 5087's (7)). Red: `src/ReportPage.tsx(146,13): error TS2741: Property 'receipt' is missing in type '{ reportId: string; queued: false; }'`.
+  - `b0d89b152`: her receipt page leads with her contest, before `returned` too.
+    - `receipt_door.status` asks `appeal.receipt`, now keyed on her report.
+    - The words are the hand's drafts, marked `NOT_SEATED`: that a named human holds it, never which; then the answer's outcome, a record-expired one citing its policy and no date.
+    - The seat's typed reason is no longer shown to her. The page is ruling 144's door, where every word is the hand's (SR-5) and "a reason a human typed" is among what it never shows. `ANSWERED` is `"Answered: {outcome}."`, the old form struck beside it.
+  - `81dc11280`: MB-1's receipt proves the anchored contest.
+    - `AppealIn.receipt` replaces `report_id` and `token`. `submit_appeal` reads it with `receipt_door.read`, and `_proved` asks for that report on a fictional campus, so the contest is available exactly where the receipt opens.
+    - Every refusal is the receipt door's own (`GET /r/{receipt}`'s 404 page, status and every header).
+    - The queued anchored alarm carries the report id the door read, never the receipt; the `token_sha256` carry is gone.
+    - Dropped: 0129's column, the minting, the pass through the damper and intake (`intake.py` is MB-1's again, byte for byte), `ReportOut.receipt_token`, `NOTHING_TO_TELL`, and the page's `receipt_token`.
+    - 0129 keeps its number, renamed `0129_the_appeal_count_has_an_index.sql`, with `appeals_by_clock` intact. Its header says HARDENER-1 lands as 0129 and this unit re-keys then.
+  - `ba866e60d`: an un-anchored appeal that opens is handed its own receipt.
+    - It is an HMAC over (campus, appeal id) under `APPEAL_DOMAIN`, on a fictional campus only, and it opens at `GET /r/{receipt}`. That is MB-1's route; nothing new is added.
+    - A collapse hands out none, so whoever names the same self-asserted ref never holds another's receipt. A queued appeal gets no id and no receipt.
+  - `91995da1c`: journey 1's ⑦ rewritten on the receipt route (below).
+  - `3bbf547fe`: journey 1 re-bound (below).
+- **Changed assertions, verbatim before → after.** Unlanded files first, then MB-1's, then the bound file.
+  - **`test_appeals.py`** (unlanded):
+    - `_contest`: `appeal = {"report_id": mine["report_id"]}` plus `appeal["token"] = token` → `{"receipt": mine["receipt"]}`.
+    - The guess witness:
+      - `self._appeal(ref, "A guess.", report_id=dana["report_id"])` → `…, receipt=dana["report_id"])`;
+      - `nowhere = self.client.get(f"/api/reports/{uuid.uuid4()}")` → `self.client.get("/r/" + "A" * 43)`;
+      - the three token guesses → four receipt guesses (her report id, `"A" * 43`, another campus's `door.token(…)` over her report, `door.token(T1, str(uuid.uuid4()))`), with `* 3` → `* 4` in both comparisons;
+      - `self.assertRegex(dana["receipt_token"], r"^[A-Za-z0-9_-]{43}$")` → `self.assertTrue(re.fullmatch(r"[A-Za-z0-9_-]{43}", dana["receipt"]), …)`;
+      - `"receipt_token"` → `"receipt"` in the sealed `via`.
+    - The no-receipt witness. **Its meaning changes, said in its docstring.** Before, no hash was stored, so no token could ever prove those reports. MB-1's receipt can always be computed, so what bars a texted or drained report now is that neither was handed one.
+      - Added: `assertNotIn("receipt", texted.json(), …)` and `assertNotIn("receipt", filed, …)`.
+      - `{"report_id": report_id, "receipt_token": "any-token-at-all"}` → `{"receipt": guess}`, for the two report ids and `"B" * 43`.
+      - `nowhere` → the receipt door's.
+    - Four reads re-pinned from `self.client.get(f"/api/reports/{…}")` to the receipt page:
+      - `.json()["state"] == "contested"` → the page's third paragraph equals `self._contested(HELD)`, in both the anchored-card and the different-report witnesses;
+      - `{"state": "answered", "words": f"{HELD} Answered: {said}. {reason}", "mark": MARK}` → `self._contested(f"{HELD} Answered: {said}.")`, plus the reason, `SEAT` and `ONCALL` absent from the page;
+      - ben's `{"state": "contested", "words": HELD, "mark": MARK}` → his own receipt's page equals `self._page(self._contested(HELD))`, ana's leads with her answer, an appeal id alone opens nothing, and an appeal's receipt contests nothing;
+      - the unheld appeal's `{"state": "contested", "words": "You said this was wrong.", "mark": MARK}` → its own receipt's page.
+    - Added: `self.assertTrue(later["receipt"] is None, …)` (a collapse hands out no receipt), and two new witnesses, `test_a_receipt_on_a_campus_that_is_NOT_FICTIONAL_contests_NOTHING` and `test_a_QUEUED_anchored_alarm_drains_onto_HER_card_and_never_queues_her_receipt`, with campus T8.
+    - Every receipt check is written so that a failure prints no receipt.
+  - **`ReportPage.test.tsx`** (unlanded): `TOKEN` → `RECEIPT`; `receipt_token: TOKEN` → `receipt: RECEIPT` (×2); `appeal: { report_id: 'r-1', token: TOKEN }` → `appeal: { receipt: RECEIPT }`; the four storage assertions unchanged, now over `RECEIPT`.
+  - **`test_member_door.py`** (MB-1's), added to M6: `said += [appeal.HELD, appeal.UNHELD, *(appeal.ANSWERED.format(outcome=o) for o in appeal.OUTCOME_WORDS.values())]`. The door prints a contest's words now, so they are its constants. Bite: a 23-word HELD passes HEAD's M6 and fails here (`Lists differ: ['A named human holds that, and will look …'] != []`).
+  - **`test_journey_1_member_reports.py`** (bound), in ⑦:
+    - the contest body `{"report_id": …, "token": smoke["receipt_token"]}` → `{"receipt": smoke["receipt"]}`;
+    - the two probes `{"report_id": …}` and `{"report_id": …, "token": receipt["receipt_token"]}` → her report id and another campus's receipt over her report, compared on `(status_code, text, sorted(headers))` against `nowhere`, where `(status_code, json())` was compared before;
+    - the reply's compared keys gain `"receipt": None`;
+    - `contested.json() == {"state": "contested", …}` → `shown("once she has contested it", page(drafted(held), routed, still, private))`;
+    - the answered JSON → `shown("once her contest is answered", page(drafted(held + " Answered: you should have been covered, and a correction follows."), routed, still, private))`, plus the reason absent;
+    - the un-anchored read by id → its own receipt's page, byte for byte through `_page_html` and `_page_headers`, with five fixture strings absent.
+    - The docstring's ⑦ row, ④ clause and ⑦ leg are corrected with the old words struck. Census, seals and TRUNCATE are unchanged; journey 1 still does not witness the emergency hold (5051's A2).
+- **Reds, each before its product change**, each in a scratch copy of the commit before it with only the witness laid over it:
+  - The three anchored reads: `Tuples differ: (200, 'We have your report. It is with the campu…') != (200, 'You said this was wrong. A named human ho…')`.
+  - The guess witness: `Lists differ: [(422, b'{"detail":"Invalid report input."}'[215 chars]on')] != [(404, b"<!doctype html><html lang=en><meta [2063 chars]-8')]`.
+  - The no-receipt witness: `Tuples differ: (422, b'{"detail":"Invalid report input."}') != (404, b"<!doctype html>…")`.
+  - The not-fictional witness: `Lists differ: [(422, …)] != [(404, …)]`.
+  - The queued-anchored witness: `KeyError: 'disposition'`.
+  - The identical-alarms witness: `KeyError: 'emergency_redirect'`.
+  - The page test: `Unable to find a label with the text of: /what is wrong/i`.
+  - Ben and the unheld appeal: `None unexpectedly found in (None, None)` and `Tuples differ: (404, …) != (200, …)`.
+  - Journey 1 as re-cut: `KeyError: 'receipt_token'`.
+  - Bite: each sabotage turned its witness red, namely the synthetic join dropped from `_proved`, the receipt written into the queued row, the drain's report id dropped, one prefix for both receipts, and a receipt minted on a collapse.
+- **The re-binding** (ruling 123, `exchange/RULINGS_2026-09-30.md:15-19`, in-branch under ruling 235). Journey 1's digest moves `3daaecf52295e689aec5ecfcd7a806b3c2572c149e5466a7e8a9c6a11e4becc2` → `d4d558be6f9c6d4ef462a914adf5758c3c45655c133287dbec181ffc33623c38` (67,843 bytes; its bytes at `91995da1c`).
+  - The refusal first, over the tree at `91995da1c` before the edit (the clock read 12:57:06 IST just after): `packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_journey_1_member_reports.py`.
+  - After the edit (12:57:30): `source contract OK`.
+  - The edit was a script's replacement of one line; nothing refused it.
+- **Re-read, unchanged:** `disposition_read`'s `appeal: "report_door"` and the console's "The reporter can appeal it through the report door." still hold. The un-anchored contest is always open at the report door, and an anchored one is open to whoever holds her receipt.
+- **Doors owed on this tip:**
+  - a fresh ordinary door;
+  - a fresh ruling-64(b) door;
+  - ruling 123's two for journey 1: an ordinary signature over the bound bytes, and the second door's NO.
+- **Not done here:**
+  - `test_human_act_actor.py`'s `appeal.opened` fixture still says `"via": "receipt_token"`, where the code now seals `"receipt"`. It is a shape sample that module stages directly, and that module is not on this round's run list.
+  - The page's `queued={false}` ceiling and door 5063's A3 stand as recorded above.
+- **Revert**, newest first: `git revert <this note's commit> 3bbf547fe 91995da1c ba866e60d 81dc11280 b0d89b152 a896d82fd`. Then the 37 re-applied commits newest first, `4fcc2dec9` back to `728997bf7`. No revert has been run.
