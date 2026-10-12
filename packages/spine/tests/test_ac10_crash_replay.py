@@ -841,6 +841,13 @@ class AmbiguityReconciles(unittest.TestCase):
             self.assertEqual((state, attempts, provider.refs(str(delivery))),
                              (ACCEPT[channel], 2, [receipt]))
         # (5): a second ambiguity after the one resend is not resent again.
+        # The campus's residue is counted at the same clock BEFORE this
+        # notice exists (round 3; door 5075's round-2 A3), so the counts
+        # asserted below are this notice's own, exactly.
+        again_at = datetime.now(timezone.utc) + 4 * WINDOW
+        base = send_mod.reconcile_ambiguous(
+            self.conn, tenant_id=T1, adapter=Provider("sms"),
+            email_adapter=Provider("email"), now=again_at)
         card, notice, sms, email = self._ambiguous(took=False)
         since = max(r[4] for r in self._rows(notice).values())
         send_mod.reconcile_ambiguous(
@@ -852,14 +859,12 @@ class AmbiguityReconciles(unittest.TestCase):
         self.assertEqual({ch: (r[1], r[3]) for ch, r in rows.items()},
                          {"sms": ("outcome_ambiguous", 2),
                           "email": ("outcome_ambiguous", 2)})
-        since = max(r[4] for r in rows.values())
         again = send_mod.reconcile_ambiguous(
             self.conn, tenant_id=T1, adapter=sms, email_adapter=email,
-            now=since + 4 * WINDOW)
-        # `exhausted` also counts earlier witnesses' resent rows on the same
-        # campus, so the bound is asserted on this notice's own rows.
-        self.assertEqual(again["resent"], 0, again)
-        self.assertGreaterEqual(again["exhausted"], 2, again)
+            now=again_at)
+        self.assertEqual({k: again[k] - base[k] for k in again},
+                         {**dict.fromkeys(again, 0), "exhausted": 2},
+                         (base, again))
         self.assertEqual({ch: (r[1], r[3]) for ch, r in
                           self._rows(notice).items()},
                          {"sms": ("outcome_ambiguous", 2),
@@ -941,13 +946,19 @@ class AmbiguityReconciles(unittest.TestCase):
         withdrawn. Since round 2 neither the code, which re-reads the notice
         inside the resend's own transaction, nor 0129's trigger lets that
         move happen.)"""
-        card, notice, sms, email = self._ambiguous(took=False)
         later = datetime.now(timezone.utc) + timedelta(days=8)
+        # the campus's residue, counted BEFORE this notice exists (round 3;
+        # door 5075's round-2 A3), so this witness's own counts are exact.
+        base = send_mod.reconcile_ambiguous(
+            self.conn, tenant_id=T1, adapter=Provider("sms"),
+            email_adapter=Provider("email"), now=later)
+        card, notice, sms, email = self._ambiguous(took=False)
         expire_due_notices(self.conn, tenant_id=T1, now=later)
         out = send_mod.reconcile_ambiguous(
             self.conn, tenant_id=T1, adapter=sms, email_adapter=email,
             now=later)
-        self.assertEqual(out["resent"], 0, out)
+        self.assertEqual({k: out[k] - base[k] for k in out},
+                         {**dict.fromkeys(out, 0), "ended": 2}, (base, out))
         self.assertEqual({ch: r[1] for ch, r in self._rows(notice).items()},
                          {"sms": "outcome_ambiguous",
                           "email": "outcome_ambiguous"})
