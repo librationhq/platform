@@ -639,6 +639,22 @@ def _understand(conn, *, tenant_id: str, understanding: Understanding,
     passes end — nothing was left for it to do: a landed card is never
     routed or drafted (D-137 ruling 1, `walk.understand_and_route`) — and a
     tail that raises names its card and exception type in the log instead.
+
+    **WHICH CLOCK ARMS (AC5-FLOOR-1; round 2, the hand's decision).** A
+    card whose first report was durably received LESS than
+    `card_landing_seconds` (4.5 s) before the fetch is armed at RECEIPT
+    (C5): it lands at receipt + 4.5 s unless its pass is done first. A card
+    already PAST that at the fetch keeps the full 4.5 s from PASS START
+    (`card_deadline_at=None`, `_run_pass`'s own arming), as every card did
+    before C5. For such a card an instant landing would serve the floor's
+    letter, already missed, and not its purpose — the report understood and
+    routed to the named human with the notice drafted — and would cost that
+    card its machine route and its draft for at most 4.5 s saved. Given up,
+    disclosed: the band of ages from 4.5 to 5.0 s at the fetch, where an
+    instant landing could still have met the floor. The age is read once,
+    at the fetch: a card young then whose deadline passes while earlier
+    cards of the same fetch hold the picker still lands at once (the burst
+    ceiling `_off_the_beat` names).
     """
     understood = drafted = 0
     to_a_human = 0
@@ -648,7 +664,9 @@ def _understand(conn, *, tenant_id: str, understanding: Understanding,
     # THE CARD CLOCK FROM DURABLE RECEIPT (AC5-FLOOR-1, C5): the monotonic
     # instant is read BEFORE the query, so the age the database reports
     # (at its statement start) can only make the deadline earlier, never
-    # later. A card picked after its deadline lands at once.
+    # later. ~~A card picked after its deadline lands at once.~~ — RETIRED
+    # 2026-10-12 (round 2, the hand's decision; the docstring above): a
+    # card already past its 4.5 s at the fetch is armed at pass start.
     picked_at = time.monotonic()
     for card_id, input_refs, age in _pending_cards(
             conn, tenant_id=tenant_id, limit=CARDS_PER_BEAT, with_age=True):
@@ -669,8 +687,9 @@ def _understand(conn, *, tenant_id: str, understanding: Understanding,
                 _walk, understanding=understanding, tenant_id=tenant_id,
                 card_id=card_id, input_refs=input_refs,
                 graph_release=graph_release, now=now,
-                card_deadline_at=(picked_at - age
-                                  + BUDGETS["card_landing_seconds"]))
+                card_deadline_at=(
+                    picked_at - age + BUDGETS["card_landing_seconds"]
+                    if age < BUDGETS["card_landing_seconds"] else None))
             walked = (walk(conn) if understanding.connect is None else
                       _off_the_beat(walk, understanding.connect, tenant_id,
                                     card_id))
@@ -725,7 +744,7 @@ def _understand(conn, *, tenant_id: str, understanding: Understanding,
 
 def _walk(c, *, understanding: Understanding, tenant_id: str, card_id: str,
           input_refs: list, graph_release, now: datetime,
-          card_deadline_at: float, on_landed=None) -> dict:
+          card_deadline_at: float | None, on_landed=None) -> dict:
     """ONE card's walk on connection `c` — the beat's, or its own off the
     beat (`_off_the_beat`). Every argument is bound before the walk starts,
     so nothing here reads the organ's loop after it has moved on."""

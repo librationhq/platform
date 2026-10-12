@@ -40,6 +40,14 @@ FM-7  at the SHIPPED `BEAT_SECONDS` a card is picked up within the pickup
       cadence and is actionable <= 5.0 s, while the other organs keep the
       beat. RED on main (the card waits for the next 30 s beat).
 
+Round 2 (doors 5097 and 5098, and the hand's decision on the C5 exposure):
+
+FM-8  a card ALREADY PAST the floor at pickup (received more than 4.5 s
+      before the worker reaches it) keeps the full pass window: with a
+      hanging mind it lands no earlier than pass start + 4.5 s, and with a
+      mind that answers it is ROUTED, not landed. RED on `54f07d2a5`, where
+      such a card landed as soon as its first round was on the wire.
+
 **WHAT THIS DOES NOT PROVE.** It is not the AC-5 campaign: one host,
 unpinned, three cards, an in-memory breaker. The floor's verdict is the
 campaign re-run on the cured tip (three runs, worst graded), a later round.
@@ -58,6 +66,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 
 from packages.spine import worker  # noqa: E402
+from packages.spine.tests import test_living_loop as loop  # noqa: E402
 from packages.spine.console.queue import read_queue  # noqa: E402
 from packages.spine.intake.damper import ADMISSION  # noqa: E402
 from packages.spine.intake.intake import intake_report  # noqa: E402
@@ -380,6 +389,77 @@ class Floor1(unittest.TestCase):
             "the card was not picked up inside the pickup cadence")
         self.assertEqual(still, first, "a FULL beat ran inside the interval: "
                                        "the other organs left their cadence")
+
+
+
+class Floor1Campus(unittest.TestCase):
+    """The living loop's campus — a graph, a route, members and contacts —
+    for the witnesses whose card must be ROUTED and DRAFTED, not only
+    landed. Its database is its own (`start_db` here, explicit for the
+    suite-integrity scan); the campus is `prepare_living_campus`, and the
+    seams and reads are the living loop's, borrowed whole, never re-typed."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.addClassCleanup(db_util.stop_db)  # even if database setup fails
+        db_util.start_db()
+        loop.prepare_living_campus(cls)
+        cls.addClassCleanup(cls.conn.close)
+
+    setUp = loop.LivingLoop.setUp                      # a closed breaker
+    _close_the_circuit = loop.LivingLoop._close_the_circuit
+    _understanding = loop.LivingLoop._understanding    # the instant mind
+    _report = loop.LivingLoop._report                  # the member's API
+    _notice_of = loop.LivingLoop._notice_of
+    _card_state = loop.LivingLoop._card_state
+    _watch = Floor1._watch
+    _staged = Floor1._staged
+    _hang = Floor1._hang
+
+    def _old(self, text):
+        """A report the worker reaches only after its 4.5 s have run out."""
+        card = self._report(text)
+        time.sleep(P.BUDGETS["card_landing_seconds"] + 0.5)
+        return card
+
+    # ── FM-8 ─────────────────────────────────────────────────────────────
+    def test_FM8a_an_OLD_card_with_a_HANGING_mind_lands_at_pass_start_plus_the_card_clock(  # noqa: E501
+            self):
+        watch = self._watch()
+        card = self._old("The Loop Hall east entrance door is jammed shut.")
+        worker.run_forever(
+            db_util.DSN, tenant_id=T, once=True,
+            understanding=self._understanding()._replace(
+                call=self._hang(), health=P.ProviderHealth()))
+        landed = self.conn.execute(
+            "SELECT extract(epoch FROM s.created_at - r.received_at)::float8 "
+            "FROM spine.event_staging s JOIN spine.reports r "
+            "  ON r.tenant_id = s.tenant_id AND r.card_id = s.card_id "
+            "WHERE s.tenant_id = %s AND s.card_id = %s "
+            "AND s.literal = 'understand.card_landed'", (T, card)).fetchall()
+        self.assertEqual(len(landed), 1, "the old card never landed")
+        held = landed[0][0] - watch.picked[card]
+        self.assertGreaterEqual(
+            held, P.BUDGETS["card_landing_seconds"] - EPS_S,
+            f"the old card landed {held:.3f} s after its pass started: a card "
+            "already past the floor at pickup was landed at once, and lost "
+            "its machine route and its draft for a promise already missed")
+
+    def test_FM8b_an_OLD_card_whose_mind_ANSWERS_is_ROUTED_not_landed(self):
+        card = self._old("The Loop Hall laundry room has no power at all.")
+        mind = self._understanding()
+
+        def answers_in_a_fifth(step, prompt, on_progress):
+            time.sleep(0.2)              # not instant: no thread race decides
+            return mind.call(step, prompt, on_progress)
+        worker.run_forever(db_util.DSN, tenant_id=T, once=True,
+                           understanding=mind._replace(
+                               call=answers_in_a_fifth))
+        self.assertEqual(self._staged(card, "understand.card_landed"), 0,
+                         "the old card was LANDED, so the machine never "
+                         "routed it and organ 1 drafted nothing")
+        self.assertEqual(self._card_state(card)[1], "owner_assigned",
+                         f"not routed: {self._card_state(card)}")
 
 
 if __name__ == "__main__":
