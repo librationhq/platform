@@ -1189,3 +1189,7 @@ No checker, gate, workflow, bound file, numbered register entry or instrument mo
   + expect(kicks).toContain('escalation · the clock noticed silence')
 ```
 - **Revert, newest first:** `git revert` of this note's commit, then `d5a3042f1 12a58b391 5c7dc650e 7eb8e2191 86ad98b71 2ff3cdd56 2cb2a5e7c 61730e79e 299e680b7 c07c7cf09 84ba657bf`, then the re-cut's 24 picks `dee1fc7f0 46d0523de ebde66c73 70e636598 6373811f5 2b0926472 44e399683 59daf950c ffd56a878 641f50f4d 630b7a16c 2a3fbfeb0 e1a3d561b 57384e033 3860bd42b 4b2ae175f b8cf01dbc 4091af9c2 5c3c09ba6 6e0807010 2debba0ac 71c7ce6ee 96955d38b 08cfd440f` (or delete nothing and rebuild from `a947eb415`). Each pick reverts its original's change; none has been run.
+
+*Round 5 note to entry 32 (provisional), 2026-10-13 — written by maker 4956 under ruling 235 on `claude/j6-recut-4956`; nothing above is edited.*
+
+- **A correction to the round-4 note's re-pin bullet (door 5040's round-4 A1), pointing back to it, unedited:** it says both the A3 and the A5 commit messages call their re-pin "its third pin" because they count strings. That is true of `61730e79e` (A3) only, whose new text is base case 1's third string. `2ff3cdd56` (A5) counts re-pins: its new text is base case 2's third re-pin and fourth string, which agrees with the note's own list. The order the note lists is right.
