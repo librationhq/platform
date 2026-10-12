@@ -94,6 +94,12 @@ un-anchored.
     `3c0e5dcb1` carried that into `_same_words`. Measured in exports, 30
     identical alarms from one receipt: 1 row at `a4e61bb6f`, 30 at
     `fcc922db1`.
+    The bound is a RATE, not a total (door 5064's A5, 2026-10-12): every
+    queued appeal opens at the drain, at the cap's rate shared with all
+    `member_web` load and, if it trips the wire, ahead of quieter work, so
+    one receipt's varied alarms each become a permanent row once drained
+    (door 5063's A3: 200 queued, 200 rows), as varied emergency reports
+    already do on main. Bounded is not collapsed.
   * ponytail: the identity collapse keeps the held appeal and drops a
     later submission's words (B2's cure: never another report's appeal).
     ~~a flood cannot grow a table 0112 makes permanent.~~ — false for a

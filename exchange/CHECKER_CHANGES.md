@@ -913,3 +913,16 @@ No checker, gate, workflow, bound file, numbered register entry or instrument mo
     - `fcc922db1`: replies `{(200, 'appealed', True): 30}`, 30 distinct appeal ids, delta `(0, 30, 30, 0)`.
   - That agrees with door 5063 (`DOOR-APPEALS-a-r2-5063.md`, A2: "1 row at `a4e61bb6f` and 30 rows at `fcc922db1`"). Door 5064's attribution, which I followed, was wrong. My round-4 report and `642912203`'s commit message repeat it; both are left as they are.
   - The same correction is appended beside the claim in `appeal.py` (the throttle ceiling) and in `test_one_RECEIPT_s_identical_ALARMS_are_ONE_appeal`.
+
+### 33 · two sentences for the record — 2026-10-12 (maker 4976; door 5063's A1, door 5064's A2 and A5)
+
+*Appended. Nothing above is edited; the first bullet points back at the round-3 note's corrections, second bullet.*
+
+- **"That render's seal is what moves the card to `contact_attempted`" holds for an ADMITTED contest only.**
+  - A contest queued in a flood has engaged nothing when the page renders, so the render's seal is refused: door 5063 drove `409 "no live deflection on this card — sealing it would be a false event"`. The drain engages the card, and no sweep on main takes it: door 5063 measured episodes `[]` and pages `[]` on two sweeps, and door 5064 measured the same (`drive_r4.py` part 3).
+  - A queued emergency report ends the same way through the report path, which is main's code apart from the receipt token and the counting: door 5063 drove it to the same `[]` and `[]`, and door 5064 rests the same parity on that code identity and a drive at the tip, not on a drive of main. So this is parity with ruling 246's lane, not a regression.
+  - By my reading of J6's unlanded branch (`claude/j6-held-card-4956` at `ba6d5cdf7`, `_UNRENDERED_ENGAGED`), pass 1c would take it: an `engaged` card holding a `member_web` report, with no `redirect.contact_attempted` and no member-web `redirect.deflection_sealed`, once the card is past `UNRENDERED_MINUTES`. An anchored contest's card always holds a `member_web` report, since only that door mints a receipt token. Not driven.
+  - The page passes `queued={false}` for a contest, so a queued contest reads "continues on the normal path" rather than "waiting in line" (door 5063's A1). It is named as a ceiling in `ReportPage.tsx` beside the comment that said otherwise; the upgrade is to keep the reply's disposition and pass it.
+- **The flood bound is a rate, not a total** (door 5064's A5).
+  - Every queued appeal opens at the drain, at the cap's rate shared with all `member_web` load and, if it trips the wire, ahead of quieter work. One receipt's varied alarms each become a permanent row once drained: door 5063's A3 drained 200 queued alarms into 200 appeals from one identity.
+  - Varied emergency reports on main do the same. "Bounded" here never means "collapsed". The sentence is appended in `appeal.py`'s throttle ceiling.
