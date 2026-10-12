@@ -374,7 +374,12 @@ UNDERSTAND_PICKUP_SECONDS = 2
 #: landing (first progress 6.0 s - card landing 4.5 s), and inside the 10 s a
 #: supervisor commonly allows a stop (`docker stop`'s default) before it
 #: kills. A healthy-but-slow tail can run far longer; those are counted.
-TAIL_DRAIN_SECONDS = 5
+#: ~~5~~ → 4 — SET BY THE HAND 2026-10-12 (round 2b): with a pass in flight a
+#: stop first waits for the hold before its landing, so the worst case is one
+#: 1 s stop slice (door 4588 A1) + 4.5 s + this drain — 10.5 s at 5, past the
+#: 10 s grace above; 9.5 s at 4, inside it. A tail needing more is cut either
+#: way (by the drain, or by the kill at 10 s), its in-flight calls unsealed.
+TAIL_DRAIN_SECONDS = 4
 
 #: The name every off-the-beat pass's thread carries, followed by its card id.
 _TAIL = "understand-tail:"
