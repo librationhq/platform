@@ -10,6 +10,17 @@
 -- number (its ALLOWED_WEAKENINGS key and KNOWN_WIDENINGS row, the matrix's
 -- LAW path, the model's comment, journey 3's prose and its stranger digest,
 -- the architecture map), never a merge of two bodies.
+-- CORRECTION 2026-10-12 (round 3; door 5075's round-2 A1): the list above
+-- is short. Journey 4 names 0129 too, in its dated correction, and it is
+-- bound in `tools/stranger_sources.json`, so a renumber forces TWO ruling-123
+-- re-bindings (journeys 3 and 4), each with its refusal recorded first and
+-- two doors. The number also appears in `db/apply_harness.py`, `send.py`,
+-- `restore_reach.py`, `test_migrations.py` (beside the ALWAYS anchor, which
+-- a second migration in the same landing re-measures), the matrix, the
+-- model, `test_send_worker.py`, `test_ac10_crash_replay.py`, `lexicon.ts`,
+-- `design/console/DESIGN.md`, `exchange/PROVISIONAL_SETTINGS.md` and the
+-- register's entry 32; and the 0129 the hardener branch carries
+-- (`0129_the_hardener_names_its_catalogs.sql`) is the known sibling.
 --
 -- **THE DEFECT, IN THIS REPO'S OWN WORDS.** `notify/send.py`'s docstring:
 -- "THE RECONCILE WORKER'S MOVE IS CURRENTLY FORBIDDEN BY THE SCHEMA.
