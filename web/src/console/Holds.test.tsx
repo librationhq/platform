@@ -253,8 +253,11 @@ describe('the four clauses, each named as its own standing card', () => {
        // a named human's attempt can move a never-rendered web card; the
        // minimum true one replaces it, and the act stays absent while the
        // read does not open it.
+       // (re-pinned 2026-10-12, J6 round 4, door 5042's round-3 A3: his
+       // ratified "Shown a better door" (lexicon.ts, A35-RAT) names the
+       // render; ~~'The page has not confirmed the guidance'~~.)
        expect(container.textContent)
-         .toContain('The page has not confirmed the guidance')
+         .toContain('The page has not confirmed it showed a better door.')
        expect(container.querySelector('.signhold')).toBeNull()
      })
 
@@ -635,8 +638,11 @@ describe('a WEB card whose page never confirmed — a named human records '
     const acts = [...container.querySelectorAll('.signhold')]
       .map((el) => el.textContent!)
     expect(acts.some((t) => t.includes('confirm the handoff'))).toBe(false)
+    // (re-pinned 2026-10-12, J6 round 4, door 5042's round-3 A3: his
+    // ratified "Shown a better door" (lexicon.ts, A35-RAT) names the
+    // render; ~~'The page has not confirmed the guidance'~~.)
     expect(container.textContent)
-      .toContain('The page has not confirmed the guidance')
+      .toContain('The page has not confirmed it showed a better door.')
     expect(container.textContent).not.toContain('reported by text')
     expect(container.textContent!.split('DRAFT, not locked').length - 1)
       .toBe(1)
@@ -674,8 +680,11 @@ describe('a WEB card whose page confirmed AFTER the recorded attempt', () => {
     const { container } = await withActs(SEAT, [{}, 200],
       { ...holds({ ...CLEAR, overlay: 'contact_attempted' }),
         rendered_after_attempt: true } as CardHolds)
+    // (re-pinned 2026-10-12, J6 round 4, door 5042's round-3 A3: his
+    // ratified "Shown a better door" (lexicon.ts, A35-RAT) names the
+    // render; ~~'The page confirmed the guidance after the attempt was recorded.'~~.)
     expect(container.textContent)
-      .toContain('The page confirmed the guidance after the attempt was '
+      .toContain('The page showed a better door after the attempt was '
         + 'recorded.')
     expect(container.textContent!.split('DRAFT, not locked').length - 1)
       .toBe(1)
@@ -749,7 +758,10 @@ describe('an engaged web row whose read carries no minutes', () => {
       { ...holds({ ...CLEAR, overlay: 'engaged' }),
         unrendered_web: true } as CardHolds)
     expect(container.textContent).not.toContain('undefined')
+    // (re-pinned 2026-10-12, J6 round 4, door 5042's round-3 A3: his
+    // ratified "Shown a better door" (lexicon.ts, A35-RAT) names the
+    // render; ~~'The page has not confirmed the guidance.'~~.)
     expect(container.textContent)
-      .toContain('The page has not confirmed the guidance.')
+      .toContain('The page has not confirmed it showed a better door.')
   })
 })

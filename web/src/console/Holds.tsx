@@ -458,7 +458,11 @@ function OverlayRow(
         {releasable && renderedLate
           // DRAFT — not seated (SR-5; J6 round 2; the design round locks
           // it, ruling 147): the render came after a recorded attempt.
-          ? 'The page confirmed the guidance after the attempt was recorded.'
+          // (2026-10-12, J6 round 4, door 5042's round-3 A3: derived from
+          // his ratified "Shown a better door" (`lexicon.ts`, A35-RAT), the
+          // word the Ledger gives this very seal; ~~"The page confirmed the
+          // guidance after the attempt was recorded."~~)
+          ? 'The page showed a better door after the attempt was recorded.'
           : releasable && attemptOpen
           ? ATTEMPT_RECORDED
           : releasable
@@ -480,8 +484,12 @@ function OverlayRow(
           // idiom is the design round's to settle, marked as such here.)
           // (J6 round 3, door 5041's A5: a read without the minutes keeps
           // the true half and never prints "undefined".)
+          // (2026-10-12, J6 round 4, door 5042's round-3 A3: ~~"The page
+          // has not confirmed the guidance."~~ — derived from his "Shown a
+          // better door", and never "not shown": a queued report is shown
+          // the guidance with no seal, so the negative keeps "confirmed".)
           : unrendered
-          ? 'The page has not confirmed the guidance. '
+          ? 'The page has not confirmed it showed a better door. '
             + (Number.isFinite(minutes)
               ? `From ${minutes} minutes after the report arrived, a named `
                 + 'human may record their own attempt here. '
