@@ -1172,7 +1172,11 @@ def console_contact_attempted(
     lands only after PII-1. Even with PII-1 it does not see an eleven-digit
     run starting 1 with no `+`, or a number written together after the `00`
     international prefix (each measured `[]` against PII-1's pattern on
-    2026-10-01); PII-1's own `pii.py` lists the shapes it does not check."""
+    2026-10-01); PII-1's own `pii.py` lists the shapes it does not check.
+    And the guard knows two kinds only, `email` and `phone`: a NAME typed
+    into the reason passes this belt and is sealed into the chain and the
+    export for good (2026-10-12, door 5078's A6; a name guard touches
+    person-data and is the founder's under ruling 236, so none is added)."""
     # THE BELTS, before any connection opens (the instruction line's shape):
     # an invisible reason, then person-data, named by KIND and never echoed.
     if not has_visible_character(body.reason):
