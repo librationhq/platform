@@ -774,7 +774,7 @@ describe('an engaged web row whose read carries no minutes', () => {
 // ── J6 round 4 · the clock task's kicker is true of a handoff task (door
 // 5042's round-3 A8; maker 4956, 2026-10-12) ────────────────────────────────
 describe('an open handoff_unconfirmed task', () => {
-  it('J6-H8 says the handoff is unconfirmed past its clock, marked; other '
+  it('J6-H8 says the handoff went unconfirmed past its clock, marked; other '
      + 'clocks keep their kicker', async () => {
     const { container, queryAllByText } = await withActs(SEAT, [{}, 200],
       holds({ ...CLEAR, open_tasks: [
@@ -784,9 +784,30 @@ describe('an open handoff_unconfirmed task', () => {
           opened_at: new Date(Date.now() - 3 * 3600000).toISOString() }] }))
     const kicks = [...container.querySelectorAll('.esckick')]
       .map((el) => el.textContent!)
-    expect(kicks).toContain('escalation · the handoff is unconfirmed past '
+    // (re-pinned 2026-10-12, J6 round 5, door 5042's round-4 B1: the row
+    // cannot read whether the handoff was confirmed since, so the kicker
+    // says only what opened the task, in the past tense; ~~'escalation · the
+    // handoff is unconfirmed past its clock'~~.)
+    expect(kicks).toContain('escalation · the handoff went unconfirmed past '
       + 'its clock')
     expect(kicks).toContain('escalation · the clock noticed silence')
     expect(queryAllByText('DRAFT, not locked')).toHaveLength(1)
+  })
+})
+
+// ── J6 round 5 · the task outlives the confirmation (door 5042's round-4 B1;
+// maker 4956, 2026-10-12) ────────────────────────────────────────────────────
+// confirm_handoff closes no task, and only a named human's answer resolves
+// one, so an open handoff_unconfirmed task can stand beside a confirmed
+// handoff. Its kicker must not say the handoff "is unconfirmed".
+describe('an open handoff_unconfirmed task after the handoff was confirmed', () => {
+  it('J6-H9 never says the handoff is unconfirmed now', async () => {
+    const { container } = await withActs(SEAT, [{}, 200],
+      holds({ ...CLEAR, overlay: 'handoff_confirmed', open_tasks: [
+        { task_id: TASK, kind: 'handoff_unconfirmed',
+          opened_at: new Date(Date.now() - 3 * 60000).toISOString() }] }))
+    expect(container.querySelector('.esc.high')).toBeNull()
+    const kick = container.querySelector('.esckick')!.textContent!
+    expect(kick).not.toContain('is unconfirmed')
   })
 })

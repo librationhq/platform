@@ -697,9 +697,16 @@ function TaskRow(
           — it opens when no handoff is confirmed on the cadence, often just
           after a human acted. DRAFT — not seated (SR-5; the design round
           words it, ruling 147); made true, not final.) */}
+      {/* (2026-10-12, J6 round 5, door 5042's round-4 B1: ~~"the handoff
+          is unconfirmed past its clock"~~ stated a present fact this row
+          cannot read — it gets the task's kind, id and age, not the
+          overlay; confirm_handoff closes no task, and only a named human's
+          answer resolves one — so after a confirmation it was false. The
+          kicker says only what opened the task, in the past tense. DRAFT
+          for the lock, item 48.) */}
       <div className="esckick">
         {t.kind === 'handoff_unconfirmed'
-          ? 'escalation · the handoff is unconfirmed past its clock'
+          ? 'escalation · the handoff went unconfirmed past its clock'
           : 'escalation · the clock noticed silence'}
       </div>
       {t.kind === 'handoff_unconfirmed' && (
