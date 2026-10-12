@@ -196,6 +196,7 @@ import logging
 
 from psycopg.pq import TransactionStatus
 
+from packages.spine.notify.send import RESENDS_ON_AMBIGUITY
 from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
 
@@ -259,7 +260,19 @@ _IMMEDIATE_ROW = ("restore_reach_opens_at_timeout",
 #: has no arm), which `bool_or`/`bool_and` would silently skip — so the
 #: derivation refuses on an unknown channel BEFORE this predicate can
 #: answer for it.
-_CLOSED = ("(d.state = 'failed' OR (d.accepted_at IS NOT NULL "
+#:
+#: **AND A THIRD WAY SINCE AC-10 ROUND 2 (ruling 131, 2026-09-30, "A human
+#: reaches them, under a true word"):** a row still `outcome_ambiguous`
+#: after its one resend on ambiguity (`send.RESENDS_ON_AMBIGUITY`) is a
+#: channel the machine has stopped working — nobody can say whether the
+#: guidance reached the person, and nothing will try again — so it is
+#: CLOSED, and the reason it carries is its own word, `outcome_unknown`.
+#: A row ambiguous and not yet resent is NOT closed: the reconcile is still
+#: working it, inside its window.
+_EXHAUSTED = ("(d.state = 'outcome_ambiguous' "
+              "AND d.attempt_count > %(resends)s)")
+_CLOSED = ("(d.state = 'failed' OR " + _EXHAUSTED + " "
+           "OR (d.accepted_at IS NOT NULL "
            "AND d.accepted_at + make_interval(mins => CASE d.channel "
            "  WHEN 'sms' THEN %(sms)s "
            "  WHEN 'email' THEN %(email)s END) <= now()))")
@@ -448,6 +461,9 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None
             # …and whether any of it was a DEAD channel rather than a
             # clock, which is the difference between two honest reasons.
             "  bool_or(d.state = 'failed'), "
+            # …and whether any of it is an outcome nobody can know
+            # (ruling 131's own word, not a dead channel's).
+            f"  bool_or({_EXHAUSTED}), "
             "  array_agg(DISTINCT coalesce(d.detail,'')) FILTER "
             "    (WHERE d.state = 'endpoint_suppressed'), "
             "  array_agg(DISTINCT d.channel) FILTER "
@@ -459,11 +475,12 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None
             "ORDER BY d.notice_id, d.recipient_ref",
             {"reached": list(_REACHED), "known": list(_TIMEOUT_ROW),
              "sms": timeouts["sms"], "email": timeouts["email"],
+             "resends": RESENDS_ON_AMBIGUITY,
              "t": tenant_id, "n": notice_id})
         rows = cur.fetchall()
         candidates = []
         for (nid, member_ref, reached, any_closed, all_closed, any_dead,
-             suppressions, unknown) in rows:
+             any_unknown, suppressions, unknown) in rows:
             if reached:
                 continue
             if unknown:
@@ -481,7 +498,7 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None
                 # machine is still working, under either leg of R5.
                 continue
             candidates.append((str(nid), member_ref, any_closed, all_closed,
-                               any_dead, suppressions))
+                               any_dead, any_unknown, suppressions))
         if not candidates:
             return []
         owed: dict[str, set[str]] = {}
@@ -541,8 +558,8 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None
                     "of the campus", nid, len(exc.member_refs))
                 refused[nid] = str(exc)
     unreached = []
-    for nid, member_ref, any_closed, all_closed, any_dead, suppressions \
-            in candidates:
+    for (nid, member_ref, any_closed, all_closed, any_dead, any_unknown,
+         suppressions) in candidates:
         if nid in refused:
             # **THE REFUSAL SURFACES ITS PEOPLE, AND ALL OF THEM.** Not the
             # named ghost alone: with `_high_need` refused there is no
@@ -562,8 +579,13 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None
         # channel's lapse. Ordinary: only when the last one has closed.
         if any_closed if mark else all_closed:
             # a dead channel is not a clock that ran out, and the human
-            # working the last inch is owed the difference (R6, 0094).
-            reason = "channel_failed" if any_dead else "unreached_timeout"
+            # working the last inch is owed the difference (R6, 0094) — nor
+            # is an outcome nobody can know (ruling 131, 0129): a person
+            # the guidance may or may not have reached is told apart from
+            # one it certainly did not.
+            reason = ("channel_failed" if any_dead else
+                      "outcome_unknown" if any_unknown else
+                      "unreached_timeout")
         elif suppressions and _obligation_survives(suppressions, member_ref):
             reason = "endpoint_suppressed"
         else:

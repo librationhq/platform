@@ -56,6 +56,15 @@
 --       (`system_job` / `spine.an_ambiguous_send_is_resent_once`), because
 --       the schema knows a resend happened and does not know who made it.
 --
+-- **AND THE EXHAUSTED ROW GETS A HUMAN** (round 2, item 4; ruling 131 of
+-- 2026-09-30, "A human reaches them, under a true word"): the last-inch
+-- task's reason CHECK is re-stated with a fourth word, `outcome_unknown`
+-- (0094's three arms byte for byte), which `notify/restore_reach.py` writes
+-- for a person whose row is still `outcome_ambiguous` after its one resend.
+-- The word is the hand's proposal; the sentence an operator reads for it is
+-- DRAFT, not seated (SR-5; ruling 147) and the console renders the word raw
+-- until he seats one.
+--
 -- **WHAT THE SCHEMA HOLDS AND WHAT THE CODE HOLDS — said at the level of
 -- the guarantees (door 5075's A1).**
 --   * HELD BY THE SCHEMA, for the owner and `spine_app` alike: at most one
@@ -225,6 +234,42 @@ CREATE TRIGGER delivery_resend_is_once_and_live
     EXECUTE FUNCTION spine.an_ambiguous_send_is_resent_once();
 ALTER TABLE spine.delivery_projections
     ENABLE ALWAYS TRIGGER delivery_resend_is_once_and_live;
+
+-- ── THE EXHAUSTED ROW'S HUMAN: the last-inch reason gains its fourth word ─
+-- Ruling 131 (2026-09-30, "A human reaches them, under a true word"): a
+-- person whose delivery outcome nobody can know is reached by a human, under
+-- its own reason word, following 0094's precedent of widening the list
+-- rather than stretching a word. `notify/restore_reach.py` opens the task
+-- when a row is still `outcome_ambiguous` after its one resend. The word is
+-- the hand's proposal (`outcome_unknown`); the sentence an operator reads
+-- for it is DRAFT, not seated, and is his to seat (SR-5; ruling 147).
+-- Re-stated whole: 0094's three arms byte for byte, and one more.
+ALTER TABLE spine.restore_reach_tasks
+    DROP CONSTRAINT restore_reach_tasks_reason_check;
+ALTER TABLE spine.restore_reach_tasks
+    ADD CONSTRAINT restore_reach_tasks_reason_check CHECK (reason IN (
+        -- the channel timeout elapsed from ACTUAL DISPATCH with no
+        -- projection at gateway-accepted-or-better (ARCH:803-807)
+        'unreached_timeout',
+        -- the endpoint-invalidation law: the obligation SURVIVES the
+        -- suppression and the person is still owed the notice (ARCH:471)
+        'endpoint_suppressed',
+        -- R6 (2026-08-12): a channel the machine KNOWS is dead — the
+        -- wire refused it (flag 2) or it hard-failed after accept
+        -- (flag 5). No clock is waited, because no clock can help.
+        'channel_failed',
+        -- ruling 131 (2026-09-30): the outcome is UNKNOWN and the machine
+        -- has stopped trying — still ambiguous after its one resend.
+        'outcome_unknown'));
+
+COMMENT ON COLUMN spine.restore_reach_tasks.reason IS
+    'WHY this person is last-inch work, in the words a human working it '
+    'needs: a ratified clock ran out (unreached_timeout), the endpoint '
+    'is gone but the obligation survives (endpoint_suppressed), a channel '
+    'is DEAD and no clock will fix it (channel_failed — R6 2026-08-12), or '
+    'nobody can know whether it arrived and the machine has stopped trying '
+    '(outcome_unknown — ruling 131 of 2026-09-30, 0129). Never free text: '
+    'each word is a founder''s question answered.';
 
 INSERT INTO spine.schema_migrations (version, file_sha256)
 VALUES ('0129', '(computed by the apply harness at apply time)');

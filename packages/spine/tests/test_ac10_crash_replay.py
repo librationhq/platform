@@ -132,6 +132,8 @@ from packages.spine.notify.dispatch import EpochStale  # noqa: E402
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.lifecycle import expire_due_notices  # noqa: E402
 from packages.spine.notify.provider import SendAmbiguous  # noqa: E402
+from packages.spine.notify.restore_reach import (  # noqa: E402
+    open_restore_reach_tasks)
 from packages.spine.tests import db_util  # noqa: E402
 
 T1 = db_util.TENANT
@@ -839,6 +841,32 @@ class AmbiguityReconciles(unittest.TestCase):
                           "email": ("outcome_ambiguous", 2)})
         self.assertEqual(len(self._staged(card,
                                           "delivery.resent_on_ambiguity")), 2)
+
+    def test_an_EXHAUSTED_row_opens_a_last_inch_task_under_its_own_word(self):
+        """The floor's fourth result for the row the one resend did not
+        settle (round 2, item 4; ruling 131, "A human reaches them, under a
+        true word"): ambiguous after its resend, it is a closed channel, and
+        the person whose every channel is closed gets a last-inch task whose
+        reason is `outcome_unknown` — sealed `restore_reach.opened` with it."""
+        card, notice, sms, email = self._ambiguous(took=False)
+        times = [r[4] for r in self._rows(notice).values()]
+        send_mod.reconcile_ambiguous(self.conn, tenant_id=T1, adapter=sms,
+                                     email_adapter=email,
+                                     now=max(times) + WINDOW)
+        send_mod.release_deferred(self.conn, tenant_id=T1, adapter=sms,
+                                  email_adapter=email)
+        self.assertEqual({ch: (r[1], r[3]) for ch, r in
+                          self._rows(notice).items()},
+                         {"sms": ("outcome_ambiguous", 2),
+                          "email": ("outcome_ambiguous", 2)})
+        tasks = [t for t in open_restore_reach_tasks(self.conn, tenant_id=T1)
+                 if t["notice_id"] == str(notice)]
+        self.assertEqual([(t["reason"], t["opened"]) for t in tasks],
+                         [("outcome_unknown", True)],
+                         "an exhausted person was left with no human")
+        self.assertEqual([p["reason"] for p in
+                          self._staged(card, "restore_reach.opened")],
+                         ["outcome_unknown"])
 
     def test_an_ENDED_notices_ambiguous_row_is_never_resent(self):
         """Mode (3)'s other face: past the window, a notice a human's own

@@ -1347,7 +1347,13 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # every-ordered-pair walk (its model carries the three edges and the
     # two channel checks), by `test_ac10_crash_replay`'s schema witness
     # (owner and spine_app); the db/apply_harness.py probe is round 2 item 8.
-    "0129": ["CREATE OR REPLACE FUNCTION"],
+    # AND ONE DROP CONSTRAINT (round 2, item 4; ruling 131 of 2026-09-30,
+    # "A human reaches them, under a true word"): `restore_reach_tasks.
+    # reason` is dropped and re-added WIDER in the same BEGIN, 0094's three
+    # arms byte for byte plus `outcome_unknown` — the reason a last-inch task
+    # carries for a person whose row is still `outcome_ambiguous` after its
+    # one resend. Declared in KNOWN_WIDENINGS beside this entry.
+    "0129": ["CREATE OR REPLACE FUNCTION", "DROP CONSTRAINT"],
 }
 
 #: Non-capturing groups ONLY — `findall` returns group tuples otherwise,
@@ -1488,6 +1494,10 @@ KNOWN_WIDENINGS = {
     # the ruled reassignment edge's terminal joins 0007's three states.
     ("0122", "spine.assignment_states.state", "0007",
      ("reassigned",)),
+    # AC-10 round 2 (ruling 131, 2026-09-30): the exhausted ambiguous row's
+    # last-inch reason joins 0094's three.
+    ("0129", "spine.restore_reach_tasks.reason", "0094",
+     ("outcome_unknown",)),
 }
 
 

@@ -1825,12 +1825,15 @@ SEND_UNKNOWN_SECONDS = 60
 #: restates that CHECK anyway.
 RECONCILIATION_WINDOW = timedelta(minutes=15)
 
-#: B-14's "bounded retries": how many resends the law forces per row. ONE
-#: is the bound that sends the fewest duplicates, and it is NOT a ratified
-#: number. A row ambiguous again after its resend stays `outcome_ambiguous`
-#: and is COUNTED `exhausted` on every beat; B-14's next step, "then an
-#: operator task", names neither the task nor the human, and that is the
-#: founder's to rule (AC-10, maker 5021's fork).
+#: B-14's "bounded retries": how many resends the law forces per row —
+#: PROVISIONAL (ruling 72; set by the hand under AC-10's fork 1, 2026-10-12;
+#: registered in `exchange/PROVISIONAL_SETTINGS.md`). ONE is the bound that
+#: sends the fewest duplicates. A row ambiguous again after its resend stays
+#: `outcome_ambiguous`, is COUNTED `exhausted` by the reconcile, and is a
+#: CLOSED channel to `restore_reach.py`, which opens the person's last-inch
+#: task under its own reason word, `outcome_unknown` — B-14's "then an
+#: operator task", answered by ruling 131 ("A human reaches them, under a
+#: true word"). 0129's trigger holds the same bound in the schema.
 RESENDS_ON_AMBIGUITY = 1
 
 
