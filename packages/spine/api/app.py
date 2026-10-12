@@ -759,16 +759,20 @@ def _appeal(body: ReportIn) -> ReportOut:
         # the same self-asserted ref ever holds another's receipt ("We
         # cannot give it to you again", MB-1's words). Anchored: her
         # report's receipt already opens her contest.
-        receipt = None
-        if (out["disposition"] == "appealed" and out["report_id"] is None
-                and not out["collapsed"]):
+        # Round 6 (door 5063's A2; the hand's reading of SR-5): no drafted
+        # member words leave the system for a campus that is not fictional,
+        # so there the reply carries the disposition, its ids and the 911
+        # flags, and no `words`, `mark` or receipt. (Anchored, the campus is
+        # fictional already: `_proved` refuses any other.)
+        receipt, fictional = None, True
+        if out["disposition"] == "appealed" and out["report_id"] is None:
             with conn.cursor() as cur:
                 cur.execute("SELECT synthetic FROM spine.tenants "
                             "WHERE tenant_id = %s", (tenant_id,))
-                if cur.fetchone()[0]:
-                    receipt = receipt_door.token(
-                        tenant_id, out["appeal_id"],
-                        receipt_door.APPEAL_DOMAIN)
+                fictional = cur.fetchone()[0]
+            if fictional and not out["collapsed"]:
+                receipt = receipt_door.token(
+                    tenant_id, out["appeal_id"], receipt_door.APPEAL_DOMAIN)
     if out["disposition"] == "queued":
         # past the web door's cap, as a report: received, not yet a card —
         # and, as a queued report has no report id, no appeal id: the
@@ -780,8 +784,8 @@ def _appeal(body: ReportIn) -> ReportOut:
     return ReportOut(
         disposition="appealed", card_id=out["card_id"],
         report_id=out["report_id"], appeal_id=out["appeal_id"],
-        words=appeal.HELD if held else appeal.UNHELD,
-        mark=ride_back.DRAFT_MARK, receipt=receipt,
+        words=(appeal.HELD if held else appeal.UNHELD) if fictional else None,
+        mark=ride_back.DRAFT_MARK if fictional else None, receipt=receipt,
         emergency_redirect=tripwire_hit(body.content_text),
         safety_line_elevated=_safety_line_elevated())
 

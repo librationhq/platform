@@ -404,6 +404,31 @@ class Appeals(unittest.TestCase):
         self.assertEqual([d for d in drafts if d in closed.text], [],
                          "a draft reached a campus that is not fictional")
 
+    def test_an_APPEAL_on_a_campus_that_is_NOT_FICTIONAL_is_told_NO_draft_words(self):
+        """Door 5063's A2: an un-anchored appeal on a campus that is not
+        fictional was answered with the hand's drafts (`words`, `mark`) in
+        its JSON reply, outside MB-1's M4. The hand's reading of SR-5: no
+        drafted member words leave the system for a real campus. Its reply
+        carries the disposition, its ids and the 911 flags, and nothing
+        drafted: no words, no mark, no receipt."""
+        self._q("UPDATE spine.tenants SET synthetic = false WHERE "
+                "tenant_id = %s RETURNING tenant_id", T1)
+        try:
+            r = self._appeal("real-campus@example.edu", "Nobody told me Real "
+                             "Hall was shut.", where="Real Hall",
+                             when="Monday")
+        finally:
+            self._q("UPDATE spine.tenants SET synthetic = true WHERE "
+                    "tenant_id = %s RETURNING tenant_id", T1)
+        self.assertEqual(r.status_code, 200, r.text)
+        body = r.json()
+        self.assertEqual((body["disposition"], body["words"], body["mark"]),
+                         ("appealed", None, None),
+                         "a campus that is not fictional was told a draft")
+        self.assertTrue(body["receipt"] is None,
+                        "a campus that is not fictional was handed a receipt")
+        self.assertTrue(body["appeal_id"] and body["card_id"])
+
     def test_an_ALARM_s_receipt_is_PROVED_before_it_QUEUES(self):
         """Door 5064's A4 (its C1b): nothing witnessed that an anchored
         alarm's receipt is proved before the alarm queues. On a full window
