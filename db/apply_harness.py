@@ -294,6 +294,51 @@ def probe_0127_governed_handoff():
     print('• 0127: real complete artifact proofs satisfy the card-free predicates; missing/wrong scope and card attachment refuse by their named guards. Four page subjects admit real rows and bogus_kind refuses. Global settings remain typed and immutable. Predicate evidence only, no canonical/export or delivery claim.')
 
 
+def probe_0129_operator_roles():
+    """0129's laws, live (REG-1; rulings 259 class 5 and 140): the role CHECK
+    refuses a fifth role by its name; row security binds the table for
+    spine_app (its own campus reads every seeded grant, another campus and
+    no context read none, a write naming another campus is refused); the
+    enclosure refuses a shield seat on a campus that is not fictional, and
+    admits an approver there, so the refusal is the enclosure's."""
+    other = "00000000-0000-4000-8000-000000000129"
+    real = "00000000-0000-4000-8000-00000000129c"
+    seeded = psql(f"SELECT count(*) FROM spine.operator_roles"
+                  f" WHERE tenant_id = '{TENANT}';")
+    assert int(seeded) > 0, "0129 seeded no grant, so every zero below is empty"
+    assert psql("SELECT count(*) FROM spine.operator_roles;", tenant=TENANT,
+                user="spine_app") == seeded, \
+        "0129: spine_app cannot read its own campus's grants"
+    psql(f"INSERT INTO spine.tenants (tenant_id, slug, display_name, synthetic)"
+         f" VALUES ('{other}', 'reg1-other', 'Reg1 Other (synthetic)', true),"
+         f" ('{real}', 'reg1-not-fiction', 'Reg1 Not Fiction', false);")
+    for ctx in (other, None):
+        assert psql("SELECT count(*) FROM spine.operator_roles;", tenant=ctx,
+                    user="spine_app") == "0", \
+            f"0129: grants of another campus are readable ({ctx or 'no context'})"
+    grant = ("INSERT INTO spine.operator_roles (tenant_id, handle, role, zone,"
+             " granted_by) VALUES ('{t}', '{h}', '{r}', {z}, 'harness');")
+    psql(grant.format(t=TENANT, h="dean-rivera", r="approver", z="'probe'"),
+         tenant=other, user="spine_app", expect_fail=True,
+         named="row-level security policy")
+    psql(grant.format(t=TENANT, h="ops-lead", r="janitor", z="NULL"),
+         tenant=TENANT, user="spine_app", expect_fail=True,
+         named="operator_roles_role_is_known")
+    psql(f"INSERT INTO spine.operators (tenant_id, handle, display_name,"
+         f" password_hash) VALUES ('{real}', 'reg1-seat', 'Reg1 Seat',"
+         f" crypt('x', gen_salt('bf')));", tenant=real)
+    for role in ("shield_officer", "shield_backup"):
+        psql(grant.format(t=real, h="reg1-seat", r=role, z="NULL"),
+             tenant=real, expect_fail=True, named="fictional enclosure")
+    psql(grant.format(t=real, h="reg1-seat", r="approver", z="'zone-north'"),
+         tenant=real)
+    print(f"• 0129: the campus registry's {seeded} grants are read by their own "
+          "campus as spine_app and by no other campus or empty context; a "
+          "cross-campus write is refused by row security; a fifth role by "
+          "operator_roles_role_is_known; a shield seat on a non-fictional "
+          "campus by the enclosure (ruling 140), which admits an approver there.")
+
+
 def main() -> int:
     # ── the Docker protocol (Live rule 2026-07-18), every step bounded ──────
     if run("docker", "info", check=False, timeout=30).returncode != 0:
@@ -2587,6 +2632,7 @@ def main() -> int:
               "REFUSED a card-free seal by card_scope.")
 
         probe_0127_governed_handoff()
+        probe_0129_operator_roles()
 
         print("db-apply: GREEN — migration zero applies and its laws hold on real PostgreSQL")
         return 0
