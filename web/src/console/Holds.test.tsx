@@ -579,10 +579,16 @@ describe('a TEXTED emergency — a named human records their own attempt', () =>
 
   it('H-2 at CONTACT_ATTEMPTED: both acts, and no word of a rendered '
      + 'deflection', async () => {
-    const { container } = await withActs(SEAT, [{}, 200],
+    const { container, queryAllByText } = await withActs(SEAT, [{}, 200],
       TEXTED('contact_attempted'))
     holdFor(container, 'record your attempt')
     holdFor(container, 'confirm the handoff')
     expect(container.textContent).not.toContain('the deflection was rendered')
+    // 2026-10-12 (door 5078's A5): at `contact_attempted` the row's draft
+    // sentence W-2 renders, and so does ruling 147's mark, once — a mark
+    // gated to `engaged` alone would leave W-2 and both acts unmarked.
+    expect(queryAllByText('DRAFT, not locked')).toHaveLength(1)
+    expect(container.textContent).toContain(
+      'A named human recorded an attempt to reach this person.')
   })
 })
