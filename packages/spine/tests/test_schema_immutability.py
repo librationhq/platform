@@ -132,7 +132,7 @@ _INSERT_ONLY_FNS = ("forbid_release_mutation", "forbid_event_mutation")
 _KEPT_FOREVER_FNS = ("a_per_person_record_is_kept",
                      "a_contact_belief_is_not_deleted")
 
-#: The staged-event keeper (0131, STAGING-1, 2026-10-12). Neither class
+#: The staged-event keeper (0129, STAGING-1, 2026-10-12). Neither class
 #: above fits, and neither grows: a staged row is not INSERT-only — it
 #: admits ONE write, the fold's flip of `folded` false → true — and unlike
 #: the per-person records it refuses every other UPDATE as well as DELETE
@@ -520,7 +520,7 @@ class ImmutableAtRest(unittest.TestCase):
                 f"{tbl} TRUNCATE CASCADE was not refused BY NAME")
 
     def test_the_STAGED_EVENTS_are_KEPT_even_under_REPLICA_MODE(self):
-        """0131 (STAGING-1): a staged event — the fold's input and, after
+        """0129 (STAGING-1): a staged event — the fold's input and, after
         the fold, the product's read model — admits one write, the fold's
         flip of `folded` false → true, and refuses every other UPDATE,
         every DELETE and every TRUNCATE BY NAME. Here, as the owner (this
@@ -529,7 +529,7 @@ class ImmutableAtRest(unittest.TestCase):
         ordinary mode AND under `session_replication_role = replica`, the
         no-DDL superuser path `ENABLE ALWAYS` exists for (door F-2).
 
-        RED-first (2026-10-12, maker 5100): on this tree without 0131 the
+        RED-first (2026-10-12, maker 5100): on this tree without 0129 the
         derived class is empty and the pin fails `[] !=
         ['spine.event_staging']`."""
         self.assertEqual(

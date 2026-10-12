@@ -41,7 +41,7 @@ class ApiSliceTest(unittest.TestCase):
                 cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                             (db_util.TENANT,))
                 # NOT `event_staging` (2026-10-12, STAGING-1, maker 5100):
-                # 0131 keeps every staged event, the owner's DELETE
+                # 0129 keeps every staged event, the owner's DELETE
                 # included. The window counts reports; every staging read
                 # below keys on the test's own card, and `_intake_rows`
                 # compares a count before with the same count after.

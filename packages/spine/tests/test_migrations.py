@@ -1314,7 +1314,7 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # That is 0107's NOT VALID -> VALIDATE proof kept by the only means a
     # replace has, and it is checked at apply time only.
     "0109": ["CREATE OR REPLACE FUNCTION"],
-    # 0131 (STAGING-1; the number is provisional and moves at landing;
+    # 0129 (STAGING-1; the number is provisional and moves at landing;
     # maker 5100, 2026-10-12) keeps every staged event: one new function,
     # `spine.a_staged_event_is_kept()`, and two ENABLE ALWAYS triggers on
     # `spine.event_staging` — `staging_rows_are_kept` (row: no UPDATE but
@@ -1323,17 +1323,24 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # No weakening shapes: a plain `CREATE FUNCTION` (not OR REPLACE),
     # `CREATE TRIGGER` and `ENABLE ALWAYS TRIGGER` only add; no GRANT; no
     # 0127 trigger is dropped or replaced. MEASURED, NOT ASSERTED:
-    # `_WEAKENING.findall` over 0131's comment-stripped text is `[]`.
+    # `_WEAKENING.findall` over 0129's comment-stripped text is `[]`.
     # Re-witnessed by `test_staging_kept` (spine_app and the owner) and by
     # `test_schema_immutability`'s kept-staging leg, and LIVE in
-    # db/apply_harness.py's `probe_0131_staged_event_is_kept`: every
+    # db/apply_harness.py's `probe_0129_staged_event_is_kept`: every
     # rewrite of every column but `folded`, a folded row's rewrite and the
     # un-flip refused named="staging_rows_are_kept" as spine_app and as the
     # owner, the owner's DELETE likewise, the owner's TRUNCATE refused
     # named="staging_never_truncated", and the fold's own flip admitted.
     # Listed with an empty allowance so the reason sits where the next
     # reader looks (0034's shape).
-    "0131": [],
+    # RENUMBERED 2026-10-13 (maker 5100, round 2): the first cut keyed this
+    # entry "0131" on the hand's brief, and the gap reddened L3 above,
+    # journey 4 and `test_migration_release` (both through
+    # `infra/migrate.py`'s contiguity check). HARDENER-1's and AC-10's
+    # branches each key their own "0129" here; a merge that kept two
+    # "0129" keys in this dict would silently keep only the last, so the
+    # landing re-keys the second and third (0130, 0131) with their files.
+    "0129": [],
 }
 
 #: Non-capturing groups ONLY — `findall` returns group tuples otherwise,
@@ -1375,8 +1382,8 @@ _WEAKENING = re.compile(
     # Re-measured 2026-09-30 (maker 4718, the ride-back ask, 0128): the
     # stripped ALWAYS anchor is 106 (0128's two ride_back_asks triggers)
     # and ENABLE RLS is 64 (spine.ride_back_asks); 104 and 63 are history.
-    # Re-measured 2026-10-12 (maker 5100, STAGING-1, 0131 provisional): the
-    # stripped ALWAYS anchor is 108 (0131's `staging_rows_are_kept` and
+    # Re-measured 2026-10-12 (maker 5100, STAGING-1, 0129 provisional): the
+    # stripped ALWAYS anchor is 108 (0129's `staging_rows_are_kept` and
     # `staging_never_truncated` on spine.event_staging); ENABLE RLS stays
     # 64; 106 is history.
     # **NOT WIDENED BEYOND HIS WORDS:** bare `ALTER TABLE … ENABLE
@@ -1739,9 +1746,9 @@ class TestMigrationCorpus(unittest.TestCase):
         104 and 63 above are history; the other counts were not
         re-measured here.
 
-        **Re-measured 2026-10-12 (maker 5100, STAGING-1, 0131
+        **Re-measured 2026-10-12 (maker 5100, STAGING-1, 0129
         provisional):** 129 migrations carry 108 comment-stripped ALWAYS
-        occurrences and 64 ENABLE RLS. 0131 adds two literal ALWAYS
+        occurrences and 64 ENABLE RLS. 0129 adds two literal ALWAYS
         statements naming two pairs on `spine.event_staging`
         (`staging_rows_are_kept`, the row trigger, and
         `staging_never_truncated`, the statement trigger, both on the one
@@ -1759,7 +1766,7 @@ class TestMigrationCorpus(unittest.TestCase):
         # Re-measured 2026-09-30 (maker 4718, 0128): 106 = 104 plus the
         # ride-back ask's two triggers; ENABLE RLS 64 = 63 plus
         # spine.ride_back_asks.
-        # Re-measured 2026-10-12 (maker 5100, 0131 provisional): 108 = 106
+        # Re-measured 2026-10-12 (maker 5100, 0129 provisional): 108 = 106
         # plus the kept staging's two triggers; ENABLE RLS stays 64.
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ALWAYS\s+TRIGGER", s, re.IGNORECASE))

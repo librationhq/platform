@@ -2073,7 +2073,7 @@ class ConsoleReadPathTest(unittest.TestCase):
         # already caught once in this file.
         # **AND ON ITS OWN TENANT (2026-10-12, STAGING-1, maker 5100).** The
         # degraded card was seeded on the shared T1 and its staged row
-        # DELETED at the end; 0131 keeps every staged event, the owner's
+        # DELETED at the end; 0129 keeps every staged event, the owner's
         # DELETE included, so the card now lives on a campus this test
         # owns — `test_the_banner_fires_on_RAW_DEGRADED_ALONE`'s shape —
         # and nothing needs withdrawing. `ahead` is the tripwire card that

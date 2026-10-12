@@ -9,7 +9,7 @@ app role and the owner could rewrite a staged event in every column but
 `tenant_id`, and the owner could delete or truncate it; only 0127's
 `eh_staging_guard` kept its own literals.
 
-The failure modes, written before migration 0131 and each one a probe here:
+The failure modes, written before migration 0129 and each one a probe here:
   1. a writer REWRITES a staged event — its literal, its payload (the body
      or the `_actor`), its card, its clock, its sequence or its id — and the
      fold seals the rewrite (5099's rows 1-8, 34, 35);
@@ -36,7 +36,7 @@ ponytail: the hide — a writer's own `folded` flip before the fold — is the
 fold's own write and this guard admits it; closing it needs an
 `events.staging_id` link (a later unit). A forged or backdated INSERT,
 `spine_app`'s direct INSERT into `spine.events` and `chain_state`, the
-owner's `DISABLE TRIGGER` and a superuser are not probed here: 0131's header
+owner's `DISABLE TRIGGER` and a superuser are not probed here: 0129's header
 names each.
 """
 import contextlib
@@ -54,8 +54,8 @@ from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 
 T1 = db_util.TENANT
-KEPT = "staging_rows_are_kept"           # 0131's row trigger
-NEVER_TRUNCATED = "staging_never_truncated"  # 0131's statement trigger
+KEPT = "staging_rows_are_kept"           # 0129's row trigger
+NEVER_TRUNCATED = "staging_never_truncated"  # 0129's statement trigger
 EH = "eh_proof_immutable"                # 0127's, which fires first
 ROLES = ("spine_app", "owner")
 ACTOR = {"type": "system_job", "ref": "staging-kept-witness"}

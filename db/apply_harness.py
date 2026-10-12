@@ -294,8 +294,8 @@ def probe_0127_governed_handoff():
     print('• 0127: real complete artifact proofs satisfy the card-free predicates; missing/wrong scope and card attachment refuse by their named guards. Four page subjects admit real rows and bogus_kind refuses. Global settings remain typed and immutable. Predicate evidence only, no canonical/export or delivery claim.')
 
 
-def probe_0131_staged_event_is_kept():
-    """0131's re-witness (STAGING-1): every staged event is kept, for the
+def probe_0129_staged_event_is_kept():
+    """0129's re-witness (STAGING-1): every staged event is kept, for the
     app role and the owner alike. Each probe is one psql session that
     stages its own ordinary row and ends rolled back, so nothing it writes
     survives it.
@@ -312,10 +312,10 @@ def probe_0131_staged_event_is_kept():
     """
     mine = (f"tenant_id = '{TENANT}' AND staging_id = (SELECT staging_id "
             "FROM spine.event_staging WHERE payload->>'notice_id' = "
-            "'n-harness-0131')")
+            "'n-harness-0129')")
     stage = ("BEGIN; INSERT INTO spine.event_staging (tenant_id, card_id, "
              f"literal, payload) VALUES ('{TENANT}', gen_random_uuid(), "
-             "'notice.drafted', '{\"notice_id\": \"n-harness-0131\", "
+             "'notice.drafted', '{\"notice_id\": \"n-harness-0129\", "
              "\"_actor\": {\"type\": \"system_job\", \"ref\": \"harness\"}}'); ")
     flip = f"UPDATE spine.event_staging SET folded = true WHERE {mine}; "
     for who in ("spine_app", "postgres"):
@@ -343,12 +343,12 @@ def probe_0131_staged_event_is_kept():
         flipped = psql(stage + flip.replace("; ", " RETURNING folded; ")
                        + "ROLLBACK;", tenant=TENANT, user=who)
         assert flipped == "t", \
-            f"0131: the fold's own flip returned {flipped!r} as {who}"
+            f"0129: the fold's own flip returned {flipped!r} as {who}"
     psql(stage + f"DELETE FROM spine.event_staging WHERE {mine}; ROLLBACK;",
          tenant=TENANT, expect_fail=True, named="staging_rows_are_kept")
     psql(stage + "TRUNCATE spine.event_staging; ROLLBACK;", tenant=TENANT,
          expect_fail=True, named="staging_never_truncated")
-    print("• 0131: a staged event is kept — every rewrite of every column "
+    print("• 0129: a staged event is kept — every rewrite of every column "
           "but `folded` refused BY NAME for spine_app and the owner, a "
           "folded row's rewrite and the un-flip likewise, the owner's "
           "DELETE and TRUNCATE refused BY NAME, and the fold's own flip "
@@ -2647,7 +2647,7 @@ def main() -> int:
               "its ruling and its `seq`-not-`event_id` pointer law, and "
               "REFUSED a card-free seal by card_scope.")
 
-        probe_0131_staged_event_is_kept()  # before 0127's: see its docstring
+        probe_0129_staged_event_is_kept()  # before 0127's: see its docstring
         probe_0127_governed_handoff()
 
         print("db-apply: GREEN — migration zero applies and its laws hold on real PostgreSQL")

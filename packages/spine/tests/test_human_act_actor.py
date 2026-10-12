@@ -531,7 +531,7 @@ class HumanActActor(unittest.TestCase):
             # test after tooth one's card-free arm ERRORED here. They are
             # left, FOLDED — and a folded row is inert to every later fold.
             # 2026-10-12 (STAGING-1, maker 5100): and now every staged row
-            # is — 0131 keeps them all, the owner's DELETE included. So
+            # is — 0129 keeps them all, the owner's DELETE included. So
             # nothing is deleted: whatever an earlier test left UNFOLDED is
             # FOLDED here, by the fold's own write, which makes it inert to
             # this test's fold in the same way. Each test then starts as it

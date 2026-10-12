@@ -68,7 +68,7 @@ class DamperTest(unittest.TestCase):
             cur.execute("DELETE FROM spine.intake_overflow")
             cur.execute("DELETE FROM spine.staging_quarantine")
             # NOT `spine.event_staging` (2026-10-12, STAGING-1, maker 5100):
-            # 0131 keeps every staged event, the owner's DELETE included.
+            # 0129 keeps every staged event, the owner's DELETE included.
             # The window counts reports, never staged events; the one test
             # that reads staging reads only what its own drain staged (its
             # `staging_seq` mark).
@@ -1769,7 +1769,7 @@ class DamperTest(unittest.TestCase):
                                                 "chain": "direct"}})))
             enqueued_at = cur.fetchone()[0]
         # every staged row from here on is this drain's: the clean slate
-        # `setUp` gave this read before 0131, as a mark (see `setUp`)
+        # `setUp` gave this read before 0129, as a mark (see `setUp`)
         mark = self._q("SELECT coalesce(max(staging_seq), 0) FROM "
                        "spine.event_staging WHERE tenant_id=%s", T)[0][0]
         drained = drain_overflow(self.conn, tenant_id=T,
