@@ -188,6 +188,7 @@ import time
 import uuid
 from contextlib import contextmanager
 
+import bcrypt
 import psycopg
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse
@@ -487,6 +488,23 @@ _SEAT_SELECT = (
     "WHERE o.tenant_id = %s AND o.active AND ")
 
 
+def _password_matches(password: str, stored_hash: str) -> bool:
+    """The seat's bcrypt hash checked HERE, in the application — the plaintext
+    is never a SQL parameter, so no server log can carry it (LOGIN-LOG-1).
+
+    A stored value that passes `operators_hash_is_bcrypt` (`^\\$2[aby]?\\$`)
+    but is not a hash makes bcrypt raise `ValueError`; that is a refusal like
+    any wrong password, never a 500."""
+    # ponytail: bcrypt reads 72 bytes; pgcrypto's crypt() truncated to the same
+    # 72 when it made and verified every stored hash, so a longer password signs
+    # in exactly as before. Using every byte needs a new scheme (a pre-hash),
+    # which is a migration and his call.
+    try:
+        return bcrypt.checkpw(password.encode()[:72], stored_hash.encode())
+    except ValueError:
+        return False
+
+
 def _witnessed(row, tenant_id: str) -> WitnessedOperator:
     """A `_SEAT_SELECT` row → the identity every surface downstream uses."""
     return WitnessedOperator(operator_id=str(row[0]), handle=row[1],
@@ -630,15 +648,21 @@ def _set_session_cookie(request: Request, response: Response,
 def login(body: LoginIn, request: Request, response: Response) -> WhoAmI:
     """An operator signs in → a SIGNED session cookie → the witnessed seat.
 
-    The password is verified IN SQL against the directory's bcrypt hash
-    (`password_hash = crypt(input, password_hash)`) — the plaintext never
-    leaves this request and no hash is recomputed here.
+    The seat's bcrypt hash is read by handle and the password is verified
+    against it HERE, in Python (`_password_matches`) — the plaintext is never
+    sent to the database, so no server log setting can record it. ~~"verified
+    IN SQL … the plaintext never leaves this request"~~ — RETIRED 2026-10-13
+    (LOGIN-LOG-1): the password was bind parameter `$3` of `crypt(%s,
+    o.password_hash)`, and a server logging statements or durations wrote it
+    into its log on every login (investigator 5093, driven). Witnessed by
+    `test_login_never_logs_the_password.py`. The stored hashes are untouched:
+    pgcrypto's `$2a$` format is what bcrypt reads, so no row is re-hashed.
 
     **ANTI-ORACLE — IN THE BODY, NOT YET THE CLOCK (the auth door's F2, named
     not silenced).** The refusal is one BYTE-IDENTICAL sentence whether the
     handle is unknown, the seat is disabled, or the password is wrong — a
     varying *answer* is a directory of every seat, and that channel is closed.
-    But `crypt()` runs only for a row that already matched handle+active, so an
+    But bcrypt runs only for a row that already matched handle+active, so an
     unknown handle skips bcrypt and answers ~6-10ms faster: the *latency* still
     distinguishes a real seat from a phantom. At T0 this reveals nothing — the
     three handles and the one password are published in 0092 behind the SANDBOX
@@ -678,18 +702,19 @@ def login(body: LoginIn, request: Request, response: Response) -> WhoAmI:
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn, conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        # The same seat read as the other two doors, the hash prepended: the
+        # hash comes OUT of the database; the password never goes IN.
         cur.execute(
-            _SEAT_SELECT + "o.handle = %s "
-            "AND o.password_hash = crypt(%s, o.password_hash)",
-            (tenant_id, body.handle, body.password))
+            _SEAT_SELECT.replace("SELECT ", "SELECT o.password_hash, ", 1)
+            + "o.handle = %s", (tenant_id, body.handle))
         row = cur.fetchone()
-    if row is None:
+    if row is None or not _password_matches(body.password, row[0]):
         raise HTTPException(
             status_code=401,
             detail="sign-in refused — the handle and password did not match "
                    "an active seat. This refusal does not say which was "
                    "wrong, deliberately.")
-    operator = _witnessed(row, tenant_id)
+    operator = _witnessed(row[1:], tenant_id)
     _set_session_cookie(request, response, operator, tenant_id)
     return _whoami(operator)
 
