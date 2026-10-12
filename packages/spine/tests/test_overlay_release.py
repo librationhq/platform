@@ -657,6 +657,10 @@ class TextedEmergencyEndsByANamedHumansOwnAttempt(unittest.TestCase):
     one the living loop's stranger exports) beside a second campus; W-I1 on
     a fresh isolated campus beside a second one. No sleep, no clock
     override, no trigger disablement, no skip.
+    (2026-10-12, round 2: W-L1 runs on a fresh isolated campus too. It
+    synchronises its two connections by events and by polling the
+    database's own `pg_stat_activity` under a bound — a poll, never a
+    sleep that a result depends on.)
     """
     _sign_in = living.LivingLoop._sign_in
     _authority = living.LivingLoop._authority
@@ -954,6 +958,126 @@ class TextedEmergencyEndsByANamedHumansOwnAttempt(unittest.TestCase):
         # Placed last, it lets the builder observe I5-I7 on r17 before PII-1
         # lands. The assertions and the run-time assembly are I4's.
         refuses("I4b", "".join(("+1", "212", "555", "4242")))
+
+    def test_W_L1_the_act_HOLDS_its_card_lock_so_a_CONFIRMATION_waits_for_the_ATTEMPT(self):
+        """W-L1 — the act's card lock (plan D-5's second option; door 5079's
+        A2, door 4801's A2; added 2026-10-12, round 2).
+
+        Failure mode: an attempt reads the hold live, a confirmation commits
+        on another connection meanwhile, and the attempt then seals onto a
+        card whose hold is already released — the state I7 says must refuse
+        — while the chain, read clock-first, cannot show the misorder.
+
+        Construction: one fresh isolated campus; one texted `engaged` card by
+        direct fixture, attempted once by the act (now `contact_attempted`).
+        Connection A runs a second attempt through a test-only seam — a
+        cursor that stops right after the act's card read (its first
+        `SELECT overlay FROM spine.cards`) until the test releases it; the
+        product path is unchanged. Connection B then runs `confirm_handoff`.
+        The observer reads B's backend in `pg_stat_activity`.
+
+        Legs: L1 B waits on a lock while A holds its read, and never
+        finishes first; L2 released, both acts succeed; L3 the attempt is
+        staged before the confirmation (`staging_seq`, assigned at insert)
+        and the card ends `handoff_confirmed`.
+
+        σ: drop `FOR UPDATE` from the act's card read → B commits while A
+        holds its stale read → L1.
+        """
+        import threading
+        import time
+        from packages.spine.triage.release import record_contact_attempt
+        gh.handoff_isolated_store_fixture(self)
+        t = db_util.TENANT
+        card = self._engaged_card("member_sms")
+        record_contact_attempt(self.conn, tenant_id=t, card_id=card,
+                               actor_ref="dean-rivera", reason=_R1)
+        self.assertEqual(self._overlay_of(card), "contact_attempted", "FIXTURE")
+        read, go = threading.Event(), threading.Event()
+        done, errors = {}, {}
+
+        class _Paused:
+            """The seam: a cursor that pauses after the act's card read."""
+            def __init__(self, cur):
+                self._cur = cur
+
+            def __enter__(self):
+                self._cur.__enter__()
+                return self
+
+            def __exit__(self, *exc):
+                return self._cur.__exit__(*exc)
+
+            def __getattr__(self, name):
+                return getattr(self._cur, name)
+
+            def execute(self, sql, *args, **kwargs):
+                result = self._cur.execute(sql, *args, **kwargs)
+                if sql.startswith("SELECT overlay FROM spine.cards") and not read.is_set():
+                    read.set()
+                    go.wait(60)
+                return result
+
+        class _Seam:
+            def __init__(self, conn):
+                self._conn = conn
+
+            def cursor(self, *args, **kwargs):
+                return _Paused(self._conn.cursor(*args, **kwargs))
+
+            def __getattr__(self, name):
+                return getattr(self._conn, name)
+
+        def connect():
+            conn = psycopg.connect(db_util.DSN, autocommit=True)
+            self.addCleanup(conn.close)
+            conn.execute("SELECT set_config('app.tenant_id', %s, false)", (t,))
+            return conn
+
+        a_conn, b_conn = connect(), connect()
+        b_pid = b_conn.info.backend_pid
+
+        def run(name, act):
+            try:
+                act()
+                done[name] = True
+            except Exception as exc:  # recorded and asserted below
+                errors[name] = repr(exc)
+
+        attempt = threading.Thread(target=run, args=("attempt", lambda: record_contact_attempt(
+            _Seam(a_conn), tenant_id=t, card_id=card, actor_ref="dean-rivera", reason=_R2)))
+        confirm = threading.Thread(target=run, args=("confirm", lambda: confirm_handoff(
+            b_conn, tenant_id=t, card_id=card, actor_ref="dean-rivera",
+            reason=gh.CUTC_CONFIRM["reason"])))
+        attempt.start()
+        try:
+            self.assertTrue(read.wait(30), "FIXTURE: the attempt never reached its card read")
+            confirm.start()
+            # L1. B waits on the lock A holds, and never finishes first
+            deadline, blocked = time.monotonic() + 30, False
+            while confirm.is_alive() and time.monotonic() < deadline:
+                row = self.conn.execute("SELECT wait_event_type FROM pg_stat_activity "
+                                        "WHERE pid = %s", (b_pid,)).fetchone()
+                if row and row[0] == "Lock":
+                    blocked = True
+                    break
+                time.sleep(0.01)
+            self.assertTrue(blocked, "the confirmation committed while the attempt held its "
+                            "read of the hold" if not confirm.is_alive()
+                            else "bound reached: the confirmation neither waited nor finished")
+        finally:
+            go.set()
+            attempt.join(60)
+            confirm.join(60)
+        # L2. released, both acts succeed
+        self.assertEqual((errors, done), ({}, {"attempt": True, "confirm": True}))
+        # L3. the lawful order: the attempt staged before the confirmation
+        self.assertEqual([r[0] for r in self.conn.execute(
+            "SELECT literal FROM spine.event_staging WHERE tenant_id = %s AND card_id = %s "
+            "ORDER BY staging_seq", (t, card)).fetchall()],
+            ["redirect.contact_attempted", "redirect.contact_attempted",
+             "redirect.handoff_confirmed"])
+        self.assertEqual(self._overlay_of(card), "handoff_confirmed")
 
 
 if __name__ == "__main__":
