@@ -613,6 +613,30 @@ describe('TERM-1 — a correction hold says why the card holds, marked DRAFT', (
        })
   }
 
+  // ROUND 4 (door 5084 A1): a human sentence is never uppercased
+  // (DESIGN.md §3.2, §3.1 L5). Each line sits in `div.escmeta` inside an
+  // `.esc` row, as this panel's sibling rows do, never in the machine-voice
+  // `.escwhat`; the mark is `p.exportnote`, as `Ledger.tsx` wears it.
+  // σ: a line back in `.escwhat`, or the mark back in a `div`.
+  it('each line wears the sibling rows\' face, and the mark the ledger\'s',
+     async () => {
+       const { findByText, getByText } = await withRead(
+         holds({ ...CLEAR, correction_holds: [
+           { reason: 'awaiting_confession', correction_event_id: CORRECTION },
+           { reason: 'last_inch_open', correction_event_id: CORRECTION },
+           { reason: 'correction_unreadable', correction_event_id: null }] }))
+       for (const line of [CONFESSION_LINE, REACH_LINE, NEUTRAL_LINE]) {
+         const el = await findByText(line)
+         expect(el.tagName).toBe('DIV')
+         expect(el.className).toBe('escmeta')
+         expect(el.closest('.esc')).toBeTruthy()
+         expect(el.closest('.escwhat')).toBeNull()
+       }
+       const mark = getByText('DRAFT, not locked')
+       expect(mark.tagName).toBe('P')
+       expect(mark.className).toBe('exportnote')
+     })
+
   // Door 5060 A6 (P3): the panel reads `h.reason` off each item, and the
   // shape check looked only at the list. σ: the item check dropped.
   it('a correction hold that is not an OBJECT is admitted amber, never '
