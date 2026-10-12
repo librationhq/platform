@@ -11,7 +11,12 @@ instant, with the `(release id, source event id)` pairs that justify it.
 
 `card_events` is the read; `as_of` is pure over its rows, so the AC-9
 harness (`tests/test_ac9_bitemporal.py`) can hold it against an independent
-reference model. **No route or console read exists, deliberately:**
+reference model. **`as_of` trusts the rows it is handed:** tenant safety
+lives in `card_events` (the session guard, the `tenant_id` predicate, the
+table's forced row-level security — which the shipped bypassing role does
+not meet, leaving the predicate the one guard against another campus's card
+id), and a future caller that builds rows another way inherits none of it.
+**No route or console read exists, deliberately:**
 ARCHITECTURE names none, and rendering payload VALUES on the operator console
 is a person-data question `console/ledger.py` flags and does not take. The
 sibling read there, `read_ledger_as_recorded`, lists entries by stored time
