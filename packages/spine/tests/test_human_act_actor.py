@@ -126,6 +126,7 @@ from packages.spine.console.quarantine_read import (  # noqa: E402
 from packages.spine.api.app import ReportIn  # noqa: E402
 from packages.spine.api.session import WitnessedOperator  # noqa: E402
 from packages.spine.intake.damper import submit_report  # noqa: E402
+from packages.spine.intake.tripwire import TRIPWIRE_VERSION  # noqa: E402
 from packages.spine.notify.lifecycle import _ACTS  # noqa: E402
 from packages.spine.store.fold import (  # noqa: E402
     HUMAN_ACT_LITERALS, fold_staging)
@@ -473,7 +474,14 @@ _HUMAN_ACT_PAYLOADS = {
         "appeal_id": "00000000-0000-4000-8000-0000000000a6",
         "concerns": {"kind": "report",
                      "report_id": "00000000-0000-4000-8000-0000000000a7"},
-        "tier": "unverified", "via": "receipt_token"},
+        # ~~"via": "receipt_token"~~ — 2026-10-12 (the appeals' round 6;
+        # doors 5063 A4 and 5064 A8): MB-1's receipt proves the anchor now,
+        # and `appeal.py` seals the tripwire's verdict and the server's
+        # provenance too, so the fixture carries what its producer carries
+        "tier": "unverified", "via": "receipt",
+        "tripwire": {"version": TRIPWIRE_VERSION, "hit": False},
+        "provenance": {"source": "member_web", "chain": "direct",
+                       "time": "2026-10-11T19:00:00+00:00"}},
     "appeal.answered": {
         "appeal_id": "00000000-0000-4000-8000-0000000000a6",
         "outcome": "covered",
