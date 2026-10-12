@@ -1266,3 +1266,12 @@ No checker, gate, workflow, bound file, numbered register entry or instrument mo
   - `expect(screen.getByRole('status').textContent).toContain(`${HELD} DRAFT — not seated`)`.
 - **Red, then green.** With the page as committed, both new assertions and W1 failed with `expected 2 to be 1`. After the cure, `ReportPage.test.tsx` and `a11y.test.tsx` gave `Tests 35 passed (35)`.
 - **Revert**, newest first: `git revert <this note's commit> 973302ce1`, then the round-5b note's list. No revert has been run.
+
+### 33 · a correction to the round-4 note's citation — 2026-10-12 (maker 4976; doors 5064 A7 and 5063 A6)
+
+*Appended. The round-4 note stands as written; this points back at its second line.*
+
+- **The round-4 note cites `DOOR-APPEALS-a-r3-5063.md` for door 5063's two blocking findings and "REFUSED" over the appeals' round 3.** That path in the session record (`exchange/session-2026-10-11-claude/appeals/`) now holds door 5063's later SAFE report over round 5a, saved at 07:13.
+  - The hand overwrote the file and restored the REFUSED report as `appeals/DOOR-APPEALS-a-over-round3-5063-RESTORED.md` (restored 13:18 IST; its last line reads `REFUSED`).
+  - Read that citation as the restored file.
+- **The round-5b note's citation of the same path is right as written.** It reads `appeals/DOOR-APPEALS-a-r3-5063.md` §7, which is door 5063's read over round 5a.
