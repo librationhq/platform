@@ -63,21 +63,21 @@ whichever worker reaches the target first); one to three concurrent
 recoverers per recovery phase. Every draw comes from `random.Random(seed)`,
 `seed = f"{SEED}:{boundary}:{channel}:{trial}"`, printed on its table row.
 
-**THE RECOVERY, AND WHICH PARTS ARE NOT THE BEAT'S.** After the workers
-are joined (so no provider call is in flight — `mark_ambiguous`'s
-operational floor holds at threshold 0): (A) `mark_ambiguous` sweeps rows
-stranded `sending` (crash schedule iii), and (B) `resume_send` finishes a
-stranded `dispatching` notice (schedules i/ii), each on one to three
-concurrent recoverers. **Both are operator acts today: `worker.py:196`,
-"`resume_send` and `mark_ambiguous` are not run"** — the sweep's threshold
-is "the operator's promise", a number nobody has ratified. Then (C) every
-row still `outcome_ambiguous` has its clock moved back past the
-reconciliation window (the window is GROUNDWORK §7d row 8, 15 min, ratified
-D-048), and the beat's own dispatch organ, `worker._dispatch`, runs on one
-to three concurrent recoverers. During recovery the provider's message-list
-API is up or down, seeded — canon's X-13 case (ARCHITECTURE.md §5.6, B-14:
-"if the evidence source is itself degraded, the bound STILL HOLDS FOR EVERY
-RECIPIENT").
+**THE RECOVERY IS THE BEAT'S ALONE (round 2, item 3; door 5074's A1).**
+After the workers are joined, every row of the trial's notice has its clock
+moved back past PS-5's PROVISIONAL 60 s (`send.SEND_UNKNOWN_SECONDS`) and
+the beat's own dispatch organ, `worker._dispatch`, runs on one to three
+concurrent recoverers: it resumes a `dispatching` notice none of whose rows
+has moved for that long (crash schedules i/ii), sweeps a row stranded
+`sending` that long to `outcome_ambiguous` (schedule iii), reconciles, and
+releases. Then every row still `outcome_ambiguous` has its clock moved back
+past the reconciliation window (GROUNDWORK §7d row 8, 15 min, ratified
+D-048) and the organ runs again. No operator act is in the recovery. During
+it the provider's message-list API is up or down, seeded — canon's X-13 case
+(ARCHITECTURE.md §5.6, B-14: "if the evidence source is itself degraded,
+the bound STILL HOLDS FOR EVERY RECIPIENT"). Time is moved on the rows,
+never slept; the beat's own cadence (one beat late, at most 30 s, PS-1) is
+not measured here.
 
 **WHAT EACH TRIAL ASSERTS:**
   * the kill fired, at the point named;
@@ -144,6 +144,10 @@ BOUNDARIES = ("before_claim", "after_claim_before_call", "call_in_flight",
 TRIALS = int(os.environ.get("SPINE_AC10_TRIALS", "100"))
 #: GROUNDWORK §7d row 8 (ratified D-048): the provider reconciliation window.
 WINDOW = timedelta(minutes=15)
+#: PS-5's "60 s to call a send unknown" (PROVISIONAL; exchange/
+#: PROVISIONAL_SETTINGS.md): how long the harness moves a killed trial's
+#: clock before the beat's first recovery pass.
+UNKNOWN = timedelta(seconds=60)
 ACCEPT = {"sms": "gateway_accepted", "email": "dispatched"}
 
 
@@ -462,30 +466,30 @@ class CrashReplay(unittest.TestCase):
                                if plan.fired is None else "FAILED"))
             return errors or [f"{seed}: the kill never fired ({outcome})"]
 
-        # ── the recovery. The workers are joined: no call is in flight.
+        # ── the recovery: THE BEAT ALONE (round 2, item 3; door 5074's A1).
+        # No operator act: the beat's dispatch organ sweeps a row stranded
+        # `sending` past PS-5's 60 s, resumes a `dispatching` notice nothing
+        # has touched for as long, reconciles or resends, and releases.
+        # Time is moved on the rows, never slept: first past the 60 s
+        # threshold, then past the 15-minute window.
         sms.degraded = email.degraded = degraded
-        send_mod.mark_ambiguous(self.conn, tenant_id=T1,
-                                older_than_seconds=0)
 
-        def resume(conn):
-            try:
-                send_mod.resume_send(conn, tenant_id=T1, notice_id=notice,
-                                     **seams)
-            except EpochStale:
-                pass  # lost a row to another recoverer, which drives it
-            except ValueError as exc:
-                if "resume_send is for a stranded 'dispatching'" not in str(
-                        exc):
-                    raise
-        self._concurrently(recoverers, resume)
+        def beat(conn):
+            return worker._dispatch(conn, tenant_id=T1,
+                                    claimant=f"ac10-beat-{uid}", **seams)
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.delivery_projections SET updated_at = "
+                "updated_at - %s WHERE tenant_id = %s AND notice_id = %s",
+                (UNKNOWN + timedelta(seconds=1), T1, notice))
+        self._concurrently(recoverers, beat)
         with self.conn.cursor() as cur:
             cur.execute(
                 "UPDATE spine.delivery_projections SET updated_at = "
                 "updated_at - %s WHERE tenant_id = %s AND notice_id = %s "
                 "AND state = 'outcome_ambiguous'",
                 (WINDOW + timedelta(minutes=1), T1, notice))
-        self._concurrently(recoverers, lambda conn: worker._dispatch(
-            conn, tenant_id=T1, claimant=f"ac10-beat-{uid}", **seams))
+        self._concurrently(recoverers, beat)
 
         # ── the verdict
         failures = []
@@ -865,6 +869,51 @@ class AmbiguityReconciles(unittest.TestCase):
             return None
         except psycopg.errors.RaiseException as exc:
             return str(exc).splitlines()[0]
+
+    def test_the_SWEEP_never_takes_a_row_that_came_back_to_sending(self):
+        """B1's class in `mark_ambiguous`, now that the beat runs it (round 2,
+        item 3): the sweep reads a row stranded `sending` past the threshold;
+        before its move lands, the row is recorded ambiguous, resent and
+        handed to a NEW provider call — `sending` again, on a fresh clock.
+        The sweep's move carries the clock it read, so the live call is not
+        taken for dead."""
+        card, notice, outbox = self._notice(_uid(), 1)
+
+        class Dies(Provider):
+            def send(self, *, endpoint, body, client_ref, subject=None):
+                raise RuntimeError("the worker died mid-call")
+        with self.assertRaises(RuntimeError):
+            send_mod.run_send(self.conn, tenant_id=T1, outbox_id=outbox,
+                              claimant="ac10-sweep", adapter=Dies("sms"),
+                              email_adapter=Dies("email"))
+        stuck = [r[0] for r in self._rows(notice).values() if r[1] == "sending"]
+        self.assertEqual(len(stuck), 1, self._rows(notice))
+        self._age(notice, UNKNOWN + timedelta(seconds=1))
+        other, real, done = _connect(), send_mod._move, []
+        self.addCleanup(other.close)
+
+        def came_back(conn, **kw):
+            if not done:
+                done.append(True)
+                for state in ("outcome_ambiguous", "queued", "sending"):
+                    other.execute(
+                        "UPDATE spine.delivery_projections SET state = %s, "
+                        "updated_at = now() WHERE tenant_id = %s "
+                        "AND delivery_id = %s", (state, T1, stuck[0]))
+            return real(conn, **kw)
+        with mock.patch.object(send_mod, "_move", came_back):
+            swept = send_mod.mark_ambiguous(
+                self.conn, tenant_id=T1,
+                older_than_seconds=send_mod.SEND_UNKNOWN_SECONDS)
+        self.assertEqual(swept, 0, "the sweep took a live call for dead")
+        self.assertEqual([r[1] for r in self._rows(notice).values()
+                          if r[0] == stuck[0]], ["sending"])
+        # finish the notice, so the next witness's setUp can end it (the
+        # expiry sweep ends only `notice_active`) and its queued row is not
+        # driven ambiguous by a later witness's release.
+        send_mod.resume_send(self.conn, tenant_id=T1, notice_id=notice,
+                             adapter=Provider("sms"),
+                             email_adapter=Provider("email"))
 
     def test_the_SCHEMA_holds_the_once_the_live_notice_and_the_rung(self):
         """Door 5075's A1, the hand's decision: the wall stays in the schema,

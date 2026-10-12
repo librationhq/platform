@@ -201,6 +201,11 @@ is now IMPOSSIBLE rather than merely refused.
     *(AC-10, 2026-10-11: a row ALREADY `outcome_ambiguous` is now worked
     on every beat — `reconcile_ambiguous` in `_dispatch`, on the ratified
     15-minute window. The two above still are not run.)*
+    *(AC-10 round 2, 2026-10-12: BOTH ARE RUN NOW — `_dispatch` resumes a
+    stranded `dispatching` notice and sweeps a row stranded `sending`, on
+    PS-5's PROVISIONAL 60 s (`send.SEND_UNKNOWN_SECONDS`), the number the
+    hand set under ruling 72 and the founder may strike. The entry above
+    stays as the record of the earlier call.)*
   * **No dead-letter, no reaper.** `dispatch.py` declares both as missing
     and they still are: an item the fence refuses returns to `pending` and
     is retried on the NEXT beat, forever, with `attempt_count` climbing and
@@ -274,8 +279,10 @@ from packages.spine.notify.lifecycle import (complete_recalls,
 from packages.spine.notify.correction import (BACK_TO_TRIAGE, DISPATCHED,
                                               correction_holds)
 from packages.spine.notify.restore_reach import open_restore_reach_tasks
-from packages.spine.notify.send import (reconcile_ambiguous,
-                                        release_deferred, run_send)
+from packages.spine.notify.send import (SEND_UNKNOWN_SECONDS,
+                                        mark_ambiguous, reconcile_ambiguous,
+                                        release_deferred, resume_send,
+                                        run_send)
 from packages.spine.proof.export import export_card, read_export, write_export
 from packages.spine.proof.verify import VerifyResult, verify_export
 from packages.spine.reasons import has_visible_character
@@ -877,6 +884,26 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
                             "error": f"{type(exc).__name__}: {exc}"})
             continue
         dispatched.append(out)
+    # THE STRANDED (AC-10 round 2, item 3: door 5074's A1, fork 2 settled by
+    # the hand on PS-5's PROVISIONAL 60 s, `SEND_UNKNOWN_SECONDS`). A worker
+    # that died mid-fan-out left a notice `dispatching` (crash schedules
+    # i/ii) or a row `sending` (iii); before this, only an operator could
+    # finish either. FIRST the notices nothing has touched for the
+    # threshold are resumed — before the sweep, whose own moves would
+    # otherwise make every swept notice look busy for a minute — THEN the
+    # rows stranded `sending` past it are called unknown. Each in its own
+    # catch: neither may stop the reconcile or the release below.
+    try:
+        resumed = _resume_stranded(conn, tenant_id=tenant_id,
+                                   adapter=adapter,
+                                   email_adapter=email_adapter)
+    except Exception as exc:  # noqa: BLE001 — the resume, never the release
+        resumed = {"error": f"{type(exc).__name__}: {exc}"}
+    try:
+        swept = mark_ambiguous(conn, tenant_id=tenant_id,
+                               older_than_seconds=SEND_UNKNOWN_SECONDS)
+    except Exception as exc:  # noqa: BLE001 — the sweep, never the release
+        swept = f"{type(exc).__name__}: {exc}"
     # THE AMBIGUOUS ROWS (AC-10; §5.6/B-14), BEFORE THE RELEASE, so a row
     # the window sends back to `queued` is driven by the release below on
     # this same beat. In its own catch, like the asks: a reconcile that
@@ -906,8 +933,52 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
         asks = {"errors": [{"code": "send", "error": type(exc).__name__}]}
     return {"armed": armed, "dispatched": dispatched, "refused": refused,
             "released": released, **({"ride_back": asks} if asks else {}),
+            **({"resumed": resumed} if resumed else {}),
+            **({"swept": swept} if swept else {}),
             **({"reconcile": reconciled} if any(reconciled.values())
                else {})}
+
+
+def _resume_stranded(conn, *, tenant_id: str, adapter,
+                     email_adapter=None) -> dict:
+    """`resume_send` for every `dispatching` notice none of whose rows has
+    moved for `SEND_UNKNOWN_SECONDS` — the notice a dead worker left mid
+    fan-out, which `release_deferred` drives row by row but never
+    activates. Returns `{resumed, refused}` counts, empty when nothing
+    was stranded. A notice another worker activated or moved first is
+    skipped (`ValueError` from `resume_send`'s own state check), and an
+    `EpochStale` — an epoch refusal (Q-33), or a row lost to a concurrent
+    driver that is finishing the notice itself — is counted `refused` and
+    met again on the next beat, as the release's own refusals are.
+
+    ponytail: "none of its rows moved for 60 s" is how a dead worker is
+    told from a live one; a live `run_send` whose every row waits longer
+    than that on one provider call is taken for dead, which is
+    `mark_ambiguous`'s own operational floor one clock over (PS-5)."""
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "SELECT n.notice_id FROM spine.notices n "
+            "WHERE n.tenant_id = %s AND n.state = 'dispatching' "
+            "AND NOT EXISTS (SELECT 1 FROM spine.delivery_projections d "
+            "  WHERE d.tenant_id = n.tenant_id AND d.notice_id = n.notice_id "
+            "  AND d.updated_at >= now() - make_interval(secs => %s)) "
+            "ORDER BY n.notice_id", (tenant_id, SEND_UNKNOWN_SECONDS))
+        stranded = [str(n) for (n,) in cur.fetchall()]
+    out = {"resumed": 0, "refused": 0}
+    for notice_id in stranded:
+        try:
+            resume_send(conn, tenant_id=tenant_id, notice_id=notice_id,
+                        adapter=adapter, email_adapter=email_adapter)
+        except EpochStale:
+            out["refused"] += 1
+            continue
+        except ValueError as exc:
+            if "resume_send is for a stranded 'dispatching'" in str(exc):
+                continue  # another worker finished it first
+            raise
+        out["resumed"] += 1
+    return out if any(out.values()) else {}
 
 
 # ── organ 6: the ratified card ───────────────────────────────────────────

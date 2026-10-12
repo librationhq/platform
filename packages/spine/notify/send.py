@@ -170,7 +170,8 @@ def _seal(cur, tenant_id, card_id, literal, payload):
 
 
 def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
-          detail=None, provider_ref=None, wire=None, channel=None):
+          detail=None, provider_ref=None, wire=None, channel=None,
+          since=None):
     """One honest state move + its seal, in ONE transaction; refuses when
     the row is not where the caller believed (the CAS discipline).
 
@@ -230,10 +231,16 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
                 "attempt_count = attempt_count + CASE WHEN "
                 "%(to)s = 'sending' THEN 1 ELSE 0 END, updated_at = now() "
                 "WHERE tenant_id = %(t)s AND delivery_id = %(d)s "
-                "AND state = %(expect)s" + freeze_legs,
+                "AND state = %(expect)s" + freeze_legs
+                # `since`: the row's clock as the caller READ it — a move
+                # decided from a read must not land on a row that left and
+                # came back to the same state in between (B1's class; the
+                # sweep below is its one caller).
+                + ("" if since is None else " AND updated_at = %(since)s"),
                 {"to": to, "detail": detail, "ref": provider_ref,
                  "accept": sorted(set(_ACCEPT_STATE.values())),
-                 "t": tenant_id, "d": delivery_id, "expect": expect})
+                 "t": tenant_id, "d": delivery_id, "expect": expect,
+                 "since": since})
             if cur.rowcount != 1:
                 if to == "sending":
                     cur.execute(
@@ -1764,23 +1771,48 @@ def mark_ambiguous(conn, *, tenant_id: str,
     possible call**, or this steals a row whose provider may still
     answer. It holds no seam and seals no `wire`: the disclosure a swept
     row needs is on its own `queued → sending` move (N2c), which an
-    auditor reads beside this one. Returns the count swept."""
+    auditor reads beside this one. Returns the count swept.
+
+    **SINCE AC-10 ROUND 2 THE BEAT RUNS IT** (`worker._dispatch`, at
+    `SEND_UNKNOWN_SECONDS`), so it now meets live drives and other
+    sweepers: each move carries the clock this sweep read, so a row that
+    was recorded, resent and handed to a NEW call between the read and the
+    move is not stolen, and a row another sweeper or the worker moved
+    first is skipped (`EpochStale`), never written over."""
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
-            "SELECT d.delivery_id, n.card_id FROM spine.delivery_projections d "
+            "SELECT d.delivery_id, n.card_id, d.updated_at "
+            "FROM spine.delivery_projections d "
             "JOIN spine.notices n ON n.tenant_id = d.tenant_id "
             "AND n.notice_id = d.notice_id "
             "WHERE d.tenant_id = %s AND d.state = 'sending' "
             "AND d.updated_at < now() - make_interval(secs => %s)",
             (tenant_id, older_than_seconds))
         stuck = cur.fetchall()
-    for delivery_id, card_id in stuck:
-        _move(conn, tenant_id=tenant_id, card_id=str(card_id),
-              delivery_id=delivery_id, expect="sending",
-              to="outcome_ambiguous",
-              detail=f"stuck in sending > {older_than_seconds}s")
-    return len(stuck)
+    swept = 0
+    for delivery_id, card_id, since in stuck:
+        try:
+            _move(conn, tenant_id=tenant_id, card_id=str(card_id),
+                  delivery_id=delivery_id, expect="sending",
+                  to="outcome_ambiguous", since=since,
+                  detail=f"stuck in sending > {older_than_seconds}s")
+        except EpochStale:
+            continue
+        swept += 1
+    return swept
+
+
+#: PS-5's "60 s to call a send unknown" — PROVISIONAL (ruling 72; the hand
+#: set it under fork 2 of AC-10, 2026-10-12; registered in
+#: `exchange/PROVISIONAL_SETTINGS.md`). The beat calls a row stranded in
+#: `sending` this long `outcome_ambiguous` (`mark_ambiguous`), and resumes a
+#: `dispatching` notice none of whose rows has moved this long
+#: (`worker._resume_stranded`). `mark_ambiguous`'s own floor binds it: it
+#: must exceed the slowest adapter call, or the sweep steals a live call.
+#: ponytail: one number for both clocks; a per-adapter ceiling (declared by
+#: each seam) lands with the first real adapter whose timeout exceeds it.
+SEND_UNKNOWN_SECONDS = 60
 
 
 #: §5.6/B-14's RECONCILIATION WINDOW — GROUNDWORK §7d row 8, 15 min,
