@@ -1,0 +1,136 @@
+-- 0131_a_staged_event_is_kept.sql — STAGING-1: EVERY STAGED EVENT IS KEPT,
+-- FOR EVERY WRITER. No staged event is rewritten, deleted or truncated; the
+-- one write a staged row admits is the fold's flip of `folded`, false to
+-- true, with every other column byte-equal.
+--
+-- **THE NUMBER IS PROVISIONAL.** Main's last is 0128, and two sibling
+-- branches each claim 0129 (HARDENER-1, `0129_the_hardener_names_its_
+-- catalogs.sql`; AC-10, `0129_an_ambiguous_send_reconciles_or_resends.sql`),
+-- so this unit takes 0131 on the hand's word and is renumbered at landing
+-- if they do not both land first. Until 0129 and 0130 exist,
+-- `test_migrations`' L3 (`test_migrations_exist_and_gapless`) is RED on
+-- this branch by construction. A collision is LOUD:
+-- `spine.schema_migrations.version` is the primary key (0001).
+--
+-- WHOSE, AND UNDER WHAT. Investigator 5099's report of 2026-10-12
+-- (`exchange/session-2026-10-11-claude/INV-STAGING-1-5099.md`, items 1 and
+-- 5, shape (a)), and the hand's batch item 52 of 2026-10-12
+-- (`exchange/session-2026-10-11-claude/FOUNDER-BATCH-2026-10-11.md`), which
+-- records shape (a) and this record as the hand's ordinary engineering and
+-- three decisions as the founder's. Written by maker 5100 (Claude Opus
+-- 5.5); none of these sentences is the founder's.
+--
+-- WHAT WAS OPEN (measured on main at `a2eed0dfb`, every write rolled back).
+-- `spine_app` holds SELECT, INSERT and UPDATE on every spine table (0116)
+-- and nothing kept a staged row but 0127's `eh_staging_guard`, which keeps
+-- only its own literals. So before the fold the app role could rewrite
+-- every column of an ordinary staged event but `tenant_id` — the literal,
+-- the payload, the `_actor` inside it, the card, the clock, the sequence —
+-- and the fold sealed the rewrite (5099's rows 1-8, 34, 35); it could
+-- un-flip `folded` and seal one fact twice (row 36); after the fold the
+-- staged copy stayed writable while it is the product's read model (F2:
+-- seventeen production read lines and six migrations' views, none
+-- filtering on `folded`); and the owner could DELETE and TRUNCATE (rows
+-- 22, 23).
+--
+-- WHAT THIS HOLDS, FOR `spine_app` AND THE OWNER ALIKE, ON FOLDED AND
+-- UNFOLDED ROWS ALIKE (the staged copy is the read model, so a guard keyed
+-- on unfolded rows would leave the post-fold rewrite open):
+--   * UPDATE is refused BY NAME, `staging_rows_are_kept`, unless it is
+--     exactly `folded` false → true with every other column unchanged. The
+--     two rows are compared WHOLE, as the text of `to_jsonb(row) - 'folded'`
+--     on both sides, so a respelling jsonb's own `=` calls equal (`1.0` →
+--     `1.00`) is refused beside the flip. A no-op UPDATE is refused too:
+--     nothing lawful writes one — the fold flips each row once, under its
+--     tenant's `chain_state` lock (`store/fold.py`'s `fold_staging`), and
+--     `fold.py`'s two `SET folded = true` are the only production UPDATEs
+--     of this table (5099, item 4).
+--   * DELETE is refused BY NAME, `staging_rows_are_kept`. (`spine_app` holds
+--     no DELETE, 0116, so its DELETE dies by privilege, 42501, first.)
+--   * TRUNCATE is refused BY NAME, `staging_never_truncated`,
+--     UNCONDITIONALLY. There is no lawful TRUNCATE of this table in
+--     production, and an unconditional refusal reads no row — so it has no
+--     EXISTS read under the invoker's FORCE RLS for another tenant's
+--     setting, or no setting, to blind (door 5075's A2, 5099's F4, p2-7 and
+--     p2-8). That answers item 52's decision 3 for TRUNCATE without a
+--     SECURITY DEFINER.
+-- Each refusal is ERRCODE 23514 with CONSTRAINT set to the refusing
+-- trigger's own name (0127's convention, AC-10's shape).
+--
+-- THE ORDER IS PART OF THE LAW. Row triggers of one event fire in name
+-- order, so `staging_…` fires after 0127's `eh_staging_guard` /
+-- `eh_staging_no_truncate` and after AC-10's `resend_seal_immutable` /
+-- `resend_seal_no_truncate`: their refusals keep their names when they
+-- fire first (`test_governed_handoff` expects `eh_progress_binding`; AC-10's
+-- harness expects `resend_seal_immutable`). Neither of those names is a
+-- substring of this migration's two, so a `named=` probe cannot be
+-- answered by the wrong guard.
+--
+-- THE RECORD (5099's shape (d), the 2026-08-21 adjudication carried
+-- forward). `packages/spine/tests/test_criteria_expand.py`'s F3 (the
+-- doubt-margin pass, 2026-08-21; `fix_plan.md`'s same day) measured that
+-- this table carried no keeper and ruled "Permanence begins at the FOLD,
+-- not at the staging INSERT." That stood for the chain: `spine.events` is
+-- insert-only (0002, ENABLE ALWAYS). From this migration the staged copy —
+-- the read model — is kept too, from its INSERT, for every writer short of
+-- the ceilings below, and the one move it admits is the fold's. Whether
+-- E5.4's "proof-bearing" reaches a staged row is the founder's (item 52,
+-- decision 1); this migration decides nothing about that reading.
+-- The dated corrections to 0116's and 0013's over-broad headers (5099's
+-- F6) are in `exchange/CHECKER_CHANGES.md`'s entry for this unit, because
+-- a migration is immutable.
+--
+-- CEILINGS, NAMED — what this does NOT close:
+-- ponytail: the HIDE — a writer's own `folded` flip before the fold is the
+--   same bytes as the fold's, so it is admitted and the fold then never
+--   seals that row (5099's row 33). Upgrade: an `events.staging_id` link,
+--   kept out of the canonical bytes, and this guard admitting the flip only
+--   when a `spine.events` row or a `staging_quarantine` row names the
+--   staging_id — a later unit.
+-- ponytail: a FORGED or BACKDATED INSERT — producers need INSERT, so a
+--   staged row carrying a false `_actor` or an old `created_at` is admitted
+--   (rows 13, 37). Upgrade: the producer's attribution checked at the
+--   boundary that stages it; not a table guard.
+-- ponytail: `spine_app`'s DIRECT write of the chain — an INSERT into
+--   `spine.events` and an UPDATE of `chain_state` (row 47), which no
+--   staging guard can see. Upgrade: shape (b wide), the fold under its own
+--   role or a SECURITY DEFINER and `spine_app` losing those grants — a
+--   deployment change, the founder's (item 52, decision 2).
+-- ponytail: the table OWNER's `ALTER TABLE … DISABLE TRIGGER` (any owner,
+--   superuser or not; p2-9) and a superuser. Upgrade: Q-7's posture —
+--   migrations and the app under roles that own nothing (item 52,
+--   decision 3).
+
+BEGIN;
+
+CREATE FUNCTION spine.a_staged_event_is_kept() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    IF TG_OP = 'UPDATE' THEN
+        IF NOT OLD.folded AND NEW.folded
+           AND (to_jsonb(OLD) - 'folded')::text
+               = (to_jsonb(NEW) - 'folded')::text THEN
+            RETURN NEW;
+        END IF;
+    END IF;
+    RAISE EXCEPTION USING ERRCODE = '23514', CONSTRAINT = TG_NAME,
+        MESSAGE = TG_NAME || ': a staged event is kept as it was staged — '
+            'never rewritten, deleted or truncated; the one write it admits '
+            'is the fold''s flip of folded from false to true';
+END $$;
+
+CREATE TRIGGER staging_rows_are_kept
+    BEFORE UPDATE OR DELETE ON spine.event_staging
+    FOR EACH ROW EXECUTE FUNCTION spine.a_staged_event_is_kept();
+ALTER TABLE spine.event_staging
+    ENABLE ALWAYS TRIGGER staging_rows_are_kept;
+CREATE TRIGGER staging_never_truncated
+    BEFORE TRUNCATE ON spine.event_staging
+    FOR EACH STATEMENT EXECUTE FUNCTION spine.a_staged_event_is_kept();
+ALTER TABLE spine.event_staging
+    ENABLE ALWAYS TRIGGER staging_never_truncated;
+
+INSERT INTO spine.schema_migrations (version, file_sha256)
+VALUES ('0131', '(computed by the apply harness at apply time)');
+
+COMMIT;
