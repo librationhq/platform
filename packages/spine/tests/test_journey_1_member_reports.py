@@ -150,6 +150,7 @@ drives that same path. The export is the WHOLE tenant chain
 (`proof/export.py`): the stranger holding one member's card reads every card
 on the campus — which is why the route answers only a witnessed seat.
 """
+import html
 import json
 import os
 import pathlib
@@ -289,6 +290,42 @@ def _page_texts(page):
     reader.close()
     reader.end()
     return reader.texts
+
+
+def _page_html(texts):
+    """Her status page's exact bytes for `texts`, the list `_page_texts`
+    reads: the safety line, the title, each sentence (a draft's mark as
+    `receipt_door` prints it), and the shell's own mark. Built here, not by
+    `receipt_door.render`, so a change inside the renderer cannot move the
+    expectation with it; compared byte for byte, it refuses anything the
+    page adds beyond its words, in any element or attribute (MB-1 round 2;
+    door 5088's B1, door 4819's alternative cure). None for fewer than
+    three texts (a JSON body or the SPA shell), which no page equals.
+    ponytail: the shell is `ride_back._html`'s, shared with the ride-back
+    pages, so a change inside the shell moves both sides; a literal shell
+    here if that ever needs its own witness."""
+    from packages.spine.api import receipt_door as door
+    if len(texts) < 3:
+        return None
+    mark = " " + door.NOT_SEATED
+
+    def para(text):
+        if text.endswith(mark):
+            return (f"<p>{html.escape(text[:-len(mark)])} "
+                    f"<small>{door.NOT_SEATED}</small></p>")
+        return f"<p>{html.escape(text)}</p>"
+    safety, title, *said, _ = texts
+    return ride_back._html(title, para(safety),
+                           f"<h1>{html.escape(title)}</h1>",
+                           *(para(s) for s in said))
+
+
+def _page_headers(api, body):
+    """The page's whole header set, sorted: the route's three page headers,
+    its type and its length, and nothing else (door 5087's A2)."""
+    return sorted([(k.lower(), v) for k, v in api._PAGE_HEADERS.items()]
+                  + [("content-length", str(len(body.encode("utf-8")))),
+                     ("content-type", "text/html; charset=utf-8")])
 
 
 def _ambiguous(step):
@@ -572,6 +609,14 @@ class JourneyOne(unittest.TestCase):
                      receipt["report_id"], receipt["receipt"]):
             self.assertNotIn(kept, opened.text,
                              "her receipt page discloses fixture data")
+        # MB-1 round 2 (door 5088's B1): the whole page, byte for byte, and
+        # its whole header set, so no id in any spelling, element or header
+        # rides along beside her words.
+        self.assertEqual(opened.text, _page_html(received),
+                         "her receipt page carries bytes beyond its words")
+        self.assertEqual(sorted(opened.headers.multi_items()),
+                         _page_headers(self.api, _page_html(received)),
+                         "her receipt page carries a header beyond its own")
         by_id = self.client.get(f"/r/{receipt['report_id']}")
         self.assertEqual((by_id.status_code, by_id.text),
                          (nowhere.status_code, nowhere.text),
@@ -737,6 +782,16 @@ class JourneyOne(unittest.TestCase):
                          smoke["report_id"], smoke["receipt"]):
                 self.assertNotIn(kept, r.text,
                                  f"her status page {when} discloses fixture data")
+            # MB-1 round 2 (door 5088's B1): the whole page, byte for byte,
+            # and its whole header set — what main's whole-answer `untold`
+            # and `told` refused, refused again.
+            self.assertEqual(r.text, _page_html(texts),
+                             f"her status page {when} carries bytes beyond "
+                             "its words")
+            self.assertEqual(sorted(r.headers.multi_items()),
+                             _page_headers(self.api, _page_html(texts)),
+                             f"her status page {when} carries a header "
+                             "beyond its own")
             return r
 
         self.assertTrue(smoke["emergency_redirect"])

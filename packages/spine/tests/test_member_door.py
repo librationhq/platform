@@ -57,7 +57,8 @@ from packages.spine.notify import send
 from packages.spine.statespec import model
 from packages.spine.tests import db_util
 from packages.spine.tests import test_living_loop as living
-from packages.spine.tests.test_journey_1_member_reports import _page_texts
+from packages.spine.tests.test_journey_1_member_reports import (
+    _page_headers, _page_html, _page_texts)
 from packages.spine.tests.test_readability_floor import _sentences
 
 T1 = db_util.TENANT
@@ -189,6 +190,17 @@ class MemberDoor(unittest.TestCase):
         for word in (*self._page_absent[receipt], *absent):
             self.assertNotIn(word, r.text, f"her status page {when} shows "
                                            f"{word!r}")
+        # MB-1 round 2 (door 5088's B1): the whole page, byte for byte, and
+        # its whole header set — another report's id, an id in another
+        # spelling or an id in a header is refused, not only the values the
+        # fixture names.
+        self.assertEqual(r.text, _page_html(texts),
+                         f"her status page {when} carries bytes beyond its "
+                         "words")
+        self.assertEqual(sorted(r.headers.multi_items()),
+                         _page_headers(self.api, _page_html(texts)),
+                         f"her status page {when} carries a header beyond "
+                         "its own")
         return r
 
     def _move(self, card, base, resolve="none", prior_terminal=None):
