@@ -347,8 +347,11 @@ describe('the four clauses, each named as its own standing card', () => {
     // ~~.toContain('after 2 minutes a named human may record their own '
     // + 'attempt here')~~ — re-pinned 2026-10-12 (J6 round 3, door 5042's
     // A3): the sentence now says from when the minutes run.
+    // (re-pinned 2026-10-12, J6 round 4, door 5042's round-3 A5: the
+    // anchor is his Ledger word; ~~'From 2 minutes after the report arrived,
+    // a named human may record their own attempt here.'~~)
     expect(container.textContent)
-      .toContain('From 2 minutes after the report arrived, a named human '
+      .toContain('From 2 minutes after this case opened, a named human '
         + 'may record their own attempt here.')
     expect(container.textContent).not.toContain('this row clears when')
   })
@@ -722,8 +725,10 @@ describe('the engaged web row reads its minutes from the holds read', () => {
     // (re-pinned 2026-10-12, J6 round 3, door 5042's A3: the anchored
     // sentence; ~~'after 7 minutes a named human may record their own
     // attempt here'~~ and ~~'after 2 minutes'~~.)
+    // (re-pinned 2026-10-12, J6 round 4, door 5042's round-3 A5;
+    // ~~'From 7 minutes after the report arrived, …'~~)
     expect(container.textContent)
-      .toContain('From 7 minutes after the report arrived, a named human '
+      .toContain('From 7 minutes after this case opened, a named human '
         + 'may record their own attempt here.')
     expect(container.textContent).not.toContain('From 2 minutes')
   })

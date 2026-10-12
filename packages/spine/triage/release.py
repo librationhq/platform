@@ -249,11 +249,18 @@ def record_contact_attempt(conn, *, tenant_id: str, card_id: str,
             # DRAFT — not seated (SR-5; ruling 246; the design round locks
             # it, ruling 147): the sentence below.
             if web is not None and not web[1]:
+                # (2026-10-12, J6 round 4, door 5042's round-3 A5 and A3,
+                # doors 5040's and 5041's round-3 A3 and A2: one clock, one
+                # phrasing — "after this case opened", his Ledger word, as
+                # the row says; two sentences of 20 or fewer; render words
+                # from his "Shown a better door". ~~"the page has not
+                # confirmed the guidance on this web report and may still do
+                # so; … minutes after the card was created"~~)
                 raise ValueError(
-                    "the page has not confirmed the guidance on this web "
-                    "report and may still do so; a named human may record "
-                    f"their own attempt here from {web[0]} UTC, "
-                    f"{UNRENDERED_MINUTES} minutes after the card was created")
+                    "The page has not confirmed it showed a better door on "
+                    "this web report, and it may still do so. A named human "
+                    f"may record their own attempt here from {web[0]} UTC, "
+                    f"{UNRENDERED_MINUTES} minutes after this case opened.")
             if state == "engaged":
                 cur.execute(
                     "UPDATE spine.cards SET overlay = 'contact_attempted' "

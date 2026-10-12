@@ -491,7 +491,11 @@ function OverlayRow(
           : unrendered
           ? 'The page has not confirmed it showed a better door. '
             + (Number.isFinite(minutes)
-              ? `From ${minutes} minutes after the report arrived, a named `
+              // (2026-10-12, J6 round 4, door 5042's round-3 A5: ~~"after
+              // the report arrived"~~ — his Ledger word, one clock and one
+              // phrasing with the refusal, and no second reading on the
+              // queued path, whose `arrived_at` is earlier.)
+              ? `From ${minutes} minutes after this case opened, a named `
                 + 'human may record their own attempt here. '
               : '')
             + WEB_REACH
