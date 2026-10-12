@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**100 modules · 513 public symbols**
+**100 modules · 514 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -48,6 +48,7 @@
 - `def intake_safety_posture` — §5.1a(iv): the intake surface reads this ON LOAD. True when the
 - `def mount_console` — Serve `web/dist` from this process: the hashed assets, then the SPA
 - `def notice_page` — THE NOTICE PAGE — the honest end of an SMS, and the ONLY place a
+- `async def report_contest` — HER LINK MAY FILE ONE — the founder's ruling 261 of 2026-10-13, as
 - `def report_read` — THE RECEIPT'S DOOR — the reporter's read (ruling 144): her receipt
 - `def ride_back_answer` — THE REPORTER'S ANSWER to the ride-back ask (2026-09-30; the
 - `def sms_inbound` — D4 — the inbound half of the founder's channel pivot. A member
@@ -1369,7 +1370,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 *Read by `ast` over the route decorators — `@<receiver>.<verb>("<path>")` on any function in `packages/spine/` — never by importing the app: `api/app.py` imports psycopg and FastAPI and registers its SPA catch-all only when a console build exists on disk, so an import would make this list depend on the machine. A receiver bound once at module level to `APIRouter(prefix=…)` has its literal prefix prepended; a parameter annotated `FastAPI` is an app, with none; `include_router` is read as prefix-free. The shapes the header names as listed go under *Could not read*; a shape this reader does not recognise is not seen at all (the header says which are which). Sorted by path, then method.*
 
-**65 routes** — `api/app.py::app` 13 · `api/app.py::target` (inside `mount_console`) 1 · `api/console_api.py::router` 46 · `api/session.py::router` 5
+**66 routes** — `api/app.py::app` 14 · `api/app.py::target` (inside `mount_console`) 1 · `api/console_api.py::router` 46 · `api/session.py::router` 5
 
 | Method | Path | Router | Handler |
 |---|---|---|---|
@@ -1433,6 +1434,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | GET | `/n/{token}` | `api/app.py::app` | `notice_page` |
 | POST | `/n/{token}/{word}` | `api/app.py::app` | `ride_back_answer` |
 | GET | `/r/{receipt}` | `api/app.py::app` | `report_read` |
+| POST | `/r/{receipt}` | `api/app.py::app` | `report_contest` |
 | GET | `/stop-email/{token}` | `api/app.py::app` | `email_stop_confirm` |
 | POST | `/stop-email/{token}` | `api/app.py::app` | `email_stop_record` |
 | POST | `/webhooks/email/events` | `api/app.py::app` | `email_events` |

@@ -215,8 +215,11 @@ class Appeals(unittest.TestCase):
         (`receipt_door.render_appeal`)."""
         from packages.spine import ride_back
         from packages.spine.api import receipt_door as door
+        # ~~door.ANYONE_WITH_THE_LINK~~ — round 7 (ruling 261): D12 widens
+        # to "contest in your name" on her report's page only; an appeal's
+        # own page contests nothing and keeps D12's first words
         return [ride_back.SAFETY, door.TITLE, said,
-                f"{door.ANYONE_WITH_THE_LINK} {door.NOT_SEATED}",
+                f"{door.ANYONE_WITH_THE_APPEAL_LINK} {door.NOT_SEATED}",
                 ride_back.DRAFT_MARK]
 
     def _contested(self, words):
@@ -400,7 +403,7 @@ class Appeals(unittest.TestCase):
                          "a campus that is not fictional opened an appeal's "
                          "page")
         drafts = [door.NOT_SEATED, appeal.HELD, appeal.UNHELD,
-                  door.ANYONE_WITH_THE_LINK]
+                  door.ANYONE_WITH_THE_LINK, door.ANYONE_WITH_THE_APPEAL_LINK]
         self.assertEqual([d for d in drafts if d in closed.text], [],
                          "a draft reached a campus that is not fictional")
 
@@ -428,6 +431,82 @@ class Appeals(unittest.TestCase):
         self.assertTrue(body["receipt"] is None,
                         "a campus that is not fictional was handed a receipt")
         self.assertTrue(body["appeal_id"] and body["card_id"])
+
+    def test_her_RECEIPT_page_files_a_CONTEST_in_her_NAME(self):
+        """The founder's ruling 261 (2026-10-13), as selected: "the receipt
+        proves the contest; her link may file one". Her report's receipt
+        page carries the contest form, and no other page does (an appeal's
+        own page, the refusal). A contest filed from it is hers: sealed as
+        her receipt's holder, the proof the receipt. The page answers with
+        her page again, the contest leading, byte for byte with its whole
+        header set. A second calm one from the same receipt collapses into
+        it (round 6's rule)."""
+        from packages.spine.api import app as api
+        mine = self._report("form@example.edu")
+        self.assertIn("<form method=post>",
+                      self.client.get(f"/r/{mine['receipt']}").text,
+                      "her receipt page carries no contest form")
+        bare = self._appeal("form-bare@example.edu", "Nobody told me Form "
+                            "Hall was shut.", where="Form Hall",
+                            when="Monday").json()
+        for elsewhere in (bare["receipt"], "A" * 43):
+            self.assertNotIn("<form", self.client.get(f"/r/{elsewhere}").text,
+                             "a page that is not her report's has the form")
+        filed = self.client.post(f"/r/{mine['receipt']}", data={
+            "why": "Nobody came to fix the Form Hall lights."})
+        self.assertFalse(mine["receipt"] in filed.text,
+                         "her page carries her receipt")
+        expected = _page_html(self._report_page(self._contested(HELD)))
+        self.assertEqual((filed.status_code, filed.text), (200, expected),
+                         "the receipt page's contest did not answer with "
+                         "her page, the contest leading")
+        self.assertEqual(sorted(filed.headers.multi_items()),
+                         _page_headers(api, expected))
+        rows = self._q("SELECT appeal_id::text, opened_by FROM spine.appeals "
+                       "WHERE tenant_id = %s AND concerns->>'report_id' = %s",
+                       T1, mine["report_id"])
+        self.assertEqual([by for _, by in rows],
+                         [f"reporter-of:{mine['report_id']}"],
+                         "the receipt page's contest is not in her name")
+        [(payload, card)] = self._staged(rows[0][0], "appeal.opened")
+        self.assertEqual((payload["_actor"], payload["via"], card),
+                         ({"type": "human",
+                           "ref": f"reporter-of:{mine['report_id']}"},
+                          "receipt", mine["card_id"]))
+        again = self.client.post(f"/r/{mine['receipt']}", data={
+            "why": "And it is still dark tonight."})
+        self.assertEqual(again.status_code, 200)
+        self.assertEqual(len(self._q(
+            "SELECT 1 FROM spine.appeals WHERE tenant_id = %s AND "
+            "concerns->>'report_id' = %s", T1, mine["report_id"])), 1,
+            "a second calm contest from her receipt was not collapsed")
+
+    def test_a_RECEIPT_PAGE_contest_is_REFUSED_where_the_receipt_opens_nothing(self):
+        """Ruling 261, the other half: the receipt page's contest follows the
+        receipt door exactly. A receipt no key signed, and her own receipt
+        once her campus's flag is off (restored after), each get the
+        receipt door's refusal byte for byte, and nothing is written."""
+        mine = self._report("form-off@example.edu")
+        nowhere = self.client.get("/r/" + "A" * 43)
+        before = self._q("SELECT count(*) FROM spine.appeals WHERE "
+                         "tenant_id = %s", T1)
+        unsigned = self.client.post("/r/" + "A" * 43, data={
+            "why": "A guess at someone's receipt."})
+        self._q("UPDATE spine.tenants SET synthetic = false WHERE "
+                "tenant_id = %s RETURNING tenant_id", T1)
+        try:
+            off = self.client.post(f"/r/{mine['receipt']}", data={
+                "why": "The flag is off and this was wrong."})
+        finally:
+            self._q("UPDATE spine.tenants SET synthetic = true WHERE "
+                    "tenant_id = %s RETURNING tenant_id", T1)
+        self.assertEqual([(r.status_code, r.content) for r in (unsigned, off)],
+                         [(404, nowhere.content)] * 2,
+                         "a receipt page's contest opened where the receipt "
+                         "opens nothing")
+        self.assertEqual(self._q("SELECT count(*) FROM spine.appeals WHERE "
+                                 "tenant_id = %s", T1), before,
+                         "a refused receipt page contest wrote a row")
 
     def test_an_ALARM_s_receipt_is_PROVED_before_it_QUEUES(self):
         """Door 5064's A4 (its C1b): nothing witnessed that an anchored

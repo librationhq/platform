@@ -21,14 +21,16 @@ import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from typing import Literal
+from urllib.parse import parse_qs
 
 import psycopg
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import (BaseModel, ConfigDict, Field, field_validator,
-                      model_validator)
+from pydantic import (BaseModel, ConfigDict, Field, ValidationError,
+                      field_validator, model_validator)
+from starlette.concurrency import run_in_threadpool
 
 from packages.spine import appeal, ride_back
 from packages.spine.api import receipt_door, session
@@ -609,6 +611,63 @@ def report_read(receipt: str) -> HTMLResponse:
     if st is None:
         return refused
     return HTMLResponse(receipt_door.render(st), headers=dict(_PAGE_HEADERS))
+
+
+@app.post("/r/{receipt}", response_class=HTMLResponse, include_in_schema=False)
+async def report_contest(receipt: str, request: Request) -> HTMLResponse:
+    """HER LINK MAY FILE ONE — the founder's ruling 261 of 2026-10-13, as
+    selected: "the receipt proves the contest; her link may file one". Her
+    receipt page's form posts here, url-encoded (`why`); the receipt proves
+    the contest exactly as the report door's JSON contest does
+    (`appeal.submit_appeal`), so it is in her name. The answer is MB-1's page
+    shapes only: her page again, the contest leading; the receipt door's
+    refusal byte for byte (a receipt no key signed is refused before any
+    connection opens; one over no report here, or on a campus that is not
+    fictional, after asking); or the outage page. Words the report door
+    would refuse (`ReportIn`) leave her page unchanged with status 422,
+    nothing written. Out of the OpenAPI document, as the read is."""
+    fields = parse_qs((await request.body()).decode("utf-8", "replace"))
+    return await run_in_threadpool(_contest_from_page, receipt,
+                                   (fields.get("why") or [""])[0])
+
+
+def _contest_from_page(receipt: str, why: str) -> HTMLResponse:
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    refused = HTMLResponse(receipt_door.refused_page(), status_code=404,
+                           headers=dict(_PAGE_HEADERS))
+    report_id = receipt_door.read(receipt, tenant_id)
+    if report_id is None:
+        return refused
+    try:
+        body = ReportIn(content_text=why, appeal=AppealIn(receipt=receipt))
+    except (ValidationError, ValueError):
+        body = None
+    try:
+        with _conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (tenant_id,))
+            if body is not None:
+                try:
+                    appeal.submit_appeal(
+                        conn, tenant_id=tenant_id, by=None,
+                        words=body.content_text,
+                        provenance=_server_provenance(), receipt=receipt)
+                except appeal.NotYours:
+                    return refused
+                except ValueError:   # the damper's `_validate`
+                    body = None
+            st = receipt_door.status(conn, tenant_id, report_id)
+    except psycopg.Error as exc:
+        logging.getLogger(__name__).warning(
+            "receipt door: the contest failed (%s)", type(exc).__name__)
+        return HTMLResponse(receipt_door.unavailable_page(), status_code=503,
+                            headers=dict(_PAGE_HEADERS))
+    if st is None:
+        return refused
+    return HTMLResponse(receipt_door.render(st),
+                        status_code=200 if body is not None else 422,
+                        headers=dict(_PAGE_HEADERS))
 
 
 @app.get("/api/console/queue", response_model=QueuePage)

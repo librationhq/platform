@@ -37,6 +37,18 @@ once, through `ride_back._html`, until his member design round (ruling 147).
 The page is English (`lang=en`): a member's language on the record
 (his decision of 2026-10-01) is another unit's.
 
+**HER LINK MAY FILE ONE** (the founder's ruling 261 of 2026-10-13, as
+selected: "the receipt proves the contest; her link may file one"). Her
+report's page ends with the contest form, after D12, and D12 says so: "see
+this page and contest in your name". The form posts back to the page's own
+address (`POST /r/{receipt}`, `api/app.py`), so the receipt never appears in
+the page. The receipt proves the contest exactly as the report door's JSON
+contest does. An appeal's own page has no form and keeps D12's first words.
+ponytail: an emergency-worded contest filed here is answered with her page,
+whose safety line leads with 911; no §5.8 deflection renders or seals here,
+so its held card waits for pass 1c (J6, unlanded; ruling 246's lane), as a
+queued contest's does. A rendered deflection on this route is the upgrade.
+
 **A CONTEST, FIRST** (the founder's ruling 252; the appeals' round 5b,
 2026-10-12). When she has said through the report door that her report's
 handling was wrong, her page leads with that contest, before any row below,
@@ -132,8 +144,19 @@ DRAFTS = {
                "is now.",
 }
 NO_NEED_TO_REPORT_AGAIN = "You do not need to report it again."
-ANYONE_WITH_THE_LINK = ("Anyone with this link can see this page, so keep it "
-                        "to yourself.")
+#: D12. ~~"Anyone with this link can see this page, so keep it to
+#: yourself."~~ — the founder's ruling 261 (2026-10-13) widens it, on her
+#: report's page, to say what the link can do now. DRAFT under the mark until
+#: his weekly lock (`exchange/SHEET-DRAFTS.md`).
+ANYONE_WITH_THE_LINK = ("Anyone with this link can see this page and contest "
+                        "in your name, so keep it to yourself.")
+#: D12's first words, kept for an un-anchored appeal's own page, which has no
+#: form: its link can see the page and nothing more (round 7). DRAFT.
+ANYONE_WITH_THE_APPEAL_LINK = ("Anyone with this link can see this page, so "
+                               "keep it to yourself.")
+#: The contest form's words (ruling 261), the member page's own (DRAFT).
+CONTEST_LABEL = "What is wrong with how this was handled?"
+CONTEST_BUTTON = "Say this is wrong"
 #: The states whose page adds D11 (PLAN-V2 §1.4).
 _STILL_OPEN = {"received", "unrouted", "routed", "reopened"}
 
@@ -300,6 +323,17 @@ def _page(*said: str) -> str:
                            f"<h1>{html.escape(TITLE)}</h1>", *said)
 
 
+def _form() -> str:
+    """The contest form (ruling 261). No `action`: it posts to the page's own
+    address, so the receipt is never written into the page. No `<p>`: the
+    page's sentences are its paragraphs."""
+    return ("<form method=post><label for=why>"
+            f"{html.escape(CONTEST_LABEL)}</label> <small>{NOT_SEATED}</small>"
+            "<br><textarea id=why name=why required maxlength=20000 rows=3>"
+            f"</textarea><br><button type=submit>{html.escape(CONTEST_BUTTON)}"
+            "</button></form>")
+
+
 def render(st: Status) -> str:
     """Her status page: the safety line, the title, what it says of her
     report, D11 while it is still open, D12, and the page's mark."""
@@ -316,6 +350,7 @@ def render(st: Status) -> str:
     if st.key in _STILL_OPEN:
         said.append(_drafted(NO_NEED_TO_REPORT_AGAIN))
     said.append(_drafted(ANYONE_WITH_THE_LINK))
+    said.append(_form())    # ruling 261: her link may file a contest
     return _page(*said)
 
 
@@ -336,7 +371,7 @@ def appeal_said(conn, tenant_id: str, appeal_id: str) -> str | None:
 def render_appeal(said: str) -> str:
     """An un-anchored appeal's page: the safety line, the title, what it
     says of her appeal, D12, and the page's mark."""
-    return _page(_drafted(said), _drafted(ANYONE_WITH_THE_LINK))
+    return _page(_drafted(said), _drafted(ANYONE_WITH_THE_APPEAL_LINK))
 
 
 def refused_page() -> str:

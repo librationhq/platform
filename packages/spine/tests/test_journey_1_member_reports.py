@@ -335,9 +335,23 @@ def _page_html(texts):
                     f"<small>{door.NOT_SEATED}</small></p>")
         return f"<p>{html.escape(text)}</p>"
     safety, title, *said, _ = texts
+    # 2026-10-13 (the appeals' round 7; ruling 261, "her link may file
+    # one"): her report's page carries the contest form right after D12,
+    # the sentence that says the link may contest. Its markup is written out
+    # here, never taken from the renderer, so a change there cannot move it.
+    form = ("<form method=post><label for=why>What is wrong with how this "
+            "was handled?</label> <small>DRAFT — not seated</small><br>"
+            "<textarea id=why name=why required maxlength=20000 rows=3>"
+            "</textarea><br><button type=submit>Say this is wrong</button>"
+            "</form>")
+    d12 = f"{door.ANYONE_WITH_THE_LINK}{mark}"
+    parts = []
+    for s in said:
+        parts.append(para(s))
+        if s == d12:
+            parts.append(form)
     return ride_back._html(title, para(safety),
-                           f"<h1>{html.escape(title)}</h1>",
-                           *(para(s) for s in said))
+                           f"<h1>{html.escape(title)}</h1>", *parts)
 
 
 def _page_headers(api, body):
