@@ -143,7 +143,8 @@ export function ReportPage() {
   // passes it as `queued`.
   if (state === 'done' && result?.report_id && contest
       && typeof contest === 'object' && contest.emergency_redirect) {
-    return <Deflection reportId={result.report_id} queued={false} />
+    return <Deflection reportId={result.report_id} queued={false}
+                       receipt={result.receipt} />
   }
 
   if (state === 'done' && result?.emergency_redirect) {
