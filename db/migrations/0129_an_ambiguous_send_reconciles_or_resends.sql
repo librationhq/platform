@@ -96,6 +96,16 @@
 --     DELETE an unfolded staged seal (0116 grants `spine_app` no DELETE),
 --     which re-opens a resend until the next fold. A superuser can disable
 --     any of this (the apply harness's own honest scope).
+--   * CORRECTION 2026-10-12 (round 4; door 5075's round-3 A2), to "A
+--     superuser can disable any of this" just above and to the remaining
+--     ceilings below: read "the table owner or a superuser". Any table owner
+--     may `ALTER TABLE … DISABLE TRIGGER`, and the TRUNCATE guard reads the
+--     table under the invoker's FORCE RLS (0002), so door 5075 measured a
+--     non-superuser table owner whose tenant setting named another tenant
+--     TRUNCATE the staging table while a resend seal was staged — ADMITTED
+--     (refused by name with the seal's own tenant set). In this tree the
+--     owner IS the superuser: measured, `spine.event_staging`'s owner is
+--     `postgres`, `rolsuper` true, so that path is not reachable here.
 --   * CORRECTION 2026-10-12 (round 3; door 5075's round-2 B1, door 5074's
 --     A7), to "HELD BY THE SCHEMA, for the owner and `spine_app` alike" and
 --     to the ceiling above: as first written, both overstated. `spine_app`
