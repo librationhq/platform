@@ -146,7 +146,14 @@ const REACH_STAGE = new Set(['last_inch_open', 'unreached', 'never_sent',
  *  correction the record cannot read (`correction_unreadable`: quarantined,
  *  or a harmed list that is not a list) no confession can clear, and a
  *  confession whose harmed set cannot be read (`reach_unreadable`) names no
- *  person to reach. They take the stage-neutral line, the 409's own clause. */
+ *  person to reach. They take the stage-neutral line, the 409's own clause.
+ *  (Round 5, door 5060 r4 A3: for a harmed field that is not a list, the
+ *  record cannot say the correction names anyone at all. The noun "harm"
+ *  follows the read's conservative classing, which holds such a row as a
+ *  harm correction (`notify/correction.py::correction_holds`' docstring,
+ *  `correction.py:337-339`, and its `CASE … ELSE true` arms);
+ *  `issue_correction` always writes a list, so only a row that writer did
+ *  not produce has this shape.) */
 const UNSTAGED = new Set(['correction_unreadable', 'reach_unreadable'])
 /** The ride-back ask (2026-09-30; the founder's rulings 134–137) — the
  *  card's newest ask in raw row codes, `holds.py`'s `RideBackHold`. Not
