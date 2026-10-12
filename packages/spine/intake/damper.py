@@ -925,8 +925,11 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
 
 def _open_queued_appeal(conn, tenant_id: str, payload: dict,
                         queued_at) -> dict:
-    """A queued un-anchored appeal, opened at the drain by the appeal organ
-    (imported here, late: `appeal.py` imports this module). ponytail: a
+    """A queued ~~un-anchored~~ appeal — door 5064's A4: un-anchored, or an
+    anchored alarm opened by its receipt token's hash, which the door
+    proved before it queued (`appeal.submit_appeal`) — opened at the
+    drain by the appeal organ (imported here, late: `appeal.py` imports
+    this module). ponytail: a
     POISONED appeal row takes the queue's dead-letter path like a report's,
     and a re-admission would file it as a report; an appeal-aware readmit
     when one is ever quarantined."""
