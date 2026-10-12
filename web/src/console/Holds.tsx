@@ -386,15 +386,23 @@ function OverlayRow(
       {smsOnly ? (
         <div className="escmeta">
           {/* DRAFT — not seated (SR-5; ruling 126): W-2, then W-1. */}
+          {/* (2026-10-12, door 5078's A1 and A3: W-1's third sentence read
+              ~~"If your campus tries to reach them by its own means, record
+              here what was tried and what happened; the handoff can be
+              confirmed after that."~~ It now asks for the operator's OWN
+              attempt, the one W-4 and W-6 seal in their name, and is two
+              sentences. Its first two sentences are unchanged: each is true
+              only in its exact scope, "this panel" and "this console"
+              (door 5078's A2).) */}
           {releasable
             ? 'A named human recorded an attempt to reach this person. A '
               + 'named human confirms the person reached the emergency '
               + 'channel — or records another attempt.'
             : 'This person reported by text. This panel shows no number for '
               + 'them, and nothing on this console can call or text them. '
-              + 'If your campus tries to reach them by its own means, '
-              + 'record here what was tried and what happened; the handoff '
-              + 'can be confirmed after that.'}
+              + 'If you try to reach them by your campus\'s own means, '
+              + 'record here what you tried and what happened. Then the '
+              + 'handoff can be confirmed.'}
         </div>
       ) : (
       <div className="escmeta">
@@ -435,8 +443,11 @@ function OverlayRow(
             label="Hold to record your attempt"
             small="recorded"
             lead="Your attempt is sealed in your name."
+            // (2026-10-12, door 5078's A3: W-7 ~~"…was reached; the
+            // emergency hold stays…"~~ is split at its semicolon, no word
+            // changed, so neither piece runs past 20 words.)
             meta={'your record of what was tried — never a claim that '
-              + 'anyone was reached; the emergency hold stays until a '
+              + 'anyone was reached. The emergency hold stays until a '
               + 'named human confirms the handoff'}
             seat={seat}
             onActed={onActed}

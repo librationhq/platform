@@ -550,6 +550,21 @@ describe('a TEXTED emergency — a named human records their own attempt', () =>
       .not.toContain('member surface records the attempt')
     expect(container.textContent!.split('DRAFT, not locked').length - 1)
       .toBe(1)
+    // 2026-10-12 (door 5078's A1, A2 and A3): W-1 asks for the operator's
+    // OWN attempt, keeps its two scope claims in their exact scope ("this
+    // panel", "this console"), and runs no sentence past 20 words; W-7 is
+    // split at its semicolon. Each is the row's whole text, verbatim.
+    expect([...container.querySelectorAll('.escmeta')]
+      .map((el) => el.textContent)).toContain(
+      'This person reported by text. This panel shows no number for them, '
+      + 'and nothing on this console can call or text them. If you try to '
+      + 'reach them by your campus\'s own means, record here what you tried '
+      + 'and what happened. Then the handoff can be confirmed.')
+    expect([...container.querySelectorAll('.wmeta')]
+      .map((el) => el.textContent)).toContain(
+      'your record of what was tried — never a claim that anyone was '
+      + 'reached. The emergency hold stays until a named human confirms '
+      + 'the handoff')
     typeReason(btn, 'rang back from the campus desk; no answer')
     fireEvent.pointerDown(btn)
     const post = await waitFor(() => {
