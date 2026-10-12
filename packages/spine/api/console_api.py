@@ -236,7 +236,8 @@ from packages.spine.escalation import (
     read_stale_tasks, resolve_stale_task)
 from packages.spine.paging import acknowledge_page
 from packages.spine.notify.templates import PersonDataInNotice, render_body
-from packages.spine.route.apply import human_lane_implicating, override
+from packages.spine.route.apply import (fails_safe,
+                                        human_lane_implicating, override)
 from packages.spine.triage.release import confirm_handoff
 from packages.spine.triage.ratify import (
     dispose_not_campus, ratify)
@@ -1071,8 +1072,19 @@ class RatifyIn(BaseModel):
     #: named human answers it.
     safety_adjacent: bool
     reason: str = Field(min_length=1, max_length=512)
+    #: TRV-2's fourth claim (ruling 266): does the report implicate a
+    #: person? Omitted = unanswered, sealed as such and never read as "no".
+    person_implicating: bool | None = None
     _text = field_validator("issue_class", "entity_ref", "reason")(
         storable_text)
+
+
+#: Ruling 266's operator sentence, shown when a ratification leaves TRV-2's
+#: claim unanswered on a card no U-step judged. Class 3: DRAFT until the
+#: founder's weekly lock (ruling 147; ruling 259).
+UNJUDGED_RATIFY = ("No one has said whether this report implicates a "
+                   "person, so the card will be shielded and no notice "
+                   "drafted. (DRAFT, not locked)")
 
 
 class ManualRouteIn(BaseModel):
@@ -1202,11 +1214,15 @@ def console_ratify_card(
                    issue_class=body.issue_class, entity_ref=body.entity_ref,
                    urgency=body.urgency,
                    safety_adjacent=body.safety_adjacent,
-                   actor_ref=operator.handle, reason=body.reason)
+                   actor_ref=operator.handle, reason=body.reason,
+                   person_implicating=body.person_implicating)
         except (ValueError, psycopg.errors.IntegrityError) as exc:
             raise HTTPException(status_code=409,
                                 detail=_a_refusal(exc)) from None
-    return {"ratified": True, "card_id": str(card_id)}
+        shielded = fails_safe(conn, tenant_id=tenant_id,
+                              card_id=str(card_id))
+    return {"ratified": True, "card_id": str(card_id),
+            **({"shield": UNJUDGED_RATIFY} if shielded else {})}
 
 
 @router.post("/cards/{card_id}/route")

@@ -26,15 +26,17 @@ D-046 item 16). The raise is therefore sealed with its basis,
 `own_chain: unestablished_fail_safe`, the way 0038 seals its scope as
 presumed: presumed is never shown as confirmed.
 
-**WHAT THIS MODULE DOES NOT CLAIM.** The human lanes (a ratified card, a
-manual placement) raise on a SEALED answer only: where no U-step answered
-(an outage-parked card), TRV-2's source — "the triage operator's ratified
-claims" — has no field in `triage/ratify.py::ratify`, and both readings of
-that gap narrow somebody's promise. That case is the founder's fork, named in
-the maker's report. ~~nothing here pins it either way~~ — CORRECTED in round
-2: main's behaviour on that case (route at `default`, now sealed
-`shield_judged: "not_judged"`) is pinned by journey 4's human lane and by
-`AbstainingJourneyTest` below, so a ruling to fail safe moves both.
+**THE HUMAN LANES — RULING 266 (2026-10-13), which decided fork F-1.** The
+human lanes (a ratified card, a manual placement) once raised on a SEALED
+answer only, and on a card no U-step answered (an outage parks it) passed
+"not judged", leaving main's behaviour. His ruling, his selected option's
+words: "The operator's ratified claim carries the determination, as
+ARCHITECTURE §5.0 promised; until a human ratifies, the card is elevated and
+the machine drafts no notice. Journey 4's human-lane expectation changes to
+say so; the machine never presumes 'no' for the reporter." So the
+ratification carries TRV-2's fourth claim, `person_implicating`; where
+neither it nor a U-step answers, the lanes fail SAFE. `AbstainingJourneyTest`
+and journey 4 witness it.
 
 Failure modes, written before the code (testing doctrine, ruling 99):
   F1 a person-implicating report routed to its chain stays `default` and is
@@ -73,6 +75,7 @@ from packages.spine.understand.health_store import (  # noqa: E402
     DbProviderHealth, health_provider)
 from packages.spine.understand.runs import report_ref  # noqa: E402
 from packages.spine.walk import understand_and_route  # noqa: E402
+from packages.spine.api.console_api import UNJUDGED_RATIFY  # noqa: E402
 
 T1 = db_util.TENANT
 NOW = datetime(2026, 8, 5, 14, 0, tzinfo=timezone.utc)
@@ -512,8 +515,14 @@ class ElevationAtRouteTest(ShieldFixture, unittest.TestCase):
                     (T1, judged_no, step, b"\x03" * 32,
                      json.dumps({"person_implicating": False})))
         lane = route_apply.human_lane_implicating
+        # ruling 266: a human lane with no answer on record hands None (it
+        # fails SAFE); "not_judged" is left only to a direct caller that
+        # passes nothing (the default)
         self.assertEqual(seal(unjudged, lane(self.conn, tenant_id=T1,
                                              card_id=unjudged)),
+                         "no_determination")
+        defaulted, _r0 = self._triaged_card_with_report()
+        self.assertEqual(seal(defaulted, route_apply.NOT_JUDGED),
                          "not_judged")
         self.assertEqual(seal(judged_no, lane(self.conn, tenant_id=T1,
                                               card_id=judged_no)),
@@ -527,7 +536,8 @@ class ElevationAtRouteTest(ShieldFixture, unittest.TestCase):
         [excepted] = self._staged(no_owner, "route.exception")
         self.assertEqual(excepted.get("shield_judged"), "implicating",
                          "the no-owner refusal sealed no determination")
-        # the human's placement of a card no U-step judged (fork F-1)
+        # the human's placement of a card no U-step judged: ruling 266
+        # (fork F-1) — no determination on record fails SAFE at placement
         placed, report = self._triaged_card_with_report(
             base="routing_exception")
         override(self.conn, tenant_id=T1, card_id=placed,
@@ -535,10 +545,12 @@ class ElevationAtRouteTest(ShieldFixture, unittest.TestCase):
                  reason="placed with no determination on record",
                  implicating=lane(self.conn, tenant_id=T1, card_id=placed))
         [placement] = self._staged(placed, "route.resolved")
-        self.assertEqual(placement.get("shield_judged"), "not_judged",
+        self.assertEqual(placement.get("shield_judged"), "no_determination",
                          "the placement left no record that nothing was "
                          "judged")
-        self.assertEqual(self._shield(report), "default")
+        self.assertEqual(self._shield(report), "elevated",
+                         "ruling 266: a placed card with no answer on record "
+                         "was not elevated")
 
     def test_F9_the_RECORD_read_takes_U4s_raise_never_lowers_and_reads_abstention_as_NONE(self):
         def card_with(rows):
@@ -1689,37 +1701,41 @@ class StaticSchemaProofTest(ShieldFixture, unittest.TestCase):
 
 
 class AbstainingJourneyTest(ShieldFixture, unittest.TestCase):
-    """Round 2, door 5029 A10: ONE run where U1 and U4 both ABSTAIN while
-    U2 and U3 answer, walked as a journey — the real intake, the real walk,
-    a named human's ratification, the ratified organ — to measure where
-    elevation's fail-safe on `None` fires.
+    """Round 2, door 5029 A10, and RULING 266 (2026-10-13, fork F-1): a
+    card whose U1 and U4 both ABSTAINED while U2 and U3 answered — an
+    outage parks it — walked as a journey: the real intake, the real walk,
+    a named human's ratification, the ratified organ.
 
-    What it measures: NOWHERE on this path. A non-structural abstention
-    sends the card to a named human (`pipeline._needs_an_operator`,
-    understand/pipeline.py:718-729), so the walk never reaches `route_card`
-    with `None`; the ratified lane then hands `NOT_JUDGED` (fork F-1) and
-    the card routes to its owner at `default`, its seal saying
-    `not_judged`. The fail-safe on `None` is reached only by a direct call
-    (witness F3). Journey 4's human lane — F-1's own site — is untouched."""
+    The walk never reaches `route_card` with `None` (a non-structural
+    abstention goes to a human, understand/pipeline.py:718-729). What the
+    human lane does with it is his ruling 266, in his selected option's
+    words: "The operator's ratified claim carries the determination, as
+    ARCHITECTURE §5.0 promised; until a human ratifies, the card is
+    elevated and the machine drafts no notice." So the ratification
+    carries TRV-2's fourth claim, `person_implicating`; a ratification that
+    leaves it unanswered on a card no U-step judged is routed ELEVATED —
+    refused its chain, no notice — and a ratified "implicated" or "not
+    implicated" is consumed as the determination."""
 
     @classmethod
     def setUpClass(cls):
+        import os
         db_util.start_db()
         cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
         with cls.conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_TENANT_ID"] = T1
+        os.environ["SPINE_SESSION_SECRET"] = "ac16-session-secret"
 
     @classmethod
     def tearDownClass(cls):
         cls.conn.close()
         db_util.stop_db()
 
-    def test_U1_and_U4_ABSTAIN_the_walk_parks_it_and_the_human_lane_routes_it_NOT_JUDGED(self):
-        from packages.spine.store.fold import fold_staging
-        from packages.spine.triage.ratify import ratify
-        from packages.spine.worker import _route_ratified
-        card, report = self._intake(implicating_text("doors", 1),
-                                    "ac16-journey@example.edu")
+    def _abstained_card(self, reporter):
+        """The outage-parked card: U1 and U4 abstain, U2 and U3 answer."""
+        card, report = self._intake(implicating_text("doors", 1), reporter)
         answers = scripted("doors", True)
 
         def abstaining(step, prompt, on_progress):
@@ -1739,29 +1755,97 @@ class AbstainingJourneyTest(ShieldFixture, unittest.TestCase):
                          "two abstentions and the walk routed anyway")
         self.assertIsNone(route_apply.card_implicating(
             self.conn, tenant_id=T1, card_id=card))
-        self.assertEqual(self._base(card), "triage_review")
         self.assertEqual(self._staged(card, "route.exception")
                          + self._staged(card, "route.resolved"), [],
                          "the walk reached route_card with no determination")
         self.assertEqual(self._shield(report), "default")
-        leaf, entity, seat, _thing = CHAINS["doors"]
+        return card, report
+
+    def _ratify_and_beat(self, card, **claim):
+        from packages.spine.store.fold import fold_staging
+        from packages.spine.triage.ratify import ratify
+        from packages.spine.worker import _route_ratified
+        leaf, entity, _seat, _thing = CHAINS["doors"]
         ratify(self.conn, tenant_id=T1, card_id=card, issue_class=leaf,
                entity_ref=entity, urgency="urgent", safety_adjacent=False,
-               actor_ref="dispatch.rivera", reason="the west opener it is")
+               actor_ref="dispatch.rivera", reason="the west opener it is",
+               **claim)
         fold_staging(self.conn, tenant_id=T1)
-        out = _route_ratified(self.conn, tenant_id=T1,
-                              window_at=lambda _n: "business_hours", now=NOW)
-        print(f"\nAC-16 ABSTAINING JOURNEY · walk route={walked['route']} · "
-              f"ratified organ {out} · card {self._base(card)} · shield "
+        return _route_ratified(self.conn, tenant_id=T1,
+                               window_at=lambda _n: "business_hours",
+                               now=NOW)
+
+    def test_U1_and_U4_ABSTAIN_and_NO_HUMAN_CLAIM_the_card_is_ELEVATED_and_UNROUTED(self):
+        card, report = self._abstained_card("ac16-journey@example.edu")
+        out = self._ratify_and_beat(card)
+        print(f"\nAC-16 ABSTAINING JOURNEY · no claim · ratified organ "
+              f"{out} · card {self._base(card)} · shield "
               f"{self._shield(report)}")
+        self.assertEqual((out["routed"], out["drafted"], out["failures"]),
+                         (1, 0, []), out)
+        self.assertEqual(self._base(card), "routing_exception",
+                         "ruling 266: a ratified card with no answer on "
+                         "record reached its chain")
+        self.assertEqual(self._shield(report), "elevated",
+                         "ruling 266: the machine presumed 'no' for the "
+                         "reporter")
+        [sealed] = self._staged(card, "route.exception")
+        self.assertEqual((sealed["shield_judged"],
+                          sealed["shield_raised"]["person_implicating"]),
+                         ("no_determination", None))
+        [claimed] = self._staged(card, "claim.ratified")
+        self.assertIn("person_implicating", claimed)
+        self.assertIsNone(claimed["person_implicating"],
+                          "the ratification does not say the human left "
+                          "the claim unanswered")
+
+    def test_a_human_ratified_NOT_IMPLICATED_is_CONSUMED(self):
+        card, report = self._abstained_card("ac16-journey-n@example.edu")
+        out = self._ratify_and_beat(card, person_implicating=False)
         self.assertEqual((out["routed"], out["failures"]), (1, []), out)
         self.assertEqual(self._base(card), "active")
-        self.assertEqual(self._shield(report), "default",
-                         "fork F-1 was decided by the build: the human lane "
-                         "raised on no determination")
+        self.assertEqual(self._shield(report), "default")
         [sealed] = self._staged(card, "route.resolved")
         self.assertEqual((sealed["owner_ref"], sealed["shield_judged"]),
-                         (seat, "not_judged"))
+                         (CHAINS["doors"][2], "not_implicating"))
+
+    def test_a_human_ratified_IMPLICATED_is_CONSUMED(self):
+        card, report = self._abstained_card("ac16-journey-y@example.edu")
+        out = self._ratify_and_beat(card, person_implicating=True)
+        self.assertEqual((out["routed"], out["drafted"]), (1, 0), out)
+        self.assertEqual(self._base(card), "routing_exception")
+        self.assertEqual(self._shield(report), "elevated")
+        [sealed] = self._staged(card, "route.exception")
+        self.assertEqual(sealed["shield_judged"], "implicating")
+
+    def test_the_CONSOLE_ratify_act_CARRIES_the_claim(self):
+        from fastapi.testclient import TestClient
+        from packages.spine.api.app import app
+        client = TestClient(app)
+        self.assertEqual(client.post(
+            "/api/console/session/login",
+            json={"handle": "dean-rivera",
+                  "password": "meridian-sandbox"}).status_code, 200)
+        leaf, entity, _seat, _thing = CHAINS["doors"]
+        body = {"issue_class": leaf, "entity_ref": entity,
+                "urgency": "urgent", "safety_adjacent": False,
+                "reason": "the west opener it is"}
+        answered, _r = self._abstained_card("ac16-console-a@example.edu")
+        r = client.post(f"/api/console/cards/{answered}/ratify",
+                        json={**body, "person_implicating": False})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertNotIn("shield", r.json())
+        [claimed] = self._staged(answered, "claim.ratified")
+        self.assertIs(claimed["person_implicating"], False)
+        open_card, _r2 = self._abstained_card("ac16-console-b@example.edu")
+        r = client.post(f"/api/console/cards/{open_card}/ratify", json=body)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json().get("shield"), UNJUDGED_RATIFY,
+                         "the operator was not told the card will be "
+                         "shielded until the claim is answered")
+        self.assertLessEqual(len(UNJUDGED_RATIFY.split(" (DRAFT")[0]
+                                 .split()), 20)
+        self.assertTrue(UNJUDGED_RATIFY.endswith("(DRAFT, not locked)"))
 
 
 if __name__ == "__main__":

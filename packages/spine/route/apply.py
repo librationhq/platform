@@ -486,17 +486,40 @@ def card_implicating(conn, *, tenant_id: str, card_id: str) -> bool | None:
 def human_lane_implicating(conn, *, tenant_id: str, card_id: str):
     """The determination the two HUMAN lanes hand on — the ratified card
     (`worker._route_ratified`) and the manual placement (the console's
-    `/route`): a SEALED answer from `card_implicating`, else `NOT_JUDGED`.
+    `/route`). RULING 266 (2026-10-13, fork F-1), his selected option: "The
+    operator's ratified claim carries the determination, as ARCHITECTURE
+    §5.0 promised; until a human ratifies, the card is elevated and the
+    machine drafts no notice."
 
-    ponytail: a FORK, not a "no". With no U-step answer on record (an
-    outage-parked card a human ratifies), §5.0's TRV-2 names the source —
-    "the triage operator's ratified claims" — and `triage/ratify.py::ratify`
-    carries no such field. Failing safe here would stop this lane's notice
-    (an elevated card is refused its chain, journey 4's human lane);
-    not failing safe leaves the shield where main leaves it. The founder
-    chooses (maker 5007's report); until then this lane is unchanged."""
-    judged = card_implicating(conn, tenant_id=tenant_id, card_id=card_id)
-    return NOT_JUDGED if judged is None else judged
+    So: the NEWEST ratification's `person_implicating` (TRV-2's claim,
+    `triage/ratify.py::ratify`) when a human answered it; else the card's
+    SEALED U1/U4 answer (`card_implicating`); else `None` — and `None`
+    fails SAFE in `route_card`/`override` (raised, refused its chain, no
+    notice drafted). The machine never presumes "no" for the reporter."""
+    with conn.cursor() as cur:
+        cur.execute("SELECT payload -> 'person_implicating' FROM "
+                    "spine.event_staging WHERE tenant_id = %s AND card_id = "
+                    "%s AND literal = ANY(%s) ORDER BY created_at DESC, "
+                    "staging_seq DESC LIMIT 1",
+                    (tenant_id, card_id,
+                     list(REFINEMENT["operator_ratify"])))
+        row = cur.fetchone()
+    if row is not None and isinstance(row[0], bool):
+        return row[0]
+    return card_implicating(conn, tenant_id=tenant_id, card_id=card_id)
+
+
+def fails_safe(conn, *, tenant_id: str, card_id: str) -> bool:
+    """True when the human lanes will raise this card's shield for want of
+    a determination (ruling 266): it carries a report, and neither a human
+    nor a U-step has answered whether the report implicates someone."""
+    if human_lane_implicating(conn, tenant_id=tenant_id,
+                              card_id=card_id) is not None:
+        return False
+    with conn.cursor() as cur:
+        cur.execute("SELECT EXISTS (SELECT 1 FROM spine.reports WHERE "
+                    "tenant_id = %s AND card_id = %s)", (tenant_id, card_id))
+        return bool(cur.fetchone()[0])
 
 
 def _judged(implicating) -> str:

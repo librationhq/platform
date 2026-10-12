@@ -71,7 +71,8 @@ def _reasoned(reason: str, act: str) -> None:
 
 def ratify(conn, *, tenant_id: str, card_id: str, issue_class: str,
            entity_ref: str, urgency: str, safety_adjacent: bool,
-           actor_ref: str, reason: str) -> None:
+           actor_ref: str, reason: str,
+           person_implicating: bool | None = None) -> None:
     """`operator_ratify` — a named human completes the claims the mind
     could not, and the card leaves triage.
 
@@ -168,6 +169,16 @@ def ratify(conn, *, tenant_id: str, card_id: str, issue_class: str,
     """
     _named(actor_ref, "a ratification")
     _reasoned(reason, "a ratification")
+    # TRV-2's FOURTH CLAIM (ARCHITECTURE §5.0; RULING 266, 2026-10-13): the
+    # operator's determination of whether the report implicates a person.
+    # `None` is the human leaving it UNANSWERED, sealed as such — never a
+    # "no": with no U-step answer either, the routing lanes fail safe.
+    if person_implicating is not None and not isinstance(
+            person_implicating, bool):
+        raise ValueError(
+            "a ratification's person_implicating is true, false, or "
+            "unanswered (None) — the claim decides the reporter's shield, "
+            "and a value that is none of the three decides nothing")
     if urgency not in URGENCIES:
         raise ValueError(
             f"{urgency!r} is not one of U4's ratified bands {URGENCIES!r} — "
@@ -194,6 +205,7 @@ def ratify(conn, *, tenant_id: str, card_id: str, issue_class: str,
         # deleted characters out of a sentence about to be sealed would be
         # the same false record by a politer route.
         "ratification_reason": reason,
+        "person_implicating": person_implicating,
         # THE ACTOR IS A NAMED HUMAN, never a system job — the whole point
         # of this act. `route/apply.py` seals `system_job` everywhere the
         # graph decided; here a person did, and the record must be able to

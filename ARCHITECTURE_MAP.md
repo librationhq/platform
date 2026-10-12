@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**98 modules · 498 public symbols**
+**98 modules · 499 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -645,6 +645,7 @@ THE REPORTER IS ASKED WHETHER THE FIX HELD — the ride-back ask (unit U-RP).
 - `class ActionRefused` — The statespec refused this act on the card AS IT STANDS — the card
 - `def card_implicating` — AC-16's predicate for one card: `contracts.person_implicating` — THE
 - `def commit_action` — One transaction, §5.7: the card moves and its proof event stages
+- `def fails_safe` — True when the human lanes will raise this card's shield for want of
 - `def human_lane_implicating` — The determination the two HUMAN lanes hand on — the ratified card
 - `def override` — §5.2's "a human can always override (override recorded with
 - `def route_card` — Resolve, then move the card and seal the reason — atomically.
