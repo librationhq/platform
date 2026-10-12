@@ -511,6 +511,20 @@ class MemberDoor(unittest.TestCase):
         self._says(receipt, _page(_drafted(door.DRAFTS["reopened"]), still,
                                   private), "opened again")
 
+        # MB-1 round 2 (door 5087's A3): the returned state — back in
+        # triage because the not-campus verdict was the error — read here
+        # too, byte for byte; until now only journey 1's ⑥b read it.
+        receipt, card, _ = self._file(
+            "The Loop Hall reading room lamp flickers.")
+        self._move(card, "triaged")
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.event_staging (tenant_id, card_id, "
+                        "literal, payload) VALUES (%s, %s, "
+                        "'card.reterminalized', %s)",
+                        (T1, card, json.dumps({"verdict_error": True})))
+        self._says(receipt, _page(door.REENTERED_TRIAGE, private),
+                   "back in triage after a verdict error")
+
         receipt, card, _ = self._file(
             "The Loop Hall bike rack has a loose bolt.")
         self._move(card, "merged")
