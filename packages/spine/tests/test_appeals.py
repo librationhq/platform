@@ -61,6 +61,8 @@ T6 = "00000000-0000-4000-8000-0000000000a6"
 T7 = "00000000-0000-4000-8000-0000000000a7"
 #: …and one for a queued ANCHORED alarm's drain onto her card (round 5b).
 T8 = "00000000-0000-4000-8000-0000000000a8"
+#: …and one whose flag a witness turns off under a full window (round 6).
+T9 = "00000000-0000-4000-8000-0000000000a9"
 SEAT, ONCALL, PW = "dean-rivera", "ops-lead", "meridian-sandbox"
 POLICY = "retention/v0:notice-delivery (fictional)"
 MARK = "DRAFT, not locked"
@@ -92,8 +94,9 @@ class Appeals(unittest.TestCase):
                         "'Appeal Five College', true), (%s, 'appeal-six', "
                         "'Appeal Six College', true), (%s, 'appeal-seven', "
                         "'Appeal Seven College', true), (%s, 'appeal-eight', "
-                        "'Appeal Eight College', true)",
-                        (T2, T3, T4, T5, T6, T7, T8))
+                        "'Appeal Eight College', true), (%s, 'appeal-nine', "
+                        "'Appeal Nine College', true)",
+                        (T2, T3, T4, T5, T6, T7, T8, T9))
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                         (T1,))
             cur.execute("INSERT INTO spine.oncall_contacts (tenant_id, "
@@ -400,6 +403,38 @@ class Appeals(unittest.TestCase):
                   door.ANYONE_WITH_THE_LINK]
         self.assertEqual([d for d in drafts if d in closed.text], [],
                          "a draft reached a campus that is not fictional")
+
+    def test_an_ALARM_s_receipt_is_PROVED_before_it_QUEUES(self):
+        """Door 5064's A4 (its C1b): nothing witnessed that an anchored
+        alarm's receipt is proved before the alarm queues. On a full window
+        whose campus's flag is turned off (restored after), her alarm gets
+        the receipt door's refusal and queues nothing — never "queued", a
+        row the drain would only dead-letter."""
+        from packages.spine.intake import damper
+        os.environ["SPINE_TENANT_ID"] = T9
+        nowhere = self.client.get("/r/" + "A" * 43)
+        with mock.patch.dict(damper.ADMISSION, {"unverified_per_window": 20}):
+            reports = [self.client.post("/api/reports", json={
+                "reporter_ref": f"n{n}@example.edu",
+                "content_text": f"Room {n} in Nine Hall is dark."}).json()
+                for n in range(20)]
+            mine = reports[0]
+            self.assertTrue(mine["receipt"], "her report was handed none")
+            before = self._q("SELECT count(*) FROM spine.intake_overflow "
+                             "WHERE tenant_id = %s", T9, tenant=T9)
+            self._q("UPDATE spine.tenants SET synthetic = false WHERE "
+                    "tenant_id = %s RETURNING tenant_id", T9, tenant=T9)
+            try:
+                alarm = self._contest(mine, "Someone is trapped in Nine Hall.")
+            finally:
+                self._q("UPDATE spine.tenants SET synthetic = true WHERE "
+                        "tenant_id = %s RETURNING tenant_id", T9, tenant=T9)
+        self.assertEqual((alarm.status_code, alarm.content),
+                         (404, nowhere.content),
+                         "an unproved alarm was answered as queued")
+        self.assertEqual(self._q("SELECT count(*) FROM spine.intake_overflow "
+                                 "WHERE tenant_id = %s", T9, tenant=T9),
+                         before, "an unproved alarm was queued")
 
     def test_a_QUEUED_anchored_alarm_drains_onto_HER_card_and_never_queues_her_receipt(self):
         """Round 5b (door 5063 r3 §7: the queue's carry re-read on the new
