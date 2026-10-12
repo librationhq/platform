@@ -124,6 +124,8 @@ import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
 
+from psycopg.errors import RaiseException
+
 from packages.spine.notify.cascade import plan_channels
 # **THE SEAL'S OWN ARITHMETIC, reused, never re-spelled**: the send
 # recomputes `artifact_hash` over the stored artifact and holds it to
@@ -1875,8 +1877,9 @@ def reconcile_ambiguous(conn, *, tenant_id: str, adapter, email_adapter=None,
     attempt and the clock this loop read, so a concurrent reconciler's win —
     including one that resent the row and saw it go ambiguous again while
     this loop waited on a lookup — is COUNTED `raced` and never written
-    over. Returns
-    `{reconciled, resent, waiting, exhausted, ended, raced}`.
+    over. A refusal by the schema itself (0129's trigger) is COUNTED
+    `refused` on its row and never stops the loop. Returns
+    `{reconciled, resent, waiting, exhausted, ended, raced, refused}`.
 
     ponytail: ONE `lookup` per ambiguous row per beat, with no cap and no
     timeout of this loop's own, and it runs before the beat's release — so
@@ -1907,7 +1910,7 @@ def reconcile_ambiguous(conn, *, tenant_id: str, adapter, email_adapter=None,
             "ORDER BY d.updated_at, d.delivery_id", (tenant_id,))
         rows = cur.fetchall()
     counts = dict.fromkeys(("reconciled", "resent", "waiting", "exhausted",
-                            "raced", "ended"), 0)
+                            "raced", "ended", "refused"), 0)
     for delivery_id, card_id, notice_id, channel, since, attempts in rows:
         lookup = getattr(seams.get(channel), "lookup", None)
         try:
@@ -1936,6 +1939,14 @@ def reconcile_ambiguous(conn, *, tenant_id: str, adapter, email_adapter=None,
                     read_since=since)] += 1
         except EpochStale:
             counts["raced"] += 1
+        except RaiseException:
+            # THE SCHEMA SAID NO TO THIS ROW (door 5075's round-2 A2): 0129's
+            # trigger refuses a resend the chain already records — which a
+            # reset `attempt_count` (a named ceiling) makes this loop try —
+            # or one under an ended notice. Counted on its row; the rows
+            # after it are still reached, and the person's task is keyed on
+            # the seal (`restore_reach._EXHAUSTED`), not on the count alone.
+            counts["refused"] += 1
     return counts
 
 

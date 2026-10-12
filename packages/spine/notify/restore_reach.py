@@ -276,8 +276,40 @@ _IMMEDIATE_ROW = ("restore_reach_opens_at_timeout",
 #: CLOSED, and the reason it carries is its own word, `outcome_unknown`.
 #: A row ambiguous and not yet resent is NOT closed: the reconcile is still
 #: working it, inside its window.
+#:
+#: **KEYED ON THE SEAL AS WELL AS ON THE COUNT (round 3; door 5075's round-2
+#: A2).** `attempt_count` is mutable bookkeeping any writer may reset (a
+#: ceiling 0129 names), so a resent row whose count was reset to 0 read as
+#: "not yet resent" here and its person got no task, while the schema refused
+#: every further resend. The resend's own record is the seal 0129 stages and
+#: keeps (`resend_seal_immutable`), so a row the chain records as resent and
+#: that is ambiguous again is exhausted whatever its count says — read in
+#: both homes of the chain, as 0129's trigger reads them. The count stays as
+#: the first leg because a row may be resent more than once the day
+#: `RESENDS_ON_AMBIGUITY` grows.
+#: (The alternative, making `attempt_count` forward-only in 0089's guard,
+#: would close the ceiling at its root but move the guard text the
+#: delivery-receipt matrix pins; the seal is the fact the bound already
+#: reads, so the task reads it too.)
+#: ponytail: two correlated EXISTS per ambiguous row, narrowed by the
+#: notice's card; an index on the seal's `delivery_id` lands if a campus's
+#: ambiguous rows ever make the sweep slow.
 _EXHAUSTED = ("(d.state = 'outcome_ambiguous' "
-              "AND d.attempt_count > %(resends)s)")
+              "AND (d.attempt_count > %(resends)s "
+              "OR EXISTS (SELECT 1 FROM spine.event_staging s "
+              "  JOIN spine.notices n ON n.tenant_id = s.tenant_id "
+              "  AND n.card_id = s.card_id "
+              "  WHERE s.tenant_id = d.tenant_id "
+              "  AND n.notice_id = d.notice_id "
+              "  AND s.literal = 'delivery.resent_on_ambiguity' "
+              "  AND s.payload->>'delivery_id' = d.delivery_id::text) "
+              "OR EXISTS (SELECT 1 FROM spine.events e "
+              "  JOIN spine.notices n ON n.tenant_id = e.tenant_id "
+              "  AND n.card_id = e.card_id "
+              "  WHERE e.tenant_id = d.tenant_id "
+              "  AND n.notice_id = d.notice_id "
+              "  AND e.literal = 'delivery.resent_on_ambiguity' "
+              "  AND e.payload->>'delivery_id' = d.delivery_id::text)))")
 _CLOSED = ("(d.state = 'failed' OR " + _EXHAUSTED + " "
            "OR (d.accepted_at IS NOT NULL "
            "AND d.accepted_at + make_interval(mins => CASE d.channel "

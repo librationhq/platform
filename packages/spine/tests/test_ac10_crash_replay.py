@@ -893,6 +893,43 @@ class AmbiguityReconciles(unittest.TestCase):
                           self._staged(card, "restore_reach.opened")],
                          ["outcome_unknown"])
 
+    def test_a_REFUSED_row_neither_stops_the_loop_nor_loses_its_human(self):
+        """Door 5075's round-2 A2 / door 5074's A3: `attempt_count` is a named
+        ceiling (any writer may reset it). An exhausted row reset to 0 looks
+        resendable to the code, and the schema refuses the resend; that
+        refusal must be counted on its row, never abort the loop for the
+        rows after it, and the person must still get their task — the
+        exhaustion is keyed on the seal as well as on the count."""
+        card_a, a, sms_a, email_a = self._ambiguous(took=False)
+        times = [r[4] for r in self._rows(a).values()]
+        send_mod.reconcile_ambiguous(self.conn, tenant_id=T1, adapter=sms_a,
+                                     email_adapter=email_a,
+                                     now=max(times) + WINDOW)
+        send_mod.release_deferred(self.conn, tenant_id=T1, adapter=sms_a,
+                                  email_adapter=email_a)
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.delivery_projections SET "
+                        "attempt_count = 0 WHERE tenant_id = %s AND "
+                        "notice_id = %s", (T1, a))
+        self._age(a, WINDOW + timedelta(minutes=10))
+        card_b, b, sms_b, email_b = self._ambiguous(took=False)
+        self._age(b, WINDOW + timedelta(minutes=1))
+        out = send_mod.reconcile_ambiguous(self.conn, tenant_id=T1,
+                                           adapter=sms_b, email_adapter=email_b)
+        self.assertGreaterEqual(out.get("refused", 0), 2, out)
+        self.assertEqual({ch: (r[1], r[3]) for ch, r in self._rows(a).items()},
+                         {"sms": ("outcome_ambiguous", 0),
+                          "email": ("outcome_ambiguous", 0)})
+        self.assertEqual({ch: r[1] for ch, r in self._rows(b).items()},
+                         {"sms": "queued", "email": "queued"},
+                         "the rows after the refused one were never reached")
+        tasks = [t for t in open_restore_reach_tasks(self.conn, tenant_id=T1)
+                 if t["notice_id"] == str(a)]
+        self.assertEqual([(t["reason"], t["opened"]) for t in tasks],
+                         [("outcome_unknown", True)],
+                         "the exhausted person lost their human to a reset "
+                         "count")
+
     def test_an_ENDED_notices_ambiguous_row_is_never_resent(self):
         """Mode (3)'s other face: past the window, a notice a human's own
         clock ended (`expire_due_notices`, Q-35) is over, and the law has
