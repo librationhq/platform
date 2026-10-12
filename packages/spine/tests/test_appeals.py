@@ -439,6 +439,29 @@ class Appeals(unittest.TestCase):
             self.client.get(f"/api/reports/{mine['report_id']}")
             .json()["state"], "contested")
 
+    def test_a_receipt_s_REPEATED_alarm_never_lands_on_ANOTHER_s_appeal(self):
+        """Door 5064's A1 (its S3b): nothing witnessed the anchor predicate
+        in `_same_words`'s scan — the per-report namespace reaches the scan
+        only on a receipt's repeat, and without the predicate the repeat
+        found the earliest open appeal with those words anywhere. Ana
+        contests her report with an alarm; Dana contests hers with the same
+        words, twice. Dana's second alarm is Dana's own first appeal, on
+        Dana's card — never Ana's."""
+        alarm = "Someone collapsed by the Loop Hall east stairs."
+        ana = self._report("ana-s3b@example.edu")
+        dana = self._report("dana-s3b@example.edu")
+        a = self._contest(ana, alarm).json()
+        d1 = self._contest(dana, alarm).json()
+        d2 = self._contest(dana, alarm).json()
+        self.assertEqual({(x["disposition"], x["emergency_redirect"])
+                          for x in (a, d1, d2)}, {("appealed", True)})
+        self.assertEqual((d1["card_id"], a["card_id"]),
+                         (dana["card_id"], ana["card_id"]))
+        self.assertEqual((d2["appeal_id"], d2["card_id"]),
+                         (d1["appeal_id"], dana["card_id"]),
+                         "Dana's repeated alarm was answered with another "
+                         "receipt's appeal")
+
     # ── B1 (door 5050) · the web door's cap and validation ───────────────
     def test_an_APPEAL_is_held_by_the_web_door_s_CAP_and_its_VALIDATION(self):
         """Door 5050's B1, driven again on an empty campus at the real cap:
