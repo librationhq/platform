@@ -874,6 +874,11 @@ def _off_the_beat(walk, connect, tenant_id: str, card_id: str) -> dict | None:
     the unsealed calls of tails still in flight, so concurrent tails can
     carry the month past the ceiling by up to one round's spend each (door
     5097 A3; unmeasured) — the same cap is the upgrade.
+    CORRECTED 2026-10-13 (round 2c; door 5097's round-2 A4): "by up to one
+    round's spend each" understates it. The gate is checked once per pass,
+    so a pass it admits while tails' calls are unsealed runs ALL its rounds
+    unchecked; the overshoot is bounded by no fixed number of rounds per
+    tail. Unmeasured.
     """
     own = connect(tenant_id)
     landed, released, box = threading.Event(), threading.Event(), {}

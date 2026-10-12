@@ -73,6 +73,12 @@ FM-10 a stop with a MIND at the shipped interval is prompt and drained
       pickup holds until its card lands, at most 4.5 s) + the drain bound,
       and the landed card's pass has sealed by then; `--once` drains too.
       Not covered: the drain on a RAISE out of `run_forever`.
+      CORRECTED 2026-10-13 (round 2c; door 5097's round-2 A2): "a pickup
+      holds until its card lands, at most 4.5 s" is true of a card on
+      `received` only; a strand on `understanding` holds its own setup +
+      4.5 s from pass start, and the 1 s slice and a hold never stack (the
+      slice runs only while no card is held). The bound stays the case of
+      one card in flight; FM-10b drives the stop taken during a hold.
       FM-10b (round 2c, door 5097's round-2 A2 and A3): the stop taken
       DURING a hold — three strands in one fetch under a hanging mind, the
       stop asked as the first is handed off the beat — returns within the
