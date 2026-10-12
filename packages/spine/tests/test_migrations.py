@@ -1364,6 +1364,16 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # named="resend_seal_immutable", LIVE in db/apply_harness.py as
     # spine_app and as the owner. New functions and triggers add no L6
     # shape, so this entry's list is unchanged.
+    # CORRECTION 2026-10-12 (round 4; door 5075's round-3 A4, door 5074's
+    # round-3 A-new-1), to the sentence just above: it says more than is
+    # witnessed where. LIVE in db/apply_harness.py: the seal's `literal`
+    # and `delivery_id` rewritten, each refused named="resend_seal_immutable"
+    # as spine_app and as the owner; the owner's DELETE refused by the same
+    # name. NOT in the harness: the TRUNCATE (0127's `eh_staging_no_truncate`
+    # fires first and refuses under its own name whenever its rows are
+    # staged), which `test_ac10_crash_replay`'s schema witness carries for
+    # the owner; and spine_app's DELETE, which is refused by privilege
+    # (42501 — 0116 grants spine_app no DELETE), not by this guard.
     # AND ONE DROP CONSTRAINT (round 2, item 4; ruling 131 of 2026-09-30,
     # "A human reaches them, under a true word"): `restore_reach_tasks.
     # reason` is dropped and re-added WIDER in the same BEGIN, 0094's three
