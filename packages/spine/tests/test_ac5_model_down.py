@@ -193,6 +193,12 @@ class TheSmokeCampaign(unittest.TestCase):
         got = self._regrade(lambda at, rows: [
             r for r in rows if r[0] != victim["card_id"]])
         self.assertIn(victim["seq"], got["lost"])
+        # THE TOOTH IS THE DETECTOR'S OWN REASON, NOT THE VERDICT (door 5090
+        # A1, 2026-10-12): while the floor stands RED the verdict is RED
+        # whatever this detector does.
+        self.assertEqual(len(got["lost"]), len(clean["lost"]) + 1)
+        self.assertIn(f"{len(got['lost'])} receipt(s) never actionable "
+                      "(loss)", got["reasons"])
         self.assertEqual(got["verdict"], "RED")
 
     def test_a_REORDERED_queue_reds_the_campaign(self):
@@ -217,6 +223,12 @@ class TheSmokeCampaign(unittest.TestCase):
             return rows
         got = self._regrade(reorder)
         self.assertIn(victim["seq"], got["inverted"])
+        # The reason, not the verdict, is the tooth (door 5090 A1). The
+        # reorder may invert more than the victim, so the count is the
+        # detector's own.
+        self.assertGreater(len(got["inverted"]), len(clean["inverted"]))
+        self.assertIn(f"{len(got['inverted'])} priority card(s) behind an "
+                      "earlier ordinary one", got["reasons"])
         self.assertEqual(got["verdict"], "RED")
 
     def test_a_LATE_card_reds_the_campaign_whatever_the_p95(self):
@@ -231,6 +243,10 @@ class TheSmokeCampaign(unittest.TestCase):
             r for r in rows if r[0] != victim["card_id"]])
         self.assertIn(victim["seq"], got["over_floor"])
         self.assertGreater(got["max_s"], C.FLOOR_S)
+        # The reason, not the verdict, is the tooth (door 5090 A1).
+        self.assertEqual(len(got["over_floor"]), len(clean["over_floor"]) + 1)
+        self.assertIn(f"{len(got['over_floor'])} over {C.FLOOR_S} s",
+                      got["reasons"])
         self.assertEqual(got["verdict"], "RED")
 
     # ── the machinery ──
