@@ -22,7 +22,7 @@ operator's export of the night, GREEN in the published CLI's own process
 | ⓪ the campus found down (J-4) | a report is admitted while no worker runs; the operator's read says no beat was ever recorded, the mind is unconfigured, the breaker closed | a cookieless `GET /api/console/health` is 401; the public `/healthz` answers `{"status": "up"}` and nothing else |
 | ① the boot (J-4) | `python3 -m packages.spine.worker --once`, a real process with nothing configured, exits 0 naming the anchor, both wires and the mind's one missing ingredient — the routed provider's key, the whole gap line — and not the campus's configured calendar; its beat is recorded | a named authority with no `tsa.cnf` refuses the boot: exit 1, the sentence, and still no beat recorded |
 | ② the restart (J-4) | the card a worker process died on mid-pass (SIGKILLed, the card left in `understanding` with nothing of the pass staged) is re-picked by the next beat and carried to `(active, owner_assigned)` with one draft | the narrow recovery declines (`recovered: 0`), and ⑦ reads ONE `understand.pipeline_completed` on the card |
-| ③ the model outage (J-4) | with the provider down, four reports each land `triage_review`, `needs_operator`, cause `transport_error`, no notice; the durable breaker holds four failures and opens; the operator's read shows it open; a member reporting now meets the 911 line elevated (the posture read and her receipt); a named human ratifies one card and a beat with no mind routes and drafts it | under the open breaker a live provider gets zero connections and the next report lands `breaker_open`; a cookieless ratify is 401 |
+| ③ the model outage (J-4) | with the provider down, four reports each land `triage_review`, `needs_operator`, cause `transport_error`, no notice; the durable breaker holds four failures and opens; the operator's read shows it open; a member reporting now meets the 911 line elevated (the posture read and her receipt); a named human ratifies one card leaving the reporter question unanswered, and a beat with no mind elevates it, refuses its chain and drafts nothing (ruling 266); the human ratifies another "not implicated", and the next beat routes and drafts it | under the open breaker a live provider gets zero connections and the next report lands `breaker_open`; a cookieless ratify is 401 |
 | ④ the sends stop and resume (J-4, J-3.delivery) | after a freeze and a stalled claimant, the approved notice reaches the wire once: each reachable number handed to a wire once across every beat, one rail item, `executed`; the carrier's refusal lands `failed` and the STOP `endpoint_suppressed`, each with its last-inch task, high-need first; a named human walks the high-need resident's last inch | the frozen beat sends nothing and names the FREEZE, the item back on `pending`; while another worker holds the claim the beat attempts nothing; the stalled worker, waking past its lease, is refused the wire (`EpochStale`) and the item returns to `pending` |
 | ⑤ the standing process stopped (J-4, G-J4-c's field) | `python3 -m packages.spine.worker --interval 1` beats at least twice, then on SIGTERM exits 0 saying it is finishing the current organ | while no worker runs the mark does not move, and the operator's read shows its age growing |
 | ⑥ the release path, in this process (J-4, G-J4-a) | `infra/migrate.py`'s capture accepts exactly the corpus this campus runs, version for version against its ledger | the runner refuses without the gated release word, and with the word but no owner DSN |
@@ -361,6 +361,14 @@ class MaintainerRecovers(unittest.TestCase):
         self.assertEqual(degraded["cause"], ["breaker_open"], degraded)
         # THE HUMAN LANE needs no model: a named human ratifies, and a beat
         # with no mind at all routes and drafts.
+        # ~~routes and drafts~~ — CHANGED 2026-10-13 by the founder's RULING
+        # 266 (fork F-1), his selected option: "until a human ratifies, the
+        # card is elevated and the machine drafts no notice. Journey 4's
+        # human-lane expectation changes to say so; the machine never
+        # presumes 'no' for the reporter." No U-step answered on these
+        # cards (the outage), so the ratification carries TRV-2's claim:
+        # one left unanswered is elevated, refused its chain, and drafts
+        # nothing; the lifts, ratified "not implicated", route and draft.
         claims = {"issue_class": "utility.electric_power",
                   "entity_ref": loop.HALL, "urgency": "elevated",
                   "safety_adjacent": False,
@@ -370,8 +378,25 @@ class MaintainerRecovers(unittest.TestCase):
             f"/api/console/cards/{lifts}/ratify", json=claims).status_code,
             401)
         self._sign_in()
+        fridges = outage[1]
+        unanswered = self.client.post(
+            f"/api/console/cards/{fridges}/ratify",
+            json={**claims, "reason": "the fridges are on the hall's feed"})
+        self.assertEqual(unanswered.status_code, 200, unanswered.text)
+        self.assertIn("shield", unanswered.json(), unanswered.text)
+        held = worker.beat(self.conn, tenant_id=loop.T1,
+                           window_at=lambda now: "business_hours",
+                           now=loop.NOW)
+        self.assertEqual(held["errors"], {}, held)
+        self.assertEqual((held["ratified"]["routed"],
+                          held["ratified"]["drafted"]), (1, 0),
+                         held["ratified"])
+        self.assertEqual(self._card_state(fridges)[0], "routing_exception",
+                         "a card ratified with the reporter question "
+                         "unanswered reached its chain")
         ratified = self.client.post(f"/api/console/cards/{lifts}/ratify",
-                                    json=claims)
+                                    json={**claims,
+                                          "person_implicating": False})
         self.assertEqual(ratified.status_code, 200, ratified.text)
         out = worker.beat(self.conn, tenant_id=loop.T1,
                           window_at=lambda now: "business_hours", now=loop.NOW)
