@@ -105,6 +105,7 @@
 # in these six rows, and closing it is a ruling about what a reviewer
 # owes a vocabulary change — not a test this file may invent.
 #
+import json
 import pathlib
 import re
 import sys
@@ -130,6 +131,15 @@ _INSERT_ONLY_FNS = ("forbid_release_mutation", "forbid_event_mutation")
 #: they are never DELETED and never TRUNCATED.
 _KEPT_FOREVER_FNS = ("a_per_person_record_is_kept",
                      "a_contact_belief_is_not_deleted")
+
+#: The staged-event keeper (0131, STAGING-1, 2026-10-12). Neither class
+#: above fits, and neither grows: a staged row is not INSERT-only — it
+#: admits ONE write, the fold's flip of `folded` false → true — and unlike
+#: the per-person records it refuses every other UPDATE as well as DELETE
+#: and TRUNCATE. Its row-level refusal needs a staged row to fire on, which
+#: the INSERT-only probes (identity UPDATEs over whatever rows exist) do
+#: not stage.
+_KEPT_STAGED_FNS = ("a_staged_event_is_kept",)
 
 #: The floor under every count below. These exist so a query that
 #: silently returns nothing cannot read as "the law holds everywhere":
@@ -242,6 +252,8 @@ class ImmutableAtRest(unittest.TestCase):
             cls.insert_only = cur.fetchall()
             cur.execute(_CLASS_SQL, (list(_KEPT_FOREVER_FNS),))
             cls.kept_forever = [(t, fn) for t, _c, fn in cur.fetchall()]
+            cur.execute(_CLASS_SQL, (list(_KEPT_STAGED_FNS),))
+            cls.kept_staged = [(t, fn) for t, _c, fn in cur.fetchall()]
 
     @classmethod
     def tearDownClass(cls):
@@ -506,6 +518,62 @@ class ImmutableAtRest(unittest.TestCase):
             self._refused_by_name(
                 f"TRUNCATE {tbl} CASCADE", fn,
                 f"{tbl} TRUNCATE CASCADE was not refused BY NAME")
+
+    def test_the_STAGED_EVENTS_are_KEPT_even_under_REPLICA_MODE(self):
+        """0131 (STAGING-1): a staged event — the fold's input and, after
+        the fold, the product's read model — admits one write, the fold's
+        flip of `folded` false → true, and refuses every other UPDATE,
+        every DELETE and every TRUNCATE BY NAME. Here, as the owner (this
+        connection; `test_staging_kept` drives `spine_app` and every
+        column): the class pinned by name, and each refusal driven in
+        ordinary mode AND under `session_replication_role = replica`, the
+        no-DDL superuser path `ENABLE ALWAYS` exists for (door F-2).
+
+        RED-first (2026-10-12, maker 5100): on this tree without 0131 the
+        derived class is empty and the pin fails `[] !=
+        ['spine.event_staging']`."""
+        self.assertEqual(
+            sorted(t for t, _fn in self.kept_staged), ["spine.event_staging"],
+            "the kept-staging class is not the one table this law is "
+            f"about: {self.kept_staged}")
+        fn = self.kept_staged[0][1]
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                "literal, payload) VALUES (%s, gen_random_uuid(), "
+                "'notice.drafted', %s) RETURNING staging_id",
+                (T1, json.dumps({"notice_id": "n-immutability",
+                                 "_actor": {"type": "system_job",
+                                            "ref": "immutability-witness"}})))
+            sid = str(cur.fetchone()[0])
+        where = f"WHERE tenant_id = '{T1}' AND staging_id = '{sid}'"
+        # the discriminator, and the vacuity guard in one: the row is there
+        # and reachable, and the class ADMITS the fold's own write — so a
+        # refusal below is the law, not a dead session or a missing row.
+        with psycopg.connect(db_util.DSN) as c:
+            with c.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                            (T1,))
+                cur.execute(f"UPDATE spine.event_staging SET folded = true "
+                            f"{where}")
+                self.assertEqual(cur.rowcount, 1,
+                                 "the fixture row is absent, or the fold's "
+                                 "own flip was refused")
+            c.rollback()
+        for replica in (False, True):
+            mode = ("SET session_replication_role = replica; " if replica
+                    else "")
+            self._refused_by_name(
+                f"{mode}UPDATE spine.event_staging SET created_at = "
+                f"created_at - interval '1 day' {where}", fn,
+                f"a staged event was rewritten (replica={replica}) — the "
+                "fold seals the rewrite and the read model shows it")
+            self._refused_by_name(
+                f"{mode}DELETE FROM spine.event_staging {where}", fn,
+                f"a staged event was DELETED (replica={replica})")
+            self._refused_by_name(
+                f"{mode}TRUNCATE spine.event_staging", fn,
+                f"the staging table was TRUNCATED (replica={replica})")
 
 
 if __name__ == "__main__":
