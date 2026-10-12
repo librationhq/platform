@@ -228,7 +228,8 @@ from packages.spine.intake.damper import readmit_quarantined
 from packages.spine.notify.compose import record_approval
 from packages.spine.notify.confession import authorize_confession_send
 from packages.spine.notify.correction import (
-    issue_correction, open_last_inch_for_hold, reopen_for_correction)
+    AnswerRefused, issue_correction, open_last_inch_for_hold,
+    reopen_for_correction)
 from packages.spine.notify.freeze import set_freeze
 from packages.spine.notify.lifecycle import (
     reject_notice, resolve_notice, withdraw_from_approved_notice)
@@ -2585,6 +2586,10 @@ class CorrectionIn(BaseModel):
     _plain = field_validator("reason")(_a_reason_is_one_plain_line)
     corrects_event_id: uuid.UUID
     corrects_notice_id: uuid.UUID | None = None
+    # TERM-1 round 6: a re-issue names the record no confession can answer
+    # (`notify/correction.py::issue_correction`), and it clears that hold
+    answers_correction_event_id: uuid.UUID | None = None
+    answers_quarantine_id: uuid.UUID | None = None
     # Each ref bounded like the file's other refs (`entity_ref`, `owner_ref`)
     # and held to the text rule: a bare `str` let a NUL or a lone surrogate
     # reach the staged payload as a 500 (U2g, door 4466 B2).
@@ -2693,7 +2698,18 @@ def console_issue_correction(
                 corrects_notice_id=(str(body.corrects_notice_id)
                                     if body.corrects_notice_id else None),
                 reason=body.reason, actor_ref=operator.handle,
-                harmed_recipients=body.harmed_recipients)
+                harmed_recipients=body.harmed_recipients,
+                answers_correction_event_id=(
+                    str(body.answers_correction_event_id)
+                    if body.answers_correction_event_id else None),
+                answers_quarantine_id=(
+                    str(body.answers_quarantine_id)
+                    if body.answers_quarantine_id else None))
+        except AnswerRefused as e:
+            # TERM-1 round 6: a re-issue that cannot answer what it names is
+            # a wrong-state conflict, in the act's own words (ids, never a
+            # person); nothing was staged
+            raise HTTPException(status_code=409, detail=str(e)) from None
         except ValueError:
             raise HTTPException(status_code=404,
                                 detail=_FLAT_MISS_CORRECTION) from None

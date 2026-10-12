@@ -37,10 +37,28 @@ from packages.spine.statespec.model import REOPENABLE, Notice
 from packages.spine.tenancy import assert_session_tenant
 
 
+class AnswerRefused(ValueError):
+    """A re-issue that cannot answer the hold it names (TERM-1 round 6):
+    the route's 409, distinct from its flat 404 for a record this seat
+    cannot see."""
+
+
+#: The SQL test, over correction event alias `e`, for a sealed correction no
+#: confession can ever answer (TERM-1 round 6): its harmed field is not a
+#: list, or it names harmed people and no notice — `confession.py::
+#: _authorize_under_the_lease` refuses both. Only such a correction may be
+#: answered by a re-issue, and only such an answer clears it in the read.
+UNCONFESSABLE = (
+    "(jsonb_typeof(e.payload->'harmed_recipients') <> 'array' "
+    " OR coalesce(e.payload->>'corrects_notice_id', '') = '')")
+
+
 def issue_correction(conn, *, tenant_id: str, card_id: str,
                      corrects_event_id: str, reason: str, actor_ref: str,
                      harmed_recipients: list[str] | None = None,
-                     corrects_notice_id: str | None = None) -> bool:
+                     corrects_notice_id: str | None = None,
+                     answers_correction_event_id: str | None = None,
+                     answers_quarantine_id: str | None = None) -> bool:
     """Stage a `correction.issued` event; return whether it is a
     harm_correction (i.e. names harmed people, so its re-notify must
     never wait).
@@ -57,6 +75,22 @@ def issue_correction(conn, *, tenant_id: str, card_id: str,
     sealed against the exact guidance that harmed. When given it must be
     a real notice on this card; a correction that points at a notice
     that never existed is refused the same way an event is.
+
+    **A RE-ISSUE ANSWERS A CORRECTION NOTHING COULD CONFESS (TERM-1 round
+    6; item 42, decided by the hand under ruling 265).** A sealed
+    correction whose harmed field is not a list, or that names harmed
+    people and no notice, and a correction the fold QUARANTINED, hold
+    their card at the terminal as `correction_unreadable` /
+    `awaiting_confession` with no performer: no confession can be
+    authorized against them. `answers_correction_event_id` or
+    `answers_quarantine_id` names that record; the re-issue must itself be
+    a harm correction naming its notice, so its own confession can run;
+    and the payload carries `answers: {hold, correction_event_id |
+    quarantine_id}`. Once sealed it clears that hold and only that hold
+    (`correction_holds`), and the new correction holds until its
+    confession ends. An answer to a correction that HAS a confessable
+    path, to a record not on this card, or to one already answered is
+    refused (`AnswerRefused`), and nothing is staged.
     """
     if not has_visible_character(actor_ref):
         raise ValueError(
@@ -101,11 +135,71 @@ def issue_correction(conn, *, tenant_id: str, card_id: str,
         }
         if corrects_notice_id is not None:
             payload["corrects_notice_id"] = corrects_notice_id
+        if answers_correction_event_id or answers_quarantine_id:
+            payload["answers"] = _answers(
+                cur, tenant_id, card_id, harmed, corrects_notice_id,
+                answers_correction_event_id, answers_quarantine_id)
         cur.execute(
             "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
             "payload) VALUES (%s, %s, 'correction.issued', %s)",
             (tenant_id, card_id, json.dumps(payload)))
     return bool(harmed)
+
+
+def _answers(cur, tenant_id, card_id, harmed, corrects_notice_id,
+             correction_event_id, quarantine_id) -> dict:
+    """The `answers` key of a re-issue, or `AnswerRefused` (see
+    `issue_correction`). Read inside the staging transaction."""
+    if correction_event_id and quarantine_id:
+        raise AnswerRefused(
+            "a re-issue answers ONE record: a sealed correction or a "
+            "quarantined one, never both")
+    if not harmed or corrects_notice_id is None:
+        raise AnswerRefused(
+            "a re-issue must itself be a harm correction naming its "
+            "notice, so that its own confession can run")
+    answered = ("payload->'answers'->>'correction_event_id' = %s"
+                if correction_event_id else
+                "payload->'answers'->>'quarantine_id' = %s")
+    target = correction_event_id or quarantine_id
+    cur.execute(
+        "SELECT 1 FROM spine.events WHERE tenant_id = %s AND card_id = %s "
+        "AND literal = 'correction.issued' AND " + answered + " "
+        "UNION ALL SELECT 1 FROM spine.event_staging WHERE tenant_id = %s "
+        "AND card_id = %s AND literal = 'correction.issued' AND NOT folded "
+        "AND " + answered,
+        (tenant_id, card_id, target, tenant_id, card_id, target))
+    if cur.fetchone() is not None:
+        raise AnswerRefused(
+            f"record {target!r} is already answered by a re-issue on this "
+            "card")
+    if correction_event_id:
+        cur.execute(
+            "SELECT jsonb_typeof(e.payload->'harmed_recipients') = 'array' "
+            "FROM spine.events e WHERE e.tenant_id = %s AND e.card_id = %s "
+            "AND e.event_id = %s AND e.literal = 'correction.issued' "
+            "AND " + UNCONFESSABLE,
+            (tenant_id, card_id, correction_event_id))
+        row = cur.fetchone()
+        if row is None:
+            raise AnswerRefused(
+                f"correction {correction_event_id!r} is not a sealed "
+                "correction on this card that no confession can answer; a "
+                "correction with a confessable path is answered by its "
+                "confession, never by a re-issue")
+        return {"hold": ("awaiting_confession" if row[0]
+                         else "correction_unreadable"),
+                "correction_event_id": correction_event_id}
+    cur.execute(
+        "SELECT 1 FROM spine.staging_quarantine WHERE tenant_id = %s "
+        "AND quarantine_id = %s AND staging_row->>'card_id' = %s "
+        "AND staging_row->>'literal' = 'correction.issued' "
+        "AND reconciled_at IS NULL", (tenant_id, quarantine_id, card_id))
+    if cur.fetchone() is None:
+        raise AnswerRefused(
+            f"quarantine row {quarantine_id!r} is not an unreconciled "
+            "correction quarantined on this card")
+    return {"hold": "correction_unreadable", "quarantine_id": quarantine_id}
 
 
 def reopen_for_correction(conn, *, tenant_id: str, card_id: str,
@@ -406,8 +500,16 @@ def correction_holds(conn, *, tenant_id: str,
             "  AND x.payload->>'notice_id' = n.notice_id::text "
             "  WHERE n.tenant_id = %s AND n.card_id = e.card_id "
             "  AND n.harm_correction AND n.correction_event_id = e.event_id) "
+            # TERM-1 round 6: a correction no confession can answer, once a
+            # sealed re-issue on this card answers it, holds no more — the
+            # re-issue holds in its place until ITS confession ends
+            "AND NOT (" + UNCONFESSABLE + " AND EXISTS (SELECT 1 "
+            "  FROM spine.events a WHERE a.tenant_id = %s "
+            "  AND a.card_id = e.card_id AND a.literal = 'correction.issued' "
+            "  AND a.payload->'answers'->>'correction_event_id' "
+            "      = e.event_id::text)) "
             "ORDER BY e.seq",
-            (tenant_id, tenant_id, card_id, tenant_id, tenant_id))
+            (tenant_id, tenant_id, card_id, tenant_id, tenant_id, tenant_id))
         named = cur.fetchall()
         # …every one STAGED here and not yet in the chain (A6)…
         cur.execute(
@@ -423,14 +525,21 @@ def correction_holds(conn, *, tenant_id: str,
         staged = [n for (n,) in cur.fetchall()]
         # …and every one the fold QUARANTINED, unreconciled (A11)
         cur.execute(
-            "SELECT count(*) FROM spine.staging_quarantine "
-            "WHERE tenant_id = %s AND staging_row->>'card_id' = %s "
-            "AND staging_row->>'literal' = 'correction.issued' "
-            "AND CASE WHEN jsonb_typeof(staging_row->'payload'->"
+            "SELECT count(*) FROM spine.staging_quarantine q "
+            "WHERE q.tenant_id = %s AND q.staging_row->>'card_id' = %s "
+            "AND q.staging_row->>'literal' = 'correction.issued' "
+            "AND CASE WHEN jsonb_typeof(q.staging_row->'payload'->"
             "  'harmed_recipients') = 'array' THEN jsonb_array_length("
-            "  staging_row->'payload'->'harmed_recipients') > 0 "
+            "  q.staging_row->'payload'->'harmed_recipients') > 0 "
             "  ELSE true END "
-            "AND reconciled_at IS NULL", (tenant_id, str(card_id)))
+            "AND q.reconciled_at IS NULL "
+            # TERM-1 round 6: a sealed re-issue on this card answers it
+            "AND NOT EXISTS (SELECT 1 FROM spine.events a "
+            "  WHERE a.tenant_id = %s AND a.card_id = %s "
+            "  AND a.literal = 'correction.issued' "
+            "  AND a.payload->'answers'->>'quarantine_id' "
+            "      = q.quarantine_id::text)",
+            (tenant_id, str(card_id), tenant_id, card_id))
         quarantined = cur.fetchone()[0]
     holds = [_hold(None, None, "correction_not_sealed", n) if n > 0
              else _hold(None, None, "correction_unreadable", 0)
