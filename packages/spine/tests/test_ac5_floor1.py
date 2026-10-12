@@ -481,6 +481,17 @@ class Floor1(unittest.TestCase):
             seals.append(time.monotonic())
             return sealing(*args, **kwargs)
         self.enterContext(mock.patch.object(worker, "_seal", counted))
+        # And every pickup's own report (door 5098's round-2 A2): `_seal`
+        # sees only the organs that seal; the keys see them all.
+        pickups = []
+        beating = worker.beat
+
+        def reported(conn, **kwargs):
+            out = beating(conn, **kwargs)
+            if kwargs.get("only") is not None:
+                pickups.append(sorted(out))
+            return out
+        self.enterContext(mock.patch.object(worker, "beat", reported))
         before = self._mark()
         stop = self._standing(self._mind(self._hang(), P.ProviderHealth()),
                               interval=worker.BEAT_SECONDS)
@@ -506,6 +517,11 @@ class Floor1(unittest.TestCase):
             "the card was not picked up inside the pickup cadence")
         self.assertEqual(still, first, "a FULL beat ran inside the interval: "
                                        "the other organs left their cadence")
+        self.assertTrue(pickups, "no pickup ran inside the interval")
+        strays = [keys for keys in pickups
+                  if not set(keys) <= {"errors", "understanding"}]
+        self.assertEqual(strays, [], "a pickup ran organs other than "
+                                     "understanding")
         inside = sum(opened <= t <= closed for t in seals)
         self.assertEqual(
             inside, 0,
