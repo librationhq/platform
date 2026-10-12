@@ -777,3 +777,42 @@ No checker, gate, workflow, bound file, numbered register entry or instrument mo
 `self.assertEqual(\n            (organ.TheTerminalHolds._base(conn, tenant, control),\n             self._dispositioned(conn, tenant, control)),\n            ("closed_not_campus", 1))` (at the end of the not-ours test, after `dispose_not_campus(conn, tenant_id=tenant, card_id=control, …)`).
 **After:** `for leg, card in (("CONTROL", control), ("CONFESSED", confessed),\n                          ("NONHARM", nonharm)):\n            with self.subTest(leg=leg):\n                self.assertEqual(self._holds(conn, tenant, card), [])\n                dispose_not_campus(conn, tenant_id=tenant, card_id=card, …)\n                self.assertEqual(\n                    (organ.TheTerminalHolds._base(conn, tenant, card),\n                     self._dispositioned(conn, tenant, card)),\n                    ("closed_not_campus", 1))`.
 The control card keeps the same expected tuple and gains a `_holds == []` precondition, so this is moved and strengthened, not weakened (door 5061's own reading). The assertion is new in this branch and not on `main`.*
+
+
+## TERM-1 · 2026-10-12 — ordinary no-instrument note, round 5 (maker 5056; rulings 64, 89 and 235)
+
+*Written by the maker in its own branch at 07:09 IST by `date`. No checker, gate, guard, workflow or `tools/` instrument moved; this is not a numbered entry.*
+
+**The doors over round 4 (`8eda4e00a`), quoted with their paths** (under `exchange/session-2026-10-11-claude/floors/` in the hand's checkout):
+- `DOOR-TERM1-design-r2-5084.md` (ruling 147's design door, round 2): "**Verdict: SAFE.** B1 and B2 are fixed: every word now gets a line that is true of it, or silence."
+- `DOOR-TERM1-a-r4-5060.md` (ordinary, round 4): "**Verdict: SAFE.** Door 5084's two blockers are cured and both new reds go red under a sabotage of mine."
+- `DOOR-TERM1-b-r4-5061.md` (64(b), round 4): "**Verdict: SAFE.** … No checker is weakened, skipped or bypassed."
+
+**What changed in round 5, and why** (branch `claude/term1-correction-hold-5056`):
+1. Door 5084 r2 A1. The triage case and the no-correction case now also assert that there is no neutral line and no mark. Commit `a81d101fe`.
+2. Door 5061 r4 A1. A dated line appended to the round-4 note quotes the rewritten CONTROL assertion before and after. Commit `378c019eb`.
+3. Door 5061 r4 A3. The V1/V2 drive pins the refusal's tail. Commit `264adf030`.
+4. Door 5060 r4 A2. `dispose_not_campus`'s "the confession can run first" is qualified: only where the correction names a notice the card drafted. The triage-side consequence is named beside ceiling 4, in `_terminal` and the witness module: the V2 shape, V1's turned-away card and AC-15's stray card hold until ratified. It cites `exchange/session-2026-10-11-claude/FOUNDER-BATCH-2026-10-11.md`, "Addendum to item 42 (06:58 IST, 2026-10-12)", which is in the hand's session records and not in this tree. Commit `fef690935`.
+5. Door 5084 r2 A2. Ceiling 4's two precisions: such a correction holds as `correction_not_sealed` before the fold and as `awaiting_confession` with its id only once sealed; and it binds the close leg too. Commit `633dd7130`.
+6. Door 5060 r4 A3. Beside the neutral line's source: for a harmed field that is not a list, the noun follows the read's conservative classing. Commit `bbfab05dd`.
+
+**Every changed assertion, before and after.** **None changed in round 5.** Assertions added:
+- `web/src/console/Holds.test.tsx`: in the triage case and in the no-correction case, `expect(queryByText(NEUTRAL_LINE)).toBeNull()` and `expect(queryAllByText('DRAFT, not locked')).toHaveLength(0)`. Each case's query destructuring gains `queryAllByText`.
+- `packages/spine/tests/test_terminal_correction_hold.py`, the V1/V2 drive: `self.assertIn("'Not ours' would close the card over the people it names.", str(refused.exception))` and `self.assertTrue(str(refused.exception).endswith("Nothing was written."), str(refused.exception))`.
+
+The one round-4 assertion the round-4 note had listed as added (the CONTROL disposition, rewritten into the legs loop) is quoted before and after in the dated line above it (`378c019eb`).
+
+**Every red, verbatim** (worker 5056):
+- **S4, `reopen_not_sealed` and `returns_to_triage` added to `UNSTAGED`.** Applied to `Holds.tsx` from a scratch copy and restored byte-equal (`git diff --quiet`: 0). Both cases failed with "expected <div class="escmeta"></div> to be null" (`Tests 2 failed | 38 passed (40)`).
+- **The refusal cut to its first sentence.** Applied to `ratify.py` from a scratch copy and restored byte-equal. V1 and V2 failed with "\"'Not ours' would close the card over the people it names.\" not found in 'DRAFT, not locked: a harm correction on this card is not yet made right (awaiting_confession).'" (`failures=2`).
+- **Only "Nothing was written." dropped.** V1 and V2 failed with "False is not true : DRAFT, not locked: a harm correction on this card is not yet made right (awaiting_confession). 'Not ours' would close the card over the people it names." (`failures=2`).
+
+**The lock batch, extended** (door 5084 r2 §8). TERM-1's DRAFT lines still sit in the same ruling-147 lock batch as item 48's W-1..W-8 and J6's S1/S3, and `never_sent` and `no_last_inch` still sit with founder batch item 42. In addition:
+- **The renders the hand owes cover four states:** the confession line, the reach line, the neutral line, and all three together (the state the face case renders).
+- **The 409 sentence goes to the sitting as text.** It has no screen, but it is DRAFT copy under ruling 147.
+- **Ceiling 4's product question** — should the corrections route require `corrects_notice_id` when it names harmed people? — sits under item 42 (the 06:58 addendum cited above).
+- **`LateDisposition.tsx:96` is not one of them:** its strings are pinned, so changing them is a separate checker change.
+
+**Revert order, newest first** (the code and docs of round 5; the two register commits `378c019eb` and this note stay, because the register is append-only and a revert is recorded by a later dated line): `git revert --no-edit bbfab05dd 633dd7130 fef690935 264adf030 a81d101fe`.
+
+**Doors owed on round 5:** the three doors re-read by message (the hand's brief).
