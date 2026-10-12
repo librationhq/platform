@@ -229,15 +229,21 @@ def record_contact_attempt(conn, *, tenant_id: str, card_id: str,
                 # the 62-word sentence above is split, none over 20 words,
                 # and its render words derive from his "Shown a better
                 # door".)
+                # (2026-10-12, J6 round 5, door 5042's round-4 A1: ~~"…
+                # recorded here only for a card whose every report arrived by
+                # text. It is also recorded for a web report …"~~ — the
+                # first sentence was false alone; it now opens with the two
+                # kinds. ~~"the member surface's rendered deflection"~~ —
+                # the last sentence now says it in the panel's words.)
                 raise ValueError(
-                    "A contact attempt is recorded here only for a card "
-                    "whose every report arrived by text. It is also "
-                    "recorded for a web report whose page never confirmed "
-                    "it showed a better door. This card is neither: it "
-                    "holds no report, holds one from another channel, or its "
-                    "page showed a better door. For a rendered web report, "
-                    "the member surface's rendered deflection is the contact "
-                    "attempt, not a recorded one.")
+                    "A contact attempt is recorded here for two kinds of "
+                    "card. One is a card whose every report arrived by text. "
+                    "The other is a web report whose page never confirmed it "
+                    "showed a better door. This card is neither: it holds no "
+                    "report, holds one from another channel, or its page "
+                    "showed a better door. When a page showed a better door, "
+                    "that showing is the contact attempt, and no other is "
+                    "recorded.")
             state = row[0]
             if state not in ("engaged", "contact_attempted"):
                 raise ValueError(

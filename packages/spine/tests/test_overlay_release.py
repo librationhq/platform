@@ -1610,7 +1610,9 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
         # R4
         again = self._attempt(card, _R2)
         self.assertEqual(again.status_code, 409, again.text)
-        self.assertIn("rendered deflection", again.json()["detail"])
+        # (re-pinned 2026-10-12, J6 round 5, door 5042's round-4 A1: the
+        # refusal says it in the panel's words; ~~"rendered deflection"~~.)
+        self.assertIn("that showing is the contact attempt", again.json()["detail"])
         self.assertEqual(self._staged(card, "redirect.contact_attempted"), 1)
         # R5
         confirmed = self.client.post(f"/api/console/cards/{card}/handoff-confirmed",
@@ -1659,7 +1661,9 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
         gh.handoff_login(self)
         refused = self._attempt(card)
         self.assertEqual(refused.status_code, 409, refused.text)
-        self.assertIn("rendered deflection", refused.json()["detail"])
+        # (re-pinned 2026-10-12, J6 round 5, door 5042's round-4 A1: the
+        # refusal says it in the panel's words; ~~"rendered deflection"~~.)
+        self.assertIn("that showing is the contact attempt", refused.json()["detail"])
         self.assertEqual(self._staged(card, "redirect.contact_attempted"), 0)
         # M3
         holds = self._holds(card)
@@ -1796,6 +1800,11 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
                           refused.json()["detail"], name)
             # (J6 round 4, door 5042's round-3 A4: no sentence over 20 words.)
             self.assertLessEqual(self._longest_sentence(refused.json()["detail"]), 20, name)
+            # (J6 round 5, door 5042's round-4 A1: no sentence false alone —
+            # no "only" before the second kind — and the panel's words, not
+            # the machine's.)
+            self.assertNotIn("only for", refused.json()["detail"], name)
+            self.assertNotIn("member surface", refused.json()["detail"], name)
             self.assertEqual(self._staged(card, "redirect.contact_attempted"), 0, name)
             self.assertIs(self._holds(card).get("attempt_open"), False, name)
             self.assertIs(self._holds(card).get("unrendered_web"), False, name)
