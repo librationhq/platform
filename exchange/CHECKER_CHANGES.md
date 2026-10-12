@@ -1104,3 +1104,15 @@ No checker, gate, workflow, bound file, numbered register entry or instrument mo
   - `web/src/ReportPage.test.tsx`, additions: the contest-deflection test, and `expect(document.cookie).toBe('')`.
 - **Doors owed on this tip:** a fresh ordinary door and a fresh ruling-64(b) door. Ruling 123's second door is owed only if a later round moves a bound file.
 - **Revert**, newest first: `git revert <this note's commit> d5b947882 2bbbf6787 1a981d89d e04f3c546 bd31d3190 d04e181d1 94e80454c 642912203`, then round 3's list (entry 33's round-3 note). No revert has been run.
+
+### 33 · a correction to the round-3 note's corrections — 2026-10-12 (maker 4976; door 5063's A2)
+
+*Appended. The corrections above stand as written; this points back at the first of them.*
+
+- **"The round-3 note never recorded that `3c0e5dcb1` removed the anchored content leg" names the wrong commit for B1's regression.** The commit was `fcc922db1`.
+  - `fcc922db1` let a content match collapse only into the same identity's appeal and join only an un-anchored card. A hit steps the identity leg aside (B4), so from that commit an anchored alarm's repeat opened a row of its own. `3c0e5dcb1` carried this forward into `_same_words` (`joined = card_id is None and _same_words(…)`); it did not begin it.
+  - Measured by me in scratch exports of `packages` and `db` at each commit: 30 identical alarms from one receipt, through `POST /api/reports` at the real cap, on a fresh database.
+    - `a4e61bb6f`: replies `{(200, 'appealed', True): 30}`, 1 distinct appeal id, delta (cards, appeals, staging, overflow) `(0, 1, 1, 0)`.
+    - `fcc922db1`: replies `{(200, 'appealed', True): 30}`, 30 distinct appeal ids, delta `(0, 30, 30, 0)`.
+  - That agrees with door 5063 (`DOOR-APPEALS-a-r2-5063.md`, A2: "1 row at `a4e61bb6f` and 30 rows at `fcc922db1`"). Door 5064's attribution, which I followed, was wrong. My round-4 report and `642912203`'s commit message repeat it; both are left as they are.
+  - The same correction is appended beside the claim in `appeal.py` (the throttle ceiling) and in `test_one_RECEIPT_s_identical_ALARMS_are_ONE_appeal`.
