@@ -133,8 +133,15 @@ def _ceiling(conn) -> tuple[float, float, float] | None:
     finite `1e400` into `inf`: a `usd_month` no spend can reach, or a rate
     that meets `0 × inf` = NaN on every NULL-count row — the wall open
     either way. A non-finite value raises here, naming its key, so both
-    readers refuse rather than answer: the gate's pass lands in front of a
-    named human (`run_pipeline`'s landing), the console says so loudly.
+    readers refuse rather than answer. Where the raise lands (doors 5052,
+    5023, 5001, round 6):
+    - THE PIPELINE: the gate's pass lands the card in front of a named human
+      and re-raises (`run_pipeline`'s landing).
+    - THE BOOT: a configured worker's `assemble_understanding` asks the gate
+      with its tenant, and `main` has no handler, so the worker exits before
+      its first beat — loud, and the owner's to cure.
+    - THE CONSOLE: the health read catches it and the ceiling field carries
+      these words, with no spend figure (`console_api.console_health`).
     Only the table's owner can move that row (0129)."""
     with conn.cursor() as cur:
         cur.execute(

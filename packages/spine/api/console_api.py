@@ -508,7 +508,13 @@ class ConsoleHealth(BaseModel):
     #: constant wearing a measurement's clothes.
     #:
     #: `None` when `db_reachable` is false.
-    spend_ceiling_reached: bool | None = None
+    #:
+    #: **A SENTENCE WHEN THE WALL REFUSES TO COMPUTE (2026-10-12).** A
+    #: non-finite value on the ceiling row (`spend._ceiling` refuses it, by
+    #: key) is neither True nor False: the field carries the refusal's own
+    #: words and `spend_this_month_usd` is `None`. Only the table's owner can
+    #: seat such a row (0129).
+    spend_ceiling_reached: bool | str | None = None
 
     #: The month-to-date figure the boolean above is a threshold ON, in USD —
     #: `spend.py` makes it public for exactly this (*"Public so the operator
@@ -608,8 +614,16 @@ def console_health(
             # reaching past a module's own seam to save one indexed sum on an
             # operator-only route would buy microseconds with the boundary
             # that keeps the ceiling's pricing in one place.
-            over = spend_ceiling_reached(conn, tenant_id=tenant_id)
-            spent = spend_this_month_usd(conn, tenant_id=tenant_id)
+            try:
+                over = spend_ceiling_reached(conn, tenant_id=tenant_id)
+                spent = spend_this_month_usd(conn, tenant_id=tenant_id)
+            except ValueError as exc:
+                # THE CEILING ROW ITSELF IS BROKEN (`spend._ceiling` refuses
+                # a non-finite basis): the wall refuses to compute, and the
+                # seat reads that in the refusal's own words, never a 500
+                # and never a guessed False (doors 5052, 5023, 5001,
+                # 2026-10-12).
+                over, spent = str(exc), None
             # The breaker takes a CONNECT FACTORY, not a connection (its ops
             # each want their own short transaction) —
             # `app._safety_line_elevated` constructs it the identical way,

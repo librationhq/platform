@@ -1306,6 +1306,39 @@ class ClaudeCampus(unittest.TestCase):
                     self.assertIsNotNone(refused, f"{key}=1e400 read {got}")
                     self.assertIn(key, str(refused))
 
+    def test_a_NON_FINITE_CEILING_is_SAID_on_the_SEAT_not_raised(self):
+        """Door 5052's round-3 A2, door 5023's A1, door 5001's A2: the
+        console's health read caught only `psycopg.Error`, so `_ceiling`'s
+        refusal left the route unhandled (a 500 to the seat) rather than as
+        a stated field. The ceiling field carries the refusal's own words;
+        the rest of the picture stays a measurement. The row is committed
+        (the route reads on its own connection) and restored after."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT value FROM spine.send_policy "
+                        "WHERE policy_key = 'ai_spend_ceiling'")
+            ratified = cur.fetchone()[0]
+
+        def restore():
+            with self.conn.cursor() as cur2:
+                cur2.execute("UPDATE spine.send_policy SET value = %s "
+                             "WHERE policy_key = 'ai_spend_ceiling'",
+                             (json.dumps(ratified),))
+        self.addCleanup(restore)
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.send_policy SET value = "
+                        "jsonb_set(value, '{usd_month}', '1e400'::jsonb) "
+                        "WHERE policy_key = 'ai_spend_ceiling'")
+        try:
+            health = _console_health()
+        except ValueError as exc:
+            self.fail(f"the seat's health read raised: {exc}")
+        self.assertTrue(health.db_reachable)
+        self.assertIn("the wall refuses to compute",
+                      str(health.spend_ceiling_reached))
+        self.assertIn("usd_month", str(health.spend_ceiling_reached))
+        self.assertIsNone(health.spend_this_month_usd)
+        self.assertIsInstance(health.provider_breaker_open, bool)
+
     def test_a_COUNT_beyond_INTEGER_is_SEALED_as_a_flagged_ESTIMATE(self):
         """Door 5001's round-4 A5 (its u5): a usage count past the
         `integer` column passed `_a_count`, the seal failed
