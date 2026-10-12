@@ -47,6 +47,12 @@ FM-8  a card ALREADY PAST the floor at pickup (received more than 4.5 s
       hanging mind it lands no earlier than pass start + 4.5 s, and with a
       mind that answers it is ROUTED, not landed. RED on `54f07d2a5`, where
       such a card landed as soon as its first round was on the wire.
+FM-10 a stop with a MIND at the shipped interval is prompt and drained
+      (door 5098 B3 and A3): taken during the pickup wait, it returns within
+      one 1 s stop slice (door 4588 A1) + the hold before a landing (a
+      pickup holds until its card lands, at most 4.5 s) + the drain bound,
+      and the landed card's pass has sealed by then; `--once` drains too.
+      Not covered: the drain on a RAISE out of `run_forever`.
 
 **WHAT THIS DOES NOT PROVE.** It is not the AC-5 campaign: one host,
 unpinned, three cards, an in-memory breaker. The floor's verdict is the
@@ -417,6 +423,44 @@ class Floor1(unittest.TestCase):
             "window after the first beat: a pickup ran organs other than "
             "understanding, and PS-11's two seals per beat no longer hold")
 
+
+    # ── FM-10 ────────────────────────────────────────────────────────────
+    def test_FM10_a_STOP_with_a_MIND_at_the_shipped_beat_is_PROMPT_and_DRAINED(  # noqa: E501
+            self):
+        bound = (1.0 + P.BUDGETS["card_landing_seconds"]
+                 + worker.TAIL_DRAIN_SECONDS)
+        watch = self._watch()
+        before = self._mark()
+        stop = self._standing(self._mind(self._hang(), P.ProviderHealth()),
+                              interval=worker.BEAT_SECONDS)
+        self.assertTrue(self._until(lambda: self._mark() != before, 60),
+                        "the standing worker never beat")
+        card = self._report("floor1 mind-stop card: the main lobby door is "
+                            "jammed")
+        self.assertTrue(self._until(lambda: card in watch.actionable, 10),
+                        "the card never landed")
+        asked = time.monotonic()
+        stop()                        # inside the pickup wait, a tail alive
+        took = time.monotonic() - asked
+        self.assertLessEqual(
+            took, bound,
+            f"a stop during the pickup wait took {took:.2f} s against "
+            f"{bound} s (one 1 s slice + the hold before a landing + the "
+            "drain): a supervisor's grace runs out first")
+        self.assertEqual(
+            self._staged(card, "understand.pipeline_degraded"), 1,
+            "the stop during the pickup wait returned before the landed "
+            "card's pass sealed: no drain on this path")
+        # `--once`: one beat, then the same drain.
+        once = self._report("floor1 once card: the north stairwell door is "
+                            "jammed")
+        worker.run_forever(db_util.DSN, tenant_id=T, once=True,
+                           understanding=self._mind(self._hang(),
+                                                    P.ProviderHealth()))
+        self.assertEqual(
+            self._staged(once, "understand.pipeline_degraded"), 1,
+            "`--once` returned before the landed card's pass sealed: no "
+            "drain on this path")
 
 
 class Floor1Campus(unittest.TestCase):
