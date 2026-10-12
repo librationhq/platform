@@ -465,6 +465,10 @@ class HealthSeam(unittest.TestCase):
             ("three names, the URL unset",
              only(sms.ACCOUNT_SID_ENV, sms.AUTH_TOKEN_ENV,
                   sms.FROM_NUMBER_ENV), "refusing"),
+            # door 5065 A5: both the guard and `wire_state` strip the URL,
+            # so a whitespace-only URL is an unset one
+            ("the webhook URL blank", {**placed, sms.WEBHOOK_URL_ENV: "   "},
+             "refusing"),
             ("the token and the URL", only(sms.AUTH_TOKEN_ENV,
                                            sms.WEBHOOK_URL_ENV), "guarded"),
             ("sid, token and URL, no from-number",
