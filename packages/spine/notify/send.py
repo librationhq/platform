@@ -1831,9 +1831,14 @@ def reconcile_ambiguous(conn, *, tenant_id: str, adapter, email_adapter=None,
     only the window can move such a row. A resend is only for a notice still
     in effect (`dispatching`/`notice_active`, the states `release_deferred`
     drives): an ended notice's ambiguous row stays as it is, COUNTED
-    `ended`, because nothing may be sent for a notice a human ended. Every
-    move is its own compare-and-swap, so a concurrent reconciler's win is
-    COUNTED `raced` and never written over. Returns
+    `ended`, because nothing may be sent for a notice a human ended — and
+    that is read inside the resend's own transaction, under a lock on the
+    notice (`_resend_on_ambiguity`), never from this loop's earlier SELECT.
+    Every move is its own compare-and-swap, and the resend's carries the
+    attempt and the clock this loop read, so a concurrent reconciler's win —
+    including one that resent the row and saw it go ambiguous again while
+    this loop waited on a lookup — is COUNTED `raced` and never written
+    over. Returns
     `{reconciled, resent, waiting, exhausted, ended, raced}`.
 
     ponytail: the reconcile stamps `accepted_at` at the reconcile, which is
@@ -1850,7 +1855,7 @@ def reconcile_ambiguous(conn, *, tenant_id: str, adapter, email_adapter=None,
         assert_session_tenant(cur, tenant_id)
         cur.execute(
             "SELECT d.delivery_id, n.card_id, d.notice_id, d.channel, "
-            "d.updated_at, d.attempt_count, n.state "
+            "d.updated_at, d.attempt_count "
             "FROM spine.delivery_projections d "
             "JOIN spine.notices n ON n.tenant_id = d.tenant_id "
             "AND n.notice_id = d.notice_id "
@@ -1859,8 +1864,7 @@ def reconcile_ambiguous(conn, *, tenant_id: str, adapter, email_adapter=None,
         rows = cur.fetchall()
     counts = dict.fromkeys(("reconciled", "resent", "waiting", "exhausted",
                             "raced", "ended"), 0)
-    for (delivery_id, card_id, notice_id, channel, since, attempts,
-         notice_state) in rows:
+    for delivery_id, card_id, notice_id, channel, since, attempts in rows:
         lookup = getattr(seams.get(channel), "lookup", None)
         try:
             ref = lookup(client_ref=str(delivery_id)) if lookup else None
@@ -1876,46 +1880,65 @@ def reconcile_ambiguous(conn, *, tenant_id: str, adapter, email_adapter=None,
                 counts["reconciled"] += 1
             elif now - since < RECONCILIATION_WINDOW:
                 counts["waiting"] += 1
-            elif notice_state not in ("dispatching", "notice_active"):
-                counts["ended"] += 1
             elif attempts > RESENDS_ON_AMBIGUITY:
                 counts["exhausted"] += 1
             else:
-                _resend_on_ambiguity(conn, tenant_id=tenant_id,
-                                     card_id=str(card_id),
-                                     notice_id=str(notice_id),
-                                     delivery_id=delivery_id,
-                                     channel=channel, attempt=attempts + 1)
-                counts["resent"] += 1
+                # resent / raced / ended — decided INSIDE the resend's own
+                # transaction, never from this loop's earlier read (B1, A8).
+                counts[_resend_on_ambiguity(
+                    conn, tenant_id=tenant_id, card_id=str(card_id),
+                    notice_id=str(notice_id), delivery_id=delivery_id,
+                    channel=channel, read_attempts=attempts,
+                    read_since=since)] += 1
         except EpochStale:
             counts["raced"] += 1
     return counts
 
 
 def _resend_on_ambiguity(conn, *, tenant_id, card_id, notice_id, delivery_id,
-                         channel, attempt) -> None:
+                         channel, read_attempts, read_since) -> str:
     """`outcome_ambiguous → queued` and BOTH its seals in ONE transaction
     (§5.7's atomicity law): the state move every move seals, and the
-    ratified word for why this one happened. The CAS refuses a row something
-    else moved, as `_move` does."""
+    ratified word for why this one happened. Returns `resent`, `raced` or
+    `ended`, and writes nothing unless it returns `resent`.
+
+    **THE COMPARE-AND-SWAP CARRIES WHAT THE DECISION READ (B1, door 5074).**
+    The window and the once-bound were decided from `read_since` and
+    `read_attempts`, read by the reconcile's SELECT before a provider lookup
+    that may take any length of time. A row another worker resent, drove and
+    lost again in that gap is `outcome_ambiguous` once more — so a CAS on
+    the state alone matched it and resent it a second time, with no window,
+    sealing a second "attempt 2". The update now matches only the row as it
+    was read (`attempt_count` AND `updated_at`); anything else is `raced`.
+
+    **AND THE NOTICE IS RE-READ HERE, UNDER A SHARE LOCK (A8).** A notice a
+    human ended between the SELECT and this transaction must not take the
+    resend: its ending takes the notice row FOR UPDATE, so it either commits
+    first (and this read sees it ended) or waits for this one (and its own
+    sweep then withdraws the queued row). Nothing is written for `ended`."""
     window = int(RECONCILIATION_WINDOW.total_seconds() // 60)
     detail = (f"resent on ambiguity: no provider evidence within the "
               f"{window}-minute reconciliation window")
     with conn.transaction(), conn.cursor() as cur:
+        cur.execute("SELECT state FROM spine.notices WHERE tenant_id = %s "
+                    "AND notice_id = %s FOR SHARE", (tenant_id, notice_id))
+        notice = cur.fetchone()
+        if notice is None or notice[0] not in ("dispatching",
+                                               "notice_active"):
+            return "ended"
         cur.execute(
             "UPDATE spine.delivery_projections SET state = 'queued', "
             "detail = %s, updated_at = now() WHERE tenant_id = %s "
-            "AND delivery_id = %s AND state = 'outcome_ambiguous'",
-            (detail, tenant_id, delivery_id))
+            "AND delivery_id = %s AND state = 'outcome_ambiguous' "
+            "AND attempt_count = %s AND updated_at = %s",
+            (detail, tenant_id, delivery_id, read_attempts, read_since))
         if cur.rowcount != 1:
-            raise EpochStale(
-                f"delivery {delivery_id!r} was not 'outcome_ambiguous' — "
-                "a concurrent reconciler moved it, and this one must not "
-                "write over whatever that was")
+            return "raced"
         _seal(cur, tenant_id, card_id, "delivery.state_changed",
               {"delivery_id": str(delivery_id), "from": "outcome_ambiguous",
                "to": "queued", "detail": detail})
         _seal(cur, tenant_id, card_id, "delivery.resent_on_ambiguity",
               {"delivery_id": str(delivery_id), "notice_id": notice_id,
-               "channel": channel, "attempt": attempt,
+               "channel": channel, "attempt": read_attempts + 1,
                "window_minutes": window})
+    return "resent"

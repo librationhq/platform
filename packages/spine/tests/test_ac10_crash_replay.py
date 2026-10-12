@@ -629,6 +629,14 @@ class AmbiguityReconciles(unittest.TestCase):
 
     _notice = CrashReplay._notice
 
+    def setUp(self):
+        # Every witness here leaves ambiguous rows behind, and a reconcile
+        # reads the whole campus. Ending the earlier notices (their own
+        # clocks, Q-35) makes that residue count `ended` and nothing else,
+        # so each witness's resent/raced/exhausted counts are its own.
+        expire_due_notices(self.conn, tenant_id=T1,
+                           now=datetime.now(timezone.utc) + timedelta(days=8))
+
     def _rows(self, notice):
         with self.conn.cursor() as cur:
             cur.execute(
@@ -653,6 +661,88 @@ class AmbiguityReconciles(unittest.TestCase):
                                 email_adapter=email)
         self.assertEqual(out["ambiguous"], 2, out)
         return card, notice, sms, email
+
+    def _stalled_reconciler(self, *, took):
+        """Reconciler B on its own connection: its SELECT reads the rows, then
+        its first `lookup` stalls until the test releases it (door 5074's B1
+        shape). Returns (thread, entered, go, out)."""
+        entered, go, out = threading.Event(), threading.Event(), {}
+
+        class Stalls(Lost):
+            def lookup(self, *, client_ref):
+                if not entered.is_set():
+                    entered.set()
+                    go.wait(60)
+                return None
+        sms, email = Stalls("sms", took=took), Stalls("email", took=took)
+        conn = _connect()
+        self.addCleanup(conn.close)
+
+        def run():
+            try:
+                out["b"] = send_mod.reconcile_ambiguous(
+                    conn, tenant_id=T1, adapter=sms, email_adapter=email)
+            except BaseException as exc:  # carried to the witness
+                out["b"] = exc
+        thread = threading.Thread(target=run)
+        thread.start()
+        self.assertTrue(entered.wait(30), "reconciler B never reached its lookup")
+        return thread, go, out
+
+    def _age(self, notice, by):
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.delivery_projections SET updated_at = "
+                        "updated_at - %s WHERE tenant_id = %s AND notice_id = %s",
+                        (by, T1, notice))
+
+    def test_two_OVERLAPPING_reconcilers_resend_a_row_ONCE(self):
+        """B1 (door 5074): reconciler B reads a row's attempt and clock, stalls
+        in its lookup; worker A resends it and the resend goes ambiguous again.
+        B's stale read must not take a second resend — its compare-and-swap
+        carries the attempt and the clock it read, and a miss is `raced`."""
+        card, notice, sms, email = self._ambiguous(took=True)
+        self._age(notice, WINDOW + timedelta(minutes=1))
+        thread, go, out = self._stalled_reconciler(took=True)
+        a = send_mod.reconcile_ambiguous(self.conn, tenant_id=T1, adapter=sms,
+                                         email_adapter=email)
+        self.assertEqual(a["resent"], 2, a)
+        send_mod.release_deferred(self.conn, tenant_id=T1, adapter=sms,
+                                  email_adapter=email)
+        self.assertEqual({ch: (r[1], r[3]) for ch, r in self._rows(notice).items()},
+                         {"sms": ("outcome_ambiguous", 2),
+                          "email": ("outcome_ambiguous", 2)})
+        go.set()
+        thread.join(60)
+        self.assertFalse(thread.is_alive(), "reconciler B did not finish")
+        self.assertNotIsInstance(out["b"], BaseException, out["b"])
+        self.assertEqual((out["b"]["resent"], out["b"]["raced"]), (0, 2), out["b"])
+        self.assertEqual({ch: (r[1], r[3]) for ch, r in self._rows(notice).items()},
+                         {"sms": ("outcome_ambiguous", 2),
+                          "email": ("outcome_ambiguous", 2)},
+                         "the stale reconciler moved a row A had already resent")
+        self.assertEqual(
+            sorted((p["channel"], p["attempt"]) for p in
+                   self._staged(card, "delivery.resent_on_ambiguity")),
+            [("email", 2), ("sms", 2)], "one resend per row, and its attempt")
+
+    def test_a_reconciler_that_read_before_its_notice_ENDED_does_not_resend(self):
+        """A8 (door 5074): the notice ends between B's SELECT and its resend.
+        The ended check is re-read inside the resend's own transaction, under
+        a lock on the notice, so the row stays ambiguous and nothing is sealed."""
+        card, notice, sms, email = self._ambiguous(took=False)
+        self._age(notice, WINDOW + timedelta(minutes=1))
+        thread, go, out = self._stalled_reconciler(took=False)
+        expire_due_notices(self.conn, tenant_id=T1,
+                           now=datetime.now(timezone.utc) + timedelta(days=8))
+        go.set()
+        thread.join(60)
+        self.assertFalse(thread.is_alive(), "reconciler B did not finish")
+        self.assertNotIsInstance(out["b"], BaseException, out["b"])
+        self.assertEqual(out["b"]["resent"], 0, out["b"])
+        self.assertEqual({ch: r[1] for ch, r in self._rows(notice).items()},
+                         {"sms": "outcome_ambiguous",
+                          "email": "outcome_ambiguous"})
+        self.assertEqual(self._staged(card, "delivery.resent_on_ambiguity"), [])
 
     def test_a_LATE_RECEIPT_reconciles_each_row_onto_its_OWN_channels_rung(
             self):
@@ -734,7 +824,14 @@ class AmbiguityReconciles(unittest.TestCase):
         again = send_mod.reconcile_ambiguous(
             self.conn, tenant_id=T1, adapter=sms, email_adapter=email,
             now=since + 4 * WINDOW)
-        self.assertEqual((again["exhausted"], again["resent"]), (2, 0), again)
+        # `exhausted` also counts earlier witnesses' resent rows on the same
+        # campus, so the bound is asserted on this notice's own rows.
+        self.assertEqual(again["resent"], 0, again)
+        self.assertGreaterEqual(again["exhausted"], 2, again)
+        self.assertEqual({ch: (r[1], r[3]) for ch, r in
+                          self._rows(notice).items()},
+                         {"sms": ("outcome_ambiguous", 2),
+                          "email": ("outcome_ambiguous", 2)})
         self.assertEqual(len(self._staged(card,
                                           "delivery.resent_on_ambiguity")), 2)
 
@@ -750,7 +847,7 @@ class AmbiguityReconciles(unittest.TestCase):
         out = send_mod.reconcile_ambiguous(
             self.conn, tenant_id=T1, adapter=sms, email_adapter=email,
             now=later)
-        self.assertEqual((out["ended"], out["resent"]), (2, 0), out)
+        self.assertEqual(out["resent"], 0, out)
         self.assertEqual({ch: r[1] for ch, r in self._rows(notice).items()},
                          {"sms": "outcome_ambiguous",
                           "email": "outcome_ambiguous"})
