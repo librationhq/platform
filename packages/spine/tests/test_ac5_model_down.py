@@ -32,7 +32,7 @@ fault double as its mind, the paced one-bar generator, the observer on
 
 **WHAT THIS MODULE ASSERTS OF THE PRODUCT: zero silent loss, and nothing
 else.** The floor's maximum and its zero-inversion clause are graded in the
-full campaign's record under `evidence/ac5/`; a gate witness that reds on a
+full campaign's record under `evidence/floors/ac5/`; a gate witness that reds on a
 product finding the founder has not ruled on would block every landing,
 so the smoke's own verdict is computed, printed, and not asserted.
 """

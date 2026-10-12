@@ -1,4 +1,4 @@
-# `evidence/ac5/` — AC-5 model-down campaign records
+# `evidence/floors/ac5/` — AC-5 model-down campaign records
 
 Written by `evals/ac5_campaign.py` (a measurement, not a gate row; its
 docstring defines the modes, the shape distribution, the measurement, the

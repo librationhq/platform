@@ -4,7 +4,7 @@
 calls this file and nothing here edits it. The gate sweeps one short smoke of
 this machinery (`packages/spine/tests/test_ac5_model_down.py`); the full
 campaign is run by hand, `python3 -P evals/ac5_campaign.py`, and writes its
-run record under `evidence/ac5/`.
+run record under `evidence/floors/ac5/`.
 
 **THE RATIFIED ROW** (`exchange/MERGED_FLOORS_PROPOSAL.md`, AC-5, merged
 column): 200 runs in the founder lane's two modes (onset begins
@@ -1163,7 +1163,7 @@ def main(argv=None) -> int:
     ap.add_argument("--smoke", action="store_true",
                     help="the gate's short shape: one run, no warm-up")
     ap.add_argument("--seed", type=int, default=5025)
-    ap.add_argument("--out", default=str(REPO / "evidence" / "ac5"))
+    ap.add_argument("--out", default=str(REPO / "evidence" / "floors" / "ac5"))
     args = ap.parse_args(argv)
     if args.worker:
         return worker_main(Path(args.worker[0]), Path(args.worker[1]))
