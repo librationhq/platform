@@ -47,11 +47,20 @@ FM-7  at the SHIPPED `BEAT_SECONDS` a card is picked up within the pickup
 
 Round 2 (doors 5097 and 5098, and the hand's decision on the C5 exposure):
 
-FM-8  a card ALREADY PAST the floor at pickup (received more than 4.5 s
+FM-8  ~~a card ALREADY PAST the floor at pickup (received more than 4.5 s
       before the worker reaches it) keeps the full pass window: with a
       hanging mind it lands no earlier than pass start + 4.5 s, and with a
       mind that answers it is ROUTED, not landed. RED on `54f07d2a5`, where
-      such a card landed as soon as its first round was on the wire.
+      such a card landed as soon as its first round was on the wire.~~ —
+      RESHAPED 2026-10-13 (round 2c, the hand's reversal on doors 5097 and
+      5098's round-2 A1): a crash STRAND — a card found on `understanding`,
+      the pass a dead worker left — keeps the full pass window: with a
+      hanging mind it lands no earlier than pass start + 4.5 s (8a), and
+      with a mind that answers it is ROUTED, not landed (8b). And (8c, door
+      5097's worked example) an old card on `received` does not hold a
+      young card of its fetch behind it: the old one lands at once, the
+      young one at its own receipt + 4.5 s, inside the floor. 8c is RED on
+      `f3f78b137`, which armed every old card at pass start.
 FM-9  the off-beat path for a card whose pass FINISHES before its deadline
       (door 5097 A2): under `run_forever`, a mind that answers in about a
       second; the card is routed on the tail's connection and drafted on
@@ -488,6 +497,47 @@ class Floor1(unittest.TestCase):
             "understanding, and PS-11's two seals per beat no longer hold")
 
 
+    # ── FM-8c ────────────────────────────────────────────────────────────
+    def test_FM8c_an_OLD_received_card_does_not_HOLD_a_young_one_behind_it(
+            self):
+        old = self._report("floor1 old card: the loading dock door is jammed")
+        time.sleep(P.BUDGETS["card_landing_seconds"] + 0.5)
+        young = self._report("floor1 young card: the annex stair door is "
+                             "jammed")
+        time.sleep(1.0)               # one fetch: old first, young at ~1 s
+        started = self.conn.execute(
+            "SELECT clock_timestamp()").fetchone()[0]
+        worker.run_forever(db_util.DSN, tenant_id=T, once=True,
+                           understanding=self._mind(self._hang(),
+                                                    P.ProviderHealth()))
+        rows = dict(self.conn.execute(
+            "SELECT s.card_id::text, extract(epoch FROM s.created_at - "
+            "r.received_at)::float8 FROM spine.event_staging s "
+            "JOIN spine.reports r ON r.tenant_id = s.tenant_id "
+            "AND r.card_id = s.card_id WHERE s.tenant_id = %s "
+            "AND s.card_id = ANY(%s::uuid[]) "
+            "AND s.literal = 'understand.card_landed'",
+            (T, [old, young])).fetchall())
+        old_at = self.conn.execute(
+            "SELECT extract(epoch FROM created_at - %s)::float8 FROM "
+            "spine.event_staging WHERE tenant_id = %s AND card_id = %s "
+            "AND literal = 'understand.card_landed'",
+            (started, T, old)).fetchone()
+        self.assertEqual(sorted(rows), sorted([old, young]),
+                         "a card of the fetch never landed")
+        card = P.BUDGETS["card_landing_seconds"]
+        self.assertLessEqual(
+            rows[young], card + EPS_S,
+            f"the young card landed {rows[young]:.3f} s after its receipt "
+            f"(the old one {rows[old]:.3f} s after its own): it waited behind "
+            "the old card's hold and missed the floor")
+        self.assertGreaterEqual(rows[young], card - EPS_S,
+                                "the young card landed before its own clock")
+        self.assertLess(old_at[0], card - EPS_S,
+                        f"the old card landed {old_at[0]:.3f} s after the "
+                        "worker started: it held the picker for a promise "
+                        "already missed")
+
     # ── FM-10 ────────────────────────────────────────────────────────────
     def test_FM10_a_STOP_with_a_MIND_at_the_shipped_beat_is_PROMPT_and_DRAINED(  # noqa: E501
             self):
@@ -596,37 +646,46 @@ class Floor1Campus(unittest.TestCase):
     _staged = Floor1._staged
     _hang = Floor1._hang
 
-    def _old(self, text):
-        """A report the worker reaches only after its 4.5 s have run out."""
+    def _strand(self, text):
+        """A crash strand, journey 4's shape: a report the worker reaches only
+        after its 4.5 s have run out, found on `understanding` — where a
+        worker that died mid-pass left it, its lease gone with its session
+        (the move is `enter_understanding`'s own compare-and-swap)."""
         card = self._report(text)
         time.sleep(P.BUDGETS["card_landing_seconds"] + 0.5)
+        moved = self.conn.execute(
+            "UPDATE spine.cards SET base = 'understanding' WHERE tenant_id "
+            "= %s AND card_id = %s AND base = 'received'", (T, card)).rowcount
+        self.assertEqual(moved, 1, "the strand was not seated")
         return card
 
     # ── FM-8 ─────────────────────────────────────────────────────────────
-    def test_FM8a_an_OLD_card_with_a_HANGING_mind_lands_at_pass_start_plus_the_card_clock(  # noqa: E501
+    def test_FM8a_a_STRAND_with_a_HANGING_mind_lands_at_pass_start_plus_the_card_clock(  # noqa: E501
             self):
-        watch = self._watch()
-        card = self._old("The Loop Hall east entrance door is jammed shut.")
+        card = self._strand("The Loop Hall east entrance door is jammed shut.")
+        started = self.conn.execute(
+            "SELECT clock_timestamp()").fetchone()[0]
         worker.run_forever(
             db_util.DSN, tenant_id=T, once=True,
             understanding=self._understanding()._replace(
                 call=self._hang(), health=P.ProviderHealth()))
+        # The pass starts no earlier than the worker, so a landing at pass
+        # start + 4.5 s is at least 4.5 s after `started`.
         landed = self.conn.execute(
-            "SELECT extract(epoch FROM s.created_at - r.received_at)::float8 "
-            "FROM spine.event_staging s JOIN spine.reports r "
-            "  ON r.tenant_id = s.tenant_id AND r.card_id = s.card_id "
-            "WHERE s.tenant_id = %s AND s.card_id = %s "
-            "AND s.literal = 'understand.card_landed'", (T, card)).fetchall()
-        self.assertEqual(len(landed), 1, "the old card never landed")
-        held = landed[0][0] - watch.picked[card]
+            "SELECT extract(epoch FROM created_at - %s)::float8 FROM "
+            "spine.event_staging WHERE tenant_id = %s AND card_id = %s "
+            "AND literal = 'understand.card_landed'",
+            (started, T, card)).fetchall()
+        self.assertEqual(len(landed), 1, "the strand never landed")
+        held = landed[0][0]
         self.assertGreaterEqual(
             held, P.BUDGETS["card_landing_seconds"] - EPS_S,
-            f"the old card landed {held:.3f} s after its pass started: a card "
-            "already past the floor at pickup was landed at once, and lost "
-            "its machine route and its draft for a promise already missed")
+            f"the strand landed {held:.3f} s after the worker started: the "
+            "re-run of a dead worker's pass was landed at once, not given "
+            "the window the dead pass had")
 
-    def test_FM8b_an_OLD_card_whose_mind_ANSWERS_is_ROUTED_not_landed(self):
-        card = self._old("The Loop Hall laundry room has no power at all.")
+    def test_FM8b_a_STRAND_whose_mind_ANSWERS_is_ROUTED_not_landed(self):
+        card = self._strand("The Loop Hall laundry room has no power at all.")
         mind = self._understanding()
 
         def answers_in_a_fifth(step, prompt, on_progress):
@@ -636,7 +695,7 @@ class Floor1Campus(unittest.TestCase):
                            understanding=mind._replace(
                                call=answers_in_a_fifth))
         self.assertEqual(self._staged(card, "understand.card_landed"), 0,
-                         "the old card was LANDED, so the machine never "
+                         "the strand was LANDED, so the machine never "
                          "routed it and organ 1 drafted nothing")
         self.assertEqual(self._card_state(card)[1], "owner_assigned",
                          f"not routed: {self._card_state(card)}")

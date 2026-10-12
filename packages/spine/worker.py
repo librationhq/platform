@@ -447,7 +447,9 @@ def _pending_cards(conn, *, tenant_id: str, limit: int,
                    with_age: bool = False) -> list[tuple]:
     """Cards on `received` with the reports that are their input refs —
     and, `with_age`, how many seconds ago the card's first report was
-    durably received, read off the database's own clock (AC5-FLOOR-1, C5):
+    durably received, read off the database's own clock, and the base the
+    card was found on (`received` or `understanding`; the base since round
+    2c, 2026-10-13, which arms a strand differently) (AC5-FLOOR-1, C5):
     `reports.received_at` is the intake transaction's `now()`, the instant
     AC-5 measures from, so the understanding organ can arm the card clock
     there instead of at pass start. A flag rather than a third column for
@@ -490,7 +492,7 @@ def _pending_cards(conn, *, tenant_id: str, limit: int,
         cur.execute(
             "SELECT c.card_id, array_agg(r.report_id ORDER BY r.received_at, "
             "r.report_id), "
-            "extract(epoch FROM now() - min(r.received_at))::float8 "
+            "extract(epoch FROM now() - min(r.received_at))::float8, c.base "
             "FROM spine.cards c "
             "JOIN spine.reports r ON r.tenant_id = c.tenant_id "
             "  AND r.card_id = c.card_id "
@@ -526,12 +528,12 @@ def _pending_cards(conn, *, tenant_id: str, limit: int,
             # and each off-beat attempt opens and closes its own connection.
             "WHERE c.tenant_id = %s AND c.base IN ('received', "
             "'understanding') "
-            "GROUP BY c.card_id, c.created_at "
+            "GROUP BY c.card_id, c.created_at, c.base "
             "ORDER BY c.created_at, c.card_id LIMIT %s",
             (tenant_id, limit))
         return [(str(c), [f"report:{r}" for r in refs], *(
-                    (age,) if with_age else ()))
-                for c, refs, age in cur.fetchall()]
+                    (age, base) if with_age else ()))
+                for c, refs, age, base in cur.fetchall()]
 
 
 def _recover_sealed_strand(conn, *, tenant_id: str, card_id: str) -> bool:
@@ -649,7 +651,7 @@ def _understand(conn, *, tenant_id: str, understanding: Understanding,
     routed or drafted (D-137 ruling 1, `walk.understand_and_route`) — and a
     tail that raises names its card and exception type in the log instead.
 
-    **WHICH CLOCK ARMS (AC5-FLOOR-1; round 2, the hand's decision).** A
+    ~~**WHICH CLOCK ARMS (AC5-FLOOR-1; round 2, the hand's decision).** A
     card whose first report was durably received LESS than
     `card_landing_seconds` (4.5 s) before the fetch is armed at RECEIPT
     (C5): it lands at receipt + 4.5 s unless its pass is done first. A card
@@ -663,7 +665,30 @@ def _understand(conn, *, tenant_id: str, understanding: Understanding,
     instant landing could still have met the floor. The age is read once,
     at the fetch: a card young then whose deadline passes while earlier
     cards of the same fetch hold the picker still lands at once (the burst
-    ceiling `_off_the_beat` names).
+    ceiling `_off_the_beat` names).~~ — WITHDRAWN 2026-10-13 (round 2c, the
+    hand's reversal on the doors' evidence; the paragraph below).
+
+    **WHICH CLOCK ARMS, BY BASE (round 2c, 2026-10-13).** A card found on
+    `received` is armed at its durable RECEIPT, always: it lands at receipt
+    + 4.5 s unless its pass is done first, and at once when that is already
+    past. A card found on `understanding` — a crash strand, the re-run of a
+    pass a dead worker left — keeps the full 4.5 s from PASS START
+    (`card_deadline_at=None`, `_run_pass`'s own arming), the window the dead
+    pass had. The round-2 rule (by age) went on two findings. Door 5097's
+    round-2 A1 (`exchange/session-2026-10-11-claude/floors/
+    DOOR-AC5F1-a-r2-5097.md`): the picker waits for each card until it lands
+    or its pass ends, oldest first, so an old card armed at pass start held
+    every younger card of its fetch behind it, and a young card the previous
+    tip served missed the floor (FM-8c measured 5.612 s on `f3f78b137`).
+    Door 5098's round-2 A1 (`…/floors/DOOR-AC5F1-b-r2-5098.md`): journey 4's
+    restart card, the case the rule was for, was 1.727 s old at the fetch
+    on this host and receipt-armed. Disclosed, not cured: a `received` card
+    whose age at the fetch is within its own setup of 4.5 s (from 4.5 s less
+    setup to 4.5 s) still lands at once, on the zero-length wait (door 5097
+    A5); and a strand gives up an instant landing that might still have met
+    the floor. The age is read once, at the fetch: a card young then whose
+    deadline passes while earlier cards of the same fetch hold the picker
+    lands at once (the burst ceiling `_off_the_beat` names).
     """
     understood = drafted = 0
     to_a_human = 0
@@ -675,9 +700,12 @@ def _understand(conn, *, tenant_id: str, understanding: Understanding,
     # (at its statement start) can only make the deadline earlier, never
     # later. ~~A card picked after its deadline lands at once.~~ — RETIRED
     # 2026-10-12 (round 2, the hand's decision; the docstring above): a
-    # card already past its 4.5 s at the fetch is armed at pass start.
+    # card already past its 4.5 s at the fetch is armed at pass start. —
+    # That decision is WITHDRAWN 2026-10-13 (round 2c): a `received` card
+    # past its deadline lands at once again; only a strand found on
+    # `understanding` is armed at pass start.
     picked_at = time.monotonic()
-    for card_id, input_refs, age in _pending_cards(
+    for card_id, input_refs, age, base in _pending_cards(
             conn, tenant_id=tenant_id, limit=CARDS_PER_BEAT, with_age=True):
         # the seal/advance crash gap takes the RULED narrow path — never
         # the full re-run (walk.py's own law; _recover_sealed_strand).
@@ -697,8 +725,8 @@ def _understand(conn, *, tenant_id: str, understanding: Understanding,
                 card_id=card_id, input_refs=input_refs,
                 graph_release=graph_release, now=now,
                 card_deadline_at=(
-                    picked_at - age + BUDGETS["card_landing_seconds"]
-                    if age < BUDGETS["card_landing_seconds"] else None))
+                    None if base == "understanding" else
+                    picked_at - age + BUDGETS["card_landing_seconds"]))
             walked = (walk(conn) if understanding.connect is None else
                       _off_the_beat(walk, understanding.connect, tenant_id,
                                     card_id))
