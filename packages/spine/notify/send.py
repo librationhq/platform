@@ -119,6 +119,7 @@ import base64
 import hashlib
 import hmac
 import json
+import logging
 import os
 import secrets
 import uuid
@@ -139,6 +140,7 @@ from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
 
 _ACTOR = {"type": "system_job", "ref": "notify.send"}
+_LOG = logging.getLogger(__name__)
 
 #: §5.6a'S EVIDENCE TABLE AT THE ACCEPT (ARCHITECTURE.md:799): what a
 #: provider's "yes" GROUNDS, per channel. This is one line of code and a
@@ -1939,15 +1941,33 @@ def reconcile_ambiguous(conn, *, tenant_id: str, adapter, email_adapter=None,
                     read_since=since)] += 1
         except EpochStale:
             counts["raced"] += 1
-        except RaiseException:
+        except RaiseException as exc:
             # THE SCHEMA SAID NO TO THIS ROW (door 5075's round-2 A2): 0129's
             # trigger refuses a resend the chain already records — which a
             # reset `attempt_count` (a named ceiling) makes this loop try —
             # or one under an ended notice. Counted on its row; the rows
             # after it are still reached, and the person's task is keyed on
             # the seal (`restore_reach._EXHAUSTED`), not on the count alone.
+            # **ONLY 0129's OWN REFUSAL, AND IT IS SAID (round 4; door
+            # 5074's round-3 A-new-2):** any other trigger's refusal on this
+            # path (0089's receipt guard, say) propagates as before, and each
+            # counted one logs its row's delivery id and the trigger's own
+            # sentence — records, never people (no name, number or address).
+            said = exc.diag.message_primary or ""
+            if not any(word in said for word in _RESEND_REFUSALS):
+                raise
+            _LOG.warning("reconcile: the schema refused the resend of "
+                         "delivery %s: %s", delivery_id, said)
             counts["refused"] += 1
     return counts
+
+
+#: The two sentences 0129's `an_ambiguous_send_is_resent_once` raises — the
+#: refusals `reconcile_ambiguous` counts on their row. Matched by phrase
+#: because a plpgsql RAISE carries no constraint name (`diag.constraint_name`
+#: is None; the sqlstate, P0001, is every RAISE's).
+_RESEND_REFUSALS = ("already resent on ambiguity once",
+                    "may still be served")
 
 
 def _resend_on_ambiguity(conn, *, tenant_id, card_id, notice_id, delivery_id,

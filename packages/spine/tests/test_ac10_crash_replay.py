@@ -127,6 +127,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 import psycopg  # noqa: E402
 from psycopg.conninfo import make_conninfo  # noqa: E402
+from psycopg.errors import RaiseException  # noqa: E402
 
 from packages.spine import worker  # noqa: E402
 from packages.spine.notify import send as send_mod  # noqa: E402
@@ -898,6 +899,51 @@ class AmbiguityReconciles(unittest.TestCase):
         self.assertEqual([p["reason"] for p in
                           self._staged(card, "restore_reach.opened")],
                          ["outcome_unknown"])
+
+    def test_a_REFUSAL_is_logged_by_its_row_and_a_FOREIGN_one_is_not_swallowed(
+            self):
+        """Door 5074's round-3 A-new-2: the per-row catch counted ANY trigger
+        refusal on the reconcile path as `refused`, and the operator saw a
+        bare count. Now (1) only 0129's own refusal is counted, and each one
+        logs a WARNING carrying the row's delivery id and the refusal's
+        sentence — records, never people; (2) any other refusal propagates,
+        here 0089's receipt guard ("fills once") meeting a row whose receipt
+        a writer already set."""
+        # (1) an exhausted row whose count a writer reset
+        card, notice, sms, email = self._ambiguous(took=False)
+        times = [r[4] for r in self._rows(notice).values()]
+        send_mod.reconcile_ambiguous(self.conn, tenant_id=T1, adapter=sms,
+                                     email_adapter=email,
+                                     now=max(times) + WINDOW)
+        send_mod.release_deferred(self.conn, tenant_id=T1, adapter=sms,
+                                  email_adapter=email)
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.delivery_projections SET "
+                        "attempt_count = 0 WHERE tenant_id = %s AND "
+                        "notice_id = %s", (T1, notice))
+        self._age(notice, WINDOW + timedelta(minutes=1))
+        ids = sorted(str(r[0]) for r in self._rows(notice).values())
+        with self.assertLogs("packages.spine.notify.send",
+                             level="WARNING") as logged:
+            send_mod.reconcile_ambiguous(self.conn, tenant_id=T1,
+                                         adapter=sms, email_adapter=email)
+        for delivery_id in ids:
+            self.assertTrue(
+                [m for m in logged.output if delivery_id in m and
+                 "already resent on ambiguity once" in m],
+                f"no refusal line for {delivery_id}: {logged.output}")
+        # (2) a foreign refusal on the same path is not swallowed
+        card, notice, sms, email = self._ambiguous(took=True)
+        sms.receipt_arrived = email.receipt_arrived = True
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.delivery_projections SET receipt_ref = "
+                        "'SM-forged-' || delivery_id::text WHERE tenant_id = "
+                        "%s AND notice_id = %s AND channel = 'sms'",
+                        (T1, notice))
+        with self.assertRaises(RaiseException) as foreign:
+            send_mod.reconcile_ambiguous(self.conn, tenant_id=T1,
+                                         adapter=sms, email_adapter=email)
+        self.assertIn("fills once", str(foreign.exception))
 
     def test_a_REFUSED_row_neither_stops_the_loop_nor_loses_its_human(self):
         """Door 5075's round-2 A2 / door 5074's A3: `attempt_count` is a named
