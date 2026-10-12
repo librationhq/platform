@@ -16,6 +16,44 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-10-11 · THE BUILD SESSION'S RESTORE POINT AND THE FOUNDER'S RULINGS
+> JOIN MAIN.** Six records of the Claude Code build session of this date land
+> as bytes, frozen at 15:14:20 IST: its append-only state notes; the founder's
+> batch (items 1–16, all recorded as closed by its section of 14:46 IST); its
+> refusal ledger; its worker register (one row per sub-agent run; 26 rows read
+> "in flight" at the freeze, 19 dispatches and 7 continued rounds, this
+> freeze's own preparation among them); the founder's twenty-two rulings of
+> this date given before the freeze (235–256, in six rounds); and the labelled
+> copy, made at 08:14 IST, of disclosure door 4920's report (its reading and
+> its re-check of the first freeze). This is the third freeze of this landing:
+> the first went to pull request #324, which the repository's door refused on
+> its grounds 3-A and 3-B and which was closed unmerged; the second (10:15
+> IST) was held under §4.8b when banner door 4923 refused it a second time.
+> The third freeze's message went in its third cut to pull request #325, gate
+> GREEN, which records door 5019 refused — its heading: "B1. The message's
+> wave table names the wrong branch for STORE's tip (§4.7(3)). Records landing
+> in this same commit contradict it, and so does git." — and which was closed
+> unmerged at 19:02 IST; the fourth cut, which corrected that row, the same
+> door refused — its heading: "B1. The account of door 5019's refusal is told
+> in the hand's words in all three texts (§4.7(3), the rule ground 3-A
+> applied)." — and this fifth cut of the message, the banner and the log
+> entry, quoting both headings over the same frozen bytes, is read by a fresh
+> door before the window under his ruling 237. Disclosure door 4960 read whole
+> its copies of the six, made at 15:03 IST, and signed SAFE once five lines
+> are redacted; seven redactions are made in the copies only, the five it
+> listed and two more in the register's later rows that repeat option texts he
+> selected, each redacted copy noting the original's sha256 (six withhold
+> option texts the founder selected, under his ruling 241; one an
+> account-naming path), and the 36 lines the session wrote after 15:03 IST (2
+> in the batch, 34 in the register) are outside its reading, inside its re-run
+> scan (53 hits, 0 unlisted), and read by the fresh door before the gate. Door
+> 4920, the disclosure door of the first two freezes, has not read this one.
+> Under the founder's ruling 237 a §4.8b hold is cleared by a fresh door: this
+> landing takes that road, and R-1 (the Codex closeout records) and ACT-0 stay
+> held until each takes it, which neither had at the freeze. The session's
+> other files stay local. No product, floor, ledger state or sealed file
+> changes.
+
 > **⟢ 2026-10-04 · THE FIRST AUTHORITY RECORDS JOIN THE SHARED BUILD.**
 > This records-only cut preserves reviewed founder answers, presumed
 > engineering decisions, their provenance, and the exact earlier approvals
