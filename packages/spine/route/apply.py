@@ -746,6 +746,32 @@ def _route_resolved(conn, tenant_id, card_id, outcome, issue_class,
     return outcome
 
 
+#: Fork F-2's refusal, read by the placing operator (console 409). Class 3:
+#: DRAFT until the founder's weekly lock (ruling 147; ruling 259).
+SHIELD_PLACEMENT_REFUSED = (
+    "{actor} may not place this shielded card: only the campus shield "
+    "officer or its named backup may. (DRAFT, not locked)")
+
+
+def _refuse_unless_a_shield_seat(conn, tenant_id, actor_ref) -> None:
+    """FORK F-2, decided by the hand under ruling 265 (delegation), on
+    ARCHITECTURE §7.1's words: "only the tenant's designated shield officer
+    resolves them". An elevated card is placed by the shield seat's holder
+    or its named backup — an ACTIVE seat holding `shield_seat` (0129) — and
+    by no one else; the refusal names the seat. 0038's "the HUMAN override
+    path is untouched BY DESIGN" stands for the shield holder: the boundary
+    is who, and the machine still binds only its own power.
+    ponytail: the seats are 0129's fictional pair until REG-1's campus
+    registry (ruling 259, class 5) seats them."""
+    with conn.cursor() as cur:
+        cur.execute("SELECT EXISTS (SELECT 1 FROM spine.operators WHERE "
+                    "tenant_id = %s AND handle = %s AND active AND "
+                    "shield_seat IS NOT NULL)", (tenant_id, actor_ref))
+        if not cur.fetchone()[0]:
+            raise ValueError(SHIELD_PLACEMENT_REFUSED.format(
+                actor=actor_ref))
+
+
 def override(conn, *, tenant_id: str, card_id: str, owner_ref: str,
              actor_ref: str, reason: str, implicating=NOT_JUDGED) -> None:
     """§5.2's "a human can always override (override recorded with
@@ -777,9 +803,12 @@ def override(conn, *, tenant_id: str, card_id: str, owner_ref: str,
     **OWNERSHIP RESOLVING HERE IS AC-16's LATER RESOLUTION.** A card that
     reached `routing_exception` with no owner had no chain to raise against;
     the human's placement names one, so `implicating` raises the shield now,
-    sealed in this payload as `shield_raised`. The placement itself is never
-    refused (the machine binds its own power, never the human's — 0038), and
-    a placement away never lowers anything.
+    sealed in this payload as `shield_raised`. ~~The placement itself is
+    never refused (the machine binds its own power, never the human's —
+    0038)~~ — CHANGED 2026-10-13 (fork F-2, ruling 265's delegation): an
+    elevated card — elevated before, or by this placement's own raise — is
+    placed only by a shield seat (`_refuse_unless_a_shield_seat`); every
+    other placement is untouched. A placement away never lowers anything.
     """
     if not has_visible_character(reason):
         raise ValueError(
@@ -808,5 +837,7 @@ def override(conn, *, tenant_id: str, card_id: str, owner_ref: str,
                   if _raises(implicating) else None)
         if raised:
             payload["shield_raised"] = raised
+        if _card_is_elevated(conn, tenant_id, card_id):
+            _refuse_unless_a_shield_seat(conn, tenant_id, actor_ref)
         commit_action(conn, tenant_id, card_id, "manual_route", payload,
                 expect_base="routing_exception")

@@ -375,7 +375,7 @@ class ElevationAtRouteTest(ShieldFixture, unittest.TestCase):
         self.assertEqual(self._shield(report), "default",
                          "no owner resolved, so no own-chain owner exists")
         override(self.conn, tenant_id=T1, card_id=card,
-                 owner_ref="seat-mech-utilities", actor_ref="dispatch.rivera",
+                 owner_ref="seat-mech-utilities", actor_ref="shield-officer",
                  reason="the mech desk owns the air handling",
                  implicating=route_apply.card_implicating(
                      self.conn, tenant_id=T1, card_id=card))
@@ -412,7 +412,7 @@ class ElevationAtRouteTest(ShieldFixture, unittest.TestCase):
         card, report = self._no_owner_card("ac16-leg1-f@example.edu")
         client = TestClient(app)
         signed = client.post("/api/console/session/login",
-                             json={"handle": "dean-rivera",
+                             json={"handle": "shield-officer",
                                    "password": "meridian-sandbox"})
         self.assertEqual(signed.status_code, 200, signed.text)
         placed = client.post(f"/api/console/cards/{card}/route",
@@ -424,7 +424,7 @@ class ElevationAtRouteTest(ShieldFixture, unittest.TestCase):
                          "card and the shield did not rise")
         [sealed] = self._staged(card, "route.resolved")
         self.assertEqual(sealed["_actor"], {"type": "human",
-                                            "ref": "dean-rivera"})
+                                            "ref": "shield-officer"})
         self.assertEqual(sealed["shield_raised"]["reports"], [report])
 
     def test_F7_a_REROUTE_AWAY_never_LOWERS(self):
@@ -434,7 +434,7 @@ class ElevationAtRouteTest(ShieldFixture, unittest.TestCase):
         self.assertEqual(self._shield(report), "elevated")
         override(self.conn, tenant_id=T1, card_id=card,
                  owner_ref="seat-grounds-lighting",
-                 actor_ref="dispatch.rivera", reason="placed away",
+                 actor_ref="shield-officer", reason="placed away",
                  implicating=False)
         self.assertEqual(self._shield(report), "elevated",
                          "F7: a re-route away LOWERED the shield")
@@ -541,7 +541,7 @@ class ElevationAtRouteTest(ShieldFixture, unittest.TestCase):
         placed, report = self._triaged_card_with_report(
             base="routing_exception")
         override(self.conn, tenant_id=T1, card_id=placed,
-                 owner_ref="seat-doors-access", actor_ref="dispatch.rivera",
+                 owner_ref="seat-doors-access", actor_ref="shield-officer",
                  reason="placed with no determination on record",
                  implicating=lane(self.conn, tenant_id=T1, card_id=placed))
         [placement] = self._staged(placed, "route.resolved")
@@ -551,6 +551,61 @@ class ElevationAtRouteTest(ShieldFixture, unittest.TestCase):
         self.assertEqual(self._shield(report), "elevated",
                          "ruling 266: a placed card with no answer on record "
                          "was not elevated")
+
+    def test_F12_only_the_SHIELD_SEATS_may_place_an_ELEVATED_card(self):
+        """Fork F-2, decided by the hand under ruling 265 (delegation), on
+        ARCHITECTURE §7.1's words: "only the tenant's designated shield
+        officer resolves them". A placement of an elevated card by any other
+        seat is refused BY NAME and moves nothing — not the card, not the
+        shield; the shield officer's placement (and its named backup's,
+        ShieldSeatTest S3) goes through. 0038's human override stays, for
+        the shield holder: the boundary is who."""
+        import os
+        from fastapi.testclient import TestClient
+        from packages.spine.api.app import app
+        card, report = self._intake(implicating_text("doors", 0),
+                                    "ac16-leg1-h@example.edu")
+        self._walk(card, report, "doors", True)
+        self.assertEqual(self._base(card), "routing_exception")
+        with self.assertRaises(ValueError) as refused:
+            override(self.conn, tenant_id=T1, card_id=card,
+                     owner_ref="seat-doors-access",
+                     actor_ref="dispatch.rivera", reason="placing it myself",
+                     implicating=True)
+        self.assertIn("dispatch.rivera", str(refused.exception))
+        self.assertTrue(str(refused.exception).endswith(
+            "(DRAFT, not locked)"))
+        self.assertEqual(self._base(card), "routing_exception")
+        self.assertEqual(self._staged(card, "route.resolved"), [])
+        # the console's placement route refuses the seat by name too
+        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_TENANT_ID"] = T1
+        os.environ["SPINE_SESSION_SECRET"] = "ac16-session-secret"
+        client = TestClient(app)
+        self.assertEqual(client.post(
+            "/api/console/session/login",
+            json={"handle": "dean-rivera",
+                  "password": "meridian-sandbox"}).status_code, 200)
+        r = client.post(f"/api/console/cards/{card}/route",
+                        json={"owner_ref": "seat-doors-access",
+                              "reason": "placing it myself"})
+        self.assertEqual(r.status_code, 409, r.text)
+        self.assertIn("dean-rivera", r.json()["detail"])
+        self.assertEqual(self._base(card), "routing_exception")
+        # a no-determination card is raised AT the placement, so the same
+        # rule binds it; refused, the raise unwinds with the refusal
+        bare, bare_report = self._triaged_card_with_report(
+            base="routing_exception")
+        with self.assertRaises(ValueError):
+            override(self.conn, tenant_id=T1, card_id=bare,
+                     owner_ref="seat-doors-access",
+                     actor_ref="dispatch.rivera", reason="placing it myself",
+                     implicating=None)
+        self.assertEqual(self._shield(bare_report), "default")
+        override(self.conn, tenant_id=T1, card_id=card,
+                 owner_ref="seat-doors-access", actor_ref="shield-officer",
+                 reason="placed by the shield officer")
+        self.assertEqual(self._base(card), "active")
 
     def test_F9_the_RECORD_read_takes_U4s_raise_never_lowers_and_reads_abstention_as_NONE(self):
         def card_with(rows):
@@ -829,7 +884,7 @@ class ShieldTracesTest(unittest.TestCase):
         # (the only way it reaches `active`), then the organ runs.
         if d._base(cards["implicating"]) == "routing_exception":
             override(conn, tenant_id=T1, card_id=cards["implicating"],
-                     owner_ref=CHAIN_SEAT, actor_ref="dispatch.rivera",
+                     owner_ref=CHAIN_SEAT, actor_ref="shield-officer",
                      reason="placed by a named human for the packet trace",
                      implicating=human_lane_implicating(
                          conn, tenant_id=T1, card_id=cards["implicating"]))

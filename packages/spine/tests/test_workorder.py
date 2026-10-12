@@ -72,6 +72,21 @@ class WorkOrderTest(unittest.TestCase):
         with cls.conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                         (T1,))
+            # FORK F-2 (AC-16, 2026-10-13; the hand's decision under ruling
+            # 265): only a shield seat places an elevated card (ARCHITECTURE
+            # §7.1). Ruling 75's two witnesses below place one as
+            # `dispatch.rivera` — "placed by the shield officer's own hand" —
+            # so this fixture SEATS that fictional seat as the campus's
+            # shield officer, the smallest seating REG-1's fictional campus
+            # registry (ruling 259, class 5) replaces when it lands.
+            cur.execute("UPDATE spine.operators SET shield_seat = NULL "
+                        "WHERE tenant_id = %s AND shield_seat = 'officer'",
+                        (T1,))
+            cur.execute("INSERT INTO spine.operators (tenant_id, handle, "
+                        "display_name, password_hash, shield_seat) VALUES "
+                        "(%s, 'dispatch.rivera', 'Dispatch Rivera "
+                        "(fictional seat)', %s, 'officer')",
+                        (T1, "$2b$fixture"))
 
     @classmethod
     def tearDownClass(cls):

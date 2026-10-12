@@ -163,6 +163,17 @@ class Attestation(unittest.TestCase):
                     "display_name, password_hash) VALUES (%s,%s,%s,"
                     "crypt(%s,gen_salt('bf'))) ON CONFLICT DO NOTHING",
                     (T, handle, name, PW))
+            # FORK F-2 (AC-16, 2026-10-13; the hand's decision under ruling
+            # 265): only a shield seat places an elevated card (ARCHITECTURE
+            # §7.1). The elevated road below is placed by HANDLE, so this
+            # fixture SEATS that fictional seat as the campus's shield
+            # officer — the smallest seating REG-1's fictional campus
+            # registry (ruling 259, class 5) replaces when it lands.
+            cur.execute("UPDATE spine.operators SET shield_seat = NULL "
+                        "WHERE tenant_id = %s AND shield_seat = 'officer'",
+                        (T,))
+            cur.execute("UPDATE spine.operators SET shield_seat = 'officer' "
+                        "WHERE tenant_id = %s AND handle = %s", (T, HANDLE))
 
     @classmethod
     def tearDownClass(cls):
