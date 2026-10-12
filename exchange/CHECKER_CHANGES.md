@@ -723,3 +723,52 @@ Evidence on record branch claude/checkpoint-continuation-20260923, beneath excha
 NAMED_CONDITIONS=() and G-A3 RED/UNMEASURED remain. No authoritative conditions, E* list, floor, proof/register/ledger/binding or Phase 1 acceptance is invented. Q39/R239 is saved/asked and unanswered: 44 specially held public inputs still need founder release for the unchanged combined fictional-register/PII reader and normal public CI. No narrower substitute, exception or CI trigger is selected. Final landing gate, PR, merge and candidate CI remain open; no full DL1/G-A3/floor/GREEN/landing verdict follows. This exact nine-file ordinary-record checkpoint completes custody only, with its eventual commit identity reported separately in the maker handback.
 
 No checker, gate, workflow, bound file, numbered register entry or instrument moved in this record append. The carried delivery-receipt test/model changes remain explicitly disclosed by the source-candidate identities above.
+
+
+## TERM-1 · 2026-10-12 — ordinary no-instrument note, round 4 (maker 5056; rulings 64, 89 and 235)
+
+*Written by the maker in its own branch (ruling 235), at 06:35 IST by `date`. **No checker, gate, guard, workflow or `tools/` instrument moved in TERM-1, so this is not a numbered entry.** The hand classifies the product's terminal gate as product, not an instrument. The note exists because the hand asked for one dated note carrying round 4's changed assertions, reds, door verdicts and revert order.*
+
+**The doors over round 3 (`a7664287d`), quoted with their paths** (all under `exchange/session-2026-10-11-claude/floors/` in the hand's checkout):
+- `DOOR-TERM1-design-5084.md` (ruling 147's design door): "**Verdict: REFUSED.** The round-3 stage split fixed door 5060's A1 for eight of the ten hold words. Two words are still filed under a stage whose sentence is untrue of them (B1, B2)."
+- `DOOR-TERM1-a-r3-5060.md` (ordinary): "**Verdict: SAFE.** The human terminal is now guarded … Nothing blocks."
+- `DOOR-TERM1-b-r3-5061.md` (64(b)): "**Verdict: SAFE.** … One gap is advisory, not blocking: a sabotage that over-refuses passes every witness (A1)."
+
+**What changed in round 4, and why** (branch `claude/term1-correction-hold-5056`; each item is a red commit followed by its cure, or a single commit):
+1. Door 5084 B1/B2. `correction_unreadable` and `reach_unreadable` leave their stage sets and take one stage-neutral DRAFT line, "A harm correction on this card is not yet made right." (the 409's own clause), under the same guard as the stage lines, with one mark. Commits `40db116d0` (red), `9179d5ff4`.
+2. Door 5084 A1. Each line is now a `div.escmeta` inside an `.esc` row, and the mark a `p.exportnote`. They had been in the uppercase `.escwhat`, against DESIGN.md §3.2 and §3.1 (L5). Commits `084fdcab0` (red), `7dd9c2d98`.
+3. Door 5084 A2. A both-lines case pins exactly one mark. Commit `e447c8415` (its red is by sabotage).
+4. Door 5084 A3. The not-ours refusal splits its first sentence: 15, 11 and 3 words with one reason, 16, 11 and 3 with two, counted by script. Commits `5dc970019` (red), `3b004095a`.
+5. Door 5084 A4. The confession line says "A harm correction". Commits `739786279` (red), `7cc68649e`.
+6. Door 5084 A5. A fourth ceiling is named in `worker.py::_terminal` and the witness module: a harm correction staged with no `corrects_notice_id` holds a gate card with no exit. Requiring the field is not done here; the hand carries it to the founder as batch item 42's addendum. Commit `a146b36eb`.
+7. Door 5061's round-3 A1. "Not ours" must admit a confessed, reached harm correction and a non-harm correction beside the clean control. Commit `52b0dd941`.
+
+**Every changed assertion, before and after** (round 4; none of these is on `main`):
+- `web/src/console/Holds.test.tsx`, the confession line's expected text, in three places (`739786279`):
+  - `const CONFESSION_LINE = 'A correction on this card waits for its confession.'` → `const CONFESSION_LINE =\n  'A harm correction on this card waits for its confession.'`
+  - the first TERM-1 case: `expect(await findByText(\n         'A correction on this card waits for its confession.')).toBeTruthy()` → `expect(await findByText(\n         'A harm correction on this card waits for its confession.'))\n         .toBeTruthy()`
+  - the triage case: `expect(queryByText(\n         'A correction on this card waits for its confession.')).toBeNull()` → `expect(queryByText(\n         'A harm correction on this card waits for its confession.'))\n         .toBeNull()`. The absence check is kept on the new text so that it cannot go vacuous.
+- `packages/spine/tests/test_terminal_correction_hold.py`, the not-ours correction loop (`52b0dd941`): `self.assertTrue(issue_correction(` … `harmed_recipients=[f"rt-{uuid.uuid4().hex[:8]}"]))` → `self.assertEqual(issue_correction(` … `harmed_recipients=([f"rt-{uuid.uuid4().hex[:8]}"] if harmed\n                                   else [])), harmed)`. V1 and V2 still assert `True`; the new NONHARM card asserts `False`.
+- **Assertions added, none removed:**
+  - vitest: the two unreadable-word cases; the face case; the both-lines case;
+  - `test_terminal_correction_hold.py`: the 20-word bar per sentence on the refusal; the CONFESSED, NONHARM and CONTROL legs, as subtests.
+- **From round 3, recorded here because no earlier note carries it** (`cff9154ed`): the only pre-existing test text TERM-1 changed is a vitest title, which is not an assertion (the hand's reading). It read `'a card held at REST or at its RETURN is never read as calm (door '\n     + '4613 A1) — the panel stays silent'` and now reads `… + '4613 A1) — no calm line, whatever else the panel says'`.
+
+**Every red, verbatim** (worker 5056):
+- **B1/B2:** "Unable to find an element with the text: A harm correction on this card is not yet made right." for both words (`Tests 2 failed | 36 passed (38)`).
+- **A1:** "expected 'escwhat' to be 'escmeta'" (`Tests 1 failed | 38 passed (39)`).
+- **A2, by sabotage applied to `Holds.tsx` in W and restored byte-equal from a scratch copy:**
+  - the mark gated on `!(confessing && reaching && !unstaged)`: "expected [] to have a length of 1 but got +0", this case alone (`Tests 1 failed | 39 passed (40)`);
+  - gated on `confessing !== reaching`: four cases red (`Tests 4 failed | 36 passed (40)`).
+- **A3:** "Lists differ: [27] != []" in V1 and V2 (`failures=2`).
+- **A4:** three cases could not find "A harm correction on this card waits for its confession." (`Tests 3 failed | 37 passed (40)`).
+- **Door 5061's A1, over-refusal** (the real reasons kept, and any `correction.issued` refusing): CONFESSED and NONHARM each raised "ValueError: DRAFT, not locked: a harm correction on this card is not yet made right (any_correction). 'Not ours' would close the card over the people it names. Nothing was written." (`errors=2`); V1 and V2 stayed green.
+- **The dropped read** (`owed = []`): V1 and V2 "ValueError not raised : 'not ours' closed a card over a harm correction nobody confessed" (`failures=2`); the new legs stayed green.
+
+**Held with the founder's batch, not decided here:**
+- Door 5060's A1 asks about `never_sent` and `no_last_inch`. Door 5084 accepts the reach line as true in content for both, but whether "waits" is right depends on his answer to founder batch item 42. These two words sit with item 42 at the weekly lock (door 5084 §7).
+- TERM-1's DRAFT lines belong in the same ruling-147 lock batch as item 48's W-1..W-8 and J6's S1/S3. The hand owes renders of the card in three states: the confession line, the reach line, and both.
+
+**Revert order, newest first** (the code; this note stays, and a revert of round 4 is recorded by a later dated line, since the register is append-only): `git revert --no-edit 52b0dd941 a146b36eb 7cc68649e 739786279 3b004095a 5dc970019 e447c8415 7dd9c2d98 084fdcab0 9179d5ff4 40db116d0`.
+
+**Doors owed on round 4:** door 5084 re-reads the delta first (the correction goes back to the door that refused), then door 5060 (ordinary) and door 5061 (64(b)).
