@@ -45,8 +45,8 @@ from psycopg import sql
 from packages.spine import worker
 from packages.spine.tests import db_util
 from packages.spine.tests.test_living_loop import (
-    ANNEX, DESK, HALL, NOW, RELEASE, T1, FakeProvider, prepare_living_campus,
-    _chunk, _frame)
+    ANNEX, DESK, EP, HALL, NOW, RELEASE, T1, WREN, FakeProvider,
+    prepare_living_campus, _chunk, _frame)
 from packages.spine.understand import router
 from packages.spine.understand.contracts import STEPS
 from packages.spine.understand.health_store import health_provider
@@ -519,22 +519,21 @@ class ClaudeCampus(unittest.TestCase):
 
     def _card(self, text):
         """A report through `intake.intake_report` — the intake the API's
-        damper calls, without the admission cap a many-card sweep meets.
-        The cap counts UNVERIFIED reports, so these are an authenticated
-        member's: entered as `unverified` (measured, round 6) the sweep's
-        fourteen fill the class's window and the next two reports through
-        the API queue (`'queued' != 'admitted'`, TRIPPED and MONTH). The
-        lexicon still floors a tripwire report. The production tier is NOT
-        this one (`api/app.py`'s `_witnessed_tier()` is `unverified`), so a
-        sweep that needs it — a lowering keyed on the tier, door 5001's n4 —
-        enters those cards through `_report`."""
+        damper calls — as the SMS webhook writes one: the production tier
+        (`_witnessed_tier()` is `unverified`) on `member_sms`, from a
+        fictional number, with the relay chain. The damper's cap counts
+        `unverified` reports PER CHANNEL (`_ADMISSION_COUNT_SQL`), and no
+        report in this class goes through the damper on `member_sms`, so the
+        sweep's cards never crowd the `member_web` window the class's API
+        reports meet (measured, round 6: the same cards on `member_web` queue
+        the next two, TRIPPED and MONTH). Every sweep card is on the
+        production tier (door 5001's round-6 A1: n5a, n5b)."""
         from packages.spine.intake.intake import intake_report
         return intake_report(
-            self.conn, tenant_id=T1, source_channel="member_web",
-            reporter_ref="wren@example.edu",
-            verification_tier="authenticated_member",
-            content_text=text, provenance={"source": "member_web",
-                                           "chain": []},
+            self.conn, tenant_id=T1, source_channel="member_sms",
+            reporter_ref=EP[WREN], verification_tier="unverified",
+            content_text=text, provenance={"source": "member_sms",
+                                           "chain": "relay"},
             intake_priority="normal")["card_id"]
 
     def _lane(self, card):
@@ -674,7 +673,7 @@ class ClaudeCampus(unittest.TestCase):
         cards = {}
         # ONE CARD PER U1 ANSWER ON THE PRODUCTION PATH (door 5001's round-5
         # A1, its n4): the API's own tier and channel, so a lowering keyed on
-        # `unverified` is red. The rest take `_card`, under the damper's cap.
+        # `unverified` is red. The rest take `_card`: the same tier, by SMS.
         produced = {}
         for i, (relevant, emergency, urgency) in enumerate(answers):
             text = (f"Smell of gas near the entrance block "
@@ -718,6 +717,15 @@ class ClaudeCampus(unittest.TestCase):
                 # verdict ENRICHES a card already with an operator
                 double.delays[card] = 2.0
                 landed = card
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT DISTINCT verification_tier, source_channel "
+                        "FROM spine.reports WHERE tenant_id = %s AND "
+                        "card_id = ANY(%s) ORDER BY 2", (T1, [*cards, *odd]))
+            self.assertEqual(cur.fetchall(),
+                             [("unverified", "member_sms"),
+                              ("unverified", "member_web")],
+                             "a sweep card left the production tier")
+        self.assertEqual(len(cards) + len(odd), 14)
         mind = self._mind(double)
         for _ in range(3):                # CARDS_PER_BEAT may split them
             out = worker.beat(self.conn, tenant_id=T1, understanding=mind,
