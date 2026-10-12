@@ -90,7 +90,10 @@ FM-11 the connection factory `run_forever` gives the mind never shows the
       `54f07d2a5`, whose `functools.partial` printed it.
 FM-12 an IDLE pickup writes no `beat:` line (door 5097 A5): about fourteen
       a beat at the shipped interval would bury the line that mattered.
-      RED on `54f07d2a5`.
+      RED on `54f07d2a5`. And (round 2c, door 5098's round-2 A3) it is
+      two-sided: a pickup that FAILED a card writes its line, naming the
+      card — under PS-106 most passes run in pickups, and their per-card
+      failures reach the log only through that line.
 
 **WHY THERE IS NO FM-6.** The investigator's own words
 (`exchange/session-2026-10-11-claude/floors/INV-AC5-FLOOR-1-5091.md:173`):
@@ -157,14 +160,16 @@ class TailBroke(Exception):
 TAIL_MESSAGE = "floor1: round two could not be built"
 
 
-def _pickup_only(line: str) -> bool:
-    """A logged `beat:` report that carries the understanding organ ALONE —
-    a pickup's; a full beat's names every organ."""
+def _pickup_report(line: str) -> dict | None:
+    """The understanding organ's report from a logged `beat:` line that
+    carries that organ ALONE — a pickup's (a full beat's names every organ)
+    — else None."""
     body = line.partition("beat: ")[2]
     try:
-        return set(json.loads(body)) == {"understanding"}
+        out = json.loads(body)
     except ValueError:
-        return False
+        return None
+    return out["understanding"] if set(out) == {"understanding"} else None
 
 
 def _prompt(conn, card_id, step, card_so_far, **_releases):
@@ -695,20 +700,34 @@ class Floor1(unittest.TestCase):
             picked.append(time.monotonic())
             return understand(*args, **kwargs)
         self.enterContext(mock.patch.object(worker, "_understand", counted))
+
+        def breaks_at_round_one(conn, card_id, step, card_so_far, **kw):
+            raise TailBroke(TAIL_MESSAGE)      # before any landing
         before = self._mark()
         with self.assertLogs("packages.spine.worker", level="INFO") as logs:
-            stop = self._standing(self._mind(self._hang(),
-                                             P.ProviderHealth()),
+            stop = self._standing(self._mind(self._hang(), P.ProviderHealth(),
+                                             prompts_for=breaks_at_round_one),
                                   interval=worker.BEAT_SECONDS)
             self.assertTrue(self._until(lambda: self._mark() != before, 60),
                             "the standing worker never beat")
             time.sleep(2 * worker.UNDERSTAND_PICKUP_SECONDS + 1.0)
+            # Then a card the pickup fails: its line must be written.
+            card = self._report("floor1 failing card: the east lounge door "
+                                "is jammed")
+            self._until(lambda: any(
+                card in line for line in logs.output
+                if _pickup_report(line) is not None), 10)
             stop()
         self.assertGreaterEqual(len(picked), 3, "fewer than two pickups ran "
                                                 "after the beat: this "
                                                 "witness saw nothing")
-        idle = [line for line in logs.output if _pickup_only(line)]
+        reports = [r for r in map(_pickup_report, logs.output)
+                   if r is not None]
+        idle = [r for r in reports if not any(r.values())]
         self.assertEqual(idle, [], "an idle pickup logged a `beat:` line")
+        failed = [r for r in reports
+                  if any(f.get("card_id") == card for f in r["failures"])]
+        self.assertTrue(failed, "a pickup that failed a card logged nothing")
 
 
 class Floor1Campus(unittest.TestCase):
