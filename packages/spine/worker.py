@@ -1548,6 +1548,11 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     driven). The addendum is exchange/session-2026-10-11-claude/
     FOUNDER-BATCH-2026-10-11.md, "Addendum to item 42 (06:58 IST,
     2026-10-12)", in the hand's session records and not in this tree.
+    *(2026-10-12, round 5; door 5084 r2 A2.)* Until the fold seals such a
+    correction it holds as `correction_not_sealed`; the
+    `awaiting_confession` word with its id comes only after sealing. It
+    binds the close leg as it binds the gate: `_correction_held` reads
+    both.
 
     **IT VERIFIES WHAT IS ALREADY ANCHORED, AND SIGNS NOTHING FIRST** (door
     4470 A1, A3). The first cut folded and re-anchored every pending card

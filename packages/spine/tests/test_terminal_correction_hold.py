@@ -91,7 +91,10 @@ THE CEILINGS THE DOORS GRADED (three, and a fourth from door 5084 in round
      report that is not the campus's (by reading). The addendum is
      exchange/session-2026-10-11-claude/FOUNDER-BATCH-2026-10-11.md,
      "Addendum to item 42 (06:58 IST, 2026-10-12)", in the hand's session
-     records and not in this tree.
+     records and not in this tree. (Round 5, door 5084 r2 A2: before the
+     fold such a correction holds as `correction_not_sealed`, and as
+     `awaiting_confession` with its id only once sealed; it binds the close
+     leg as it binds the gate.)
 
 Fictional campuses, no network, a local test authority (`openssl`) only.
 """
