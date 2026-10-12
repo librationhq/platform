@@ -37,7 +37,7 @@ write the schema refuses.
 | ② the wire (J-3, J-3.delivery) | one beat, four fates, each recorded as what it is: Okafor `gateway_accepted`, Wren `failed` with the carrier's refusal, Tam `outcome_ambiguous`, Nadia `endpoint_suppressed` · `opted_out`; Okafor's phone carries exactly the signed words and her own link | Nadia's STOPped number never reaches the wire |
 | ③ the page (J-3, J-all.privacy) | the link off her phone opens §5.6's triad (owner, approver, validity), the 911 line, and the page's own statement that the notice's content is not published there; her tap inside the ruled ten seconds is not counted (Q-28) | an unknown token is a flat 404; the page names no other resident (ref, number or link) and not her own number or ref; the card's notices read — open by declared posture (Q-13) — carries no resident's ref, number or link |
 | ④ the last inch (J-3.delivery) | the dispatching beat opened Wren's task — high-need, `channel_failed`, first on the seat's queue — and Nadia's (`endpoint_suppressed`); Tam is on no queue (the pin below); a named human closes Wren's | a cookieless queue read is 401 (R3); a body naming the resolver is 422 |
-| ⑤ the unknown (J-3.delivery, AC-10) | Tam's row is `outcome_ambiguous`, and inside the 15-minute window, with no provider message list, the beat neither reconciles nor resends it | a move above an accept rung (`→ carrier_delivered`) is refused by the schema (0129's edge list) |
+| ⑤ the unknown (J-3.delivery, AC-10) | Tam's row is `outcome_ambiguous`, and inside the 15-minute window, with no provider message list, the beat neither reconciles nor resends it — no resend seal, and the row's attempt count still 1 | a move above an accept rung (`→ carrier_delivered`) is refused by the schema (0129's edge list) |
 | ⑥ one channel (ruling 116, R1) | Okafor texts STOP; a named human names her and Nadia harmed; the apology flies to Okafor's email — carrying ruling 116's opt-out link, which opens — and to no phone; the stopped channels open a last inch for each of them | a body naming the correction's human is 422; a harmed set that is not a list is 422 |
 | ⑦ the clock (J-3.stale-approval) | an apology with a three-second expiry, held on a campus with no wire (T0), is not sent once its clock has passed, and stays `approved` | the beat's refusal names the EXPIRY |
 | ⑧ the second tap | counted, and the page says a fetch is no claim anyone read it; her row does not move | — |
@@ -143,6 +143,14 @@ none green.** By leg, what each broke and where the module went red:
   * ⑤ `outcome_ambiguous → queued` added to 0089's edge list → the move is
     not refused *(the sabotage as run before AC-10; 0129 admits that edge,
     and ⑤'s re-bound assertions are not yet re-sabotaged — owed)*;
+    *(re-sabotaged 2026-10-12, AC-10 round 2, each run measured: the
+    reconcile's window removed → Tam is resent and lost again in the same
+    beat, exhausted, and ④ catches it first (`3 != 2`, an `outcome_unknown`
+    task opens); with that task predicate also off, ⑤ catches it at the
+    seal count (`1 != 0`); the window removed AND 0129's trigger staging no
+    seal → ④ again (`3 != 2`), and with the task predicate off ⑤'s attempt
+    pin (`2 != 1`), which is why that pin exists; the seal removed alone →
+    green, because inside the window nothing is resent)*;
   * ⑥ `CorrectionIn` taking extra fields, or a string for the harmed set →
     200, not 422; R1's veto dropped → the apology on both phones; one STOP
     withholding every channel → no email; the apology's withheld rows
@@ -399,6 +407,17 @@ class RecipientGuided(unittest.TestCase):
                         "'delivery.resent_on_ambiguity'", (T1, card))
             self.assertEqual(cur.fetchone()[0], 0,
                              "Tam was resent inside the window")
+            # and pinned on the row itself (2026-10-12, door 5074's A4):
+            # Phones loses Tam on every send, so a resend that lost again
+            # would return the same state and detail, and with its seal
+            # gone the count above would not see it either; the attempt
+            # count does.
+            cur.execute("SELECT attempt_count FROM "
+                        "spine.delivery_projections WHERE tenant_id = %s "
+                        "AND notice_id = %s AND recipient_ref = %s "
+                        "AND channel = 'sms'", (T1, notice, TAM))
+            self.assertEqual(cur.fetchone()[0], 1,
+                             "Tam was sent again inside the window")
             with self.assertRaises(psycopg.errors.RaiseException) as edge:
                 cur.execute(
                     "UPDATE spine.delivery_projections SET state = "
