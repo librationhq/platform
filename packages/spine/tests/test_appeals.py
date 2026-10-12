@@ -45,7 +45,7 @@ import psycopg  # noqa: E402
 
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests.test_journey_1_member_reports import (  # noqa: E402
-    _page_texts)
+    _page_headers, _page_html, _page_texts)
 
 T1 = db_util.TENANT
 #: A second fictional campus with no on-call contact and no seats.
@@ -178,6 +178,33 @@ class Appeals(unittest.TestCase):
         keyed by an id, so a contest is read only through the receipt."""
         r = self.client.get(f"/r/{receipt}")
         return r.status_code, _page_texts(r.text), r.text
+
+    def _whole(self, receipt, expected):
+        """Round 6 (door 5064's A1): the page this receipt opens against the
+        bytes built from `expected`'s words (`_page_html`, journey 1's) and
+        its whole header set — the receipt checked absent first, so no
+        failure below prints it. Returns the status."""
+        from packages.spine.api import app as api
+        r = self.client.get(f"/r/{receipt}")
+        self.assertFalse(receipt in r.text, "a page carries its receipt")
+        self.assertEqual(r.text, _page_html(expected),
+                         "her page carries bytes beyond its words")
+        self.assertEqual(sorted(r.headers.multi_items()),
+                         _page_headers(api, _page_html(expected)),
+                         "her page carries a header beyond its own")
+        return r.status_code
+
+    def _report_page(self, contest):
+        """Her report's page while its card waits in triage, led by her
+        contest: the safety line, the title, the contest, the received
+        draft, D11, D12 and the page's mark (journey 1's ④ shape)."""
+        from packages.spine import ride_back
+        from packages.spine.api import receipt_door as door
+        return [ride_back.SAFETY, door.TITLE, contest,
+                f"{door.DRAFTS['received']} {door.NOT_SEATED}",
+                f"{door.NO_NEED_TO_REPORT_AGAIN} {door.NOT_SEATED}",
+                f"{door.ANYONE_WITH_THE_LINK} {door.NOT_SEATED}",
+                ride_back.DRAFT_MARK]
 
     def _page(self, said):
         """An un-anchored appeal's page as she reads it: the safety line,
@@ -971,6 +998,11 @@ class Appeals(unittest.TestCase):
                 for kept in (reason, SEAT, ONCALL):
                     self.assertNotIn(kept, page,
                                      "her page shows what a seat typed")
+                # round 6 (door 5064's A1, its K1 and K2): the whole page and
+                # its headers, not its third line alone — "no date" holds for
+                # the page, not only for the answer's sentence
+                self.assertEqual(self._whole(mine["receipt"], self._report_page(
+                    self._contested(f"{HELD} Answered: {said}."))), 200)
 
     def test_an_answer_is_REFUSED_without_its_policy_or_TWICE_and_SEALS_NOTHING(self):
         by = "refused@example.edu"
@@ -1037,6 +1069,9 @@ class Appeals(unittest.TestCase):
             # ~~self.client.get(f"/api/reports/{r.json()['appeal_id']}")~~ —
             # round 5b: the appeal's own receipt opens its page
             shown = self._shown(r.json()["receipt"])
+            # round 6 (door 5064's A1, its K3): the whole page and headers
+            self.assertEqual(self._whole(r.json()["receipt"], self._page(
+                self._contested("You said this was wrong."))), 200)
         finally:
             os.environ["SPINE_TENANT_ID"] = T1
         # ~~shown.json() == {"state": "contested", "words": "You said this
