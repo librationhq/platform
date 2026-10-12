@@ -1251,3 +1251,18 @@ No checker, gate, workflow, bound file, numbered register entry or instrument mo
   - `test_human_act_actor.py`'s `appeal.opened` fixture still says `"via": "receipt_token"`, where the code now seals `"receipt"`. It is a shape sample that module stages directly, and that module is not on this round's run list.
   - The page's `queued={false}` ceiling and door 5063's A3 stand as recorded above.
 - **Revert**, newest first: `git revert <this note's commit> 3bbf547fe 91995da1c ba866e60d 81dc11280 b0d89b152 a896d82fd`. Then the 37 re-applied commits newest first, `4fcc2dec9` back to `728997bf7`. No revert has been run.
+
+### 33 · round-5b, after the note — 2026-10-12 (maker 4976; rulings 64, 89 and 235)
+
+*Appended. The round-5b note above stands as written; this extends it.*
+
+- **A red the round made and its per-file runs missed.** The whole web suite, run at the round-5b note's commit `d1c255671`, failed one test: MB-1's W1 in `a11y.test.tsx`, "the admitted banner links /r/{receipt}, marked, with no id", with `AssertionError: expected 2 to be 1` at `expect(marks()).toBe(1)`.
+  - W1 refuses a doubled page mark (ruling 147).
+  - Since `81dc11280` the contest's form shows whenever she holds a receipt, and it carried its own "DRAFT, not locked" beside her receipt link's. Once answered, the contest's reply did the same.
+  - My earlier runs of `ReportPage.test.tsx` alone could not see it.
+- **The cure, `973302ce1`.** MB-1's link carries the page's one mark. The contest's form and reply carry ruling 69's "DRAFT — not seated", as the link's own sentence does. MB-1's witness is unchanged.
+- **Changed assertions:** `ReportPage.test.tsx` (unlanded) gains two, "absent → present":
+  - `expect((document.body.textContent ?? '').split('DRAFT, not locked').length - 1).toBe(1)`;
+  - `expect(screen.getByRole('status').textContent).toContain(`${HELD} DRAFT — not seated`)`.
+- **Red, then green.** With the page as committed, both new assertions and W1 failed with `expected 2 to be 1`. After the cure, `ReportPage.test.tsx` and `a11y.test.tsx` gave `Tests 35 passed (35)`.
+- **Revert**, newest first: `git revert <this note's commit> 973302ce1`, then the round-5b note's list. No revert has been run.
