@@ -637,6 +637,19 @@ describe('TERM-1 — a correction hold says why the card holds, marked DRAFT', (
        expect(mark.className).toBe('exportnote')
      })
 
+  // ROUND 4 (door 5084 A2): the both-lines state carries ONE mark, never
+  // none and never two. σ: the mark gated on a contrived condition.
+  it('a confession-stage and a reach-stage hold together: both lines, one '
+     + 'mark', async () => {
+       const { findByText, queryAllByText } = await withRead(
+         holds({ ...CLEAR, correction_holds: [
+           { reason: 'correction_not_sealed', correction_event_id: null },
+           { reason: 'unreached', correction_event_id: CORRECTION }] }))
+       expect(await findByText(CONFESSION_LINE)).toBeTruthy()
+       expect(await findByText(REACH_LINE)).toBeTruthy()
+       expect(queryAllByText('DRAFT, not locked')).toHaveLength(1)
+     })
+
   // Door 5060 A6 (P3): the panel reads `h.reason` off each item, and the
   // shape check looked only at the list. σ: the item check dropped.
   it('a correction hold that is not an OBJECT is admitted amber, never '
