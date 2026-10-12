@@ -738,3 +738,5 @@ No checker, gate, workflow, bound file, numbered register entry or instrument mo
   - *Nothing else:* no other checker, gate, guard, census or bound file is touched (ruling 123's fourteen files: none in `git diff --name-only e397136c5..HEAD`).
 - **Revert:** newest first, the register entry's commit, then `a30fe8773`, `167851103`, `839806dd0`. Reverting `167851103` alone removes the migration and its allowance together, turns F1 red again (main's red: `AssertionError: 1 not less than 0`) and leaves `ARCHITECTURE_MAP.md` naming a migration that is gone, so `tools/archmap.py --check` refuses until `a30fe8773` goes too. Removing only the allowance line turns L6 red, as above. No reversal has been run.
 - **Digest:** the next digest after the landing.
+
+*Note, 2026-10-13 (AC5-ORDER-1; maker 5104 under ruling 235): the entry's revert line was written before `5dcc1577b`, a words-only commit to 0129's header (two quotations, no SQL). Newest first, the revert order is this note's commit, `5dcc1577b`, the entry's `616c01aec`, then `a30fe8773`, `167851103`, `839806dd0`. The entry is not edited.*
