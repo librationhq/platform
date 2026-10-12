@@ -785,9 +785,12 @@ export function Holds(
           rows' face (round 4, door 5084 A1): a human sentence is never
           uppercased (DESIGN.md §3.2, §3.1 L5), so each line is a
           `div.escmeta` in an `.esc` row and the mark a `p.exportnote`, as
-          `Ledger.tsx` wears it.** Each is build-authored and DRAFT under
-          ruling 147 until he locks or strikes it (the holds-lane sheet is
-          his and is not edited here). A card going back to triage, or
+          `Ledger.tsx` wears it.** ~~Each is build-authored and DRAFT under
+          ruling 147 until he locks or strikes it~~ **The founder LOCKED the
+          three lines as rendered (ruling 267, 2026-10-13), so they carry no
+          DRAFT mark; they are carried for his paste into the sentences
+          sheet in `exchange/SHEET-DRAFTS.md` (the sheet is his and is not
+          edited here).** A card going back to triage, or
           reopened with no correction yet, says nothing: silent, never
           calm. */}
       {(confessing || reaching || unstaged) && (
@@ -809,7 +812,6 @@ export function Holds(
                 A harm correction on this card is not yet made right.
               </div>
             )}
-            <p className="exportnote">DRAFT, not locked</p>
           </div>
         </div>
       )}
