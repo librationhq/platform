@@ -1314,6 +1314,21 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # That is 0107's NOT VALID -> VALIDATE proof kept by the only means a
     # replace has, and it is checked at apply time only.
     "0109": ["CREATE OR REPLACE FUNCTION"],
+    # 0131 (STAGING-1; the number is provisional and moves at landing;
+    # maker 5100, 2026-10-12) keeps every staged event: one new function,
+    # `spine.a_staged_event_is_kept()`, and two ENABLE ALWAYS triggers on
+    # `spine.event_staging` — `staging_rows_are_kept` (row: no UPDATE but
+    # `folded` false → true with every other column equal, no DELETE) and
+    # `staging_never_truncated` (statement: no TRUNCATE, unconditionally).
+    # No weakening shapes: a plain `CREATE FUNCTION` (not OR REPLACE),
+    # `CREATE TRIGGER` and `ENABLE ALWAYS TRIGGER` only add; no GRANT; no
+    # 0127 trigger is dropped or replaced. MEASURED, NOT ASSERTED:
+    # `_WEAKENING.findall` over 0131's comment-stripped text is `[]`.
+    # Re-witnessed by `test_staging_kept` (spine_app and the owner) and by
+    # `test_schema_immutability`'s kept-staging leg. Listed with an empty
+    # allowance so the reason sits where the next reader looks (0034's
+    # shape).
+    "0131": [],
 }
 
 #: Non-capturing groups ONLY — `findall` returns group tuples otherwise,
@@ -1355,6 +1370,10 @@ _WEAKENING = re.compile(
     # Re-measured 2026-09-30 (maker 4718, the ride-back ask, 0128): the
     # stripped ALWAYS anchor is 106 (0128's two ride_back_asks triggers)
     # and ENABLE RLS is 64 (spine.ride_back_asks); 104 and 63 are history.
+    # Re-measured 2026-10-12 (maker 5100, STAGING-1, 0131 provisional): the
+    # stripped ALWAYS anchor is 108 (0131's `staging_rows_are_kept` and
+    # `staging_never_truncated` on spine.event_staging); ENABLE RLS stays
+    # 64; 106 is history.
     # **NOT WIDENED BEYOND HIS WORDS:** bare `ALTER TABLE … ENABLE
     # TRIGGER` also downgrades an ALWAYS trigger to origin-only and is
     # the same harm; he ruled REPLICA, the corpus carries the bare form
@@ -1714,6 +1733,15 @@ class TestMigrationCorpus(unittest.TestCase):
         both on the table's OWN function) and one ENABLE/FORCE RLS table.
         104 and 63 above are history; the other counts were not
         re-measured here.
+
+        **Re-measured 2026-10-12 (maker 5100, STAGING-1, 0131
+        provisional):** 129 migrations carry 108 comment-stripped ALWAYS
+        occurrences and 64 ENABLE RLS. 0131 adds two literal ALWAYS
+        statements naming two pairs on `spine.event_staging`
+        (`staging_rows_are_kept`, the row trigger, and
+        `staging_never_truncated`, the statement trigger, both on the one
+        function `a_staged_event_is_kept`) and no RLS table. 106 above is
+        history; the other counts were not re-measured here.
         """
         # THE ANCHOR NUMBERS, MEASURED — not trusted. This is what makes
         # the docstring above recomputable: it REDs the day either anchor
@@ -1726,9 +1754,11 @@ class TestMigrationCorpus(unittest.TestCase):
         # Re-measured 2026-09-30 (maker 4718, 0128): 106 = 104 plus the
         # ride-back ask's two triggers; ENABLE RLS 64 = 63 plus
         # spine.ride_back_asks.
+        # Re-measured 2026-10-12 (maker 5100, 0131 provisional): 108 = 106
+        # plus the kept staging's two triggers; ENABLE RLS stays 64.
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ALWAYS\s+TRIGGER", s, re.IGNORECASE))
-                for s in stripped), 106,
+                for s in stripped), 108,
             "the ENABLE ALWAYS TRIGGER anchor moved. Re-measure it here AND "
             "in the docstring above (and in `_WEAKENING`'s note) — a count "
             "that lives only in prose is one nobody recomputes")
