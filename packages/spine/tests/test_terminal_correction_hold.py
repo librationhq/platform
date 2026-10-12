@@ -346,7 +346,14 @@ class TheGateHoldsOnAHarmCorrection(unittest.TestCase):
         `awaiting_confession`; V2: a card that never left triage. Each act
         is refused while `correction_holds` is non-empty — DRAFT words
         naming the hold, the card untouched, nothing sealed — and a control
-        beside them disposes."""
+        beside them disposes.
+
+        AND THE OTHER DIRECTION (round 4, door 5061's round-3 A1): a cure
+        that refused any card carrying any `correction.issued` passed every
+        witness. Beside the clean control, a card whose harm correction was
+        confessed, ended and its harmed resident reached (CONFESSED), and a
+        card carrying a correction that names nobody (NONHARM), are each
+        admitted."""
         tenant = "00000000-0000-4000-8000-00000000505b"
         conn = self._campus(tenant, "term1-not-ours")
         v1 = self._turned_away(conn, tenant)
@@ -354,19 +361,29 @@ class TheGateHoldsOnAHarmCorrection(unittest.TestCase):
                                           "none")
         control = organ.TheTerminalHolds._card(conn, tenant, "triaged",
                                                "none", "none")
+        confessed = organ.TheTerminalHolds._card(conn, tenant, "triaged",
+                                                 "none", "none")
+        nonharm = organ.TheTerminalHolds._card(conn, tenant, "triaged",
+                                               "none", "none")
+        with conn.cursor() as cur:  # the slot the confession composes on
+            cur.execute("INSERT INTO spine.audiences (tenant_id, card_id, "
+                        "audience_idx, status) VALUES (%s,%s,0,'served')",
+                        (tenant, confessed))
         worker.beat(conn, tenant_id=tenant, sign=self.sign)  # fold, anchor
-        for card in (v1, v2):
+        for card, harmed in ((v1, True), (v2, True), (confessed, True),
+                             (nonharm, False)):
             with conn.cursor() as cur:
                 cur.execute("SELECT event_id::text FROM spine.events WHERE "
                             "tenant_id = %s AND card_id = %s ORDER BY seq "
                             "LIMIT 1", (tenant, card))
                 [(event,)] = cur.fetchall()
-            self.assertTrue(issue_correction(
+            self.assertEqual(issue_correction(
                 conn, tenant_id=tenant, card_id=card,
                 corrects_event_id=event,
                 reason="the line we gave sent a resident the wrong way",
                 actor_ref="dean-rivera",
-                harmed_recipients=[f"rt-{uuid.uuid4().hex[:8]}"]))
+                harmed_recipients=([f"rt-{uuid.uuid4().hex[:8]}"] if harmed
+                                   else [])), harmed)
         out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
                           trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {})
@@ -399,13 +416,20 @@ class TheGateHoldsOnAHarmCorrection(unittest.TestCase):
                     (organ.TheTerminalHolds._base(conn, tenant, card),
                      self._dispositioned(conn, tenant, card)),
                     ("triaged", 0))
-        dispose_not_campus(conn, tenant_id=tenant, card_id=control,
-                           actor_ref="dean-rivera",
-                           reason="the city owns that street light")
-        self.assertEqual(
-            (organ.TheTerminalHolds._base(conn, tenant, control),
-             self._dispositioned(conn, tenant, control)),
-            ("closed_not_campus", 1))
+        self._confess(conn, tenant, confessed,
+                      self._sealed_correction(conn, tenant, confessed))
+        worker.beat(conn, tenant_id=tenant, sign=self.sign)  # its end folds
+        for leg, card in (("CONTROL", control), ("CONFESSED", confessed),
+                          ("NONHARM", nonharm)):
+            with self.subTest(leg=leg):
+                self.assertEqual(self._holds(conn, tenant, card), [])
+                dispose_not_campus(conn, tenant_id=tenant, card_id=card,
+                                   actor_ref="dean-rivera",
+                                   reason="the city owns that street light")
+                self.assertEqual(
+                    (organ.TheTerminalHolds._base(conn, tenant, card),
+                     self._dispositioned(conn, tenant, card)),
+                    ("closed_not_campus", 1))
 
     @staticmethod
     def _read(conn, tenant, card):
