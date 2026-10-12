@@ -407,6 +407,11 @@ class TheGateHoldsOnAHarmCorrection(unittest.TestCase):
                                               "light")
                 self.assertIn("DRAFT, not locked", str(refused.exception))
                 self.assertIn("awaiting_confession", str(refused.exception))
+                # round 5 (door 5061 r4 A3): the refusal's tail, pinned
+                self.assertIn("'Not ours' would close the card over the "
+                              "people it names.", str(refused.exception))
+                self.assertTrue(str(refused.exception).endswith(
+                    "Nothing was written."), str(refused.exception))
                 # round 4 (door 5084 A3): AC-7's 20-word bar, per sentence
                 self.assertEqual(
                     [n for n in (len(sentence.split()) for sentence in
