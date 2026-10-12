@@ -203,7 +203,8 @@ from typing import Annotated, Literal
 
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import (BaseModel, ConfigDict, Field, field_validator,
+                      model_validator)
 
 from packages.spine import ride_back
 from packages.spine.api.session import (WitnessedOperator, require_operator,
@@ -2554,6 +2555,23 @@ class CorrectionIn(BaseModel):
                 "no spaces, at most 64 characters (0050's own CHECK, "
                 "refused here first, with words)")
         return refs
+
+    @model_validator(mode="after")
+    def _a_harm_names_its_notice(self) -> "CorrectionIn":
+        # TERM-1 round 6 — item 42's fourth shape, decided by the hand under
+        # ruling 265 (the addendum's option (1)): a correction that names
+        # harmed people names the notice whose guidance harmed them, because
+        # its confession is sealed against that notice
+        # (`confession.py::_authorize_under_the_lease`). Without it the card
+        # held at the terminal as `awaiting_confession` with no exit. Refused
+        # here, by the field's name, before anything is staged; a correction
+        # naming nobody needs no notice.
+        if self.harmed_recipients and self.corrects_notice_id is None:
+            raise ValueError(
+                "a harm correction names the notice whose guidance harmed "
+                "these people: corrects_notice_id is required when "
+                "harmed_recipients is not empty")
+        return self
 
 
 @router.post("/cards/{card_id}/corrections")
