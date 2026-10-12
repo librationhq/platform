@@ -31,9 +31,12 @@ FM-3  a failure mode the cure itself introduces: the tail must still record
       (the pass is inline there); this is the witness that the cure keeps
       it, and its red is shown by sabotage on the cured code.
 FM-4  a tail that raises after landing is named in the worker log with the
-      card id and the exception type. TRUE ON MAIN (the beat's `failures`
-      carry it, `worker._understand`); the witness that moving the tail off
-      the beat does not silence it.
+      card id and the exception type — and (round 2, door 5098 A2) never
+      its message, which can carry row content. The first half is TRUE ON
+      MAIN (the beat's `failures` carry it, `worker._understand`), the
+      witness that moving the tail off the beat does not silence it; the
+      second is not (those `failures` carry `Type: message`) and binds the
+      tail's own line.
 FM-5  a stop while a tail is in flight waits for it up to a bound, or
       counts the strand by card id. The waiting half is TRUE ON MAIN (a
       stop finishes the current organ, and the inline pass with it); the
@@ -99,6 +102,10 @@ U1_OK = {"rationale": "because", "confidence": 0.8, "campus_relevant": True,
 
 class TailBroke(Exception):
     """FM-4's own exception, so its name in a log line is unambiguous."""
+
+
+#: FM-4's exception message: a stand-in for row content no log may carry.
+TAIL_MESSAGE = "floor1: round two could not be built"
 
 
 def _prompt(conn, card_id, step, card_so_far, **_releases):
@@ -338,7 +345,7 @@ class Floor1(unittest.TestCase):
 
         def breaks_at_round_two(conn, card_id, step, card_so_far, **kw):
             if step == "u2":
-                raise TailBroke("floor1: round two could not be built")
+                raise TailBroke(TAIL_MESSAGE)
             return _prompt(conn, card_id, step, card_so_far, **kw)
 
         watch = self._watch()
@@ -357,6 +364,10 @@ class Floor1(unittest.TestCase):
             "a pass that raised after its card landed left no line naming "
             "the card and the exception type:\n"
             + "\n".join(logs.output[-5:]))
+        self.assertFalse(
+            any(TAIL_MESSAGE in line for line in logs.output),
+            "the tail's log line carried the exception's MESSAGE, which can "
+            "carry row content; the type is all a log may say")
 
     # ── FM-5 ─────────────────────────────────────────────────────────────
     def test_FM5_a_STOP_with_a_tail_in_flight_WAITS_for_it_or_COUNTS_the_strand(  # noqa: E501
