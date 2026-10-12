@@ -540,6 +540,11 @@ const CORRECTION = 'dddddddd-0000-4000-8000-000000000001'
 const CONFESSION_LINE = 'A correction on this card waits for its confession.'
 const REACH_LINE =
   'A harm correction on this card waits for a person to be reached.'
+// ROUND 4 (door 5084 B1, B2): two words no stage line is true of — a
+// correction the record cannot read (no confession can clear it) and a
+// confession whose harmed set cannot be read (no person to reach) — take the
+// stage-neutral line, the 409's own clause. σ: either word back in a stage set.
+const NEUTRAL_LINE = 'A harm correction on this card is not yet made right.'
 describe('TERM-1 — a correction hold says why the card holds, marked DRAFT', () => {
   it('names the hold in one line, marked "DRAFT, not locked", never calm',
      async () => {
@@ -593,6 +598,20 @@ describe('TERM-1 — a correction hold says why the card holds, marked DRAFT', (
          vi.restoreAllMocks()
        }
      })
+
+  for (const word of ['correction_unreadable', 'reach_unreadable']) {
+    it(`${word} alone says the stage-neutral line, no stage line, one mark`,
+       async () => {
+         const { container, findByText, queryByText, queryAllByText } =
+           await withRead(holds({ ...CLEAR, correction_holds: [
+             { reason: word, correction_event_id: null }] }))
+         expect(await findByText(NEUTRAL_LINE)).toBeTruthy()
+         expect(queryByText(CONFESSION_LINE)).toBeNull()
+         expect(queryByText(REACH_LINE)).toBeNull()
+         expect(queryAllByText('DRAFT, not locked')).toHaveLength(1)
+         expect(container.querySelector('.esccalm')).toBeNull()
+       })
+  }
 
   // Door 5060 A6 (P3): the panel reads `h.reason` off each item, and the
   // shape check looked only at the list. σ: the item check dropped.
