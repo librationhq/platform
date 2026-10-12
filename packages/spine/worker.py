@@ -1513,7 +1513,8 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     close leg sealed `verification.unobtainable` over an unconfessed harm.**
     The returns need no second read: `_corrected` IS this read, and a card
     `_verdict_errors` names goes back to triage, not to a terminal.
-    **Its three ceilings, as the doors graded them (5060, 5061):** (1) the
+    **Its ceilings, as the doors graded them (5060 and 5061; 5084 named
+    the fourth):** (1) the
     read-before-lock race, P2 — the `ponytail:` on `_correction_held` names
     the upgrade; (2) the open-ended holds (`never_sent`, `no_last_inch`,
     `correction_unreadable`, `reach_unreadable`) now bind the gate as they
@@ -1530,7 +1531,14 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     clears the hold only where a confession can satisfy it
     (`awaiting_confession`); for an open-ended hold the reopen clears
     nothing and the same hold then holds the return (door 5061 A3). Nothing
-    pages anyone to make the reopen.
+    pages anyone to make the reopen. (4) A harm correction staged with no
+    `corrects_notice_id` (optional in `api/console_api.py::CorrectionIn`)
+    holds as `awaiting_confession` with its id, and its confession is
+    refused for naming no notice (`notify/confession.py::
+    _authorize_under_the_lease`): since TERM-1, a gate card with no exit
+    (door 5084 A5, by reading, not driven). Whether the route should
+    require the field is a product decision for the founder (batch item
+    42's addendum); it is not required here.
 
     **IT VERIFIES WHAT IS ALREADY ANCHORED, AND SIGNS NOTHING FIRST** (door
     4470 A1, A3). The first cut folded and re-anchored every pending card

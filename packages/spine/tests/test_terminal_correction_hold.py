@@ -54,7 +54,8 @@ would run that class's tests here too); the close leg borrows
 `test_verification.RideBackWindowsEnd`'s apparatus by inheritance, its
 inherited witnesses bound to `None`.
 
-THE THREE CEILINGS THE DOORS GRADED, NAMED HERE BECAUSE NO TEST PINS THEM:
+THE CEILINGS THE DOORS GRADED (three, and a fourth from door 5084 in round
+4), NAMED HERE BECAUSE NO TEST PINS THEM:
 
   1. the read-before-lock race (P2; doors 5060/5061 A1, driven by mock): a
      correction staged between the organ's read and the seal folds ahead of
@@ -75,7 +76,13 @@ THE THREE CEILINGS THE DOORS GRADED, NAMED HERE BECAUSE NO TEST PINS THEM:
      (`notify/compose.py::OFF_SPAN`): a named human's reopen lets a
      confession run — it clears an `awaiting_confession` hold once that
      confession ends, and clears nothing for an open-ended hold, which then
-     holds the return (door 5061 A3) — and nothing pages anyone to reopen.
+     holds the return (door 5061 A3) — and nothing pages anyone to reopen;
+  4. a harm correction staged with no `corrects_notice_id` (the field is
+     optional on the corrections route) holds as `awaiting_confession` with
+     its id, and its confession is refused for naming no notice
+     (`confession.py::_authorize_under_the_lease`): since TERM-1, a gate
+     card with no exit (door 5084 A5, by reading, not driven). Requiring the
+     field is the founder's product decision (batch item 42's addendum).
 
 Fictional campuses, no network, a local test authority (`openssl`) only.
 """
