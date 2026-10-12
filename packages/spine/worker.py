@@ -252,6 +252,7 @@ import os
 import signal
 import subprocess
 import tempfile
+import threading
 import time
 from collections import namedtuple
 from datetime import datetime, timezone
@@ -327,9 +328,16 @@ log = logging.getLogger(__name__)
 #: key the bundle's `call` was built for, sealed into `ai_runs.provider` on
 #: every step the pass records. `None` is the legacy shape — a witness's
 #: stub bundle, or anything assembled before the router — and seals NULL.
+#: `connect` (AC5-FLOOR-1) rides after it, also `None` by default: a factory
+#: `connect(tenant_id)` for a FRESH connection, so each card's pass can run on
+#: a connection and thread of its own (`_off_the_beat`). `run_forever` fills
+#: it from its own DSN — never `conn.info.dsn`, which omits the password,
+#: the reason `durable_health` takes a DSN too. `None` runs every pass inline
+#: on the beat's connection, as every library caller of `beat` always has.
 Understanding = namedtuple(
     "Understanding", "call prompts_for model_for taxonomy_release "
-                     "window_at health provider", defaults=(None,))
+                     "window_at health provider connect",
+    defaults=(None, None))
 
 #: **A COURTESY TO THE BEAT'S WALL CLOCK, NOT A RATE LIMIT** — the same
 #: distinction `intake/worker.py::MAX_ROWS_PER_CHANNEL` draws, and for a
@@ -342,6 +350,17 @@ CARDS_PER_BEAT = 10
 #: The standing interval. Unratified and deliberately a knob: no canon
 #: names a dispatch cadence. Shorter only means work starts sooner.
 BEAT_SECONDS = 30
+
+#: **PROVISIONAL (PS-106, the hand's, for his batch).** How long a stop waits
+#: for passes still running off the beat (`_off_the_beat`) before it counts
+#: them as strands. Above the 1.5 s an extreme-latency tail runs past its
+#: landing (first progress 6.0 s - card landing 4.5 s), and inside the 10 s a
+#: supervisor commonly allows a stop (`docker stop`'s default) before it
+#: kills. A healthy-but-slow tail can run far longer; those are counted.
+TAIL_DRAIN_SECONDS = 5
+
+#: The name every off-the-beat pass's thread carries, followed by its card id.
+_TAIL = "understand-tail:"
 
 #: A world failure must not kill the standing process — it reconnects
 #: (`intake/worker.py`'s measured lesson: a worker that keeps ticking
@@ -596,10 +615,18 @@ def _understand(conn, *, tenant_id: str, understanding: Understanding,
     wherever the pipeline left it (`understanding` on a mid-pass failure,
     which `walk.py` already declares as a strand with no automated
     recovery), and the beat carries the reason.
+
+    **`released` (AC5-FLOOR-1, C1b)** counts the cards whose pass LANDED
+    them with a human and then ran on off the beat (`_off_the_beat`, when
+    the bundle carries a connection factory). The beat never sees how those
+    passes end — nothing was left for it to do: a landed card is never
+    routed or drafted (D-137 ruling 1, `walk.understand_and_route`) — and a
+    tail that raises names its card and exception type in the log instead.
     """
     understood = drafted = 0
     to_a_human = 0
     recovered = 0
+    released = 0
     failures = []
     # THE CARD CLOCK FROM DURABLE RECEIPT (AC5-FLOOR-1, C5): the monotonic
     # instant is read BEFORE the query, so the age the database reports
@@ -621,38 +648,18 @@ def _understand(conn, *, tenant_id: str, understanding: Understanding,
             continue
         graph_release = graph_release_in_force(conn)
         try:
-            walked = understand_and_route(
-                conn, tenant_id=tenant_id, card_id=card_id,
-                call=understanding.call,
-                # **THE SEAM, NAMED — founder ruling P-1** (`A40-PROMPT-RAT
-                # 2026-08-15`): `prompts_for(card_id, step, card_so_far)`,
-                # PER STEP. This line is the whole wiring: `_round_prompts`
-                # asks it at the top of every round with the claims the
-                # PRIOR rounds committed, so §5.1's "Card so far" column
-                # stops being a promise. The connection is bound here and
-                # not in the bundle because `main` assembles the mind on a
-                # connection it then CLOSES.
-                # **ONE READ OF THE GRAPH RELEASE PER CARD, HANDED TO
-                # BOTH HALVES** (the re-door's WAVE-3 f89d4c7 F-1). The
-                # builder used to read it again, per step, two provider
-                # rounds after the pass snapshotted it — so a release
-                # ratified mid-pass made U8 echo an id its own prompt had
-                # pasted and the seam seal a sentence whose every clause
-                # was false. Read here, bound into the builder AND handed
-                # to the pass: `taxonomy_release`'s discipline, applied to
-                # its sibling.
-                prompts=partial(understanding.prompts_for, conn, card_id,
-                                taxonomy_release=understanding
-                                .taxonomy_release,
-                                graph_release=graph_release),
-                input_refs=input_refs, model_for=understanding.model_for,
-                taxonomy_release=understanding.taxonomy_release,
-                graph_release=graph_release,
-                calendar_window=understanding.window_at(now), now=now,
-                health=understanding.health,
-                provider=understanding.provider,
+            walk = partial(
+                _walk, understanding=understanding, tenant_id=tenant_id,
+                card_id=card_id, input_refs=input_refs,
+                graph_release=graph_release, now=now,
                 card_deadline_at=(picked_at - age
                                   + BUDGETS["card_landing_seconds"]))
+            walked = (walk(conn) if understanding.connect is None else
+                      _off_the_beat(walk, understanding.connect, tenant_id,
+                                    card_id))
+            if walked is None:          # landed; its pass runs on, off-beat
+                released += 1
+                continue
             understood += 1
             if walked["route"] != "continue":
                 # The pipeline parked the card for a named human (§5.9
@@ -695,7 +702,144 @@ def _understand(conn, *, tenant_id: str, understanding: Understanding,
             failures.append({"card_id": card_id,
                              "error": f"{type(exc).__name__}: {exc}"})
     return {"understood": understood, "recovered": recovered, "drafted": drafted,
-            "to_a_human": to_a_human, "failures": failures}
+            "to_a_human": to_a_human, "released": released,
+            "failures": failures}
+
+
+def _walk(c, *, understanding: Understanding, tenant_id: str, card_id: str,
+          input_refs: list, graph_release, now: datetime,
+          card_deadline_at: float, on_landed=None) -> dict:
+    """ONE card's walk on connection `c` — the beat's, or its own off the
+    beat (`_off_the_beat`). Every argument is bound before the walk starts,
+    so nothing here reads the organ's loop after it has moved on."""
+    return understand_and_route(
+        c, tenant_id=tenant_id, card_id=card_id,
+        call=understanding.call,
+        # **THE SEAM, NAMED — founder ruling P-1** (`A40-PROMPT-RAT
+        # 2026-08-15`): `prompts_for(card_id, step, card_so_far)`,
+        # PER STEP. This line is the whole wiring: `_round_prompts`
+        # asks it at the top of every round with the claims the
+        # PRIOR rounds committed, so §5.1's "Card so far" column
+        # stops being a promise. The connection is bound here and
+        # not in the bundle because `main` assembles the mind on a
+        # connection it then CLOSES.
+        # **ONE READ OF THE GRAPH RELEASE PER CARD, HANDED TO
+        # BOTH HALVES** (the re-door's WAVE-3 f89d4c7 F-1). The
+        # builder used to read it again, per step, two provider
+        # rounds after the pass snapshotted it — so a release
+        # ratified mid-pass made U8 echo an id its own prompt had
+        # pasted and the seam seal a sentence whose every clause
+        # was false. Read here, bound into the builder AND handed
+        # to the pass: `taxonomy_release`'s discipline, applied to
+        # its sibling.
+        prompts=partial(understanding.prompts_for, c, card_id,
+                        taxonomy_release=understanding
+                        .taxonomy_release,
+                        graph_release=graph_release),
+        input_refs=input_refs, model_for=understanding.model_for,
+        taxonomy_release=understanding.taxonomy_release,
+        graph_release=graph_release,
+        calendar_window=understanding.window_at(now), now=now,
+        health=understanding.health,
+        provider=understanding.provider,
+        card_deadline_at=card_deadline_at, on_landed=on_landed)
+
+
+def _off_the_beat(walk, connect, tenant_id: str, card_id: str) -> dict | None:
+    """Run one card's walk on its OWN connection and thread, and wait only
+    until the card has LANDED with a human or the pass is done
+    (AC5-FLOOR-1, C1b — investigator 5091's first recommendation).
+
+    **WHY.** AC-5's floor is "≤5.0s maximum per report" from durable
+    receipt. An extreme-latency pass lands its card at the 4.5 s card clock
+    and then runs on to U1's own 6.0 s first-progress budget (D-137 ruling
+    1, his); with the walk inline the worker sat through that tail while the
+    next card, received 3.2 s later, waited on `received` — 144 of 144 later
+    onset cards over the floor in the campaign. Now the beat moves on at the
+    landing; the tail keeps everything it had: the run-on to its own
+    budgets, the card's LEASE (on its own connection, for the pass's whole
+    life — a second pass on the card is still refused), exactly one breaker
+    sample per call at its own resolution, and the conclusion seal.
+
+    **THE SINGLE-PICKER INVARIANT SURVIVES, AND THIS IS WHY.** Work runs off
+    the beat ONLY for a card already on `triage_review` — `on_landed` fires
+    after the landing transaction has moved it there — and `_pending_cards`
+    selects `received` and `understanding` alone, so it never picks a card
+    whose pass is in flight. A pass that has not landed holds the picker
+    exactly as the inline walk did (this function does not return), so no
+    card is ever in two passes, and a card on `understanding` at fetch time
+    is still a prior process's leaving, as `_pending_cards` says.
+
+    Returns the walk's result when the pass ended before any landing (the
+    organ handles it as it always has), `None` when the card landed. An
+    exception before the landing is re-raised here, into the organ's
+    per-card isolation; one AFTER the landing is the tail's, and it is named
+    in the log with the card id and the exception type (FM-4) — never the
+    message, which can carry row content. A stop waits for tails up to
+    `TAIL_DRAIN_SECONDS` and counts the rest (`_drain_tails`, FM-5).
+
+    ponytail: one card in setup at a time, so in a burst of j simultaneous
+    admitted reports the j-th lands at about 4.5 + (j-1)(setup + landing) s
+    and j >= 3 can pass 5.0 s (investigator 5091's estimate, unmeasured);
+    every pass off the beat with an in-flight set and a cap (its C3) is the
+    upgrade if admitted bursts must meet the floor.
+    ponytail: live tails are uncapped — each holds one connection and its
+    step threads for at most its pass's own budgets; a cap (wait for "done"
+    once N are live) if connections ever bind.
+    """
+    own = connect(tenant_id)
+    landed, released, box = threading.Event(), threading.Event(), {}
+
+    def on_landed():
+        landed.set()
+        released.set()
+
+    def tail():
+        try:
+            box["walked"] = walk(own, on_landed=on_landed)
+        except BaseException as exc:  # noqa: BLE001 — carried, or named
+            box["exc"] = exc
+            if landed.is_set():
+                log.warning("understanding: card %s raised %s after it "
+                            "landed — it stays with a human on "
+                            "triage_review", card_id, type(exc).__name__)
+        finally:
+            own.close()
+            released.set()
+
+    th = threading.Thread(target=tail, name=f"{_TAIL}{card_id}", daemon=True)
+    try:
+        th.start()
+    except BaseException:
+        own.close()
+        raise
+    released.wait()
+    if landed.is_set():
+        return None
+    th.join()
+    if "exc" in box:
+        raise box["exc"]
+    return box["walked"]
+
+
+def _drain_tails(seconds: float) -> int:
+    """At a stop: wait up to `seconds` for the passes still running off the
+    beat, then name each one left by card id and return how many (FM-5). A
+    strand's card is already with a human on `triage_review`; what it loses
+    is the rest of its pass — its remaining step rows and its conclusion
+    seal — and a half-open probe it held, until the probe lease re-takes
+    it."""
+    end = time.monotonic() + seconds
+    for th in threading.enumerate():
+        if th.name.startswith(_TAIL):
+            th.join(max(0.0, end - time.monotonic()))
+    left = [th.name[len(_TAIL):] for th in threading.enumerate()
+            if th.name.startswith(_TAIL) and th.is_alive()]
+    if left:
+        log.warning("understanding: stopping with %d pass(es) still in "
+                    "flight past their landing — card(s) %s", len(left),
+                    ", ".join(left))
+    return len(left)
 
 
 # ── organ 2: the clock a human set ───────────────────────────────────────
@@ -2325,7 +2469,17 @@ def run_forever(dsn: str, *, tenant_id: str, interval: int = BEAT_SECONDS,
     classify"), and a second copy of that tuple is a second thing to keep
     true. Anything outside it is row-shaped, is not caught here, and ends
     the process — a supervisor restarting a dead worker is recoverable.
+
+    **THE MIND GETS ITS CONNECTION FACTORY HERE** (AC5-FLOOR-1): this loop
+    holds the credentialed DSN, so a bundle that carries no `connect` is
+    given one, and each card's pass can run on past its landing without
+    holding the beat (`_off_the_beat`). At the end — a stop, `--once`, or a
+    raise — the passes still in flight are waited for, up to
+    `TAIL_DRAIN_SECONDS`, and the rest are named (`_drain_tails`).
     """
+    mind = seams.get("understanding")
+    if mind is not None and mind.connect is None:
+        seams["understanding"] = mind._replace(connect=partial(_connect, dsn))
     conn = None
     try:
         while True:
@@ -2361,6 +2515,7 @@ def run_forever(dsn: str, *, tenant_id: str, interval: int = BEAT_SECONDS,
                              "backoff — exiting")
                     return {}  # no beat ran
     finally:
+        _drain_tails(TAIL_DRAIN_SECONDS)
         if conn is not None:
             conn.close()
 

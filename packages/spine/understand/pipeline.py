@@ -1392,7 +1392,8 @@ def run_pipeline(conn, *, tenant_id: str, card_id: str, call,
                  health: ProviderHealth | None = None,
                  provider: str | None = None,
                  graph_release: str | None = _READ_THE_GRAPH_RELEASE,
-                 card_deadline_at: float | None = None) -> dict:
+                 card_deadline_at: float | None = None,
+                 on_landed: Callable[[], None] | None = None) -> dict:
     """Run §5.1's three rounds under the card's LEASE. Returns what was
     gathered, as claims.
 
@@ -1424,6 +1425,13 @@ def run_pipeline(conn, *, tenant_id: str, card_id: str, call,
     `None` arms the same 4.5 s at pass start, as every caller that does not
     know the receipt always has. An instant already past lands the card as
     soon as the first round is on the wire (`_wait_alive`'s card check).
+
+    `on_landed` (AC5-FLOOR-1, C1b) is called once, right after the landing
+    transaction commits — the card is with a human — so a caller may stop
+    waiting on a pass that has nothing left to promise. It changes nothing
+    the pass does afterwards: the lease stays held for the pass's whole
+    life, each call still records ONE breaker sample at its own resolution,
+    and the conclusion seals as before.
     """
     with _card_lease(conn, tenant_id, card_id):
         try:
@@ -1432,7 +1440,8 @@ def run_pipeline(conn, *, tenant_id: str, card_id: str, call,
                              input_refs=input_refs, model_for=model_for,
                              taxonomy_release=taxonomy_release, health=health,
                              provider=provider, graph_release=graph_release,
-                             card_deadline_at=card_deadline_at)
+                             card_deadline_at=card_deadline_at,
+                             on_landed=on_landed)
         except BaseException as exc:      # noqa: BLE001 — landed, then re-raised
             _land_for_a_human(conn, tenant_id, card_id, type(exc).__name__)
             raise
@@ -1545,7 +1554,8 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
               health: ProviderHealth | None = None,
               provider: str | None = None,
               graph_release: str | None = _READ_THE_GRAPH_RELEASE,
-              card_deadline_at: float | None = None) -> dict:
+              card_deadline_at: float | None = None,
+              on_landed: Callable[[], None] | None = None) -> dict:
     """The pass itself. Separated from `run_pipeline` ONLY so the lease
     is the outermost thing a reader sees — wrapping the body in place
     would have buried a mutual-exclusion law inside a hundred-line
@@ -1771,6 +1781,8 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
             _land_the_card(conn, tenant_id, card_id,
                            BUDGETS["card_landing_seconds"])
             landed = True
+            if on_landed is not None:
+                on_landed()           # AC5-FLOOR-1: the caller may move on
             late, none_left = _await_round(at_deadline, health,
                                            round_started, leaves)
             assert not none_left
