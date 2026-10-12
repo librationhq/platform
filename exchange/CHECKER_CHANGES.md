@@ -796,6 +796,7 @@ No checker, gate, workflow, bound file, numbered register entry or instrument mo
 ### 32 · round 4 (2026-10-12, maker 5021) — part 1: the code and checker moves
 
 - **Item 6 (door 5074's round-3 A-new-2), `notify/send.py::reconcile_ambiguous`'s per-row catch.** Before: `except RaiseException:` → `counts["refused"] += 1` (any trigger refusal on the reconcile path counted, nothing said). After: `except RaiseException as exc:` → `said = exc.diag.message_primary or ""`; `if not any(word in said for word in _RESEND_REFUSALS): raise`; `_LOG.warning("reconcile: the schema refused the resend of delivery %s: %s", delivery_id, said)`; `counts["refused"] += 1` — `_RESEND_REFUSALS` being 0129's two sentences ("already resent on ambiguity once", "may still be served"), matched by phrase because a plpgsql RAISE carries no constraint name. New witness `test_a_REFUSAL_is_logged_by_its_row_and_a_FOREIGN_one_is_not_swallowed`, red first: `AssertionError: no logs of level WARNING or higher triggered on packages.spine.notify.send` (`Ran 1 test in 18.093s` / `FAILED (failures=1)`); green with the class (`Ran 11 tests in 19.021s` / `OK`). Sabotages: the log line removed → the same red; the narrowing removed → `AssertionError: RaiseException not raised` (0089's "fills once" swallowed).
+  - CORRECTION 2026-10-12 (round 5; door 5075's round-4 A1), to "matched by phrase because a plpgsql RAISE carries no constraint name": true of 0129's two RAISEs as they were written (plain `RAISE EXCEPTION 'delivery %: …'`, sqlstate P0001, `diag.constraint_name` None), never of plpgsql — `RAISE … USING ERRCODE = '23514', CONSTRAINT = …` sets the name, as 0129's own seal guard `resend_seal_immutable` already did. And the phrase match was the wrong discriminator: door 5075 measured a foreign trigger whose sentence merely contained either phrase counted `refused` and logged as a resend refusal. Since round 5 the two RAISEs carry `delivery_resend_is_live` and `delivery_resend_is_once` and the catch matches the name (round 5, part 1 below).
 - **Item 7 (door 5074's round-3 A-new-3 = door 5075's round-3 A5), `test_a_REFUSED_row_neither_stops_the_loop_nor_loses_its_human`.** Before: `self.assertGreaterEqual(out.get("refused", 0), 2, out)`. After: a residue baseline at the same clock before the witness's notices exist (`base = send_mod.reconcile_ambiguous(…, now=at)`; the final reconcile also `now=at`), and `self.assertEqual({k: out[k] - base[k] for k in out}, {**dict.fromkeys(out, 0), "refused": 2, "resent": 2}, (base, out))`. The red first is the hole the loose form left: with the refused count doubled (`counts["refused"] += 2`), the old assertion passed (`Ran 1 test in 17.632s` / `OK`); the exact form fails (`AssertionError: {… 'ended': 0, 'refused': 4} != {… 'ended': 0, 'refused': 2}` — `Ran 1 test in 17.680s` / `FAILED (failures=1)`). Green with the class: `Ran 11 tests in 19.175s` / `OK`.
 
 ### 32 · round 4 (2026-10-12, maker 5021) — part 2: the round-4 note (ruling 235; rulings 64 and 89)
@@ -810,3 +811,71 @@ No checker, gate, workflow, bound file, numbered register entry or instrument mo
   - item 7: the hole, `Ran 1 test in 17.632s` / `OK` under the old form with the count doubled; the exact form, `… 'refused': 4} != {… 'refused': 2}` / `FAILED (failures=1)`.
 - **Revert, literal, newest first, the harness commit last** — the commit carrying this note first, then: `git revert acd983eb5 3b84cbc87 4bccfe221 fb29b002e e2e4acb2d 42ccc270f 45357fc1b b53f41209 25056ee78 a87ec0add 0ba336ede 62a2cfdf9 d8b770aaf e4717859e c090188ef 8384c370b 98e8d5970 3dc0aec96 de6b94150 e67c26d64 6f36b199c ab3114b21 0ab86deae 60f34bc55 f7b23a085 09c46cbf5 0165f9073 7be70b5b1 1e2ff22ea`. (A commit cannot carry its own hash; the maker's report gives the line with this note's commit at its head.)
 - **Doors owed:** door 5075's vantage first, then door 5074's — record and delta only (`b53f41209..` the tip): the dated corrections against the sentences they correct, the two reds, the narrowed catch and its log line, and the exact count. No file bound in `tools/stranger_sources.json` moved; STAGING-1 is docketed outside AC-10.
+
+### 32 · round 5 (2026-10-12, maker 5021) — part 1: the code and checker moves
+
+- **Item 1 (door 5075's round-4 A1), 0129's two resend refusals carry names, and the catch matches the name** (`b55087eff`).
+  - Checked first: the delivery-receipt matrix's `_law()` (`test_delivery_receipt_matrix.py:134`) reads only the first `AS $$ … $$;` body in 0129, which is `delivery_moves_are_lawful`; `git grep an_ambiguous_send_is_resent_once` finds the name only in 0129 and in `notify/send.py`, and in no checker. 0129 is not on `a2eed0dfb` (`git ls-tree --name-only a2eed0dfb db/migrations/ | grep -c 0129` gave `0`).
+  - 0129: the two RAISEs in `spine.an_ambiguous_send_is_resent_once()` gain `USING ERRCODE = '23514', CONSTRAINT = 'delivery_resend_is_live'` (the notice that may no longer be served) and `… CONSTRAINT = 'delivery_resend_is_once'` (the second resend). The names are the resend trigger's own name, `delivery_resend_is_once_and_live`, split in two. Both sentences are unchanged. The header gains a dated (d) under the trigger's description.
+  - `notify/send.py`, the refusal: the catch before was `except RaiseException as exc:` → `said = exc.diag.message_primary or ""` → `if not any(word in said for word in _RESEND_REFUSALS): raise`. It is now `except (CheckViolation, RaiseException) as exc:` → `if exc.diag.constraint_name in _RESEND_GUARDS:` → the round-4 WARNING and `counts["refused"] += 1`. `_RESEND_GUARDS = ("delivery_resend_is_live", "delivery_resend_is_once")` replaces `_RESEND_REFUSALS`, and its comment carries the dated correction.
+  - New witness `test_a_FOREIGN_refusal_is_known_by_its_NAME_never_by_its_WORDS`: the door's own sabotage, kept. A temporary foreign BEFORE UPDATE trigger on `spine.delivery_projections`, inside a rolled-back transaction, raises a sentence holding either phrase, plainly or with 23514 and a foreign name (`ac10_foreign_guard`), four cases. Each case must be counted `refused_other` (exact, against a residue baseline), said at ERROR with each row's delivery id and the sentence, and leave both rows `("outcome_ambiguous", 1)`.
+- **Item 2 (door 5074's round-4 A-r4-1), a foreign refusal is counted on its row and the loop goes on** (`b55087eff`).
+  - `notify/send.py`, the refusal: before, any refusal not 0129's propagated out of the loop. Now it reaches the `else:` of the same catch: `_LOG.error("reconcile: a trigger not 0129's refused delivery %s, and the loop went on: %s", delivery_id, said)` and `counts["refused_other"] += 1`. The count key is new. The beat line carries it with no change to `worker.py`, because `_dispatch` reports the whole count dict under `reconcile` whenever any count is non-zero. A `ponytail:` comment names the ceiling (below, "what a human sees").
+  - **The changed assertion of the existing witness, refusal first.** `test_a_REFUSAL_is_logged_by_its_row_and_a_FOREIGN_one_is_not_swallowed`, part (2).
+    - The red, on `f2ae64dbd`'s code with the new form: `AssertionError: {'email': 'outcome_ambiguous', 'sms': 'outcome_ambiguous'} != {'sms': 'queued', 'email': 'queued'} : the person after the foreign refusal was never reached: RaiseException('delivery …: the provider receipt is what a carrier answer is matched against — it fills once and never moves …')`.
+    - Before (round 4): `with self.assertRaises(RaiseException) as foreign: send_mod.reconcile_ambiguous(self.conn, tenant_id=T1, adapter=sms, email_adapter=email)` and then `self.assertIn("fills once", str(foreign.exception))`.
+    - After: the setup is a residue baseline at `at` (the round-4 technique); the forged-receipt notice aged `WINDOW + 10 min`; and a later ambiguous person, aged `WINDOW + 1 min`. The reconcile runs at `at` inside `assertLogs(…, level="ERROR")`; a `psycopg.Error` it raises is kept as `out`. The assertions:
+      - `{ch: state} == {"sms": "queued", "email": "queued"}` for the later person;
+      - `{k: out[k] - base[k] for k in out} == {**dict.fromkeys(out, 0), "reconciled": 1, "refused_other": 1, "resent": 2}`;
+      - an ERROR line carrying the forged row's delivery id and "fills once";
+      - the forged row left `("outcome_ambiguous", "SM-forged-<its id>")`.
+    - The docstring gains a dated correction paragraph. Part (1) is unchanged.
+  - **The schema witness's two helpers** (`_as`, `_tamper`'s second-resend catch): `except psycopg.errors.RaiseException as exc:` → `except (CheckViolation, RaiseException) as exc:`. This is because 0129's two refusals are now sqlstate 23514. Every assertion on their sentences is unchanged.
+- **Item 3 (door 5074's round-4 A-r4-2), `db/apply_harness.py`** (`9da80df3b`).
+  - One new probe beside the owner's DELETE: `psql(resent + "DELETE FROM " + seal + "; ROLLBACK;", tenant=TENANT, user="spine_app", expect_fail=True, named="permission denied")`. The section's print line names it.
+  - `test_migrations.py` gains comment lines only: a dated correction in the 0129 authorization block, saying the refusal is now LIVE in the harness.
+  - Said plainly: `named="permission denied"` was already a live probe name in the harness, in three other probes. So `test_every_CITED_probe_name_is_a_LIVE_probe_name` would not, by itself, notice this probe's removal. The probe's own `named=` is what refuses a wrong refusal (the red below).
+
+### 32 · round 5 (2026-10-12, maker 5021) — part 2: the round-5 note (ruling 235; rulings 64 and 89)
+
+*Both round-4 doors read tip `f2ae64dbd`. The hand saved them in its own worktree.*
+- *Door 5075 (rulings 64(b)/89 and 123), at `exchange/session-2026-10-11-claude/floors/DOOR-AC10-b-r4-5075.md`: "**Verdict: SAFE.**" (:5), BLOCKING "**None.**" (:105), "RULING 123: not engaged (measured)" (:122), advisory A1.*
+- *Door 5074 (ordinary), at `DOOR-AC10-a-r4-5074.md`: "**Verdict: SAFE.**" (:5), BLOCKING "**None.**" (:127), advisories A-r4-1 and A-r4-2 (and its round-2 A5, unchanged, the founder's).*
+
+- **What round 5 changed.**
+  - Items 1 and 2 are one product move with its witnesses (`b55087eff`). They share the catch.
+  - Item 3 is one harness probe and one comment correction (`9da80df3b`).
+  - This note, the dated correction under round 4's item 6 above, and part 1 are the record.
+- **Removed lines over the round, measured with `git diff --numstat f2ae64dbd..` the tip.**
+  - This register: **0** removed.
+  - 0129: **2** removed. The brief asked for 0, and it could not be kept with the brief's own cure. The two removed lines are the closing lines of the two RAISEs: `coalesce(notice.state, 'not visible to this writer');` and `'record', NEW.delivery_id;`. Each `;` had to move below its new `USING` clause, so each line is re-written without it. No header line is removed, and every other line of 0129 is unchanged.
+- **Every changed assertion of an existing checker in round 5:**
+  - The new module's part (2) and its two helper catches, quoted before and after in part 1 with the refusal first.
+  - `test_migrations.py`: comment only.
+  - `db/apply_harness.py`: one probe added, one print string widened, nothing removed from a probe.
+  - No file bound in `tools/stranger_sources.json` moved.
+  - Round 5's count under the register's definition: **two** existing checker files (`test_migrations.py` comment only, `db/apply_harness.py`), besides the new module.
+- **Every red of round 5, verbatim.**
+  - Items 1 and 2: the round-5 test module over `f2ae64dbd`'s code, the two witnesses only, gave `Ran 2 tests in 17.975s` / `FAILED (failures=3, errors=2)`.
+    - The plain foreign trigger, each phrase: `AssertionError: {'rec[50 chars]': 0, 'raced': 0, 'ended': 0, 'refused': 2} != {'rec[50 chars]': 0, 'raced': 0, 'ended': 0, 'refused': 0, 'refused_other': 2}`. That is counted, not raised: the door's measurement.
+    - The foreign trigger with 23514 and a name of its own, each phrase: `psycopg.errors.CheckViolation: a foreign guard: this write is refused, although the row may still be served by another wire` (and the same for the other phrase), which escaped the loop.
+    - The "fills once" shape: the reach red quoted in part 1.
+    - Green, the class: `Ran 12 tests in 19.371s` / `OK`.
+  - Sabotages, each restored byte for byte:
+    - (i) The phrase match restored in place of the name: `Ran 1 test in 19.499s` / `FAILED (failures=4)` — `{… 'refused': 2, 'refused_other': 0} != {… 'refused': 0, 'refused_other': 2}`.
+    - (ii) 0129's `CONSTRAINT = 'delivery_resend_is_once'` removed: `test_a_REFUSED_row_neither_stops_the_loop_nor_loses_its_human` — `{… 'refused': 0, 'refused_other': 2} != {… 'refused': 2, 'refused_other': 0}`, `Ran 1 test in 19.541s` / `FAILED (failures=1)`.
+    - (iii) The per-row catch for a foreign refusal removed (`raise` in the `else:`): `{'email': 'outcome_ambiguous', 'sms': 'outcome_ambiguous'} != {'sms': 'queued', 'email': 'queued'}`, `Ran 1 test in 19.344s` / `FAILED (failures=1)`. The later person is unreached again.
+    - (iv) The ERROR line removed: `AssertionError: no logs of level ERROR or higher triggered on packages.spine.notify.send`, `Ran 1 test in 18.622s` / `FAILED (failures=1)`.
+  - Item 3: the harness over a schema that grants `spine_app` DELETE on `spine.event_staging` (one GRANT appended to 0129 for the run, restored byte for byte) exited 1 with `✗ EMPTY WITNESS: refusal came from something other than 'permission denied' (as spine_app):` / `psql:<stdin>:2: ERROR:  resend_seal_immutable: a delivery.resent_on_ambiguity seal is what the once-bound reads — it is never deleted, and only its folded flag may move, false to true`. Green on the real schema: exit 0, `db-apply: GREEN — migration zero applies and its laws hold on real PostgreSQL`.
+- **What a human sees for the foreign-refused row (the brief's question), measured.**
+  - The measurement: the witness's own shape, with one probe line injected into a sabotage copy and restored, gave `PROBE ([], {'email': ('dispatched', True, 1), 'sms': ('outcome_ambiguous', True, 1)})`. That is no restore-reach task for that person. Their email row was reconciled onto its rung. Their sms row is still ambiguous, carrying the forged receipt, attempt 1.
+  - `restore_reach._EXHAUSTED` does not depend on that row. It keys on `attempt_count > 1` or a resend seal, and the row has neither. It never reaches the resend: its lookup answers on every beat, so it takes the reconcile path and is refused there.
+  - What a human sees is the ERROR line on every beat ("reconcile: a trigger not 0129's refused delivery <id>, and the loop went on: <the trigger's sentence>") and `refused_other` in the beat line's `reconcile`. No task opens from it.
+  - If the person's other channel closed too, the refused row would still not count as closed, and no task would open: the tamper class (no product path writes a receipt onto an ambiguous row). It is named in a `ponytail:` comment at the catch, with its upgrade: the refused row counts as a closed channel. Not cured here.
+- **Revert, literal, newest first, the harness commit last.** The commit carrying this note comes first, then: `git revert 9da80df3b b55087eff f2ae64dbd acd983eb5 3b84cbc87 4bccfe221 fb29b002e e2e4acb2d 42ccc270f 45357fc1b b53f41209 25056ee78 a87ec0add 0ba336ede 62a2cfdf9 d8b770aaf e4717859e c090188ef 8384c370b 98e8d5970 3dc0aec96 de6b94150 e67c26d64 6f36b199c ab3114b21 0ab86deae 60f34bc55 f7b23a085 09c46cbf5 0165f9073 7be70b5b1 1e2ff22ea`. A commit cannot carry its own hash; the maker's report gives the line with this note's commit at its head.
+- **Doors owed:** door 5075's vantage first, then door 5074's — record and delta only (`f2ae64dbd..` the tip).
+  - The name match and 0129's two names (and the two removed closing lines).
+  - The foreign refusal counted at ERROR and the loop's reach.
+  - The changed part (2) and the helper catches.
+  - The harness probe and its red.
+  - This note.
