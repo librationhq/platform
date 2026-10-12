@@ -49,6 +49,7 @@ import pathlib
 import sys
 import threading
 import time
+import types
 import unittest
 from unittest import mock
 
@@ -86,33 +87,6 @@ class TailBroke(Exception):
 def _prompt(conn, card_id, step, card_so_far, **_releases):
     """P-1's seam shape, scripted: the witness keys nothing to his texts."""
     return f"floor1 prompt for {step}"
-
-
-class _Watch(threading.Thread):
-    """The operator's view, polled the way the campaign polls it: on its own
-    connection, `console.queue.read_queue` (the call `GET /api/console/queue`
-    makes), then `clock_timestamp()` on the same connection — so a latency
-    read here is an UPPER bound (poll interval + read time)."""
-
-    def __init__(self):
-        super().__init__(name="floor1-watch", daemon=True)
-        self.halt = threading.Event()
-        self.actionable: dict[str, float] = {}   # receipt -> ratify base, s
-        self.picked: dict[str, float] = {}       # receipt -> off `received`
-
-    def run(self):
-        with psycopg.connect(db_util.DSN, autocommit=True) as c:
-            c.execute("SELECT set_config('app.tenant_id', %s, false)", (T,))
-            while not self.halt.is_set():
-                page = read_queue(c, tenant_id=T)
-                seen = c.execute("SELECT clock_timestamp()").fetchone()[0]
-                for row in page.rows:
-                    lag = (seen - row.received_at).total_seconds()
-                    if row.base != "received":
-                        self.picked.setdefault(row.card_id, lag)
-                    if row.base in _RATIFY_BASES:
-                        self.actionable.setdefault(row.card_id, lag)
-                time.sleep(0.05)
 
 
 class Floor1(unittest.TestCase):
@@ -154,10 +128,35 @@ class Floor1(unittest.TestCase):
             taxonomy_release="issue-taxonomy/v0",
             window_at=lambda now: "business_hours", health=health)
 
-    def _watch(self) -> _Watch:
-        w = _Watch()
-        w.start()
-        self.addCleanup(w.join, 10)
+    def _watch(self):
+        """The operator's view, polled the way the campaign polls it: on its
+        own connection, `console.queue.read_queue` (the call
+        `GET /api/console/queue` makes), then `clock_timestamp()` on the same
+        connection — so a latency read here is an UPPER bound (poll interval
+        + read time). `actionable`: receipt -> a ratify base, in seconds;
+        `picked`: receipt -> off `received`. A method of this TestCase, not a
+        class of its own, so the suite-integrity scan sees it inside the
+        class that builds its database."""
+        w = types.SimpleNamespace(halt=threading.Event(), actionable={},
+                                  picked={})
+
+        def poll():
+            with psycopg.connect(db_util.DSN, autocommit=True) as c:
+                c.execute("SELECT set_config('app.tenant_id', %s, false)",
+                          (T,))
+                while not w.halt.is_set():
+                    page = read_queue(c, tenant_id=T)
+                    seen = c.execute("SELECT clock_timestamp()").fetchone()[0]
+                    for row in page.rows:
+                        lag = (seen - row.received_at).total_seconds()
+                        if row.base != "received":
+                            w.picked.setdefault(row.card_id, lag)
+                        if row.base in _RATIFY_BASES:
+                            w.actionable.setdefault(row.card_id, lag)
+                    time.sleep(0.05)
+        th = threading.Thread(target=poll, name="floor1-watch", daemon=True)
+        th.start()
+        self.addCleanup(th.join, 10)
         self.addCleanup(w.halt.set)
         return w
 
