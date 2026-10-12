@@ -1205,19 +1205,45 @@ class TheWireOnTheRecord(unittest.TestCase):
                         "AND state LIKE 'idle in transaction%'")
             return cur.fetchone()[0]
 
+    def _idle_settles(self, seconds=2.0):
+        """The idle-in-transaction backend count once it settles: a closed
+        client connection's backend exits a few hundredths of a second
+        after the close (door 5065 B1 measured up to 0.031 s), so the count
+        is polled to a bounded deadline instead of read once."""
+        deadline = time.monotonic() + seconds
+        while self._idle_in_transaction() and time.monotonic() < deadline:
+            time.sleep(0.05)
+        return self._idle_in_transaction()
+
     def test_a_REFUSED_claim_FAILS_CLOSED_and_leaks_NO_connection(self):
         """Doors 5065 A4 and 5066 A3: a signed MessageSid the claim's own
-        table refuses (outside 0129's CHECK) is answered 503 with nothing
-        processed — the route never runs — and the claim's connection is
-        closed, not left idle in its transaction."""
+        table refuses (outside 0129's CHECK) is answered with the unrecorded
+        reply and nothing processed — the route never runs — and the
+        claim's connection is closed, not left idle in its transaction.
+        Door 5065 B1: the product-side fact is the claim connection's own
+        `closed`, read directly; the backend count is only polled after."""
         form = {**_inbound_form("+15550170", "a vent is rattling in Wire "
                                              "Hall w4979 refused claim"),
                 "MessageSid": "SM-not-a-sid"}
-        self.assertEqual(self._idle_in_transaction(), 0)
-        with mock.patch.dict(os.environ, PLACED):
+        self.assertEqual(self._idle_settles(), 0,
+                         "a backend was idle in its transaction before")
+        opened = []
+        real_connect = psycopg.AsyncConnection.connect
+
+        async def recorded(*args, **kwargs):
+            conn = await real_connect(*args, **kwargs)
+            opened.append(conn)
+            return conn
+
+        with mock.patch.dict(os.environ, PLACED), mock.patch.object(
+                psycopg.AsyncConnection, "connect", recorded):
             r = self._post(form)
-        self.assertEqual(self._idle_in_transaction(), 0,
-                         "the refused claim left its connection open")
+        self.assertEqual(len(opened), 1, "the claim opened no connection")
+        self.assertTrue(opened[0].closed,
+                        "the refused claim left its connection open")
+        self.assertEqual(self._idle_settles(), 0,
+                         "a backend stayed idle in its transaction for 2 s "
+                         "after the claim connection closed")
         # §5.1a: guidance never waits. The texter still gets the standing
         # emergency line, in J1's own unrecorded reply, as 2xx TwiML — the
         # only answer Twilio delivers (`SMS_REPLY_CONTRACT`).
