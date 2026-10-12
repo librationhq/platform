@@ -788,7 +788,7 @@ export function Holds(
           <div className="esc">
             {confessing && (
               <div className="escmeta">
-                A correction on this card waits for its confession.
+                A harm correction on this card waits for its confession.
               </div>
             )}
             {reaching && (
