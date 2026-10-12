@@ -862,6 +862,11 @@ class TextedEmergencyEndsByANamedHumansOwnAttempt(unittest.TestCase):
         CEILING (Errata 1 E1): I4b is green only on a base that carries
         PII-1's cure of the person-data guard; on any other base, once
         built, it is red by that ceiling, not by a build defect.
+        (2026-10-12, door 5077's A4 and door 5079's A4: after I7 the hold
+        is not live, so I4b's "nothing staged" cannot fail there and only
+        its 422 bites. I4b-live, beside I4, puts the same probe to the
+        act while the hold is LIVE — the path where a missed number
+        would be sealed. The after-I7 probe is kept.)
 
         σ (the builder's, once green): σ1 drop `NOT EXISTS(… <> 'member_sms')`
         → (b) 200; σ2 drop `EXISTS` → (c) 200; σ3 drop the state check → (e)
@@ -919,6 +924,10 @@ class TextedEmergencyEndsByANamedHumansOwnAttempt(unittest.TestCase):
         # the same probe written `+1` and ten digits together, is LAST: see
         # its dated note at this method's foot)
         refuses("I4", "".join(("212", "-", "555", "-", "4242")))
+        # I4b-live (2026-10-12, door 5077's A4, door 5079's A4): the `+1`
+        # and ten digits written together, while the hold is LIVE —
+        # refused 422, never echoed, and (a)'s staged count unchanged
+        refuses("I4b-live", "".join(("+1", "212", "555", "4242")))
         # I5. a card no campus holds: the flat miss
         missing = self._attempt(str(uuid.uuid4()))
         self.assertEqual(missing.status_code, 404)
