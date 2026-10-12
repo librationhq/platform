@@ -674,3 +674,62 @@ describe('TERM-1 — a correction hold says why the card holds', () => {
        expect(container.querySelector('.esccalm')).toBeNull()
      })
 })
+
+// ── TERM-1 round 6 · a seat opens the last inch (item 42; ruling 265) ──────
+//
+// `never_sent`, `no_last_inch` and `reach_unreadable` hold people the machine
+// never tasks; since round 6 a seat opens their last inch from this card,
+// posting a reason to `/notices/{id}/last-inch/{word}`, and walks each
+// person on the escalations surface. The act's words are build-authored and
+// DRAFT (ruling 259 class 3): its row carries the mark, once. A hold with its
+// own performer (`last_inch_open`, `unreached`) or with no notice offers no
+// act; no seat, no ceremony. σ: the act dropped — the first case reds.
+describe('TERM-1 round 6 — a seat opens the last inch the machine never will',
+         () => {
+  const OPEN = (reason: string, notice: string | null = NOTICE) =>
+    holds({ ...CLEAR, correction_holds: [
+      { reason, correction_event_id: CORRECTION, notice_id: notice,
+        people: 1 }] })
+
+  it('a never_sent hold offers the act, marked DRAFT once, and POSTS the '
+     + 'reason to its own path', async () => {
+       const { container, calls, queryAllByText } =
+         await withActs(SEAT, [{ opened: 1 }, 200], OPEN('never_sent'))
+       expect(queryAllByText('DRAFT, not locked')).toHaveLength(1)
+       const btn = holdFor(container, 'open the last inch')
+       typeReason(btn, 'I will walk to them at the hall desk')
+       fireEvent.pointerDown(btn)
+       const post = await waitFor(() => {
+         const c = posts(calls)[0]
+         expect(c).toBeTruthy()
+         return c!
+       }, { timeout: HOLD_MS * 3 })
+       expect(post.url)
+         .toBe(`/api/console/notices/${NOTICE}/last-inch/never_sent`)
+       expect(JSON.parse(String(post.init!.body)))
+         .toEqual({ reason: 'I will walk to them at the hall desk' })
+     })
+
+  it('no act where the hold has its own performer, or no notice', async () => {
+    for (const body of [OPEN('last_inch_open'), OPEN('unreached'),
+                        OPEN('no_last_inch', null)]) {
+      const { container, queryAllByText, unmount } =
+        await withActs(SEAT, [{}, 200], body)
+      expect([...container.querySelectorAll('.signhold')]
+        .some((el) => el.textContent!.includes('open the last inch')))
+        .toBe(false)
+      expect(queryAllByText('DRAFT, not locked')).toHaveLength(0)
+      unmount()
+      vi.restoreAllMocks()
+    }
+  })
+
+  it('no seat, no ceremony: the row asks the seat to sign in', async () => {
+    const { container } = await withActs(null, [{}, 200],
+                                         OPEN('reach_unreadable'))
+    expect(container.querySelector('.signhold')).toBeNull()
+    expect([...container.querySelectorAll('.unsigned')]
+      .some((el) => el.textContent!.includes('open the last inch')))
+      .toBe(true)
+  })
+})
