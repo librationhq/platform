@@ -9,11 +9,15 @@ and who holds it. No new surface beyond the report door and the receipt;
 wording under the DRAFT mark."*
 
 **WHAT THIS DOES.** `open_appeal` is called by the member's report door
-(`POST /api/reports` with an `appeal` body). ANCHORED, it names a report by
+(`POST /api/reports` with an `appeal` body). ANCHORED, it ~~names a report by
 the id her receipt gave her and proves it with the receipt's opaque token
-(0129): the appellant is the receipt's holder, sealed `reporter-of:<report
-id>` as the ride-back answer is, and a missing token, a wrong one and a
-report that does not exist are one flat refusal that writes nothing (door
+(0129)~~ carries her receipt — MB-1's (ruling 144), the one capability her
+report has, which names the report and proves it (round 5b, 2026-10-12;
+the founder's batch, the addendum to item 38): the appellant is the
+receipt's holder, sealed `reporter-of:<report id>` as the ride-back answer
+is, and no receipt, one this campus's key did not sign, and one over no
+report on a fictional campus are one flat refusal, byte for byte the
+receipt's own door's (`GET /r/{receipt}`), that writes nothing (door
 5011's B1). ~~only the identity that filed that report may contest it~~ —
 that identity was a self-asserted ref the open queue let anyone guess.
 UN-ANCHORED (canon's standing question, "I believe I should have been
@@ -23,7 +27,8 @@ way one `spine.appeals` row (0004) and, in the same transaction, a sealed
 and, when the campus has one, `appeal.routed{to}` to a named human (the
 machine's act). `answer_appeal` is a witnessed seat's sealed
 `appeal.answered{outcome, reason}` (`by` is the event's actor, as every
-human act's is). `receipt` is what the person's read shows.
+human act's is). `receipt` is what ~~the person's read~~ her receipt's
+page shows (`api/receipt_door.py`).
 
 **THE NAMED HUMAN** is a seat in the operators directory (0092), active:
 the card's live assignee if its work is assigned (§5.4), else the campus's
@@ -58,7 +63,8 @@ un-anchored.
     each time. ~~Anchoring needs it to equal the report's own
     `reporter_ref`, so a stranger must know both~~ — door 5011's B1: the
     ref was the guessable half and the open queue serves the other; the
-    anchor is the receipt's token now. The upgrade is FD-1's member
+    anchor is ~~the receipt's token~~ her receipt now (MB-1's, round 5b).
+    The upgrade is FD-1's member
     session raising the key to an authenticated identity (canon:
     "rate-limited per authenticated member").
   * THE THROTTLE, CONTENT-AND-IDENTITY (canon, "Appeals + the door"; the
@@ -143,9 +149,11 @@ un-anchored.
     handoff's pass 1d (`triage/handoff.py`, `_APPEAL_ENGAGED`) as a manual
     obligation and pass 5 PAGES the on-call; what stays owed is its
     release by a named human's own confirmation, J-1.distress's lane.
-  * ANCHORED APPEALS NEED A RECEIPT TOKEN, so a report that was given none
-    — texted, queued past the cap, drained, or re-admitted — can be
-    contested only by the un-anchored standing question (0129's header;
+  * ANCHORED APPEALS NEED A RECEIPT ~~TOKEN~~ — since round 5b, MB-1's,
+    which only an admitted web report on a fictional campus is handed — so
+    a report that was given none — texted, queued past the cap, drained, or
+    re-admitted, or filed on a campus that is not fictional — can be
+    contested only by the un-anchored standing question (~~0129's header;~~
     door 5050's A9). Said here, beside the anchor it narrows.
   * Not built: the SMS door (its receipt carries no id to anchor on, and a
     keyword needs new reply sentences), a page or an escalation clock for
@@ -153,7 +161,6 @@ un-anchored.
 """
 from __future__ import annotations
 
-import hashlib
 import json
 
 from packages.spine.intake import damper
@@ -195,30 +202,28 @@ OUTCOME_WORDS = {
 }
 
 
-def _digest(token: str | None) -> bytes | None:
-    return hashlib.sha256(token.encode()).digest() if token else None
-
-
-def _proved(cur, tenant_id, report_id, digest) -> tuple:
-    """The anchor's proof (0129; door 5011's B1): the receipt's token hash
-    names this report. Returns `(card_id, verification_tier)`; NotYours
-    otherwise, one answer for no token, a wrong one and no such report."""
-    if not digest:
-        raise NotYours("no token proves this anchor")
+def _proved(cur, tenant_id, report_id) -> tuple:
+    """The anchor (round 5b): the report her receipt named
+    (`receipt_door.read`, in `submit_appeal`), here and on a fictional
+    campus — exactly where `receipt_door.status` opens her page. Returns
+    `(card_id, verification_tier)`; NotYours otherwise. ~~The anchor's
+    proof (0129; door 5011's B1): the receipt's token hash names this
+    report.~~"""
     cur.execute(
-        "SELECT card_id, verification_tier FROM spine.reports "
-        "WHERE tenant_id = %s AND report_id = %s "
-        "AND receipt_token_sha256 = %s", (tenant_id, report_id, digest))
+        "SELECT r.card_id, r.verification_tier FROM spine.reports r "
+        "JOIN spine.tenants t ON t.tenant_id = r.tenant_id AND t.synthetic "
+        "WHERE r.tenant_id = %s AND r.report_id = %s", (tenant_id, report_id))
     row = cur.fetchone()
     if row is None:
-        raise NotYours("no receipt of that report holds that token")
+        raise NotYours("no report of a fictional campus is that receipt's")
     return row
 
 
 class NotYours(LookupError):
-    """The anchor is not proved — no token, a wrong one, or no such report.
-    The door answers every one exactly as the receipt answers an id that
-    names nothing."""
+    """The anchor is not proved — no receipt, one this campus's key did not
+    sign, or one over no report on a fictional campus (~~no token, a wrong
+    one, or no such report~~). The door answers every one exactly as the
+    receipt's own door refuses a link that opens nothing."""
 
 
 def _stage(cur, tenant_id, card_id, literal, payload, actor) -> None:
@@ -285,26 +290,26 @@ def _same_words(cur, tenant_id, key, report_id=None):
 
 
 def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
-                report_id: str | None = None, token: str | None = None,
+                report_id: str | None = None,
                 where: str | None = None, when: str | None = None,
-                token_digest: bytes | None = None,
                 provenance: dict | None = None) -> dict:
     """Open (or collapse into) this identity's appeal. Returns
     `{appeal_id, card_id, report_id, held_by, collapsed}` — of the open
     appeal when collapsed, so the receipt named is that contest's. Raises
-    `NotYours` for an anchor its token does not prove; never refuses for
-    volume."""
+    `NotYours` for an anchor ~~its token does not prove~~ on no report of a
+    fictional campus; never refuses for volume. ponytail (round 5b): it
+    takes `report_id` as read from her receipt by its callers — the door
+    (`submit_appeal`) and the drain (a row the door wrote after that read);
+    a caller holding a bare id is outside the door, and nothing here
+    re-reads a receipt."""
     if report_id is None and not has_visible_character(by):
         raise ValueError("an appeal carries the identity that asks it")
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         card_id = None
         if report_id is not None:
-            # `token_digest`: a queued anchored alarm, proved at the door
-            # and carried through the queue as its hash (`submit_appeal`)
-            card_id, tier = _proved(cur, tenant_id, report_id,
-                                    token_digest or _digest(token))
-            by, via = f"reporter-of:{report_id}", "receipt_token"
+            card_id, tier = _proved(cur, tenant_id, report_id)
+            by, via = f"reporter-of:{report_id}", "receipt"
         else:
             by, tier, via = by.strip(), "unverified", "self_asserted"
         # ONE DECISION AT A TIME: two concurrent first appeals must not both
@@ -402,8 +407,8 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
 
 
 def submit_appeal(conn, *, tenant_id: str, by: str | None, words: str,
-                  provenance: dict, report_id: str | None = None,
-                  token: str | None = None, where: str | None = None,
+                  provenance: dict, receipt: str | None = None,
+                  where: str | None = None,
                   when: str | None = None) -> dict:
     """The web door's discipline for an appeal (door 5050's B1): it is a
     report-class write. The damper's `_validate` runs first (an invisible
@@ -418,22 +423,30 @@ def submit_appeal(conn, *, tenant_id: str, by: str | None, words: str,
     anchored appeal is bounded by its receipt's identity collapse (one open
     appeal per receipt inside the window) and is not gated. An anchored
     alarm's receipt is proved at the door, so a guess never queues; the
-    queue row carries the token's hash, never the token. Returns
+    queue row carries ~~the token's hash, never the token~~ the report id
+    the door read from her receipt, never the receipt (round 5b). ANCHORED
+    means `receipt` is given: MB-1's capability, read here by
+    `receipt_door.read` (no database) — one this campus's key did not sign
+    is `NotYours` before anything else is asked. Returns
     `{"disposition": "appealed", …open_appeal}` or `{"disposition":
     "queued"}`."""
     channel = "member_web"
     damper._validate(source_channel=channel, verification_tier="unverified",
                      content_text=words, provenance=provenance)
-    digest = None
-    if report_id is not None:
-        digest = _digest(token)
+    report_id = None
+    if receipt is not None:
+        # late: `receipt_door` reads her contest through this module
+        from packages.spine.api import receipt_door
+        report_id = receipt_door.read(receipt, tenant_id)
+        if report_id is None:
+            raise NotYours("no receipt this campus's key signed")
         if not tripwire_hit(words):
             return {"disposition": "appealed", **open_appeal(
                 conn, tenant_id=tenant_id, by=by, words=words,
-                report_id=report_id, token=token, provenance=provenance)}
+                report_id=report_id, provenance=provenance)}
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
-            _proved(cur, tenant_id, report_id, digest)
+            _proved(cur, tenant_id, report_id)
     with conn.transaction():
         with conn.cursor() as cur:
             cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
@@ -451,9 +464,7 @@ def submit_appeal(conn, *, tenant_id: str, by: str | None, words: str,
                         "content_text": words, "provenance": provenance,
                         "occurred_at": None,
                         "appeal": {"where": where, "when": when,
-                                   "report_id": report_id,
-                                   "token_sha256": digest.hex()
-                                   if digest else None}}),
+                                   "report_id": report_id}}),
                      damper.priority_of(words)))
             # ponytail: the overflow row is NOT a receipt — a queued appeal
             # gets no appeal id, as a queued report gets no report id
@@ -463,8 +474,7 @@ def submit_appeal(conn, *, tenant_id: str, by: str | None, words: str,
             return {"disposition": "queued"}
         return {"disposition": "appealed", **open_appeal(
             conn, tenant_id=tenant_id, by=by, words=words, where=where,
-            when=when, report_id=report_id, token_digest=digest,
-            provenance=provenance)}
+            when=when, report_id=report_id, provenance=provenance)}
 
 
 def answer_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,

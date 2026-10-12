@@ -1,21 +1,26 @@
 // The member's own contest, from the receipt the page holds (ruling 252;
-// door 5049's A9). The web door returns an opaque receipt token ONCE, in the
-// admitted reply; the page keeps it in its own state — never a URL, never
-// storage — and sends it, with the report id, when the member says the
-// handling was wrong. Fictional data only.
+// door 5049's A9). ~~The web door returns an opaque receipt token ONCE, in
+// the admitted reply; the page keeps it in its own state — never a URL,
+// never storage — and sends it, with the report id, when the member says
+// the handling was wrong.~~ Round 5b: the contest is proved by MB-1's
+// receipt (ruling 144), the one capability her report has; the page keeps
+// it in its own state — never storage, never a cookie, never the address
+// the page is at — and sends it, alone, when the member says the handling
+// was wrong. Fictional data only.
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { router } from './router'
 
-const TOKEN = 'fictional-receipt-token-for-the-test-only-x'
+// ~~const TOKEN = 'fictional-receipt-token-for-the-test-only-x'~~
+const RECEIPT = 'fictional-receipt-for-the-test-only-xxxxxxx'
 const HELD = 'You said this was wrong. A named human holds that.'
 
 afterEach(() => vi.restoreAllMocks())
 
 describe('the receipt offers the contest', () => {
-  it('keeps the token in state and sends it only in the contest body', async () => {
+  it('keeps the receipt in state and sends it only in the contest body', async () => {
     const calls: { url: string; body: unknown }[] = []
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = String(input)
@@ -28,7 +33,7 @@ describe('the receipt offers the contest', () => {
               appeal_id: 'a-1', words: HELD, mark: 'DRAFT, not locked',
               emergency_redirect: false }
           : { disposition: 'admitted', card_id: 'c-1', report_id: 'r-1',
-              receipt_token: TOKEN, emergency_redirect: false }
+              receipt: RECEIPT, emergency_redirect: false }
       return new Response(JSON.stringify(reply), {
         status: 200, headers: { 'Content-Type': 'application/json' } })
     })
@@ -51,13 +56,14 @@ describe('the receipt offers the contest', () => {
     expect(contest).toEqual({
       url: '/api/reports',
       body: { content_text: 'Nobody came to clear the ramp.',
-              appeal: { report_id: 'r-1', token: TOKEN } },
+              appeal: { receipt: RECEIPT } },
     })
-    // the token never rides a URL, and the page stores it nowhere durable
-    expect(calls.every((c) => !c.url.includes(TOKEN))).toBe(true)
-    expect(window.location.href).not.toContain(TOKEN)
-    expect(JSON.stringify({ ...window.localStorage })).not.toContain(TOKEN)
-    expect(JSON.stringify({ ...window.sessionStorage })).not.toContain(TOKEN)
+    // the receipt rides no request URL, and the page stores it nowhere
+    // durable (its status link is MB-1's, by design)
+    expect(calls.every((c) => !c.url.includes(RECEIPT))).toBe(true)
+    expect(window.location.href).not.toContain(RECEIPT)
+    expect(JSON.stringify({ ...window.localStorage })).not.toContain(RECEIPT)
+    expect(JSON.stringify({ ...window.sessionStorage })).not.toContain(RECEIPT)
     // door 5064's M7d: a cookie is storage too, and a year-long one passed
     expect(document.cookie).toBe('')
   })
@@ -79,7 +85,7 @@ describe('the receipt offers the contest', () => {
                 appeal_id: 'a-1', words: HELD, mark: 'DRAFT, not locked',
                 emergency_redirect: true }
             : { disposition: 'admitted', card_id: 'c-1', report_id: 'r-1',
-                receipt_token: TOKEN, emergency_redirect: false }
+                receipt: RECEIPT, emergency_redirect: false }
       return new Response(JSON.stringify(reply), {
         status: 200, headers: { 'Content-Type': 'application/json' } })
     })

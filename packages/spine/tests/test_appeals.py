@@ -58,6 +58,8 @@ T5 = "00000000-0000-4000-8000-0000000000a5"
 T6 = "00000000-0000-4000-8000-0000000000a6"
 #: …and one for the queued alarm's place in the drain (door 5064's M11).
 T7 = "00000000-0000-4000-8000-0000000000a7"
+#: …and one for a queued ANCHORED alarm's drain onto her card (round 5b).
+T8 = "00000000-0000-4000-8000-0000000000a8"
 SEAT, ONCALL, PW = "dean-rivera", "ops-lead", "meridian-sandbox"
 POLICY = "retention/v0:notice-delivery (fictional)"
 MARK = "DRAFT, not locked"
@@ -88,8 +90,9 @@ class Appeals(unittest.TestCase):
                         "'Appeal Four College', true), (%s, 'appeal-five', "
                         "'Appeal Five College', true), (%s, 'appeal-six', "
                         "'Appeal Six College', true), (%s, 'appeal-seven', "
-                        "'Appeal Seven College', true)",
-                        (T2, T3, T4, T5, T6, T7))
+                        "'Appeal Seven College', true), (%s, 'appeal-eight', "
+                        "'Appeal Eight College', true)",
+                        (T2, T3, T4, T5, T6, T7, T8))
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                         (T1,))
             cur.execute("INSERT INTO spine.oncall_contacts (tenant_id, "
@@ -141,15 +144,14 @@ class Appeals(unittest.TestCase):
         return self.client.post("/api/reports", json={
             "reporter_ref": by, "content_text": words, "appeal": appeal})
 
-    def _contest(self, mine, words, token=...):
-        """An anchored appeal, proved by the receipt's token (door 5011's
-        B1) and naming nobody. `token=None` sends none."""
-        appeal = {"report_id": mine["report_id"]}
-        token = mine["receipt_token"] if token is ... else token
-        if token is not None:
-            appeal["token"] = token
+    def _contest(self, mine, words):
+        """An anchored appeal, proved by ~~the receipt's token (door 5011's
+        B1)~~ her receipt — MB-1's, the one capability her report has
+        (round 5b; the founder's batch, the addendum to item 38) — and
+        naming nobody. `mine` is her admitted reply, or `{"receipt": …}`
+        for a guess."""
         return self.client.post("/api/reports", json={
-            "content_text": words, "appeal": appeal})
+            "content_text": words, "appeal": {"receipt": mine["receipt"]}})
 
     def _sign_in(self):
         r = self.client.post("/api/console/session/login",
@@ -186,11 +188,17 @@ class Appeals(unittest.TestCase):
     def test_a_GUESS_at_a_receipt_learns_NOTHING_and_writes_NOTHING(self):
         """Door 5011's B1, driven again. The open queue serves her report's
         id (Q-13). Three callers guess who filed it — the door's drive —
-        and three guess her receipt's token, one with no token and one
-        naming a report that does not exist. No guess opens anything,
-        each kind answers alike, and nothing is written. Her own token
-        opens her appeal, sealed as the receipt's holder with the tier the
-        report was witnessed at and the proof the door took."""
+        and ~~three guess her receipt's token, one with no token and one
+        naming a report that does not exist~~ four guess her receipt (round
+        5b): her report id where the receipt goes, a receipt-shaped string
+        no key signed, a receipt another campus's key signed over her
+        report, and one this campus's key signed over no report. No guess
+        opens anything, each kind answers alike — ~~as `GET
+        /api/reports/<unknown>`~~ byte for byte, headers and all, as the
+        receipt's own door refuses a link that opens nothing (`GET
+        /r/{receipt}`), the read MB-1 kept — and nothing is written. Her own
+        receipt opens her appeal, sealed as the receipt's holder with the
+        tier the report was witnessed at and the proof the door took."""
         dana = self._report("dana@example.edu")
         self.assertIn(dana["report_id"],
                       self.client.get("/api/console/queue").text)
@@ -202,31 +210,38 @@ class Appeals(unittest.TestCase):
                 "WHERE tenant_id = %s), (SELECT count(*) FROM spine.cards "
                 "WHERE tenant_id = %s)", T1, T1, T1)
         before = rows()
-        named = [self._appeal(ref, "A guess.", report_id=dana["report_id"])
+        # ~~self._appeal(ref, "A guess.", report_id=dana["report_id"])~~ —
+        # round 5b: the anchor is the receipt, so the id goes where it would
+        named = [self._appeal(ref, "A guess.", receipt=dana["report_id"])
                  for ref in ("lee@example.edu", "kim@example.edu",
                              "dana@example.edu")]
         self.assertNotIn(200, [r.status_code for r in named],
                          "a guessed identity opened an appeal on her report")
         self.assertEqual(len({(r.status_code, r.content) for r in named}), 1,
                          "the guesses at who filed it answered apart")
-        nowhere = self.client.get(f"/api/reports/{uuid.uuid4()}")
-        guessed = [
-            self._contest(dana, "A guess.", token="not-her-receipt-token"),
-            self._contest(dana, "A guess.", token=None),
-            self._contest({"report_id": str(uuid.uuid4()),
-                           "receipt_token": dana["receipt_token"]},
-                          "A guess.")]
+        # ~~nowhere = self.client.get(f"/api/reports/{uuid.uuid4()}")~~ —
+        # round 5b: MB-1 deleted that read; its door refuses a link so
+        from packages.spine.api import receipt_door as door
+        nowhere = self.client.get("/r/" + "A" * 43)
+        self.assertEqual(nowhere.status_code, 404, nowhere.text)
+        guessed = [self._contest({"receipt": r}, "A guess.") for r in (
+            dana["report_id"], "A" * 43,
+            door.token("00000000-0000-4000-8000-0000000000ff",
+                       dana["report_id"]),
+            door.token(T1, str(uuid.uuid4())))]
         self.assertEqual(
             [(r.status_code, r.content, r.headers["content-type"])
              for r in guessed],
-            [(404, nowhere.content, nowhere.headers["content-type"])] * 3,
-            "a wrong token, no token and no report answered apart")
-        # door 5050's A5: every header, not only the type, and the token's
-        # strength (secrets.token_urlsafe(32): 43 URL-safe characters)
+            [(404, nowhere.content, nowhere.headers["content-type"])] * 4,
+            "her report id, an unsigned receipt, another campus's and one "
+            "over no report answered apart, or apart from the receipt's door")
+        # door 5050's A5: every header, not only the type, and the
+        # capability's strength (~~secrets.token_urlsafe(32)~~ MB-1's
+        # receipt: 43 URL-safe characters)
         self.assertEqual([dict(r.headers) for r in guessed],
-                         [dict(nowhere.headers)] * 3,
+                         [dict(nowhere.headers)] * 4,
                          "a refusal's headers told the guesses apart")
-        self.assertRegex(dana["receipt_token"], r"^[A-Za-z0-9_-]{43}$")
+        self.assertRegex(dana["receipt"], r"^[A-Za-z0-9_-]{43}$")
         self.assertEqual(rows(), before, "a refused appeal wrote a row")
         own = self._contest(dana, "My own words: the lounge stayed dark.")
         self.assertEqual(own.status_code, 200, own.text)
@@ -235,32 +250,43 @@ class Appeals(unittest.TestCase):
         self.assertEqual(
             (payload["_actor"], payload["tier"], payload["via"], card),
             ({"type": "human", "ref": f"reporter-of:{dana['report_id']}"},
-             "unverified", "receipt_token", dana["card_id"]))
+             "unverified", "receipt", dana["card_id"]))
 
     # ── 5050 A2 · a report that was given no receipt ─────────────────────
     def test_a_report_given_NO_RECEIPT_answers_the_ONE_404_to_any_token(self):
         """Door 5050's A2: a texted report, and one filed the way the drain
-        and the re-admission file theirs (no token), store no hash. A guess
-        with any token on either is the one 404 an id that names nothing
-        gets, and writes nothing."""
+        and the re-admission file theirs ~~(no token), store no hash~~. ~~A
+        guess with any token on either is the one 404 an id that names
+        nothing gets, and writes nothing.~~ — round 5b, THE MEANING CHANGES:
+        no hash was stored, so no token could ever prove them; MB-1's
+        receipt is an HMAC the server can always compute, so what stands
+        between them and a contest is that neither was HANDED one (the SMS
+        reply and the drain return none). A guess at a receipt for either —
+        its id where the receipt goes, or a receipt-shaped string no key
+        signed — is the receipt door's one refusal, and writes nothing."""
         from packages.spine.intake.intake import intake_report
         texted = self.client.post("/webhooks/sms/inbound", json={
             "from_number": "+15550146",
             "body": "The Loop Hall lift is stuck between floors."})
         self.assertEqual(texted.json()["disposition"], "admitted", texted.text)
+        self.assertNotIn("receipt", texted.json(),
+                         "the SMS door handed out a web receipt")
         [(sms,)] = self._q("SELECT report_id::text FROM spine.reports WHERE "
                            "tenant_id = %s AND reporter_ref = %s", T1,
                            "+15550146")
         with self.conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                         (T1,))
-        drained = intake_report(
+        filed = intake_report(
             self.conn, tenant_id=T1, source_channel="member_web",
             reporter_ref="drained@example.edu", verification_tier="unverified",
             content_text="The Loop Hall boiler room door is jammed.",
             provenance={"source": "member_web", "chain": "direct"},
-            intake_priority="normal")["report_id"]
-        nowhere = self.client.get(f"/api/reports/{uuid.uuid4()}")
+            intake_priority="normal")
+        self.assertNotIn("receipt", filed, "the drain's filing minted one")
+        drained = filed["report_id"]
+        # ~~nowhere = self.client.get(f"/api/reports/{uuid.uuid4()}")~~
+        nowhere = self.client.get("/r/" + "A" * 43)
 
         def rows():
             return self._q(
@@ -268,14 +294,79 @@ class Appeals(unittest.TestCase):
                 "tenant_id = %s), (SELECT count(*) FROM spine.event_staging "
                 "WHERE tenant_id = %s)", T1, T1)
         before = rows()
-        for report_id in (sms, drained):
-            guess = self._contest({"report_id": report_id,
-                                   "receipt_token": "any-token-at-all"},
+        for guess in (sms, drained, "B" * 43):
+            # ~~{"report_id": report_id, "receipt_token": "any-token-at-all"}~~
+            guess = self._contest({"receipt": guess},
                                   "A guess on a report with no receipt.")
             self.assertEqual((guess.status_code, guess.content),
                              (404, nowhere.content),
                              "a report given no receipt was contested")
         self.assertEqual(rows(), before, "a refused appeal wrote a row")
+
+    def test_a_receipt_on_a_campus_that_is_NOT_FICTIONAL_contests_NOTHING(self):
+        """Round 5b: the contest follows MB-1's receipt exactly, and the
+        receipt opens nothing on a campus that is not fictional (ruling
+        144's SR-5; test_member_door's M4). Her receipt contests nothing
+        once the campus's flag is off (M4's precedent, restored after): the
+        receipt door's one refusal, and nothing written."""
+        mine = self._report("flag-off@example.edu")
+        self.assertIsNotNone(mine["receipt"])
+        nowhere = self.client.get("/r/" + "A" * 43)
+        self._q("UPDATE spine.tenants SET synthetic = false WHERE "
+                "tenant_id = %s RETURNING tenant_id", T1)
+        try:
+            before = self._q("SELECT count(*) FROM spine.appeals WHERE "
+                             "tenant_id = %s", T1)
+            refused = [self._contest(mine, words) for words in (
+                "The flag is off and this was wrong.",
+                "There is smoke and the flag is off.")]
+            after = self._q("SELECT count(*) FROM spine.appeals WHERE "
+                            "tenant_id = %s", T1)
+        finally:
+            self._q("UPDATE spine.tenants SET synthetic = true WHERE "
+                    "tenant_id = %s RETURNING tenant_id", T1)
+        self.assertEqual([(r.status_code, r.content) for r in refused],
+                         [(404, nowhere.content)] * 2,
+                         "a campus that is not fictional took a contest")
+        self.assertEqual(after, before, "a refused contest wrote a row")
+
+    def test_a_QUEUED_anchored_alarm_drains_onto_HER_card_and_never_queues_her_receipt(self):
+        """Round 5b (door 5063 r3 §7: the queue's carry re-read on the new
+        proof): ~~the queued row carries the token's hash, never the token~~
+        — past a full window her alarm is queued with the report id the
+        door read from her receipt, and the receipt itself is in no queued
+        byte; drained, it opens on HER card as her receipt's holder."""
+        from packages.spine.intake import damper
+        os.environ["SPINE_TENANT_ID"] = T8
+        with mock.patch.dict(damper.ADMISSION, {"unverified_per_window": 20}):
+            reports = [self.client.post("/api/reports", json={
+                "reporter_ref": f"h{n}@example.edu",
+                "content_text": f"Room {n} in Eight Hall is dark."}).json()
+                for n in range(20)]
+            mine = reports[0]
+            alarm = self._contest(mine, "Someone is trapped in Eight Hall.")
+            self.assertEqual((alarm.status_code, alarm.json()["disposition"],
+                              alarm.json()["emergency_redirect"]),
+                             (200, "queued", True), alarm.text)
+        [(payload,)] = self._q(
+            "SELECT payload FROM spine.intake_overflow WHERE tenant_id = %s "
+            "AND payload ? 'appeal'", T8, tenant=T8)
+        # assertFalse, not assertNotIn: a failure must not print the receipt
+        self.assertFalse(mine["receipt"] in json.dumps(payload),
+                         "her receipt was queued")
+        self.assertEqual(payload["appeal"], {
+            "where": None, "when": None, "report_id": mine["report_id"]})
+        self.conn.execute("SELECT set_config('app.tenant_id', %s, false)",
+                          (T8,))
+        [first] = damper.drain_overflow(self.conn, tenant_id=T8,
+                                        source_channel="member_web", limit=1)
+        self.assertIn("appeal_id", first, first)
+        self.assertEqual(
+            self._q("SELECT card_id::text, opened_by FROM spine.appeals "
+                    "WHERE tenant_id = %s AND appeal_id = %s", T8,
+                    first["appeal_id"], tenant=T8),
+            [(mine["card_id"], f"reporter-of:{mine['report_id']}")],
+            "the drained alarm did not open on her card as hers")
 
     # ── round 4 · doors 5063 B1 and 5064 B1: one receipt, many alarms ────
     def test_one_RECEIPT_s_identical_ALARMS_are_ONE_appeal(self):

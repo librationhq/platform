@@ -19,13 +19,14 @@ type Result = {
   disposition: 'admitted' | 'queued'
   card_id: string | null
   report_id: string | null
-  // ruling 252 (door 5049's A9): returned ONCE, on an admitted report. It
-  // lives in this component's state and nowhere else — never a URL, never
-  // storage — and proves the contest below.
-  receipt_token?: string | null
   emergency_redirect: boolean
   // Her key to that one report's status (ruling 144); null when queued or
-  // on a campus that is not fictional.
+  // on a campus that is not fictional. Since the appeals' round 5b it also
+  // proves the contest below (ruling 252; one report, one capability —
+  // the founder's batch, the addendum to item 38), in place of the
+  // ~~`receipt_token`~~ the page once held for it. Held in this component's
+  // state, never in storage or a cookie; it rides only her status link and
+  // the contest's body.
   receipt: string | null
 }
 
@@ -100,11 +101,12 @@ export function ReportPage() {
     }
   }
 
-  // ruling 252: "this is wrong", through the same door, proved by the
-  // receipt's token and naming nobody (the server refuses a named body).
+  // ruling 252: "this is wrong", through the same door, proved by ~~the
+  // receipt's token~~ her receipt and naming nobody (the server refuses a
+  // named body).
   async function contestIt(e: React.FormEvent) {
     e.preventDefault()
-    if (!result?.report_id || !result.receipt_token) return
+    if (!result?.receipt) return
     setContest('sending')
     try {
       const r = await fetch('/api/reports', {
@@ -112,7 +114,7 @@ export function ReportPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           content_text: why,
-          appeal: { report_id: result.report_id, token: result.receipt_token },
+          appeal: { receipt: result.receipt },
         }),
       })
       if (!r.ok) throw new Error(r.statusText)
@@ -251,7 +253,7 @@ export function ReportPage() {
           </div>
         )}
       </div>
-      {state === 'done' && result?.report_id && result.receipt_token &&
+      {state === 'done' && result?.receipt &&
         contest !== 'sending' && !(contest && typeof contest === 'object') && (
         <form onSubmit={contestIt} aria-describedby="report-status">
           <label htmlFor="contest-why">

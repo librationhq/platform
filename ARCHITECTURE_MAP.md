@@ -26,7 +26,7 @@
 
 —
 
-- `class AppealIn` — An appeal through the report door (ruling 252): ANCHORED by the
+- `class AppealIn` — An appeal through the report door (ruling 252): ANCHORED by ~~the
 - `class DeflectionSealOut` — —
 - `class EmailEventIn` — An ESP delivery-event callback — SES-shaped, typed, minimal.
 - `class EmailEventOut` — —
@@ -177,7 +177,7 @@ THE OPERATOR SESSION SEAM — where the witnessed name becomes real.
 
 THE APPEAL — "this is wrong", said through the door she reported through
 
-- `class NotYours` — The anchor is not proved — no token, a wrong one, or no such report.
+- `class NotYours` — The anchor is not proved — no receipt, one this campus's key did not
 - `def answer_appeal` — A witnessed seat's sealed answer. LookupError → no such appeal in
 - `def open_appeal` — Open (or collapse into) this identity's appeal. Returns
 - `def open_appeals` — The seat's read: every unanswered appeal on this campus, with what
@@ -1316,7 +1316,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | `0126_stored_terminal_holds.sql` | 0 | 2 | 0 | 0 | 0 |
 | `0127_governed_emergency_handoff.sql` | 7 | 30 | 37 | 7 | 0 |
 | `0128_the_reporter_is_asked.sql` | 1 | 2 | 7 | 1 | 0 |
-| `0129_the_receipt_holds_a_token.sql` | 0 | 0 | 0 | 0 | 0 |
+| `0129_the_appeal_count_has_an_index.sql` | 0 | 0 | 0 | 0 | 0 |
 | **Total** | **65** | **92** | **233** | **64** | **52** |
 
 ## 3 · The state model — `packages/spine/statespec/`

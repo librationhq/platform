@@ -756,7 +756,7 @@ def headroom(conn, *, tenant_id: str, source_channel: str) -> int:
 def submit_report(conn, *, tenant_id: str, source_channel: str,
                   reporter_ref, verification_tier: str,
                   content_text: str, provenance: dict,
-                  occurred_at=None, receipt_token: str | None = None) -> dict:
+                  occurred_at=None) -> dict:
     """The damped intake door. Returns a disposition — NEVER a refusal.
 
     `admitted`  → the report landed on the sealed path immediately.
@@ -875,15 +875,12 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
                   and (landed + queued >= cap
                        or burst > BURST["identical_tolerance"]))
         if not damped:
-            # the receipt token (0129) rides the fast path only: a queued
-            # report has no receipt to hold, and the queue never sees it.
             out = intake_report(
                 conn, tenant_id=tenant_id, source_channel=source_channel,
                 reporter_ref=reporter_ref,
                 verification_tier=verification_tier,
                 content_text=content_text, provenance=provenance,
-                occurred_at=occurred_at, intake_priority=priority,
-                receipt_token=receipt_token)
+                occurred_at=occurred_at, intake_priority=priority)
             return {"disposition": "admitted", **out}
 
         payload = {
@@ -926,8 +923,10 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
 def _open_queued_appeal(conn, tenant_id: str, payload: dict,
                         queued_at) -> dict:
     """A queued ~~un-anchored~~ appeal — door 5064's A4: un-anchored, or an
-    anchored alarm opened by its receipt token's hash, which the door
-    proved before it queued (`appeal.submit_appeal`) — opened at the
+    anchored alarm ~~opened by its receipt token's hash, which the door
+    proved before it queued~~ (round 5b, 2026-10-12: by the report id the
+    door read from her receipt before it queued, the receipt itself never
+    queued) (`appeal.submit_appeal`) — opened at the
     drain by the appeal organ (imported here, late: `appeal.py` imports
     this module). ponytail: a
     POISONED appeal row takes the queue's dead-letter path like a report's,
@@ -939,9 +938,6 @@ def _open_queued_appeal(conn, tenant_id: str, payload: dict,
         conn, tenant_id=tenant_id, by=payload["reporter_ref"],
         words=payload["content_text"], where=said.get("where"),
         when=said.get("when"), report_id=said.get("report_id"),
-        # an anchored alarm's receipt, proved at the door, by its hash
-        token_digest=bytes.fromhex(said["token_sha256"])
-        if said.get("token_sha256") else None,
         # the moment it was RECEIVED survives the queue, as the report
         # branch's `arrived_at` keeps it (door F5; door 5064's A8)
         provenance={**payload.get("provenance", {}),

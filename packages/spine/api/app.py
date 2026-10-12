@@ -17,7 +17,6 @@ import json
 import logging
 import os
 import pathlib
-import secrets
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -196,31 +195,31 @@ def _safety_line_elevated() -> bool:
 
 
 class AppealIn(BaseModel):
-    """An appeal through the report door (ruling 252): ANCHORED by the
-    `report_id` her receipt gave her, or UN-ANCHORED — canon's standing
-    question, `uncovered_claim{description, where, when}` — naming nothing,
-    the description being the report body's `content_text`."""
+    """An appeal through the report door (ruling 252): ANCHORED by ~~the
+    `report_id` her receipt gave her~~ her receipt — MB-1's, the one
+    capability her report has, which names the report and proves it (round
+    5b; the founder's batch, the addendum to item 38) — or UN-ANCHORED —
+    canon's standing question, `uncovered_claim{description, where, when}`
+    — naming nothing, the description being the report body's
+    `content_text`."""
 
     model_config = ConfigDict(extra="forbid")
-    report_id: uuid.UUID | None = None
-    # door 5011's B1: the anchor is PROVED by the receipt's opaque token
-    # (0129), never by a self-asserted ref. Optional here so that no token,
-    # a wrong one and a report that does not exist answer as one refusal.
-    token: str | None = Field(default=None, max_length=512)
+    # door 5011's B1: the anchor is PROVED, never a self-asserted ref. Any
+    # string here: one this campus's key did not sign is refused with the
+    # receipt door's own bytes, never by its shape (`receipt_door.read`).
+    receipt: str | None = Field(default=None, max_length=512)
     where: str | None = Field(default=None, min_length=1, max_length=500)
     when: str | None = Field(default=None, min_length=1, max_length=200)
 
-    @field_validator('token', 'where', 'when')
+    @field_validator('receipt', 'where', 'when')
     @classmethod
     def storable_text(cls, value: str | None) -> str | None:
         return session.storable_text(value)
 
     @model_validator(mode="after")
     def one_kind(self):
-        if self.report_id is not None and (self.where or self.when):
+        if self.receipt is not None and (self.where or self.when):
             raise ValueError("an anchored appeal names its report only")
-        if self.report_id is None and self.token is not None:
-            raise ValueError("a token proves an anchor, and there is none")
         return self
 
 
@@ -263,13 +262,13 @@ class ReportIn(BaseModel):
     @model_validator(mode="after")
     def an_appeal_carries_who_asks(self):
         # canon: an appeal carries identity, which a report need not.
-        # ANCHORED, the identity is the receipt's holder, proved by its
-        # token, so a body that also names someone is refused by its shape
-        # before any read (door 5011's B1); UN-ANCHORED, it is the one this
-        # door has (`appeal.py`'s first ceiling).
+        # ANCHORED, the identity is the receipt's holder, proved by ~~its
+        # token~~ the receipt itself, so a body that also names someone is
+        # refused by its shape before any read (door 5011's B1); UN-ANCHORED,
+        # it is the one this door has (`appeal.py`'s first ceiling).
         if self.appeal is None:
             return self
-        if self.appeal.report_id is not None:
+        if self.appeal.receipt is not None:
             if self.reporter_ref is not None:
                 raise ValueError("an anchored appeal names nobody")
         elif not has_visible_character(self.reporter_ref):
@@ -415,10 +414,6 @@ class ReportOut(BaseModel):
     disposition: Literal["admitted", "queued", "appealed"]
     card_id: str | None = None
     report_id: str | None = None
-    # 0129 (door 5011's B1): the opaque token that proves this receipt's
-    # holder may contest the report — returned here once, stored nowhere
-    # but as its hash, served by no read.
-    receipt_token: str | None = None
     # ruling 252: an appeal's own id (the receipt of an un-anchored one) and
     # the words her receipt now shows, under the DRAFT mark.
     appeal_id: str | None = None
@@ -443,11 +438,6 @@ class ReportOut(BaseModel):
 class DeflectionSealOut(BaseModel):
     sealed: bool
     already_sealed: bool = False
-
-
-#: The receipt's one refusal, shared by the appeal door so a stranger's
-#: anchor and an id that names nothing answer alike.
-NOTHING_TO_TELL = "Nothing to tell on this report."
 
 
 class SafetyPostureOut(BaseModel):
@@ -669,7 +659,6 @@ def create_report(body: ReportIn) -> ReportOut:
     if body.appeal is not None:
         return _appeal(body)
     tenant_id = os.environ["SPINE_TENANT_ID"]
-    token = secrets.token_urlsafe(32)
     with _conn() as conn:
         with conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
@@ -681,7 +670,7 @@ def create_report(body: ReportIn) -> ReportOut:
             verification_tier=_witnessed_tier(),
             content_text=body.content_text,
             occurred_at=body.occurred_at,
-            provenance=_server_provenance(), receipt_token=token)
+            provenance=_server_provenance())
         # §5.1a(iii): does the surface elevate the 911 line? Read once — the
         # breaker may have opened while the form was up. Fail-toward-open.
         elevated = _safety_line_elevated()
@@ -711,22 +700,24 @@ def create_report(body: ReportIn) -> ReportOut:
             logging.getLogger(__name__).warning(
                 "receipt door: a receipt could not be minted")
     return ReportOut(disposition="admitted", card_id=out["card_id"],
-                     report_id=out["report_id"], receipt_token=token,
+                     report_id=out["report_id"],
                      emergency_redirect=(overlay == "engaged"),
                      safety_line_elevated=elevated, receipt=receipt)
 
 
 def _appeal(body: ReportIn) -> ReportOut:
     """Ruling 252: "this is wrong", through this door (`appeal.py`). An
-    anchor not proved by its receipt's token — none, a wrong one, or a
-    report that does not exist — is the receipt's own 404, one byte-for-byte
-    answer (door 5011's B1). The 911 guidance rides an emergency phrasing
+    anchor not proved by ~~its receipt's token — none, a wrong one, or a
+    report that does not exist — is the receipt's own 404~~ her receipt —
+    none this campus's key signed, or one over no report on a fictional
+    campus — is the receipt's own door's refusal (`GET /r/{receipt}`'s
+    page, status and headers), one byte-for-byte answer (door 5011's B1;
+    round 5b). The 911 guidance rides an emergency phrasing
     (§5.1a: guidance never waits) ~~; an appeal engages no overlay, so
     nothing is held and no deflection is sealed~~ — door 5011's B4: the
     appeal's card is held as a report's is, and the hit is sealed
     (`appeal.py`)."""
     tenant_id = os.environ["SPINE_TENANT_ID"]
-    anchor = body.appeal.report_id
     with _conn() as conn:
         with conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
@@ -735,11 +726,11 @@ def _appeal(body: ReportIn) -> ReportOut:
             out = appeal.submit_appeal(
                 conn, tenant_id=tenant_id, by=body.reporter_ref,
                 words=body.content_text, provenance=_server_provenance(),
-                report_id=str(anchor) if anchor else None,
-                token=body.appeal.token,
+                receipt=body.appeal.receipt,
                 where=body.appeal.where, when=body.appeal.when)
         except appeal.NotYours:
-            raise HTTPException(404, NOTHING_TO_TELL) from None
+            return HTMLResponse(receipt_door.refused_page(), status_code=404,
+                                headers=dict(_PAGE_HEADERS))
         except ValueError:
             # the damper's `_validate` (door 5050's B1): the route's one
             # fixed refusal, nothing written and nothing echoed. (The REPORT
