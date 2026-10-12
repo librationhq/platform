@@ -1275,3 +1275,68 @@ No checker, gate, workflow, bound file, numbered register entry or instrument mo
   - The hand overwrote the file and restored the REFUSED report as `appeals/DOOR-APPEALS-a-over-round3-5063-RESTORED.md` (restored 13:18 IST; its last line reads `REFUSED`).
   - Read that citation as the restored file.
 - **The round-5b note's citation of the same path is right as written.** It reads `appeals/DOOR-APPEALS-a-r3-5063.md` §7, which is door 5063's read over round 5a.
+
+### 33 · round-6 note — 2026-10-12 (maker 4976; rulings 64, 89, 123 and 235)
+
+*Appended under entry 33, on `claude/appeals-recut-4976` from `3a45ca946`, new commits only. Nothing above is edited.*
+
+**The doors over round 5b**, saved verbatim in the session record at `exchange/session-2026-10-11-claude/appeals/`:
+- **Door 5063, the ordinary door** (`DOOR-APPEALS-a-r4-5063.md`): "**Verdict: SAFE. No blocking finding.**" It signed both re-bound files:
+  - "**I sign `packages/spine/tests/test_journey_1_member_reports.py`'s bytes at `d4d558be6f9c6d4ef462a914adf5758c3c45655c133287dbec181ffc33623c38` on this base (`db89321a7`, tip `3a45ca946`).**"
+  - "**I sign `packages/spine/tests/test_journey_5_verifier_establishes.py`'s bytes at `01591afc7dd4af6929c1535fca92eef0781a8c496b18ec9b4c17df0dd4ed9abb` on this base.**"
+- **Door 5064, the ruling-64(b) and ruling-123 second door** (`DOOR-APPEALS-b-r4-5064.md`): "**Verdict: SAFE, and RULING 123: NO.**", for journeys 1 and 5.
+
+**The door's condition, carried into this record.** Door 5063's item 4 and A1 attach a condition, under rulings 101 and 198.
+- Until the founder answers item 38, no record (ledger row, landing body, digest) may say her receipt page answers the covenant's whole question, "was I covered, and why not?".
+- J-1.appeals' evidence is to read: "outcome shown; reason sealed, not shown". This register says it so.
+
+**What changed, and why, each its own commit:**
+- `cf7dc3272` (5064's A1): the four-answers and nobody-holds-it witnesses pin their pages whole, against `_page_html` bytes and the `_page_headers` set, with the receipt checked absent first.
+  - At HEAD, its K1 (a hidden card id on a record-expired page), K2 (a dated paragraph there) and K3 (a hidden appeal id on an unheld page) each passed: "Ran 2 tests … OK".
+  - With the new witnesses, K1 and K2 turn the record-expired subtest red (`"…</p><span hidden>a17c5435-… != …</p><p>You do not need to report it again…"`, `"…<p>2026-10-12</p>… != …"`), and K3 the unheld page (`"…/h1><span hidden>c555510b-… != …/h1><p>You said this was wrong…"`).
+- `7bae2bb16` (5064's A2, its C2): an appeal's receipt opens nothing on a campus that is not fictional, in the shape of MB-1's M4. Red under C2: `Tuples differ: (200, b"<!doctype html>…[531 chars]ml>") != (404, b"<!doctype html>…[451 chars]ml>")`.
+- `4bc431cd5` (5064's A3, its C3): a queued anchored alarm drains before quieter reports.
+  - Under C3 the committed witness passed. The new one failed: `AssertionError: 'appeal_id' not found in {'priority': 'normal', …`.
+- `d91efacdb` (5064's A4, its C1b): an alarm's receipt is proved before it queues. Red under C1b: `Tuples differ: (200, b'{"disposition":"queued","card_id":[131 chars]ll}') != (404, b"<!doctype html><html lang=en><meta[451 chars]ml>")`.
+- `071204109` (5063's A2): an un-anchored appeal on a campus that is not fictional is told no draft words.
+  - Its reply carries the disposition, `card_id`, `appeal_id` and the 911 flags, and no `words`, `mark` or receipt. This is the hand's reading of SR-5: no drafted member words leave the system for a real campus.
+  - Red first, the witness over HEAD: `Tuples differ: ('appealed', 'You said this was wrong. A named human h[28 chars]ked') != ('appealed', None, None)`.
+- `ba8bcd52a` (5064's A8, 5063's A4): the `appeal.opened` fixture in `test_human_act_actor.py` carries its producer's keys: `"via": "receipt"`, `tripwire` and `provenance`. Fixture data only: by AST, 44 → 44 assertion sites, none removed or added, and no red is possible.
+- `beed4aca6` (5063's A3): `disposition_read.py`'s comment says "her receipt", not "her receipt's token". It is corrected in place, which is lawful for a comment, with the old words named beside the new. It now says no page offers a late contest. That surface is the founder's with item 38, and nothing was built for it.
+- `e037cbafd` (5064's A6, 5063's A5): journey 1 prints no receipt on any failure (below).
+- `5d8376437`: journey 1 re-bound (below).
+- `3fc069e34` (5064's A7, 5063's A6): the round-4 citation now names the restored report.
+
+**Changed assertions, verbatim before → after:**
+- **`test_appeals.py`** (unlanded), by AST 143 → 161 sites, none removed. The 18 added:
+  - the `_whole` helper's four checks (status, the receipt absent, the bytes, the headers) and the two calls to it;
+  - the not-fictional appeal page's four;
+  - the no-drafts reply's three;
+  - the unproved alarm's three (her receipt handed, the refusal, the overflow count);
+  - the drain's priority, and the 20-admitted-3-queued pin.
+  - One fixture changes: the T8 witness's `for n in range(20)` → `for n in range(23)`.
+  - Two campuses are added, T8's neighbour T9.
+- **`test_journey_1_member_reports.py`** (bound), by AST 119 → 123 sites:
+  - Before: `self.assertEqual({k: appealed.json()[k] for k in ('disposition', 'card_id', 'report_id', 'words', 'mark', 'receipt')}, {…, 'mark': DRAFT_MARK, 'receipt': None})`. After: the same without `'receipt'`, plus `self.assertTrue(appealed.json()['receipt'] is None, "her contest's reply was handed a receipt")`.
+  - Added before the pages' equalities: `self.assertFalse(receipt['receipt'] in opened.text, …)`, `self.assertFalse(smoke['receipt'] in r.text, …)` and `self.assertFalse(uncovered.json()['receipt'] in hers.text, …)`.
+  - The ④ loop's and `shown`'s `assertNotIn(kept, …)` are unchanged in source. Their tuples lose `receipt["receipt"]` and `smoke["receipt"]`, now checked by the added `assertFalse` before them.
+  - Meaning unchanged: the same membership is refused, and no failure prints a receipt.
+  - Bite: with her receipt leaked into her page as a comment, journey 1 fails at `AssertionError: True is not false : her receipt page carries her receipt`. That log holds no receipt-shaped string.
+- **`test_human_act_actor.py`** (a checker module): fixture data only, as above.
+
+**The re-binding** (ruling 123, `exchange/RULINGS_2026-09-30.md:15-19`; in-branch under ruling 235):
+- Journey 1's digest moves `d4d558be6f9c6d4ef462a914adf5758c3c45655c133287dbec181ffc33623c38` → `8597d395d58490c6be068457269fbfb91e66746c0e3fb2e64edc6385b5c0ed0f` (68,737 bytes, its bytes at `e037cbafd`).
+- The refusal first, at 14:08:15 IST with the old digest: `packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_journey_1_member_reports.py`.
+- After the edit, at 14:08:31: `source contract OK`.
+- Journey 5's digest does not move, so 5063's signature and 5064's NO over it stand.
+
+**Doors owed on this tip:**
+- a fresh ordinary door and a fresh ruling-64(b) door, each over the record and the delta `3a45ca946..` this note;
+- ruling 123's two for journey 1 at `8597d395…`: an ordinary signature and the second door's NO.
+
+**Not done:**
+- A late-contest form on `/r/{receipt}` is the founder's with item 38, and was not built.
+- 5064's A5 (her receipt is now a write capability carried in a URL, while D12 says only "see") is for the founder with item 38, and is unchanged here.
+- The page's `queued={false}` and door 5063's earlier A3 stand as recorded.
+
+**Revert**, newest first: `git revert <this note's commit> 3fc069e34 5d8376437 e037cbafd beed4aca6 ba8bcd52a 071204109 d91efacdb 4bc431cd5 7bae2bb16 cf7dc3272`, then the round-5b lists. No revert has been run.
