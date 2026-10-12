@@ -863,6 +863,43 @@ class TheSeatAnswersEveryHold(tv.RideBack):
             dict.fromkeys(cards, "resolved"),
             "a card whose every hold was answered did not close")
 
+    def test_a_reissue_cannot_ANSWER_a_correction_whose_confession_CAN_run(
+            self):
+        """The bypass direction: a re-issue must never stand in for a
+        confession that can run. A sealed harm correction NAMING its notice
+        is confessable, so a re-issue answering it is refused 409 in the
+        act's words, nothing is staged, and the hold stands."""
+        card = self._gate()
+        self._fold()
+        notice = self._guidance_notice(card)
+        [(event,)] = self._q("SELECT event_id::text FROM spine.events WHERE "
+                             "tenant_id = %s AND card_id = %s ORDER BY seq "
+                             "LIMIT 1", tv.T, card)
+        organ.TheTerminalHolds._stage(self.conn, tv.T, card,
+                                      "correction.issued", {
+            "corrects_event_id": event, "corrects_notice_id": notice,
+            "reason": "the line we gave sent residents astray",
+            "harmed_recipients": [f"rt-{uuid.uuid4().hex[:8]}"],
+            "_actor": {"type": "human", "ref": tv.HANDLE}})
+        self._fold()
+        [(sealed,)] = self._q(
+            "SELECT event_id::text FROM spine.events WHERE tenant_id = %s "
+            "AND card_id = %s AND literal = 'correction.issued'", tv.T, card)
+        self._sign_in()
+        r = self.client.post(f"/api/console/cards/{card}/corrections", json={
+            "reason": "re-issued so its confession can run",
+            "corrects_event_id": event, "corrects_notice_id": notice,
+            "harmed_recipients": [f"rt-{uuid.uuid4().hex[:8]}"],
+            "answers_correction_event_id": sealed})
+        self.assertEqual(r.status_code, 409, r.text)
+        self.assertIn("answered by its confession", r.json()["detail"])
+        self.assertEqual(self._q(
+            "SELECT count(*) FROM spine.event_staging WHERE tenant_id = %s "
+            "AND card_id = %s AND literal = 'correction.issued' "
+            "AND NOT folded", tv.T, card)[0][0], 0)
+        self.assertEqual(self._holds(card),
+                         [(sealed, "awaiting_confession", 1)])
+
 
 if __name__ == "__main__":
     unittest.main()
