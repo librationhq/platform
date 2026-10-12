@@ -576,6 +576,10 @@ class Floor1(unittest.TestCase):
             self):
         bound = (1.0 + P.BUDGETS["card_landing_seconds"]
                  + worker.TAIL_DRAIN_SECONDS)
+        # The grace PS-106 cites (door 5098's round-2 A7): the bound follows
+        # the drain, so a drain raised past it would raise the bound too.
+        self.assertLessEqual(bound, 10.0, f"the one-card stop bound is "
+                             f"{bound} s, past `docker stop`'s 10 s grace")
         watch = self._watch()
         before = self._mark()
         stop = self._standing(self._mind(self._hang(), P.ProviderHealth()),
@@ -613,6 +617,10 @@ class Floor1(unittest.TestCase):
             self):
         bound = (1.0 + P.BUDGETS["card_landing_seconds"]
                  + worker.TAIL_DRAIN_SECONDS)
+        # The grace PS-106 cites (door 5098's round-2 A7): the bound follows
+        # the drain, so a drain raised past it would raise the bound too.
+        self.assertLessEqual(bound, 10.0, f"the one-card stop bound is "
+                             f"{bound} s, past `docker stop`'s 10 s grace")
         handed = threading.Event()
         off_the_beat = worker._off_the_beat
 
