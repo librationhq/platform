@@ -96,6 +96,15 @@ THE CEILINGS THE DOORS GRADED (three, and a fourth from door 5084 in round
      `awaiting_confession` with its id only once sealed; it binds the close
      leg as it binds the gate.)
 
+ROUND 6 (2026-10-13; item 42, decided by the hand under ruling 265): 2 and 4
+are CURED, and the witnesses are `TheSeatAnswersEveryHold`. A seat opens the
+last inch for `never_sent`, `no_last_inch` and a tied `reach_unreadable`, and
+walks it. A seat re-issues an unreadable or notice-less correction, whose own
+confession then runs. The route refuses a new harm correction naming no
+notice. Still without a performer, and named in `worker.py::_terminal`:
+`reach_unreadable` on an untied confession or one whose correction's list is
+unreadable too; no production path writes either. 1 and 3's reopen stand.
+
 Fictional campuses, no network, a local test authority (`openssl`) only.
 """
 import json

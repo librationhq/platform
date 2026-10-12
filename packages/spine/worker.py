@@ -1553,6 +1553,28 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     `awaiting_confession` word with its id comes only after sealing. It
     binds the close leg as it binds the gate: `_correction_held` reads
     both.
+    **ROUND 6 (2026-10-13): ceilings (2) and (4), and the triage-side
+    consequence, are CURED, not named.** Item 42 was decided by the hand
+    under ruling 265 (the founder's delegation): every hold word that
+    holds a card here has a named human performer. A seat opens the last
+    inch for `never_sent`, `no_last_inch` and a tied `reach_unreadable`
+    (`POST /notices/{id}/last-inch/{word}`) and walks each person on the
+    escalations surface. A seat re-issues a `correction_unreadable` or
+    notice-less harm correction readably (`answers_…` on the corrections
+    route), and the re-issue's confession runs. The route now refuses a
+    harm correction naming no notice, so no new card can carry the fourth
+    shape, and a never-notified card can no longer receive a harm
+    correction through it. An `active` card held by any of these words
+    therefore HAS an exit, and so does a pending one: the last-inch act
+    needs no reopen. A re-issue on a pending card still needs the reopen
+    for its confession to run. Still without a performer: `reach_unreadable`
+    on an UNTIED confession, or one whose correction's own list is
+    unreadable. No production path writes either (C1a ties every
+    confession; `issue_correction` writes a list), and both hold, named
+    here; their cure, a re-confession that seals a readable set, is a
+    unit of its own. Ceiling (1), the race, and (3)'s reopen for a pending
+    card's confession stand as written. Clock and page: none still (D-031),
+    but now someone can act.
 
     **IT VERIFIES WHAT IS ALREADY ANCHORED, AND SIGNS NOTHING FIRST** (door
     4470 A1, A3). The first cut folded and re-anchored every pending card

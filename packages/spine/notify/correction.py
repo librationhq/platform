@@ -301,6 +301,21 @@ def reopen_for_correction(conn, *, tenant_id: str, card_id: str,
 #:        it never returns to its terminal — the terminal organ's next beat
 #:        whose export verifies sends it back to `triaged`
 #:        (`worker.py::_verdict_errors`). The ONLY word such a card carries.
+#: **EVERY WORD NOW HAS A PERFORMER (TERM-1 round 6; item 42, decided by the
+#: hand under ruling 265, which supersedes the "his ruling" clauses above).**
+#: `correction_not_sealed`, `reopen_not_sealed`: the fold. `awaiting_
+#: confession` with its notice: the confession. `last_inch_open`: the
+#: escalations resolve. `unreached`: the sweep, then that resolve.
+#: `never_sent`, `no_last_inch`, and `reach_unreadable` where the confession
+#: answers a sealed correction with a readable list: a seat opens their last
+#: inch (`open_last_inch_for_hold`) and walks it. `correction_unreadable`, and
+#: a sealed harm correction naming no notice: a seat re-issues it readably
+#: (`issue_correction(answers_…)`), and the re-issue's confession runs (the
+#: route now refuses a new harm correction naming no notice). Still without
+#: one: `reach_unreadable` on an UNTIED confession, or one whose correction's
+#: list is unreadable too — no production path writes either (a confession is
+#: tied by C1a; `issue_correction` writes a list), named in
+#: `worker.py::_terminal`. `returns_to_triage`: the organ.
 #: The reach words (`last_inch_open` … `reach_unreadable`) are read over EVERY
 #: confession on the card whose honest end is sealed, in any stretch (B4).
 RETURN_HOLDS = ("reopen_not_sealed", "correction_not_sealed",

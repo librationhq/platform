@@ -426,7 +426,11 @@ def dispose_not_campus(conn, *, tenant_id: str, card_id: str,
     that is not the campus's. The product question is the founder's:
     exchange/session-2026-10-11-claude/FOUNDER-BATCH-2026-10-11.md,
     "Addendum to item 42 (06:58 IST, 2026-10-12)", in the hand's session
-    records and not in this tree)*.
+    records and not in this tree)* *(and since round 6, 2026-10-13, the
+    corrections route refuses a harm correction naming no notice, so such
+    a card can carry one only from before that rule or from another writer;
+    a seat answers it by re-issuing it readably, naming a notice the card
+    drafted, where one exists)*.
     ponytail: read before the engine's lock, as the organ's is — a
     correction staged between this read and the write lands ahead of the
     seal; re-read under the card lock if that window ever matters.
