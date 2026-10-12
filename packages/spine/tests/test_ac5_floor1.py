@@ -1,0 +1,387 @@
+"""AC5-FLOOR-1 — the next card of an onset must not wait behind the last one.
+
+**THE FLOOR** (`exchange/MERGED_FLOORS_PROPOSAL.md`, AC-5's ratified row):
+"≤5.0s maximum per report (the promise is to the individual) … zero silent
+loss", timed "from durable intake receipt to the raw report becoming visible
+and actionable in the operator queue" (`exchange/FLOOR-ENUMERATIONS.md`
+§AC-5). The campaign of maker 5025 measured it RED: in every
+extreme-latency episode every card after the first went over (144 of 144),
+because the worker walks cards one at a time, the 4.5 s card clock is armed
+at pass START, and a landed card's pass runs on to the 6.0 s first-progress
+budget while the next card, received 3.2 s later, waits behind it.
+Investigator 5091's design (C1b + C5) is what these witnesses judge.
+
+**THE FAILURE MODES, WRITTEN BEFORE THE CODE** (the investigator's, in its
+words where it gave them):
+
+FM-1  "the next card of an onset waits behind the previous card's U1 tail":
+      three cards 3.2 s apart through the standing worker with a hanging
+      U1; each must be actionable in `console.queue` <= 5.0 s after
+      `reports.received_at`. RED on main (card 2 measured 7.57-9.14 s by
+      the campaign).
+FM-2  "the clock starts at pass start, so pickup and setup spend the
+      margin": the worker held 2 s after receipt; `understand.card_landed`
+      must be staged <= receipt + 4.5 + epsilon. RED on main (about
+      receipt + 6.5).
+FM-3  a failure mode the cure itself introduces: the tail must still record
+      exactly ONE breaker sample per U1 and stage `pipeline_degraded`, and
+      the lease must still refuse a second pass while it runs. TRUE ON MAIN
+      (the pass is inline there); this is the witness that the cure keeps
+      it, and its red is shown by sabotage on the cured code.
+FM-4  a tail that raises after landing is named in the worker log with the
+      card id and the exception type. TRUE ON MAIN (the beat's `failures`
+      carry it, `worker._understand`); the witness that moving the tail off
+      the beat does not silence it.
+FM-5  a stop while a tail is in flight waits for it up to a bound, or
+      counts the strand by card id. The waiting half is TRUE ON MAIN (a
+      stop finishes the current organ, and the inline pass with it); the
+      counting half has nothing to count on main.
+FM-7  at the SHIPPED `BEAT_SECONDS` a card is picked up within the pickup
+      cadence and is actionable <= 5.0 s, while the other organs keep the
+      beat. RED on main (the card waits for the next 30 s beat).
+
+**WHAT THIS DOES NOT PROVE.** It is not the AC-5 campaign: one host,
+unpinned, three cards, an in-memory breaker. The floor's verdict is the
+campaign re-run on the cured tip (three runs, worst graded), a later round.
+The ordering clause (mechanism 2) is not touched here; it is the founder's.
+"""
+import pathlib
+import sys
+import threading
+import time
+import unittest
+from unittest import mock
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+
+import psycopg  # noqa: E402
+
+from packages.spine import worker  # noqa: E402
+from packages.spine.console.queue import read_queue  # noqa: E402
+from packages.spine.intake.damper import ADMISSION  # noqa: E402
+from packages.spine.intake.intake import intake_report  # noqa: E402
+from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.triage.ratify import _RATIFY_BASES  # noqa: E402
+from packages.spine.understand import pipeline as P  # noqa: E402
+
+T = db_util.TENANT
+#: The ratified floor, a MAXIMUM per report.
+FLOOR_S = 5.0
+#: The campaign's own pace (`evals/ac5_campaign.py` `PACE_S` on
+#: `claude/ac5-model-down-5025`): the damper's admission ceiling with 1/15
+#: headroom — 3.2 s between arrivals.
+PACE_S = 60.0 / ADMISSION["unverified_per_window"] * 16 / 15
+#: FM-2's slack over the card clock: the landing transaction's `now()` is
+#: read at its BEGIN, so only the wake-up and the BEGIN fall inside it.
+EPS_S = 0.3
+#: What a lawful U1 answers (the shape `test_pipeline._claim` uses).
+U1_OK = {"rationale": "because", "confidence": 0.8, "campus_relevant": True,
+         "emergency_like": False, "person_implicating": False}
+
+
+class TailBroke(Exception):
+    """FM-4's own exception, so its name in a log line is unambiguous."""
+
+
+def _prompt(conn, card_id, step, card_so_far, **_releases):
+    """P-1's seam shape, scripted: the witness keys nothing to his texts."""
+    return f"floor1 prompt for {step}"
+
+
+class _Watch(threading.Thread):
+    """The operator's view, polled the way the campaign polls it: on its own
+    connection, `console.queue.read_queue` (the call `GET /api/console/queue`
+    makes), then `clock_timestamp()` on the same connection — so a latency
+    read here is an UPPER bound (poll interval + read time)."""
+
+    def __init__(self):
+        super().__init__(name="floor1-watch", daemon=True)
+        self.halt = threading.Event()
+        self.actionable: dict[str, float] = {}   # receipt -> ratify base, s
+        self.picked: dict[str, float] = {}       # receipt -> off `received`
+
+    def run(self):
+        with psycopg.connect(db_util.DSN, autocommit=True) as c:
+            c.execute("SELECT set_config('app.tenant_id', %s, false)", (T,))
+            while not self.halt.is_set():
+                page = read_queue(c, tenant_id=T)
+                seen = c.execute("SELECT clock_timestamp()").fetchone()[0]
+                for row in page.rows:
+                    lag = (seen - row.received_at).total_seconds()
+                    if row.base != "received":
+                        self.picked.setdefault(row.card_id, lag)
+                    if row.base in _RATIFY_BASES:
+                        self.actionable.setdefault(row.card_id, lag)
+                time.sleep(0.05)
+
+
+class Floor1(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.addClassCleanup(db_util.stop_db)  # even if database setup fails
+        db_util.start_db()
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        cls.addClassCleanup(cls.conn.close)
+        cls.conn.execute("SELECT set_config('app.tenant_id', %s, false)",
+                         (T,))
+
+    # ── the campus's seams ───────────────────────────────────────────────
+    def _report(self, text: str) -> str:
+        """A member's report through the real intake: `reports.received_at`
+        is the intake transaction's `now()`, the instant AC-5 times from."""
+        return intake_report(
+            self.conn, tenant_id=T, source_channel="member_web",
+            reporter_ref=None, verification_tier="unverified",
+            content_text=text,
+            provenance={"source": "member_web", "chain": "direct"},
+            intake_priority="normal")["card_id"]
+
+    def _hang(self):
+        """The campaign's extreme-latency double: no progress, no answer,
+        until the test ends (`FaultDouble`'s `extreme_latency` shape)."""
+        gone = threading.Event()
+        self.addCleanup(gone.set)
+
+        def call(step, prompt, on_progress):
+            gone.wait(4 * P.BUDGETS["hard_timeout_seconds"])
+            raise ConnectionAbortedError("floor1: the double was released")
+        return call
+
+    def _mind(self, call, health, prompts_for=_prompt):
+        return worker.Understanding(
+            call=call, prompts_for=prompts_for,
+            model_for=lambda step: ("floor1-double", "v0"),
+            taxonomy_release="issue-taxonomy/v0",
+            window_at=lambda now: "business_hours", health=health)
+
+    def _watch(self) -> _Watch:
+        w = _Watch()
+        w.start()
+        self.addCleanup(w.join, 10)
+        self.addCleanup(w.halt.set)
+        return w
+
+    def _standing(self, mind, interval=0):
+        """`worker.run_forever`, the product's heartbeat, on its own thread.
+        Returns `stop()`: the flag the SIGTERM handler sets, then the join."""
+        th = threading.Thread(
+            target=worker.run_forever, args=(db_util.DSN,),
+            kwargs={"tenant_id": T, "interval": interval,
+                    "understanding": mind},
+            name="floor1-standing", daemon=True)
+        th.start()
+
+        def stop():
+            worker._STOPPING = True
+            try:
+                th.join(60)
+            finally:
+                worker._STOPPING = False
+            self.assertFalse(th.is_alive(), "the standing worker never "
+                                            "stopped")
+        self.addCleanup(lambda: th.is_alive() and stop())
+        return stop
+
+    def _until(self, predicate, seconds):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            if predicate():
+                return True
+            time.sleep(0.05)
+        return predicate()
+
+    def _staged(self, card_id, literal):
+        return self.conn.execute(
+            "SELECT count(*) FROM spine.event_staging WHERE tenant_id = %s "
+            "AND card_id = %s AND literal = %s",
+            (T, card_id, literal)).fetchone()[0]
+
+    def _concluded(self, card_id, seconds=20):
+        """Wait for the pass's own conclusion seal (the tail's last act)."""
+        return self._until(lambda: self.conn.execute(
+            "SELECT count(*) FROM spine.event_staging WHERE tenant_id = %s "
+            "AND card_id = %s AND literal LIKE 'understand.pipeline%%'",
+            (T, card_id)).fetchone()[0] > 0, seconds)
+
+    def _mark(self):
+        return self.conn.execute(
+            "SELECT last_beat_at FROM spine.tenants WHERE tenant_id = %s",
+            (T,)).fetchone()[0]
+
+    # ── FM-1 ─────────────────────────────────────────────────────────────
+    def test_FM1_the_NEXT_card_of_an_onset_does_not_WAIT_behind_the_last_ones_TAIL(  # noqa: E501
+            self):
+        health = P.ProviderHealth()
+        watch = self._watch()
+        stop = self._standing(self._mind(self._hang(), health))
+        cards = []
+        for i in range(3):
+            if i:
+                time.sleep(PACE_S)
+            cards.append(self._report(
+                f"floor1 onset card {i}: the east entrance door is jammed"))
+        self._until(lambda: all(c in watch.actionable for c in cards),
+                    3 * PACE_S + 20)
+        stop()
+        for c in cards:
+            self._concluded(c)
+        got = [watch.actionable.get(c) for c in cards]
+        self.assertTrue(
+            all(g is not None and g <= FLOOR_S for g in got),
+            f"receipt -> actionable, per card, {PACE_S:.1f} s apart: "
+            f"{[None if g is None else round(g, 3) for g in got]} against a "
+            f"{FLOOR_S} s MAXIMUM — a card waited behind the one before it")
+
+    # ── FM-2 ─────────────────────────────────────────────────────────────
+    def test_FM2_the_card_clock_starts_at_RECEIPT_not_at_pass_start(self):
+        card = self._report("floor1 held card: the north stairwell light "
+                            "is out")
+        time.sleep(2.0)            # the worker is elsewhere; the card waits
+        worker.beat(self.conn, tenant_id=T,
+                    understanding=self._mind(self._hang(),
+                                             P.ProviderHealth()))
+        lag = self.conn.execute(
+            "SELECT extract(epoch FROM s.created_at - r.received_at)::float8 "
+            "FROM spine.event_staging s JOIN spine.reports r "
+            "  ON r.tenant_id = s.tenant_id AND r.card_id = s.card_id "
+            "WHERE s.tenant_id = %s AND s.card_id = %s "
+            "AND s.literal = 'understand.card_landed'", (T, card)).fetchall()
+        bound = P.BUDGETS["card_landing_seconds"] + EPS_S
+        self.assertEqual(len(lag), 1, "the held card never landed")
+        self.assertLessEqual(
+            lag[0][0], bound,
+            f"`card_landed` staged {lag[0][0]:.3f} s after durable receipt, "
+            f"against {bound} s: the card clock was armed at pass start, so "
+            "the 2 s the card waited were spent from its promise")
+
+    # ── FM-3 ─────────────────────────────────────────────────────────────
+    def test_FM3_the_TAIL_keeps_ONE_breaker_sample_its_DEGRADED_seal_and_its_LEASE(  # noqa: E501
+            self):
+        health = P.ProviderHealth()
+        watch = self._watch()
+        stop = self._standing(self._mind(self._hang(), health))
+        card = self._report("floor1 lease card: the loading dock lift is "
+                            "stuck")
+        self.assertTrue(self._until(lambda: card in watch.actionable, 15),
+                        "the card never landed")
+        # While its pass runs on, a second pass on the card is refused.
+        with self.assertRaises(ValueError) as refused:
+            P.run_pipeline(
+                self.conn, tenant_id=T, card_id=card, call=self._hang(),
+                prompts={s: f"prompt for {s}" for r in P.ROUNDS for s in r},
+                input_refs=["report:floor1"],
+                taxonomy_release="issue-taxonomy/v0",
+                model_for=lambda step: ("floor1-double", "v0"),
+                health=P.ProviderHealth())
+        self.assertIn("already running", str(refused.exception))
+        self.assertTrue(self._concluded(card), "the tail never sealed")
+        stop()
+        self.assertEqual(
+            [ok for ok, _ms in health.outcomes], [False],
+            "one hung U1 is ONE breaker sample, recorded at its own "
+            "resolution (the D-137 door's law): none means the tail lost "
+            "it, two means the landing sampled it as well")
+        self.assertEqual(self._staged(card, "understand.pipeline_degraded"),
+                         1, "the tail did not seal the degraded conclusion")
+        self.assertEqual(self._staged(card, "understand.card_landed"), 1)
+
+    # ── FM-4 ─────────────────────────────────────────────────────────────
+    def test_FM4_a_TAIL_that_RAISES_after_landing_is_NAMED_in_the_log(self):
+        def alive_then_answers(step, prompt, on_progress):
+            # Alive past the card clock, then a lawful U1: the card lands,
+            # U1 answers, and round two's prompt raises — after the landing.
+            end = (time.monotonic() + P.BUDGETS["card_landing_seconds"]
+                   + 1.0)
+            while time.monotonic() < end:
+                on_progress()
+                time.sleep(0.2)
+            return U1_OK
+
+        def breaks_at_round_two(conn, card_id, step, card_so_far, **kw):
+            if step == "u2":
+                raise TailBroke("floor1: round two could not be built")
+            return _prompt(conn, card_id, step, card_so_far, **kw)
+
+        watch = self._watch()
+        with self.assertLogs("packages.spine.worker", level="INFO") as logs:
+            stop = self._standing(self._mind(
+                alive_then_answers, P.ProviderHealth(),
+                prompts_for=breaks_at_round_two))
+            card = self._report("floor1 broken tail: the main lobby doors "
+                                "will not lock")
+            self.assertTrue(self._until(lambda: card in watch.actionable,
+                                        15), "the card never landed")
+            self.assertTrue(self._concluded(card), "the tail never sealed")
+            stop()
+        self.assertTrue(
+            any(card in line and "TailBroke" in line for line in logs.output),
+            "a pass that raised after its card landed left no line naming "
+            "the card and the exception type:\n"
+            + "\n".join(logs.output[-5:]))
+
+    # ── FM-5 ─────────────────────────────────────────────────────────────
+    def test_FM5_a_STOP_with_a_tail_in_flight_WAITS_for_it_or_COUNTS_the_strand(  # noqa: E501
+            self):
+        watch = self._watch()
+        # The shipped bound: the stop waits, so the landed card's pass has
+        # sealed its conclusion before the worker is gone.
+        stop = self._standing(self._mind(self._hang(), P.ProviderHealth()))
+        card = self._report("floor1 stop card: the laundry room door is "
+                            "jammed")
+        self.assertTrue(self._until(lambda: card in watch.actionable, 15),
+                        "the card never landed")
+        stop()
+        self.assertEqual(
+            self._staged(card, "understand.pipeline_degraded"), 1,
+            "the stop returned while the landed card's pass was still in "
+            "flight: its conclusion was never sealed")
+        # A bound shorter than the tail: the strand is counted, by card id.
+        with mock.patch.object(worker, "TAIL_DRAIN_SECONDS", 0), \
+                self.assertLogs("packages.spine.worker",
+                                level="INFO") as logs:
+            stop = self._standing(self._mind(self._hang(),
+                                             P.ProviderHealth()))
+            strand = self._report("floor1 strand card: the study lounge "
+                                  "door is jammed")
+            self.assertTrue(self._until(lambda: strand in watch.actionable,
+                                        15), "the card never landed")
+            stop()
+        self.assertTrue(self._concluded(strand), "the stranded tail never "
+                                                 "finished on its own")
+        self.assertTrue(
+            any(strand in line and "in flight" in line
+                for line in logs.output),
+            "a stop that left a tail behind did not name it:\n"
+            + "\n".join(logs.output[-5:]))
+
+    # ── FM-7 ─────────────────────────────────────────────────────────────
+    def test_FM7_at_the_SHIPPED_beat_a_card_is_picked_up_inside_the_pickup_cadence(  # noqa: E501
+            self):
+        watch = self._watch()
+        before = self._mark()
+        stop = self._standing(self._mind(self._hang(), P.ProviderHealth()),
+                              interval=worker.BEAT_SECONDS)
+        self.assertTrue(self._until(lambda: self._mark() != before, 60),
+                        "the standing worker never beat")
+        first = self._mark()
+        card = self._report("floor1 cadence card: the second floor lounge "
+                            "door is jammed")
+        self._until(lambda: card in watch.actionable, 10)
+        still = self._mark()
+        stop()
+        self._concluded(card)
+        got = watch.actionable.get(card)
+        self.assertTrue(
+            got is not None and got <= FLOOR_S,
+            f"at the shipped {worker.BEAT_SECONDS} s beat the card was "
+            f"actionable {got} s after receipt, against {FLOOR_S} s: it "
+            "waited on `received` for the next beat")
+        self.assertLessEqual(
+            watch.picked[card], worker.UNDERSTAND_PICKUP_SECONDS + 1.0,
+            "the card was not picked up inside the pickup cadence")
+        self.assertEqual(still, first, "a FULL beat ran inside the interval: "
+                                       "the other organs left their cadence")
+
+
+if __name__ == "__main__":
+    unittest.main()
