@@ -174,6 +174,18 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # pinned by test_triage's trigger-set tripwire, which FIRED on this
     # exact widening and re-seated citing 0113.
     "0113": ["CREATE OR REPLACE VIEW"],
+    # 0129 re-states the same view (0113's text whole) with ONE addition,
+    # the founder's ruling 264 of 2026-10-13 (AC-5's ordering clause): a
+    # card landed for low-confidence language — `understand.card_landed`
+    # on a card carrying a `lep_low_confidence` report — feeds `degraded`,
+    # after maker 5025's AC-5 campaign measured every such card inverted
+    # (32 of 32) until its pass concluded. Same columns, same owner, no
+    # grant; every other landing keeps 0114's order. A REVIEWED law
+    # change: founder-ruled, re-witnessed by `test_lep_landing_floor`
+    # (F1, the LEP landing floors in both readers; F2, an ordinary
+    # landing does not). PROVISIONAL NUMBER: the landing re-keys this
+    # entry with its migration if another 0129 lands first.
+    "0129": ["CREATE OR REPLACE VIEW"],
     # 0071 REPLACES two guard FUNCTIONS and re-creates one trigger — the
     # exact shape this list exists for (a replaced body can hijack a
     # guard without touching its call site, which is how the fourth door
