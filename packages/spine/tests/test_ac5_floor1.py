@@ -73,6 +73,12 @@ FM-10 a stop with a MIND at the shipped interval is prompt and drained
       pickup holds until its card lands, at most 4.5 s) + the drain bound,
       and the landed card's pass has sealed by then; `--once` drains too.
       Not covered: the drain on a RAISE out of `run_forever`.
+      FM-10b (round 2c, door 5097's round-2 A2 and A3): the stop taken
+      DURING a hold — three strands in one fetch under a hanging mind, the
+      stop asked as the first is handed off the beat — returns within the
+      same one-card bound, because the organ checks for a stop between
+      cards; the strands it did not reach stay on `understanding` for the
+      next worker.
 FM-11 the connection factory `run_forever` gives the mind never shows the
       credentialed DSN in the bundle's `repr` (door 5097 A4). RED on
       `54f07d2a5`, whose `functools.partial` printed it.
@@ -272,6 +278,17 @@ class Floor1(unittest.TestCase):
             "SELECT count(*) FROM spine.event_staging WHERE tenant_id = %s "
             "AND card_id = %s AND literal LIKE 'understand.pipeline%%'",
             (T, card_id)).fetchone()[0] > 0, seconds)
+
+    def _stranded(self, text):
+        """A crash strand at once: a report found on `understanding`, where a
+        worker that died mid-pass left it (`enter_understanding`'s own
+        compare-and-swap), its lease gone with its session."""
+        card = self._report(text)
+        moved = self.conn.execute(
+            "UPDATE spine.cards SET base = 'understanding' WHERE tenant_id "
+            "= %s AND card_id = %s AND base = 'received'", (T, card)).rowcount
+        self.assertEqual(moved, 1, "the strand was not seated")
+        return card
 
     def _mark(self):
         return self.conn.execute(
@@ -575,6 +592,48 @@ class Floor1(unittest.TestCase):
             self._staged(once, "understand.pipeline_degraded"), 1,
             "`--once` returned before the landed card's pass sealed: no "
             "drain on this path")
+
+    def test_FM10b_a_STOP_during_a_HOLD_is_not_kept_waiting_by_the_REST_of_the_fetch(  # noqa: E501
+            self):
+        bound = (1.0 + P.BUDGETS["card_landing_seconds"]
+                 + worker.TAIL_DRAIN_SECONDS)
+        handed = threading.Event()
+        off_the_beat = worker._off_the_beat
+
+        def signalled(walk, connect, tenant_id, card_id):
+            handed.set()
+            return off_the_beat(walk, connect, tenant_id, card_id)
+        self.enterContext(mock.patch.object(worker, "_off_the_beat",
+                                            signalled))
+        strands = [self._stranded(f"floor1 strand {i}: the corridor door "
+                                  "is jammed") for i in range(3)]
+        stop = self._standing(self._mind(self._hang(), P.ProviderHealth()),
+                              interval=worker.BEAT_SECONDS)
+        self.assertTrue(handed.wait(30), "no card was handed off the beat")
+        asked = time.monotonic()
+        stop()                        # the first strand is held, two wait
+        took = time.monotonic() - asked
+        self.assertLessEqual(
+            took, bound,
+            f"a stop taken during a hold took {took:.2f} s against {bound} s: "
+            "the organ went on holding the rest of its fetch")
+        left = self.conn.execute(
+            "SELECT count(*) FROM spine.cards WHERE tenant_id = %s AND "
+            "card_id = ANY(%s::uuid[]) AND base = 'understanding'",
+            (T, strands)).fetchone()[0]
+        self.assertGreaterEqual(left, 1, "the stop reached no card's turn")
+
+        # The next worker takes them: a refusing mind concludes each at once.
+        def refuses(step, prompt, on_progress):
+            raise ConnectionRefusedError("floor1: the double refuses")
+        worker.run_forever(db_util.DSN, tenant_id=T, once=True,
+                           understanding=self._mind(refuses,
+                                                    P.ProviderHealth()))
+        self.assertEqual(self.conn.execute(
+            "SELECT count(*) FROM spine.cards WHERE tenant_id = %s AND "
+            "card_id = ANY(%s::uuid[]) AND base IN ('received', "
+            "'understanding')", (T, strands)).fetchone()[0], 0,
+            "a strand the stop left was not taken by the next worker")
 
     # ── FM-11 ────────────────────────────────────────────────────────────
     def test_FM11_the_credentialed_DSN_never_shows_in_the_MINDs_repr(self):

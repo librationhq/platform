@@ -379,6 +379,11 @@ UNDERSTAND_PICKUP_SECONDS = 2
 #: 1 s stop slice (door 4588 A1) + 4.5 s + this drain — 10.5 s at 5, past the
 #: 10 s grace above; 9.5 s at 4, inside it. A tail needing more is cut either
 #: way (by the drain, or by the kill at 10 s), its in-flight calls unsealed.
+#: CORRECTED 2026-10-13 (round 2c; door 5097's round-2 A2): that arithmetic
+#: is with ONE card in flight — and the slice and the hold do not stack (the
+#: slice runs only while no card is held), while a strand's hold is its own
+#: setup + 4.5 s from pass start. A fetch of N held cards used to multiply
+#: the hold; `_understand` now checks for a stop between cards, so it does not.
 TAIL_DRAIN_SECONDS = 4
 
 #: The name every off-the-beat pass's thread carries, followed by its card id.
@@ -707,6 +712,12 @@ def _understand(conn, *, tenant_id: str, understanding: Understanding,
     picked_at = time.monotonic()
     for card_id, input_refs, age, base in _pending_cards(
             conn, tenant_id=tenant_id, limit=CARDS_PER_BEAT, with_age=True):
+        # A STOP IS HONOURED BETWEEN CARDS (round 2c; door 5097's round-2
+        # A2): each card can hold the picker up to its setup + 4.5 s, so a
+        # fetch of N held cards kept a stop waiting N times that. The cards
+        # not reached stay where they are, for the next worker.
+        if _stop_requested():
+            break
         # the seal/advance crash gap takes the RULED narrow path — never
         # the full re-run (walk.py's own law; _recover_sealed_strand).
         try:
