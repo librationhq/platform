@@ -514,7 +514,24 @@ class ConsoleHealth(BaseModel):
     #: key) is neither True nor False: the field carries the refusal's own
     #: words and `spend_this_month_usd` is `None`. Only the table's owner can
     #: seat such a row (0129).
+    #:
+    #: **AND ONLY THAT SENTENCE (door 5001's round-6 B1).** The widening let
+    #: any string through, so a reached month reported as words passed
+    #: `test_health_seam`'s `assertTrue` unseen. The validator below admits a
+    #: string only when it is `_ceiling`'s refusal; a reached month can only
+    #: ever be `True`.
     spend_ceiling_reached: bool | str | None = None
+
+    @field_validator("spend_ceiling_reached")
+    @classmethod
+    def _a_sentence_is_only_the_ceilings_refusal(cls, value):
+        if isinstance(value, str) and not (
+                value.startswith("the ai_spend_ceiling row's ")
+                and "is not a finite number" in value):
+            raise ValueError("spend_ceiling_reached is True, False, None or "
+                             "the ceiling row's refusal, never another "
+                             "sentence")
+        return value
 
     #: The month-to-date figure the boolean above is a threshold ON, in USD —
     #: `spend.py` makes it public for exactly this (*"Public so the operator
