@@ -294,6 +294,67 @@ def probe_0127_governed_handoff():
     print('• 0127: real complete artifact proofs satisfy the card-free predicates; missing/wrong scope and card attachment refuse by their named guards. Four page subjects admit real rows and bogus_kind refuses. Global settings remain typed and immutable. Predicate evidence only, no canonical/export or delivery claim.')
 
 
+def probe_0131_staged_event_is_kept():
+    """0131's re-witness (STAGING-1): every staged event is kept, for the
+    app role and the owner alike. Each probe is one psql session that
+    stages its own ordinary row and ends rolled back, so nothing it writes
+    survives it.
+
+    Called BEFORE `probe_0127_governed_handoff`, deliberately: once 0127's
+    probe stages its artifact facts, 0127's `eh_staging_no_truncate` fires
+    first on a TRUNCATE (triggers fire in name order) and refuses under its
+    own name, which would make the TRUNCATE probe below an empty witness.
+
+    The fold itself is Python (`store/fold.py`), so it runs in the suite —
+    `test_staging_kept`'s fold leg, the journeys and the living loop; here
+    its one statement, `SET folded = true WHERE tenant_id … AND staging_id
+    …`, is driven byte for byte.
+    """
+    mine = (f"tenant_id = '{TENANT}' AND staging_id = (SELECT staging_id "
+            "FROM spine.event_staging WHERE payload->>'notice_id' = "
+            "'n-harness-0131')")
+    stage = ("BEGIN; INSERT INTO spine.event_staging (tenant_id, card_id, "
+             f"literal, payload) VALUES ('{TENANT}', gen_random_uuid(), "
+             "'notice.drafted', '{\"notice_id\": \"n-harness-0131\", "
+             "\"_actor\": {\"type\": \"system_job\", \"ref\": \"harness\"}}'); ")
+    flip = f"UPDATE spine.event_staging SET folded = true WHERE {mine}; "
+    for who in ("spine_app", "postgres"):
+        for clause in ("literal = 'notice.approved'",
+                       "payload = jsonb_set(payload, '{notice_id}', "
+                       "'\"n-forged\"')",
+                       "payload = jsonb_set(payload, '{_actor,ref}', "
+                       "'\"someone-else\"')",
+                       "card_id = gen_random_uuid()",
+                       "created_at = created_at - interval '1 day'",
+                       "staging_seq = staging_seq + 1",
+                       "staging_id = gen_random_uuid()"):
+            psql(stage + f"UPDATE spine.event_staging SET {clause} "
+                 f"WHERE {mine}; ROLLBACK;", tenant=TENANT, user=who,
+                 expect_fail=True, named="staging_rows_are_kept")
+        # a FOLDED row is the read model, kept the same way; and the
+        # un-flip that would seal one fact twice
+        psql(stage + flip + "UPDATE spine.event_staging SET payload = "
+             f"jsonb_set(payload, '{{notice_id}}', '\"n-forged\"') WHERE "
+             f"{mine}; ROLLBACK;", tenant=TENANT, user=who,
+             expect_fail=True, named="staging_rows_are_kept")
+        psql(stage + flip + "UPDATE spine.event_staging SET folded = false "
+             f"WHERE {mine}; ROLLBACK;", tenant=TENANT, user=who,
+             expect_fail=True, named="staging_rows_are_kept")
+        flipped = psql(stage + flip.replace("; ", " RETURNING folded; ")
+                       + "ROLLBACK;", tenant=TENANT, user=who)
+        assert flipped == "t", \
+            f"0131: the fold's own flip returned {flipped!r} as {who}"
+    psql(stage + f"DELETE FROM spine.event_staging WHERE {mine}; ROLLBACK;",
+         tenant=TENANT, expect_fail=True, named="staging_rows_are_kept")
+    psql(stage + "TRUNCATE spine.event_staging; ROLLBACK;", tenant=TENANT,
+         expect_fail=True, named="staging_never_truncated")
+    print("• 0131: a staged event is kept — every rewrite of every column "
+          "but `folded` refused BY NAME for spine_app and the owner, a "
+          "folded row's rewrite and the un-flip likewise, the owner's "
+          "DELETE and TRUNCATE refused BY NAME, and the fold's own flip "
+          "admitted for both")
+
+
 def main() -> int:
     # ── the Docker protocol (Live rule 2026-07-18), every step bounded ──────
     if run("docker", "info", check=False, timeout=30).returncode != 0:
@@ -2586,6 +2647,7 @@ def main() -> int:
               "its ruling and its `seq`-not-`event_id` pointer law, and "
               "REFUSED a card-free seal by card_scope.")
 
+        probe_0131_staged_event_is_kept()  # before 0127's: see its docstring
         probe_0127_governed_handoff()
 
         print("db-apply: GREEN — migration zero applies and its laws hold on real PostgreSQL")

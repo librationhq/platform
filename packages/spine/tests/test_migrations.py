@@ -1325,9 +1325,14 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # 0127 trigger is dropped or replaced. MEASURED, NOT ASSERTED:
     # `_WEAKENING.findall` over 0131's comment-stripped text is `[]`.
     # Re-witnessed by `test_staging_kept` (spine_app and the owner) and by
-    # `test_schema_immutability`'s kept-staging leg. Listed with an empty
-    # allowance so the reason sits where the next reader looks (0034's
-    # shape).
+    # `test_schema_immutability`'s kept-staging leg, and LIVE in
+    # db/apply_harness.py's `probe_0131_staged_event_is_kept`: every
+    # rewrite of every column but `folded`, a folded row's rewrite and the
+    # un-flip refused named="staging_rows_are_kept" as spine_app and as the
+    # owner, the owner's DELETE likewise, the owner's TRUNCATE refused
+    # named="staging_never_truncated", and the fold's own flip admitted.
+    # Listed with an empty allowance so the reason sits where the next
+    # reader looks (0034's shape).
     "0131": [],
 }
 
