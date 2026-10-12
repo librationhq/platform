@@ -40,3 +40,29 @@ the hand's file, which lands only when the founder keeps it (the hand's
 reading of ruling 257, `exchange/RULINGS_2026-10-11.md`: "the file is marked
 the hand's until he keeps or strikes it"). So this unit lands after it; if
 he strikes it, the quoted lane words lose their basis.
+
+*The record does not stand alone (door 5089 A1, 2026-10-12).* Five
+departures from the floor as written are disclosed in the instrument's
+docstring and not, in words, in the JSON; a reader of the record alone
+would miss them:
+
+1. **The breaker is cleared before each mode-A episode** by the harness,
+   then healed by two healthy submissions and measured healthy before the
+   blackhole begins; natural recovery (about 180 s per episode) was not used.
+2. **The one-bar network profile is applied at the application boundary**
+   — on the provider double and on the load generator's HTTP client — not
+   at the kernel; the API's and the queue read's own sockets are unshaped
+   loopback.
+3. **The API, the worker and the generator run on the host, unpinned**;
+   only the database container is pinned (`--cpus 2 --memory 8g`).
+4. **The shipped worker cadence is not measured**: the worker runs at
+   `--interval 0`, not the shipped 30 s beat (`worker.BEAT_SECONDS`).
+5. **The real wire client is not exercised**: the fault double sits at the
+   pipeline's `call` seam and raises the client's own exception classes.
+
+*The host was shared.* In every run of
+`ac5-full-20261011T191605.json`, five other containers were running
+(`other_containers_running: 5` at each run's start and end), and the load
+average rose to 27–32 by the last run's end (`[27.013672, 32.144531,
+31.291992]`). Whether the marginal overruns (5 of 36 first onset cards, 7 of
+60 half-open probe cards) are load-driven is not established.
