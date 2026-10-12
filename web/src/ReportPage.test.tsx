@@ -51,6 +51,12 @@ describe('the receipt offers the contest', () => {
     await waitFor(() =>
       expect(screen.getByRole('status').textContent).toContain(HELD))
     expect(screen.getByRole('status').textContent).toContain('DRAFT, not locked')
+    // round 5b (MB-1's W1, ruling 147): the page carries its mark ONCE —
+    // her receipt link's — and the contest's words their ruling-69 mark
+    expect((document.body.textContent ?? '').split('DRAFT, not locked')
+      .length - 1).toBe(1)
+    expect(screen.getByRole('status').textContent)
+      .toContain(`${HELD} DRAFT — not seated`)
 
     const contest = calls.find((c) => (c.body as { appeal?: unknown })?.appeal)
     expect(contest).toEqual({

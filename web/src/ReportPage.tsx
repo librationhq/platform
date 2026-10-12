@@ -30,8 +30,11 @@ type Result = {
   receipt: string | null
 }
 
-// The contest's reply: the server's own words and DRAFT mark, shown as sent,
-// and its §5.8 verdict (doors 5063 and 5064, B2: it was dropped).
+// The contest's reply: the server's own words ~~and DRAFT mark~~, shown as
+// sent, and its §5.8 verdict (doors 5063 and 5064, B2: it was dropped).
+// Round 5b: MB-1's receipt link carries the page's one "DRAFT, not locked"
+// (ruling 147; MB-1's W1 refuses it doubled), so the contest's words carry
+// ruling 69's "DRAFT — not seated" instead, as the link's sentence does.
 type Contest = {
   words: string | null
   mark: string | null
@@ -249,7 +252,7 @@ export function ReportPage() {
         )}
         {contest && typeof contest === 'object' && (
           <div className="banner banner--ok">
-            {contest.words} {contest.mark && <small>{contest.mark}</small>}
+            {contest.words} <small>DRAFT — not seated</small>
           </div>
         )}
       </div>
@@ -270,7 +273,7 @@ export function ReportPage() {
           <button type="submit" disabled={!why.trim()}>
             Say this is wrong
           </button>
-          <p className="dim"><small>DRAFT, not locked</small></p>
+          <p className="dim"><small>DRAFT — not seated</small></p>
         </form>
       )}
     </main>
