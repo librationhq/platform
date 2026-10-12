@@ -355,7 +355,14 @@ class TwilioInbound:
         took → 409 `REFUSED_REPLAY`, through the injected `claim` (the
         app's is durable: 0129's `spine.sms_inbound_seen`, shared by every
         process). The sid is claimed before the route runs and stands only
-        if the route answered 2xx.
+        if the route answered 2xx. When no claim can be taken, nothing is
+        processed and the texter gets the app's unrecorded reply as 200
+        TwiML. *Added 2026-10-12, round 6 (door 5065 A3, door 5066 A2):*
+        that reply's "nothing was saved" is untrue in one case — under a
+        lock or statement timeout, the second of two simultaneous copies of
+        one `MessageSid` gets it while the first copy's report is saved;
+        nothing in the tree sets such a timeout, and only the provider's
+        own double delivery reaches it.
       * **THE SHAPE.** Twilio's `From` and `Body` become the route's
         `{from_number, body}`; every other field is dropped. STOP, START
         and HELP are decided by the route exactly as on the sandbox path —
