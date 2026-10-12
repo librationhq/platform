@@ -865,6 +865,14 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     a single beat (across beats it retries — the declared no-dead-letter
     gap, which is `dispatch.py`'s and not this worker's to invent a cure
     for).
+
+    **THE RETURN'S AC-10 KEYS SAY WHAT IS THERE, NOT ONLY WHAT MOVED**
+    (round 2, door 5074's A7): `resumed` appears when a stranded notice was
+    resumed or refused; `swept` when a row stranded `sending` was called
+    unknown; and `reconcile` whenever ANY of its counts is non-zero —
+    including `waiting`, `exhausted` and `ended`, so a beat with an
+    ambiguous row still inside its window, or one past its one resend,
+    shows it on every beat until the row leaves. Each is absent otherwise.
     """
     armed = _arm_approved(conn, tenant_id=tenant_id)
     dispatched, refused = [], []

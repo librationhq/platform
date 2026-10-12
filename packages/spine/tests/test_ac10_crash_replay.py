@@ -470,6 +470,11 @@ class CrashReplay(unittest.TestCase):
                          f"{seed}: bound reached: a worker did not finish")
         errors = [f"{seed}: {who} {got}" for who, got in outcome.items()
                   if got.startswith("ERROR")]
+        # WHICH WORKER DIED (door 5074's A9): with two workers the kill fires
+        # in whichever reaches the target first, and only a `run_send` death
+        # leaves `_activate` unreached — so the row says which it was.
+        died = [who for who, got in outcome.items() if got == "killed"]
+        variant += " · killed in " + (died[0] if died else "neither")
         if plan.fired is None or errors:
             self.table.append((boundary, channel, n, seed,
                                f"{people}/{workers}/{recoverers}", variant,
@@ -883,8 +888,13 @@ class AmbiguityReconciles(unittest.TestCase):
         """Mode (3)'s other face: past the window, a notice a human's own
         clock ended (`expire_due_notices`, Q-35) is over, and the law has
         nothing left to force — its ambiguous rows stay as they are, counted
-        `ended`, with no resend seal (a queued row on an ended notice would be
-        refused at every release, and seal that refusal, forever)."""
+        `ended`, with no resend seal. (Corrected 2026-10-12, door 5075's A10:
+        such a row, moved to `queued`, would not be refused at every release
+        — `release_deferred` never selects a row whose notice is not
+        `dispatching`/`notice_active` — it would sit queued, unsent and never
+        withdrawn. Since round 2 neither the code, which re-reads the notice
+        inside the resend's own transaction, nor 0129's trigger lets that
+        move happen.)"""
         card, notice, sms, email = self._ambiguous(took=False)
         later = datetime.now(timezone.utc) + timedelta(days=8)
         expire_due_notices(self.conn, tenant_id=T1, now=later)

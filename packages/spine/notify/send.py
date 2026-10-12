@@ -1878,6 +1878,13 @@ def reconcile_ambiguous(conn, *, tenant_id: str, adapter, email_adapter=None,
     over. Returns
     `{reconciled, resent, waiting, exhausted, ended, raced}`.
 
+    ponytail: ONE `lookup` per ambiguous row per beat, with no cap and no
+    timeout of this loop's own, and it runs before the beat's release — so
+    a slow or hanging message list delays the held rows' release behind it
+    (door 5074's A6; latent today: no product adapter has a `lookup`). The
+    upgrade is a per-beat lookup budget and a seam-declared timeout, the
+    day a real adapter's list exists.
+
     ponytail: the reconcile stamps `accepted_at` at the reconcile, which is
     later than the provider's own accept; Q-28's ten-second prefetch window
     therefore opens late for a reconciled row. The provider's accept time
