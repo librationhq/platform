@@ -746,3 +746,9 @@ No checker, gate, workflow, bound file, numbered register entry or instrument mo
   2. Then `e386bd203`'s hunks in the same two files. Reversing them removes the six lines and puts back main's digest `f81a6049…`.
   
   For example, `git show ac0ad9b36 -- <the two files> | git apply -R`, then the same for `e386bd203`. Measured on copies of the two files at 2026-10-12 (maker 5024's scratch directory): both reverse-applies exited 0, and each result `cmp`s equal to `a2eed0dfb`'s file (exit 0). This entry's own text is the register's and stays; it is append-only. **At landing the hand replaces these two shas with the landed sha.**
+- **Added 2026-10-12 — the doors, by report path and verdict (maker 5024's round 3; door 5069's A3; ruling 64(c)), append-only to this entry.** All three reports are in the hand's records at `exchange/session-2026-10-11-claude/floors/`, which no ref carried at a2eed0dfb. Each verdict is quoted as the report's own last line or lines:
+  - **`DOOR-AC9-a-5059.md`** — door 5059, the ordinary door over `a2eed0dfb..e386bd203`. Last line: `SAFE`.
+  - **`DOOR-AC9-a-r2-5059.md`** — door 5059's round 2, the ordinary door over `e386bd203..ac0ad9b36`, the bytes the contract now binds (`c2b50bc1…`). Last line: `SAFE`.
+  - **`DOOR-AC9-b-5069.md`** — door 5069, the ruling-64(b) and ruling-123 bypass door over `a2eed0dfb..ac0ad9b36`. Last two lines: `NO`, then `SAFE`.
+  
+  So ruling 123's gate is met for the bound bytes: the round-2 ordinary door signed them, and the second door answered NO in writing. The OWED marks in the bullets above stand as written history. **This entry takes its number at landing,** and the founder's digest follows the landing.
