@@ -626,12 +626,17 @@ class JourneyOne(unittest.TestCase):
         returning = TestClient(self.api.app)
         self.addCleanup(returning.close)
         opened = returning.get(f"/r/{receipt['receipt']}")
+        # 2026-10-12 (the appeals' round 6; doors 5064 A6 and 5063 A5): her
+        # receipt is checked absent FIRST, and not through `assertNotIn`, so
+        # no failure below prints it (it left the loop that follows)
+        self.assertFalse(receipt["receipt"] in opened.text,
+                         "her receipt page carries her receipt")
         self.assertEqual((opened.status_code, _page_texts(opened.text)),
                          (200, received),
                          "her receipt's link did not open her report's "
                          "status on another client")
         for kept in (OKAFOR, SEAT, HALL, "outlet", first,
-                     receipt["report_id"], receipt["receipt"]):
+                     receipt["report_id"]):
             self.assertNotIn(kept, opened.text,
                              "her receipt page discloses fixture data")
         # MB-1 round 2 (door 5088's B1): the whole page, byte for byte, and
@@ -799,12 +804,16 @@ class JourneyOne(unittest.TestCase):
             # Check exact paragraph/heading words and known raw exclusions
             # at every step opened with this receipt.
             r = self.client.get(mine)
+            # 2026-10-12 (round 6; doors 5064 A6 and 5063 A5): her receipt
+            # checked absent first, so no failure below prints it
+            self.assertFalse(smoke["receipt"] in r.text,
+                             f"her status page {when} carries her receipt")
             self.assertEqual((r.status_code, _page_texts(r.text)),
                              (200, texts),
                              f"her status page {when} does not say where her "
                              "report is in its paragraph/heading words")
             for kept in (OKAFOR, SEAT, "boiler", "smoke", fire, HALL,
-                         smoke["report_id"], smoke["receipt"]):
+                         smoke["report_id"]):
                 self.assertNotIn(kept, r.text,
                                  f"her status page {when} discloses fixture data")
             # MB-1 round 2 (door 5088's B1): the whole page, byte for byte,
@@ -993,13 +1002,16 @@ class JourneyOne(unittest.TestCase):
         # 5013's A1 (ruling 215; his batch item 26 pending): the member's
         # words name no handle, and carry the DRAFT mark on the reply too.
         held = appeal.HELD
+        # round 6 (door 5064's A6): the receipt is checked apart, by
+        # `assertTrue`, so a failure never prints one
         self.assertEqual(
             {k: appealed.json()[k] for k in ("disposition", "card_id",
-                                             "report_id", "words", "mark",
-                                             "receipt")},
+                                             "report_id", "words", "mark")},
             {"disposition": "appealed", "card_id": fire,
              "report_id": smoke["report_id"], "words": held,
-             "mark": DRAFT_MARK, "receipt": None})
+             "mark": DRAFT_MARK})
+        self.assertTrue(appealed.json()["receipt"] is None,
+                        "her contest's reply was handed a receipt")
         # ~~contested = self.client.get(mine); contested.json() ==
         # {"state": "contested", "words": held, "mark": DRAFT_MARK}~~ — round
         # 5b: her status page leads with the contest, then the row it had
@@ -1052,6 +1064,8 @@ class JourneyOne(unittest.TestCase):
         # .json()["state"] == "answered"~~ — round 5b: her own appeal's
         # receipt opens its page, byte for byte, with its whole header set
         hers = returning.get(f"/r/{uncovered.json()['receipt']}")
+        self.assertFalse(uncovered.json()["receipt"] in hers.text,
+                         "her appeal's page carries its receipt")
         annex = page(drafted(held + " Answered: you were correctly not "
                                     "covered."), private)
         self.assertEqual((hers.status_code, hers.text),
