@@ -34,9 +34,11 @@
 -- and the fold sealed the rewrite (5099's rows 1-8, 34, 35); it could
 -- un-flip `folded` and seal one fact twice (row 36); after the fold the
 -- staged copy stayed writable while it is the product's read model (F2:
--- seventeen production read lines and six migrations' views, none
--- filtering on `folded`); and the owner could DELETE and TRUNCATE (rows
--- 22, 23).
+-- seventeen production read lines and six migrations' views, most not
+-- filtering on `folded` — `worker.py`'s re-entry probe and
+-- `notify/correction.py`'s pending-correction read do; corrected
+-- 2026-10-13, door 5101's A1); and the owner could DELETE and TRUNCATE
+-- (rows 22, 23).
 --
 -- WHAT THIS HOLDS, FOR `spine_app` AND THE OWNER ALIKE, ON FOLDED AND
 -- UNFOLDED ROWS ALIKE (the staged copy is the read model, so a guard keyed
