@@ -343,6 +343,28 @@ class Appeals(unittest.TestCase):
         self.assertLess(datetime.fromisoformat(payload["provenance"]["time"]),
                         opened_at, "the queue erased when she was received")
 
+    def test_a_DIRECT_appeal_SEALS_where_it_was_RECEIVED(self):
+        """Door 5063's A4 and door 5064's A3: only the queued path's sealed
+        `provenance` was witnessed, so dropping it on a direct path turned
+        nothing red. A calm contest of her own report and an un-anchored
+        appeal, each opened at once, seal the server's own `{source, chain,
+        time}` on `appeal.opened`, as `report.received` does."""
+        from datetime import datetime, timezone
+        mine = self._report("direct@example.edu")
+        calm = self._contest(mine, "The lounge was never fixed.").json()
+        bare = self._appeal("bare-direct@example.edu",
+                            "Nobody told me the lounge was shut.",
+                            where="Loop Hall lounge", when="Friday").json()
+        now = datetime.now(timezone.utc)
+        for out in (calm, bare):
+            self.assertEqual(out["disposition"], "appealed")
+            [(payload, _)] = self._staged(out["appeal_id"], "appeal.opened")
+            said = payload.get("provenance", {})
+            self.assertEqual((said.get("source"), said.get("chain")),
+                             ("member_web", "direct"),
+                             "a direct appeal sealed no provenance")
+            self.assertLessEqual(datetime.fromisoformat(said["time"]), now)
+
     def test_APPEALS_ALONE_fill_the_cap_on_an_EMPTY_campus(self):
         """Door 5064's M1 (door 5063's A1): nothing witnessed that appeals
         count against the cap — the witness above filled it with reports
