@@ -723,3 +723,131 @@ Evidence on record branch claude/checkpoint-continuation-20260923, beneath excha
 NAMED_CONDITIONS=() and G-A3 RED/UNMEASURED remain. No authoritative conditions, E* list, floor, proof/register/ledger/binding or Phase 1 acceptance is invented. Q39/R239 is saved/asked and unanswered: 44 specially held public inputs still need founder release for the unchanged combined fictional-register/PII reader and normal public CI. No narrower substitute, exception or CI trigger is selected. Final landing gate, PR, merge and candidate CI remain open; no full DL1/G-A3/floor/GREEN/landing verdict follows. This exact nine-file ordinary-record checkpoint completes custody only, with its eventual commit identity reported separately in the maker handback.
 
 No checker, gate, workflow, bound file, numbered register entry or instrument moved in this record append. The carried delivery-receipt test/model changes remain explicitly disclosed by the source-candidate identities above.
+
+*Note, 2026-10-12, before entries 32a–32e (provisional, MB-1). Maker 5080 wrote these in its own branch `claude/mb1-recut-5080`, under the founder's ruling 235 (`exchange/RULINGS_2026-10-11.md`, in the orchestrating hand's checkout, not yet on `main`): the maker writes the register entries inside the landing branch.*
+- **The numbers are provisional.** `main` (`a2eed0dfb`) ends at entry 31 and its DL1 note. The EM-1 re-cut carries its own 32a–32c and J6 its own 32, and the hand numbers all of them at landing.
+- **The unit.** MB-1, the receipt's door (the founder's ruling 144, `exchange/RULINGS_2026-09-30.md:154`). It was built on 2026-10-01 over r17 `d3c31be4c` and is re-cut here onto `main` by `git cherry-pick -x` of its ten own commits. Each re-cut commit names its old sha in its last line.
+- **The commit map, old → new:**
+  - witness maker 4766: `858887d9b` → `aa3d4f281` (journey 1), `8dfae0daf` → `5e7839e2e` (`test_member_door`), `37c76b59c` → `c7464ab08` (the deflection tooth), `151d4c83f` → `a6cd038ac` (the preflight REPLACE), `5364070bd` → `9eff425d9` (W1/W1b), `604cfc7d1` → `33082948d` (map);
+  - builder 4795: `ee9df716f` → `38db00f19` (the door), `99de2f643` → `62e7d7e31` (the web link), `c9d9b1cc2` → `e176afe09` (map);
+  - maker 5080: `1eb503ebb`, the map regenerated on `main`'s count;
+  - the Codex lane's cure: `ed1a78abb` → `474625022`, its content and authorship kept and its message re-cut so that its basis parses;
+  - maker 5080: `68e10fd35` (the cure's manifest moved to evidence), `284e8cb7a` (the re-binding), `398223c8d` (the rule-38 carry).
+- **The ten non-map files are byte-equal at the old tip `ed1a78abb` and at `474625022`** (`git diff --quiet` exit 0). Every door quoted below read the OLD bytes on the old base. Their reports are carried at `evidence/doors/mb1-receipt-door-2026-10-01/`.
+- **No door has read this re-cut, and no campaign door has read the cure's bytes.** Owed over the re-cut head, none run: an ordinary door, and a ruling-64(b)/123 door.
+
+## 32a (provisional, MB-1 (i)) · 2026-10-12 — the named replay re-binds journey 1 to MB-1's bytes, and journey 1's ④, ⑥ and ⑥b assertions are replaced, enumerated (rulings 64, 89, 123 and 235; door 4819's A6 and A8; door 4818's A10)
+
+- **What changed:** `packages/spine/tests/test_journey_1_member_reports.py` (+164 −47 from `main`) in three commits: `aa3d4f281` (4766), `474625022` (the Codex cure) and the re-binding `284e8cb7a`. The last moves `tools/stranger_sources.json` +1 −1, journey 1's digest only.
+- **Old → new digest:** `65c7ab56d8c6ad366f6eeae3b5251f36aafa3f26684996eb72f0b0303713c51d` (the file on `main`) → `d7fee6f1287b7f35099d4587810821da53035a49f93a6f90fe7969f3efa5fe83` (the file at the re-cut head, `shasum -a 256`). The new digest equals the Codex independent verdict's expected identity. Field by field, old contract against new: the keys, `reviewed_base`, the six `required_ids` and the fourteen names in order are all equal. The only digest that differs is journey 1's.
+- **This is not a words-only change** (door 4819's A6). The "(corrected …, words only, …)" tags in the file are true of their own words, but the file's assertions changed. Counted by syntax tree (an `ast.Call` whose function, a `Name` or an `Attribute`, is named `assert…` or `fail…`): 96 on `main` (= r17), 97 at `c9d9b1cc`, 98 at this head; the module still has one test.
+- **Every replaced assertion, before (`main`) and after (head):**
+  1. ④'s member-surface list, `main:460-461` → head `:556`, the same call with a new expected list. Before: `self.assertEqual([v for v in served if " /api/reports" in v],` / `["GET /api/reports/{report_id}",` / `"POST /api/reports", "POST /api/reports/"` / `"{report_id}/deflection-rendered"], …)`. After: `["POST /api/reports", "POST /api/reports/"` / `"{report_id}/deflection-rendered"]`. It now refuses the retired read coming back.
+  2. ④'s nowhere probe, `main:467` → head `:562`. Before: `nowhere = self.client.get(f"/api/reports/{uuid.uuid4()}")`. After: `nowhere = self.client.get("/r/" + "A" * 43)`. The `assertEqual(nowhere.status_code, 404, nowhere.text)` beside it is unchanged.
+  3. ④'s "her id reads as nothing", `main:469-472`, struck. Before: `self.assertEqual(` / `self.client.get(f"/api/reports/{receipt['report_id']}").json(),` / `nowhere.json(), "the member surface's read told her report apart from one that does not exist")`. After, three assertions at head `:567-579`:
+     - `self.assertEqual((opened.status_code, _page_texts(opened.text)), (200, received), …)`, her receipt opened on a second client;
+     - `for kept in (OKAFOR, SEAT, HALL, "outlet", first, receipt["report_id"], receipt["receipt"]): self.assertNotIn(kept, opened.text, "her receipt page discloses fixture data")`;
+     - `self.assertEqual((by_id.status_code, by_id.text), (nowhere.status_code, nowhere.text), …)`, her report id at `/r/`, compared as raw text where the old one compared `.json()`.
+  4. ①, added at head `:470`: `self.assertIsNotNone(receipt.get("receipt"), …)`.
+  5. The census sweep's ids, `main` `ids = {…, "token": receipt["report_id"]}` → head `:644` `…, "receipt": receipt["receipt"]}`. The sweep now asks `GET /r/{receipt}` with her real receipt and raw-checks that page, where at r17 it asked a flat 404.
+  6. ⑥/⑥b's `untold`, `main:621-627`, called four times (`:678`, `:694`, `:702`, `:738`), struck. Before: `self.assertEqual((r.status_code, r.json()), (404, nowhere.json()), f"her read {when} is not the answer an id that names no report gets")`. After: `shown`, head `:728-740`, called five times (`:790`, `:810`, `:820`, `:833`, `:852`):
+     - `self.assertEqual((r.status_code, _page_texts(r.text)), (200, texts), …)`;
+     - `for kept in (OKAFOR, SEAT, "boiler", "smoke", fire, HALL, smoke["report_id"], smoke["receipt"]): self.assertNotIn(kept, r.text, f"her status page {when} discloses fixture data")`.
+  7. ⑥b's `told`, `main:714-720`, struck. Before: `self.assertEqual((told.status_code, told.json()), (200, {"state": "reentered_triage", "words": self.api.REENTERED_TRIAGE}))` and `for kept in (OKAFOR, SEAT, "boiler", "smoke", fire): self.assertNotIn(kept, told.text, …)`. After: `shown("once her card is back in triage", page(door.REENTERED_TRIAGE, private))` at head `:833`. Its raw loop is a superset of the struck one (it adds `HALL`, the report id and the receipt).
+- **What the struck assertions refused, and what refuses it now.** `untold`'s whole-answer equality refused any disclosure at four steps. At `c9d9b1cc`, `shown` compared only `<p>`/`<h1>` text, and door 4819's σ3 and σ3b (a card id in a `<span>` on the reopened or the not_campus page) passed every test (its B1). The Codex cure moved the raw loop into `shown` at all five calls. On this branch, in a scratch copy, by maker 5080:
+  - σ3 is red in journey 1 at `:820` via `:738` ("her status page before her card is back in triage discloses fixture data") and in `test_member_door` M5 at `:499`.
+  - σ3b is red in journey 1 at `:810` via `:738` and in M5 at `:489`.
+  - A report id in a hidden `<span>` on every status page is red in journey 1 at ④ (`:573`) and in M1 (`:248`) and M5 (`:463`).
+  - Keyed to the not_campus, reopened and returned pages only, the same leak is red in journey 1 at `:810` via `:738`.
+  - Each was restored, and `cmp` against the head's blobs exited 0.
+  - **The ceiling stays:** the loop excludes known fixture values. It does not prove that the page shows nothing else (the Codex verdict's own words: "Known-fixture raw exclusions do not prove universal HTML noninterference").
+- **Ruling 123 (`exchange/RULINGS_2026-09-30.md:15`), its five conditions as entry 28 lists them, each with its evidence:**
+  1. **An ordinary door signed the changed file: not met.** Door 4818 signed `ed6c17f0…` at `c9d9b1cc` only, and wrote: "B1's cure must not touch this file; if it does, this signature lapses." (`DOOR-4818.md:185`). The cure touches it. Owed: an ordinary door on `d7fee6f1…` (or on the bytes resolved with EM-1, below).
+  2. **A second door answered NO: not met.** Door 4819 answered "**Answer to ruling 123's question: YES.**" (`BYPASS-4819.md:138`), on B1. Its cure (`:215-218`): `shown` asserts raw non-disclosure at every step, then the digest is re-cut with an ordinary door on the new bytes, "and this question answered again". The first part is in `474625022`. The rest is owed.
+  3. **One digest per changed bound file:** one, journey 1's (the field check above).
+  4. **The refusal recorded first:** `tools/stranger.py::check_source` at `68e10fd35`, 05:40:25 IST: `REFUSED (Refused): source differs from reviewed contract: packages/spine/tests/test_journey_1_member_reports.py`. After the edit, 05:40:35 IST: `PASS: 14 files, required_ids 6 reviewed_base ac26388c`. Both are in `284e8cb7a`'s body.
+  5. **A register entry, a revert path and the digest:** this entry, and the revert and the digest below.
+- **Disclosed:**
+  - **The digest is valid on this base only.** The EM-1 re-cut (`claude/em1-recut-5072`) also rewrites journey 1's module docstring, in a block that conflicts with MB-1's (one `git merge-file` conflict; door 4819's A1). Whichever lands second hand-resolves the docstring and owes a fresh re-binding on the resolved bytes, with an ordinary door on them.
+  - **Door 4704's ceilings, as entry 23 carries them** (door 4819's A9). `reviewed_base` `ac26388c` names the original review's base. The contract's only guard is review.
+  - **Not run here:** `packages.spine.tests.test_stranger`. It was not on maker 5080's list.
+- **Revert:** `284e8cb7a` reverts WITH or AFTER `474625022` and `aa3d4f281`, never before them, newest first: `git revert 284e8cb7a 474625022 … aa3d4f281`, with the rest of the unit. `284e8cb7a` alone leaves `check_source` refusing journey 1. Journey 1 reverted alone leaves the contract binding bytes that are no longer there. No reversal has been run.
+- **Digest:** the next digest after the landing.
+
+## 32b (provisional, MB-1 (ii)) · 2026-10-12 — the route census inside journey 1: the session-less pin swaps the member's read for the receipt's door, 23 → 23 (rulings 64, 89 and 235; PLAN-V2 D-10 (2); door 4818's A10)
+
+- **This is the route census.** The brief that ordered these entries calls it "the human-act census". MB-1 touches no human-act census: `test_human_act_actor.py` is not in its diff. The census that moves is the session-less route pin.
+- **What changed:** in `aa3d4f281` (4766), journey 1's `SESSIONLESS`. Before, `main:183`: `"GET /api/reports/{report_id}",`. After, head `:217`: `"GET /r/{receipt}",`, under a dated `#:` comment. Read by syntax tree, the set is 23 → 23: the only removal is `GET /api/reports/{report_id}`, and the only addition is `GET /r/{receipt}`. ④'s exact member-surface list moves with it (32a, item 1).
+- **Why:** ruling 144. The read keyed by a report id the open queue serves to anyone is replaced, one for one, by the capability only her receipt carries. The product commit `38db00f19` deletes the old route and serves the new one under the same name, `report_read`.
+- **The doors, on the old bytes:**
+  - *Bypass:* door 4819: "By AST, 23 → 23: removed only the old read, added only `GET /r/{receipt}`." It cross-ran the test's own rule both ways and found "The move equals the product's one-for-one route replacement. It is necessary and minimal." (`BYPASS-4819.md:42-47`). Of ④'s list: "It refuses strictly more than before: it now refuses the retired read's return." (`:48-49`).
+  - *Ordinary:* door 4818 judged the change as behaviour and named it D-10 (2), owed in the landing with the bypass door's NO (`DOOR-4818.md:186-187`, A10 at `:278`).
+  - *On this re-cut:* none.
+- **Revert:** with MB-1's route, never alone. Reverting `aa3d4f281` without `38db00f19` leaves the pin naming a route the app no longer serves.
+- **Digest:** the next digest after the landing.
+
+## 32c (provisional, MB-1 (iii)) · 2026-10-12 — `test_disposition_preflight`: the reporter's read becomes her receipt's status, REPLACE (rulings 64, 89 and 235; PLAN-V2 D-10 (3); door 4818's A10)
+
+- **What changed:** `packages/spine/tests/test_disposition_preflight.py` (+28 −11), commit `a6cd038ac` (4766). `test_reporter_read_keeps_its_existing_triage_only_scope` is replaced by `test_the_reporters_status_opens_only_through_her_receipt`. The intake and the interleaved console reads (`self.read(card)`) are kept. The module still has 6 tests. Its assertion calls go 47 → 50, and this method's go 4 → 7 (counted as in 32a).
+- **Struck, verbatim** (`main`):
+  1. `:157` `self.assertEqual(self.client.get(f'/api/reports/{report}').status_code,200)`, after the verdict-error return;
+  2. `:159`, the same, after a console read;
+  3. `:164`, in a loop over `('active','closed_not_campus')`: `self.assertEqual(self.client.get(f'/api/reports/{report}').status_code,404)`, executed twice.
+- **Added, verbatim** (head):
+  1. `:155` `self.assertIsNotNone(receipt,"the web receipt carries no key to her report's status")`;
+  2. `:170` and `:172` `self.assertEqual(status(),(200,page(door.REENTERED_TRIAGE,private)))`, which replace struck 1 and 2;
+  3. `:176` `self.assertEqual(status(),(200,page(drafted(door.DRAFTS['routed']),drafted(door.NO_NEED_TO_REPORT_AGAIN),private)))`, where struck 3 asserted a 404 at `active`; the fixture now also sets `resolve='owner_assigned'`;
+  4. `:180` `self.assertEqual(status(),(200,page(door.SEATED['not_campus'],drafted(door.DRAFTS['not_campus']),private)))`, where struck 3 asserted a 404 at `closed_not_campus`;
+  5. `:181` `self.assertEqual(status(f'/r/{report}'),(404,page(door.REFUSED)))`, her report id at the door.
+  The unchanged line is `:153` `self.assertEqual(r.status_code,200,r.text)`.
+- **Why:** ruling 144. The two 404s asserted the old read's triage-only scope, which the receipt's door replaces with a status at every state.
+- **Strength.** Each struck status code is now a whole-paragraph comparison at the same step. **Disclosed ceiling, measured by maker 5080:** `status()` compares `_page_texts` only, with no raw exclusion. With a report id leaked in a hidden `<span>` on the not_campus, reopened and returned pages, this module stayed `Ran 6 tests` / `OK`. Journey 1's `shown` and `test_member_door`'s `_says` refuse that leak (32a).
+- **The doors:** **no door has judged this replacement as a checker change.** Door 4819: "**Register (iii)/(iv), the deflection and preflight rewrites.** Not judged. They were only run as readers under σ3/σ3b." (`BYPASS-4819.md:262`). Door 4818 used the tooth as a reader of its sabotages (`DOOR-4818.md:35-36`, `:88-101`) and named the entry owed (A10, `:278`). Owed: an ordinary door and the ruling-64(b) door.
+- **Revert:** with MB-1's route. Against `main`'s app, the new method is red at its `assertIsNotNone`, and the old one is red against MB-1's app.
+- **Digest:** the next digest after the landing.
+
+## 32d (provisional, MB-1 (iv)) · 2026-10-12 — `test_deflection_channel`: the channel-neutral read-back reads her receipt's page (rulings 64, 89 and 235; PLAN-V2 D-10 (4); door 4818's A10)
+
+- **What changed:** `packages/spine/tests/test_deflection_channel.py` (+30 −8), commit `c7464ab08` (4766), inside `test_nonweb_successful_reentry_readback_remains_channel_neutral`, which keeps its name. The module still has 12 tests and 43 assertion calls. The method has 5 before and 5 after (counted as in 32a).
+- **Struck, verbatim** (`main`):
+  1. `:258` `self.assertEqual(self.client.get(f"/api/reports/{report}").status_code, 404)`, an SMS report before its return;
+  2. `:267` `self.assertEqual(response.status_code, 200, response.text)`;
+  3. `:268-269` `self.assertEqual(response.json(), {"state": "reentered_triage",` / `"words": self.api.REENTERED_TRIAGE})`;
+  4. `:270` `self.assertEqual(self._snapshot(report), before)`;
+  5. `:271` `self.assertEqual(self.client.get(f"/api/reports/{uuid4()}").status_code, 404)`.
+- **Added, verbatim** (head):
+  1. `:262` `self.assertIn(ride_back.SAFETY, self.client.get("/r/x").text, "there is no receipt's door to read a status at")`;
+  2. `:275` `self.assertEqual(self._snapshot(report), before)`, now inside `read()`, so it runs around both reads where it ran around one (it replaces 4);
+  3. `:280-282` `self.assertEqual(read(report), (200, page(drafted(door.DRAFTS["received"]), drafted(door.NO_NEED_TO_REPORT_AGAIN), private)))`, which replaces 1: the received page where a 404 was;
+  4. `:289-290` `self.assertEqual(read(report), (200, page(door.REENTERED_TRIAGE, private)))`, which replaces 2 and 3;
+  5. `:292-293` `self.assertEqual((nowhere.status_code, _page_texts(nowhere.text)), (404, page(door.REFUSED)))`, a signed link over no report, which replaces 5.
+- **Why:** ruling 144. The read-back opens by receipt (`door.token(self.tenant, report)`), whatever channel the report came by.
+- **Strength, and the one narrowing, disclosed.** Struck 3 was whole-answer equality on a JSON body, so any extra field was refused. Added 4 compares `<p>`/`<h1>` text only. **Measured by maker 5080:** with a report id leaked in a hidden `<span>` on the returned page (and the not_campus and reopened pages), this module stayed `Ran 12 tests` / `OK`. Journey 1's `shown` at `:833` refuses a returned-page leak, and so does `test_member_door`'s `_says` for the states M5 reads. Witness maker 4766 claims the method's unique σ, the read restricted to `member_web`, is refused by it alone (`evidence/makers/mb1-receipt-door-2026-10-01/WITNESS-MAKER-4766.md`). That claim is not re-driven here.
+- **The doors:** **none has judged it as a checker change.** The judgment is door 4819's `:262`, quoted in 32c. Door 4818 used it as a reader (`DOOR-4818.md:35`, `:90`, `:100`). Owed: an ordinary door and the ruling-64(b) door.
+- **Revert:** with MB-1's route. The new method is red against `main`'s app at its first `assertIn`.
+- **Digest:** the next digest after the landing.
+
+## 32e (provisional, MB-1 (v)) · 2026-10-12 — the Codex lane's strengthening: journey 1's `shown` asserts raw non-disclosure at all five calls, and `test_member_door` requires a per-receipt raw-exclusion fixture (`_page_absent`) (door 4819's B1 cure; THIRD STOP §C.5 (b)–(c); rulings 64, 89 and 235)
+
+- **What changed:** commit `474625022`, the Codex checkpoint `ed1a78abb` (author Codex, 2026-10-02) re-cut. It touches three files: `receipt_door.py` +8 −6 (comments and docstring only; its executable syntax tree is unchanged, by the Codex lane's static check and investigator 5073's), journey 1 +18 −13 and `test_member_door.py` +23 −9. The sha256 values are in the commit body. This entry covers the two test files.
+- **Journey 1, `c9d9b1cc` → head:**
+  - `shown`, before: the `(200, _page_texts(r.text))` comparison alone, with the message "…does not say where her report is, in its words and no others". After: the same comparison, its message "…in its paragraph/heading words", plus the raw loop of 32a item 6 at all five calls. Door 4819 called the two old phrases false (`BYPASS-4819.md:213`). They are gone.
+  - `told`'s separate loop, before: `told = shown(…)` then `for kept in (OKAFOR, SEAT, "boiler", "smoke", fire): self.assertNotIn(kept, told.text, "her read says more than that her report is back")`. After: removed, because `shown`'s loop is its superset at that step.
+  - ④, added: the seven-value raw loop on the page opened on another client (32a item 3).
+  - `_page_texts`'s docstring now names its ceiling ("It cannot establish raw HTML non-disclosure"; door 4819's A5).
+  - Assertion calls: 97 → 98.
+- **`test_member_door`, `c9d9b1cc` → head:**
+  - `setUp` gains `self._page_absent = {}`.
+  - `_file` registers, for every receipt it mints, `(receipt, card_id, report_id, reporter, words, T1, living.SEAT, living.DESK, living.HALL)`.
+  - `_says`, before: `for word in absent: self.assertNotIn(word, r.text, …)`. After: `self.assertIn(receipt, self._page_absent, "the page has no raw non-disclosure fixture")`, then `for word in (*self._page_absent[receipt], *absent): …`.
+  - M5's markup case gains `absent=("space-loop-wing",)`.
+  - M5's hand-made second-campus receipt is registered explicitly: `(second_receipt, str(t2_card), t2_report, t2, "A fictional second campus report.")`.
+  - Assertion calls: 51 → 52. The module still has 6 tests. No positive comparison changed (the Codex static check; the `assertEqual` lines are unchanged in the diff).
+- **Why:** door 4819's B1 cure (1), and THIRD STOP §C.5 (b) and (c) (`HANDOFF-2026-10-01-usage-limit-stop.md:164`, in the records checkout).
+- **The reds this strengthening exists for, run for the first time** (maker 5080, a scratch copy of this head, each restored and `cmp`-equal to the head's blobs):
+  - σ3, σ3b and the report-id leaks, as in 32a;
+  - **the missing-registration control:** with the second campus's registration removed, M5 is red at `:562` via `_says` `:187`, with the message "the page has no raw non-disclosure fixture".
+  - Unsabotaged, at this head: `test_member_door` `Ran 6 tests` / `OK`, journey 1 `Ran 1 test` / `OK`.
+- **The doors:** **no campaign door has read these bytes.** The Codex lane's independent reviewer passed the *proposal* "for ordinary three-file authoring and a local maker checkpoint", and it "grants no runtime, binding, product acceptance or landing authority" (`evidence/makers/mb1-receipt-door-2026-10-01/CODEX-MB1-FINITE-CURE-INDEPENDENT-VERDICT-2026-10-02.md:3`). A maker's red is not a door's. Owed: the ordinary door and the ruling-64(b)/123 door, which re-ask door 4819's B1 on these bytes.
+- **Revert:** `474625022` reverts only with or after `284e8cb7a`, newest first. Alone it restores journey 1's `ed6c17f0…` bytes, which the contract at `284e8cb7a` refuses. It also restores 4818's B1 sentence in `receipt_door.py`. No reversal has been run.
+- **Digest:** the next digest after the landing.
