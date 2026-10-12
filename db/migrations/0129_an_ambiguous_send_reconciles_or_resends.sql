@@ -101,6 +101,12 @@
 --     which is insert-only (0002). The ceiling that remains: a writer may
 --     INSERT a forged seal, which can only BLOCK a lawful resend (the
 --     person then gets an `outcome_unknown` task), never admit a second.
+--   * NAMED (round 3; door 5074's round-2 A4): the seal this schema writes
+--     carries no `window_minutes`; round 1's code-written seal did. The
+--     window a row was resent on lives in the paired `delivery.state_changed`
+--     seal's `detail` sentence, which the code stages in the same
+--     transaction ("no provider evidence within the 15-minute
+--     reconciliation window").
 --
 -- **THE BODY OF `delivery_moves_are_lawful` IS 0089's, AND THE DIFF IS
 -- MEASURED, NOT DESCRIBED.** A unified diff of 0089's function text and this

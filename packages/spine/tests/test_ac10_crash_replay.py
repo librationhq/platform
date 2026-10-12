@@ -155,10 +155,11 @@ if TRIALS < 1:
                      "least one trial per point per channel")
 #: GROUNDWORK §7d row 8 (ratified D-048): the provider reconciliation window.
 WINDOW = timedelta(minutes=15)
-#: PS-5's "60 s to call a send unknown" (PROVISIONAL; exchange/
-#: PROVISIONAL_SETTINGS.md): how long the harness moves a killed trial's
-#: clock before the beat's first recovery pass.
-UNKNOWN = timedelta(seconds=60)
+#: PS-5's "60 s to call a send unknown" (PROVISIONAL; PS-104): how long the
+#: harness moves a killed trial's clock before the beat's first recovery
+#: pass — read from the product's own setting, never repeated (round 3;
+#: door 5074's round-2 A6).
+UNKNOWN = timedelta(seconds=send_mod.SEND_UNKNOWN_SECONDS)
 ACCEPT = {"sms": "gateway_accepted", "email": "dispatched"}
 
 

@@ -1833,11 +1833,12 @@ def main() -> int:
         #  (2) the CONTROL: `→ carrier_delivered`, a rung a reconcile never
         #      earns, still dies by the edge sentence — three edges, not a
         #      hole;
-        #  (3) the RESEND's own trigger: under a notice that may no longer
-        #      be served (this fixture's notice is `approved`) it dies by
-        #      its own sentence; under a live notice, inside one rolled-back
-        #      transaction, the first resend is lawful and stages its seal,
-        #      and the second dies by the once-bound's sentence.
+        #  (3) the RESEND's own trigger: under a live notice, inside one
+        #      rolled-back transaction, the first resend is lawful and
+        #      stages its seal; then, under a notice that may no longer be
+        #      served (this fixture's notice is `approved`), it dies by its
+        #      own sentence; and the second resend under a live notice dies
+        #      by the once-bound's sentence.
         for ref, ch in (("member-fictional-10", "sms"),
                         ("member-fictional-11", "email"),
                         ("member-fictional-12", "sms"),
@@ -1858,11 +1859,6 @@ def main() -> int:
                  f"WHERE tenant_id = '{TENANT}' AND recipient_ref = '{ref}';",
                  tenant=TENANT, user="spine_app", expect_fail=True,
                  named="no such edge")
-        psql("UPDATE spine.delivery_projections SET state = 'queued' "
-             f"WHERE tenant_id = '{TENANT}' "
-             "AND recipient_ref = 'member-fictional-12';",
-             tenant=TENANT, user="spine_app", expect_fail=True,
-             named="may still be served")
         live = ("BEGIN; UPDATE spine.notices SET state = 'dispatching', "
                 "expiry = now() + interval '1 day' "
                 f"WHERE tenant_id = '{TENANT}' AND notice_id = '{notice}'; ")
@@ -1879,6 +1875,14 @@ def main() -> int:
                       tenant=TENANT, user="spine_app")
         assert sealed == "1", \
             f"a lawful resend staged {sealed!r} seals, not exactly one"
+        # …and only now the refusal: the same move under the fixture's own
+        # `approved` notice (round 3: door 5075's round-2 A4 — the lawful
+        # move first, as the comment above says).
+        psql("UPDATE spine.delivery_projections SET state = 'queued' "
+             f"WHERE tenant_id = '{TENANT}' "
+             "AND recipient_ref = 'member-fictional-12';",
+             tenant=TENANT, user="spine_app", expect_fail=True,
+             named="may still be served")
         psql(live + "".join(move % s for s in (
                  "queued", "sending", "outcome_ambiguous", "queued"))
              + "ROLLBACK;", tenant=TENANT, user="spine_app",
