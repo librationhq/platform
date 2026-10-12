@@ -112,6 +112,20 @@
 --     which is insert-only (0002). The ceiling that remains: a writer may
 --     INSERT a forged seal, which can only BLOCK a lawful resend (the
 --     person then gets an `outcome_unknown` task), never admit a second.
+--   * CORRECTION 2026-10-12 (round 4; door 5075's round-3 A1), to "A
+--     folded seal is also in `spine.events`" just above: true when the
+--     fold made the flip, false when a writer did. The fold selects only
+--     `folded = false` rows (`store/fold.py`'s `fold_staging`), and door
+--     5075 measured, on a fresh tip database, `spine_app` flipping `folded`
+--     to true on the staged seal BEFORE the fold: the fold then sealed the
+--     other rows and NOT the seal, which stayed staged and never reached
+--     `spine.events` — while the once-bound still held (the second resend
+--     was still REFUSED: the trigger reads the staged row too). So the
+--     once-bound does not depend on the sentence; the chain's copy of the
+--     seal does. The general gap — the staging area is writable by the app
+--     role until the fold, which is older than this unit, and 0127 admits
+--     the same flip on its own literals — is docketed as STAGING-1, outside
+--     AC-10.
 --   * NAMED (round 3; door 5074's round-2 A4): the seal this schema writes
 --     carries no `window_minutes`; round 1's code-written seal did. The
 --     window a row was resent on lives in the paired `delivery.state_changed`
