@@ -261,6 +261,16 @@ class Floor1(unittest.TestCase):
             f"`card_landed` staged {lag[0][0]:.3f} s after durable receipt, "
             f"against {bound} s: the card clock was armed at pass start, so "
             "the 2 s the card waited were spent from its promise")
+        # AND FROM BELOW (door 5098 B1): `test_pipeline`'s AC-5 witness
+        # reaches only the pass-start arming (`card_deadline_at=None`); this
+        # is the standing worker's own expression, so it is bounded here on
+        # both sides — a clock cut short lands every slow card for a human.
+        floor = P.BUDGETS["card_landing_seconds"] - EPS_S
+        self.assertGreaterEqual(
+            lag[0][0], floor,
+            f"`card_landed` staged {lag[0][0]:.3f} s after durable receipt, "
+            f"against at least {floor} s: the worker's card clock was cut "
+            "short of the ruled 4.5 s")
 
     # ── FM-3 ─────────────────────────────────────────────────────────────
     def test_FM3_the_TAIL_keeps_ONE_breaker_sample_its_DEGRADED_seal_and_its_LEASE(  # noqa: E501
