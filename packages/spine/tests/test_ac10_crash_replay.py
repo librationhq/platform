@@ -499,11 +499,16 @@ class CrashReplay(unittest.TestCase):
                 "updated_at - %s WHERE tenant_id = %s AND notice_id = %s",
                 (UNKNOWN + timedelta(seconds=1), T1, notice))
         self._concurrently(recoverers, beat)
+        # the window passes for EVERY row of the notice, not only the
+        # ambiguous ones (the full 1,000 found the difference: three
+        # concurrent recoverers can each lose a row to another's drive and
+        # stop before `_activate`, and a notice whose rows were all touched
+        # by that beat is not quiet for the next one unless its clock moved
+        # too — in production the beat after the 60 s resumes it).
         with self.conn.cursor() as cur:
             cur.execute(
                 "UPDATE spine.delivery_projections SET updated_at = "
-                "updated_at - %s WHERE tenant_id = %s AND notice_id = %s "
-                "AND state = 'outcome_ambiguous'",
+                "updated_at - %s WHERE tenant_id = %s AND notice_id = %s",
                 (WINDOW + timedelta(minutes=1), T1, notice))
         self._concurrently(recoverers, beat)
 
@@ -563,9 +568,13 @@ class CrashReplay(unittest.TestCase):
                          if attempts == 1 and boundary in (
                              "call_in_flight", "accepted_before_record")
                          else "driven once")
+        # a trial with ANY failure reads FAILED on its row, whatever its
+        # target row's own label (a notice left `dispatching` is a failure
+        # of the trial, not of one row).
         self.table.append((boundary, channel, n, seed,
                            f"{people}/{workers}/{recoverers}", variant,
-                           label or "FAILED"))
+                           label if label and not failures else
+                           "FAILED" + (f" ({label})" if label else "")))
         return failures
 
     def _boundary(self, boundary):
