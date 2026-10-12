@@ -1325,6 +1325,12 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
         early = self._attempt(young)
         self.assertEqual(early.status_code, 409, early.text)
         self.assertIn(opens + " UTC", early.json()["detail"])
+        # (J6 round 4, door 5042's round-3 A5, doors 5040's and 5041's
+        # round-3 A3 and A2: one clock, one phrasing — the row's and the
+        # refusal's anchor is "after this case opened", his Ledger word; and
+        # no sentence over 20 words.)
+        self.assertIn("minutes after this case opened", early.json()["detail"])
+        self.assertLessEqual(self._longest_sentence(early.json()["detail"]), 20)
         self.assertEqual(self._staged(young, "redirect.contact_attempted"), 0)
         self.assertEqual(self._overlay_of(young), "engaged")
         # 6. the holds read opens the act on the old card only
