@@ -2514,8 +2514,13 @@ def _pick_up_between_beats(conn, seconds: float, *, tenant_id: str,
         if _sleep_unless_stopped(min(UNDERSTAND_PICKUP_SECONDS, left)):
             return True
         if time.monotonic() < end:
-            _log_beat(beat(conn, tenant_id=tenant_id, only="understanding",
-                           **seams))
+            out = beat(conn, tenant_id=tenant_id, only="understanding",
+                       **seams)
+            # A PICKUP THAT FOUND NOTHING SAYS NOTHING (door 5097 A5): about
+            # fourteen a beat would bury the line that mattered. One that
+            # moved a card or failed is logged like any beat.
+            if out["errors"] or any(out.get("understanding", {}).values()):
+                _log_beat(out)
     return _stop_requested()
 
 

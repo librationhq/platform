@@ -61,12 +61,16 @@ FM-10 a stop with a MIND at the shipped interval is prompt and drained
 FM-11 the connection factory `run_forever` gives the mind never shows the
       credentialed DSN in the bundle's `repr` (door 5097 A4). RED on
       `54f07d2a5`, whose `functools.partial` printed it.
+FM-12 an IDLE pickup writes no `beat:` line (door 5097 A5): about fourteen
+      a beat at the shipped interval would bury the line that mattered.
+      RED on `54f07d2a5`.
 
 **WHAT THIS DOES NOT PROVE.** It is not the AC-5 campaign: one host,
 unpinned, three cards, an in-memory breaker. The floor's verdict is the
 campaign re-run on the cured tip (three runs, worst graded), a later round.
 The ordering clause (mechanism 2) is not touched here; it is the founder's.
 """
+import json
 import pathlib
 import sys
 import threading
@@ -109,6 +113,16 @@ class TailBroke(Exception):
 
 #: FM-4's exception message: a stand-in for row content no log may carry.
 TAIL_MESSAGE = "floor1: round two could not be built"
+
+
+def _pickup_only(line: str) -> bool:
+    """A logged `beat:` report that carries the understanding organ ALONE —
+    a pickup's; a full beat's names every organ."""
+    body = line.partition("beat: ")[2]
+    try:
+        return set(json.loads(body)) == {"understanding"}
+    except ValueError:
+        return False
 
 
 def _prompt(conn, card_id, step, card_so_far, **_releases):
@@ -511,6 +525,30 @@ class Floor1(unittest.TestCase):
         self.assertNotIn("not-a-secret", repr(mind),
                          "the bundle's repr prints the credentialed DSN: "
                          "one log line of it leaks the password")
+
+    # ── FM-12 ────────────────────────────────────────────────────────────
+    def test_FM12_an_IDLE_pickup_says_NOTHING(self):
+        picked = []                   # every understanding organ that ran
+        understand = worker._understand
+
+        def counted(*args, **kwargs):
+            picked.append(time.monotonic())
+            return understand(*args, **kwargs)
+        self.enterContext(mock.patch.object(worker, "_understand", counted))
+        before = self._mark()
+        with self.assertLogs("packages.spine.worker", level="INFO") as logs:
+            stop = self._standing(self._mind(self._hang(),
+                                             P.ProviderHealth()),
+                                  interval=worker.BEAT_SECONDS)
+            self.assertTrue(self._until(lambda: self._mark() != before, 60),
+                            "the standing worker never beat")
+            time.sleep(2 * worker.UNDERSTAND_PICKUP_SECONDS + 1.0)
+            stop()
+        self.assertGreaterEqual(len(picked), 3, "fewer than two pickups ran "
+                                                "after the beat: this "
+                                                "witness saw nothing")
+        idle = [line for line in logs.output if _pickup_only(line)]
+        self.assertEqual(idle, [], "an idle pickup logged a `beat:` line")
 
 
 class Floor1Campus(unittest.TestCase):
