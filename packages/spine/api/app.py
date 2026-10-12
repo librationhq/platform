@@ -123,6 +123,12 @@ async def _claim_inbound(message_sid: str):
     failure, a refused row — fails closed: `taken` None, nothing processed,
     and the guard answers 503 so the message may come again.
 
+    *Corrected 2026-10-12, round 6 (doors 5065 A1, 5066 A1): the two
+    "503"s above are round 4's answer. Since `58400e2e8` the guard answers
+    200 TwiML carrying the app's `SMS_UNRECORDED_REPLY` and runs nothing;
+    the provider does not retry a 200, so such a message comes again only
+    if the texter sends it again.*
+
     ponytail: a message taken while the claim cannot connect but the
     route's own connections can (too many clients; an outage the claim
     alone meets) is never claimed, so every later replay of that captured
@@ -155,7 +161,8 @@ async def _claim_inbound(message_sid: str):
                 taken = cur.rowcount == 1
         except psycopg.Error as exc:
             # Fail closed: a timeout, a deadlock, a refused row (a CHECK, a
-            # policy, a privilege) — the guard answers 503 and runs nothing.
+            # policy, a privilege) — the guard answers the unrecorded reply
+            # (200 TwiML) and runs nothing.
             logging.getLogger(__name__).warning(
                 "sms webhook: the replay claim failed (%s); nothing is "
                 "processed", type(exc).__name__)
