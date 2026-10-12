@@ -50,11 +50,12 @@
 -- 264 for LEP landings only.
 --
 -- **READ FROM THE RECORD, LIKE EVERY ARM OF THIS VIEW.** The landing event
--- is never unsealed, so a landed LEP card keeps the floor after its pass
+-- stays in `spine.event_staging` (`order.py`: "staging carries every event
+-- forever"), so a landed LEP card keeps the floor after its pass
 -- concludes, healthy or not — the ruling's words, taken literally.
 -- ponytail: the floor does not lift when the pass concludes outside
--- §5.1a(iv)'s outage set. 0114's header measured a lawful judgment at
--- 3–25 s against the 4.5 s card promise, so a healthy pass can land, and
+-- §5.1a(iv)'s outage set. 0114's header: "A judgment that lawfully takes
+-- 3–25s cannot fit a 4.5s card promise" — so a healthy pass can land, and
 -- its LEP card then keeps rank 2. If he rules the floor lifts at a healthy
 -- conclusion, the arm gains `AND NOT EXISTS` a later
 -- `understand.pipeline_completed` (or a non-outage `pipeline_degraded`) —
