@@ -144,6 +144,12 @@ CHANNELS = ("sms", "email")
 BOUNDARIES = ("before_claim", "after_claim_before_call", "call_in_flight",
               "accepted_before_record", "record_before_ack")
 TRIALS = int(os.environ.get("SPINE_AC10_TRIALS", "100"))
+if TRIALS < 1:
+    # door 5075's A7: zero trials made all five kill points pass with
+    # nothing walked, and the only sign was a stdout line. A smoke run may
+    # lower the count; it may never empty it.
+    raise ValueError(f"SPINE_AC10_TRIALS={TRIALS}: the harness walks at "
+                     "least one trial per point per channel")
 #: GROUNDWORK §7d row 8 (ratified D-048): the provider reconciliation window.
 WINDOW = timedelta(minutes=15)
 #: PS-5's "60 s to call a send unknown" (PROVISIONAL; exchange/
@@ -562,6 +568,8 @@ class CrashReplay(unittest.TestCase):
                 failures += self._trial(boundary, channel, n)
                 runs += 1
         self.assertEqual(runs, len(CHANNELS) * TRIALS)
+        self.assertGreaterEqual(runs, len(CHANNELS),
+                                "no trial was walked at this kill point")
         self.assertEqual(
             failures, [],
             f"{len(failures)} failures over {runs} trials at {boundary}; "
