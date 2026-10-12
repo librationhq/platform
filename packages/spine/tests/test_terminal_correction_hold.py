@@ -650,6 +650,119 @@ class TheSeatAnswersEveryHold(tv.RideBack):
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual(self._q(staged, tv.T, card)[0][0], 1)
 
+    # ── the last inch, opened by a seat for the words nothing tasked ──────
+    def _sealed_harm(self, card, members):
+        """A harm correction naming `members`, staged in issue_correction's
+        payload shape and folded; returns its sealed id."""
+        [(event,)] = self._q("SELECT event_id::text FROM spine.events WHERE "
+                             "tenant_id = %s AND card_id = %s ORDER BY seq "
+                             "LIMIT 1", tv.T, card)
+        organ.TheTerminalHolds._stage(self.conn, tv.T, card,
+                                      "correction.issued", {
+            "corrects_event_id": event,
+            "reason": "the line we gave sent residents the wrong way",
+            "harmed_recipients": members,
+            "_actor": {"type": "human", "ref": tv.HANDLE}})
+        self._fold()
+        [(correction,)] = self._q(
+            "SELECT event_id::text FROM spine.events WHERE tenant_id = %s "
+            "AND card_id = %s AND literal = 'correction.issued'", tv.T, card)
+        return correction
+
+    def _ended_confession(self, card, correction, row=None, snapshot=True):
+        """The confession of `correction`, ended by a named human: its
+        approval binds the harmed resident's sealed set (or, with
+        `snapshot=False`, no set at all), and its one delivery row is `row`
+        ((state, detail)) or absent. Returns (notice, member)."""
+        member, artifact = None, "{}"
+        if snapshot:
+            member, snap = organ.TheTerminalHolds._harmed(self.conn, tv.T,
+                                                          card)
+            artifact = json.dumps({"snapshot_id": snap})
+        [(approval,)] = self._q(
+            "INSERT INTO spine.approvals (tenant_id, card_id, approver_ref, "
+            "reason, rendering_hash, artifact) VALUES (%s,%s,%s,"
+            "'we were wrong','\\x00'::bytea,%s::jsonb) "
+            "RETURNING approval_id::text", tv.T, card, tv.HANDLE, artifact)
+        [(notice,)] = self._q(
+            "INSERT INTO spine.notices (tenant_id, card_id, audience_idx, "
+            "state, owner_ref, approval_id, expiry, harm_correction, "
+            "correction_event_id) VALUES (%s,%s,0,'notice_resolved',"
+            "'facilities-day',%s,now() + interval '2 days',true,%s) "
+            "RETURNING notice_id::text", tv.T, card, approval, correction)
+        if row is not None and member is not None:
+            self._q("INSERT INTO spine.delivery_projections (tenant_id, "
+                    "notice_id, recipient_ref, channel, state, detail) "
+                    "VALUES (%s,%s,%s,'sms',%s,%s)", tv.T, notice, member,
+                    *row)
+        organ.TheTerminalHolds._stage(self.conn, tv.T, card,
+                                      "notice.resolved", {
+            "notice_id": notice, "actor_ref": tv.HANDLE,
+            "reason": "the residents were told", "held_rows_withdrawn": 0,
+            "_actor": {"type": "human", "ref": tv.HANDLE}})
+        self._fold()
+        return notice, member
+
+    def _holds(self, card):
+        _first, owed = correction_holds(self.conn, tenant_id=tv.T,
+                                        card_id=card)
+        return [(h["correction_event_id"], h["reason"], h["people"])
+                for h in owed]
+
+    def test_a_SEAT_opens_the_LAST_INCH_for_each_word_nothing_tasked_and_the_card_CLOSES(  # noqa: E501
+            self):
+        """`never_sent` (the confession ended with the person's row
+        withdrawn unsent), `no_last_inch` (no delivery row at all) and
+        `reach_unreadable` (the confession's sealed harmed set cannot be
+        read; its correction names the people) had no performer: nothing
+        tasks those people, so the card held at the gate for ever. A seat
+        now opens their last inch, `POST /notices/{id}/last-inch/{word}`
+        with a reason — the machine opens one task per person, sealed
+        `restore_reach.opened` with the seat's name, reason and the word —
+        and the seat walks each through the escalations act, sealed
+        `restore_reach.resolved`. Each hold clears and the card closes."""
+        cards = {}
+        for word in ("never_sent", "no_last_inch", "reach_unreadable"):
+            card = self._gate()
+            self._fold()
+            harmed = [f"rt-{uuid.uuid4().hex[:8]}"]
+            correction = self._sealed_harm(card, harmed)
+            notice, _member = self._ended_confession(
+                card, correction,
+                row=(("endpoint_suppressed",
+                      "withdrawn at the notice's end: never sent")
+                     if word == "never_sent" else None),
+                snapshot=word != "reach_unreadable")
+            cards[word] = (card, correction, notice)
+        self._sign_in()
+        for word, (card, correction, notice) in cards.items():
+            with self.subTest(word=word):
+                self.assertEqual(self._holds(card), [(correction, word, 1)])
+                r = self.client.post(
+                    f"/api/console/notices/{notice}/last-inch/{word}",
+                    json={"reason": "I will walk to them at the hall desk"})
+                self.assertEqual(r.status_code, 200, r.text)
+                self.assertEqual(r.json()["opened"], 1, r.text)
+                self.assertEqual(self._holds(card),
+                                 [(correction, "last_inch_open", 1)])
+                tasks = [t for t in self.client.get(
+                    "/api/console/escalations").json()["escalations"]
+                    if t["notice_id"] == notice]
+                self.assertEqual(len(tasks), 1, tasks)
+                r = self.client.post(
+                    f"/api/console/escalations/{tasks[0]['task_id']}/resolve",
+                    json={"reason": "told in person at the hall desk"})
+                self.assertEqual(r.status_code, 200, r.text)
+                self.assertEqual(self._holds(card), [])
+        _sign, ca, _path = self._authority()
+        out = worker.beat(self.conn, tenant_id=tv.T, sign=_sign,
+                          trusted_ca_pem=ca)
+        self.assertEqual(out["errors"], {}, out)
+        self.assertEqual(
+            {w: self._tuple(c)[0] for w, (c, _x, _n) in cards.items()},
+            dict.fromkeys(cards, "resolved"),
+            "a card whose every hold was answered did not close")
+
 
 if __name__ == "__main__":
     unittest.main()
