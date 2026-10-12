@@ -1233,6 +1233,14 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
             "SELECT kind FROM spine.escalation_tasks WHERE tenant_id = %s "
             "AND card_id = %s ORDER BY opened_at", (db_util.TENANT, card)).fetchall()]
 
+    @staticmethod
+    def _longest_sentence(text):
+        """Words in the longest sentence of `text` (whitespace tokens; a
+        sentence ends at `.`, `!` or `?` followed by a space) — AC-7's bar
+        is 20 (J6 round 4, door 5042's round-3 A4)."""
+        import re
+        return max(len(part.split()) for part in re.split(r"(?<=[.!?])\s+", text.strip()))
+
     def _claim(self, episode):
         claim = self.client.post(f"/api/console/emergency-handoffs/{episode}/claim", json={
             "request_id": str(uuid.uuid4()),
@@ -1780,6 +1788,8 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
             # no report, or a report from another channel.)
             self.assertIn("holds no report" if name == "report-less" else "another channel",
                           refused.json()["detail"], name)
+            # (J6 round 4, door 5042's round-3 A4: no sentence over 20 words.)
+            self.assertLessEqual(self._longest_sentence(refused.json()["detail"]), 20, name)
             self.assertEqual(self._staged(card, "redirect.contact_attempted"), 0, name)
             self.assertIs(self._holds(card).get("attempt_open"), False, name)
             self.assertIs(self._holds(card).get("unrendered_web"), False, name)
