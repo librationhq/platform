@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**98 modules · 495 public symbols**
+**99 modules · 497 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -634,6 +634,13 @@ THE REPORTER IS ASKED WHETHER THE FIX HELD — the ride-back ask (unit U-RP).
 - `def thanks` — The page after an answer: the seated thank-you.
 - `def words` — The text a named human approves and the wire carries (before the
 
+### `packages/spine/roles.py`
+
+Who holds a role on a campus: the one reader of `spine.operator_roles`.
+
+- `def holders` — The active seats holding `role` on this campus for `zone`, sorted by
+- `def holds` — True when the seat `handle` holds `role` on this campus for `zone`
+
 ### `packages/spine/route/__init__.py`
 
 —
@@ -986,7 +993,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 ### The tests — `packages/spine/tests/`, by name only
 
-**163 files** (`*.py` directly under the directory; 154 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
+**164 files** (`*.py` directly under the directory; 155 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
 
 - `__init__.py`
 - `beat_watch_receiver.py`
@@ -1083,6 +1090,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `test_notify_token.py`
 - `test_oidc_expiry.py`
 - `test_openai_adapter.py`
+- `test_operator_roles.py`
 - `test_overlay_release.py`
 - `test_paging.py`
 - `test_pii.py`
@@ -1156,7 +1164,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 *Each count is `len(re.findall(REGEX, code, re.IGNORECASE))` over the file's code: the file with every `--` comment and every single-quoted literal removed by `'(?:[^']|'')*'|--[^\n]*`, left to right. The regexes: `CREATE POLICY` = `\bCREATE\s+POLICY\b`; `CREATE TRIGGER` = `\bCREATE\s+TRIGGER\b`; `CHECK (` = `\bCHECK\s*\(`; `FORCE ROW LEVEL SECURITY` = `\bFORCE\s+ROW\s+LEVEL\s+SECURITY\b`; `GRANT` = `\bGRANT\b`.*
 
-**128 migrations**
+**129 migrations**
 
 | Migration | CREATE POLICY | CREATE TRIGGER | CHECK ( | FORCE ROW LEVEL SECURITY | GRANT |
 |---|---:|---:|---:|---:|---:|
@@ -1288,7 +1296,8 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | `0126_stored_terminal_holds.sql` | 0 | 2 | 0 | 0 | 0 |
 | `0127_governed_emergency_handoff.sql` | 7 | 30 | 37 | 7 | 0 |
 | `0128_the_reporter_is_asked.sql` | 1 | 2 | 7 | 1 | 0 |
-| **Total** | **65** | **92** | **233** | **64** | **52** |
+| `0129_the_campus_seats_its_roles.sql` | 1 | 1 | 4 | 1 | 0 |
+| **Total** | **66** | **93** | **237** | **65** | **52** |
 
 ## 3 · The state model — `packages/spine/statespec/`
 
