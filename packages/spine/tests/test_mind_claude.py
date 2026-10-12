@@ -1046,10 +1046,14 @@ class ClaudeCampus(unittest.TestCase):
                 self.assertIn(name, str(refused))
 
     #: The three statements whose operators `84e552d42` pinned, as the
-    #: apply harness reads them: (file prefix, the statement's pattern).
+    #: apply harness reads them: (file prefix, the statement's pattern) —
+    #: and 0129's `ENABLE ALWAYS`, so the trigger re-applied is the shipped
+    #: object exactly (door 5052's round-4 A2).
     PINNED = (
         ("0129_", r"^CREATE TRIGGER send_policy_ceiling_moves_by_migration\b"
                   r".*?;"),
+        ("0129_", r"^ALTER TABLE spine\.send_policy\s+ENABLE ALWAYS TRIGGER "
+                  r"send_policy_ceiling_moves_by_migration\b.*?;"),
         ("0130_", r"^ALTER TABLE spine\.ai_runs\s+ADD CONSTRAINT "
                   r"ai_runs_tokens_are_not_negative\b.*?;"),
         ("0130_", r"^ALTER TABLE spine\.ai_model_prices\s+ADD CONSTRAINT "
@@ -1129,6 +1133,12 @@ class ClaudeCampus(unittest.TestCase):
                             "'ai_model_prices_are_numbers')")
                 nodes = dict(cur.fetchall())
                 self.assertEqual(sorted(nodes), sorted(want))
+                # door 5052's round-4 A2: the shipped object, exactly
+                cur.execute("SELECT t.tgenabled::text FROM "
+                            "pg_catalog.pg_trigger t WHERE t.tgname = "
+                            "'send_policy_ceiling_moves_by_migration'")
+                self.assertEqual(cur.fetchone()[0], "A",
+                                 "the re-applied trigger is not ALWAYS")
                 for label, node in nodes.items():
                     opnos = [int(n) for n in re.findall(r":opno (\d+)", node)]
                     cur.execute("SELECT DISTINCT n.nspname::text, "
