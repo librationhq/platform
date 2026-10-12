@@ -1538,7 +1538,16 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     _authorize_under_the_lease`): since TERM-1, a gate card with no exit
     (door 5084 A5, by reading, not driven). Whether the route should
     require the field is a product decision for the founder (batch item
-    42's addendum); it is not required here.
+    42's addendum); it is not required here. *(2026-10-12, round 5; door
+    5060 r4 A2.)* Its triage-side consequence: a card that never drafted a
+    notice cannot name one, so its harm correction can never be confessed
+    and `triage/ratify.py::dispose_not_campus` refuses its "not ours" for
+    as long as it lives — the V2 shape, V1's turned-away card and AC-15's
+    stray card hold until a human ratifies them, the basis that docstring
+    refuses for a report that is not the campus's (by reading, not
+    driven). The addendum is exchange/session-2026-10-11-claude/
+    FOUNDER-BATCH-2026-10-11.md, "Addendum to item 42 (06:58 IST,
+    2026-10-12)", in the hand's session records and not in this tree.
 
     **IT VERIFIES WHAT IS ALREADY ANCHORED, AND SIGNS NOTHING FIRST** (door
     4470 A1, A3). The first cut folded and re-anchored every pending card

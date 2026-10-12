@@ -83,6 +83,15 @@ THE CEILINGS THE DOORS GRADED (three, and a fourth from door 5084 in round
      (`confession.py::_authorize_under_the_lease`): since TERM-1, a gate
      card with no exit (door 5084 A5, by reading, not driven). Requiring the
      field is the founder's product decision (batch item 42's addendum).
+     Its triage-side consequence (round 5, door 5060 r4 A2): a card that
+     never drafted a notice cannot name one, so its harm correction can
+     never be confessed and "not ours" stays refused — the V2 shape, V1's
+     turned-away card and AC-15's stray card hold until a human ratifies
+     them, the basis `dispose_not_campus`' own docstring refuses for a
+     report that is not the campus's (by reading). The addendum is
+     exchange/session-2026-10-11-claude/FOUNDER-BATCH-2026-10-11.md,
+     "Addendum to item 42 (06:58 IST, 2026-10-12)", in the hand's session
+     records and not in this tree.
 
 Fictional campuses, no network, a local test authority (`openssl`) only.
 """

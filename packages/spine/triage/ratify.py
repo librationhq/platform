@@ -415,7 +415,18 @@ def dispose_not_campus(conn, *, tenant_id: str, card_id: str,
     card's holds read use — refuses it, in DRAFT words naming each hold's
     machine word (ruling 147: his to lock or strike), before anything is
     written. A card on triage is not off the confession's span
-    (`confession.py::_refuse_off_span`), so the confession can run first.
+    (`confession.py::_refuse_off_span`), so the confession can run first
+    *(qualified 2026-10-12, round 5, door 5060 r4 A2: only where the
+    correction names a notice the card drafted. A confession is sealed
+    against `corrects_notice_id` (`confession.py::
+    _authorize_under_the_lease`), and `issue_correction` admits only a
+    notice on this card, so a card that never drafted a notice has nothing
+    to name. Its "not ours" stays refused, and its only exit is
+    ratification, the very basis this docstring calls a lie for a report
+    that is not the campus's. The product question is the founder's:
+    exchange/session-2026-10-11-claude/FOUNDER-BATCH-2026-10-11.md,
+    "Addendum to item 42 (06:58 IST, 2026-10-12)", in the hand's session
+    records and not in this tree)*.
     ponytail: read before the engine's lock, as the organ's is — a
     correction staged between this read and the write lands ahead of the
     seal; re-read under the card lock if that window ever matters.
