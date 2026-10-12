@@ -370,6 +370,37 @@ class Appeals(unittest.TestCase):
                          "a campus that is not fictional took a contest")
         self.assertEqual(after, before, "a refused contest wrote a row")
 
+    def test_an_APPEAL_s_receipt_opens_NOTHING_on_a_campus_that_is_NOT_FICTIONAL(self):
+        """Door 5064's A2 (its C2), in the shape of MB-1's M4
+        (`test_member_door.test_a_REAL_campus_gets_NO_draft_words`): an
+        un-anchored appeal's own receipt opens its page on the fictional
+        campus; with the campus's flag turned off (restored after), the same
+        receipt gets the receipt door's one refusal and no draft word."""
+        from packages.spine import appeal
+        from packages.spine.api import receipt_door as door
+        r = self._appeal("flag-appeal@example.edu", "Nobody told me the Flag "
+                         "Hall lift was out.", where="Flag Hall",
+                         when="Sunday").json()
+        self.assertTrue(r["receipt"], "an opened appeal was handed no receipt")
+        self.assertEqual(self.client.get(f"/r/{r['receipt']}").status_code,
+                         200)
+        nowhere = self.client.get("/r/" + "A" * 43)
+        self._q("UPDATE spine.tenants SET synthetic = false WHERE "
+                "tenant_id = %s RETURNING tenant_id", T1)
+        try:
+            closed = self.client.get(f"/r/{r['receipt']}")
+        finally:
+            self._q("UPDATE spine.tenants SET synthetic = true WHERE "
+                    "tenant_id = %s RETURNING tenant_id", T1)
+        self.assertEqual((closed.status_code, closed.content),
+                         (404, nowhere.content),
+                         "a campus that is not fictional opened an appeal's "
+                         "page")
+        drafts = [door.NOT_SEATED, appeal.HELD, appeal.UNHELD,
+                  door.ANYONE_WITH_THE_LINK]
+        self.assertEqual([d for d in drafts if d in closed.text], [],
+                         "a draft reached a campus that is not fictional")
+
     def test_a_QUEUED_anchored_alarm_drains_onto_HER_card_and_never_queues_her_receipt(self):
         """Round 5b (door 5063 r3 §7: the queue's carry re-read on the new
         proof): ~~the queued row carries the token's hash, never the token~~
