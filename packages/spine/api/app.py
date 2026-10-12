@@ -137,6 +137,13 @@ async def _claim_inbound(message_sid: str):
     then `[False]`). Each such message is logged. The upgrade is the claim
     written in the route's own transaction, so a message cannot be taken
     without its claim.
+
+    *Added 2026-10-12, round 6 (door 5065 A2):* the same ceiling, beside
+    the connect window — when the claim's COMMIT is lost after the route's
+    own commit succeeded (logged "the replay claim did not settle"), the
+    message is recorded and unclaimed, and every later replay of it is
+    processed again (door 5065's R2b: reports 1 then 2 on the replay). The
+    same upgrade closes both.
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     try:
