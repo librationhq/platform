@@ -1,0 +1,19 @@
+# SHEET DRAFTS — lines the hand drafts for the founder's walled sheets
+
+*Class 9 of ruling 259 (2026-10-13): the hand drafts activation-sheet lines here; the founder pastes them into the walled sheet at his cadence; no landing waits on the paste. The walls stay walls: nothing here is read from a sheet, and nothing here names a value. Append-only; each entry dated; a pasted entry is marked by the founder's own note or left as the draft it was.*
+
+## 1. The wire's four names and the open webhook (item 40; door 5053's A5 and A3; ruling 256) — drafted 02:19 IST, 2026-10-13
+
+For the activation sheet's wire section, in the code's own words (`packages/spine/notify/sms.py` on `claude/wire-twilio-4979` at `b4c8e5891`, the comment above the four names):
+
+> THE FOUR NAMES ON THE ACTIVATION SHEET: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`, `TWILIO_WEBHOOK_URL`. He places the values; the tree holds none and never reads one back into a record. While `TWILIO_AUTH_TOKEN` is unset the inbound webhook is OPEN — the sandbox's unsigned path — and the console reads `sms_wire: unconfigured`. From the moment it is placed the webhook refuses every request not signed over `TWILIO_WEBHOOK_URL`, and every request while that is unset: the console reads `refusing` until the URL is placed, then `guarded`, and `twilio` only once all four are. `TWILIO_WEBHOOK_URL` is the public URL entered in Twilio's console for this webhook, exactly as Twilio signs it; the guard verifies against it and never against the request's own Host or scheme.
+
+For the checklist's step 2b (door 5053's A3), before a live token is placed:
+
+> The replay memory is per process until a durable table lands: a captured signed START replayed after a restart would opt a member back in after their STOP. Place the live token only once the durable replay table has landed, or accept that ceiling in writing on this sheet.
+
+## 2. The mind's key (item 22; rulings 253, 256, 268) — drafted 02:19 IST, 2026-10-13
+
+For the activation sheet's mind section, when the founder says the word (ruling 268: after the first landings merge):
+
+> `ANTHROPIC_API_KEY` is read by the worker's environment only. Claude Code reads the same variable, so it must never be placed in a shell that Claude Code inherits. No live switch until the routing rows are seated (FOUNDER_RATIFIED) and the key is placed by the founder's hand; the hand's daily ledger line sums the mind's spend and recorded review costs against the $200 breaker (ruling 255) until the code's wall is widened (item 27).
