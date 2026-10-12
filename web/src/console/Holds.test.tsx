@@ -547,8 +547,13 @@ const REACH_LINE =
 // confession whose harmed set cannot be read (no person to reach) — take the
 // stage-neutral line, the 409's own clause. σ: either word back in a stage set.
 const NEUTRAL_LINE = 'A harm correction on this card is not yet made right.'
-describe('TERM-1 — a correction hold says why the card holds, marked DRAFT', () => {
-  it('names the hold in one line, marked "DRAFT, not locked", never calm',
+// ROUND 6 (ruling 267, 2026-10-13): the founder LOCKED the three lines as
+// rendered, so they carry no DRAFT mark any more. Every count of the mark on
+// a card showing only these lines is 0 (it was 1); the face case asserts the
+// mark is gone. A new DRAFT sentence an act adds carries its own mark.
+// σ: the mark put back beside the seated lines.
+describe('TERM-1 — a correction hold says why the card holds', () => {
+  it('names the hold in one seated line, with no DRAFT mark, never calm',
      async () => {
        const { container, findByText, queryAllByText } = await withRead(
          holds({ ...CLEAR,
@@ -557,7 +562,7 @@ describe('TERM-1 — a correction hold says why the card holds, marked DRAFT', (
        expect(await findByText(
          'A harm correction on this card waits for its confession.'))
          .toBeTruthy()
-       expect(queryAllByText('DRAFT, not locked')).toHaveLength(1)
+       expect(queryAllByText('DRAFT, not locked')).toHaveLength(0)
        expect(container.querySelector('.esccalm')).toBeNull()
        expect(container.querySelector('.escrefused')).toBeNull()
      })
@@ -585,7 +590,7 @@ describe('TERM-1 — a correction hold says why the card holds, marked DRAFT', (
            { reason: 'last_inch_open', correction_event_id: CORRECTION }] }))
        expect(await findByText(REACH_LINE)).toBeTruthy()
        expect(queryByText(CONFESSION_LINE)).toBeNull()
-       expect(queryAllByText('DRAFT, not locked')).toHaveLength(1)
+       expect(queryAllByText('DRAFT, not locked')).toHaveLength(0)
        expect(container.querySelector('.esccalm')).toBeNull()
      })
 
@@ -610,7 +615,7 @@ describe('TERM-1 — a correction hold says why the card holds, marked DRAFT', (
      })
 
   for (const word of ['correction_unreadable', 'reach_unreadable']) {
-    it(`${word} alone says the stage-neutral line, no stage line, one mark`,
+    it(`${word} alone says the stage-neutral line, no stage line, no mark`,
        async () => {
          const { container, findByText, queryByText, queryAllByText } =
            await withRead(holds({ ...CLEAR, correction_holds: [
@@ -618,7 +623,7 @@ describe('TERM-1 — a correction hold says why the card holds, marked DRAFT', (
          expect(await findByText(NEUTRAL_LINE)).toBeTruthy()
          expect(queryByText(CONFESSION_LINE)).toBeNull()
          expect(queryByText(REACH_LINE)).toBeNull()
-         expect(queryAllByText('DRAFT, not locked')).toHaveLength(1)
+         expect(queryAllByText('DRAFT, not locked')).toHaveLength(0)
          expect(container.querySelector('.esccalm')).toBeNull()
        })
   }
@@ -628,9 +633,9 @@ describe('TERM-1 — a correction hold says why the card holds, marked DRAFT', (
   // `.esc` row, as this panel's sibling rows do, never in the machine-voice
   // `.escwhat`; the mark is `p.exportnote`, as `Ledger.tsx` wears it.
   // σ: a line back in `.escwhat`, or the mark back in a `div`.
-  it('each line wears the sibling rows\' face, and the mark the ledger\'s',
+  it('each line wears the sibling rows\' face, and carries no mark',
      async () => {
-       const { findByText, getByText } = await withRead(
+       const { findByText, queryAllByText } = await withRead(
          holds({ ...CLEAR, correction_holds: [
            { reason: 'awaiting_confession', correction_event_id: CORRECTION },
            { reason: 'last_inch_open', correction_event_id: CORRECTION },
@@ -642,14 +647,12 @@ describe('TERM-1 — a correction hold says why the card holds, marked DRAFT', (
          expect(el.closest('.esc')).toBeTruthy()
          expect(el.closest('.escwhat')).toBeNull()
        }
-       const mark = getByText('DRAFT, not locked')
-       expect(mark.tagName).toBe('P')
-       expect(mark.className).toBe('exportnote')
+       expect(queryAllByText('DRAFT, not locked')).toHaveLength(0)
      })
 
   // ROUND 4 (door 5084 A2): the both-lines state carries ONE mark, never
   // none and never two. σ: the mark gated on a contrived condition.
-  it('a confession-stage and a reach-stage hold together: both lines, one '
+  it('a confession-stage and a reach-stage hold together: both lines, no '
      + 'mark', async () => {
        const { findByText, queryAllByText } = await withRead(
          holds({ ...CLEAR, correction_holds: [
@@ -657,7 +660,7 @@ describe('TERM-1 — a correction hold says why the card holds, marked DRAFT', (
            { reason: 'unreached', correction_event_id: CORRECTION }] }))
        expect(await findByText(CONFESSION_LINE)).toBeTruthy()
        expect(await findByText(REACH_LINE)).toBeTruthy()
-       expect(queryAllByText('DRAFT, not locked')).toHaveLength(1)
+       expect(queryAllByText('DRAFT, not locked')).toHaveLength(0)
      })
 
   // Door 5060 A6 (P3): the panel reads `h.reason` off each item, and the
