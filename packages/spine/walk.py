@@ -20,7 +20,8 @@ def understand_and_route(conn, *, tenant_id: str, card_id: str, call,
                          prompts: dict, input_refs: list, model_for,
                          taxonomy_release: str, calendar_window: str, now,
                          health, provider: str | None = None,
-                         graph_release=_READ_THE_GRAPH_RELEASE) -> dict:
+                         graph_release=_READ_THE_GRAPH_RELEASE,
+                         card_deadline_at: float | None = None) -> dict:
     """Understand a `received` card, then route it IF the machine is
     confident. Returns `{route, ...}`.
 
@@ -38,6 +39,10 @@ def understand_and_route(conn, *, tenant_id: str, card_id: str, call,
     for, passed straight through to `run_pipeline`, which seals it into
     `ai_runs.provider` on every step. `None` is the legacy shape and seals
     NULL — a caller that carried no route is never back-filled with a guess.
+
+    `card_deadline_at` (AC5-FLOOR-1) rides straight through to
+    `run_pipeline`: the instant the card must land by, armed at its durable
+    receipt by a caller that knows it; `None` arms it at pass start.
 
     `run_pipeline` returns the sealed claims AND the route signal it
     already computed (`_needs_an_operator`/`_gated`, §5.1). For
@@ -64,7 +69,7 @@ def understand_and_route(conn, *, tenant_id: str, card_id: str, call,
         conn, tenant_id=tenant_id, card_id=card_id, call=call,
         prompts=prompts, input_refs=input_refs, model_for=model_for,
         taxonomy_release=taxonomy_release, health=health, provider=provider,
-        graph_release=graph_release)
+        graph_release=graph_release, card_deadline_at=card_deadline_at)
     claims, route = result["claims"], result["route"]
     landed = bool(result.get("landed"))
 

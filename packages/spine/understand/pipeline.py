@@ -1391,7 +1391,8 @@ def run_pipeline(conn, *, tenant_id: str, card_id: str, call,
                  taxonomy_release: str,
                  health: ProviderHealth | None = None,
                  provider: str | None = None,
-                 graph_release: str | None = _READ_THE_GRAPH_RELEASE) -> dict:
+                 graph_release: str | None = _READ_THE_GRAPH_RELEASE,
+                 card_deadline_at: float | None = None) -> dict:
     """Run §5.1's three rounds under the card's LEASE. Returns what was
     gathered, as claims.
 
@@ -1415,6 +1416,14 @@ def run_pipeline(conn, *, tenant_id: str, card_id: str, call,
     pass, and `model_for` keeps the `(model_id, model_version)` shape every
     caller and `_seal`'s loud unpack rely on. `None` seals NULL — the
     legacy/history shape — and is never back-filled.
+
+    `card_deadline_at` (AC5-FLOOR-1, C5) is the `time.monotonic()` instant
+    the card must land by — the card's DURABLE RECEIPT plus
+    `card_landing_seconds`, which `worker._understand` derives from the
+    intake transaction's own `now()`, the instant AC-5 measures from.
+    `None` arms the same 4.5 s at pass start, as every caller that does not
+    know the receipt always has. An instant already past lands the card as
+    soon as the first round is on the wire (`_wait_alive`'s card check).
     """
     with _card_lease(conn, tenant_id, card_id):
         try:
@@ -1422,7 +1431,8 @@ def run_pipeline(conn, *, tenant_id: str, card_id: str, call,
                              call=call, prompts=prompts,
                              input_refs=input_refs, model_for=model_for,
                              taxonomy_release=taxonomy_release, health=health,
-                             provider=provider, graph_release=graph_release)
+                             provider=provider, graph_release=graph_release,
+                             card_deadline_at=card_deadline_at)
         except BaseException as exc:      # noqa: BLE001 — landed, then re-raised
             _land_for_a_human(conn, tenant_id, card_id, type(exc).__name__)
             raise
@@ -1534,7 +1544,8 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
               taxonomy_release: str,
               health: ProviderHealth | None = None,
               provider: str | None = None,
-              graph_release: str | None = _READ_THE_GRAPH_RELEASE) -> dict:
+              graph_release: str | None = _READ_THE_GRAPH_RELEASE,
+              card_deadline_at: float | None = None) -> dict:
     """The pass itself. Separated from `run_pipeline` ONLY so the lease
     is the outermost thing a reader sees — wrapping the body in place
     would have buried a mutual-exclusion law inside a hundred-line
@@ -1670,7 +1681,14 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
     # conclude-early law of D-135 is retired by D-137 ruling 1, because
     # it graded the wire (K3's measured 1.6s-reasoning/9.9s-answer
     # shape, and the router's 1.6s→23s TTFT swings), never the mind.
-    card_deadline_at = time.monotonic() + BUDGETS["card_landing_seconds"]
+    # **AND ARMED AT DURABLE RECEIPT WHEN THE CALLER KNOWS IT**
+    # (AC5-FLOOR-1, C5): AC-5 times "from durable intake receipt", and a
+    # clock armed after pickup and setup spent the queue's wait from the
+    # card's promise — measured at receipt + 6.5 s for a card the worker
+    # reached 2 s late. The 4.5 s itself is unchanged (canon,
+    # `ARCHITECTURE.md`); only the instant it counts from moved.
+    if card_deadline_at is None:
+        card_deadline_at = time.monotonic() + BUDGETS["card_landing_seconds"]
     landed = False
     for round_ in ROUNDS:
         # **BUILT BEFORE THE CLOCK STARTS.** §5.1's budgets time the

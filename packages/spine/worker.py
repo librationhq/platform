@@ -402,8 +402,15 @@ def _connect(dsn: str, tenant_id: str):
 
 
 # ── organ 1: understanding ───────────────────────────────────────────────
-def _pending_cards(conn, *, tenant_id: str, limit: int) -> list[tuple]:
-    """Cards on `received` with the reports that are their input refs.
+def _pending_cards(conn, *, tenant_id: str, limit: int,
+                   with_age: bool = False) -> list[tuple]:
+    """Cards on `received` with the reports that are their input refs —
+    and, `with_age`, how many seconds ago the card's first report was
+    durably received, read off the database's own clock (AC5-FLOOR-1, C5):
+    `reports.received_at` is the intake transaction's `now()`, the instant
+    AC-5 measures from, so the understanding organ can arm the card clock
+    there instead of at pass start. A flag rather than a third column for
+    everyone, because three witnesses unpack the pair.
 
     OLDEST FIRST: a queue that served the newest first would leave the
     first report of a flood permanently behind the last one.
@@ -441,7 +448,8 @@ def _pending_cards(conn, *, tenant_id: str, limit: int) -> list[tuple]:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
             "SELECT c.card_id, array_agg(r.report_id ORDER BY r.received_at, "
-            "r.report_id) "
+            "r.report_id), "
+            "extract(epoch FROM now() - min(r.received_at))::float8 "
             "FROM spine.cards c "
             "JOIN spine.reports r ON r.tenant_id = c.tenant_id "
             "  AND r.card_id = c.card_id "
@@ -476,8 +484,9 @@ def _pending_cards(conn, *, tenant_id: str, limit: int) -> list[tuple]:
             "GROUP BY c.card_id, c.created_at "
             "ORDER BY c.created_at, c.card_id LIMIT %s",
             (tenant_id, limit))
-        return [(str(c), [f"report:{r}" for r in refs])
-                for c, refs in cur.fetchall()]
+        return [(str(c), [f"report:{r}" for r in refs], *(
+                    (age,) if with_age else ()))
+                for c, refs, age in cur.fetchall()]
 
 
 def _recover_sealed_strand(conn, *, tenant_id: str, card_id: str) -> bool:
@@ -592,8 +601,13 @@ def _understand(conn, *, tenant_id: str, understanding: Understanding,
     to_a_human = 0
     recovered = 0
     failures = []
-    for card_id, input_refs in _pending_cards(
-            conn, tenant_id=tenant_id, limit=CARDS_PER_BEAT):
+    # THE CARD CLOCK FROM DURABLE RECEIPT (AC5-FLOOR-1, C5): the monotonic
+    # instant is read BEFORE the query, so the age the database reports
+    # (at its statement start) can only make the deadline earlier, never
+    # later. A card picked after its deadline lands at once.
+    picked_at = time.monotonic()
+    for card_id, input_refs, age in _pending_cards(
+            conn, tenant_id=tenant_id, limit=CARDS_PER_BEAT, with_age=True):
         # the seal/advance crash gap takes the RULED narrow path — never
         # the full re-run (walk.py's own law; _recover_sealed_strand).
         try:
@@ -636,7 +650,9 @@ def _understand(conn, *, tenant_id: str, understanding: Understanding,
                 graph_release=graph_release,
                 calendar_window=understanding.window_at(now), now=now,
                 health=understanding.health,
-                provider=understanding.provider)
+                provider=understanding.provider,
+                card_deadline_at=(picked_at - age
+                                  + BUDGETS["card_landing_seconds"]))
             understood += 1
             if walked["route"] != "continue":
                 # The pipeline parked the card for a named human (§5.9
