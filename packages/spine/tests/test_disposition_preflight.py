@@ -155,7 +155,9 @@ class DispositionPreflight(unittest.TestCase):
         self.assertIsNotNone(receipt,"the web receipt carries no key to her report's status")
         from packages.spine import ride_back
         from packages.spine.api import receipt_door as door
-        from packages.spine.tests.test_journey_1_member_reports import _page_texts
+        from packages.spine.tests.test_journey_1_member_reports import _page_headers,_page_html,_page_texts
+        import importlib
+        api=importlib.import_module('packages.spine.api.app')
         card=r.json()['card_id']
         report=r.json()['report_id']
         page=lambda *said:[ride_back.SAFETY,door.TITLE,*said,ride_back.DRAFT_MARK]  # noqa: E731
@@ -163,6 +165,10 @@ class DispositionPreflight(unittest.TestCase):
         private=drafted(door.ANYONE_WITH_THE_LINK)
         def status(path=f'/r/{receipt}'):
             got=self.client.get(path)
+            # MB-1 round 2 (door 5088's A4): byte for byte the page its words
+            # make, and its own headers only.
+            self.assertEqual(got.text,_page_html(_page_texts(got.text)),"her status page carries bytes beyond its words")
+            self.assertEqual(sorted(got.headers.multi_items()),_page_headers(api,got.text),"her status page carries a header beyond its own")
             return got.status_code,_page_texts(got.text)
         with self.conn.cursor() as c:
             c.execute("UPDATE spine.cards SET base='triaged' WHERE card_id=%s",(card,))

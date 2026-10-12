@@ -258,7 +258,8 @@ class DeflectionChannel(unittest.TestCase):
         # door, whatever channel the report came by, and each read is the
         # whole page with the stored state unchanged around it.
         from packages.spine import ride_back
-        from packages.spine.tests.test_journey_1_member_reports import _page_texts
+        from packages.spine.tests.test_journey_1_member_reports import (
+            _page_headers, _page_html, _page_texts)
         self.assertIn(ride_back.SAFETY, self.client.get("/r/x").text,
                       "there is no receipt's door to read a status at")
         from packages.spine.api import receipt_door as door
@@ -273,6 +274,17 @@ class DeflectionChannel(unittest.TestCase):
             before = self._snapshot(report)
             response = self.client.get(f"/r/{door.token(self.tenant, report)}")
             self.assertEqual(self._snapshot(report), before)
+            # MB-1 round 2 (door 5088's B2): the page is byte for byte the
+            # page its words make, with its own headers and no other; with
+            # the caller's words compare that is the whole page, as main's
+            # whole-answer JSON equality was, so a channel-keyed addition is
+            # refused again.
+            self.assertEqual(response.text,
+                             _page_html(_page_texts(response.text)),
+                             "her status page carries bytes beyond its words")
+            self.assertEqual(sorted(response.headers.multi_items()),
+                             _page_headers(self.api, response.text),
+                             "her status page carries a header beyond its own")
             return response.status_code, _page_texts(response.text)
 
         report, card = self._fixture("member_sms", overlay="none")
