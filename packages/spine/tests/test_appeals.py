@@ -410,10 +410,15 @@ class Appeals(unittest.TestCase):
         from packages.spine.intake import damper
         os.environ["SPINE_TENANT_ID"] = T8
         with mock.patch.dict(damper.ADMISSION, {"unverified_per_window": 20}):
+            # ~~for n in range(20)~~ — round 6 (door 5064's A3, its C3): 23,
+            # so three quiet reports queue BEFORE her alarm and the drain's
+            # order is witnessed for the anchored path the page takes
             reports = [self.client.post("/api/reports", json={
                 "reporter_ref": f"h{n}@example.edu",
                 "content_text": f"Room {n} in Eight Hall is dark."}).json()
-                for n in range(20)]
+                for n in range(23)]
+            self.assertEqual([r["disposition"] for r in reports],
+                             ["admitted"] * 20 + ["queued"] * 3)
             mine = reports[0]
             alarm = self._contest(mine, "Someone is trapped in Eight Hall.")
             self.assertEqual((alarm.status_code, alarm.json()["disposition"],
@@ -432,6 +437,10 @@ class Appeals(unittest.TestCase):
         [first] = damper.drain_overflow(self.conn, tenant_id=T8,
                                         source_channel="member_web", limit=1)
         self.assertIn("appeal_id", first, first)
+        # round 6 (door 5064's A3): queued AFTER three quiet reports, her
+        # anchored alarm drains first, at the tripwire's priority
+        self.assertEqual(first["priority"], "tripwire_lexicon",
+                         "her queued alarm drained behind quieter reports")
         self.assertEqual(
             self._q("SELECT card_id::text, opened_by FROM spine.appeals "
                     "WHERE tenant_id = %s AND appeal_id = %s", T8,
