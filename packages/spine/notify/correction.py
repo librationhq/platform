@@ -26,7 +26,10 @@ from __future__ import annotations
 import json
 
 from packages.spine.notify.confession import confession_reach
-from packages.spine.notify.restore_reach import (_ENDING_MARKS,
+from packages.spine.notify.restore_reach import (UnclassifiablePerson,
+                                                 _ENDING_MARKS,
+                                                 _high_need,
+                                                 open_task_on_request,
                                                  _OBLIGATION_ENDED)
 from packages.spine.reasons import has_visible_character
 from packages.spine.route.apply import ActionRefused, commit_action
@@ -454,17 +457,54 @@ def _reach_holds(conn, tenant_id, notice, correction) -> list[dict]:
     """The confession-ordering guard's terminal, per harmed person of ONE
     confession that ended: reached, or every last-inch task for them on
     this notice resolved by a name. Counted per reason, never named."""
+    return [_hold(correction, notice, reason, len(members))
+            for reason, members in sorted(
+                _unreached_members(conn, tenant_id, notice,
+                                   correction).items())]
+
+
+def _unreached_members(conn, tenant_id, notice,
+                       correction) -> dict[str, list[str]]:
+    """`_reach_holds`' people, by reason — the read the counts come from
+    and the one the last-inch act (`open_last_inch_for_hold`) opens tasks
+    for, so the two cannot describe one confession two ways.
+
+    **AND A HARMED SET THE RECORD CANNOT READ (TERM-1 round 6).** Before,
+    an unreadable set held as `reach_unreadable` with nobody behind it, and
+    nothing could ever clear it. Where the confession answers a sealed
+    correction whose own harmed list is readable, that list is the set:
+    each person on it holds as `reach_unreadable` until a last-inch task
+    for them on this notice is open (`last_inch_open`) and then resolved by
+    a name. An untied confession, or a correction whose list is unreadable
+    too, still holds with no one behind it (`reach_unreadable`, 0 people)
+    — named as a ceiling in `worker.py::_terminal`."""
     try:
         harmed = confession_reach(conn, tenant_id=tenant_id,
                                   notice_id=notice)["harmed"]
     except ValueError:  # no approval, no snapshot: no harmed set to read
         harmed = {}
     if not harmed:
-        return [_hold(correction, notice, "reach_unreadable", 0)]
+        named = _named_by(conn, tenant_id, correction)
+        if not named:
+            return {"reach_unreadable": []}
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT member_ref, bool_or(resolved_at IS NOT NULL) "
+                "FROM spine.restore_reach_tasks WHERE tenant_id = %s "
+                "AND notice_id = %s AND member_ref = ANY(%s) "
+                "GROUP BY member_ref", (tenant_id, notice, named))
+            walked = dict(cur.fetchall())
+        out: dict[str, list[str]] = {}
+        for member in named:
+            if walked.get(member):
+                continue
+            out.setdefault("last_inch_open" if member in walked
+                           else "reach_unreadable", []).append(member)
+        return out
     unreached = sorted(m for m, v in harmed.items()
                        if v["outcome"] != "reached")
     if not unreached:
-        return []
+        return {}
     with conn.cursor() as cur:
         cur.execute(
             "SELECT member_ref, bool_or(resolved_at IS NOT NULL) "
@@ -485,7 +525,7 @@ def _reach_holds(conn, tenant_id, notice, correction) -> list[dict]:
             ([f"%{mark}%" for mark in _ENDING_MARKS],
              list(_OBLIGATION_ENDED), tenant_id, notice, unreached))
         rows = {m: (unsent, revoked) for m, unsent, revoked in cur.fetchall()}
-    counts: dict[str, int] = {}
+    out = {}
     for member in unreached:
         if walked.get(member):
             continue  # a named human resolved their last inch: the terminal
@@ -499,6 +539,127 @@ def _reach_holds(conn, tenant_id, notice, correction) -> list[dict]:
             reason = "no_last_inch"  # their own revoked declaration
         else:
             reason = "unreached"  # a channel still live: the clock is running
-        counts[reason] = counts.get(reason, 0) + 1
-    return [_hold(correction, notice, reason, n)
-            for reason, n in sorted(counts.items())]
+        out.setdefault(reason, []).append(member)
+    return out
+
+
+def _named_by(conn, tenant_id, correction) -> list[str]:
+    """The people a SEALED correction names, where its list is readable;
+    [] for no correction, or a list that is not a list of refs."""
+    if correction is None:
+        return []
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT payload->'harmed_recipients' FROM spine.events "
+            "WHERE tenant_id = %s AND event_id = %s "
+            "AND literal = 'correction.issued'", (tenant_id, correction))
+        row = cur.fetchone()
+    named = row[0] if row else None
+    if not isinstance(named, list) or not all(
+            isinstance(m, str) and has_visible_character(m) for m in named):
+        return []
+    return sorted(set(named))
+
+
+#: TERM-1 round 6 — the three hold words nothing tasked, each given its
+#: performer: a seat asks for the people's last inch and walks it.
+LAST_INCH_WORDS = ("never_sent", "no_last_inch", "reach_unreadable")
+
+
+def open_last_inch_for_hold(conn, *, tenant_id: str, notice_id: str,
+                            hold: str, actor_ref: str, reason: str) -> dict:
+    """**A NAMED SEAT OPENS THE LAST INCH THE MACHINE NEVER WILL** (TERM-1
+    round 6; item 42, decided by the hand under ruling 265: every
+    correction hold word gets a named human performer, and no card holds at
+    the terminal with no one able to act).
+
+    `never_sent` (the confession ended with the person's row withdrawn
+    unsent), `no_last_inch` (no delivery row, or every row withdrawn by
+    their own revoked declaration) and `reach_unreadable` (the
+    confession's harmed set cannot be read; its correction names the
+    people) are never tasked by `restore_reach.py::derive_unreached`, so
+    the hold had no performer. This opens ONE last-inch task per person
+    this ended confession holds under `hold` — through
+    `restore_reach.py::open_task_on_request`, sealed `restore_reach.opened`
+    with the hold word, the seat's name and reason — so the people appear
+    on the gated `/escalations` read where the seat may see them, and the
+    seat walks each through the existing resolve act. The hold clears
+    person by person (`last_inch_open`, then nothing), and only that hold.
+
+    The task's ruled words: `endpoint_suppressed` where the person has a
+    withdrawn row, `unreached_timeout` where they have none; `high_need`
+    from the signed snapshot, and TRUE where the snapshot cannot be read
+    (`reach_unreadable` — the safe direction: the record cannot say they
+    are not most at risk, and the on-call lane is content-minimal).
+
+    Refuses (ValueError, nothing written): an unnamed seat, a blank reason,
+    a word outside the three, a notice that is not a harm correction's
+    ended confession, or a confession on which no person holds under that
+    word. A notice this tenant cannot read is a LookupError. Requires an
+    idle AUTOCOMMIT connection (one transaction per task, the sweep's
+    property). Returns `{notice_id, hold, opened}`."""
+    if not has_visible_character(actor_ref):
+        raise ValueError("the last inch is opened by a NAMED seat")
+    if not has_visible_character(reason):
+        raise ValueError(
+            "opening the last inch carries its reason: why this seat takes "
+            "these people on")
+    if hold not in LAST_INCH_WORDS:
+        raise ValueError(
+            f"{hold!r} is not a hold the last inch answers; it answers "
+            f"{', '.join(LAST_INCH_WORDS)}")
+    if not conn.autocommit:
+        raise ValueError(
+            "open_last_inch_for_hold requires an AUTOCOMMIT connection: each "
+            "task is its own transaction")
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "SELECT n.card_id::text, n.correction_event_id::text, "
+            "  n.harm_correction, EXISTS (SELECT 1 FROM spine.events e "
+            "    WHERE e.tenant_id = n.tenant_id AND e.card_id = n.card_id "
+            "    AND e.literal IN ('notice.resolved', 'notice.expired') "
+            "    AND e.payload->>'notice_id' = n.notice_id::text) "
+            "FROM spine.notices n WHERE n.tenant_id = %s "
+            "AND n.notice_id = %s", (tenant_id, notice_id))
+        row = cur.fetchone()
+    if row is None:
+        raise LookupError(f"no notice {notice_id!r} is readable in this "
+                          "tenant")
+    _card, correction, harm, ended = row
+    if not (harm and ended):
+        raise ValueError(
+            f"notice {notice_id!r} is not a harm correction's confession "
+            "whose honest end is sealed: the last inch opens only on one")
+    members = _unreached_members(conn, tenant_id, notice_id,
+                                 correction).get(hold, [])
+    if not members:
+        raise ValueError(
+            f"no person on this confession holds as {hold!r}: nothing was "
+            "opened")
+    with conn.cursor() as cur:
+        if hold == "reach_unreadable":
+            high = set(members)
+        else:
+            try:
+                high = _high_need(cur, tenant_id, notice_id, set(members))
+            except UnclassifiablePerson as exc:
+                raise ValueError(
+                    "the signed snapshot cannot classify these people's need "
+                    f"({exc.__class__.__name__}): nothing was opened") from None
+        cur.execute(
+            "SELECT DISTINCT recipient_ref FROM spine.delivery_projections "
+            "WHERE tenant_id = %s AND notice_id = %s "
+            "AND recipient_ref = ANY(%s)", (tenant_id, notice_id, members))
+        with_rows = {m for (m,) in cur.fetchall()}
+    opened = 0
+    for member in members:
+        task = open_task_on_request(
+            conn, tenant_id=tenant_id, notice_id=notice_id,
+            member_ref=member,
+            reason=("endpoint_suppressed" if member in with_rows
+                    else "unreached_timeout"),
+            high_need=member in high, hold=hold,
+            requested_by=actor_ref, request_reason=reason)
+        opened += task is not None
+    return {"notice_id": str(notice_id), "hold": hold, "opened": opened}

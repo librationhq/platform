@@ -800,6 +800,71 @@ def open_restore_reach_tasks(conn, *, tenant_id: str,
     return opened
 
 
+def open_task_on_request(conn, *, tenant_id: str, notice_id: str,
+                         member_ref: str, reason: str, high_need: bool,
+                         hold: str, requested_by: str,
+                         request_reason: str) -> str | None:
+    """**ONE TASK, OPENED BECAUSE A SEAT ASKED** (TERM-1 round 6; item 42,
+    decided by the hand under ruling 265). The sweep above never tasks the
+    people three correction holds stand on — `never_sent`, `no_last_inch`
+    and `reach_unreadable` — so a card carrying one held at the terminal
+    with no one able to act. A named seat now asks for their last inch
+    (`notify/correction.py::open_last_inch_for_hold`); this writes ONE task
+    for ONE person exactly as the sweep writes it — the notice lock, the
+    resolved-already check, the partial unique index, the row and its
+    `restore_reach.opened` seal in one transaction — and the seat then
+    walks it through `resolve_restore_reach_task` below, which seals
+    `restore_reach.resolved` in their name.
+
+    THE MACHINE OPENS THE ROW, AS IT ALWAYS DOES, and says who asked: the
+    seal's actor stays `notify.restore_reach`, and its payload carries the
+    `hold` word, `requested_by` and `request_reason` beside the sweep's own
+    keys. The person-facing act is the human's resolve. `reason` and
+    `high_need` are the caller's, in the vocabulary 0091 and §5.5 rule.
+
+    Returns the new task's id, or None when this person's last inch on this
+    notice is already open or already walked (nothing is written)."""
+    with conn.transaction(), conn.cursor() as cur:
+        cur.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
+        assert_session_tenant(cur, tenant_id)
+        cur.execute("SELECT card_id FROM spine.notices WHERE tenant_id = %s "
+                    "AND notice_id = %s FOR NO KEY UPDATE",
+                    (tenant_id, notice_id))
+        row = cur.fetchone()
+        if row is None:
+            raise LookupError(f"no notice {notice_id!r} is readable in this "
+                              "tenant")
+        card = str(row[0])
+        cur.execute(
+            "SELECT 1 FROM spine.restore_reach_tasks WHERE tenant_id = %s "
+            "AND notice_id = %s AND member_ref = %s "
+            "AND resolved_at IS NOT NULL LIMIT 1",
+            (tenant_id, notice_id, member_ref))
+        if cur.fetchone() is not None:
+            return None
+        cur.execute(
+            "INSERT INTO spine.restore_reach_tasks (tenant_id, notice_id, "
+            "member_ref, reason, high_need) VALUES (%s,%s,%s,%s,%s) "
+            "ON CONFLICT (tenant_id, notice_id, member_ref) "
+            "WHERE resolved_at IS NULL DO NOTHING RETURNING task_id",
+            (tenant_id, notice_id, member_ref, reason, high_need))
+        task = cur.fetchone()
+        if task is None:
+            return None
+        cur.execute(
+            "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
+            "payload) VALUES (%s,%s,'restore_reach.opened',%s)",
+            (tenant_id, card, json.dumps({
+                "task_id": str(task[0]), "notice_id": notice_id,
+                "member_ref": member_ref, "reason": reason,
+                "high_need": high_need, "hold": hold,
+                "requested_by": requested_by.strip(),
+                "request_reason": request_reason.strip(),
+                "_actor": {"type": "system_job",
+                           "ref": "notify.restore_reach"}})))
+        return str(task[0])
+
+
 def resolve_restore_reach_task(conn, *, tenant_id: str, task_id: str,
                                resolver_ref: str, reason: str) -> dict:
     """**THE RESOLVE ACT — A NAMED HUMAN CLOSES THE LAST INCH** (founder

@@ -228,7 +228,7 @@ from packages.spine.intake.damper import readmit_quarantined
 from packages.spine.notify.compose import record_approval
 from packages.spine.notify.confession import authorize_confession_send
 from packages.spine.notify.correction import (
-    issue_correction, reopen_for_correction)
+    issue_correction, open_last_inch_for_hold, reopen_for_correction)
 from packages.spine.notify.freeze import set_freeze
 from packages.spine.notify.lifecycle import (
     reject_notice, resolve_notice, withdraw_from_approved_notice)
@@ -2215,6 +2215,58 @@ def console_resolve_escalation(
             # distinct from the missing-record 404 above, carrying the act's
             # own sentence — which names the OPERATOR who closed it and the
             # time, and never the person.
+            raise HTTPException(status_code=409, detail=str(e)) from None
+
+
+class LastInchIn(BaseModel):
+    """The last-inch opening body — a REASON, and only a reason; the seat is
+    the session's witnessed operator, never the body's (`ResolveIn`'s
+    law, for the act that hands people to that resolve)."""
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=1, max_length=2000)
+    _plain = field_validator("reason")(_a_reason_is_one_plain_line)
+
+
+@router.post("/notices/{notice_id}/last-inch/{hold}")
+def console_open_last_inch(
+    notice_id: uuid.UUID,
+    hold: Literal["never_sent", "no_last_inch", "reach_unreadable"],
+    body: LastInchIn,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> dict:
+    """**A SEAT OPENS THE LAST INCH NOTHING ELSE WOULD** (TERM-1 round 6;
+    item 42, decided by the hand under ruling 265: every correction hold
+    word that holds a card at the terminal gets a named human performer).
+
+    `never_sent`, `no_last_inch` and `reach_unreadable` are held by people
+    the sweep never tasks, so a card carrying one held with no one able to
+    act. This opens one last-inch task per person this ended confession
+    holds under `hold` (`notify/correction.py::open_last_inch_for_hold`),
+    sealed `restore_reach.opened` with the word, the seat and the reason;
+    the people then stand on the gated `/escalations` read, and the seat
+    walks each through `POST /escalations/{task_id}/resolve`. The answer
+    names nobody: the notice, the word and how many were opened.
+
+    The refusals: no session → 401; a body naming anyone → 422; a blank
+    reason → 422; a word outside the three → 422 (the path's own
+    vocabulary); a notice this seat cannot see → 404, flat; a notice that is
+    not an ended confession, or one on which nobody holds under the word →
+    409, in the act's own sentence. Nothing is written by any refusal."""
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    if not has_visible_character(body.reason):
+        raise HTTPException(
+            status_code=422,
+            detail="opening the last inch carries its reason — why this seat "
+                   "takes these people on")
+    with _conn() as conn:
+        try:
+            return open_last_inch_for_hold(
+                conn, tenant_id=tenant_id, notice_id=str(notice_id),
+                hold=hold, actor_ref=operator.handle, reason=body.reason)
+        except LookupError:
+            raise HTTPException(status_code=404,
+                                detail="no such notice") from None
+        except ValueError as e:
             raise HTTPException(status_code=409, detail=str(e)) from None
 
 
