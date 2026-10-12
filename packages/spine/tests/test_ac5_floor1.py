@@ -58,6 +58,9 @@ FM-10 a stop with a MIND at the shipped interval is prompt and drained
       pickup holds until its card lands, at most 4.5 s) + the drain bound,
       and the landed card's pass has sealed by then; `--once` drains too.
       Not covered: the drain on a RAISE out of `run_forever`.
+FM-11 the connection factory `run_forever` gives the mind never shows the
+      credentialed DSN in the bundle's `repr` (door 5097 A4). RED on
+      `54f07d2a5`, whose `functools.partial` printed it.
 
 **WHAT THIS DOES NOT PROVE.** It is not the AC-5 campaign: one host,
 unpinned, three cards, an in-memory breaker. The floor's verdict is the
@@ -487,6 +490,27 @@ class Floor1(unittest.TestCase):
             self._staged(once, "understand.pipeline_degraded"), 1,
             "`--once` returned before the landed card's pass sealed: no "
             "drain on this path")
+
+    # ── FM-11 ────────────────────────────────────────────────────────────
+    def test_FM11_the_credentialed_DSN_never_shows_in_the_MINDs_repr(self):
+        dsn = "postgresql://floor1:not-a-secret@db.example.edu/floor1"
+        seen = {}
+
+        def a_beat(conn, **seams):          # no database: the bundle only
+            seen.update(seams)
+            return {"errors": {}}
+        with mock.patch.object(worker, "_connect",
+                               return_value=mock.MagicMock(closed=False)), \
+                mock.patch.object(worker, "beat", a_beat):
+            worker.run_forever(dsn, tenant_id=T, once=True,
+                               understanding=self._mind(self._hang(),
+                                                        P.ProviderHealth()))
+        mind = seen["understanding"]
+        self.assertIsNotNone(mind.connect, "run_forever gave the mind no "
+                                           "connection factory")
+        self.assertNotIn("not-a-secret", repr(mind),
+                         "the bundle's repr prints the credentialed DSN: "
+                         "one log line of it leaks the password")
 
 
 class Floor1Campus(unittest.TestCase):

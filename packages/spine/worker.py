@@ -2544,7 +2544,12 @@ def run_forever(dsn: str, *, tenant_id: str, interval: int = BEAT_SECONDS,
     """
     mind = seams.get("understanding")
     if mind is not None and mind.connect is None:
-        seams["understanding"] = mind._replace(connect=partial(_connect, dsn))
+        # A CLOSURE, NOT `partial(_connect, dsn)` (door 5097 A4): a partial's
+        # repr prints its arguments, so any line that ever showed the bundle
+        # would have shown the password; a function's repr is its name.
+        def connect(tenant_id):
+            return _connect(dsn, tenant_id)
+        seams["understanding"] = mind._replace(connect=connect)
     conn = None
     try:
         while True:
