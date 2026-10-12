@@ -71,6 +71,17 @@ FM-12 an IDLE pickup writes no `beat:` line (door 5097 A5): about fourteen
       a beat at the shipped interval would bury the line that mattered.
       RED on `54f07d2a5`.
 
+**WHY THERE IS NO FM-6.** The investigator's own words
+(`exchange/session-2026-10-11-claude/floors/INV-AC5-FLOOR-1-5091.md:173`):
+"**FM-6, for C3 only:** five simultaneous reports, all ≤ 5.0 s. Red on
+main **and** red under C1b + C5. It is the witness that tells the two
+designs apart." The design built is C1b + C5, which fails it by construction: one
+card is in setup at a time, so in a burst of j simultaneous admitted reports
+the j-th lands at about 4.5 + (j-1)(setup + landing) s and j >= 3 can pass
+5.0 s (the investigator's estimate, unmeasured; the `ponytail:` in
+`worker._off_the_beat`). Whether AC-5's per-report promise covers admitted
+bursts is the hand's reading; C3 is the upgrade if it does.
+
 **WHAT THIS DOES NOT PROVE.** It is not the AC-5 campaign: one host,
 unpinned, three cards, an in-memory breaker. The floor's verdict is the
 campaign re-run on the cured tip (three runs, worst graded), a later round.

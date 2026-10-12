@@ -515,6 +515,10 @@ def _pending_cards(conn, *, tenant_id: str, limit: int,
             # calls each beat, BOUNDED by two standing walls (the spend
             # ceiling abstains the pass; an opening breaker degrades it
             # to a human) and TIMED by the waiting clock.
+            # AC5-FLOOR-1 (door 5097 A6, appended 2026-10-12): under PS-106
+            # "each beat" above is each PICKUP, about every 2 s — up to
+            # fifteen times the rate — still bounded by the same two walls,
+            # and each off-beat attempt opens and closes its own connection.
             "WHERE c.tenant_id = %s AND c.base IN ('received', "
             "'understanding') "
             "GROUP BY c.card_id, c.created_at "
@@ -822,6 +826,10 @@ def _off_the_beat(walk, connect, tenant_id: str, card_id: str) -> dict | None:
     ponytail: live tails are uncapped — each holds one connection and its
     step threads for at most its pass's own budgets; a cap (wait for "done"
     once N are live) if connections ever bind.
+    And the spend gate, checked once per pass over SEALED rows, does not see
+    the unsealed calls of tails still in flight, so concurrent tails can
+    carry the month past the ceiling by up to one round's spend each (door
+    5097 A3; unmeasured) — the same cap is the upgrade.
     """
     own = connect(tenant_id)
     landed, released, box = threading.Event(), threading.Event(), {}
@@ -864,7 +872,13 @@ def _drain_tails(seconds: float) -> int:
     strand's card is already with a human on `triage_review`; what it loses
     is the rest of its pass — its remaining step rows and its conclusion
     seal — and a half-open probe it held, until the probe lease re-takes
-    it."""
+    it.
+
+    And its in-flight calls are never sealed (door 5097 A3, appended): no
+    `ai_runs` row records them, so the spend meter — which prices sealed
+    rows only — never counts what they cost. Before AC5-FLOOR-1 a stop let
+    the inline pass run on to its own budgets; now a tail past the drain
+    bound is cut."""
     end = time.monotonic() + seconds
     for th in threading.enumerate():
         if th.name.startswith(_TAIL):
