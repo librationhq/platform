@@ -401,10 +401,15 @@ const ATTEMPT_RECORDED = 'A named human recorded an attempt to reach this '
 // DRAFT — not seated (SR-5; J6 round 3, door 5042's A3; the design round
 // locks it, ruling 147): the web row's counterpart to the texted row's W-1 —
 // how anyone could reach a person who reported on the web.
+// (2026-10-12, J6 round 4, door 5042's round-3 A1 and door 5078's A2: the
+// third sentence ~~"If your campus tries to reach them by its own means,
+// record here what was tried and what happened."~~ follows W-1's
+// tightening: it asks for the operator's OWN attempt, the one the act
+// beneath seals in their name.)
 const WEB_REACH = 'This person reported on the web. This panel shows no way '
   + 'to reach them, and nothing on this console can call, text or write to '
-  + 'them. If your campus tries to reach them by its own means, record here '
-  + 'what was tried and what happened.'
+  + 'them. If you try to reach them by your campus\'s own means, record here '
+  + 'what you tried and what happened.'
 
 function OverlayRow(
   { cardId, overlay, smsOnly, attemptOpen, renderedLate, unrendered, minutes,

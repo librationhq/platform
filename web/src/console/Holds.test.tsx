@@ -728,6 +728,11 @@ describe('an ENGAGED web card whose page has not confirmed', () => {
          .toContain('This person reported on the web. This panel shows no way '
            + 'to reach them, and nothing on this console can call, text or '
            + 'write to them.')
+       // (J6 round 4, door 5042's round-3 A1 and door 5078's A2: the third
+       // sentence follows W-1's tightening — the operator's OWN attempt.)
+       expect(container.textContent)
+         .toContain('If you try to reach them by your campus\'s own means, '
+           + 'record here what you tried and what happened.')
        expect(container.textContent).not.toContain('reported by text')
      })
 })
