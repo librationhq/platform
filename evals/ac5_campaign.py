@@ -100,9 +100,24 @@ ceiling (`damper.ADMISSION`: 20 unverified per 60 s per channel), so every
 submission is admitted rather than queued by the damper; an overflowed
 submission is a failure of the run, never silently dropped.
 
+**What the floor's verdict depends on** (door 5089 A5, 2026-10-12):
+mechanism 1's RED in the committed record holds because arrivals every
+3.2 s (`PACE_S`) come faster than one extreme-latency pass (about 6.3 s).
+Investigator 5091 §1 (the hand's
+`exchange/session-2026-10-11-claude/floors/INV-AC5-FLOOR-1-5091.md`, not in
+this tree): "So latency(k) ≈ latency(1) + (k−1)·(G − 3.2), where G is the
+service time per card."; it measures the median gap between landings at
+6.31 s (n=144).
+
 **THE PINNED BOX**: the database container runs with `--cpus 2 --memory 8g`
-(`db_util.start_db(limits=True)`) and the run record carries the container's
-`HostConfig` as `docker inspect` reports it. ponytail: the API, the worker
+(`db_util.start_db(limits=True)`) ~~and the run record carries the
+container's `HostConfig` as `docker inspect` reports it~~ — corrected
+2026-10-12 (door 5090 A4): each run's record carries
+`database_host_config`, a six-field, unit-converted subset of the
+container's `HostConfig` as `docker inspect` reports it (`_pins`: `cpus`,
+`memory_gib`, `memory_swap_gib`, `cpu_quota`, `cpu_period`,
+`cpuset_cpus`); it is per run, not in `environment`, and not `HostConfig`
+verbatim. ponytail: the API, the worker
 and the generator run on the host, unpinned — the only local image is
 PostgreSQL's and building THE ONE IMAGE needs network; running all three
 from it under the same flags is the upgrade.
@@ -117,11 +132,21 @@ operator when the phase is measured (tripwire cards cannot be disposed —
 their overlay blocks terminals — and stay), so page one of the queue never
 truncates; an observation of a truncated page is counted.
 
-**ZERO ORDERING INVERSION** — "a tripwire or low-confidence-language report
-never lands behind an ordinary one submitted earlier": on every poll, a
+**ZERO ORDERING INVERSION** — ~~"a tripwire or low-confidence-language
+report never lands behind an ordinary one submitted earlier"~~ — corrected
+2026-10-12 (door 5089 A3): those words are this instrument's reading of the
+merged row's "zero ordering inversion of tripwire/LEP priority" and of the
+founder lane's priority classes; they stood in quotation marks and quote no
+source. The reading: on every poll, a
 priority card (`intake_priority` tripwire_lexicon or lep_low_confidence)
 on an actionable base must stand ahead of every ordinary card created before
-it. **ZERO SILENT LOSS** — every receipt reaches the queue actionable.
+it. **The narrowing, named** (door 5089 A4, 2026-10-12): only ordinary cards
+created EARLIER count. An ordinary card created later but ranked ahead of a
+priority card would not count, and `spine.triage_rank`'s `WHEN refused THEN
+1` floor is the path that could produce one; it is unreachable here, because
+no shape seals a model `refusal` cause — this campaign's refusal shape is a
+transport refusal, realized as `transport_error`.
+**ZERO SILENT LOSS** — every receipt reaches the queue actionable.
 """
 from __future__ import annotations
 

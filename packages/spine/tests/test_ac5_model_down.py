@@ -10,7 +10,14 @@ API under uvicorn, the product's worker loop at `--interval 0` with the
 fault double as its mind, the paced one-bar generator, the observer on
 `read_queue`.
 
-**THE FAILURE MODES, ENUMERATED BEFORE THE CODE, EACH WITH ITS WITNESS:**
+~~**THE FAILURE MODES, ENUMERATED BEFORE THE CODE, EACH WITH ITS WITNESS:**~~
+— corrected 2026-10-12 (door 5090 A2): the order was not that. The engine's
+first draft came first and arrived in one commit with these witnesses
+(`12ba93369`); the pin witnesses and the rounding witness were written and
+run red before their code, and the onset, loss, inversion, floor and
+receipt-moment witnesses were written after the draft, their red shown by
+sabotage (maker 5025's report, §5). **THE FAILURE MODES, EACH WITH ITS
+WITNESS:**
 
 * the pin leaks into every default database start, or the asked-for pin
   does not take — `ThePinnedBoxIsAsked`, `test_the_database_box_is_pinned`;
@@ -30,11 +37,18 @@ fault double as its mind, the paced one-bar generator, the observer on
   record, 2026-10-11) — `TheRecordReadsAsNoPersonData`,
   `test_the_smoke_record_renders_without_a_phone_shape`.
 
-**WHAT THIS MODULE ASSERTS OF THE PRODUCT: zero silent loss, and nothing
-else.** The floor's maximum and its zero-inversion clause are graded in the
-full campaign's record under `evidence/floors/ac5/`; a gate witness that reds on a
-product finding the founder has not ruled on would block every landing,
-so the smoke's own verdict is computed, printed, and not asserted.
+**WHAT THIS MODULE ASSERTS OF THE PRODUCT: ~~zero silent loss, and nothing
+else~~** — corrected 2026-10-12 (door 5090 A2), in full: zero silent loss
+(`lost == []`); every timed submission admitted with a sealed receipt
+(`disposition == "admitted"`, `unadmitted == []`); and every planned shape
+leaving its own sealed cause (`realized == REALIZES[shape]`: refusal and
+5xx `transport_error`, extreme latency and the half-open probe `timeout`,
+the open breaker `breaker_open`), so a change to how the product records a
+failure's cause can red it. The floor's maximum and its zero-inversion
+clause are graded in the full campaign's record under
+`evidence/floors/ac5/`; a gate witness that reds on a product finding the
+founder has not ruled on would block every landing, so the smoke's own
+verdict is computed, printed, and not asserted.
 """
 import importlib.util
 import pathlib
