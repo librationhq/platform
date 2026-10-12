@@ -1193,3 +1193,62 @@ No checker, gate, workflow, bound file, numbered register entry or instrument mo
 *Round 5 note to entry 32 (provisional), 2026-10-13 — written by maker 4956 under ruling 235 on `claude/j6-recut-4956`; nothing above is edited.*
 
 - **A correction to the round-4 note's re-pin bullet (door 5040's round-4 A1), pointing back to it, unedited:** it says both the A3 and the A5 commit messages call their re-pin "its third pin" because they count strings. That is true of `61730e79e` (A3) only, whose new text is base case 1's third string. `2ff3cdd56` (A5) counts re-pins: its new text is base case 2's third re-pin and fourth string, which agrees with the note's own list. The order the note lists is right.
+- **The three round-4 doors on `7cd8223d3`**, saved by the hand under `exchange/session-2026-10-11-claude/journeys/` in its checkout (not carried here): ordinary door 5040, `DOOR-J6-a-r4-5040.md`: "**Verdict: SAFE, no blocking finding.**"; ruling 64(b) door 5041, `DOOR-J6-b-r4-5041.md`: "RULING 123: not engaged (measured)", last line "SAFE"; design door 5042 (ruling 147), `DOOR-J6-c-r4-5042.md`: "**Verdict: REFUSED, on one sentence.**" — its B1, the handoff task's present-tense kicker. The refusal's cure goes back to door 5042 first.
+- **Round 5's work, each its own commit, red first:**
+  - `1b9943e57` (5042 B1): the kicker in the past tense. J6-H9 (overlay `handoff_confirmed`, an open `handoff_unconfirmed` task): `AssertionError: expected 'escalation · the handoff is unconfirm…' not to contain 'is unconfirmed'`; J6-H8 re-pinned: `expected [ …(2) ] to include 'escalation · the handoff went unconfi…'` — `Tests 2 failed | 380 passed (382)`; green 382/382.
+  - `dd3638254` (5042 A2): the reason box for this kind. J6-H8: `expected [ …(2) ] to include 'What you did after the handoff went u…'`; green 382/382. The raw kind stays in `.escwho` (every row shows its machine word under its kicker).
+  - `7f5a53bdd` (5042 A3): the task row's mark after its lines. J6-H8: `AssertionError: expected 'esckick' to be 'escmeta' // Object.is equality`; green 382/382.
+  - `d524cb2f9` (5042 A1): the split refusal opens with its two kinds, in the panel's words. W-J6-9: `AssertionError: 'only for' unexpectedly found in "A contact attempt is recorded here only for a card …"`; W-J6-5 and W-J6-6 re-pinned: `'that showing is the contact attempt' not found in …`; green, each OK.
+  - `b21640f79` (5040 A3): the composed panel, one mark per row. J6-H10 green at birth (383/383); red under the task row's mark removed: `expected [ <p class="exportnote"></p> ] to have a length of 2 but got 1`.
+  - `869a3d5c2` (5041 A1): W-J6-16 under σM `Lists differ: ['handoff_unconfirmed'] != []`; W-J6-3's F6 under σS2 `Lists differ: ['handoff_unconfirmed', 'handoff_unconfirmed'] != ['handoff_unconfirmed', 'handoff_unconfirmed', 'handoff_unconfirmed']`; J6-H11 under σT `expected 'emergency hold · blocks every termina…' to contain 'the deflection was rendered — a named…'`. Registered here.
+  - `0d7ac5c02` (5040 A1): the dated correction above.
+- **The DRAFT sentences this round adds or changes, for item 48** (operator-facing only; whitespace tokens, letter-words in brackets where they differ; each carries an in-code DRAFT marker):
+  - R5-1, the `handoff_unconfirmed` task kicker: "escalation · the handoff went unconfirmed past its clock" — 9 (8). Renders on any open `handoff_unconfirmed` task, whatever the overlay; the row's mark follows the row's lines.
+  - R5-2, that task's reason box: "What you did after the handoff went unconfirmed, in your words" — 11. Other kinds keep "What you did about the silence, in your words".
+  - R5-3, the act's refusal for a card that is neither texted nor an open web card: "A contact attempt is recorded here for two kinds of card." (11) / "One is a card whose every report arrived by text." (10) / "The other is a web report whose page never confirmed it showed a better door." (15) / "This card is neither: it holds no report, holds one from another channel, or its page showed a better door." (20) / "When a page showed a better door, that showing is the contact attempt, and no other is recorded." (18). API; in the panel only in a race, inside a marked row.
+  - Noted only, the lock's: the 409s are capitalised sentences while the act's other refusals are lowercase fragments (door 5042's round-4 A1).
+- **Round 5's changed and added assertions, verbatim** (definitions as in the round-2 addendum; `·` marks a def; "−" before, "+" after). At this note: 32 test methods and 24 helpers in `test_overlay_release.py`, 296 assertion calls inside test methods; 120 TSX statements, 38 `it(` lines.
+```
+· CHANGED NeverRenderedWebCardIsOwnedAndEnds.test_a_CLAIMED_owners_silence_ESCALATES_on_the_CADENCE
+  + self.assertEqual(answered.status_code, 200, answered.text)
+  + self.assertEqual(rearmed['errors'], {}, rearmed['errors'])
+  + self.assertEqual(second.status_code, 200, second.text)
+  + self.assertEqual(self._attempt(card, _R2).status_code, 200)
+  + self.assertEqual(self._clock_tasks(card), ['handoff_unconfirmed'] * 3, "a second seat's attempt after an answer did not re-arm the clock")
+
+· CHANGED NeverRenderedWebCardIsOwnedAndEnds.test_W_J6_5_a_render_AFTER_the_humans_attempt_closes_the_attempt_and_the_row_SAYS_so
+  - self.assertIn('rendered deflection', again.json()['detail'])
+  + self.assertIn('that showing is the contact attempt', again.json()['detail'])
+
+· CHANGED NeverRenderedWebCardIsOwnedAndEnds.test_W_J6_6_a_card_SEALED_before_M5a_is_NOT_treated_as_never_rendered
+  - self.assertIn('rendered deflection', refused.json()['detail'])
+  + self.assertIn('that showing is the contact attempt', refused.json()['detail'])
+
+· CHANGED NeverRenderedWebCardIsOwnedAndEnds.test_W_J6_9_a_card_with_NO_web_report_is_neither_TAKEN_nor_ATTEMPTED_at_any_age
+  + self.assertNotIn('only for', refused.json()['detail'], name)
+  + self.assertNotIn('member surface', refused.json()['detail'], name)
+
+· ADDED NeverRenderedWebCardIsOwnedAndEnds.test_W_J6_16_a_RE_CLAIM_restarts_the_rung (6 calls)
+  + self.assertEqual(second.status_code, 200, second.text)
+  + self.assertEqual(reclaim.status_code, 200, reclaim.text)
+  + self.assertEqual(reclaim.json()['owner_handle'], 'fictional-second-seat')
+  + self.assertTrue(self.conn.execute(claims, (db_util.TENANT, card)).fetchone()[1], 'FIXTURE: the re-claim is already two minutes old')
+  + self.assertEqual(beat['errors'], {}, beat['errors'])
+  + self.assertEqual(self._clock_tasks(card), [], "a new owner was escalated on the old owner's clock")
+```
+```
+  - expect(kicks).toContain('escalation · the handoff is unconfirmed past ' + 'its clock')
+  + expect(container.querySelector('.esc.high')).toBeNull()
+  + expect(kicks).toContain('escalation · the handoff went unconfirmed past ' + 'its clock')
+  + expect(wells).toContain('What you did after the handoff went unconfirmed, ' + 'in your words')
+  + expect(wells).toContain('What you did about the silence, in your words')
+  + expect(mark.previousElementSibling!.className).toBe('escmeta')
+  + expect(kick).not.toContain('is unconfirmed')
+  + expect(queryAllByText('DRAFT, not locked')).toHaveLength(2)
+  + expect(rows.map((r) => r.querySelectorAll('.exportnote').length)) .toEqual([1, 1])
+  + expect(kicks).toEqual(['emergency overlay · the hold is live', 'escalation · the handoff went unconfirmed past its clock'])
+  + expect(container.textContent) .toContain('the deflection was rendered — a named human confirms the ' + 'person reached the emergency channel')
+  + expect(container.textContent) .not.toContain('after the attempt was recorded')
+```
+- **The session limit** cut this round at about 14:15 IST on 2026-10-12, after `b21640f79`, with `869a3d5c2`'s three witnesses written, green and sabotaged but uncommitted; they were committed unchanged on resume (01:47 IST, 2026-10-13).
+- **Revert, newest first:** `git revert` of this note's commit, then `0d7ac5c02 869a3d5c2 b21640f79 d524cb2f9 7f5a53bdd dd3638254 1b9943e57`; round 4 then reverts as its note says. None has been run.
