@@ -74,6 +74,10 @@ REWRITES = {
     "created_at": "created_at = '2020-01-01T00:00:00Z'",
     "staging_seq": "staging_seq = staging_seq + 1",
     "staging_id": "staging_id = gen_random_uuid()",
+    # (round 3, 2026-10-13) the relabel: refused by 0129 BEFORE row security
+    # sees it (a BEFORE trigger fires ahead of the policy's check); the
+    # foreign key is checked after both, so the id need not exist.
+    "tenant_id": "tenant_id = '00000000-0000-4000-8000-0000000000b2'",
 }
 
 
@@ -196,12 +200,31 @@ class StagingKept(unittest.TestCase):
                 self.assertIs(cur.fetchone()[0], True)
                 # the un-flip: one staged fact sealed twice (5099's row 36)
                 self._refused(cur, self._update("folded = false"), (T1, sid))
+                # the re-flip, true -> true, and a no-op on an unfolded row:
+                # nothing lawful writes either (the fold flips each row once,
+                # under its tenant's chain_state lock), so 0129 refuses both
+                self._refused(cur, self._update("folded = true"), (T1, sid))
+                noop = self._stage(cur)
+                self._refused(cur, self._update("folded = folded"),
+                              (T1, noop))
                 # the flip with a respelled number beside it: jsonb's `=`
                 # calls 1.0 and 1.00 equal; the staged bytes are not.
                 other = self._stage(cur)
                 self._refused(cur, self._update(
                     "folded = true, payload = jsonb_set(payload, "
                     "'{audience_idx}', '1.00')"), (T1, other))
+            # THE FLIP CARRYING A REWRITE, every column, each on a FRESH
+            # unfolded row (round 3; door 5102's B1). Driven alone, a
+            # rewrite is refused by `NOT OLD.folded AND NEW.folded` whatever
+            # the whole-row comparison says; beside the flip, only that
+            # comparison can refuse it. Door 5102's sabotage D1 dropped
+            # `literal` from the comparison and every witness stayed green.
+            with self._txn(role) as cur:
+                for column, clause in REWRITES.items():
+                    with self.subTest(role=role, flip_with=column):
+                        fresh = self._stage(cur)
+                        self._refused(cur, self._update(
+                            "folded = true, " + clause), (T1, fresh))
 
     # ── 5 · delete and truncate ──────────────────────────────────────────
     def test_DELETE_is_REFUSED_for_the_owner_BY_NAME_and_by_PRIVILEGE_for_the_app(

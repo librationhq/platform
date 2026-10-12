@@ -340,6 +340,14 @@ def probe_0129_staged_event_is_kept():
         psql(stage + flip + "UPDATE spine.event_staging SET folded = false "
              f"WHERE {mine}; ROLLBACK;", tenant=TENANT, user=who,
              expect_fail=True, named="staging_rows_are_kept")
+        # the flip CARRYING a rewrite (round 3; door 5102's B1): beside the
+        # flip only the whole-row comparison can refuse it, so a comparison
+        # that dropped a column would admit `notice.drafted` becoming
+        # `notice.approved` as it is flipped
+        psql(stage + "UPDATE spine.event_staging SET folded = true, "
+             f"literal = 'notice.approved' WHERE {mine}; ROLLBACK;",
+             tenant=TENANT, user=who, expect_fail=True,
+             named="staging_rows_are_kept")
         flipped = psql(stage + flip.replace("; ", " RETURNING folded; ")
                        + "ROLLBACK;", tenant=TENANT, user=who)
         assert flipped == "t", \
@@ -350,7 +358,8 @@ def probe_0129_staged_event_is_kept():
          expect_fail=True, named="staging_never_truncated")
     print("• 0129: a staged event is kept — every rewrite of every column "
           "but `folded` refused BY NAME for spine_app and the owner, a "
-          "folded row's rewrite and the un-flip likewise, the owner's "
+          "folded row's rewrite, the un-flip and the flip carrying a "
+          "rewritten literal likewise, the owner's "
           "DELETE and TRUNCATE refused BY NAME, and the fold's own flip "
           "admitted for both")
 
