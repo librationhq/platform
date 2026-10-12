@@ -22,6 +22,9 @@ reporter, a contact, an operator's name, the raw `owner_ref`, her words, the
 report or card id, an audience, a literal or a reason a human typed. Its only
 filled slots are a place label through `templates._place`'s NAMEABLE gate and
 a role-typed node's label, each through the person-data register and escaped.
+The register checks addresses and telephone numbers, not names, so a
+role-typed node labelled with a person's name prints that name: only the
+graph's labels keep a person off this page (door 5087's A8; 2026-10-12).
 
 **THE WORDS.** `SEATED` is the founder's §3 table
 (`exchange/SEATED_SENTENCES_2026-09-24.md`), byte for byte, shown only where
