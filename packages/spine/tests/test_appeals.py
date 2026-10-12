@@ -836,8 +836,11 @@ class Appeals(unittest.TestCase):
                          "an answer to ana was shown on ben's receipt")
         self.assertEqual(
             self._shown(ana["receipt"])[1][2],
+            # round 7 (ruling 263): with the outcome's why-not sentence
             self._contested(f"{HELD} Answered: you were correctly not "
-                            "covered."), "ana's receipt lost her answer")
+                            "covered. The person who checked found the "
+                            "problem was not where you were, so no notice "
+                            "went to you."), "ana's receipt lost her answer")
         # an appeal id alone opens nothing, and an appeal's receipt is no
         # report's: it opens no contest (the receipt door's one refusal)
         nowhere = self.client.get("/r/" + "A" * 43)
@@ -1046,6 +1049,24 @@ class Appeals(unittest.TestCase):
 
     # ── F6 · the four answers ────────────────────────────────────────────
     def test_EACH_of_the_FOUR_answers_is_SEALED_and_SHOWN(self):
+        #: Ruling 263 (2026-10-13), "Seated sentences per outcome, never free
+        #: text": her page answers "why not" with one sentence per outcome
+        #: the code names (`appeal.OUTCOMES`), written out here so a change
+        #: in the organ cannot move the expectation with it. DRAFT under the
+        #: weekly lock (class 3 of ruling 259).
+        why_not = {
+            "covered": "The person who checked found that our notice did "
+                       "reach you.",
+            "should_have_been": "The person who checked found that you "
+                                "should have been told, and that we did not "
+                                "tell you.",
+            "correctly_not_covered": "The person who checked found the "
+                                     "problem was not where you were, so no "
+                                     "notice went to you.",
+            "record_expired": "We no longer keep the record that would show "
+                              "what happened, so we cannot say more than "
+                              "this.",
+        }
         reasons = {
             "covered": ("The outage notice reached this address at 21:04.",
                         "you were covered"),
@@ -1092,9 +1113,15 @@ class Appeals(unittest.TestCase):
                 # handle are not, and a record-expired answer cites its
                 # policy and no date
                 status, shown, page = self._shown(mine["receipt"])
+                # ~~(200, self._contested(f"{HELD} Answered: {said}."))~~ —
+                # round 7 (ruling 263): then the outcome's own why-not sentence
                 self.assertEqual(
                     (status, shown[2]),
-                    (200, self._contested(f"{HELD} Answered: {said}.")))
+                    (200, self._contested(
+                        f"{HELD} Answered: {said}. {why_not[outcome]}")))
+                self.assertEqual([w for o, w in why_not.items()
+                                  if o != outcome and w in page], [],
+                                 "her page shows another outcome's sentence")
                 for kept in (reason, SEAT, ONCALL):
                     self.assertNotIn(kept, page,
                                      "her page shows what a seat typed")
@@ -1102,7 +1129,8 @@ class Appeals(unittest.TestCase):
                 # its headers, not its third line alone — "no date" holds for
                 # the page, not only for the answer's sentence
                 self.assertEqual(self._whole(mine["receipt"], self._report_page(
-                    self._contested(f"{HELD} Answered: {said}."))), 200)
+                    self._contested(
+                        f"{HELD} Answered: {said}. {why_not[outcome]}"))), 200)
 
     def test_an_answer_is_REFUSED_without_its_policy_or_TWICE_and_SEALS_NOTHING(self):
         by = "refused@example.edu"

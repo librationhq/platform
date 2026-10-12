@@ -200,6 +200,23 @@ OUTCOME_WORDS = {
     # canon: cited by POLICY, never by the record's own dates (W8-P3c)
     "record_expired": "the record has expired under {policy}",
 }
+#: Her page's "why not", one sentence per outcome `OUTCOMES` names — the
+#: founder's ruling 263 of 2026-10-13, as selected: "Seated sentences per
+#: outcome, never free text". It replaces item 38's interim (round 5b: the
+#: outcome shown, no reason at all). The hand's words in the member voice,
+#: each 20 words or fewer, DRAFT under class 3 of ruling 259: they ship
+#: under the mark and he locks them weekly (`exchange/SHEET-DRAFTS.md`).
+#: The seat's typed reason stays sealed on `appeal.answered` and on the
+#: seat's own read; no free text reaches her page.
+WHY_NOT = {
+    "covered": "The person who checked found that our notice did reach you.",
+    "should_have_been": "The person who checked found that you should have "
+                        "been told, and that we did not tell you.",
+    "correctly_not_covered": "The person who checked found the problem was "
+                             "not where you were, so no notice went to you.",
+    "record_expired": "We no longer keep the record that would show what "
+                      "happened, so we cannot say more than this.",
+}
 
 
 def _proved(cur, tenant_id, report_id) -> tuple:
@@ -556,12 +573,13 @@ def receipt(cur, *, tenant_id: str, report_id: str | None = None,
 
 def _said(held_by, outcome, answer) -> str:
     """HELD or UNHELD, then the answer's outcome in the hand's words — the
-    record-expired one citing its policy, never a date of the record."""
+    record-expired one citing its policy, never a date of the record — and
+    that outcome's own why-not sentence (ruling 263), never another's."""
     said = HELD if held_by else UNHELD
     if outcome is None:
         return said
     told = OUTCOME_WORDS[outcome].format(policy=answer.get("policy"))
-    return said + " " + ANSWERED.format(outcome=told)
+    return said + " " + ANSWERED.format(outcome=told) + " " + WHY_NOT[outcome]
 
 
 def open_appeals(conn, *, tenant_id: str) -> list[dict]:

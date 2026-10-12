@@ -655,6 +655,11 @@ class MemberDoorWords(unittest.TestCase):
         said += [appeal.HELD, appeal.UNHELD,
                  *(appeal.ANSWERED.format(outcome=o)
                    for o in appeal.OUTCOME_WORDS.values())]
+        # 2026-10-13 (round 7, ruling 263): and each outcome's why-not
+        # sentence, one per outcome the organ names
+        self.assertEqual(set(appeal.WHY_NOT), set(appeal.OUTCOMES),
+                         "an outcome has no why-not sentence, or one too many")
+        said += list(appeal.WHY_NOT.values())
         self.assertEqual([s for w in said for s in _sentences(w)
                           if len(s.split()) > 20], [],
                          "a sentence the door can print is over 20 words")
