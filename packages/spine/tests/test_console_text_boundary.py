@@ -173,9 +173,18 @@ class TextBoundaryRoutes(unittest.TestCase):
         event = self._q("SELECT event_id FROM spine.events WHERE tenant_id = "
                         "%s AND card_id = %s ORDER BY seq DESC LIMIT 1",
                         T, card)[0][0]
+        # TERM-1 round 6 (rulings 265 and 267's item 42): a HARM correction
+        # names the notice its confession answers, so the card carries one
+        # drafted notice and the body names it — the fixture's only change.
+        self._q("INSERT INTO spine.audiences (tenant_id, card_id, "
+                "audience_idx) VALUES (%s, %s, 0)", T, card)
+        notice = self._q("INSERT INTO spine.notices (tenant_id, card_id, "
+                         "audience_idx, owner_ref) VALUES (%s, %s, 0, "
+                         "'ops-lead') RETURNING notice_id", T, card)[0][0]
         return (f"/api/console/cards/{card}/corrections",
                 {"reason": "the room range was wrong",
                  "corrects_event_id": str(event),
+                 "corrects_notice_id": str(notice),
                  "harmed_recipients": ["member-zoe@example.edu"]})
 
     def _sign_in(self):

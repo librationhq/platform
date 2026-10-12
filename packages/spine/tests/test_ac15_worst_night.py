@@ -918,13 +918,19 @@ class _WorstNight:
         self._sign_in()
         first = self._get(
             f"/api/console/cards/{self.stray}/ledger")["entries"][0]
-        named = self._post(
-            f"/api/console/cards/{self.stray}/corrections",
-            {"reason": "the triage line told a resident to walk that road "
-                       "in the dark",
-             "corrects_event_id": first["event_id"],
-             "harmed_recipients": [OKAFOR]})
-        self.assertTrue(named["harm_correction"])
+        # TERM-1 round 6: the corrections ROUTE now refuses a harm
+        # correction that names no notice (item 42's addendum, option (1)),
+        # and this card never drafted one. A correction written before that
+        # rule, or by a writer other than the route, still reaches "not
+        # ours", so the step stages it through the act itself, in a named
+        # human's name, as the route did.
+        from packages.spine.notify.correction import issue_correction
+        self.assertTrue(issue_correction(
+            self.conn, tenant_id=T1, card_id=self.stray,
+            corrects_event_id=first["event_id"],
+            reason="the triage line told a resident to walk that road in "
+                   "the dark",
+            actor_ref=SEAT, harmed_recipients=[OKAFOR]))
         self._beat(call=_browned_out_call, sign=sign, ca=ca)  # it folds
         self.not_ours = self.client.post(
             f"/api/console/cards/{self.stray}/not-campus",
