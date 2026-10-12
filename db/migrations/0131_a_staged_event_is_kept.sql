@@ -7,9 +7,13 @@
 -- branches each claim 0129 (HARDENER-1, `0129_the_hardener_names_its_
 -- catalogs.sql`; AC-10, `0129_an_ambiguous_send_reconciles_or_resends.sql`),
 -- so this unit takes 0131 on the hand's word and is renumbered at landing
--- if they do not both land first. Until 0129 and 0130 exist,
--- `test_migrations`' L3 (`test_migrations_exist_and_gapless`) is RED on
--- this branch by construction. A collision is LOUD:
+-- if they do not both land first. Until 0129 and 0130 exist, two
+-- contiguity laws are RED on this branch by construction:
+-- `test_migrations`' L3 (`test_migrations_exist_and_gapless`) and
+-- `infra/migrate.py`'s `capture` ("migration versions must be contiguous
+-- from 0001"), which journey 4 and `test_migration_release` drive; all
+-- three are green with this file renumbered 0129 (measured on a scratch
+-- copy, 2026-10-12). A collision is LOUD:
 -- `spine.schema_migrations.version` is the primary key (0001).
 --
 -- WHOSE, AND UNDER WHAT. Investigator 5099's report of 2026-10-12
