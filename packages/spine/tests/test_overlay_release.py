@@ -661,6 +661,7 @@ class TextedEmergencyEndsByANamedHumansOwnAttempt(unittest.TestCase):
     synchronises its two connections by events and by polling the
     database's own `pg_stat_activity` under a bound — a poll, never a
     sleep that a result depends on.)
+    (2026-10-12, round 2: W-B1 runs on a fresh isolated campus too.)
     """
     _sign_in = living.LivingLoop._sign_in
     _authority = living.LivingLoop._authority
@@ -1078,6 +1079,42 @@ class TextedEmergencyEndsByANamedHumansOwnAttempt(unittest.TestCase):
             ["redirect.contact_attempted", "redirect.contact_attempted",
              "redirect.handoff_confirmed"])
         self.assertEqual(self._overlay_of(card), "handoff_confirmed")
+
+    def test_W_B1_the_act_ITSELF_refuses_NOBODY_and_an_INVISIBLE_reason_beneath_the_route(self):
+        """W-B1 — the act's own two belts, called directly, no route (door
+        5079's A3; added 2026-10-12, round 2).
+
+        Failure mode: a caller other than the route records an attempt by
+        nobody, or with no visible reason, and it is sealed. Today the
+        route's operator handle and its 422 belt mask both.
+
+        Construction: one fresh isolated campus; one texted `engaged` card
+        by direct fixture, which the act would otherwise take.
+
+        Legs: B1 a blank `actor_ref` is a `ValueError` naming nobody's
+        attempt; B2 an invisible reason is `ValueError(ATTEMPT_WITHOUT_REASON)`;
+        B3 the card is still `engaged` and nothing is staged.
+
+        σ: drop the act's name belt → B1; drop its reason belt → B2.
+        """
+        from packages.spine.triage.release import (
+            ATTEMPT_WITHOUT_REASON, record_contact_attempt)
+        gh.handoff_isolated_store_fixture(self)
+        t = db_util.TENANT
+        card = self._engaged_card("member_sms")
+        # B1. nobody's attempt
+        with self.assertRaises(ValueError) as nobody:
+            record_contact_attempt(self.conn, tenant_id=t, card_id=card,
+                                   actor_ref="  ", reason=_R1)
+        self.assertIn("nobody's attempt", str(nobody.exception))
+        # B2. an invisible reason is no reason
+        with self.assertRaises(ValueError) as blank:
+            record_contact_attempt(self.conn, tenant_id=t, card_id=card,
+                                   actor_ref="dean-rivera", reason="\u200b")
+        self.assertEqual(str(blank.exception), ATTEMPT_WITHOUT_REASON)
+        # B3. nothing moved, nothing staged
+        self.assertEqual(self._overlay_of(card), "engaged")
+        self.assertEqual(self._attempts_staged(card), 0)
 
 
 if __name__ == "__main__":
