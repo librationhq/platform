@@ -770,3 +770,23 @@ describe('an engaged web row whose read carries no minutes', () => {
       .toContain('The page has not confirmed it showed a better door.')
   })
 })
+
+// ── J6 round 4 · the clock task's kicker is true of a handoff task (door
+// 5042's round-3 A8; maker 4956, 2026-10-12) ────────────────────────────────
+describe('an open handoff_unconfirmed task', () => {
+  it('J6-H8 says the handoff is unconfirmed past its clock, marked; other '
+     + 'clocks keep their kicker', async () => {
+    const { container, queryAllByText } = await withActs(SEAT, [{}, 200],
+      holds({ ...CLEAR, open_tasks: [
+        { task_id: TASK, kind: 'handoff_unconfirmed',
+          opened_at: new Date(Date.now() - 3 * 60000).toISOString() },
+        { task_id: 'bbbbbbbb-0000-4000-8000-000000000002', kind: 'waiting_card',
+          opened_at: new Date(Date.now() - 3 * 3600000).toISOString() }] }))
+    const kicks = [...container.querySelectorAll('.esckick')]
+      .map((el) => el.textContent!)
+    expect(kicks).toContain('escalation · the handoff is unconfirmed past '
+      + 'its clock')
+    expect(kicks).toContain('escalation · the clock noticed silence')
+    expect(queryAllByText('DRAFT, not locked')).toHaveLength(1)
+  })
+})

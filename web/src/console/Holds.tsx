@@ -692,7 +692,19 @@ function TaskRow(
   return (
     <div className="esc">
       {/* ⚑ */}
-      <div className="esckick">escalation · the clock noticed silence</div>
+      {/* (2026-10-12, J6 round 4, door 5042's round-3 A8: for a
+          `handoff_unconfirmed` task "the clock noticed silence" is not true
+          — it opens when no handoff is confirmed on the cadence, often just
+          after a human acted. DRAFT — not seated (SR-5; the design round
+          words it, ruling 147); made true, not final.) */}
+      <div className="esckick">
+        {t.kind === 'handoff_unconfirmed'
+          ? 'escalation · the handoff is unconfirmed past its clock'
+          : 'escalation · the clock noticed silence'}
+      </div>
+      {t.kind === 'handoff_unconfirmed' && (
+        <p className="exportnote">DRAFT, not locked</p>
+      )}
       <div className="escwho">{t.kind}</div>
       <div className="escmeta">
         <span className="mono">{t.task_id}</span>
