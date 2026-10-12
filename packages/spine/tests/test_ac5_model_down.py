@@ -49,6 +49,13 @@ clause are graded in the full campaign's record under
 `evidence/floors/ac5/`; a gate witness that reds on a product finding the
 founder has not ruled on would block every landing, so the smoke's own
 verdict is computed, printed, and not asserted.
+
+*Note, 2026-10-12 (doors 5089 A7 and 5090 A3):* `test_the_record_carries_law_two`
+needs a git checkout, because the record's code SHA is read with
+`git rev-parse HEAD`; in a tree with no HEAD it fails with a plain message
+saying so. *And when AC5-FLOOR-1 lands* and mechanism 1 is cured, the reason
+above no longer fits the floor's maximum: the smoke then begins asserting it.
+No code changes for that now.
 """
 import importlib.util
 import pathlib
@@ -304,6 +311,13 @@ class TheSmokeCampaign(unittest.TestCase):
         dependency versions, seeds, UTC bounds, environment, raw counts,
         failures, retries, latency histogram, artifact hashes."""
         env, run = self.env, self.record
+        if not env["code_sha"]:
+            # Doors 5089 A7 and 5090 A3 (2026-10-12): a plain failure, never
+            # a skip — law two needs the code SHA, and this tree cannot give
+            # one.
+            self.fail("law two needs a git checkout: the record's code SHA is "
+                      "read with `git rev-parse HEAD`, and this tree has no "
+                      "HEAD (a `git archive` export, for instance)")
         self.assertRegex(env["code_sha"], r"^[0-9a-f]{40}$")
         self.assertTrue(env["schema"]["migrations_applied"])
         self.assertTrue(env["schema"]["releases"])
