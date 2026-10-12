@@ -329,6 +329,36 @@ def _message_of(body: bytes):
     return None if message is None else message.text
 
 
+async def _asgi_answer(app, form: dict):
+    """`_asgi_post`, keeping the body too: `(status, body)`."""
+    raw = urlencode(form).encode()
+    out, sent = {"body": b""}, []
+
+    async def receive():
+        if sent:
+            return {"type": "http.disconnect"}
+        sent.append(1)
+        return {"type": "http.request", "body": raw, "more_body": False}
+
+    async def send(message):
+        if message["type"] == "http.response.start":
+            out["status"] = message["status"]
+        elif message["type"] == "http.response.body":
+            out["body"] += message.get("body", b"")
+
+    await app({"type": "http", "method": "POST", "scheme": "http",
+               "path": INBOUND, "raw_path": INBOUND.encode(),
+               "root_path": "", "query_string": b"",
+               "headers": [(b"host", b"127.0.0.1:8000"),
+                           (b"content-type",
+                            b"application/x-www-form-urlencoded"),
+                           (b"content-length", str(len(raw)).encode()),
+                           (b"x-twilio-signature",
+                            _sign(TOKEN, WEBHOOK, form).encode())]},
+              receive, send)
+    return out["status"], out["body"]
+
+
 def _twiml(response) -> str:
     """The one `<Message>` of a TwiML answer, or a failure saying why."""
     root = ET.fromstring(response.content)
@@ -1040,63 +1070,53 @@ class TheWireOnTheRecord(unittest.TestCase):
     def test_TWO_COPIES_past_a_LOCK_TIMEOUT_never_BOTH_pass(self):
         """Doors 5065 A1 and 5066 A1 (its E1): with a lock timeout on the
         claim's session, the second copy's wait ends in an error after the
-        connection is open. It must fail closed — refused 409, or answered
-        with the unrecorded reply and nothing processed — never run the
-        route a second time."""
+        connection is open. It must fail closed — answered with the
+        unrecorded reply, nothing processed — never run the route a second
+        time. Door 5066 A3: the interleaving is controlled, not left to the
+        scheduler — the second copy is sent only once the first is inside
+        the route (its claim row taken and uncommitted), and the first
+        answers only after the second has been answered — so the error path
+        runs on every run; and a 200 with no TwiML message fails by name."""
         calls = []
+        in_route, second_answered = asyncio.Event(), asyncio.Event()
 
-        async def slow_route(scope, receive, send):
+        async def held_route(scope, receive, send):
             calls.append(1)
-            await asyncio.sleep(0.5)
+            if len(calls) == 1:
+                in_route.set()
+                await asyncio.wait_for(second_answered.wait(), 10)
             await send({"type": "http.response.start", "status": 200,
                         "headers": [(b"content-type", b"application/json")]})
             await send({"type": "http.response.body",
                         "body": b'{"reply": "taken"}'})
 
         guard = sms.TwilioInbound(
-            slow_route, claim=self.api._claim_inbound,
+            held_route, claim=self.api._claim_inbound,
             unclaimed_reply=lambda: self.api.SMS_UNRECORDED_REPLY)
         form = _inbound_form("+15550171", "in flight past a lock timeout")
-        raw = urlencode(form).encode()
-        headers = [(b"host", b"127.0.0.1:8000"),
-                   (b"content-type", b"application/x-www-form-urlencoded"),
-                   (b"content-length", str(len(raw)).encode()),
-                   (b"x-twilio-signature",
-                    _sign(TOKEN, WEBHOOK, form).encode())]
 
-        async def one():
-            out, sent = {}, []
+        async def first():
+            return await _asgi_answer(guard, form)
 
-            async def receive():
-                if sent:
-                    return {"type": "http.disconnect"}
-                sent.append(1)
-                return {"type": "http.request", "body": raw,
-                        "more_body": False}
-
-            async def send(message):
-                if message["type"] == "http.response.start":
-                    out["status"] = message["status"]
-                elif message["type"] == "http.response.body":
-                    out["body"] = out.get("body", b"") + message.get(
-                        "body", b"")
-
-            await guard({"type": "http", "method": "POST", "scheme": "http",
-                         "path": INBOUND, "raw_path": INBOUND.encode(),
-                         "root_path": "", "query_string": b"",
-                         "headers": headers}, receive, send)
-            return out["status"], out.get("body", b"")
+        async def second():
+            await asyncio.wait_for(in_route.wait(), 10)
+            try:
+                return await _asgi_answer(guard, form)
+            finally:
+                second_answered.set()
 
         async def both():
-            return await asyncio.gather(one(), one())
+            return await asyncio.gather(first(), second())
 
         with mock.patch.dict(os.environ, {
                 **PLACED, "PGOPTIONS": "-c lock_timeout=100"}):
             answers = asyncio.run(both())
-        said = sorted((status, _message_of(body)) for status, body in answers)
-        self.assertIn(said, ([(200, "taken"), (409, None)],
-                             [(200, self.api.SMS_UNRECORDED_REPLY),
-                              (200, "taken")]))
+        said = [(status, _message_of(body)) for status, body in answers]
+        for status, text in said:
+            if status == 200 and text is None:
+                self.fail(f"a 200 carried no TwiML message: {said}")
+        self.assertEqual(said, [(200, "taken"),
+                                (200, self.api.SMS_UNRECORDED_REPLY)])
         self.assertEqual(len(calls), 1, "both copies reached the route")
 
     def test_a_message_the_route_did_NOT_take_is_RELEASED_on_the_database(
