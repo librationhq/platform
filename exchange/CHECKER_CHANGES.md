@@ -926,3 +926,35 @@ No checker, gate, workflow, bound file, numbered register entry or instrument mo
 - **The flood bound is a rate, not a total** (door 5064's A5).
   - Every queued appeal opens at the drain, at the cap's rate shared with all `member_web` load and, if it trips the wire, ahead of quieter work. One receipt's varied alarms each become a permanent row once drained: door 5063's A3 drained 200 queued alarms into 200 appeals from one identity.
   - Varied emergency reports on main do the same. "Bounded" here never means "collapsed". The sentence is appended in `appeal.py`'s throttle ceiling.
+
+### 33 · round-5a note — 2026-10-12 (maker 4976; rulings 64, 89 and 235)
+
+*Appended under entry 33. Unlanded. Round 5a carries the doors' advisories over round 4 (`127cf5edfa2507702eb727ee0ca843d04b5ed1bd`), saved verbatim in the session record at `exchange/session-2026-10-11-claude/appeals/`:*
+- door 5063, the ordinary door: "**Verdict: SAFE. No blocking finding.**", with four advisories (`DOOR-APPEALS-a-r2-5063.md`);
+- door 5064, the ruling-64(b) door: "**Verdict: SAFE.** … I found nothing in round 4 that weakens or bypasses an existing check.", with five advisories (`DOOR-APPEALS-b-r2-5064.md`).
+
+**Re-binding: none owed.** None of the fourteen bound files and not `tools/stranger_sources.json` moved from `127cf5edf` to this note's commit (`git diff --stat` over them printed nothing).
+
+- **What changed, and why, each its own commit:**
+  - **5063's A2** → `5d3c89f8b`, records only. B1's regression was `fcc922db1`'s, not `3c0e5dcb1`'s. I re-measured it in scratch exports: at `a4e61bb6f`, 30 identical alarms from one receipt gave 1 distinct appeal id and delta (cards, appeals, staging, overflow) `(0, 1, 1, 0)`; at `fcc922db1` they gave 30 and `(0, 30, 30, 0)`. Corrected append-only, in three places: `appeal.py`, the witness's comment, and the correction above.
+  - **5063's A4 / 5064's A3** → `ce59cbac0`, a witness. A direct appeal's sealed `provenance` was unasserted; the new witness asserts it. The red ran in a scratch copy of HEAD, with the witness laid over it:
+    - the calm anchored call without `provenance=provenance`: `AssertionError: Tuples differ: (None, None) != ('member_web', 'direct')`;
+    - the gated call (an un-anchored appeal, or an admitted anchored alarm) without it: the same line.
+    - Unsabotaged: `Ran 1 test` / `OK`.
+  - **5064's A1** → `0e46f7632`, a witness. S3b (the anchor predicate dropped from `_same_words`'s scan, the per-report namespace kept) passed green; the new witness is the shape the door named. The red ran in a scratch copy under S3b: `AssertionError: Tuples differ` on Dana's second alarm's (appeal id, card id), both unlike Dana's own. Unsabotaged: `OK`.
+  - **5064's A4** → `c2f5cff5b`, words only. `_open_queued_appeal`'s docstring said "A queued un-anchored appeal". The old word is struck and kept; the drain opens queued anchored alarms by their token's hash too.
+  - **5063's A1 / 5064's A2 and A5** → `1bf83259b`, sentences only (above, "two sentences for the record"). The render seal moves an admitted contest only; a queued one is parity with ruling 246's lane. The flood bound is a rate, not a total. Each sentence is appended beside the code's words that said otherwise. The page's `queued={false}` for a contest is named as a ceiling; no behaviour changed.
+- **Changed assertions, verbatim before → after.** No pre-existing assertion was removed, loosened or renamed this round. Two tests were added to `test_appeals.py` (unlanded), each "absent → present":
+  - `test_a_DIRECT_appeal_SEALS_where_it_was_RECEIVED`:
+    - `self.assertEqual(out["disposition"], "appealed")`;
+    - `self.assertEqual((said.get("source"), said.get("chain")), ("member_web", "direct"), "a direct appeal sealed no provenance")`;
+    - `self.assertLessEqual(datetime.fromisoformat(said["time"]), now)`;
+    - each for a calm anchored contest and an un-anchored appeal.
+  - `test_a_receipt_s_REPEATED_alarm_never_lands_on_ANOTHER_s_appeal`:
+    - `self.assertEqual({(x["disposition"], x["emergency_redirect"]) for x in (a, d1, d2)}, {("appealed", True)})`;
+    - `self.assertEqual((d1["card_id"], a["card_id"]), (dana["card_id"], ana["card_id"]))`;
+    - `self.assertEqual((d2["appeal_id"], d2["card_id"]), (d1["appeal_id"], dana["card_id"]), "Dana's repeated alarm was answered with another receipt's appeal")`.
+  - `test_one_RECEIPT_s_identical_ALARMS_are_ONE_appeal` gains a three-line comment (the A2 correction). Its assertions are unchanged.
+- **Not this round:** round 5b, after MB-1's two doors sign: the contest re-homed onto `GET /r/{receipt}`, the two-capability question, journey 1 ⑦'s legs and the re-binding. Also left as recorded ceilings rather than changed: door 5063's A3 (varied alarms from one receipt become a row each once drained) and the page's `queued={false}`.
+- **Doors owed on this tip:** a fresh ordinary door and a fresh ruling-64(b) door. Ruling 123's second door is not owed, since no bound file moved.
+- **Revert**, newest first: `git revert <this note's commit> 1bf83259b c2f5cff5b 0e46f7632 ce59cbac0 5d3c89f8b`, then round 4's list (the round-4 note). No revert has been run.
