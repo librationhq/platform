@@ -65,7 +65,8 @@ ENV PYTHONUNBUFFERED=1 \
 
 WORKDIR /app
 
-# THE FOUR PINNED DEPS. `packages/spine/pyproject.toml` is the human-readable
+# THE FIVE PINNED DEPS (`bcrypt` the fifth, 2026-10-13, rulings 259 class 6
+# and 270, LOGIN-LOG-1). `packages/spine/pyproject.toml` is the human-readable
 # declaration (D-081.4) and these pins MIRROR it — the same duplication, with
 # the same comment, that `.github/workflows/ai-code-gates.yml` already
 # carries. The duplication is not left on trust:
@@ -81,7 +82,8 @@ RUN pip install --no-cache-dir \
       "psycopg[binary]==3.3.4" \
       "fastapi==0.141.1" \
       "uvicorn==0.52.0" \
-      "procrastinate==3.9.0"
+      "procrastinate==3.9.0" \
+      "bcrypt==5.0.0"
 
 # The spine itself. `packages/` is copied whole and WORKDIR is its parent, so
 # `packages.spine.api.app` resolves exactly as it does for every witness

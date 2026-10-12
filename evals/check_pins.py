@@ -83,7 +83,7 @@ CANONICAL = [
 # breaks the pair — which is the point: a pin that drifts from its subject is
 # exactly as bad as a subject that drifts from its pin.
 CANON_SECTION22_MANIFEST = (
-    "694d3454a53a1b88cf241ab4ff6d1b6ccfe7f05fa55b0fe5e535c9e04257054f  .github/workflows/ai-code-gates.yml\n"
+    "34c88f3081f4b41da4ec0043642da4a554c07dc526d00286439f4e54a2f99a98  .github/workflows/ai-code-gates.yml\n"
     "9abdd5c78c2ed3c922f1e0ae25139e879c4ea0cbacdfc8fa626c0530ee86f9ac  .gitignore\n"
     "adb83571c3c7697d698f13c92eac6509acb750e383b12cc97d51ee69907d5d69  evals/run_evals.py\n"
     "581bd90c2f29225025e832c6612473fafcabf1fb7e5a25d59890d5078a7b2a89  evals/statespec_shards.py\n"
@@ -159,9 +159,31 @@ CANON_SECTION22_MANIFEST = (
 #              exchange/wording-enactment-2026-09-14/section22-preparation/.
 #              ← IN FORCE. This is the value `CANON_SECTION22_SHA256` carries
 #              below and the one CI enforces; every entry above it is history.
+#   d405f18b…  RE-SEALED 2026-10-13 UNDER HIS STANDING AUTHORITY, NOT BY HIS
+#              HAND, and said so: rulings 259 (class 6) and 270 of 2026-10-13
+#              (exchange/RULINGS_2026-10-13.md) let the hand pin a dependency
+#              from the allowlist he named (bcrypt, argon2-cffi, cryptography)
+#              in the sealed files when a door demands it, disclosed in the
+#              landing, never a live key. The door was 5029 (its A3); ruling
+#              270's question names item 51 of the 2026-10-11 founder batch,
+#              which put these four files and this re-seal to him. ONE block
+#              moves: `.github/workflows/ai-code-gates.yml` 694d3454… ->
+#              34c88f30…, its install line gaining "bcrypt==5.0.0"
+#              (LOGIN-LOG-1: the console login verifies the password in the
+#              application, so the database never receives it). The other
+#              four blocks and the Card are unchanged. The keystrokes are maker
+#              5105's (Claude Opus 5.5) under the hand's brief; the value is the
+#              sha256 of the manifest above, derived by `section22_manifest()`,
+#              not chosen. The vault's §18 seating is his and is owed after the
+#              merge. The `ae2e290f…` entry above and its "← IN FORCE" describe
+#              the state before this act and stand unedited; its full value,
+#              kept in the tree:
+#              ae2e290f6285936c215d80fd7a9776483fe1b54111515f4d8ee3e0d3ff653f9a
+#              ← IN FORCE. This is the value `CANON_SECTION22_SHA256` carries
+#              below and the one CI enforces; every entry above it is history.
 # A §22 change re-seals by his hand, in the same act, or it is a fork.
 
-CANON_SECTION22_SHA256 = "ae2e290f6285936c215d80fd7a9776483fe1b54111515f4d8ee3e0d3ff653f9a"
+CANON_SECTION22_SHA256 = "d405f18b12f75b8d9e60070fca3af6af184cee098e06257c92e5b6301a73208e"
 
 # The canon is read from a FIXED path. No environment override exists anywhere
 # in the oracle any more — `CANON_FILE` removed at all three sites: the two

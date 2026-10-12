@@ -59,7 +59,7 @@ jobs:
           # packages/spine/pyproject.toml (the human-readable declaration).
           python -m pip install --quiet "psycopg[binary]==3.3.4" \
             "fastapi==0.141.1" "uvicorn==0.52.0" "procrastinate==3.9.0" \
-            "httpx==0.28.1"
+            "bcrypt==5.0.0" "httpx==0.28.1"
 
       # D10 keeps the copy tooth in the standalone Python oracle and gives
       # its single syntax extractor the same locked toolchain as web-tests.
