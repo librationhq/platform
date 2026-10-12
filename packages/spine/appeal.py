@@ -179,7 +179,12 @@ OUTCOMES = ("covered", "should_have_been", "correctly_not_covered",
 #: NO handle until his word; the seat's own read shows who holds it.
 HELD = "You said this was wrong. A named human holds that."
 UNHELD = "You said this was wrong."
-ANSWERED = "Answered: {outcome}. {reason}"
+#: ~~ANSWERED = "Answered: {outcome}. {reason}"~~ — round 5b, 2026-10-12:
+#: her contest is read on her receipt's page now (ruling 144's door,
+#: `api/receipt_door.py`), where every word is the hand's (SR-5) and no
+#: reason a human typed is shown. The seat's reason stays on the sealed
+#: `appeal.answered` and on the seat's own read.
+ANSWERED = "Answered: {outcome}."
 OUTCOME_WORDS = {
     "covered": "you were covered",
     "should_have_been": "you should have been covered, and a correction "
@@ -505,29 +510,35 @@ def answer_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
     return {"appeal_id": appeal_id, "outcome": outcome, "answered_by": by}
 
 
-def receipt(cur, *, tenant_id: str, any_id: str) -> dict | None:
-    """What her read shows: the newest appeal anchored on that report, or
-    an un-anchored appeal by its own id. None when there is none."""
+def receipt(cur, *, tenant_id: str, report_id: str) -> str | None:
+    """The words her receipt's page shows of a contest (`receipt_door.status`,
+    first on the page): of the newest appeal anchored on her report. None
+    when there is none. ~~What her read shows: the newest appeal anchored on
+    that report, or an un-anchored appeal by its own id.~~ — round 5b
+    (2026-10-12): MB-1 deleted the read keyed by an id (`GET
+    /api/reports/{report_id}`), so the contest is read through the
+    capability her receipt carries, and an id alone opens nothing."""
     cur.execute(
         "SELECT a.routed_to, a.answer_class, s.payload "
         "FROM spine.appeals a LEFT JOIN spine.event_staging s "
         "  ON s.tenant_id = a.tenant_id AND s.card_id = a.card_id "
         "  AND s.literal = 'appeal.answered' "
         "  AND s.payload->>'appeal_id' = a.appeal_id::text "
-        "WHERE a.tenant_id = %s AND (a.appeal_id::text = %s "
-        "  OR a.concerns->>'report_id' = %s) "
+        "WHERE a.tenant_id = %s AND a.concerns->>'report_id' = %s "
         "ORDER BY a.created_at DESC LIMIT 1",
-        (tenant_id, any_id, any_id))
+        (tenant_id, str(report_id)))
     row = cur.fetchone()
-    if row is None:
-        return None
-    held_by, outcome, answer = row
+    return None if row is None else _said(*row)
+
+
+def _said(held_by, outcome, answer) -> str:
+    """HELD or UNHELD, then the answer's outcome in the hand's words — the
+    record-expired one citing its policy, never a date of the record."""
     said = HELD if held_by else UNHELD
     if outcome is None:
-        return {"state": "contested", "words": said}
+        return said
     told = OUTCOME_WORDS[outcome].format(policy=answer.get("policy"))
-    return {"state": "answered", "words": said + " " + ANSWERED.format(
-        outcome=told, reason=answer["reason"])}
+    return said + " " + ANSWERED.format(outcome=told)
 
 
 def open_appeals(conn, *, tenant_id: str) -> list[dict]:

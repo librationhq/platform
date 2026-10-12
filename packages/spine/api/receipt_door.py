@@ -37,6 +37,16 @@ once, through `ride_back._html`, until his member design round (ruling 147).
 The page is English (`lang=en`): a member's language on the record
 (his decision of 2026-10-01) is another unit's.
 
+**A CONTEST, FIRST** (the founder's ruling 252; the appeals' round 5b,
+2026-10-12). When she has said through the report door that her report's
+handling was wrong, her page leads with that contest, before any row below,
+`returned` too: that a named human holds it, never which (ruling 215's
+interim), then the answer's outcome, a record-expired one citing its policy
+and never a date of the record (`appeal.receipt`). These are the hand's
+drafts, each marked `NOT_SEATED`; the seat's typed reason is not shown,
+as above. The contest is read only through this receipt: MB-1 deleted the
+read keyed by an id.
+
 **BEFORE ANY REAL CAMPUS** (PLAN-V2 §1.2, D-1, verbatim): "Before any real
 campus: this receipt is keyed by the operator-session secret
 `SPINE_SESSION_SECRET`, so rotating that secret voids every receipt a person
@@ -63,7 +73,7 @@ import html
 import uuid
 from typing import NamedTuple
 
-from packages.spine import ride_back
+from packages.spine import appeal, ride_back
 from packages.spine.api import session
 from packages.spine.pii import non_fictional_pii
 from packages.spine.tenancy import assert_session_tenant
@@ -198,6 +208,8 @@ class Status(NamedTuple):
     card_id: str    # for a later answer keyed by the receipt; never rendered
     place: str | None
     role: str | None
+    # ruling 252 (round 5b): her contest's words, shown first, or None
+    contest: str | None = None
 
 
 _STATUS = (
@@ -252,7 +264,9 @@ def status(conn, tenant_id: str, report_id: str) -> Status | None:
             place = None
     if "{owner role}" in seated:
         role = _role(conn, owner_ref)
-    return Status(key, str(card_id), place, role)
+    with conn.cursor() as cur:
+        contest = appeal.receipt(cur, tenant_id=tenant_id, report_id=report_id)
+    return Status(key, str(card_id), place, role, contest)
 
 
 # ── THE PAGE (D-3's server shape; the member design round replaces it) ──────
@@ -290,6 +304,8 @@ def render(st: Status) -> str:
         said = [_p(filled)] if filled else []
         if not filled or st.key == "not_campus":   # F-2: his first sentence,
             said.append(_drafted(DRAFTS[st.key]))  # then the draft's second
+    if st.contest:   # ruling 252: her contest leads, before `returned` too
+        said.insert(0, _drafted(st.contest))
     if st.key in _STILL_OPEN:
         said.append(_drafted(NO_NEED_TO_REPORT_AGAIN))
     said.append(_drafted(ANYONE_WITH_THE_LINK))

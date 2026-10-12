@@ -181,7 +181,7 @@ THE APPEAL — "this is wrong", said through the door she reported through
 - `def answer_appeal` — A witnessed seat's sealed answer. LookupError → no such appeal in
 - `def open_appeal` — Open (or collapse into) this identity's appeal. Returns
 - `def open_appeals` — The seat's read: every unanswered appeal on this campus, with what
-- `def receipt` — What her read shows: the newest appeal anchored on that report, or
+- `def receipt` — The words her receipt's page shows of a contest (`receipt_door.status`,
 - `def submit_appeal` — The web door's discipline for an appeal (door 5050's B1): it is a
 
 ### `packages/spine/assign/__init__.py`

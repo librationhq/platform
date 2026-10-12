@@ -43,6 +43,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.test_journey_1_member_reports import (  # noqa: E402
+    _page_texts)
 
 T1 = db_util.TENANT
 #: A second fictional campus with no on-call contact and no seats.
@@ -165,6 +167,20 @@ class Appeals(unittest.TestCase):
             "SELECT state, routed_to, answer_class, answered_by, "
             "card_id::text FROM spine.appeals WHERE tenant_id = %s AND "
             "appeal_id = %s", tenant, appeal_id, tenant=tenant)[0]
+
+    def _shown(self, receipt):
+        """Her receipt's page as she reads it (MB-1's door, journey 1's
+        reader): the status and its paragraph and heading words. Round 5b:
+        ~~`self.client.get(f"/api/reports/{id}")`~~ — MB-1 deleted the read
+        keyed by an id, so a contest is read only through the receipt."""
+        r = self.client.get(f"/r/{receipt}")
+        return r.status_code, _page_texts(r.text), r.text
+
+    def _contested(self, words):
+        """The contest's line as her page prints it: the hand's draft and
+        ruling 69's mark (`receipt_door._drafted`)."""
+        from packages.spine.api import receipt_door as door
+        return f"{words} {door.NOT_SEATED}"
 
     # ── B1 (door 5011) · a guess at a receipt ────────────────────────────
     def test_a_GUESS_at_a_receipt_learns_NOTHING_and_writes_NOTHING(self):
@@ -435,9 +451,11 @@ class Appeals(unittest.TestCase):
         r = self._contest(mine, "Nobody told me.").json()
         self.assertEqual((r["card_id"], r["report_id"]),
                          (mine["card_id"], mine["report_id"]))
-        self.assertEqual(
-            self.client.get(f"/api/reports/{mine['report_id']}")
-            .json()["state"], "contested")
+        # ~~self.client.get(f"/api/reports/{mine['report_id']}")
+        # .json()["state"] == "contested"~~ — round 5b: her receipt's page
+        status, said, _ = self._shown(mine["receipt"])
+        self.assertEqual((status, said[2]), (200, self._contested(HELD)),
+                         "her receipt does not lead with her contest")
 
     def test_a_receipt_s_REPEATED_alarm_never_lands_on_ANOTHER_s_appeal(self):
         """Door 5064's A1 (its S3b): nothing witnessed the anchor predicate
@@ -741,9 +759,11 @@ class Appeals(unittest.TestCase):
         self.assertNotEqual(y.json()["appeal_id"], x["appeal_id"],
                             "a contest of B was swallowed by the contest of A")
         self.assertEqual(y.json()["report_id"], b["report_id"])
-        self.assertEqual(
-            self.client.get(f"/api/reports/{b['report_id']}").json()["state"],
-            "contested", "B's receipt does not show B's contest")
+        # ~~self.client.get(f"/api/reports/{b['report_id']}").json()
+        # ["state"] == "contested"~~ — round 5b: B's receipt's page
+        self.assertEqual(self._shown(b["receipt"])[1][2],
+                         self._contested(HELD),
+                         "B's receipt does not show B's contest")
         [(_, card)] = self._staged(y.json()["appeal_id"], "appeal.opened")
         self.assertEqual(card, b["card_id"])
         z = self._appeal(by, "And nobody told me about the annex.",
@@ -808,12 +828,20 @@ class Appeals(unittest.TestCase):
                     "reason, or carries a date of the record")
                 self.assertEqual(self._row(opened["appeal_id"])[:4],
                                  ("answered", ONCALL, outcome, SEAT))
-                shown = self.client.get(f"/api/reports/{mine['report_id']}")
-                self.assertEqual(shown.json(), {
-                    "state": "answered",
-                    "words": f"{HELD} Answered: {said}. "
-                             f"{reason}",
-                    "mark": MARK})
+                # ~~shown = self.client.get(f"/api/reports/{mine['report_id']}");
+                # shown.json() == {"state": "answered", "words": f"{HELD}
+                # Answered: {said}. {reason}", "mark": MARK}~~ — round 5b: her
+                # receipt's page, where every word is the hand's (ruling 144,
+                # SR-5): the outcome is shown, the seat's typed reason and
+                # handle are not, and a record-expired answer cites its
+                # policy and no date
+                status, shown, page = self._shown(mine["receipt"])
+                self.assertEqual(
+                    (status, shown[2]),
+                    (200, self._contested(f"{HELD} Answered: {said}.")))
+                for kept in (reason, SEAT, ONCALL):
+                    self.assertNotIn(kept, page,
+                                     "her page shows what a seat typed")
 
     def test_an_answer_is_REFUSED_without_its_policy_or_TWICE_and_SEALS_NOTHING(self):
         by = "refused@example.edu"

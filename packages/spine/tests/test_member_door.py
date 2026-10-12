@@ -649,6 +649,12 @@ class MemberDoorWords(unittest.TestCase):
                 door.REENTERED_TRIAGE, door.NO_NEED_TO_REPORT_AGAIN,
                 door.ANYONE_WITH_THE_LINK, *door.SEATED.values(),
                 *door.DRAFTS.values()]
+        # 2026-10-12 (the appeals' round 5b, ruling 252): the door prints a
+        # contest's words too (`appeal.receipt`), so they are its constants
+        from packages.spine import appeal
+        said += [appeal.HELD, appeal.UNHELD,
+                 *(appeal.ANSWERED.format(outcome=o)
+                   for o in appeal.OUTCOME_WORDS.values())]
         self.assertEqual([s for w in said for s in _sentences(w)
                           if len(s.split()) > 20], [],
                          "a sentence the door can print is over 20 words")
