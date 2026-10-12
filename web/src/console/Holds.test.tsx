@@ -822,3 +822,23 @@ describe('an open handoff_unconfirmed task after the handoff was confirmed', () 
     expect(kick).not.toContain('is unconfirmed')
   })
 })
+
+// ── J6 round 5 · the composed panel: a live hold and a handoff task (door
+// 5040's round-4 A3; maker 4956, 2026-10-12) ────────────────────────────────
+describe('a texted card still engaged with an open handoff_unconfirmed task', () => {
+  it('J6-H10 carries one mark in each row, and both kickers', async () => {
+    const { container, queryAllByText } = await withActs(SEAT, [{}, 200],
+      { ...holds({ ...CLEAR, overlay: 'engaged', open_tasks: [
+        { task_id: TASK, kind: 'handoff_unconfirmed',
+          opened_at: new Date(Date.now() - 3 * 60000).toISOString() }] }),
+        sms_only: true, attempt_open: true } as CardHolds)
+    expect(queryAllByText('DRAFT, not locked')).toHaveLength(2)
+    const rows = [...container.querySelectorAll('.esc')]
+    expect(rows.map((r) => r.querySelectorAll('.exportnote').length))
+      .toEqual([1, 1])
+    const kicks = [...container.querySelectorAll('.esckick')]
+      .map((el) => el.textContent!)
+    expect(kicks).toEqual(['emergency overlay · the hold is live',
+      'escalation · the handoff went unconfirmed past its clock'])
+  })
+})
