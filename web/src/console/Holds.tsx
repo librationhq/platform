@@ -139,9 +139,15 @@ export type CorrectionHold = {
  *  with a harmed person not yet reached or walked to. `reopen_not_sealed`
  *  and `returns_to_triage` are neither, and say nothing. */
 const CONFESSION_STAGE = new Set(
-  ['awaiting_confession', 'correction_not_sealed', 'correction_unreadable'])
+  ['awaiting_confession', 'correction_not_sealed'])
 const REACH_STAGE = new Set(['last_inch_open', 'unreached', 'never_sent',
-  'no_last_inch', 'reach_unreadable'])
+  'no_last_inch'])
+/** ROUND 4 (door 5084 B1, B2): two words no stage line is true of. A
+ *  correction the record cannot read (`correction_unreadable`: quarantined,
+ *  or a harmed list that is not a list) no confession can clear, and a
+ *  confession whose harmed set cannot be read (`reach_unreadable`) names no
+ *  person to reach. They take the stage-neutral line, the 409's own clause. */
+const UNSTAGED = new Set(['correction_unreadable', 'reach_unreadable'])
 /** The ride-back ask (2026-09-30; the founder's rulings 134–137) — the
  *  card's newest ask in raw row codes, `holds.py`'s `RideBackHold`. Not
  *  rendered (no sentence for it is seated); read only so the calm cannot
@@ -679,6 +685,8 @@ export function Holds(
       && (h.reason !== 'awaiting_confession' || !!h.correction_event_id))
   const reaching = data !== null
     && data.correction_holds.some((h) => REACH_STAGE.has(h.reason))
+  const unstaged = data !== null
+    && data.correction_holds.some((h) => UNSTAGED.has(h.reason))
 
   return (
     // ⚑ the section's name to a screen-reader user.
@@ -770,7 +778,7 @@ export function Holds(
           it (the holds-lane sheet is his and is not edited here). A card
           going back to triage, or reopened with no correction yet, says
           nothing: silent, never calm. */}
-      {(confessing || reaching) && (
+      {(confessing || reaching || unstaged) && (
         <div className="card esccard">
           {confessing && (
             <div className="escwhat">
@@ -780,6 +788,11 @@ export function Holds(
           {reaching && (
             <div className="escwhat">
               A harm correction on this card waits for a person to be reached.
+            </div>
+          )}
+          {unstaged && (
+            <div className="escwhat">
+              A harm correction on this card is not yet made right.
             </div>
           )}
           <div className="escmeta">DRAFT, not locked</div>
