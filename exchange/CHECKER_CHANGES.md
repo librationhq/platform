@@ -857,3 +857,72 @@ No checker, gate, workflow, bound file, numbered register entry or instrument mo
 - **The Codex pick `474625022`: its message says more than its evidence in two places** (door 5088's A3). This is a record of the message, which history keeps unchanged; the hand's landing message carries the exact words.
   - Its body says "Nothing had ever run on these bytes before this branch." That sentence's source, investigator 5073, said "in any record I found" (`exchange/session-2026-10-11-claude/journeys/INV-MB1-STATUS-5073.md`, in the orchestrating hand's checkout). The true claim is narrower: no run on these bytes is in any record either hand found.
   - Its last line, `(cherry picked from commit ed1a78abb92bc3299539648a7369d1f5227869e2)`, was written by maker 5080, not by git. The pick was made with `git cherry-pick --no-commit`, which writes no such line, and then committed with the author and date kept. The message does not say so; maker 5080's round-1 report does.
+
+*Round 2, 2026-10-12 (maker 5080), under entries 32a–32e (provisional, MB-1; ruling 235). This note changes no line above. It answers two fresh doors over `98d3f142b`. Both reports are in the orchestrating hand's checkout, untracked there and not carried here: `exchange/session-2026-10-11-claude/journeys/DOOR-MB1-a-5087.md` and `…/DOOR-MB1-b-5088.md`. Line numbers in 32a–32e refer to `98d3f142b`; the ones below refer to this branch's round-2 head.*
+
+- **The verdicts, verbatim.**
+  - *Ordinary door 5087:* "**Verdict: SAFE.** I found no blocking finding." BLOCKING "**None.**" Last line `SAFE`.
+  - *Ruling-123 and ruling-64(b) door 5088:* "## RULING 123 ANSWER" / "YES". Last line `REFUSED`, with two blocking findings:
+    - "**B1. Ruling 123 / register 32a: journey 1's `shown` admits a spec-forbidden disclosure that main's `untold`/`told` refused, and no module at the tip refuses it.**"
+    - "**B2. Ruling 64(b) / register 32d: `test_deflection_channel`'s narrowing weakens a checker.**"
+  - Door 5087's A2 found two more surviving shapes: the report id spelled as `uuid.hex`, and the card id in a response header.
+- **What changed, by commit:**
+  - `cc0f717eb`: journey 1 and `test_member_door`, B1 and 5087's A2;
+  - `07ca60559`: deflection and preflight, B2 and 5088's A4;
+  - `8df989ea3`: M5's returned case, 5087's A3;
+  - `3738c2061`: words in `receipt_door.py`, 5087's A4 and 4818's A5;
+  - `b1dea6292`: one docstring sentence, 5087's A8;
+  - `324283015`: the re-binding;
+  - `a8fb39ad1`: the dated corrections above, 5088's A2 and A3.
+- **Every changed assertion, before and after.** Round 2 removes no assertion. The only removed lines are three import lines widened to import more names, one docstring line re-wrapped, and the contract's old digest (`git diff 98d3f142b HEAD -- packages tools`). So "before" is the assertions kept unchanged beside each addition.
+  - *Assertion calls, counted as in 32a:* journey 1 98 → 102 (still 1 test); `test_member_door` 52 → 54 (6 tests); `test_deflection_channel` 43 → 45 (12); `test_disposition_preflight` 50 → 52 (6).
+  - *Journey 1, ④'s opened page.* Before: `self.assertEqual((opened.status_code, _page_texts(opened.text)), (200, received), …)` and the seven-value raw loop, both kept. Added at `:615-619`: `self.assertEqual(opened.text, _page_html(received), "her receipt page carries bytes beyond its words")` and `self.assertEqual(sorted(opened.headers.multi_items()), _page_headers(self.api, _page_html(received)), "her receipt page carries a header beyond its own")`.
+  - *Journey 1, `shown`, at all five calls.* Before: the words comparison and the eight-value raw loop, both kept. Added at `:788-794`: `self.assertEqual(r.text, _page_html(texts), f"her status page {when} carries bytes beyond its words")` and `self.assertEqual(sorted(r.headers.multi_items()), _page_headers(self.api, _page_html(texts)), f"her status page {when} carries a header beyond its own")`.
+  - *The helpers.* `_page_html` (`:295`) builds the page's exact bytes from the expected sentences through `ride_back._html`'s shell. It does not call `receipt_door.render`, so a change inside the renderer cannot move the expectation with it. Its `ponytail:` names the ceiling: the shell is shared, so a change inside the shell moves both sides. `_page_headers` (`:323`) is the route's three page headers plus content type and length, and nothing else.
+  - *`test_member_door`'s `_says`, every M-case.* Before: the words comparison, the `_page_absent` registration assertion and the raw loop, all kept. Added at `:197-202`: the same two assertions as `shown`.
+  - *M5's returned case* (`:514-526`, new): a report filed, its card moved to `triaged`, a `card.reterminalized {"verdict_error": true}` staged, then `self._says(receipt, _page(door.REENTERED_TRIAGE, private), "back in triage after a verdict error")`.
+  - *Deflection's `read()`.* Before: `self.assertEqual(self._snapshot(report), before)`, kept, and the caller's words comparisons, kept. Added at `:282-287`: `self.assertEqual(response.text, _page_html(_page_texts(response.text)), "her status page carries bytes beyond its words")` and `self.assertEqual(sorted(response.headers.multi_items()), _page_headers(self.api, response.text), "her status page carries a header beyond its own")`. With the caller's words compare, that is the whole page, as main's whole-answer JSON equality (`main:268-269`) was. It is stronger than door 5088's example of equality with a web report's page, because it refuses an addition on either channel.
+  - *Preflight's `status()`.* Before: it returned `(status_code, _page_texts(text))` for the caller's comparisons, which are kept. Added at `:170-171`: the same two assertions.
+  - *Kept by choice.* The raw fixture loops stay, ahead of the byte compare, for their specific failure message. With the byte compare in place they add no case. The maker's standing law forbids deleting an assertion, so whether to remove them is the hand's call, as a checker change.
+- **Every red,** in a scratch copy of the round-2 tree with the route (`app.py`) sabotaged. Each was restored, and `cmp` against the head's `app.py` exited 0.
+  - Another report's id in a hidden span on every status page (door 5088's shape):
+    - journey 1 `FAILED` at `:615` (④);
+    - keyed past `received`, journey 1 `FAILED` at `:865` via `shown` `:788`, "her status page of her closed report carries bytes beyond its words";
+    - `test_member_door` `FAILED` (M5 `:475`).
+  - Her report id as `uuid.hex` (door 5087's shape):
+    - journey 1 `FAILED` at `:615`;
+    - `test_member_door` `FAILED (failures=2)` (M1 `:260`, M5 `:475`);
+    - preflight `FAILED` at `status` `:170`, called at `:176`.
+  - Her card id in an `X-Card` header (door 5087's shape):
+    - journey 1 `FAILED` at `:617`, "her receipt page carries a header beyond its own";
+    - `test_member_door` `FAILED (failures=2)` (M1 `:260`, M5 `:475`).
+  - Her words in a hidden span only when `source_channel <> 'member_web'` (door 5088's B2 sabotage):
+    - deflection `FAILED` at `read` `:282`, called at `:292`: `"<!do[631 chars]</p><span hidden>Fictional channel fixture</sp[13 chars]tml>" != "<!do[631 chars]</p></body></html>"`.
+  - Her report id on the returned page only (door 5087's A3 shape):
+    - before `8df989ea3`, `test_member_door` `Ran 6 tests in 22.996s` / `OK`;
+    - after it, `FAILED` at M5 `:525`, "her status page back in triage after a verdict error shows '<report id>'".
+  - At `98d3f142b`, the doors measured the first four shapes green in every reader they ran: door 5088 for the other-report and channel shapes, door 5087 for the hex and header shapes.
+- **The re-binding.** Journey 1's digest is `d7fee6f1287b7f35099d4587810821da53035a49f93a6f90fe7969f3efa5fe83` → `3daaecf52295e689aec5ecfcd7a806b3c2572c149e5466a7e8a9c6a11e4becc2` (56,994 bytes). `check_source` at `b1dea6292`, 07:23:07 IST: `REFUSED (Refused): source differs from reviewed contract: packages/spine/tests/test_journey_1_member_reports.py`. After the edit, 07:23:31 IST: `PASS: 14 files, required_ids 6 reviewed_base ac26388c`. Only journey 1's digest differs; the keys, `reviewed_base`, `required_ids` and order are equal.
+- **Ruling 123, re-asked over these bytes:**
+  - *Condition 1* (an ordinary door signs the changed file) is asked of door 5087: does it sign `3daaecf5…`, in words?
+  - *Condition 2* is re-asked of door 5088, which re-reads first and answers again.
+  - *Conditions 3–5:* one digest; the refusal recorded first (above, and in `324283015`'s body); this note, the revert below and the digest.
+  - The EM-1 docstring collision is unchanged (same block, one conflict). The resolved file over EM-1's journey 1 (unchanged since `50385f18f`) and this head now hashes to `74bcd2e4f9b8b4c52507e3ba5a1d5d015e156d08493ef50d4e3c24c7707fe697`, and it still owes a door and a re-binding at landing.
+- **Runs at the round-2 head,** one module per call (`SPINE_TEST_WORKER=5080`, Python 3.14.3):
+  - `test_member_door` `Ran 6 tests in 18.570s` / `OK`;
+  - `test_journey_1_member_reports` `Ran 1 test in 20.035s` / `OK`;
+  - `test_deflection_channel` `Ran 12 tests in 17.355s` / `OK`;
+  - `test_disposition_preflight` `Ran 6 tests in 17.157s` / `OK`;
+  - `test_stranger` `Ran 34 tests in 4.684s` / `OK`;
+  - `test_suite_integrity` `Ran 6 tests in 35.039s` / `OK`;
+  - `npm --prefix web test`: `Tests  375 passed (375)`;
+  - `tools/archmap.py --check`: byte-equal.
+- **Left to the hand at landing, not built here:**
+  - door 5087's A1: the drafted matrix row M and the 3.1.1 correction must ride the landing;
+  - A6: J-1.interrupted's evidence cell adds door 5087's report once it is carried;
+  - A7: these entries cite ruling 235 in `exchange/RULINGS_2026-10-11.md`, absent at the base, so the records landing lands first;
+  - A9: the appeals unit's items (5)–(7);
+  - door 5088's A5: the digest is valid on this base only.
+  - Of A8, only the docstring sentence (`b1dea6292`) is done here.
+- **Revert, newest first:** this note's commit, then `git revert a8fb39ad1 324283015 b1dea6292 3738c2061 8df989ea3 07ca60559 cc0f717eb`, then round 1's list above (`98d3f142b … aa3d4f281`). `324283015` and `cc0f717eb` revert together, never one alone: either alone leaves `check_source` refusing journey 1. No reversal has been run.
+- **Digest:** the next digest after the landing.
