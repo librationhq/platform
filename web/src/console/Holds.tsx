@@ -104,6 +104,11 @@ import { hasVisibleCharacter } from './reason'
 // carries them shows the mark "DRAFT, not locked" once, ruling 147.)
 // (2026-10-12, door 4801's A4 and door 5078's A7: three comments mark the
 // eight sentences — one names W-2 and W-1, one W-3 to W-7, and one W-8.)
+// (2026-10-13, the founder's ruling 267, his weekly lock under ruling 147:
+// the eight are seated as rendered, so ~~"Each is marked 'DRAFT — not
+// seated'" … "and the row that carries them shows the mark 'DRAFT, not
+// locked' once"~~ is no longer true. The three comments now record the
+// seating, and the mark is off the texted row from this landing.)
 //
 // **THE POINTER WAS THE PROCESS DEFECT (the door's F7), and it is cured
 // here rather than argued.** "The arc report" is not a document his hand
@@ -387,7 +392,9 @@ function OverlayRow(
       <div className="escwho">{overlay}</div>
       {smsOnly ? (
         <div className="escmeta">
-          {/* DRAFT — not seated (SR-5; ruling 126): W-2, then W-1. */}
+          {/* ~~DRAFT — not seated (SR-5; ruling 126)~~ seated by his ruling
+              267 (2026-10-13), the mark off at this landing: W-2, then
+              W-1. */}
           {/* (2026-10-12, door 5078's A1 and A3: W-1's third sentence read
               ~~"If your campus tries to reach them by its own means, record
               here what was tried and what happened; the handoff can be
@@ -426,20 +433,22 @@ function OverlayRow(
             + 'surface records the attempt.'}
       </div>
       )}
-      {smsOnly && (
-        // RULING 147 — a changed operator screen carries his phrase
-        // "DRAFT, not locked" once, as text an assistive technology reads.
-        // ponytail: it wears the Ledger's quiet-note face (`.exportnote`)
-        // rather than minting a rule; it goes when he locks or strikes the
-        // row.
-        <p className="exportnote">DRAFT, not locked</p>
-      )}
+      {/* RULING 147 — a changed operator screen carries his phrase
+          "DRAFT, not locked" once, as text an assistive technology reads.
+          ~~ponytail: it wears the Ledger's quiet-note face (`.exportnote`)
+          rather than minting a rule; it goes when he locks or strikes the
+          row.~~
+          ~~`{smsOnly && (<p className="exportnote">DRAFT, not locked</p>)}`~~
+          — it went at this landing (2026-10-13): his ruling 267 locked W-1
+          to W-8, the only words this row adds, as rendered, so the row is
+          no longer a draft in any state and carries no mark. */}
       {smsOnly && (seat
         ? (
           <ReleaseAct
             id={`attempt-${cardId}`}
             url={`/api/console/cards/${cardId}/contact-attempted`}
-            // DRAFT — not seated (SR-5; ruling 126): W-3 to W-7.
+            // ~~DRAFT — not seated (SR-5; ruling 126)~~ seated by his ruling
+            // 267 (2026-10-13), the mark off at this landing: W-3 to W-7.
             well={'What was tried, by what means, and what happened — in '
               + 'your words. Not their number or name.'}
             label="Hold to record your attempt"
@@ -455,7 +464,8 @@ function OverlayRow(
             onActed={onActed}
           />
         )
-        // DRAFT — not seated (SR-5; ruling 126): W-8.
+        // ~~DRAFT — not seated (SR-5; ruling 126)~~ seated by his ruling
+        // 267 (2026-10-13), the mark off at this landing: W-8.
         : <Unsigned act="record a contact attempt" />)}
       {releasable && (seat
         ? (

@@ -548,8 +548,12 @@ describe('a TEXTED emergency — a named human records their own attempt', () =>
     expect(acts.some((t) => t.includes('confirm the handoff'))).toBe(false)
     expect(container.textContent)
       .not.toContain('member surface records the attempt')
+    // ~~expect(container.textContent!.split('DRAFT, not locked').length
+    // - 1).toBe(1)~~ — 2026-10-13: the founder's ruling 267 seated W-1
+    // to W-8 as rendered and took the mark off them at this landing, so
+    // the texted row at `engaged` carries NO "DRAFT, not locked".
     expect(container.textContent!.split('DRAFT, not locked').length - 1)
-      .toBe(1)
+      .toBe(0)
     // 2026-10-12 (door 5078's A1, A2 and A3): W-1 asks for the operator's
     // OWN attempt, keeps its two scope claims in their exact scope ("this
     // panel", "this console"), and runs no sentence past 20 words; W-7 is
@@ -587,7 +591,11 @@ describe('a TEXTED emergency — a named human records their own attempt', () =>
     // 2026-10-12 (door 5078's A5): at `contact_attempted` the row's draft
     // sentence W-2 renders, and so does ruling 147's mark, once — a mark
     // gated to `engaged` alone would leave W-2 and both acts unmarked.
-    expect(queryAllByText('DRAFT, not locked')).toHaveLength(1)
+    // ~~expect(queryAllByText('DRAFT, not locked')).toHaveLength(1)~~ —
+    // 2026-10-13: seated by his ruling 267, W-2 renders with NO mark at
+    // `contact_attempted` either, in any text node of the panel.
+    expect(queryAllByText('DRAFT, not locked')).toHaveLength(0)
+    expect(container.textContent).not.toContain('DRAFT, not locked')
     expect(container.textContent).toContain(
       'A named human recorded an attempt to reach this person.')
   })
