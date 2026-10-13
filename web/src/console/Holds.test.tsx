@@ -893,12 +893,40 @@ describe('an open handoff_unconfirmed task after the handoff was confirmed', () 
 // ── J6 round 5 · the composed panel: a live hold and a handoff task (door
 // 5040's round-4 A3; maker 4956, 2026-10-12) ────────────────────────────────
 describe('a texted card still engaged with an open handoff_unconfirmed task', () => {
-  it('J6-H10 carries one mark in each row, and both kickers', async () => {
+  // (re-pinned 2026-10-13, J6 round 7, door 5078's round-3 A2: the
+  // founder's ruling 267 (exchange/RULINGS_2026-10-13.md:27) seated W-1 to
+  // W-8, the texted row's only words, so that row carries no mark; the
+  // task row's kicker is J6's and stays marked. ~~2 marks~~ and ~~[1, 1]~~;
+  // the two-unlocked-rows composition moves to J6-H12, below.)
+  it('J6-H10 marks the task row and leaves the seated texted row unmarked, '
+     + 'with both kickers', async () => {
     const { container, queryAllByText } = await withActs(SEAT, [{}, 200],
       { ...holds({ ...CLEAR, overlay: 'engaged', open_tasks: [
         { task_id: TASK, kind: 'handoff_unconfirmed',
           opened_at: new Date(Date.now() - 3 * 60000).toISOString() }] }),
         sms_only: true, attempt_open: true } as CardHolds)
+    expect(queryAllByText('DRAFT, not locked')).toHaveLength(1)
+    const rows = [...container.querySelectorAll('.esc')]
+    expect(rows.map((r) => r.querySelectorAll('.exportnote').length))
+      .toEqual([0, 1])
+    const kicks = [...container.querySelectorAll('.esckick')]
+      .map((el) => el.textContent!)
+    expect(kicks).toEqual(['emergency overlay · the hold is live',
+      'escalation · the handoff went unconfirmed past its clock'])
+  })
+})
+
+// ── J6 round 7 · the composed panel with two unlocked rows (door 5040's
+// round-4 A3, moved here from J6-H10; door 5078's round-3 A2; maker 4956,
+// 2026-10-13) ───────────────────────────────────────────────────────────────
+describe('a web card still engaged with an open handoff_unconfirmed task', () => {
+  it('J6-H12 carries one mark in each row, and both kickers', async () => {
+    const { container, queryAllByText } = await withActs(SEAT, [{}, 200],
+      { ...holds({ ...CLEAR, overlay: 'engaged', open_tasks: [
+        { task_id: TASK, kind: 'handoff_unconfirmed',
+          opened_at: new Date(Date.now() - 3 * 60000).toISOString() }] }),
+        attempt_open: true, unrendered_web: true,
+        unrendered_minutes: 2 } as CardHolds)
     expect(queryAllByText('DRAFT, not locked')).toHaveLength(2)
     const rows = [...container.querySelectorAll('.esc')]
     expect(rows.map((r) => r.querySelectorAll('.exportnote').length))

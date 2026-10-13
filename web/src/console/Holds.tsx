@@ -425,6 +425,18 @@ function OverlayRow(
 ) {
   const releasable = overlay === RELEASABLE_OVERLAY
   const attemptable = smsOnly || attemptOpen
+  // (2026-10-13, J6 round 7, door 5078's round-3 A2: ~~`attemptable ||
+  // renderedLate || !releasable`~~ marked the texted row too, whose only
+  // words — W-1 to W-8 — the founder's ruling 267
+  // (exchange/RULINGS_2026-10-13.md:27) seated. The mark now shows on
+  // exactly the states that show a J6 sentence that ruling left unlocked:
+  // S1 with WEB_REACH, or "No attempt can be recorded here for this
+  // channel.", at `engaged`; S3 after a late render; W-2 reused on a web
+  // row at `contact_attempted` with the attempt open — and on no state of a
+  // wholly texted card. `attempt_open` is true for every texted card, hence
+  // the `!smsOnly` outside.)
+  const showsUnlockedJ6Words =
+    !smsOnly && (attemptOpen || renderedLate || !releasable)
   return (
     <div className="esc high">
       {/* ⚑ */}
@@ -523,7 +535,7 @@ function OverlayRow(
           — it went at this landing (2026-10-13): his ruling 267 locked W-1
           to W-8, the only words this row adds, as rendered, so the row is
           no longer a draft in any state and carries no mark. */}
-      {(attemptable || renderedLate || !releasable) && (
+      {showsUnlockedJ6Words && (
         // RULING 147 — a changed operator screen carries his phrase
         // "DRAFT, not locked" once, as text an assistive technology reads.
         // ponytail: it wears the Ledger's quiet-note face (`.exportnote`)
