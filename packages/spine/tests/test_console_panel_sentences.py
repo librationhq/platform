@@ -208,7 +208,10 @@ UNRULED_SURFACES: dict[str, str] = {
         "`well`, `label`, `small`, `lead` and `meta`, and its `Unsigned` "
         "act. That is a ruling, not a §11 sitting with a register row; "
         "whether such a lock moves this surface into `TABLE` is "
-        "PANEL-SITTING-1, a question for him. Until his word the surface "
+        "PANEL-SITTING-1, a question for him (the docket is recorded in "
+        "the hand's state notes, "
+        "exchange/session-2026-10-11-claude/STATE-2026-10-11.md, which "
+        "land with the session's records). Until his word the surface "
         "stays here, and the eight seated sentences are named and "
         "unchecked by the teeth: an exemption is not a cite.)",
 }
