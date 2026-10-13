@@ -1391,6 +1391,12 @@ _WEAKENING = re.compile(
     # stripped ALWAYS anchor is 108 (0131's `staging_rows_are_kept` and
     # `staging_never_truncated` on spine.event_staging); ENABLE RLS stays
     # 64; 106 is history.
+    # Re-measured 2026-10-13 (maker 5100, STAGING-1 round 5, the re-key to
+    # 0131), over the merged corpus this lands into — `main` at `659efeedd`
+    # (HARDENER-1's 0129, ALWAYS 107) plus AC-10's 0130 (3) plus 0131 (2):
+    # the stripped ALWAYS anchor is 112 and ENABLE RLS stays 64. On this
+    # branch alone (0001-0128 and 0131) it counts 108 and the assertion is
+    # red by construction, as L3 is.
     # **NOT WIDENED BEYOND HIS WORDS:** bare `ALTER TABLE … ENABLE
     # TRIGGER` also downgrades an ALWAYS trigger to origin-only and is
     # the same harm; he ruled REPLICA, the corpus carries the bare form
@@ -1759,6 +1765,15 @@ class TestMigrationCorpus(unittest.TestCase):
         `staging_never_truncated`, the statement trigger, both on the one
         function `a_staged_event_is_kept`) and no RLS table. 106 above is
         history; the other counts were not re-measured here.
+
+        **Re-measured 2026-10-13 (maker 5100, STAGING-1 round 5, re-keyed
+        0131):** over the merged corpus this unit lands into — 131
+        migrations: `main` at `659efeedd` (HARDENER-1's 0129) plus AC-10's
+        0130 plus 0131 — 112 comment-stripped ALWAYS occurrences (110 in
+        the first 130, 2 in 0131) and 64 ENABLE RLS. On this branch alone
+        (based on `a2eed0dfb`) 0129 and 0130 are absent, so the count is
+        108 and this assertion, like L3, is red by construction; it is green
+        merged after both.
         """
         # THE ANCHOR NUMBERS, MEASURED — not trusted. This is what makes
         # the docstring above recomputable: it REDs the day either anchor
@@ -1773,9 +1788,12 @@ class TestMigrationCorpus(unittest.TestCase):
         # spine.ride_back_asks.
         # Re-measured 2026-10-12 (maker 5100, 0131 provisional): 108 = 106
         # plus the kept staging's two triggers; ENABLE RLS stays 64.
+        # Re-measured 2026-10-13 (maker 5100, round 5, re-keyed 0131): 112 =
+        # main's 107 (with HARDENER-1) + AC-10's 3 + this unit's 2, over the
+        # merged corpus; ENABLE RLS stays 64.
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ALWAYS\s+TRIGGER", s, re.IGNORECASE))
-                for s in stripped), 108,
+                for s in stripped), 112,
             "the ENABLE ALWAYS TRIGGER anchor moved. Re-measure it here AND "
             "in the docstring above (and in `_WEAKENING`'s note) — a count "
             "that lives only in prose is one nobody recomputes")
