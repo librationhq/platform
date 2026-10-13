@@ -902,8 +902,10 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
 RATIFIED_PER_BEAT = 10
 
 #: THE RETURN THAT DISOWNS and THE LIVENESS OF A RATIFICATION (`_REENTRY`,
-#: `_LIVE_RATIFICATION`, `_LIVE_PARAMS`) moved, unchanged, to
-#: `route/apply.py` (AC-16 round 5, door 5029's A4), so the human lane's
+#: `_LIVE_RATIFICATION`, `_LIVE_PARAMS`) moved to `route/apply.py` — the
+#: same values; `_LIVE_PARAMS` is spelled there through `REFINEMENT
+#: ["operator_ratify"]`, the value `RATIFICATION_LITERALS` names —
+#: (AC-16 round 5, door 5029's A4), so the human lane's
 #: reader asks the same one spelling this organ asks; imported above.
 
 

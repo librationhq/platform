@@ -2061,8 +2061,8 @@ class AbstainingJourneyTest(ShieldFixture, unittest.TestCase):
         r = client.post(f"/api/console/cards/{open_card}/ratify", json=body)
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual(r.json().get("shield"), UNJUDGED_RATIFY,
-                         "the operator was not told the card will be "
-                         "shielded until the claim is answered")
+                         "the operator was not told what to do next and "
+                         "who can place the card")
         self.assertTrue(UNJUDGED_RATIFY.endswith("(DRAFT, not locked)"))
         # door 5028's A1 (round 5): the sentence tells the operator what to
         # do next and who can place — each sentence 20 words or fewer — and

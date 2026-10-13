@@ -494,7 +494,10 @@ _REENTRY = _literal("reopen_verdict_error")
 #: and the backlog count in `worker._route_ratified`, by `worker._ratified_
 #: claims` and (AC-16 round 5) by `human_lane_implicating` below, so they
 #: cannot answer one card two ways (the RATIFICATION_LITERALS lesson). Moved
-#: here from `worker.py` unchanged; the worker imports it.
+#: here from `worker.py`; the worker imports it. `_REENTRY` and the predicate
+#: are byte-for-byte the worker's; `_LIVE_PARAMS` is the same value, spelled
+#: through `REFINEMENT["operator_ratify"]` (which `RATIFICATION_LITERALS`
+#: names in `triage/ratify.py`) — door 5028's A4 of round 5.
 #: Live: a ratification with no return sealed AFTER it (the seal the verdict
 #: error leaves, which disowns every ratification before it), and no return
 #: STAGED and not yet folded (an unfolded row is newer than every sealed one:
