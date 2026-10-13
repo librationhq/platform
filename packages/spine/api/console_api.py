@@ -1079,12 +1079,18 @@ class RatifyIn(BaseModel):
         storable_text)
 
 
-#: Ruling 266's operator sentence, shown when a ratification leaves TRV-2's
+#: Ruling 266's operator sentences, shown when a ratification leaves TRV-2's
 #: claim unanswered on a card no U-step judged. Class 3: DRAFT until the
-#: founder's weekly lock (ruling 147; ruling 259).
-UNJUDGED_RATIFY = ("No one has said whether this report implicates a "
-                   "person, so the card will be shielded and no notice "
-                   "drafted. (DRAFT, not locked)")
+#: founder's weekly lock (ruling 147; ruling 259). Round 5 (door 5028's A1,
+#: A4): they say what to do next and who can place, and promise no shield a
+#: card cannot get — routed unanswered, a card whose owner resolves is
+#: raised and refused its chain; one that resolves NO owner waits at
+#: default (§5.0 raises when an owner resolves) and its placement raises it;
+#: either way only a shield seat can place it.
+UNJUDGED_RATIFY = ("Answer whether this report implicates a person by "
+                   "ratifying again before the card routes. Once it routes "
+                   "unanswered, only the campus shield officer or its named "
+                   "backup can place it. (DRAFT, not locked)")
 
 
 class ManualRouteIn(BaseModel):

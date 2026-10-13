@@ -1950,6 +1950,42 @@ class AbstainingJourneyTest(ShieldFixture, unittest.TestCase):
         [sealed] = self._staged(card, "route.exception")
         self.assertEqual(sealed["shield_judged"], "implicating")
 
+    def test_a_NO_OWNER_card_ratified_UNANSWERED_waits_at_default_and_only_a_SHIELD_SEAT_places_it(self):
+        """Door 5028's A4, the case the console sentence must also be true
+        of: ratified with the question unanswered, a card that resolves NO
+        owner is not raised at route (§5.0 raises when an owner resolves;
+        F6) and waits at default in routing_exception — and its placement
+        raises it, so only a shield seat can place it."""
+        from packages.spine.store.fold import fold_staging
+        from packages.spine.triage.ratify import ratify
+        from packages.spine.worker import _route_ratified
+        card, report = self._abstained_card("ac16-journey-o@example.edu")
+        ratify(self.conn, tenant_id=T1, card_id=card,
+               issue_class="utility.electric_power",
+               entity_ref="asset-hvac-cedar", urgency="urgent",
+               safety_adjacent=False, actor_ref="dispatch.rivera",
+               reason="the cedar air handling, which no desk owns")
+        fold_staging(self.conn, tenant_id=T1)
+        out = _route_ratified(self.conn, tenant_id=T1,
+                              window_at=lambda _n: "business_hours", now=NOW)
+        self.assertEqual((out["routed"], out["drafted"]), (1, 0), out)
+        self.assertEqual(self._base(card), "routing_exception")
+        self.assertEqual(self._shield(report), "default")
+        with self.assertRaises(ValueError):
+            override(self.conn, tenant_id=T1, card_id=card,
+                     owner_ref="seat-mech-utilities",
+                     actor_ref="dispatch.rivera", reason="placing it myself",
+                     implicating=route_apply.human_lane_implicating(
+                         self.conn, tenant_id=T1, card_id=card))
+        self.assertEqual(self._shield(report), "default")
+        override(self.conn, tenant_id=T1, card_id=card,
+                 owner_ref="seat-mech-utilities", actor_ref="shield-officer",
+                 reason="placed by the shield officer",
+                 implicating=route_apply.human_lane_implicating(
+                     self.conn, tenant_id=T1, card_id=card))
+        self.assertEqual((self._base(card), self._shield(report)),
+                         ("active", "elevated"))
+
     def test_the_CONSOLE_ratify_act_CARRIES_the_claim(self):
         from fastapi.testclient import TestClient
         from packages.spine.api.app import app
@@ -1975,9 +2011,21 @@ class AbstainingJourneyTest(ShieldFixture, unittest.TestCase):
         self.assertEqual(r.json().get("shield"), UNJUDGED_RATIFY,
                          "the operator was not told the card will be "
                          "shielded until the claim is answered")
-        self.assertLessEqual(len(UNJUDGED_RATIFY.split(" (DRAFT")[0]
-                                 .split()), 20)
         self.assertTrue(UNJUDGED_RATIFY.endswith("(DRAFT, not locked)"))
+        # door 5028's A1 (round 5): the sentence tells the operator what to
+        # do next and who can place — each sentence 20 words or fewer — and
+        # (A4) promises no shield it cannot keep: a card that resolves no
+        # owner waits at default until a shield seat places it
+        sentences = [x for x in UNJUDGED_RATIFY.split(" (DRAFT")[0]
+                     .split(". ") if x]
+        self.assertEqual(len(sentences), 2, sentences)
+        self.assertTrue(all(len(x.split()) <= 20 for x in sentences),
+                        [len(x.split()) for x in sentences])
+        self.assertIn("ratifying again before the card routes",
+                      UNJUDGED_RATIFY)
+        self.assertIn("only the campus shield officer or its named backup",
+                      UNJUDGED_RATIFY)
+        self.assertNotIn("shielded", UNJUDGED_RATIFY)
 
 
 if __name__ == "__main__":
