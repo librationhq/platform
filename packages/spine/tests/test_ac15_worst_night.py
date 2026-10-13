@@ -270,26 +270,59 @@ TERMINAL_SEALS = ("card.proof_finalized", "card.reterminalized",
                   "card.merged")
 
 
+#: one harm correction's confession, its honest end sealed before %(seq)s
+#: (`{c}` is the correction's alias)
+_CONFESSED_BEFORE = (
+    "SELECT 1 FROM spine.notices x JOIN spine.events y "
+    "ON y.tenant_id = x.tenant_id AND y.card_id = x.card_id "
+    "AND y.literal IN ('notice.resolved', 'notice.expired') "
+    "AND y.payload->>'notice_id' = x.notice_id::text AND y.seq < %(seq)s "
+    "WHERE x.tenant_id = %(t)s AND x.card_id = {c}.card_id "
+    "AND x.harm_correction AND x.correction_event_id = {c}.event_id")
+
+
 def harm_unconfessed_before(cur, tenant, card, seq) -> list[str]:
     """`no lost obligation`'s terminal leg as one read (TERM-1 round 8,
     door 5060 r6 A1, so TERM-1's re-issue witness can ask AC15-1 the same
     question): the harm corrections sealed on `card` before `seq` whose
-    confession's honest end the chain does not carry before `seq`."""
+    confession's honest end the chain does not carry before `seq`.
+
+    **TWO CHANGES IN ROUND 8, a checker change in the AC15-1 family
+    (`exchange/CHECKER_CHANGES.md` entry 32's round-8 note):**
+    (1) A harm correction is classed as the holds read classes it
+    (`notify/correction.py::correction_holds`): a non-empty list, or a list
+    that is not a list. `jsonb_array_length` RAISED on the second, so this
+    leg crashed on a card the read holds (door 4525 A11b's shape).
+    (2) It FOLLOWS A RE-ISSUE TO THE ORIGINAL'S PEOPLE: a correction is
+    confessed when a later human-actored `correction.issued` sealed before
+    `seq` answers it (`answers.correction_event_id`), names its notice and
+    someone, names every person the answered list readably names, and has
+    its OWN confession's honest end before `seq` — the four clauses
+    `notify/correction.py::_answered_by_a_seat` asks before the answer may
+    clear the hold, plus the confession. A re-issue naming other people or
+    nobody, one naming no notice, or a machine row, confesses nothing."""
     cur.execute(
         "SELECT e.event_id::text FROM spine.events e "
-        "WHERE e.tenant_id = %s AND e.card_id = %s "
-        "AND e.literal = 'correction.issued' AND e.seq < %s "
-        "AND jsonb_array_length(e.payload->"
-        "'harmed_recipients') > 0 AND NOT EXISTS ("
-        "  SELECT 1 FROM spine.notices x JOIN spine.events y "
-        "  ON y.tenant_id = x.tenant_id AND y.card_id = "
-        "  x.card_id AND y.literal IN ('notice.resolved', "
-        "  'notice.expired') AND y.payload->>'notice_id' = "
-        "  x.notice_id::text AND y.seq < %s "
-        "  WHERE x.tenant_id = %s AND x.card_id = e.card_id "
-        "  AND x.harm_correction "
-        "  AND x.correction_event_id = e.event_id)",
-        (tenant, card, seq, seq, tenant))
+        "WHERE e.tenant_id = %(t)s AND e.card_id = %(card)s "
+        "AND e.literal = 'correction.issued' AND e.seq < %(seq)s "
+        "AND CASE WHEN jsonb_typeof(e.payload->'harmed_recipients') "
+        "  = 'array' THEN jsonb_array_length(e.payload->"
+        "  'harmed_recipients') > 0 ELSE true END "
+        "AND NOT EXISTS (" + _CONFESSED_BEFORE.format(c="e") + ") "
+        "AND NOT EXISTS (SELECT 1 FROM spine.events a "
+        "  WHERE a.tenant_id = %(t)s AND a.card_id = e.card_id "
+        "  AND a.literal = 'correction.issued' AND a.seq < %(seq)s "
+        "  AND a.actor_type = 'human' "
+        "  AND jsonb_typeof(a.payload->'harmed_recipients') = 'array' "
+        "  AND a.payload->'harmed_recipients' <> '[]'::jsonb "
+        "  AND coalesce(a.payload->>'corrects_notice_id', '') <> '' "
+        "  AND a.payload->'answers'->>'correction_event_id' "
+        "      = e.event_id::text "
+        "  AND CASE WHEN jsonb_typeof(e.payload->'harmed_recipients') "
+        "    = 'array' THEN (a.payload->'harmed_recipients') "
+        "    @> (e.payload->'harmed_recipients') ELSE true END "
+        "  AND EXISTS (" + _CONFESSED_BEFORE.format(c="a") + "))",
+        {"t": tenant, "card": card, "seq": seq})
     return [r[0] for r in cur.fetchall()]
 #: what a carrier or an ESP accept may lawfully earn per channel (§5.6a).
 REACHED = {"sms": {"gateway_accepted"}, "email": {"dispatched"}}

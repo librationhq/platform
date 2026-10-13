@@ -976,6 +976,15 @@ class TheSeatAnswersEveryHold(tv.RideBack):
                                  "the answered hold still stands, or the "
                                  "answer holds as something other than a "
                                  "correction awaiting its confession")
+                if sealed is not None:
+                    # round 8: until the re-issue's OWN confession ends,
+                    # AC15-1 still counts the record it answers unconfessed
+                    [(end,)] = self._q(
+                        "SELECT max(seq) + 1 FROM spine.events WHERE "
+                        "tenant_id = %s AND card_id = %s", tv.T, card)
+                    with self.conn.cursor() as cur:
+                        self.assertIn(sealed, ac15.harm_unconfessed_before(
+                            cur, tv.T, card, end))
                 self._ended_confession(card, answer,
                                        row=("gateway_accepted", None))
                 self.assertEqual(self._holds(card), [])
@@ -1082,7 +1091,10 @@ class TheSeatAnswersEveryHold(tv.RideBack):
 
         (The first shape was written red first; the other three were added
         after the cure, one per clause of `_answered_by_a_seat`, and each
-        is red by deleting its clause — reported, not claimed red first.)"""
+        is red by deleting its clause — reported, not claimed red first.
+        Round 8, door 5060 r6 A1: each doctored row's own confession now
+        ends, and AC15-1's `harm_unconfessed_before` must still count the
+        record unconfessed — the same five clauses, the same refusals.)"""
         human = {"type": "human", "ref": tv.HANDLE}
         machine = {"type": "system_job", "ref": "notify.doctor"}
         listed, unlisted = ["rt-named-a"], "rt-not-a-list"
@@ -1114,10 +1126,27 @@ class TheSeatAnswersEveryHold(tv.RideBack):
                 organ.TheTerminalHolds._stage(self.conn, tv.T, card,
                                               "correction.issued", payload)
                 self._fold()
+                # round 8: the doctored row's OWN confession ends too, so
+                # the only thing that keeps it from answering is the clause
+                # the shape fails — in the read and in AC15-1 alike
+                [(doctored,)] = self._q(
+                    "SELECT event_id::text FROM spine.events WHERE "
+                    "tenant_id = %s AND card_id = %s AND literal = "
+                    "'correction.issued' AND event_id::text <> %s",
+                    tv.T, card, target)
+                self._ended_confession(card, doctored,
+                                       row=("gateway_accepted", None))
                 # the answered record's own hold stands (a doctored row that
                 # names people holds its card on its own account besides)
                 self.assertEqual([h for h in self._holds(card)
                                   if h[0] == target], before)
+                [(end,)] = self._q("SELECT max(seq) + 1 FROM spine.events "
+                                   "WHERE tenant_id = %s AND card_id = %s",
+                                   tv.T, card)
+                with self.conn.cursor() as cur:
+                    self.assertIn(target, ac15.harm_unconfessed_before(
+                        cur, tv.T, card, end),
+                        "AC15-1 lets a doctored answer confess the record")
 
     def test_a_reissue_cannot_ANSWER_a_correction_whose_confession_CAN_run(
             self):
