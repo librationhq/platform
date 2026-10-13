@@ -773,10 +773,12 @@ class TheSeatAnswersEveryHold(tv.RideBack):
                     [("opened_on_request",)])
                 seal = self._opening_seal(card)
                 self.assertEqual(
-                    {k: seal[k] for k in ("reason", "derived_reason", "hold",
-                                          "requested_by")},
+                    {k: seal.get(k) for k in ("reason", "derived_reason",
+                                              "derivation", "hold",
+                                              "requested_by")},
                     {"reason": "opened_on_request", "derived_reason": None,
-                     "hold": word, "requested_by": tv.HANDLE})
+                     "derivation": "derived", "hold": word,
+                     "requested_by": tv.HANDLE})
                 self.assertEqual(self._holds(card),
                                  [(correction, "last_inch_open", 1)])
                 tasks = [t for t in self.client.get(
@@ -834,6 +836,8 @@ class TheSeatAnswersEveryHold(tv.RideBack):
             [("opened_on_request",)])
         self.assertEqual(self._opening_seal(card)["derived_reason"],
                          "endpoint_suppressed")
+        self.assertEqual(self._opening_seal(card).get("derivation"),
+                         "derived")
         self.assertEqual(self._holds(card), [(correction, "last_inch_open", 1)])
         [task] = [t for t in self.client.get(
             "/api/console/escalations").json()["escalations"]
@@ -848,6 +852,48 @@ class TheSeatAnswersEveryHold(tv.RideBack):
                           trusted_ca_pem=ca)
         self.assertEqual(out["errors"], {}, out)
         self.assertEqual(self._tuple(card)[0], "resolved")
+
+    def test_the_LAST_INCH_act_seals_a_REFUSED_derivation_as_REFUSED_not_as_no_reason(  # noqa: E501
+            self):
+        """Round 9 (doors 5060 r7 A1, 5061 r7 A4): `derived_reason: null`
+        said two things — none of 0094's three is true, and the reach
+        derivation REFUSED to say. A `never_sent` person who also carries a
+        delivery on a channel with no ratified timeout (`voice`) makes
+        `derive_unreached` refuse; the task still opens under
+        `opened_on_request`, and its seal now says `derivation: "refused"`
+        beside `derived_reason: null` (the no-reason shape says
+        `"derived"`, in the witness above).
+
+        The `voice` row is seated AFTER the last sweep, as door 5060's A6
+        warns: before a fold it makes the campus sweep raise. It shares
+        this class's database, so a cleanup gives the person a delivered
+        row, which every later sweep reads as reached and skips."""
+        card = self._gate()
+        self._fold()
+        correction = self._sealed_harm(card, [f"rt-{uuid.uuid4().hex[:8]}"])
+        notice, member = self._ended_confession(
+            card, correction, row=("endpoint_suppressed",
+                                   "withdrawn at the notice's end: never sent"))
+        self.addCleanup(
+            self._q, "INSERT INTO spine.delivery_projections (tenant_id, "
+            "notice_id, recipient_ref, channel, state) VALUES "
+            "(%s,%s,%s,'email','carrier_delivered')", tv.T, notice, member)
+        self._q("INSERT INTO spine.delivery_projections (tenant_id, "
+                "notice_id, recipient_ref, channel, state) VALUES "
+                "(%s,%s,%s,'voice','failed')", tv.T, notice, member)
+        self.assertEqual(self._holds(card), [(correction, "never_sent", 1)])
+        self._sign_in()
+        r = self.client.post(
+            f"/api/console/notices/{notice}/last-inch/never_sent",
+            json={"reason": "I will walk to them at the hall desk"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["opened"], 1, r.text)
+        seal = self._opening_seal(card)
+        self.assertEqual(
+            {k: seal.get(k) for k in ("reason", "derived_reason",
+                                      "derivation")},
+            {"reason": "opened_on_request", "derived_reason": None,
+             "derivation": "refused"})
 
     def test_a_person_who_REVOKED_their_declaration_holds_NOTHING_and_is_never_TASKED(  # noqa: E501
             self):
