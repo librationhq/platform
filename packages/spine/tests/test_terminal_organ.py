@@ -1173,7 +1173,16 @@ class TheTerminalHolds(unittest.TestCase):
         (`restore_reach.py`'s `_OBLIGATION_ENDED`), and one with no delivery
         row at all. Neither ever gets a last-inch task, so neither may be
         read as `unreached`: each HOLDS as `no_last_inch`, beside
-        `never_sent` — a hold nothing in the machine clears."""
+        `never_sent` — a hold nothing in the machine clears.
+
+        ~~each HOLDS~~ **Since TERM-1 round 7 (2026-10-13; the hand's
+        decision under ruling 259's class 2, the most protective default;
+        checker-change entry 32): the person whose every row is their own
+        `declaration_revoked` is NOT owed — 0054 makes the withdrawal
+        irreversible and `restore_reach.py` says chasing them back is the
+        act it exists to prevent — so they hold nothing, and the reopened
+        card carrying only them returns. The person with no delivery row at
+        all still holds as `no_last_inch`.**"""
         tenant = "00000000-0000-4000-8000-0000000000fa"
         conn = self._campus(tenant, "terminal-return-no-last-inch")
         revoked, c_revoked = self._reopened(conn, tenant,
@@ -1184,15 +1193,14 @@ class TheTerminalHolds(unittest.TestCase):
                           trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {})
         self.assertEqual(out["terminal"],
-                         {"resolved": 0, "returned": 0, "held": []})
+                         {"resolved": 0, "returned": 1, "held": []})
         with conn.cursor() as cur:
             cur.execute("SELECT count(*) FROM spine.restore_reach_tasks "
                         "WHERE tenant_id = %s", (tenant,))
             self.assertEqual(cur.fetchone()[0], 0,
                              "the machine tasked a person it says it never "
                              "will")
-        self.assertEqual(self._holds(conn, tenant, revoked),
-                         [(c_revoked, "no_last_inch", 1)])
+        self.assertEqual(self._holds(conn, tenant, revoked), [])
         self.assertEqual(self._holds(conn, tenant, rowless),
                          [(c_rowless, "no_last_inch", 1)])
 

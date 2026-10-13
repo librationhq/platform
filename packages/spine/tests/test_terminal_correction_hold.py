@@ -772,6 +772,37 @@ class TheSeatAnswersEveryHold(tv.RideBack):
             dict.fromkeys(cards, "resolved"),
             "a card whose every hold was answered did not close")
 
+    def test_a_person_who_REVOKED_their_declaration_holds_NOTHING_and_is_never_TASKED(  # noqa: E501
+            self):
+        """Round 7 — the hand's decision under ruling 259's class 2 (the
+        most protective default; door 5084 r4 B1): a harmed person whose
+        every delivery row is their own `declaration_revoked` removed
+        themselves from the obligation set (0054 makes it irreversible;
+        `restore_reach.py`: chasing them back is the act it exists to
+        prevent). They held the card as `no_last_inch`, and the last-inch
+        act tasked them. Now they hold nothing, the act opens nothing for
+        them, and the card closes."""
+        card = self._gate()
+        self._fold()
+        correction = self._sealed_harm(card, ["rt-revoked"])
+        notice, _member = self._ended_confession(
+            card, correction, row=("endpoint_suppressed",
+                                   "declaration_revoked"))
+        self.assertEqual(self._holds(card), [])
+        self._sign_in()
+        r = self.client.post(
+            f"/api/console/notices/{notice}/last-inch/no_last_inch",
+            json={"reason": "I will walk to them at the hall desk"})
+        self.assertEqual(r.status_code, 409, r.text)
+        self.assertEqual(self._q(
+            "SELECT count(*) FROM spine.restore_reach_tasks WHERE "
+            "tenant_id = %s AND notice_id = %s", tv.T, notice)[0][0], 0)
+        _sign, ca, _path = self._authority()
+        out = worker.beat(self.conn, tenant_id=tv.T, sign=_sign,
+                          trusted_ca_pem=ca)
+        self.assertEqual(out["errors"], {}, out)
+        self.assertEqual(self._tuple(card)[0], "resolved")
+
     # ── a correction nothing could confess, re-issued by a seat ───────────
     def _guidance_notice(self, card):
         """The notice whose guidance the correction corrects: approved,
