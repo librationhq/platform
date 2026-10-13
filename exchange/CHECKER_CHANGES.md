@@ -856,3 +856,32 @@ No checker, gate, workflow, bound file, numbered register entry or instrument mo
     - The resolution is scripted in `scratchpad/5100/resolve_5100.py`, which reuses maker 5021's rule.
   - **Doors owed:** door 5101 and door 5102, round 4, on `bbdc90fe2..HEAD` and on the scratch merge.
   - **The revert line, literal, newest first:** the commit that appends this note, then `434261a55 c20efe0d4 35b4a07cf bbdc90fe2 7fc76897c 1a7b60b26 3211a5fdc 63f3b176b 863156d65 d8d36fda4 baae1065f 1dee061cd 73fca73fd b394962ed c9e6976f5 f4d04d383 38953d2e0 ac65f5420 3ba5bdb15 5bbe1a0b8 eaf45f0a0 a407bf57e 8313f1f98 a6ca72fe4 2f90f0999`. With 0131, never alone. No reversal has been run.
+- **ROUND 6, 2026-10-13 (maker 5100, on `593176d83`): door 5101's round-4 A1 and A2 cured in comments only (`b170850df`).**
+  - **The round-4 verdicts:**
+    - Door 5101, `exchange/session-2026-10-11-claude/DOOR-STAGING1-a-r4-5101.md`: under BLOCKING "**None.**"; last line "SAFE".
+    - Door 5102, `exchange/session-2026-10-11-claude/DOOR-STAGING1-b-r4-5102.md`: "**Verdict: SAFE.**"; "RULING 123: `[]`"; last line "SAFE".
+  - **The SQL did not move.** 0131's text from `BEGIN;` is byte-equal to `593176d83`'s (1226 = 1226 bytes), and its comment-stripped SQL is equal.
+  - **The file's digest moves, because the header moved:** sha256/16 `d64c8817dbabeaa4` → `c429cad1bbebb4e9`. The apply harness reconciles the new digest into `spine.schema_migrations.file_sha256` at apply time.
+  - **A1: every line citation into a `.py` file is now a symbol.** AC-10's 0130 adds 97 lines to `worker.py` above the cited spots, so two of them were already wrong in the tree this lands into. Before → after:
+    - 0131:40 and `test_staging_kept.py`:6, "`worker.py`'s re-entry probe (:924-926)" → "`worker.py`'s `_LIVE_RATIFICATION` (its closing `NOT s.folded` clause)";
+    - "`notify/correction.py`'s pending-correction read (:383-385)" → "`notify/correction.py`'s `correction_holds` (`AND NOT folded`)";
+    - "`triage/ratify.py`'s staged-ratification count (:280-282)" → "`triage/ratify.py`'s `ratify` (its staged count, `AND folded = false`)";
+    - "`triage/handoff.py` … (:374, branching at :393-394; :681, branching at :655-657 in `_source_stage`)" → "(`_proof_status`; `_source_read`, whose rows `_source_stage` branches on)";
+    - 0131:111-113, "its UPDATE (`store/fold.py` :480) … the poison path's flip (`:506`)" → "`store/fold.py`'s `fold_staging` seal flip (the `UPDATE … SET folded = true` after its `spine.events` INSERT) … its poison path's flip (the same UPDATE after the `staging_quarantine` INSERT)";
+    - 0131:115, "`worker.beat` records it as a named error (`worker.py`:1741-1742)" → "`worker.py`'s `beat` records it as a named error in its per-organ `except Exception as exc:  # noqa: BLE001 — one organ, never the beat`".
+    - Kept: the citations into a landed migration (`0127`:308-309, :349-350).
+    - Each symbol was grepped at the same name on the branch and on the merged probe tree (`23b1b72d9`):
+      - `_LIVE_RATIFICATION` at :919 → :1014;
+      - its `NOT s.folded` line at :926 → :1021;
+      - the `noqa` line at :1741 → :1836;
+      - `correction_holds` :234, `ratify` :72, `_proof_status` :363, `_source_stage` :625, `_source_read` :674 and `fold_staging` :208, each the same on both trees.
+  - **A2.**
+    - 0131:90-91, "From this migration (0131, provisional)" → "(0131, keyed for the landing order)".
+    - `test_migrations.py`: a dated line inserted above the 0131 block's "the number is provisional and moves at landing", nothing removed: "(DATED 2026-10-13, round 6: the number below was provisional in rounds 1-4; it is keyed 0131 since round 5, for the landing order.)".
+    - The block is still directly above its key (`_authorization_comments()['0131']`: 33 lines, both `named=` probes cited).
+  - **Checks:**
+    - with docstrings stripped, the ASTs of `test_staging_kept.py` and `test_migrations.py` are identical to `593176d83`'s;
+    - both files compile;
+    - `archmap --check` is byte-equal.
+  - **Doors owed:** doors 5101 and 5102, round 5, on `593176d83..HEAD` and on the probe rebuilt at this tip.
+  - **The revert line, literal, newest first:** the commit that appends this note, then `b170850df 593176d83 434261a55 c20efe0d4 35b4a07cf bbdc90fe2 7fc76897c 1a7b60b26 3211a5fdc 63f3b176b 863156d65 d8d36fda4 baae1065f 1dee061cd 73fca73fd b394962ed c9e6976f5 f4d04d383 38953d2e0 ac65f5420 3ba5bdb15 5bbe1a0b8 eaf45f0a0 a407bf57e 8313f1f98 a6ca72fe4 2f90f0999`. With 0131, never alone. No reversal has been run.
