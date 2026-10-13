@@ -879,3 +879,71 @@ No checker, gate, workflow, bound file, numbered register entry or instrument mo
   - The changed part (2) and the helper catches.
   - The harness probe and its red.
   - This note.
+
+### 32 · round 6 (2026-10-13, maker 5021) — the re-key 0129 → 0130 (ruling 235; rulings 64, 89 and 123)
+
+*Both round-5 doors read tip `b999170f4`. The hand saved them at `exchange/session-2026-10-11-claude/floors/`.*
+- *Door 5075 (rulings 64(b)/89 and 123), `DOOR-AC10-b-r5-5075.md`: "**Verdict: SAFE.**" (:5), BLOCKING "**None.**" (:122), "RULING 123: not engaged (measured)" (:140), advisories A1–A3.*
+- *Door 5074 (ordinary), `DOOR-AC10-a-r5-5074.md`: "**Verdict: SAFE.**" (:5), BLOCKING "**None.**" (:146), advisory A-r5-1 (and its round-2 A5, unchanged, the founder's).*
+
+- **The number moved, and why (2026-10-13).** On 2026-10-12 `main` (`659efeedd`, #327, HARDENER-1) took migration 0129 (`0129_the_hardener_names_its_catalogs.sql`), its `ALLOWED_WEAKENINGS["0129"]`, the ALWAYS anchor 106 → 107, and register entry number 32.
+  - AC-10's migration is re-keyed to **0130** by `40447c6ec`. Every "0129" in this entry's lines above that names AC-10's migration means 0130 in the tree from that commit on. Those lines are unchanged.
+  - **The entry number:** 32 is HARDENER-1's on `main`, so the hand assigns this entry's number at landing, as its heading says ("provisional").
+  - **A correction to main's HARDENER-1 entry:** it says AC-10 "renumbers to 0130, adds key "0130" and moves the anchor to 108" (door 5086's A1). Measured, the anchor is **110**: this unit adds three ALWAYS statements, not one.
+- **Every byte the re-key moved, before → after** (`40447c6ec`, 16 files, +101/−70):
+  1. **The file.** `git mv db/migrations/0129_an_ambiguous_send_reconciles_or_resends.sql db/migrations/0130_an_ambiguous_send_reconciles_or_resends.sql`. Inside it:
+     - line 1: `-- 0129 — AN AMBIGUOUS SEND RECONCILES OR RESENDS ONCE …` → `-- 0130 — …`;
+     - the self-record: `VALUES ('0129', '(computed by the apply harness at apply time)')` → `VALUES ('0130', …)`;
+     - the `COMMENT ON COLUMN spine.restore_reach_tasks.reason` text: `(outcome_unknown — ruling 131 of 2026-09-30, 0129)` → `… 0130)`. This is catalog text, so it changes at runtime;
+     - the two comments inside `delivery_moves_are_lawful`'s body: `-- 0129 (AC-10; §5.6/B-14): the resend; …` and `-- 0129: the reconcile, …` → `0130`. The matrix's `_law()` reads this body, but it parses only the RAISE sentences, and none of them moved;
+     - a dated RE-KEYED paragraph added to the header (9 lines). The header paragraphs above it keep `0129` on lines 5, 7, 14, 22 and 23. Those lines describe the number as it then stood, and name the hardener's own 0129.
+  2. **`packages/spine/tests/test_migrations.py`** (+38/−16), 15 occurrences re-keyed:
+     - the key `"0129": ["CREATE OR REPLACE FUNCTION", "DROP CONSTRAINT"]` → `"0130": […]`;
+     - every 0129 in the key's comment block;
+     - the KNOWN_WIDENINGS row `("0129", "spine.restore_reach_tasks.reason", "0094", ("outcome_unknown",))` → `("0130", …)`;
+     - the round-2 and round-3 re-measure notes in `_WEAKENING`'s note, in the docstring and at the assertion.
+     - Added: a dated RE-KEYED comment in the key's block; a round-6 line in `_WEAKENING`'s note; a round-6 paragraph in the docstring; a round-6 comment at the assertion. The anchor moves **`109` → `110`**. These are comments and one number; no assertion is added, removed or loosened.
+  3. **`packages/spine/tests/test_delivery_receipt_matrix.py`** (functional): `LAW = … "0129_an_ambiguous_send_reconciles_or_resends.sql"` → `"0130_…"`. Four comment mentions moved with it.
+  4. **`ARCHITECTURE_MAP.md`**, regenerated: the row `` | `0129_an_ambiguous_send_reconciles_or_resends.sql` | 0 | 3 | 1 | 0 | 0 | `` → `` `0130_…` ``. The branch's own `**129 migrations**` does not move: the branch holds 129 files, 0001–0128 and 0130.
+  5. **Prose that named the number**, "0129" → "0130", counted by occurrence:
+     - `db/apply_harness.py`, 7. Four are printed or written by the harness: "• the exhausted send's word (0130, ruling 131)…", "• the ambiguous send leaves (0130)…", "• the resend's seal is kept (0130 round 3)…", and the probe's `resolved_reason` literal "reached by hand (harness 0130 probe)".
+     - `notify/send.py`, 12. One is a runtime string: the ERROR line now reads "a trigger not 0130's refused delivery …". No witness asserts that phrase.
+     - `notify/restore_reach.py` 5, `tests/delivery_receipt_model.py` 2, `tests/test_ac10_crash_replay.py` 5, `tests/test_send_worker.py` 1, `tests/test_journey_3_recipient_guided.py` 6, `tests/test_journey_4_maintainer_recovers.py` 1, `web/src/console/lexicon.ts` 1 (a comment), `design/console/DESIGN.md` 2, `exchange/PROVISIONAL_SETTINGS.md` 2 (PS-105's row).
+  6. **`tools/stranger_sources.json`** (ruling 123), with both refusals recorded first:
+     - journey 3: `b16876069b4119d79917c90cee153d2e0a190d27ff29ba9fb41bb306fbdb4adb` → `0d02dd2609c9acc9185d8ba4a409ddfad44846664c9211720cb0ed474924f1ef`;
+     - journey 4: `32dd9a5c376c0f2428b89f910a2443a2468dff091ba8c5e45f54d1f7c25425fe` → `58cf8c9fb3ed6ea293161a7bf85cb199cf452416bb2bd23a03fc26172c6f95d4`;
+     - **the refusals, in order:**
+       - with both journeys re-keyed and nothing re-bound, `test_stranger` gave `Ran 34 tests in 1.650s` / `FAILED (errors=44)`, each `Refused: source differs from reviewed contract: packages/spine/tests/test_journey_3_recipient_guided.py`;
+       - with journey 3 re-bound, `Ran 34 tests in 1.469s` / `FAILED (errors=44)`, each naming `packages/spine/tests/test_journey_4_maintainer_recovers.py`.
+     - Each journey's change is its "0129" → "0130" alone (6 and 1 occurrences), and no other byte of either file moved.
+- **The anchor, defined and counted.**
+  - The definition is `test_ENABLE_REPLICA_TRIGGER_IS_AN_ENUMERATED_WEAKENING`'s own. Over every `db/migrations/[0-9]*.sql`, take each file's text through `packages/spine/tests/sqltext.strip_comments`. That is a scanner: it removes every line comment and every (nested) block comment, and it keeps quoted strings and dollar-quoted bodies whole, comments inside those bodies included. The ALWAYS anchor is the sum of `len(re.findall(r"ENABLE\s+ALWAYS\s+TRIGGER", s, re.IGNORECASE))`. ENABLE RLS is the same sum with `ENABLE\s+ROW\s+LEVEL\s+SECURITY`.
+  - Measured with the test's own `strip_comments` (a scratch script reading `git show`):
+
+    | Corpus | Migrations | ALWAYS | ENABLE RLS |
+    |---|---:|---:|---:|
+    | `main` at `659efeedd` | 129 | 107 | 64 |
+    | 0130 alone | 1 | 3 | 0 |
+    | merged | 130 | **110** | 64 |
+
+  - The merged probe's `test_migrations` is green on 110.
+  - On this branch alone the count is 109, and `test_migrations_exist_and_gapless` refuses the missing 0129. The branch is shaped for the merge, not to stand alone.
+  - No other count the branch's tests pin moves: the gapless test and the release test compute theirs.
+- **The scratch merge: what conflicted, and how it is resolved.** A local `git clone` of this worktree, then `checkout -b probe-merge 659efeedd` and `merge --no-ff` of this branch's tip.
+  - **Three files conflicted, six hunks:** `exchange/CHECKER_CHANGES.md` (1), `ARCHITECTURE_MAP.md` (1) and `packages/spine/tests/test_migrations.py` (4). The third file was not foreseen. Every other file merged clean.
+  - **One rule:** both sides kept whole, main's first and this unit's after. Two lines can each hold only one value, and they are stated below.
+  - **The register.** Main's HARDENER-1 entry whole, one blank line, then this entry whole.
+  - **The map.**
+    - Main's `0129_the_hardener…` row, then this unit's `0130_…` row.
+    - The **Total** row is this unit's (`65 | 95 | 234 | 64 | 52`), because main's row adds zeros. Regeneration agrees with it.
+    - `archmap --check` then refuses two count lines. Both are merge artifacts: each side made the same change from the base, so the merge kept one. They are `**164 files** … 155 match` → `**165 files** … 156 match`, and `**129 migrations**` → `**130 migrations**`.
+    - The landing regenerates the map (`python3 tools/archmap.py > ARCHITECTURE_MAP.md`). The regenerated diff is exactly those two lines.
+  - **`test_migrations.py`.**
+    - Hunk 1: main's `"0129"` block, then this unit's `"0130"` block, at the end of `ALLOWED_WEAKENINGS`.
+    - Hunk 2: main's `_WEAKENING` re-measure line (107), then this unit's three.
+    - Hunk 3: main's docstring paragraph, one blank line, then this unit's three paragraphs.
+    - Hunk 4: main's anchor comments, then this unit's, over **one** assertion: this unit's `110`. Main's `107` assertion is dropped, because two assertions on one count cannot both hold.
+- **Doors owed:** door 5074 and door 5075, round 6, on the re-key delta (`b999170f4..` the tip) and on the probe merge.
+  - Door 5075 also carries the two ruling-123 re-bindings.
+  - Not in this round: door 5075's round-5 A1–A3 and door 5074's A-r5-1. They are advisories, and the round-6 brief is the re-key alone.
+- **Revert, literal, newest first, the harness commit last.** The commit carrying this note comes first, then: `git revert 40447c6ec b999170f4 9da80df3b b55087eff f2ae64dbd acd983eb5 3b84cbc87 4bccfe221 fb29b002e e2e4acb2d 42ccc270f 45357fc1b b53f41209 25056ee78 a87ec0add 0ba336ede 62a2cfdf9 d8b770aaf e4717859e c090188ef 8384c370b 98e8d5970 3dc0aec96 de6b94150 e67c26d64 6f36b199c ab3114b21 0ab86deae 60f34bc55 f7b23a085 09c46cbf5 0165f9073 7be70b5b1 1e2ff22ea`. Reverting the re-key alone (`40447c6ec`) restores the 0129 collision with `main`.
