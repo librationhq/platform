@@ -339,7 +339,12 @@ function EscRow(
           dead-channel task renders the column's own term. Raw is the safe
           direction and inventing a third sentence is not this build's to do
           — it is §11-A35's loudest row, and the totality guard is now what
-          makes the next widening impossible to miss. */}
+          makes the next widening impossible to miss.
+          2026-10-13 (TERM-1 round 9; doors 5084 r5 A3, 5060 r7 A4, 5061 r7
+          A2): "so nothing here is build-authored any more" is true of
+          2026-08-14 and false from 2026-10-13 — 0129's fourth reason,
+          `opened_on_request`, carries the DRAFT sentence his ruling 273
+          named, declared in `BUILD_AUTHORED` and marked just below. */}
       <div className="escwhy">{sentence(`reason:${e.reason}`) ?? e.reason}</div>
       {/* TERM-1 round 8 (ruling 273): a reason whose sentence is not his yet
           — `opened_on_request`, DRAFT until his weekly lock — wears the
