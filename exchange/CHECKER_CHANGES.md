@@ -784,3 +784,24 @@ No checker, gate, workflow, bound file, numbered register entry or instrument mo
     - door 5102 first, under §4.8b: its refusal's ground, B1, is the witness, so it re-reads the cure;
     - then door 5101 on the delta `b394962ed..HEAD`.
   - **The revert line, literal (5102's A2), newest first:** the commit that appends this note, then `863156d65 d8d36fda4 baae1065f 1dee061cd 73fca73fd b394962ed c9e6976f5 f4d04d383 38953d2e0 ac65f5420 3ba5bdb15 5bbe1a0b8 eaf45f0a0 a407bf57e 8313f1f98 a6ca72fe4 2f90f0999`. With 0129, never alone. No reversal has been run.
+- **ROUND 4, 2026-10-13 (maker 5100, on `63f3b176b`; this branch is still based on `a2eed0dfb`, while `main` has since taken #326 `e397136c5` and #327 `659efeedd`, HARDENER-1 at 12:20:50 IST with one more ALWAYS — the landing re-keys this unit to the next free number and re-measures the anchor then).**
+  - **The doors' verdicts.**
+    - Door 5102, round 2 under §4.8b, saved at `exchange/session-2026-10-11-claude/DOOR-STAGING1-b-r2-5102.md`: "**Verdict: SAFE.** B1 is cured. Nothing is blocking." Under BLOCKING, "**None.**"; its last line, "SAFE".
+    - Door 5101, round 2, saved at `exchange/session-2026-10-11-claude/DOOR-STAGING1-a-r2-5101.md`: under BLOCKING, "**None.**"; its last line, "SAFE".
+  - **Dated line, 2026-10-13, to the round-3 note's "naming the two reads that do filter" (5101's round-2 A1, `3211a5fdc`).** A third reader filters: `packages/spine/triage/ratify.py:280-282` (`AND folded = false`). And `packages/spine/triage/handoff.py:374` and `:681` select `folded` and branch on it (`:393`). All three were read here before the edit. 0129's header and `test_staging_kept`'s docstring now name all of them. The door's round-1 figure came from a grep cut at `| head -20`, and the door says so. "Most not filtering" stays true: 14 of 17 do not filter in a WHERE.
+  - **5101's round-2 A2 (`1a7b60b26`).** 0129's two ruled ceilings now name the docket item, **FOLD-ROLE-1**: ruling 262's hardening before any real campus — the fold under its own role, the chain closed to `spine_app`, DISABLE TRIGGER refused to non-superusers, and the `spine.tenants.synthetic` flip guard (REG-1's doors measured the app role can flip that flag). The item's existence is the coordinator's word; I did not see the state notes that open it.
+  - **5102's round-2 A1 (`7fc76897c`).** Beside the flip, on a fresh row, `payload = jsonb_set(payload, '{notice_id}', '"N-KEPT"')` (staged as `"n-kept"`) is refused, for both roles. Under jsonb's own `=` a case-only string change is a true change.
+    - Changed counts: `self._refused(` call sites 14 → 15; `assert*` calls unchanged.
+    - The red, on scratch copies of 0129 (the worktree's 0129 `cmp` 0 against HEAD afterwards), with D11 = `lower((to_jsonb(OLD) - 'folded')::text) = lower((to_jsonb(NEW) - 'folded')::text)`:
+      - the witness without the line: `Ran 6 tests in 19.195s` `OK`;
+      - with it: `Ran 6 tests in 19.881s` `FAILED (failures=2)`, `(role='owner')` and `(role='spine_app')`, "ADMITTED: UPDATE spine.event_staging SET folded = true, payload = jsonb_set(payload, '{notice_id}', …".
+    - The harness is unchanged.
+  - **Green at `7fc76897c` (worker 5100).**
+    - `test_staging_kept`: `Ran 6 tests in 19.059s` `OK`
+    - `test_schema_immutability`: `Ran 6 tests in 19.235s` `OK`
+    - `test_migrations`: `Ran 10 tests in 0.447s` `OK`
+    - `test_suite_integrity`: `Ran 6 tests in 41.928s` `OK`
+  - **Doors owed:**
+    - door 5101 on the delta `63f3b176b..HEAD`;
+    - door 5102 on the witness line, which was added.
+  - **The revert line, literal, newest first:** the commit that appends this note, then `7fc76897c 1a7b60b26 3211a5fdc 63f3b176b 863156d65 d8d36fda4 baae1065f 1dee061cd 73fca73fd b394962ed c9e6976f5 f4d04d383 38953d2e0 ac65f5420 3ba5bdb15 5bbe1a0b8 eaf45f0a0 a407bf57e 8313f1f98 a6ca72fe4 2f90f0999`. With 0129, never alone. No reversal has been run.
