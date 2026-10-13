@@ -1396,8 +1396,20 @@ class Routes(unittest.TestCase):
                     f"/api/console/cards/{u}/corrections",
                     json={"reason": REAL,
                           "corrects_event_id": str(uuid.uuid4()),
+                          # 2026-10-13, TERM-1 round 8 (door 5060 r6 A1's
+                          # A2): since round 6 a harm correction must name
+                          # its notice, so a body without one was refused
+                          # 422 by THAT rule whatever the ref was; it names
+                          # one now, and the refusal must be the member-ref
+                          # rule's own sentence
+                          "corrects_notice_id": str(uuid.uuid4()),
                           "harmed_recipients": [value]})
                 self.assertEqual(r.status_code, 422, r.text[:160])
+                # the empty ref never reaches the rule: the item type's own
+                # minimum length refuses it first
+                self.assertIn("string_too_short" if value == "" else
+                              "a harmed-recipient ref is a member ref",
+                              r.text)
 
     def test_the_operators_words_are_sealed_exactly_as_typed(self):
         """NEVER SILENTLY MUTATE — the whole end-to-end, on the gravest
