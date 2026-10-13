@@ -1433,3 +1433,28 @@ No checker, gate, workflow, bound file, numbered register entry or instrument mo
 - **The session limit** cut this round at about 19:44 IST. Before the cut: `b323f9adc` with its web run and `tsc`, the three term sabotages, the ruling-123 check, `test_console_lexicon`, `test_console_panel_sentences`, `test_suite_integrity` and `test_governed_handoff`. `test_overlay_release` was launched before the cut and finished during it. On resume, from 20:57 IST: J6-H12's sabotage, the other seven modules, archmap, the ruling-123 check again, and `tsc` again (exit 0; the first run's output was not saved, only quoted in `b323f9adc`'s message).
 - **The doors owed:** 5040, 5041 and 5042, round 7, over `fcbbc7b9f..` this note's commit — door 5042 first, on the mark (THE_HANDOFF §4.8b).
 - **Revert, newest first:** `git revert` of this note's commit, then `b323f9adc`, then `git revert fcbbc7b9f..c5c602ff5` (the 48 replayed commits; a ranged revert walks newest first). Before landing, `claude/j6-recut-4956` at `76468cbbe` is the round-6 state, whole. None has been run.
+
+*Round 8 note to entry 32 (provisional), 2026-10-13 — written by maker 4956 under ruling 235 on `claude/j6-recut3-4956`; nothing above is edited.*
+
+- **The base moved, `fcbbc7b9f` → EM-1's tip `dc0adf8ee`** (EM-1's round 5, five commits: the `SEATED` pins S-1 to S-3, two comments struck, the exemption's reason extended, this register's line 867 re-worded and EM-1's round-5 note). Round 7's 50 commits `fcbbc7b9f..12496217a` were replayed in their order with `git cherry-pick -x` as `a6632eef3..5b8cf4f01`, each naming its source on a `(cherry picked from commit …)` line. `claude/j6-recut2-4956` stands at `12496217a`, the doored record, untouched.
+- **One conflict, resolved on EM-1's bytes:** `bb1adae15` (from `bf44e3208`, this register): EM-1's file whole through its round-5 note, then the 14 lines J6's commit appends. Round 7's two `Holds.tsx` conflicts did not recur; git merged both web files without a conflict. J6's changed lines in `Holds.tsx` and in `Holds.test.tsx` are the same over both bases: `git diff -U0 fcbbc7b9f 12496217a` and `git diff -U0 dc0adf8ee` this note's parent give the same `+`/`−` lines for each file (`diff` exit 0).
+- **What stands after the replay:**
+  - EM-1's struck comments stay struck;
+  - EM-1's `SEATED` table and S-1, S-2, S-3 stand beside J6-H10, J6-H11 and J6-H12;
+  - the mark condition `const showsUnlockedJ6Words = !smsOnly && (attemptOpen || renderedLate || !releasable)` and its comment are unchanged from round 7;
+  - `Holds.test.tsx` holds 42 `it(` lines: EM-1's 30 and J6's 12.
+- **Read beside J6's mark, for door 5042:** EM-1's struck comment over the texted row ends "this row no longer carries the mark; the dated lines below say why." J6's block follows directly below it and marks the same `OverlayRow` on its web states. The brief keeps both as they are, so no word was changed.
+- **The Python is round 7's:**
+  - `git diff --stat 12496217a` this note's parent `-- packages/ tools/` is NOT empty. It is one file, `packages/spine/tests/test_console_panel_sentences.py`, +4 −1, which is EM-1's `fb897e66d` and byte-identical to `dc0adf8ee`'s.
+  - Every file J6 changes is byte-identical to `12496217a`'s except `Holds.tsx`, `Holds.test.tsx` and this register. Those eight files are `triage/release.py`, `triage/handoff.py`, `console/holds.py`, `escalation.py`, `api/console_api.py`, `tests/test_overlay_release.py`, `exchange/PROVISIONAL_SETTINGS.md` and `ARCHITECTURE_MAP.md`.
+  - Round 7's Python module runs therefore stand for J6's Python, as the brief rules.
+- **Runs on `5b8cf4f01`'s code** (this note's commit changes only this register), `SPINE_TEST_WORKER=4956`, one per shell call:
+  - `npm --prefix web test`, after a 1-minute load of 5.11: `Test Files  11 passed (11)`, `Tests  388 passed (388)`. That is EM-1's 376 plus J6's 12 cases;
+  - `npx tsc --noEmit -p web`: exit 0, no output. It ran straight after the web suite, without a fresh load reading;
+  - `test_console_panel_sentences`: `Ran 16 tests in 0.092s`, `OK`;
+  - `test_console_lexicon -v`: `Ran 17 tests in 0.373s`, `OK`, 17 `ok`;
+  - `tools/archmap.py --check`: `archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration`;
+  - ruling 123: `check_source` PASS, 14 bound files. The intersection of `dc0adf8ee..5b8cf4f01`'s 11 changed files with the 14 bound files is `[]`. `tools/stranger_sources.json` and `packages/spine/tests/test_journey_1_member_reports.py` are byte-identical to `dc0adf8ee`'s, which carries EM-1's re-binding.
+  - The person-data guard over `dc0adf8ee..` this note's commit runs after the commit. Its result is in the maker's round-8 report.
+- **The doors owed:** 5040, 5041 and 5042, round 7, over `dc0adf8ee..` this note's commit — door 5042 first, on the mark (THE_HANDOFF §4.8b).
+- **Revert, newest first:** `git revert` of this note's commit, then `5b8cf4f01 c67f1f0d8`, then `git revert dc0adf8ee..030c1dd67` (the 48 earlier replayed commits; a ranged revert walks newest first). Before landing, `claude/j6-recut2-4956` at `12496217a` is the round-7 state, whole. None has been run.
