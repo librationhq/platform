@@ -1055,8 +1055,9 @@ class TheSeatAnswersEveryHold(tv.RideBack):
                         ac15.harm_unconfessed_before(cur, tv.T, c[0], seq),
                         [], "AC15-1 counts a re-issue's closure as lost")
 
-    def _legacy(self, card, named, quarantine=False):
-        """A legacy harm correction naming `named` and no notice, sealed
+    def _legacy(self, card, named, quarantine=False, notice=None):
+        """A legacy harm correction naming `named` and no notice (or, with
+        `notice`, naming it — a correction whose confession CAN run), sealed
         or, with `quarantine`, quarantined by the fold (no `_actor`).
         Returns (the event it corrects, the sealed id or the quarantine
         id)."""
@@ -1067,6 +1068,8 @@ class TheSeatAnswersEveryHold(tv.RideBack):
                    "reason": "the line we gave sent residents astray",
                    "harmed_recipients": named,
                    "_actor": {"type": "human", "ref": tv.HANDLE}}
+        if notice is not None:
+            payload["corrects_notice_id"] = notice
         if quarantine:
             del payload["_actor"]
         organ.TheTerminalHolds._stage(self.conn, tv.T, card,
@@ -1144,22 +1147,31 @@ class TheSeatAnswersEveryHold(tv.RideBack):
         human = {"type": "human", "ref": tv.HANDLE}
         machine = {"type": "system_job", "ref": "notify.doctor"}
         listed, unlisted = ["rt-named-a"], "rt-not-a-list"
-        shapes = {  # (the answered list, actor, the answer's list, notice)
-            "machine_naming_nobody": (listed, machine, [], True),
-            "machine_otherwise_lawful": (listed, machine, listed, True),
+        shapes = {  # (the answered list, actor, the answer's list, notice,
+            #           whether the answered record names ITS notice)
+            "machine_naming_nobody": (listed, machine, [], True, False),
+            "machine_otherwise_lawful": (listed, machine, listed, True,
+                                         False),
             # over a list that cannot be compared, only the non-empty
             # clause stands between a nobody-naming row and the release
-            "human_naming_nobody": (unlisted, human, [], True),
-            "human_naming_no_notice": (listed, human, listed, False),
+            "human_naming_nobody": (unlisted, human, [], True, False),
+            "human_naming_no_notice": (listed, human, listed, False, False),
             "human_naming_other_people": (listed, human, ["rt-someone-else"],
-                                          True),
+                                          True, False),
+            # round 9 (door 5060 r7 A3): a lawful-looking answer to a record
+            # whose OWN confession can run — the product refuses to write it
+            # (`_answers`, 409) and to release it (UNCONFESSABLE)
+            "human_answering_a_confessable_record": (listed, human, listed,
+                                                     True, True),
         }
-        for shape, (answered, actor, named, with_notice) in shapes.items():
+        for shape, (answered, actor, named, with_notice,
+                    confessable) in shapes.items():
             with self.subTest(shape=shape):
                 card = self._gate()
                 self._fold()
                 notice = self._guidance_notice(card)
-                event, target = self._legacy(card, answered)
+                event, target = self._legacy(
+                    card, answered, notice=notice if confessable else None)
                 before = self._holds(card)
                 payload = {
                     "corrects_event_id": event,
