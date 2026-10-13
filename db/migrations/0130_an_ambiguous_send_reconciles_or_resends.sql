@@ -1,4 +1,4 @@
--- 0129 — AN AMBIGUOUS SEND RECONCILES OR RESENDS ONCE (AC-10; §5.6/B-14).
+-- 0130 — AN AMBIGUOUS SEND RECONCILES OR RESENDS ONCE (AC-10; §5.6/B-14).
 --
 -- **THE COLLISION CLASS, NAMED BEFORE THE BODY.** Numbered after main's last
 -- (0128) on a branch cut from `a2eed0dfb`; any sibling branch cut from the
@@ -21,6 +21,15 @@
 -- `design/console/DESIGN.md`, `exchange/PROVISIONAL_SETTINGS.md` and the
 -- register's entry 32; and the 0129 the hardener branch carries
 -- (`0129_the_hardener_names_its_catalogs.sql`) is the known sibling.
+-- RE-KEYED 2026-10-13 (round 6): the collision named above happened. Main
+-- took 0129 for HARDENER-1 (`0129_the_hardener_names_its_catalogs.sql`,
+-- `659efeedd`, #327), so this file is 0130, and every site the two
+-- paragraphs above list moved with it: the file name, this file's first
+-- line, the self-record, the comments in the guard's body and on the
+-- reason column, the ALLOWED_WEAKENINGS key and KNOWN_WIDENINGS row, the
+-- matrix's LAW path, the map, and the prose that named the number. The
+-- two paragraphs above keep 0129 where they describe the number as it
+-- then stood; the 0129 main carries is the hardener's.
 --
 -- **THE DEFECT, IN THIS REPO'S OWN WORDS.** `notify/send.py`'s docstring:
 -- "THE RECONCILE WORKER'S MOVE IS CURRENTLY FORBIDDEN BY THE SCHEMA.
@@ -232,11 +241,11 @@ BEGIN
         ('carrier_delivered','confirmed_read'),
         ('dispatched','gateway_accepted'), ('dispatched','failed'),
         ('dispatched','confirmed_read'), ('dispatched','outcome_ambiguous'),
-        -- 0129 (AC-10; §5.6/B-14): the resend; its own trigger below
+        -- 0130 (AC-10; §5.6/B-14): the resend; its own trigger below
         -- admits it once per row, while the notice may still be served.
         ('outcome_ambiguous','queued')
     ) OR (OLD.state, NEW.state, NEW.channel) IN (
-        -- 0129: the reconcile, onto the row's own channel's accept rung.
+        -- 0130: the reconcile, onto the row's own channel's accept rung.
         ('outcome_ambiguous','gateway_accepted','sms'),
         ('outcome_ambiguous','dispatched','email')
     ) OR OLD.state = NEW.state THEN
@@ -388,10 +397,10 @@ COMMENT ON COLUMN spine.restore_reach_tasks.reason IS
     'is gone but the obligation survives (endpoint_suppressed), a channel '
     'is DEAD and no clock will fix it (channel_failed — R6 2026-08-12), or '
     'nobody can know whether it arrived and the machine has stopped trying '
-    '(outcome_unknown — ruling 131 of 2026-09-30, 0129). Never free text: '
+    '(outcome_unknown — ruling 131 of 2026-09-30, 0130). Never free text: '
     'each word is a founder''s question answered.';
 
 INSERT INTO spine.schema_migrations (version, file_sha256)
-VALUES ('0129', '(computed by the apply harness at apply time)');
+VALUES ('0130', '(computed by the apply harness at apply time)');
 
 COMMIT;

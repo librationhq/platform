@@ -42,7 +42,7 @@ HISTORY = frozenset({"recipient_ref", "channel", "endpoint", "notice_id",
                      "page_token", "delivery_id", "tenant_id", "created_at"})
 
 #: Every (from, to) a delivery row may walk, as the trigger lists them:
-#: 0089's fourteen, and since AC-10 (2026-10-11) 0129's three out of
+#: 0089's fourteen, and since AC-10 (2026-10-11) 0130's three out of
 #: `outcome_ambiguous` — the reconcile onto either accept rung, and the
 #: resend back to `queued`. A same-state write is lawful too (the trigger's
 #: identity clause).
@@ -58,7 +58,7 @@ STORE_EDGES = frozenset({
     ("outcome_ambiguous", "dispatched"), ("outcome_ambiguous", "queued"),
 })
 
-#: The edges the trigger admits for ONE channel only (0129, round 2: door
+#: The edges the trigger admits for ONE channel only (0130, round 2: door
 #: 5074's A5): the reconcile lands on the row's own channel's accept rung.
 #: Any other channel walking one of these is refused by the edge sentence.
 #: (`outcome_ambiguous → queued`'s own trigger — once per row, live notice —

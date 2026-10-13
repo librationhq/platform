@@ -1463,13 +1463,13 @@ def main() -> int:
               "namespace and REFUSED a card-free seal by card_scope; the "
               "task's reason allowlist admits the ratified "
               "`channel_failed` and still refuses an unruled word")
-        # 0129's reason re-witness (ruling 131): the re-added allowlist
+        # 0130's reason re-witness (ruling 131): the re-added allowlist
         # admits the fourth word — and the unruled word above still dies by
         # the constraint's own name, because this harness applies every
         # migration before any probe runs.
         psql("UPDATE spine.restore_reach_tasks SET resolved_at = now(),"
              " resolved_by = 'ops-lead',"
-             " resolved_reason = 'reached by hand (harness 0129 probe)'"
+             " resolved_reason = 'reached by hand (harness 0130 probe)'"
              f" WHERE tenant_id = '{TENANT}'"
              " AND member_ref = 'member-fictional-rr' AND resolved_at IS NULL;"
              " INSERT INTO spine.restore_reach_tasks (tenant_id, notice_id,"
@@ -1478,7 +1478,7 @@ def main() -> int:
              " spine.notices WHERE tenant_id = %s LIMIT 1;"
              % (f"'{TENANT}'", f"'{TENANT}'"),
              tenant=TENANT, user="spine_app")
-        print("• the exhausted send's word (0129, ruling 131): the task's "
+        print("• the exhausted send's word (0130, ruling 131): the task's "
               "reason allowlist admits `outcome_unknown`")
         # 0095's re-witness — R4a (the same council). The RESOLVE act's
         # schema half: a task closes with its human and their reason or it
@@ -1824,7 +1824,7 @@ def main() -> int:
         print("• the accept anchor (0089): `accepted_at` is writable ONCE "
               "— the re-stamp and the erase both refused BY NAME, which is "
               "what makes it an anchor a suppression window can trust")
-        # 0129's re-witness (AC-10 round 2, item 8; the L6 entry's bar) —
+        # 0130's re-witness (AC-10 round 2, item 8; the L6 entry's bar) —
         # the edges OUT of `outcome_ambiguous`, each lawful move proven
         # first so no refusal below is a row that never moves:
         #  (1) the RECONCILE lands on the row's OWN channel's accept rung
@@ -1887,13 +1887,13 @@ def main() -> int:
                  "queued", "sending", "outcome_ambiguous", "queued"))
              + "ROLLBACK;", tenant=TENANT, user="spine_app",
              expect_fail=True, named="already resent on ambiguity once")
-        print("• the ambiguous send leaves (0129): reconciled onto its OWN "
+        print("• the ambiguous send leaves (0130): reconciled onto its OWN "
               "channel's rung and refused onto the other's BY NAME · "
               "`→ carrier_delivered` still refused BY NAME · the resend "
               "refused under a notice that may not be served, lawful once "
               "under a live one with its seal staged by the schema, and the "
               "second refused BY NAME")
-        # 0129 round 3 (door 5075's round-2 B1): the staged seal the
+        # 0130 round 3 (door 5075's round-2 B1): the staged seal the
         # once-bound reads is kept — each tamper refused BY NAME as
         # `spine_app` (UPDATE) and as the owner (UPDATE and DELETE), and the
         # fold's one write, `folded` false → true, admitted. Each runs in a
@@ -1929,7 +1929,7 @@ def main() -> int:
                        tenant=TENANT, user="spine_app")
         assert flipped == "t", \
             f"the fold's one write on a resend seal returned {flipped!r}"
-        print("• the resend's seal is kept (0129 round 3): its literal and "
+        print("• the resend's seal is kept (0130 round 3): its literal and "
               "its delivery_id rewritten refused BY NAME for spine_app and "
               "the owner, the owner's DELETE refused BY NAME, spine_app's "
               "refused by privilege (42501), and the fold's `folded` flip "

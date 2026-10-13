@@ -416,7 +416,7 @@ export const LEXICON: Record<string, string | null> = {
   'reason:unreached_timeout': 'the channel window ran out and the machine could not confirm '
     + 'reaching them — the last inch is a human’s to walk.',
     // A35-RAT 2026-08-14
-  // THE FOURTH REASON (0129, 2026-10-12; ruling 131 of 2026-09-30, "A human
+  // THE FOURTH REASON (0130, 2026-10-12; ruling 131 of 2026-09-30, "A human
   // reaches them, under a true word"): a row still `outcome_ambiguous` after
   // its one resend on ambiguity — nobody can know whether it arrived, and the
   // machine has stopped trying. He has seated no sentence for it, so it is

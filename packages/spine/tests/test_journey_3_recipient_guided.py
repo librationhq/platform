@@ -37,7 +37,7 @@ write the schema refuses.
 | ② the wire (J-3, J-3.delivery) | one beat, four fates, each recorded as what it is: Okafor `gateway_accepted`, Wren `failed` with the carrier's refusal, Tam `outcome_ambiguous`, Nadia `endpoint_suppressed` · `opted_out`; Okafor's phone carries exactly the signed words and her own link | Nadia's STOPped number never reaches the wire |
 | ③ the page (J-3, J-all.privacy) | the link off her phone opens §5.6's triad (owner, approver, validity), the 911 line, and the page's own statement that the notice's content is not published there; her tap inside the ruled ten seconds is not counted (Q-28) | an unknown token is a flat 404; the page names no other resident (ref, number or link) and not her own number or ref; the card's notices read — open by declared posture (Q-13) — carries no resident's ref, number or link |
 | ④ the last inch (J-3.delivery) | the dispatching beat opened Wren's task — high-need, `channel_failed`, first on the seat's queue — and Nadia's (`endpoint_suppressed`); Tam is on no queue (the pin below); a named human closes Wren's | a cookieless queue read is 401 (R3); a body naming the resolver is 422 |
-| ⑤ the unknown (J-3.delivery, AC-10) | Tam's row is `outcome_ambiguous`, and inside the 15-minute window, with no provider message list, the beat neither reconciles nor resends it — no resend seal, and the row's attempt count still 1 | a move above an accept rung (`→ carrier_delivered`) is refused by the schema (0129's edge list) |
+| ⑤ the unknown (J-3.delivery, AC-10) | Tam's row is `outcome_ambiguous`, and inside the 15-minute window, with no provider message list, the beat neither reconciles nor resends it — no resend seal, and the row's attempt count still 1 | a move above an accept rung (`→ carrier_delivered`) is refused by the schema (0130's edge list) |
 | ⑥ one channel (ruling 116, R1) | Okafor texts STOP; a named human names her and Nadia harmed; the apology flies to Okafor's email — carrying ruling 116's opt-out link, which opens — and to no phone; the stopped channels open a last inch for each of them | a body naming the correction's human is 422; a harmed set that is not a list is 422 |
 | ⑦ the clock (J-3.stale-approval) | an apology with a three-second expiry, held on a campus with no wire (T0), is not sent once its clock has passed, and stays `approved` | the beat's refusal names the EXPIRY |
 | ⑧ the second tap | counted, and the page says a fetch is no claim anyone read it; her row does not move | — |
@@ -50,7 +50,7 @@ over, it is NOT ruled"), and the schema forbids the move a reconcile would
 make (⑤). The day a cure lands, ④ must move with it.
 
 **CORRECTION 2026-10-11 (AC-10, maker 5021):** the cure is in the schema and
-the beat — 0129 admits the reconcile's two exits and `reconcile_ambiguous`
+the beat — 0130 admits the reconcile's two exits and `reconcile_ambiguous`
 runs in the dispatch organ — and ④ does not move: inside the 15-minute
 window Tam's row is still `outcome_ambiguous` (⑤ now witnesses exactly that)
 and `restore_reach.py` still opens no task for it. Past the window — one
@@ -88,7 +88,7 @@ stubbed** (rows of `exchange/CAPABILITY_LEDGER.md`):
     and 0089's edge list forbids the move (⑤); `mark_ambiguous` is not run
     by the worker. *(Corrected 2026-10-11, AC-10: the beat's dispatch organ
     now reconciles or resends an ambiguous row on the ratified window —
-    0129, `test_ac10_crash_replay`; `mark_ambiguous` is still not run, and
+    0130, `test_ac10_crash_replay`; `mark_ambiguous` is still not run, and
     the operator task after the one resend is not built.)*
   * **A dead-letter and a reaper** (J-3.delivery, AC-10; G-A10-a): an item
     the fence refuses goes back to `pending` and is retried on every beat
@@ -141,13 +141,13 @@ none green.** By leg, what each broke and where the module went red:
     `ResolveIn` taking extra fields → 200, not 422; the resolve's
     compare-and-swap never matching → the resolve raises;
   * ⑤ `outcome_ambiguous → queued` added to 0089's edge list → the move is
-    not refused *(the sabotage as run before AC-10; 0129 admits that edge,
+    not refused *(the sabotage as run before AC-10; 0130 admits that edge,
     and ⑤'s re-bound assertions are not yet re-sabotaged — owed)*;
     *(re-sabotaged 2026-10-12, AC-10 round 2, each run measured: the
     reconcile's window removed → Tam is resent and lost again in the same
     beat, exhausted, and ④ catches it first (`3 != 2`, an `outcome_unknown`
     task opens); with that task predicate also off, ⑤ catches it at the
-    seal count (`1 != 0`); the window removed AND 0129's trigger staging no
+    seal count (`1 != 0`); the window removed AND 0130's trigger staging no
     seal → ④ again (`3 != 2`), and with the task predicate off ⑤'s attempt
     pin (`2 != 1`), which is why that pin exists; the seal removed alone →
     green, because inside the window nothing is resent)*;
@@ -390,7 +390,7 @@ class RecipientGuided(unittest.TestCase):
         self.assertEqual(owed(notice), [(NADIA, "endpoint_suppressed", False)])
 
         # ── ⑤ THE UNKNOWN. Tam's send died after the bytes left, and the
-        # record says exactly that. Since 0129 an ambiguous row leaves
+        # record says exactly that. Since 0130 an ambiguous row leaves
         # ambiguity two ways only (§5.6/B-14): onto its channel's accept
         # rung when the provider's message list holds it, or back to
         # `queued` once the 15-minute window elapses with no evidence.

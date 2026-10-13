@@ -104,7 +104,7 @@ a guarantee about a PERSON's record, only about what a CHANNEL may claim.
 makes `outcome_ambiguous` TERMINAL — that worker will need its own
 declared L6 widening, and this sentence exists so the next hand meets the
 constraint before the design.
-**ANSWERED 2026-10-11 (AC-10; migration 0129):** the widening is declared
+**ANSWERED 2026-10-11 (AC-10; migration 0130):** the widening is declared
 and the worker exists — `reconcile_ambiguous`, run by the beat's dispatch
 organ before its release. A row the provider's message list holds is
 reconciled onto its own channel's accept rung; one with no such evidence
@@ -1837,14 +1837,14 @@ RECONCILIATION_WINDOW = timedelta(minutes=15)
 #: CLOSED channel to `restore_reach.py`, which opens the person's last-inch
 #: task under its own reason word, `outcome_unknown` — B-14's "then an
 #: operator task", answered by ruling 131 ("A human reaches them, under a
-#: true word"). 0129's trigger holds the same bound in the schema.
+#: true word"). 0130's trigger holds the same bound in the schema.
 RESENDS_ON_AMBIGUITY = 1
 
 
 def reconcile_ambiguous(conn, *, tenant_id: str, adapter, email_adapter=None,
                         now: datetime | None = None) -> dict:
     """§5.6/B-14: every `outcome_ambiguous` row leaves ambiguity one of two
-    ways, and only two — the edges 0129 admits.
+    ways, and only two — the edges 0130 admits.
 
       * RECONCILED — the provider's message list holds the send: the seam's
         `lookup(client_ref=<delivery_id>)` returns the provider's ref (the
@@ -1856,7 +1856,7 @@ def reconcile_ambiguous(conn, *, tenant_id: str, adapter, email_adapter=None,
         while the row was ambiguous.
       * RESENT — the window has elapsed with no such evidence: the row moves
         `outcome_ambiguous → queued` and `delivery.resent_on_ambiguity` is
-        sealed in the same transaction (by 0129's trigger, which also
+        sealed in the same transaction (by 0130's trigger, which also
         refuses a second resend of the row and a resend for an ended
         notice, for every writer), and the next drive (`release_deferred`,
         later on the same beat) sends it through every law a first send
@@ -1879,7 +1879,7 @@ def reconcile_ambiguous(conn, *, tenant_id: str, adapter, email_adapter=None,
     attempt and the clock this loop read, so a concurrent reconciler's win —
     including one that resent the row and saw it go ambiguous again while
     this loop waited on a lookup — is COUNTED `raced` and never written
-    over. A refusal by the schema itself (0129's trigger) is COUNTED
+    over. A refusal by the schema itself (0130's trigger) is COUNTED
     `refused` on its row and never stops the loop; so is any other
     trigger's, COUNTED `refused_other` and said at ERROR (round 5). Returns
     `{reconciled, resent, waiting, exhausted, ended, raced, refused,
@@ -1944,7 +1944,7 @@ def reconcile_ambiguous(conn, *, tenant_id: str, adapter, email_adapter=None,
         except EpochStale:
             counts["raced"] += 1
         except (CheckViolation, RaiseException) as exc:
-            # THE SCHEMA SAID NO TO THIS ROW (door 5075's round-2 A2): 0129's
+            # THE SCHEMA SAID NO TO THIS ROW (door 5075's round-2 A2): 0130's
             # trigger refuses a resend the chain already records — which a
             # reset `attempt_count` (a named ceiling) makes this loop try —
             # or one under an ended notice. Counted on its row; the rows
@@ -1955,7 +1955,7 @@ def reconcile_ambiguous(conn, *, tenant_id: str, adapter, email_adapter=None,
             # — records, never people (no name, number or address). Round 4
             # also let any other trigger's refusal propagate; round 5 counts
             # it instead:
-            # **KNOWN BY NAME, AND NEVER A STOP (round 5).** 0129's two are
+            # **KNOWN BY NAME, AND NEVER A STOP (round 5).** 0130's two are
             # matched by the constraint name each is raised under, never by
             # its words (door 5075's round-4 A1: a foreign sentence holding
             # either phrase was counted as theirs). Any other refusal —
@@ -1976,19 +1976,19 @@ def reconcile_ambiguous(conn, *, tenant_id: str, adapter, email_adapter=None,
                              "delivery %s: %s", delivery_id, said)
                 counts["refused"] += 1
             else:
-                _LOG.error("reconcile: a trigger not 0129's refused delivery "
+                _LOG.error("reconcile: a trigger not 0130's refused delivery "
                            "%s, and the loop went on: %s", delivery_id, said)
                 counts["refused_other"] += 1
     return counts
 
 
-#: The names 0129's `an_ambiguous_send_is_resent_once` raises its two
+#: The names 0130's `an_ambiguous_send_is_resent_once` raises its two
 #: refusals under (ERRCODE 23514) — the refusals `reconcile_ambiguous`
 #: counts `refused`. (Corrected 2026-10-12, round 5; door 5075's round-4
 #: A1: this replaced `_RESEND_REFUSALS`, the two sentences matched by
 #: phrase, whose comment said "a plpgsql RAISE carries no constraint name".
 #: That was true of those two RAISEs as written, never of plpgsql:
-#: `RAISE … USING CONSTRAINT` sets it, as 0129's own seal guard did.)
+#: `RAISE … USING CONSTRAINT` sets it, as 0130's own seal guard did.)
 _RESEND_GUARDS = ("delivery_resend_is_live", "delivery_resend_is_once")
 
 
@@ -1997,7 +1997,7 @@ def _resend_on_ambiguity(conn, *, tenant_id, card_id, notice_id, delivery_id,
     """`outcome_ambiguous → queued` and BOTH its seals in ONE transaction
     (§5.7's atomicity law): the state move every move seals, staged here,
     and the ratified word for why this one happened,
-    `delivery.resent_on_ambiguity`, staged by 0129's trigger in the same
+    `delivery.resent_on_ambiguity`, staged by 0130's trigger in the same
     statement as the move. Returns `resent`, `raced` or `ended`, and writes
     nothing unless it returns `resent`.
 
@@ -2033,7 +2033,7 @@ def _resend_on_ambiguity(conn, *, tenant_id, card_id, notice_id, delivery_id,
             (detail, tenant_id, delivery_id, read_attempts, read_since))
         if cur.rowcount != 1:
             return "raced"
-        # `delivery.resent_on_ambiguity` is NOT staged here: 0129's trigger
+        # `delivery.resent_on_ambiguity` is NOT staged here: 0130's trigger
         # `delivery_resend_is_once_and_live` stages it with the move, for
         # every writer, and refuses a second (round 2, door 5075's A1).
         _seal(cur, tenant_id, card_id, "delivery.state_changed",

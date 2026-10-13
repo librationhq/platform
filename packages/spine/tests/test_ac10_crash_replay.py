@@ -902,9 +902,9 @@ class AmbiguityReconciles(unittest.TestCase):
 
     def test_a_FOREIGN_refusal_is_known_by_its_NAME_never_by_its_WORDS(self):
         """Door 5075's round-4 A1, its own sabotage kept as a witness: the
-        catch knew 0129's two refusals by two phrases, so a foreign trigger
+        catch knew 0130's two refusals by two phrases, so a foreign trigger
         whose sentence merely CONTAINED one was counted `refused` and logged
-        as a resend refusal. Now 0129 raises each under a name of its own
+        as a resend refusal. Now 0130 raises each under a name of its own
         (ERRCODE 23514, `CONSTRAINT`), and the catch matches the name alone:
         a foreign refusal carrying either phrase — raised plainly, or with
         23514 and a name of its own — is counted `refused_other`, said at
@@ -959,7 +959,7 @@ class AmbiguityReconciles(unittest.TestCase):
             self):
         """Door 5074's round-3 A-new-2: the per-row catch counted ANY trigger
         refusal on the reconcile path as `refused`, and the operator saw a
-        bare count. Now (1) only 0129's own refusal is counted, and each one
+        bare count. Now (1) only 0130's own refusal is counted, and each one
         logs a WARNING carrying the row's delivery id and the refusal's
         sentence — records, never people; (2) any other refusal propagates,
         here 0089's receipt guard ("fills once") meeting a row whose receipt
@@ -971,7 +971,7 @@ class AmbiguityReconciles(unittest.TestCase):
         never reached. It is now COUNTED `refused_other` on its row and said
         at ERROR with the row's delivery id and the trigger's sentence, and
         the loop goes on: (2) carries a later ambiguous person, who must be
-        resent. Since round 5 (1) also knows 0129's refusal by its NAME —
+        resent. Since round 5 (1) also knows 0130's refusal by its NAME —
         door 5075's round-4 A1.)"""
         # (1) an exhausted row whose count a writer reset
         card, notice, sms, email = self._ambiguous(took=False)
@@ -1092,7 +1092,7 @@ class AmbiguityReconciles(unittest.TestCase):
         — `release_deferred` never selects a row whose notice is not
         `dispatching`/`notice_active` — it would sit queued, unsent and never
         withdrawn. Since round 2 neither the code, which re-reads the notice
-        inside the resend's own transaction, nor 0129's trigger lets that
+        inside the resend's own transaction, nor 0130's trigger lets that
         move happen.)"""
         later = datetime.now(timezone.utc) + timedelta(days=8)
         # the campus's residue, counted BEFORE this notice exists (round 3;

@@ -1314,7 +1314,7 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # That is 0107's NOT VALID -> VALIDATE proof kept by the only means a
     # replace has, and it is checked at apply time only.
     "0109": ["CREATE OR REPLACE FUNCTION"],
-    # 0129 replaces the delivery guard for the THIRD declared reason in its
+    # 0130 replaces the delivery guard for the THIRD declared reason in its
     # history (0088: the ESP accept's inbound edge; 0089: the accept moment)
     # and the widening is three edges OUT of `outcome_ambiguous`, which
     # 0070's list made terminal. WHY: canon's §5.6/B-14 — an ambiguous
@@ -1338,11 +1338,11 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # level of the guarantees: the 15-minute window and the provider
     # evidence behind a reconcile live only in `reconcile_ambiguous`; the
     # once-bound, the live notice, the seal and the rung are the schema's
-    # for every writer. `attempt_count` stays resettable (a ceiling 0129's
+    # for every writer. `attempt_count` stays resettable (a ceiling 0130's
     # header names). The fourteen prior edges, the mutable array and the
     # seven refusal sentences are 0089's; nothing above an accept rung is
     # reachable from ambiguity. MEASURED, NOT ASSERTED: a unified diff of
-    # 0089's and 0129's `delivery_moves_are_lawful` texts is eight added
+    # 0089's and 0130's `delivery_moves_are_lawful` texts is eight added
     # lines and one removed. RE-WITNESSED by the delivery-receipt matrix's
     # every-ordered-pair walk (its model carries the three edges and the
     # two channel checks), by `test_ac10_crash_replay`'s schema witness
@@ -1357,7 +1357,7 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # once-bound, the live notice, the seal and the rung are the schema's
     # for every writer" was not true as first built — `spine_app`'s UPDATE
     # and the owner's DELETE of the staged seal reopened the bound. Since
-    # round 3, 0129's `resend_seal_immutable` (row) and
+    # round 3, 0130's `resend_seal_immutable` (row) and
     # `resend_seal_no_truncate` (statement) keep a staged
     # `delivery.resent_on_ambiguity`: only `folded` false → true is
     # admitted; every other UPDATE, a DELETE and a TRUNCATE are refused
@@ -1387,7 +1387,12 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # Re-witnessed LIVE in db/apply_harness.py: the fourth word admitted,
     # and the unruled word still refused
     # named="restore_reach_tasks_reason_check" (the re-added constraint).
-    "0129": ["CREATE OR REPLACE FUNCTION", "DROP CONSTRAINT"],
+    # RE-KEYED 2026-10-13 (AC-10 round 6): this entry was "0129" until main
+    # took that number for HARDENER-1 (`0129_the_hardener_names_its_
+    # catalogs.sql`, `659efeedd`, #327, whose own entry names the
+    # collision). AC-10's migration is 0130, and every 0129 in this block,
+    # and in the KNOWN_WIDENINGS row beside it, now reads 0130.
+    "0130": ["CREATE OR REPLACE FUNCTION", "DROP CONSTRAINT"],
 }
 
 #: Non-capturing groups ONLY — `findall` returns group tuples otherwise,
@@ -1429,14 +1434,18 @@ _WEAKENING = re.compile(
     # Re-measured 2026-09-30 (maker 4718, the ride-back ask, 0128): the
     # stripped ALWAYS anchor is 106 (0128's two ride_back_asks triggers)
     # and ENABLE RLS is 64 (spine.ride_back_asks); 104 and 63 are history.
-    # Re-measured 2026-10-12 (maker 5021, AC-10 round 2, 0129): the
-    # stripped ALWAYS anchor is 107 (0129's `delivery_resend_is_once_and_
+    # Re-measured 2026-10-12 (maker 5021, AC-10 round 2, 0130): the
+    # stripped ALWAYS anchor is 107 (0130's `delivery_resend_is_once_and_
     # live` on spine.delivery_projections); ENABLE RLS stays 64; 106 is
     # history.
-    # Re-measured 2026-10-12 (maker 5021, AC-10 round 3, 0129): the
-    # stripped ALWAYS anchor is 109 (0129's `resend_seal_immutable` and
+    # Re-measured 2026-10-12 (maker 5021, AC-10 round 3, 0130): the
+    # stripped ALWAYS anchor is 109 (0130's `resend_seal_immutable` and
     # `resend_seal_no_truncate` on spine.event_staging); ENABLE RLS stays
     # 64; 107 is history.
+    # Re-measured 2026-10-13 (maker 5021, AC-10 round 6, re-keyed 0130,
+    # over main at `659efeedd` with this unit merged): the stripped ALWAYS
+    # anchor is 110 — main's 107 (HARDENER-1's 0129 among them) plus
+    # 0130's three — and ENABLE RLS stays 64; 109 is history.
     # **NOT WIDENED BEYOND HIS WORDS:** bare `ALTER TABLE … ENABLE
     # TRIGGER` also downgrades an ALWAYS trigger to origin-only and is
     # the same harm; he ruled REPLICA, the corpus carries the bare form
@@ -1534,7 +1543,7 @@ KNOWN_WIDENINGS = {
      ("reassigned",)),
     # AC-10 round 2 (ruling 131, 2026-09-30): the exhausted ambiguous row's
     # last-inch reason joins 0094's three.
-    ("0129", "spine.restore_reach_tasks.reason", "0094",
+    ("0130", "spine.restore_reach_tasks.reason", "0094",
      ("outcome_unknown",)),
 }
 
@@ -1801,20 +1810,28 @@ class TestMigrationCorpus(unittest.TestCase):
         104 and 63 above are history; the other counts were not
         re-measured here.
 
-        **Re-measured 2026-10-12 (maker 5021, AC-10 round 2, 0129):** 129
+        **Re-measured 2026-10-12 (maker 5021, AC-10 round 2, 0130):** 129
         migrations carry 107 comment-stripped ALWAYS occurrences and 64
-        ENABLE RLS. 0129 adds one literal ALWAYS statement naming one pair
+        ENABLE RLS. 0130 adds one literal ALWAYS statement naming one pair
         (`spine.delivery_projections`: `delivery_resend_is_once_and_live`,
         the resend's own row trigger) and no RLS table. 106 above is
         history; the other counts were not re-measured here.
 
-        **Re-measured 2026-10-12 (maker 5021, AC-10 round 3, 0129):** 129
+        **Re-measured 2026-10-12 (maker 5021, AC-10 round 3, 0130):** 129
         migrations carry 109 comment-stripped ALWAYS occurrences and 64
         ENABLE RLS. Round 3 adds two literal ALWAYS statements naming two
         pairs on `spine.event_staging` (`resend_seal_immutable`, the row
         trigger, and `resend_seal_no_truncate`, the statement trigger, both
         on the one function `a_resend_seal_is_kept`). 107 above is history;
         the other counts were not re-measured here.
+
+        **Re-measured 2026-10-13 (maker 5021, AC-10 round 6, re-keyed
+        0130):** main at `659efeedd` carries 129 migrations, 107 ALWAYS and
+        64 ENABLE RLS (HARDENER-1's 0129 among them); with this unit
+        merged, 130 migrations carry 110 comment-stripped ALWAYS
+        occurrences and 64 ENABLE RLS — 0130 alone gives 3 and 0. The
+        two paragraphs above measured this branch's corpus before the
+        re-key; 109 above is history.
         """
         # THE ANCHOR NUMBERS, MEASURED — not trusted. This is what makes
         # the docstring above recomputable: it REDs the day either anchor
@@ -1827,13 +1844,18 @@ class TestMigrationCorpus(unittest.TestCase):
         # Re-measured 2026-09-30 (maker 4718, 0128): 106 = 104 plus the
         # ride-back ask's two triggers; ENABLE RLS 64 = 63 plus
         # spine.ride_back_asks.
-        # Re-measured 2026-10-12 (maker 5021, 0129): 107 = 106 plus the
+        # Re-measured 2026-10-12 (maker 5021, 0130): 107 = 106 plus the
         # resend's trigger; ENABLE RLS stays 64.
-        # Re-measured 2026-10-12 (maker 5021, 0129 round 3): 109 = 107 plus
+        # Re-measured 2026-10-12 (maker 5021, 0130 round 3): 109 = 107 plus
         # the staged seal's two guards; ENABLE RLS stays 64.
+        # Re-measured 2026-10-13 (maker 5021, round 6, re-keyed 0130): 110
+        # = main's 107 at `659efeedd` plus 0130's three, over the merged
+        # corpus; ENABLE RLS stays 64. On this branch alone (no 0129) the
+        # count is 109, and the gapless test refuses the missing number:
+        # the branch is shaped for the merge, not to stand alone.
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ALWAYS\s+TRIGGER", s, re.IGNORECASE))
-                for s in stripped), 109,
+                for s in stripped), 110,
             "the ENABLE ALWAYS TRIGGER anchor moved. Re-measure it here AND "
             "in the docstring above (and in `_WEAKENING`'s note) — a count "
             "that lives only in prose is one nobody recomputes")

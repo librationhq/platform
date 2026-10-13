@@ -66,7 +66,7 @@ crossed through `TestClient` in this process.
     *(CORRECTION 2026-10-12, AC-10 (maker 5021, round 2), for the two
     bullets above: the beat now resumes a stranded `dispatching` notice
     and sweeps a row stranded `sending` (`worker._dispatch`, PS-5's
-    PROVISIONAL 60 s); 0129 lets an ambiguous row leave — reconciled onto
+    PROVISIONAL 60 s); 0130 lets an ambiguous row leave — reconciled onto
     its channel's accept rung, or resent once after the 15-minute window
     with `delivery.resent_on_ambiguity` staged by the schema; and a person
     whose row is still ambiguous after that resend gets a last-inch task

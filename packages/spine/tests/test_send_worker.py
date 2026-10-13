@@ -36,7 +36,7 @@ machinery (D4 — `opted_out` is honored here, its webhook lands there);
 resend-on-ambiguity (the ratified `delivery.resent_on_ambiguity` awaits
 the reconcile worker). *(Corrected 2026-10-12, AC-10 round 2: the reconcile
 exists — `send.reconcile_ambiguous` on the beat, the resend's seal staged
-by 0129's trigger — and is witnessed in `test_ac10_crash_replay`.)*
+by 0130's trigger — and is witnessed in `test_ac10_crash_replay`.)*
 """
 import json
 import os

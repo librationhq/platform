@@ -100,7 +100,7 @@ either accepts (reached, or a clock starts) or fails (dead, closed). A
 worker that has stopped is a different failure, and §8.4's honest
 visibility is where it belongs — not a task opened on a guess.
 *(CORRECTION 2026-10-12, AC-10 (maker 5021, round 2), to the EXCEPT clause
-above: `outcome_ambiguous` is no longer terminal by schema. 0129 lets it
+above: `outcome_ambiguous` is no longer terminal by schema. 0130 lets it
 leave — reconciled onto its channel's accept rung, or resent once after the
 15-minute window — and a row still ambiguous after that one resend is a
 CLOSED channel here (`_EXHAUSTED`), opening the person's task under
@@ -279,12 +279,12 @@ _IMMEDIATE_ROW = ("restore_reach_opens_at_timeout",
 #:
 #: **KEYED ON THE SEAL AS WELL AS ON THE COUNT (round 3; door 5075's round-2
 #: A2).** `attempt_count` is mutable bookkeeping any writer may reset (a
-#: ceiling 0129 names), so a resent row whose count was reset to 0 read as
+#: ceiling 0130 names), so a resent row whose count was reset to 0 read as
 #: "not yet resent" here and its person got no task, while the schema refused
-#: every further resend. The resend's own record is the seal 0129 stages and
+#: every further resend. The resend's own record is the seal 0130 stages and
 #: keeps (`resend_seal_immutable`), so a row the chain records as resent and
 #: that is ambiguous again is exhausted whatever its count says — read in
-#: both homes of the chain, as 0129's trigger reads them. The count stays as
+#: both homes of the chain, as 0130's trigger reads them. The count stays as
 #: the first leg because a row may be resent more than once the day
 #: `RESENDS_ON_AMBIGUITY` grows.
 #: (The alternative, making `attempt_count` forward-only in 0089's guard,
@@ -619,7 +619,7 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None
         if any_closed if mark else all_closed:
             # a dead channel is not a clock that ran out, and the human
             # working the last inch is owed the difference (R6, 0094) — nor
-            # is an outcome nobody can know (ruling 131, 0129): a person
+            # is an outcome nobody can know (ruling 131, 0130): a person
             # the guidance may or may not have reached is told apart from
             # one it certainly did not.
             reason = ("channel_failed" if any_dead else
