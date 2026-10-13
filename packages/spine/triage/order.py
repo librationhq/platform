@@ -48,6 +48,12 @@ its warrant, which read the paragraph backwards: the sentence after it
 declined the move. Saying so here is the point of an append-only
 record.)
 
+**AND A LANDED LEP CARD, SINCE 0129 (ruling 264, 2026-10-13).** A card
+landed for low-confidence language — `understand.card_landed` on a card
+carrying a `lep_low_confidence` report — counts as degraded and floors to
+the LEP lane; a non-degraded LEP card that never landed is still NOT
+hoisted (`test_lep_landing_floor`, F1 and F3).
+
 **TWO CLAUSES, TWO TRIGGER SETS.** §5.1a(iii) floors a model's own
 REFUSAL — "safety refusals correlate with exactly the most alarming
 content" — to tripwire-first priority, with no breaker required.

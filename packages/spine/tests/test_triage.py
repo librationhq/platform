@@ -151,7 +151,9 @@ class TriageFloorTest(unittest.TestCase):
         """The law puts the floor UNDER the open-breaker clause. Sorting
         by tier unconditionally would put a genuinely urgent English
         report behind an ordinary LEP one — inventing extra safety is
-        still inventing."""
+        still inventing. Since 0129 (ruling 264, 2026-10-13) an LEP card
+        that LANDED on its card deadline floors (`test_lep_landing_floor`);
+        these two cards never landed, so arrival order still holds."""
         first = self._submit(EN, ref="n1@example.edu")["card_id"]
         second = self._submit(LEP, ref="n2@example.edu")["card_id"]
         for c in (first, second):
