@@ -53,6 +53,22 @@ UNCONFESSABLE = (
     " OR coalesce(e.payload->>'corrects_notice_id', '') = '')")
 
 
+def _answered_by_a_seat(answered_list: str) -> str:
+    """The SQL test, over answering event alias `a`, that a sealed
+    `answers` key may clear a hold (TERM-1 round 7; door 5061 r6 B1, A1):
+    the answering row is a HUMAN's harm correction naming its notice, and
+    where the answered record's list (`answered_list`, a jsonb expression)
+    is readable, it names every person on it. A machine row, a correction
+    naming nobody, or one naming other people releases nothing."""
+    return (
+        "a.actor_type = 'human' "
+        "AND jsonb_typeof(a.payload->'harmed_recipients') = 'array' "
+        "AND jsonb_array_length(a.payload->'harmed_recipients') > 0 "
+        "AND coalesce(a.payload->>'corrects_notice_id', '') <> '' "
+        f"AND (jsonb_typeof({answered_list}) <> 'array' "
+        f"     OR (a.payload->'harmed_recipients') @> ({answered_list}))")
+
+
 def issue_correction(conn, *, tenant_id: str, card_id: str,
                      corrects_event_id: str, reason: str, actor_ref: str,
                      harmed_recipients: list[str] | None = None,
@@ -175,7 +191,7 @@ def _answers(cur, tenant_id, card_id, harmed, corrects_notice_id,
             "card")
     if correction_event_id:
         cur.execute(
-            "SELECT jsonb_typeof(e.payload->'harmed_recipients') = 'array' "
+            "SELECT e.payload->'harmed_recipients' "
             "FROM spine.events e WHERE e.tenant_id = %s AND e.card_id = %s "
             "AND e.event_id = %s AND e.literal = 'correction.issued' "
             "AND " + UNCONFESSABLE,
@@ -187,19 +203,41 @@ def _answers(cur, tenant_id, card_id, harmed, corrects_notice_id,
                 "correction on this card that no confession can answer; a "
                 "correction with a confessable path is answered by its "
                 "confession, never by a re-issue")
-        return {"hold": ("awaiting_confession" if row[0]
+        _covers(row[0], harmed)
+        return {"hold": ("awaiting_confession" if isinstance(row[0], list)
                          else "correction_unreadable"),
                 "correction_event_id": correction_event_id}
     cur.execute(
-        "SELECT 1 FROM spine.staging_quarantine WHERE tenant_id = %s "
+        "SELECT staging_row->'payload'->'harmed_recipients' "
+        "FROM spine.staging_quarantine WHERE tenant_id = %s "
         "AND quarantine_id = %s AND staging_row->>'card_id' = %s "
         "AND staging_row->>'literal' = 'correction.issued' "
         "AND reconciled_at IS NULL", (tenant_id, quarantine_id, card_id))
-    if cur.fetchone() is None:
+    row = cur.fetchone()
+    if row is None:
         raise AnswerRefused(
             f"quarantine row {quarantine_id!r} is not an unreconciled "
             "correction quarantined on this card")
+    _covers(row[0], harmed)
     return {"hold": "correction_unreadable", "quarantine_id": quarantine_id}
+
+
+def _covers(answered, harmed) -> None:
+    """A re-issue answers the people the record names (TERM-1 round 7;
+    door 5061 r6 B1): where the answered record's list is readable, every
+    person on it is named again. Refused by COUNT, never by name. A list
+    that is not a list cannot be compared, and the seat's re-issue stands
+    there. The hand's reading: a re-issue that NARROWS the record's people
+    is not a lawful correction of a wrongly named list in Phase 1 — that
+    is a later unit with its own ruling."""
+    if not isinstance(answered, list):
+        return
+    missing = {m for m in answered if isinstance(m, str)} - set(harmed)
+    if missing:
+        raise AnswerRefused(
+            "a re-issue answers the people the record names: "
+            f"{len(missing)} of them {'is' if len(missing) == 1 else 'are'} "
+            "not named")
 
 
 def reopen_for_correction(conn, *, tenant_id: str, card_id: str,
@@ -522,7 +560,9 @@ def correction_holds(conn, *, tenant_id: str,
             "  FROM spine.events a WHERE a.tenant_id = %s "
             "  AND a.card_id = e.card_id AND a.literal = 'correction.issued' "
             "  AND a.payload->'answers'->>'correction_event_id' "
-            "      = e.event_id::text)) "
+            "      = e.event_id::text "
+            "  AND " + _answered_by_a_seat("e.payload->'harmed_recipients'")
+            + ")) "
             "ORDER BY e.seq",
             (tenant_id, tenant_id, card_id, tenant_id, tenant_id, tenant_id))
         named = cur.fetchall()
@@ -553,7 +593,9 @@ def correction_holds(conn, *, tenant_id: str,
             "  WHERE a.tenant_id = %s AND a.card_id = %s "
             "  AND a.literal = 'correction.issued' "
             "  AND a.payload->'answers'->>'quarantine_id' "
-            "      = q.quarantine_id::text)",
+            "      = q.quarantine_id::text "
+            "  AND " + _answered_by_a_seat(
+                "q.staging_row->'payload'->'harmed_recipients'") + ")",
             (tenant_id, str(card_id), tenant_id, card_id))
         quarantined = cur.fetchone()[0]
     holds = [_hold(None, None, "correction_not_sealed", n) if n > 0
