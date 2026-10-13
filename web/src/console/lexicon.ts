@@ -65,6 +65,14 @@
 // it is `null`: he has drawn and ratified no sentence for it (a console
 // headline for it is drafted for his seating, not wired). The map now
 // counts 118 keys · 26 with a sentence · 92 `null`.**
+// **RE-COUNTED 2026-10-13 (TERM-1 round 8): 0129 widened the restore-reach
+// reason CHECK by ONE word under the founder's ruling 273 —
+// `opened_on_request`, the task a named seat opened — and it carries a
+// sentence that is NOT his yet: the DRAFT sentence the ruling named, locked
+// at his weekly review. So `BUILD_AUTHORED` RETURNS, with exactly that one
+// key, below the map; the sentence above that says the set is gone is true
+// of 2026-08-14 and false from here. The map now counts 119 keys · 27 with
+// a sentence · 92 `null`.**
 //
 // **~~"every word the four built slots can actually render now speaks in his
 // voice"~~ — RETIRED 2026-08-21 (the re-door's c9f0232 F4). It was false when
@@ -413,10 +421,25 @@ export const LEXICON: Record<string, string | null> = {
   'reason:endpoint_suppressed': 'their endpoint is suppressed, and they are still owed this '
     + 'notice on another handle — the obligation survives the suppression.',
     // A35-RAT 2026-08-14
+  // THE FOURTH, AND IT IS NOT HIS YET. 0129 minted it under his ruling 273
+  // (2026-10-13): a named seat opened this person's last inch (TERM-1's
+  // act). The sentence is the one the ruling named, DRAFT until his weekly
+  // lock (ruling 259 class 3), so it is declared in `BUILD_AUTHORED` below
+  // and the escalations row that renders it carries the mark.
+  'reason:opened_on_request': 'A named seat opened this person’s last inch and gave the '
+    + 'reason.',
   'reason:unreached_timeout': 'the channel window ran out and the machine could not confirm '
     + 'reaching them — the last inch is a human’s to walk.',
     // A35-RAT 2026-08-14
 }
+
+/** THE SENTENCES ON THIS MAP THAT ARE NOT HIS — DRAFT, under the mark, until
+ *  his weekly lock (ruling 259 class 3). `test_console_lexicon.py` reads this
+ *  declaration (non-empty, real keys, never `null`); a surface rendering one
+ *  of these marks its row "DRAFT, not locked". */
+export const BUILD_AUTHORED: ReadonlySet<string> = new Set([
+  'reason:opened_on_request', // ruling 273, 2026-10-13
+])
 
 /** The founder's sentence for a wire word, or `null` when he drew none.
  *

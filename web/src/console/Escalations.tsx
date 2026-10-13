@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { sentence } from './lexicon'
+import { BUILD_AUTHORED, sentence } from './lexicon'
 import { hasVisibleCharacter } from './reason'
 
 // THE LAST INCH — the OPEN restore-reach tasks a named human must work
@@ -341,6 +341,12 @@ function EscRow(
           — it is §11-A35's loudest row, and the totality guard is now what
           makes the next widening impossible to miss. */}
       <div className="escwhy">{sentence(`reason:${e.reason}`) ?? e.reason}</div>
+      {/* TERM-1 round 8 (ruling 273): a reason whose sentence is not his yet
+          — `opened_on_request`, DRAFT until his weekly lock — wears the
+          mark, once, on its own row. */}
+      {BUILD_AUTHORED.has(`reason:${e.reason}`) && (
+        <p className="exportnote">DRAFT, not locked</p>
+      )}
       {/* the notice it belongs to — the accountable owner, its class, its age.
           `harm_correction` is load-bearing: this unreached person is a HARMED
           person owed a confession. Context shown honestly, `None` said plainly,
