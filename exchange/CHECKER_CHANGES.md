@@ -1077,3 +1077,66 @@ The one round-4 assertion the round-4 note had listed as added (the CONTROL disp
 **Revert order, newest first** (the code; this entry, its round-7 text and the SHEET-DRAFTS sections stay, append-only): `git revert --no-edit 28a6003b9 093a87933 722930c1c eed11ee56 10ed43a9d 5463c3dbc 117f692f5 9756a0878 c3d1c6314 0fb4f6b64 87013e254 fccb90041`.
 
 *Correction to the round-8 note above, 2026-10-13 17:39 IST by `date` (doors 5084 r5 A1 and 5061 r7 A1): "A named seat opened this person’s last inch and gave the reason." is **twelve** words, not "Eleven" — `split()` gives 12 for the sentence as set and for the ruling's text. The "Eleven" counted only the first of `lexicon.ts`'s two string pieces. The same wrong count stands in commit `9756a0878`'s message ("11 words") and in the maker's round-8 report ("11/11"). The round-8 line stands as written; this line corrects it.*
+
+### Entry 32, round 9 — TERM-1 · 2026-10-13 (maker 5056; rulings 64, 89 and 235)
+
+*Written by the maker in its own branch at 17:51 IST by `date`, on `claude/term1-correction-hold-5056` from `f9948b286`. Appended under entry 32. No new ruling is cited: this round answers the round-8 doors' advisories and nothing else. The round-7 and round-8 text above stands as written; where this round corrects it, the correction is named here.*
+
+**The three verdicts on round 8, as saved in the hand's checkout:**
+- door 5060 (ordinary; the AC-15 change's lawfulness): **SAFE** — `exchange/session-2026-10-11-claude/floors/DOOR-TERM1-a-r7-5060.md` (sha256/16 `6d5b071832e21316`). It found AC-15's loosening "a correction of an invariant stricter than the floor's words, not a narrowing of what the floor refuses. No founder fork."
+- door 5061 (ruling 64(b)): **SAFE** — `exchange/session-2026-10-11-claude/floors/DOOR-TERM1-b-r7-5061.md` (sha256/16 `60d6ec0f597a4186`).
+- door 5084 (ruling 147's design door): **SAFE** — `exchange/session-2026-10-11-claude/floors/DOOR-TERM1-c-r5-5084.md` (sha256/16 `c2d630b6af014cad`).
+
+**What changed, and why** (commits in order):
+1. **The count** (5084 A1, 5061 A1; `04ec277d7`). The DRAFT sentence is **12** words by `split()`, not "Eleven". The correction is a dated line under `SHEET-DRAFTS.md`'s section and under the round-8 note above. The old lines stand.
+2. **The seal's null** (5060 A1, 5061 A4; `907dd3774` red, `5c3395564`). The opening seal now carries `derivation`, always present:
+   - `"derived"` when `derive_unreached` answered, in which case a null `derived_reason` means none of 0094's three is true;
+   - `"refused"` when it raised, in which case a null means it could not say.
+   - The round-8 `ponytail:` naming the conflation is struck in the act's docstring.
+3. **AC-15's re-issue clause gains `UNCONFESSABLE`** (5060 A3; `80984814b` red, `b615ad335`). This is a checker change in the AC15-1 family; its before → after is below. `b615ad335`'s message says "cures 0ad… red below". That is a slip in the message: it means `80984814b`'s red, and the commit stands.
+4. **The `BUILD_AUTHORED` law** (5084 A2; `27fcef533`). This is a checker change; its before → after is below. The same commit adds a dated line to `build_authored`'s docstring "It is gone".
+5. **Dated lines** (5084 A3, 5060 A4, 5061 A2; `27fcef533`, `e36853236`): on `test_console_lexicon.py`'s `build_authored` docstring and on `Escalations.tsx`'s WHY comment. Each is true of 2026-08-14 and false from 2026-10-13. `DESIGN.md` §11-A20's closing claim is NOT edited: it is canon text under ruling 236, and the hand asks him at the lock.
+
+**The two checker changes, before → after:**
+- **`packages/spine/tests/test_ac15_worst_night.py::harm_unconfessed_before`** (new in this branch; the AC15-1 family):
+  - before: `… AND NOT EXISTS (SELECT 1 FROM spine.events a WHERE <a human re-issue answering e, naming someone and its notice, covering e's readable list, its own confession ended before seq>)`
+  - after: `… AND NOT ((jsonb_typeof(e.payload->'harmed_recipients') <> 'array' OR coalesce(e.payload->>'corrects_notice_id', '') = '') AND EXISTS (SELECT 1 FROM spine.events a WHERE <the same>))` — that is, `notify/correction.py`'s `UNCONFESSABLE` on the answered record, the condition the holds read releases under.
+  - What it now refuses and before admitted: a covering human answer to a CONFESSABLE record. The product refuses to write that answer (`_answers`, 409) and refuses to release it. **Nothing it admitted before that the product admits is now refused.**
+- **`packages/spine/tests/test_console_lexicon.py::TheSentencesAreHis.test_the_sentences_that_are_NOT_his_are_named_as_such`** (PRE-EXISTING ON MAIN): for each declared `BUILD_AUTHORED` key, `assertNotRegex(blocks[key], _CITE.pattern)` is added — no drawn `L<n>` and no `A35-RAT <date>` in the key's own block.
+  - Before, declaring one of his ratified sentences DRAFT passed every test. Door 5084's L2 at `f9948b286`: "lexicon `OK`, web `Tests  390 passed (390)`".
+  - Nothing was removed.
+
+**Every other changed assertion, before → after** (`test_terminal_correction_hold.py`, new in this branch):
+- **The per-word act witness.** The seal subset `{reason, derived_reason, hold, requested_by} == {"opened_on_request", None, word, seat}` becomes `{reason, derived_reason, derivation, hold, requested_by} == {"opened_on_request", None, "derived", word, seat}`, read with `.get`.
+- **The derived-reason witness** adds `seal.get("derivation") == "derived"`.
+- **The machine-row witness:**
+  - It gains a sixth shape, `human_answering_a_confessable_record`; the shapes' tuple gains a fifth element, `confessable`.
+  - `_legacy` gains `notice=None`. The five old shapes pass False and are unchanged.
+- **Added:** `test_the_LAST_INCH_act_seals_a_REFUSED_derivation_as_REFUSED_not_as_no_reason`. It seats a `voice` row after the last sweep, as door 5060's A6 warns. A cleanup gives the person a delivered row, so later sweeps on the class's shared database skip them.
+
+**Every red, verbatim** (worker 5056):
+- **The seal:**
+  - "AssertionError: {'reason': 'opened_on_request', 'derived_reason': None, 'derivation': None} != {… 'derivation': 'refused'}";
+  - "{… 'derivation': None …} != {… 'derivation': 'derived' …}" in each word (and the cards "active", because the subtests stopped before the walk);
+  - "None != 'derived'" (`failures=6`).
+- **AC15-1:** "AssertionError: '7db5db77-…' not found in [] : AC15-1 lets a doctored answer confess the record" (`failures=1`). The read's own assertion held: the record's hold stood.
+- **Reds by sabotage** (each applied, run and restored; porcelain 0 or `cmp` after):
+  - the refused derivation sealed `"derived"` → "{… 'derivation': 'derived'} != {… 'derivation': 'refused'}";
+  - door 5084's L2 (`reason:endpoint_suppressed` declared) → "FAIL: test_the_sentences_that_are_NOT_his_are_named_as_such … Regex matched: 'A35-RAT 2026-08-14' …" (`failures=1`).
+
+**Owed at the landing, not this round — the re-key of 0129** (to the next free number on the `main` it lands on, at its landing turn, with the anchors re-counted):
+1. the file `db/migrations/0129_the_last_inch_opened_on_request.sql`, renamed;
+2. `test_migrations.py`'s `"0129"` key in `ALLOWED_WEAKENINGS` with its comment block, and its `KNOWN_WIDENINGS` row;
+3. the migration's self-record, `VALUES ('0129', …)`;
+4. the migration header's first line and its PROVISIONAL NUMBER paragraph;
+5. `ARCHITECTURE_MAP.md`'s row and its count (regenerate);
+6. the register prose naming 0129 (entry 32's round-8 and round-9 notes, and `SHEET-DRAFTS.md`'s section) — by a dated line, never an edit;
+7. any `COMMENT ON` text naming 0129. **This migration has none**: its column comment names ruling 273, not the number.
+
+Beyond those seven, the branch's own added lines name 0129 in `db/apply_harness.py` (2), `correction.py`, `restore_reach.py`, `worker.py`, `test_console_lexicon.py`, `test_terminal_correction_hold.py`, `Escalations.tsx`, `Escalations.test.tsx`, `Holds.tsx` (1 each) and `lexicon.ts` (2). This was measured over `0909a80e2..HEAD`'s added lines.
+
+**Also owed at the landing, and not this round's:** journey 3's docstring re-bind (ruling 123, with a door's signature); `DESIGN.md` §11-A20's closing claim (the hand asks him at the lock); and the frames for his lock (the hand's).
+
+**Doors owed on round 9:** doors 5061 and 5084 under §4.8b, then 5060, read together with the re-key round.
+
+**Revert order, newest first** (the code; entry 32's notes and the SHEET-DRAFTS lines stay, append-only): `git revert --no-edit e36853236 27fcef533 b615ad335 80984814b 5c3395564 907dd3774`.
