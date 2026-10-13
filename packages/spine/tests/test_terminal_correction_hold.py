@@ -880,6 +880,100 @@ class TheSeatAnswersEveryHold(tv.RideBack):
             dict.fromkeys(cards, "resolved"),
             "a card whose every hold was answered did not close")
 
+    def _legacy(self, card, named, quarantine=False):
+        """A legacy harm correction naming `named` and no notice, sealed
+        or, with `quarantine`, quarantined by the fold (no `_actor`).
+        Returns (the event it corrects, the sealed id or the quarantine
+        id)."""
+        [(event,)] = self._q("SELECT event_id::text FROM spine.events WHERE "
+                             "tenant_id = %s AND card_id = %s ORDER BY seq "
+                             "LIMIT 1", tv.T, card)
+        payload = {"corrects_event_id": event,
+                   "reason": "the line we gave sent residents astray",
+                   "harmed_recipients": named,
+                   "_actor": {"type": "human", "ref": tv.HANDLE}}
+        if quarantine:
+            del payload["_actor"]
+        organ.TheTerminalHolds._stage(self.conn, tv.T, card,
+                                      "correction.issued", payload)
+        self._fold()
+        if quarantine:
+            [(target,)] = self._q(
+                "SELECT quarantine_id::text FROM spine.staging_quarantine "
+                "WHERE tenant_id = %s AND staging_row->>'card_id' = %s",
+                tv.T, card)
+        else:
+            [(target,)] = self._q(
+                "SELECT event_id::text FROM spine.events WHERE tenant_id = %s "
+                "AND card_id = %s AND literal = 'correction.issued'",
+                tv.T, card)
+        return event, target
+
+    def test_a_reissue_must_NAME_every_person_the_record_names(self):
+        """Door 5061 r6 B1: a re-issue naming other people released the
+        answered record's hold, and the card closed over the two people the
+        record named, neither confessed to nor reached. Where the answered
+        record's list is readable — a notice-less sealed list, a quarantined
+        row's staged list — a re-issue that does not cover it is refused
+        409 by count, nothing is staged and the hold stands. (The hand's
+        reading: a re-issue that narrows the record's people is not a lawful
+        correction in Phase 1; a lawful narrowing is a later unit.)"""
+        named = ["rt-named-a", "rt-named-b"]
+        self._sign_in()
+        for shape in ("sealed", "quarantined"):
+            with self.subTest(shape=shape):
+                card = self._gate()
+                self._fold()
+                notice = self._guidance_notice(card)
+                event, target = self._legacy(card, named,
+                                             quarantine=shape == "quarantined")
+                before = self._holds(card)
+                answers = ({"answers_quarantine_id": target}
+                           if shape == "quarantined"
+                           else {"answers_correction_event_id": target})
+                r = self.client.post(
+                    f"/api/console/cards/{card}/corrections", json={
+                        "reason": "re-issued so its confession can run",
+                        "corrects_event_id": event,
+                        "corrects_notice_id": notice,
+                        "harmed_recipients": ["rt-named-a",
+                                              "rt-someone-else"],
+                        **answers})
+                self.assertEqual(r.status_code, 409, r.text)
+                self.assertIn("a re-issue answers the people the record "
+                              "names: 1 of them is not named",
+                              r.json()["detail"])
+                self.assertNotIn("rt-named", r.json()["detail"])
+                self.assertEqual(self._q(
+                    "SELECT count(*) FROM spine.event_staging WHERE "
+                    "tenant_id = %s AND card_id = %s "
+                    "AND literal = 'correction.issued' AND NOT folded",
+                    tv.T, card)[0][0], 0)
+                self._fold()
+                self.assertEqual(self._holds(card), before)
+
+    def test_a_MACHINE_row_carrying_answers_releases_NOTHING(self):
+        """Door 5061 r6 A1: the read trusted any sealed `answers` key — a
+        `correction.issued` naming nobody, sealed under a machine actor,
+        released an unconfessed harm correction's hold. The read now asks
+        the answering row to be a human's harm correction naming its notice
+        and covering the people; this one is none of those, and the hold
+        stands."""
+        card = self._gate()
+        self._fold()
+        notice = self._guidance_notice(card)
+        event, target = self._legacy(card, ["rt-named-a"])
+        before = self._holds(card)
+        organ.TheTerminalHolds._stage(self.conn, tv.T, card,
+                                      "correction.issued", {
+            "corrects_event_id": event, "corrects_notice_id": notice,
+            "reason": "a doctored answer", "harmed_recipients": [],
+            "answers": {"hold": "awaiting_confession",
+                        "correction_event_id": target},
+            "_actor": {"type": "system_job", "ref": "notify.doctor"}})
+        self._fold()
+        self.assertEqual(self._holds(card), before)
+
     def test_a_reissue_cannot_ANSWER_a_correction_whose_confession_CAN_run(
             self):
         """The bypass direction: a re-issue must never stand in for a
