@@ -40,3 +40,15 @@ For the member sentences sheet. All of these are the hand's words, DRAFT under c
 |---|---|
 | 8 | What is wrong with how this was handled? |
 | 4 | Say this is wrong |
+
+## The appeals' deflection page from her receipt page (doors 5063 and 5064, round 6, B1) — drafted 12:37 IST, 2026-10-13
+
+For the member sentences sheet. When an emergency is written into her receipt page's contest form, the page answers with the §5.8 deflection (`receipt_door.deflection_page`, `packages/spine/api/receipt_door.py`). These are the hand's words, DRAFT under class 3 of ruling 259. The heading and the first two sentences are the member page's own deflection words, which this page reuses.
+
+| words | text | where |
+|---|---|---|
+| 9 | If someone may be in danger, call 911 now | the page's heading |
+| 8 | Your words suggest this could be an emergency. | first sentence |
+| 13 | Call 911, or Campus Safety at 555-0199 (demo) — a person answers, immediately. | second sentence |
+| 12 | We received what you said, and the campus will see it too. | last, when her contest was received |
+| 17 | We saved what you said, but it is still waiting in line. Do not wait for it. | last, when it is queued |
