@@ -63,7 +63,9 @@ def _answered_by_a_seat(answered_list: str) -> str:
     return (
         "a.actor_type = 'human' "
         "AND jsonb_typeof(a.payload->'harmed_recipients') = 'array' "
-        "AND jsonb_array_length(a.payload->'harmed_recipients') > 0 "
+        # never jsonb_array_length: SQL does not promise to test the type
+        # first, and a scalar list on ANY correction of the card would raise
+        "AND a.payload->'harmed_recipients' <> '[]'::jsonb "
         "AND coalesce(a.payload->>'corrects_notice_id', '') <> '' "
         f"AND (jsonb_typeof({answered_list}) <> 'array' "
         f"     OR (a.payload->'harmed_recipients') @> ({answered_list}))")

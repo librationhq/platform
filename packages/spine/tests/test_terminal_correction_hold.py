@@ -1040,22 +1040,47 @@ class TheSeatAnswersEveryHold(tv.RideBack):
         `correction.issued` naming nobody, sealed under a machine actor,
         released an unconfessed harm correction's hold. The read now asks
         the answering row to be a human's harm correction naming its notice
-        and covering the people; this one is none of those, and the hold
-        stands."""
-        card = self._gate()
-        self._fold()
-        notice = self._guidance_notice(card)
-        event, target = self._legacy(card, ["rt-named-a"])
-        before = self._holds(card)
-        organ.TheTerminalHolds._stage(self.conn, tv.T, card,
-                                      "correction.issued", {
-            "corrects_event_id": event, "corrects_notice_id": notice,
-            "reason": "a doctored answer", "harmed_recipients": [],
-            "answers": {"hold": "awaiting_confession",
-                        "correction_event_id": target},
-            "_actor": {"type": "system_job", "ref": "notify.doctor"}})
-        self._fold()
-        self.assertEqual(self._holds(card), before)
+        and covering the people. Four rows, each failing one of those, and
+        each releases nothing: the hold stands.
+
+        (The first shape was written red first; the other three were added
+        after the cure, one per clause of `_answered_by_a_seat`, and each
+        is red by deleting its clause — reported, not claimed red first.)"""
+        human = {"type": "human", "ref": tv.HANDLE}
+        machine = {"type": "system_job", "ref": "notify.doctor"}
+        listed, unlisted = ["rt-named-a"], "rt-not-a-list"
+        shapes = {  # (the answered list, actor, the answer's list, notice)
+            "machine_naming_nobody": (listed, machine, [], True),
+            "machine_otherwise_lawful": (listed, machine, listed, True),
+            # over a list that cannot be compared, only the non-empty
+            # clause stands between a nobody-naming row and the release
+            "human_naming_nobody": (unlisted, human, [], True),
+            "human_naming_no_notice": (listed, human, listed, False),
+            "human_naming_other_people": (listed, human, ["rt-someone-else"],
+                                          True),
+        }
+        for shape, (answered, actor, named, with_notice) in shapes.items():
+            with self.subTest(shape=shape):
+                card = self._gate()
+                self._fold()
+                notice = self._guidance_notice(card)
+                event, target = self._legacy(card, answered)
+                before = self._holds(card)
+                payload = {
+                    "corrects_event_id": event,
+                    "reason": "a doctored answer", "harmed_recipients": named,
+                    "answers": {"hold": "awaiting_confession",
+                                "correction_event_id": target},
+                    "_actor": actor}
+                if with_notice:
+                    payload["corrects_notice_id"] = notice
+                organ.TheTerminalHolds._stage(self.conn, tv.T, card,
+                                              "correction.issued", payload)
+                self._fold()
+                # the answered record's own hold stands (a doctored row that
+                # names people holds its card on its own account besides)
+                self.assertEqual([h for h in self._holds(card)
+                                  if h[0] == target], before)
 
     def test_a_reissue_cannot_ANSWER_a_correction_whose_confession_CAN_run(
             self):
