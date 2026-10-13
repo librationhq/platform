@@ -718,24 +718,32 @@ class TheSeatAnswersEveryHold(tv.RideBack):
         return [(h["correction_event_id"], h["reason"], h["people"])
                 for h in owed]
 
-    #: round 7 (door 5084 r4 B1, part b): the act's refusal, verbatim
-    UNRULED = ("no ruled reason word is true for this person; the reason "
-               "vocabulary waits on the founder")
+    def _opening_seal(self, card):
+        """The one `restore_reach.opened` the act staged on `card`."""
+        [(payload,)] = self._q(
+            "SELECT payload FROM spine.event_staging WHERE tenant_id = %s "
+            "AND card_id = %s AND literal = 'restore_reach.opened'",
+            tv.T, card)
+        return payload
 
-    def test_the_LAST_INCH_act_REFUSES_every_person_no_RULED_reason_is_true_of_and_the_HOLD_stands(  # noqa: E501
+    def test_a_SEAT_opens_the_LAST_INCH_for_each_word_sealed_OPENED_ON_REQUEST_and_the_card_CLOSES(  # noqa: E501
             self):
-        """Round 6 opened one task per person under `never_sent` (the row
-        withdrawn unsent at the end), `no_last_inch` (no delivery row) and
-        `reach_unreadable` (the harmed set unreadable; the correction names
-        the people), sealing `endpoint_suppressed` or `unreached_timeout` —
-        and neither was true of them (door 5084 r4 B1): nothing was
-        dispatched, nothing timed out, no suppression left them owed. Until
-        the founder rules the vocabulary, the act refuses 409 by the
-        sentence, seals and opens nothing, and the hold stands.
+        """Ruling 273 (2026-10-13): a task a named seat opened carries the
+        fourth reason word, `opened_on_request` (0129) — the one word true
+        of people the machine never tasked. For `never_sent` (the row
+        withdrawn unsent at the end), `no_last_inch` (no delivery row) and a
+        tied `reach_unreadable` (the harmed set unreadable; the correction
+        names the people), the act opens one task per person, sealed
+        `restore_reach.opened` with that word, the seat's name and reason,
+        the hold word, and `derived_reason` — what the reach derivation
+        finds true of the person's deliveries, None for all three here. The
+        escalations read shows the word; the seat walks the task; the hold
+        clears and the card closes.
 
-        (Renamed and re-pinned in round 7 from round 6's
-        `test_a_SEAT_opens_the_LAST_INCH_for_each_word_nothing_tasked_and_
-        the_card_CLOSES`, which asserted 200 and `opened == 1`.)"""
+        (Round 8 re-pin of round 7's `test_the_LAST_INCH_act_REFUSES_every_
+        person_no_RULED_reason_is_true_of_and_the_HOLD_stands`, which
+        asserted 409 with the sentence that waited on his word, no task, no
+        seal, the hold standing and every card `active`.)"""
         cards = {}
         for word in ("never_sent", "no_last_inch", "reach_unreadable"):
             card = self._gate()
@@ -756,37 +764,52 @@ class TheSeatAnswersEveryHold(tv.RideBack):
                 r = self.client.post(
                     f"/api/console/notices/{notice}/last-inch/{word}",
                     json={"reason": "I will walk to them at the hall desk"})
-                self.assertEqual(r.status_code, 409, r.text)
-                self.assertEqual(r.json()["detail"], self.UNRULED)
+                self.assertEqual(r.status_code, 200, r.text)
+                self.assertEqual(r.json()["opened"], 1, r.text)
                 self.assertEqual(self._q(
-                    "SELECT count(*) FROM spine.restore_reach_tasks WHERE "
-                    "tenant_id = %s AND notice_id = %s", tv.T, notice)[0][0],
-                    0, "a task opened under a reason nobody ruled true")
-                self.assertEqual(self._q(
-                    "SELECT count(*) FROM spine.event_staging WHERE "
-                    "tenant_id = %s AND card_id = %s "
-                    "AND literal = 'restore_reach.opened'", tv.T, card)[0][0],
-                    0, "an opening was sealed for a refused act")
-                self.assertEqual(self._holds(card), [(correction, word, 1)])
+                    "SELECT reason FROM spine.restore_reach_tasks WHERE "
+                    "tenant_id = %s AND notice_id = %s", tv.T, notice),
+                    [("opened_on_request",)])
+                seal = self._opening_seal(card)
+                self.assertEqual(
+                    {k: seal[k] for k in ("reason", "derived_reason", "hold",
+                                          "requested_by")},
+                    {"reason": "opened_on_request", "derived_reason": None,
+                     "hold": word, "requested_by": tv.HANDLE})
+                self.assertEqual(self._holds(card),
+                                 [(correction, "last_inch_open", 1)])
+                tasks = [t for t in self.client.get(
+                    "/api/console/escalations").json()["escalations"]
+                    if t["notice_id"] == notice]
+                self.assertEqual([t["reason"] for t in tasks],
+                                 ["opened_on_request"])
+                r = self.client.post(
+                    f"/api/console/escalations/{tasks[0]['task_id']}/resolve",
+                    json={"reason": "told in person at the hall desk"})
+                self.assertEqual(r.status_code, 200, r.text)
+                self.assertEqual(self._holds(card), [])
         _sign, ca, _path = self._authority()
         out = worker.beat(self.conn, tenant_id=tv.T, sign=_sign,
                           trusted_ca_pem=ca)
         self.assertEqual(out["errors"], {}, out)
         self.assertEqual(
             {w: self._tuple(c)[0] for w, (c, _x, _n) in cards.items()},
-            dict.fromkeys(cards, "active"),
-            "a card closed over people no one was able to reach")
+            dict.fromkeys(cards, "resolved"),
+            "a card whose every hold was answered did not close")
 
-    def test_the_LAST_INCH_act_opens_under_the_RULED_reason_TRUE_of_the_person_and_the_card_CLOSES(  # noqa: E501
+    def test_the_LAST_INCH_act_records_the_DERIVED_reason_beside_OPENED_ON_REQUEST(  # noqa: E501
             self):
-        """The other side of round 7's refusal (an over-refusal would
-        leave a person the act may lawfully task with no task): a
-        `never_sent` person who also carries a suppression that leaves them
-        OWED (`opted_out`, `restore_reach.py`'s `_OBLIGATION_SURVIVES`),
-        written after the last sweep, is opened ONE task under the reason
-        the reach derivation finds true — `endpoint_suppressed` — sealed
-        with the seat's name; the seat walks it, the hold clears, and the
-        card closes."""
+        """A `never_sent` person who also carries a suppression that leaves
+        them OWED (`opted_out`, `restore_reach.py`'s
+        `_OBLIGATION_SURVIVES`), written after the last sweep: the task the
+        seat opens carries `opened_on_request` (ruling 273: the reason for a
+        task opened on request), and the seal records what the reach
+        derivation finds true of the person's deliveries,
+        `derived_reason: endpoint_suppressed`; walked, the card closes.
+
+        (Round 8 re-pin of round 7's `test_the_LAST_INCH_act_opens_under_
+        the_RULED_reason_TRUE_of_the_person_and_the_card_CLOSES`, which
+        asserted the task's reason `endpoint_suppressed`.)"""
         card = self._gate()
         self._fold()
         correction = self._sealed_harm(card, [f"rt-{uuid.uuid4().hex[:8]}"])
@@ -807,7 +830,9 @@ class TheSeatAnswersEveryHold(tv.RideBack):
         self.assertEqual(self._q(
             "SELECT reason FROM spine.restore_reach_tasks WHERE "
             "tenant_id = %s AND notice_id = %s", tv.T, notice),
-            [("endpoint_suppressed",)])
+            [("opened_on_request",)])
+        self.assertEqual(self._opening_seal(card)["derived_reason"],
+                         "endpoint_suppressed")
         self.assertEqual(self._holds(card), [(correction, "last_inch_open", 1)])
         [task] = [t for t in self.client.get(
             "/api/console/escalations").json()["escalations"]
