@@ -637,7 +637,14 @@ class ElevationAtRouteTest(ShieldFixture, unittest.TestCase):
         self.assertIs(card_with([("u1", abstained), ("u4", yes),
                                  ("u2", yes)]), True)
 
-    def test_F10_the_RATIFIED_lane_raises_on_a_SEALED_answer(self):
+    def test_F10_the_RATIFIED_lane_raises_on_a_SEALED_answer_even_when_a_human_says_NO(self):
+        """F10, and door 5029's probe A (round 4, B1). The machine sealed
+        "implicating" (U1/U4 True) and parked the card (U3 ambiguous); one
+        operator ratifies "not implicated". By the hand's decision under
+        ruling 259 class 2 (option 1 of the door's three), a ratified False
+        NEVER lowers a sealed True — TRV-1's "may raise, never lower"
+        carried onto the human lane — so the card is still raised, refused
+        its chain, and drafts nothing."""
         from packages.spine.store.fold import fold_staging
         from packages.spine.triage.ratify import ratify
         from packages.spine.worker import _route_ratified
@@ -650,16 +657,79 @@ class ElevationAtRouteTest(ShieldFixture, unittest.TestCase):
         leaf, entity, _seat, _t = CHAINS["grounds"]
         ratify(self.conn, tenant_id=T1, card_id=card, issue_class=leaf,
                entity_ref=entity, urgency="urgent", safety_adjacent=False,
-               actor_ref="dispatch.rivera", reason="the quad lights it is")
+               actor_ref="dispatch.rivera", reason="the quad lights it is",
+               person_implicating=False)
         fold_staging(self.conn, tenant_id=T1)
         out = _route_ratified(self.conn, tenant_id=T1,
                               window_at=lambda _n: "business_hours", now=NOW)
-        self.assertEqual(out["failures"], [], out)
+        self.assertEqual((out["drafted"], out["failures"]), (0, []), out)
         self.assertEqual(self._shield(report), "elevated",
-                         "the human lane routed a sealed person-implicating "
-                         "report to its chain without raising the shield")
+                         "a human's 'no' lowered the machine's sealed "
+                         "'yes' and the report reached its chain at default")
+        self.assertEqual(self._base(card), "routing_exception")
+        [sealed] = self._staged(card, "route.exception")
+        self.assertEqual(sealed["shield_judged"], "implicating")
+
+    def test_F13_an_earlier_human_YES_is_never_lowered_by_a_later_NO(self):
+        """Door 5029's probe B (round 4, B1): the shield officer ratifies
+        "implicated", a second operator later ratifies "not implicated" —
+        the earlier True governs."""
+        from packages.spine.store.fold import fold_staging
+        from packages.spine.triage.ratify import ratify
+        from packages.spine.worker import _route_ratified
+        # a card with a report and NO U-step answer, so only the humans speak
+        card, report = self._triaged_card_with_report()
+        self.assertIsNone(route_apply.card_implicating(
+            self.conn, tenant_id=T1, card_id=card))
+        leaf, entity, _seat, _t = CHAINS["doors"]
+        for actor, answer in (("shield-officer", True),
+                              ("dean-rivera", False)):
+            ratify(self.conn, tenant_id=T1, card_id=card, issue_class=leaf,
+                   entity_ref=entity, urgency="urgent",
+                   safety_adjacent=False, actor_ref=actor,
+                   reason="the west opener it is",
+                   person_implicating=answer)
+            fold_staging(self.conn, tenant_id=T1)
+        _route_ratified(self.conn, tenant_id=T1,
+                        window_at=lambda _n: "business_hours", now=NOW)
+        self.assertEqual(self._shield(report), "elevated",
+                         "a later 'no' overruled the shield officer's 'yes'")
         self.assertEqual(self._base(card), "routing_exception")
 
+    def test_F14_a_DISOWNED_ratification_is_never_handed_on(self):
+        """Door 5029's A4: the human lane reads only LIVE ratifications —
+        the worker's own liveness test (`_LIVE_RATIFICATION`, now in
+        route/apply.py and imported by the worker: no
+        return sealed after it, none staged and unfolded). A ratification a
+        verdict error's re-entry disowned is not handed on."""
+        from packages.spine.notify.correction import reopen_for_correction
+        from packages.spine.route.apply import commit_action
+        from packages.spine.store.fold import fold_staging
+        from packages.spine.triage.ratify import dispose_not_campus, ratify
+        card, report = self._triaged_card_with_report()
+        ratify(self.conn, tenant_id=T1, card_id=card,
+               issue_class="access.entrance",
+               entity_ref="asset-opener-aspen-w", urgency="urgent",
+               safety_adjacent=False, actor_ref="dispatch.rivera",
+               reason="the west door opener", person_implicating=False)
+        dispose_not_campus(self.conn, tenant_id=T1, card_id=card,
+                           actor_ref="dispatch.rivera",
+                           reason="the opener is the transit shelter's")
+        reopen_for_correction(self.conn, tenant_id=T1, card_id=card,
+                              actor_ref="dispatch.rivera",
+                              reason="the opener is ours after all")
+        fold_staging(self.conn, tenant_id=T1)
+        commit_action(self.conn, T1, card, "reopen_verdict_error",
+                      {"verdict_error": True,
+                       "prior_terminal": "closed_not_campus",
+                       "_actor": {"type": "system_job",
+                                  "ref": "worker.terminal"}},
+                      expect_base="reopened_for_correction")
+        fold_staging(self.conn, tenant_id=T1)
+        self.assertEqual(self._base(card), "triaged")
+        self.assertIsNone(route_apply.human_lane_implicating(
+            self.conn, tenant_id=T1, card_id=card),
+            "a ratification the re-entry disowned was handed on")
 
 #: The eight surfaces, in the published list's own words and order
 #: (`exchange/FLOOR-ENUMERATIONS.md` §AC-16, from the founder lane `:110`).

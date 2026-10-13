@@ -275,7 +275,8 @@ from packages.spine.notify.send import release_deferred, run_send
 from packages.spine.proof.export import export_card, read_export, write_export
 from packages.spine.proof.verify import VerifyResult, verify_export
 from packages.spine.reasons import has_visible_character
-from packages.spine.route.apply import (ActionRefused, _actor,
+from packages.spine.route.apply import (_LIVE_PARAMS, _LIVE_RATIFICATION,
+                                        _REENTRY, ActionRefused, _actor,
                                         _card_is_elevated, _literal,
                                         commit_action,
                                         human_lane_implicating, route_card)
@@ -900,32 +901,10 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
 #: that routed an unbounded backlog would starve every organ after it.
 RATIFIED_PER_BEAT = 10
 
-#: THE RETURN THAT DISOWNS (J-1.outsider, ruling 117): the word
-#: `reopen_verdict_error` seals, asked of the model's REFINEMENT. It is also
-#: `reterminalize`'s word, and on a `triaged` card that changes nothing: no
-#: other act returns a card to `triaged`, so a return newer than a
-#: ratification on a `triaged` card is always the verdict error's.
-_REENTRY = _literal("reopen_verdict_error")
-
-#: DOES CARD `c` CARRY A LIVE RATIFICATION — one spelling, asked by the window
-#: and the backlog count in `_route_ratified` and by `_ratified_claims`, so the
-#: three cannot answer one card two ways (the RATIFICATION_LITERALS lesson).
-#: Live: a ratification with no return sealed AFTER it (the seal the verdict
-#: error leaves, which disowns every ratification before it), and no return
-#: STAGED and not yet folded (an unfolded row is newer than every sealed one:
-#: `seq` is assigned at the fold). Parameters: `_LIVE_PARAMS`.
-#: ponytail: a return the fold QUARANTINES is marked folded and never sealed,
-#: so it would disown nothing; the fold quarantines no row `commit_action`
-#: stages today — read `spine.staging_quarantine` here the day one does.
-_LIVE_RATIFICATION = (
-    "EXISTS (SELECT 1 FROM spine.events e WHERE e.tenant_id = c.tenant_id "
-    "AND e.card_id = c.card_id AND e.literal = ANY(%s) AND NOT EXISTS "
-    "(SELECT 1 FROM spine.events r WHERE r.tenant_id = c.tenant_id "
-    "AND r.card_id = c.card_id AND r.literal = %s AND r.seq > e.seq)) "
-    "AND NOT EXISTS (SELECT 1 FROM spine.event_staging s "
-    "WHERE s.tenant_id = c.tenant_id AND s.card_id = c.card_id "
-    "AND s.literal = %s AND NOT s.folded)")
-_LIVE_PARAMS = (list(RATIFICATION_LITERALS), _REENTRY, _REENTRY)
+#: THE RETURN THAT DISOWNS and THE LIVENESS OF A RATIFICATION (`_REENTRY`,
+#: `_LIVE_RATIFICATION`, `_LIVE_PARAMS`) moved, unchanged, to
+#: `route/apply.py` (AC-16 round 5, door 5029's A4), so the human lane's
+#: reader asks the same one spelling this organ asks; imported above.
 
 
 def _ratified_claims(conn, *, tenant_id: str, card_id: str) -> dict | None:

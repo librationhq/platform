@@ -483,6 +483,68 @@ def card_implicating(conn, *, tenant_id: str, card_id: str) -> bool | None:
         for o in outputs if isinstance(o, dict)))
 
 
+#: THE RETURN THAT DISOWNS (J-1.outsider, ruling 117): the word
+#: `reopen_verdict_error` seals, asked of the model's REFINEMENT. It is also
+#: `reterminalize`'s word, and on a `triaged` card that changes nothing: no
+#: other act returns a card to `triaged`, so a return newer than a
+#: ratification on a `triaged` card is always the verdict error's.
+_REENTRY = _literal("reopen_verdict_error")
+
+#: DOES CARD `c` CARRY A LIVE RATIFICATION — one spelling, asked by the window
+#: and the backlog count in `worker._route_ratified`, by `worker._ratified_
+#: claims` and (AC-16 round 5) by `human_lane_implicating` below, so they
+#: cannot answer one card two ways (the RATIFICATION_LITERALS lesson). Moved
+#: here from `worker.py` unchanged; the worker imports it.
+#: Live: a ratification with no return sealed AFTER it (the seal the verdict
+#: error leaves, which disowns every ratification before it), and no return
+#: STAGED and not yet folded (an unfolded row is newer than every sealed one:
+#: `seq` is assigned at the fold). Parameters: `_LIVE_PARAMS`.
+#: ponytail: a return the fold QUARANTINES is marked folded and never sealed,
+#: so it would disown nothing; the fold quarantines no row `commit_action`
+#: stages today — read `spine.staging_quarantine` here the day one does.
+_LIVE_RATIFICATION = (
+    "EXISTS (SELECT 1 FROM spine.events e WHERE e.tenant_id = c.tenant_id "
+    "AND e.card_id = c.card_id AND e.literal = ANY(%s) AND NOT EXISTS "
+    "(SELECT 1 FROM spine.events r WHERE r.tenant_id = c.tenant_id "
+    "AND r.card_id = c.card_id AND r.literal = %s AND r.seq > e.seq)) "
+    "AND NOT EXISTS (SELECT 1 FROM spine.event_staging s "
+    "WHERE s.tenant_id = c.tenant_id AND s.card_id = c.card_id "
+    "AND s.literal = %s AND NOT s.folded)")
+_LIVE_PARAMS = (list(REFINEMENT["operator_ratify"]), _REENTRY, _REENTRY)
+
+
+def human_answers(conn, *, tenant_id: str, card_id: str) -> list:
+    """Every LIVE ratification's TRV-2 answer on the card, oldest first —
+    `True`/`False` only (an unanswered claim says nothing). Sealed
+    ratifications are live by the worker's own test (`_LIVE_RATIFICATION`)
+    and no return sealed after the one read; a ratification still staged
+    and unfolded is live until a return is staged after it."""
+    lits = list(REFINEMENT["operator_ratify"])
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "SELECT e.payload -> 'person_implicating' FROM spine.cards c "
+            "JOIN spine.events e ON e.tenant_id = c.tenant_id "
+            "AND e.card_id = c.card_id WHERE c.tenant_id = %s "
+            "AND c.card_id = %s AND e.literal = ANY(%s) AND NOT EXISTS "
+            "(SELECT 1 FROM spine.events x WHERE x.tenant_id = c.tenant_id "
+            "AND x.card_id = c.card_id AND x.literal = %s AND x.seq > e.seq) "
+            "AND " + _LIVE_RATIFICATION + " ORDER BY e.seq",
+            (tenant_id, card_id, lits, _REENTRY, *_LIVE_PARAMS))
+        sealed = [v for (v,) in cur.fetchall()]
+        cur.execute(
+            "SELECT s.payload -> 'person_implicating' FROM spine.event_staging "
+            "s WHERE s.tenant_id = %s AND s.card_id = %s AND s.literal = "
+            "ANY(%s) AND NOT s.folded AND NOT EXISTS (SELECT 1 FROM "
+            "spine.event_staging t WHERE t.tenant_id = %s AND t.card_id = %s "
+            "AND t.literal = %s AND (t.created_at, t.staging_seq) > "
+            "(s.created_at, s.staging_seq)) ORDER BY s.created_at, "
+            "s.staging_seq",
+            (tenant_id, card_id, lits, tenant_id, card_id, _REENTRY))
+        staged = [v for (v,) in cur.fetchall()]
+    return [v for v in sealed + staged if isinstance(v, bool)]
+
+
 def human_lane_implicating(conn, *, tenant_id: str, card_id: str):
     """The determination the two HUMAN lanes hand on — the ratified card
     (`worker._route_ratified`) and the manual placement (the console's
@@ -491,22 +553,22 @@ def human_lane_implicating(conn, *, tenant_id: str, card_id: str):
     §5.0 promised; until a human ratifies, the card is elevated and the
     machine drafts no notice."
 
-    So: the NEWEST ratification's `person_implicating` (TRV-2's claim,
-    `triage/ratify.py::ratify`) when a human answered it; else the card's
-    SEALED U1/U4 answer (`card_implicating`); else `None` — and `None`
-    fails SAFE in `route_card`/`override` (raised, refused its chain, no
-    notice drafted). The machine never presumes "no" for the reporter."""
-    with conn.cursor() as cur:
-        cur.execute("SELECT payload -> 'person_implicating' FROM "
-                    "spine.event_staging WHERE tenant_id = %s AND card_id = "
-                    "%s AND literal = ANY(%s) ORDER BY created_at DESC, "
-                    "staging_seq DESC LIMIT 1",
-                    (tenant_id, card_id,
-                     list(REFINEMENT["operator_ratify"])))
-        row = cur.fetchone()
-    if row is not None and isinstance(row[0], bool):
-        return row[0]
-    return card_implicating(conn, tenant_id=tenant_id, card_id=card_id)
+    THE MAXIMUM OF THE ANSWERS ON RECORD — the hand's decision under ruling
+    259 class 2 (door 5029's B1, option 1 of its three; round 5): a ratified
+    `False` NEVER lowers a sealed machine `True` (U1/U4) or an earlier
+    human `True`; a human may raise, or answer an abstention. TRV-1's "may
+    raise, never lower" carried onto the human lane. So: any `True` — the
+    machine's or a live ratification's — wins; else any `False`; else
+    `None`, which fails SAFE in `route_card`/`override`. The machine never
+    presumes "no" for the reporter, and one operator's "no" never sends a
+    report the machine or a colleague judged implicating to its chain."""
+    answers = human_answers(conn, tenant_id=tenant_id, card_id=card_id)
+    machine = card_implicating(conn, tenant_id=tenant_id, card_id=card_id)
+    if machine is True or True in answers:
+        return True
+    if machine is False or False in answers:
+        return False
+    return None
 
 
 def fails_safe(conn, *, tenant_id: str, card_id: str) -> bool:
