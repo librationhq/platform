@@ -669,6 +669,10 @@ class ElevationAtRouteTest(ShieldFixture, unittest.TestCase):
         self.assertEqual(self._base(card), "routing_exception")
         [sealed] = self._staged(card, "route.exception")
         self.assertEqual(sealed["shield_judged"], "implicating")
+        # door 5028's A2: the routing seal carries BOTH answers, so a
+        # verifier sees what the machine had said beside the human's word
+        self.assertEqual(sealed.get("shield_answers"),
+                         {"machine": True, "human": [False]})
 
     def test_F13_an_earlier_human_YES_is_never_lowered_by_a_later_NO(self):
         """Door 5029's probe B (round 4, B1): the shield officer ratifies
@@ -695,6 +699,9 @@ class ElevationAtRouteTest(ShieldFixture, unittest.TestCase):
         self.assertEqual(self._shield(report), "elevated",
                          "a later 'no' overruled the shield officer's 'yes'")
         self.assertEqual(self._base(card), "routing_exception")
+        [sealed] = self._staged(card, "route.exception")
+        self.assertEqual(sealed.get("shield_answers"),
+                         {"machine": None, "human": [True, False]})
 
     def test_F14_a_DISOWNED_ratification_is_never_handed_on(self):
         """Door 5029's A4: the human lane reads only LIVE ratifications —

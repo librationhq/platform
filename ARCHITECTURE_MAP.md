@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**98 modules · 500 public symbols**
+**98 modules · 501 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -650,6 +650,7 @@ THE REPORTER IS ASKED WHETHER THE FIX HELD — the ride-back ask (unit U-RP).
 - `def human_lane_implicating` — The determination the two HUMAN lanes hand on — the ratified card
 - `def override` — §5.2's "a human can always override (override recorded with
 - `def route_card` — Resolve, then move the card and seal the reason — atomically.
+- `def shield_answers` — Both answers on record, as every routing seal carries them (door
 - `def shield_holder` — Who resolves an elevated case NOW — ARCHITECTURE §5.0's "designated
 
 ### `packages/spine/route/resolve.py`

@@ -562,13 +562,24 @@ def human_lane_implicating(conn, *, tenant_id: str, card_id: str):
     `None`, which fails SAFE in `route_card`/`override`. The machine never
     presumes "no" for the reporter, and one operator's "no" never sends a
     report the machine or a colleague judged implicating to its chain."""
-    answers = human_answers(conn, tenant_id=tenant_id, card_id=card_id)
-    machine = card_implicating(conn, tenant_id=tenant_id, card_id=card_id)
+    on_record = shield_answers(conn, tenant_id=tenant_id, card_id=card_id)
+    machine, answers = on_record["machine"], on_record["human"]
     if machine is True or True in answers:
         return True
     if machine is False or False in answers:
         return False
     return None
+
+
+def shield_answers(conn, *, tenant_id: str, card_id: str) -> dict:
+    """Both answers on record, as every routing seal carries them (door
+    5028's A2): the machine's sealed U1/U4 determination (`card_implicating`:
+    True/False/None) and every live human answer, oldest first — so a
+    verifier sees what the machine had said beside what a human ratified."""
+    return {"machine": card_implicating(conn, tenant_id=tenant_id,
+                                        card_id=card_id),
+            "human": human_answers(conn, tenant_id=tenant_id,
+                                   card_id=card_id)}
 
 
 def fails_safe(conn, *, tenant_id: str, card_id: str) -> bool:
@@ -696,15 +707,17 @@ def route_card(conn, *, tenant_id: str, card_id: str, issue_class: str,
         outcome = resolve(cur, tenant_id=tenant_id, issue_class=issue_class,
                           entities=entities, urgency=urgency,
                           calendar_window=calendar_window, now=now)
+    answers = shield_answers(conn, tenant_id=tenant_id, card_id=card_id)
     # ONE transaction from the raise to the seal: a refused move takes the
     # raise back with it (commit_action nests as a savepoint).
     with conn.transaction():
         return _route_resolved(conn, tenant_id, card_id, outcome,
-                               issue_class, issue_class_run, implicating)
+                               issue_class, issue_class_run, implicating,
+                               answers)
 
 
 def _route_resolved(conn, tenant_id, card_id, outcome, issue_class,
-                    issue_class_run, implicating):
+                    issue_class_run, implicating, answers):
     """`route_card`'s three sealing branches, inside its transaction."""
     raised = (_raise_shield(conn, tenant_id, card_id, implicating)
               if isinstance(outcome, Assignment) and _raises(implicating)
@@ -737,6 +750,7 @@ def _route_resolved(conn, tenant_id, card_id, outcome, issue_class,
             "unknown_entities": list(outcome.unknown_entities),
             "graph_release": outcome.release_id,
             "shield_judged": _judged(implicating),
+            "shield_answers": answers,
             **_actor("route.resolve"),
         }
         if raised:
@@ -787,6 +801,7 @@ def _route_resolved(conn, tenant_id, card_id, outcome, issue_class,
             "reached": list(outcome.reached),
             "unknown_entities": list(outcome.unknown_entities),
             "shield_judged": _judged(implicating),
+            "shield_answers": answers,
             **_actor("route.resolve"),
         }
         commit_action(conn, tenant_id, card_id, "routing_success", payload,
@@ -801,6 +816,7 @@ def _route_resolved(conn, tenant_id, card_id, outcome, issue_class,
             "unknown_entities": list(outcome.unknown_entities),
             "graph_release": outcome.release_id,
             "shield_judged": _judged(implicating),
+            "shield_answers": answers,
             **_actor("route.resolve"),
         }
         commit_action(conn, tenant_id, card_id, "routing_exception", payload,
@@ -892,6 +908,8 @@ def override(conn, *, tenant_id: str, card_id: str, owner_ref: str,
         "override_reason": reason,
         "overrides": "routing_exception",
         "shield_judged": _judged(implicating),
+        "shield_answers": shield_answers(conn, tenant_id=tenant_id,
+                                         card_id=card_id),
         "_actor": {"type": "human", "ref": actor_ref},
     }
     with conn.transaction():
