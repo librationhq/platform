@@ -877,3 +877,105 @@ The one round-4 assertion the round-4 note had listed as added (the CONTROL disp
 - door 5084 (ruling 147's design door: the lock, and the new act's DRAFT words and face).
 
 **Revert order, newest first** (the code; the records `141a2f65c` and this note stay, append-only): `git revert --no-edit 65456f406 a3d6e5cef 4aaced412 cf1ccfccf c33ddaedd c2caa9775 22437f6fb 59ba3f4f6 3f144fcc6 a73fd5788 fa79d1d62 2ceda343e f66166eba a74588899`.
+
+
+## 32 · 2026-10-13 — the terminal organ's revoked-declaration witness is re-pinned: a harmed person whose every delivery row is their own `declaration_revoked` holds nothing, and the reopened card carrying only them returns (TERM-1 round 7, maker 5056; the hand's class-2 decision under ruling 259; rulings 64, 89, 235 and 265)
+
+*Written by the maker in its own branch at 08:19 IST by `date`, on `claude/term1-correction-hold-5056` from `ba3b9e7a7`. It is a numbered entry because one assertion in a module pre-existing on `main` moved (below). It is also the round-7 note: everything else this round changed is recorded here, under this entry, in the shape of rounds 4–6's notes.*
+
+**The verdicts this round answers, as saved:**
+- door 5061 (64(b)) on round 6: **REFUSED** on B1, with A1–A5 — `exchange/session-2026-10-11-claude/DOOR-TERM1-b-r6-5061.md` in the hand's checkout (sha256/16 `31d25f1d62d9268e`);
+- door 5084 (ruling 147's design door) on round 6: **REFUSED** on B1 and B2, with A1–A6 — `exchange/session-2026-10-11-claude/DOOR-TERM1-c-r4-5084.md` in the hand's checkout (sha256/16 `5ab1615a2035bdcb`);
+- door 5060 (ordinary) on round 6: **its report had not reached this maker when this was written**. It was neither in the hand's brief nor saved under that directory at 08:09 IST, so it is not quoted here.
+
+**Whose decisions these are:**
+- **The hand's, under ruling 259's class 2 (the most protective default), not the founder's:** a person whose every delivery row is `declaration_revoked` is NOT owed and is never chased. Migration 0054 makes the withdrawal irreversible, and `restore_reach.py:298-301` says chasing them back is the act it exists to prevent. They are excluded from `never_sent` and `no_last_inch`, so no hold stands on their account and the last-inch act never tasks them.
+- **The hand's reading on door 5061's open question:** a re-issue that NARROWS the record's people is not a lawful correction of a wrongly named list in Phase 1, so it is refused. A lawful narrowing is a later unit with its own ruling.
+- **WAITS ON THE FOUNDER'S WORD (asked by the hand at 07:4x IST):** the reason vocabulary for a task opened on a seat's request. The options are a fourth ruled reason, or a DRAFT sentence keyed on the hold word with no new word.
+  - Until his word, the last-inch act seals only one of 0094's three reasons (`unreached_timeout`, `endpoint_suppressed`, `channel_failed`), and only where `restore_reach.py::derive_unreached` finds it true of the person. Otherwise it refuses 409 with "no ruled reason word is true for this person; the reason vocabulary waits on the founder" and writes nothing.
+  - For the shapes `never_sent`, `no_last_inch` and a tied `reach_unreadable` normally hold, no reason is true. So **an `active` card held by one of those words has no exit in this tree again until his word.** `worker.py::_terminal` says so in a dated paragraph that withdraws round 6's "now someone can act".
+  - The seated line stays. The re-issue's exit for `correction_unreadable` and the notice-less shape stands.
+
+**The checker change (this entry's number):**
+- `packages/spine/tests/test_terminal_organ.py` is **pre-existing on `main`**. The test is `test_a_harmed_resident_the_machine_will_NEVER_TASK_holds_as_NO_LAST_INCH`, in commit `6b363c0e0`; the cure is `2a16fdea2`.
+  - `self.assertEqual(out["terminal"], {"resolved": 0, "returned": 0, "held": []})` → `{"resolved": 0, "returned": 1, "held": []}`
+  - `self.assertEqual(self._holds(conn, tenant, revoked), [(c_revoked, "no_last_inch", 1)])` → `self.assertEqual(self._holds(conn, tenant, revoked), [])`
+  - The rowless person's assertion is unchanged (`[(c_rowless, "no_last_inch", 1)]`), as are the no-task assertion and the method's name. The docstring gains a dated clause and strikes nothing.
+  - Red on `9bf871d5a`: "AssertionError: {'resolved': 0, 'returned': 0, 'held': []} != {'resolved': 0, 'returned': 1, 'held': []}".
+  - **The teeth this moves:** the witness now refuses a revoked person holding the card. Before, it refused one being released. The sibling the doors may ask for is the new witness below, which drives the same shape through a gate card and the act.
+
+**What changed, and why** (commits in order):
+1. **Door 5061 B1, A1: a re-issue answers every person the record names.**
+   - `issue_correction`'s `_answers` reads the answered record's harmed list: a notice-less sealed correction's, or a quarantined row's staged one. Where it is a list, `_covers` refuses a re-issue that does not name every person on it, 409, by count: "a re-issue answers the people the record names: N of them is/are not named".
+   - **A sealed list that is not a list cannot be compared, so the seat's re-issue stands there.**
+   - The read's two exclusions require the answering row to be a human's harm correction that names its notice, names someone, and covers the answered list where that list is readable (`_answered_by_a_seat`).
+   - Commits: `c03182853` (the existing re-issue witness re-pinned), `35bf86dae` (red), `9bf871d5a`, `b37027dd5` (one witness shape per clause; the non-empty test made safe, below).
+2. **Door 5084 B1(a): the hand's class-2 decision**, as above. Commits `6b363c0e0` (red), `2a16fdea2`.
+3. **Door 5084 B1(b): the act seals a reason that is true, or opens nothing.**
+   - `open_last_inch_for_hold` asks `derive_unreached` for the reason and the need of each person: one derivation, never a second. `_high_need` is no longer imported.
+   - A refusal from the derivation is re-raised without people's refs.
+   - ponytail: all-or-nothing per hold. The machine's own sweep tasks anyone a reason is true of at its next beat.
+   - Commits: `0b8e6ff25` (red), `f9acc8435`, `a35fc6271` (the sentence cut to the hand's 16 words, because it renders in the row).
+4. **Door 5084 B2, A3, A5, A6 (the face).**
+   - The lead is "Opens one task for each person this hold stands on."
+   - Each act row opens with a DRAFT line naming its hold (`LAST_INCH_WHICH`).
+   - The meta is "the record keeps your name and your sentence".
+   - Act rows render only where `people > 0`.
+   - A dated line corrects the stale `UNSTAGED` comment. The original comment is unedited.
+   - Commits: `64a389111` (red), `a34952838`.
+5. **The words brought true:** `worker.py::_terminal`'s round-7 paragraph, the act's docstring, a comment in `_unreached_members`, and a dated line under `LAST_INCH`. Commit `3e453272c`.
+
+**Every other changed assertion, before and after** (all in modules new in this branch unless named):
+- **`test_terminal_correction_hold.py`, the re-issue witness** (`c03182853`). The request's `"harmed_recipients": [f"rt-{uuid.uuid4().hex[:8]}"]` → `(named if isinstance(named, list) else [f"rt-{uuid.uuid4().hex[:8]}"])`, so it names the original's people where their list is readable. Green before the cure and after it.
+- **`test_terminal_correction_hold.py`, the last-inch witness** (`0b8e6ff25`, tightened in `a35fc6271`). It is renamed from `test_a_SEAT_opens_the_LAST_INCH_for_each_word_nothing_tasked_and_the_card_CLOSES` to `test_the_LAST_INCH_act_REFUSES_every_person_no_RULED_reason_is_true_of_and_the_HOLD_stands`. Per word:
+  - `self.assertEqual(r.status_code, 200, r.text)` / `self.assertEqual(r.json()["opened"], 1, r.text)` / the hold → `last_inch_open` / one task resolved / every card `"resolved"`
+  - → `self.assertEqual(r.status_code, 409, r.text)` / `self.assertEqual(r.json()["detail"], self.UNRULED)` / no task row / no `restore_reach.opened` staged / the hold as it stood / every card `"active"` after a beat.
+- **`test_terminal_correction_hold.py`, the machine-row witness** (new this round, `35bf86dae`; widened in `b37027dd5`). `self.assertEqual(self._holds(card), before)` → `self.assertEqual([h for h in self._holds(card) if h[0] == target], before)`. A doctored row that names people holds its card on its own account, so only the answered record's hold is compared.
+- **Assertions added** (none removed):
+  - B1's two shapes, refused and the hold standing;
+  - the machine-row witness's five shapes;
+  - the revoked person through a gate card (holds nothing, the act opens nothing, the card closes);
+  - the over-refusal witness (a `never_sent` person who also carries a surviving `opted_out` suppression is opened one task under `endpoint_suppressed`, and the card closes);
+  - five vitest cases in `web/src/console/Holds.test.tsx`.
+- **A correction to round 6's note (door 5061 A4):** that note calls `web/src/console/Holds.test.tsx` "new in this branch, `a74588899`". **The file is pre-existing on `main`** (present at the merge base `a2eed0dfb`). The cases it changed were the branch-new TERM-1 cases. Round 6's note stands as written; this line is its correction.
+
+**Every red, verbatim** (worker 5056):
+- **B1:** "AssertionError: 200 != 409 : {"staged":true,"harm_correction":true,"issued_by":"dean-rivera"}" in both shapes (sealed, quarantined).
+- **A1:** "AssertionError: Lists differ: [] != [('…', 'awaiting_confession', 1)]" (`FAILED (failures=3)`, with B1).
+- **Class 2, the organ witness:** as above.
+- **Class 2, the gate witness:** "AssertionError: Lists differ: [('…', 'no_last_inch', 1)] != []" (`FAILED (failures=1)`).
+- **The act's refusal:** "AssertionError: 200 != 409 : {"notice_id":"…","hold":"never_sent","opened":1}", and the same for `no_last_inch` and `reach_unreadable` (`FAILED (failures=3)`).
+- **The face:** "expected 'A harm correction on this card waits …' to contain 'Opens one task for each person this h…'"; "expected 'Why you will walk to these people, in…' to contain 'For the people whose notice was withd…'"; "expected 'A harm correction on this card is not…' to contain 'For the people the correction names; …'"; "expected true to be false" (`Tests  4 failed | 44 passed (48)`).
+- **Reds by sabotage, for witnesses that were green at their writing** (each applied, run and restored; `git status --porcelain` 0 or `cmp` 0 after):
+  - the act always refusing (`unruled = list(members)`): "AssertionError: 409 != 200 : {"detail":"no ruled reason word is true for this person; the reason vocabulary waits on the founder (1 of 1 on this hold): nothing was opened"}" (the sentence before `a35fc6271`);
+  - each clause of `_answered_by_a_seat` deleted in turn: actor → "FAIL … (shape='machine_otherwise_lawful')"; non-empty → "FAIL … (shape='human_naming_nobody')"; notice → "FAIL … (shape='human_naming_no_notice')"; coverage → "FAIL … (shape='human_naming_other_people')";
+  - the no-seat mark gated on `seat &&`: "× … no seat: the sign-in row still carries the mark, once" (`Tests  1 failed | 47 passed (48)`).
+- **Found by a sabotage, and cured without a red-first witness:** with the notice clause deleted, the planner applied `jsonb_array_length` to a scalar list and the holds read raised "psycopg.errors.InvalidParameterValue: cannot get array length of a scalar". SQL does not promise to test the type first. The non-empty test is now `a.payload->'harmed_recipients' <> '[]'::jsonb`, which cannot raise. No witness pins the planner's order; that is said here, not claimed.
+
+**The DRAFT register, round 7** (ruling 259, class 3; words by whitespace token / token with a letter, by script):
+- **On the panel, inside each marked act row:**
+  - lead: "Opens one task for each person this hold stands on." (10/10)
+  - meta: "the record keeps your name and your sentence" (8/8)
+  - `never_sent`: "For the people whose notice was withdrawn before it was sent." (11/11)
+  - `no_last_inch`: "For the people with no delivery of this notice on record." (11/11)
+  - `reach_unreadable`: "For the people the correction names; the record cannot say whether they were reached." (14/14)
+  - Unchanged from round 6: the well (10), the label (6), the small "opened", and the sign-in act.
+- **Rendered in the row when they occur (door 5084 A6: round 6's register omitted these):**
+  - "no ruled reason word is true for this person; the reason vocabulary waits on the founder" (16/16);
+  - "the delivery record carries a shape the reach derivation refuses: nothing was opened" (13/13);
+  - "the signed snapshot cannot classify these people's need (UnclassifiablePerson): nothing was opened" (12/12);
+  - "no person on this confession holds as '‹word›': nothing was opened" (11/11);
+  - "notice '‹id›' is not a harm correction's confession whose honest end is sealed: the last inch opens only on one" (20/20);
+  - the 404 "no such notice" (3/3).
+- **No screen (the re-issue is API-only):** "a re-issue answers the people the record names: N of them is/are not named" (14/13).
+- The mark stays once per act row. The three seated lines carry none (ruling 267).
+
+**Disclosed, not cured here:**
+- **The act row is still offered where the store will refuse it.** Until his word, the act refuses in every shape the witnesses seat. That sits against `Holds.tsx`'s own law, "the states with no human act say so rather than offering a button the store would refuse". The hand's brief keeps the row and pins its mark; whether to hide it until his word is the hand's call.
+- Two confessions holding the same word still render two alike rows (a `ponytail:` in `Holds.tsx`).
+- `test_journey_3_recipient_guided.py`'s docstring still names "a harmed person whose every row is their own `declaration_revoked`" as a `no_last_inch` shape. Since this round that is the rowless person only. The file is bound in `tools/stranger_sources.json` (ruling 123), so it is not edited here.
+- Door 5084's A2 and A4 (the frames in `pin.py`, and the opening seal's machine actor against the "opened by ‹seat›" line), and door 5061's A2, A3 and A5, are not this round's brief.
+
+**Doors owed on round 7:** door 5061 and door 5084 under §4.8b, then door 5060.
+
+**Revert order, newest first** (the code; this entry stays, append-only): `git revert --no-edit a35fc6271 3e453272c a34952838 64a389111 b37027dd5 f9acc8435 0b8e6ff25 2a16fdea2 6b363c0e0 9bf871d5a 35bf86dae c03182853`.
