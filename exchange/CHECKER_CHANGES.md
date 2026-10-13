@@ -1446,3 +1446,19 @@ No checker, gate, workflow, bound file, numbered register entry or instrument mo
 - D12's lock is the founder's at his weekly lock.
 
 **Revert**, newest first, this round: `git revert <this note's commit> 0db7da2ba 6cff863a1 f3c93c7c1 3fec9f975 a32934f50 b1caea522 d72ce1823`, then round 6's twelve above. No revert has been run.
+
+### 33 · a correction to the round-7 note — 2026-10-13 (maker 4976)
+
+*Appended. The round-7 note stands as written.*
+
+- **It counts "the form witness's eleven". By AST the form witness adds 9 assertions:**
+  - the form present;
+  - absent elsewhere (one site, in a loop);
+  - her receipt absent;
+  - the bytes;
+  - the headers;
+  - in her name;
+  - the seal;
+  - the second contest's status;
+  - the collapse count.
+- **The totals stand.** test_appeals gains 18 sites and loses 3, 161 → 176: the three re-pinned, "another outcome's sentence", the `_shown` absence check, these 9, the refusal witness's 2 and the unheld page's 2.
