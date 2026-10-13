@@ -226,7 +226,8 @@ class OperatorRoles(unittest.TestCase):
             for role in ("shield_officer", "shield_backup"):
                 with self.subTest(role=role):
                     with self.assertRaises(psycopg.errors.CheckViolation) \
-                            as caught, self.conn.transaction():
+                            as caught, \
+                            self.conn.transaction(force_rollback=True):
                         self._grant(cur, "reg1-seat", role, tenant=REAL)
                     self.assertIn("fictional enclosure",
                                   str(caught.exception))
@@ -243,7 +244,8 @@ class OperatorRoles(unittest.TestCase):
                      "role = 'shield_officer'", (REAL, T1))):
                 with self.subTest(update=label):
                     with self.assertRaises(psycopg.errors.CheckViolation) \
-                            as caught, self.conn.transaction():
+                            as caught, \
+                            self.conn.transaction(force_rollback=True):
                         cur.execute(stmt, args)
                     self.assertIn("fictional enclosure",
                                   str(caught.exception))
