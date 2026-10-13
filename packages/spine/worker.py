@@ -903,11 +903,21 @@ def _off_the_beat(walk, connect, tenant_id: str, card_id: str) -> dict | None:
     A BOUND IN TIME EXISTS, by reasoning (round 2d; door 5097's round-2c A7;
     not measured): each round's calls seal at the round's end, at most one
     hard timeout (30 s) plus seal time after it began, so the sealed total
-    lags the true total by at most that window. The overshoot is then at
+    lags the true total by at most that window. ~~The overshoot is then at
     most (the passes admitted in one such window + the one a serial gate
     also allows) x one pass's maximum spend (eight steps at up to
     `MAX_TOKENS_PER_STEP` out, plus input) — bounded by the arrival rate,
-    through the damper's admission ceiling, not by the number of tails.
+    through the damper's admission ceiling, not by the number of tails.~~
+    CORRECTED 2026-10-13 (round 3; door 5097's round-2d A1, correcting its
+    own round-2c A7): that undercounts. The passes already in flight when
+    the true total crosses the ceiling count too — each was admitted
+    lawfully and runs all its remaining rounds, and a pass lasts at most
+    three rounds, about 3 x 30 s = 90 s; a serial gate allows one. So the
+    reasoned bound is (the passes admitted in the ~90 s before the true
+    crossing + those admitted in the <= 30 s lag after it) x one pass's
+    maximum spend (seven dispatched calls — U5 is never asked — at up to
+    `MAX_TOKENS_PER_STEP` out, plus input): still bounded by the arrival
+    rate, through the damper's admission ceiling; still unmeasured.
     """
     own = connect(tenant_id)
     landed, released, box = threading.Event(), threading.Event(), {}
