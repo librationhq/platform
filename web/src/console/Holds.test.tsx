@@ -733,3 +733,74 @@ describe('TERM-1 round 6 — a seat opens the last inch the machine never will',
       .toBe(true)
   })
 })
+
+// ── TERM-1 round 7 · the act row says what it does (door 5084 r4) ──────────
+//
+// B2: the lead promised "each person this confession never reached"; the act
+// opens only the people its own hold stands on, and a tied `reach_unreadable`
+// cannot say they were never reached. Each row now leads with what is true of
+// it and says, in DRAFT words, which hold it answers, so two rows differ. A1:
+// the mark is pinned once per row, with a seat or without. A3: the opener's
+// name and sentence live in the record's seal, not on the task. A5: a hold
+// with no one behind it offers no act the store would refuse.
+describe('TERM-1 round 7 — the last-inch row says which hold it answers',
+         () => {
+  const ROWS = (...hs: [string, number][]) =>
+    holds({ ...CLEAR, correction_holds: hs.map(([reason, people]) => (
+      { reason, correction_event_id: CORRECTION, notice_id: NOTICE,
+        people })) })
+  const WHICH = {
+    never_sent: 'For the people whose notice was withdrawn before it was sent.',
+    no_last_inch: 'For the people with no delivery of this notice on record.',
+    reach_unreadable: 'For the people the correction names; the record '
+      + 'cannot say whether they were reached.',
+  }
+
+  it('leads with what is true of the row, and keeps the record\'s word',
+     async () => {
+       const { container } = await withActs(SEAT, [{}, 200],
+                                            ROWS(['never_sent', 1]))
+       const text = container.textContent!
+       expect(text).toContain(
+         'Opens one task for each person this hold stands on.')
+       expect(text).not.toContain('never reached')
+       expect(text).toContain('the record keeps your name and your sentence')
+       expect(text).not.toContain('the tasks keep')
+     })
+
+  it('two holds, two rows, each naming its own hold and marked once',
+     async () => {
+       const { container, queryAllByText } = await withActs(
+         SEAT, [{}, 200], ROWS(['never_sent', 1], ['no_last_inch', 2]))
+       expect(queryAllByText('DRAFT, not locked')).toHaveLength(2)
+       const rows = [...container.querySelectorAll('.esc')]
+         .filter((el) => el.textContent!.includes('open the last inch'))
+       expect(rows).toHaveLength(2)
+       expect(rows[0].textContent).toContain(WHICH.never_sent)
+       expect(rows[0].textContent).not.toContain(WHICH.no_last_inch)
+       expect(rows[1].textContent).toContain(WHICH.no_last_inch)
+       expect(rows[1].textContent).not.toContain(WHICH.never_sent)
+     })
+
+  it('a reach_unreadable row says the record cannot say who was reached',
+     async () => {
+       const { container } = await withActs(SEAT, [{}, 200],
+                                            ROWS(['reach_unreadable', 1]))
+       expect(container.textContent).toContain(WHICH.reach_unreadable)
+     })
+
+  it('no seat: the sign-in row still carries the mark, once', async () => {
+    const { queryAllByText } = await withActs(null, [{}, 200],
+                                              ROWS(['reach_unreadable', 1]))
+    expect(queryAllByText('DRAFT, not locked')).toHaveLength(1)
+  })
+
+  it('a hold with no one behind it offers no act', async () => {
+    const { container, queryAllByText } = await withActs(
+      SEAT, [{}, 200], ROWS(['reach_unreadable', 0]))
+    expect([...container.querySelectorAll('.signhold')]
+      .some((el) => el.textContent!.includes('open the last inch')))
+      .toBe(false)
+    expect(queryAllByText('DRAFT, not locked')).toHaveLength(0)
+  })
+})
