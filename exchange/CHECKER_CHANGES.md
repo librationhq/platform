@@ -1531,3 +1531,45 @@ The drafts entry's heading says "drafted 12:37 IST". The clock read 12:36:32 whe
 Journey 1 is unchanged, so no new ruling-123 signature is needed. 5064's NO over `75407260…` stands.
 
 **Revert**, newest first, this round: `git revert <this note's commit> 8e83f662e 01e50ae6c`, then round 7's ten (`82fb510fa 687bb8f87 88d3e6f7e 0db7da2ba 6cff863a1 f3c93c7c1 3fec9f975 a32934f50 b1caea522 d72ce1823`). No revert has been run.
+
+### 33 · round-9 note — 2026-10-13 (maker 4976; rulings 64, 89 and 235)
+
+*Appended on `claude/appeals-recut-4976` from `f96b80351`, new commits only. Nothing above is edited.*
+
+**The doors over round 8**, saved verbatim in the session record at `exchange/session-2026-10-11-claude/appeals/`:
+- **Door 5063, the ordinary door, under §4.8b** (`DOOR-APPEALS-a-r7-5063.md`): "**Verdict: SAFE. My round-6 B1 is cured.**"
+- **Door 5064, the ruling-64(b) and ruling-123 door, under §4.8b** (`DOOR-APPEALS-b-r7-5064.md`): "**Verdict: SAFE, and RULING 123: NO.**"
+
+**Three cures from their advisories, each its own commit:**
+- **`8c54027eb` (door 5063's A1).** A database fault on the seal's own connection answered a bare "500 Internal Server Error", with no 911 on it.
+  - The route now catches `(HTTPException, psycopg.Error)` around `deflection_rendered` and still answers the deflection page. The appeal stays filed, nothing is sealed, and the card stays `engaged`, unsealed.
+  - That is the state of a member page whose render never confirmed: ruling 246's lane, which J6's unlanded pass 1c closes.
+  - The lesser case, a fault during `status` after the contest committed, answers MB-1's outage page, safety line first. It is named in the docstring and left as it is.
+  - Red, with the route's second connection failing and the witness over HEAD: `AssertionError: Tuples differ: (500, 'Internal Server Error') != (200, "<!doctype html><html lang=en><meta [673 chars]ml>")`.
+  - Green: `Ran 2 tests … OK`.
+- **`933187945` (door 5064's A1, its D5).** The emergency witness gains a closed-card case. On a `closed_not_campus` card, an emergency from her receipt page still gets the deflection page, with 0 seals and the card left `closed_not_campus/none`.
+  - D5 driven (a seal inserted on the callback's 409): the committed emergency witness passed under it. The only failure among the module's 42 was the seal-fault witness counting D5's extra connection (`3 != 2`).
+  - With the new case: `AssertionError: Lists differ: [(1, 'closed_not_campus/none')] != [(0, 'closed_not_campus/none')]`.
+  - Green: `Ran 1 test … OK`.
+- **`805692e93` (doors 5063 and 5064, A2).** One line beside the route's seal in `receipt_door.py`'s docstring. Words only, and no new DRAFT words.
+
+**The seal on her receipt page's route attests sending, not seeing.** The server seals as it composes the page. The seal records that the deflection was sent, not that she saw it, and no record may read it as "she saw the guidance".
+
+**Changed assertions, verbatim before → after.** `test_appeals.py` (unlanded), by AST 193 → 200, none removed. The 7 added:
+- the seal-fault witness's four:
+  - `self.assertFalse(mine['receipt'] in alarm.text, …)`;
+  - `self.assertEqual((alarm.status_code, alarm.text), (200, _page_html(self._deflection('We received what you said, and the campus will see it too.'))), …)`;
+  - `self.assertEqual(len(calls), 2, …)`;
+  - the (appeals, seals, overlay) row `[(1, 0, 'engaged')]`;
+- the closed-card case's three:
+  - the receipt absent;
+  - `self.assertEqual((late.status_code, late.text), (200, expected), …)`;
+  - the (seals, base/overlay) row `[(0, 'closed_not_campus/none')]`.
+
+**Journey 1 and `tools/stranger_sources.json` are untouched:** `git diff --quiet f96b80351 HEAD` over both gives rc=0. Door 5063's signature at `754072608c3c362de18dc1012e740428e37100d13335e8f91b8d408a78526a5d` stands, and so does door 5064's NO.
+
+**Doors owed**, each round 8 under §4.8b, on the delta `f96b80351..` this note:
+1. door 5063;
+2. door 5064.
+
+**Revert**, newest first: `git revert <this note's commit> 805692e93 933187945 8c54027eb`, then round 8's `f96b80351 8e83f662e 01e50ae6c`. No revert has been run.
