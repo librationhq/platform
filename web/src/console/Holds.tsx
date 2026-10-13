@@ -170,6 +170,10 @@ const UNSTAGED = new Set(['correction_unreadable', 'reach_unreadable'])
  *  each person on the escalations surface. `last_inch_open` and `unreached`
  *  already have one (the escalations resolve; the sweep's clock). */
 const LAST_INCH = new Set(['never_sent', 'no_last_inch', 'reach_unreadable'])
+// 2026-10-13, round 7 (door 5084 r4 B1): the store now seals only a reason
+// 0094 rules and that is true of the person, and refuses otherwise — for
+// these words' usual shapes it refuses until the founder rules the reason
+// vocabulary, and the refusal renders in the row.
 /** ROUND 7 (door 5084 r4 B2): which hold each act row answers, so two rows
  *  differ. Build-authored, DRAFT under ruling 259's class 3, rendered only
  *  inside the marked row. ponytail: two confessions holding the SAME word

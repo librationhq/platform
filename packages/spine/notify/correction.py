@@ -683,8 +683,9 @@ def _unreached_members(conn, tenant_id, notice,
             (tenant_id, notice, unreached))
         walked = dict(cur.fetchall())
         # per person: withdrawn unsent at the end (`never_sent`), or every
-        # row withdrawn by their own revoked declaration (`no_last_inch`) —
-        # the two shapes `derive_unreached` never tasks
+        # row withdrawn by their own revoked declaration (~~`no_last_inch`~~
+        # since round 7: not owed, no hold) — the two shapes
+        # `derive_unreached` never tasks
         cur.execute(
             "SELECT recipient_ref, "
             "  bool_or(state = 'endpoint_suppressed' AND detail LIKE ANY(%s)), "
@@ -752,8 +753,9 @@ def open_last_inch_for_hold(conn, *, tenant_id: str, notice_id: str,
     the terminal with no one able to act).
 
     `never_sent` (the confession ended with the person's row withdrawn
-    unsent), `no_last_inch` (no delivery row, or every row withdrawn by
-    their own revoked declaration) and `reach_unreadable` (the
+    unsent), `no_last_inch` (no delivery row~~, or every row withdrawn by
+    their own revoked declaration~~ — since round 7 that person is not
+    owed and holds nothing) and `reach_unreadable` (the
     confession's harmed set cannot be read; its correction names the
     people) are never tasked by `restore_reach.py::derive_unreached`, so
     the hold had no performer. This opens ONE last-inch task per person

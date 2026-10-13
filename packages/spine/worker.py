@@ -1575,6 +1575,16 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     unit of its own. Ceiling (1), the race, and (3)'s reopen for a pending
     card's confession stand as written. Clock and page: none still (D-031),
     but now someone can act.
+    **ROUND 7 (2026-10-13; door 5084 r4 B1): "now someone can act" is
+    withdrawn for the reach words.** The last-inch act seals only a reason
+    0094 rules and that is true of the person; for the shapes these words
+    hold, none is (nothing was dispatched, no clock ran, no suppression
+    left them owed), so the act refuses and an `active` card held by
+    `never_sent`, `no_last_inch` or a tied `reach_unreadable` again has NO
+    exit in this tree — until the founder's word on the reason vocabulary
+    (asked 2026-10-13). The re-issue's exit for `correction_unreadable` and
+    the notice-less shape stands. A person whose every row is their own
+    `declaration_revoked` now holds nothing (the hand's class-2 decision).
 
     **IT VERIFIES WHAT IS ALREADY ANCHORED, AND SIGNS NOTHING FIRST** (door
     4470 A1, A3). The first cut folded and re-anchored every pending card
