@@ -147,6 +147,11 @@ PACE_S = 60.0 / ADMISSION["unverified_per_window"] * 16 / 15
 #: FM-2's slack over the card clock: the landing transaction's `now()` is
 #: read at its BEGIN, so only the wake-up and the BEGIN fall inside it.
 EPS_S = 0.3
+#: A YOUNG strand's age at the worker's start (round 2d; door 5098's
+#: round-2c B1): journey 4's restart card measured 1.727 s (round 2) and
+#: 1.722 s (round 2c) old at the fetch — young enough that the receipt clock
+#: and the pass-start clock tell different stories, which is the whole point.
+YOUNG_STRAND_S = 1.7
 #: What a lawful U1 answers (the shape `test_pipeline._claim` uses).
 U1_OK = {"rationale": "because", "confidence": 0.8, "campus_relevant": True,
          "emergency_like": False, "person_implicating": False}
@@ -754,13 +759,19 @@ class Floor1Campus(unittest.TestCase):
     _staged = Floor1._staged
     _hang = Floor1._hang
 
-    def _strand(self, text):
+    def _strand(self, text, age=None):
         """A crash strand, journey 4's shape: a report the worker reaches only
         after its 4.5 s have run out, found on `understanding` — where a
         worker that died mid-pass left it, its lease gone with its session
-        (the move is `enter_understanding`'s own compare-and-swap)."""
+        (the move is `enter_understanding`'s own compare-and-swap).
+        CORRECTED 2026-10-13 (round 2d; door 5098's round-2c B1): journey 4's
+        restart card is YOUNG — 1.72 s at the fetch — so the shape above, old
+        past the floor, is the crash-AFTER-the-floor shape, not journey 4's.
+        `age` seats either: `YOUNG_STRAND_S` for journey 4's, the default
+        (4.5 + 0.5 s) for the old one."""
         card = self._report(text)
-        time.sleep(P.BUDGETS["card_landing_seconds"] + 0.5)
+        time.sleep(P.BUDGETS["card_landing_seconds"] + 0.5 if age is None
+                   else age)
         moved = self.conn.execute(
             "UPDATE spine.cards SET base = 'understanding' WHERE tenant_id "
             "= %s AND card_id = %s AND base = 'received'", (T, card)).rowcount
@@ -770,27 +781,32 @@ class Floor1Campus(unittest.TestCase):
     # ── FM-8 ─────────────────────────────────────────────────────────────
     def test_FM8a_a_STRAND_with_a_HANGING_mind_lands_at_pass_start_plus_the_card_clock(  # noqa: E501
             self):
-        card = self._strand("The Loop Hall east entrance door is jammed shut.")
-        started = self.conn.execute(
-            "SELECT clock_timestamp()").fetchone()[0]
-        worker.run_forever(
-            db_util.DSN, tenant_id=T, once=True,
-            understanding=self._understanding()._replace(
-                call=self._hang(), health=P.ProviderHealth()))
-        # The pass starts no earlier than the worker, so a landing at pass
-        # start + 4.5 s is at least 4.5 s after `started`.
-        landed = self.conn.execute(
-            "SELECT extract(epoch FROM created_at - %s)::float8 FROM "
-            "spine.event_staging WHERE tenant_id = %s AND card_id = %s "
-            "AND literal = 'understand.card_landed'",
-            (started, T, card)).fetchall()
-        self.assertEqual(len(landed), 1, "the strand never landed")
-        held = landed[0][0]
-        self.assertGreaterEqual(
-            held, P.BUDGETS["card_landing_seconds"] - EPS_S,
-            f"the strand landed {held:.3f} s after the worker started: the "
-            "re-run of a dead worker's pass was landed at once, not given "
-            "the window the dead pass had")
+        # YOUNG first (round 2d, door 5098's round-2c B1): journey 4's own
+        # case, where arming by base and arming by age disagree; then OLD.
+        for age, shape in ((YOUNG_STRAND_S, "a YOUNG strand (journey 4's)"),
+                           (None, "an OLD strand (a crash after the floor)")):
+            card = self._strand("The Loop Hall east entrance door is jammed "
+                                f"shut ({shape}).", age)
+            started = self.conn.execute(
+                "SELECT clock_timestamp()").fetchone()[0]
+            worker.run_forever(
+                db_util.DSN, tenant_id=T, once=True,
+                understanding=self._understanding()._replace(
+                    call=self._hang(), health=P.ProviderHealth()))
+            # The pass starts no earlier than the worker, so a landing at pass
+            # start + 4.5 s is at least 4.5 s after `started`.
+            landed = self.conn.execute(
+                "SELECT extract(epoch FROM created_at - %s)::float8 FROM "
+                "spine.event_staging WHERE tenant_id = %s AND card_id = %s "
+                "AND literal = 'understand.card_landed'",
+                (started, T, card)).fetchall()
+            self.assertEqual(len(landed), 1, f"{shape} never landed")
+            held = landed[0][0]
+            self.assertGreaterEqual(
+                held, P.BUDGETS["card_landing_seconds"] - EPS_S,
+                f"{shape} landed {held:.3f} s after the worker started: the "
+                "re-run of a dead worker's pass was not given the window the "
+                "dead pass had")
 
     def test_FM8b_a_STRAND_whose_mind_ANSWERS_is_ROUTED_not_landed(self):
         card = self._strand("The Loop Hall laundry room has no power at all.")
