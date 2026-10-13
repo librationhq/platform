@@ -900,3 +900,16 @@ No checker, gate, workflow, bound file, numbered register entry or instrument mo
 - **Named for the hand, not changed.** `test_console_panel_sentences.py`'s `UNRULED_SURFACES["Holds.tsx"]` reason reads "No sentence sitting has happened since it existed". His weekly lock has since seated eight of the file's sentences. The rest are unruled, so the file stays in that dict; the reason's words are the hand's to date.
 - **Doors owed over this round, none run:** ordinary door 5079 (round 3), the ruling-64(b)/123 door 5077 (round 3) and the ruling-147 design door 5078 (round 3).
 - **Revert, round 3 only, newest first:** `git revert` of this note's commit, then `21754d229`. Reverting `21754d229` puts the mark and both presence pins back together. No reversal has been run.
+
+*Round 4 note to entries 32a, 32b and 32c (provisional), 2026-10-13 — written by maker 5072 in its branch `claude/em1-recut-5072` under ruling 235, on `4464fef93`. Nothing above is edited. The entries' truth is the doors'.*
+
+- **What changed** (`3cfcd001e`, `packages/spine/tests/test_console_panel_sentences.py`, +11 −1). `UNRULED_SURFACES["Holds.tsx"]`, the reason string of the one exemption that names this surface, gains one dated sentence. No word is removed: the old last literal `"existed",` only loses its comma so that the concatenation continues.
+  - **Before:** "THE LAST MILE arc 1, ruled in council 2026-08-29 and landed 2026-08-30 — today. No sentence sitting has happened since it existed"
+  - **After:** the same words, then ". (2026-10-13: the founder's ruling 267, exchange/RULINGS_2026-10-13.md:27, seated eight of this surface's sentences, W-1 to W-8 — the texted branch of `OverlayRow`: its two `escmeta` sentences, the attempt act's `well`, `label`, `small`, `lead` and `meta`, and its `Unsigned` act. That is a ruling, not a §11 sitting with a register row; whether such a lock moves this surface into `TABLE` is PANEL-SITTING-1, a question for him. Until his word the surface stays here, and the eight seated sentences are named and unchecked by the teeth: an exemption is not a cite.)"
+- **Why:** the round-3 note named the old sentence as stale. The dict's preface says an exemption that "reaches a sentence sitting" leaves the dict for `TABLE`. Whether his ruling 267 is a sitting in that sense is the founder's question, docketed by the hand as **PANEL-SITTING-1**. This round is words only and changes nothing structural:
+  - the dict keeps its six keys and its shape;
+  - no `TABLE` row and no `SITTINGS` entry is added;
+  - only the dict's keys are read by code (`ruled_surfaces`, and the accounting at `:1288` and `:1300`).
+- **Runs at `3cfcd001e`:** `python3 -P -m py_compile` exit 0, its `.pyc` removed afterwards. `packages.spine.tests.test_console_panel_sentences`: `Ran 16 tests in 0.099s` / `OK`. Nothing heavier ran this round.
+- **Doors owed, none run:** ordinary door 5079, the ruling-64(b)/123 door 5077 and the ruling-147 design door 5078, each round 3, over `a947eb415..` this note's commit as one delta.
+- **Revert, rounds 3 and 4, newest first:** `git revert` of this note's commit, `3cfcd001e`, `4464fef93`, `21754d229`. No reversal has been run.
