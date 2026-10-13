@@ -781,3 +781,62 @@ No checker, gate, workflow, bound file, numbered register entry or instrument mo
 - **Every red of round 4, verbatim:** the F-1 witnesses at `1c3d0ca53` — "AssertionError: 'active' != 'routing_exception'" (the outage-parked card, no claim), "TypeError: ratify() got an unexpected keyword argument 'person_implicating'" (×2, the ratified "implicated" and "not implicated"), "AssertionError: 422 != 200" (the console field), "AssertionError: 'not_judged' != 'no_determination'" (F11's placement case) · `Ran 5 tests in 43.457s` · `FAILED (failures=3, errors=2)`; F12 at `bbfa865e0` — "AssertionError: ValueError not raised" · `Ran 1 test in 22.965s` · `FAILED (failures=1)`; journey 4, `test_workorder` and `test_verification` as entries 33 and 34 record them.
 - **Changed assertions in `test_reporter_shield.py` (unlanded; no entry):** F11's human-lane case, before `"not_judged"`, after `"no_determination"`, plus `seal(defaulted, route_apply.NOT_JUDGED) == "not_judged"`; F11's placement case, before `shield_judged == "not_judged"` and `_shield(report) == "default"`, after `"no_determination"` and `"elevated"`, its actor moved to `shield-officer`; the abstaining journey's single test, before routed to the owner at default sealed `not_judged`, after split into four tests (no claim → elevated, refused its chain, drafted 0; "not implicated" → routed at default; "implicated" → refused elevated; the console carries the claim); F6, F7, F11 and the traces' placements and F8's console seat moved from `dispatch.rivera`/`dean-rivera` to `shield-officer`, their predicates unchanged.
 - **The whole-unit revert now begins with round 4:** this note's own commit, then `git revert 844085f1c bbfa865e0 0e2c04d9a`, then round 3's note's line above.
+
+*Round-5 note under entry 32, 2026-10-13, 12:58 IST by `date` (maker 5007; written in the unit's branch under ruling 235). Not a new entry. Round 5 changes no landed checker: `test_migrations.py`, journey 4 (sha256 `20cffd4a069d4fea13b7774f1e8500478a38eeaa3acb1ab01478a744601a9f0d`, untouched, so no re-binding under ruling 123), `test_workorder.py`, `test_verification.py` and `tools/stranger_sources.json` are byte-unchanged since `f3fa94030`. The assertions changed below are in `packages/spine/tests/test_reporter_shield.py`, which has not landed. They are recorded here under rulings 64(b), 89 and 235 because the coordinator asked for them.*
+- **The doors on round 4.** The hand saved both reports under `exchange/session-2026-10-11-claude/floors/` in its session worktree. Door 5029 (64(b)), `DOOR-AC16-b-r4-5029.md`: "**Verdict: REFUSED, on one finding (B1).**" Door 5028, `DOOR-AC16-a-r4-5028.md`: "Verdict: **SAFE**. Nothing blocks." Door 5028's signing sentence over journey 4, verbatim: *I, door 5028, the ordinary door, have read whole and run the bytes of `packages/spine/tests/test_journey_4_maintainer_recovers.py` at sha256 `20cffd4a069d4fea13b7774f1e8500478a38eeaa3acb1ab01478a744601a9f0d` (commit `bbfa865e0`, unchanged at `f3fa94030`). They change only leg ③'s human lane, its table row and a struck comment, exactly as ruling 266 requires. They are green against the round-4 product, and the bytes they replace are red against it. I sign them under ruling 123's condition 1. The second door's NO, the register entry, the revert and the founder's digest remain owed.*
+- **B1 is the hand's decision, under ruling 259 class 2: a narrowing that widens nothing a person is shown.** Door 5029 offered three cures, "the hand's to choose or the founder's to rule":
+  1. "A ratified `False` never lowers a sealed machine `true` or an earlier human `true`. The human may raise, or answer an abstention; this is TRV-1 carried onto the human lane." This was the door's first recommendation.
+  2. "A `False` that contradicts a sealed or earlier `true` is accepted only from an active shield seat, mirroring F-2." This was its second.
+  3. "The founder rules that any operator may correct in both directions."
+
+  The hand chose **option 1**, for three reasons. It is the most protective. It widens nothing a person is shown. And it is the founder's class-2 grant, applied exactly: TRV-1's "may raise, never lower" carried onto the human lane.
+- **The product change (`3e878e983`).** `human_lane_implicating` now hands on the MAXIMUM of the answers on record. Any `True` wins, whether it is the machine's sealed U1/U4 answer or a live ratification's. Otherwise any `False` wins. Otherwise the result is `None`, which fails safe.
+  - It reads only LIVE ratifications (door 5029's A4). The liveness test is the worker's own one spelling (`_REENTRY`, `_LIVE_RATIFICATION`, `_LIVE_PARAMS`), moved unchanged from `worker.py` to `route/apply.py`; the worker imports it. `_LIVE_PARAMS` now spells its literal list as `REFINEMENT["operator_ratify"]`, which is the value `RATIFICATION_LITERALS` names in `triage/ratify.py`.
+  - A ratification that is staged and not yet folded counts as live until a return is staged after it.
+- **Both answers on every routing seal (`f1aac85e2`, door 5028's A2).** `route_card`'s three sealing branches and `override`'s placement now seal `shield_answers`, shaped `{"machine": True/False/None, "human": [every live answer, oldest first]}`.
+- **The console sentence (`7c2998edf`, door 5028's A1 and A4).** It is DRAFT under class 3, two sentences of 14 and 16 words: "Answer whether this report implicates a person by ratifying again before the card routes. Once it routes unanswered, only the campus shield officer or its named backup can place it. (DRAFT, not locked)"
+  - **On A4, chosen: say what is true of both cases rather than elevate the no-owner card at route.** A card ratified unanswered that resolves NO owner is not raised at route, because §5.0 raises when an owner resolves (F6). It waits at `default` in `routing_exception`. Its placement then raises it, because an unanswered human lane is `None` and `None` raises, so only a shield seat can place it.
+  - The second sentence is therefore true of both cases. Raising a card no owner resolved would widen the route-time raise beyond §5.0's words.
+  - The new witness `test_a_NO_OWNER_card_ratified_UNANSWERED_waits_at_default_and_only_a_SHIELD_SEAT_places_it` pins this.
+- **The inactive officer and the trusted actor (`6b52890fe`).**
+  - A1 (5029): F12 now asserts that an inactive officer, still holding the seat, is refused by name.
+  - A5 (5029): `override()`'s docstring names `actor_ref` as trusted as given, and names the console's `/route` (which passes `operator.handle`; `ManualRouteIn` forbids extra fields) as the authenticated boundary. A `ponytail:` comment names the signed-actor upgrade. There is no code change.
+- **Every red of round 5, verbatim.**
+  - **B1, the witnesses at `f3fa94030`'s product:**
+    - F10: "AssertionError: 'default' != 'elevated'"
+    - F13: "AssertionError: 'default' != 'elevated'"
+    - F14: "AssertionError: False is not None : a ratification the re-entry disowned was handed on"
+    - `Ran 3 tests in 19.857s` · `FAILED (failures=3)`
+  - **F13 reshaped, red again.** F13 was reshaped onto a card with no U-step answer, so that only the humans speak; its first shape deleted `spine.provider_health` and still left a sealed machine answer. Red again: "AssertionError: 'default' != 'elevated'" · `Ran 1 test in 19.297s` · `FAILED (failures=1)`.
+  - **B1 green:** `Ran 19 tests in 43.125s` · `OK`.
+  - **Sabotages after `3e878e983`:**
+    - "the newest human answer wins" turns F10 and F13 red, each "AssertionError: 'default' != 'elevated'" · `Ran 15 tests in 25.230s` · `FAILED (failures=2)`.
+    - "liveness dropped" turns F14 red, "AssertionError: False is not None : a ratification the re-entry disowned was handed on" · `Ran 1 test in 20.688s` · `FAILED (failures=1)`.
+    - Each file was restored, "restored: clean".
+  - **A2:**
+    - F10: "AssertionError: None != {'machine': True, 'human': [False]}"
+    - F13: "AssertionError: None != {'machine': None, 'human': [True, False]}"
+    - `Ran 2 tests in 18.988s` · `FAILED (failures=2)`; then `Ran 19 tests in 49.323s` · `OK`.
+  - **A1 (5028), against the old sentence:** "AssertionError: 1 != 2 : ['No one has said whether this report implicates a person, so the card will be shielded and no notice drafted.']" · `Ran 1 test in 19.939s` · `FAILED (failures=1)`; then `Ran 4 tests in 22.949s` · `OK`.
+  - **Two witnesses were NOT red first, because the behaviour they pin already existed.** Each is shown biting by a sabotage instead:
+    - The no-owner witness passed on its first run (`Ran 5 tests in 23.002s` · `OK`). Under "the placement raises only on `True`" it fails: "AssertionError: ValueError not raised" · `Ran 5 tests in 20.926s` · `FAILED (failures=1)`.
+    - F12's inactive-officer assertion fails under "drop `active` from the seat check": "AssertionError: ValueError not raised" · `Ran 1 test in 20.050s` · `FAILED (failures=1)`. Then `Ran 1 test in 20.348s` · `OK`.
+- **Changed assertions in `test_reporter_shield.py`, before and after.**
+  - **F10.** Before, it was named `test_F10_the_RATIFIED_lane_raises_on_a_SEALED_answer`, it ratified with no claim, and it asserted `out["failures"] == []`, `_shield(report) == "elevated"` and `_base(card) == "routing_exception"`. After, it is named `test_F10_the_RATIFIED_lane_raises_on_a_SEALED_answer_even_when_a_human_says_NO`, it ratifies with `person_implicating=False` (probe A), and it asserts:
+    - `(out["drafted"], out["failures"]) == (0, [])`
+    - `_shield(report) == "elevated"`
+    - `_base(card) == "routing_exception"`
+    - `sealed["shield_judged"] == "implicating"`
+    - `sealed.get("shield_answers") == {"machine": True, "human": [False]}`
+  - **The console test.** Before: `assertLessEqual(len(UNJUDGED_RATIFY.split(" (DRAFT")[0].split()), 20)` and the `(DRAFT, not locked)` ending. After: the same ending, plus:
+    - exactly two sentences, each of 20 words or fewer;
+    - "ratifying again before the card routes" and "only the campus shield officer or its named backup" present;
+    - "shielded" absent.
+  - **F12.** Its old assertions stand. Added: an inactive officer's placement raises `ValueError` naming `shield-officer`, and the card stays in `routing_exception`.
+  - **New tests:** F13 (probe B) and F14 (the disowned ratification), both in `ElevationAtRouteTest`, and the no-owner test in `AbstainingJourneyTest`.
+- **Door 5029's A2, the activation draft: NOT written into `exchange/SHEET-DRAFTS.md` in this branch.** That file is the hand's record. It is not on `main` (`a2eed0dfb`) or on this branch, so creating it here would collide with the hand's copy at merge. The sentence below is for the hand to append there under a dated heading (class 9):
+
+  > On a real campus no shield seat exists until the founder seats one: migration 0129 refuses a seat outside the fictional enclosure, and only an active shield officer or its named backup may place an elevated card, so every elevated card there waits, unplaceable, until he seats both. Seat the officer and the named backup before the first real report routes.
+- **REG-1 (not this round).** REG-1's `spine.operator_roles` lands later. AC-16's re-cut then drops 0129's seed and `shield_seat` column, and re-points `shield_holder()`, `_refuse_unless_a_shield_seat` and the two fixtures of entry 34 to `roles.holders` (door 5028's A5). Door 5029's A3 rides with it: the seat should be set by a sealed act, not an unrecorded UPDATE. Nothing of it is done here.
+- **Doors owed:** door 5029 first, under §4.8b, on round 5 (B1's cure); then door 5028. Neither has run on round 5.
+- **The whole-unit revert now begins with round 5:** this note's own commit first, then `git revert 6b52890fe 7c2998edf f1aac85e2 3e878e983`, then round 4's line above (its note's commit `f3fa94030` first, then `844085f1c bbfa865e0 0e2c04d9a`), then round 3's. No `git revert` has been run.
