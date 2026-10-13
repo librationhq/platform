@@ -1,4 +1,10 @@
--- 0129 — THE APPEAL COUNT HAS AN INDEX (ruling 252, the appeal; maker 4976).
+-- 0132 — THE APPEAL COUNT HAS AN INDEX (ruling 252, the appeal; maker 4976).
+-- ~~0129 — THE APPEAL COUNT HAS AN INDEX~~ — RE-KEYED 2026-10-13 (the
+-- appeals' round 11): main took 0129 for HARDENER-1 (`659efeedd`), AC-10
+-- re-keyed to 0130, and STAGING-1 is being re-keyed to 0131; the appeals
+-- land after both, so this file is 0132 (class 7 of ruling 259: the
+-- contiguity rule and a dated reason). The paragraphs below keep 0129
+-- where they tell the number as it then stood.
 -- ~~0129 — THE RECEIPT HOLDS A TOKEN (ruling 252, the appeal; door 5011's
 -- B1; maker 4976, 2026-10-11).~~ — round 5b, 2026-10-12: the token is
 -- dropped (below), and the file is renamed for what it still carries.
@@ -40,6 +46,6 @@ BEGIN;
 CREATE INDEX appeals_by_clock ON spine.appeals (tenant_id, created_at);
 
 INSERT INTO spine.schema_migrations (version, file_sha256)
-VALUES ('0129', '(computed by the apply harness at apply time)');
+VALUES ('0132', '(computed by the apply harness at apply time)');
 
 COMMIT;

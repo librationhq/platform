@@ -1222,7 +1222,7 @@ class DamperTest(unittest.TestCase):
         self.assertRegex(
             plan, r"using appeals_by_clock\b",
             "served by SOME index is not the claim — it must be the one "
-            f"0129 built for this predicate:\n{plan}")
+            f"0132 built for this predicate:\n{plan}")
 
     def test_queue_age_read_is_indexed_at_flood_scale(self):
         # The alarm must not slow down as the queue it watches grows.

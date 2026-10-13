@@ -483,7 +483,7 @@ def _validate(*, source_channel: str, verification_tier: str,
 # `test_appeal_count_is_indexed_at_flood_scale` EXPLAIN these exact
 # strings. Change one and the plan test moves with it by construction.
 # (The third, `_APPEAL_COUNT_SQL`, joined with the appeal — ruling 252;
-# door 5064's A9 — and is served by 0129's `appeals_by_clock`.)
+# door 5064's A9 — and is served by 0132's `appeals_by_clock`.)
 _ADMISSION_COUNT_SQL = (
     "SELECT count(*) FROM spine.reports "
     "WHERE tenant_id = %s AND source_channel = %s "
