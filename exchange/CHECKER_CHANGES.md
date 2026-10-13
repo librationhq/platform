@@ -1252,3 +1252,47 @@ No checker, gate, workflow, bound file, numbered register entry or instrument mo
 ```
 - **The session limit** cut this round at about 14:15 IST on 2026-10-12, after `b21640f79`, with `869a3d5c2`'s three witnesses written, green and sabotaged but uncommitted; they were committed unchanged on resume (01:47 IST, 2026-10-13).
 - **Revert, newest first:** `git revert` of this note's commit, then `0d7ac5c02 869a3d5c2 b21640f79 d524cb2f9 7f5a53bdd dd3638254 1b9943e57`; round 4 then reverts as its note says. None has been run.
+
+*Round 6 note to entry 32 (provisional), 2026-10-13 — written by maker 4956 under ruling 235 on `claude/j6-recut-4956`; nothing above is edited.*
+
+- **The three round-5 doors on `a07e56a0b`**, saved by the hand under `exchange/session-2026-10-11-claude/journeys/` in its checkout (not carried here): design door 5042 (ruling 147), `DOOR-J6-c-r5-5042.md`: "**Verdict: REFUSED, on one sentence, and a different one from round 4.**" — its B1, the split refusal's fifth sentence; ordinary door 5040, `DOOR-J6-a-r5-5040.md`: "**Verdict: SAFE, no blocking finding.**"; ruling 64(b) door 5041, `DOOR-J6-b-r5-5041.md`: "RULING 123: not engaged (measured)", last line "SAFE".
+- **A false claim that stood for four rounds, named.** Door 5042's round-5 report, quoted whole between the curly marks: “**I missed this earlier.** The clause it replaces carried the same false claim in rounds 2, 3 and 4 ("…the member surface's rendered deflection, not a recorded one"), and I did not catch it in any of them.” The maker wrote that clause in round 2 and re-worded it twice without seeing it either: on a web card where a named human recorded an attempt before the page confirmed, the render stages only its seal (`api/app.py`'s compare-and-set fires only from `engaged`), so the human's attempt is the card's one recorded contact.
+- **Round 6's work, each its own commit, red first:**
+  - `03bd5512f` (5042's round-5 B1): the fifth sentence is now "Once a page has shown a better door, no further attempt is recorded here." (14 words), true on a normal render, a render after a recorded attempt and the pre-M5a seal. W-J6-5 (the late-render order: attempt, render, refusal), re-pinned with "is the contact attempt" absent and the record read beside it: `AssertionError: 'no further attempt is recorded here' not found in 'A contact attempt is recorded here for two kinds of card. …'`; W-J6-6 the same; green, each OK.
+  - `653872a97` (5042's round-5 A3; 5040's round-5 A1): J6-H9 pins the whole kicker — red under a drift to "remains unconfirmed": `expected 'escalation · the handoff remains unco…' to be 'escalation · the handoff went unconfi…' // Object.is equality`. **J6-H10's own bite**, the sabotage only a composed panel catches (the task row's mark suppressed whenever an overlay row shows): J6-H10 alone red, `AssertionError: expected [ <p class="exportnote"></p> ] to have a length of 2 but got 1`, `Tests 1 failed | 383 passed (384)`. This replaces, as J6-H10's bite, the round-5 red (the task row's mark removed), which J6-H8 also refuses.
+  - `a301cbc0b` (5041's round-5 A1): W-J6-17 under σR2 `Lists differ: ['handoff_unconfirmed'] != []`; W-J6-14 extended under σV `Lists differ: ['handoff_unconfirmed', 'handoff_unconfirmed'] != ['handoff_unconfirmed']`; J6-H11 under σD `expected [ <p class="exportnote"></p> ] to have a length of +0 but got 1`.
+- **The DRAFT sentence this round changes, for item 48:** R6-1 replaces R5-3's fifth sentence — "Once a page has shown a better door, no further attempt is recorded here." (14 words). R5-3's first four sentences stand (11 / 10 / 15 / 20). No other words a person reads change.
+- **Deferred, said plainly:** door 5042's round-5 A1 — ruling 267 locks EM-1's W-1 to W-8 at their landings, and J6's mark condition `attemptable || renderedLate || !releasable` still marks every texted row; the condition `attemptOpen || renderedLate || (!releasable && !smsOnly)` (plus the task row) waits for J6's re-cut onto the landed EM-1, where J6-H10's `[1, 1]` and EM-1's H-1 and H-2 counts move with it.
+- **Round 6's changed and added assertions, verbatim** (definitions as in the round-2 addendum; `·` marks a def; "−" before, "+" after). At this note: 33 test methods and 24 helpers in `test_overlay_release.py`, 309 assertion calls inside test methods; 122 TSX statements, 38 `it(` lines.
+```
+· CHANGED NeverRenderedWebCardIsOwnedAndEnds.test_W_J6_5_a_render_AFTER_the_humans_attempt_closes_the_attempt_and_the_row_SAYS_so
+  - self.assertIn('that showing is the contact attempt', again.json()['detail'])
+  + self.assertIn('no further attempt is recorded here', again.json()['detail'])
+  + self.assertNotIn('is the contact attempt', again.json()['detail'])
+  + self.assertEqual([r[0] for r in self.conn.execute("SELECT literal || coalesce(':' || (payload->>'variant'), '') FROM spine.event_staging WHERE tenant_id = %s AND card_id = %s AND literal IN ('redirect.contact_attempted', 'redirect.deflection_sealed') ORDER BY staging_seq", (db_util.TENANT, card)).fetchall()], ['redirect.contact_attempted:human_recorded', 'redirect.deflection_sealed'], "the record is not: the human's attempt, then the page's seal")
+
+· CHANGED NeverRenderedWebCardIsOwnedAndEnds.test_W_J6_6_a_card_SEALED_before_M5a_is_NOT_treated_as_never_rendered
+  - self.assertIn('that showing is the contact attempt', refused.json()['detail'])
+  + self.assertIn('no further attempt is recorded here', refused.json()['detail'])
+
+· CHANGED NeverRenderedWebCardIsOwnedAndEnds.test_W_J6_14_a_claimed_owner_SILENT_on_a_still_ENGAGED_card_is_escalated
+  + self.assertEqual(answered.status_code, 200, answered.text)
+  + self.assertEqual(late.status_code, 200, late.text)
+  + self.assertEqual(after['errors'], {}, after['errors'])
+  + self.assertEqual(self._clock_tasks(card), ['handoff_unconfirmed'], 'a late render re-armed a clock a named human answered')
+
+· ADDED NeverRenderedWebCardIsOwnedAndEnds.test_W_J6_17_a_previous_owners_attempts_do_not_spend_the_new_owners_rung (7 calls)
+  + self.assertEqual(second.status_code, 200, second.text)
+  + self.assertEqual(reclaim.status_code, 200, reclaim.text)
+  + self.assertEqual(self._attempt(card, _R4).status_code, 200)
+  + self.assertTrue(self.conn.execute("SELECT clock_timestamp() < max(created_at) + interval '2 minutes' FROM spine.event_staging WHERE tenant_id = %s AND card_id = %s AND literal = 'redirect.contact_attempted'", (db_util.TENANT, card)).fetchone()[0], "FIXTURE: the seat's attempt is already two minutes old")
+  + self.assertEqual(beat['errors'], {}, beat['errors'])
+  + self.assertEqual(self._clock_tasks(card), [], "the old owner's attempts spent the new owner's rung")
+  + self.assertEqual(self._attempt(card, reason).status_code, 200, reason)
+```
+```
+  + expect(kick).toBe('escalation · the handoff went unconfirmed past its clock')
+  + expect(queryAllByText('DRAFT, not locked')).toHaveLength(0)
+```
+- **The doors owed:** door 5042 first, on the cure of its refusal (THE_HANDOFF §4.8b), then doors 5040 and 5041 on the delta `a07e56a0b..` this note.
+- **Revert, newest first:** `git revert` of this note's commit, then `a301cbc0b 653872a97 03bd5512f`; round 5 then reverts as its note says. None has been run.
