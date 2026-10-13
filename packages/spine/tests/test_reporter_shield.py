@@ -602,6 +602,25 @@ class ElevationAtRouteTest(ShieldFixture, unittest.TestCase):
                      actor_ref="dispatch.rivera", reason="placing it myself",
                      implicating=None)
         self.assertEqual(self._shield(bare_report), "default")
+        # door 5029's A1 (round 5): the seat check's `active` term — an
+        # INACTIVE officer still holds the seat and is refused all the same
+        def officer_active(active):
+            with self.conn.cursor() as cur:
+                cur.execute("UPDATE spine.operators SET active = %s WHERE "
+                            "tenant_id = %s AND shield_seat = 'officer'",
+                            (active, T1))
+                self.assertEqual(cur.rowcount, 1)
+        officer_active(False)
+        try:
+            with self.assertRaises(ValueError) as inactive:
+                override(self.conn, tenant_id=T1, card_id=card,
+                         owner_ref="seat-doors-access",
+                         actor_ref="shield-officer",
+                         reason="placed by an inactive officer")
+            self.assertIn("shield-officer", str(inactive.exception))
+            self.assertEqual(self._base(card), "routing_exception")
+        finally:
+            officer_active(True)
         override(self.conn, tenant_id=T1, card_id=card,
                  owner_ref="seat-doors-access", actor_ref="shield-officer",
                  reason="placed by the shield officer")

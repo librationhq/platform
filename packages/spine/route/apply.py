@@ -887,6 +887,17 @@ def override(conn, *, tenant_id: str, card_id: str, owner_ref: str,
     elevated card — elevated before, or by this placement's own raise — is
     placed only by a shield seat (`_refuse_unless_a_shield_seat`); every
     other placement is untouched. A placement away never lowers anything.
+
+    **`actor_ref` IS TRUSTED AS GIVEN (door 5029's A5, round 5).** This
+    function cannot tell who called it: the shield-seat check above asks
+    whether the HANDLE it was handed holds an active seat, not whether that
+    seat's holder is the caller. The authenticated boundary is the
+    console's `/route` (`api/console_api.py`), which passes the signed-in
+    session's handle and no caller-chosen actor (`ManualRouteIn` forbids
+    extra fields). Any new caller must take `actor_ref` from an
+    authenticated seat the same way.
+    ponytail: the trust is in the caller; a signed actor token is the
+    upgrade if a second, unauthenticated caller ever appears.
     """
     if not has_visible_character(reason):
         raise ValueError(
