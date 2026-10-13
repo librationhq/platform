@@ -235,15 +235,21 @@ def record_contact_attempt(conn, *, tenant_id: str, card_id: str,
                 # first sentence was false alone; it now opens with the two
                 # kinds. ~~"the member surface's rendered deflection"~~ —
                 # the last sentence now says it in the panel's words.)
+                # (2026-10-13, J6 round 6, door 5042's round-5 B1: ~~"When a
+                # page showed a better door, that showing is the contact
+                # attempt, and no other is recorded."~~ — false on a web card
+                # whose named human recorded an attempt before the page
+                # confirmed: the render then stages only its seal, and the
+                # human's is the one recorded attempt. The last sentence now
+                # says only what holds on every rendered shape.)
                 raise ValueError(
                     "A contact attempt is recorded here for two kinds of "
                     "card. One is a card whose every report arrived by text. "
                     "The other is a web report whose page never confirmed it "
                     "showed a better door. This card is neither: it holds no "
                     "report, holds one from another channel, or its page "
-                    "showed a better door. When a page showed a better door, "
-                    "that showing is the contact attempt, and no other is "
-                    "recorded.")
+                    "showed a better door. Once a page has shown a better "
+                    "door, no further attempt is recorded here.")
             state = row[0]
             if state not in ("engaged", "contact_attempted"):
                 raise ValueError(
