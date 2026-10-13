@@ -44,10 +44,16 @@ this page and contest in your name". The form posts back to the page's own
 address (`POST /r/{receipt}`, `api/app.py`), so the receipt never appears in
 the page. The receipt proves the contest exactly as the report door's JSON
 contest does. An appeal's own page has no form and keeps D12's first words.
-ponytail: an emergency-worded contest filed here is answered with her page,
-whose safety line leads with 911; no §5.8 deflection renders or seals here,
-so its held card waits for pass 1c (J6, unlanded; ruling 246's lane), as a
-queued contest's does. A rendered deflection on this route is the upgrade.
+~~ponytail: an emergency-worded contest filed here is answered with her
+page … A rendered deflection on this route is the upgrade.~~ — round 8,
+2026-10-13 (doors 5063 and 5064, B1): an emergency-worded contest filed here
+is answered with the §5.8 deflection page (`deflection_page`). When the
+contest engaged her card, the route seals that render as the member page's
+callback does (`redirect.deflection_sealed`, the card to `contact_attempted`,
+so the governed handoff's pass 1 takes it). When it is queued, the page says
+honestly that what she said waits in line, and nothing is sealed, since
+nothing is engaged yet; its card engages at the drain, as a queued emergency
+report's does (ruling 246's lane).
 
 **A CONTEST, FIRST** (the founder's ruling 252; the appeals' round 5b,
 2026-10-12). When she has said through the report door that her report's
@@ -154,6 +160,18 @@ ANYONE_WITH_THE_LINK = ("Anyone with this link can see this page and contest "
 #: form: its link can see the page and nothing more (round 7). DRAFT.
 ANYONE_WITH_THE_APPEAL_LINK = ("Anyone with this link can see this page, so "
                                "keep it to yourself.")
+#: The §5.8 deflection her receipt page answers an emergency contest with
+#: (round 8). The heading and the first two sentences are the member
+#: page's own deflection (`web/src/ReportPage.tsx`); the last is new. All are
+#: the hand's words, DRAFT under the mark (`exchange/SHEET-DRAFTS.md`).
+DEFLECTION_HEADING = "If someone may be in danger, call 911 now"
+DEFLECTION_SAYS = (
+    "Your words suggest this could be an emergency.",
+    "Call 911, or Campus Safety at 555-0199 (demo) — a person answers, "
+    "immediately.")
+CONTEST_RECEIVED = "We received what you said, and the campus will see it too."
+CONTEST_QUEUED = ("We saved what you said, but it is still waiting in line. "
+                  "Do not wait for it.")
 #: The contest form's words (ruling 261), the member page's own (DRAFT).
 CONTEST_LABEL = "What is wrong with how this was handled?"
 CONTEST_BUTTON = "Say this is wrong"
@@ -372,6 +390,17 @@ def render_appeal(said: str) -> str:
     """An un-anchored appeal's page: the safety line, the title, what it
     says of her appeal, D12, and the page's mark."""
     return _page(_drafted(said), _drafted(ANYONE_WITH_THE_APPEAL_LINK))
+
+
+def deflection_page(queued: bool) -> str:
+    """The §5.8 deflection for an emergency contest from her receipt page:
+    the safety line, the heading, the two deflection sentences, then that
+    what she said was received, or, when queued, that it waits in line."""
+    return ride_back._html(
+        DEFLECTION_HEADING, _p(ride_back.SAFETY),
+        f"<h1>{html.escape(DEFLECTION_HEADING)}</h1>",
+        *(_drafted(s) for s in DEFLECTION_SAYS),
+        _drafted(CONTEST_QUEUED if queued else CONTEST_RECEIVED))
 
 
 def refused_page() -> str:

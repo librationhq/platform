@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**100 modules · 514 public symbols**
+**100 modules · 515 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -152,6 +152,7 @@ THE RECEIPT'S DOOR — a receipt opens that one report's status and nothing
 
 - `class Status` — —
 - `def appeal_said` — An un-anchored appeal's words for its own receipt's page, on a
+- `def deflection_page` — The §5.8 deflection for an emergency contest from her receipt page:
 - `def read` — The report id THIS campus's key signed, or None — touching no
 - `def refused_page` — The one page for every link that opens nothing here.
 - `def render` — Her status page: the safety line, the title, what it says of her

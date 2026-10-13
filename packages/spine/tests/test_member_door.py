@@ -664,6 +664,9 @@ class MemberDoorWords(unittest.TestCase):
         # first words, which an appeal's own page keeps
         said += [door.ANYONE_WITH_THE_APPEAL_LINK, door.CONTEST_LABEL,
                  door.CONTEST_BUTTON]
+        # round 8 (doors 5063 and 5064, B1): the deflection page's words
+        said += [door.DEFLECTION_HEADING, *door.DEFLECTION_SAYS,
+                 door.CONTEST_RECEIVED, door.CONTEST_QUEUED]
         self.assertEqual([s for w in said for s in _sentences(w)
                           if len(s.split()) > 20], [],
                          "a sentence the door can print is over 20 words")

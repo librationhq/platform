@@ -625,7 +625,16 @@ async def report_contest(receipt: str, request: Request) -> HTMLResponse:
     connection opens; one over no report here, or on a campus that is not
     fictional, after asking); or the outage page. Words the report door
     would refuse (`ReportIn`) leave her page unchanged with status 422,
-    nothing written. Out of the OpenAPI document, as the read is."""
+    nothing written. Out of the OpenAPI document, as the read is.
+
+    **An emergency** (round 8; doors 5063 and 5064, B1): when the contest's
+    words trip the wire, the answer is the §5.8 deflection page
+    (`receipt_door.deflection_page`), never her status page. When the
+    contest engaged her card, the route seals that render exactly as the
+    member page's callback does (`deflection_rendered`: one
+    `redirect.deflection_sealed`, the card to `contact_attempted`, then pass
+    1). When it is queued, the page says it waits in line and nothing is
+    sealed. "Redirect is a state, not an exit" (ARCHITECTURE.md:258)."""
     fields = parse_qs((await request.body()).decode("utf-8", "replace"))
     return await run_in_threadpool(_contest_from_page, receipt,
                                    (fields.get("why") or [""])[0])
@@ -647,9 +656,10 @@ def _contest_from_page(receipt: str, why: str) -> HTMLResponse:
             with conn.cursor() as cur:
                 cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                             (tenant_id,))
+            out = None
             if body is not None:
                 try:
-                    appeal.submit_appeal(
+                    out = appeal.submit_appeal(
                         conn, tenant_id=tenant_id, by=None,
                         words=body.content_text,
                         provenance=_server_provenance(), receipt=receipt)
@@ -665,6 +675,15 @@ def _contest_from_page(receipt: str, why: str) -> HTMLResponse:
                             headers=dict(_PAGE_HEADERS))
     if st is None:
         return refused
+    if out is not None and tripwire_hit(body.content_text):
+        queued = out["disposition"] == "queued"
+        page = receipt_door.deflection_page(queued=queued)
+        if not queued:
+            try:   # the member page's own seal, at this render (§5.8)
+                deflection_rendered(uuid.UUID(report_id))
+            except HTTPException:
+                pass   # nothing live to seal (a closed card): never false
+        return HTMLResponse(page, headers=dict(_PAGE_HEADERS))
     return HTMLResponse(receipt_door.render(st),
                         status_code=200 if body is not None else 422,
                         headers=dict(_PAGE_HEADERS))

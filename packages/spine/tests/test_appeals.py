@@ -63,6 +63,8 @@ T7 = "00000000-0000-4000-8000-0000000000a7"
 T8 = "00000000-0000-4000-8000-0000000000a8"
 #: …and one whose flag a witness turns off under a full window (round 6).
 T9 = "00000000-0000-4000-8000-0000000000a9"
+#: …and one whose window a receipt page's alarm finds full (round 8).
+T10 = "00000000-0000-4000-8000-0000000000b0"
 SEAT, ONCALL, PW = "dean-rivera", "ops-lead", "meridian-sandbox"
 POLICY = "retention/v0:notice-delivery (fictional)"
 MARK = "DRAFT, not locked"
@@ -95,8 +97,9 @@ class Appeals(unittest.TestCase):
                         "'Appeal Six College', true), (%s, 'appeal-seven', "
                         "'Appeal Seven College', true), (%s, 'appeal-eight', "
                         "'Appeal Eight College', true), (%s, 'appeal-nine', "
-                        "'Appeal Nine College', true)",
-                        (T2, T3, T4, T5, T6, T7, T8, T9))
+                        "'Appeal Nine College', true), (%s, 'appeal-ten', "
+                        "'Appeal Ten College', true)",
+                        (T2, T3, T4, T5, T6, T7, T8, T9, T10))
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                         (T1,))
             cur.execute("INSERT INTO spine.oncall_contacts (tenant_id, "
@@ -211,6 +214,20 @@ class Appeals(unittest.TestCase):
                 f"{door.NO_NEED_TO_REPORT_AGAIN} {door.NOT_SEATED}",
                 f"{door.ANYONE_WITH_THE_LINK} {door.NOT_SEATED}",
                 ride_back.DRAFT_MARK]
+
+    def _deflection(self, last):
+        """Round 8 (doors 5063 and 5064, B1): the §5.8 deflection page her
+        receipt page answers an emergency contest with, as she reads it —
+        the safety line, the deflection's heading, its two drafts and the
+        last, then the page's mark. Written out here, not taken from the
+        renderer."""
+        from packages.spine import ride_back
+        return [ride_back.SAFETY, "If someone may be in danger, call 911 now",
+                "Your words suggest this could be an emergency. DRAFT — not "
+                "seated",
+                "Call 911, or Campus Safety at 555-0199 (demo) — a person "
+                "answers, immediately. DRAFT — not seated",
+                f"{last} DRAFT — not seated", ride_back.DRAFT_MARK]
 
     def _page(self, said):
         """An un-anchored appeal's page as she reads it: the safety line,
@@ -510,6 +527,139 @@ class Appeals(unittest.TestCase):
         self.assertEqual(self._q("SELECT count(*) FROM spine.appeals WHERE "
                                  "tenant_id = %s", T1), before,
                          "a refused receipt page contest wrote a row")
+
+    def test_an_EMERGENCY_from_her_receipt_PAGE_is_DEFLECTED_SEALED_and_SWEPT(self):
+        """Doors 5063 and 5064, round 6, B1 (their (h)): an emergency written
+        into her receipt page's form got her status page back, no §5.8
+        deflection, no seal, and no sweep took the card. Now the answer is
+        the deflection page, byte for byte with its headers, sealed at that
+        answer as the member page's callback seals it: one
+        `redirect.deflection_sealed`, the card `contact_attempted`, and the
+        governed handoff's next sweep takes it."""
+        from packages.spine.api import app as api
+        from packages.spine.triage.handoff import sweep
+        mine = self._report("page-alarm@example.edu")
+        alarm = self.client.post(f"/r/{mine['receipt']}", data={
+            "why": "Someone is trapped in the Loop Hall lift right now."})
+        self.assertFalse(mine["receipt"] in alarm.text,
+                         "the deflection page carries her receipt")
+        expected = _page_html(self._deflection(
+            "We received what you said, and the campus will see it too."))
+        self.assertEqual((alarm.status_code, alarm.text), (200, expected),
+                         "an emergency from her page got no deflection")
+        self.assertEqual(sorted(alarm.headers.multi_items()),
+                         _page_headers(api, expected))
+        self.assertEqual(
+            self._q("SELECT count(*) FROM spine.event_staging WHERE "
+                    "tenant_id = %s AND card_id = %s AND literal = "
+                    "'redirect.deflection_sealed'", T1, mine["card_id"]),
+            [(1,)], "the deflection rendered from her page was not sealed")
+        self.assertEqual(self._q("SELECT overlay FROM spine.cards WHERE "
+                                 "tenant_id = %s AND card_id = %s", T1,
+                                 mine["card_id"]), [("contact_attempted",)])
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (T1,))
+        sweep(self.conn, tenant_id=T1, fake=None,
+              claimant="fictional-appeal-page-alarm")
+        self.assertEqual(
+            self._q("SELECT phase, manual_reason, origin_basis FROM "
+                    "spine.emergency_handoffs WHERE tenant_id = %s AND "
+                    "card_id = %s", T1, mine["card_id"]),
+            [("waiting_proof", None, "callback_stage")],
+            "the sweep did not take the card her page's emergency held")
+
+    def test_a_QUEUED_emergency_from_her_receipt_PAGE_is_told_it_WAITS(self):
+        """Doors 5063 and 5064, round 6, B1 (their (i)): on a full window
+        the page's alarm was queued and answered with her page unchanged,
+        as if nothing were sent. Now it is the deflection page with the
+        honest word that what she said waits in line (the damper's own law:
+        a queued submission is owed it), one row queued, and nothing
+        sealed, since nothing is engaged yet."""
+        from packages.spine.api import app as api
+        from packages.spine.intake import damper
+        os.environ["SPINE_TENANT_ID"] = T10
+        with mock.patch.dict(damper.ADMISSION, {"unverified_per_window": 20}):
+            reports = [self.client.post("/api/reports", json={
+                "reporter_ref": f"t{n}@example.edu",
+                "content_text": f"Room {n} in Ten Hall is dark."}).json()
+                for n in range(20)]
+            mine = reports[0]
+            before = self._q("SELECT count(*) FROM spine.intake_overflow "
+                             "WHERE tenant_id = %s", T10, tenant=T10)
+            alarm = self.client.post(f"/r/{mine['receipt']}", data={
+                "why": "Someone is trapped in the Ten Hall lift right now."})
+        self.assertFalse(mine["receipt"] in alarm.text,
+                         "the queued page carries her receipt")
+        expected = _page_html(self._deflection(
+            "We saved what you said, but it is still waiting in line. Do "
+            "not wait for it."))
+        self.assertEqual((alarm.status_code, alarm.text), (200, expected),
+                         "her page pretended a queued emergency was filed")
+        self.assertEqual(sorted(alarm.headers.multi_items()),
+                         _page_headers(api, expected))
+        [(after,)] = self._q("SELECT count(*) FROM spine.intake_overflow "
+                             "WHERE tenant_id = %s", T10, tenant=T10)
+        self.assertEqual(after, before[0][0] + 1)
+        self.assertEqual(
+            self._q("SELECT count(*) FROM spine.event_staging WHERE "
+                    "tenant_id = %s AND card_id = %s AND literal = "
+                    "'redirect.deflection_sealed'", T10, mine["card_id"],
+                    tenant=T10), [(0,)],
+            "a queued emergency was sealed before anything was engaged")
+
+    def test_the_RECEIPT_PAGE_route_s_own_REFUSALS_store_NOTHING(self):
+        """Door 5064's round-6 A1 (its F1) and A2: the page route's own
+        validation, and three refusals it drove, had no witness. Words the
+        report door refuses (25,000 characters, blank, a NUL) answer 422
+        with her page unchanged and store nothing. A receipt no key signed
+        is refused before any connection opens; her report id under
+        another report's MAC is refused; and an appeal's own receipt
+        posted here is refused, byte for byte, and writes nothing."""
+        import base64
+        from packages.spine.api import app as api
+        from packages.spine.api import receipt_door as door
+        mine = self._report("page-refusals@example.edu")
+        other = self._report("page-refusals-other@example.edu")
+        bare = self._appeal("page-refusals-bare@example.edu", "Nobody told "
+                            "me Refusal Hall was shut.", where="Refusal Hall",
+                            when="Monday").json()
+        nowhere = self.client.get("/r/" + "A" * 43)
+        page = self.client.get(f"/r/{mine['receipt']}")
+
+        def rows():
+            return self._q(
+                "SELECT (SELECT count(*) FROM spine.appeals WHERE "
+                "tenant_id = %s), (SELECT count(*) FROM spine.event_staging "
+                "WHERE tenant_id = %s), (SELECT count(*) FROM "
+                "spine.intake_overflow WHERE tenant_id = %s)", T1, T1, T1)
+        before = rows()
+        for words in ("x" * 25_000, "   ", "A contest\x00with a NUL."):
+            r = self.client.post(f"/r/{mine['receipt']}", data={"why": words})
+            self.assertEqual((r.status_code, r.content),
+                             (422, page.content),
+                             "the page route took words the door refuses")
+        self.assertEqual(rows(), before, "a refused contest was stored")
+
+        def mixed(a, b):
+            raw_a = base64.urlsafe_b64decode(a + "=")
+            raw_b = base64.urlsafe_b64decode(b + "=")
+            return base64.urlsafe_b64encode(raw_a[:16] + raw_b[16:]).rstrip(
+                b"=").decode()
+        for guess in (mixed(mine["receipt"], other["receipt"]),
+                      bare["receipt"]):
+            r = self.client.post(f"/r/{guess}", data={"why": "A guess."})
+            self.assertEqual((r.status_code, r.content),
+                             (404, nowhere.content),
+                             "a mixed or an appeal's receipt filed a contest")
+        self.assertEqual(rows(), before, "a refused guess wrote a row")
+
+        def no_connection():
+            raise AssertionError("a connection opened for an unsigned receipt")
+        with mock.patch.object(api, "_conn", no_connection):
+            r = self.client.post("/r/" + "A" * 43, data={"why": "A guess."})
+        self.assertEqual((r.status_code, r.content), (404, nowhere.content))
+        self.assertTrue(door.read("A" * 43, T1) is None)
 
     def test_an_ALARM_s_receipt_is_PROVED_before_it_QUEUES(self):
         """Door 5064's A4 (its C1b): nothing witnessed that an anchored
