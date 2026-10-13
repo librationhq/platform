@@ -861,3 +861,42 @@ No checker, gate, workflow, bound file, numbered register entry or instrument mo
   - door 5078's A8: one report per card, a note;
   - door 4801's A3, A6 and A7, which door 5079's A5 found standing: the attempt before any beat is still unwitnessed; `sms_only`'s twin is still unpinned and its ponytail names no upgrade path; W-9 still names no case.
 - **Revert, round 2 only, newest first:** `git revert` of this note's commit, `a435fa7a9`, `12aa1bebd`, `00164e167`, `4c9edc7c9`, `4af6affa8`, `2abc977d1`, `cd233dfbb`, `e125285c3`. Each is independent of the others except that `e125285c3`'s strings and H-1's two assertions revert together. No reversal has been run.
+
+*Round 3 note to entries 32a, 32b and 32c (provisional), 2026-10-13 — written by maker 5072 in its branch `claude/em1-recut-5072` under ruling 235, on `a947eb415`, after the three doors' round-2 reports, each SAFE: `DOOR-EM1-a-r2-5079.md` ("SAFE", `:151`), `DOOR-EM1-b-r2-5077.md` ("RULING 123 … **NO.**", `:124-125`; "SAFE", `:154`) and `DOOR-EM1-design-r2-5078.md` ("SAFE", `:168`). All three sit in the orchestrating hand's checkout under `exchange/session-2026-10-11-claude/journeys/`. Nothing above is edited. The entries' truth is the doors'.*
+
+- **The basis: the founder's ruling 267** (`exchange/RULINGS_2026-10-13.md:27`, in the hand's checkout and not yet on `main`). It is his weekly lock under ruling 147. Selected: "Lock them as rendered (Recommended)" — "The eleven sentences are seated as they stand; the DRAFT mark comes off them at their landings; J6's new sentences and the seated per-outcome 'why not' sentences join next week's frames." The file names the eleven as EM-1's W-1 to W-8, "rendered in `renders-5096/`", and TERM-1's three lines.
+- **Every mark removed, before → after** (`21754d229`, `web/src/console/Holds.tsx`):
+  - the rendered mark `{smsOnly && (<p className="exportnote">DRAFT, not locked</p>)}` → removed, kept struck in a dated comment where it stood, with its old ponytail ("it goes when he locks or strikes the row") struck beside it. At this tip the texted row adds only W-1 to W-8, so no state of it still carries an unlocked sentence, and the mark is not kept conditionally;
+  - the three comments `DRAFT — not seated (SR-5; ruling 126)` for W-2/W-1, W-3 to W-7 and W-8 → struck, and now read "seated by his ruling 267 (2026-10-13), the mark off at this landing";
+  - the header's "Each is marked 'DRAFT — not seated'" and "shows the mark 'DRAFT, not locked' once" → kept, with a dated correction line striking them.
+- **The rest of the grep.** Over `packages`, `web`, `verifier`, `tools` and `evals` at `a947eb415`, no other `DRAFT`, "not seated" or "not locked" names W-1 to W-8:
+  - `ride_back.py`'s and `test_verification.py`'s `DRAFT_MARK` belong to the ride-back page;
+  - `Ledger.tsx`'s mark belongs to the cutoff form;
+  - `holds.py`'s "a notice is a DRAFT" is the notice state.
+  - Each is untouched.
+  - In this register, 32c's round-2 note quotes the old H-2 assertion. That stays, as the record of round 2.
+- **Every assertion this round changed, verbatim** (`web/src/console/Holds.test.tsx`). There were 2 presence pins on the texted row and there are 0 now; each old line is kept struck in place:
+  - H-1, before: `expect(container.textContent!.split('DRAFT, not locked').length - 1).toBe(1)`. After: the same expression `.toBe(0)`.
+  - H-2, before: `expect(queryAllByText('DRAFT, not locked')).toHaveLength(1)`. After: `expect(queryAllByText('DRAFT, not locked')).toHaveLength(0)` and, added, `expect(container.textContent).not.toContain('DRAFT, not locked')`.
+  - No Python witness pins this row's mark: `test_verification.py`'s `DRAFT_MARK` is the ride-back page's.
+- **The red, first**, with the test change alone over the marked row:
+  - `× … H-1 at ENGAGED …` / `AssertionError: expected 1 to be +0 // Object.is equality` at `Holds.test.tsx:556:8`;
+  - `× … H-2 at CONTACT_ATTEMPTED …` / `AssertionError: expected [ <p class="exportnote"></p> ] to have a length of +0 but got 1` at `:597:49`;
+  - `Tests  2 failed | 31 passed (33)`.
+  - Green after the change: `Tests  33 passed (33)`. `tsc --noEmit -p web`: exit 0, no output.
+- **Ruling 147's frames: the same words, minus the mark.**
+  - Maker 5096's own capture script (`em1.capture.tsx`, in the hand's scratchpad) was appended to a temporary copy of this branch's `Holds.test.tsx`, removed afterwards, and rendered the three EM-1 states.
+  - Each `section.holds` outerHTML equals 5096's capture at `a947eb415` with `<p class="exportnote">DRAFT, not locked</p>` deleted, byte for byte: engaged-with-seat, engaged-no-seat and contact-attempted-with-seat, all `True`; the props are equal.
+  - So nothing else a person reads changes. Each sentence is listed with its first line in `Holds.tsx` and `wc -w` of the rendered string:
+    - W-1 `:410`, 47;
+    - W-2 `:407`, 25;
+    - W-3 `:452`, 18;
+    - W-4 `:454`, 5;
+    - W-5 `:455`, 9 as rendered with the fixture's seat;
+    - W-6 `:456`, 7;
+    - W-7 `:460`, 25;
+    - W-8 `:469`, 14 as rendered.
+- **Ruling 123:** journey 1 and `tools/stranger_sources.json` are untouched this round. Condition 1 of 32b is now met on this base: "**I sign journey 1's bytes at `c3284e34e4405d06e98701c2e05bb7c777dca72264ff696a9fa5b25bf2e25105` on this base**" (`DOOR-EM1-a-r2-5079.md:103`).
+- **Named for the hand, not changed.** `test_console_panel_sentences.py`'s `UNRULED_SURFACES["Holds.tsx"]` reason reads "No sentence sitting has happened since it existed". His weekly lock has since seated eight of the file's sentences. The rest are unruled, so the file stays in that dict; the reason's words are the hand's to date.
+- **Doors owed over this round, none run:** ordinary door 5079 (round 3), the ruling-64(b)/123 door 5077 (round 3) and the ruling-147 design door 5078 (round 3).
+- **Revert, round 3 only, newest first:** `git revert` of this note's commit, then `21754d229`. Reverting `21754d229` puts the mark and both presence pins back together. No reversal has been run.
