@@ -23,7 +23,11 @@ The failure modes each witness below is named for, written first:
      campus's grants as the application role, or the reader answers about a
      campus the session is not in.
   6. Ruling 140's enclosure fails: a shield seat is granted on a campus that
-     is not fictional.
+     is not fictional, or an existing grant is moved into one by an UPDATE of
+     its role or of its campus (round 2, door 5108's A2).
+  7. The reader answers a role outside the four as "nobody holds it", so a
+     caller's typo reads as no approver or no shield officer (round 2, door
+     5107's A4).
 
 What this file does not witness: who CALLS the reader. No consumer is wired
 in this unit (AC-2's cure 5 and AC-16's fork F-2 consume it in their own
@@ -228,6 +232,32 @@ class OperatorRoles(unittest.TestCase):
                                   str(caught.exception))
             self._grant(cur, "reg1-seat", "approver", "zone-north",
                         tenant=REAL)
+            # the UPDATE half: that approver row made a shield seat, and a
+            # fictional campus's shield seat moved onto this campus
+            for label, stmt, args in (
+                    ("role", "UPDATE spine.operator_roles SET role = "
+                     "'shield_officer', zone = NULL WHERE tenant_id = %s "
+                     "AND handle = 'reg1-seat'", (REAL,)),
+                    ("campus", "UPDATE spine.operator_roles SET tenant_id "
+                     "= %s, handle = 'reg1-seat' WHERE tenant_id = %s AND "
+                     "role = 'shield_officer'", (REAL, T1))):
+                with self.subTest(update=label):
+                    with self.assertRaises(psycopg.errors.CheckViolation) \
+                            as caught, self.conn.transaction():
+                        cur.execute(stmt, args)
+                    self.assertIn("fictional enclosure",
+                                  str(caught.exception))
+
+    def test_the_READER_REFUSES_a_role_outside_the_four(self):
+        """Failure mode 7: a misspelt or unknown role is refused, never
+        answered as False or as nobody."""
+        for role in ("janitor", "Approver", "approvers"):
+            with self.subTest(role=role):
+                with self.assertRaises(ValueError):
+                    holds(self.conn, tenant_id=T1, handle="dean-rivera",
+                          role=role)
+                with self.assertRaises(ValueError):
+                    holders(self.conn, tenant_id=T1, role=role)
 
 
 if __name__ == "__main__":
