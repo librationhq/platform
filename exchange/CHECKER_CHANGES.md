@@ -1462,3 +1462,4 @@ No checker, gate, workflow, bound file, numbered register entry or instrument mo
   - the second contest's status;
   - the collapse count.
 - **The totals stand.** test_appeals gains 18 sites and loses 3, 161 → 176: the three re-pinned, "another outcome's sentence", the `_shown` absence check, these 9, the refusal witness's 2 and the unheld page's 2.
+- **Revert, newest first, all of round 7.** The round-7 note's own line predates the count correction. In full: `git revert <this line's commit> 687bb8f87 88d3e6f7e 0db7da2ba 6cff863a1 f3c93c7c1 3fec9f975 a32934f50 b1caea522 d72ce1823`, then round 6's twelve (`39f4e7ac6 … cf7dc3272`, in the round-7 note). No revert has been run.
