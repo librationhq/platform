@@ -16,6 +16,114 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-10-13 · THE RULINGS OF 2026-10-13 JOIN MAIN (RULINGS-1).** WHAT IT
+> CARRIES. One rulings file, `exchange/RULINGS_2026-10-13.md` (61 lines,
+> sha256 `475970897b525c61…`), and, under rule 38, the banner door's two
+> reports with a README (THE DOORS, below). The rulings file is the hand's
+> record of the founder's rulings 259–277 of 2026-10-13, nineteen rulings in
+> five batches, given in session through the question tool. Eighteen of them
+> record the question as asked and the option as offered and selected. The
+> exception is ruling 265 (its line 21): he answered item 42 in his own words,
+> not with an option, and the hand recorded his answer as a ruling on
+> delegation; his ruling 276 (its line 51) settles that ruling's reach. The
+> file ends with three dated notes (a dated note is a paragraph opening
+> `*Dated`): its line 57 (17:33 IST) corrects line 45, which called the file
+> the hand's untracked record, and says that the reach the hand recorded for
+> ruling 265 (line 21) "is settled by his ruling 276 above"; its line 59
+> (17:44 IST) records that batch 5's heading was re-worded under ruling 241 to
+> cite his continuation word by reference rather than quote it; and its line
+> 61 (18:12 IST) corrects the 17:33 note's own history of line 45, says that
+> line 3's claim is false for ruling 265, and records that line 21 now cites a
+> sentence of his goal statement by reference instead of quoting it. One
+> clause of line 57 stays uncorrected: its "lands it on main under ruling 275"
+> names the act this landing's basis cites as his dated word, not as ruling
+> 275 (rule 36) — the same act in substance; line 61 does not reach it, and
+> the file's next batch carries the dated correction, because changing the
+> frozen payload would re-pin R-1's window and the signature door 5026 gave
+> it. WHY FIRST. Rule 36 (`exchange/STANDING_AUTHORITY.md:143-146`): "Either a
+> rulings file present at or before the landing's base, or a GitHub issue or
+> comment authored by his account. A landing that **records** a ruling cites
+> only **prior** rulings." Door 5113 refused MB-1's landing package under the
+> heading "Carrying `exchange/RULINGS_2026-10-13.md` in this landing does not
+> satisfy rule 36, and both texts give rule 36 as the reason for doing exactly
+> that." (its B1, one of four;
+> `exchange/session-2026-10-11-claude/DOOR-MB1-banner-5113.md:122`, a file not
+> on main), whose body there reads: “Yet the `Landing-Basis:` cites "ruling
+> 265 (exchange/RULINGS_2026-10-13.md, carried by this landing)": a ruling
+> that this landing itself records, which the rule's last sentence forbids.”
+> His word to land this file first, in its own records landing, before any
+> landing cites it, is recorded in the file as ruling 275 (its line 49); this
+> landing's commit basis rests on that word as his dated word and on ruling 13
+> (`exchange/RULINGS_2026-09-12.md:262`), not on ruling 275. THE DOORS ON THIS
+> BASIS. Door 5115's round 1 refused on three findings, which line 61 cures,
+> among them "B3. The payload's header (line 3) is false for ruling 265, and
+> no dated note corrects it."
+> (`exchange/session-2026-10-11-claude/DOOR-RULINGS1-banner-5115.md:92`,
+> `:100` and `:109`, a file not on main); in the same report its A1 read rule
+> 36's first sentence strictly — read so, his word, recorded only in this
+> landing's payload, does not stand on its own as a prior artifact — and
+> judged it not a block because ruling 275's selected option names this basis
+> itself. Its round 2 refused under the heading "The landing commits a record
+> that is false about the landing itself, and it departs, without saying so,
+> from the basis written into the option he selected."
+> (`exchange/session-2026-10-11-claude/DOOR-RULINGS1-banner-r2-5115.md:76`, a
+> file not on main). The hand's state notes record what followed under the
+> heading "18:22 IST, 2026-10-13 — A HOLD on RULINGS-1's banner: door 5115's
+> second refusal; the founder paged with both reports"
+> (`exchange/session-2026-10-11-claude/STATE-2026-10-11.md:1537`): the hand
+> put the choice to him, and he kept the basis he had selected (the section
+> headed "18:24 IST, 2026-10-13 — HIS ANSWER ON THE HOLD: RULINGS-1 rests on
+> the basis he selected"); neither section is in the copy of those notes on
+> main. Its round 3 signed SAFE, and its round-3 fold
+> (`exchange/session-2026-10-11-claude/DOOR-RULINGS1-banner-r3b-5115.md`, a
+> file not on main) extended that signature to the bytes of the first pull
+> request. Four lesser findings of door 5115 are not applied, and the file's
+> next batch carries them: its round-2 A1 (line 61's "03:13/03:14" wording),
+> A4 (line 21's close paraphrase) and A5 (four local commits carry the quoted
+> forms), because the payload is frozen at the bytes R-1's window pins, and
+> its round-3 A4 (his 18:24 word has no ruling number yet). THE FIRST PULL
+> REQUEST. This landing is a re-cut: its first pull request, #328, was refused
+> by the CI door identity `libration-door` under the headings "Door 5113's
+> refusal is retold, not copied." and "Door 5115's round-2 refusal is dropped
+> while its aftermath is kept." (its review on #328, saved at
+> `exchange/session-2026-10-11-claude/DOOR-CI-328-libration-door.md`, lines 80
+> and 90, a file not on main), and by the hand's records door 5119 under the
+> heading “The banner and the log entry relay door 5115's non-blocking
+> judgments and advisories but drop both of its refusals of these texts,
+> including the one that caused the 18:22 HOLD; a door's refusal is not copied
+> from its own text (§4.7(3), §3.5, §8 "a ground dropped from another door's
+> list").”
+> (`exchange/session-2026-10-11-claude/DOOR-RULINGS1-records-5119.md:196`, a
+> file not on main); the hand closed #328 unmerged at 19:24 IST. WHAT DOES NOT
+> CHANGE. No code, no migration, no sealed source, no activation: the payload
+> is one file under `exchange/`; the window copies the banner door's two
+> reports and a README under `evidence/doors/rulings-1-2026-10-13/` and adds
+> this banner and one entry to `session/HANDOFF_LOG.md`. THE DOORS. Door 5115,
+> a banner door that built none of this landing, read its texts before the
+> window, and this landing carries its reports under rule 38
+> (`exchange/STANDING_AUTHORITY.md:158`): its round-4 report,
+> `evidence/doors/rulings-1-2026-10-13/DOOR-RULINGS1-banner-r4-5115.md`, is a
+> full read of the texts re-cut after the first pull request, and its round-5
+> fold, `evidence/doors/rulings-1-2026-10-13/DOOR-RULINGS1-banner-r5-5115.md`,
+> extends that signature to these bytes and is the report that signs them.
+> Both are byte-equal to the hand's saves of the same name under
+> `exchange/session-2026-10-11-claude/`, and a README beside them says what
+> each is; the records door's report and the CI door's review are written
+> after this commit and are not carried. The hand's records door (§4.7, a
+> sub-agent that built none of it), door 5119, reads the landing at its pull
+> request; its report is filed under `exchange/session-2026-10-11-claude/` by
+> its worker number. The CI door identity `libration-door` reads every pull
+> request too — its refusal binds (ruling 28) and its approval gates nothing
+> (`START_HERE.md:136-137`). Ruling 27
+> (`exchange/STANDING_AUTHORITY.md:58-61`) has the hand merge "when the oracle
+> is green, the basis is declared and retrievable, no checker that actually
+> judged has refused, and **at least two** checkers that built none of it have
+> signed"; for this landing the two are door 5115 and door 5119. Ruling 28
+> (`:68-73`): a checker that "**cannot** judge is recorded as could-not-judge
+> and does not block", and one that "**does** judge and refuses **always
+> blocks**". WHAT FOLLOWS. R-1's texts and MB-1's package cite this file, and
+> both are to be re-cut to cite it once it is on main; neither has landed.
+
 > **⟢ 2026-10-12 · THE RI HARDENER NAMES ITS CATALOGS AND PINS ITS SEARCH PATH
 > (HARDENER-1).** WHY. `spine.harden_graph_ri()` is the function migration
 > `0035`'s event trigger `graph_ri_stays_always` fires after every successful
