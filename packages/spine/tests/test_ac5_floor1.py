@@ -214,6 +214,19 @@ class Floor1(unittest.TestCase):
             raise ConnectionAbortedError("floor1: the double was released")
         return call
 
+    def _hang_timed(self):
+        """`_hang`, and the monotonic instant of every call it receives (round
+        2d; door 5098's round-2c A1 and A2). The first is the first U1 on the
+        wire: a moment after its pass armed its card clock, so a landing
+        measured from it is measured from pass start itself, not from the
+        worker's start, which comes before the fetch and the setup."""
+        hang, calls = self._hang(), []
+
+        def call(step, prompt, on_progress):
+            calls.append(time.monotonic())
+            return hang(step, prompt, on_progress)
+        return call, calls
+
     def _mind(self, call, health, prompts_for=_prompt):
         return worker.Understanding(
             call=call, prompts_for=prompts_for,
@@ -554,11 +567,12 @@ class Floor1(unittest.TestCase):
         young = self._report("floor1 young card: the annex stair door is "
                              "jammed")
         time.sleep(1.0)               # one fetch: old first, young at ~1 s
+        call, calls = self._hang_timed()
         started = self.conn.execute(
             "SELECT clock_timestamp()").fetchone()[0]
+        begun = time.monotonic()          # the same instant, on this clock
         worker.run_forever(db_util.DSN, tenant_id=T, once=True,
-                           understanding=self._mind(self._hang(),
-                                                    P.ProviderHealth()))
+                           understanding=self._mind(call, P.ProviderHealth()))
         rows = dict(self.conn.execute(
             "SELECT s.card_id::text, extract(epoch FROM s.created_at - "
             "r.received_at)::float8 FROM spine.event_staging s "
@@ -586,6 +600,15 @@ class Floor1(unittest.TestCase):
                         f"the old card landed {old_at[0]:.3f} s after the "
                         "worker started: it held the picker for a promise "
                         "already missed")
+        # AT ONCE, measured from its own first round on the wire (round 2d;
+        # door 5098's round-2c A2, door 5097's A5): the old card is fetched
+        # first, so the first call is its U1; a past deadline lands it then.
+        at_once = old_at[0] - (calls[0] - begun)
+        self.assertLessEqual(
+            at_once, EPS_S,
+            f"the old card landed {at_once:.3f} s after its first round went "
+            "on the wire: a card already past its deadline was not landed at "
+            "once")
 
     # ── FM-10 ────────────────────────────────────────────────────────────
     def test_FM10_a_STOP_with_a_MIND_at_the_shipped_beat_is_PROMPT_and_DRAINED(  # noqa: E501
@@ -758,6 +781,7 @@ class Floor1Campus(unittest.TestCase):
     _watch = Floor1._watch
     _staged = Floor1._staged
     _hang = Floor1._hang
+    _hang_timed = Floor1._hang_timed
 
     def _strand(self, text, age=None):
         """A crash strand, journey 4's shape: a report the worker reaches only
@@ -787,12 +811,14 @@ class Floor1Campus(unittest.TestCase):
                            (None, "an OLD strand (a crash after the floor)")):
             card = self._strand("The Loop Hall east entrance door is jammed "
                                 f"shut ({shape}).", age)
+            call, calls = self._hang_timed()
             started = self.conn.execute(
                 "SELECT clock_timestamp()").fetchone()[0]
+            begun = time.monotonic()      # the same instant, on this clock
             worker.run_forever(
                 db_util.DSN, tenant_id=T, once=True,
                 understanding=self._understanding()._replace(
-                    call=self._hang(), health=P.ProviderHealth()))
+                    call=call, health=P.ProviderHealth()))
             # The pass starts no earlier than the worker, so a landing at pass
             # start + 4.5 s is at least 4.5 s after `started`.
             landed = self.conn.execute(
@@ -807,6 +833,15 @@ class Floor1Campus(unittest.TestCase):
                 f"{shape} landed {held:.3f} s after the worker started: the "
                 "re-run of a dead worker's pass was not given the window the "
                 "dead pass had")
+            # AND FROM PASS START ITSELF (round 2d; door 5098's round-2c A1):
+            # the worker's start comes before the fetch and the setup, so the
+            # bound above is loose by that gap; the first U1 call is not.
+            on_wire = calls[0] - begun
+            self.assertGreaterEqual(
+                held - on_wire, P.BUDGETS["card_landing_seconds"] - EPS_S,
+                f"{shape} landed {held - on_wire:.3f} s after its first round "
+                f"went on the wire ({on_wire:.3f} s after the worker started): "
+                "its card clock was not armed at pass start")
 
     def test_FM8b_a_STRAND_whose_mind_ANSWERS_is_ROUTED_not_landed(self):
         card = self._strand("The Loop Hall laundry room has no power at all.")
