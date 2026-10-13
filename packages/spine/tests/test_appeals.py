@@ -568,6 +568,28 @@ class Appeals(unittest.TestCase):
                     "card_id = %s", T1, mine["card_id"]),
             [("waiting_proof", None, "callback_stage")],
             "the sweep did not take the card her page's emergency held")
+        # round 9 (door 5064's round-7 A1, its D5): on a closed card the
+        # callback answers 409 and nothing is sealed; she still gets the
+        # deflection, and the card is left exactly as it was
+        closed = self._report("page-alarm-closed@example.edu")
+        self._q("UPDATE spine.cards SET base = 'closed_not_campus' WHERE "
+                "tenant_id = %s AND card_id = %s RETURNING card_id", T1,
+                closed["card_id"])
+        late = self.client.post(f"/r/{closed['receipt']}", data={
+            "why": "There is smoke in the lounge right now."})
+        self.assertFalse(closed["receipt"] in late.text,
+                         "the deflection page carries her receipt")
+        self.assertEqual((late.status_code, late.text), (200, expected),
+                         "an emergency on a closed card got no deflection")
+        self.assertEqual(
+            self._q("SELECT (SELECT count(*) FROM spine.event_staging WHERE "
+                    "tenant_id = %s AND card_id = %s AND literal = "
+                    "'redirect.deflection_sealed'), (SELECT base || '/' || "
+                    "overlay FROM spine.cards WHERE tenant_id = %s AND "
+                    "card_id = %s)", T1, closed["card_id"], T1,
+                    closed["card_id"]),
+            [(0, "closed_not_campus/none")],
+            "a closed card was sealed, or moved, by her page's emergency")
 
     def test_a_FAULT_before_the_SEAL_still_answers_the_DEFLECTION(self):
         """Door 5063's round-7 A1: a database fault on the route's second
