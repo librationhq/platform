@@ -27,7 +27,7 @@
 | shield-officer | Shield Officer (fictional seat) | shield_officer | * | AC-16's fork F-2, "only the tenant's designated shield officer resolves them" (ARCHITECTURE §7.1); seated by 0129 under ruling 140 |
 | shield-backup | Shield Officer Backup (fictional seat) | shield_backup | * | AC-16's fork F-2, the named backup ARCHITECTURE §5.0 names "(an elevated report never deadlocks when the officer is out)"; seated by 0129 under ruling 140 |
 
-The two shield seats are seats of their own, outside the dispatch and approval chain, so an elevated report that implicates the people who run the campus's ordinary work is never resolved by one of them. Their handles and display names are the ones AC-16's branch `claude/ac16-shield-5007` chose for the same seats, so the two units name one campus.
+The two shield seats are seats of their own, outside the dispatch and approval chain, so an elevated report that implicates the people who run the campus's ordinary work will never be resolved by one of them, once AC-16's consumer reads this table. Until then nothing enforces it: both are ordinary console sign-in seats with 0092's sandbox password. Their handles and display names are the ones AC-16's branch `claude/ac16-shield-5007` chose for the same seats, so the two units name one campus.
 
 ## 2 · The fixture seats and members the journeys use (not seeded)
 
