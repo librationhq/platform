@@ -837,6 +837,73 @@ No checker, gate, workflow, bound file, numbered register entry or instrument mo
 - **Door 5029's A2, the activation draft: NOT written into `exchange/SHEET-DRAFTS.md` in this branch.** That file is the hand's record. It is not on `main` (`a2eed0dfb`) or on this branch, so creating it here would collide with the hand's copy at merge. The sentence below is for the hand to append there under a dated heading (class 9):
 
   > On a real campus no shield seat exists until the founder seats one: migration 0129 refuses a seat outside the fictional enclosure, and only an active shield officer or its named backup may place an elevated card, so every elevated card there waits, unplaceable, until he seats both. Seat the officer and the named backup before the first real report routes.
+  *Dated line, 17:49 IST 2026-10-13 by `date` (round 6; door 5029's A3 of round 5). The words above stand. "Until he seats both" is stricter than the mechanism: EITHER active seat, the officer or the named backup, can place an elevated card, so placement waits only until he seats one. Both are what §5.0 requires; in the door's words, "'Both' is what §5.0 requires, not what unblocks placement". The hand amends its own copy in H's `exchange/SHEET-DRAFTS.md` §3.*
 - **REG-1 (not this round).** REG-1's `spine.operator_roles` lands later. AC-16's re-cut then drops 0129's seed and `shield_seat` column, and re-points `shield_holder()`, `_refuse_unless_a_shield_seat` and the two fixtures of entry 34 to `roles.holders` (door 5028's A5). Door 5029's A3 rides with it: the seat should be set by a sealed act, not an unrecorded UPDATE. Nothing of it is done here.
 - **Doors owed:** door 5029 first, under §4.8b, on round 5 (B1's cure); then door 5028. Neither has run on round 5.
 - **The whole-unit revert now begins with round 5:** this note's own commit first, then `git revert 6b52890fe 7c2998edf f1aac85e2 3e878e983`, then round 4's line above (its note's commit `f3fa94030` first, then `844085f1c bbfa865e0 0e2c04d9a`), then round 3's. No `git revert` has been run.
+
+*Round-6 note under entry 32, 2026-10-13, 17:50 IST by `date` (maker 5007; written in the unit's branch under ruling 235).* This is not a new entry, because round 6 changes no landed checker.
+- These are byte-unchanged since `f3fa94030`: `test_migrations.py`, journey 4 (sha256 `20cffd4a069d4fea13b7774f1e8500478a38eeaa3acb1ab01478a744601a9f0d`, so there is no re-binding under ruling 123), `test_workorder.py`, `test_verification.py` and `tools/stranger_sources.json`.
+- These are untouched: `web/src/console/lexicon.ts` and `test_console_lexicon.py`.
+- The assertions changed below are in `packages/spine/tests/test_reporter_shield.py`, which has not landed.
+
+**The founder's ruling 277** is at `exchange/RULINGS_2026-10-13.md:53` in the hand's worktree. Its heading reads "**277 — AC-16's human lane: option 1 kept.**" The option he selected was offered as "The door's own first recommendation and the most protective: the human lane may raise or answer an abstention, never lower." The ruling ends: "**Selected: (1) "Keep option 1".** Meaning: AC-16's human lane takes the maximum of the answers on record, as built at `002fd26e9` and doored by 5028 and 5029 in their round 5; the cost named by door 5028's A3 is accepted by him with the protection."
+
+**The doors on round 5.** The hand saved both reports under `exchange/session-2026-10-11-claude/floors/`.
+- Door 5028, `DOOR-AC16-a-r5-5028.md`: "Verdict: **SAFE**."
+- Door 5029 (64(b)), `DOOR-AC16-b-r5-5029.md`: "**Verdict: SAFE. B1 is cured exactly as option 1 states.**" Its ruling-123 answer: "RULING 123: **NO.**"
+
+**Round 6's commits:**
+- `bcc94d65a`: `shield_answers` is witnessed on all four seals (door 5028's A1).
+- `956ca5fa0`: round 4's F10 input stays pinned (door 5029's A1).
+- `83ed963a9`: the outranked "no" is told (A2 of both doors).
+- `ea8e5e4a5`: two nits (door 5028's A4).
+- This note's own commit, which also inserts one dated line after the round-5 note's activation sentence (door 5029's A3). That insertion deletes nothing.
+
+**The DRAFT words for his lock (class 3).** The branch has no `SHEET-DRAFTS.md`, so this note carries them.
+- `OUTRANKED_NO`, new this round, one sentence of 18 words: "Your answer is recorded, but an earlier answer says this report implicates a person, and that answer stands. (DRAFT, not locked)"
+- `UNJUDGED_RATIFY`, unchanged since round 5, two sentences of 14 and 16 words.
+
+**What `OUTRANKED_NO` does and does not do.**
+- It appears on the ratify response, under the existing `shield` key, whenever the operator's answer is `False` and a `True` already on record (the machine's sealed U1/U4 answer, or an earlier live ratification) outranks it.
+- Every case with no outranking "yes" carries nothing new.
+- It promises no shield state, because a card that resolves no owner waits at `default` until it is placed.
+
+**Why the lexicon is not touched.** The brief named `lexicon.ts`'s `BUILD_AUTHORED` and its header count, and I changed neither, for three reasons:
+1. `web/src/console/lexicon.ts` maps registry literals (`axis:literal`) to sentences, and its totality test refuses a key for a word no registry admits.
+2. `BUILD_AUTHORED` was deleted on 2026-08-14, and the guard holds it gone.
+3. The web renders no ratify-response sentence.
+
+So the sentence sits beside `UNJUDGED_RATIFY` in `api/console_api.py`, the pattern the brief named. `test_console_lexicon` was run to show the lexicon is unmoved.
+
+**Every red of round 6, verbatim.**
+- **The four-seal witness, each line deleted in turn.** Each run was `Ran 1 test` · `FAILED (failures=1)`, then restored ("restored: clean"):
+  - success branch: "AssertionError: None != {'machine': False, 'human': []} : the success branch sealed no answers" (`Ran 1 test in 18.661s`);
+  - no-owner exception: "AssertionError: None != {'machine': True, 'human': []} : the no-owner refusal sealed no answers" (`Ran 1 test in 19.552s`);
+  - placement: "AssertionError: None != {'machine': None, 'human': []} : the placement sealed no answers" (`Ran 1 test in 18.940s`).
+- **F10's pinned input, under "an empty answer list hands on None":** `Ran 15 tests in 20.630s` · `FAILED (failures=2)`.
+  - F10: "AssertionError: Tuples differ: ('no_determination', {'human': [], 'machine': True}) != ('implicating', {'machine': True, 'human': []})"
+  - F11: "AssertionError: 'no_determination' != 'not_implicating'"
+- **F10's pinned input, under "an empty answer list drops the machine's yes":** the same F10 message, and F10 is the only red in the whole module: `Ran 41 tests in 207.322s` · `FAILED (failures=1)`.
+- **The outranked "no", red first:** "AssertionError: 'shield' not found in {'ratified': True, 'card_id': '…'} : an operator whose 'no' was outranked was not told" · `Ran 1 test in 20.838s` · `FAILED (failures=1)`. Then `Ran 6 tests in 25.134s` · `OK`.
+- **The outranked "no", under "every lane-True ratification is told":** "AssertionError: 'shield' unexpectedly found in {…, 'shield': 'Your answer is recorded, but an earlier answer says this report implicates a person, and that answer stands. (DRAFT, not locked)'}" · `Ran 6 tests in 20.195s` · `FAILED (failures=1)`.
+
+**Changed assertions, before and after. Nothing is removed or narrowed.**
+- **F11.** Its old assertions stand. Three are added:
+  - the success branch's `resolved.get("shield_answers") == {"machine": False, "human": []}`;
+  - the no-owner refusal's `excepted.get("shield_answers") == {"machine": True, "human": []}`;
+  - the placement's `placement.get("shield_answers") == {"machine": None, "human": []}`.
+- **F10.** Its old assertions stand. Added is a second card that is ratified with no claim over the machine's "yes". It asserts `elevated`, `routing_exception`, and `(shield_judged, shield_answers) == ("implicating", {"machine": True, "human": []})`.
+- **The console test.** Only the message of one assertion changed:
+  - before: "the operator was not told the card will be shielded until the claim is answered";
+  - after: "the operator was not told what to do next and who can place the card".
+- **New:** `AbstainingJourneyTest.test_an_OUTRANKED_no_is_TOLD_that_the_earlier_answer_stands`. It covers a machine "yes" then a human "no", and an earlier human "yes" then a human "no", each told; and a "yes" over a "yes", told nothing.
+
+**Not in this round:** the REG-1 re-cut, which follows REG-1's landing, and the re-key.
+
+**Doors owed:** doors 5029 and 5028 on round 6, read together with the REG-1 re-cut. Neither has run on round 6.
+
+**The whole-unit revert now begins with round 6.** No `git revert` has been run. In order:
+1. this note's own commit;
+2. `git revert ea8e5e4a5 83ed963a9 956ca5fa0 bcc94d65a`;
+3. round 5's line above.
