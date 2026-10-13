@@ -180,7 +180,7 @@ export type CardHolds = {
   // J6 round 2, always served (default false): a web report whose page has
   // not confirmed the guidance — the row's attempt promise is for it alone.
   unrendered_web?: boolean
-  // J6 round 2, always served: PS-104's minutes (`UNRENDERED_MINUTES`).
+  // J6 round 2, always served: PS-106's minutes (`UNRENDERED_MINUTES`).
   unrendered_minutes?: number
 }
 
@@ -494,7 +494,7 @@ function OverlayRow(
           // surface records the attempt."~~ — false since J6: past the
           // clock a named human's recorded attempt moves it.
           // (J6 round 2, door 4992's A5: the minutes are the read's,
-          // PS-104's value, no longer a literal here.)
+          // PS-106's value, no longer a literal here.)
           // (J6 round 3, door 5042's A3: ~~"after ${minutes} minutes a named
           // human may record their own attempt here"~~ — anchored to when the
           // minutes run, and followed by the web row's counterpart to the

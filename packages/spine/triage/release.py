@@ -137,7 +137,7 @@ def sms_only(cur, tenant_id: str, card_id: str) -> bool:
 
 
 #: PROVISIONAL (rulings 72 and 209; `exchange/PROVISIONAL_SETTINGS.md`,
-#: PS-104, number provisional): how old a web card whose page never confirmed
+#: PS-106, number provisional): how old a web card whose page never confirmed
 #: the guidance must be before the sweep's pass 1c takes it and a named
 #: human's recorded attempt may move it (ruling 246). 2 matches ruling 189's
 #: "2 min per contact". Read by `web_unrendered` below, by pass 1c

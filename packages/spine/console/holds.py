@@ -286,7 +286,7 @@ class CardHolds(BaseModel):
     #: attempt after the clock; a card of any other channel, or with no
     #: report, is told no attempt can be recorded for it.
     unrendered_web: bool = False
-    #: J6 round 2 (door 4992's A5): PS-104's value, so the row's "after N
+    #: J6 round 2 (door 4992's A5): PS-106's value, so the row's "after N
     #: minutes" is read, never typed into the page.
     unrendered_minutes: int = UNRENDERED_MINUTES
 

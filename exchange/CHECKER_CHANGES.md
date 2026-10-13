@@ -1506,3 +1506,27 @@ No checker, gate, workflow, bound file, numbered register entry or instrument mo
   - **Build, at a load of 6.30.** `npm --prefix web run build`: `✓ 117 modules transformed.`, `✓ built in 115ms`, exit 0. Its ignored `web/dist/` and `web/tsconfig.tsbuildinfo` were removed afterwards.
 - **The doors owed:** 5040, 5041 and 5042 over `0b219cdfe..` this note's commit — door 5042 first, on the pin (THE_HANDOFF §4.8b).
 - **Revert:** `git revert` of this note's commit undoes the cure and this note together. Round 9 then reverts as its note says. None has been run.
+
+*Round 12 note to entry 32 (provisional), 2026-10-14 — written by maker 4956 under ruling 235 on `claude/j6-recut3-4956`, on `07cbe0da2`, on the hand's decision after round 11's landing package found two settings with one number. Nothing above is edited.*
+
+- **Why.** J6 registered `UNRENDERED_MINUTES = 2` as PS-104 in `exchange/PROVISIONAL_SETTINGS.md` on 2026-10-11. AC-10's round-2 section registers its own PS-104, `SEND_UNKNOWN_SECONDS = 60`, and PS-105, and AC-10 lands before J6 in the hand's queue, so on `main` one number would name two settings. The hand renumbered J6's setting under its numbering authority (ruling 259, class 7, `exchange/RULINGS_2026-10-13.md:7`). The landing texts cite the new number.
+- **The number, measured** over the `| PS-N |` rows of `exchange/PROVISIONAL_SETTINGS.md`:
+  - `main` at `89416c7b7` holds PS-1 to PS-103, contiguous;
+  - AC-10 at `dd03c699c` adds PS-104 and PS-105;
+  - STAGING-1 at `fcffe8192`, MB-1 at `db89321a7`, the appeals at `9d049f2f6` and EM-1 at `dc0adf8ee` add none;
+  - J6 at `07cbe0da2` added PS-104.
+  - The next free number is PS-106.
+- **Every change, before → after** (line numbers at `07cbe0da2`). Only the settings file and comments change; no statement and no assertion moves:
+  - `exchange/PROVISIONAL_SETTINGS.md:201`, the row's ID: `| PS-104 |` → `| PS-106 |`;
+  - `:203`, the round-2 correction: "PS-104's row above" → "PS-106's row above", and "PS-104 is no longer typed" → "PS-106 is no longer typed";
+  - `:205`, the round-3 correction: "PS-104's row" → "PS-106's row", and "outside PS-104's clock" → "outside PS-106's clock";
+  - after `:207`, one dated line appended saying why, with its blank line (+2);
+  - six comments, PS-104 → PS-106: `packages/spine/console/holds.py:289`, `packages/spine/tests/test_overlay_release.py:1347`, `packages/spine/triage/handoff.py:891`, `packages/spine/triage/release.py:140`, and `web/src/console/Holds.tsx:183` and `:497`.
+  - The section's heading names no number and is unchanged. This register's earlier lines that name PS-104 for this setting (`:963`, `:1169`, `:1229`, `:1235`) stay as written; they mean the setting now numbered PS-106.
+- **No red, said plainly.** No test asserts the number. The one test line that names it, `test_overlay_release.py:1347`, is a comment, so the change reds nothing and no witness is added.
+- **Runs**, on the working tree that is this commit's except this note, one per shell call, each after reading the 1-minute load:
+  - `npm --prefix web test`, at a load of 4.12: `Test Files  11 passed (11)`, `Tests  389 passed (389)`;
+  - `test_overlay_release`, at a load of 6.06: `Ran 33 tests in 1109.076s`, `OK`;
+  - `tools/archmap.py --check`: `archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration`; the map names no setting.
+- **The doors owed:** doors 5040 and 5041 over `07cbe0da2..` this commit, with the landing package's resolution of `packages/spine/triage/handoff.py` on its stand-in, before any banner door.
+- **Revert:** `git revert` of this commit puts PS-104 back at the eleven places and drops this note and the dated line. None has been run.

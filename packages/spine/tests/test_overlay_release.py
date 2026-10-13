@@ -1344,7 +1344,7 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
             # promise the attempt; a card of another channel is told none.)
             self.assertIs(holds.json().get("unrendered_web"), True, card)
             # (J6 round 2, door 4992's A5: the row's minutes come from the
-            # read, PS-104's own value, never a literal in the page.)
+            # read, PS-106's own value, never a literal in the page.)
             from packages.spine.triage.release import UNRENDERED_MINUTES
             self.assertEqual(holds.json().get("unrendered_minutes"), UNRENDERED_MINUTES, card)
         # 7. the named human records their own attempt
