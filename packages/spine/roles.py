@@ -23,6 +23,13 @@ every zone and for `zone=None`; a zoned grant answers for its own zone only.
 ponytail: containment is not walked (a grant on `zone-north` does not answer
 for `bldg-aspen` inside it); the caller resolves a card's zone. Upgrade: walk
 the graph's `contains` edges here if a consumer needs it.
+
+**For AC-2's cure-5 brief (round 2, door 5107's A2).** A card located at a
+space, an entrance or an asset carries none of the four zone and building
+nodes the registry grants, so a zoned approver is refused on it (fail
+closed). Either the caller resolves the card's place to its nearest ancestor
+zone or building node and asks for that, or this reader walks `contains`.
+Which one is the hand's to choose at AC-2's round; nothing here chooses it.
 """
 from __future__ import annotations
 

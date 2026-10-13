@@ -56,6 +56,22 @@
 -- into spine.operators carries the tenant, and operators' own edge reaches
 -- spine.tenants.
 --
+-- DISCLOSED 2026-10-13 (round 2; doors 5107 and 5108, each their A1): THE
+-- APPLICATION ROLE CAN CREATE A SHIELD SEAT ON A NON-SYNTHETIC CAMPUS BY
+-- FLIPPING THE FLAG. 0116 grants spine_app UPDATE on every column of
+-- spine.tenants, `synthetic` included, and row security lets it reach its
+-- own campus's row; so spine_app alone, in its own campus's session, can set
+-- `synthetic` to true, seat a shield_officer, and set it back. Both doors
+-- measured that end row and `holders` naming the seat. The enclosure fires on
+-- a write of a grant only, so the sentence "It refuses everyone, the founder
+-- included" in THE LAWS above holds for a grant written while the campus
+-- reads non-synthetic, and for nothing else. 0127's `eh_synthetic` rests on
+-- the same flag. The cure, a trigger on spine.tenants refusing the flip or
+-- revoking spine_app's UPDATE on that column (allowing for the two existing
+-- tests that set the fixture campus's flag to false), is a precondition for
+-- AC-16's consumer and for any real campus; the hand dockets it as
+-- FOLD-ROLE-1 with ruling 262's closures. No guard is built here.
+--
 -- GRANTS: none written. spine_app's SELECT/INSERT/UPDATE reach rides 0116's
 -- DEFAULT PRIVILEGES, as 0127's and 0128's tables' does; no DELETE.
 

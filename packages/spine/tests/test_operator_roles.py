@@ -34,6 +34,17 @@ in this unit (AC-2's cure 5 and AC-16's fork F-2 consume it in their own
 rounds), so nothing here proves an approval or a shield resolution is
 refused; and a non-synthetic tenant flipped from synthetic after a shield
 seat exists keeps it (the enclosure's ceiling, 0129's header).
+
+Disclosed 2026-10-13 (round 2; doors 5107 and 5108, each their A1): the
+application role can create a shield seat on a non-synthetic campus by
+flipping the flag. spine_app may UPDATE its own campus's `synthetic` (0116),
+so in one session it can set it to true, seat a shield_officer, and set it
+back; the enclosure fires on a write of a grant only, and nothing here
+witnesses or refuses the flip. The cure (a trigger on spine.tenants refusing
+the flip, or revoking spine_app's UPDATE on that column, allowing for the two
+existing tests that set the fixture campus's flag to false) is a
+precondition for AC-16's consumer and for any real campus, docketed by the
+hand as FOLD-ROLE-1 with ruling 262's closures.
 """
 import pathlib
 import sys
