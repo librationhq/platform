@@ -805,3 +805,54 @@ No checker, gate, workflow, bound file, numbered register entry or instrument mo
     - door 5101 on the delta `63f3b176b..HEAD`;
     - door 5102 on the witness line, which was added.
   - **The revert line, literal, newest first:** the commit that appends this note, then `7fc76897c 1a7b60b26 3211a5fdc 63f3b176b 863156d65 d8d36fda4 baae1065f 1dee061cd 73fca73fd b394962ed c9e6976f5 f4d04d383 38953d2e0 ac65f5420 3ba5bdb15 5bbe1a0b8 eaf45f0a0 a407bf57e 8313f1f98 a6ca72fe4 2f90f0999`. With 0129, never alone. No reversal has been run.
+- **ROUND 5, 2026-10-13 (maker 5100, on `bbdc90fe2`): the re-key to 0131 for the landing order.**
+  - **Where it lands.** `main` is `659efeedd`, where HARDENER-1 took 0129 (#327). AC-10 is re-keyed to 0130 on its branch (`77b93485c`) and lands first. So STAGING-1 takes 0131.
+  - **This entry's number.** The hand assigns it at landing: main's HARDENER-1 entry is 32, AC-10 takes 33, and STAGING-1 takes 34. This entry's heading is not edited; "32 (provisional)" is read as 34 from this line on.
+  - **The round-3 verdicts:**
+    - Door 5101, `exchange/session-2026-10-11-claude/DOOR-STAGING1-a-r3-5101.md`: under BLOCKING "**None.**"; last line "SAFE".
+    - Door 5102, `exchange/session-2026-10-11-claude/DOOR-STAGING1-b-r3-5102.md`: "**Verdict: SAFE.** The new line catches my D11, a case-only change is a true change on the gate's PostgreSQL, the SQL is unchanged, and nothing is blocking."; under BLOCKING "**None.**"; last line "SAFE".
+  - **Every byte the re-key moved, before → after (`35b4a07cf`).**
+    - The file: `db/migrations/0129_a_staged_event_is_kept.sql` → `db/migrations/0131_a_staged_event_is_kept.sql`.
+    - Inside it:
+      - line 1, `-- 0129_a_staged_event_is_kept.sql` → `-- 0131_…`;
+      - the self-record, `VALUES ('0129', …)` → `VALUES ('0131', …)`;
+      - the number paragraph, "THE NUMBER IS PROVISIONAL: 0129 …" → "THE NUMBER IS 0131, KEYED FOR THE LANDING ORDER …", which names main's 0129 (HARDENER-1 at `659efeedd`), AC-10's 0130 and the history 0131 → 0129 → 0131;
+      - the record paragraph, "(0129, provisional)" → "(0131, provisional)";
+      - the mid-fold clause, "Before 0129" → "Before 0131".
+    - No `COMMENT ON` names the number, and the SQL is unchanged.
+    - `test_migrations.py`:
+      - the key `"0129": []` → `"0131": []`;
+      - its comment block, 0129 → 0131 on three lines, the probe name included;
+      - a dated RE-KEYED note, +4 lines, with the block still directly above the key (`_authorization_comments()['0131']`: 31 lines, both `named=` probes cited);
+      - the round-2 anchor notes, 0129 → 0131 in three places.
+      - No `"0129"` key of this unit remains. This unit has no `KNOWN_WIDENINGS` row.
+    - `db/apply_harness.py`, 7 occurrences: `probe_0129_staged_event_is_kept` → `probe_0131_…` (definition and call), its docstring, the marker `n-harness-0129` → `n-harness-0131` (×2), the assertion message and the print line.
+    - Test comments and docstrings, 0129 → 0131: `test_staging_kept` 6, `test_schema_immutability` 3, `test_console_quarantine` 2, `test_damper` 2, `test_api` 1, `test_console` 1, `test_drain_worker` 1, `test_human_act_actor` 1, `test_criteria_expand` 1.
+    - `ARCHITECTURE_MAP.md`, regenerated on the branch: the row `0129_a_staged_event_is_kept.sql` → `0131_…`. The count stays 129 on this branch.
+    - No PS line: `exchange/PROVISIONAL_SETTINGS.md` is untouched by this unit.
+  - **Door 5101's round-3 A1 and A2 (`c20efe0d4`).** Comments and docstring only.
+    - The reader sentence cites each branch site: "(:374, branching at :393-394; :681, branching at :655-657 in `_source_stage`)". It adds that, outside its population, 0127's SQL functions also branch on `s.folded` (`0127:308-309`, `:349-350`).
+    - FOLD-ROLE-1 is cited with its file, `exchange/session-2026-10-11-claude/STATE-2026-10-11.md`, as "ruling 262's three closures … — plus, added by the hand, the `spine.tenants.synthetic` flip guard".
+  - **The ALWAYS anchor (`434261a55`): 108 → 112.**
+    - Definition, the test's own: over every `db/migrations/[0-9]*.sql`, `sqltext.strip_comments`, then the sum of `re.findall(r"ENABLE\s+ALWAYS\s+TRIGGER", s, re.IGNORECASE)`; RLS the same with `ENABLE\s+ROW\s+LEVEL\s+SECURITY`.
+    - Measured with that stripper (`scratchpad/5100/anchor_5100.py`) over AC-10's probe at `d7e6c0bd2` plus 0131: "probe corpus: 130 migrations (0001..0130), ALWAYS 110, RLS 64", "0131 alone: ALWAYS 2, RLS 0", "merged: 131 migrations, ALWAYS 112, RLS 64".
+    - Dated in the assertion's three places. RLS stays 64.
+    - On this branch alone, by construction, as on AC-10's: `Ran 10 tests in 0.466s`, `FAILED (failures=2)`, "AssertionError: 108 != 112 : the ENABLE ALWAYS TRIGGER anchor moved." and L3, "Lists differ: [… 128, 131] != [… 128, 129]".
+    - No other count the branch's tests pin moves: 0131 adds no table, foreign key or policy.
+  - **The scratch merge, its conflicts and their resolution.** Merging this tip into AC-10's probe (`d7e6c0bd2`, which is main `659efeedd` merged with AC-10's `77b93485c`) with `git merge --no-ff --no-edit` conflicts in exactly three files; everything else merges clean:
+    - `exchange/CHECKER_CHANGES.md` (1 hunk): kept whole, the probe's side first (main's HARDENER-1 entry and AC-10's entry), one blank line, then this entry.
+    - `packages/spine/tests/test_migrations.py` (4 hunks), each with the probe's side first:
+      1. the `"0129"` and `"0130"` blocks, then this unit's `"0131"` block, at the end of `ALLOWED_WEAKENINGS`;
+      2. `_WEAKENING`'s notes;
+      3. the docstring paragraphs, separated by a blank line;
+      4. the probe's anchor comments, then this unit's, over ONE assertion: this unit's `112`. The probe's `110` is dropped, because two assertions on one count cannot both hold.
+      - Afterwards there is one key per number, each with its own block: `"0129"` 17 lines, `"0130"` 78, `"0131"` 31.
+    - `ARCHITECTURE_MAP.md` (3 hunks: the file count, the migration count, and the rows with their Total): this is a generated file, so it is regenerated in the probe. It then differs from the probe's own map only by this unit's additions:
+      - `**165 files**` (156) → `**166 files**` (157);
+      - `- test_staging_kept.py` added;
+      - `**130 migrations**` → `**131 migrations**`;
+      - the `0131_a_staged_event_is_kept.sql` row added;
+      - Total ALWAYS 95 → 97.
+    - The resolution is scripted in `scratchpad/5100/resolve_5100.py`, which reuses maker 5021's rule.
+  - **Doors owed:** door 5101 and door 5102, round 4, on `bbdc90fe2..HEAD` and on the scratch merge.
+  - **The revert line, literal, newest first:** the commit that appends this note, then `434261a55 c20efe0d4 35b4a07cf bbdc90fe2 7fc76897c 1a7b60b26 3211a5fdc 63f3b176b 863156d65 d8d36fda4 baae1065f 1dee061cd 73fca73fd b394962ed c9e6976f5 f4d04d383 38953d2e0 ac65f5420 3ba5bdb15 5bbe1a0b8 eaf45f0a0 a407bf57e 8313f1f98 a6ca72fe4 2f90f0999`. With 0131, never alone. No reversal has been run.
