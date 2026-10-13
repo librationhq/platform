@@ -93,6 +93,12 @@ SELECT
                              OR jsonb_array_length(
                                     s.payload->'steps_degraded') >= 4))))
      -- RULING 264: a card landed for low-confidence language.
+     -- To whoever adds a second producer of `understand.card_landed`
+     -- (a manual landing, say): this arm keys on the LITERAL, never on
+     -- `cause` — today the only producer is `pipeline._land_the_card`,
+     -- whose cause is the constant `card_deadline` — so your landing
+     -- floors an LEP card too unless you narrow the arm here (door
+     -- 5112's A4, 2026-10-13).
      OR (EXISTS (SELECT 1 FROM spine.event_staging s3
                  WHERE s3.tenant_id = c.tenant_id
                    AND s3.card_id = c.card_id
