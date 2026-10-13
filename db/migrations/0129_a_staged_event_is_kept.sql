@@ -123,14 +123,18 @@
 --   wide) — the fold under its own role, the chain closed to the app role
 --   — as "a committed hardening before the first real campus, built when
 --   your deployment hand is available" (item 52, decision 2). The hand's
---   docket carries it after this lands.
+--   docket carries it as FOLD-ROLE-1: ruling 262's hardening before any
+--   real campus — the fold under its own role, the chain closed to
+--   `spine_app`, DISABLE TRIGGER refused to non-superusers, and the
+--   `spine.tenants.synthetic` flip guard (REG-1's doors measured the app
+--   role can flip that flag).
 -- ponytail: the table OWNER's `ALTER TABLE … DISABLE TRIGGER` (any owner,
 --   superuser or not; p2-9) and a superuser. Upgrade, RULED: ruling 262
 --   commits "the owner's DISABLE TRIGGER refused" to non-superusers in the
 --   same hardening (item 52, decision 3; Q-7's posture — migrations and the
---   app under roles that own nothing); the hand's docket carries it after
---   this lands. A superuser stays outside any schema guard (the apply
---   harness's own honest scope).
+--   app under roles that own nothing); the hand's docket carries it in
+--   FOLD-ROLE-1 (above). A superuser stays outside any schema guard (the
+--   apply harness's own honest scope).
 
 BEGIN;
 
