@@ -71,7 +71,10 @@
 -- fire first (`test_governed_handoff` expects `eh_progress_binding`; AC-10's
 -- harness expects `resend_seal_immutable`). Neither of those names is a
 -- substring of this migration's two, so a `named=` probe cannot be
--- answered by the wrong guard.
+-- answered by the wrong guard. One exception to "they keep their names"
+-- (door 5101's A4, 2026-10-13): a NO-OP rewrite of a 0127 row is refused
+-- under this migration's name, because 0127 admits a no-op and this guard
+-- refuses one.
 --
 -- THE RECORD (5099's shape (d), the 2026-08-21 adjudication carried
 -- forward). `packages/spine/tests/test_criteria_expand.py`'s F3 (the
@@ -97,7 +100,17 @@
 --   seals that row (5099's row 33). Upgrade: an `events.staging_id` link,
 --   kept out of the canonical bytes, and this guard admitting the flip only
 --   when a `spine.events` row or a `staging_quarantine` row names the
---   staging_id — a later unit.
+--   staging_id — a later unit. AND MID-FOLD (door 5101's A3, 2026-10-13): a
+--   writer's flip that commits after `fold_staging`'s SELECT and before its
+--   seal makes the fold's own flip a re-flip — its UPDATE (`store/fold.py`
+--   :480) re-reads the committed row, OLD.folded is true, and this guard
+--   refuses it; the poison path's flip (`:506`) is refused the same way, so
+--   the exception leaves `fold_staging` and that tenant's whole batch rolls
+--   back. `worker.beat` records it as a named error (`worker.py`:1741-1742)
+--   and the batch re-folds next beat, without the raced row: driven by the
+--   door, "RAISED 23514 staging_rows_are_kept", then "next fold (clean
+--   beat) {'sealed': 0, 'quarantined': 0}". Before 0129 the race sealed
+--   the raced row. The same upgrade closes both.
 -- ponytail: a FORGED or BACKDATED INSERT — producers need INSERT, so a
 --   staged row carrying a false `_actor` or an old `created_at` is admitted
 --   (rows 13, 37). Upgrade: the producer's attribution checked at the
