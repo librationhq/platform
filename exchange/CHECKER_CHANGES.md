@@ -1075,3 +1075,5 @@ The one round-4 assertion the round-4 note had listed as added (the CONTROL disp
 **Doors owed on round 8:** door 5061 and door 5084 under §4.8b, then door 5060.
 
 **Revert order, newest first** (the code; this entry, its round-7 text and the SHEET-DRAFTS sections stay, append-only): `git revert --no-edit 28a6003b9 093a87933 722930c1c eed11ee56 10ed43a9d 5463c3dbc 117f692f5 9756a0878 c3d1c6314 0fb4f6b64 87013e254 fccb90041`.
+
+*Correction to the round-8 note above, 2026-10-13 17:39 IST by `date` (doors 5084 r5 A1 and 5061 r7 A1): "A named seat opened this person’s last inch and gave the reason." is **twelve** words, not "Eleven" — `split()` gives 12 for the sentence as set and for the ruling's text. The "Eleven" counted only the first of `lexicon.ts`'s two string pieces. The same wrong count stands in commit `9756a0878`'s message ("11 words") and in the maker's round-8 report ("11/11"). The round-8 line stands as written; this line corrects it.*

@@ -31,3 +31,5 @@ For the console's sentences sheet, the escalations surface (`web/src/console/Esc
 Eleven words. The apostrophe is set as `’`, the lexicon's own convention; the ruling's text carries `'`. Nothing in it names a person, an id or a count. When he locks it, the line moves from `BUILD_AUTHORED` to a ratified cite (`A35-RAT <date>`, and §11's A35-RAT row), and the mark comes off.
 
 *At the landing, this branch copy and the hand's untracked copy of this file (its sections 1 and 2 of 02:19 IST) are merged by hand into one file, sections in date order (door 5060 r6 A5).*
+
+*Correction, 2026-10-13 17:39 IST by `date` (doors 5084 r5 A1 and 5061 r7 A1): the sentence above is **twelve** words, not "Eleven" — `split()` gives 12 for the sentence as set and for the ruling's text. The "Eleven" counted only the first of the lexicon's two string pieces. The line above stands as written; this line corrects it.*
