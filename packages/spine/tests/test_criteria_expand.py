@@ -523,7 +523,7 @@ class Expansion(unittest.TestCase):
             "begins at the FOLD, not at the staging INSERT.")
         # CORRECTION 2026-10-13 (STAGING-1, maker 5100; door 5102's A3), to
         # the message above, which describes the tree of 2026-08-21: since
-        # migration 0129 (number provisional) `spine.event_staging` carries
+        # migration 0131 (number provisional) `spine.event_staging` carries
         # a keeper, `staging_rows_are_kept` / `staging_never_truncated` — no
         # UPDATE but the fold's flip of `folded` false -> true, no DELETE,
         # no TRUNCATE, for every writer short of the owner's DISABLE TRIGGER

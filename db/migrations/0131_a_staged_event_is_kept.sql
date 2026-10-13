@@ -1,21 +1,23 @@
--- 0129_a_staged_event_is_kept.sql — STAGING-1: EVERY STAGED EVENT IS KEPT,
+-- 0131_a_staged_event_is_kept.sql — STAGING-1: EVERY STAGED EVENT IS KEPT,
 -- FOR EVERY WRITER. No staged event is rewritten, deleted or truncated; the
 -- one write a staged row admits is the fold's flip of `folded`, false to
 -- true, with every other column byte-equal.
 --
--- **THE NUMBER IS PROVISIONAL: 0129.** Main's last is 0128, and the corpus
--- must be contiguous from 0001 — `test_migrations`' L3
+-- **THE NUMBER IS 0131, KEYED FOR THE LANDING ORDER.** The corpus must be
+-- contiguous from 0001 — `test_migrations`' L3
 -- (`test_migrations_exist_and_gapless`) and `infra/migrate.py`'s `capture`
 -- ("migration versions must be contiguous from 0001"), which journey 4 and
--- `test_migration_release` drive. So this unit takes 0129 on its branch,
--- as its two siblings each do on theirs (HARDENER-1, `0129_the_hardener_
--- names_its_catalogs.sql`; AC-10, `0129_an_ambiguous_send_reconciles_or_
--- resends.sql`). The landing re-keys whichever of the three lands second
--- and third (0130, 0131) and re-measures the ALWAYS anchor then. A first
--- cut took 0131 on the hand's brief, and the gap reddened all three checks
--- above; renumbered 2026-10-13 (`exchange/CHECKER_CHANGES.md`, entry 32). A
--- collision is LOUD: `spine.schema_migrations.version` is the primary key
--- (0001).
+-- `test_migration_release` drive. `main` took 0129 for HARDENER-1 (#327,
+-- `659efeedd`, `0129_the_hardener_names_its_catalogs.sql`) and AC-10 is
+-- re-keyed to 0130 (`0130_an_ambiguous_send_reconciles_or_resends.sql`)
+-- and lands before this unit, so STAGING-1 takes 0131. On its own branch
+-- (based on `a2eed0dfb`) 0129 and 0130 are absent and the contiguity laws
+-- are red by construction; merged after both, they are green. History: a
+-- first cut took 0131 on the hand's brief and the gap reddened all three
+-- checks above; renumbered 0129 on 2026-10-13 (round 2), as each sibling
+-- then carried; re-keyed 0131 on 2026-10-13 (round 5), the order now fixed
+-- (`exchange/CHECKER_CHANGES.md`, entry 32). A collision is LOUD:
+-- `spine.schema_migrations.version` is the primary key (0001).
 --
 -- WHOSE, AND UNDER WHAT. Investigator 5099's report of 2026-10-12
 -- (`exchange/session-2026-10-11-claude/INV-STAGING-1-5099.md`, items 1 and
@@ -83,7 +85,7 @@
 -- doubt-margin pass, 2026-08-21; `fix_plan.md`'s same day) measured that
 -- this table carried no keeper and ruled "Permanence begins at the FOLD,
 -- not at the staging INSERT." That stood for the chain: `spine.events` is
--- insert-only (0002, ENABLE ALWAYS). From this migration (0129,
+-- insert-only (0002, ENABLE ALWAYS). From this migration (0131,
 -- provisional) the staged copy —
 -- the read model — is kept too, from its INSERT, for every writer short of
 -- the ceilings below, and the one move it admits is the fold's. Item 52's
@@ -111,7 +113,7 @@
 --   back. `worker.beat` records it as a named error (`worker.py`:1741-1742)
 --   and the batch re-folds next beat, without the raced row: driven by the
 --   door, "RAISED 23514 staging_rows_are_kept", then "next fold (clean
---   beat) {'sealed': 0, 'quarantined': 0}". Before 0129 the race sealed
+--   beat) {'sealed': 0, 'quarantined': 0}". Before 0131 the race sealed
 --   the raced row. The same upgrade closes both.
 -- ponytail: a FORGED or BACKDATED INSERT — producers need INSERT, so a
 --   staged row carrying a false `_actor` or an old `created_at` is admitted
@@ -166,6 +168,6 @@ ALTER TABLE spine.event_staging
     ENABLE ALWAYS TRIGGER staging_never_truncated;
 
 INSERT INTO spine.schema_migrations (version, file_sha256)
-VALUES ('0129', '(computed by the apply harness at apply time)');
+VALUES ('0131', '(computed by the apply harness at apply time)');
 
 COMMIT;
