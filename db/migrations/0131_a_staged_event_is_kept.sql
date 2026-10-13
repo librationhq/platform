@@ -40,9 +40,11 @@
 -- filtering on `folded` — `worker.py`'s re-entry probe (:924-926),
 -- `notify/correction.py`'s pending-correction read (:383-385) and
 -- `triage/ratify.py`'s staged-ratification count (:280-282) do, and
--- `triage/handoff.py` reads `folded` and branches on it (:374, :681;
--- :393); corrected 2026-10-13, door 5101's A1 in its two rounds); and the
--- owner could DELETE and TRUNCATE (rows 22, 23).
+-- `triage/handoff.py` reads `folded` and branches on it (:374, branching
+-- at :393-394; :681, branching at :655-657 in `_source_stage`); outside
+-- that population, 0127's SQL functions also branch on `s.folded`
+-- (`0127`:308-309, :349-350); corrected 2026-10-13, door 5101's A1 in its
+-- three rounds); and the owner could DELETE and TRUNCATE (rows 22, 23).
 --
 -- WHAT THIS HOLDS, FOR `spine_app` AND THE OWNER ALIKE, ON FOLDED AND
 -- UNFOLDED ROWS ALIKE (the staged copy is the read model, so a guard keyed
@@ -125,11 +127,12 @@
 --   wide) — the fold under its own role, the chain closed to the app role
 --   — as "a committed hardening before the first real campus, built when
 --   your deployment hand is available" (item 52, decision 2). The hand's
---   docket carries it as FOLD-ROLE-1: ruling 262's hardening before any
---   real campus — the fold under its own role, the chain closed to
---   `spine_app`, DISABLE TRIGGER refused to non-superusers, and the
---   `spine.tenants.synthetic` flip guard (REG-1's doors measured the app
---   role can flip that flag).
+--   docket carries it as FOLD-ROLE-1 (the hand's state notes,
+--   `exchange/session-2026-10-11-claude/STATE-2026-10-11.md`): ruling
+--   262's three closures before any real campus — the fold under its own
+--   role, the chain closed to `spine_app`, DISABLE TRIGGER refused to
+--   non-superusers — plus, added by the hand, the `spine.tenants.synthetic`
+--   flip guard (REG-1's doors measured the app role can flip that flag).
 -- ponytail: the table OWNER's `ALTER TABLE … DISABLE TRIGGER` (any owner,
 --   superuser or not; p2-9) and a superuser. Upgrade, RULED: ruling 262
 --   commits "the owner's DISABLE TRIGGER refused" to non-superusers in the
