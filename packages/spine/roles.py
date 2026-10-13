@@ -28,11 +28,23 @@ from __future__ import annotations
 
 from packages.spine.tenancy import assert_session_tenant
 
+#: 0129's `operator_roles_role_is_known`, the same four words: a role outside
+#: them is refused on read as the CHECK refuses it on write, so a caller's
+#: typo never reads as "nobody holds it" (round 2, door 5107's A4).
+_ROLES = ("approver", "shield_officer", "shield_backup", "on_call")
+
 _HOLDS = (
     "FROM spine.operator_roles r JOIN spine.operators o "
     "ON o.tenant_id = r.tenant_id AND o.handle = r.handle "
     "WHERE r.tenant_id = %(t)s AND o.tenant_id = %(t)s AND r.role = %(r)s "
     "AND o.active AND (r.zone IS NULL OR r.zone = %(z)s)")
+
+
+def _known(role: str) -> None:
+    if role not in _ROLES:
+        raise ValueError(f"{role!r} is not one of the four roles {_ROLES}: "
+                         "an unknown role is refused, never answered as "
+                         "nobody holding it")
 
 
 def holds(conn, *, tenant_id: str, handle: str, role: str,
@@ -41,7 +53,9 @@ def holds(conn, *, tenant_id: str, handle: str, role: str,
     (None: a question no zone narrows, so only a campus-wide grant answers),
     and the seat is active. Refuses (ValueError) when the session cannot see
     `tenant_id`, because a False read through row-level security that
-    matched nothing is the silent zero `tenancy.py` exists to refuse."""
+    matched nothing is the silent zero `tenancy.py` exists to refuse, and
+    refuses a role outside the four."""
+    _known(role)
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute("SELECT EXISTS (SELECT 1 " + _HOLDS
@@ -53,7 +67,8 @@ def holds(conn, *, tenant_id: str, handle: str, role: str,
 def holders(conn, *, tenant_id: str, role: str,
             zone: str | None = None) -> list[str]:
     """The active seats holding `role` on this campus for `zone`, sorted by
-    handle (the same zone rule as `holds`)."""
+    handle (the same zone rule and refusals as `holds`)."""
+    _known(role)
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute("SELECT DISTINCT r.handle " + _HOLDS
