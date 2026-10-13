@@ -521,6 +521,16 @@ class Expansion(unittest.TestCase):
             "does: the payload folds into `spine.events`, which is "
             "insert-only under 0002's ENABLE ALWAYS trigger. Permanence "
             "begins at the FOLD, not at the staging INSERT.")
+        # CORRECTION 2026-10-13 (STAGING-1, maker 5100; door 5102's A3), to
+        # the message above, which describes the tree of 2026-08-21: since
+        # migration 0129 (number provisional) `spine.event_staging` carries
+        # a keeper, `staging_rows_are_kept` / `staging_never_truncated` — no
+        # UPDATE but the fold's flip of `folded` false -> true, no DELETE,
+        # no TRUNCATE, for every writer short of the owner's DISABLE TRIGGER
+        # and a superuser — and no test module deletes from it any more.
+        # "Permanence begins at the FOLD" stands for the chain (ruling 262);
+        # the staged copy is now kept from its INSERT too. Prose only: the
+        # assertion above is unchanged.
 
     def test_A_DOUBT_EDGE_IS_TRAVERSED_BOTH_WAYS(self):
         """Stated, not guessed: an adjacency relates two spaces whichever
