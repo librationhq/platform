@@ -483,3 +483,35 @@ describe('W-1 — a LIST detail is no sentence, never "[object Object]"', () => 
       expect(said).not.toContain('[object Object]')
     })
 })
+
+// ── TERM-1 round 8 · the fourth reason, opened on request (ruling 273) ─────
+//
+// A task a named seat opened carries `opened_on_request` (0129). Its sentence
+// is build-authored and DRAFT until his weekly lock (ruling 259 class 3), so
+// its row carries the mark once; the three ratified reasons carry none.
+describe('TERM-1 round 8 — a seat-opened task says so, marked DRAFT', () => {
+  const DRAFT_WHY = 'A named seat opened this person’s last inch and gave '
+    + 'the reason.'
+
+  it('renders the DRAFT sentence, never the token, and the mark once',
+     async () => {
+       const { container, queryAllByText } = await withEscalations(
+         { escalations: [esc({ reason: 'opened_on_request' })] })
+       const why = await waitFor(() => {
+         const el = container.querySelector('.escwhy')
+         expect(el).toBeTruthy()
+         return el!
+       })
+       expect(why.textContent).toBe(DRAFT_WHY)
+       expect(container.textContent).not.toContain('opened_on_request')
+       expect(queryAllByText('DRAFT, not locked')).toHaveLength(1)
+     })
+
+  it('a ratified reason carries no mark', async () => {
+    const { container, queryAllByText } = await withEscalations(
+      { escalations: [esc({ reason: 'channel_failed' })] })
+    await waitFor(() =>
+      expect(container.querySelector('.escwhy')).toBeTruthy())
+    expect(queryAllByText('DRAFT, not locked')).toHaveLength(0)
+  })
+})
