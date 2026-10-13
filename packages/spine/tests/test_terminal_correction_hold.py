@@ -757,8 +757,7 @@ class TheSeatAnswersEveryHold(tv.RideBack):
                     f"/api/console/notices/{notice}/last-inch/{word}",
                     json={"reason": "I will walk to them at the hall desk"})
                 self.assertEqual(r.status_code, 409, r.text)
-                self.assertIn(self.UNRULED, r.json()["detail"])
-                self.assertNotIn("rt-", r.json()["detail"])
+                self.assertEqual(r.json()["detail"], self.UNRULED)
                 self.assertEqual(self._q(
                     "SELECT count(*) FROM spine.restore_reach_tasks WHERE "
                     "tenant_id = %s AND notice_id = %s", tv.T, notice)[0][0],

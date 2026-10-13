@@ -841,12 +841,11 @@ def open_last_inch_for_hold(conn, *, tenant_id: str, notice_id: str,
         raise ValueError(
             "the delivery record carries a shape the reach derivation "
             "refuses: nothing was opened") from None
-    unruled = [m for m in members if m not in owed]
-    if unruled:
+    if any(m not in owed for m in members):
+        # the sentence renders in the act's row: DRAFT, 16 words, no count
         raise ValueError(
             "no ruled reason word is true for this person; the reason "
-            f"vocabulary waits on the founder ({len(unruled)} of "
-            f"{len(members)} on this hold): nothing was opened")
+            "vocabulary waits on the founder")
     opened = 0
     for member in members:
         task = open_task_on_request(
