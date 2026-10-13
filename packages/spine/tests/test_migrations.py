@@ -23,6 +23,7 @@ The laws it holds today:
 """
 from __future__ import annotations
 
+import ast
 import pathlib
 import re
 import sys
@@ -1611,6 +1612,34 @@ class TestMigrationCorpus(unittest.TestCase):
                 "change: add it here with its reason, and re-witness the "
                 "law it weakens in db/apply_harness.py with a named= "
                 "probe, or do not land it.")
+
+    def test_ALLOWED_WEAKENINGS_names_each_migration_ONCE(self):
+        """A dict literal keeps the LAST of two equal keys and says nothing.
+
+        Door 5112's A2 (AC5-ORDER-1, 2026-10-13): two branches each minted
+        the same provisional migration number with its own allowance, and a
+        clean three-way merge of this file — zero conflicts — held both
+        keys, so one reviewed allowance silently replaced the other before
+        L6 ever read the dict. Every outcome the door traced failed closed
+        somewhere else; this makes the duplicate itself the refusal. Read
+        with `ast`, the literal as WRITTEN, because the bound dict cannot
+        show what it dropped; the first assertion proves the walk read the
+        same literal the module bound.
+        """
+        tree = ast.parse(pathlib.Path(__file__).read_text(encoding="utf-8"))
+        keys = [k.value for node in tree.body
+                if isinstance(node, ast.AnnAssign)
+                and isinstance(node.target, ast.Name)
+                and node.target.id == "ALLOWED_WEAKENINGS"
+                for k in node.value.keys]
+        self.assertEqual(sorted(set(keys)), sorted(ALLOWED_WEAKENINGS),
+                         "the walk did not read the ALLOWED_WEAKENINGS "
+                         "literal the module bound")
+        self.assertEqual(
+            sorted({k for k in keys if keys.count(k) > 1}), [],
+            "ALLOWED_WEAKENINGS names a migration twice; the dict kept only "
+            "the last entry, so a reviewed allowance was dropped unread — "
+            "re-key one of them (each migration has exactly one entry)")
 
     def test_ENABLE_REPLICA_TRIGGER_IS_AN_ENUMERATED_WEAKENING(self):
         """**THE FOUNDER'S C5-10 RULING, HALF ONE:** *"`ENABLE REPLICA
