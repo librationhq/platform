@@ -694,6 +694,27 @@ def _understand(conn, *, tenant_id: str, understanding: Understanding,
     the floor. The age is read once, at the fetch: a card young then whose
     deadline passes while earlier cards of the same fetch hold the picker
     lands at once (the burst ceiling `_off_the_beat` names).
+
+    AMENDED 2026-10-13 (round 2d; door 5097's round-2c A1 and A6,
+    `exchange/session-2026-10-11-claude/floors/DOOR-AC5F1-a-r2c-5097.md`).
+    **What a strand gives up is more than said above.** Under a hanging
+    mind a strand lands at pass start + 4.5 s, about its age + setup + 4.5 s
+    after receipt — past 5.0 s for any strand, young ones included; journey
+    4's own restart card, 1.72 s old at the fetch, is the example (armed at
+    its receipt it would have landed at receipt + 4.5 s). And a strand holds
+    the picker for its setup + 4.5 s, so younger `received` cards fetched
+    after it wait: door 5097's round-2 A1 mechanism, now confined to
+    strands, about one per dead pass after a restart. **And a card found on
+    `understanding` is not only a crash strand.** It is also a live worker's
+    pass that raised and whose best-effort `_land_for_a_human` failed — a
+    re-run in substance, where pass start is right; and a pass another live
+    process holds (a second worker, `understand/replay.py`,
+    `evals/tranche/run_tranche.py`, or a dead worker whose session the
+    database has not yet ended), which the lease refuses before any arming
+    — moot for the clock, but retried and logged as a failure at every
+    fetch, about every 2 s under PS-106 (door 5098's round-2c A4). The
+    continue route's seal/advance gap is taken by `_recover_sealed_strand`
+    first and never armed.
     """
     understood = drafted = 0
     to_a_human = 0
@@ -879,6 +900,14 @@ def _off_the_beat(walk, connect, tenant_id: str, card_id: str) -> dict | None:
     so a pass it admits while tails' calls are unsealed runs ALL its rounds
     unchecked; the overshoot is bounded by no fixed number of rounds per
     tail. Unmeasured.
+    A BOUND IN TIME EXISTS, by reasoning (round 2d; door 5097's round-2c A7;
+    not measured): each round's calls seal at the round's end, at most one
+    hard timeout (30 s) plus seal time after it began, so the sealed total
+    lags the true total by at most that window. The overshoot is then at
+    most (the passes admitted in one such window + the one a serial gate
+    also allows) x one pass's maximum spend (eight steps at up to
+    `MAX_TOKENS_PER_STEP` out, plus input) — bounded by the arrival rate,
+    through the damper's admission ceiling, not by the number of tails.
     """
     own = connect(tenant_id)
     landed, released, box = threading.Event(), threading.Event(), {}
