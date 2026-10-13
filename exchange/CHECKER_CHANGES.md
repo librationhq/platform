@@ -979,3 +979,99 @@ The one round-4 assertion the round-4 note had listed as added (the CONTROL disp
 **Doors owed on round 7:** door 5061 and door 5084 under §4.8b, then door 5060.
 
 **Revert order, newest first** (the code; this entry stays, append-only): `git revert --no-edit a35fc6271 3e453272c a34952838 64a389111 b37027dd5 f9acc8435 0b8e6ff25 2a16fdea2 6b363c0e0 9bf871d5a 35bf86dae c03182853`.
+
+### Entry 32, round 8 — TERM-1 · 2026-10-13 (maker 5056; rulings 273, 259, 265, 64, 89 and 235)
+
+*Written by the maker in its own branch at 13:07 IST by `date`, on `claude/term1-correction-hold-5056` from `0909a80e2`. Appended under entry 32 as the hand's brief asks. Entry 32's round-7 text above stands as written; where this round makes a sentence of it untrue, the sentence is named here.*
+
+**His word: ruling 273** (2026-10-13, batch 4, `exchange/RULINGS_2026-10-13.md` in the hand's checkout), selected as offered: *"Mint a fourth reason word — A migration adds `opened_on_request` to 0094's CHECK with its own DRAFT sentence ("A named seat opened this person's last inch and gave the reason."), locked at your weekly review. One honest word in the chain."*
+- It answers what round 7 said waited on him.
+- The round-7 refusal ("no ruled reason word is true for this person; the reason vocabulary waits on the founder") is lifted.
+- Round 7's "an `active` card held by one of those words has no exit in this tree again until his word" was true until this round and is not true from here.
+
+**Door 5060's round-6 verdict, as saved:**
+- **REFUSED** — `exchange/session-2026-10-11-claude/DOOR-TERM1-a-r6-5060.md` in the hand's checkout (sha256/16 `c8cca0c007986fbe`).
+- Its B1, "The re-issue act lets a card close over people a harm correction names.", is the same finding door 5061 refused on. It was cured in round 7 (`35bf86dae` red, `9bf871d5a`, `b37027dd5`).
+- Its A1–A6 are answered below.
+
+**What changed, and why** (commits in order):
+1. **Migration 0129** (PROVISIONAL NUMBER: every unlanded unit claims 0129; the landing re-keys the file and its two `test_migrations.py` entries to the next free number, re-counts the anchors, and keeps the corpus contiguous). It is 0094's DROP+re-ADD on `restore_reach_tasks_reason_check`: the three prior arms byte-identical, `opened_on_request` appended, the name kept, the column comment brought true.
+   - The CHECK lives on the task table only. The `restore_reach.opened` seal's payload carries the word but has no CHECK of its own (0094, 0095 read).
+   - No trigger, policy or grant moves, so `test_schema_immutability`'s census does not move.
+   - Witnessed first in `fccb90041`: `ALLOWED_WEAKENINGS["0129"]` with its authorization block citing ruling 273 and the live probe; `KNOWN_WIDENINGS` += `("0129", "spine.restore_reach_tasks.reason", "0094", ("opened_on_request",))`; and the apply harness's 0129 probe, in which the fourth word lands on a real row and an unruled fifth `opened_on_a_whim` is refused `named="restore_reach_tasks_reason_check"`.
+   - Then `0fb4f6b64` (the migration) and `093a87933` (the map, 128 → 129 migrations).
+2. **The DRAFT sentence under the mark** (`c3d1c6314` red, `9756a0878`):
+   - `lexicon.ts` gains `'reason:opened_on_request'`. `BUILD_AUTHORED` returns with that one key, and the header's re-count is dated.
+   - `Escalations.tsx` marks a `BUILD_AUTHORED` reason's row "DRAFT, not locked", once.
+   - `design/console/DESIGN.md` §11-A20's three derived counts move with the schema, replaced in place as the row's last three mintings were: "TOTAL over 118 words" → 119; "`restore_reach_tasks.reason` 3, **123 in all**)" → "4, **124 in all**)"; "93 event literals and 123 words in all" → 124.
+3. **The act seals it** (`117f692f5` red, `5463c3dbc`):
+   - `open_task_on_request` always writes `opened_on_request` on the row and the seal. Its `reason` parameter becomes `derived_reason`, which rides the seal: what `derive_unreached` finds true of the person's deliveries, or None (ponytail: one None for "none true" and "the derivation refused").
+   - `high_need` is round 6's again.
+   - The sweep's own tasks keep their three words; the sweep is unchanged.
+4. **Door 5060 A1, AC15-1's `no lost obligation`** (a checker change in the AC15-1 family; `10ed43a9d` red, `eed11ee56`):
+   - The terminal leg was moved verbatim into `harm_unconfessed_before`. AC-15 stayed green over the move: "Ran 3 tests in 71.968s … OK".
+   - It then changed in two ways, given below. TERM-1's re-issue witness and machine-row witness now ask it the same question the holds read answers.
+5. **Door 5060 A2** (`722930c1c`): `test_reason_visible`'s invisible-name witness now names a notice and asserts the refusing rule's own words.
+6. **Door 5060 A3** (`093a87933`): dated lines in `worker.py::_terminal`.
+   - (a) Round 6's "therefore HAS an exit" overclaims for a legacy notice-less harm correction on a card that never drafted a notice: there is no notice for a re-issue to name, so the shape has no performer.
+   - (b) The "(optional in `api/console_api.py::CorrectionIn`)" text is stale since round 6.
+   - A round-8 paragraph says his word came.
+7. **Door 5060 A4: no new gate.** The `people > 0` filter (round 7, A5 of door 5084) already covers the untied `reach_unreadable`: it holds with 0 people, and round 7's web case "a hold with no one behind it offers no act" pins that.
+   - Gating on `correction_event_id` would hide a lawful act. An untied confession's `never_sent` or `no_last_inch` people are counted (>0), and the act does not need the correction's id.
+8. **Door 5060 A5:** the branch's `exchange/SHEET-DRAFTS.md` and the hand's untracked copy are merged by hand at the landing, sections in date order. The appended section says so (`035e939d1`).
+9. **Door 5060 A6:** the read-before-lock race is named where it lives, with its guards and its upgrade (a per-notice or per-card advisory lock): in `open_last_inch_for_hold`'s round-8 paragraph (`5463c3dbc`) and in `_answers`' docstring (`28a6003b9`).
+10. **A round-7 slip, found by this round's run list** (`87013e254`):
+    - Round 7's `(h.people ?? 0) > 0` put a `??` on a console surface. `test_console_lexicon`'s one-home law refuses every `??` there that is not a bare read of the wire's field.
+    - It was red from `a34952838` until `87013e254`. `test_console_lexicon` was not in round 7's run list, and round 7 did not run it.
+    - Red, at a `Holds.tsx` byte-identical to `0909a80e2`'s: "FAIL: test_no_surface_composes_prose_where_the_map_answers_null … Holds.tsx:855 falls back to something OTHER than the wire's own word".
+    - Cure: `(h.people || 0) > 0`.
+
+**Every changed assertion, before and after:**
+- **`test_ac15_worst_night.py`** (new in this branch, copied from maker 5022's AC15-1 in round 1; the AC15-1 family). The terminal leg of `inv_no_lost_obligation`, as SQL:
+  - before: `… AND jsonb_array_length(e.payload->'harmed_recipients') > 0 AND NOT EXISTS (<its own confession's end before seq>)`
+  - after: `… AND CASE WHEN jsonb_typeof(harmed) = 'array' THEN jsonb_array_length(harmed) > 0 ELSE true END AND NOT EXISTS (<its own confession's end before seq>) AND NOT EXISTS (<a correction.issued sealed before seq, actor_type = 'human', naming a non-empty list and a corrects_notice_id, whose answers.correction_event_id is this correction, whose list contains this one's where it is a list, and whose own confession's end is before seq>)`
+  - (1) It classes a harm correction as the holds read does; before, it raised "cannot get array length of a scalar" on a list that is not a list.
+  - (2) It follows a re-issue to the original's people, with the four clauses `_answered_by_a_seat` asks plus the re-issue's own confession.
+  - **What it now admits that it refused:** a terminal over a harm correction answered by a seat's re-issue that covers its people and whose own confession ended. That is the closure TERM-1 makes lawful, and nothing else. AC-15 drives no re-issue, so AC-15's own three runs cannot see the change (door 5060 said so); the witnesses below can.
+- **`test_terminal_correction_hold.py`** (new in this branch):
+  - The two round-7 act witnesses are renamed and re-pinned to ruling 273.
+    - `test_the_LAST_INCH_act_REFUSES_every_person_no_RULED_reason_is_true_of_and_the_HOLD_stands` → `test_a_SEAT_opens_the_LAST_INCH_for_each_word_sealed_OPENED_ON_REQUEST_and_the_card_CLOSES`. Per word, before: 409 `== UNRULED`, no task, no seal, the hold standing, cards `"active"`. After: 200, `opened == 1`; the task's reason `[("opened_on_request",)]`; the staged seal's `{reason, derived_reason, hold, requested_by} == {"opened_on_request", None, word, the seat}`; the escalations read's reasons `["opened_on_request"]`; walked; cards `"resolved"`.
+    - `test_the_LAST_INCH_act_opens_under_the_RULED_reason_TRUE_of_the_person_and_the_card_CLOSES` → `test_the_LAST_INCH_act_records_the_DERIVED_reason_beside_OPENED_ON_REQUEST`: `[("endpoint_suppressed",)]` → `[("opened_on_request",)]`, plus the seal's `derived_reason == "endpoint_suppressed"`.
+    - The `UNRULED` constant is removed.
+  - The re-issue witness gains, per sealed shape, `assertIn(sealed, ac15.harm_unconfessed_before(…))` before the re-issue's own confession ends, and, after every card closes, `assertEqual(ac15.harm_unconfessed_before(…), [])` at every terminal seal.
+  - The machine-row witness now ends each doctored row's own confession, then adds `assertIn(target, ac15.harm_unconfessed_before(…))`.
+- **`test_reason_visible.py`** (PRE-EXISTING ON MAIN), `test_a_correction_refuses_an_all_INVISIBLE_harmed_name`:
+  - before: a body without `corrects_notice_id`; `assertEqual(r.status_code, 422)`.
+  - after: the body gains `"corrects_notice_id": str(uuid.uuid4())`; `assertEqual(r.status_code, 422)` and `assertIn("string_too_short" if value == "" else "a harmed-recipient ref is a member ref", r.text)`.
+- **`test_migrations.py`** (PRE-EXISTING ON MAIN): `ALLOWED_WEAKENINGS` and `KNOWN_WIDENINGS` each gain the 0129 entry above. Nothing else moved.
+- **`db/apply_harness.py`** (PRE-EXISTING ON MAIN): one probe block added after 0094's. Nothing else moved.
+- **`web/src/console/Escalations.test.tsx`** (PRE-EXISTING ON MAIN): two cases added. **`Holds.test.tsx`**: none.
+
+**Every red, verbatim** (worker 5056):
+- **The migration, before it existed:**
+  - `test_migrations`: "FAIL: test_a_vocabulary_WIDENING_DECLARES_THE_WORDS_IT_ADDED … Items in the second set but not the first" (`failures=1`).
+  - The apply harness on container `spine-scratch-pg-5056`: exit 1, "ERROR: new row for relation "restore_reach_tasks" violates check constraint "restore_reach_tasks_reason_check"".
+- **The lexicon, by the schema at `0fb4f6b64`:** "FAIL: test_the_map_is_TOTAL_over_every_registry_a_surface_reads … Lists differ: [] != ['reason:opened_on_request']" and "FAIL: test_A20_carries_the_DERIVED_counts_and_not_last_months … Missing anchor: 'TOTAL over 119 words'".
+- **The face:** "AssertionError: expected 'opened_on_request' to be 'A named seat opened this person’s las…'" (`Tests  1 failed | 28 passed (29)`).
+- **The act:** "AssertionError: 409 != 200 : {"detail":"no ruled reason word is true for this person; the reason vocabulary waits on the founder"}" in each word, the cards `active`; "Lists differ: [('endpoint_suppressed',)] != [('opened_on_request',)]" (`failures=5`).
+- **AC15-1:** (ac15='sealed_unreadable') "psycopg.errors.InvalidParameterValue: cannot get array length of a scalar"; (ac15='no_notice') "Lists differ: ['91ea9834-…'] != []" (`failures=1, errors=1`).
+- **Reds by sabotage, for witnesses green at their writing** (each applied, run and restored, `cmp` or porcelain 0 after):
+  - the mark always shown → "× … a ratified reason carries no mark";
+  - `BUILD_AUTHORED` naming another key → "FAIL: test_every_sentence_cites_a_drawing_line_or_declares_itself_mine";
+  - `derived_reason=None` → "AssertionError: None != 'endpoint_suppressed'";
+  - AC15-1's clauses one at a time: actor → (shape='machine_otherwise_lawful'); non-empty → (shape='human_naming_nobody'); notice → (shape='human_naming_no_notice'); coverage → (shape='human_naming_other_people'); the whole re-issue clause → the re-issue witness's two `[] ` asserts; the re-issue's own confession → "'…' not found in [...]" (`failures=3`);
+  - door 5060's own sabotage of the member-ref rule (`if False:`) → "AssertionError: 404 != 422 : {"detail":"no sealed correction is readable for that id …" (`FAILED (failures=6)`).
+
+**The DRAFT sentence, verbatim** (ruling 273; ruling 259 class 3; his weekly lock):
+- "A named seat opened this person’s last inch and gave the reason." Eleven words.
+- The apostrophe is set as `’`, the lexicon's convention; the ruling's text carries `'`.
+- It is carried for his lock in `exchange/SHEET-DRAFTS.md` under "TERM-1's fourth reason word, ruling 273 — drafted 12:57 IST, 2026-10-13".
+- **Gone from the round-7 register this round** (the act can no longer answer them): "no ruled reason word is true for this person; the reason vocabulary waits on the founder" and "the delivery record carries a shape the reach derivation refuses: nothing was opened". The other row sentences of round 7's register stand.
+
+**Ruling 123: no file of the fourteen moved.**
+- `check_source PASS 14 files bound` at this round's tip. The round's changed files and the bound files have nothing in common.
+- `test_journey_3_recipient_guided.py`'s docstring still names the revoked-declaration shape among `no_last_inch`'s preconditions (disclosed in round 7). It was not moved, because the claim it supports — that the leg is not walked — stays true, and a re-bind is an instrument change for one prose clause. The hand may order the re-bind.
+
+**Doors owed on round 8:** door 5061 and door 5084 under §4.8b, then door 5060.
+
+**Revert order, newest first** (the code; this entry, its round-7 text and the SHEET-DRAFTS sections stay, append-only): `git revert --no-edit 28a6003b9 093a87933 722930c1c eed11ee56 10ed43a9d 5463c3dbc 117f692f5 9756a0878 c3d1c6314 0fb4f6b64 87013e254 fccb90041`.
