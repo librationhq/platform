@@ -657,13 +657,18 @@ def login(body: LoginIn, request: Request, response: Response) -> WhoAmI:
     into its log on every login (investigator 5093, driven). Witnessed by
     `test_login_never_logs_the_password.py`. The stored hashes are untouched:
     pgcrypto's `$2a$` format is what bcrypt reads, so no row is re-hashed.
+    **One behaviour widens, benignly (door 5109's A6, 2026-10-13):** a CORRECT
+    `$2b$` hash now signs in, where pgcrypto refused it; the CHECK already
+    admitted `$2[aby]`, and no seat carries one today.
 
     **ANTI-ORACLE — IN THE BODY, NOT YET THE CLOCK (the auth door's F2, named
     not silenced).** The refusal is one BYTE-IDENTICAL sentence whether the
     handle is unknown, the seat is disabled, or the password is wrong — a
     varying *answer* is a directory of every seat, and that channel is closed.
     But bcrypt runs only for a row that already matched handle+active, so an
-    unknown handle skips bcrypt and answers ~6-10ms faster: the *latency* still
+    unknown handle skips bcrypt and answers ~~about 6-10ms~~ faster (STRUCK
+    2026-10-13, door 5110's A7: it measured about 4 ms, on main and on this
+    cure alike, on one machine): the *latency* still
     distinguishes a real seat from a phantom. At T0 this reveals nothing — the
     three handles and the one password are published in 0092 behind the SANDBOX
     marker — and the whole password path DISSOLVES at the T1 SSO cutover, which
