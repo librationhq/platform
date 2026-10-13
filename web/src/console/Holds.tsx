@@ -159,12 +159,27 @@ const REACH_STAGE = new Set(['last_inch_open', 'unreached', 'never_sent',
  *  `issue_correction` always writes a list, so only a row that writer did
  *  not produce has this shape.) */
 const UNSTAGED = new Set(['correction_unreadable', 'reach_unreadable'])
+// 2026-10-13, TERM-1 round 7 (door 5084 r4 A6): "names no person to reach"
+// above is stale for a TIED `reach_unreadable` since round 6 — its
+// correction's own harmed list is the set, and the read counts those
+// people. The neutral line still fits both: the record cannot say who was
+// reached, so it says only that the correction is not yet made right.
 /** ROUND 6 (item 42, decided by the hand under ruling 265): the three words
  *  whose people the machine never tasks, each given its performer — a seat
  *  opens their last inch (`POST /notices/{id}/last-inch/{word}`) and walks
  *  each person on the escalations surface. `last_inch_open` and `unreached`
  *  already have one (the escalations resolve; the sweep's clock). */
 const LAST_INCH = new Set(['never_sent', 'no_last_inch', 'reach_unreadable'])
+/** ROUND 7 (door 5084 r4 B2): which hold each act row answers, so two rows
+ *  differ. Build-authored, DRAFT under ruling 259's class 3, rendered only
+ *  inside the marked row. ponytail: two confessions holding the SAME word
+ *  still read alike; a per-confession label waits on a word for one. */
+const LAST_INCH_WHICH: Record<string, string> = {
+  never_sent: 'For the people whose notice was withdrawn before it was sent.',
+  no_last_inch: 'For the people with no delivery of this notice on record.',
+  reach_unreadable: 'For the people the correction names; the record cannot '
+    + 'say whether they were reached.',
+}
 /** The ride-back ask (2026-09-30; the founder's rulings 134–137) — the
  *  card's newest ask in raw row codes, `holds.py`'s `RideBackHold`. Not
  *  rendered (no sentence for it is seated); read only so the calm cannot
@@ -828,10 +843,15 @@ export function Holds(
               on its confession's notice. Its words are build-authored and
               DRAFT under ruling 259's class 3, so its row carries the mark;
               the three seated lines above do not (ruling 267). */}
+          {/* ROUND 7: rows only where someone stands behind the hold
+              (door 5084 r4 A5) — an untied `reach_unreadable` counts 0
+              and the store would refuse the act. */}
           {data !== null && data.correction_holds
-            .filter((h) => LAST_INCH.has(h.reason) && !!h.notice_id)
+            .filter((h) => LAST_INCH.has(h.reason) && !!h.notice_id
+                    && (h.people ?? 0) > 0)
             .map((h) => (
               <div className="esc" key={`${h.notice_id}-${h.reason}`}>
+                <div className="escmeta">{LAST_INCH_WHICH[h.reason]}</div>
                 {seat
                   ? (
                     <ReleaseAct
@@ -841,9 +861,8 @@ export function Holds(
                       well="Why you will walk to these people, in your words"
                       label="Hold to open the last inch"
                       small="opened"
-                      lead={'Opens one task for each person this confession '
-                            + 'never reached.'}
-                      meta="the tasks keep your name and your sentence"
+                      lead="Opens one task for each person this hold stands on."
+                      meta="the record keeps your name and your sentence"
                       seat={seat}
                       onActed={onActed}
                     />
