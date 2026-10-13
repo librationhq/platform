@@ -180,6 +180,9 @@ class Appeals(unittest.TestCase):
         ~~`self.client.get(f"/api/reports/{id}")`~~ — MB-1 deleted the read
         keyed by an id, so a contest is read only through the receipt."""
         r = self.client.get(f"/r/{receipt}")
+        # round 7 (door 5063's r5 A2): the receipt checked absent first, so
+        # no equality a caller makes on this page prints it on a failure
+        self.assertFalse(receipt in r.text, "a page carries its receipt")
         return r.status_code, _page_texts(r.text), r.text
 
     def _whole(self, receipt, expected):
