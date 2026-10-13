@@ -17,3 +17,11 @@ For the checklist's step 2b (door 5053's A3), before a live token is placed:
 For the activation sheet's mind section, when the founder says the word (ruling 268: after the first landings merge):
 
 > `ANTHROPIC_API_KEY` is read by the worker's environment only. Claude Code reads the same variable, so it must never be placed in a shell that Claude Code inherits. No live switch until the routing rows are seated (FOUNDER_RATIFIED) and the key is placed by the founder's hand; the hand's daily ledger line sums the mind's spend and recorded review costs against the $200 breaker (ruling 255) until the code's wall is widened (item 27).
+
+## 3. The shield seats on a real campus (AC-16; door 5029's round-4 A2; rulings 140 and 262; maker 5007's round-5 note) — drafted 13:06 IST, 2026-10-13
+
+DRAFT, not locked — the activation sentence for the founder's sheet, in the maker's words from `exchange/session-2026-10-11-claude/floors/M-AC16-5007-round5-report.md` (the register's round-5 note under entry 32 carries the same text):
+
+> On a real campus no shield seat exists until the founder seats one: migration 0129 refuses a seat outside the fictional enclosure, and only an active shield officer or its named backup may place an elevated card, so every elevated card there waits, unplaceable, until he seats both. Seat the officer and the named backup before the first real report routes.
+
+*(Appended by the hand under ruling 259 class 9 — sheet drafts are the hand's to draft, his to lock. The maker did not write into this file because it is the hand's copy; the appeals branch carries its own `exchange/SHEET-DRAFTS.md` (maker 4976, +12 lines, 2026-10-13), to be reconciled at the landings.)*
