@@ -1604,3 +1604,53 @@ Journey 1 is unchanged, so no new ruling-123 signature is needed. 5064's NO over
 **Doors owed:** doors 5063 and 5064 read round 10 with the landing's texts.
 
 **Revert**, newest first: `git revert <this note's commit> 6032737f6 19a181d1c`, then round 9's `3ccfd87c5 805692e93 933187945 8c54027eb`. No revert has been run.
+
+### 33 · round-11 note — the migration re-keyed 0129 → 0132 — 2026-10-13 (maker 4976; class 7 of ruling 259; rulings 64, 89 and 235)
+
+*Appended on `claude/appeals-recut-4976` from `1f069b85a`. Nothing above is edited. Every "0129" this entry's earlier notes give for the appeals' migration (`appeals_by_clock`) reads as **0132** from `8d9a76ba6`. The notes stand as the number then stood.*
+
+**Why the number moved.**
+- Main (`659efeedd`) took 0129 for HARDENER-1.
+- AC-10 re-keyed to 0130 (`claude/ac10-crash-5021` at `77b93485c`).
+- STAGING-1 is being re-keyed to 0131.
+- The appeals land after both, so their migration takes 0132.
+
+**Every byte moved, before → after (`8d9a76ba6`):**
+- `db/migrations/0129_the_appeal_count_has_an_index.sql` → `db/migrations/0132_the_appeal_count_has_an_index.sql` (`git mv`).
+- Line 1: `-- 0129 — THE APPEAL COUNT HAS AN INDEX …` → `-- 0132 — …`, with the old line struck beside it and a dated RE-KEYED paragraph (6 lines). The older header paragraphs keep 0129 where they tell the number as it then stood.
+- The self-record: `VALUES ('0129', …)` → `VALUES ('0132', …)`.
+- The file has no `COMMENT ON` and no body comment naming its number.
+- `intake/damper.py`: "served by 0129's `appeals_by_clock`" → "served by 0132's …".
+- `test_damper.py`: the plan test's message "0129 built for this predicate" → "0132 built …". The message only; the assertion is unchanged.
+- `ARCHITECTURE_MAP.md`, regenerated on the branch: the row `0129_the_appeal_count_has_an_index.sql` → `0132_…`. The branch's count stays 129.
+- **Not moved:**
+  - `test_migrations.py` has no key for this migration (it adds no weakening, no ALWAYS trigger and no RLS), so it is untouched.
+  - No apply-harness probe names the migration.
+  - `appeal.py`'s three mentions of 0129 are struck history about the receipt-token column round 5b removed, and they stay.
+
+**The anchors**, by `test_ENABLE_REPLICA_TRIGGER_IS_AN_ENUMERATED_WEAKENING`'s own definition: each `db/migrations/[0-9]*.sql` through `test_migrations.strip_comments`, then `ENABLE\s+ALWAYS\s+TRIGGER` and `ENABLE\s+ROW\s+LEVEL\s+SECURITY`, IGNORECASE.
+- The appeals' 0132 alone: ALWAYS 0, RLS 0. Its only statement is `CREATE INDEX`.
+- Over the probe's merged corpus (main + AC-10 + the appeals; 131 files, 0001–0130 and 0132): ALWAYS 110, RLS 64. That equals the probe's pinned 110 and 64, and the appeals move neither.
+- **At landing:** with STAGING-1's two, the anchor is main 107 + AC-10 3 + STAGING-1 2 + the appeals 0 = **112**. The re-measure is STAGING-1's to carry.
+
+**The scratch merge** is at `<scratchpad>/4976/r11/probe`:
+- **How it was built:**
+  - a local `git clone` of AC-10's probe at `d7e6c0bd2` (main `659efeedd` + AC-10 `77b93485c`);
+  - then this branch, brought in from this worktree by a local `git fetch` of the worktree's own path (no remote);
+  - then `merge --no-ff --no-edit 8d9a76ba6`, committed in the probe as `f3cd73465`.
+- **The base:** AC-10's probe. STAGING-1's probe does not exist yet, and 0131 is reserved for STAGING-1.
+- **Three files conflicted.** All are resolved by `<scratchpad>/4976/r11/resolve_4976.py`, both sides kept whole:
+  - `exchange/CHECKER_CHANGES.md`, 1 hunk: main's and AC-10's entries, one blank line, then MB-1's and the appeals'. The result is append-only against main (+1105/−0).
+  - `ARCHITECTURE_MAP.md`, 3 hunks: both rows kept, then regenerated. Regeneration moved 3 count lines, which were merge artifacts: `**98 modules · 496 public symbols**` → `**100 modules · 516 public symbols**`, `**165 files**` → `**167 files**`, and `**130 migrations**` → `**131 migrations**`.
+  - **`tools/stranger_sources.json`, 1 hunk, outside the brief's list.** AC-10 re-bound journeys 3 and 4, and this unit re-bound journey 5, on adjacent lines. Each line is taken from the side that moved it: journeys 3 and 4 from AC-10, journey 5 from the appeals. Journey 1 merged clean to this unit's `75407260…`.
+  - `test_migrations.py` did not conflict; this branch does not touch it.
+- **The gapless result.** It is red by design, on the reserved 0131:
+  - `test_migrations_exist_and_gapless`: `AssertionError: Lists differ: [1, 2[479 chars]… 128, 129, 130, 132] != [1, 2[479 chars]… 128, 129, 130, 131]`.
+  - `test_migration_release`'s corpus test refuses the same gap: `AssertionError: 1 != 0 : migrate: REFUSED: migration versions must be contiguous from 0001`.
+  - Both turn green once STAGING-1's 0131 lands before this unit. No stand-in was added.
+  - The branch alone (0001–0128 and 0132) is refused by the gapless test by construction. It is shaped for the merge.
+- **The apply harness** applies `sorted(glob('*.sql'))` with no contiguity check. On the probe it printed `• applied 0130_an_ambiguous_send_reconciles_or_resends.sql · …`, then `• applied 0132_the_appeal_count_has_an_index.sql · sha reconciled 8719f14e0c72…`, then `db-apply: GREEN — migration zero applies and its laws hold on real PostgreSQL`.
+
+**Doors owed:** 5063 and 5064 read the re-key with the landing.
+
+**Revert**, newest first: `git revert <this note's commit> 8d9a76ba6`, then round 10's `1f069b85a 6032737f6 19a181d1c`. No revert has been run.
