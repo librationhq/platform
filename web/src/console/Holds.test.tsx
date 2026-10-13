@@ -851,12 +851,15 @@ describe('a texted card still engaged with an open handoff_unconfirmed task', ()
 describe('a rendered card at contact_attempted with no recorded attempt', () => {
   it('J6-H11 keeps the incumbent sentence and never says "after the '
      + 'attempt was recorded"', async () => {
-    const { container } = await withActs(SEAT, [{}, 200],
+    const { container, queryAllByText } = await withActs(SEAT, [{}, 200],
       holds({ ...CLEAR, overlay: 'contact_attempted' }))
     expect(container.textContent)
       .toContain('the deflection was rendered — a named human confirms the '
         + 'person reached the emergency channel')
     expect(container.textContent)
       .not.toContain('after the attempt was recorded')
+    // (J6 round 6, door 5041's round-5 A1, σD: the incumbent row carries
+    // no draft words, so it carries no mark.)
+    expect(queryAllByText('DRAFT, not locked')).toHaveLength(0)
   })
 })
