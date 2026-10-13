@@ -19,8 +19,10 @@
 -- a second migration in the same landing re-measures), the matrix, the
 -- model, `test_send_worker.py`, `test_ac10_crash_replay.py`, `lexicon.ts`,
 -- `design/console/DESIGN.md`, `exchange/PROVISIONAL_SETTINGS.md` and the
--- register's entry 32; and the 0129 the hardener branch carries
--- (`0129_the_hardener_names_its_catalogs.sql`) is the known sibling.
+-- register's entry 32 (numbered 33 at landing, the hand's assignment of
+-- 2026-10-13: HARDENER-1 is entry 32 on main); and the 0129 the hardener
+-- branch carries (`0129_the_hardener_names_its_catalogs.sql`) is the
+-- known sibling.
 -- RE-KEYED 2026-10-13 (round 6): the collision named above happened. Main
 -- took 0129 for HARDENER-1 (`0129_the_hardener_names_its_catalogs.sql`,
 -- `659efeedd`, #327), so this file is 0130, and every site the two
