@@ -849,10 +849,13 @@ export function Holds(
               the three seated lines above do not (ruling 267). */}
           {/* ROUND 7: rows only where someone stands behind the hold
               (door 5084 r4 A5) — an untied `reach_unreadable` counts 0
-              and the store would refuse the act. */}
+              and the store would refuse the act. (Round 8: `||`, never
+              the nullish operator — on a console surface that operator
+              is a lexicon fallback, `test_console_lexicon`'s one-home
+              law.) */}
           {data !== null && data.correction_holds
             .filter((h) => LAST_INCH.has(h.reason) && !!h.notice_id
-                    && (h.people ?? 0) > 0)
+                    && (h.people || 0) > 0)
             .map((h) => (
               <div className="esc" key={`${h.notice_id}-${h.reason}`}>
                 <div className="escmeta">{LAST_INCH_WHICH[h.reason]}</div>
