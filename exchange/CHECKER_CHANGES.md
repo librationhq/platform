@@ -1463,3 +1463,71 @@ No checker, gate, workflow, bound file, numbered register entry or instrument mo
   - the collapse count.
 - **The totals stand.** test_appeals gains 18 sites and loses 3, 161 → 176: the three re-pinned, "another outcome's sentence", the `_shown` absence check, these 9, the refusal witness's 2 and the unheld page's 2.
 - **Revert, newest first, all of round 7.** The round-7 note's own line predates the count correction. In full: `git revert <this line's commit> 687bb8f87 88d3e6f7e 0db7da2ba 6cff863a1 f3c93c7c1 3fec9f975 a32934f50 b1caea522 d72ce1823`, then round 6's twelve (`39f4e7ac6 … cf7dc3272`, in the round-7 note). No revert has been run.
+
+### 33 · round-8 note — 2026-10-13 (maker 4976; rulings 64, 89, 235 and 259)
+
+*Appended on `claude/appeals-recut-4976` from `82fb510fa`, new commits only. Nothing above is edited.*
+
+**The doors over round 7**, saved verbatim in the session record at `exchange/session-2026-10-11-claude/appeals/`:
+- **Door 5063, the ordinary door** (`DOOR-APPEALS-a-r6-5063.md`): "**Verdict: REFUSED, on one blocking finding.**" Its signing sentence: "**I sign `packages/spine/tests/test_journey_1_member_reports.py`'s bytes at `754072608c3c362de18dc1012e740428e37100d13335e8f91b8d408a78526a5d` on this base (`db89321a7`, tip `82fb510fa`).**"
+- **Door 5064, the ruling-64(b) and ruling-123 second door** (`DOOR-APPEALS-b-r6-5064.md`): "**Verdict: REFUSED, on one blocking finding (B1); RULING 123: NO.**"
+
+**The cure of B1, the same harm in both reports** (`01e50ae6c`).
+- **The harm.** An emergency written into her receipt page's contest form got her status page back: no §5.8 deflection, no seal, and no sweep took the card. On a full window the alarm was queued and her page came back unchanged.
+- **Now:**
+  - When the contest's words trip the wire, `POST /r/{receipt}` answers with `receipt_door.deflection_page`.
+  - When the contest engaged her card, the route seals that render by calling the member page's own callback, `deflection_rendered`: one `redirect.deflection_sealed`, the card to `contact_attempted`, and pass 1 takes it. A 409 from the callback, such as on a closed card, seals nothing.
+  - When the alarm is queued, the page's last sentence says it waits in line, and nothing is sealed.
+  - The `ponytail:` ceiling that pointed at J6's pass 1c is struck in `receipt_door`.
+- **Red first,** the witnesses over HEAD:
+  - (h): `Tuples differ: (200,[118 chars]itle>Report status</title><body style='font:16[849 chars]ml>") != (200,[118 chars]itle>If someone may be in danger, call 911 now[546 chars]ml>")`;
+  - (i): `Tuples differ: (200,[118 chars]itle>Report status</title><body style='font:16[758 chars]ml>") != (200,[118 chars]itle>If someone may be in danger, call 911 now[564 chars]ml>")`.
+- **Green:** `Ran 4 tests … OK`, with the form witness.
+- **Bite:**
+  - the seal removed: `Lists differ: [(0,)] != [(1,)]`;
+  - the queued alarm told it was received: `…p>We received what you said, and the campus wi… != …p>We saved what you said, but it is still wait…`.
+
+**Door 5064's A1 (its F1) and A2: one witness,** `test_the_RECEIPT_PAGE_route_s_own_REFUSALS_store_NOTHING`. It covers:
+- words the report door refuses (25,000 characters, blank, a NUL): 422, her page unchanged, nothing stored;
+- her report id under another report's MAC: refused byte for byte;
+- an appeal's own receipt posted: refused byte for byte;
+- a receipt no key signed: refused with `_conn` patched to raise.
+
+Bite:
+- F1 (refused words filed): `Tuples differ: (200, b"<!doctype html>…[1032 chars]ml>") != (422, b"<!doctype html>…[930 chars]ml>")`;
+- an unsigned receipt opening a connection first: `AssertionError: a connection opened for an unsigned receipt`.
+
+**Door 5063's A1 goes to his weekly lock.** Two of ruling 263's sentences say more than their outcome class guarantees:
+- `covered`'s "our notice did reach you";
+- `correctly_not_covered`'s "the problem was not where you were".
+
+Under class 3 of ruling 259 a DRAFT sentence does not block. They are not changed here. The door's suggested wording and its reasons are in its report.
+
+**Changed assertions, verbatim before → after:**
+- **`test_appeals.py`** (unlanded), by AST 176 → 193, none removed. The 17 added:
+  - (h)'s six: the receipt absent, the page, the headers, one seal, `contact_attempted`, the sweep's `('waiting_proof', None, 'callback_stage')`;
+  - (i)'s five: the receipt absent, the page, the headers, overflow +1, no seal;
+  - the refusals witness's six: 422 with her page ×1 in a loop, rows unchanged ×2, refused ×1 in a loop, the unsigned refusal under the patch, `read` None.
+  - Plus the helper `_deflection` and campus T10.
+- **`test_member_door.py`** (MB-1's): M6's word list gains the deflection page's five strings. By AST, 55 → 55 assertion sites.
+- **Journey 1:** its bytes do not move (`git diff --quiet 82fb510fa HEAD` over it and the contract, rc=0). Door 5063's signature at `75407260…` stands, and no re-binding is owed.
+
+**The DRAFT words, verbatim, with their word counts** (also in `exchange/SHEET-DRAFTS.md`):
+
+| words | text |
+|---|---|
+| 9 | If someone may be in danger, call 911 now |
+| 8 | Your words suggest this could be an emergency. |
+| 13 | Call 911, or Campus Safety at 555-0199 (demo) — a person answers, immediately. |
+| 12 | We received what you said, and the campus will see it too. |
+| 17 | We saved what you said, but it is still waiting in line. Do not wait for it. |
+
+The drafts entry's heading says "drafted 12:37 IST". The clock read 12:36:32 when it was written.
+
+**Doors owed on this tip**, delta `82fb510fa..` this note, under §4.8b:
+1. door 5063, the ordinary door, re-reading B1's cure;
+2. door 5064, the ruling-64(b) door, re-reading B1's cure.
+
+Journey 1 is unchanged, so no new ruling-123 signature is needed. 5064's NO over `75407260…` stands.
+
+**Revert**, newest first, this round: `git revert <this note's commit> 8e83f662e 01e50ae6c`, then round 7's ten (`82fb510fa 687bb8f87 88d3e6f7e 0db7da2ba 6cff863a1 f3c93c7c1 3fec9f975 a32934f50 b1caea522 d72ce1823`). No revert has been run.
