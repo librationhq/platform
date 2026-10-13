@@ -801,8 +801,8 @@ def open_restore_reach_tasks(conn, *, tenant_id: str,
 
 
 def open_task_on_request(conn, *, tenant_id: str, notice_id: str,
-                         member_ref: str, reason: str, high_need: bool,
-                         hold: str, requested_by: str,
+                         member_ref: str, derived_reason: str | None,
+                         high_need: bool, hold: str, requested_by: str,
                          request_reason: str) -> str | None:
     """**ONE TASK, OPENED BECAUSE A SEAT ASKED** (TERM-1 round 6; item 42,
     decided by the hand under ruling 265). The sweep above never tasks the
@@ -819,8 +819,13 @@ def open_task_on_request(conn, *, tenant_id: str, notice_id: str,
     THE MACHINE OPENS THE ROW, AS IT ALWAYS DOES, and says who asked: the
     seal's actor stays `notify.restore_reach`, and its payload carries the
     `hold` word, `requested_by` and `request_reason` beside the sweep's own
-    keys. The person-facing act is the human's resolve. `reason` and
-    `high_need` are the caller's, in the vocabulary 0091 and §5.5 rule.
+    keys. The person-facing act is the human's resolve. ~~`reason` and
+    `high_need` are the caller's, in the vocabulary 0091 and §5.5 rule.~~
+    **Since TERM-1 round 8 (ruling 273, 0129) the task's reason is ALWAYS
+    `opened_on_request`**, the one word true of a person a seat asked for;
+    the caller's `derived_reason` (what `derive_unreached` finds true of the
+    person's deliveries, or None) rides the seal for the record, and
+    `high_need` is the caller's.
 
     Returns the new task's id, or None when this person's last inch on this
     notice is already open or already walked (nothing is written)."""
@@ -844,10 +849,11 @@ def open_task_on_request(conn, *, tenant_id: str, notice_id: str,
             return None
         cur.execute(
             "INSERT INTO spine.restore_reach_tasks (tenant_id, notice_id, "
-            "member_ref, reason, high_need) VALUES (%s,%s,%s,%s,%s) "
+            "member_ref, reason, high_need) VALUES (%s,%s,%s,"
+            "'opened_on_request',%s) "
             "ON CONFLICT (tenant_id, notice_id, member_ref) "
             "WHERE resolved_at IS NULL DO NOTHING RETURNING task_id",
-            (tenant_id, notice_id, member_ref, reason, high_need))
+            (tenant_id, notice_id, member_ref, high_need))
         task = cur.fetchone()
         if task is None:
             return None
@@ -856,7 +862,8 @@ def open_task_on_request(conn, *, tenant_id: str, notice_id: str,
             "payload) VALUES (%s,%s,'restore_reach.opened',%s)",
             (tenant_id, card, json.dumps({
                 "task_id": str(task[0]), "notice_id": notice_id,
-                "member_ref": member_ref, "reason": reason,
+                "member_ref": member_ref, "reason": "opened_on_request",
+                "derived_reason": derived_reason,
                 "high_need": high_need, "hold": hold,
                 "requested_by": requested_by.strip(),
                 "request_reason": request_reason.strip(),

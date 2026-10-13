@@ -28,6 +28,7 @@ import json
 from packages.spine.notify.confession import confession_reach
 from packages.spine.notify.restore_reach import (UnclassifiablePerson,
                                                  _ENDING_MARKS,
+                                                 _high_need,
                                                  derive_unreached,
                                                  open_task_on_request,
                                                  _OBLIGATION_ENDED)
@@ -785,6 +786,21 @@ def open_last_inch_for_hold(conn, *, tenant_id: str, notice_id: str,
     person with no true reason refuses the act for the hold, and the
     machine's own sweep tasks anyone a reason is true of at its next beat.
 
+    **ROUND 8 — HIS WORD CAME: RULING 273 (2026-10-13), "Mint a fourth
+    reason word".** The round-7 refusal is lifted. Every task this act
+    opens carries `opened_on_request` (0129), the one word true of a
+    person a named seat asked for; what the reach derivation finds true of
+    their deliveries rides the seal as `derived_reason` for the record
+    (None where none of 0094's three is true, or where the derivation
+    refuses — ponytail: one None for both; split it when a reader needs
+    the difference). `high_need` is round 6's again: the signed snapshot's
+    class, TRUE for `reach_unreadable` (the safe direction). The sweep's
+    own tasks keep their three words. ponytail: the read-before-lock race
+    door 5060 named (A6) stands here as in `_answers` — the holds are read
+    before each task's own transaction; the task's partial unique index
+    and the resolved-already check are the guards, and a per-notice
+    advisory lock is the upgrade if two seats ever race one notice.
+
     Refuses (ValueError, nothing written): an unnamed seat, a blank reason,
     a word outside the three, a notice that is not a harm correction's
     ended confession, or a confession on which no person holds under that
@@ -831,27 +847,26 @@ def open_last_inch_for_hold(conn, *, tenant_id: str, notice_id: str,
             f"no person on this confession holds as {hold!r}: nothing was "
             "opened")
     try:
-        owed = {u["member_ref"]: u for u in derive_unreached(
+        derived = {u["member_ref"]: u["reason"] for u in derive_unreached(
             conn, tenant_id=tenant_id, notice_id=notice_id)}
-    except UnclassifiablePerson as exc:
-        raise ValueError(
-            "the signed snapshot cannot classify these people's need "
-            f"({exc.__class__.__name__}): nothing was opened") from None
-    except ValueError:  # its sentences name people; this one does not
-        raise ValueError(
-            "the delivery record carries a shape the reach derivation "
-            "refuses: nothing was opened") from None
-    if any(m not in owed for m in members):
-        # the sentence renders in the act's row: DRAFT, 16 words, no count
-        raise ValueError(
-            "no ruled reason word is true for this person; the reason "
-            "vocabulary waits on the founder")
+    except ValueError:  # UnclassifiablePerson too: nothing to record
+        derived = {}
+    with conn.cursor() as cur:
+        if hold == "reach_unreadable":
+            high = set(members)
+        else:
+            try:
+                high = _high_need(cur, tenant_id, notice_id, set(members))
+            except UnclassifiablePerson as exc:
+                raise ValueError(
+                    "the signed snapshot cannot classify these people's need "
+                    f"({exc.__class__.__name__}): nothing was opened") from None
     opened = 0
     for member in members:
         task = open_task_on_request(
             conn, tenant_id=tenant_id, notice_id=notice_id,
-            member_ref=member, reason=owed[member]["reason"],
-            high_need=owed[member]["high_need"], hold=hold,
+            member_ref=member, derived_reason=derived.get(member),
+            high_need=member in high, hold=hold,
             requested_by=actor_ref, request_reason=reason)
         opened += task is not None
     return {"notice_id": str(notice_id), "hold": hold, "opened": opened}
