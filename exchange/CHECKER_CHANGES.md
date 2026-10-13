@@ -1573,3 +1573,34 @@ Journey 1 is unchanged, so no new ruling-123 signature is needed. 5064's NO over
 2. door 5064.
 
 **Revert**, newest first: `git revert <this note's commit> 805692e93 933187945 8c54027eb`, then round 8's `f96b80351 8e83f662e 01e50ae6c`. No revert has been run.
+
+### 33 · round-10 note — 2026-10-13 (maker 4976; rulings 64, 89 and 235)
+
+*Appended on `claude/appeals-recut-4976` from `3ccfd87c5`, new commits only. Nothing above is edited.*
+
+**The doors over round 9**, saved verbatim in the session record at `exchange/session-2026-10-11-claude/appeals/`:
+- **Door 5063, the ordinary door, under §4.8b** (`DOOR-APPEALS-a-r8-5063.md`): "**Verdict: SAFE.**"
+- **Door 5064, the ruling-64(b) and ruling-123 door, under §4.8b** (`DOOR-APPEALS-b-r8-5064.md`): "**Verdict: SAFE, and RULING 123: NO.**"
+
+**Two cures from their advisories:**
+- **`19a181d1c` (door 5064's A1).** The seal's catch was wide and silent. It now splits:
+  - the callback's `HTTPException` (nothing live, e.g. a closed card) stays silent;
+  - a `psycopg.Error` logs one warning, "receipt door: the seal failed (<class>) on card <card id>", the way the sibling catch "receipt door: the contest failed" does. It never carries her words or a receipt.
+  - Her page is unchanged.
+  - Red, the extended witness over HEAD: `AssertionError: no logs of level WARNING or higher triggered on packages.spine.api.app`.
+  - Green: `Ran 2 tests … OK`.
+- **`6032737f6` (door 5063's A1).** The comment at the seal call in `_contest_from_page` now reads: "the member page's own seal, at this render (§5.8). It records that the deflection was SENT, not that she saw it". This is words only.
+
+**Changed assertions, verbatim before → after.** `test_appeals.py` (unlanded), by AST 200 → 203, none removed.
+- Before: `with mock.patch.object(api, "_conn", second_fails):`.
+- After: `with mock.patch.object(api, "_conn", second_fails), self.assertLogs("packages.spine.api.app", level="WARNING") as logs:`.
+- Added:
+  - `self.assertEqual(logs.output, [f"WARNING:packages.spine.api.app:receipt door: the seal failed (OperationalError) on card {mine['card_id']}"], …)`;
+  - `self.assertFalse(any(mine["receipt"] in m or "trapped" in m for m in logs.output), …)`.
+- The witness's earlier assertions are unchanged. The deflection page is still compared byte for byte, and the (appeals, seals, overlay) row is still `[(1, 0, 'engaged')]`.
+
+**Journey 1 and `tools/stranger_sources.json` are untouched:** `git diff --quiet 3ccfd87c5 HEAD` over both gives rc=0. Door 5063's signature at `754072608c3c362de18dc1012e740428e37100d13335e8f91b8d408a78526a5d` stands, and so does door 5064's NO.
+
+**Doors owed:** doors 5063 and 5064 read round 10 with the landing's texts.
+
+**Revert**, newest first: `git revert <this note's commit> 6032737f6 19a181d1c`, then round 9's `3ccfd87c5 805692e93 933187945 8c54027eb`. No revert has been run.
