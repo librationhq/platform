@@ -168,7 +168,15 @@ def issue_correction(conn, *, tenant_id: str, card_id: str,
 def _answers(cur, tenant_id, card_id, harmed, corrects_notice_id,
              correction_event_id, quarantine_id) -> dict:
     """The `answers` key of a re-issue, or `AnswerRefused` (see
-    `issue_correction`). Read inside the staging transaction."""
+    `issue_correction`). Read inside the staging transaction.
+
+    ponytail: the read-before-lock race door 5060 named (r6 A6) stands
+    here — two seats re-issuing one record at once can both pass the
+    already-answered read before either stages (READ COMMITTED, no lock on
+    the record). Both re-issues must cover the record's people, so neither
+    narrows the promise; the second is a duplicate confession, not a lost
+    person. A per-card advisory lock around the read and the stage is the
+    upgrade if duplicates ever matter."""
     if correction_event_id and quarantine_id:
         raise AnswerRefused(
             "a re-issue answers ONE record: a sealed correction or a "
