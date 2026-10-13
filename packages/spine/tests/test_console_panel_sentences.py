@@ -200,7 +200,17 @@ UNRULED_SURFACES: dict[str, str] = {
     "Holds.tsx":
         "THE LAST MILE arc 1, ruled in council 2026-08-29 and landed "
         "2026-08-30 — today. No sentence sitting has happened since it "
-        "existed",
+        "existed"
+        ". (2026-10-13: the founder's ruling 267, "
+        "exchange/RULINGS_2026-10-13.md:27, seated eight of this "
+        "surface's sentences, W-1 to W-8 — the texted branch of "
+        "`OverlayRow`: its two `escmeta` sentences, the attempt act's "
+        "`well`, `label`, `small`, `lead` and `meta`, and its `Unsigned` "
+        "act. That is a ruling, not a §11 sitting with a register row; "
+        "whether such a lock moves this surface into `TABLE` is "
+        "PANEL-SITTING-1, a question for him. Until his word the surface "
+        "stays here, and the eight seated sentences are named and "
+        "unchecked by the teeth: an exemption is not a cite.)",
 }
 
 
