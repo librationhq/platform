@@ -599,4 +599,59 @@ describe('a TEXTED emergency — a named human records their own attempt', () =>
     expect(container.textContent).toContain(
       'A named human recorded an attempt to reach this person.')
   })
+
+  // 2026-10-13 (doors 5077's and 5078's A1, round 3): the founder's ruling
+  // 267 seated W-1 to W-8 as rendered. Each is pinned WHOLE here, as the
+  // row renders it (W-5 with the fixture seat's name, W-8 inside the
+  // `Unsigned` act's own words), on the one state that renders it — so a
+  // drift of any word of a seated sentence reds. Door 5078's round-3
+  // captures are the bytes these strings were copied from.
+  const SEATED = {
+    W1: 'This person reported by text. This panel shows no number for '
+      + 'them, and nothing on this console can call or text them. If you '
+      + 'try to reach them by your campus\'s own means, record here what '
+      + 'you tried and what happened. Then the handoff can be confirmed.',
+    W2: 'A named human recorded an attempt to reach this person. A named '
+      + 'human confirms the person reached the emergency channel — or '
+      + 'records another attempt.',
+    W3: 'What was tried, by what means, and what happened — in your '
+      + 'words. Not their number or name.',
+    W4: 'Hold to record your attempt',
+    W5: 'recorded by Dean Rivera · reason required · sealed',
+    W6: 'Your attempt is sealed in your name.',
+    W7: 'your record of what was tried — never a claim that anyone was '
+      + 'reached. The emergency hold stays until a named human confirms '
+      + 'the handoff',
+    W8: 'Asking is free; acting signs your name. Sign in to record a '
+      + 'contact attempt.',
+  }
+
+  it('S-1 at ENGAGED with a seat: W-1 and W-3 to W-7, each whole as '
+     + 'rendered', async () => {
+    const { container } = await withActs(SEAT, [{}, 200], TEXTED('engaged'))
+    const btn = holdFor(container, 'record your attempt')
+    const weight = container.querySelector(`#weight-attempt-${CARD}`)!
+    expect(container.querySelector('.esc .escmeta')!.textContent)
+      .toBe(SEATED.W1)
+    expect(container.querySelector(`label[for="hold-attempt-${CARD}"]`)!
+      .textContent).toBe(SEATED.W3)
+    expect(btn.childNodes[0].textContent).toBe(SEATED.W4)
+    expect(btn.querySelector('small')!.textContent).toBe(SEATED.W5)
+    expect(weight.querySelector('b')!.textContent).toBe(SEATED.W6)
+    expect(weight.querySelector('.wmeta')!.textContent).toBe(SEATED.W7)
+  })
+
+  it('S-2 at CONTACT_ATTEMPTED: W-2 whole as rendered', async () => {
+    const { container } = await withActs(SEAT, [{}, 200],
+      TEXTED('contact_attempted'))
+    expect(container.querySelector('.esc .escmeta')!.textContent)
+      .toBe(SEATED.W2)
+  })
+
+  it('S-3 at ENGAGED with no seat: W-8 whole as rendered', async () => {
+    const { container } = await withActs(null, [{}, 200],
+      TEXTED('engaged'))
+    expect([...container.querySelectorAll('p.unsigned')]
+      .map((el) => el.textContent)).toEqual([SEATED.W8])
+  })
 })
