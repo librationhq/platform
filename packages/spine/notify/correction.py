@@ -324,8 +324,10 @@ def reopen_for_correction(conn, *, tenant_id: str, card_id: str,
 #:        unsent at its end, and no last-inch task — what they are owed is
 #:        the founder's question (ruling 100), so the return only HOLDS;
 #:   `no_last_inch`       harmed people unreached whom NOTHING in the machine
-#:        will ever task: every row withdrawn by their own
-#:        `declaration_revoked`, or no delivery row at all (A10). Beside
+#:        will ever task: ~~every row withdrawn by their own
+#:        `declaration_revoked`, or~~ no delivery row at all (A10; since
+#:        TERM-1 round 7 a person whose every row is their own revoked
+#:        declaration holds nothing — the hand's class-2 decision). Beside
 #:        `never_sent`: no act in this tree clears it — only his ruling on
 #:        what they are owed, or a later act that puts them back on the
 #:        ladder;
@@ -702,7 +704,15 @@ def _unreached_members(conn, tenant_id, notice,
         elif rows[member][0]:
             reason = "never_sent"
         elif rows[member][1]:
-            reason = "no_last_inch"  # their own revoked declaration
+            # ~~reason = "no_last_inch"  # their own revoked declaration~~
+            # TERM-1 round 7 — the hand's decision under ruling 259's class
+            # 2, the most protective default (door 5084 r4 B1): every row
+            # is their OWN `declaration_revoked`. They removed themselves
+            # from the obligation set (0054 makes it irreversible;
+            # `restore_reach.py`'s `_OBLIGATION_ENDED`: chasing them back is
+            # the act it exists to prevent), so they are not owed: no hold
+            # stands on them and no act tasks them.
+            continue
         else:
             reason = "unreached"  # a channel still live: the clock is running
         out.setdefault(reason, []).append(member)
