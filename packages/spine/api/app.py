@@ -688,11 +688,16 @@ def _contest_from_page(receipt: str, why: str) -> HTMLResponse:
         if not queued:
             try:   # the member page's own seal, at this render (§5.8)
                 deflection_rendered(uuid.UUID(report_id))
-            except (HTTPException, psycopg.Error):
-                # nothing live to seal (a closed card): never false; or the
-                # seal's own connection failed (door 5063's round-7 A1): a
-                # dropped seal never costs her the guidance
-                pass
+            except HTTPException:
+                pass   # nothing live to seal (a closed card): never false
+            except psycopg.Error as exc:
+                # the seal's own database failed (door 5063's round-7 A1): a
+                # dropped seal never costs her the guidance; logged, by class
+                # and card only, as the contest's catch above is (door
+                # 5064's round-8 A1) — never her words or her receipt
+                logging.getLogger(__name__).warning(
+                    "receipt door: the seal failed (%s) on card %s",
+                    type(exc).__name__, st.card_id)
         return HTMLResponse(page, headers=dict(_PAGE_HEADERS))
     return HTMLResponse(receipt_door.render(st),
                         status_code=200 if body is not None else 422,

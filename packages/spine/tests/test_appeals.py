@@ -616,9 +616,20 @@ class Appeals(unittest.TestCase):
                 yield conn
         client = TestClient(api.app, raise_server_exceptions=False)
         self.addCleanup(client.close)
-        with mock.patch.object(api, "_conn", second_fails):
+        # ~~with mock.patch.object(api, "_conn", second_fails):~~ — round 10
+        # (door 5064's round-8 A1): the swallowed fault is logged, once
+        with mock.patch.object(api, "_conn", second_fails), self.assertLogs(
+                "packages.spine.api.app", level="WARNING") as logs:
             alarm = client.post(f"/r/{mine['receipt']}", data={
                 "why": "Someone is trapped in the Loop Hall lift right now."})
+        self.assertEqual(
+            logs.output,
+            [f"WARNING:packages.spine.api.app:receipt door: the seal failed "
+             f"(OperationalError) on card {mine['card_id']}"],
+            "the seal's fault was not logged once, by class and card")
+        self.assertFalse(any(mine["receipt"] in m or "trapped" in m
+                             for m in logs.output),
+                         "the warning carries her receipt or her words")
         self.assertFalse(mine["receipt"] in alarm.text,
                          "the deflection page carries her receipt")
         self.assertEqual((alarm.status_code, alarm.text), (200, _page_html(
