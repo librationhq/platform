@@ -820,6 +820,9 @@ describe('an open handoff_unconfirmed task after the handoff was confirmed', () 
     expect(container.querySelector('.esc.high')).toBeNull()
     const kick = container.querySelector('.esckick')!.textContent!
     expect(kick).not.toContain('is unconfirmed')
+    // (J6 round 6, door 5042's round-5 A3: the whole kicker, so a drift to
+    // another present tense, "remains unconfirmed", reds here too.)
+    expect(kick).toBe('escalation · the handoff went unconfirmed past its clock')
   })
 })
 
