@@ -829,9 +829,11 @@ class TheSeatAnswersEveryHold(tv.RideBack):
                 tv.T, card)
             cards[shape] = (card, notice, event,
                             sealed[0][0] if sealed else None,
-                            quarantined[0][0] if quarantined else None)
+                            quarantined[0][0] if quarantined else None,
+                            payload["harmed_recipients"])
         self._sign_in()
-        for shape, (card, notice, event, sealed, quarantine) in cards.items():
+        for shape, (card, notice, event, sealed, quarantine,
+                    named) in cards.items():
             with self.subTest(shape=shape):
                 self.assertEqual(self._holds(card), [{
                     "sealed_unreadable": (sealed, "correction_unreadable", 0),
@@ -846,7 +848,13 @@ class TheSeatAnswersEveryHold(tv.RideBack):
                         "reason": "re-issued so its confession can run",
                         "corrects_event_id": event,
                         "corrects_notice_id": notice,
-                        "harmed_recipients": [f"rt-{uuid.uuid4().hex[:8]}"],
+                        # round 7 (door 5061 r6 B1): a re-issue answers the
+                        # people the record names — every one of them,
+                        # where its list is readable; a list that is not a
+                        # list cannot be compared, so the seat names anew
+                        "harmed_recipients": (
+                            named if isinstance(named, list)
+                            else [f"rt-{uuid.uuid4().hex[:8]}"]),
                         **answers})
                 self.assertEqual(r.status_code, 200, r.text)
                 self._fold()
