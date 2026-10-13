@@ -28,16 +28,27 @@ witness of one):
       "flooring it would put every slow-thinking pass above real outage
       victims". A landed ordinary card must still sort by arrival, behind
       an earlier ordinary card, with `floored` false.
+  F3  The over-widening the other way (doors 5111 and 5112, A1, 2026-10-13):
+      the arm floors an LEP card that never LANDED — its healthy pass beat
+      the card clock and sealed `understand.pipeline_completed` — which is
+      the unconditional LEP hoist `order.py` refuses ("a non-degraded LEP
+      card is NOT hoisted"). Both doors widened the arm's literal to `IN
+      ('understand.card_landed', 'understand.pipeline_completed')` and every
+      module stayed green until this witness existed.
 
-Both drive the real intake (`submit_report`, which seals the LEP tier on
-the report at admission) and the real pass (`run_pipeline`) with a
+F1 and F2 drive the real intake (`submit_report`, which seals the LEP tier
+on the report at admission) and the real pass (`run_pipeline`) with a
 provider that holds U1 open until the test lets go, so the card lands by
 the pipeline's own deadline path and the queue is read inside the window
 mechanism 2 measured: landed, pass not concluded. The card clock is
 shortened to 0.2 s and the step budgets are lengthened so only the test's
-release ends the pass (`test_pipeline`'s precedent for BUDGETS).
+release ends the pass (`test_pipeline`'s precedent for BUDGETS). F3 takes
+the real intake and stages the healthy conclusion in `_seal_pipeline`'s
+shape on a card in `triage_review` (`test_triage`'s `_to_triage` precedent):
+no pass lands it, which is the state under test.
 """
 import contextlib
+import json
 import pathlib
 import sys
 import threading
@@ -206,6 +217,32 @@ class LepLandingFloor(unittest.TestCase):
             "\"flooring it would put every slow-thinking pass above real "
             "outage victims\"")
         self.assertGreater(q_landed, q_first)
+        self.assertFalse(lifted)
+        self.assertFalse(floored)
+
+    def test_F3_a_NEVER_LANDED_LEP_card_is_NOT_hoisted(self):
+        ordinary = self._submit(EN + " still", "normal")
+        lep = self._submit(LEP + " Gracias.", "lep_low_confidence")
+        self._visible(ordinary["card_id"])
+        self._visible(lep["card_id"])
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                "literal, payload) VALUES (%s, %s, "
+                "'understand.pipeline_completed', %s)",
+                (T, lep["card_id"],
+                 json.dumps({"steps_degraded": [], "gated_at_u1": False,
+                             "needs_operator": True,
+                             "_actor": {"type": "system_job",
+                                        "ref": "understand.pipeline"}})))
+        (o_first, o_lep), lifted, (q_first, q_lep), floored = \
+            self._readers(ordinary["card_id"], lep["card_id"])
+        self.assertLess(
+            o_first, o_lep,
+            "a never-landed LEP card was hoisted: its healthy pass beat the "
+            "card clock, and ruling 264 floors a LANDING — `order.py`: \"a "
+            "non-degraded LEP card is NOT hoisted\"")
+        self.assertLess(q_first, q_lep)
         self.assertFalse(lifted)
         self.assertFalse(floored)
 
