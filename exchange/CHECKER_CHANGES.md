@@ -913,3 +913,42 @@ No checker, gate, workflow, bound file, numbered register entry or instrument mo
 - **Runs at `3cfcd001e`:** `python3 -P -m py_compile` exit 0, its `.pyc` removed afterwards. `packages.spine.tests.test_console_panel_sentences`: `Ran 16 tests in 0.099s` / `OK`. Nothing heavier ran this round.
 - **Doors owed, none run:** ordinary door 5079, the ruling-64(b)/123 door 5077 and the ruling-147 design door 5078, each round 3, over `a947eb415..` this note's commit as one delta.
 - **Revert, rounds 3 and 4, newest first:** `git revert` of this note's commit, `3cfcd001e`, `4464fef93`, `21754d229`. No reversal has been run.
+
+*Round 5 note to entries 32a, 32b and 32c (provisional), 2026-10-13 — written by maker 5072 in its branch `claude/em1-recut-5072` under ruling 235, on `fcbbc7b9f`, after the three doors' round-3 reports over `a947eb415..fcbbc7b9f`, each SAFE: `DOOR-EM1-a-r3-5079.md` (`:151`), `DOOR-EM1-b-r3-5077.md` (`:120`; its ruling-123 answer "**NO.**" at `:94`) and `DOOR-EM1-c-r3-5078.md` (`:166`). All three sit in the orchestrating hand's checkout under `exchange/session-2026-10-11-claude/journeys/`. Their advisories are this round's charge. One line above is re-worded in place, item 1, and is disclosed here; nothing else above is edited. The entries' truth is the doors'.*
+
+1. **Ruling 241: the round-3 note's quote of ruling 267** (door 5079's A2, door 5077's A3; `3ebaf99fc`).
+   - **Before:** line 867, the round-3 note's basis line, carried the selected option whole — its label with the hand's "(Recommended)" tag, and all three clauses of its text, the third naming which sentences join next week's frames.
+   - **After:** the line quotes only the operative clause this landing rests on: "The eleven sentences are seated as they stand; the DRAFT mark comes off them at their landings". It cites the rest by reference to `exchange/RULINGS_2026-10-13.md:27`, carries no tag, takes the hand's annotation about `renders-5096/` out of quote marks, and points here.
+   - **The disclosure:** this is an in-place edit of a register line (−1 +1), not an append. The earlier form stays in the branch's history at `4464fef93`, and that commit is on the remote branch: the local ref `origin/claude/em1-recut-5072` read `fcbbc7b9f` at the start of this round, and the hand's state notes record that push. So the earlier form is not only local, as the round-5 brief supposed.
+   - The commit messages of `21754d229` and `4464fef93` also quote the option's label with the tag, and `21754d229` quotes the operative clause. History is not rewritten.
+   - `3ebaf99fc`'s own message names ruling 235 among what directs the edit. Only ruling 241 and the hand's round-5 word do.
+   - **The rest of the grep:** every quoted span of 12 or more characters in this register from the first EM-1 note on, in `Holds.tsx` and in the exemption's reason string was matched against every rulings file in the branch and in the hand's checkout. Three spans of his words remain, each the operative clause of the ruling it cites:
+     - ruling 235's selected label, "The maker writes them inside the landing branch", which is the authority for these entries;
+     - ruling 123's second-door charge, "does this bind unreviewed bytes or weaken the instrument?", in 32b, which is the condition the re-binding rests on, as entries 27 and 28 quote it;
+     - the mark's own words, "DRAFT, not locked" and "DRAFT — not seated", in `Holds.tsx`'s comments.
+   - Two other matches are not his: "nothing sends" is door 4695's, and "the same day" is the file's own.
+2. **PANEL-SITTING-1 by reference** (door 5079's A1; `fb897e66d`, `packages/spine/tests/test_console_panel_sentences.py` +4 −1).
+   - **Before:** "…is PANEL-SITTING-1, a question for him. Until his word the surface…".
+   - **After:** "…is PANEL-SITTING-1, a question for him (the docket is recorded in the hand's state notes, exchange/session-2026-10-11-claude/STATE-2026-10-11.md, which land with the session's records). Until his word the surface…".
+   - No word is removed and the dict keeps its six keys. The id stands at that file's line 1591 in the hand's checkout.
+3. **Two superseded comments struck in place** (door 5079's A3; `781d63be7`):
+   - `Holds.test.tsx`, in H-2: "2026-10-12 (door 5078's A5): at `contact_attempted` … once — a mark gated to `engaged` alone would leave W-2 and both acts unmarked." → wrapped in `~~…~~`, plus "(struck 2026-10-13, door 5079's A3: superseded by the lines below.)";
+   - `Holds.tsx`, above the removed mark: "RULING 147 — a changed operator screen carries his phrase "DRAFT, not locked" once, as text an assistive technology reads." → wrapped in `~~…~~`, plus "(struck 2026-10-13, door 5079's A3: this row no longer carries the mark; the dated lines below say why.)".
+   - Comments only; no line carrying ⚑ or ⌁ moved.
+4. **The eight seated sentences pinned whole as rendered** (doors 5077's and 5078's A1; `58f6ba137`, `web/src/console/Holds.test.tsx` +55 −0).
+   - A block-level `SEATED` table holds W-1 to W-8 exactly as door 5078's round-3 captures render them (`scratchpad/5078/r3/sentences/W-1.txt` … `W-8.txt`): equal byte for byte, `True` ×8.
+   - Three new cases each hold one exact assertion per sentence. H-1 and H-2 are unchanged. Every assertion is an addition, verbatim:
+     - **S-1**, engaged with a seat:
+       - `expect(container.querySelector('.esc .escmeta')!.textContent).toBe(SEATED.W1)`
+       - ``expect(container.querySelector(`label[for="hold-attempt-${CARD}"]`)!.textContent).toBe(SEATED.W3)``
+       - `expect(btn.childNodes[0].textContent).toBe(SEATED.W4)`
+       - `expect(btn.querySelector('small')!.textContent).toBe(SEATED.W5)`
+       - `expect(weight.querySelector('b')!.textContent).toBe(SEATED.W6)`
+       - `expect(weight.querySelector('.wmeta')!.textContent).toBe(SEATED.W7)`
+     - **S-2**, contact_attempted: `expect(container.querySelector('.esc .escmeta')!.textContent).toBe(SEATED.W2)`
+     - **S-3**, engaged with no seat: `expect([...container.querySelectorAll('p.unsigned')].map((el) => el.textContent)).toEqual([SEATED.W8])`
+   - **The red, first:** one word of W-6 drifted in `Holds.tsx` (`lead="Your attempt is sealed in your name."` → `"…is kept in…"`, uncommitted, restored): `× … S-1 at ENGAGED with a seat: W-1 and W-3 to W-7, each whole as rendered` / `AssertionError: expected 'Your attempt is kept in your name.' to be 'Your attempt is sealed in your name.' // Object.is equality` / `❯ src/console/Holds.test.tsx:640:52` (that line is `:641` after `781d63be7` added one line above it) / `Tests  1 failed | 35 passed (36)`. H-1, H-2, S-2 and S-3 stayed ✓ under it.
+   - **The green:** `Tests  36 passed (36)`.
+5. **Ruling 123:** none of the round's files is bound. Journey 1 and `tools/stranger_sources.json` are untouched, and the re-binding is byte-identical to `cb3d32905`'s. The runs are in maker 5072's round-5 report.
+- **Doors owed, none run:** ordinary door 5079, the ruling-64(b)/123 door 5077 and the ruling-147 design door 5078, each round 4, over `fcbbc7b9f..` this note's commit.
+- **Revert, rounds 3 to 5, newest first:** `git revert` of this note's commit, `3ebaf99fc`, `fb897e66d`, `781d63be7`, `58f6ba137`, `fcbbc7b9f`, `3cfcd001e`, `4464fef93`, `21754d229`. Reverting `3ebaf99fc` restores the earlier wording of line 867. No reversal has been run.
