@@ -3,9 +3,12 @@
 `spine.event_staging` is where every event waits for the fold, and after
 the fold it is still the product's read model (investigator 5099's F2:
 seventeen production read lines and six migrations' views read it, most
-not filtering on `folded` — `worker.py`'s re-entry probe and
-`notify/correction.py`'s pending-correction read do; corrected 2026-10-13,
-door 5101's A1). Measured on `main` at `a2eed0dfb`
+not filtering on `folded` — `worker.py`'s re-entry probe (:924-926),
+`notify/correction.py`'s pending-correction read (:383-385) and
+`triage/ratify.py`'s staged-ratification count (:280-282) do, and
+`triage/handoff.py` reads `folded` and branches on it (:374, :681; :393);
+corrected 2026-10-13, door 5101's A1 in its two rounds). Measured on
+`main` at `a2eed0dfb`
 (`exchange/session-2026-10-11-claude/INV-STAGING-1-5099.md`, item 1), the
 app role and the owner could rewrite a staged event in every column but
 `tenant_id`, and the owner could delete or truncate it; only 0127's

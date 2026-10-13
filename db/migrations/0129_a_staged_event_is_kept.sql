@@ -35,10 +35,12 @@
 -- un-flip `folded` and seal one fact twice (row 36); after the fold the
 -- staged copy stayed writable while it is the product's read model (F2:
 -- seventeen production read lines and six migrations' views, most not
--- filtering on `folded` — `worker.py`'s re-entry probe and
--- `notify/correction.py`'s pending-correction read do; corrected
--- 2026-10-13, door 5101's A1); and the owner could DELETE and TRUNCATE
--- (rows 22, 23).
+-- filtering on `folded` — `worker.py`'s re-entry probe (:924-926),
+-- `notify/correction.py`'s pending-correction read (:383-385) and
+-- `triage/ratify.py`'s staged-ratification count (:280-282) do, and
+-- `triage/handoff.py` reads `folded` and branches on it (:374, :681;
+-- :393); corrected 2026-10-13, door 5101's A1 in its two rounds); and the
+-- owner could DELETE and TRUNCATE (rows 22, 23).
 --
 -- WHAT THIS HOLDS, FOR `spine_app` AND THE OWNER ALIKE, ON FOLDED AND
 -- UNFOLDED ROWS ALIKE (the staged copy is the read model, so a guard keyed
