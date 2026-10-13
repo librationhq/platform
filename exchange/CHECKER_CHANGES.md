@@ -1348,3 +1348,49 @@ No checker, gate, workflow, bound file, numbered register entry or instrument mo
 ```
 - **The doors owed:** door 5042 first, on the cure of its refusal (THE_HANDOFF §4.8b), then doors 5040 and 5041 on the delta `a07e56a0b..` this note.
 - **Revert, newest first:** `git revert` of this note's commit, then `a301cbc0b 653872a97 03bd5512f`; round 5 then reverts as its note says. None has been run.
+
+*Round 7 note to entry 32 (provisional), 2026-10-13 — written by maker 4956 under ruling 235 on `claude/j6-recut2-4956`; nothing above is edited.*
+
+- **The base moved, `a947eb415` → EM-1's tip `fcbbc7b9f`.** J6's 48 commits `a947eb415..76468cbbe` were replayed in their order with `git cherry-pick -x` as `4855d0d51..c5c602ff5` (48 commits, each naming its source on a `(cherry picked from commit …)` line). `claude/j6-recut-4956` stands at `76468cbbe`, untouched. Eight of the branch's eleven changed files are byte-identical to `76468cbbe`'s (`triage/release.py`, `triage/handoff.py`, `console/holds.py`, `escalation.py`, `api/console_api.py`, `tests/test_overlay_release.py`, `exchange/PROVISIONAL_SETTINGS.md`, `ARCHITECTURE_MAP.md`); `web/src/console/Holds.tsx`, `web/src/console/Holds.test.tsx` and this register differ.
+- **Three conflicts, each resolved on EM-1's bytes:** `18697e8f3` (from `71c7ce6ee`, `Holds.tsx`): EM-1's struck comment over the texted row's mark kept whole, J6's block as at that commit after it; `bf44e3208` (from `5c3c09ba6`, this register): EM-1's file whole, J6's 14 lines appended after it; `c38d70064` (from `b8cf01dbc`, `Holds.tsx`): EM-1's comment kept, the pick's condition line taken.
+- **What the replay broke, red:** J6's carried condition put "DRAFT, not locked" back on the texted row that EM-1 had unmarked. `npm --prefix web test` on `c5c602ff5`, before any test edit: `Tests  2 failed | 382 passed (384)` — EM-1's H-1 and H-2.
+- **The mark condition, before → after** (door 5078's round-3 A2; the founder's ruling 267, `exchange/RULINGS_2026-10-13.md:27`, seats W-1 to W-8, the texted row's only words):
+  - before: `{(attemptable || renderedLate || !releasable) && (` with `attemptable = smsOnly || attemptOpen`, true on every texted card because `attempt_open` is true on each;
+  - after, in `b323f9adc`: `const showsUnlockedJ6Words = !smsOnly && (attemptOpen || renderedLate || !releasable)`, with a dated comment naming ruling 267 by reference. It is true on exactly the states that show a J6 sentence that ruling left unlocked — S1 with `WEB_REACH`, or "No attempt can be recorded here for this channel.", at `engaged`; S3 after a late render; W-2 reused on a web row at `contact_attempted` with the attempt open — and on no state of a wholly texted card. The attempt act stays gated on `attemptable`. EM-1's struck comment and dated notes are kept.
+- **Each term bites**, one sabotage at a time, `Holds.tsx` restored byte for byte after each: `!smsOnly` dropped is the replay's own condition (the red below); `attemptOpen` dropped: J6-H2 alone, `AssertionError: expected [] to have a length of 1 but got +0`, `Tests  1 failed | 384 passed (385)`; `renderedLate` dropped: J6-H3 alone, `AssertionError: expected +0 to be 1 // Object.is equality`, `Tests  1 failed | 384 passed (385)`; `!releasable` dropped: J6-H4 alone, `AssertionError: expected +0 to be 1 // Object.is equality`, `Tests  1 failed | 384 passed (385)`.
+- **The pins** (`web/src/console/Holds.test.tsx`, in `b323f9adc`): EM-1's H-1 and H-2 unchanged. J6-H10 re-pinned to the seated texted row, its old counts struck in a dated comment. J6-H12 added: a web card at `engaged` with an open `handoff_unconfirmed` task. Red with the new pins on the old condition: H-1 `AssertionError: expected 1 to be +0 // Object.is equality`; H-2 `AssertionError: expected [ <p class="exportnote"></p> ] to have a length of +0 but got 1`; J6-H10 `AssertionError: expected [ <p class="exportnote"></p>, …(1) ] to have a length of 1 but got 2`; `Tests  3 failed | 382 passed (385)`. Green on the new condition: `Test Files  11 passed (11)`, `Tests  385 passed (385)`.
+- **J6-H12 was not red first, said plainly:** the old condition marked the web row too, so it passes on both. Its bite, measured on resume after the cut: the task row's mark dropped whenever the overlay row is an unlocked row at `engaged` (one mark per panel). Under that sabotage J6-H12 alone is red, `AssertionError: expected [ <p class="exportnote"></p> ] to have a length of 2 but got 1`, `Tests  1 failed | 384 passed (385)`. That composition was J6-H10's to refuse in round 6; with the texted row unmarked, J6-H10 no longer refuses it.
+- **Round 7's changed and added assertions, verbatim** (door 4993's TSX statement definition, as in the round-2 addendum; `·` marks an `it`; "−" before, "+" after). `test_overlay_release.py` is unchanged since round 6. At this note `Holds.test.tsx` holds 126 TSX statements and 39 `it(` lines (EM-1's `fcbbc7b9f`: 85 and 27).
+```
+· CHANGED J6-H10 — the title "carries one mark in each row, and both kickers" → "marks the task row and leaves the seated texted row unmarked, with both kickers"; the fixture is unchanged
+  - expect(queryAllByText('DRAFT, not locked')).toHaveLength(2)
+  - expect(rows.map((r) => r.querySelectorAll('.exportnote').length)) .toEqual([1, 1])
+  + expect(queryAllByText('DRAFT, not locked')).toHaveLength(1)
+  + expect(rows.map((r) => r.querySelectorAll('.exportnote').length)) .toEqual([0, 1])
+
+· ADDED J6-H12 carries one mark in each row, and both kickers (3 statements)
+  + expect(queryAllByText('DRAFT, not locked')).toHaveLength(2)
+  + expect(rows.map((r) => r.querySelectorAll('.exportnote').length)) .toEqual([1, 1])
+  + expect(kicks).toEqual(['emergency overlay · the hold is live', 'escalation · the handoff went unconfirmed past its clock'])
+```
+- **Runs on `b323f9adc`'s code** (this note's commit changes only this register), `SPINE_TEST_WORKER=4956`, one per shell call, the 1-minute load read before each module over 10 s:
+  - `npm --prefix web test`: `Test Files  11 passed (11)`, `Tests  385 passed (385)`;
+  - `npx tsc --noEmit -p web`: exit 0, no output;
+  - `test_overlay_release`: `Ran 33 tests in 1112.819s`, `OK` (launched at a load of 4.14; it finished at 20:03 IST while the session was cut);
+  - `test_governed_handoff`: `Ran 91 tests in 615.029s`, `OK`;
+  - `test_console`: `Ran 54 tests in 16.981s`, `OK`;
+  - `test_console_lexicon -v`: `Ran 17 tests in 0.411s`, `OK`;
+  - `test_console_panel_sentences`: `Ran 16 tests in 0.105s`, `OK`;
+  - `test_deflection_channel`: `Ran 12 tests in 19.438s`, `OK`;
+  - `test_stale_clock`: `Ran 21 tests in 17.191s`, `OK`; its `spine-intake-test-pg-4956` container was removed after it;
+  - `test_human_act_actor`: `Ran 10 tests in 16.693s`, `OK`;
+  - `test_journey_1_member_reports`: `Ran 1 test in 20.157s`, `OK`;
+  - `test_tenancy_guard`: `Ran 11 tests in 18.676s`, `OK`;
+  - `test_suite_integrity`: `Ran 6 tests in 39.060s`, `OK`. **A slip:** it was launched at a 1-minute load of 10.48 without the bounded minute's wait;
+  - `test_fictional_register`: `Ran 13 tests in 12.554s`, `OK`;
+  - `tools/archmap.py --check`: `archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration`;
+  - ruling 123: `check_source` PASS, 14 bound files. The intersection of `fcbbc7b9f..b323f9adc`'s 11 changed files with the 14 bound files is `[]`. J6 carries no re-binding. EM-1's entry-32b re-binding holds byte for byte: `tools/stranger_sources.json` and `packages/spine/tests/test_journey_1_member_reports.py` are identical to `fcbbc7b9f`'s.
+  - The person-data guard over `fcbbc7b9f..` this note's commit runs after the commit. Its result is in the maker's round-7 report, because a note cannot carry a scan of itself.
+- **The session limit** cut this round at about 19:44 IST. Before the cut: `b323f9adc` with its web run and `tsc`, the three term sabotages, the ruling-123 check, `test_console_lexicon`, `test_console_panel_sentences`, `test_suite_integrity` and `test_governed_handoff`. `test_overlay_release` was launched before the cut and finished during it. On resume, from 20:57 IST: J6-H12's sabotage, the other seven modules, archmap, the ruling-123 check again, and `tsc` again (exit 0; the first run's output was not saved, only quoted in `b323f9adc`'s message).
+- **The doors owed:** 5040, 5041 and 5042, round 7, over `fcbbc7b9f..` this note's commit — door 5042 first, on the mark (THE_HANDOFF §4.8b).
+- **Revert, newest first:** `git revert` of this note's commit, then `b323f9adc`, then `git revert fcbbc7b9f..c5c602ff5` (the 48 replayed commits; a ranged revert walks newest first). Before landing, `claude/j6-recut-4956` at `76468cbbe` is the round-6 state, whole. None has been run.
