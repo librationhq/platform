@@ -947,6 +947,13 @@ describe('a texted card at contact_attempted with the attempt open', () => {
   it('J6-H13 carries no mark', async () => {
     const { queryAllByText } = await withActs(SEAT, [{}, 200],
       { ...TEXTED('contact_attempted'), attempt_open: true } as CardHolds)
+    // (2026-10-14, J6 round 10, door 5042's round-8 A1: the row is there —
+    // W-2's first sentence, which the texted branch renders at
+    // `contact_attempted` (`Holds.tsx:459`, `ATTEMPT_RECORDED` at `:403`) —
+    // so the absence below cannot pass on a row that failed to render.)
+    expect(queryAllByText(
+      /^A named human recorded an attempt to reach this person\. /))
+      .toHaveLength(1)
     expect(queryAllByText('DRAFT, not locked')).toHaveLength(0)
   })
 })

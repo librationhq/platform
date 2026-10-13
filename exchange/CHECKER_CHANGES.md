@@ -1485,3 +1485,24 @@ No checker, gate, workflow, bound file, numbered register entry or instrument mo
   - `npm --prefix web run build` at 8.15: `✓ 117 modules transformed.`, `✓ built in 450ms`, exit 0. Its ignored `web/dist/` and `web/tsconfig.tsbuildinfo` were removed afterwards.
 - **The doors owed:** 5040, 5041 and 5042 over `96c551829..` this note's commit — door 5042 first, on the comment (THE_HANDOFF §4.8b).
 - **Revert:** `git revert` of this note's commit undoes both cures and this note together. Round 8 then reverts as its note says. None has been run.
+
+*Round 10 note to entry 32 (provisional), 2026-10-14 — written by maker 4956 under ruling 235 on `claude/j6-recut3-4956`, on `0b219cdfe`, after the three round-8 doors: ordinary door 5040, ruling-64(b)/123 door 5041 and ruling-147 door 5042, each SAFE. Nothing above is edited.*
+
+- **A correction, dated 2026-10-14 (doors 5041's and 5040's round-8 A1).**
+  - The round-9 note, at line 1474 of this register, says "doors 5040 and 5041 each measured `2 failed | 386 passed (388)`". That credits door 5041 with door 5040's figure.
+  - Each door's own figure, from their round-7 reports in the hand's checkout under `exchange/session-2026-10-11-claude/journeys/` (not carried in this branch):
+    - **door 5040, over the whole web suite.** `DOOR-J6-a-r7-5040.md:70`, in the table row for `!smsOnly`: "H-1 and J6-H10, **not H-2**" and `2 failed \| 386 passed (388)`. `:127`: "Dropping `!smsOnly` fails H-1 and J6-H10, not H-2 (`2 failed | 386 passed (388)`)."
+    - **door 5041, over `Holds.test.tsx` alone.** `DOOR-J6-b-r7-5041.md:59`: "Holds web tests: `Tests  2 failed | 46 passed (48)`. **H-1 and J6-H10** failed; **H-2 stayed green**."
+  - The two failures are the same; the counts differ.
+  - The error came from the hand's brief to the maker, which relayed one figure as both doors'. The maker copied it without reading door 5041's line. The maker's round-9 report carries the same error.
+- **Cure, door 5042's round-8 A1: J6-H13 gains one presence assertion.**
+  - At `web/src/console/Holds.test.tsx:950-956`: a four-line dated comment, then `expect(queryAllByText(/^A named human recorded an attempt to reach this person\. /)).toHaveLength(1)`. The absence assertion follows unchanged at `:957`.
+  - The asserted text is W-2's first sentence, which the texted branch of `OverlayRow` (`Holds.tsx:445`, `{smsOnly ? (`) renders at `contact_attempted`. The source lines are `Holds.tsx:458-459`, `{releasable` / `? ATTEMPT_RECORDED`, where `releasable` is `overlay === RELEASABLE_OVERLAY`, and `RELEASABLE_OVERLAY = 'contact_attempted'` is at `:211`. `ATTEMPT_RECORDED` is defined at `:403-405`.
+  - The commit changes `Holds.test.tsx` +7 −0 and this register. It changes nothing in `Holds.tsx` and nothing under `packages/`.
+- **Runs**, one per shell call, with the 1-minute load read before each. All ran after the hand's "heavy ok" except the first:
+  - **Before the hold, at a load of 4.35, a red that cannot count.** The panel's overlay card was not rendered at all (`{data && overlayHolds && false && (`). Result: `Tests  24 failed | 365 passed (389)`. J6-H13 failed with `AssertionError: expected null to be truthy`, raised inside `withActs`'s wait for `.esccard`, before any assertion of its own ran. That sabotage therefore cannot show the presence assertion's bite. It does show the absence-only J6-H13 already failed when the whole card was missing.
+  - **Red, at a load of 4.04.** `OverlayRow` renders nothing inside its card (`  return (` → `  return null && (`). Result: `Tests  24 failed | 365 passed (389)`. J6-H13 fails at its presence assertion: `AssertionError: expected [] to have a length of 1 but got +0` at `src/console/Holds.test.tsx:956:8`, the `.toHaveLength(1)` of `:954-956`. Its absence assertion is never reached. `Holds.tsx` was restored byte for byte (`git diff --quiet HEAD` exit 0).
+  - **Green, at a load of 7.11.** `npm --prefix web test`, whole: `Test Files  11 passed (11)`, `Tests  389 passed (389)`, J6-H13 `✓`.
+  - **Build, at a load of 6.30.** `npm --prefix web run build`: `✓ 117 modules transformed.`, `✓ built in 115ms`, exit 0. Its ignored `web/dist/` and `web/tsconfig.tsbuildinfo` were removed afterwards.
+- **The doors owed:** 5040, 5041 and 5042 over `0b219cdfe..` this note's commit — door 5042 first, on the pin (THE_HANDOFF §4.8b).
+- **Revert:** `git revert` of this note's commit undoes the cure and this note together. Round 9 then reverts as its note says. None has been run.
