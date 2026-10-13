@@ -181,6 +181,15 @@ CANON_SECTION22_MANIFEST = (
 #              ae2e290f6285936c215d80fd7a9776483fe1b54111515f4d8ee3e0d3ff653f9a
 #              ← IN FORCE. This is the value `CANON_SECTION22_SHA256` carries
 #              below and the one CI enforces; every entry above it is history.
+#              DATED CORRECTION 2026-10-13 (door 5109's A3, door 5110's A2),
+#              under the same rulings: "The door was 5029 (its A3)" above
+#              promoted a recommendation to a demand. Door 5029's A3 called
+#              the login pre-existing design outside its unit, worth a docket
+#              line and not its unit's to cure. The demand is item 51 of the
+#              2026-10-11 founder batch (investigator 5093's finding) and ruling
+#              270's question, which names item 51. The entry's words stand
+#              unedited; the seal and both constants are unaffected. Ruling 274
+#              of 2026-10-13: his rulings are his act for this pin.
 # A §22 change re-seals by his hand, in the same act, or it is a fork.
 
 CANON_SECTION22_SHA256 = "d405f18b12f75b8d9e60070fca3af6af184cee098e06257c92e5b6301a73208e"
