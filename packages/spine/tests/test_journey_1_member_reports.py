@@ -78,8 +78,10 @@ whole, the web receipt by its disposition, redirect flag and ids), and the
 seat's sign-in and sign-out, the mail provider's callback, the email
 opt-out's act (ruling 116; its GET, asked with her ids above, is refused
 flat) and, since 2026-09-30 (U-RP), the reporter's answer to the
-ride-back ask (`POST /n/{token}/{word}`), which are not probed for what
-they return: for those ~~four~~ five the pin
+ride-back ask (`POST /n/{token}/{word}`), and, since 2026-10-13 (ruling
+261), the contest her receipt page files (`POST /r/{receipt}`, its answers
+pinned in `test_appeals.py`), which are not probed for what
+they return: for those ~~four~~ ~~five~~ six the pin
 sees a new or removed route, never a changed answer; ⑤ an ambiguous card is not routed on a guess —
 and only a witnessed seat may ratify it, after which the worker carries it on;
 ⑥ the deflection seal only for a card that has one, once — the handoff only
@@ -101,7 +103,9 @@ exactly as ~~the receipt refuses an id that names nothing~~ her receipt's door
 refuses a link that opens nothing (round 5b, 2026-10-12), and writes nothing;
 hers is sealed on her card, routed to the campus's named on-call, and ~~her
 read says so~~ her status page leads with it — and says the answer's outcome
-once a witnessed seat gives it (an unwitnessed caller is refused, and a body
+once a witnessed seat gives it, then (since ruling 263, 2026-10-13) that
+outcome's seated why-not sentence, and her page carries the contest form
+(ruling 261) (an unwitnessed caller is refused, and a body
 naming the human is refused); a resident's appeal with no object births its
 own card and is answered the same way, on the page of the receipt her own
 appeal was handed; the table still refuses its own removal; ⑧ GREEN
@@ -236,6 +240,13 @@ SESSIONLESS = {
     #: that opens nothing (④), and her receipt opens that one report's
     #: status and nothing else — no words of hers, no id, no person.
     "GET /r/{receipt}",
+    #: 2026-10-13 (the appeals' round 7; the founder's ruling 261, "the
+    #: receipt proves the contest; her link may file one"; re-bound under
+    #: ruling 123): her receipt page's contest. It gives a holder of her ids
+    #: nothing: without her receipt it is the receipt door's one refusal,
+    #: and with it, it files a contest in her name, which is what the
+    #: receipt is for. The set grows 23 → 24.
+    "POST /r/{receipt}",
     "POST /api/reports", "POST /api/reports/{report_id}/deflection-rendered",
     "POST /webhooks/sms/inbound", "POST /webhooks/email/events",
     "POST /api/console/session/login", "POST /api/console/session/logout",
@@ -1053,9 +1064,14 @@ class JourneyOne(unittest.TestCase):
         # held + " Answered: you should have been covered, and a correction
         # follows. " + why["reason"], "mark": DRAFT_MARK}~~ — round 5b: the
         # outcome in the hand's words; the seat's typed reason stays sealed
+        # round 7 (ruling 263): then the outcome's seated why-not sentence,
+        # written out here; the page also carries the contest form after
+        # D12, which `_page_html` writes out (ruling 261)
         told = shown("once her contest is answered", page(
             drafted(held + " Answered: you should have been covered, and a "
-                           "correction follows."), routed, still, private))
+                           "correction follows. The person who checked "
+                           "found that you should have been told, and that "
+                           "we did not tell you."), routed, still, private))
         self.assertNotIn(why["reason"], told.text,
                          "her page shows the reason a seat typed")
         uncovered = self.client.post("/api/reports", json={
@@ -1080,8 +1096,15 @@ class JourneyOne(unittest.TestCase):
         hers = returning.get(f"/r/{uncovered.json()['receipt']}")
         self.assertFalse(uncovered.json()["receipt"] in hers.text,
                          "her appeal's page carries its receipt")
+        # ~~annex = page(drafted(held + " Answered: you were correctly not
+        # covered."), private)~~ — round 7: the outcome's why-not sentence
+        # (ruling 263), and D12's first words, since an appeal's own page
+        # has no form and its link contests nothing (ruling 261)
         annex = page(drafted(held + " Answered: you were correctly not "
-                                    "covered."), private)
+                                    "covered. The person who checked found "
+                                    "the problem was not where you were, so "
+                                    "no notice went to you."),
+                     drafted(door.ANYONE_WITH_THE_APPEAL_LINK))
         self.assertEqual((hers.status_code, hers.text),
                          (200, _page_html(annex)),
                          "her appeal's receipt did not open her answer")
