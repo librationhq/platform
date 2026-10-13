@@ -704,6 +704,27 @@ class ElevationAtRouteTest(ShieldFixture, unittest.TestCase):
         # verifier sees what the machine had said beside the human's word
         self.assertEqual(sealed.get("shield_answers"),
                          {"machine": True, "human": [False]})
+        # door 5029's A1 (round 6): round 4's F10 INPUT stays pinned — a
+        # ratification with NO claim over the machine's sealed "yes" — so a
+        # human lane that special-cases an empty answer list cannot slip
+        unclaimed, unclaimed_report = self._intake(
+            implicating_text("grounds", 1), "ac16-leg1-k@example.edu")
+        self._walk(unclaimed, unclaimed_report, "grounds", True,
+                   ambiguous=True)
+        ratify(self.conn, tenant_id=T1, card_id=unclaimed, issue_class=leaf,
+               entity_ref=entity, urgency="urgent", safety_adjacent=False,
+               actor_ref="dispatch.rivera", reason="the quad lights it is")
+        fold_staging(self.conn, tenant_id=T1)
+        _route_ratified(self.conn, tenant_id=T1,
+                        window_at=lambda _n: "business_hours", now=NOW)
+        self.assertEqual(self._shield(unclaimed_report), "elevated")
+        self.assertEqual(self._base(unclaimed), "routing_exception")
+        [unclaimed_seal] = self._staged(unclaimed, "route.exception")
+        self.assertEqual(
+            (unclaimed_seal["shield_judged"],
+             unclaimed_seal.get("shield_answers")),
+            ("implicating", {"machine": True, "human": []}),
+            "a ratification with no claim lost the machine's sealed 'yes'")
 
     def test_F13_an_earlier_human_YES_is_never_lowered_by_a_later_NO(self):
         """Door 5029's probe B (round 4, B1): the shield officer ratifies
