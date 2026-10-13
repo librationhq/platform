@@ -1348,3 +1348,101 @@ No checker, gate, workflow, bound file, numbered register entry or instrument mo
 - **It says "Two campuses are added, T8's neighbour T9." That is wrong: round 6 adds one campus, T9.** T8 was added in round 5b.
   - Measured: `git diff 3a45ca946 HEAD -- packages/spine/tests/test_appeals.py` adds one `T9 = …` line and no `T8 = …` line.
 - **The rest of the note is final.** The session limit cut this maker at about 14:15 IST on 2026-10-12, after `c53ad7f69` and while the runs were under way. It resumed at 01:46 IST on 2026-10-13 with the tree as it stood (`c53ad7f69`, porcelain 0), and re-ran every module at the tip.
+
+### 33 · round-7 note — 2026-10-13 (maker 4976; rulings 64, 89, 123, 235, 259, 261, 263 and 265; it also extends entry 32, whose census of journey 1 grows 23 → 24)
+
+*Appended on `claude/appeals-recut-4976` from `39f4e7ac6`, new commits only. Nothing above is edited.*
+
+**The doors over round 6**, saved verbatim in the session record at `exchange/session-2026-10-11-claude/appeals/`:
+- **Door 5063, the ordinary door** (`DOOR-APPEALS-a-r5-5063.md`): "**Verdict: SAFE. No blocking finding.**" It signed: "**I sign `packages/spine/tests/test_journey_1_member_reports.py`'s bytes at `8597d395d58490c6be068457269fbfb91e66746c0e3fb2e64edc6385b5c0ed0f` on this base (`db89321a7`, tip `39f4e7ac6`).**"
+- **Door 5064, the ruling-64(b) and ruling-123 second door** (`DOOR-APPEALS-b-r5-5064.md`): "**Verdict: SAFE, and RULING 123: NO.**"
+
+**The rulings this round answers** (`exchange/RULINGS_2026-10-13.md`):
+- **263, as selected:** "Seated sentences per outcome, never free text".
+- **261, as selected:** "Yes to both". Its question reads "your receipt proves the contest (one report, one capability) and the link that shows her page may also file a contest in her name, with the member sentence widened to say so"; this round reads it as "the receipt proves the contest; her link may file one".
+- **259**, classes 2, 3 and 9: privacy defaults, DRAFT words under the weekly lock, and sheet lines in a drafts file.
+- **265:** product design inside the covenant is the hand's.
+- **267** queues the per-outcome "why not" sentences for next week's frames.
+
+**Door 5063's round-4 condition, quoted verbatim** (`DOOR-APPEALS-a-r4-5063.md`, its item 4): "until he answers, no record (ledger row, landing body, digest) may say her page answers "why not". J-1.appeals' evidence should read "outcome shown; reason sealed, not shown"."
+- **Dated 2026-10-13:** the condition is answered by the per-outcome why-not sentences of ruling 263 once he seats them. Until he locks them at his weekly lock, they show under the mark.
+- The evidence line "outcome shown; reason sealed, not shown" stays true: the seat's typed reason is still sealed on `appeal.answered` and never on her page. What her page now adds is the hand's DRAFT sentence for the outcome, not the seat's reason.
+- This replaces the round-6 note's wider paraphrase of the condition (door 5064's round-5 A2).
+
+**What changed, and why, each its own commit:**
+- **`d72ce1823` (ruling 263):** `appeal.WHY_NOT` holds one sentence per outcome `OUTCOMES` names, and `_said` puts that outcome's own sentence after "Answered: <outcome>.". Item 38's interim (round 5b: the outcome alone) is replaced.
+  - Red, the witnesses over HEAD: the four-answers subtests and the two-people witness each failed. For example: `Tuples differ: (200,[76 chars]red. DRAFT — not seated') != (200,[76 chars]red. The person who checked found that our not[34 chars]ted')`.
+  - Green: `Ran 3 tests … OK`, with M6.
+  - Bite: every outcome showing the covered sentence turns three subtests red.
+- **`b1caea522` (ruling 261):** her report's page ends with the contest form, after D12. The form has no action, so the receipt is never written into the page.
+  - `POST /r/{receipt}` files the contest with the receipt as proof, so it is in her name. It answers only in MB-1's page shapes: her page with the contest leading, the receipt door's refusal, the outage page, or her page unchanged with 422.
+  - **D12 was a DRAFT**, rendered through `_drafted` with "DRAFT — not seated", so its words changed under the mark. An un-anchored appeal's own page keeps D12's first words.
+  - Red, the witnesses over HEAD:
+    - `'<form method=post>' not found in …`;
+    - `Lists differ: [(405, b'{"detail":"Method Not Allowed"}'), …] != [(404, b"<!doctype html>…")]`;
+    - `AttributeError: … no attribute 'ANYONE_WITH_THE_APPEAL_LINK'`.
+  - Green: `Ran 10 tests … OK`, with the four answers and the whole of test_member_door.
+  - Bite: the form on an appeal's page (`'<form' unexpectedly found in …`) and the page's contest filed un-anchored (`Tuples differ: (200, …We have your report… != (200, …You said this was wrong…`) each turn the form witness red.
+- **`a32934f50` (door 5064's round-5 A1):** the unheld anchored contest's report page on T2 is compared whole. Under its W1 leak the committed suite passed whole (`Ran 37 tests … OK`); this witness fails: `"<!do[476 chars]</p><span hidden>ebb9bbfc-… != "<!do[476 chars]</p><p>You do not need to report it again…`.
+- **`3fec9f975` (door 5063's round-5 A2):** `_shown` checks the receipt absent first. Bite: with her receipt leaked into her page, two `_shown` witnesses fail at `AssertionError: True is not false : a page carries its receipt`, and the log holds no receipt.
+- **`f3c93c7c1`:** journey 1 carries the why-not sentences, the form (through `_page_html`) and its census `POST /r/{receipt}` (23 → 24).
+  - Red, HEAD's journey: `AssertionError: Items in the first set but not the second: 'POST /r/{receipt}' : a session-less route the census classifies was added or removed …`.
+  - Green: `Ran 1 test in 30.267s`, OK.
+- **`6cff863a1`:** journey 1 re-bound (below).
+- **`0db7da2ba` (class 9):** `exchange/SHEET-DRAFTS.md`, the entry "The appeals' seated why-not sentences, ruling 263".
+
+**The DRAFT sentences, verbatim, with their word counts:**
+- `covered`, 11 words: "The person who checked found that our notice did reach you."
+- `should_have_been`, 18 words: "The person who checked found that you should have been told, and that we did not tell you."
+- `correctly_not_covered`, 18 words: "The person who checked found the problem was not where you were, so no notice went to you."
+- `record_expired`, 18 words: "We no longer keep the record that would show what happened, so we cannot say more than this."
+- D12 widened, 18 words: "Anyone with this link can see this page and contest in your name, so keep it to yourself."
+- D12's first words, kept on an appeal's page, 13 words: "Anyone with this link can see this page, so keep it to yourself."
+- The form, 8 and 4 words: "What is wrong with how this was handled?" and "Say this is wrong".
+
+**The outcomes behind them.** They are enumerated from the code (`OUTCOMES`): `covered`, `should_have_been`, `correctly_not_covered`, `record_expired`. Ruling 263's option text lists "(record expired, should have been, held, answered)".
+- "Held" (and "unheld") are the contest's states before an answer. They carry no outcome, and their sentences already exist.
+- The other two answer outcomes, `covered` and `correctly_not_covered`, each get their own sentence.
+- This mapping is the hand's to confirm.
+
+**Changed assertions, verbatim before → after:**
+- **`test_appeals.py`** (unlanded), by AST 161 → 176 sites. Three are re-pinned:
+  - `self.assertEqual((status, shown[2]), (200, self._contested(f'{HELD} Answered: {said}.')))` → `…self._contested(f'{HELD} Answered: {said}. {why_not[outcome]}')))`, with the four outcome sentences written out in the test;
+  - `self.assertEqual(self._whole(mine['receipt'], self._report_page(self._contested(f'{HELD} Answered: {said}.'))), 200)` → the same with `{why_not[outcome]}`;
+  - `self.assertEqual(self._shown(ana['receipt'])[1][2], self._contested(f'{HELD} Answered: you were correctly not covered.'), …)` → `… covered. The person who checked found the problem was not where you were, so no notice went to you.'), …)`.
+  - Added:
+    - "another outcome's sentence absent";
+    - the `_shown` absence check;
+    - the form witness's eleven: the form present, absent elsewhere ×1 in a loop, her receipt absent, the bytes, the headers, in her name, the seal, the second's status, the collapse count;
+    - the refusal witness's two;
+    - the unheld page's two.
+  - The appeal page's expected D12 is now `door.ANYONE_WITH_THE_APPEAL_LINK`, and the not-fictional drafts list gains it.
+- **`test_member_door.py`** (MB-1's), by AST 54 → 55:
+  - Added: `self.assertEqual(set(appeal.WHY_NOT), set(appeal.OUTCOMES), 'an outcome has no why-not sentence, or one too many')`.
+  - M6's word list gains the four sentences, `ANYONE_WITH_THE_APPEAL_LINK`, `CONTEST_LABEL` and `CONTEST_BUTTON`.
+- **`test_journey_1_member_reports.py`** (bound), by AST 123 → 123:
+  - No assertion's source changes.
+  - `_page_html` writes the form out literally after the widened D12.
+  - `SESSIONLESS` gains `"POST /r/{receipt}"`.
+  - ⑦'s expected answered pages gain the outcome sentences, and the appeal page's D12 is its first words.
+
+**The re-binding** (ruling 123, `exchange/RULINGS_2026-09-30.md:15-19`; in-branch under ruling 235):
+- Journey 1's digest moves `8597d395d58490c6be068457269fbfb91e66746c0e3fb2e64edc6385b5c0ed0f` → `754072608c3c362de18dc1012e740428e37100d13335e8f91b8d408a78526a5d` (71,060 bytes, its bytes at `f3c93c7c1`).
+- The refusal first, at 07:23:23 IST: `packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_journey_1_member_reports.py`.
+- After the edit, at 07:23:38: `source contract OK`.
+- Journey 5 does not move.
+
+**Two dated corrections to the round-6 note** (doors 5063's round-5 A3 and 5064's round-5 A3):
+- **Its groupings.** By AST, `_whole` makes 3 checks plus 2 calls to it, where the note said "four checks … and the two calls"; the no-drafts reply makes 4, where it said "three". The total of 18 stands.
+- **Its revert line** omits `39f4e7ac6`. The literal list of all twelve round-6 commits, newest first: `39f4e7ac6 c53ad7f69 3fc069e34 5d8376437 e037cbafd beed4aca6 ba8bcd52a 071204109 d91efacdb 4bc431cd5 7bae2bb16 cf7dc3272`.
+
+**Doors owed on this tip.** Each is the delta `39f4e7ac6..` this note, in order:
+1. door 5063, the ordinary door, with ruling 123's signature over journey 1 at `75407260…`;
+2. door 5064, the ruling-64(b) door, with ruling 123's second-door NO.
+
+**Not done:**
+- An emergency-worded contest filed from her receipt page is answered with her page, whose safety line leads with 911; no §5.8 deflection renders or seals there. Its held card waits for pass 1c (J6, unlanded; ruling 246's lane), as a queued contest's does. This is named as a `ponytail:` ceiling in `receipt_door`; a rendered deflection on that route is the upgrade.
+- `exchange/SHEET-DRAFTS.md` in this branch carries only the appeals' entry, under the hand's header. It merges under the hand's entries 1 and 2 at landing.
+- D12's lock is the founder's at his weekly lock.
+
+**Revert**, newest first, this round: `git revert <this note's commit> 0db7da2ba 6cff863a1 f3c93c7c1 3fec9f975 a32934f50 b1caea522 d72ce1823`, then round 6's twelve above. No revert has been run.
