@@ -699,7 +699,11 @@ def _understand(conn, *, tenant_id: str, understanding: Understanding,
     `exchange/session-2026-10-11-claude/floors/DOOR-AC5F1-a-r2c-5097.md`).
     **What a strand gives up is more than said above.** Under a hanging
     mind a strand lands at pass start + 4.5 s, about its age + setup + 4.5 s
-    after receipt — past 5.0 s for any strand, young ones included; journey
+    after receipt — ~~past 5.0 s for any strand, young ones included~~
+    (CORRECTED 2026-10-13, round 3; door 5098's round-2d A3: past 5.0 s
+    whenever its age plus setup at the fetch exceeds about 0.5 s, which
+    covers every strand a restart or a pickup leaves; a strand seated about
+    0 s before the fetch, as FM-10b's are, lands before 5.0 s); journey
     4's own restart card, 1.72 s old at the fetch, is the example (armed at
     its receipt it would have landed at receipt + 4.5 s). And a strand holds
     the picker for its setup + 4.5 s, so younger `received` cards fetched
