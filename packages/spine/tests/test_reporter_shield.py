@@ -527,6 +527,12 @@ class ElevationAtRouteTest(ShieldFixture, unittest.TestCase):
         self.assertEqual(seal(judged_no, lane(self.conn, tenant_id=T1,
                                               card_id=judged_no)),
                          "not_implicating")
+        # door 5028's A1 (round 6): `shield_answers` on EVERY seal, not only
+        # the elevated refusal's (F10/F13) — here the success branch
+        [resolved] = self._staged(judged_no, "route.resolved")
+        self.assertEqual(resolved.get("shield_answers"),
+                         {"machine": False, "human": []},
+                         "the success branch sealed no answers")
         failed_safe, _r3 = self._triaged_card_with_report()
         self.assertEqual(seal(failed_safe, None), "no_determination")
         raised, _r4 = self._triaged_card_with_report()
@@ -536,6 +542,9 @@ class ElevationAtRouteTest(ShieldFixture, unittest.TestCase):
         [excepted] = self._staged(no_owner, "route.exception")
         self.assertEqual(excepted.get("shield_judged"), "implicating",
                          "the no-owner refusal sealed no determination")
+        self.assertEqual(excepted.get("shield_answers"),
+                         {"machine": True, "human": []},
+                         "the no-owner refusal sealed no answers")
         # the human's placement of a card no U-step judged: ruling 266
         # (fork F-1) — no determination on record fails SAFE at placement
         placed, report = self._triaged_card_with_report(
@@ -548,6 +557,9 @@ class ElevationAtRouteTest(ShieldFixture, unittest.TestCase):
         self.assertEqual(placement.get("shield_judged"), "no_determination",
                          "the placement left no record that nothing was "
                          "judged")
+        self.assertEqual(placement.get("shield_answers"),
+                         {"machine": None, "human": []},
+                         "the placement sealed no answers")
         self.assertEqual(self._shield(report), "elevated",
                          "ruling 266: a placed card with no answer on record "
                          "was not elevated")
