@@ -13,13 +13,21 @@
 # THE FAILURE MODES, WRITTEN BEFORE THE CURE:
 #   F1  the password reaches the server and its log — for the right password,
 #       a wrong one, and an unknown handle alike;
-#   F2  a cure moves the leak into the application's own log;
+#   F2  a cure moves the leak into the application's own log — a logging
+#       record, or a line the process writes to its stdout or stderr (read
+#       at the file-descriptor level, round 2: door 5110's A1 drove a print
+#       to stderr green against round 1's logging-only capture);
 #   F3  a stored hash that passes `operators_hash_is_bcrypt` (`^\$2[aby]?\$`)
 #       but is not a hash answers 500, not the one flat refusal (main: 500,
 #       measured by 5093);
 #   F4  a password longer than bcrypt's 72 bytes — which pgcrypto truncated
 #       when it made the hash and again when it verified — is refused by a
-#       verifier that raises past 72 bytes (bcrypt 5.0.0 does, measured).
+#       verifier that raises past 72 bytes (bcrypt 5.0.0 does, measured);
+#   F5  the cut is made in characters, not bytes, so a multibyte password past
+#       72 bytes (40 characters, 80 bytes) is refused (door 5109's A1: a
+#       character cut left round 1's ASCII-only witness green).
+# Every password the drive sends is asserted absent, not only three (door
+# 5109's A8).
 #
 # F1's POSITIVE CONTROL: the handles, bound beside the password, DO appear in a
 # `Parameters:` line, so the log was live and carrying parameters when the
@@ -29,13 +37,18 @@
 # made, so the verifier is witnessed against the format already stored).
 #
 # NOT WITNESSED, named: the latency shape (an unknown handle skips bcrypt, as it
-# did before — `login`'s docstring carries it), and what the deployment's own
-# log settings are (theirs, not the code's).
+# did before — `login`'s docstring carries it); what the deployment's own log
+# settings are (theirs, not the code's); a password written through a
+# `sys.stdout`/`sys.stderr` that a runner has REPLACED with a Python object
+# (`unittest -b`) never reaches the descriptors this reads; a password sent to
+# SQL encoded (hex, base64, bytea) escapes the substring check; a non-constant-
+# time compare (`hashpw(...) == stored`) stays green (door 5110's A4).
 import logging
 import os
 import pathlib
 import subprocess
 import sys
+import tempfile
 import time
 import unittest
 
@@ -50,11 +63,13 @@ SEAT = "fiction-seat-5105"
 GHOST = "fiction-ghost-5105"          # no such seat
 BROKEN = "fiction-broken-5105"        # a seat whose stored hash is not a hash
 LONG = "fiction-long-5105"            # a seat whose password is past 72 bytes
+MULTI = "fiction-multi-5105"          # the same, in two-byte characters
 PW = "fiction-pw-5105-right"
 WRONG = "fiction-pw-5105-wrong"
 GHOST_PW = "fiction-pw-5105-ghost"
 BROKEN_PW = "fiction-pw-5105-broken"
 LONG_PW = "fiction-pw-5105-long-" + "x" * 59   # 80 bytes
+MULTI_PW = "\u00e9" * 40                        # 40 characters, 80 bytes
 _OIDC = ("SPINE_OIDC_ISSUER", "SPINE_OIDC_CLIENT_ID",
          "SPINE_OIDC_CLIENT_SECRET", "SPINE_OIDC_REQUIRED")
 #: As loud as the server goes: every statement, every duration, every
@@ -85,6 +100,8 @@ class LoginNeverLogsThePasswordTest(unittest.TestCase):
                 conn.cursor() as cur:
             cur.execute(seat, (db_util.TENANT, SEAT, "Fiction Seat", PW))
             cur.execute(seat, (db_util.TENANT, LONG, "Fiction Long", LONG_PW))
+            cur.execute(seat, (db_util.TENANT, MULTI, "Fiction Multi",
+                               MULTI_PW))
             cur.execute(
                 "INSERT INTO spine.operators (tenant_id, handle, display_name,"
                 " password_hash) VALUES (%s, %s, %s, %s)",
@@ -129,15 +146,35 @@ class LoginNeverLogsThePasswordTest(unittest.TestCase):
 
         root, keep = logging.getLogger(), _Keep(level=logging.DEBUG)
         level = root.level
+        # F2 at the descriptors: fds 1 and 2 point at a temporary file for the
+        # drive, so a print, a stream handler or a C library's write lands here.
+        sink = tempfile.TemporaryFile()
+        sys.stdout.flush()
+        sys.stderr.flush()
+        saved = (os.dup(1), os.dup(2))
+        os.dup2(sink.fileno(), 1)
+        os.dup2(sink.fileno(), 2)
         root.addHandler(keep)
         root.setLevel(logging.DEBUG)
         try:
             right = self._login(SEAT, PW)
             wrong = self._login(SEAT, WRONG)
             ghost = self._login(GHOST, GHOST_PW)
+            for handle, password in ((BROKEN, BROKEN_PW), (LONG, LONG_PW),
+                                     (MULTI, MULTI_PW)):
+                self._login(handle, password)
         finally:
             root.removeHandler(keep)
             root.setLevel(level)
+            sys.stdout.flush()
+            sys.stderr.flush()
+            os.dup2(saved[0], 1)
+            os.dup2(saved[1], 2)
+            for fd in saved:
+                os.close(fd)
+        sink.seek(0)
+        printed = sink.read().decode("utf-8", errors="replace")
+        sink.close()
         self.assertEqual(
             (right.status_code, wrong.status_code, ghost.status_code),
             (200, 401, 401), "the login must still verify: right 200, "
@@ -159,7 +196,10 @@ class LoginNeverLogsThePasswordTest(unittest.TestCase):
             "password was absent — only that nothing was logged")
 
         for which, secret in (("right", PW), ("wrong", WRONG),
-                              ("unknown handle", GHOST_PW)):
+                              ("unknown handle", GHOST_PW),
+                              ("broken hash", BROKEN_PW),
+                              ("past 72 bytes", LONG_PW),
+                              ("multibyte past 72 bytes", MULTI_PW)):
             with self.subTest(password=which):
                 leaked = [ln.replace(secret, "<redacted>")
                           for ln in log.splitlines() if secret in ln]
@@ -171,6 +211,10 @@ class LoginNeverLogsThePasswordTest(unittest.TestCase):
                 self.assertEqual(
                     sum(secret in m for m in kept), 0,
                     "the application's own log carried the password")
+                self.assertEqual(
+                    sum(secret in ln for ln in printed.splitlines()), 0,
+                    "the process wrote the password to its stdout or stderr "
+                    "(the lines are counted, never shown)")
 
     def test_a_broken_stored_hash_refuses_like_a_wrong_password(self):
         """F3: never a 500; the same flat sentence as any refusal."""
@@ -183,6 +227,14 @@ class LoginNeverLogsThePasswordTest(unittest.TestCase):
         """F4: a seat pgcrypto made from an 80-byte password still signs in."""
         self.assertEqual(len(LONG_PW.encode()), 80)
         r = self._login(LONG, LONG_PW)
+        self.assertEqual(r.status_code, 200, r.text)
+
+    def test_a_multibyte_password_past_72_bytes_signs_in_as_pgcrypto_hashed_it(
+            self):
+        """F5: bcrypt's cut is 72 BYTES, as pgcrypto's was — never 72
+        characters, which would make this 80-byte seat unreachable."""
+        self.assertEqual((len(MULTI_PW), len(MULTI_PW.encode())), (40, 80))
+        r = self._login(MULTI, MULTI_PW)
         self.assertEqual(r.status_code, 200, r.text)
 
 
