@@ -174,6 +174,9 @@ const LAST_INCH = new Set(['never_sent', 'no_last_inch', 'reach_unreadable'])
 // 0094 rules and that is true of the person, and refuses otherwise — for
 // these words' usual shapes it refuses until the founder rules the reason
 // vocabulary, and the refusal renders in the row.
+// 2026-10-13, round 8: he ruled (ruling 273). Every task the act opens is
+// sealed `opened_on_request` (0129), so the store no longer refuses these
+// words' shapes; the line above is true of the hours between.
 /** ROUND 7 (door 5084 r4 B2): which hold each act row answers, so two rows
  *  differ. Build-authored, DRAFT under ruling 259's class 3, rendered only
  *  inside the marked row. ponytail: two confessions holding the SAME word

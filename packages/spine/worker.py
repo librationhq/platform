@@ -1585,6 +1585,23 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     (asked 2026-10-13). The re-issue's exit for `correction_unreadable` and
     the notice-less shape stands. A person whose every row is their own
     `declaration_revoked` now holds nothing (the hand's class-2 decision).
+    **ROUND 8 (2026-10-13): HIS WORD CAME — ruling 273, "Mint a fourth
+    reason word".** 0129 admits `opened_on_request`, the act seals it for
+    every person it tasks, and the reach words have their exit again: a
+    seat opens the last inch and walks it. The round-7 paragraph above is
+    true of the hours between and false from here.
+    **Two corrections, dated 2026-10-13 (door 5060 r6 A3), left beside the
+    lines they correct rather than edited into them:** (a) round 6's "An
+    `active` card held by any of these words therefore HAS an exit"
+    overclaims for ONE shape: a legacy notice-less harm correction on a
+    card that never drafted a notice (AC-15's stray card, the V1/V2
+    shapes). Its re-issue must name a notice on the card and there is
+    none, so it has no performer in this tree; `triage/ratify.py`'s "where
+    one exists" is the honest form. (b) Ceiling (4)'s "(optional in
+    `api/console_api.py::CorrectionIn`)" is stale since round 6: the route
+    requires `corrects_notice_id` for a harm correction (its
+    `_a_harm_names_its_notice` validator, 422); the field is optional only
+    for a correction naming nobody.
 
     **IT VERIFIES WHAT IS ALREADY ANCHORED, AND SIGNS NOTHING FIRST** (door
     4470 A1, A3). The first cut folded and re-anchored every pending card
