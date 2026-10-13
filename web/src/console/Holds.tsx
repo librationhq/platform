@@ -541,6 +541,10 @@ function OverlayRow(
         // ponytail: it wears the Ledger's quiet-note face (`.exportnote`)
         // rather than minting a rule; it goes when he locks or strikes the
         // row.
+        // (2026-10-14, J6 round 9: the struck lines above speak of the
+        // texted row; on a web card this row still adds J6's unlocked
+        // words, so the mark returns for those states only —
+        // `showsUnlockedJ6Words`, above.)
         <p className="exportnote">DRAFT, not locked</p>
       )}
       {attemptable && (seat

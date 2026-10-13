@@ -1458,3 +1458,30 @@ No checker, gate, workflow, bound file, numbered register entry or instrument mo
   - The person-data guard over `dc0adf8ee..` this note's commit runs after the commit. Its result is in the maker's round-8 report.
 - **The doors owed:** 5040, 5041 and 5042, round 7, over `dc0adf8ee..` this note's commit — door 5042 first, on the mark (THE_HANDOFF §4.8b).
 - **Revert, newest first:** `git revert` of this note's commit, then `5b8cf4f01 c67f1f0d8`, then `git revert dc0adf8ee..030c1dd67` (the 48 earlier replayed commits; a ranged revert walks newest first). Before landing, `claude/j6-recut2-4956` at `12496217a` is the round-7 state, whole. None has been run.
+
+*Round 9 note to entry 32 (provisional), 2026-10-14 — written by maker 4956 under ruling 235 on `claude/j6-recut3-4956`, on `96c551829`, after the three round-7 doors: ordinary door 5040, ruling-64(b)/123 door 5041 and ruling-147 door 5042, each SAFE. Nothing above is edited.*
+
+- **Cure 1, doors 5041's and 5040's round-7 A1: a count-0 pin.**
+  - J6-H13 is added at `web/src/console/Holds.test.tsx:941-952`. It renders a texted card at `contact_attempted` with `attempt_open: true`, which is how the read serves every texted card, and makes one assertion: `expect(queryAllByText('DRAFT, not locked')).toHaveLength(0)`.
+  - EM-1's `TEXTED` fixture (`:561-562`), H-1 and H-2 are untouched.
+  - **Red**, with `!smsOnly && ` dropped from `showsUnlockedJ6Words` (restored byte for byte afterwards): `Tests  3 failed | 386 passed (389)`.
+    - H-1: `AssertionError: expected 1 to be +0 // Object.is equality`
+    - J6-H10: `AssertionError: expected [ <p class="exportnote"></p>, …(1) ] to have a length of 1 but got 2`
+    - J6-H13: `AssertionError: expected [ <p class="exportnote"></p> ] to have a length of +0 but got 1`
+  - **Green**, restored, with the whole web suite at a 1-minute load of 9.46: `Test Files  11 passed (11)`, `Tests  389 passed (389)`, J6-H13 `✓`.
+- **The round-7 note's sentence, corrected.**
+  - The round-7 note reads "`!smsOnly` dropped is the replay's own condition (the red below)". The red below is H-1, H-2 and J6-H10, `Tests  3 failed | 382 passed (385)`. The maker's round-7 report said the same.
+  - That is not the term's red. Dropping `!smsOnly` from the new condition reds **H-1 and J6-H10 only, 2 of 388** at `96c551829`; doors 5040 and 5041 each measured `2 failed | 386 passed (388)`. H-2 stays green because EM-1's `TEXTED` fixture leaves `attempt_open` unset.
+  - The three-failure red belonged to the **old** condition `(attemptable || renderedLate || !releasable)`. There `attemptable` (`smsOnly || attemptOpen`) stood in for `attemptOpen`, so a texted row was marked at `contact_attempted` whatever its `attempt_open`.
+  - With J6-H13 the term's red is H-1, J6-H10 and J6-H13, as above.
+- **Cure 2, door 5042's round-7 A1 and door 5040's A3: one dated comment line.** Four comment lines are added inside J6's block at `web/src/console/Holds.tsx:544-547`, after its existing lines and before the mark: "(2026-10-14, J6 round 9: the struck lines above speak of the texted row; on a web card this row still adds J6's unlocked words, so the mark returns for those states only — `showsUnlockedJ6Words`, above.)". EM-1's struck block (`:527-537`) and J6's earlier comment lines are unchanged.
+- **Door 5040's A2 now resolves on main.**
+  - `git show 89416c7b7:exchange/RULINGS_2026-10-13.md | sed -n 27p` opens `**267 — Item 48,`, which is ruling 267's entry. The file opens every entry as `**NNN — `, so the literal `**Ruling 267` does not appear.
+  - The file is on main `89416c7b7` but not in this branch (`96c551829` lacks it). The cite `exchange/RULINGS_2026-10-13.md:27` (`Holds.tsx:431`, `Holds.test.tsx:897`) resolves on main and will resolve here once the branch carries main's file.
+- **Nothing else changed.** The commit changes `Holds.tsx` +4 −0, `Holds.test.tsx` +13 −0 and this register, append-only. `git diff --stat 96c551829` this note's commit `-- packages/` is empty.
+- **Runs**, one per shell call, waiting while R-1's gate held the host above 10 (it read 22.71 at 02:20 IST and 9.88 at 02:32):
+  - the red above, at a load of 9.97;
+  - the green above, at 9.46;
+  - `npm --prefix web run build` at 8.15: `✓ 117 modules transformed.`, `✓ built in 450ms`, exit 0. Its ignored `web/dist/` and `web/tsconfig.tsbuildinfo` were removed afterwards.
+- **The doors owed:** 5040, 5041 and 5042 over `96c551829..` this note's commit — door 5042 first, on the comment (THE_HANDOFF §4.8b).
+- **Revert:** `git revert` of this note's commit undoes both cures and this note together. Round 8 then reverts as its note says. None has been run.

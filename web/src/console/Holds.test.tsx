@@ -938,6 +938,19 @@ describe('a web card still engaged with an open handoff_unconfirmed task', () =>
   })
 })
 
+// ── J6 round 9 · a texted card at contact_attempted as the read serves it
+// (doors 5041's and 5040's round-7 A1; maker 4956, 2026-10-14) ─────────────
+// The read serves `attempt_open` true for every texted card; EM-1's
+// `TEXTED` fixture leaves it unset, so H-2 cannot see the `!smsOnly` term
+// of `showsUnlockedJ6Words`. This is that state, as served: no mark.
+describe('a texted card at contact_attempted with the attempt open', () => {
+  it('J6-H13 carries no mark', async () => {
+    const { queryAllByText } = await withActs(SEAT, [{}, 200],
+      { ...TEXTED('contact_attempted'), attempt_open: true } as CardHolds)
+    expect(queryAllByText('DRAFT, not locked')).toHaveLength(0)
+  })
+})
+
 // ── J6 round 5 · the incumbent rendered row keeps its own sentence (door
 // 5041's round-4 A1, σT; maker 4956, 2026-10-12) ─────────────────────────────
 describe('a rendered card at contact_attempted with no recorded attempt', () => {
