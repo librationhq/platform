@@ -37,14 +37,16 @@
 -- un-flip `folded` and seal one fact twice (row 36); after the fold the
 -- staged copy stayed writable while it is the product's read model (F2:
 -- seventeen production read lines and six migrations' views, most not
--- filtering on `folded` — `worker.py`'s re-entry probe (:924-926),
--- `notify/correction.py`'s pending-correction read (:383-385) and
--- `triage/ratify.py`'s staged-ratification count (:280-282) do, and
--- `triage/handoff.py` reads `folded` and branches on it (:374, branching
--- at :393-394; :681, branching at :655-657 in `_source_stage`); outside
--- that population, 0127's SQL functions also branch on `s.folded`
--- (`0127`:308-309, :349-350); corrected 2026-10-13, door 5101's A1 in its
--- three rounds); and the owner could DELETE and TRUNCATE (rows 22, 23).
+-- filtering on `folded` — `worker.py`'s `_LIVE_RATIFICATION` (its closing
+-- `NOT s.folded` clause), `notify/correction.py`'s `correction_holds`
+-- (`AND NOT folded`) and `triage/ratify.py`'s `ratify` (its staged count,
+-- `AND folded = false`) do, and `triage/handoff.py` reads `folded` and
+-- branches on it (`_proof_status`; `_source_read`, whose rows
+-- `_source_stage` branches on); outside that population, 0127's SQL
+-- functions also branch on `s.folded` (`0127`:308-309, :349-350);
+-- corrected 2026-10-13, door 5101's A1 in its four rounds, cited by symbol
+-- so that no line number can rot); and the owner could DELETE and TRUNCATE
+-- (rows 22, 23).
 --
 -- WHAT THIS HOLDS, FOR `spine_app` AND THE OWNER ALIKE, ON FOLDED AND
 -- UNFOLDED ROWS ALIKE (the staged copy is the read model, so a guard keyed
@@ -87,8 +89,8 @@
 -- doubt-margin pass, 2026-08-21; `fix_plan.md`'s same day) measured that
 -- this table carried no keeper and ruled "Permanence begins at the FOLD,
 -- not at the staging INSERT." That stood for the chain: `spine.events` is
--- insert-only (0002, ENABLE ALWAYS). From this migration (0131,
--- provisional) the staged copy —
+-- insert-only (0002, ENABLE ALWAYS). From this migration (0131, keyed
+-- for the landing order) the staged copy —
 -- the read model — is kept too, from its INSERT, for every writer short of
 -- the ceilings below, and the one move it admits is the fold's. Item 52's
 -- decision 1 (whether E5.4's "proof-bearing" reaches a staged row) is
@@ -108,11 +110,14 @@
 --   when a `spine.events` row or a `staging_quarantine` row names the
 --   staging_id — a later unit. AND MID-FOLD (door 5101's A3, 2026-10-13): a
 --   writer's flip that commits after `fold_staging`'s SELECT and before its
---   seal makes the fold's own flip a re-flip — its UPDATE (`store/fold.py`
---   :480) re-reads the committed row, OLD.folded is true, and this guard
---   refuses it; the poison path's flip (`:506`) is refused the same way, so
---   the exception leaves `fold_staging` and that tenant's whole batch rolls
---   back. `worker.beat` records it as a named error (`worker.py`:1741-1742)
+--   seal makes the fold's own flip a re-flip — `store/fold.py`'s
+--   `fold_staging` seal flip (the `UPDATE … SET folded = true` after its
+--   `spine.events` INSERT) re-reads the committed row, OLD.folded is true,
+--   and this guard refuses it; its poison path's flip (the same UPDATE after
+--   the `staging_quarantine` INSERT) is refused the same way, so the
+--   exception leaves `fold_staging` and that tenant's whole batch rolls
+--   back. `worker.py`'s `beat` records it as a named error in its per-organ
+--   `except Exception as exc:  # noqa: BLE001 — one organ, never the beat`,
 --   and the batch re-folds next beat, without the raced row: driven by the
 --   door, "RAISED 23514 staging_rows_are_kept", then "next fold (clean
 --   beat) {'sealed': 0, 'quarantined': 0}". Before 0131 the race sealed

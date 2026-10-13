@@ -1314,6 +1314,8 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # That is 0107's NOT VALID -> VALIDATE proof kept by the only means a
     # replace has, and it is checked at apply time only.
     "0109": ["CREATE OR REPLACE FUNCTION"],
+    # (DATED 2026-10-13, round 6: the number below was provisional in
+    # rounds 1-4; it is keyed 0131 since round 5, for the landing order.)
     # 0131 (STAGING-1; the number is provisional and moves at landing;
     # maker 5100, 2026-10-12) keeps every staged event: one new function,
     # `spine.a_staged_event_is_kept()`, and two ENABLE ALWAYS triggers on
