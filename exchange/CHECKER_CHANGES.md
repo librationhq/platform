@@ -1731,3 +1731,11 @@ The apply harness printed:
 **Doors owed:** doors 5063 and 5064, round 9, over `3ccfd87c5..` this note (rounds 10–12) and over the probe at `d28928c9f`.
 
 **Revert**, newest first: `git revert <this note's commit> 051965c62 8d9a76ba6`, then round 10's `1f069b85a 6032737f6 19a181d1c`, then round 9's `3ccfd87c5 805692e93 933187945 8c54027eb`. No revert has been run.
+
+### 33 · round-13 note — the landing number read as 36 — 2026-10-13 (maker 4976; rulings 64, 89 and 235)
+
+*Appended on `claude/appeals-recut-4976` from `edc2b102a`. Nothing above is edited.*
+
+**A correction to the round-12 note.** That note's landing order left MB-1 out. The hand's corrected order (from door 5120's finding on AC-10) is RULINGS-1 → R-1 → AC-10 (0130, entry 33) → STAGING-1 (0131, entry 34) → MB-1 (its entries 32a to 32e, read as 35a to 35e) → the appeals (0132) → EM-1 (37). So this unit's entries 32 and 33, with their notes, are read together as **entry 36** at landing, not 35. The migration stays 0132, since MB-1 adds none. No heading is edited.
+
+**How the landing merges onto MB-1.** MB-1 lands as one commit that applies its doored tip `db89321a7`, an ancestor of this branch since the round-5b re-cut. On a stand-in of that base, a plain merge from `a2eed0dfb` conflicts in eight files. The landing's window therefore merges with `db89321a7` as the merge base. Main's side of each file that only MB-1 changed is then MB-1's tip itself, so where this unit changed MB-1's files further, the merged file is this unit's, with no conflict. The register, the map and the stranger-source contract are resolved by round 12's rule.
