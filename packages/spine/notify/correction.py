@@ -800,8 +800,11 @@ def open_last_inch_for_hold(conn, *, tenant_id: str, notice_id: str,
     person a named seat asked for; what the reach derivation finds true of
     their deliveries rides the seal as `derived_reason` for the record
     (None where none of 0094's three is true, or where the derivation
-    refuses — ponytail: one None for both; split it when a reader needs
-    the difference). `high_need` is round 6's again: the signed snapshot's
+    refuses ~~— ponytail: one None for both; split it when a reader needs
+    the difference~~ — round 9, doors 5060 r7 A1 and 5061 r7 A4: split;
+    the seal's `derivation` says `"derived"` or `"refused"`, so a null
+    reads as one fact or the other). `high_need` is round 6's again: the
+    signed snapshot's
     class, TRUE for `reach_unreadable` (the safe direction). The sweep's
     own tasks keep their three words. ponytail: the read-before-lock race
     door 5060 named (A6) stands here as in `_answers` — the holds are read
@@ -857,8 +860,9 @@ def open_last_inch_for_hold(conn, *, tenant_id: str, notice_id: str,
     try:
         derived = {u["member_ref"]: u["reason"] for u in derive_unreached(
             conn, tenant_id=tenant_id, notice_id=notice_id)}
+        derivation = "derived"
     except ValueError:  # UnclassifiablePerson too: nothing to record
-        derived = {}
+        derived, derivation = {}, "refused"
     with conn.cursor() as cur:
         if hold == "reach_unreadable":
             high = set(members)
@@ -874,7 +878,7 @@ def open_last_inch_for_hold(conn, *, tenant_id: str, notice_id: str,
         task = open_task_on_request(
             conn, tenant_id=tenant_id, notice_id=notice_id,
             member_ref=member, derived_reason=derived.get(member),
-            high_need=member in high, hold=hold,
+            derivation=derivation, high_need=member in high, hold=hold,
             requested_by=actor_ref, request_reason=reason)
         opened += task is not None
     return {"notice_id": str(notice_id), "hold": hold, "opened": opened}

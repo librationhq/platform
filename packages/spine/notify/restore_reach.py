@@ -802,7 +802,8 @@ def open_restore_reach_tasks(conn, *, tenant_id: str,
 
 def open_task_on_request(conn, *, tenant_id: str, notice_id: str,
                          member_ref: str, derived_reason: str | None,
-                         high_need: bool, hold: str, requested_by: str,
+                         derivation: str, high_need: bool, hold: str,
+                         requested_by: str,
                          request_reason: str) -> str | None:
     """**ONE TASK, OPENED BECAUSE A SEAT ASKED** (TERM-1 round 6; item 42,
     decided by the hand under ruling 265). The sweep above never tasks the
@@ -825,7 +826,11 @@ def open_task_on_request(conn, *, tenant_id: str, notice_id: str,
     `opened_on_request`**, the one word true of a person a seat asked for;
     the caller's `derived_reason` (what `derive_unreached` finds true of the
     person's deliveries, or None) rides the seal for the record, and
-    `high_need` is the caller's.
+    `high_need` is the caller's. **Round 9:** so does `derivation` —
+    `"derived"` when the derivation answered (a None `derived_reason` then
+    means none of 0094's three is true) or `"refused"` when it raised (a
+    None then means it could not say). Always present, so a reader never
+    infers it from an absent key.
 
     Returns the new task's id, or None when this person's last inch on this
     notice is already open or already walked (nothing is written)."""
@@ -863,7 +868,7 @@ def open_task_on_request(conn, *, tenant_id: str, notice_id: str,
             (tenant_id, card, json.dumps({
                 "task_id": str(task[0]), "notice_id": notice_id,
                 "member_ref": member_ref, "reason": "opened_on_request",
-                "derived_reason": derived_reason,
+                "derived_reason": derived_reason, "derivation": derivation,
                 "high_need": high_need, "hold": hold,
                 "requested_by": requested_by.strip(),
                 "request_reason": request_reason.strip(),
