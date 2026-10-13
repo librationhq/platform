@@ -2080,5 +2080,64 @@ class AbstainingJourneyTest(ShieldFixture, unittest.TestCase):
         self.assertNotIn("shielded", UNJUDGED_RATIFY)
 
 
+    def test_an_OUTRANKED_no_is_TOLD_that_the_earlier_answer_stands(self):
+        """Doors 5028 and 5029, A2 (round 5), under ruling 277 (option 1
+        kept): an operator whose "not implicated" is outranked by a "yes"
+        already on record — the machine's sealed U1/U4 answer, or an earlier
+        human's — is told so on the ratify response. Every case with no
+        outranking "yes" carries nothing new."""
+        from fastapi.testclient import TestClient
+        from packages.spine.api.app import app
+        from packages.spine.store.fold import fold_staging
+        from packages.spine.triage.ratify import ratify
+        client = TestClient(app)
+        self.assertEqual(client.post(
+            "/api/console/session/login",
+            json={"handle": "dean-rivera",
+                  "password": "meridian-sandbox"}).status_code, 200)
+        leaf, entity, _seat, _thing = CHAINS["doors"]
+        body = {"issue_class": leaf, "entity_ref": entity,
+                "urgency": "urgent", "safety_adjacent": False,
+                "reason": "the west opener it is"}
+
+        def machine_yes(reporter):
+            card, report = self._intake(implicating_text("doors", 2),
+                                        reporter)
+            walked = self._walk(card, report, "doors", True, ambiguous=True)
+            self.assertEqual(walked["route"], "triage_review")
+            return card
+
+        # the machine's sealed "yes", then a human "no"
+        over_machine = machine_yes("ac16-console-c@example.edu")
+        r = client.post(f"/api/console/cards/{over_machine}/ratify",
+                        json={**body, "person_implicating": False})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertIn("shield", r.json(),
+                      "an operator whose 'no' was outranked was not told")
+        from packages.spine.api.console_api import OUTRANKED_NO
+        self.assertEqual(r.json()["shield"], OUTRANKED_NO)
+        self.assertTrue(OUTRANKED_NO.endswith("(DRAFT, not locked)"))
+        words = OUTRANKED_NO.split(" (DRAFT")[0]
+        self.assertEqual(words.count(". "), 0, "one sentence")
+        self.assertLessEqual(len(words.split()), 20)
+        # an earlier human "yes", then a human "no"
+        over_human, _r = self._abstained_card("ac16-console-d@example.edu")
+        ratify(self.conn, tenant_id=T1, card_id=over_human,
+               issue_class=leaf, entity_ref=entity, urgency="urgent",
+               safety_adjacent=False, actor_ref="shield-officer",
+               reason="the west opener it is", person_implicating=True)
+        fold_staging(self.conn, tenant_id=T1)
+        r = client.post(f"/api/console/cards/{over_human}/ratify",
+                        json={**body, "person_implicating": False})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json().get("shield"), OUTRANKED_NO)
+        # no outranking: a "yes" over the machine's "yes" carries nothing
+        agreed = machine_yes("ac16-console-e@example.edu")
+        r = client.post(f"/api/console/cards/{agreed}/ratify",
+                        json={**body, "person_implicating": True})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertNotIn("shield", r.json())
+
+
 if __name__ == "__main__":
     unittest.main()

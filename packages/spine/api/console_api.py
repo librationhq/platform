@@ -1092,6 +1092,17 @@ UNJUDGED_RATIFY = ("Answer whether this report implicates a person by "
                    "unanswered, only the campus shield officer or its named "
                    "backup can place it. (DRAFT, not locked)")
 
+#: The outranked "no" (doors 5028 and 5029, A2 of round 5; ruling 277 kept
+#: option 1): shown when an operator ratifies "not implicated" while a "yes"
+#: is already on record — the machine's sealed U1/U4 answer or an earlier
+#: live ratification — so their answer does not govern. Class 3: DRAFT
+#: until the founder's lock (ruling 147; ruling 259). It promises no shield
+#: state, because a card that resolves no owner waits at default until it
+#: is placed (UNJUDGED_RATIFY's note above).
+OUTRANKED_NO = ("Your answer is recorded, but an earlier answer says this "
+                "report implicates a person, and that answer stands. "
+                "(DRAFT, not locked)")
+
 
 class ManualRouteIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -1225,10 +1236,15 @@ def console_ratify_card(
         except (ValueError, psycopg.errors.IntegrityError) as exc:
             raise HTTPException(status_code=409,
                                 detail=_a_refusal(exc)) from None
-        shielded = fails_safe(conn, tenant_id=tenant_id,
-                              card_id=str(card_id))
+        if fails_safe(conn, tenant_id=tenant_id, card_id=str(card_id)):
+            told = UNJUDGED_RATIFY
+        elif (body.person_implicating is False and human_lane_implicating(
+                conn, tenant_id=tenant_id, card_id=str(card_id)) is True):
+            told = OUTRANKED_NO
+        else:
+            told = None
     return {"ratified": True, "card_id": str(card_id),
-            **({"shield": UNJUDGED_RATIFY} if shielded else {})}
+            **({"shield": told} if told else {})}
 
 
 @router.post("/cards/{card_id}/route")
