@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "status": "PROSPECTIVE_QUESTION_UNANSWERED",
+  "question": "Q92",
+  "question_text": "Q92 — Complete notification-authority store integration with one strictly checked privileged database hook?\n\nThe approved store contract requires activation.invalidate_owned_source() to invalidate old authority when its source changes. The existing gate rejects every user SECURITY DEFINER function, including this one. I checked the actual migration and gate; a different reviewer confirmed the conflict. This is source evidence, not a newly run gate failure. The store's accepted 56 tests and 15 comparisons remain evidence at their recorded scope.\n\nFIRST RECOMMENDATION — authorize the exact prospective policy and bounded lifecycle in DEFINER-GATE-POLICY-PROPOSAL.r1.md (31,931 bytes; SHA256 009b55920d9ce2a7285853ca71b370c22d111a6734a5b4a57d4fefd54362fd1c), including all D1–D7 conditions. This is the most ambitious credible road: preserve the contracted isolated invalidation mechanism and make it qualify through the normal gate.\n\nPermit one conditional exception for the exact zero-argument trigger function. Independently bind its complete source, owner, effective privileges, caller/context checks, counter guards and trigger attachments. Missing, changed, overloaded or unsafe versions must fail; every other user definer remains refused. A name match cannot earn admission.\n\nAuthorize named qualified makers and separate witness authors/checkers to prepare the exact db/apply_harness.py change, the additive test_notification_activation_store_definer_catalog.py witness, necessary ordinary records and local commits. Include fresh independent Astra review at the highest supported effort for this combined policy arc, with effective settings disclosed where observable. The complete composed change, mandatory native positive/negative evidence and current-law formal review must qualify before active policy effect. Existing NOT CLEAN findings remain open.\n\nKeep Q84's exact source/supplier, resource, privacy, disclosure, normal/full gate, CI, landing and reproduction boundaries: eight named full-gate fixtures plus one store fixture at a time, existing numerical maxima and the unchanged 1,800-second whole-shard deadline. No acquisition/source/publication expansion, automatic retry, weakened assertion, sealed edit, paid run or real-world activation is added. Each actual invocation still needs its required qualification. Sender completion is not a prerequisite.\n\nPerson benefit: a change in approval, a sending freeze or another admitted authority source cannot silently leave old notification authority usable. Person cost: we must prove one privileged boundary is narrow; a faulty exemption could admit unauthorized effects. Independent mutation tests and all remaining gate protections are therefore mandatory. This selection authorizes building and verifying the rule; it does not declare the hook safe or the store complete.\n\nSECOND RECOMMENDATION — retain the blanket definer ban and authorize only a bounded invoker-only design-amendment proposal. A controlled writer must then change source and invalidate authority atomically, with direct-SQL bypasses closed. This needs a separate contract/architecture amendment before implementation. It avoids owner-switch execution but creates a larger writer-boundary redesign and can delay protection; changing SECURITY DEFINER to INVOKER alone is insufficient.\n\nIndependent policy door: 9,793 bytes; SHA256 5fb33475de7809b9a743e846a379ae66ba5d82705f273c4ff7ac7510c28b5bb9, READY for this prospective choice, not policy effect. Synchronization and ledger work continue independently.",
+  "options": [
+    "Authorize the exact checked-hook policy and bounded lifecycle (Recommended)",
+    "Keep the blanket ban; prepare an invoker-only amendment"
+  ],
+  "recorded_at_utc": "2026-10-10",
+  "time_precision": "date only; exact save time supplied by tool clock/result, not inferred",
+  "proposal": {
+    "checkout_role": "T",
+    "path": "exchange/store-normal-entry-witnesses-20261008/singleton-classification-candidate-r1/DEFINER-GATE-POLICY-PROPOSAL.r1.md",
+    "bytes": 31931,
+    "sha256": "009b55920d9ce2a7285853ca71b370c22d111a6734a5b4a57d4fefd54362fd1c"
+  },
+  "door": {
+    "checkout_role": "T",
+    "path": "exchange/store-normal-entry-witnesses-20261008/singleton-classification-candidate-r1/DEFINER-GATE-POLICY-INDEPENDENT-DOOR.r1.md",
+    "bytes": 9793,
+    "sha256": "5fb33475de7809b9a743e846a379ae66ba5d82705f273c4ff7ac7510c28b5bb9"
+  },
+  "root_evidence": {
+    "decisive_migration_span": "f62e42663bb890127dc5c59211396553078831e6:db/migrations/0129_notification_activation_store.sql:500",
+    "candidate_gate_span": "apply_harness.singleton.r1.py.proposed:493",
+    "independent_expected_body_extraction": "6fa836"
+  },
+  "authority_boundary": "Prospective policy only; no selection or effect inferred. Existing holds and exact Q84 boundaries remain. T proposal/review are presently local-only, not claimed remotely recoverable.",
+  "supersedes_unasked_question": {
+    "path": "exchange/QUESTIONS-Q92-STORE-DEFINER-POLICY-LIFECYCLE-2026-10-10.json",
+    "bytes": 5040,
+    "sha256": "f688532bfe0a314fd18bafe7c7731ccbfa10987fef1eefe86bca838ecd9ed906",
+    "reason": "The first draft's person-benefit sentence named consent although the nominated six-source invalidation hook does not itself establish consent-change invalidation. Replace that example with sending freeze. Policy scope and all other conditions unchanged; original record retained and not presented."
+  },
+  "preservation_correction": {
+    "failed_attempt": {
+      "chunk_id": "6f0f7c",
+      "exit_code": 1,
+      "output": "Traceback (most recent call last):\n  File \"<stdin>\", line 14, in <module>\nFileExistsError: [Errno 17] File exists: 'QUESTIONS-Q92-STORE-DEFINER-POLICY-LIFECYCLE-2026-10-10.json'\n"
+    },
+    "cause": "The mechanical filename replacement changed the supersedes-reference string in the embedded payload instead of the writer's destination literal. Exclusive creation attempted the existing original record and raised FileExistsError before opening any write descriptor. No overwrite occurred.",
+    "disposition": "Root records this ordinary source-preparation error and explicitly corrects only the exact destination assignment and payload. This is not a sandbox or automatic-approval refusal and grants no retry of an external operation or adoption of an occupied path. The new correction leaf must be absent; the original record must still match its frozen hash."
+  }
+}

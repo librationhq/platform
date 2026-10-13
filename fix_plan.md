@@ -16,6 +16,42 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-10-11 · THE CODEX CLOSEOUT AND THE THREE SETTLED ANSWERS JOIN
+> MAIN.** Ten ordinary records written by the Codex session that paused on
+> 2026-10-10 (UTC) land here byte for byte: nine from its checkpoint commit
+> `820f50b8` on `codex/fd1-front-door-20261002` and one, the Q92 R2 packet,
+> from the continuation checkout's working tree. They are the closeout entry,
+> its inventory, its authority record, the Codex root's record of the
+> founder's release of Q92 R2, Q93 and Q94 r3 (the first option of each), the
+> cleanup receipt and its independent review, the closeout's independent
+> review, and the Q92 R2, Q93 and Q94 r3 question packets. Two files from the
+> same checkpoint stay out by the hand's choice, taking the strict reading the
+> disclosure door's advisories A1 and A2 describe; the door judged both
+> publishable as-is: the remote-reference receipt, which is the payload's one
+> invocation record, and the drafted startup prompt, which carries
+> home-relative paths and a drafted first person. Beside the ten: this
+> landing's entry in `session/HANDOFF_LOG.md` and a labelled copy of the
+> disclosure door's own report (worker 4841; verdict SAFE; BLOCKING none; ten
+> advisories), in which two drafted sentences in the founder's voice are
+> withheld under his ruling 241. R-2, the build session's restore point,
+> landed first, as pull request #326, merged at 02:22 IST on 2026-10-13
+> (`e397136c5`). Banner door 4844 refused this landing's texts three times and
+> the hand held it under §4.8b; under the founder's ruling 237 a §4.8b hold is
+> cleared by a fresh door, and the first, door 5026, refused once, and the
+> hand paged the founder; under class 1 of his ruling 259 the hand re-cut it
+> on the same road. Every state sentence here is read from the session's
+> register and state notes as frozen at 02:58:25 IST on 2026-10-13; later that
+> day, before this landing, door 5026 refused a second time (its report's
+> clock: 07:19 to 07:33 IST), on the landing message's reading of class 1, and
+> signed the cure in its round 3 (its report's clock: 12:40 to 12:45 IST)
+> under his ruling 272 (`exchange/RULINGS_2026-10-13.md:39`; that file, with
+> rulings 259 to 277 in five batches, landed on main first under his ruling
+> 275 at its line 49). A stranger's clone can now read the closeout's restore
+> point, which stays partial (disclosure door A8); the records say themselves
+> what still lives only on one machine. No product, floor, ledger state,
+> sealed file or authority-record hold changes. The LED integration, under
+> Q93, is planned to follow; it has not yet been gated.
+
 > **⟢ 2026-10-13 · THE RULINGS OF 2026-10-13 JOIN MAIN (RULINGS-1).** WHAT IT
 > CARRIES. One rulings file, `exchange/RULINGS_2026-10-13.md` (61 lines,
 > sha256 `475970897b525c61…`), and, under rule 38, the banner door's two

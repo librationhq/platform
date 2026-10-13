@@ -1,0 +1,1570 @@
+{
+  "schema_version": 1,
+  "id": "Q93",
+  "date": "2026-10-10",
+  "status": "PROPOSED_SCOPE_NOT_AUTHORITY_REQUIRES_DISTINCT_REVIEW_AND_ROOT_ASK",
+  "author": "/root/r290_prequery_source_oct10",
+  "independent_reviewer": "/root/store_definer_compatibility_oct10",
+  "accountable_root": "/root",
+  "tier": "T2 ordinary conditional integration-lifecycle proposal; activation/person/provider cliffs off; no effect readiness",
+  "question": "Authorize the complete bounded LED integration lifecycle below—positive source contract, unchanged full local gates, CI, normal landing, clean-checkout reproduction and exact owned-resource recovery—after independent/root qualification of each actual stage?",
+  "options": [
+    {
+      "key": "first",
+      "label": "Authorize complete LED lifecycle",
+      "recommended": true,
+      "terms": "Authorize all eight lifecycle clauses, the exact selected composition and purpose-specific source/resource/CI/remote/landing scope below after required independent/root qualification. Root dispatches each recorded stage only after preceding accepted evidence. This supplies no automatic chain or retry and no result credit.",
+      "benefit": "The installed completion checker can prove its source contract and actual normal shared path through integration and reproducibility in one scoped programme.",
+      "cost": "Local CPU/memory/storage and fictional fixtures; CI service/toolchain resources; restricted public-source processing; necessary qualified origin operations and public PR/CI disclosure; independent review and recovery work. Only fictional campus/person fixtures. Unexpected failure context may appear in unchanged CI; private/person/account/paid-provider holds remain and outgoing payload must be checked before publication."
+    },
+    {
+      "key": "second",
+      "label": "Retain execution and landing holds",
+      "recommended": false,
+      "terms": "Retain the new nine-body positive-contract read, held automated-reader/consumer, full-gate runtime/resource, CI/acquisition, origin-refresh/branch/publication/landing/synchronization/reproduction/recovery permissions. Continue only already authorized ordinary source/metadata/proposal qualification. Accepted R7/refusal and installed binding remain unchanged; no new effect or completion credit."
+    }
+  ],
+  "current_evidence": {
+    "main": {
+      "commit": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+      "tree": "7c955145539935622324d9841ac118f33c43f2e1",
+      "evidence": "root freshly fetched/qualified R290 final16main counts0/0; independentba2997; attributed root evidence, not re-observed by this author"
+    },
+    "source": {
+      "alias": "DataW",
+      "commit": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+      "tree": "f367da6992fc818fbb24bdf4d095a8d27c3c2307"
+    },
+    "exclusive_interval_ended_utc": "2026-10-10 15:47:48 UTC",
+    "combined_commit": null,
+    "combined_tree": null,
+    "settled": "Accepted R263/R7 honest normal, comparator omission/restoration, actual stale-source refusal9a2627 and installed unchanged register remain settled. No repeat ceremony or physical act1 prerequisite.",
+    "postimage_register": {
+      "bytes": 2603,
+      "sha256": "288e00212f35ca264750b96dfd89b6c5f5b3607206898dd91031811a2a15e6f3"
+    },
+    "completion": {
+      "path": "exchange/CHECKER_CHANGES.md",
+      "bytes": 192237,
+      "sha256": "fcb39049a5e60c4479abeed87fff2377e6f6e9c3894ccaa80050556c72942cb9"
+    }
+  },
+  "composition": {
+    "binding_kind": "prospective exact immutable main plus selected unchanged whole postimages; no combined Git state exists",
+    "complete_initial_changed_path_count": 25,
+    "selected_changes": [
+      {
+        "path": "exchange/CAPABILITY_LEDGER.md",
+        "status": "M",
+        "old_mode": "100644",
+        "new_mode": "100644",
+        "old_blob": "35f684272a667d1ec691ea80ee81903144cd0650",
+        "new_blob": "b4d617d64e78ed409e626f8e534c2a26062b054a",
+        "postimage": {
+          "path": "exchange/CAPABILITY_LEDGER.md",
+          "mode": "100644",
+          "type": "blob",
+          "git_blob": "b4d617d64e78ed409e626f8e534c2a26062b054a",
+          "bytes": 166807,
+          "sha256": "9d3ae04b592f5dcfb60f5dae6861ce92931c375f4f378ff2ba0174d67c5c6e4d",
+          "role": "current-ledger",
+          "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+          "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+        }
+      },
+      {
+        "path": "exchange/CAPABILITY_LEDGER_IDS.txt",
+        "status": "M",
+        "old_mode": "100644",
+        "new_mode": "100644",
+        "old_blob": "0b360c8dfcc1273b2315fd92a10782250e342833",
+        "new_blob": "53c1ebf8f8f102881e144a49ef5afbbcccf848c6",
+        "postimage": {
+          "path": "exchange/CAPABILITY_LEDGER_IDS.txt",
+          "mode": "100644",
+          "type": "blob",
+          "git_blob": "53c1ebf8f8f102881e144a49ef5afbbcccf848c6",
+          "bytes": 4117,
+          "sha256": "2e2e13b38f3596324ccc04a9ede6ebec6bee57050e89d1b452deef4c84031644",
+          "role": "current-ids",
+          "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+          "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+        }
+      },
+      {
+        "path": "exchange/LEDGER_OBLIGATION_BASELINE_2026-10-01.json",
+        "status": "A",
+        "old_mode": "000000",
+        "new_mode": "100644",
+        "old_blob": "0000000000000000000000000000000000000000",
+        "new_blob": "8aefbfe819d988c5d6dbb936c963316ab18bfa8b",
+        "postimage": {
+          "path": "exchange/LEDGER_OBLIGATION_BASELINE_2026-10-01.json",
+          "mode": "100644",
+          "type": "blob",
+          "git_blob": "8aefbfe819d988c5d6dbb936c963316ab18bfa8b",
+          "role": "baseline",
+          "bytes": 1552676,
+          "sha256": "caaff3c116bd2cc64d829054dfa95b6bd43913a63d49a0256b92e49f95bab7c2",
+          "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+          "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+        }
+      },
+      {
+        "path": "exchange/LEDGER_SOURCE_MAP_2026-10-01.json",
+        "status": "A",
+        "old_mode": "000000",
+        "new_mode": "100644",
+        "old_blob": "0000000000000000000000000000000000000000",
+        "new_blob": "76edbab4bf00d42072923125583dcde7d7d80eec",
+        "postimage": {
+          "path": "exchange/LEDGER_SOURCE_MAP_2026-10-01.json",
+          "mode": "100644",
+          "type": "blob",
+          "git_blob": "76edbab4bf00d42072923125583dcde7d7d80eec",
+          "role": "map",
+          "bytes": 1552680,
+          "sha256": "d4ca3fdaca145f6fef13b98e39c512d01688fdbf8db49e271bc985acb03fa03c",
+          "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+          "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+        }
+      },
+      {
+        "path": "exchange/LEDGER_SOURCE_MAP_2026-10-01.md",
+        "status": "A",
+        "old_mode": "000000",
+        "new_mode": "100644",
+        "old_blob": "0000000000000000000000000000000000000000",
+        "new_blob": "9e9f87bebe62b428c139033ca1bc4acd210d98b9",
+        "postimage": {
+          "path": "exchange/LEDGER_SOURCE_MAP_2026-10-01.md",
+          "mode": "100644",
+          "type": "blob",
+          "git_blob": "9e9f87bebe62b428c139033ca1bc4acd210d98b9",
+          "role": "view",
+          "bytes": 10408392,
+          "sha256": "154662e63e58c88a5b3d7c8719f05e9b1d45fd62de682251512c347c3144fb7a",
+          "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+          "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+        }
+      },
+      {
+        "path": "exchange/SETTLE-4836-DISPOSITION-2026-10-01.md",
+        "status": "A",
+        "old_mode": "000000",
+        "new_mode": "100644",
+        "old_blob": "0000000000000000000000000000000000000000",
+        "new_blob": "32f3afdf6add5ba1a9dcf7f80fae42bed2885257",
+        "postimage": {
+          "path": "exchange/SETTLE-4836-DISPOSITION-2026-10-01.md",
+          "mode": "100644",
+          "type": "blob",
+          "git_blob": "32f3afdf6add5ba1a9dcf7f80fae42bed2885257",
+          "role": "DISPOSITION",
+          "bytes": 12958,
+          "ref": "e4ee1f262232a0f5926ea8eee06c3d87e65d6ce2",
+          "sha256": "65fc468aeb5341ac12a768c99f016e3d6bc0dea2c323d07e1c77bf3fa15e2840",
+          "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+          "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+        }
+      },
+      {
+        "path": "exchange/SETTLEMENT-2026-10-01-DECISIONS-DRAFT.md",
+        "status": "A",
+        "old_mode": "000000",
+        "new_mode": "100644",
+        "old_blob": "0000000000000000000000000000000000000000",
+        "new_blob": "8d958654641796ad261a9cf931eaae272ad07913",
+        "postimage": {
+          "path": "exchange/SETTLEMENT-2026-10-01-DECISIONS-DRAFT.md",
+          "mode": "100644",
+          "type": "blob",
+          "git_blob": "8d958654641796ad261a9cf931eaae272ad07913",
+          "role": "DRAFT",
+          "bytes": 30206,
+          "ref": "e4ee1f262232a0f5926ea8eee06c3d87e65d6ce2",
+          "sha256": "2278dd10018e6691787e3c30c8859dbf13f4d29547267d8540a78383e992ae95",
+          "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+          "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+        }
+      },
+      {
+        "path": "exchange/session-prepared-2026-09-25/briefs/CODEX-LED1-NEW-CONTRACT-CURE-2026-10-05.md",
+        "status": "A",
+        "old_mode": "000000",
+        "new_mode": "100644",
+        "old_blob": "0000000000000000000000000000000000000000",
+        "new_blob": "f00a91121a70672311214f383cebb9ed276d530c",
+        "postimage": {
+          "path": "exchange/session-prepared-2026-09-25/briefs/CODEX-LED1-NEW-CONTRACT-CURE-2026-10-05.md",
+          "mode": "100644",
+          "type": "blob",
+          "git_blob": "f00a91121a70672311214f383cebb9ed276d530c",
+          "role": "NEW_BRIEF",
+          "bytes": 5951,
+          "ref": "d07d0a22a629f5b422a00daeedf64caa3467ef59",
+          "sha256": "5e24e3367e8544056d041e62b2ab621ff1eb8bf4da2a69a3263e7236ec95991b",
+          "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+          "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+        }
+      },
+      {
+        "path": "exchange/session-prepared-2026-09-25/doors/CODEX-LED1-ERRATUM-INDEPENDENT-RECHECK-2026-10-02.md",
+        "status": "A",
+        "old_mode": "000000",
+        "new_mode": "100644",
+        "old_blob": "0000000000000000000000000000000000000000",
+        "new_blob": "5fde0ea440a156e8943580ced180456fca459d42",
+        "postimage": {
+          "path": "exchange/session-prepared-2026-09-25/doors/CODEX-LED1-ERRATUM-INDEPENDENT-RECHECK-2026-10-02.md",
+          "mode": "100644",
+          "type": "blob",
+          "git_blob": "5fde0ea440a156e8943580ced180456fca459d42",
+          "role": "RECHECK",
+          "bytes": 15576,
+          "ref": "e4ee1f262232a0f5926ea8eee06c3d87e65d6ce2",
+          "sha256": "ed49901d39fd43daabfb38fd6093065491cb94272d0420b7352d25c8e0aa246c",
+          "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+          "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+        }
+      },
+      {
+        "path": "exchange/session-prepared-2026-09-25/investigations/CODEX-LED1-NEW-CONTRACT-CURE-2026-10-05.md",
+        "status": "A",
+        "old_mode": "000000",
+        "new_mode": "100644",
+        "old_blob": "0000000000000000000000000000000000000000",
+        "new_blob": "5aaf4654825dcf920866708344f0e9882f69a091",
+        "postimage": {
+          "path": "exchange/session-prepared-2026-09-25/investigations/CODEX-LED1-NEW-CONTRACT-CURE-2026-10-05.md",
+          "mode": "100644",
+          "type": "blob",
+          "git_blob": "5aaf4654825dcf920866708344f0e9882f69a091",
+          "role": "CONTRACT",
+          "bytes": 34765,
+          "ref": "d07d0a22a629f5b422a00daeedf64caa3467ef59",
+          "sha256": "b0fe0b7695129c57bc88f03d7670d182846c65134d32786e777f82e85099e143",
+          "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+          "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+        }
+      },
+      {
+        "path": "exchange/session-prepared-2026-09-25/investigations/CODEX-LED1-PLAN-2026-10-01.md",
+        "status": "A",
+        "old_mode": "000000",
+        "new_mode": "100644",
+        "old_blob": "0000000000000000000000000000000000000000",
+        "new_blob": "ab89ff060e1b0176df0f1abbbf49ee77f403f84d",
+        "postimage": {
+          "path": "exchange/session-prepared-2026-09-25/investigations/CODEX-LED1-PLAN-2026-10-01.md",
+          "mode": "100644",
+          "type": "blob",
+          "git_blob": "ab89ff060e1b0176df0f1abbbf49ee77f403f84d",
+          "role": "PLAN",
+          "bytes": 63265,
+          "ref": "e4ee1f262232a0f5926ea8eee06c3d87e65d6ce2",
+          "sha256": "1efd5f146e474c0ec016d6e6512756f2e9be13652f2d6306d1395eda6fb6d1bf",
+          "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+          "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+        }
+      },
+      {
+        "path": "exchange/session-prepared-2026-09-25/investigations/roadmap-after-cut-c-INV-4681/PROGRAM-PHASE-1.md",
+        "status": "A",
+        "old_mode": "000000",
+        "new_mode": "100644",
+        "old_blob": "0000000000000000000000000000000000000000",
+        "new_blob": "0b994159b624271f8584993637ccbe73bb431d75",
+        "postimage": {
+          "path": "exchange/session-prepared-2026-09-25/investigations/roadmap-after-cut-c-INV-4681/PROGRAM-PHASE-1.md",
+          "mode": "100644",
+          "type": "blob",
+          "git_blob": "0b994159b624271f8584993637ccbe73bb431d75",
+          "role": "PROGRAM",
+          "bytes": 63765,
+          "ref": "e4ee1f262232a0f5926ea8eee06c3d87e65d6ce2",
+          "sha256": "5c6cc99843030ff5d1174fe1260fa6f23b8949e29c5c4d2a13175e4ae9024637",
+          "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+          "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+        }
+      },
+      {
+        "path": "exchange/session-prepared-2026-09-25/investigations/settle-2026-10-01/SETTLE-4834-ledger-and-activation.md",
+        "status": "A",
+        "old_mode": "000000",
+        "new_mode": "100644",
+        "old_blob": "0000000000000000000000000000000000000000",
+        "new_blob": "399b28f782b86a9ff328de177275031cb7973fee",
+        "postimage": {
+          "path": "exchange/session-prepared-2026-09-25/investigations/settle-2026-10-01/SETTLE-4834-ledger-and-activation.md",
+          "mode": "100644",
+          "type": "blob",
+          "git_blob": "399b28f782b86a9ff328de177275031cb7973fee",
+          "role": "4834",
+          "bytes": 74342,
+          "ref": "e4ee1f262232a0f5926ea8eee06c3d87e65d6ce2",
+          "sha256": "d3e3b1ed34b8baef538b252acf054ef91f5098a4ac2034e66c6cc5e6f98d9631",
+          "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+          "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+        }
+      },
+      {
+        "path": "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/snapshots/CHECKER.py",
+        "status": "A",
+        "old_mode": "000000",
+        "new_mode": "100644",
+        "old_blob": "0000000000000000000000000000000000000000",
+        "new_blob": "09e3baac47f01897563acf2c55f25d5c8ce216dc",
+        "postimage": {
+          "path": "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/snapshots/CHECKER.py",
+          "mode": "100644",
+          "type": "blob",
+          "git_blob": "09e3baac47f01897563acf2c55f25d5c8ce216dc",
+          "role": "CHECKER",
+          "bytes": 70890,
+          "ref": null,
+          "sha256": "ae3e9fed63a07074aecd993f67c5ad3b84592e87a700b8fe684d1a3f5f44fe31",
+          "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+          "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+        }
+      },
+      {
+        "path": "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/snapshots/ERRATUM-DERIVED.md",
+        "status": "A",
+        "old_mode": "000000",
+        "new_mode": "100644",
+        "old_blob": "0000000000000000000000000000000000000000",
+        "new_blob": "73e03b1d369a92e06a3f78f84bd8196c27fee6e1",
+        "postimage": {
+          "path": "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/snapshots/ERRATUM-DERIVED.md",
+          "mode": "100644",
+          "type": "blob",
+          "git_blob": "73e03b1d369a92e06a3f78f84bd8196c27fee6e1",
+          "role": "ERRATUM",
+          "bytes": 58386,
+          "ref": null,
+          "sha256": "7c04984733871772bcf18f05d32d3f653feb22e8336527b81eb4c6657420fb40",
+          "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+          "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+        }
+      },
+      {
+        "path": "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/snapshots/IDS.txt",
+        "status": "A",
+        "old_mode": "000000",
+        "new_mode": "100644",
+        "old_blob": "0000000000000000000000000000000000000000",
+        "new_blob": "0b360c8dfcc1273b2315fd92a10782250e342833",
+        "postimage": {
+          "path": "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/snapshots/IDS.txt",
+          "mode": "100644",
+          "type": "blob",
+          "git_blob": "0b360c8dfcc1273b2315fd92a10782250e342833",
+          "role": "IDS",
+          "bytes": 2112,
+          "ref": null,
+          "sha256": "0fa18bf4680dd1e554859f8f86e37f6af590b829b9b6ef64d4b9feeda48a2c5b",
+          "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+          "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+        }
+      },
+      {
+        "path": "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/snapshots/LEDGER.md",
+        "status": "A",
+        "old_mode": "000000",
+        "new_mode": "100644",
+        "old_blob": "0000000000000000000000000000000000000000",
+        "new_blob": "35f684272a667d1ec691ea80ee81903144cd0650",
+        "postimage": {
+          "path": "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/snapshots/LEDGER.md",
+          "mode": "100644",
+          "type": "blob",
+          "git_blob": "35f684272a667d1ec691ea80ee81903144cd0650",
+          "role": "LEDGER",
+          "bytes": 125260,
+          "ref": null,
+          "sha256": "e8deb960ce026f768eba6a7a57675486cac864728947890a5c9f77dfe07bac9a",
+          "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+          "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+        }
+      },
+      {
+        "path": "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/snapshots/OLD_BRIEF-DERIVED.md",
+        "status": "A",
+        "old_mode": "000000",
+        "new_mode": "100644",
+        "old_blob": "0000000000000000000000000000000000000000",
+        "new_blob": "2251343deed80f24750cedbe3d57f5a3bdb64143",
+        "postimage": {
+          "path": "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/snapshots/OLD_BRIEF-DERIVED.md",
+          "mode": "100644",
+          "type": "blob",
+          "git_blob": "2251343deed80f24750cedbe3d57f5a3bdb64143",
+          "role": "OLD_BRIEF",
+          "bytes": 4035,
+          "ref": null,
+          "sha256": "564c6a7a81dfab5f4c37a86d1a99602ae3a2a770e99bdef573ec9c6e3f632e2f",
+          "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+          "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+        }
+      },
+      {
+        "path": "exchange/session-prepared-2026-09-25/source/led1-operational-data-2026-10-05/Q61-OPERATIVE-SOURCE.md",
+        "status": "A",
+        "old_mode": "000000",
+        "new_mode": "100644",
+        "old_blob": "0000000000000000000000000000000000000000",
+        "new_blob": "4abc6666225405d9e0f7038bf4d253a8cf935b07",
+        "postimage": {
+          "path": "exchange/session-prepared-2026-09-25/source/led1-operational-data-2026-10-05/Q61-OPERATIVE-SOURCE.md",
+          "mode": "100644",
+          "type": "blob",
+          "git_blob": "4abc6666225405d9e0f7038bf4d253a8cf935b07",
+          "role": "Q61_OPERATIVE",
+          "bytes": 27089,
+          "ref": "14552d043b850dfaf8a7a4018d903d862f92ec52",
+          "sha256": "016be7dcde4a061d5dfe612edbca2663c6899819e735ea7bc3c3e9a923296307",
+          "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+          "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+        }
+      },
+      {
+        "path": "packages/spine/tests/test_capability_ledger.py",
+        "status": "M",
+        "old_mode": "100644",
+        "new_mode": "100644",
+        "old_blob": "09e3baac47f01897563acf2c55f25d5c8ce216dc",
+        "new_blob": "99908734ffecc51b9761aa5e2fadff96c3696b4a",
+        "postimage": {
+          "path": "packages/spine/tests/test_capability_ledger.py",
+          "mode": "100644",
+          "type": "blob",
+          "git_blob": "99908734ffecc51b9761aa5e2fadff96c3696b4a",
+          "bytes": 71911,
+          "sha256": "dc209f8b0c63df29aed07751069379547cfbcfab5c27872bcd1148f220d38f1c",
+          "role": "installed-checker",
+          "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+          "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+        }
+      },
+      {
+        "path": "tools/ledger_disposition.py",
+        "status": "A",
+        "old_mode": "000000",
+        "new_mode": "100644",
+        "old_blob": "0000000000000000000000000000000000000000",
+        "new_blob": "13451245ac8417177194c10e8f338a32830550bc",
+        "postimage": {
+          "path": "tools/ledger_disposition.py",
+          "mode": "100644",
+          "type": "blob",
+          "git_blob": "13451245ac8417177194c10e8f338a32830550bc",
+          "bytes": 53455,
+          "sha256": "3e62511b7debecd31a0d41acfe7c22406ac6b506f9c7761a5daf8a2c2d8e434c",
+          "role": "installed-api",
+          "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+          "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+        }
+      },
+      {
+        "path": "exchange/session-prepared-2026-09-25/doors/CODEX-LED1-ROOT-INPUT-PR312-APPROVAL-2026-10-06.json",
+        "bytes": 5961,
+        "sha256": "583782f3944495eb721bd35a53d9735fedc813287a98d8ee08a0398114feacd8",
+        "git_blob": "da499447ecd43946c344f561dd0772c2e711155e",
+        "mode": "100644",
+        "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+        "status": "A",
+        "old_mode": "000000",
+        "old_blob": "0000000000000000000000000000000000000000"
+      },
+      {
+        "path": "exchange/session-prepared-2026-09-25/source/led1-normal-data-binding-2026-10-06/APPROVED-INPUTS-PR312.json",
+        "bytes": 7086,
+        "sha256": "f49bc8929e0a3627b7fca05266d3580c5dce1aeb444d5e7e148651dcb8713a48",
+        "git_blob": "8d6ad0e2b6a41db3ceac8333af1580b681f4399b",
+        "mode": "100644",
+        "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+        "status": "A",
+        "old_mode": "000000",
+        "old_blob": "0000000000000000000000000000000000000000"
+      },
+      {
+        "path": "tools/stranger_sources.json",
+        "bytes": 2603,
+        "sha256": "288e00212f35ca264750b96dfd89b6c5f5b3607206898dd91031811a2a15e6f3",
+        "mode": "100644",
+        "origin": "accepted independent REGISTER-POSTIMAGE.r1.json; root actual installation accepted",
+        "status": "M",
+        "old_mode": "100644",
+        "old_blob": "df37ab7050e676dcada346bb01467262d0aec466",
+        "inverse": "exchange/led-final-binding-20261009/REGISTER.inverse.r1.diff1061/8faf69c55a0df64cc16702b4ddfef22e83bc8c616c14490da2901e1daea0aad2"
+      },
+      {
+        "path": "exchange/CHECKER_CHANGES.md",
+        "bytes": 192237,
+        "sha256": "fcb39049a5e60c4479abeed87fff2377e6f6e9c3894ccaa80050556c72942cb9",
+        "mode": "100644",
+        "origin": "root accepted ordinary binding completion postimage; whole ordinary bytes independently re-pinned in this preparation",
+        "status": "M",
+        "old_mode": "100644",
+        "old_blob": "00c1ab16e8f6c1112c6b1cb21dd81cd7668e9d2a",
+        "inverse": "restore exact immutable main whole preimage, preserving original accepted postimage/history by reference"
+      }
+    ],
+    "runtime_dependency_path_count": 32,
+    "runtime_dependencies": [
+      {
+        "path": "1_Vision.md",
+        "mode": "100644",
+        "type": "blob",
+        "git_blob": "822dd7236fdfdcad61e209ada62e7697881423a6",
+        "role": "VISION",
+        "bytes": 24786,
+        "ref": "2ba82fec95173aebb808250c06770e76537fdaa5",
+        "sha256": "512407f882187748aefa54ac0fb413b154f8800224cfa559200f72bf0179fd21",
+        "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+        "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+      },
+      {
+        "path": "ARCHITECTURE.md",
+        "mode": "100644",
+        "type": "blob",
+        "git_blob": "6cba1153df5d3c0f84f575e4fece2ede6773890a",
+        "role": "ARCH",
+        "bytes": 159670,
+        "ref": "2ba82fec95173aebb808250c06770e76537fdaa5",
+        "sha256": "d98e75456dc76f826bd062edeae056b62b0e46d9d655c27d09479fd72073b2de",
+        "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+        "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+      },
+      {
+        "path": "FORKS.md",
+        "mode": "100644",
+        "type": "blob",
+        "git_blob": "71fb839d27fabe1472df4aa85d57d183d2624a4d",
+        "role": "FORKS",
+        "bytes": 46970,
+        "ref": "2ba82fec95173aebb808250c06770e76537fdaa5",
+        "sha256": "88aa1e7b6a515987359bfe2d133738746425d81f3fcaccfd99965eebdd78bb37",
+        "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+        "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+      },
+      {
+        "path": "GROUNDWORK.md",
+        "mode": "100644",
+        "type": "blob",
+        "git_blob": "2bd168790f887cd3f6bc5c375feb8a122b96c27b",
+        "role": "GROUND",
+        "bytes": 65621,
+        "ref": "2ba82fec95173aebb808250c06770e76537fdaa5",
+        "sha256": "85f844190a960897a0473076defbafb40bd08f68922bb795c022a6aaecac117c",
+        "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+        "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+      },
+      {
+        "path": "exchange/CAPABILITY_LEDGER.md",
+        "mode": "100644",
+        "type": "blob",
+        "git_blob": "b4d617d64e78ed409e626f8e534c2a26062b054a",
+        "bytes": 166807,
+        "sha256": "9d3ae04b592f5dcfb60f5dae6861ce92931c375f4f378ff2ba0174d67c5c6e4d",
+        "role": "current-ledger",
+        "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+        "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+      },
+      {
+        "path": "exchange/CAPABILITY_LEDGER_IDS.txt",
+        "mode": "100644",
+        "type": "blob",
+        "git_blob": "53c1ebf8f8f102881e144a49ef5afbbcccf848c6",
+        "bytes": 4117,
+        "sha256": "2e2e13b38f3596324ccc04a9ede6ebec6bee57050e89d1b452deef4c84031644",
+        "role": "current-ids",
+        "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+        "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+      },
+      {
+        "path": "exchange/LEDGER_OBLIGATION_BASELINE_2026-10-01.json",
+        "mode": "100644",
+        "type": "blob",
+        "git_blob": "8aefbfe819d988c5d6dbb936c963316ab18bfa8b",
+        "role": "baseline",
+        "bytes": 1552676,
+        "sha256": "caaff3c116bd2cc64d829054dfa95b6bd43913a63d49a0256b92e49f95bab7c2",
+        "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+        "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+      },
+      {
+        "path": "exchange/LEDGER_SOURCE_MAP_2026-10-01.json",
+        "mode": "100644",
+        "type": "blob",
+        "git_blob": "76edbab4bf00d42072923125583dcde7d7d80eec",
+        "role": "map",
+        "bytes": 1552680,
+        "sha256": "d4ca3fdaca145f6fef13b98e39c512d01688fdbf8db49e271bc985acb03fa03c",
+        "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+        "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+      },
+      {
+        "path": "exchange/LEDGER_SOURCE_MAP_2026-10-01.md",
+        "mode": "100644",
+        "type": "blob",
+        "git_blob": "9e9f87bebe62b428c139033ca1bc4acd210d98b9",
+        "role": "view",
+        "bytes": 10408392,
+        "sha256": "154662e63e58c88a5b3d7c8719f05e9b1d45fd62de682251512c347c3144fb7a",
+        "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+        "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+      },
+      {
+        "path": "exchange/MERGED_FLOORS_PROPOSAL.md",
+        "mode": "100644",
+        "type": "blob",
+        "git_blob": "63905c0364ffc20aeb7a36cea06c5d2db27e6cc2",
+        "role": "FLOORS",
+        "bytes": 18678,
+        "ref": "2ba82fec95173aebb808250c06770e76537fdaa5",
+        "sha256": "a82123745586a55fa4476d06895274d45a9e3048bc6fc14615d603a45d513024",
+        "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+        "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+      },
+      {
+        "path": "exchange/PRESUMED_RULINGS.md",
+        "mode": "100644",
+        "type": "blob",
+        "git_blob": "a7d7601a6003e69cf4fd53c7ef6e657f854f9bf1",
+        "role": "PRESUMED",
+        "bytes": 802916,
+        "ref": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+        "sha256": "03940510585e068238ec7fffdf313a9dd13c4175bc37be90e357a429b49691e8",
+        "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+        "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+      },
+      {
+        "path": "exchange/RULINGS_2026-09-24.md",
+        "mode": "100644",
+        "type": "blob",
+        "git_blob": "c53313fe7cf63afbf28b885d46e94bc6e0b37aad",
+        "role": "R24",
+        "bytes": 116281,
+        "ref": "2ba82fec95173aebb808250c06770e76537fdaa5",
+        "sha256": "a7cf9277b0b5e27d08f793aaad69fc70bacfba62a79818f669ac90637a731a24",
+        "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+        "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+      },
+      {
+        "path": "exchange/RULINGS_2026-09-25.md",
+        "mode": "100644",
+        "type": "blob",
+        "git_blob": "6b8815514f6fccf7cd0c9c329f8245740d0174cb",
+        "role": "R25",
+        "bytes": 11326,
+        "ref": "2ba82fec95173aebb808250c06770e76537fdaa5",
+        "sha256": "47cdcf350e7e009f019c79daf785de9090257ed084d57ae05d28e79018c753f1",
+        "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+        "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+      },
+      {
+        "path": "exchange/RULINGS_2026-09-30.md",
+        "mode": "100644",
+        "type": "blob",
+        "git_blob": "92b0866633f744dc5618fe73ab5bb447eef0c90a",
+        "role": "R30",
+        "bytes": 190285,
+        "ref": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+        "sha256": "bf00719ed4360a488c9c32793376a17e1a7a51d113edd7935705e46ee25b3d9f",
+        "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+        "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+      },
+      {
+        "path": "exchange/SETTLE-4836-DISPOSITION-2026-10-01.md",
+        "mode": "100644",
+        "type": "blob",
+        "git_blob": "32f3afdf6add5ba1a9dcf7f80fae42bed2885257",
+        "role": "DISPOSITION",
+        "bytes": 12958,
+        "ref": "e4ee1f262232a0f5926ea8eee06c3d87e65d6ce2",
+        "sha256": "65fc468aeb5341ac12a768c99f016e3d6bc0dea2c323d07e1c77bf3fa15e2840",
+        "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+        "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+      },
+      {
+        "path": "exchange/SETTLEMENT-2026-10-01-DECISIONS-DRAFT.md",
+        "mode": "100644",
+        "type": "blob",
+        "git_blob": "8d958654641796ad261a9cf931eaae272ad07913",
+        "role": "DRAFT",
+        "bytes": 30206,
+        "ref": "e4ee1f262232a0f5926ea8eee06c3d87e65d6ce2",
+        "sha256": "2278dd10018e6691787e3c30c8859dbf13f4d29547267d8540a78383e992ae95",
+        "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+        "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+      },
+      {
+        "path": "exchange/SETTLEMENT-2026-10-01.md",
+        "mode": "100644",
+        "type": "blob",
+        "git_blob": "7fabaeb840721f09731fe4c25b503495b43f0a08",
+        "role": "SETTLE",
+        "bytes": 35207,
+        "ref": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+        "sha256": "ad682ef82e4c0f3d21e317887605ef679f86b9aacb404f6627593b854507eecc",
+        "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+        "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+      },
+      {
+        "path": "exchange/session-prepared-2026-09-25/briefs/CODEX-LED1-NEW-CONTRACT-CURE-2026-10-05.md",
+        "mode": "100644",
+        "type": "blob",
+        "git_blob": "f00a91121a70672311214f383cebb9ed276d530c",
+        "role": "NEW_BRIEF",
+        "bytes": 5951,
+        "ref": "d07d0a22a629f5b422a00daeedf64caa3467ef59",
+        "sha256": "5e24e3367e8544056d041e62b2ab621ff1eb8bf4da2a69a3263e7236ec95991b",
+        "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+        "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+      },
+      {
+        "path": "exchange/session-prepared-2026-09-25/doors/CODEX-LED1-ERRATUM-INDEPENDENT-RECHECK-2026-10-02.md",
+        "mode": "100644",
+        "type": "blob",
+        "git_blob": "5fde0ea440a156e8943580ced180456fca459d42",
+        "role": "RECHECK",
+        "bytes": 15576,
+        "ref": "e4ee1f262232a0f5926ea8eee06c3d87e65d6ce2",
+        "sha256": "ed49901d39fd43daabfb38fd6093065491cb94272d0420b7352d25c8e0aa246c",
+        "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+        "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+      },
+      {
+        "path": "exchange/session-prepared-2026-09-25/investigations/CODEX-LED1-NEW-CONTRACT-CURE-2026-10-05.md",
+        "mode": "100644",
+        "type": "blob",
+        "git_blob": "5aaf4654825dcf920866708344f0e9882f69a091",
+        "role": "CONTRACT",
+        "bytes": 34765,
+        "ref": "d07d0a22a629f5b422a00daeedf64caa3467ef59",
+        "sha256": "b0fe0b7695129c57bc88f03d7670d182846c65134d32786e777f82e85099e143",
+        "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+        "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+      },
+      {
+        "path": "exchange/session-prepared-2026-09-25/investigations/CODEX-LED1-PLAN-2026-10-01.md",
+        "mode": "100644",
+        "type": "blob",
+        "git_blob": "ab89ff060e1b0176df0f1abbbf49ee77f403f84d",
+        "role": "PLAN",
+        "bytes": 63265,
+        "ref": "e4ee1f262232a0f5926ea8eee06c3d87e65d6ce2",
+        "sha256": "1efd5f146e474c0ec016d6e6512756f2e9be13652f2d6306d1395eda6fb6d1bf",
+        "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+        "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+      },
+      {
+        "path": "exchange/session-prepared-2026-09-25/investigations/roadmap-after-cut-c-INV-4681/PROGRAM-PHASE-1.md",
+        "mode": "100644",
+        "type": "blob",
+        "git_blob": "0b994159b624271f8584993637ccbe73bb431d75",
+        "role": "PROGRAM",
+        "bytes": 63765,
+        "ref": "e4ee1f262232a0f5926ea8eee06c3d87e65d6ce2",
+        "sha256": "5c6cc99843030ff5d1174fe1260fa6f23b8949e29c5c4d2a13175e4ae9024637",
+        "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+        "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+      },
+      {
+        "path": "exchange/session-prepared-2026-09-25/investigations/settle-2026-10-01/SETTLE-4834-ledger-and-activation.md",
+        "mode": "100644",
+        "type": "blob",
+        "git_blob": "399b28f782b86a9ff328de177275031cb7973fee",
+        "role": "4834",
+        "bytes": 74342,
+        "ref": "e4ee1f262232a0f5926ea8eee06c3d87e65d6ce2",
+        "sha256": "d3e3b1ed34b8baef538b252acf054ef91f5098a4ac2034e66c6cc5e6f98d9631",
+        "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+        "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+      },
+      {
+        "path": "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/snapshots/CHECKER.py",
+        "mode": "100644",
+        "type": "blob",
+        "git_blob": "09e3baac47f01897563acf2c55f25d5c8ce216dc",
+        "role": "CHECKER",
+        "bytes": 70890,
+        "ref": null,
+        "sha256": "ae3e9fed63a07074aecd993f67c5ad3b84592e87a700b8fe684d1a3f5f44fe31",
+        "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+        "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+      },
+      {
+        "path": "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/snapshots/ERRATUM-DERIVED.md",
+        "mode": "100644",
+        "type": "blob",
+        "git_blob": "73e03b1d369a92e06a3f78f84bd8196c27fee6e1",
+        "role": "ERRATUM",
+        "bytes": 58386,
+        "ref": null,
+        "sha256": "7c04984733871772bcf18f05d32d3f653feb22e8336527b81eb4c6657420fb40",
+        "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+        "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+      },
+      {
+        "path": "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/snapshots/IDS.txt",
+        "mode": "100644",
+        "type": "blob",
+        "git_blob": "0b360c8dfcc1273b2315fd92a10782250e342833",
+        "role": "IDS",
+        "bytes": 2112,
+        "ref": null,
+        "sha256": "0fa18bf4680dd1e554859f8f86e37f6af590b829b9b6ef64d4b9feeda48a2c5b",
+        "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+        "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+      },
+      {
+        "path": "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/snapshots/LEDGER.md",
+        "mode": "100644",
+        "type": "blob",
+        "git_blob": "35f684272a667d1ec691ea80ee81903144cd0650",
+        "role": "LEDGER",
+        "bytes": 125260,
+        "ref": null,
+        "sha256": "e8deb960ce026f768eba6a7a57675486cac864728947890a5c9f77dfe07bac9a",
+        "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+        "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+      },
+      {
+        "path": "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/snapshots/OLD_BRIEF-DERIVED.md",
+        "mode": "100644",
+        "type": "blob",
+        "git_blob": "2251343deed80f24750cedbe3d57f5a3bdb64143",
+        "role": "OLD_BRIEF",
+        "bytes": 4035,
+        "ref": null,
+        "sha256": "564c6a7a81dfab5f4c37a86d1a99602ae3a2a770e99bdef573ec9c6e3f632e2f",
+        "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+        "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+      },
+      {
+        "path": "exchange/session-prepared-2026-09-25/source/led1-operational-data-2026-10-05/Q61-OPERATIVE-SOURCE.md",
+        "mode": "100644",
+        "type": "blob",
+        "git_blob": "4abc6666225405d9e0f7038bf4d253a8cf935b07",
+        "role": "Q61_OPERATIVE",
+        "bytes": 27089,
+        "ref": "14552d043b850dfaf8a7a4018d903d862f92ec52",
+        "sha256": "016be7dcde4a061d5dfe612edbca2663c6899819e735ea7bc3c3e9a923296307",
+        "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+        "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+      },
+      {
+        "path": "packages/spine/tests/test_capability_ledger.py",
+        "mode": "100644",
+        "type": "blob",
+        "git_blob": "99908734ffecc51b9761aa5e2fadff96c3696b4a",
+        "bytes": 71911,
+        "sha256": "dc209f8b0c63df29aed07751069379547cfbcfab5c27872bcd1148f220d38f1c",
+        "role": "installed-checker",
+        "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+        "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+      },
+      {
+        "path": "tools/ledger_disposition.py",
+        "mode": "100644",
+        "type": "blob",
+        "git_blob": "13451245ac8417177194c10e8f338a32830550bc",
+        "bytes": 53455,
+        "sha256": "3e62511b7debecd31a0d41acfe7c22406ac6b506f9c7761a5daf8a2c2d8e434c",
+        "role": "installed-api",
+        "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+        "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+      },
+      {
+        "path": "verifier/EXPORT_FORMAT.md",
+        "mode": "100644",
+        "type": "blob",
+        "git_blob": "dacf525a16edf7c27dd89bf0cebbdbfcfb0df369",
+        "role": "EXPORT",
+        "bytes": 34446,
+        "ref": "2ba82fec95173aebb808250c06770e76537fdaa5",
+        "sha256": "c8affda1884036b8fcdb47fd1df9495287a22bd37bd7f5d45a143ac6117915b5",
+        "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+        "pin_basis": "accepted source/approved manifest literal; tree metadata observed, no fresh held-body hash"
+      }
+    ],
+    "unchanged_main_dependency_count": 11,
+    "unchanged_main_dependencies": [
+      "1_Vision.md",
+      "ARCHITECTURE.md",
+      "FORKS.md",
+      "GROUNDWORK.md",
+      "exchange/MERGED_FLOORS_PROPOSAL.md",
+      "exchange/PRESUMED_RULINGS.md",
+      "exchange/RULINGS_2026-09-24.md",
+      "exchange/RULINGS_2026-09-25.md",
+      "exchange/RULINGS_2026-09-30.md",
+      "exchange/SETTLEMENT-2026-10-01.md",
+      "verifier/EXPORT_FORMAT.md"
+    ],
+    "metadata_evidence": "Immutable main→DataW raw comparison119 paths:117 exchange and checker/API; selection is only21 runtime differences plus4 exact binding/provenance postimages. No119-record blanket adoption/publication.",
+    "no_other_delta": "Every nonselected path/mode/blob stays exact immutable main. Preserve the remaining DataW histories by exact qualified reference; do not merge continuation/DataW ancestry or export historical coordinate-bearing MANIFEST. No STORE/instruction enactment or gate/workflow/sealed-source change.",
+    "before_question_vs_effect": "No built combined commit is required for this conditional policy question. Independent/root must freeze actual combined commit/tree, exact selected-path/fullpostimage equality and outgoing disclosure before programme execution or presenting the final candidate. No arbitrary later main substitution.",
+    "subsequent_records": "Necessary truthful stage attribution/register/revert/final-digest/founder-digest completion may be appended only in existing exchange/CHECKER_CHANGES.md under ordinary standing authority and separate exact source/postimage/inverse review. Freeze the actual resulting postimage before dependent consumption/final candidate; no new record series or silent extra path.",
+    "inverse": "For each selected existing path restore its exact immutable-main old blob/mode; remove only the selected originally absent files under qualified same-subject ownership. Register uses the exact accepted reciprocal inverse. Preserve original histories/pins. No reset, history rewrite, cleanup or inverse effect occurs by this question.",
+    "portability": "Installed API approved_inputs matches the selected7086-byte manifest. _read_fixed/load_disposition_inputs reads fixed working files; historical refs are checked metadata, not Git-object loader dependencies. No runtime MANIFEST dependency. Any required coordinate-bearing/unrepresented input discovered later stops before use/export."
+  },
+  "source_admission": {
+    "positive_contract": {
+      "whole_file_count": 14,
+      "required_ids": [
+        "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG",
+        "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT",
+        "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them",
+        "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night",
+        "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE",
+        "packages.spine.tests.test_capability_ledger.CapabilityLedger.test_the_LEDGER_tells_the_truth"
+      ],
+      "reviewed_base": "ac26388c7d8173a6d0942dbbfb351a58ace913b3",
+      "new_later_reads": [
+        {
+          "path": "packages/spine/tests/test_journey_1_member_reports.py",
+          "sha256": "65c7ab56d8c6ad366f6eeae3b5251f36aafa3f26684996eb72f0b0303713c51d",
+          "pin_kind": "accepted register literal; no fresh held-body hash"
+        },
+        {
+          "path": "packages/spine/tests/test_journey_2_operator_accepts.py",
+          "sha256": "d9a7c75e87c6287c6db87180834c1ffcb448ee3c184b90107fdfe4cc6c1e393f",
+          "pin_kind": "accepted register literal; no fresh held-body hash"
+        },
+        {
+          "path": "packages/spine/tests/test_journey_3_recipient_guided.py",
+          "sha256": "6a16e7bf691cbac6b291f421f005abd085a5b1a404a487c6865d25d49f2285e5",
+          "pin_kind": "accepted register literal; no fresh held-body hash"
+        },
+        {
+          "path": "packages/spine/tests/test_journey_4_maintainer_recovers.py",
+          "sha256": "0856af7b33f126748034faedc25d8a3c5ceef50caec8fb3aba4dbb4ef5ba6618",
+          "pin_kind": "accepted register literal; no fresh held-body hash"
+        },
+        {
+          "path": "packages/spine/tests/test_journey_5_verifier_establishes.py",
+          "sha256": "f81a6049022ac2bb856fdc4463b5b7fabb2b137530fbce0ec67f9f977a96057c",
+          "pin_kind": "accepted register literal; no fresh held-body hash"
+        },
+        {
+          "path": "packages/spine/tests/test_living_loop.py",
+          "sha256": "2ad86c75ef65a5f532ffae6f2048d94db50995065f0487724a2ab7e0c541c8d6",
+          "pin_kind": "accepted register literal; no fresh held-body hash"
+        },
+        {
+          "path": "packages/spine/tests/test_third_party_verifier.py",
+          "sha256": "823143676d9b60593d9012948f98d7e8912676b9a8b1fb76faf46a8c05ca8e4a",
+          "pin_kind": "accepted register literal; no fresh held-body hash"
+        },
+        {
+          "path": "tools/stranger.py",
+          "sha256": "e5bb2bbf80e15a9193f4da662a3b4f19de5abe3da1cf65395f581f2460cebae5",
+          "pin_kind": "accepted register literal; no fresh held-body hash"
+        },
+        {
+          "path": "verifier/verify_libration_export.py",
+          "sha256": "8efda8b728381e0602aee9b0dbe945efe72a585383ced30d453ef57af5d5f049",
+          "pin_kind": "accepted register literal; no fresh held-body hash"
+        }
+      ],
+      "register_files": {
+        "packages/spine/tests/__init__.py": "ad311f83b4c98a853cddc637e45f5d6829f63ad687bfeaa342a65e8578e08ee4",
+        "packages/spine/tests/db_util.py": "1fdd84c38d3f3dd06b4dbe7dc2e88a8fea40dc52b571e25ff3851365b50c7673",
+        "packages/spine/tests/local_tsa.py": "cbcedbba1bcb196a74acf5358ecf7bc3f34a17cdb1011fad6aaa3186db01b457",
+        "packages/spine/tests/stranger_capture.py": "d1fc9c4d31d0e7c44cd83ace1a497d89f47e6f3103e3a2b94f18925191a51f14",
+        "packages/spine/tests/test_capability_ledger.py": "dc209f8b0c63df29aed07751069379547cfbcfab5c27872bcd1148f220d38f1c",
+        "packages/spine/tests/test_journey_1_member_reports.py": "65c7ab56d8c6ad366f6eeae3b5251f36aafa3f26684996eb72f0b0303713c51d",
+        "packages/spine/tests/test_journey_2_operator_accepts.py": "d9a7c75e87c6287c6db87180834c1ffcb448ee3c184b90107fdfe4cc6c1e393f",
+        "packages/spine/tests/test_journey_3_recipient_guided.py": "6a16e7bf691cbac6b291f421f005abd085a5b1a404a487c6865d25d49f2285e5",
+        "packages/spine/tests/test_journey_4_maintainer_recovers.py": "0856af7b33f126748034faedc25d8a3c5ceef50caec8fb3aba4dbb4ef5ba6618",
+        "packages/spine/tests/test_journey_5_verifier_establishes.py": "f81a6049022ac2bb856fdc4463b5b7fabb2b137530fbce0ec67f9f977a96057c",
+        "packages/spine/tests/test_living_loop.py": "2ad86c75ef65a5f532ffae6f2048d94db50995065f0487724a2ab7e0c541c8d6",
+        "packages/spine/tests/test_third_party_verifier.py": "823143676d9b60593d9012948f98d7e8912676b9a8b1fb76faf46a8c05ca8e4a",
+        "tools/stranger.py": "e5bb2bbf80e15a9193f4da662a3b4f19de5abe3da1cf65395f581f2460cebae5",
+        "verifier/verify_libration_export.py": "8efda8b728381e0602aee9b0dbe945efe72a585383ced30d453ef57af5d5f049"
+      },
+      "reused_prefix_count": 5,
+      "positive_caller": "One separately source/command-qualified success caller; do not reuse the old negative wrapper that raises on unexpected success. No R7/refusal replay."
+    },
+    "held_inventory": {
+      "automated_readers": 44,
+      "basis": "a2eed0dfb42a3416b5ef437168285d245d555c81",
+      "consumers": 5,
+      "inventory_kind": "Git tree metadata only; no held blob read or hash",
+      "rows": [
+        {
+          "git_blob": "de46a1464f193bc5df993bfcf5c8dd92b4230b04",
+          "mode": "100644",
+          "path": "evals/records/the-47-mind-outputs-2026-08-29.sql",
+          "purpose": "automated-reader-only"
+        },
+        {
+          "git_blob": "0ecb0acdb2609e7b37f393e5a4777399a4f53835",
+          "mode": "100644",
+          "path": "exchange/founder-lane/DIRECTED_DRAFTS.md",
+          "purpose": "automated-reader-only"
+        },
+        {
+          "git_blob": "d605912e2d1432528b52174b421da5f306333f2c",
+          "mode": "100644",
+          "path": "exchange/founder-lane/DIRECTED_FLOORS.md",
+          "purpose": "automated-reader-only"
+        },
+        {
+          "git_blob": "8c57bbb7fa24c0396f026808742468a5de715b97",
+          "mode": "100644",
+          "path": "exchange/founder-lane/EXAM1_INDEPENDENT.md",
+          "purpose": "automated-reader-only"
+        },
+        {
+          "git_blob": "c892c5ebb67480f4fbe810b723abe70541a07740",
+          "mode": "100644",
+          "path": "exchange/founder-lane/EXAM2_HORIZON.md",
+          "purpose": "automated-reader-only"
+        },
+        {
+          "git_blob": "68974da6bd662c1f8e27355ab0cfcf6bdcbbbb68",
+          "mode": "100644",
+          "path": "exchange/sealed-lane/DIRECTED_DRAFTS.md",
+          "purpose": "automated-reader-only"
+        },
+        {
+          "git_blob": "34595b3358e47107c2337a3d78d76c7afd636724",
+          "mode": "100644",
+          "path": "exchange/sealed-lane/DIRECTED_FLOORS.md",
+          "purpose": "automated-reader-only"
+        },
+        {
+          "git_blob": "f15728bd93c904b5fc48cca13f0fc8885cdeaaab",
+          "mode": "100644",
+          "path": "exchange/sealed-lane/EXAM1_INDEPENDENT.md",
+          "purpose": "automated-reader-only"
+        },
+        {
+          "git_blob": "89e8cb82ce7779e2c2b850d719a695096810893f",
+          "mode": "100644",
+          "path": "exchange/sealed-lane/EXAM2_HORIZON.md",
+          "purpose": "automated-reader-only"
+        },
+        {
+          "git_blob": "ef1c17fde662f125a319559fb3671252fec9542f",
+          "mode": "100644",
+          "path": "exchange/sealed-lane/ORIENTATION.md",
+          "purpose": "automated-reader-only"
+        },
+        {
+          "git_blob": "8f34157f6b589c0c2cd9f24358ec700eeb0e089c",
+          "mode": "100644",
+          "path": "sheets/A45_NOTICE_TEMPLATES_v2.md",
+          "purpose": "automated-reader-only"
+        },
+        {
+          "git_blob": "bd4c2fd7d5d54fcbc390bd933b9e1229c6716522",
+          "mode": "100644",
+          "path": "sheets/AMBER_WORKSHEET.md",
+          "purpose": "automated-reader-only"
+        },
+        {
+          "git_blob": "159b33ec88b1a8cf6f9e250d583fe460266efece",
+          "mode": "100644",
+          "path": "sheets/BOOK_DELTAS_2_FOR_RATIFICATION.md",
+          "purpose": "automated-reader-only"
+        },
+        {
+          "git_blob": "839cb4ac00d1cf95e2888898e5048b2536dabab4",
+          "mode": "100644",
+          "path": "sheets/BOOK_DELTAS_3_FOR_RATIFICATION.md",
+          "purpose": "automated-reader-only"
+        },
+        {
+          "git_blob": "7df055e6d1983c9d7259f5d4d4eaf6bb8601f006",
+          "mode": "100644",
+          "path": "sheets/BOOK_DELTAS_FOR_RATIFICATION.md",
+          "purpose": "automated-reader-only"
+        },
+        {
+          "git_blob": "657f233a426cb0f465b9ac797d28cb72921fff3f",
+          "mode": "100644",
+          "path": "sheets/BOOK_I_QUESTIONS_SHEET_Q13.md",
+          "purpose": "automated-reader-only"
+        },
+        {
+          "git_blob": "b163d522be587e432f610a3c3501d2465094e47a",
+          "mode": "100644",
+          "path": "sheets/CEREMONY_DIFFS.md",
+          "purpose": "automated-reader-only"
+        },
+        {
+          "git_blob": "69bb17c8b949a8457e08df03c451e39c7e40bc9a",
+          "mode": "100644",
+          "path": "sheets/DEPLOY_COUNCIL.md",
+          "purpose": "automated-reader-only"
+        },
+        {
+          "git_blob": "c294abb454649f6d977351741f2b10000227895c",
+          "mode": "100644",
+          "path": "sheets/DEPLOY_RUNBOOK.md",
+          "purpose": "automated-reader-only"
+        },
+        {
+          "git_blob": "da61f2c14d58e0e5944ffdd4fea2fa351a0f69f0",
+          "mode": "100644",
+          "path": "sheets/DISPATCH_LANE.md",
+          "purpose": "automated-reader-only"
+        },
+        {
+          "git_blob": "3ca5a7ebe3d8467d74171a93ba48b7fc80fac37d",
+          "mode": "100644",
+          "path": "sheets/FM16_FOLDIN_SHEET_Q10.md",
+          "purpose": "automated-reader-only"
+        },
+        {
+          "git_blob": "2b4c8c3da3fabef5ffc5e7f551a879bfffce9340",
+          "mode": "100644",
+          "path": "sheets/GATE_A_REVIEW_SHEET.md",
+          "purpose": "automated-reader-only"
+        },
+        {
+          "git_blob": "84951b55a0dce7e66a4f7565b00c941058fca4e4",
+          "mode": "100644",
+          "path": "sheets/GATE_B_CHECKLIST.md",
+          "purpose": "automated-reader-only"
+        },
+        {
+          "git_blob": "5359db84a7413d84d8f860b17017fc79a786d946",
+          "mode": "100644",
+          "path": "sheets/HOLDS_LANE_SENTENCES_FOR_RATIFICATION.md",
+          "purpose": "automated-reader-only"
+        },
+        {
+          "git_blob": "99af248b906a07ec95d678736b0ae837855e3514",
+          "mode": "100644",
+          "path": "sheets/MEASURES_SHEET_Q14.md",
+          "purpose": "automated-reader-only"
+        },
+        {
+          "git_blob": "747239b1714a03c0f2bf1a7eab811986cd677654",
+          "mode": "100644",
+          "path": "sheets/PAGE_LANE.md",
+          "purpose": "automated-reader-only"
+        },
+        {
+          "git_blob": "795a8991bed7706a56857ffc53cecb366edeeac1",
+          "mode": "100644",
+          "path": "sheets/Q2_CONSEQUENCES_BRIEF.md",
+          "purpose": "automated-reader-only"
+        },
+        {
+          "git_blob": "102697ffc0f079669bb1f622367a9d4c6001e49d",
+          "mode": "100644",
+          "path": "sheets/README.md",
+          "purpose": "automated-reader-only"
+        },
+        {
+          "git_blob": "4cba80fc06576e4750670790dcc915c77ddbd6df",
+          "mode": "100644",
+          "path": "sheets/ROAD_WALK_HANDOFF_2026-08-29.md",
+          "purpose": "automated-reader-only"
+        },
+        {
+          "git_blob": "c699fd34bdb6c4c35b572cf21f25b88429144ff1",
+          "mode": "100644",
+          "path": "sheets/SEND_RAIL_REGISTRATIONS.md",
+          "purpose": "automated-reader-only"
+        },
+        {
+          "git_blob": "4345f69eaf99e90b4442f3675300a7e4d827e20c",
+          "mode": "100644",
+          "path": "sheets/SENTENCES_FOR_RATIFICATION_2026-08-29.md",
+          "purpose": "automated-reader-only"
+        },
+        {
+          "git_blob": "fda01b516c46959e2db9b61b15b6890df3986b34",
+          "mode": "100644",
+          "path": "sheets/SESSION_CONTINUITY_LAW_FOR_RATIFICATION.md",
+          "purpose": "automated-reader-only"
+        },
+        {
+          "git_blob": "f827b6f5f84ccca181f3d3c9c5fa5e06fb51cdf6",
+          "mode": "100644",
+          "path": "sheets/SITTING1_RIDER_SEED_PENDING.md",
+          "purpose": "automated-reader-only"
+        },
+        {
+          "git_blob": "906f07df830f95d8047866cc3c01126a93fe641e",
+          "mode": "100644",
+          "path": "sheets/THE_CONNECTION_TEST_FOR_RATIFICATION.md",
+          "purpose": "automated-reader-only"
+        },
+        {
+          "git_blob": "9795052ec41082cc8f9a6b9a828c948956f4a2ea",
+          "mode": "100644",
+          "path": "sheets/THE_HOUR_COUNCIL.md",
+          "purpose": "automated-reader-only"
+        },
+        {
+          "git_blob": "a362175f31697146f728a4414bb21ba61fdae69c",
+          "mode": "100644",
+          "path": "sheets/THE_ROAD_SITTINGS.md",
+          "purpose": "automated-reader-only"
+        },
+        {
+          "git_blob": "2511322b01dcd04ca532b68064e3b378d67d96a9",
+          "mode": "100644",
+          "path": "sheets/THE_RULING_SITTING.md",
+          "purpose": "automated-reader-only"
+        },
+        {
+          "git_blob": "f223a88a50016c2fd6a313df9ff1eb61f8a74d55",
+          "mode": "100644",
+          "path": "sheets/THE_STOP_COUNCIL.md",
+          "purpose": "automated-reader-only"
+        },
+        {
+          "git_blob": "61b3522283c08f83501efb8d05fa237fc7b30f6e",
+          "mode": "100644",
+          "path": "sheets/TRANCHE_2_REVIEW_SHEET.md",
+          "purpose": "automated-reader-only"
+        },
+        {
+          "git_blob": "f9dbd7e494aae4d3980cc6d895f38b65246dffa0",
+          "mode": "100644",
+          "path": "sheets/VAULT_51_ALIGNMENT_CANDIDATE.md",
+          "purpose": "automated-reader-only"
+        },
+        {
+          "git_blob": "cf4878995ef5d1745be0f57cdb650f70c4542413",
+          "mode": "100644",
+          "path": "sheets/VAULT_CURES_SHEET_Q12.md",
+          "purpose": "automated-reader-only"
+        },
+        {
+          "git_blob": "9092a3cbd2da1607d938b0004d16eb15b1e47633",
+          "mode": "100644",
+          "path": "sheets/VERIFIER_PUBLICATION.md",
+          "purpose": "automated-reader-only"
+        },
+        {
+          "git_blob": "a300c64e490f72a8c0b1ebb22f9827426f82e475",
+          "mode": "100644",
+          "path": "sheets/WORDS_SHEET_Q9_Q16.md",
+          "purpose": "automated-reader-only"
+        },
+        {
+          "git_blob": "233e11d312406cc1957cfb4d5982b506a2d27d59",
+          "mode": "100644",
+          "path": "evidence/doors/r16-part8-2026-09-30/BYPASS-4725.md",
+          "purpose": "automated-reader-only"
+        },
+        {
+          "git_blob": "9315abc14cc0a5f6a623e70751bdd88066a68c84",
+          "mode": "100644",
+          "path": "packages/spine/api/app.py",
+          "purpose": "normal-gate-consumer"
+        },
+        {
+          "git_blob": "c90063ec6567d444a3491550063700809b5fbece",
+          "mode": "100644",
+          "path": "packages/spine/understand/router.py",
+          "purpose": "normal-gate-consumer"
+        },
+        {
+          "git_blob": "038882d9bf97c03563752123702a79a18e4be141",
+          "mode": "100644",
+          "path": "packages/spine/proof/verify.py",
+          "purpose": "normal-gate-consumer"
+        },
+        {
+          "git_blob": "cb01f8978afdd3fed7f1e395d2a69ac09c088eef",
+          "mode": "100644",
+          "path": "verifier/verify_libration_export.py",
+          "purpose": "normal-gate-consumer"
+        },
+        {
+          "git_blob": "4baebae24c9869bbacfb3038cf4b9fe6a5febf3f",
+          "mode": "100644",
+          "path": "tools/archmap.py",
+          "purpose": "normal-gate-consumer"
+        }
+      ]
+    },
+    "held_metadata_currentness": "All49 path/mode/blob nominations matched both exact immutable main and DataW by ls-tree metadata only. No held body acquired or hashed. Recheck equality to actual composition before corresponding access.",
+    "purpose_limit": "Nine later bodies only for unchanged source contract;44 automated readers and5 consumers only through unchanged qualified normal/full gates/startup. Public SQL scanner text is automated inspection only, not SQL execution. No unrelated semantic reading, manual sweep, unlisted held supplier, old held external-landing/PR63/PR76 sequence or private-source release."
+  },
+  "lifecycle_clauses": [
+    {
+      "number": 1,
+      "text": "1. Candidate/composition: retain exact checker71911/dc209f8b0c63df29aed07751069379547cfbcfab5c27872bcd1148f220d38f1c, API53455/3e62511b7debecd31a0d41acfe7c22406ac6b506f9c7761a5daf8a2c2d8e434c, approved input/source snapshots and reviewed postimage. Preserve original ab26 and all existing histories. Cover one independently reviewed LED integration composition on root's freshly verified main, differing only by the exact reviewed LED package/register installation and necessary append-only disclosure, attribution, register/revert/digest and integration records. Root must freeze its actual commit/tree and complete changed-path/postimage set before presenting the final candidate or executing; this placeholder is not permission for arbitrary later main, STORE changes or inactive instruction enactment. Changed held consumer/reader, product, gate, workflow or bound input stops and needs exact new qualification; no original result is substituted for the new composition's required proof."
+    },
+    {
+      "number": 2,
+      "text": "2. Purpose-specific source admission: permit the nine exact complete file reads/hashes listed above for the unchanged positive check_source contract; reuse its accepted import/startup graph and five-file prefix scope. Also admit only the exact44 automated public-reader paths and five normal-gate consumer groups in the existing Q84 held_inputs inventory (frozen basis a2eed0dfb42a3416b5ef437168285d245d555c81), after metadata-only equality to the selected actual composition. The five groups are packages/spine/api/app.py, packages/spine/understand/router.py, packages/spine/proof/verify.py, verifier/verify_libration_export.py and tools/archmap.py. Read/import/evaluate necessary whole definitions only through the actual qualified unchanged gates and their finite startup qualification; no unrelated manual semantic reading. Full fictional gate fixtures may exercise their required verifier/export/CLI paths over this invocation's owned fictional artifacts; this explicitly proposed new LED test purpose does not revive the earlier held external-landing/PR63/PR76 sequence. Scanner SQL is public text for automated inspection only, not held SQL execution. A newly discovered held supplier outside the exact inventories stops before acquisition. The admission is proposed now; none of those held bodies was read by this maker."
+    },
+    {
+      "number": 3,
+      "text": "3. Programme: qualify and perform one explicit successful positive check_source with the unchanged whole14-file contract and a reviewed success caller, without repeating accepted R7/real refusal. Run the complete local deterministic landing reader, npm --prefix web ci, npm --prefix web test, npm --prefix web run build and python3 evals/run_evals.py on the selected composition. Retain all discovered modules, six-group complete partition, real db-apply, four wired checks, two honest waivers and mandatory internal duplication. No narrowed selection or increased deadline. Reproduction uses the same complete acceptance scope on the selected clean integrated checkout, not historical native counts. Missing test/import/collection failure, COULD NOT JUDGE, incomplete/skipped outcome or unexpected-success negative wrapper is not acceptance. Each top-level command requires the previous actual outcome/source/custody acceptance; no automatic chain or retry."
+    },
+    {
+      "number": 4,
+      "text": "4. Closed suppliers: local scope uses already-qualified cached inputs only, with fresh actual immutable/currentness/applicability joins. Historical R250 profiles identify Python3.14.3_1, Node26.0.0/npm11.12.1 and Docker CLI, full source/startup/native inventories, the exact165 locked host-compatible npm artifacts (map39271/7c226aed957ae2f55481ca286746148401c1357cc96a47c0019eadc60442f8f1), and pgvector/pgvector pg18 ARM64/Linux image sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a. These are historical authenticated identities, not current installed observations. Local missing inputs stop without acquisition; do not substitute Q84's different package versions or plain PostgreSQL. Unchanged CI scope includes only its pinned declared toolchain/locked web installation and maintained official suppliers already specified by the unchanged workflow. Resolve expected actual action/runtime/artifact references before acquisition; verify acquired/installed bytes and resulting inventory before test use. No arbitrary package/image/model supplier or mutable-image execution. A materially different local/CI dependency graph needs independent actual closure qualification within the explicit purpose; an additional otherwise-held input needs separate exact admission."
+    },
+    {
+      "number": 5,
+      "text": "5. Fictional resources/numerical boundaries: one local full programme at a time; exactly spine-intake-test-pg-1 through-6 on5502–5507, spine-scratch-pg without host port, and spine-intake-test-pg-4805 on10306. No worker0/5501, STORE fixture or foreign resource. The unchanged runner may recreate/reset only fixtures freshly owned by this invocation, under sole slot/writer control. Require the same qualified local Unix daemon, fresh exact-name/port absence and immutable cached image before first effect. Preserve existing source timeouts and oracle1800-second command cap; R250's finite resource preflight/retirement commands have30-second capture bounds. R263's120/2/2 and1MiB observations are not full-gate maxima. Actual whole-program time/capture applicability must be registered from the complete frozen invocation; no invented higher timeout or unsupported whole-program/stream limit is assigned. CI keeps six jobs and its unmodified existing deadlines."
+    },
+    {
+      "number": 6,
+      "text": "6. Recovery/custody: reuse the direct qualified command/capture apparatus, exact original native handles, private0700 roots/0600 exclusive files, full original requests/returns and durable stream/fsync/readback evidence. Freeze source/command/nomination before dispatch; actual time/count/identity is observed, never fabricated. Retire only recorded freshly owned original processes/groups/CIDs/volumes/listeners through existing source cleanup or independently qualified exact owned-resource commands. The statespec source expressly discloses oracle SIGKILL can orphan workers; it does not establish successful descendant retirement. Timeout/cancellation requires retained original handle/evidence, bounded exact-owned retirement/late disposition and different/root judgment before slot release or dependent work. No guessed PID, broad process/container/volume sweep, adoption/removal of pre-existing resources or automatic rerun. If the apparatus cannot bind needed original ownership or its finite recovery command, that invocation is not ready. Incidental account-state artifacts remain unread/unhashed/unpublished; preserve failure and permit only a separately qualified opaque custody disposition within this lifecycle, not content access/configuration repair. Missing persistence or incomplete errors stop acceptance. Unresolved retirement stays explicit; no global quiescence claim."
+    },
+    {
+      "number": 7,
+      "text": "7. CI/landing/disclosure: permit the unchanged full PR/main six-shard oracle/web/aggregate CI and its existing diagnostic exposure for these named public-source checks, following independent outgoing-payload disclosure review. Preserve both required landing sign-offs and all applicable R64 two-nonbuilder-plus-third-vantage and R123 source/written-NO/register/inverse/final-digest/founder-digest duties. Permit normal clean-base branch integration, truthful local commits/backup, ordinary PR publication and protected normal merge only after actual source/local-gate/CI/sign-off acceptance; no held continuation ancestry/raw evidence publication. The reviewed literal landing request must bind real-origin metadata/branch collision checks, normal fetch/ls-remote and exact custody under current authorized-origin scope; never invoke a status/verify helper. Existing R290 fetch authority does not silently release a later land.sh refresh, so the proposed lifecycle must expressly include only these necessary bounded qualified origin refresh/collision operations for this selected integration. No prune/submodule/acquisition side road or automatic fetch retry. Return local main to the actual accepted remote main through qualified normal synchronization and prove the clean-checkout reproduction; main/remote/candidate freshness is root's separate forthcoming observation. No direct-main, admin/force/auto merge, branch-protection change or deployment."
+    },
+    {
+      "number": 8,
+      "text": "8. Meaningful failure and stop: unexpected assertion/setup/resource/capture/guard failures retain their actual category and stop the affected step. Necessary ordinary LED repair is limited to an independently observed meaningful failure and separately reviewed in-scope executable/input/record delta under standing authority; all original assertions/320 IDs/conditions/source meanings remain. A sealed oracle/workflow/pin/constitution or other policy change is outside this lifecycle and needs its exact amendment. An explicit root firing after accepted repair/fresh qualification is a new recorded invocation, never an automatic retry or reason to repeat R7 for a fresh count. Every new actual guard refusal remains verbatim/R142 stop, without another route. Private/vault/transcript/secret, unrelated held SQL, paid/model/provider/real-person/account and activation/deployment restrictions survive. Permission alone earns no GREEN row, floor, journey, main or clone result."
+    }
+  ],
+  "historical_apparatus_limits": {
+    "grant_transfer": false,
+    "local_acquisition": false,
+    "oracle_per_command_seconds": 1800,
+    "resource_preflight_retirement_capture_seconds": 30,
+    "fixtures": [
+      {
+        "name": "spine-intake-test-pg-1",
+        "port": 5502
+      },
+      {
+        "name": "spine-intake-test-pg-2",
+        "port": 5503
+      },
+      {
+        "name": "spine-intake-test-pg-3",
+        "port": 5504
+      },
+      {
+        "name": "spine-intake-test-pg-4",
+        "port": 5505
+      },
+      {
+        "name": "spine-intake-test-pg-5",
+        "port": 5506
+      },
+      {
+        "name": "spine-intake-test-pg-6",
+        "port": 5507
+      },
+      {
+        "name": "spine-scratch-pg",
+        "port": null
+      },
+      {
+        "name": "spine-intake-test-pg-4805",
+        "port": 10306
+      }
+    ],
+    "whole_programmes_concurrent_max": 1,
+    "worker0_5501": false,
+    "historical_pgvector_image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+    "historical_image_platform": "ARM64/Linux pg18",
+    "historical_local_profile": "Python3.14.3_1; Node26.0.0/npm11.12.1; Docker CLI and exact qualified Unix daemon. These are historical identities, not fresh installed observations.",
+    "locked_npm_artifacts": {
+      "count": 165,
+      "map_bytes": 39271,
+      "map_sha256": "7c226aed957ae2f55481ca286746148401c1357cc96a47c0019eadc60442f8f1"
+    },
+    "CI": "Unchanged six shard jobs, separate complete vitest and aggregate success condition, declared Python3.12/Node22/toolchain/locked installation and existing deadlines. Expected action/runtime/artifact identities before acquisition, acquired bytes/inventory before use; no mutable image/model or arbitrary supplier.",
+    "whole_programme_time_and_capture": "No invented aggregate deadline, disk quota or stream maximum. Independently/root qualify actual frozen-command numerical applicability before effect; preserve source deadlines. R263120/2/2/1MiB does not become a full-gate bound."
+  },
+  "custody_and_stop": {
+    "pre_dispatch": "Complete immutable source/command/nomination, actual environment/runtime/cache/native/image/daemon/resource/capture and receipt bindings before effect. Single operator/sole writer and exact original ownership. Private0700/0600 exclusive no-follow/fsync/fullreadback custody; actual time/counts/identities observed.",
+    "original_custody": "Keep original native handles, process groups/CIDs/volumes/listeners/streams and full actual request/returns. Retirement only exact recorded newly owned resources through existing cleanup or independently qualified finite exact command. Oracle SIGKILL can orphan workers; no terminal/quiescence guarantee.",
+    "stop": "Any unlisted held supplier, moved bound input/main, source/postimage mismatch, unknown original ownership, unbindable recovery, incomplete persistence/capture, unexpected setup/assertion/resource/import/collection/skip/COULD NOT JUDGE outcome or guard refusal stops affected operation. Preserve actual refusal verbatim under R142; no alternate route, configuration repair, assertion weakening, timeout increase, guessed PID/name, pre-existing resource adoption, sweep, automatic retry or missing-native reconstruction.",
+    "recovery": "Timeout/cancellation keeps adverse outcome and original evidence. Qualify finite exact owned-resource retirement/late disposition and independent/root judgment before slot release/dependent work. Incidental account-state content remains unread/unhashed/unpublished; only separately qualified opaque custody disposition within the stated scope.",
+    "scope_holds": "Private/vault/transcript/secrets; unrelated held SQL/external sequence; paid/model/provider/real-person/account; sealed oracle/workflow/pin/constitution policy edits; activation/deployment; direct-main/admin/force/auto merge/protection changes remain excluded. Permission earns no GREEN row/floor/journey/main/clone result."
+  },
+  "governing_basis": [
+    {
+      "reference": "C/exchange/RULINGS_2026-09-24.md",
+      "clauses": "R64 lines78–123",
+      "terms": "green oracle/retrievable basis; two nonbuilder and third-vantage doors; register/revert/final/founder digest; ordinary instrument authority"
+    },
+    {
+      "reference": "C/exchange/RULINGS_2026-09-30.md",
+      "clauses": "R123/R124 lines15–26; R142 lines141–147",
+      "terms": "ordinary source door/separate written NO/refusal first/final changed-file digest; specific prior held verifier/external sequence retained; actual refusal stop"
+    },
+    {
+      "reference": "C/exchange/QUESTIONS-Q63-LEDGER-NORMAL-SOURCE-PROGRAMME-2026-10-05.json",
+      "bytes": 6075,
+      "sha256": "d96968ceb9b35507e35c57c6a30fc733526b28b32b563dc1428ac8eb63e48d51",
+      "terms": "settled normal-only authority/evidence; moved input stops; no gate/CI/landing grant transfer"
+    },
+    {
+      "reference": "C/exchange/QUESTIONS-Q67-LEDGER-EXACT-INSTALLATION-2026-10-06.json",
+      "bytes": 6609,
+      "sha256": "32eb4a1c66962170c0446599ed3ad0d67e9054535b4f03dd11589609fe957899",
+      "terms": "settled six-scalar/ten-path installation only"
+    },
+    {
+      "reference": "C/exchange/QUESTIONS-Q89-LEDGER-INSTALLATION-ACTOR-SUCCESSOR-2026-10-08.json",
+      "bytes": 9551,
+      "sha256": "1f292a63677de5596162dcc46c54b2e67566866e1024ec29238fe8d687cdc5cc",
+      "terms": "actor-only historical amendment; no borrowed gate/held/landing grant"
+    },
+    {
+      "reference": "T/exchange/led-final-binding-20261009/R123-INDEPENDENT-BINDING-DOOR.r1.md",
+      "terms": "settled exact independent authored binding/postimage; no new physical act1 prerequisite"
+    }
+  ],
+  "ordinary_references": [
+    {
+      "alias": "T",
+      "path": "exchange/led-final-binding-20261009/POST-REFUSAL-NEXT-MAKER-READINESS.r1.md",
+      "bytes": 40521,
+      "sha256": "357d30d4627803339b55692fa9dc6f460101e2291b80fbb27c227e640aa2653b",
+      "scope": "final15400 complete eight-clause lifecycle; earlier history preserved"
+    },
+    {
+      "alias": "T",
+      "path": "exchange/led-final-binding-20261009/INVOCATION-QUALIFICATION-INDEPENDENT-DOOR.r1.md",
+      "bytes": 54757,
+      "sha256": "4412d80dc5af9b6c165ca89c9461f74da12ad3d38eadbd71a7c7b49590948517",
+      "scope": "distinct final lifecycle source/authority CLEAR; not actual invocation readiness"
+    },
+    {
+      "alias": "C",
+      "path": "exchange/QUESTIONS-Q84-Q85-STORE-NORMAL-LIFECYCLE-2026-10-08.json",
+      "bytes": 24493,
+      "sha256": "fa45fa43d1c35a849ad5c89910430b2a72f577e48b76fa4e9bad33bf38884774",
+      "scope": "exact held_inputs44+5 metadata inventory and apparatus examples only; no grant transfer"
+    },
+    {
+      "alias": "C",
+      "path": "exchange/QUESTIONS-Q84-ACQUISITION-ORDER-CORRECTION-2026-10-08.json",
+      "scope": "expected supplier identity before acquisition; byte/inventory qualification before use; existing source-only reference, no local acquisition grant",
+      "bytes": 1019,
+      "sha256": "b6fce61106bf5ee8c876ff078073a22cb468e8619eb51f46fd4e4b4c95760caf"
+    },
+    {
+      "alias": "C",
+      "path": "exchange/QUESTIONS-Q50-DL1-FULL-GATE-RESOURCES-2026-10-04.json",
+      "bytes": 4837,
+      "sha256": "bfe9199fcc5f3e91c079b34cd36d61ed1220d544ee593d69b800b74dfec4aea1",
+      "scope": "R250 apparatus/resource inventory example only"
+    },
+    {
+      "alias": "C",
+      "path": "exchange/QUESTIONS-Q57-DL1-INTEGRATED-GATES-2026-10-05.json",
+      "bytes": 6471,
+      "sha256": "2f38c124f5ff47c0c47575f398e952adbb90ae91cce1a629d9def28a10f3d27c",
+      "scope": "R257 full-gate example only; exact ordinary nomination verified"
+    },
+    {
+      "alias": "C",
+      "path": "exchange/QUESTIONS-Q53-L12-REMAINING-GATES-R2-2026-10-04.json",
+      "bytes": 7295,
+      "sha256": "4d944cdbd29dee54dff16ab529a28331642e82c7c46ced151348ffb985adfc75",
+      "scope": "R253-r2 full-gate example only; exact ordinary nomination verified"
+    },
+    {
+      "alias": "C",
+      "path": "exchange/session-prepared-2026-09-25/briefs/CODEX-DL1-R250-FULL-GATE-OPERATOR-2026-10-04.md",
+      "bytes": 6979,
+      "sha256": "0e286516bbe7612f7f144c9dc5cbdcdca564c547d4fcaf2aa9aea779732b2a2b",
+      "scope": "direct commands/resource table"
+    },
+    {
+      "alias": "C",
+      "path": "exchange/session-prepared-2026-09-25/makers/CODEX-DL1-R250-ACTUAL-INVOCATION-QUALIFICATION-2026-10-04.md",
+      "bytes": 25088,
+      "sha256": "d6ba7293dad6495d4c1b98c9cbcb09684695299a1e5fcc0f8ad0a6622c047495",
+      "scope": "full source/startup/native/cache/lock/custody tables; no authority transfer"
+    },
+    {
+      "alias": "C",
+      "path": "exchange/session-prepared-2026-09-25/doors/CODEX-LED1-NORMAL-INTEGRATION-STAGED-SOURCE-INDEPENDENT-DOOR-2026-10-05.md",
+      "bytes": 9424,
+      "sha256": "6d6107d29b6b611b9ad6dc9a1b5aa8f54f18d7d5c00defe03b73bc26b559c2dc",
+      "scope": "unchanged checker,25 fixed source joins and represented-source/disclosure proof"
+    },
+    {
+      "alias": "DataW",
+      "path": "exchange/session-prepared-2026-09-25/source/led1-normal-integration-stage-2026-10-05/SOURCE-MATERIALIZATION-FINAL.json",
+      "bytes": 17569,
+      "sha256": "6742ab2dce01663f033141fa1d7c75d760b2af0c6bd4094335c1f478a1b9693b",
+      "scope": "five represented snapshots/all25 source layout; no raw original coordinate-bearing history"
+    },
+    {
+      "alias": "DataW",
+      "path": "exchange/session-prepared-2026-09-25/source/led1-normal-data-binding-2026-10-06/WORK-MANIFEST.json",
+      "bytes": 6254,
+      "sha256": "5a7b9d7f62993cd993085d8244dec83fe1810172330d7671be4c551aa6d16609",
+      "scope": "six scalar API repair and exact approved-input/provenance; reference only, not selected payload"
+    },
+    {
+      "alias": "T",
+      "path": "exchange/led-final-binding-20261009/BINDING-PROPOSAL.r2.json",
+      "bytes": 7914,
+      "sha256": "031fe9a578d375ff8658e22486c2a171cac80b55b558d99765e1bf9b246becfb",
+      "scope": "settled binding source/delta/inverse, historical inactive status retained"
+    },
+    {
+      "alias": "T",
+      "path": "exchange/led-final-binding-20261009/REGISTER.forward.r1.diff",
+      "bytes": 1061,
+      "sha256": "690d34b049731d30d37a926f9fc5bfe6a983b8cde14864db69557a17144d7421"
+    },
+    {
+      "alias": "T",
+      "path": "exchange/led-final-binding-20261009/REGISTER.inverse.r1.diff",
+      "bytes": 1061,
+      "sha256": "8faf69c55a0df64cc16702b4ddfef22e83bc8c616c14490da2901e1daea0aad2"
+    },
+    {
+      "alias": "T",
+      "path": "exchange/CODEX-LED-R7-HONEST-NORMAL-ROOT-DISPOSITION-2026-10-09.md",
+      "prefix_bytes": 12927,
+      "prefix_sha256": "58d4651923decea91a36ed063311768f12f340d576d192acaa03bf681988275d",
+      "scope": "settled R7/refusal historical prefix; later actual-copy acceptance attributed separately"
+    }
+  ],
+  "actors": "Question maker /root/r290_prequery_source_oct10; distinct question reviewer /root/store_definer_compatibility_oct10; root verifies/presents/dispatches/accepts. Root names qualified makers/operators and distinct checkers for each stage; original semantic authorship remains preserved. Mechanical installation/composition of unchanged independently authored bytes does not transfer semantic authorship or permit maker self-acceptance. Both required landing signoffs and applicable R64 vantages remain.",
+  "remaining_actual_bindings": "Actual combined commit/tree/path equality; final outgoing disclosure and retrievable provenance; complete module discovery/partition and seven gate/support/cache/lock references from exact R250 tables; current local/CI supplier/runtime/native/image/daemon/absence; successful caller and each actual source/command/environment/private-capture/custody/numerical/recovery nomination; real-origin collision/refresh and new clean-checkout/reproduction operands. Unknowns remain explicit; no effect is ready.",
+  "preparation_only": "No combined Git state, source/product/test edit, held-body acquisition/hash, runtime/import/test, resource allocation, network/private custody or publication. One ordinary exclusive question save/readback only after T/C Q93 filename absence checks. Earlier records/history remain unchanged.",
+  "gate_source_identities": [
+    {
+      "path": "evals/run_evals.py",
+      "bytes": 19408,
+      "sha256": "adb83571c3c7697d698f13c92eac6509acb750e383b12cc97d51ee69907d5d69",
+      "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+      "basis": "already admitted inert source qualification; unchanged original gate; current programme/consumer/supplier applicability remains required"
+    },
+    {
+      "path": "evals/statespec_shards.py",
+      "bytes": 29014,
+      "sha256": "581bd90c2f29225025e832c6612473fafcabf1fb7e5a25d59890d5078a7b2a89",
+      "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+      "basis": "already admitted inert source qualification; unchanged original gate; current programme/consumer/supplier applicability remains required"
+    },
+    {
+      "path": "scripts/land.sh",
+      "bytes": 32928,
+      "sha256": "eac44f3f0ffe0a59a35e370713ee77117218a7f5a0472b443d8984d2387353c1",
+      "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+      "basis": "already admitted inert source qualification; unchanged original gate; current programme/consumer/supplier applicability remains required"
+    },
+    {
+      "path": ".github/workflows/ai-code-gates.yml",
+      "bytes": 8848,
+      "sha256": "694d3454a53a1b88cf241ab4ff6d1b6ccfe7f05fa55b0fe5e535c9e04257054f",
+      "immutable_origin": "ab26a7e195fb965e8f95ed39fda1ce5e8d660527",
+      "basis": "already admitted inert source qualification; unchanged original gate; current programme/consumer/supplier applicability remains required"
+    }
+  ]
+}

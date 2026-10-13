@@ -1,0 +1,123 @@
+{
+  "schema_version": 1,
+  "question_id": "Q94",
+  "status": "PROPOSED_PENDING_DIFFERENT_REVIEW_AND_FOUNDER_SELECTION",
+  "author": "/root/law07_current_r3_result_review_oct8",
+  "tier": "T2 ordinary inactive source/custody recovery proposal; operational and activation cliffs off",
+  "question": "Q94 — Authorize one bounded QG supplier-location discovery exception?\n\nQG's modeled fixture adapter is source-supported but unrun. The three exact supplier/construction identities below were previously accepted, but their parent locator is absent from the named ordinary references and root's retained locator is not currently known. This is a location gap, not evidence of deletion. R291's “no ... private discovery” restriction remains binding until you select this exception.\n\nFIRST RECOMMENDATION — authorize this NEW finite metadata-discovery and nomination-preservation exception, only if retained root custody cannot supply the locator. It does not pretend the historical parent or naming convention is known. One top-level directory-entry inspection of /private/tmp may retain only names matching the proposed literal boundary libration-qg-*; this prefix is a prospective search filter, not recovered historical evidence. Process nonmatching names solely for filtering, then discard them; never print, save or export them.\n\nWithin prefix matches, exclude metadata-ineligible directories without traversal: only current-owner canonical nonsymlink0700 directories are eligible. Exclude the new locator-output capsule from inputs entirely. Within eligible directories inspect only the three exact direct basenames; missing, wrong-size or metadata-ineligible leaves are noncandidates and receive no body read. Only owner0600 regular single-link nonsymlink leaves with exact expected length may be opened for complete hash/stability qualification. Fully hash-checked nonmatching identities are excluded without semantic use. Actual read/guard refusal or descriptor/named drift after an eligible candidate is opened stops; preserve that adverse evidence. After the one bounded programme, exactly one unique fully qualified candidate per expected identity is required: ambiguity or an incomplete final set stops without widening, retry or another search. Uniqueness/absence findings apply only to this expressly bounded eligible set, not global storage or historical physical custody. No fabricated colocation: the old door describes three inputs in an owned enclosure but supplies no parent locator. Retain the actual observed directory relation privately and admit each exact leaf independently within the bounded set. No semantic use until the complete unique set and custody are independently/root accepted. No recursive listing, symlink traversal or other body access.\n\nRoot may name one qualified Sol/High operator or successor and a different checker, preserving authorship and maker/checker separation. Freeze the exact search source, native request, root nomination, temporary-parent identity and approved runtime before effect; different checker/root must qualify them. Preserve all actual requests/results privately, including partial/error evidence. Use only the single fixed exclusive private locator/custody record below and its existing direct-save pattern; verify absent destination/ownership, owner0700 directory and0600 regular single-link nonsymlink file, complete write/fsync/readback and actual final save pair before dependent use. No overwrite, adoption, source reconstruction or old writer operation. Any refusal stops anew; no automatic retry.\n\nAfter different/root source/command/result/custody inspection, preserve a coordinate-free ordinary receipt and selected local checkpoint only. All candidate coordinates, matching names, actual commands and raw results remain private. No remote publication. This discovers and nominates already-admitted inputs only; R291's original runtime/cache/source/environment/command/resource/numerical/custody qualification still precedes modeled execution. No test/import, Docker/database/socket/provider/native resource, native stage or publication is authorized.\n\nSECOND RECOMMENDATION — retain the discovery restriction and have you supply the exact already-approved packet location. Until that location is supplied and qualified, QG remains source-supported and unrun.\n\nBenefit and privacy cost: the first option can unblock console-access evidence without recreating trusted inputs. It briefly exposes top-level temporary entry names to the operator for filtering, then only matching owned private-directory metadata and the three exact size-qualified bodies for hash admission. No home, unrelated private-evidence, vault, transcript, secret/config/account search or unrelated body access is permitted. It proves no console protection, native result, floor or Phase1 completion. All other R291 terms/holds remain. This packet is a pending decision, not authority; no discovery has occurred.",
+  "options": [
+    "Authorize one bounded temporary-parent discovery exception (Recommended)",
+    "Retain discovery hold; supply exact approved location"
+  ],
+  "exact_candidates": [
+    {
+      "basename": "PACKET.json",
+      "bytes": 62379,
+      "sha256": "e82fdb66fc76a451a02517922112a9dc3f2e2ec89153b3a9709bee728fa88a24"
+    },
+    {
+      "basename": "ROOT-CONSTRUCTION.json",
+      "bytes": 15939,
+      "sha256": "3258bb805255418271b0e417649939283091e554ea39aa65fd851bbb0489c2fa"
+    },
+    {
+      "basename": "ACTUAL-CONSTRUCTION.json",
+      "bytes": 58112,
+      "sha256": "36d784b8ed74956f9e4160e04a25072f706360e8f0486e148ae6ff3460e037b6"
+    }
+  ],
+  "custody": {
+    "root_actor": "/root",
+    "private_record_temporary_parent_role": "EXPLICITLY_QUALIFIED_LOCAL_TEMPORARY_PARENT",
+    "private_record_directory_basename": "libration-qg-supplier-locator-recovery-20261010-r1",
+    "private_record_basename": "LOCATOR-CUSTODY.json",
+    "creation": "Existing direct exclusive-save pattern only: absent owned0700 directory, exclusive0600 regular single-link nonsymlink LOCATOR-CUSTODY.json; no adoption/overwrite. Independently qualify exact save request before creation. Preserve complete discovery request/return, root nomination, matched-parent/file identities, exact hashes, ambiguity/error/partial states and matching coordinates privately; no nonmatching names retained. File/directory/parent fsync, full readback and full actual final native pair at accepted external boundary precede dependent use. A failure stops; no automatic retry.",
+    "ordinary_receipt": "exchange/QG-SUPPLIER-LOCATOR-RECOVERY-2026-10-10.r1.md",
+    "receipt_scope": "Fixed booleans, counts, public source/candidate hashes and limits only; no coordinates, raw commands or private bodies. Different/root review before explicit local checkpoint; no remote publication."
+  },
+  "source_basis": [
+    {
+      "role": "T",
+      "path": "exchange/QUESTIONS-Q91-QG-FIXTURE-CUSTODY-LIFECYCLE-2026-10-08.json",
+      "bytes": 16718,
+      "sha256": "e41cd22af1f86a2c8bc00a9d7ecff1eb345b812fef6dc75ff5bbd4b0b1fcfe15",
+      "clause": "allowed_locations.private_model_capsule: no occupied capsule adoption or private discovery"
+    },
+    {
+      "role": "C",
+      "path": "exchange/ANSWERS-Q90-Q91-RELEASE-2026-10-09.json",
+      "bytes": 2612,
+      "sha256": "babeb00f8dc8082c5527eaf7a1bca000e3408ea9d370b5dec96e762185815774"
+    },
+    {
+      "role": "T",
+      "path": "exchange/qg-native-baseline-qualification-20261008/independent-custody-witness.r3/INDEPENDENT-SOURCE-AND-LIFECYCLE-DOOR.r3.md",
+      "bytes": 13918,
+      "sha256": "f20e746069ec78687696741570a3ed5d5d6d541fe711c753b650fda5fc8cfe77"
+    },
+    {
+      "role": "T",
+      "path": "exchange/CODEX-QG-HISTORICAL-SUCCESSOR-COMMAND-DOOR-2026-10-08.md",
+      "bytes": 101485,
+      "sha256": "e57caed356ac36e6cf2063944aa6a8fa6506262e036946ddf0ced3a91c436ca4",
+      "span": "lines411–446; exact accepted packet/construction/member/source identities, no parent locator"
+    },
+    {
+      "role": "T",
+      "path": "exchange/QG-CURRENT-FOUR-FILE-PREPARATION-2026-10-08.r2.py.proposed",
+      "bytes": 9318,
+      "sha256": "35bf1c009c796d21277deed1f478bab036b0af79105236130fcaa26a12e723ed",
+      "limit": "CURRENT basename documents a run role, not the packet parent; no supported recovery glob inferred"
+    },
+    {
+      "role": "T",
+      "path": "exchange/qg-native-baseline-qualification-20261008/source-cure-r1/MODELED-PREPARATION-HANDBACK.r1.md",
+      "bytes": 7660,
+      "sha256": "47d23b90b549c0ae542c58f5c8e34863d41aca32591b43eed6ed8103aeced1df"
+    }
+  ],
+  "preserved_terms": "All R291 assertion meanings, original histories, actor separation, modeled limits, cleanup/unknown-creation rules and native R287 prerequisites/exclusions stay operative. This exception covers only the named discovery/nomination preservation and ordinary local receipt. No broad private or held-body expansion, vault/transcript/secret/config/account search, acquisition, old capture adoption, runtime/resource/import/test, source edit, gate/main/publication, automatic chain/retry or future-refusal override.",
+  "remaining_exact_gap": "Founder selection of this NEW limited discovery exception; then different/root qualification of actual search source/request/runtime/temporary-parent identity and custody-save request. Historical parent remains unknown; no discovery armed.",
+  "preparation_evidence": {
+    "Q94_filename_matches_T_C": 0,
+    "exact_destination_absent_T_C": true,
+    "checks": [
+      "8b75df",
+      "86286f"
+    ],
+    "effects_performed": false,
+    "independent_acceptance": false
+  },
+  "discovery_boundary": {
+    "status": "NEW_PROSPECTIVE_EXCEPTION_NOT_AUTHORITY",
+    "top_level_parent": "/private/tmp",
+    "entry_name_filter": "libration-qg-*",
+    "filter_semantics": "Literal byte prefix libration-qg- followed by any remaining bytes; direct entries only. No historical naming/locator claim. Nonmatching names processed only for filtering then discarded, never printed/persisted/exported.",
+    "matching_directory": "Eligible only if current euid-owned canonical nonsymlink directory0700. Metadata-ineligible matches are excluded without traversal. The new locator-output capsule is always excluded from inputs; no lookup inside it.",
+    "direct_basenames": [
+      "PACKET.json",
+      "ROOT-CONSTRUCTION.json",
+      "ACTUAL-CONSTRUCTION.json"
+    ],
+    "recursive": false,
+    "other_entry_listing": false,
+    "exact_candidate_body_access": "Only direct regular current-owner0600 single-link nonsymlink files of each declared exact byte length may be read inertly for the full expected SHA256/stability admission. No other bodies or semantic evaluation.",
+    "uniqueness": "Within this one expressly bounded eligible set, exactly one unique fully qualified candidate per expected identity forms the complete set. Ambiguity or incomplete final set stops without widening/retry. No global absence or historical physical custody claim; do not invent colocation.",
+    "use": "Different/root acceptance of complete candidate and actual discovery/custody results before any separately authorized semantic use.",
+    "direct_leaf_nonCandidates": "Missing, wrong-size or metadata-ineligible exact-name leaves are excluded without body read; only declared-size owner0600 regular single-link nonsymlink leaves may be opened. Fully hash-checked wrong identities are excluded without semantic use.",
+    "candidate_stop": "Actual read/guard refusal or named/descriptor instability after opening an eligible candidate stops the affected programme; preserve adverse/partial evidence. Exclusion of ordinary noncandidates supplies no refusal override."
+  },
+  "predecessor": {
+    "path": "exchange/QUESTIONS-Q94-QG-SUPPLIER-LOCATOR-RECOVERY-2026-10-10.json",
+    "bytes": 9105,
+    "sha256": "485da4e0777cd954830c3d5f005326bd17fcfbc24d559fda2cbb8a6badd4d22d",
+    "preserved": true,
+    "correction": "Root requested useful finite discovery exception instead of requiring a known ephemeral supplier parent; original scope/history remains unchanged."
+  },
+  "supersedes": {
+    "path": "exchange/QUESTIONS-Q94-QG-SUPPLIER-LOCATOR-RECOVERY-2026-10-10.r2.json",
+    "bytes": 11060,
+    "sha256": "f25ccefdbbf9273569555661f2208bd8a6080aaf9d0d14e2b0012ef753fbdb30",
+    "scope": "Only noncandidate/candidate stopping distinction, bounded uniqueness and output-capsule exclusion; r1/r2 bytes preserved."
+  }
+}
