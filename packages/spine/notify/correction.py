@@ -28,7 +28,7 @@ import json
 from packages.spine.notify.confession import confession_reach
 from packages.spine.notify.restore_reach import (UnclassifiablePerson,
                                                  _ENDING_MARKS,
-                                                 _high_need,
+                                                 derive_unreached,
                                                  open_task_on_request,
                                                  _OBLIGATION_ENDED)
 from packages.spine.reasons import has_visible_character
@@ -762,11 +762,24 @@ def open_last_inch_for_hold(conn, *, tenant_id: str, notice_id: str,
     seat walks each through the existing resolve act. The hold clears
     person by person (`last_inch_open`, then nothing), and only that hold.
 
-    The task's ruled words: `endpoint_suppressed` where the person has a
+    ~~The task's ruled words: `endpoint_suppressed` where the person has a
     withdrawn row, `unreached_timeout` where they have none; `high_need`
     from the signed snapshot, and TRUE where the snapshot cannot be read
     (`reach_unreadable` — the safe direction: the record cannot say they
-    are not most at risk, and the on-call lane is content-minimal).
+    are not most at risk, and the on-call lane is content-minimal).~~
+
+    **ROUND 7 (door 5084 r4 B1, part b): THE REASON SEALED IS ONE THAT IS
+    TRUE, OR NOTHING IS OPENED.** Round 6's words were false of these
+    people — nothing was dispatched to them, no clock ran out, no
+    suppression left them owed. Each task now carries the reason and the
+    need `restore_reach.py::derive_unreached` finds true of that person
+    (one derivation, never a second); where none of 0094's three is true of
+    any person on the hold, the act refuses by the sentence below and
+    writes nothing. A fourth ruled reason for a task opened on a seat's
+    request is the founder's word, asked 2026-10-13; until it comes, the
+    act refuses rather than invent one. ponytail: all-or-nothing — one
+    person with no true reason refuses the act for the hold, and the
+    machine's own sweep tasks anyone a reason is true of at its next beat.
 
     Refuses (ValueError, nothing written): an unnamed seat, a blank reason,
     a word outside the three, a notice that is not a harm correction's
@@ -813,29 +826,29 @@ def open_last_inch_for_hold(conn, *, tenant_id: str, notice_id: str,
         raise ValueError(
             f"no person on this confession holds as {hold!r}: nothing was "
             "opened")
-    with conn.cursor() as cur:
-        if hold == "reach_unreadable":
-            high = set(members)
-        else:
-            try:
-                high = _high_need(cur, tenant_id, notice_id, set(members))
-            except UnclassifiablePerson as exc:
-                raise ValueError(
-                    "the signed snapshot cannot classify these people's need "
-                    f"({exc.__class__.__name__}): nothing was opened") from None
-        cur.execute(
-            "SELECT DISTINCT recipient_ref FROM spine.delivery_projections "
-            "WHERE tenant_id = %s AND notice_id = %s "
-            "AND recipient_ref = ANY(%s)", (tenant_id, notice_id, members))
-        with_rows = {m for (m,) in cur.fetchall()}
+    try:
+        owed = {u["member_ref"]: u for u in derive_unreached(
+            conn, tenant_id=tenant_id, notice_id=notice_id)}
+    except UnclassifiablePerson as exc:
+        raise ValueError(
+            "the signed snapshot cannot classify these people's need "
+            f"({exc.__class__.__name__}): nothing was opened") from None
+    except ValueError:  # its sentences name people; this one does not
+        raise ValueError(
+            "the delivery record carries a shape the reach derivation "
+            "refuses: nothing was opened") from None
+    unruled = [m for m in members if m not in owed]
+    if unruled:
+        raise ValueError(
+            "no ruled reason word is true for this person; the reason "
+            f"vocabulary waits on the founder ({len(unruled)} of "
+            f"{len(members)} on this hold): nothing was opened")
     opened = 0
     for member in members:
         task = open_task_on_request(
             conn, tenant_id=tenant_id, notice_id=notice_id,
-            member_ref=member,
-            reason=("endpoint_suppressed" if member in with_rows
-                    else "unreached_timeout"),
-            high_need=member in high, hold=hold,
+            member_ref=member, reason=owed[member]["reason"],
+            high_need=owed[member]["high_need"], hold=hold,
             requested_by=actor_ref, request_reason=reason)
         opened += task is not None
     return {"notice_id": str(notice_id), "hold": hold, "opened": opened}
