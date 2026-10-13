@@ -569,6 +569,52 @@ class Appeals(unittest.TestCase):
             [("waiting_proof", None, "callback_stage")],
             "the sweep did not take the card her page's emergency held")
 
+    def test_a_FAULT_before_the_SEAL_still_answers_the_DEFLECTION(self):
+        """Door 5063's round-7 A1: a database fault on the route's second
+        connection, the one the seal opens, answered a bare 500 with no 911
+        on it, the appeal filed and the card left engaged. A dropped seal
+        must never cost her the guidance: the answer is still the
+        deflection page, the appeal stays filed, nothing is sealed, and the
+        card stays `engaged`."""
+        from contextlib import contextmanager
+
+        from fastapi.testclient import TestClient
+
+        from packages.spine.api import app as api
+        mine = self._report("seal-fault@example.edu")
+        real, calls = api._conn, []
+
+        @contextmanager
+        def second_fails():
+            calls.append(1)
+            if len(calls) == 2:
+                raise psycopg.OperationalError(
+                    "the seal's connection dropped (fictional)")
+            with real() as conn:
+                yield conn
+        client = TestClient(api.app, raise_server_exceptions=False)
+        self.addCleanup(client.close)
+        with mock.patch.object(api, "_conn", second_fails):
+            alarm = client.post(f"/r/{mine['receipt']}", data={
+                "why": "Someone is trapped in the Loop Hall lift right now."})
+        self.assertFalse(mine["receipt"] in alarm.text,
+                         "the deflection page carries her receipt")
+        self.assertEqual((alarm.status_code, alarm.text), (200, _page_html(
+            self._deflection("We received what you said, and the campus "
+                             "will see it too."))),
+                         "a fault before the seal cost her the guidance")
+        self.assertEqual(len(calls), 2, "the seal's connection was not tried")
+        self.assertEqual(
+            self._q("SELECT (SELECT count(*) FROM spine.appeals WHERE "
+                    "tenant_id = %s AND concerns->>'report_id' = %s), "
+                    "(SELECT count(*) FROM spine.event_staging WHERE "
+                    "tenant_id = %s AND card_id = %s AND literal = "
+                    "'redirect.deflection_sealed'), (SELECT overlay FROM "
+                    "spine.cards WHERE tenant_id = %s AND card_id = %s)",
+                    T1, mine["report_id"], T1, mine["card_id"], T1,
+                    mine["card_id"]),
+            [(1, 0, "engaged")])
+
     def test_a_QUEUED_emergency_from_her_receipt_PAGE_is_told_it_WAITS(self):
         """Doors 5063 and 5064, round 6, B1 (their (i)): on a full window
         the page's alarm was queued and answered with her page unchanged,

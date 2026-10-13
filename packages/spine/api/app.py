@@ -634,7 +634,14 @@ async def report_contest(receipt: str, request: Request) -> HTMLResponse:
     member page's callback does (`deflection_rendered`: one
     `redirect.deflection_sealed`, the card to `contact_attempted`, then pass
     1). When it is queued, the page says it waits in line and nothing is
-    sealed. "Redirect is a state, not an exit" (ARCHITECTURE.md:258)."""
+    sealed. "Redirect is a state, not an exit" (ARCHITECTURE.md:258).
+    A database fault on the seal's own connection still answers the
+    deflection page: the appeal stays filed, nothing is sealed, and the
+    card stays `engaged`, unsealed. That is the state of a member page
+    whose render never confirmed (ruling 246's lane), which J6's unlanded
+    pass 1c closes (door 5063's round-7 A1). The lesser case, a fault
+    during `status` after the contest committed, answers MB-1's outage
+    page, whose safety line leads, and leaves the card the same way."""
     fields = parse_qs((await request.body()).decode("utf-8", "replace"))
     return await run_in_threadpool(_contest_from_page, receipt,
                                    (fields.get("why") or [""])[0])
@@ -681,8 +688,11 @@ def _contest_from_page(receipt: str, why: str) -> HTMLResponse:
         if not queued:
             try:   # the member page's own seal, at this render (§5.8)
                 deflection_rendered(uuid.UUID(report_id))
-            except HTTPException:
-                pass   # nothing live to seal (a closed card): never false
+            except (HTTPException, psycopg.Error):
+                # nothing live to seal (a closed card): never false; or the
+                # seal's own connection failed (door 5063's round-7 A1): a
+                # dropped seal never costs her the guidance
+                pass
         return HTMLResponse(page, headers=dict(_PAGE_HEADERS))
     return HTMLResponse(receipt_door.render(st),
                         status_code=200 if body is not None else 422,
