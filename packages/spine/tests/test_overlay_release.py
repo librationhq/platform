@@ -1636,8 +1636,21 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
         self.assertEqual(again.status_code, 409, again.text)
         # (re-pinned 2026-10-12, J6 round 5, door 5042's round-4 A1: the
         # refusal says it in the panel's words; ~~"rendered deflection"~~.)
-        self.assertIn("that showing is the contact attempt", again.json()["detail"])
+        # (re-pinned 2026-10-13, J6 round 6, door 5042's round-5 B1:
+        # ~~"that showing is the contact attempt"~~ was false on THIS card —
+        # the human's attempt is its one recorded contact; the render, coming
+        # after, staged only its seal. The refusal now says only what holds
+        # on every rendered shape, and the record is read beside it.)
+        self.assertIn("no further attempt is recorded here", again.json()["detail"])
+        self.assertNotIn("is the contact attempt", again.json()["detail"])
         self.assertEqual(self._staged(card, "redirect.contact_attempted"), 1)
+        self.assertEqual([r[0] for r in self.conn.execute(
+            "SELECT literal || coalesce(':' || (payload->>'variant'), '') FROM spine.event_staging "
+            "WHERE tenant_id = %s AND card_id = %s AND literal IN "
+            "('redirect.contact_attempted', 'redirect.deflection_sealed') ORDER BY staging_seq",
+            (db_util.TENANT, card)).fetchall()],
+            ["redirect.contact_attempted:human_recorded", "redirect.deflection_sealed"],
+            "the record is not: the human's attempt, then the page's seal")
         # R5
         confirmed = self.client.post(f"/api/console/cards/{card}/handoff-confirmed",
                                      json=gh.CUTC_CONFIRM)
@@ -1687,7 +1700,9 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
         self.assertEqual(refused.status_code, 409, refused.text)
         # (re-pinned 2026-10-12, J6 round 5, door 5042's round-4 A1: the
         # refusal says it in the panel's words; ~~"rendered deflection"~~.)
-        self.assertIn("that showing is the contact attempt", refused.json()["detail"])
+        # (re-pinned 2026-10-13, J6 round 6, door 5042's round-5 B1;
+        # ~~"that showing is the contact attempt"~~.)
+        self.assertIn("no further attempt is recorded here", refused.json()["detail"])
         self.assertEqual(self._staged(card, "redirect.contact_attempted"), 0)
         # M3
         holds = self._holds(card)
