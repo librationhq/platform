@@ -521,6 +521,19 @@ class Floor1(unittest.TestCase):
                 pickups.append(sorted(out))
             return out
         self.enterContext(mock.patch.object(worker, "beat", reported))
+        # And the organs themselves (round 2d; door 5098's round-2c A3): a
+        # report can leave out an organ that ran; the organ's own call
+        # cannot. (Dispatch, ratified, terminal and page have no seam here,
+        # so no beat runs them; the six below run in every full beat.)
+        organs = []
+        for fn_name in ("_handoff", "_expire", "_dispatch", "_sweep",
+                        "_terminal", "_route_ratified", "_draft_work_orders",
+                        "sweep_stale", "sweep_pages"):
+            def spied(*args, _real=getattr(worker, fn_name), _name=fn_name,
+                      **kwargs):
+                organs.append((time.monotonic(), _name))
+                return _real(*args, **kwargs)
+            self.enterContext(mock.patch.object(worker, fn_name, spied))
         before = self._mark()
         stop = self._standing(self._mind(self._hang(), P.ProviderHealth()),
                               interval=worker.BEAT_SECONDS)
@@ -551,6 +564,9 @@ class Floor1(unittest.TestCase):
                   if not set(keys) <= {"errors", "understanding"}]
         self.assertEqual(strays, [], "a pickup ran organs other than "
                                      "understanding")
+        ran = sorted({name for t, name in organs if opened <= t <= closed})
+        self.assertEqual(ran, [], "organs other than understanding ran "
+                                  "inside the interval")
         inside = sum(opened <= t <= closed for t in seals)
         self.assertEqual(
             inside, 0,
