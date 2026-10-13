@@ -300,7 +300,11 @@ def harm_unconfessed_before(cur, tenant, card, seq) -> list[str]:
     its OWN confession's honest end before `seq` — the four clauses
     `notify/correction.py::_answered_by_a_seat` asks before the answer may
     clear the hold, plus the confession. A re-issue naming other people or
-    nobody, one naming no notice, or a machine row, confesses nothing."""
+    nobody, one naming no notice, or a machine row, confesses nothing.
+    **Round 9 (door 5060 r7 A3):** and only for a record NO confession can
+    answer — `UNCONFESSABLE` (a list that is not a list, or no notice
+    named), the condition the holds read releases under. A covering human
+    answer to a CONFESSABLE record confesses nothing here either."""
     cur.execute(
         "SELECT e.event_id::text FROM spine.events e "
         "WHERE e.tenant_id = %(t)s AND e.card_id = %(card)s "
@@ -309,7 +313,12 @@ def harm_unconfessed_before(cur, tenant, card, seq) -> list[str]:
         "  = 'array' THEN jsonb_array_length(e.payload->"
         "  'harmed_recipients') > 0 ELSE true END "
         "AND NOT EXISTS (" + _CONFESSED_BEFORE.format(c="e") + ") "
-        "AND NOT EXISTS (SELECT 1 FROM spine.events a "
+        # round 9 (door 5060 r7 A3): only a record NO confession can answer
+        # may be answered by a re-issue — `notify/correction.py`'s
+        # UNCONFESSABLE, the condition the holds read releases under
+        "AND NOT ((jsonb_typeof(e.payload->'harmed_recipients') <> 'array' "
+        "  OR coalesce(e.payload->>'corrects_notice_id', '') = '') "
+        "AND EXISTS (SELECT 1 FROM spine.events a "
         "  WHERE a.tenant_id = %(t)s AND a.card_id = e.card_id "
         "  AND a.literal = 'correction.issued' AND a.seq < %(seq)s "
         "  AND a.actor_type = 'human' "
@@ -321,7 +330,7 @@ def harm_unconfessed_before(cur, tenant, card, seq) -> list[str]:
         "  AND CASE WHEN jsonb_typeof(e.payload->'harmed_recipients') "
         "    = 'array' THEN (a.payload->'harmed_recipients') "
         "    @> (e.payload->'harmed_recipients') ELSE true END "
-        "  AND EXISTS (" + _CONFESSED_BEFORE.format(c="a") + "))",
+        "  AND EXISTS (" + _CONFESSED_BEFORE.format(c="a") + ")))",
         {"t": tenant, "card": card, "seq": seq})
     return [r[0] for r in cur.fetchall()]
 #: what a carrier or an ESP accept may lawfully earn per channel (§5.6a).
