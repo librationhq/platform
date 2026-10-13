@@ -686,7 +686,10 @@ def _contest_from_page(receipt: str, why: str) -> HTMLResponse:
         queued = out["disposition"] == "queued"
         page = receipt_door.deflection_page(queued=queued)
         if not queued:
-            try:   # the member page's own seal, at this render (§5.8)
+            # the member page's own seal, at this render (§5.8). It records
+            # that the deflection was SENT, not that she saw it (doors 5063
+            # and 5064, round-7 A2; door 5063's round-8 A1)
+            try:
                 deflection_rendered(uuid.UUID(report_id))
             except HTTPException:
                 pass   # nothing live to seal (a closed card): never false
