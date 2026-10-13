@@ -21,3 +21,13 @@ When each shows (the holds read's machine words, `notify/correction.py::RETURN_H
 - none, for `reopen_not_sealed`, an id-less `awaiting_confession` and `returns_to_triage` — the panel is silent there, and never calm.
 
 The DRAFT mark came off these three lines at this landing. Any sentence TERM-1 adds after this section keeps the mark until a later weekly lock.
+
+## TERM-1's fourth reason word, ruling 273 — drafted 12:57 IST, 2026-10-13
+
+For the console's sentences sheet, the escalations surface (`web/src/console/Escalations.tsx`, the last inch's *why*), for his weekly lock (ruling 147; ruling 273 named the sentence and said it locks at his weekly review). It renders for a last-inch task whose reason is `opened_on_request` (migration 0129, provisional number): a task a named seat opened through TERM-1's last-inch act. Until he locks it, it renders under the mark "DRAFT, not locked" and is declared in `lexicon.ts`'s `BUILD_AUTHORED`:
+
+> A named seat opened this person’s last inch and gave the reason.
+
+Eleven words. The apostrophe is set as `’`, the lexicon's own convention; the ruling's text carries `'`. Nothing in it names a person, an id or a count. When he locks it, the line moves from `BUILD_AUTHORED` to a ratified cite (`A35-RAT <date>`, and §11's A35-RAT row), and the mark comes off.
+
+*At the landing, this branch copy and the hand's untracked copy of this file (its sections 1 and 2 of 02:19 IST) are merged by hand into one file, sections in date order (door 5060 r6 A5).*
