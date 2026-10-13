@@ -424,6 +424,13 @@ def build_authored() -> frozenset[str]:
     disclose'"), and the guard below keeps every tooth for the day one comes
     back — an absent declaration is not a licence, it is the stronger claim,
     and item 2 then holds EVERY sentence to a cite with no exception at all.
+
+    2026-10-13, TERM-1 round 8 → 9 (doors 5084 r5 A3, 5060 r7 A4, 5061 r7
+    A2): "It is gone" above is true of 2026-08-14 and false from
+    2026-10-13 — the founder's ruling 273 named a DRAFT sentence for 0129's
+    `opened_on_request`, locked at his weekly review, and the declaration
+    returned with that one key (`lexicon.ts`'s header carries the same
+    dated line).
     """
     text = LEXICON_TS.read_text()
     at = text.find("export const BUILD_AUTHORED")
@@ -751,12 +758,24 @@ class TheSentencesAreHis(unittest.TestCase):
                               "now the founder's, say so by deleting the set "
                               "— an empty exception list that still exists "
                               "reads as 'nothing to disclose'")
+        _, blocks = parse_lexicon()
         for key in sorted(mine):
             self.assertIn(key, answers,
                           f"{key} is declared BUILD_AUTHORED and is not a key")
             self.assertTrue(answers[key],
                             f"{key} is declared BUILD_AUTHORED and answers "
                             "null — an exception disclosing nothing")
+            # 2026-10-13, TERM-1 round 9 (door 5084 r5 A2): and a declared
+            # key carries NO authority of his — a drawn `L<n>` or a
+            # ratification cite in its own block. Declaring one of his
+            # sentences DRAFT would put the mark on his locked words with
+            # every other check green (the door's L2:
+            # `reason:endpoint_suppressed` declared).
+            self.assertNotRegex(
+                blocks[key], _CITE.pattern,
+                f"{key} is declared BUILD_AUTHORED and its block cites his "
+                "authority. A sentence is his (drawn or ratified) or it is "
+                "DRAFT under the mark; it is never both")
 
 
 class TheRegisterAgreesWithTheMap(unittest.TestCase):
