@@ -588,9 +588,10 @@ describe('a TEXTED emergency — a named human records their own attempt', () =>
     holdFor(container, 'record your attempt')
     holdFor(container, 'confirm the handoff')
     expect(container.textContent).not.toContain('the deflection was rendered')
-    // 2026-10-12 (door 5078's A5): at `contact_attempted` the row's draft
+    // ~~2026-10-12 (door 5078's A5): at `contact_attempted` the row's draft
     // sentence W-2 renders, and so does ruling 147's mark, once — a mark
-    // gated to `engaged` alone would leave W-2 and both acts unmarked.
+    // gated to `engaged` alone would leave W-2 and both acts unmarked.~~
+    // (struck 2026-10-13, door 5079's A3: superseded by the lines below.)
     // ~~expect(queryAllByText('DRAFT, not locked')).toHaveLength(1)~~ —
     // 2026-10-13: seated by his ruling 267, W-2 renders with NO mark at
     // `contact_attempted` either, in any text node of the panel.

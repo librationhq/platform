@@ -433,8 +433,10 @@ function OverlayRow(
             + 'surface records the attempt.'}
       </div>
       )}
-      {/* RULING 147 — a changed operator screen carries his phrase
-          "DRAFT, not locked" once, as text an assistive technology reads.
+      {/* ~~RULING 147 — a changed operator screen carries his phrase
+          "DRAFT, not locked" once, as text an assistive technology reads.~~
+          (struck 2026-10-13, door 5079's A3: this row no longer carries
+          the mark; the dated lines below say why.)
           ~~ponytail: it wears the Ledger's quiet-note face (`.exportnote`)
           rather than minting a rule; it goes when he locks or strikes the
           row.~~
