@@ -123,6 +123,7 @@ from packages.spine.notify.correction import (  # noqa: E402
     correction_holds, issue_correction)
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests import test_terminal_organ as organ  # noqa: E402
+from packages.spine.tests import test_ac15_worst_night as ac15  # noqa: E402
 from packages.spine.triage.ratify import dispose_not_campus  # noqa: E402
 # by module, never by class name (the loader would collect RideBack here)
 from packages.spine.tests import test_verification as tv  # noqa: E402
@@ -986,6 +987,18 @@ class TheSeatAnswersEveryHold(tv.RideBack):
             {s: self._tuple(c[0])[0] for s, c in cards.items()},
             dict.fromkeys(cards, "resolved"),
             "a card whose every hold was answered did not close")
+        # round 8 (door 5060 r6 A1): AC15-1's `no lost obligation` asks the
+        # same record the same question and must agree — a card closed
+        # through a re-issue naming the record's people lost no obligation
+        for shape, c in cards.items():
+            with self.subTest(ac15=shape), self.conn.cursor() as cur:
+                for (seq,) in self._q(
+                        "SELECT seq FROM spine.events WHERE tenant_id = %s "
+                        "AND card_id = %s AND literal = ANY(%s)", tv.T, c[0],
+                        list(ac15.TERMINAL_SEALS)):
+                    self.assertEqual(
+                        ac15.harm_unconfessed_before(cur, tv.T, c[0], seq),
+                        [], "AC15-1 counts a re-issue's closure as lost")
 
     def _legacy(self, card, named, quarantine=False):
         """A legacy harm correction naming `named` and no notice, sealed

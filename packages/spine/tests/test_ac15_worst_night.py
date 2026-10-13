@@ -268,6 +268,29 @@ NIGHT_DESK = "seat-loop-night"
 TERMINAL_SEALS = ("card.proof_finalized", "card.reterminalized",
                   "verification.unobtainable", "report.dispositioned",
                   "card.merged")
+
+
+def harm_unconfessed_before(cur, tenant, card, seq) -> list[str]:
+    """`no lost obligation`'s terminal leg as one read (TERM-1 round 8,
+    door 5060 r6 A1, so TERM-1's re-issue witness can ask AC15-1 the same
+    question): the harm corrections sealed on `card` before `seq` whose
+    confession's honest end the chain does not carry before `seq`."""
+    cur.execute(
+        "SELECT e.event_id::text FROM spine.events e "
+        "WHERE e.tenant_id = %s AND e.card_id = %s "
+        "AND e.literal = 'correction.issued' AND e.seq < %s "
+        "AND jsonb_array_length(e.payload->"
+        "'harmed_recipients') > 0 AND NOT EXISTS ("
+        "  SELECT 1 FROM spine.notices x JOIN spine.events y "
+        "  ON y.tenant_id = x.tenant_id AND y.card_id = "
+        "  x.card_id AND y.literal IN ('notice.resolved', "
+        "  'notice.expired') AND y.payload->>'notice_id' = "
+        "  x.notice_id::text AND y.seq < %s "
+        "  WHERE x.tenant_id = %s AND x.card_id = e.card_id "
+        "  AND x.harm_correction "
+        "  AND x.correction_event_id = e.event_id)",
+        (tenant, card, seq, seq, tenant))
+    return [r[0] for r in cur.fetchall()]
 #: what a carrier or an ESP accept may lawfully earn per channel (§5.6a).
 REACHED = {"sms": {"gateway_accepted"}, "email": {"dispatched"}}
 HONEST = {"sms": {"gateway_accepted", "failed", "outcome_ambiguous",
@@ -1069,21 +1092,9 @@ class _WorstNight:
                     "SELECT literal, seq FROM spine.events WHERE "
                     "tenant_id = %s AND card_id = %s AND literal = ANY(%s) "
                     "ORDER BY seq", (T1, card, list(TERMINAL_SEALS))):
-                for (correction,) in self._q(
-                        "SELECT e.event_id::text FROM spine.events e "
-                        "WHERE e.tenant_id = %s AND e.card_id = %s "
-                        "AND e.literal = 'correction.issued' AND e.seq < %s "
-                        "AND jsonb_array_length(e.payload->"
-                        "'harmed_recipients') > 0 AND NOT EXISTS ("
-                        "  SELECT 1 FROM spine.notices x JOIN spine.events y "
-                        "  ON y.tenant_id = x.tenant_id AND y.card_id = "
-                        "  x.card_id AND y.literal IN ('notice.resolved', "
-                        "  'notice.expired') AND y.payload->>'notice_id' = "
-                        "  x.notice_id::text AND y.seq < %s "
-                        "  WHERE x.tenant_id = %s AND x.card_id = e.card_id "
-                        "  AND x.harm_correction "
-                        "  AND x.correction_event_id = e.event_id)",
-                        (T1, card, seq, seq, T1)):
+                with self.conn.cursor() as cur:
+                    unconfessed = harm_unconfessed_before(cur, T1, card, seq)
+                for correction in unconfessed:
                     holds = self._get(
                         f"/api/console/cards/{card}/holds")
                     self.fail(
