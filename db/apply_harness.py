@@ -1463,6 +1463,35 @@ def main() -> int:
               "namespace and REFUSED a card-free seal by card_scope; the "
               "task's reason allowlist admits the ratified "
               "`channel_failed` and still refuses an unruled word")
+        # 0129's re-witness — the founder's ruling 273 (2026-10-13): a
+        # FOURTH reason word, `opened_on_request`, for a task a named seat
+        # opened (TERM-1's last-inch act). Both directions on the live
+        # server, as 0094's: the minted word LANDS on a real task row, and
+        # an unruled fifth still dies by the constraint's own name — a
+        # one-sided probe would pass a constraint dropped and never re-added.
+        psql("UPDATE spine.restore_reach_tasks SET resolved_at = now(),"
+             " resolved_by = 'ops-lead',"
+             " resolved_reason = 'reached by hand (harness re-open probe)'"
+             f" WHERE tenant_id = '{TENANT}'"
+             " AND member_ref = 'member-fictional-rr'"
+             " AND resolved_at IS NULL;"
+             " INSERT INTO spine.restore_reach_tasks (tenant_id, notice_id,"
+             " member_ref, reason, high_need) SELECT %s, notice_id,"
+             " 'member-fictional-rr', 'opened_on_request', false FROM"
+             " spine.notices WHERE tenant_id = %s LIMIT 1;"
+             % (f"'{TENANT}'", f"'{TENANT}'"),
+             tenant=TENANT, user="spine_app")
+        psql("INSERT INTO spine.restore_reach_tasks (tenant_id, notice_id,"
+             " member_ref, reason, high_need) SELECT %s, notice_id,"
+             " 'member-fictional-rr4', 'opened_on_a_whim', false FROM"
+             " spine.notices WHERE tenant_id = %s LIMIT 1;"
+             % (f"'{TENANT}'", f"'{TENANT}'"),
+             tenant=TENANT, user="spine_app", expect_fail=True,
+             named="restore_reach_tasks_reason_check")
+        print("• the fourth reason word (0129, ruling 273 2026-10-13): the "
+              "task's reason allowlist admits `opened_on_request` on a real "
+              "row and still refuses an unruled fifth by the constraint's "
+              "own name")
         # 0095's re-witness — R4a (the same council). The RESOLVE act's
         # schema half: a task closes with its human and their reason or it
         # does not close. The three probes are the three ways a caller can

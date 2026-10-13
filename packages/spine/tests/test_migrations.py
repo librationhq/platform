@@ -638,6 +638,21 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # namespaces, so a card-free seal is refused named="card_scope",
     # which is why the worker seals beside the notice's card.
     "0094": ["DROP CONSTRAINT"],
+    # 0129's drop is 0094's own DROP+re-ADD discipline on the same
+    # constraint, under the founder's ruling 273 (2026-10-13, batch 4:
+    # "Mint a fourth reason word — A migration adds `opened_on_request` to
+    # 0094's CHECK with its own DRAFT sentence … One honest word in the
+    # chain."): all three prior values byte-identical, ONE value appended
+    # — 'opened_on_request', the reason a task carries when a named seat
+    # opened it (TERM-1's last-inch act), because none of the three is
+    # true of those people (the widening is declared in KNOWN_WIDENINGS
+    # beside this entry). The constraint keeps its NAME.
+    # Re-witnessed LIVE in db/apply_harness.py, both directions:
+    # named="restore_reach_tasks_reason_check" refuses the unruled fifth
+    # `opened_on_a_whim`, and `opened_on_request` LANDS on a real task row.
+    # PROVISIONAL NUMBER: every unlanded unit claims 0129; the landing
+    # re-keys this entry, its widening and the file to the next free one.
+    "0129": ["DROP CONSTRAINT"],
     # 0015 creates `spine_console_reader` and grants it COLUMN-level
     # SELECT — the first READ PATH's shield. `CREATE ROLE` is flagged
     # here for one reason only ("can carry BYPASSRLS or SUPERUSER, which
@@ -1439,6 +1454,9 @@ KNOWN_WIDENINGS = {
      ("carrier_delivered", "queued", "sending")),
     ("0078", "spine.reports.source_channel", "0004", ("member_sms",)),
     ("0094", "spine.restore_reach_tasks.reason", "0091", ("channel_failed",)),
+    # ruling 273 (2026-10-13): the seat-opened task's own word
+    ("0129", "spine.restore_reach_tasks.reason", "0094",
+     ("opened_on_request",)),
     ("0100", "spine.intake_overflow.payload->>'source_channel'", "0010",
      ("member_sms",)),
     ("0103", "spine.releases.kind", "0031", ("notice_templates",)),
