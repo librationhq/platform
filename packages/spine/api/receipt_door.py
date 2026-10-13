@@ -54,6 +54,9 @@ so the governed handoff's pass 1 takes it). When it is queued, the page says
 honestly that what she said waits in line, and nothing is sealed, since
 nothing is engaged yet; its card engages at the drain, as a queued emergency
 report's does (ruling 246's lane).
+The server seals as it composes the page: the seal records that the
+deflection was SENT, not that she saw it, and no record may read it as "she
+saw the guidance" (doors 5063 and 5064, round-7 A2; 2026-10-13).
 
 **A CONTEST, FIRST** (the founder's ruling 252; the appeals' round 5b,
 2026-10-12). When she has said through the report door that her report's
