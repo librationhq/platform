@@ -1314,6 +1314,24 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # That is 0107's NOT VALID -> VALIDATE proof kept by the only means a
     # replace has, and it is checked at apply time only.
     "0109": ["CREATE OR REPLACE FUNCTION"],
+    # 0129 (a PROVISIONAL number; HARDENER-1, investigator 5076's
+    # `exchange/session-2026-10-11-claude/INV-HARDENER-1-5076.md`) replaces
+    # `spine.harden_graph_ri()` in 0009's shape exactly: the same body made
+    # resolution-proof. 0047's loop row for row, with every catalog and
+    # `format` `pg_catalog.`-qualified and `SET search_path = pg_catalog,
+    # pg_temp` on the function, because 0035's event trigger runs it as the
+    # DDL's own role under that session's search_path, and a temp
+    # `pg_trigger` in an owner's session left a new foreign key's RI
+    # triggers origin-only. IT STRENGTHENS: same predicate, same scope, same
+    # ALTER, still SECURITY INVOKER; nothing it hardened before is skipped.
+    # RE-WITNESSED BY BEHAVIOUR IN THE SUITE, not by a db/apply_harness.py
+    # probe: `test_hardener_names_its_catalogs` (a stale `pg_trigger` shadow
+    # beside its clean control, a one-column `pg_class`, a `public.<>` ahead
+    # of pg_catalog), red on 0047's body and green on this one. No harness
+    # probe is added by this unit; that is a door's to ask for.
+    # COLLISION: the AC-10 unit (`claude/ac10-crash-5021`) adds its own key
+    # of this number for a different 0129; whichever lands second re-keys.
+    "0129": ["CREATE OR REPLACE FUNCTION"],
 }
 
 #: Non-capturing groups ONLY — `findall` returns group tuples otherwise,
@@ -1355,6 +1373,10 @@ _WEAKENING = re.compile(
     # Re-measured 2026-09-30 (maker 4718, the ride-back ask, 0128): the
     # stripped ALWAYS anchor is 106 (0128's two ride_back_asks triggers)
     # and ENABLE RLS is 64 (spine.ride_back_asks); 104 and 63 are history.
+    # Re-measured 2026-10-12 (maker 5081, HARDENER-1, 0129): the stripped
+    # ALWAYS anchor is 107 — 0129's replaced hardener carries the fifth
+    # dynamic `format('ALTER TABLE … ENABLE ALWAYS TRIGGER %I', …)` loop
+    # spelling — and ENABLE RLS stays 64; 106 is history.
     # **NOT WIDENED BEYOND HIS WORDS:** bare `ALTER TABLE … ENABLE
     # TRIGGER` also downgrades an ALWAYS trigger to origin-only and is
     # the same harm; he ruled REPLICA, the corpus carries the bare form
@@ -1714,6 +1736,13 @@ class TestMigrationCorpus(unittest.TestCase):
         both on the table's OWN function) and one ENABLE/FORCE RLS table.
         104 and 63 above are history; the other counts were not
         re-measured here.
+
+        **Re-measured 2026-10-12 (maker 5081, HARDENER-1, 0129):** 129
+        migrations carry 107 comment-stripped ALWAYS occurrences and 64
+        ENABLE RLS. 0129 alone gives 1 and 0: it adds no trigger and no
+        table, only a FIFTH dynamic RI-hardening spelling (0034, 0035,
+        0046, 0047, 0129), the replaced body of `spine.harden_graph_ri()`.
+        106 above is history; the other counts were not re-measured here.
         """
         # THE ANCHOR NUMBERS, MEASURED — not trusted. This is what makes
         # the docstring above recomputable: it REDs the day either anchor
@@ -1726,9 +1755,11 @@ class TestMigrationCorpus(unittest.TestCase):
         # Re-measured 2026-09-30 (maker 4718, 0128): 106 = 104 plus the
         # ride-back ask's two triggers; ENABLE RLS 64 = 63 plus
         # spine.ride_back_asks.
+        # Re-measured 2026-10-12 (maker 5081, 0129): 107 = 106 plus the
+        # replaced hardener's one dynamic loop spelling; ENABLE RLS stays 64.
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ALWAYS\s+TRIGGER", s, re.IGNORECASE))
-                for s in stripped), 106,
+                for s in stripped), 107,
             "the ENABLE ALWAYS TRIGGER anchor moved. Re-measure it here AND "
             "in the docstring above (and in `_WEAKENING`'s note) — a count "
             "that lives only in prose is one nobody recomputes")

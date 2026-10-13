@@ -16,6 +16,53 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-10-12 · THE RI HARDENER NAMES ITS CATALOGS AND PINS ITS SEARCH PATH
+> (HARDENER-1).** WHY. `spine.harden_graph_ri()` is the function migration
+> `0035`'s event trigger `graph_ri_stays_always` fires after every successful
+> DDL so that tenant-scoped RI triggers stay ENABLE ALWAYS. Its live body
+> (migration `0047`) ran as the DDL-executing role with `proconfig = NULL` and
+> four unqualified catalog names, so a same-named temp table in a poisoned
+> owner session captured its reads. Investigator 5076 established it as P2:
+> "the self-maintaining RI hardening can be silently defeated in a poisoned
+> owner session, leaving tenant-scoped RI enforcement off under replica mode"
+> (`evidence/makers/hardener-1-2026-10-12/INV-HARDENER-1-5076.md`), and found
+> the untrusted `spine_app` role unable to move any real trigger. WHAT
+> CHANGED. `db/migrations/0129_the_hardener_names_its_catalogs.sql` (99 lines)
+> replaces the body with migration `0047`'s loop row for row under `SET
+> search_path = pg_catalog, pg_temp`, naming `pg_catalog.pg_trigger`,
+> `pg_catalog.pg_class`, `pg_catalog.pg_namespace`, `pg_catalog.pg_attribute`
+> and `pg_catalog.format`, as migration `0009`'s rule has it — the cure is in
+> the body, not in a guard — and still SECURITY INVOKER.
+> `packages/spine/tests/test_hardener_names_its_catalogs.py` (130 lines)
+> drives three failure modes on a fresh database — a stale `pg_trigger`
+> shadow, a short-column `pg_class` shadow, an operator shadow ahead of
+> `pg_catalog` — and is red on `0047`'s body (`FAILED (failures=3)`) and green
+> on `0129` (`Ran 3 tests`). The migration lint
+> (`packages/spine/tests/test_migrations.py`) gains the allowlist key `"0129":
+> ["CREATE OR REPLACE FUNCTION"]`, and its comment-stripped ENABLE ALWAYS
+> anchor moves 106 → 107 because the replaced body's `format('ALTER TABLE …
+> ENABLE ALWAYS TRIGGER %I', …)` literal is the fifth dynamic loop spelling
+> the anchor counts; the move is dated in the three places the anchor's
+> message names. Register entry 32 carries the change, its refusal first, its
+> revert and the collision with AC-10: other unlanded units, among them AC-10
+> and STAGING-1, also claim 0129; each later lander re-keys to the next free
+> number and re-counts its anchor over the merged corpus. THE DOORS. 5085
+> (ordinary) SAFE, and it found more than the header says: applying `0129`
+> over a database poisoned to `O,O` repairs the triggers to `A,A`, because
+> `0035`'s event trigger fires on `0129`'s own DDL. 5086 (ruling 64(b)) SAFE,
+> the bypass question answered NO: nothing `0047` refused is admitted that a
+> law protected; the pin is the operators' only defence, as disclosed. The
+> four records — the investigation, the maker's report and both door reports —
+> are carried byte for byte under `evidence/makers/hardener-1-2026-10-12/` and
+> `evidence/doors/hardener-1-2026-10-12/`, with a README by maker 5092 in each
+> directory. WHAT DOES NOT CHANGE. No application module, no ledger row, no
+> acceptance floor, no sealed source, no activation; no real trigger is within
+> the `spine_app` role's reach before or after (door 5086 §4), though its
+> short-column temp shadow now succeeds where, under `0047`'s body, the
+> session's own DDL failed (door 5085's A3, by reading — that door did not
+> drive the `spine_app` path); and no `apply_harness` probe was added, by this
+> function's own `0046`/`0047` precedent.
+
 > **⟢ 2026-10-11 · THE BUILD SESSION'S RESTORE POINT AND THE FOUNDER'S RULINGS
 > JOIN MAIN.** Six records of the Claude Code build session of this date land
 > as bytes, frozen at 15:14:20 IST: its append-only state notes; the founder's
