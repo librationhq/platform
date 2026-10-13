@@ -1,0 +1,71 @@
+J6-1|j6|web/src/console/Holds.tsx:492|The page has not confirmed it showed a better door.|-
+J6-2|j6|web/src/console/Holds.tsx:498-499|From ‹N› minutes after this case opened, a named human may record their own attempt here.|From 2 minutes after this case opened, a named human may record their own attempt here.
+J6-3|j6|web/src/console/Holds.tsx:409|This person reported on the web.|-
+J6-4|j6|web/src/console/Holds.tsx:409-411|This panel shows no way to reach them, and nothing on this console can call, text or write to them.|-
+J6-5|j6|web/src/console/Holds.tsx:411-412|If you try to reach them by your campus's own means, record here what you tried and what happened.|-
+J6-6|j6|web/src/console/Holds.tsx:465|The page showed a better door after the attempt was recorded.|-
+J6-7|j6|web/src/console/Holds.tsx:505|No attempt can be recorded here for this channel.|-
+J6-8|j6|web/src/console/Holds.tsx:709|escalation · the handoff went unconfirmed past its clock|-
+J6-9|j6|web/src/console/Holds.tsx:737|What you did after the handoff went unconfirmed, in your words|-
+J6-10|j6|packages/spine/triage/release.py:246-247|A contact attempt is recorded here for two kinds of card.|-
+J6-11|j6|packages/spine/triage/release.py:247|One is a card whose every report arrived by text.|-
+J6-12|j6|packages/spine/triage/release.py:248-249|The other is a web report whose page never confirmed it showed a better door.|-
+J6-13|j6|packages/spine/triage/release.py:249-251|This card is neither: it holds no report, holds one from another channel, or its page showed a better door.|-
+J6-14|j6|packages/spine/triage/release.py:251-252|Once a page has shown a better door, no further attempt is recorded here.|-
+J6-15|j6|packages/spine/triage/release.py:272-273|The page has not confirmed it showed a better door on this web report, and it may still do so.|-
+J6-16|j6|packages/spine/triage/release.py:273-275|A named human may record their own attempt here from ‹time› UTC, ‹N› minutes after this case opened.|-
+T-1|term1|web/src/console/lexicon.ts:429-430|A named seat opened this person’s last inch and gave the reason.|-
+T-2|term1|web/src/console/Holds.tsx:185|For the people whose notice was withdrawn before it was sent.|-
+T-3|term1|web/src/console/Holds.tsx:186|For the people with no delivery of this notice on record.|-
+T-4|term1|web/src/console/Holds.tsx:187-188|For the people the correction names; the record cannot say whether they were reached.|-
+T-5|term1|web/src/console/Holds.tsx:871|Why you will walk to these people, in your words|-
+T-6|term1|web/src/console/Holds.tsx:872|Hold to open the last inch|-
+T-7|term1|web/src/console/Holds.tsx:873 (rendered via :396)|opened by ‹seat› · reason required · sealed|opened by Dean Rivera · reason required · sealed
+T-8|term1|web/src/console/Holds.tsx:874|Opens one task for each person this hold stands on.|-
+T-9|term1|web/src/console/Holds.tsx:875|the record keeps your name and your sentence|-
+T-10|term1|web/src/console/Holds.tsx:880 (rendered via :347)|Asking is free; acting signs your name. Sign in to open the last inch.|-
+T-11|term1|packages/spine/triage/ratify.py:459-461|DRAFT, not locked: a harm correction on this card is not yet made right (‹words›).|DRAFT, not locked: a harm correction on this card is not yet made right (awaiting_confession).
+T-12|term1|packages/spine/triage/ratify.py:462|'Not ours' would close the card over the people it names.|-
+T-13|term1|packages/spine/triage/ratify.py:463|Nothing was written.|-
+A-1|ac16|packages/spine/api/console_api.py:1090-1091|Answer whether this report implicates a person by ratifying again before the card routes.|-
+A-2|ac16|packages/spine/api/console_api.py:1091-1093|Once it routes unanswered, only the campus shield officer or its named backup can place it.|-
+A-3|ac16|packages/spine/api/console_api.py:1102-1103|Your answer is recorded, but an earlier answer says this report implicates a person, and that answer stands.|-
+A-4|ac16|packages/spine/route/apply.py:832-834|{actor} may not place this shielded card: only the campus shield officer or its named backup may.|dispatch.rivera may not place this shielded card: only the campus shield officer or its named backup may.
+A-5|H|exchange/SHEET-DRAFTS.md:25 (H, 9d3a899b8)|On a real campus no shield seat exists until the founder seats one: migration 0129 refuses a seat outside the fictional enclosure, and only an active shield officer or its named backup may place an elevated card, so every elevated card there waits, unplaceable, until he seats both.|-
+A-6|H|exchange/SHEET-DRAFTS.md:25 (H, 9d3a899b8)|Seat the officer and the named backup before the first real report routes.|-
+A-7|H|exchange/SHEET-DRAFTS.md:29 (H, amendment 17:38)|…so every elevated card there waits, unplaceable, until he seats one of them.|-
+P-1|appeals|packages/spine/api/receipt_door.py:170|If someone may be in danger, call 911 now|-
+P-2|appeals|packages/spine/api/receipt_door.py:172|Your words suggest this could be an emergency.|-
+P-3|appeals|packages/spine/api/receipt_door.py:173-174|Call 911, or Campus Safety at 555-0199 (demo) — a person answers, immediately.|-
+P-4|appeals|packages/spine/api/receipt_door.py:175|We received what you said, and the campus will see it too.|-
+P-5|appeals|packages/spine/api/receipt_door.py:176-177|We saved what you said, but it is still waiting in line. Do not wait for it.|-
+P-6|appeals|packages/spine/appeal.py:212|The person who checked found that our notice did reach you.|-
+P-7|appeals|packages/spine/appeal.py:213-214|The person who checked found that you should have been told, and that we did not tell you.|-
+P-8|appeals|packages/spine/appeal.py:215-216|The person who checked found the problem was not where you were, so no notice went to you.|-
+P-9|appeals|packages/spine/appeal.py:217-218|We no longer keep the record that would show what happened, so we cannot say more than this.|-
+P-10|appeals|packages/spine/api/receipt_door.py:160-161|Anyone with this link can see this page and contest in your name, so keep it to yourself.|-
+P-11|appeals|packages/spine/api/receipt_door.py:164-165|Anyone with this link can see this page, so keep it to yourself.|-
+P-12|appeals|packages/spine/api/receipt_door.py:179; web/src/ReportPage.tsx:263|What is wrong with how this was handled?|-
+P-13|appeals|packages/spine/api/receipt_door.py:180; web/src/ReportPage.tsx:274|Say this is wrong|-
+P-14|appeals|packages/spine/appeal.py:187|You said this was wrong. A named human holds that.|-
+P-15|appeals|packages/spine/appeal.py:188|You said this was wrong.|-
+P-16|appeals|packages/spine/appeal.py:194,197|Answered: you were covered.|-
+P-17|appeals|packages/spine/appeal.py:194,197-198|Answered: you should have been covered, and a correction follows.|-
+P-18|appeals|packages/spine/appeal.py:194,199|Answered: you were correctly not covered.|-
+P-19|appeals|packages/spine/appeal.py:194,201|Answered: the record has expired under ‹policy›.|Answered: the record has expired under retention/v0:notice-delivery (fictional).
+M-1|mb1|packages/spine/api/receipt_door.py:108-109|We have your report. It is with the campus. This page will say what happens next.|-
+M-2|mb1|packages/spine/api/receipt_door.py:110-111|We have your report. The campus has not yet decided who will handle it. A person will look at it next.|-
+M-3|mb1|packages/spine/api/receipt_door.py:112|Your report has been given to the people responsible for it.|-
+M-4|mb1|packages/spine/api/receipt_door.py:113|The work you reported has been recorded as done.|-
+M-5|mb1|packages/spine/api/receipt_door.py:114|Your report is closed. The fix held.|-
+M-6|mb1|packages/spine/api/receipt_door.py:115-117|Your report is closed. We could not confirm the fix with anyone. If it has not been put right, tell us again.|-
+M-7|mb1|packages/spine/api/receipt_door.py:118|If you think that is wrong, report it again and say why.|-
+M-8|mb1|packages/spine/api/receipt_door.py:119-120|Your report was opened again. We do not know yet what happens next.|-
+M-9|mb1|packages/spine/api/receipt_door.py:121-122|The campus has your report, but this page cannot say where it is now.|-
+M-10|mb1|packages/spine/api/receipt_door.py:124|You do not need to report it again.|-
+M-11|mb1|packages/spine/api/receipt_door.py:125-126|Anyone with this link can see this page, so keep it to yourself.|-
+M-12|mb1|packages/spine/api/receipt_door.py:74|Report status|-
+M-13|mb1|packages/spine/api/receipt_door.py:75-77|This link does not open a report here. Check that the whole link was copied. To tell the campus about a problem, make a new report.|-
+M-14|mb1|packages/spine/api/receipt_door.py:78|This page cannot be shown right now. Please try again later.|-
+M-15|mb1|web/src/ReportPage.tsx:195-196|Keep this link to see what happens to your report. We cannot give it to you again.|-
+M-16|mb1|web/src/ReportPage.tsx:197|Your report's status|-
