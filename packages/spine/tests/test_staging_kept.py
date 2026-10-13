@@ -218,6 +218,13 @@ class StagingKept(unittest.TestCase):
                 self._refused(cur, self._update(
                     "folded = true, payload = jsonb_set(payload, "
                     "'{audience_idx}', '1.00')"), (T1, other))
+                # …and a CASE-ONLY rewrite beside it ("n-kept" -> "N-KEPT"),
+                # a true change under jsonb's own `=` (round 4; door 5102's
+                # round-2 A1: a case-folded comparison, D11, passed before)
+                cased = self._stage(cur)
+                self._refused(cur, self._update(
+                    "folded = true, payload = jsonb_set(payload, "
+                    "'{notice_id}', '\"N-KEPT\"')"), (T1, cased))
             # THE FLIP CARRYING A REWRITE, every column, each on a FRESH
             # unfolded row (round 3; door 5102's B1). Driven alone, a
             # rewrite is refused by `NOT OLD.folded AND NEW.folded` whatever
