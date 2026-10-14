@@ -41,8 +41,11 @@ READ_CHANNELS = ("in_app", "push", "voice")
 HISTORY = frozenset({"recipient_ref", "channel", "endpoint", "notice_id",
                      "page_token", "delivery_id", "tenant_id", "created_at"})
 
-#: Every (from, to) a delivery row may walk, as 0089's trigger lists them.
-#: A same-state write is lawful too (the trigger's identity clause).
+#: Every (from, to) a delivery row may walk, as the trigger lists them:
+#: 0089's fourteen, and since AC-10 (2026-10-11) 0130's three out of
+#: `outcome_ambiguous` — the reconcile onto either accept rung, and the
+#: resend back to `queued`. A same-state write is lawful too (the trigger's
+#: identity clause).
 STORE_EDGES = frozenset({
     ("queued", "sending"), ("queued", "endpoint_suppressed"),
     ("sending", "dispatched"), ("sending", "gateway_accepted"),
@@ -51,7 +54,19 @@ STORE_EDGES = frozenset({
     ("gateway_accepted", READ), ("carrier_delivered", READ),
     ("dispatched", "gateway_accepted"), ("dispatched", "failed"),
     ("dispatched", READ), ("dispatched", "outcome_ambiguous"),
+    ("outcome_ambiguous", "gateway_accepted"),
+    ("outcome_ambiguous", "dispatched"), ("outcome_ambiguous", "queued"),
 })
+
+#: The edges the trigger admits for ONE channel only (0130, round 2: door
+#: 5074's A5): the reconcile lands on the row's own channel's accept rung.
+#: Any other channel walking one of these is refused by the edge sentence.
+#: (`outcome_ambiguous → queued`'s own trigger — once per row, live notice —
+#: reads the chain and the notice, which no single ordered pair can carry;
+#: `test_ac10_crash_replay` witnesses it, and the pair walk here meets it
+#: only on its admitted face: a fresh row under a live notice.)
+CHANNEL_EDGES = {("outcome_ambiguous", "gateway_accepted"): "sms",
+                 ("outcome_ambiguous", "dispatched"): "email"}
 
 #: The store's own ladder of evidence, from the wire's first answer up. The
 #: pre-wire states (`queued`, `sending`) and the three fates (`failed`,
@@ -77,6 +92,8 @@ def store_move(channel, frm, to):
     if frm == to:
         return None
     if (frm, to) not in STORE_EDGES:
+        return "edge"
+    if CHANNEL_EDGES.get((frm, to), channel) != channel:
         return "edge"
     if to == READ and channel not in READ_CHANNELS:
         return "ceiling"
