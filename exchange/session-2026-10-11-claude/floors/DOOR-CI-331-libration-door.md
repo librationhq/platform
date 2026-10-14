@@ -1,4 +1,4 @@
-*Saved verbatim by the orchestrating hand from the GitHub review the CI door identity libration-door[bot] posted on PR #331 (the one review on the PR, CHANGES_REQUESTED at 2026-10-14T00:27:56Z = 05:57:56 IST, on commit 9e5482f05; body fetched by `gh api repos/librationhq/platform/pulls/331/reviews`, 160 lines), at 08:06 IST, 2026-10-14. Disclosure: the text below is the door's own; nothing added or removed. The hand's first save of this file at 08:04 carried an empty body because its filter named the login without the bot suffix; this save replaces it and says so; a third save at 08:08 removed the review's ten-digit GitHub id from this header, which main's guard read as a telephone number. A judged refusal blocks the merge (ruling 28); its ground is the same sentence records door 5127 refused.*
+*Saved verbatim by the orchestrating hand from the GitHub review the CI door identity libration-door[bot] posted on PR #331 (the one review on the PR, CHANGES_REQUESTED at 2026-10-14T00:27:56Z = 05:57:56 IST, on commit 9e5482f05; body fetched by `gh api repos/librationhq/platform/pulls/331/reviews`, 160 lines), at 08:06 IST, 2026-10-14. Disclosure: the text below is the door's own; nothing added or removed. The hand's first save of this file at 08:04 carried an empty body because its filter named the login without the bot suffix; this save replaces it and says so; a third save at 08:08 removed the review's ten-digit GitHub id from this header, which main's guard read as a telephone number. The API's body ended with one blank line after the door's closing line; that trailing blank line is dropped so the file's last line is the door's own closing line, `RECORDS REFUSED`, and no other byte of the door's text is changed. A judged refusal blocks the merge (ruling 28); its ground is the same sentence records door 5127 refused.*
 
 **libration-door — records door, exit 1 → REQUEST_CHANGES**
 
@@ -159,4 +159,3 @@ There is no capture in this run. This is not a failure.
   - I saw no credential.
 
 RECORDS REFUSED
-
