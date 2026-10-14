@@ -1,0 +1,2 @@
+*Saved verbatim by the orchestrating hand from the GitHub review the CI door identity libration-door posted on PR #331 (`gh api repos/librationhq/platform/pulls/331/reviews`, the review's state, time, commit and body as returned), at 08:04 IST, 2026-10-14. Disclosure: the text below is the door's own; nothing added or removed. A judged refusal blocks the merge (ruling 28); its ground is the same sentence records door 5127 refused.*
+
