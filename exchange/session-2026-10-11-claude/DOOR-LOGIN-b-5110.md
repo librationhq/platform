@@ -1,4 +1,4 @@
-*Saved verbatim by the orchestrating hand from door 5110's SubagentHandback message (DOOR-LOGIN-b: the ruling-64(b) door over LOGIN-LOG-1 at 5de732424); the harness refuses sub-agent report writes; extracted by scratchpad/handback.py at 12:21 IST, 2026-10-13. Disclosure: the text below is the agent's own; nothing added or removed.*
+*Saved verbatim by the orchestrating hand from door 5110's SubagentHandback message (DOOR-LOGIN-b: the ruling-64(b) door over LOGIN-LOG-1 at 5de732424); the harness refuses sub-agent report writes; extracted by scratchpad/handback.py at 12:21 IST, 2026-10-13. Disclosure: the text below is the agent's own, with ONE exception the first save did not state and this header now does (added 2026-10-14, after door 5132's A7): the hand inserted the line at this file's :156, labelled "**Recount (hand, 08:34 IST):**", on 2026-10-13 before the save was committed, to correct a count the door's sentence above it got wrong; it is the hand's sentence, not the door's, and nothing else was added or removed.*
 
 # DOOR 5110: ruling 64(b) bypass door over LOGIN-LOG-1 (maker 5105), `claude/login1-5105` at `5de732424cec71e3a8c034db646921378af36215`
 
