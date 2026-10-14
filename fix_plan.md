@@ -16,6 +16,133 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-10-13 · A KILLED SEND IS RECOVERED BY THE BEAT, AND AN AMBIGUOUS
+> SEND RECONCILES OR RESENDS ONCE (AC-10).** WHAT IT IS, IN THE UNIT'S OWN
+> WORDS. Its witness, `packages/spine/tests/test_ac10_crash_replay.py`, opens:
+> "AC-10 — a worker killed at each of the five kill points, on both governed
+> wires, and the recovery that must follow"; its migration,
+> `db/migrations/0130_an_ambiguous_send_reconciles_or_resends.sql`, is headed
+> "AN AMBIGUOUS SEND RECONCILES OR RESENDS ONCE". The beat's dispatch organ
+> (`worker._dispatch`) now resumes a notice left `dispatching` that no row has
+> moved for PS-104's PROVISIONAL 60 s, calls a row stranded `sending` that
+> long `outcome_ambiguous`, and reconciles each ambiguous row from the
+> provider's message list onto its own channel's accept rung, or, when its
+> reconciliation window of 15 minutes passes with no evidence, resends it
+> once, sealed `delivery.resent_on_ambiguity` (PS-105, PROVISIONAL); a row
+> still ambiguous after its one resend opens a last-inch task under the reason
+> `outcome_unknown` (ruling 131), whose operator sentence is a DRAFT the
+> console renders raw until he seats one. The migration holds in the schema,
+> for the owner and `spine_app` alike, one resend per row, a resend only while
+> its notice may still be served, its seal, kept by its own guard, and a
+> reconcile only onto the row's own channel's rung; the window and the
+> provider evidence are the code's alone, and its header names the ceilings,
+> among them that a table owner or a superuser can disable any of it. THE
+> FLOOR TABLE. The witness walks 1,000 rows, five kill points by two channels
+> by 100 seeded trials (SEED 20261011); in the maker's runs and in each door's
+> runs of rounds five and six, the outcomes were: 400 rows driven once, 301
+> resent once with the provider never having had the message, 151 reconciled
+> from the provider's message list, and 148 resent with the duplicate visible
+> and linked; no row read FAILED. WHAT IT DOES NOT DO, AS THE CODE NAMES IT.
+> The ratified floor's sealed matrix, twelve durable boundaries by 250, is
+> SEALED — PENDING: the harness walks the five kill points only. The
+> notice-level rail above every intent is not walked: a death after
+> `claim_for_send` leaves the outbox item `claimed`, and one after
+> `proceed_to_wire` leaves it `executed` with the notice `approved`. The
+> reconcile asks the provider's list once per ambiguous row per beat, with no
+> cap and no timeout (latent, since no product adapter has a list), and stamps
+> `accepted_at` at the reconcile, later than the provider's own accept. A row
+> a foreign trigger refuses is counted `refused_other` and said at ERROR on
+> every beat, and it never counts as a closed channel, so no task opens from
+> it. THE NUMBERS. The migration is 0130 and the register entry is numbered 33
+> at landing by the hand (batch item 9, a line main's copy of that file
+> predates, `exchange/session-2026-10-11-claude/STATE-2026-10-11.md:1729`),
+> because HARDENER-1 holds 0129 and 32 on main; the comment-stripped ENABLE
+> ALWAYS anchor is 110, measured over the merged corpus as main's 107 and the
+> migration's three. THE DOORS. The ordinary door, door 5074, and the bypass
+> and ruling-123 door, door 5075, read rounds one to eight. Door 5074 refused
+> round one and door 5075 round two, and both then signed every round through
+> round six: round six `evidence/doors/ac10-2026-10-13/DOOR-AC10-a-r6-5074.md`
+> SAFE and `evidence/doors/ac10-2026-10-13/DOOR-AC10-b-r6-5075.md` SAFE, the
+> latter signing both journey re-bindings under ruling 123. In round seven
+> door 5075 signed, `evidence/doors/ac10-2026-10-13/DOOR-AC10-b-r7-5075.md`
+> SAFE, and door 5074 refused,
+> `evidence/doors/ac10-2026-10-13/DOOR-AC10-a-r7-5074.md`, its B1 headed "The
+> landing window's origin check is not the hand's decision, and as built it
+> admits a non-GitHub remote." The window was cured in this package's third
+> cut, and in round eight both doors signed `dd03c699c`: door 5074 in
+> `evidence/doors/ac10-2026-10-13/DOOR-AC10-a-r8-5074.md` SAFE, and door 5075
+> in `evidence/doors/ac10-2026-10-13/DOOR-AC10-b-r8b-5075.md` SAFE. Every
+> report of the two code doors' rounds one to eight is carried with this
+> landing under rule 38, door 5075's round eight as its re-issue 8b and the
+> three refusals as history, beside maker 5021's reports of rounds three to
+> nine under `evidence/makers/ac10-2026-10-13/`; the banner door's report on
+> this cut is `evidence/doors/ac10-2026-10-13/DOOR-AC10-banner-r2-5128.md`,
+> carried at run time; that door, door 5128, was SAFE in its round one
+> (`DOOR-AC10-banner-5128.md`, carried under
+> `evidence/doors/ac10-2026-10-13/`) on this cut as maker 5021's rounds
+> fifteen and 15b cut it. The earlier banner door, door 5120, refused in its
+> round one (`DOOR-AC10-banner-5120.md`, carried under
+> `evidence/doors/ac10-2026-10-13/`), in its own heading: "B1. As cut, the
+> package cannot land in the order the brief and the hand's record name, after
+> MB-1. On that base three of its facts are false, and the window refuses
+> there only by accident, after it has merged, resolved, carried and staged in
+> the real landing clone." Its round two (`DOOR-AC10-banner-r2-5120.md`,
+> carried under `evidence/doors/ac10-2026-10-13/`) was SAFE on the sixth cut.
+> Its round three (`DOOR-AC10-banner-r3-5120.md`, carried under
+> `evidence/doors/ac10-2026-10-13/`) refused on the seventh cut, in its own
+> headings: "B1. The order sentence asserts a landing that has not happened,
+> and it counts R-1's landing short." and "B2. Makers README line 30 retells
+> door 5074's round-7 refusal in the maker's words beside the heading it
+> copies, against the hand's rule of 04:13 and §4.7(3)." Its round four
+> (`DOOR-AC10-banner-r4-5120.md`, carried under
+> `evidence/doors/ac10-2026-10-13/`) was SAFE on the eighth cut. Of its
+> advisories, round two's A2 is taken by naming that round-one refusal here;
+> round two's A3 and round three's A4, the package's date, are left by
+> precedent; and round three's A3 is left, the copied verdict lines being the
+> doors' own words; round four's “A1. The two choices this door left, now said
+> in the texts, stand on the hand's word.” is left, and its “A2. The doors
+> README has no banner-door row.” is answered by the doors README's
+> banner-door row. PR #331, the eighth cut, gate GREEN, was refused by the CI
+> door `libration-door[bot]` and by records door 5127 and closed; their
+> reports are carried under `evidence/doors/ac10-2026-10-13/`: the CI door's
+> (`DOOR-CI-331-libration-door.md`) in its own heading, “B1, BLOCKING.”, with
+> its claim line, “Claim: "The landing carries the reports its words cite."”;
+> records door 5127's (`DOOR-AC10-records-5127.md`) in its own heading, “B1.
+> `evidence/doors/ac10-2026-10-13/README.md:3` states something the same
+> commit's bytes contradict: "The landing carries the reports its words
+> cite."” Of their advisories, records door 5127's A2, A4 and A5 are taken,
+> and its “A7. Small notes on the record.” is taken in its SUMS note and
+> otherwise left: the banner and the entry cite batch item 9's line, they name
+> door 5075's round eight as its re-issue 8b, the makers README's not-carried
+> line names rounds one, two and ten to fifteen, and the package's SUMS file
+> lists the filled message; its “A1. Some counts sit beside doors' names, but
+> they count records, not a refusal's grounds.”, “A3. The dates are the
+> package's, not the landing's.” and “A6. The CI door's other findings,
+> checked against the bytes.” are left; the CI door's A1 is taken by the same
+> re-issue 8b; its A2, “**could not judge.**”, is left, and door 5120's four
+> reports are carried; and its A3, “Banner, message and log: "a row still
+> ambiguous after its one resend opens a last-inch task under the reason
+> `outcome_unknown`." This is stated unconditionally, but the code is
+> narrower:”, its A4, “Banner: "in the maker's runs and in each door's runs of
+> rounds five and six".”, its A5, “`CHECKER_CHANGES.md`, the dated line "its
+> eight `### 32 · round N` sub-headings".”, and its A6, “The banner, the log
+> and the evidence directories are dated 2026-10-13. The commit date was not
+> supplied, and today is 2026-10-14. Could not judge.”, are left. Of banner
+> door 5128's round-one advisories, A1 to A6 and A8 are taken in this cut, and
+> its “A7. The window's `BANNER_DOOR` pattern admits a path outside `floors/`
+> (`(floors/)?`).” is left. A MERGED STATE. AC-10 lands after RULINGS-1 and
+> before MB-1; R-1, whose payload is eleven records under `exchange/` and no
+> code, register, map or contract path, is held for the founder's word (the
+> hand's batch item 13,
+> `exchange/session-2026-10-11-claude/STATE-2026-10-11.md:1826`, the hold at
+> `:1834`, lines main's copy of that file predates). This landing is main at
+> its base merged with `claude/ac10-crash-5021` at `dd03c699c`: the register,
+> the map and `test_migrations.py` resolved by one rule, both sides whole and
+> main's first, keeping the one ALWAYS assertion measured on the merged
+> corpus, and the map regenerated. The branch alone fails `test_migrations` by
+> construction. WHAT DOES NOT CHANGE. No sealed file, no ledger row, no
+> activation, no real wire.
+
 > **⟢ 2026-10-13 · THE RULINGS OF 2026-10-13 JOIN MAIN (RULINGS-1).** WHAT IT
 > CARRIES. One rulings file, `exchange/RULINGS_2026-10-13.md` (61 lines,
 > sha256 `475970897b525c61…`), and, under rule 38, the banner door's two

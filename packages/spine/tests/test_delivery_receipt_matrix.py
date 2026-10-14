@@ -74,7 +74,13 @@ MAX_WORDS = 6
 #: The model's recognized receipt words; an unknown one is the 64 cells' case.
 WORDS = ("delivered", "failed", "complaint")
 OUTCOMES = ("accept", "refused", "ambiguous")
-LAW = db_util.REPO / "db" / "migrations" / "0089_the_accept_moment_stops_moving.sql"
+#: The trigger's NEWEST text, which is the one the store runs: 0130's since
+#: AC-10 (2026-10-11) — 0089's seven guards and fourteen edges byte for byte
+#: plus 0130's three out of `outcome_ambiguous` (the diff is measured in
+#: 0130's header). "0089" below names the guards, which 0130 did not move.
+#: Round 2 (2026-10-12): two of the three are channel-checked (the model's
+#: `CHANNEL_EDGES`), and the resend has its own trigger, outside this text.
+LAW = db_util.REPO / "db" / "migrations" / "0130_an_ambiguous_send_reconciles_or_resends.sql"
 #: Writes each 0089 guard must refuse, keyed by a phrase of the guard's own
 #: sentence: every direction its predicate forbids, not one. The first guard's
 #: writes are one per HISTORY column (below); the edge guard is the pairs' own.

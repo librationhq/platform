@@ -1332,6 +1332,85 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # COLLISION: the AC-10 unit (`claude/ac10-crash-5021`) adds its own key
     # of this number for a different 0129; whichever lands second re-keys.
     "0129": ["CREATE OR REPLACE FUNCTION"],
+    # 0130 replaces the delivery guard for the THIRD declared reason in its
+    # history (0088: the ESP accept's inbound edge; 0089: the accept moment)
+    # and the widening is three edges OUT of `outcome_ambiguous`, which
+    # 0070's list made terminal. WHY: canon's §5.6/B-14 — an ambiguous
+    # projection "waits one reconciliation window (Registry seed: 15 min)
+    # for the provider message-list API before the duplicates-over-drops
+    # law forces a resend", sealed `delivery.resent_on_ambiguity`; a
+    # terminal ambiguity is the indefinite hold canon calls a drop. The
+    # edges: `→ gateway_accepted` and `→ dispatched` (the RECONCILE onto
+    # the channel's own accept rung, carrying the provider's receipt) and
+    # `→ queued` (the RESEND, which re-enters the drive and meets the
+    # freeze legs, the hold epoch, consent and the signed words again).
+    # ROUND 2 (2026-10-12; doors 5074 A5 and 5075 A1, the hand's decision
+    # that the wall stays in the schema): the two reconcile edges are
+    # CHANNEL-CHECKED (sms → `gateway_accepted`, email → `dispatched`
+    # only), and the resend has its own ENABLE ALWAYS trigger,
+    # `delivery_resend_is_once_and_live` — a new function, not a
+    # replacement, so it adds no shape here — which refuses a second resend
+    # of a row (the chain already names it, staged or folded), refuses a
+    # resend under a notice that may no longer be served, and stages the
+    # resend's seal itself. WHAT THIS WIDENING LEAVES TO CODE, said at the
+    # level of the guarantees: the 15-minute window and the provider
+    # evidence behind a reconcile live only in `reconcile_ambiguous`; the
+    # once-bound, the live notice, the seal and the rung are the schema's
+    # for every writer. `attempt_count` stays resettable (a ceiling 0130's
+    # header names). The fourteen prior edges, the mutable array and the
+    # seven refusal sentences are 0089's; nothing above an accept rung is
+    # reachable from ambiguity. MEASURED, NOT ASSERTED: a unified diff of
+    # 0089's and 0130's `delivery_moves_are_lawful` texts is eight added
+    # lines and one removed. RE-WITNESSED by the delivery-receipt matrix's
+    # every-ordered-pair walk (its model carries the three edges and the
+    # two channel checks), by `test_ac10_crash_replay`'s schema witness
+    # (owner and spine_app), and LIVE in db/apply_harness.py (round 2,
+    # item 8): each reconcile edge lawful on its own channel and refused on
+    # the other's named="no such edge", the `→ carrier_delivered` control
+    # refused named="no such edge", the resend refused under an `approved`
+    # notice named="may still be served", lawful once under a live notice
+    # with its seal staged, and the second refused
+    # named="already resent on ambiguity once".
+    # CORRECTION 2026-10-12 (round 3; door 5075's round-2 B1): "the
+    # once-bound, the live notice, the seal and the rung are the schema's
+    # for every writer" was not true as first built — `spine_app`'s UPDATE
+    # and the owner's DELETE of the staged seal reopened the bound. Since
+    # round 3, 0130's `resend_seal_immutable` (row) and
+    # `resend_seal_no_truncate` (statement) keep a staged
+    # `delivery.resent_on_ambiguity`: only `folded` false → true is
+    # admitted; every other UPDATE, a DELETE and a TRUNCATE are refused
+    # named="resend_seal_immutable", LIVE in db/apply_harness.py as
+    # spine_app and as the owner. New functions and triggers add no L6
+    # shape, so this entry's list is unchanged.
+    # CORRECTION 2026-10-12 (round 4; door 5075's round-3 A4, door 5074's
+    # round-3 A-new-1), to the sentence just above: it says more than is
+    # witnessed where. LIVE in db/apply_harness.py: the seal's `literal`
+    # and `delivery_id` rewritten, each refused named="resend_seal_immutable"
+    # as spine_app and as the owner; the owner's DELETE refused by the same
+    # name. NOT in the harness: the TRUNCATE (0127's `eh_staging_no_truncate`
+    # fires first and refuses under its own name whenever its rows are
+    # staged), which `test_ac10_crash_replay`'s schema witness carries for
+    # the owner; and spine_app's DELETE, which is refused by privilege
+    # (42501 — 0116 grants spine_app no DELETE), not by this guard.
+    # CORRECTION 2026-10-12 (round 5; door 5074's round-4 A-r4-2), to the
+    # clause just above: spine_app's DELETE is now LIVE in
+    # db/apply_harness.py as well, beside the owner's, refused in the
+    # privilege's own words, named="permission denied".
+    # AND ONE DROP CONSTRAINT (round 2, item 4; ruling 131 of 2026-09-30,
+    # "A human reaches them, under a true word"): `restore_reach_tasks.
+    # reason` is dropped and re-added WIDER in the same BEGIN, 0094's three
+    # arms byte for byte plus `outcome_unknown` — the reason a last-inch task
+    # carries for a person whose row is still `outcome_ambiguous` after its
+    # one resend. Declared in KNOWN_WIDENINGS beside this entry.
+    # Re-witnessed LIVE in db/apply_harness.py: the fourth word admitted,
+    # and the unruled word still refused
+    # named="restore_reach_tasks_reason_check" (the re-added constraint).
+    # RE-KEYED 2026-10-13 (AC-10 round 6): this entry was "0129" until main
+    # took that number for HARDENER-1 (`0129_the_hardener_names_its_
+    # catalogs.sql`, `659efeedd`, #327, whose own entry names the
+    # collision). AC-10's migration is 0130, and every 0129 in this block,
+    # and in the KNOWN_WIDENINGS row beside it, now reads 0130.
+    "0130": ["CREATE OR REPLACE FUNCTION", "DROP CONSTRAINT"],
 }
 
 #: Non-capturing groups ONLY — `findall` returns group tuples otherwise,
@@ -1377,6 +1456,18 @@ _WEAKENING = re.compile(
     # ALWAYS anchor is 107 — 0129's replaced hardener carries the fifth
     # dynamic `format('ALTER TABLE … ENABLE ALWAYS TRIGGER %I', …)` loop
     # spelling — and ENABLE RLS stays 64; 106 is history.
+    # Re-measured 2026-10-12 (maker 5021, AC-10 round 2, 0130): the
+    # stripped ALWAYS anchor is 107 (0130's `delivery_resend_is_once_and_
+    # live` on spine.delivery_projections); ENABLE RLS stays 64; 106 is
+    # history.
+    # Re-measured 2026-10-12 (maker 5021, AC-10 round 3, 0130): the
+    # stripped ALWAYS anchor is 109 (0130's `resend_seal_immutable` and
+    # `resend_seal_no_truncate` on spine.event_staging); ENABLE RLS stays
+    # 64; 107 is history.
+    # Re-measured 2026-10-13 (maker 5021, AC-10 round 6, re-keyed 0130,
+    # over main at `659efeedd` with this unit merged): the stripped ALWAYS
+    # anchor is 110 — main's 107 (HARDENER-1's 0129 among them) plus
+    # 0130's three — and ENABLE RLS stays 64; 109 is history.
     # **NOT WIDENED BEYOND HIS WORDS:** bare `ALTER TABLE … ENABLE
     # TRIGGER` also downgrades an ALWAYS trigger to origin-only and is
     # the same harm; he ruled REPLICA, the corpus carries the bare form
@@ -1472,6 +1563,10 @@ KNOWN_WIDENINGS = {
     # the ruled reassignment edge's terminal joins 0007's three states.
     ("0122", "spine.assignment_states.state", "0007",
      ("reassigned",)),
+    # AC-10 round 2 (ruling 131, 2026-09-30): the exhausted ambiguous row's
+    # last-inch reason joins 0094's three.
+    ("0130", "spine.restore_reach_tasks.reason", "0094",
+     ("outcome_unknown",)),
 }
 
 
@@ -1743,6 +1838,29 @@ class TestMigrationCorpus(unittest.TestCase):
         table, only a FIFTH dynamic RI-hardening spelling (0034, 0035,
         0046, 0047, 0129), the replaced body of `spine.harden_graph_ri()`.
         106 above is history; the other counts were not re-measured here.
+
+        **Re-measured 2026-10-12 (maker 5021, AC-10 round 2, 0130):** 129
+        migrations carry 107 comment-stripped ALWAYS occurrences and 64
+        ENABLE RLS. 0130 adds one literal ALWAYS statement naming one pair
+        (`spine.delivery_projections`: `delivery_resend_is_once_and_live`,
+        the resend's own row trigger) and no RLS table. 106 above is
+        history; the other counts were not re-measured here.
+
+        **Re-measured 2026-10-12 (maker 5021, AC-10 round 3, 0130):** 129
+        migrations carry 109 comment-stripped ALWAYS occurrences and 64
+        ENABLE RLS. Round 3 adds two literal ALWAYS statements naming two
+        pairs on `spine.event_staging` (`resend_seal_immutable`, the row
+        trigger, and `resend_seal_no_truncate`, the statement trigger, both
+        on the one function `a_resend_seal_is_kept`). 107 above is history;
+        the other counts were not re-measured here.
+
+        **Re-measured 2026-10-13 (maker 5021, AC-10 round 6, re-keyed
+        0130):** main at `659efeedd` carries 129 migrations, 107 ALWAYS and
+        64 ENABLE RLS (HARDENER-1's 0129 among them); with this unit
+        merged, 130 migrations carry 110 comment-stripped ALWAYS
+        occurrences and 64 ENABLE RLS — 0130 alone gives 3 and 0. The
+        two paragraphs above measured this branch's corpus before the
+        re-key; 109 above is history.
         """
         # THE ANCHOR NUMBERS, MEASURED — not trusted. This is what makes
         # the docstring above recomputable: it REDs the day either anchor
@@ -1757,9 +1875,18 @@ class TestMigrationCorpus(unittest.TestCase):
         # spine.ride_back_asks.
         # Re-measured 2026-10-12 (maker 5081, 0129): 107 = 106 plus the
         # replaced hardener's one dynamic loop spelling; ENABLE RLS stays 64.
+        # Re-measured 2026-10-12 (maker 5021, 0130): 107 = 106 plus the
+        # resend's trigger; ENABLE RLS stays 64.
+        # Re-measured 2026-10-12 (maker 5021, 0130 round 3): 109 = 107 plus
+        # the staged seal's two guards; ENABLE RLS stays 64.
+        # Re-measured 2026-10-13 (maker 5021, round 6, re-keyed 0130): 110
+        # = main's 107 at `659efeedd` plus 0130's three, over the merged
+        # corpus; ENABLE RLS stays 64. On this branch alone (no 0129) the
+        # count is 109, and the gapless test refuses the missing number:
+        # the branch is shaped for the merge, not to stand alone.
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ALWAYS\s+TRIGGER", s, re.IGNORECASE))
-                for s in stripped), 107,
+                for s in stripped), 110,
             "the ENABLE ALWAYS TRIGGER anchor moved. Re-measure it here AND "
             "in the docstring above (and in `_WEAKENING`'s note) — a count "
             "that lives only in prose is one nobody recomputes")
