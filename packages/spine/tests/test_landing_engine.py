@@ -695,6 +695,23 @@ class LandingEngine(unittest.TestCase):
         self.m["unit"]["tip"] = tip
         self.refuses("check", '--tip is admitted only for a manifest whose [unit].tip is "self"', extra=["--tip", tip])
 
+    def test_a_final_maker_saved_after_the_manifest_is_pinned_at_dry(self):
+        # the engine's own manifest names a final maker the hand saves after the manifest's commit: `sha256 = "at-dry"`
+        tip, fm = self.m["unit"]["tip"], self.root / "hand" / self.m["records"]["final_maker"]["path"]
+        self.m["records"]["final_maker"] = {"path": self.m["records"]["final_maker"]["path"], "sha256": "at-dry"}
+        self.refuses("check", 'the final maker\'s sha256 "at-dry" is admitted only for a manifest whose [unit].tip is "self"')
+        self.m["unit"]["tip"] = "self"
+        out = self.passes("dry", extra=["--tip", tip])
+        self.assertIn(f"FINAL MAKER: {self.m['records']['final_maker']['path']} at sha256 "
+                      f"{landing.sha256(fm.read_bytes())[:16]}, pinned at this dry run", out)
+        pkg = next(ln.split()[1] for ln in out.split("\n") if ln.startswith("PACKAGE "))
+        self.assertEqual(json.loads((self.root / "out/DRY-STAMP.json").read_text())["final_maker"], landing.sha256(fm.read_bytes()))
+        hand_door = self.root / "hand/exchange/session/DOOR-FX1-banner-5003.md"
+        hand_door.write_text(hand_door.read_text().replace("Read the package.", f"PACKAGE {pkg}"))
+        fm.write_text(fm.read_text() + "a line the dry run never read\n")
+        with self.real_origin()[0], self.real_origin_prs(), mock.patch.object(checks, "remote_head", lambda d, b: tip):
+            self.refuses("run", "the final maker's report changed since the dry run", extra=["--tip", tip])
+
     def test_a_decision_naming_a_file_prints_the_door_and_round_the_file_names(self):
         x = "exchange/session/DOOR-FX1-a-r2-5001.md"
         for typed, want in (({"round": 99}, "not door 5001's round 99"), ({"door": 5009}, "not door 5009's round 2")):

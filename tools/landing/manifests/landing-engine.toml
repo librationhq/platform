@@ -9,8 +9,9 @@
 # named before `run`.
 #
 # The final maker: maker 5143's round-5 report, which the hand saves from its hand-back at the path below before
-# its dry run. The lane: every other engine report in the hand's checkout, each carried in the records lane under
-# ruling 290's parts.
+# its dry run; saved after this manifest's commit, it is pinned at the dry run (`sha256 = "at-dry"`, admitted only
+# with `tip = "self"`) and compared at run. The lane: every other engine report in the hand's checkout, each
+# carried in the records lane under ruling 290's parts.
 
 [unit]
 id = "LANDING-ENGINE"
@@ -74,7 +75,7 @@ what = "records pull requests split under the CI door's cap"
 [records]
 door_tag = "ENGINE"
 globs = ["exchange/session-2026-10-11-claude/*ENGINE*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-5143-round5-report.md" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-5143-round5-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/INV-LANDING-ENGINE-5141.md", sha256 = "d06c4e241309f42ae9d09b8fa63e847c7bc217f8b2943c122127e3c84af2a1ec", last = "INVESTIGATION COMPLETE"},
   {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-5143-report.md", sha256 = "694b6d079c9cf4beadd1f168cea3b9846957707f9888dd1602017b315bdfb54b", last = "Branch sha pushed: eac9fb501c8c3336143cd8f8d868ae526f735ab1"},

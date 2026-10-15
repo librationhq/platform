@@ -132,6 +132,8 @@ def land(c, mode: str) -> int:
                    "read a claim it does not name")
         if st.get("tip") != c.tip:
             refuse(f"the tip changed since the dry run ({str(st.get('tip'))[:9]} then, {c.tip[:9]} now)")
+        if st.get("final_maker") != c.facts.get("final_maker_sha"):
+            refuse("the final maker's report changed since the dry run that pinned it")
     out.mkdir(parents=True, exist_ok=True)
     root = Path(tempfile.mkdtemp(prefix="landing.", dir=out))
     try:
@@ -144,7 +146,8 @@ def land(c, mode: str) -> int:
         for k, v in res["real"].items():
             (out / k).write_text(v, encoding="utf-8")
         (out / "banner-wrapped.txt").write_text(info["wrapped"], encoding="utf-8")
-        stamp.write_text(json.dumps({"date": c.today, "base": c.head, "tip": c.tip, "manifest": manifest_digest(c.m), "package": pkg,
+        stamp.write_text(json.dumps({"date": c.today, "base": c.head, "tip": c.tip, "final_maker": c.facts.get("final_maker_sha"),
+                                     "manifest": manifest_digest(c.m), "package": pkg,
                                      "texts": {k: sha256(v) for k, v in res["ph"].items()}}, indent=1), encoding="utf-8")
         print(f"DRY RUN — nothing written in <clone>. Would insert {info['lines']} banner lines + 1 blank at fix_plan.md "
               f"line {info['at']}, directly under the Now anchor (longest line {info['longest']}); would append the "

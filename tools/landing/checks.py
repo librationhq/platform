@@ -71,7 +71,12 @@ def inputs(c: Ctx) -> None:
     rows |= {Path(x["path"]).name for x in r["not_carried"]}
     fm = r["final_maker"]
     p = c.hand_file(fm["path"])
-    if sha256(p.read_bytes()) != fm.get("sha256"):
+    got = sha256(p.read_bytes())
+    if fm.get("sha256") == "at-dry":    # a manifest in the unit's own tree: the hand saves this report after its commit
+        c.facts["final_maker_sha"] = got
+        c.say(f"FINAL MAKER: {fm['path']} at sha256 {got[:16]}, "
+              + ("compared at run with the dry run's pin" if c.real else "pinned at this dry run (the manifest says at-dry)"))
+    elif got != fm.get("sha256"):
         refuse(f"{fm['path']} in the hand's checkout is not the pinned bytes")
     if fm.get("last") is not None and redact(last_line(p.read_text(encoding="utf-8")))[0] != fm["last"]:
         refuse(f"{fm['path']} does not end with its pinned last line")

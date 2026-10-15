@@ -101,6 +101,8 @@ def load(path) -> dict:
     if not isinstance(r.get("final_maker"), dict) or not r.get("globs"):
         refuse("[records] needs final_maker and globs")
     r.setdefault("lane", []), r.setdefault("not_carried", [])
+    if r["final_maker"].get("sha256") == "at-dry" and u["tip"] != "self":     # saved after the manifest's own commit
+        refuse('the final maker\'s sha256 "at-dry" is admitted only for a manifest whose [unit].tip is "self"')
     for x in r["lane"] + r["not_carried"] + [r["final_maker"]]:
         if not isinstance(x, dict) or not isinstance(x.get("path"), str):
             refuse(f"a [records] row has no path: {x}")
