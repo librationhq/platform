@@ -135,7 +135,6 @@ lane = [
   {path = "exchange/session-2026-10-11-claude/DOOR-STAGING1-records-5135.md", sha256 = "5462ba75e69ae96d547d88c05ac127dc1b0af31775041dcf390a4542022938dc", last = "REFUSED"},
   {path = "exchange/session-2026-10-11-claude/INV-STAGING-1-5099.md", sha256 = "9ecbe0f0514b1501da7269984ba4b00a1fa94709247029433ee215499040d8ff", last = "- /private/tmp/claude-501/<HOME>-Work-Libration-AI-Platform--claude-worktrees-libration-phase-1-784211/aa26989d-8186-45a9-ad0a-25bf7602d819/scratchpad/5099/out/ac10_0129.sql"},
   {path = "exchange/session-2026-10-11-claude/M-STAGING-1-5100-report.md", sha256 = "9e81ea87d900ff4517ab5444586ec414e3f218d7439a1374efa5c178ad8fd29a", last = "`claude/staging1-5100` at `f4d04d3832b16cbca1bb6734550864b4c1925d2f`, local, not pushed. Doors owed: one ordinary door and one 64(b) bypass door. Neither has run."},
-  {path = "exchange/session-2026-10-11-claude/M-STAGING-1-5100-round10-report.md", sha256 = "93f69ae83c3490f563dd2f80913874f86873c24eca7e5b6dd885993749ee254b", last = "Branch sha pushed: none."},
   {path = "exchange/session-2026-10-11-claude/M-STAGING-1-5100-round10b-report.md", sha256 = "4f9a8b22fbbf5fbe318d529daff6213a657b75133fbc3c6673b28cabeb20b7f6", last = "Branch sha pushed: none."},
   {path = "exchange/session-2026-10-11-claude/M-STAGING-1-5100-round10c-report.md", sha256 = "7ca379fc51db6c843ad2f69957880716b81b426aa377e157faa98e77ff6ecfd5", last = "Branch sha pushed: none."},
   {path = "exchange/session-2026-10-11-claude/M-STAGING-1-5100-round2-report.md", sha256 = "82be1b0066b218ba7ba7826ffd21308d15e8cb5ff2fc44ec4f452e1bd7306c3d", last = "  - `r2-harness.txt`, `r2-pii.txt`"},
@@ -146,7 +145,10 @@ lane = [
   {path = "exchange/session-2026-10-11-claude/M-STAGING-1-5100-round8-report.md", sha256 = "4951620bc7e1cf595dfa41e1ba5d3085f62be8116349cbe923719d7001c479dd", last = "Door 5121's second round reads next."},
   {path = "exchange/session-2026-10-11-claude/M-STAGING-1-5100-round9-report.md", sha256 = "99bba699bde9e380609789e443fb2b9a94ec931203ecaf39a90e4af751f863f9", last = "Door 5121's round 3 reads next."},
 ]
-not_carried = []
+not_carried = [
+  { path = "exchange/session-2026-10-11-claude/DOOR-STAGING1-records-5142.md", why = "records door 5142 on pull request 334, written after this package's dry run; it judges the landing, not the package, and lands with the records of that landing" },
+  { path = "exchange/session-2026-10-11-claude/M-STAGING-1-5100-round10-report.md", why = "maker round 10's report on the landing window; its line 320 holds a git remote URL of the form the person-data guard reads as an address, so the guard refuses it" },
+]
 
 [substance]
 what_it_is = '''

@@ -71,8 +71,9 @@ def basis_reads(c, w, msg_path, records=False) -> None:
 def one_pass(c, w, out: Path) -> dict:
     """The merge, the carry and the texts in work tree `w`; returns the texts and the write's figures."""
     lane, plane = carry.lanes(c), carry.lanes(c, placeholder=True)
-    carry.guard(c, w, [], {carry.dest(c, rp): carry.carried_bytes(rp) for rp in lane["records"]})   # the records lane, early
     merge.merge(c, w)
+    # the records lane, guarded before anything is carried, against the merged tree's own code (J3's allowlist)
+    carry.guard(c, w, [], {carry.dest(c, rp): carry.carried_bytes(rp) for rp in lane["records"]})
     wrote = carry.code_lane(c, w, lane)
     if REGISTER in names(w, c.mb, c.tip) and REGISTER not in c.facts["resolved"]:
         refuse("the unit changes the register, and no register-append row numbers its entry")

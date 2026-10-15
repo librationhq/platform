@@ -25,13 +25,16 @@ def register_number(c) -> int:
     if first is None:
         return len(fixed) + 1
     landings = []
-    for sha in git(d, "log", "--first-parent", "--format=%H", "HEAD", "--", REGISTER).split():
-        if not git(d, "rev-list", "--parents", "-n", "1", sha).split()[1:]:
-            break
-        added = [ln[1:] for ln in git(d, "diff", f"{sha}^1", sha, "--", REGISTER).split("\n")
-                 if ln.startswith("+") and not ln.startswith("+++")]
+    log = git(d, "log", "--first-parent", "--diff-merges=first-parent", "-p", "--format=%x01%H %P%x02%s",
+              "HEAD", "--", REGISTER)
+    for chunk in log.split("\x01")[1:]:          # newest first: each first-parent commit with its diff to the register
+        head, _, diff = chunk.partition("\n")
+        ids, _, subject = head.partition("\x02")
+        if len(ids.split()) < 2:
+            break                                   # the root commit: nothing before it
+        added = [ln[1:] for ln in diff.split("\n") if ln.startswith("+") and not ln.startswith("+++")]
         if any(re.match(r"^## \d+[a-z]?\b", ln) for ln in added):
-            landings.append(landing_of(d, sha))
+            landings.append(landing_named(ids.split()[0], subject))
             if lines[first] in added:
                 break
     c.facts["register_landings"] = [(len(fixed) + i, x) for i, x in enumerate(reversed(landings), 1)]
@@ -40,7 +43,10 @@ def register_number(c) -> int:
 
 def landing_of(d, sha) -> str:
     """A landing named from its own subject: its unit tag and pull request, or its short sha."""
-    subj = git(d, "log", "-1", "--format=%s", sha).strip()
+    return landing_named(sha, git(d, "log", "-1", "--format=%s", sha).strip())
+
+
+def landing_named(sha, subj) -> str:
     tag = re.search(r" — ([A-Z][A-Za-z0-9-]*)(?: \(| —|$)", subj)
     pr = re.search(r"\(#(\d+)\)$", subj)
     return " ".join(x for x in ((tag.group(1) if tag else ""), (f"#{pr.group(1)}" if pr else f"`{sha[:9]}`")) if x)

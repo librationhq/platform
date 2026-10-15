@@ -14,7 +14,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from . import REGISTER, WALLED, blob, git, gitrc, names, refuse, run, sha256, show, tree_attr
+from . import REGISTER, WALLED, git, names, refuse, run, sha256, show, tree_attr
 from .checks import MIGRATION
 
 HUNK = re.compile(r"^<<<<<<< [^\n]*\n(.*?)^=======\n(.*?)^>>>>>>> [^\n]*\n", re.S | re.M)
@@ -211,7 +211,8 @@ def migration_rekey(c, w, p, t):
                                                                "db/migrations").split("\n") if MIGRATION.match(q))
     new = f"db/migrations/{last + 1:04d}{p[len('db/migrations/') + 4:]}"
     body = show(w, c.tip, p)
-    for q in names(w, c.mb, c.tip):
+    generated = {f["path"] for f in c.m["merge"]["file"] if f["strategy"] == "regenerate-map"}
+    for q in sorted(set(names(w, c.mb, c.tip)) - generated - {p}):
         if re.search(rf'(?<!\d){old}_|"{old}"|probe_{old}', show(w, c.tip, q) or ""):
             refuse(f"{q} names migration {old} by number; a re-key that rewrites references is the maker's, on the branch")
     git(w, "rm", "-q", "--cached", "--", p)
@@ -299,7 +300,9 @@ def after(c, w, records) -> dict:
     theirs, ours = set(names(w, c.mb, c.tip)), set(names(w, c.mb, "HEAD"))
     rk = c.facts.get("rekey")
     side = (theirs - {rk[0]}) | {rk[1]} if rk else theirs
-    deleted = {q for q in theirs if blob(w, c.tip, q) is None}
+    paths = sorted(theirs | ours & theirs)
+    tb, hb, mb_, ib = (blobs(w, r, paths) for r in (c.tip, "HEAD", c.mb, ":"))
+    deleted = {q for q in theirs if q not in tb}
     both = (theirs & ours) - set(rows)
     if both:
         refuse(f"changed on both sides and declared by no manifest row: {sorted(both)}")
@@ -307,20 +310,21 @@ def after(c, w, records) -> dict:
     if lfl - (theirs & ours):
         refuse(f"declared line-for-line, but not changed on both sides: {sorted(lfl - (theirs & ours))}")
     kinds = {"tip": [], "clean": [], "resolved": sorted(c.facts["resolved"]), "deleted": sorted(deleted)}
+    off_tip = {x for x in git(w, "diff", "--name-only", "--no-renames", c.tip, "--", *paths).split("\n") if x} if paths else set()
     for q in sorted(theirs - set(c.facts["resolved"]) - ({rk[0]} if rk else set())):
-        i = blob(w, ":", q)
+        i = ib.get(q)
         if q in deleted:
             if i is not None or (w / q).exists():
                 refuse(f"{q}, deleted at the tip, is present")
         elif q in ours:          # declared line-for-line: both sides' patches, line for line, both ways
-            if None in (blob(w, c.mb, q), blob(w, "HEAD", q), i) or patch(w, blob(w, "HEAD", q), i) != patch(w, blob(w, c.mb, q), blob(w, c.tip, q)) \
-                    or patch(w, blob(w, c.tip, q), i) != patch(w, blob(w, c.mb, q), blob(w, "HEAD", q)):
+            if None in (mb_.get(q), hb.get(q), i) or patch(w, hb[q], i) != patch(w, mb_[q], tb[q]) \
+                    or patch(w, tb[q], i) != patch(w, mb_[q], hb[q]):
                 refuse(f"{q}: the clean merge does not carry both sides' patches line for line")
             kinds["clean"].append(q)
         else:
-            if i != blob(w, c.tip, q):
+            if i != tb.get(q):
                 refuse(f"{q} in the index is not the tip's blob")
-            if gitrc(w, "diff", "--quiet", c.tip, "--", q):
+            if q in off_tip:
                 refuse(f"{q} on disk is not the tip's blob")
             kinds["tip"].append(q)
     want = (side - deleted) | deleted | set(records)
@@ -355,6 +359,17 @@ def after(c, w, records) -> dict:
         ledger(w)
     c.facts["kinds"], c.facts["staged"] = kinds, sorted(staged)
     return kinds
+
+
+def blobs(w, rev, paths) -> dict:
+    """{path: blob id} for `paths` at `rev` (":" is the index), in one git call."""
+    if not paths:
+        return {}
+    if rev == ":":
+        out = git(w, "ls-files", "-s", "--", *paths)
+        return {ln.split("\t", 1)[1]: ln.split()[1] for ln in out.split("\n") if ln}
+    out = git(w, "ls-tree", "-r", rev, "--", *paths)
+    return {ln.split("\t", 1)[1]: ln.split()[2] for ln in out.split("\n") if ln}
 
 
 def tree_attr_head(w):

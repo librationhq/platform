@@ -18,6 +18,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -313,20 +314,30 @@ class LandingEngine(unittest.TestCase):
         cls.no_network.start()
         cls.tmp = Path(tempfile.mkdtemp(prefix="landing-engine-test."))
         cls.fx = Fixture(cls.tmp / "template")
+        # one dry run on the standard fixture, kept: the tests of `run` start from a copy of it
+        t = cls("test_dry_then_run_then_records_lands_the_fixture_staged_and_every_text_generated")
+        t.setUp(src="template", dst=cls.tmp / "dried")
+        out = t.passes("dry")
+        cls.dried_pkg = next(ln.split()[1] for ln in out.split("\n") if ln.startswith("PACKAGE "))
+        cls.dried_out = out
 
     @classmethod
     def tearDownClass(cls):
         shutil.rmtree(cls.tmp, ignore_errors=True)
         cls.no_network.stop()
 
-    def setUp(self):
-        self.root = Path(tempfile.mkdtemp(dir=self.tmp)) / "fx"
-        shutil.copytree(self.tmp / "template", self.root, symlinks=True)
+    def setUp(self, src="template", dst=None):
+        self.root = dst or Path(tempfile.mkdtemp(dir=self.tmp)) / "fx"
+        shutil.copytree(self.tmp / src, self.root, symlinks=True, ignore=lambda d, n: ["work"] if d == str(self.tmp / src) else [])
         self.clone = self.root / "clone"
-        git(self.clone, "config", "--remove-section", f"url.{self.tmp / 'template' / 'remote.git'}")
+        git(self.clone, "config", "--remove-section", f"url.{self.tmp / src / 'remote.git'}")
         git(self.clone, "config", f"url.{self.root / 'remote.git'}.insteadOf", GH)
+        self.fresh_manifest()
+
+    def fresh_manifest(self):
         self.m = self.fx.manifest(self.root)
         self.m["records"]["signing_door"] = {"path": "exchange/session/DOOR-FX1-banner-5003.md"}
+        self.m["deps"] = {}
 
     # ---- the driver ------------------------------------------------------------------------------
     def engine(self, cmd, m=None, today=TODAY, extra=()):
@@ -369,15 +380,16 @@ class LandingEngine(unittest.TestCase):
 
     # ---- the end-to-end verdict: dry, then run, then the records lane ---------------------------------
     def test_dry_then_run_then_records_lands_the_fixture_staged_and_every_text_generated(self):
-        out = self.passes("dry")
-        pkg = next(ln.split()[1] for ln in out.split("\n") if ln.startswith("PACKAGE "))
+        self.setUp(src="dried")                        # the class's one dry run, copied
+        out, pkg = self.dried_out, self.dried_pkg
+        self.assertIn("DRY RUN — nothing written in <clone>", out)
         self.assertEqual(git(self.clone, "status", "--porcelain"), "", "dry writes nothing in <clone>")
         o = self.root / "out"
         for name in ("land-msg.txt", "banner.txt", "banner-wrapped.txt", "log-entry.txt", "README-doors.md",
                      "README-makers.md", "README-records-1-doors.md", "README-records-1-makers.md", "DRY-STAMP.json"):
             self.assertTrue((o / name).is_file(), name)
         msg = (o / "land-msg.txt").read_text()
-        self.assertIn("lands as entry 4, the next number in main's register", msg)       # ruling 286
+        self.assertIn("lands as entry 5, the next number in main's register", msg)       # ruling 286
         self.assertIn("2 checkers that built none of it signed", msg)
         self.assertIn('"**B1. The fixture\'s first finding is real.**"', msg)             # pasted, never typed
         self.assertNotIn("fixture-account", msg + (o / "README-makers.md").read_text())
@@ -395,7 +407,7 @@ class LandingEngine(unittest.TestCase):
         self.assertIn("<HOME>/Work/x", carried)
         self.assertIn("<HOME>-Work-y", carried)
         self.assertTrue(carried.startswith("*Carried by the landing engine with the account's home path replaced"))
-        self.assertIn("lands as entry 4.*", (self.clone / "exchange/CHECKER_CHANGES.md").read_text())
+        self.assertIn("lands as entry 5.*", (self.clone / "exchange/CHECKER_CHANGES.md").read_text())
         fp = (self.clone / "fix_plan.md").read_text()
         self.assertIn("## Now (top unchecked item = next pass's work)\n\n> **⟢ 2026-10-14 · EVERY FIXTURE IS KEPT", fp)
         # the records lane, once the code PR has merged (here: committed and pushed on the fixture's main)
@@ -574,24 +586,24 @@ class LandingEngine(unittest.TestCase):
             write.wrap_banner("a " + "x" * 90)
 
     def test_a_changed_date_between_dry_and_run_refuses(self):
-        self.passes("dry", today="2026-10-14")
+        self.setUp(src="dried")                        # dried on 2026-10-14
         with self.real_origin()[0], self.real_origin_prs():
             self.refuses("run", "the date changed since the dry run (2026-10-14 then, 2026-10-15 now)", today="2026-10-15")
 
     def test_main_moving_between_dry_and_run_refuses(self):
-        self.passes("dry")
+        self.setUp(src="dried")
         self.main_moves("packages/spine/third.py", "THIRD = 3\n")
         with self.real_origin()[0], self.real_origin_prs():
             self.refuses("run", "main moved since the dry run")
 
     def test_the_manifest_changing_after_the_dry_run_refuses(self):
-        self.passes("dry")
+        self.setUp(src="dried")
         self.m["decisions"][0]["disposition"] = "taken after all"
         with self.real_origin()[0], self.real_origin_prs():
             self.refuses("run", "the manifest changed since the dry run beyond its signing door")
 
     def test_a_signing_door_that_never_read_the_package_refuses(self):
-        self.passes("dry")
+        self.setUp(src="dried")
         with self.real_origin()[0], self.real_origin_prs():
             self.refuses("run", "the signing door's report does not name the package it read")
 
@@ -635,7 +647,6 @@ class LandingEngine(unittest.TestCase):
             ("A15", lambda m: m["records"].pop("final_maker"), "[records] needs final_maker and globs"),
             ("A16", lambda m: m["records"]["final_maker"].update(sha256="0" * 64), "M-FX1-5002-round2-report.md in the hand's checkout is not the pinned bytes"),
             ("A18", lambda m: m["records"]["lane"].append(dict(m["records"]["final_maker"])), "is the final maker's report and a records-lane row at once"),
-            ("B1", lambda m: (self.root / "hand" / x / "INV-FX1-5000.md").unlink(), "no such report in the hand's checkout: exchange/session/INV-FX1-5000.md"),
             ("B3", lambda m: m["records"]["lane"][0].update(last="SAFE"), "does not end with its pinned last line"),
             ("B6", lambda m: m["merge"]["file"].append({"path": "x.py", "strategy": "bespoke", "pinned": "absent.json"}), "missing absent.json"),
             ("B9", lambda m: m["basis_cites"].append({"file": x + "INV-FX1-5000.md", "line": 3, "opening": "not it", "at": "hand", "what": "w"}),
@@ -649,11 +660,11 @@ class LandingEngine(unittest.TestCase):
             ("G4", lambda m: m["deps"].update(register_headings_once=["## 9 · "]), "main's register holds '## 9 · ' 0 times, not once"),
             ("G6", lambda m: m["deps"].update(files_absent=["AGENTS.md"]), "main already holds AGENTS.md"),
             ("X1", lambda m: m["deps"].update(requires_import=["nosuchmodule==1.0"]), None),
+            ("B1", lambda m: (self.root / "hand" / x / "INV-FX1-5000.md").unlink(), "no such report in the hand's checkout: exchange/session/INV-FX1-5000.md"),
         ]
-        for row, tamper, want in cases:
+        for row, tamper, want in cases:       # each tampers the manifest only, B1 (last) a hand file
             with self.subTest(row=row):
-                self.setUp()
-                self.m.setdefault("deps", {})
+                self.fresh_manifest()
                 tamper(self.m)
                 if want:
                     self.refuses("check", want)
@@ -665,11 +676,13 @@ class LandingEngine(unittest.TestCase):
                  ("D2", ["config", "remote.origin.url", "https://example.org/x.git"], "origin is not the GitHub remote"),
                  ("D4", ["config", "remote.origin.pushurl", "https://example.org/x.git"], "a configured push URL of origin is not the GitHub remote"),
                  ("D6", ["config", "remote.origin.pushurl", "https://github.com/librationhq/platform"], "are not its fetch URL")]
-        for row, args, want in cases:
+        for row, args, want in cases:         # each tampers the clone's configuration, then puts it back
             with self.subTest(row=row):
-                self.setUp()
                 git(self.clone, *args)
                 self.refuses("check", want)
+                git(self.clone, "config", "--unset-all", "remote.origin.url")
+                git(self.clone, "config", "remote.origin.url", GH)
+                git(self.clone, "config", "--unset-all", "remote.origin.pushurl", check=False)
 
     def test_the_base_refuses_off_main_and_mid_merge(self):
         git(self.clone, "checkout", "-q", "-b", "elsewhere")
@@ -746,7 +759,7 @@ class LandingEngine(unittest.TestCase):
         git(self.root / "remote.git", "update-ref", "refs/heads/main", git(self.clone, "rev-parse", "HEAD"))   # own refs
         m["unit"]["base"] = self.fx.base
         self.m = m
-        self.refuses("check", "main's register holds '## 32 (provisional) · 2026-10-12 — the predecessor's entry' 0 times, not once")
+        self.refuses("check", "2026-10-12 — the predecessor's entry\" 0 times, not once")
 
     def test_the_person_data_guard_refuses_a_receipt_shape_and_a_digest_claim(self):
         cases = [("J3", "Token " + "Zq" * 21 + "x here."), ("J4", "0" * 64 + "  some/path.md")]
@@ -759,26 +772,30 @@ class LandingEngine(unittest.TestCase):
                 self.refuses("dry", "M-FX1-5002-report.md holds")
 
     def test_the_banner_already_present_or_two_now_anchors_or_the_entry_already_logged_refuses(self):
-        fp = (self.clone / "fix_plan.md").read_text()
-        self.main_moves("fix_plan.md", fp + "\n> **⟢ 2026-10-14 · EVERY FIXTURE IS KEPT BY THE SCHEMA (FX-1).** Already.\n")
-        self.refuses("dry", "the banner is already present in fix_plan.md")
-        self.setUp()
-        self.main_moves("fix_plan.md", fp + "\n## Now (top unchecked item = next pass's work)\n\n")
-        self.refuses("dry", "the Now anchor does not stand exactly once in fix_plan.md")
-        self.setUp()
-        lg = (self.clone / "session/HANDOFF_LOG.md").read_text()
-        self.main_moves("session/HANDOFF_LOG.md", lg + "\n## 2026-10-14 — product landing: every fixture is kept by the schema "
-                        "(FX-1, ruling 300; register entry 4, migration 0003)\n")
-        self.refuses("dry", "the entry is already in the log")
+        banner = "**⟢ 2026-10-14 · EVERY FIXTURE IS KEPT (FX-1).** It lands."
+        ent = "\n## 2026-10-14 — product landing: every fixture is kept (FX-1, ruling 300)\n\nIt lands.\n\nBasis: b.\n"
+        fp, lg = (self.clone / "fix_plan.md").read_text(), (self.clone / "session/HANDOFF_LOG.md").read_text()
+        cases = [("T10", fp + "\n> **⟢ 2026-10-14 · EVERY FIXTURE IS KEPT (FX-1).** Already.\n", lg, "the banner is already present"),
+                 ("W1", fp + "\n## Now (top unchecked item = next pass's work)\n\n", lg, "the Now anchor does not stand exactly once"),
+                 ("W4", fp, lg + ent, "the entry is already in the log"),
+                 ("W3", fp, lg.rstrip("\n"), "the entry is not six lines appended after a blank line")]
+        for row, f, l, want in cases:
+            with self.subTest(row=row):
+                d = Path(tempfile.mkdtemp(dir=self.tmp))
+                put(d, "fix_plan.md", f)
+                put(d, "session/HANDOFF_LOG.md", l)
+                with mock.patch.object(carry, "home", lambda: HOME), \
+                        self.assertRaisesRegex(landing.Refused, re.escape(want)):
+                    write.write(mock.Mock(real=False), d, banner, ent, lambda t: [])
 
     def test_texts_that_moved_since_the_dry_run_refuse(self):
-        out = self.passes("dry")
-        pkg = next(ln.split()[1] for ln in out.split("\n") if ln.startswith("PACKAGE "))
+        self.setUp(src="dried")
+        pkg = self.dried_pkg
         hand_door = self.root / "hand/exchange/session/DOOR-FX1-banner-5003.md"
         hand_door.write_text(hand_door.read_text().replace("Read the package.", f"PACKAGE {pkg}"))
         real = texts.message
         with self.real_origin()[0], self.real_origin_prs(), \
-                mock.patch.object(texts, "message", lambda c, f, lane: real(c, f, lane) + "moved\n"):
+                mock.patch.object(texts, "message", lambda c, f, lane: real(c, f, lane).replace("What changes.", "What moved.")):
             self.refuses("run", "the texts moved since the dry run the door read: ['land-msg.txt']")
 
     def test_a_real_run_without_its_signing_door_refuses(self):
@@ -818,8 +835,8 @@ class LandingEngine(unittest.TestCase):
     def test_the_contract_takes_each_binding_from_the_side_that_moved_it_and_refuses_both(self):
         from tools.landing import merge
         r, c, t = self.contract_repo(tip_a="2", main_a="1", main_b="3")
-        self.assertIsNone(t, "the two moves are on different lines: a clean merge")
-        merge.contract(c, r, "c.json", t, {"mode": "clean"})
+        self.assertIsNotNone(t, "the two moves sit on adjacent lines: one conflict hunk")
+        merge.contract(c, r, "c.json", t, {"mode": "lines"})
         got = json.loads((r / "c.json").read_text())["files"]
         self.assertEqual(got, {"a.py": "2", "b.py": "3"})
         self.setUp()

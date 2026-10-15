@@ -67,7 +67,7 @@ Functions are named `module.function` under `tools/landing/`; tests by method na
 | C11 | merge base of main and tip is the unit's base | implemented | `checks.base` | `test_a_wrong_base_refuses` |
 | C12 | predecessor tip present | implemented | `checks.base` | inputs C12 |
 | C13 | predecessor tip in the tip's history | implemented | `checks.base` (and refuses a predecessor that is on main itself: a plain merge then) | inputs C13 |
-| C14 | fix_plan and the log untouched | implemented | `checks.base` | — C4 refuses first on the same bytes |
+| C14 | fix_plan and the log untouched | implemented | `checks.base`, by C4's clean-tree check, which covers both files | `test_a_dirty_tree_refuses` |
 
 ## D. Remote anchoring (7)
 

@@ -197,7 +197,6 @@ lane = [
   {path = "exchange/session-2026-10-11-claude/journeys/DOOR-J6-c-r9-5042.md", sha256 = "a46335d12ffac692254439ea922ed6cf81100118fa82f7f22b6ce8b76e841757", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/journeys/INV-J6-held-cards.md", sha256 = "631fc1dcf926735ccd0ee1050c4560739855da7af53065adad51035dc0a8af46", last = "REPORT-ONLY"},
   {path = "exchange/session-2026-10-11-claude/journeys/M-J6-4956-round10-report.md", sha256 = "6625616f20233f5bf2c63c99e3ac54805800aa3434ae5899dbf9db55ae63f32f", last = "Tip (not pushed): `07cbe0da2bcccdad282adb5672b4c4f576316bf9`, porcelain 0."},
-  {path = "exchange/session-2026-10-11-claude/journeys/M-J6-4956-round11-report.md", sha256 = "c9e040ec0d97c902660eb9182c2cdbc183ed22ec2643fff0bc010463363e3f47", last = "No branch commit this round; the tip stays `07cbe0da2bcccdad282adb5672b4c4f576316bf9`."},
   {path = "exchange/session-2026-10-11-claude/journeys/M-J6-4956-round13-report.md", sha256 = "dab282d0cb05aa9544072e0cd2db8123117ac70478909b0205522cea00d5c6db", last = "Doors 5040's and 5041's round-10 reports list the same runs as owed."},
   {path = "exchange/session-2026-10-11-claude/journeys/M-J6-4956-round13-runs-report.md", sha256 = "0d2af7af2bab31594e07639ef3da216b16e8b9f14034abe745c3330e4ee363f0", last = "The package is ready for the fresh banner door."},
   {path = "exchange/session-2026-10-11-claude/journeys/M-J6-4956-round14-report.md", sha256 = "7793ee2f0d241828caaa3c6c1c8d89989a121b16a153b7a11bad277f15d79c67", last = "The window's run inputs are unchanged apart from the banner door: `BANNER_DOOR=exchange/session-2026-10-11-claude/journeys/DOOR-J6-banner-r2-5129.md` once door 5129 signs, and `MAKER_R13` as before."},
@@ -216,7 +215,9 @@ lane = [
   {path = "exchange/session-2026-10-11-claude/journeys/M-J6-4956-round9-report.md", sha256 = "b8a296eebd069410f9555b7989b638d6556bc077721f40a1f022a0b946681a48", last = "Tip (not pushed): `0b219cdfead17cb69a2ae750c046067b79a3027a`, porcelain 0."},
   {path = "exchange/session-2026-10-11-claude/journeys/M-J6-held-card-report.md", sha256 = "365981da02fc80bd14c77226801f0526d67f8d34c3e7b9f2792962edfa94b547", last = "Branch tip (local, not pushed, as the brief requires): 4d211a9fa840c2168d3b50a67db7bebab8caba87"},
 ]
-not_carried = []
+not_carried = [
+  { path = "exchange/session-2026-10-11-claude/journeys/M-J6-4956-round11-report.md", why = "maker round 11's report on the landing window's first cut; its line 209 holds a git remote URL of the form the person-data guard reads as an address, so the guard refuses it" },
+]
 
 [substance]
 what_it_is = '''

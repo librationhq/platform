@@ -8,7 +8,7 @@ import os
 import re
 from pathlib import Path
 
-from . import (ANCHOR, FIX_PLAN, LOG, REGISTER, SLUG, git, gitrc, last_line, names, refuse,
+from . import (ANCHOR, REGISTER, SLUG, git, gitrc, last_line, names, refuse,
                run, sha256, show, tree_attr)
 from .carry import redact
 from .manifest import check_substance, norm, rulings_on
@@ -123,21 +123,22 @@ def inputs(c: Ctx) -> None:
 # ---- C, D: the base and the origin ------------------------------------------------------------
 def base(c: Ctx) -> None:
     d = c.clone
-    if git(d, "branch", "--show-current").strip() != "main":
+    c.head, ref = (git(d, "rev-parse", "HEAD", "--symbolic-full-name", "HEAD").split("\n") + ["", ""])[:2]
+    if ref != "refs/heads/main":
         refuse("not on main")
-    head = git(d, "rev-parse", "HEAD").strip()
-    c.head = head
-    if git(d, "status", "--porcelain").strip():
+    if git(d, "status", "--porcelain").strip():          # covers fix_plan.md and the log too (catalogue C14)
         refuse("tree dirty")
     if (d / ".git" / "MERGE_HEAD").exists():
         refuse("a merge is already in progress")
-    for rev, what in ((c.tip, "the tip"), (c.base, "the unit's base")) + (((c.pred, "the predecessor's tip"),) if c.pred else ()):
-        if run(["git", "-C", d, "rev-parse", "--verify", "-q", f"{rev}^{{commit}}"]).stdout.strip() != rev:
+    revs = ((c.tip, "the tip"), (c.base, "the unit's base")) + (((c.pred, "the predecessor's tip"),) if c.pred else ())
+    found = git(d, "cat-file", "--batch-check", input="".join(f"{r}^{{commit}}\n" for r, _ in revs)).split("\n")
+    for (rev, what), ln in zip(revs, found):
+        if ln.split()[:2] != [rev, "commit"]:
             refuse(f"{what} {rev[:9]} is not in this clone")
-    for ref in (f"refs/remotes/origin/{c.u['branch']}", f"refs/heads/{c.u['branch']}"):
-        got = run(["git", "-C", d, "rev-parse", "--verify", "-q", ref]).stdout.strip()
-        if got and got != c.tip:
-            refuse(f"{ref} is {got[:9]}, not the tip")
+    for ln in git(d, "for-each-ref", "--format=%(refname) %(objectname)", f"refs/remotes/origin/{c.u['branch']}",
+                  f"refs/heads/{c.u['branch']}").split("\n"):
+        if ln and ln.split()[1] != c.tip:
+            refuse(f"{ln.split()[0]} is {ln.split()[1][:9]}, not the tip")
     if gitrc(d, "merge-base", "--is-ancestor", c.base, "HEAD"):
         refuse(f"the unit's base {c.base[:9]} is not an ancestor of main")
     if not gitrc(d, "merge-base", "--is-ancestor", c.tip, "HEAD"):
@@ -148,13 +149,13 @@ def base(c: Ctx) -> None:
         refuse("the predecessor's tip is not in the tip's history")
     if c.pred and not gitrc(d, "merge-base", "--is-ancestor", c.pred, "HEAD"):
         refuse("the predecessor's tip is on main itself, so the merge is a plain one: drop merge-tree")
-    if git(d, "diff", "--stat", "--", FIX_PLAN, LOG).strip():
-        refuse("fix_plan.md or the log was touched before the engine")
 
 
 def origin(c: Ctx) -> None:
     d, real = c.clone, c.real
-    urls = [u for u in git(d, "config", "--get-all", "remote.origin.url", ok=(0, 1)).split("\n") if u]
+    cfg = [ln.split(" ", 1) + [""] for ln in git(d, "config", "--get-regexp",
+           r"^(remote\.origin\.(url|pushurl)|url\..*\.pushinsteadof)$", ok=(0, 1)).split("\n") if ln]
+    urls = [v for k, v, *_ in cfg if k == "remote.origin.url"]
     if len(urls) != 1:
         refuse("origin has no URL or more than one")
     if not ANCHOR.match(urls[0]):
@@ -165,13 +166,13 @@ def origin(c: Ctx) -> None:
         if real:
             refuse(f"git rewrites origin to {fetch} (a url.<base>.insteadOf), which is not the GitHub remote")
         c.say(f"DRY: origin {urls[0]} is rewritten by url.<base>.insteadOf to the stand-in {fetch}; a real run refuses this")
-    for u in git(d, "config", "--get-all", "remote.origin.pushurl", ok=(0, 1)).split("\n"):
-        if u and not ANCHOR.match(u):
+    for k, u, *_ in cfg:
+        if k == "remote.origin.pushurl" and not ANCHOR.match(u):
             refuse(f"a configured push URL of origin is not the GitHub remote: {u}")
-    if git(d, "config", "--get-regexp", r"^url\..*\.pushinsteadof$", ok=(0, 1)).strip():
+    if any(k.endswith(".pushinsteadof") for k, *_ in cfg):
         refuse("a pushInsteadOf rule would send the gate's push elsewhere")
     push = [u for u in git(d, "remote", "get-url", "--push", "--all", "origin").split("\n") if u]
-    if push != [git(d, "remote", "get-url", "origin").strip()]:
+    if push != [fetch]:
         refuse(f"origin's push URL(s) {push} are not its fetch URL")
     bad = [u for u in push if not ANCHOR.match(u)]
     if bad and real:
@@ -277,10 +278,12 @@ def substance(c: Ctx) -> None:
     corpus = [norm(show(d, c.tip, p) or "") for p in names(d, c.mb, c.tip)]
     ls = git(d, "ls-tree", "-r", "--name-only", "HEAD", "exchange").split("\n")
 
-    trees = {rev: git(d, "ls-tree", "-r", "--name-only", rev).split("\n") for rev in ("HEAD", c.tip)}
+    trees = {}
 
     def exists(path, line):
         if "/" not in path:            # a bare file name: some file of that name, on main or at the tip
+            for rev in ("HEAD", c.tip):
+                trees.setdefault(rev, git(d, "ls-tree", "-r", "--name-only", rev).split("\n"))
             path = next((p for rev in trees for p in trees[rev] if p.rsplit("/", 1)[-1] == path), path)
         for rev in ("HEAD", c.tip):
             t = show(d, rev, path)
