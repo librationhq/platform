@@ -1,0 +1,42 @@
+{
+  "basis_head": "c9d9b1cc26536a7b36501d8d67e0cf443e8c2131",
+  "proposal_sha256": "3760084adc84e912f0992a1a4d7b8abf992c882f5d48d278a81afc7843939984",
+  "check_kind": "standard-library text/hash/AST only; no imports of product",
+  "checks": {
+    "all_three_parse": true,
+    "module_first_docstring_lines_unchanged": true,
+    "receipt_executable_AST_and_constants_unchanged": true,
+    "page_texts_executable_body_unchanged": true,
+    "shown_calls_before_after": [
+      5,
+      5
+    ],
+    "says_calls_before_after": [
+      11,
+      11
+    ],
+    "all_positive_assertEqual_comparisons_unchanged": true,
+    "all_existing_absent_supplements_preserved": true,
+    "exact_reviewed_hunks_and_after_hashes": true
+  },
+  "files": {
+    "packages/spine/api/receipt_door.py": {
+      "before_sha256": "7497e511de7e1dd99aabdaecc78427c252261ac493d2af4d5f1169cc7e106d02",
+      "after_sha256": "6289ae207c958d5970afb0b5089c2d5ab5221c610cace09a5df35b01ea607747",
+      "after_bytes": 14279
+    },
+    "packages/spine/tests/test_journey_1_member_reports.py": {
+      "before_sha256": "ed6c17f0460381d31afd36a3d05f4f4e4752f0cd0f474e8b0e14060e5b86aa16",
+      "after_sha256": "d7fee6f1287b7f35099d4587810821da53035a49f93a6f90fe7969f3efa5fe83",
+      "after_bytes": 54066
+    },
+    "packages/spine/tests/test_member_door.py": {
+      "before_sha256": "569b18015793e30fa663f5cfaae4fae767abe425ab7fc7b0e864f42f20412b57",
+      "after_sha256": "674e49cb9a0845fd1dd16368b6be9b28548a7c0ec99ea45e32cfe71b59208526",
+      "after_bytes": 33420
+    }
+  },
+  "runtime": "NOT_RUN",
+  "binding": "historical journey signature lapses; no rebinding",
+  "acceptance": "NOT_CLAIMED"
+}
