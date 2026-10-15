@@ -900,3 +900,7 @@ Worker5164 pre-dispatch brief correction at 2026-10-16 03:33:08 IST: maker added
 - 2026-10-16 04:23:38 IST — worker5168 registered BEFORE launch; requested gpt-6.1-sol high, fresh independent static review of engine preservation candidate and measured-context test reuse; brief 6e71094b5f6049ff971b07d1f001ab11022afbf8b0f822308a4257e640dbb961; no runtime or publication. Token count unavailable.
 
 - 2026-10-16 04:27:40 IST — workers5166 round2, 5163 round3, 5167 investigation and 5168 independent static review completed; reports saved verbatim. No project runtime. Per-agent token totals unavailable; no estimate substituted.
+
+- 2026-10-16 04:31:21 IST — Worker5169 registered BEFORE launch; gpt-6.1-sol high requested; private full engine instrument-register draft, including prepared preservation cure, static only. Brief ad51aacd4061455645095a700b090d016ef607060875715fbe25cc8d1d5fd9df. Tokens unavailable.
+
+- 2026-10-16 04:38:25 IST — Worker 5169 completed one private register-preparation round. Report saved verbatim; parent verified artifact/source hashes and reference spans. No runtime. Per-agent tokens unavailable; no estimate substituted.
