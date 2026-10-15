@@ -59,7 +59,10 @@ def wrap_banner(text: str) -> str:
         tok = re.match(r"\S+", t[off:]).group(0)
         inside = any(m.start() < off < m.end() for m in QUOTED.finditer(t.replace(GLUE, " ")))
         num = re.fullmatch(r"(\d{1,3}(?:,\d{3})*|\d+)([.,;:)]?)", tok)
-        prev = re.sub(r"[^a-z]", "", (t[:off].replace(GLUE, " ").split() or [""])[-1].lower())
+        before = t[:off].replace(GLUE, " ").split()
+        while before and (re.fullmatch(r"[\d,.;:()]+", before[-1]) or before[-1].lower() in ("and", "or", "to")):
+            before.pop()                # a list of ids ("rulings 278, 279 and 282") takes its head word's kind
+        prev = re.sub(r"[^a-z]", "", (before or [""])[-1].lower())
         if num and not inside and prev not in ID_WORDS and int(num.group(1).replace(",", "")) < 1000:
             # a count is spelled; an id (a ruling's, a round's, a door's, an entry's, a migration's) is glued
             t = t[:off] + words(int(num.group(1).replace(",", ""))) + num.group(2) + t[off + len(tok):]

@@ -1018,6 +1018,11 @@ class LandingEngine(unittest.TestCase):
         joined = " ".join(b.replace("> ", " ").split())
         self.assertIn("ruling 262 commits", joined)
         self.assertNotIn("two hundred sixty-two", joined)
+        ids, opened = "rulings 278, 279 and 282 now", False         # a list of ids keeps its head word's kind
+        for k in range(25, 45):
+            opened |= any(write.BAD_OPENER.match(ln) for ln in write.fill("w " * k + ids).split("\n")[1:])
+            self.assertIn(ids, " ".join(write.wrap_banner("w " * k + ids).replace("> ", " ").split()), k)
+        self.assertTrue(opened, "some prefix puts an id of the list at a line's start")
 
 
 if __name__ == "__main__":
