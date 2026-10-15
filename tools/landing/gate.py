@@ -3,13 +3,16 @@ foreground with its capture, then CI read by the raw API (THE_HANDOFF §4.5) wit
 check-run names derived from the workflow files, never typed — and the ruling-13
 state printed: the suite, the signer, the basis. It never merges: the hand merges.
 """
+import json
 import os
 import re
 import subprocess
+import tempfile
 import time
 from pathlib import Path
 
-from . import LOAD_CEILING, SLUG, last_line, refuse, run
+from . import LOAD_CEILING, SLUG, last_line, refuse, run, sha256
+from . import checks
 
 
 def load_1min() -> float:
@@ -96,17 +99,47 @@ def check_runs(clone, pr: str) -> dict:
     return runs
 
 
-def gate(c, message: Path, capture: Path, poll=60, timeout=3600) -> int:
+def base_check_landing(c, message: Path) -> subprocess.CompletedProcess:
+    """Main's own `evals/check_landing.py`, read from the base — never the merged tree's copy — over the message."""
+    with tempfile.TemporaryDirectory() as t:
+        src = run(["git", "-C", c.clone, "show", "HEAD:evals/check_landing.py"])
+        if src.returncode:
+            refuse("main holds no evals/check_landing.py to read the basis with")
+        (Path(t) / "evals").mkdir()
+        (Path(t) / "evals/check_landing.py").write_text(src.stdout, encoding="utf-8")
+        return run(["python3", "-I", "-B", Path(t) / "evals/check_landing.py", "--message", message])
+
+
+def gate(c, message: Path, capture: Path, digest: str, today: str, poll=60, timeout=3600) -> int:
     hold(c)
     if not message.is_file():
         refuse(f"no generated message: {message}; run the engine first")
+    stamp = message.parent / "RUN-STAMP.json"
+    if not stamp.is_file():
+        refuse("no run stamp beside the message: run the engine first")
+    st = json.loads(stamp.read_text(encoding="utf-8"))
+    c.head = run(["git", "-C", c.clone, "rev-parse", "HEAD"]).stdout.strip()
+    if st["base"] != c.head:
+        refuse(f"main moved since the run ({st['base'][:9]} then, {c.head[:9]} now)")
+    if st["date"] != today:
+        refuse(f"the date changed since the run ({st['date']} then, {today} now): dry and run again")
+    if st["manifest"] != digest:
+        refuse("the manifest changed since the run")
+    if sha256(message.read_text(encoding="utf-8")) != st["message"]:
+        refuse("the message moved since the run wrote it")
+    checks.origin(c)                     # D1–D7, the remote's main and no open PR, again, just before land.sh pushes
     if not run(["git", "-C", c.clone, "status", "--porcelain"]).stdout.strip():
         refuse("the clone holds no staged landing; run the engine first")
+    b = base_check_landing(c, message)
+    if b.returncode:
+        refuse("main's own check_landing.py reads no basis in the message")
+    land_sh = c.clone / "scripts/land.sh"
+    print(f"  land.sh: the merged tree's own scripts/land.sh (sha256 {sha256(land_sh.read_bytes())[:16]}), as the windows "
+          f"ran it; the basis read by main's own check_landing.py: {b.stdout.strip()[:120]}")
     with open(capture, "w", encoding="utf-8") as fh:
-        subprocess.run([str(c.clone / "scripts/land.sh"), str(message)], cwd=c.clone, stdout=fh,
-                       stderr=subprocess.STDOUT)
+        subprocess.run([str(land_sh), str(message)], cwd=c.clone, stdout=fh, stderr=subprocess.STDOUT)
     result, binding, pr = capture_state(capture.read_text(encoding="utf-8", errors="replace"))
-    print(f"  capture: RESULT: {result}, BINDING HOLDS ×{binding}, pull request {pr}")
+    print(f"  capture {capture.name}: RESULT: {result}, BINDING HOLDS ×{binding}, pull request {pr}")
     if result != "GREEN" or binding != 2 or not pr:
         refuse(f"the gate's capture is not one healthy run (RESULT: {result}, BINDING HOLDS {binding} times, PR {pr})")
     names = check_run_names(c.clone)
@@ -121,10 +154,10 @@ def gate(c, message: Path, capture: Path, poll=60, timeout=3600) -> int:
         print(f"  check run: {n} — {runs.get(n, 'absent')}")
     sd = c.m["records"].get("signing_door", {}).get("path")
     signed = bool(sd) and last_line((c.hand / sd).read_text(encoding="utf-8")) == "SAFE"
-    b = run(["python3", "-I", "-B", c.clone / "evals/check_landing.py", "--message", message])
-    print(f"  RULING 13 — suite: {'GREEN' if green else 'NOT GREEN'} ({len(names)} check runs from the workflows); "
-          f"signer: {sd if signed else 'NONE'}; basis: {b.stdout.strip() or 'UNREADABLE'}")
+    print(f"  RULING 13 — suite: {'GREEN' if green else 'NOT GREEN'} ({len(names)} check runs from the workflows; "
+          f"informational: a could-not-judge door does not block under the standing rule); signer: {sd if signed else 'NONE'}; "
+          f"basis: {b.stdout.strip() or 'UNREADABLE'}")
     print("  The engine never merges. The hand merges, under THE_HANDOFF §4.6 and ruling 28, or does not.")
-    if not (green and signed and b.returncode == 0):
-        refuse("ruling 13's three conditions do not all hold; nothing to merge")
+    if not (green and signed):
+        refuse("ruling 13's three conditions do not all read as held; nothing to merge on this reading")
     return 0

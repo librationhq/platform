@@ -1,12 +1,11 @@
 # The manifest of J6, for the landing engine (tools/landing, ruling 278).
-# Written by maker 5143 from J6's package (maker 4956's round 19); the substance paragraphs are the SUBSTANCE
-# units of the hand's current texts (exchange/session-2026-10-11-claude/INV-LANDING-ENGINE-5141.md §4), edited only
-# where the engine's substance check refused a number outside a quotation (said in the report).
+# Written by maker 5143 (round 3) from J6's package; the substance paragraphs carry every S and M unit of the hand's
+# texts (exchange/session-2026-10-11-claude/INV-LANDING-ENGINE-5141.md §4), each under the field rule. No signing
+# door at dry: the fresh door quotes the PACKAGE line dry prints, and is named here before run.
 
 [unit]
 id = "J6"
 title = "a web distress card whose page never confirmed the guidance is paged, and a named human's own recorded attempt moves it"
-evidence_dir = "j6-2026-10-14"
 branch = "claude/j6-recut3-4956"
 tip = "ef62f2a2f6538ad237b2e2d2907d3a5cd246541e"
 base = "a2eed0dfb42a3416b5ef437168285d245d555c81"
@@ -68,96 +67,95 @@ co_author = "Claude Fable 5.1"
 file = "exchange/RULINGS_2026-10-11.md"
 line = 49
 opening = "**Ruling 246 — a never-rendered web distress card"
-what = "ruling 246, the never-rendered web distress card's lane"
+what = "the never-rendered web distress card's lane"
 
 [[basis.cites]]
 file = "exchange/RULINGS_2026-10-13.md"
 line = 21
 opening = "**265 — "
-what = "ruling 265, his general delegation of 2026-10-13"
+what = "his general delegation"
 
 [[basis.cites]]
 file = "exchange/RULINGS_2026-10-13.md"
 line = 51
 opening = "**276 — "
-what = "ruling 276, the same delegation's landing order"
+what = "the same delegation's landing order"
 
 [[basis.cites]]
 file = "exchange/RULINGS_2026-09-30.md"
 line = 37
 opening = "## 126 · "
-what = "ruling 126, the texted card's act it widens"
+what = "the texted card's act it widens"
 
 [[basis.cites]]
 file = "exchange/RULINGS_2026-09-30.md"
 line = 428
 opening = "**Ruling 189 — "
-what = "ruling 189, the governed handoff's cadence"
+what = "the governed handoff's cadence"
 
 [[basis.cites]]
 file = "exchange/RULINGS_2026-09-24.md"
 line = 425
 opening = "## 72 · "
-what = "ruling 72, provisional settings"
+what = "provisional settings"
 
 [[basis.cites]]
 file = "exchange/RULINGS_2026-09-30.md"
 line = 490
 opening = "**Ruling 209 — "
-what = "ruling 209, provisional settings"
+what = "provisional settings"
 
 [[basis.cites]]
 file = "exchange/RULINGS_2026-09-30.md"
 line = 174
 opening = "## 147 · "
-what = "ruling 147, operator screens locked weekly under the DRAFT mark until then"
+what = "operator screens locked weekly under the DRAFT mark until then"
 
 [[basis.cites]]
 file = "exchange/RULINGS_2026-10-13.md"
 line = 27
 opening = "**267 — "
-what = "ruling 267, his weekly lock"
+what = "his weekly lock"
 
 [[basis.cites]]
 file = "exchange/RULINGS_2026-10-13.md"
 line = 7
 opening = "**259 — The ten standing authorities, granted.**"
-what = "ruling 259, class 7, the provisional numbers (J6's setting renumbered PS-104 to PS-106)"
+what = "class seven, the provisional numbers: J6's setting renumbered"
 
 [[basis.cites]]
 file = "exchange/RULINGS_2026-09-24.md"
 line = 78
 opening = "## 64 · "
-what = "ruling 64, instrument changes"
+what = "instrument changes"
 
 [[basis.cites]]
 file = "exchange/RULINGS_2026-09-24.md"
 line = 989
 opening = "## 89 · "
-what = "ruling 89, instrument changes"
+what = "instrument changes"
 
 [[basis.cites]]
 file = "exchange/RULINGS_2026-09-30.md"
 line = 15
 opening = "## 123 · "
-what = "ruling 123, the stranger-source re-bindings"
+what = "the stranger-source re-bindings"
 
 [[basis.cites]]
 file = "exchange/RULINGS_2026-10-11.md"
 line = 5
 opening = "**Ruling 235 — "
-what = "ruling 235, the maker writes the register entry"
+what = "the maker writes the register entry"
 
 [[basis.cites]]
 file = "exchange/RULINGS_2026-10-11.md"
 line = 29
 opening = "**Ruling 241 — "
-what = "ruling 241, what a public record may carry of his words"
+what = "what a public record may carry of his words"
 
 [records]
 door_tag = "J6"
 globs = ["exchange/session-2026-10-11-claude/journeys/*J6*"]
-signing_door = {path = "exchange/session-2026-10-11-claude/journeys/DOOR-J6-banner-r4-5133.md", sha256 = "56cade377e2c7c62128f613dc7b6a76157fe5d92198920e996e735db514ff8e5"}
 final_maker = {path = "exchange/session-2026-10-11-claude/journeys/M-J6-4956-round12-report.md", sha256 = "8b8ef6176fe2e94d386b9d3ffb525a7379874c6ac0b9cb5b2cf264b9d975fab7", last = "Tip, not pushed: `ef62f2a2f6538ad237b2e2d2907d3a5cd246541e`"}
 lane = [
   {path = "exchange/session-2026-10-11-claude/journeys/DOOR-J6-a-ordinary.md", sha256 = "6936c6895bd31566fcdfea766e61797ba81eee9165451fd8acda5c015c229df7", last = "SAFE"},
@@ -186,6 +184,7 @@ lane = [
   {path = "exchange/session-2026-10-11-claude/journeys/DOOR-J6-banner-r2-5129.md", sha256 = "1827d5330653953743439b75775158f717a7bc91bed86bcf2a02c4e0890c7c65", last = "REFUSED"},
   {path = "exchange/session-2026-10-11-claude/journeys/DOOR-J6-banner-r2-5133.md", sha256 = "c696cfbbc712323fd8d4e70180b0c41adb2321d2c3a363dca567c164760a3967", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/journeys/DOOR-J6-banner-r3-5133.md", sha256 = "187a096466c6107df4cdd0182fe19dc2abe1f6a8d5095ed0af7dedaec4c575c1", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/journeys/DOOR-J6-banner-r4-5133.md", sha256 = "56cade377e2c7c62128f613dc7b6a76157fe5d92198920e996e735db514ff8e5", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/journeys/DOOR-J6-c-design-5042.md", sha256 = "732dbac0fb7881be1802a1edeeeea9ad5b0128b43f4c91d5093b3e8a3fb85183", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/journeys/DOOR-J6-c-r10-5042.md", sha256 = "4cc757a70b50d60fd1bd72fd287a9304b80e10b3be8e511fa82235540f0bca35", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/journeys/DOOR-J6-c-r3-5042.md", sha256 = "3ddc8eec22acf87b82ae2483895fd0778cd77bcebf9ea1e29c16d303d6eab8bc", last = "SAFE"},
@@ -197,6 +196,7 @@ lane = [
   {path = "exchange/session-2026-10-11-claude/journeys/DOOR-J6-c-r9-5042.md", sha256 = "a46335d12ffac692254439ea922ed6cf81100118fa82f7f22b6ce8b76e841757", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/journeys/INV-J6-held-cards.md", sha256 = "631fc1dcf926735ccd0ee1050c4560739855da7af53065adad51035dc0a8af46", last = "REPORT-ONLY"},
   {path = "exchange/session-2026-10-11-claude/journeys/M-J6-4956-round10-report.md", sha256 = "6625616f20233f5bf2c63c99e3ac54805800aa3434ae5899dbf9db55ae63f32f", last = "Tip (not pushed): `07cbe0da2bcccdad282adb5672b4c4f576316bf9`, porcelain 0."},
+  {path = "exchange/session-2026-10-11-claude/journeys/M-J6-4956-round11-report.md", sha256 = "c9e040ec0d97c902660eb9182c2cdbc183ed22ec2643fff0bc010463363e3f47", last = "No branch commit this round; the tip stays `07cbe0da2bcccdad282adb5672b4c4f576316bf9`."},
   {path = "exchange/session-2026-10-11-claude/journeys/M-J6-4956-round13-report.md", sha256 = "dab282d0cb05aa9544072e0cd2db8123117ac70478909b0205522cea00d5c6db", last = "Doors 5040's and 5041's round-10 reports list the same runs as owed."},
   {path = "exchange/session-2026-10-11-claude/journeys/M-J6-4956-round13-runs-report.md", sha256 = "0d2af7af2bab31594e07639ef3da216b16e8b9f14034abe745c3330e4ee363f0", last = "The package is ready for the fresh banner door."},
   {path = "exchange/session-2026-10-11-claude/journeys/M-J6-4956-round14-report.md", sha256 = "7793ee2f0d241828caaa3c6c1c8d89989a121b16a153b7a11bad277f15d79c67", last = "The window's run inputs are unchanged apart from the banner door: `BANNER_DOOR=exchange/session-2026-10-11-claude/journeys/DOOR-J6-banner-r2-5129.md` once door 5129 signs, and `MAKER_R13` as before."},
@@ -215,15 +215,13 @@ lane = [
   {path = "exchange/session-2026-10-11-claude/journeys/M-J6-4956-round9-report.md", sha256 = "b8a296eebd069410f9555b7989b638d6556bc077721f40a1f022a0b946681a48", last = "Tip (not pushed): `0b219cdfead17cb69a2ae750c046067b79a3027a`, porcelain 0."},
   {path = "exchange/session-2026-10-11-claude/journeys/M-J6-held-card-report.md", sha256 = "365981da02fc80bd14c77226801f0526d67f8d34c3e7b9f2792962edfa94b547", last = "Branch tip (local, not pushed, as the brief requires): 4d211a9fa840c2168d3b50a67db7bebab8caba87"},
 ]
-not_carried = [
-  { path = "exchange/session-2026-10-11-claude/journeys/M-J6-4956-round11-report.md", why = "maker round 11's report on the landing window's first cut; its line 209 holds a git remote URL of the form the person-data guard reads as an address, so the guard refuses it" },
-]
+not_carried = []
 
 [substance]
 what_it_is = '''
 Its witness class, NeverRenderedWebCardIsOwnedAndEnds in packages/spine/tests/test_overlay_release.py, opens: "Ruling 246: a web distress card whose page never confirmed the guidance is found and paged once it is older than the provisional clock, a named human may then record their own attempt exactly as on a texted card, and a claimed owner's silence escalates on ruling 189's cadence." The act it widens, record_contact_attempt in packages/spine/triage/release.py, carries in its module docstring: "**(J6, 2026-10-11 — the founder's ruling 246: the same act, for a web card whose page never confirmed the guidance.)**"
-Pass 1c of the governed handoff's sweep (packages/spine/triage/handoff.py) takes an engaged card holding a member_web report whose page never confirmed the guidance once its card is UNRENDERED_MINUTES old (PROVISIONAL, 2 minutes), records it manual_required / no_compatible_predecessor / discovery_only as pass 1b does, and pass 5 pages the on-call human where a contact is configured; nothing is sent. Ruling 126's act, record_contact_attempt, accepts such a card exactly as a texted card once the clock has run, and refuses a younger one, saying when it opens. The holds read (packages/spine/console/holds.py) serves attempt_open, rendered_after_attempt, unrendered_web and unrendered_minutes, and the console's emergency-hold row (web/src/console/Holds.tsx) offers the attempt on such a card behind the witnessed seat. The floor-4 clock (packages/spine/escalation.py) opens a handoff_unconfirmed task when a claimed owner stays silent past ruling 189's cadence (HANDOFF_MINUTES_PER_CONTACT = 2, HANDOFF_ATTEMPTS_PER_RUNG = 3). The machine never asserts the contact.
-J6's console sentences are the hand's DRAFT under ruling 147's mark, which shows on exactly the states that show them and on no state of a wholly texted card, whose words ruling 267 seated; his weekly lock put J6's new sentences in its next frames (exchange/RULINGS_2026-10-13.md:27).
+Pass 1c of the governed handoff's sweep (packages/spine/triage/handoff.py) takes an engaged card holding a member_web report whose page never confirmed the guidance once its card is UNRENDERED_MINUTES old (PROVISIONAL, 2 minutes), records it manual_required / no_compatible_predecessor / discovery_only as pass 1b does, and pass 5 pages the on-call human where a contact is configured; nothing is sent. The act it widens accepts such a card exactly as a texted card once the clock has run, and refuses a younger one, saying when it opens. The holds read (packages/spine/console/holds.py) serves attempt_open, rendered_after_attempt, unrendered_web and unrendered_minutes, and the console's emergency-hold row (web/src/console/Holds.tsx) offers the attempt on such a card behind the witnessed seat. The floor-4 clock (packages/spine/escalation.py) opens a handoff_unconfirmed task when a claimed owner stays silent past "ruling 189's cadence" (HANDOFF_MINUTES_PER_CONTACT = 2, HANDOFF_ATTEMPTS_PER_RUNG = 3). The machine never asserts the contact.
+J6's console sentences are the hand's DRAFT under the operator screens' mark (exchange/RULINGS_2026-09-30.md:174), which shows on exactly the states that show them and on no state of a wholly texted card, whose words his weekly lock seated (exchange/RULINGS_2026-10-13.md:27); that lock put J6's new sentences in its next frames.
 '''
 what_it_does_not_do = '''
 - the sweep does not re-read pass 1c's predicate under the card lock (handoff.py, pass 1b's ceiling);
@@ -231,24 +229,31 @@ what_it_does_not_do = '''
 - web_unrendered spells pass 1c's clauses a second time, so a change to one must be made in the other (release.py).
 '''
 what_does_not_change = ""
+checker_moves = '''
+- the console holds witness re-pins two base assertions on the engaged overlay sentence, which the basis's ruling makes false, each kept struck beside its replacement.
+'''
+merge_note = '''
+In packages/spine/triage/handoff.py the appeals' pass 1d, at the base, and J6's pass 1c were written beside each other on two branches; J6 lands second and keeps both: pass 1c's query and its nomination loop come before pass 1d's, every line of each side stands, and two docstring hunks are composed so that every word of both sides stands and the phrases both sides share are written once.
+'''
+revert = "pass 1c and its page, the widened act, the holds read's fields, the console row's act and words, the clock arm, the checker moves with their register entry, and the merged sweep's pass 1c lines; EM-1's own commit and the appeals' pass 1d stay"
 
 [[decisions]]
 door = 5042
 round = 7
 id = "A2"
-disposition = "carried as its round-8 A2 and its round-9 and round-10 A1, the two strings of seated words that render under the mark on web rows (WEB_REACH's third sentence and W-2), is left for his next lock list, as that door asks"
+disposition = "the two strings of seated words that render under the mark on web rows (WEB_REACH's third sentence and W-2), left for his next lock list, as that door asks; it repeats the advisory in its later readings"
 
 [[decisions]]
 door = 5042
 round = 10
 id = "A1"
-disposition = "the same two strings as its round-7 A2, carried; left for his next lock list"
+disposition = "the same two strings as that door's earlier A2; left for his next lock list"
 
 [[decisions]]
 door = 5129
 round = 1
 id = "A1, A2, A4, A5, A6, A7 and A8"
-disposition = "taken in maker 4956's round 14"
+disposition = "taken by the maker"
 
 [[decisions]]
 door = 5129
@@ -260,19 +265,19 @@ disposition = "left: the copied verdict lines are the doors' own words"
 door = 5129
 round = 2
 id = "A1, A2, A3, A4 and A5"
-disposition = "taken in maker 4956's round 15"
+disposition = "taken by the maker"
 
 [[decisions]]
 door = 5129
 round = 2
 id = "A6"
-disposition = "left, as its round-1 A3 is"
+disposition = "left, as that door's earlier A3 is"
 
 [[decisions]]
 door = 5133
 round = 1
 id = "A2, A3 and A6"
-disposition = "taken in maker 4956's round 16"
+disposition = "taken by the maker"
 
 [[decisions]]
 door = 5133
@@ -290,7 +295,7 @@ disposition = "left"
 door = 5133
 round = 3
 id = "A1 and A2"
-disposition = "taken in maker 4956's round 18"
+disposition = "taken by the maker"
 
 [[decisions]]
 door = 5133
@@ -302,7 +307,7 @@ disposition = "taken by the hand, who shortened that header's classification"
 door = 5041
 round = 10
 id = "A1"
-disposition = "cured: the engine refuses unless main's provisional settings are PS-1 to PS-105, contiguous ([deps].settings_contiguous)"
+disposition = "cured: the engine refuses unless the base's provisional settings stand contiguous below J6's own, the manifest's settings dependency"
 
 [[decisions]]
 door = 5040
@@ -320,4 +325,4 @@ disposition = "left as named"
 door = 5040
 round = 7
 id = "A2"
-disposition = "resolves on main, whose exchange/RULINGS_2026-10-13.md:27 opens \"**267 — Item 48,\""
+disposition = "resolves at the base: exchange/RULINGS_2026-10-13.md:27 heads that ruling"

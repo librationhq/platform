@@ -11,8 +11,8 @@ gate     the load hold, Docker, scripts/land.sh in the foreground with its captu
 records  after the code PR merged: records-lane part K built in <clone>, its message to --out.
 """
 import argparse
-import importlib.util
 import json
+import re
 import shutil
 import sys
 import tempfile
@@ -21,7 +21,7 @@ from pathlib import Path
 
 import tools.landing as landing
 from . import REGISTER, Refused, git, names, refuse, run, sha256, show
-from . import carry, checks, facts, gate, manifest, merge, texts, write
+from . import carry, checks, facts, gate, manifest, merge, merged, texts, write
 
 
 def today() -> str:
@@ -29,7 +29,11 @@ def today() -> str:
 
 
 def manifest_digest(m) -> str:
-    keep = json.loads(json.dumps({k: v for k, v in m.items() if k != "_path"}, sort_keys=True, default=str))
+    """The hand's manifest as typed: the engine's own `_` keys (its path, the cites' resolved rulings) dropped at
+    every depth, so a stamp written after the checks ran equals one read before them."""
+    typed = lambda v: ({k: typed(x) for k, x in v.items() if not k.startswith("_")} if isinstance(v, dict)
+                       else [typed(x) for x in v] if isinstance(v, list) else v)
+    keep = json.loads(json.dumps(typed(m), sort_keys=True, default=str))
     keep.get("records", {}).pop("signing_door", None)
     return sha256(json.dumps(keep, sort_keys=True))
 
@@ -38,17 +42,14 @@ def package_digest(texts_: dict) -> str:
     return sha256("".join(k + "\0" + texts_[k] for k in sorted(texts_)))[:16]
 
 
-def tree_pii(w):
-    spec = importlib.util.spec_from_file_location("pii_of_the_tree", Path(w) / "packages/spine/pii.py")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod.non_fictional_pii
+def capture_path(c, out) -> Path:
+    """The gate's capture, named so the load rule's `land-capture-*.txt` glob sees an engine gate running."""
+    return Path(out) / "run" / f"land-capture-{c.u['id'].lower()}.txt"
 
 
 def prepare(c) -> None:
     checks.pre(c)
-    ls = git(c.clone, "ls-tree", "-r", "--name-only", "HEAD", "exchange").split("\n")
-    missing = texts.ENGINE_RULINGS - manifest.rulings_on(c.clone, "HEAD", ls, show)
+    missing = texts.ENGINE_RULINGS - set(facts.rulings(c))
     if missing:
         refuse(f"the generated texts cite rulings {sorted(missing)}, which no rulings file on main heads (rule 36)")
     for f, n, want in texts.TEMPLATE_CITES:
@@ -63,8 +64,9 @@ def basis_reads(c, w, msg_path, records=False) -> None:
     p = run(["python3", "-I", "-B", Path(w) / "evals/check_landing.py", "--message", msg_path])
     if p.returncode:
         refuse("check_landing.py --message reads no basis in the message")
-    want = (c.m["records"].get("basis") if records else None) or c.m["basis"]
-    if not p.stdout.strip().startswith(f"founder {want['date']}" if want["kind"] == "founder" else "unattended"):
+    want = c.m["basis"]
+    opening = ("founder " if records else f"founder {want['date']}" if want["kind"] == "founder" else "unattended")
+    if not p.stdout.strip().startswith(opening):
         refuse(f"the message's basis does not open as the manifest declares: {p.stdout.strip()[:80]!r}")
 
 
@@ -77,10 +79,13 @@ def one_pass(c, w, out: Path) -> dict:
     wrote = carry.code_lane(c, w, lane)
     if REGISTER in names(w, c.mb, c.tip) and REGISTER not in c.facts["resolved"]:
         refuse("the unit changes the register, and no register-append row numbers its entry")
-    merge.after(c, w, wrote)
+    merged.after(c, w, wrote)
     f = facts.facts(c)
     real, ph = texts.generate(c, f, lane), texts.generate(c, f, plane)
-    info = write.write(c, w, real["banner.txt"], real["log-entry.txt"], tree_pii(w))
+    if real["banner.txt"] != ph["banner.txt"]:
+        refuse("the banner depends on the signing door's report, so the door would not read the banner that lands")
+    info = write.write(c, w, real["banner.txt"], real["log-entry.txt"], carry.tree_pii(w))
+    ph["banner-wrapped.txt"] = info["wrapped"]          # the wrapped bytes enter the PACKAGE digest
     size = carry.diff_bytes(w)
     capline = carry.size_line(size, lane, 1, code=lane["code"])     # the code PR: over the threshold refuses
     out.mkdir(parents=True, exist_ok=True)
@@ -118,8 +123,8 @@ def land(c, mode: str) -> int:
         sd = c.m["records"].get("signing_door")
         if not sd:
             refuse("the real run needs [records].signing_door: the banner door's SAFE report on the dry run's package")
-        if st["package"] not in (c.hand / sd["path"]).read_text(encoding="utf-8"):
-            refuse(f"the signing door's report does not name the package it read (PACKAGE {st['package']})")
+        if not re.search(rf"^\W*PACKAGE {st['package']}\b", (c.hand / sd["path"]).read_text(encoding="utf-8"), re.M):
+            refuse(f"the signing door's report carries no line `PACKAGE {st['package']}`: it did not quote the package it read")
     out.mkdir(parents=True, exist_ok=True)
     root = Path(tempfile.mkdtemp(prefix="landing.", dir=out))
     try:
@@ -144,9 +149,16 @@ def land(c, mode: str) -> int:
     moved = sorted(k for k, v in res["ph"].items() if sha256(v) != st["texts"].get(k))
     if moved or pkg != st["package"]:
         refuse(f"the texts moved since the dry run the door read: {moved}")
-    res = one_pass(c, c.clone, out / "run")       # the real write, the same pass in <clone>
+    try:                                          # the real write, the same pass in <clone>
+        res = one_pass(c, c.clone, out / "run")
+    except Refused as e:
+        refuse(f"{e} — the real pass had begun writing in <clone>, which is left dirty; reset it (git reset --hard; "
+               "git clean -fd) before the next run, which refuses a dirty tree")
     for k, v in res["real"].items():
         (out / "run" / k).write_text(v, encoding="utf-8")
+    (out / "run" / "RUN-STAMP.json").write_text(json.dumps({"date": c.today, "base": c.head, "manifest": manifest_digest(c.m),
+                                                            "message": sha256(res["real"]["land-msg.txt"])}, indent=1),
+                                                encoding="utf-8")
     print(f"READY — {c.u['id']} staged in {c.clone} on main at {c.head[:9]}; {res['capline']}. Next: python3 -m "
           f"tools.landing gate --manifest {c.m['_path']} --clone {c.clone} --hand {c.hand} --out {out}")
     return 0
@@ -174,10 +186,11 @@ def records(c, k: int) -> int:
         try:
             ww = shared_clone(c, root) if w is None else w
             carry.records_part(c, ww, lane, k)
+            ent = texts.records_entry(c, lane, k)
+            write.append_entry(c, ww, ent)              # every write first: the size is measured after the last
             size = carry.diff_bytes(ww)
             capline = carry.size_line(size, lane, len(lane["parts"][k - 1]))
-            t = texts.records_texts(c, lane, k, capline)
-            write.append_entry(c, ww, t["log-entry.txt"])
+            t = {"log-entry.txt": ent, "land-msg.txt": texts.records_message(c, lane, k, capline)}
             out.mkdir(parents=True, exist_ok=True)
             for name, v in t.items():
                 (out / name).write_text(v, encoding="utf-8")
@@ -206,12 +219,15 @@ def main(argv=None) -> int:
         c = checks.Ctx(manifest.load(a.manifest), Path(a.clone).resolve(), Path(a.hand).resolve(), today(),
                        real=a.command in ("run", "gate", "records"), out=a.out)
         if a.command == "gate":
-            return gate.gate(c, Path(a.out) / "run" / "land-msg.txt", Path(a.out) / "run" / "land-capture.txt")
+            return gate.gate(c, Path(a.out) / "run" / "land-msg.txt", capture_path(c, a.out), manifest_digest(c.m), today())
         if a.command == "records":
             return records(c, a.part)
         return land(c, a.command)
     except Refused as e:
         print(f"REFUSE: {e}")
+        return 1
+    except Exception as e:                         # fail closed, in one line, on anything the engine did not foresee
+        print(f"REFUSE: the engine raised {type(e).__name__}: {' '.join(str(e).split())[:200]}")
         return 1
 
 

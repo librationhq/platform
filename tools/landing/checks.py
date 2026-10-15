@@ -9,9 +9,9 @@ import re
 from pathlib import Path
 
 from . import (ANCHOR, REGISTER, SLUG, git, gitrc, last_line, names, refuse,
-               run, sha256, show, tree_attr)
+               run, sha256, show, show_many, tree_attr_at)
 from .carry import redact
-from .manifest import check_substance, norm, rulings_on
+from .manifest import RULING_REF, check_fields, fields, heading_number, norm, rulings_at
 
 MIGRATION = re.compile(r"^db/migrations/(\d{4})_[^/]+\.sql$")
 PS_ROW = re.compile(r"^\| PS-(\d+)(?![0-9])", re.M)
@@ -27,8 +27,10 @@ class Ctx:
         self.tip, self.base = self.u["tip"], self.u["base"]
         self.pred = m["merge"].get("predecessor_tip")
         self.mb = self.pred or self.base          # the merge base the merge itself uses
-        self.ed = f"evidence/doors/{self.u['evidence_dir']}"
-        self.em = f"evidence/makers/{self.u['evidence_dir']}"
+        # the evidence directory: generated from the unit and the landing's date; a typed name is admitted only
+        # for a records part, where the code lane already stands on main under it (checks.base_records)
+        self.edir = self.u.get("evidence_dir") or f"{self.u['id'].lower()}-{today}"
+        self.ed, self.em = f"evidence/doors/{self.edir}", f"evidence/makers/{self.edir}"
         self.tag = m["records"].get("door_tag") or self.u["id"].replace("-", "")
         self.facts = {}
 
@@ -95,9 +97,8 @@ def inputs(c: Ctx) -> None:
             refuse(f"{bn} is a fixed carried row, never the signing door's report")
         if sd.get("sha256") and sha256(p.read_bytes()) != sd["sha256"]:
             refuse(f"{sd['path']} in the hand's checkout is not the pinned bytes")
-        if len(f"`{c.ed}/{bn}`,") > 76:
-            refuse(f"the signing door's carried path is {len(c.ed + bn) + 4} characters; the banner's wrap admits 76")
-        said = " ".join(c.m["substance"].values()) + " ".join(d.get("disposition", "") for d in c.m["decisions"])
+        # no path-length check (the windows' A11): the banner names no carried file, so no path meets its wrap
+        said = " ".join(text for _, text, _ in fields(c.m))          # every hand-typed field (A12)
         if bn in said or sd["path"] in said:
             refuse(f"the hand's words already name {bn}")
     lanes = {x["path"] for x in r["lane"]} | {fm["path"]} | ({sd["path"]} if sd else set())
@@ -191,8 +192,8 @@ def cites(c: Ctx) -> None:
         f, n, want = x["file"], int(x["line"]), x["opening"]
         if x.get("at") == "hand":
             lines = c.hand_file(f).read_text(encoding="utf-8").split("\n")
-            if len(lines) < n or want not in lines[n - 1]:
-                refuse(f"{f}:{n} in the hand's checkout does not carry {want!r}")
+            if len(lines) < n or not lines[n - 1].lstrip(" -*").startswith(want):
+                refuse(f"{f}:{n} in the hand's checkout does not open {want!r}")
             on = (show(c.clone, "HEAD", f) or "").split("\n")
             x["_main"] = ("absent" if not show(c.clone, "HEAD", f) else
                           "carries" if any(want in ln for ln in on) else f"{len(on) - 1} lines, without it")
@@ -202,12 +203,28 @@ def cites(c: Ctx) -> None:
             refuse(f"{f}:{n} does not open {want!r}")
         if x.get("quote") and lines[n - 1].count(x["quote"]) < 1:
             refuse(f"{f}:{n} does not carry the quoted words {x['quote']!r}")
-    b = c.m["basis"]
+        x["_ruling"] = heading_number(lines[n - 1])
+    # rule 36 on every ruling number the texts carry: each one cited, its line on main heading that ruling
+    u, b = c.m["unit"], c.m["basis"]
+    cited = {x["_ruling"] for x in c.m["basis"].get("cites", []) if x.get("_ruling")}
+    asked = [("[unit].rulings", map(int, re.findall(r"\d+", u["rulings"]))),
+             ("[unit].ruling_tag", (int(n) for r in RULING_REF.finditer(u.get("ruling_tag", "")) for n in re.findall(r"\d+", r.group(1)))),
+             ("[basis].under", (int(n) for r in RULING_REF.finditer(b.get("under", "")) for n in re.findall(r"\d+", r.group(1))))]
+    if b["kind"] == "founder":
+        asked.append(("[basis].ruling", [int(b["ruling"])]))
+    for where, nums in asked:
+        for n in nums:
+            if n not in cited:
+                refuse(f"{where} names ruling {n}, and no [[basis.cites]] row cites a line on main that heads it (rule 36)")
     if b["kind"] == "founder":
         f, _, n = b["cite"].partition(":")
         line = ((show(c.clone, "HEAD", f) or "").split("\n") + [""] * int(n))[int(n) - 1]
+        if heading_number(line) != int(b["ruling"]):
+            refuse(f"[basis].ruling is {b['ruling']}, but {b['cite']} heads ruling {heading_number(line)} (rule 36)")
         if b["quote"] not in line:
             refuse(f"ruling {b['ruling']}'s line does not carry {b['quote']!r} (rule 36)")
+    if cited & {64, 89} and not c.m["substance"]["checker_moves"].strip():
+        refuse("the cites name ruling 64 or 89, instrument changes, so [substance].checker_moves must say what instrument moved")
 
 
 # ---- G, E, X: the unit's true dependencies (ruling 282) ---------------------------------------
@@ -239,6 +256,9 @@ def deps(c: Ctx) -> None:
     for p in dp.get("files_absent", []):
         if run(["git", "-C", d, "cat-file", "-e", f"HEAD:{p}"]).returncode == 0:
             refuse(f"main already holds {p}")
+    if c.u.get("evidence_dir"):
+        refuse("a typed [unit].evidence_dir is admitted only for a records part, where the code lane already stands on "
+               f"main under it; a code landing's directory is generated ({c.u['id'].lower()}-<date>)")
     if git(d, "ls-tree", "--name-only", "HEAD", c.ed, c.em).strip():
         refuse(f"main already holds {c.ed} or {c.em}")
     st = dp.get("settings_contiguous")
@@ -265,17 +285,13 @@ def deps(c: Ctx) -> None:
             c.say(f"DRY: this python3 does not import {spec}; a real run refuses")
 
 
-def tree_attr_at(repo, rev, rel, name):
-    import tempfile
-    with tempfile.TemporaryDirectory() as t:
-        (Path(t) / rel).parent.mkdir(parents=True)
-        (Path(t) / rel).write_text(show(repo, rev, rel) or "", encoding="utf-8")
-        return tree_attr(t, rel, name)
-
-
 def substance(c: Ctx) -> None:
-    d = c.clone
-    corpus = [norm(show(d, c.tip, p) or "") for p in names(d, c.mb, c.tip)]
+    """The field rule over every hand-typed field (manifest.check_fields); quotations verified against the tip's
+    files and every report the landing carries, in either lane."""
+    d, r = c.clone, c.m["records"]
+    corpus = [norm(t or "") for t in show_many(d, c.tip, names(d, c.mb, c.tip))]
+    reports = [x["path"] for x in r["lane"]] + [r["final_maker"]["path"]] + ([r["signing_door"]["path"]] if r.get("signing_door") else [])
+    corpus += [norm(redact((c.hand / p).read_text(encoding="utf-8"))[0]) for p in reports if (c.hand / p).is_file()]
     ls = git(d, "ls-tree", "-r", "--name-only", "HEAD", "exchange").split("\n")
 
     trees = {}
@@ -290,7 +306,8 @@ def substance(c: Ctx) -> None:
             if t is not None and line <= t.count("\n") + 1:
                 return True
         return False
-    check_substance(c.m, corpus, rulings_on(d, "HEAD", ls, show), exists)
+    show_many(d, "HEAD", [p for p in ls if "RULINGS_" in p])        # one process for every rulings file rule 36 reads
+    check_fields(c.m, corpus, rulings_at(d, "HEAD", ls, show), exists)
 
 
 def base_records(c: Ctx) -> None:
@@ -304,12 +321,16 @@ def base_records(c: Ctx) -> None:
         refuse("a merge is already in progress")
     c.head = git(d, "rev-parse", "HEAD").strip()
     origin(c)
-    b = c.m["records"].get("basis") or c.m["basis"]
-    if b["kind"] == "founder":
-        f, _, n = b["cite"].partition(":")
-        line = ((show(d, "HEAD", f) or "").split("\n") + [""] * int(n))[int(n) - 1]
-        if b["quote"] not in line:
-            refuse(f"ruling {b['ruling']}'s line does not carry {b['quote']!r} on main (rule 36)")
+    if not c.u.get("evidence_dir"):            # the code lane's directory, found on main by the final maker's report
+        name = Path(c.m["records"]["final_maker"]["path"]).name
+        hits = sorted({p.split("/")[2] for p in git(d, "ls-tree", "-r", "--name-only", "HEAD", "evidence/makers").split("\n")
+                       if p.endswith("/" + name) and p.split("/")[2].startswith(c.u["id"].lower() + "-")})
+        if len(hits) != 1:
+            refuse(f"the code lane is not on main once under evidence/makers/{c.u['id'].lower()}-<date>/ ({len(hits)} found)")
+        c.edir = hits[0]
+    elif not git(d, "ls-tree", "--name-only", "HEAD", f"evidence/makers/{c.edir}").strip():
+        refuse(f"the typed [unit].evidence_dir {c.edir} is not on main")
+    c.ed, c.em = f"evidence/doors/{c.edir}", f"evidence/makers/{c.edir}"
     inputs(c)
 
 

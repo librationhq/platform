@@ -6,9 +6,9 @@ Every row of the check catalogue in `exchange/session-2026-10-11-claude/INV-LAND
 - **generated away** — the window checked a typed text or a typed input that the engine no longer has: the fact is computed from git and the record at the run, so there is nothing typed left to check, and the computed fact is itself compared between the dry run a door read and the real run;
 - **dropped** — allowed only for a typed literal of the strict landing queue (G8's class), whose intent survives as the manifest's `[deps]` (ruling 282).
 
-Functions are named `module.function` under `tools/landing/`; tests by method name, without the class (`LandingEngine`). `E2E` is `test_dry_then_run_then_records_lands_the_fixture_staged_and_every_text_generated`; `inputs`, `origin`, `base` name the subTest rows of `test_the_inputs_refuse_each_way_the_windows_did`, `test_the_origin_refuses_each_way_the_windows_did` and `test_the_base_refuses_off_main_and_mid_merge`.
+Functions are named `module.function` under `tools/landing/`; tests by method name, without the class (`LandingEngine`). `E2E` is `test_dry_then_run_then_records_lands_the_fixture_staged_and_every_text_generated`; `inputs`, `origin`, `base` name the subTest rows of `test_the_inputs_refuse_each_way_the_windows_did`, `test_the_origin_refuses_each_way_the_windows_did` and `test_the_base_refuses_off_main_and_mid_merge`. **E2E tampers nothing, so a row whose only witness is E2E is counted unwitnessed** (door 5146's B5), and says so with `—`; E2E's gate leg is the exception, where it tampers the run's message and adds a pushInsteadOf rule.
 
-**Counts** (rows of the tables below, counted by their disposition column; 28 of the named controls were each shown red against a sabotage of the check they witness, the rest are not yet so shown): implemented 117 · generated away 30 · dropped 1 — 148 rows. Of the 117 implemented, 82 name a tampered-fixture test in their witness column and 35 name none, each saying why (most are exercised by every dry run with no tamper that reaches them alone).
+**Counts** (round 3, recounted by a script over the rows of the tables below: each row by its disposition column, and an implemented row's witness counted when its cell names a test that tampers a fixture, a subTest row of one, or "as <row>" for a row that does): implemented 116 · generated away 31 · dropped 1 — 148 rows. Of the 116 implemented, 76 name a tampered-fixture witness and 40 name none, each saying why; 7 of the 40 (B5, H20, I1, I2, I3, I8, T14) are reached only by E2E, which tampers nothing. Round 2's headline said 82 of 117: it counted five E2E-only rows and H20, whose named tamper refuses first at H19 (door 5146's B5), and A11 has since moved to generated away. The maker's round-3 sabotage sweep ran 54 sabotages, every changed check and every earlier one: 53 turned their named control red, 43 distinct controls in all, and the 54th (the signers taken out of the code lane) was refused by the class's own dry run before its control ran.
 
 ## A. Inputs (21)
 
@@ -24,15 +24,15 @@ Functions are named `module.function` under `tools/landing/`; tests by method na
 | A8 | BANNER_DOOR exists in H | implemented | `checks.Ctx.hand_file` | inputs A8 |
 | A9 | BANNER_DOOR ends SAFE | implemented | `checks.inputs`; again after the carry, `carry.code_lane` | `test_a_missing_SAFE_last_line_on_the_signing_door_refuses` |
 | A10 | named as this unit's banner-door report | implemented | `checks.inputs` (`DOOR-<door_tag>-banner[-rN]-NNNN.md`, the tag from `[records].door_tag` or the id) | inputs A10 |
-| A11 | basename at most 38 characters | implemented | `checks.inputs`, generic: the carried path in backticks fits the wrap's 76 columns | — no fixture name is long enough; the arithmetic is the window's |
-| A12 | input not already named in the banner | implemented | `checks.inputs`: the hand's words (substance, decisions) may not name it; the generated texts name it once, as the signer | inputs A12 |
+| A11 | basename at most 38 characters | generated away | the banner names no carried file (`texts.banner_text`), so no path meets its wrap; the windows' arithmetic has nothing left to bound, and the check is gone | — |
+| A12 | input not already named in the banner | implemented | `checks.inputs`: no hand-typed field (`manifest.fields`: the title, the gloss, the cites' words, the substance, the reasons, the dispositions) may name it; the generated texts name it only where they generate it (the doors list, the records sentence, its README row) | inputs A12; inputs A12 gloss |
 | A13 | input is no fixed carried row | implemented | `checks.inputs` | `test_a_fixed_row_passed_as_the_signing_door_refuses` |
 | A14 | not door 5126's round 2 (a SAFE report on other bytes) | implemented | generic, `__main__.land`: the signing door's report must quote the dry run's `PACKAGE <digest>`, so a report on any other package refuses | `test_a_signing_door_that_never_read_the_package_refuses` |
 | A15 | second run-time report required | implemented | `manifest.load` (`[records].final_maker`) | inputs A15 |
 | A16 | second report pinned by name or path | implemented | `checks.inputs` (path, sha256, last line) | inputs A16 |
 | A17 | second report exists in H | implemented | `checks.Ctx.hand_file` | inputs B1 (the same function) |
 | A18 | second report is no fixed row | implemented | `checks.inputs` | inputs A18 |
-| A19 | no ANCHOR input | generated away | no anchor input exists; the literal is measured by the tree's own stripper (`merge.migrations`) | `test_an_anchor_that_is_not_the_measured_count_refuses` |
+| A19 | no ANCHOR input | generated away | no anchor input exists; the literal is measured by the tree's own stripper (`merged.migrations`) | `test_an_anchor_that_is_not_the_measured_count_refuses` |
 | A20 | SKIP_LEDGER only in a dry run | generated away | the engine has no dry-only switch: `dry` and `run` read the same inputs | — |
 | A21 | H_DRY only in a dry run | generated away | as A20; `--hand` is the one checkout both read | — |
 
@@ -44,7 +44,7 @@ Functions are named `module.function` under `tools/landing/`; tests by method na
 | B2 | fixed row at its pinned sha256 | implemented | `checks.inputs` | `test_a_tampered_carried_file_refuses` |
 | B3 | fixed row ends with its pinned last line | implemented | `checks.inputs` (the last line as the carry writes it, the home path redacted) | inputs B3 |
 | B4 | CARRY_FIXED row count | generated away | counts are computed and stated with their splits (`texts.lane_counts`); completeness is checked instead: every report the hand saved under `[records].globs` is carried or named not-carried (`checks.inputs`) | `test_a_report_saved_and_neither_carried_nor_named_refuses` |
-| B5 | originals of redacted copies pinned | implemented | `carry.put` (the original re-read at its pinned sha; the carried bytes equal `carry.carried_bytes`), the README's last column | E2E |
+| B5 | originals of redacted copies pinned | implemented | `carry.put` (the original re-read at its pinned sha; the carried bytes equal `carry.carried_bytes`), the README's last column | — E2E only: `carry.put` re-reads the original at its pinned sha between read and write, and no hermetic tamper reaches between them |
 | B6 | package files exist | implemented | `checks.inputs` (a `bespoke` row's pinned file) | inputs B6 |
 | B7 | resolver pinned | generated away | there is no resolver: the strategies are engine code, doored once; a `bespoke` resolution's output is sha-pinned (H8) | `test_a_bespoke_resolution_whose_hunks_moved_refuses` |
 | B8 | extra package file pinned | generated away | as B7 | as B7 |
@@ -85,21 +85,21 @@ Functions are named `module.function` under `tools/landing/`; tests by method na
 
 | row | check | disposition | where | witness |
 |---|---|---|---|---|
-| E1 | no sealed path staged | implemented | `merge.after` (staged ∩ `SEALED`, read by ast, equals `[deps].sealed_moves`), with `checks.deps` refusing earlier on the tip's moves | `test_a_sealed_path_moved_refuses` |
-| E2 | SEALED is the twelve | implemented | generic, `merge.after`: the merged `SEALED` is main's unless `tools/session.py` is an admitted move | `test_a_tip_that_rewrites_the_sealed_list_refuses` |
+| E1 | no sealed path staged | implemented | `merged.after` (staged ∩ `SEALED`, read by ast, equals `[deps].sealed_moves`), with `checks.deps` refusing earlier on the tip's moves | `test_a_sealed_path_moved_refuses` |
+| E2 | SEALED is the twelve | implemented | generic, `merged.after`: the merged `SEALED` is main's unless `tools/session.py` is an admitted move | `test_a_tip_that_rewrites_the_sealed_list_refuses` |
 | E3 | main moved no sealed path since the base | implemented | `checks.deps` (when the unit moves one) | `test_a_sealed_path_admitted_by_the_founder_lands_and_main_moving_one_refuses` |
 | E4 | the tip moves exactly the declared sealed paths | implemented | `checks.deps` | `test_a_sealed_path_moved_refuses` |
-| E5 | staged sealed paths equal the admitted set | implemented | `merge.after`; under founder only (`checks.deps`) | `test_a_sealed_path_admitted_under_unattended_refuses`; the admitted case lands in `test_a_sealed_path_admitted_by_the_founder_lands_and_main_moving_one_refuses` |
-| E6 | check_pins.py exits 0 on the merged tree | implemented | `merge.after` (every landing) | `test_the_seal_refusing_the_merged_tree_refuses` |
-| E7 | check_pins.py prints the §22 seal intact | implemented | `merge.after` (the `• §22 seal: ✓ intact` line) | `test_a_seal_that_does_not_print_intact_refuses` |
+| E5 | staged sealed paths equal the admitted set | implemented | `merged.after`; under founder only (`checks.deps`) | `test_a_sealed_path_admitted_under_unattended_refuses`; the admitted case lands in `test_a_sealed_path_admitted_by_the_founder_lands_and_main_moving_one_refuses` |
+| E6 | check_pins.py exits 0 on the merged tree | implemented | `merged.after` (every landing) | `test_the_seal_refusing_the_merged_tree_refuses` |
+| E7 | check_pins.py prints the §22 seal intact | implemented | `merged.after` (the `• §22 seal: ✓ intact` line) | `test_a_seal_that_does_not_print_intact_refuses` |
 | E8 | the §22 manifest sha and its pin agree | implemented | by `evals/check_pins.py` itself, which prints intact only when its pin and its manifest agree (E7's call) | as E7 |
 
 ## F. Rule 36 cites (3)
 
 | row | check | disposition | where | witness |
 |---|---|---|---|---|
-| F1 | the rulings file on main at its pinned bytes | generated away | the digest is computed and printed in the basis (`texts.basis_value`); every cited line is checked (F2), and the engine's own rulings (`texts.ENGINE_RULINGS`) and template cites (`texts.TEMPLATE_CITES`) are checked on main (`__main__.prepare`) | `test_a_stale_cite_refuses` |
-| F2 | each cite opens as cited | implemented | `checks.cites`; the template cites in `__main__.prepare` | `test_a_stale_cite_refuses` |
+| F1 | the rulings file on main at its pinned bytes | generated away | the digest is computed and printed in the basis when `[basis].under` is set (`texts.basis_value`); every cited line is checked (F2), and the engine's own rulings (`texts.ENGINE_RULINGS`) and template cites (`texts.TEMPLATE_CITES`) are checked on main (`__main__.prepare`) | `test_a_stale_cite_refuses` |
+| F2 | each cite opens as cited | implemented | `checks.cites`: each cite opens as cited (a hand cite by `startswith`, its list marker set aside); every ruling number of `[unit].rulings`, `[unit].ruling_tag`, `[basis].under` and `[basis].ruling` cited by a line on main that heads it, the basis's number equal to its line's (rule 36); the template cites in `__main__.prepare` | `test_a_stale_cite_refuses`; `test_rule_36_on_every_ruling_the_texts_carry`; inputs B9 |
 | F3 | quoted ruling words in the cited line | implemented | `checks.cites` (the basis's quote, and a cite's `quote`) | inputs F3 |
 
 ## G. Turn and dependency guards (13)
@@ -108,15 +108,15 @@ Functions are named `module.function` under `tools/landing/`; tests by method na
 |---|---|---|---|---|
 | G1 | main's last migration is N | implemented | generic, `checks.deps`: the tip's new migrations follow main's last contiguously (unless re-keyed) | `test_the_units_migration_must_follow_mains_last_and_be_new` |
 | G2 | the new migration file absent on main | implemented | `checks.deps` | as G1 |
-| G3 | no register entry N on main | generated away | N is generated from main's register at the run (`facts.register_number`, ruling 286) | E2E ("lands as entry 4") |
+| G3 | no register entry N on main | generated away | N is generated from main's register at the run (`facts.register_number`, ruling 286) | E2E ("lands as entry 5"); `test_two_entries_in_one_landing_commit_refuse_the_register_number` refuses a commit the number cannot be read from |
 | G4 | predecessors' register headings stand once on main | implemented | `checks.deps` (`[deps].register_headings_once`, and derived from `[merge].predecessor_tip`) | inputs G4; `test_a_unit_cut_onto_a_predecessor_lands_by_merge_tree_its_predecessors_entry_once_on_main` |
 | G5 | the unit's own register lines absent on main | implemented | `checks.deps` | `test_the_units_own_entry_or_evidence_already_on_main_refuses` |
 | G6 | a later or held unit's entries or records absent | implemented | `checks.deps` (`[deps].files_absent`) | inputs G6 |
 | G7 | the unit's evidence directories absent on main | implemented | `checks.deps` | `test_the_units_own_entry_or_evidence_already_on_main_refuses` |
 | G8 | predecessor's banner directly under the Now anchor | dropped | a typed literal of the strict queue (and finding 1's live defect); its intent, the order, survives as `[deps]` under ruling 282 | — |
-| G9 | main's state file predates the cited line | generated away | the claim is computed (a hand cite's sentence says what main's copy holds, `checks.cites` → `texts.message`), and the substance may not speak of main (`manifest.check_substance`) | `test_a_round_or_main_in_substance_refuses` |
+| G9 | main's state file predates the cited line | generated away | the claim is computed (a hand cite's law-list row says what main's copy holds, `checks.cites` → `texts.law_list`), and no hand-typed field may speak of main (`manifest.check_fields`) | `test_the_field_rule_refuses_each_typed_channel` (substance main) |
 | G10 | provisional settings contiguous | implemented | `checks.deps` (`[deps].settings_contiguous`) | `test_settings_not_contiguous_refuses` |
-| G11 | main's ledger the one the rows were drafted on | implemented | generic: a ledger both sides changed must be a declared row (`merge.after`), and `merge.ledger` runs its test (H32) | `test_a_file_both_sides_changed_and_undeclared_refuses` |
+| G11 | main's ledger the one the rows were drafted on | implemented | generic: a ledger both sides changed must be a declared row (`merged.after`), and `merged.ledger` runs its test (H32) | `test_a_file_both_sides_changed_and_undeclared_refuses` |
 | G12 | predecessor's ledger rows on the base | implemented | generic via G4: the predecessor's register addition stands once on main (`checks.deps`) | as G4 |
 | G13 | the tip leaves the contract and the ledger alone | generated away | computed and stated (`texts.numbers_sentence`: the contract's bound files touched, the ledger moved or not) | E2E |
 
@@ -129,50 +129,50 @@ Functions are named `module.function` under `tools/landing/`; tests by method na
 | H3 | conflicted set as expected | implemented | `merge.merge` (the manifest's rows; `clean_ok` admits a clean merge) | `test_a_conflict_the_manifest_does_not_name_refuses` |
 | H4 | conflict hunk counts per file | implemented | `merge.merge` (`hunks`) | `test_a_hunk_count_or_a_declared_both_sides_file_that_is_not_refuses` |
 | H5 | resolver run, its own refusals | generated away | no resolver: one strategy per row (`merge.register_append` … `merge.bespoke`), each refusing its own shapes | the strategy tests below |
-| H6 | archmap --check byte-equal | implemented | `merge.after` (every landing) | `test_a_map_that_is_not_its_regeneration_refuses` |
+| H6 | archmap --check byte-equal | implemented | `merged.after` (every landing) | `test_a_map_that_is_not_its_regeneration_refuses` |
 | H7 | merge quit, no merge state | implemented | `merge.merge` | — git leaves none after `--quit`; nothing to tamper |
 | H8 | resolver's written bytes pinned | implemented | `merge.bespoke` (the pinned output sha256) | `test_a_bespoke_resolution_whose_hunks_moved_refuses` |
-| H9 | re-keyed old migration gone | implemented | `merge.migration_rekey`, then the staged set (`merge.after`) | `test_a_migration_rekey_moves_the_units_file_to_the_next_free_number` |
-| H10 | branch-side file is the tip's blob on disk | implemented | `merge.after` | — exercised by every dry run |
-| H11 | branch-side file is the tip's blob in the index | implemented | `merge.after` | — exercised by every dry run |
-| H12 | deletion policy | implemented | `merge.after` (a path deleted at the tip is absent) | — the fixture deletes nothing |
-| H13 | a both-sided clean merge carries both patches | implemented | `merge.after` (line multisets, both ways) | — exercised by the fixture's `shared.py`; no clean merge drops a line to tamper |
+| H9 | re-keyed old migration gone | implemented | `merge.migration_rekey`, then the staged set (`merged.after`) | `test_a_migration_rekey_moves_the_units_file_to_the_next_free_number` |
+| H10 | branch-side file is the tip's blob on disk | implemented | `merged.after` | — exercised by every dry run |
+| H11 | branch-side file is the tip's blob in the index | implemented | `merged.after` | — exercised by every dry run |
+| H12 | deletion policy | implemented | `merged.after` (a path deleted at the tip is absent) | — the fixture deletes nothing |
+| H13 | a both-sided clean merge carries both patches | implemented | `merged.after` (line multisets, both ways) | — exercised by the fixture's `shared.py`; no clean merge drops a line to tamper |
 | H14 | branch-side file count | generated away | computed and stated with its split (`texts.commits_sentence`) | E2E |
-| H15 | both-sides file set as expected | implemented | `merge.after` (undeclared both-sided refuses; a declared line-for-line file both sides did not change refuses) | `test_a_file_both_sides_changed_and_undeclared_refuses`; `test_a_hunk_count_or_a_declared_both_sides_file_that_is_not_refuses` |
-| H16 | no conflict marker left | implemented | `merge.after` (every branch-side text file, unless main or the tip carries the line) | — every strategy refuses its own leftover marker first |
+| H15 | both-sides file set as expected | implemented | `merged.after` (undeclared both-sided refuses; a declared line-for-line file both sides did not change refuses) | `test_a_file_both_sides_changed_and_undeclared_refuses`; `test_a_hunk_count_or_a_declared_both_sides_file_that_is_not_refuses` |
+| H16 | no conflict marker left | implemented | `merged.after` (every branch-side text file, unless main or the tip carries the line) | — every strategy refuses its own leftover marker first |
 | H17 | contract, ledger and settings are main's | generated away | computed and stated (`texts.numbers_sentence`) | E2E |
-| H18 | contract working tree equals the index | implemented | `merge.after` (the whole working tree equals the index) | — exercised by every dry run |
+| H18 | contract working tree equals the index | implemented | `merged.after` (the whole working tree equals the index) | — exercised by every dry run |
 | H19 | register base a prefix of the sides | implemented | `merge.register_append` | `test_main_rewriting_its_register_refuses_the_append` |
-| H20 | merged register is HEAD's whole then the addition | implemented | `merge.register_append` (hunk side for side, or the clean merge's bytes) | as H19; E2E |
+| H20 | merged register is HEAD's whole then the addition | implemented | `merge.register_append` (hunk side for side, or the clean merge's bytes) | — H19's tamper refuses first (`merge.register_append`); E2E shows the composed bytes and tampers nothing |
 | H21 | named headings stand once | implemented | `merge.register_append` | — exercised by every dry run |
-| H22 | migrations contiguous | implemented | `merge.migrations` | — `checks.deps` refuses first |
-| H23 | the last migration is the unit's | implemented | `merge.migrations` | — `checks.deps` refuses first |
-| H24 | exactly one ALWAYS assertion | implemented | `merge.migrations` | — exercised by every dry run |
-| H25 | anchor literal equals the measured count | implemented | `merge.migrations` (ALWAYS and ROW LEVEL SECURITY) | `test_an_anchor_that_is_not_the_measured_count_refuses` |
-| H26 | ALLOWED_WEAKENINGS keys | implemented | `merge.migrations` (no duplicate key) | — a duplicate needs a file both sides change; the anchor test covers the module |
-| H27 | L6 reads the weakenings with a default | implemented | `merge.migrations` (a new migration without a key needs `ALLOWED_WEAKENINGS.get(version, [])`) | — exercised by the re-key test's 0004 |
-| H28 | no migration staged | generated away | the staged set must equal the branch side and the records (`merge.after`), so nothing else is staged | — |
-| H29 | check_source passes | implemented | `merge.stranger` via `merge.after` | `test_check_source_refusing_the_merged_tree_refuses` |
+| H22 | migrations contiguous | implemented | `merged.migrations` | — `checks.deps` refuses first |
+| H23 | the last migration is the unit's | implemented | `merged.migrations` | — `checks.deps` refuses first |
+| H24 | exactly one ALWAYS assertion | implemented | `merged.migrations` | — exercised by every dry run |
+| H25 | anchor literal equals the measured count | implemented | `merged.migrations` (ALWAYS and ROW LEVEL SECURITY) | `test_an_anchor_that_is_not_the_measured_count_refuses` |
+| H26 | ALLOWED_WEAKENINGS keys | implemented | `merged.migrations` (no duplicate key) | — a duplicate needs a file both sides change; the anchor test covers the module |
+| H27 | L6 reads the weakenings with a default | implemented | `merged.migrations` (a new migration without a key needs `ALLOWED_WEAKENINGS.get(version, [])`) | — exercised by the re-key test's 0004 |
+| H28 | no migration staged | generated away | the staged set must equal the branch side and the records (`merged.after`), so nothing else is staged | — |
+| H29 | check_source passes | implemented | `merged.stranger` via `merged.after` | `test_check_source_refusing_the_merged_tree_refuses` |
 | H30 | router POST count | implemented | subsumed by H8: a bespoke resolution's output sha pins every decorator | as H8 |
 | H31 | ledger rows as the texts say | generated away | the texts state only computed facts; H32 runs the ledger's test | — |
-| H32 | test_capability_ledger green on the merged tree | implemented | `merge.ledger` (a checkout-index copy, the walls excluded), whenever the ledger is staged | — a module run; no hermetic fixture |
+| H32 | test_capability_ledger green on the merged tree | implemented | `merged.ledger` (a checkout-index copy, the walls excluded), whenever the ledger is staged | — a module run; no hermetic fixture (door 5146's A17) |
 
 ## I. The carry (12)
 
 | row | check | disposition | where | witness |
 |---|---|---|---|---|
-| I1 | carried fixed rows equal the hand's | implemented | `carry.put` (equal to `carried_bytes`: the hand's bytes under the disclosed redaction) | E2E |
-| I2 | carried signing door equal | implemented | `carry.put` | E2E |
-| I3 | carried second report equal | implemented | `carry.put` | E2E |
+| I1 | carried fixed rows equal the hand's | implemented | `carry.put` (equal to `carried_bytes`: the hand's bytes under the disclosed redaction) | — E2E only: `carry.put` compares the bytes it wrote with `carry.carried_bytes`, and no hermetic tamper reaches between them |
+| I2 | carried signing door equal | implemented | `carry.put` | — E2E only: `carry.put` compares the bytes it wrote with `carry.carried_bytes`, and no hermetic tamper reaches between them |
+| I3 | carried second report equal | implemented | `carry.put` | — E2E only: `carry.put` compares the bytes it wrote with `carry.carried_bytes`, and no hermetic tamper reaches between them |
 | I4 | carried signing door ends SAFE | implemented | `carry.code_lane` | — `checks.inputs` refuses first |
 | I5 | README fill: placeholder once | generated away | the READMEs are generated whole (`carry.readme`) | E2E |
 | I6 | README fill: no placeholder left | generated away | as I5; `write.write` refuses a placeholder left on a real run | E2E |
 | I7 | README fill maps back to its pin | implemented | generic, `__main__.land`: every text, the READMEs included, generated again at `run` with the signing door as a placeholder, must equal the dry run's | `test_texts_that_moved_since_the_dry_run_refuse` |
-| I8 | carried README bytes equal their source | implemented | `carry.put` | E2E |
+| I8 | carried README bytes equal their source | implemented | `carry.put` | — E2E only: `carry.put` compares the bytes it wrote with `carry.carried_bytes`, and no hermetic tamper reaches between them |
 | I9 | carried record count and split | generated away | computed and stated (`texts.lane_counts`) | E2E |
-| I10 | staged set equals branch side plus records | implemented | `merge.after` | — exercised by every dry run |
+| I10 | staged set equals branch side plus records | implemented | `merged.after` | — exercised by every dry run |
 | I11 | staged added/modified split | generated away | computed and stated (`texts.commits_sentence`); the staged set is checked whole (I10) | E2E |
-| I12 | working tree equals the index after staging | implemented | `merge.after` | — exercised by every dry run |
+| I12 | working tree equals the index after staging | implemented | `merged.after` | — exercised by every dry run |
 
 ## J. Person-data guard (6)
 
@@ -235,5 +235,33 @@ Functions are named `module.function` under `tools/landing/`; tests by method na
 | the CI door's cap (ruling 290) | `carry.lanes` splits the records lane by each part's whole diff under `[records].split_bytes` (default `carry.SPLIT_DEFAULT`, 400,000 bytes, well under the door's 800,000-byte cap: the door could not judge PR #335 at 761,123 bytes); `carry.diff_bytes` measures by the door's own rule; `carry.size_line` refuses a records split that failed, records ruling 290's remainder for one file over the threshold alone, and refuses a code PR over it, naming what to move to the records lane | `test_an_oversized_records_lane_splits_under_the_threshold_and_a_failed_split_refuses`; `test_a_code_PR_over_the_threshold_refuses_naming_what_to_move` |
 | the load hold (ruling 284) | `gate.hold` (1-minute load of 8 or more; another gate's oracle running; Docker down) | `test_a_load_of_eight_or_more_holds_the_gate` |
 | the account name (ruling 287) | `carry.redact` at carry, a header line saying so, the original's sha in the README; `carry.guard_name` refuses the name anywhere carried or generated | E2E; `test_the_account_name_left_in_a_record_refuses` |
-| a substance claim about main, a count, a round | `manifest.check_substance` | `test_a_number_in_substance_refuses`; `test_a_round_or_main_in_substance_refuses`; `test_a_quotation_not_in_the_units_files_refuses`; `test_a_ruling_not_on_main_refuses` |
+| a claim about main, a count, a round, a re-cut, a carry, an ordinal door, a retold refusal, in any hand-typed field | `manifest.check_fields` over `manifest.fields` | `test_a_number_in_substance_refuses`; `test_a_round_or_main_in_substance_refuses`; `test_a_quotation_not_in_the_units_files_refuses`; `test_a_ruling_not_on_main_refuses`; `test_the_field_rule_refuses_each_typed_channel` |
 | the check-run names | derived from the workflow files (`gate.check_run_names`), never typed | `test_the_check_runs_are_derived_from_the_workflows` |
+
+## Round 3's checks that are no row of the catalogue
+
+The doors 5146 and 5147 asked for these; each is listed with its function and its witness, by the same definition.
+
+| check | where | witness |
+|---|---|---|
+| the field rule over every hand-typed field: no run of two or more digits outside a verbatim quotation or a real `path:line`; no round, re-cut, `main`, cut descriptor, ordinal door, retold refusal; no carry asserted by a disposition or a reason; a quotation verbatim in the tip's files or a carried report, and never a bare number | `manifest.check_fields` over `manifest.fields`, called by `checks.substance` | `test_the_field_rule_refuses_each_typed_channel` (twelve channels and the bare-number quotation) |
+| the field rule's ceiling | a single digit passes, and so does a number spelled in words; the door reads the rest | — a ceiling, not a check |
+| the checker moves said whenever rulings 64 or 89 are cited | `checks.cites` (`[substance].checker_moves` required) | `test_rule_36_on_every_ruling_the_texts_carry` (checker moves) |
+| every ruling the texts name carries its line | `texts.law_list` generates the list from the cites and the engine's own rulings; `texts.generate` refuses a named ruling the list does not carry | `test_a_ruling_the_texts_name_without_its_line_refuses` |
+| the code lane carries every report the basis names | `carry.lanes` (the signing door, the final maker, `[basis].signers`; a signer whose report is missing or outside the code lane refuses) | `test_a_signer_outside_the_code_lane_refuses` |
+| the records lane's basis names no door in advance | `texts.basis_value` (ruling 13's generic form, ruling 279 as the lane's basis); the README says the reading door is recorded at the merge | — E2E only |
+| a records part measured after its last write | `__main__.records` (the log entry appended, then `carry.diff_bytes`) | — E2E only (its stated size equals the clone's measured diff) |
+| the signing door quotes the package as a line | `__main__.land` (`^\W*PACKAGE <digest>\b`, multiline) | `test_a_signing_door_that_never_read_the_package_refuses` |
+| the wrapped banner is in the PACKAGE digest | `__main__.one_pass` | `test_texts_that_moved_since_the_dry_run_refuse` (banner-wrapped.txt) |
+| one register number per landing commit | `facts.register_number` | `test_two_entries_in_one_landing_commit_refuse_the_register_number` |
+| a REFUSED report with no **B** heading refuses | `texts.generate` | `test_a_refused_report_with_no_B_heading_refuses` |
+| a malformed stranger-source contract refuses | `facts.facts` | `test_a_malformed_contract_refuses` |
+| the gate re-reads the run's stamp and the origin before `land.sh`, and runs main's `check_landing.py` | `gate.gate` | E2E's gate leg (the message moved; a pushInsteadOf rule) |
+| an unforeseen exception is one refusal line | `__main__.main` | `test_an_unforeseen_exception_is_one_refusal_line` |
+| an id after ruling, round, door, entry, migration or rule is glued, never spelled | `write.wrap_banner` (`write.ID_WORDS`) | `test_ids_are_glued_never_spelled` |
+| the evidence directory generated from the unit and the date; a typed one only for a records part, and only if it stands on main | `checks.Ctx`, `checks.deps`, `checks.base_records` | inputs A13 |
+| a git remote's user-at-host form redacted at carry, under a disclosed token | `carry.redact` (`<git-remote>`), `carry.carried_bytes` | `test_a_git_remote_is_redacted_at_carry_and_disclosed` |
+| a carried file's line 1 that says its save header was re-cut, said in its README row | `carry.report`, `carry.readme` | — E2E only |
+| a README cell cut at its length carries `…`, and the README says so | `carry.cut`, `carry.readme` | — E2E only |
+| the witnesses the unit adds, per module, and the register's untouched lines | `facts.witnesses`, `texts.numbers_sentence` | — E2E only |
+| a both-sides `always-anchor` row in `delta` mode, and a `contract` row in `rebind` mode | `merge.always_anchor`, `merge.contract` | — no fixture reaches them (door 5146's A17) |

@@ -132,7 +132,9 @@ class Fixture:
             + filler(15, "**38 · EVIDENCE A LANDING RESTS ON MUST BE RETRIEVABLE**"))
         put(w, "exchange/RULINGS_2026-10-14.md", "# RULINGS\n\n" + "".join(
             f"**{n} — ruling {n} of the fixture.** Selected: **\"Yes\"**.\n\n" for n in (278, 279, 282, 286, 287, 290))
-            + "**300 — the fixture's own ruling.** Selected: **\"Land the fixture\"**.\n")
+            + "**300 — the fixture's own ruling.** Selected: **\"Land the fixture\"**.\n"
+            + "\n**64 — instrument changes, by the fixture.** Selected: **\"Yes\"**.\n"
+            + "\n**89 — instrument changes, again.** Selected: **\"Yes\"**.\n")
         put(w, "db/migrations/0001_a.sql", "CREATE TRIGGER a; ALTER TABLE t ENABLE ALWAYS TRIGGER a;\n"
             "ALTER TABLE t ENABLE ROW LEVEL SECURITY;\n")
         put(w, "db/migrations/0002_b.sql", "-- ENABLE ALWAYS TRIGGER in a comment does not count\n"
@@ -150,6 +152,8 @@ class Fixture:
         put(w, "packages/spine/tests/test_migrations.py", migrations_test_file(3))
         put(w, "packages/spine/unit.py", '"""FIXTURE-1 — EVERY FIXTURE IS KEPT, BY THE SCHEMA.\n\n'
             'The fold flips `folded` once and refuses every other write."""\n')
+        put(w, "packages/spine/tests/test_fixture_unit.py", "import unittest\n\n\nclass T(unittest.TestCase):\n"
+            "    def test_one(self):\n        pass\n\n    def test_two(self):\n        pass\n")
         s = (w / "packages/spine/shared.py").read_text()
         put(w, "packages/spine/shared.py", s.replace("return 2", "return 2 + 0  # the unit's change"))
         r = (w / "exchange/CHECKER_CHANGES.md").read_text()
@@ -201,8 +205,11 @@ class Fixture:
         git(w, "add", "-A")
         git(w, "commit", "-q", "-m", "land: the predecessor — PRED (rulings 300) (#2)")
         self.main = git(w, "rev-parse", "HEAD")
-        git(root, "clone", "-q", "--bare", str(w), "remote.git")
-        git(root, "clone", "-q", str(root / "remote.git"), "clone")
+        # no sample hooks and one pack each: the template is copied once per test, so its file count is its cost
+        git(root, "clone", "-q", "--template=", "--bare", str(w), "remote.git")
+        git(root / "remote.git", "repack", "-a", "-d", "-q")
+        git(root, "clone", "-q", "--template=", str(root / "remote.git"), "clone")
+        git(root / "clone", "repack", "-a", "-d", "-q")
         git(root / "clone", "config", "remote.origin.url", GH)
         git(root / "clone", "config", f"url.{root / 'remote.git'}.insteadOf", GH)
         self.hand()
@@ -215,7 +222,8 @@ class Fixture:
     def hand(self):
         h = self.root / "hand" / "exchange/session"
         put(h, "DOOR-FX1-a-5001.md", report("# DOOR 5001: the ordinary door on FX-1, first read",
-                                            "## BLOCKING\n\n**B1. The fixture's first finding is real.**", "REFUSED"))
+                                            "## BLOCKING\n\n**B1. The fixture's first finding\nwraps onto a second line.**",
+                                            "REFUSED", header="*Saved verbatim by the hand; this header was re-cut.*"))
         put(h, "DOOR-FX1-a-r2-5001.md", report("# DOOR 5001, round 2: the ordinary door on FX-1",
                                                "## BLOCKING\n\n**None.**\n\n## Advisory\n\n**A1. A fixture advisory.**",
                                                "SAFE"))
@@ -227,7 +235,8 @@ class Fixture:
         put(h, "M-FX1-5002-round2-report.md", report("MAKER 5002, FX-1, round 2: the final cut",
                                                      f"Scratch at {HOME}/Work/x and -Users-fixture-account-Work-y.",
                                                      "Tip, not pushed: def"))
-        put(h, "INV-FX1-5000.md", report("INVESTIGATOR 5000: the fixture's question", "Measured.", "REPORT-ONLY"))
+        put(h, "INV-FX1-5000.md", report("INVESTIGATOR 5000: the fixture's question, " + "asked at length " * 15,
+                                         "Measured.", "REPORT-ONLY"))
 
     def manifest(self, root, **over):
         h = root / "hand"
@@ -235,8 +244,8 @@ class Fixture:
                            "last": landing.last_line((h / rel).read_text())}
         x = "exchange/session/"
         m = {
-            "unit": {"id": "FX-1", "title": "every fixture is kept by the schema", "evidence_dir": "fx-1-2026-10-14",
-                     "branch": "claude/fx1-5002", "tip": self.tip, "base": self.base, "rulings": "300; 64 89"},
+            "unit": {"id": "FX-1", "title": "every fixture is kept by the schema",
+                     "branch": "claude/fx1-5002", "tip": self.tip, "base": self.base, "rulings": "300"},
             "merge": {"mechanics": "merge", "file": [
                 {"path": "exchange/CHECKER_CHANGES.md", "strategy": "register-append", "hunks": 1},
                 {"path": "ARCHITECTURE_MAP.md", "strategy": "regenerate-map"},
@@ -250,12 +259,12 @@ class Fixture:
                                                       "DOOR-FX1-b-r2-5004.md", "M-FX1-5002-report.md", "INV-FX1-5000.md")],
                         "not_carried": []},
             "substance": {"what_it_is": "Its module opens: \"FIXTURE-1 — EVERY FIXTURE IS KEPT, BY THE SCHEMA.\" "
-                                        "The fold flips `folded` once, under ruling 300.",
+                                        "The fold flips `folded` once.",
                           "what_it_does_not_do": "- it does not close the fixture's ceiling;",
                           "what_does_not_change": "No real wire."},
             "decisions": [{"door": 5001, "round": 2, "id": "A1", "disposition": "left, as named"}],
             "basis_cites": [{"file": "exchange/RULINGS_2026-10-14.md", "line": 15, "opening": "**300 — ",
-                             "what": "ruling 300, the fixture's own"}],
+                             "what": "the fixture's own"}],
         }
         for k, v in over.items():
             sect, _, key = k.partition("__")
@@ -310,7 +319,8 @@ class LandingEngine(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         # no git process of this module or of the engine under test may reach a network: file transport only
-        cls.no_network = mock.patch.dict(os.environ, {"GIT_ALLOW_PROTOCOL": "file"})
+        cls.no_network = mock.patch.dict(os.environ, {"GIT_ALLOW_PROTOCOL": "file", "GIT_CONFIG_NOSYSTEM": "1",
+                                                      "GIT_CONFIG_GLOBAL": os.devnull})
         cls.no_network.start()
         cls.tmp = Path(tempfile.mkdtemp(prefix="landing-engine-test."))
         cls.fx = Fixture(cls.tmp / "template")
@@ -365,7 +375,8 @@ class LandingEngine(unittest.TestCase):
 
     def real_origin(self):
         """A real run's origin: the GitHub URL with no rewrite; its two network reads answered locally."""
-        git(self.clone, "config", "--remove-section", f"url.{self.root / 'remote.git'}")
+        if f'[url "{self.root / "remote.git"}"]' in (self.clone / ".git/config").read_text():   # once per test
+            git(self.clone, "config", "--remove-section", f"url.{self.root / 'remote.git'}")
         head = lambda d: git(d, "rev-parse", "HEAD")
         return [mock.patch.object(checks, "remote_main", head), mock.patch.object(checks, "open_prs", lambda d: 0)]
 
@@ -391,10 +402,16 @@ class LandingEngine(unittest.TestCase):
         msg = (o / "land-msg.txt").read_text()
         self.assertIn("lands as entry 5, the next number in main's register", msg)       # ruling 286
         self.assertIn("2 checkers that built none of it signed", msg)
-        self.assertIn('"**B1. The fixture\'s first finding is real.**"', msg)             # pasted, never typed
+        self.assertIn('"**B1. The fixture\'s first finding wraps onto a second line.**"', msg)   # pasted across its wrap
         self.assertNotIn("fixture-account", msg + (o / "README-makers.md").read_text())
+        self.assertIn("- ruling 300, the fixture's own (exchange/RULINGS_2026-10-14.md:15);", msg)      # the law, with lines
+        self.assertIn("- ruling 279, two evidence lanes (exchange/RULINGS_2026-10-14.md:5);", msg)
+        self.assertIn("each SAFE, each in this commit", msg)
+        self.assertIn("the witnesses it adds: 2 in `packages/spine/tests/test_fixture_unit.py` (2 of the module's 2)", msg)
+        self.assertIn("| its save header was re-cut |", (o / "README-records-1-doors.md").read_text())
+        self.assertIn(" … |", (o / "README-records-1-makers.md").read_text())
         hand_door = self.root / "hand/exchange/session/DOOR-FX1-banner-5003.md"
-        hand_door.write_text(hand_door.read_text().replace("Read the package.", f"Read the package. PACKAGE {pkg}"))
+        hand_door.write_text(hand_door.read_text().replace("Read the package.", f"Read the package.\n\nPACKAGE {pkg}"))
         with self.real_origin()[0], self.real_origin_prs():
             out = self.passes("run")
         self.assertIn("READY", out)
@@ -403,6 +420,19 @@ class LandingEngine(unittest.TestCase):
         self.assertIn(" M session/HANDOFF_LOG.md", por)
         self.assertIn("A  evidence/doors/fx-1-2026-10-14/DOOR-FX1-banner-5003.md", por)
         self.assertIn("A  evidence/makers/fx-1-2026-10-14/M-FX1-5002-round2-report.md", por)
+        for signer in ("DOOR-FX1-a-r2-5001.md", "DOOR-FX1-b-r2-5004.md"):     # the basis's checkers ride the code lane
+            self.assertIn(f"A  evidence/doors/fx-1-2026-10-14/{signer}", por)
+        # the gate re-reads the run's stamp and the origin before land.sh; neither tamper reaches land.sh
+        self.assertEqual(cli.capture_path(mock.Mock(u={"id": "FX-1"}), o).name, "land-capture-fx-1.txt")
+        msgfile = o / "run" / "land-msg.txt"
+        kept = msgfile.read_text()
+        msgfile.write_text(kept + "\n")
+        with mock.patch.object(gate, "hold", lambda c: None), self.real_origin()[0], self.real_origin_prs():
+            self.refuses("gate", "the message moved since the run wrote it")
+            msgfile.write_text(kept)
+            git(self.clone, "config", "url.https://example.org/x.pushInsteadOf", GH)
+            self.refuses("gate", "a pushInsteadOf rule would send the gate's push elsewhere")
+            git(self.clone, "config", "--unset", "url.https://example.org/x.pushInsteadOf")
         carried = (self.clone / "evidence/makers/fx-1-2026-10-14/M-FX1-5002-round2-report.md").read_text()
         self.assertIn("<HOME>/Work/x", carried)
         self.assertIn("<HOME>-Work-y", carried)
@@ -423,6 +453,12 @@ class LandingEngine(unittest.TestCase):
         self.assertIn(" M session/HANDOFF_LOG.md", por)
         rmsg = (o / "records-1" / "land-msg.txt").read_text()
         self.assertTrue(rmsg.startswith("records: every fixture is kept by the schema — FX-1, the records lane, part 1 of 1"))
+        self.assertIn('Landing-Basis: founder 2026-10-14 · ruling 279 (exchange/RULINGS_2026-10-14.md:5 — "Yes") · on ruling '
+                      "13's three conditions (exchange/RULINGS_2026-09-12.md:262): the suite green, a checker that built none of "
+                      "it signs at the pull request, the basis in this commit", rmsg)
+        self.assertNotRegex(rmsg.split("Landing-Basis: ")[1], r"\bdoor\b|500\d", "the records basis names no door")
+        stated = int(re.search(r"its diff, measured as the CI door measures it, is ([\d,]+) bytes", rmsg).group(1).replace(",", ""))
+        self.assertEqual(stated, carry.diff_bytes(self.clone), "the records part is measured after its last write")
 
     def real_origin_prs(self):
         return mock.patch.object(checks, "open_prs", lambda d: 0)
@@ -505,7 +541,7 @@ class LandingEngine(unittest.TestCase):
     # ---- the hand's words: substance and decisions ------------------------------------------------------
     def test_a_number_in_substance_refuses(self):
         self.m["substance"]["what_it_is"] = "It drives 112 refusals in a run."
-        self.refuses("check", "states a number of three or more digits outside a quotation")
+        self.refuses("check", "states a number of two or more digits outside a quotation or a path:line cite")
 
     def test_a_round_or_main_in_substance_refuses(self):
         self.m["substance"]["what_it_is"] = "It was built in maker round two."
@@ -513,7 +549,7 @@ class LandingEngine(unittest.TestCase):
 
     def test_a_quotation_not_in_the_units_files_refuses(self):
         self.m["substance"]["what_it_is"] = 'Its module opens: "FIXTURE-1 — EVERY FIXTURE IS LOST."'
-        self.refuses("check", "which is not verbatim in the unit's files")
+        self.refuses("check", "which is not verbatim in the tip's files or a carried report")
 
     def test_a_ruling_not_on_main_refuses(self):
         self.m["substance"]["what_it_is"] = "The fold flips `folded` once, under ruling 999."
@@ -524,8 +560,9 @@ class LandingEngine(unittest.TestCase):
         self.refuses("dry", "door 5001's round-2 report holds no heading A9")
 
     def test_a_round_descriptor_in_a_generated_text_refuses(self):
-        self.m["decisions"][0]["disposition"] = "left, as maker 5002's round 2 left it"
-        self.refuses("dry", "carries a round descriptor")
+        real = texts.invariants
+        with mock.patch.object(texts, "invariants", lambda f: real(f) + " As door 5001's round 2 left it."):
+            self.refuses("dry", "carries a round descriptor")
 
     # ---- H: the merge and the merged state -----------------------------------------------------------------
     def test_a_conflict_the_manifest_does_not_name_refuses(self):
@@ -605,7 +642,7 @@ class LandingEngine(unittest.TestCase):
     def test_a_signing_door_that_never_read_the_package_refuses(self):
         self.setUp(src="dried")
         with self.real_origin()[0], self.real_origin_prs():
-            self.refuses("run", "the signing door's report does not name the package it read")
+            self.refuses("run", "the signing door's report carries no line `PACKAGE ")
 
     # ---- the cap (ruling 290) and the gate's hold (ruling 284) ------------------------------------------
     def test_an_oversized_records_lane_splits_under_the_threshold_and_a_failed_split_refuses(self):
@@ -616,7 +653,7 @@ class LandingEngine(unittest.TestCase):
             c = checks.Ctx(manifest.load(self.write_manifest()), self.clone, self.root / "hand", TODAY, False)
             lane = carry.lanes(c)
             self.assertGreater(len(lane["parts"]), 1)
-            self.assertEqual(sum(map(len, lane["parts"])), len(self.m["records"]["lane"]), "every row in one part")
+            self.assertEqual(sum(map(len, lane["parts"])), len(lane["records"]), "every records-lane row in one part")
             for k, part in enumerate(lane["parts"], 1):
                 if len(part) > 1:            # a part of one file over the threshold alone is ruling 290's remainder
                     self.assertLessEqual(carry.part_bytes(c, part, lane, k), 11_000)
@@ -625,14 +662,14 @@ class LandingEngine(unittest.TestCase):
             with self.assertRaisesRegex(landing.Refused, "at most the door's 800,000-byte cap"):
                 carry.lanes(c)
         lane = {"limit": 9_500, "cap": 800_000}
-        with self.assertRaisesRegex(landing.Refused, "over the 9,500-byte split threshold, with 2 files: the split failed"):
+        with self.assertRaisesRegex(landing.Refused, "over the hand's 9,500-byte threshold, with 2 files: the split failed"):
             carry.size_line(9_501, lane, 2)
         self.assertIn("ruling 290's remainder", carry.size_line(9_501, lane, 1))
 
     def test_a_code_PR_over_the_threshold_refuses_naming_what_to_move(self):
         self.m["records"]["split_bytes"] = 5_000
         line = self.refuses("dry", "the code PR's diff is ")
-        self.assertIn("over the 5,000-byte split threshold (measured as the CI door measures it; its cap is 800,000)", line)
+        self.assertIn("over the hand's 5,000-byte threshold under ruling 290 (measured as the CI door measures it; its cap is 800,000)", line)
         self.assertIn("move to the records lane", line)
         self.assertIn("M-FX1-5002-round2-report.md (", line)
         self.assertIn("DOOR-FX1-banner-5003.md (", line)
@@ -663,13 +700,15 @@ class LandingEngine(unittest.TestCase):
             ("A8", lambda m: m["records"].update(signing_door={"path": x + "DOOR-FX1-banner-5999.md"}), "no such report in the hand's checkout"),
             ("A10", lambda m: m["records"].update(signing_door={"path": x + "DOOR-FX1-b-r2-5004.md"}), "is not named DOOR-FX1-banner[-rN]-NNNN.md"),
             ("A12", lambda m: m["substance"].update(what_does_not_change="Read by DOOR-FX1-banner-5003.md."), "the hand's words already name"),
+            ("A12 gloss", lambda m: m["basis"].update(gloss="as DOOR-FX1-banner-5003.md read it"), "the hand's words already name"),
             ("A15", lambda m: m["records"].pop("final_maker"), "[records] needs final_maker and globs"),
             ("A16", lambda m: m["records"]["final_maker"].update(sha256="0" * 64), "M-FX1-5002-round2-report.md in the hand's checkout is not the pinned bytes"),
             ("A18", lambda m: m["records"]["lane"].append(dict(m["records"]["final_maker"])), "is the final maker's report and a records-lane row at once"),
             ("B3", lambda m: m["records"]["lane"][0].update(last="SAFE"), "does not end with its pinned last line"),
             ("B6", lambda m: m["merge"]["file"].append({"path": "x.py", "strategy": "bespoke", "pinned": "absent.json"}), "missing absent.json"),
-            ("B9", lambda m: m["basis_cites"].append({"file": x + "INV-FX1-5000.md", "line": 3, "opening": "not it", "at": "hand", "what": "w"}),
-             "exchange/session/INV-FX1-5000.md:3 in the hand's checkout does not carry 'not it'"),
+            ("B9", lambda m: m["basis_cites"].append({"file": x + "INV-FX1-5000.md", "line": 3, "opening": "the fixture", "at": "hand", "what": "w"}),
+             "exchange/session/INV-FX1-5000.md:3 in the hand's checkout does not open 'the fixture'"),
+            ("A13", lambda m: m["unit"].update(evidence_dir="fx-1-2026-10-14"), "a typed [unit].evidence_dir is admitted only for a records part"),
             ("C7", lambda m: m["unit"].update(tip="1" * 40), "the tip 111111111 is not in this clone"),
             ("C8", lambda m: m["unit"].update(branch="claude/fx1-sealed"), "refs/remotes/origin/claude/fx1-sealed is"),
             ("C9", lambda m: m["unit"].update(base=self.fx.sealed_tip, branch="claude/none"), "is not an ancestor of main"),
@@ -762,7 +801,7 @@ class LandingEngine(unittest.TestCase):
 
     def test_a_unit_cut_onto_a_predecessor_lands_by_merge_tree_its_predecessors_entry_once_on_main(self):
         m = self.m
-        m["unit"].update(id="FX-2", title="every fixture cut onto a predecessor lands", evidence_dir="fx-2-2026-10-14",
+        m["unit"].update(id="FX-2", title="every fixture cut onto a predecessor lands",
                          branch="claude/fx2-5006", tip=self.fx.fx2_tip)
         m["merge"] = {"mechanics": "merge-tree", "predecessor_tip": self.fx.pred, "file": [
             {"path": "exchange/CHECKER_CHANGES.md", "strategy": "register-append", "clean_ok": True},
@@ -808,14 +847,16 @@ class LandingEngine(unittest.TestCase):
                     write.write(mock.Mock(real=False), d, banner, ent, lambda t: [])
 
     def test_texts_that_moved_since_the_dry_run_refuse(self):
-        self.setUp(src="dried")
-        pkg = self.dried_pkg
-        hand_door = self.root / "hand/exchange/session/DOOR-FX1-banner-5003.md"
-        hand_door.write_text(hand_door.read_text().replace("Read the package.", f"PACKAGE {pkg}"))
-        real = texts.message
-        with self.real_origin()[0], self.real_origin_prs(), \
-                mock.patch.object(texts, "message", lambda c, f, lane: real(c, f, lane).replace("What changes.", "What moved.")):
-            self.refuses("run", "the texts moved since the dry run the door read: ['land-msg.txt']")
+        msg, wrap = texts.message, write.wrap_banner
+        for moved, patch in (("land-msg.txt", mock.patch.object(texts, "message", lambda c, f, lane: msg(c, f, lane).replace(
+                                 "What changes.", "What moved."))),       # the wrapped banner is in the digest too (A6)
+                             ("banner-wrapped.txt", mock.patch.object(write, "wrap_banner", lambda t: wrap(t).replace("> ", ">  ", 1)))):
+            with self.subTest(moved=moved):
+                self.setUp(src="dried")
+                hand_door = self.root / "hand/exchange/session/DOOR-FX1-banner-5003.md"
+                hand_door.write_text(hand_door.read_text().replace("Read the package.", f"PACKAGE {self.dried_pkg}"))
+                with self.real_origin()[0], self.real_origin_prs(), patch:
+                    self.refuses("run", f"the texts moved since the dry run the door read: ['{moved}']")
 
     def test_a_real_run_without_its_signing_door_refuses(self):
         self.m["records"].pop("signing_door")
@@ -873,6 +914,111 @@ class LandingEngine(unittest.TestCase):
         t = "def probe_a():\n    return 0\n\n\n<<<<<<< HEAD\ndef probe_a():\n    return 1\n=======\ndef probe_b():\n    return 2\n>>>>>>> tip\n"
         with self.assertRaisesRegex(landing.Refused, "probe_a is defined 2 times at top level, not once"):
             merge.function_block(None, self.root, "h.py", t)
+
+    # ---- round 3: the field rule, rule 36 on every ruling, the code lane's signers, the gate's re-reads -------
+    def test_the_field_rule_refuses_each_typed_channel(self):
+        m = manifest.load(self.write_manifest())
+        corpus = [manifest.norm("FIXTURE-1 — EVERY FIXTURE IS KEPT, BY THE SCHEMA."), "folded"]
+        cases = [("[unit].title", lambda m: m["unit"].update(title="every fixture kept since the second round"), "says 'round'"),
+                 ("[basis].gloss", lambda m: m["basis"].update(gloss="built on 2026/10/14"), "two or more digits"),
+                 ("substance slash", lambda m: m["substance"].update(what_it_is="It drives 112/112 refusals."), "two or more digits"),
+                 ("substance sha", lambda m: m["substance"].update(what_it_is="Its tip is ef62f2a2f over the base."), "two or more digits"),
+                 ("substance re-cut", lambda m: m["substance"].update(what_it_is="As the second door left it after the re-cut, it stands."), "says 're-cut'"),
+                 ("substance ordinal", lambda m: m["substance"].update(what_it_is="It stands after the second door read it."), "an ordinal door"),
+                 ("substance retold", lambda m: m["substance"].update(what_it_is="A door refused it because the fold was unsafe."), "never retold"),
+                 ("substance main", lambda m: m["substance"].update(what_it_is="The trunk holds it; main moved twice."), "says 'main'"),
+                 ("cites what", lambda m: m["basis"]["cites"][0].update(what="ruling 300's own line, the fixture's"), "two or more digits"),
+                 ("not carried", lambda m: m["records"]["not_carried"].append({"path": "x.md", "why": "it lands with the next landing"}), "may not assert a carry"),
+                 ("disposition", lambda m: m["decisions"][0].update(disposition="answered: the records lane holds every report"), "may not assert a carry"),
+                 ("cut descriptor", lambda m: m["substance"].update(what_it_is="It stands as the cut left it."), "a cut's descriptor"),
+                 ("bare number quoted", lambda m: m["substance"].update(what_it_is="Its refusal is `42501`."), "a bare number")]
+        for row, tamper, want in cases:
+            with self.subTest(row=row):
+                mm = json.loads(json.dumps(m))
+                tamper(mm)
+                with self.assertRaisesRegex(landing.Refused, re.escape(want)):
+                    manifest.check_fields(mm, corpus, {300: ("f", 1)}, lambda p, n: True)
+        manifest.check_fields(json.loads(json.dumps(m)), corpus, {300: ("f", 1)}, lambda p, n: True)
+        with self.assertRaisesRegex(landing.Refused, "which is not verbatim in the tip's files or a carried report"):
+            manifest.check_fields(json.loads(json.dumps(m)), [], {300: ("f", 1)}, lambda p, n: True)
+
+    def test_rule_36_on_every_ruling_the_texts_carry(self):
+        cases = [("[unit].rulings", lambda m: m["unit"].update(rulings="300; 999"), "[unit].rulings names ruling 999"),
+                 ("[unit].ruling_tag", lambda m: m["unit"].update(ruling_tag="UNDER RULING 997"), "[unit].ruling_tag names ruling 997"),
+                 ("[basis].under", lambda m: m["basis"].update(under="a delegation, rulings 998"), "[basis].under names ruling 998"),
+                 ("[basis].ruling", lambda m: (m["basis"].update(ruling=279), m["basis_cites"].append(
+                     {"file": "exchange/RULINGS_2026-10-14.md", "line": 5, "opening": "**279 — ", "what": "two lanes"})),
+                  "[basis].ruling is 279, but exchange/RULINGS_2026-10-14.md:15 heads ruling 300"),
+                 ("checker moves", lambda m: m["basis_cites"].append({"file": "exchange/RULINGS_2026-10-14.md", "line": 17,
+                                                                      "opening": "**64 — ", "what": "instrument changes"}),
+                  "the cites name ruling 64 or 89, instrument changes, so [substance].checker_moves")]
+        for row, tamper, want in cases:
+            with self.subTest(row=row):
+                self.fresh_manifest()
+                tamper(self.m)
+                self.refuses("check", want)
+        self.fresh_manifest()
+        self.m["basis_cites"].append({"file": "exchange/RULINGS_2026-10-14.md", "line": 17, "opening": "**64 — ",
+                                      "what": "instrument changes"})
+        self.m["substance"]["checker_moves"] = "- the fixture's anchor moves with its new trigger;"
+        self.assertIn("CHECK:", self.passes("check"))
+
+    def test_a_signer_outside_the_code_lane_refuses(self):
+        self.m["basis"]["signers"] = ["exchange/session/DOOR-FX1-a-r2-5001.md", "exchange/session/INV-FX1-5000.md"]
+        with mock.patch.object(carry, "home", lambda: HOME):
+            c = checks.Ctx(manifest.load(self.write_manifest()), self.clone, self.root / "hand", TODAY, False)
+            lane = carry.lanes(c)
+            self.assertIn("exchange/session/INV-FX1-5000.md", {r["rel"] for r in lane["code"]})
+            self.assertNotIn("exchange/session/INV-FX1-5000.md", {r["rel"] for r in lane["records"]})
+            c.m["basis"]["signers"].append("exchange/session/absent.md")
+            with self.assertRaisesRegex(landing.Refused, "no such report in the hand's checkout: exchange/session/absent.md"):
+                carry.lanes(c)
+
+    def test_two_entries_in_one_landing_commit_refuse_the_register_number(self):
+        r = (self.clone / "exchange/CHECKER_CHANGES.md").read_text()
+        self.main_moves("exchange/CHECKER_CHANGES.md", r + "\n## 32 (provisional) · 2026-10-13 — one\n\nBody.\n\n"
+                        "## 33 (provisional) · 2026-10-13 — two\n\nBody.\n")
+        self.refuses("check", "adds 2 distinct register entry headings")
+
+    def test_a_refused_report_with_no_B_heading_refuses(self):
+        p = self.root / "hand/exchange/session/DOOR-FX1-a-5001.md"
+        p.write_text(p.read_text().replace("**B1. The fixture's first finding\nwraps onto a second line.**", "Nothing bold."))
+        self.pin_hand()
+        self.refuses("dry", "DOOR-FX1-a-5001.md ends REFUSED and holds no **B** heading to quote")
+
+    def test_a_ruling_the_texts_name_without_its_line_refuses(self):
+        real = texts.law_list
+        with mock.patch.object(texts, "law_list", lambda c, named: [r for r in real(c, named) if "ruling 279," not in r]):
+            self.refuses("dry", "the texts name rulings [279] that the law list does not carry with a line")
+
+    def test_a_git_remote_is_redacted_at_carry_and_disclosed(self):
+        # the failure mode: a report naming a git remote by its user-at-host form reads as an address to the
+        # person-data guard, so the report could not be carried at all (the rounds-10 and -11 reports of J6 and STAGING-1)
+        # joined at run time, so this file holds no address-shaped literal for a tree scan to read
+        a, b = "@".join(("git", "github.com")), "@".join(("deploy", "gitlab.com"))
+        text, n, g = carry.redact(f"pushed to {a}:example/fixture.git, then to {b}/x/y\n")
+        self.assertEqual((n, g), (0, 2))
+        self.assertNotIn("@", text)
+        carried = carry.carried_bytes({"subs": 0, "remotes": g, "body": text, "sha": "0" * 64})
+        self.assertTrue(carried.startswith("*Carried by the landing engine with a git remote URL's user-at-host form "
+                                           "replaced by `<git-remote>`, 2 times;"), carried[:200])
+
+    def test_a_malformed_contract_refuses(self):
+        self.main_moves("tools/stranger_sources.json", "{ not the contract\n")
+        self.refuses("dry", "tools/stranger_sources.json on main does not parse as the contract")
+
+    def test_an_unforeseen_exception_is_one_refusal_line(self):
+        with mock.patch.object(checks, "pre", lambda c: (_ for _ in ()).throw(ValueError("a fixture's surprise"))):
+            line = self.refuses("check", "the engine raised ValueError: a fixture's surprise")
+        self.assertNotIn("Traceback", line)
+
+    def test_ids_are_glued_never_spelled(self):
+        self.assertTrue(write.BAD_OPENER.match(write.fill("w " * 35 + "ruling 262 commits").split("\n")[1]), "262 opens line 2")
+        b = write.wrap_banner("w " * 35 + "ruling 262 commits")
+        joined = " ".join(b.replace("> ", " ").split())
+        self.assertIn("ruling 262 commits", joined)
+        self.assertNotIn("two hundred sixty-two", joined)
+
 
 if __name__ == "__main__":
     unittest.main()

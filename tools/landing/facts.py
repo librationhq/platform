@@ -33,7 +33,11 @@ def register_number(c) -> int:
         if len(ids.split()) < 2:
             break                                   # the root commit: nothing before it
         added = [ln[1:] for ln in diff.split("\n") if ln.startswith("+") and not ln.startswith("+++")]
-        if any(re.match(r"^## \d+[a-z]?\b", ln) for ln in added):
+        entries = sorted({int(m.group(1)) for ln in added if (m := re.match(r"^## (\d+)[a-z]?\b", ln))})
+        if len(entries) > 1:
+            refuse(f"the landing {landing_named(ids.split()[0], subject)} adds {len(entries)} distinct register entry headings "
+                   f"({', '.join(map(str, entries))}) in one commit, so main's register cannot say which landing holds which number")
+        if entries:
             landings.append(landing_named(ids.split()[0], subject))
             if lines[first] in added:
                 break
@@ -88,11 +92,39 @@ def facts(c) -> dict:
     f["mig_sha"] = {p: sha256(show(d, c.tip, f["rekey"][0] if f.get("rekey") else p) or "")[:16] for p in new}
     from .merge import ALWAYS, val
     f["main_always"] = val(ALWAYS, show(d, "HEAD", "packages/spine/tests/test_migrations.py"))
+    contract = show(d, "HEAD", "tools/stranger_sources.json")
     try:
-        bound = set(json.loads(show(d, "HEAD", "tools/stranger_sources.json") or "{}").get("files", {}))
-    except ValueError:
-        bound = set()
+        bound = set(json.loads(contract)["files"]) if contract is not None else set()
+    except (ValueError, KeyError, TypeError):
+        refuse("tools/stranger_sources.json on main does not parse as the contract (a files table): the bound-files fact cannot be computed")
     f["bound"], f["bound_touched"] = len(bound), sorted(bound & set(f.get("staged", [])))
-    st = c.m["deps"].get("settings_contiguous")
-    f["settings"] = st
+    f["settings"] = c.m["deps"].get("settings_contiguous")
+    f["witnesses"] = witnesses(c)
     return f
+
+
+def witnesses(c) -> list:
+    """The witness inventory: per test module the net diff touches, the test definitions it adds and the module's
+    total at the tip (`def test_` in Python; `it(` and `test(` in the console's TypeScript tests)."""
+    out = []
+    for p in sorted(git(c.clone, "diff", "--name-only", "--no-renames", c.mb, c.tip).split("\n")):
+        py = re.search(r"(^|/)test[^/]*\.py$", p)
+        ts = re.search(r"\.test\.tsx?$", p)
+        if not (py or ts):
+            continue
+        rx = re.compile(r"^\s*(?:async\s+)?def (test\w*)\(" if py else r"^\s*(?:it|test)\(\s*['\"`]", re.M)
+        added = [ln[1:] for ln in git(c.clone, "diff", "-U0", "--no-renames", c.mb, c.tip, "--", p).split("\n")
+                 if ln.startswith("+") and not ln.startswith("+++")]
+        n_added = sum(1 for ln in added if rx.match(ln))
+        if n_added:
+            out.append((p, n_added, len(rx.findall(show(c.clone, c.tip, p) or ""))))
+    return out
+
+
+def rulings(c) -> dict:
+    """{ruling: (file, line)} on main at the base, read once per command."""
+    if "rulings_at" not in c.facts:
+        from .manifest import rulings_at
+        ls = git(c.clone, "ls-tree", "-r", "--name-only", "HEAD", "exchange").split("\n")
+        c.facts["rulings_at"] = rulings_at(c.clone, "HEAD", ls, show)
+    return c.facts["rulings_at"]

@@ -70,12 +70,40 @@ def gitrc(repo, *args) -> int:
     return run(["git", "-C", repo, *args]).returncode
 
 
-@functools.lru_cache(maxsize=None)
+_BLOBS = {}
+
+
 def show(repo, rev, path):
     """The blob at rev:path as text, or None where it does not exist. Cached for one command: the engine never
     moves HEAD, and `__main__` clears the cache at every command's start."""
-    p = run(["git", "-C", repo, "show", f"{rev}:{path}"])
-    return p.stdout if p.returncode == 0 else None
+    key = (str(repo), rev, path)
+    if key not in _BLOBS:
+        p = run(["git", "-C", repo, "show", f"{rev}:{path}"])
+        _BLOBS[key] = p.stdout if p.returncode == 0 else None
+    return _BLOBS[key]
+
+
+show.cache_clear = _BLOBS.clear
+
+
+def show_many(repo, rev, paths) -> list:
+    """`show` for many paths in one `git cat-file --batch` (one process, not one per blob); the same cache."""
+    want = [q for q in dict.fromkeys(paths) if (str(repo), rev, q) not in _BLOBS]
+    if want:
+        out = subprocess.run(["git", "-C", str(repo), "cat-file", "--batch"], capture_output=True,
+                             input="".join(f"{rev}:{q}\n" for q in want).encode("utf-8")).stdout
+        i = 0
+        for q in want:
+            j = out.index(b"\n", i)
+            head = out[i:j].split()
+            if len(head) == 3 and head[1] == b"blob":
+                n = int(head[2])
+                _BLOBS[(str(repo), rev, q)] = out[j + 1:j + 1 + n].decode("utf-8", errors="replace")
+                i = j + 1 + n + 1
+            else:                                   # "<spec> missing", or not a blob: what `show` returns
+                _BLOBS[(str(repo), rev, q)] = None
+                i = j + 1
+    return [show(repo, rev, q) for q in paths]
 
 
 def blob(repo, rev, path):
@@ -118,13 +146,22 @@ def listing(items) -> str:
     return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1] if items else ""
 
 
-def tree_attr(repo: Path, rel: str, name: str):
-    """A module-level literal of a file in the tree, read by ast — never imported."""
+def literal_of(src: str, name: str, where: str):
+    """A module-level literal of Python source, read by ast — never imported."""
     import ast
-    src = (Path(repo) / rel).read_text(encoding="utf-8")
     for node in ast.walk(ast.parse(src)):
         tgt = node.target if isinstance(node, ast.AnnAssign) else (
             node.targets[0] if isinstance(node, ast.Assign) and len(node.targets) == 1 else None)
         if isinstance(tgt, ast.Name) and tgt.id == name and node.value is not None:
             return ast.literal_eval(node.value)
-    refuse(f"{rel} holds no literal {name}")
+    refuse(f"{where} holds no literal {name}")
+
+
+def tree_attr(repo: Path, rel: str, name: str):
+    """A module-level literal of a file in the working tree."""
+    return literal_of((Path(repo) / rel).read_text(encoding="utf-8"), name, rel)
+
+
+def tree_attr_at(repo, rev, rel: str, name: str):
+    """A module-level literal of a file at a revision."""
+    return literal_of(show(repo, rev, rel) or "", name, f"{rev}:{rel}")

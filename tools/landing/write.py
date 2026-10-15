@@ -12,6 +12,8 @@ from .manifest import QUOTED
 
 BAD_OPENER = re.compile(r'^> ?([0-9]|[-*+]\s|#|>|\||```|~~~|"|=+\s*$|-+\s*$)')
 GLUE = "\x00"
+#: The words after which a number is an id, never a count: glued, never spelled (the hand's decision).
+ID_WORDS = {"ruling", "rulings", "round", "rounds", "door", "doors", "entry", "entries", "migration", "migrations", "rule", "rules"}
 
 
 # ---- the banner's wrap: the windows' fill, and a line never opens with a digit or a marker ---------
@@ -57,7 +59,9 @@ def wrap_banner(text: str) -> str:
         tok = re.match(r"\S+", t[off:]).group(0)
         inside = any(m.start() < off < m.end() for m in QUOTED.finditer(t.replace(GLUE, " ")))
         num = re.fullmatch(r"(\d{1,3}(?:,\d{3})*|\d+)([.,;:)]?)", tok)
-        if num and not inside and int(num.group(1).replace(",", "")) < 1000:   # a count is spelled; an id is glued
+        prev = re.sub(r"[^a-z]", "", (t[:off].replace(GLUE, " ").split() or [""])[-1].lower())
+        if num and not inside and prev not in ID_WORDS and int(num.group(1).replace(",", "")) < 1000:
+            # a count is spelled; an id (a ruling's, a round's, a door's, an entry's, a migration's) is glued
             t = t[:off] + words(int(num.group(1).replace(",", ""))) + num.group(2) + t[off + len(tok):]
         elif off and t[off - 1] == " ":
             t = t[:off - 1] + GLUE + t[off:]
@@ -84,12 +88,8 @@ def write(c, d, banner: str, ent: str, pii) -> dict:
     new = s[:i] + b + s[i:]
     if new.replace(b, "", 1) != s or new.count(NOW_ANCHOR) != 1:
         refuse("the banner would not be an insertion only")
-    L = (d / LOG).read_text(encoding="utf-8")
-    if not (L.endswith("\n") and ent.startswith("\n## ") and ent.count("\n") == 6):
-        refuse("the entry is not six lines appended after a blank line")
-    if ent.split("\n")[1] in L.split("\n"):
-        refuse("the entry is already in the log")
-    if "@" in b or "@" in ent:
+    L = entry_fits(d, ent)
+    if "@" in b:
         refuse("an at-sign in the banner or the entry")
     if pii(b) or pii(ent):
         refuse("the person-data guard finds a kind in the banner or the entry")
@@ -109,12 +109,18 @@ def write(c, d, banner: str, ent: str, pii) -> dict:
             "longest": max(map(len, b.rstrip("\n").split("\n"))), "wrapped": b}
 
 
-def append_entry(c, d, ent: str) -> None:
+def entry_fits(d, ent: str) -> str:
+    """The log as it stands, once the entry is shown to append to it whole (catalogue W3, W4, J6)."""
     L = (Path(d) / LOG).read_text(encoding="utf-8")
     if not (L.endswith("\n") and ent.startswith("\n## ") and ent.count("\n") == 6):
         refuse("the entry is not six lines appended after a blank line")
     if ent.split("\n")[1] in L.split("\n"):
         refuse("the entry is already in the log")
     if "@" in ent:
-        refuse("an at-sign in the entry")
+        refuse("an at-sign in the banner or the entry")
+    return L
+
+
+def append_entry(c, d, ent: str) -> None:
+    L = entry_fits(d, ent)
     (Path(d) / LOG).write_text(L + ent, encoding="utf-8")
