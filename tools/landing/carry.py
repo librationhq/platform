@@ -50,6 +50,18 @@ def guard_name(text: str, where: str) -> None:
 RECUT = re.compile(r"\bthis header was re-cut\b", re.I)
 
 
+def door_of(name: str, heading: str) -> tuple:
+    """(agent, round) as a report names itself: the agent from its heading's `DOOR|MAKER|… NNNN` or its name's
+    `-NNNN.md`; the round from its name only (a heading's "round N" is as often the maker's round it read), None when
+    the name carries none (its first read). The CI door's review (`DOOR-CI-<pr>-libration-door.md`) names no agent:
+    the engine calls it "the CI door", its one review of that pull request."""
+    a = re.search(r"\b(?:DOOR|MAKER|INVESTIGATOR|WORKER)\s+(\d{4})\b", heading) or re.search(r"-(\d{4})(?:-report)?\.md$", name)
+    r = re.search(r"-r(\d+[a-z]?)-", name) or re.search(r"round(\d+[a-z]?)", name)
+    if not a and re.fullmatch(r"DOOR-CI-\d+-libration-door\.md", name):
+        return "the CI door", None
+    return (a.group(1) if a else None), (r.group(1) if r else None)
+
+
 def report(hand: Path, rel: str) -> dict:
     if not (hand / rel).is_file():
         refuse(f"no such report in the hand's checkout: {rel}")
@@ -59,15 +71,13 @@ def report(hand: Path, rel: str) -> dict:
     name = Path(rel).name
     heading = next((ln.lstrip("#").strip() for ln in lines[1:] if ln.strip()), "")
     kind = "door" if name.startswith("DOOR-") else "investigator" if name.startswith("INV-") else "maker"
-    a = re.search(r"\b(?:DOOR|MAKER|INVESTIGATOR|WORKER)\s+(\d{4})\b", heading) or re.search(r"-(\d{4})(?:-report)?\.md$", name)
-    # the round from the file's name only: a heading's "round N" is as often the maker's round it read
-    r = re.search(r"-r(\d+[a-z]?)-", name) or re.search(r"round(\d+[a-z]?)", name)
+    agent, rnd = door_of(name, heading)
     body, n = redact(text)
     # a B heading is bold from `**B<n>.` to its closing `**`, across a wrapped line but never across a blank one
     bs = [" ".join(m.group(1).split()) for m in re.finditer(r"^(?:[-*]\s+|#{1,6}\s+)?(\*\*B\d+\.(?:(?!\n\s*\n).)*?\*\*)",
                                                              text, re.M | re.S)]
-    return {"rel": rel, "name": name, "kind": kind, "agent": a.group(1) if a else None,
-            "round": r.group(1) if r else None, "heading": redact(heading)[0], "last": redact(last_line(text))[0],
+    return {"rel": rel, "name": name, "kind": kind, "agent": agent if agent != "the CI door" else None,
+            "round": rnd, "heading": redact(heading)[0], "last": redact(last_line(text))[0],
             "b": [redact(b)[0] for b in bs], "recut": bool(RECUT.search(lines[0])),
             "sha": sha256(raw), "subs": n, "body": body}
 

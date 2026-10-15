@@ -127,6 +127,10 @@ def gate(c, message: Path, capture: Path, digest: str, today: str, poll=60, time
         refuse("the manifest changed since the run")
     if sha256(message.read_text(encoding="utf-8")) != st["message"]:
         refuse("the message moved since the run wrote it")
+    if st.get("tip") != c.tip:
+        refuse(f"the tip changed since the run ({str(st.get('tip'))[:9]} then, {c.tip[:9]} now): pass the run's --tip")
+    if os.environ.get("FOUNDER_HELD"):         # land.sh would hold those paths, so its commit is not the stamped tree
+        refuse("FOUNDER_HELD is set: the gate's commit would differ from the stamped tree")
     if landing_tree(c.clone) != st.get("tree"):          # the bytes land.sh would commit are the run's (door 5146's A3)
         refuse("the staged tree changed since the run: the clone no longer holds the bytes the run produced")
     checks.origin(c)                     # D1–D7, the remote's main and no open PR, again, just before land.sh pushes

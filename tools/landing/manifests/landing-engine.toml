@@ -1,0 +1,129 @@
+# The manifest of the landing engine itself (tools/landing, ruling 278), written by maker 5143 (round 5).
+#
+# It sits in the unit's own tree, so it cannot name its own tip: `tip = "self"`, and the hand passes
+# `--tip <sha>`, the branch's head on origin, which the engine checks by ls-remote, stamps and prints as the tip.
+#
+# The signing door: a banner door that reads the dry run's PACKAGE line after the hand's dry run, its report named
+# DOOR-ENGINE-banner[-rN]-NNNN.md (`[records].door_tag = "ENGINE"`; checks.inputs requires the shape) and naming
+# the final maker's report by its file name. Never the code door's report. `signing_door` is absent at dry and
+# named before `run`.
+#
+# The final maker: maker 5143's round-5 report, which the hand saves from its hand-back at the path below before
+# its dry run. The lane: every other engine report in the hand's checkout, each carried in the records lane under
+# ruling 290's parts.
+
+[unit]
+id = "LANDING-ENGINE"
+title = "the landing engine: one tool, a manifest per unit, every landing text generated from the measured record"
+branch = "claude/landing-engine-5143"
+tip = "self"
+base = "35ce008d87b58d68e6a5d44430c3bb081102fbbe"
+ruling_tag = "UNDER RULING 278"
+rulings = "278 279 286 287 290"
+
+[deps]
+# ruling 282: nothing beyond main's register state, read at the run.
+
+[merge]
+mechanics = "merge"
+
+[[merge.file]]
+path = "ARCHITECTURE_MAP.md"
+strategy = "regenerate-map"
+clean_ok = true
+
+[basis]
+kind = "founder"
+date = "2026-10-14"
+ruling = 278
+cite = "exchange/RULINGS_2026-10-14.md:7"
+quote = "One repository tool driven by a per-unit manifest; every derivable sentence generated from the measured record; built by a maker, doored by two doors, landed once; every unit uses it after."
+session = "https://claude.ai/code/session_01YU286HZGotaSPXtW4kmAR3"
+co_author = "Claude Fable 5.1"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 7
+opening = "**278 — "
+what = "the landing engine"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 9
+opening = "**279 — "
+what = "two evidence lanes"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 31
+opening = "**286 — "
+what = "the register's number generated at landing, in landing order"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 33
+opening = "**287 — "
+what = "the account name redacted mechanically at carry"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 43
+opening = "**290 — "
+what = "records pull requests split under the CI door's cap"
+
+[records]
+door_tag = "ENGINE"
+globs = ["exchange/session-2026-10-11-claude/*ENGINE*"]
+final_maker = { path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-5143-round5-report.md" }
+lane = [
+  {path = "exchange/session-2026-10-11-claude/INV-LANDING-ENGINE-5141.md", sha256 = "d06c4e241309f42ae9d09b8fa63e847c7bc217f8b2943c122127e3c84af2a1ec", last = "INVESTIGATION COMPLETE"},
+  {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-5143-report.md", sha256 = "694b6d079c9cf4beadd1f168cea3b9846957707f9888dd1602017b315bdfb54b", last = "Branch sha pushed: eac9fb501c8c3336143cd8f8d868ae526f735ab1"},
+  {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-5143-round2-report.md", sha256 = "86728e87978e7e8fd81bc437d126f85259e9ae0326beac2e77b59bbeec309d54", last = "Branch sha pushed: 3e564e0f347b8e59220407156645f5d6c105840b"},
+  {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-5143-round3-report.md", sha256 = "e4a1cffbc8da984762d4502f771b2e8fabab0827c1e40f07f5a0ee1f6fd87f02", last = ""},
+  {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-5143-round4-report.md", sha256 = "59dd6787e10e0c4ec2d84a7d623f5ca45b79529bb7d4bc37014c989820becbba", last = ""},
+  {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-code-5146.md", sha256 = "a0efa75045d5c062bf7f9c1d5dc9fe1718dd474b70d39c32ee7a0be6c7d5fb3d", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-code-r2-5146.md", sha256 = "8c64d539044f17c8e6a7a3d106524fe864f8246b32551be81137300beef829f2", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-code-r3-5146.md", sha256 = "de35d7895d263a14a487196c300bb8f416f20ba3c45a42bcd329cd8bab76b523", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-package-5147.md", sha256 = "770a15cace43c5ea8ca9abc3d88872092bd7dd64a0ef24c9f613dd3c6b3b95f7", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-package-r2-5147.md", sha256 = "a75138687393f65324ebd4ec3fe3326186759ecdc338e31c1da27c2563e987d3", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-package-r3-5147.md", sha256 = "9c4d13e8599528e0da40e8ef29aa3de30cd0555d58849abdd5baecf3bd66dcdd", last = "SAFE"},
+]
+not_carried = []
+
+[substance]
+what_it_is = '''
+The landing engine, whose package docstring opens: "One tool, driven by a per-unit TOML manifest (`tools/landing/manifests/<unit>.toml`), performs every check the eight bespoke landing windows performed, generates every derivable sentence of the five landing texts from the measured record, carries the evidence in two lanes (ruling 279) with the account's home path redacted (ruling 287), splits records pull requests under the CI door's cap (ruling 290), and drives a landing to its gate. It never merges: the hand merges."
+Its commands are `check`, `dry`, `run`, `gate` and `records`, and every refusal is one line opening "REFUSE: ". Its catalogue map, tools/landing/CATALOGUE_MAP.md, traces each check of the windows' catalogue to the function and the test that implements it, or says why it is generated away. Its witnesses are one hermetic test module, packages/spine/tests/test_landing_engine.py.
+'''
+what_it_does_not_do = '''
+- it reaches no remote of its own but through `scripts/land.sh`, which the gate runs; its other network reads are the remote's head and the open pull requests;
+- the records command refuses until the code commit stands at the base it reads, so the records parts follow the code landing;
+- no fixture reaches an `always-anchor` row in its delta mode or a `contract` row in its rebind mode;
+- the field rule's ceiling: a single digit, a spelled number, a hex run under seven characters and the words it does not list pass, and the door reads the rest.
+'''
+what_does_not_change = "No product code, no migration and no checker of the suite: the unit adds a tool, its test module and its manifests."
+checker_moves = '''
+- none: the unit adds its own test module and moves no existing checker.
+'''
+merge_note = '''
+The merge meets two landings over the base, MB-1 and the rulings records; the one file both sides changed is the architecture map, which merges clean and is then regenerated by the tree's own `tools/archmap.py`.
+'''
+revert = "the engine's package, its test module, its manifests, its catalogue map and the regenerated map's rows; the units landed through it stay"
+
+[[decisions]]
+door = 5147
+round = 2
+id = "A1"
+disposition = "decided by the hand by the selected option's letter, \"the signing door's and the final maker's reports only\": the signing door is the checker the basis names, and the other doors' reports follow in the records parts"
+
+[[decisions]]
+door = 5146
+round = 1
+id = "A15"
+disposition = "decided by the hand by the selected text, \"Record bytes change only by that one substitution, disclosed\": the home path alone is rewritten, and a report holding another form waits on his word"
+
+[[decisions]]
+door = 5146
+round = 2
+id = "A1"
+disposition = "taken in the door's reading: one landing per single-parent commit on the first-parent chain, a merge commit there that adds headings refused, and one entry heading per unit"

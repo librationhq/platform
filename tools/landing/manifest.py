@@ -13,6 +13,10 @@ from pathlib import Path
 from . import WALLED, refuse
 
 HEX40 = re.compile(r"^[0-9a-f]{40}$")
+#: The shapes a typed id, a trailer's co-author and a session reach the texts in (door 5146's round-3 B1).
+UNIT_ID = re.compile(r"^[A-Z0-9]+(?:-[A-Z0-9]+)*$")
+CO_AUTHOR = re.compile(r"^[A-Z][A-Za-z]*(?: [A-Z][A-Za-z]*)* \d+(?:\.\d+)*$")
+SESSION = re.compile(r"^https://claude\.ai/code/session_[A-Za-z0-9_]+$")
 STRATEGIES = {"register-append", "regenerate-map", "always-anchor", "line-for-line",
               "function-block", "contract", "migration-rekey", "bespoke"}
 MODES = {"always-anchor": {"literal", "delta", "unmoved"}, "contract": {"clean", "lines", "rebind"}}
@@ -53,8 +57,10 @@ def load(path) -> dict:
     for k in ("id", "title", "branch", "tip", "base", "rulings"):
         if not isinstance(u.get(k), str) or not u[k]:
             refuse(f"[unit].{k} is missing")
-    for k in ("tip", "base"):
-        if not HEX40.match(u[k]):
+    if not UNIT_ID.match(u["id"]):
+        refuse(f"[unit].id is not capitals, digits and hyphens: {u['id']!r} (the register and the evidence directory read it)")
+    for k in ("tip", "base"):        # `tip = "self"`: the manifest sits in the unit's own tree; the hand passes --tip
+        if not HEX40.match(u[k]) and not (k == "tip" and u[k] == "self"):
             refuse(f"[unit].{k} is not 40 hex: {u[k]}")
     if u["title"][:1].isupper():
         refuse("[unit].title is the lower-case subject")
@@ -66,6 +72,8 @@ def load(path) -> dict:
     if mg.get("predecessor_tip") and not HEX40.match(mg["predecessor_tip"]):
         refuse("[merge].predecessor_tip is not 40 hex")
     for f in mg.setdefault("file", []):
+        if any(not isinstance(j, str) or j.strip() for j in f.get("joins", [])):     # bytes written into a merged file
+            refuse(f"{f.get('path')}: an always-anchor join admits whitespace only, never typed text")
         if f.get("strategy") not in STRATEGIES:
             refuse(f"{f.get('path')}: no strategy of the nine: {f.get('strategy')}")
         if f["strategy"] in MODES and f.get("mode") not in MODES[f["strategy"]]:
@@ -79,6 +87,10 @@ def load(path) -> dict:
     for k in need + ("session", "co_author"):
         if not b.get(k):
             refuse(f"[basis].{k} is missing")
+    if not CO_AUTHOR.match(b["co_author"]):
+        refuse(f"[basis].co_author is not a name and a version, as the trailer admits: {b['co_author']!r}")
+    if not SESSION.match(b["session"]):
+        refuse(f"[basis].session is not a session URL: {b['session']!r}")
     if "signers" in b:          # ruling 279's letter: the signing door is ruling 13's checker, and the code lane two reports
         refuse("[basis].signers is retired: the signing door is the basis's checker, and the code lane carries the "
                "signing door's and the final maker's reports only (ruling 279)")
@@ -137,13 +149,16 @@ RULING_NUMBERS = re.compile(r"\d+")
 
 def fields(m) -> list:
     """(name, text, a carry-claim field?, what rule 36 has read there) for every word the hand types into the manifest:
-    the unit's title, rulings and ruling tag; the basis's gloss and the delegation it lands under; the cites' words;
-    the substance; the not-carried reasons; the dispositions. The basis's date, ruling, cite and quote are checked
-    against the cited line itself (`checks.cites`), and the paths and pins against the files."""
+    the unit's title, rulings and ruling tag; the basis's gloss, the delegation it lands under and its co-author; the
+    cites' words; the substance; the not-carried reasons; the dispositions. The unit's id, the session and the
+    co-author have shapes (`load`); a decision's door and round are read from the named file's own name
+    (`texts.advisories`); the basis's date, ruling, cite and quote are checked against the cited line itself
+    (`checks.cites`); the paths and pins against the files."""
     u, b = m["unit"], m["basis"]
     out = [("[unit].title", u["title"], False, None), ("[unit].rulings", u["rulings"], False, RULING_NUMBERS),
            ("[unit].ruling_tag", u.get("ruling_tag", ""), False, RULING_REF),
-           ("[basis].gloss", b.get("gloss", ""), False, None), ("[basis].under", b.get("under", ""), False, RULING_REF)]
+           ("[basis].gloss", b.get("gloss", ""), False, None), ("[basis].under", b.get("under", ""), False, RULING_REF),
+           ("[basis].co_author", b.get("co_author", ""), False, None)]
     out += [(f"[[basis.cites]] {x['file']}:{x['line']} what", x["what"], False, None) for x in b["cites"]]
     out += [(f"[substance].{k}", m["substance"][k], False, None) for k in SUBSTANCE]
     out += [(f"[records].not_carried {x['path']} why", x.get("why", ""), True, None) for x in m["records"]["not_carried"]]

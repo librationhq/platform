@@ -250,11 +250,22 @@ def invariants(f) -> str:
 
 
 def advisories(c, lane) -> list:
-    """Each decision, its advisory headings pasted from the door's own file, never typed."""
+    """Each decision, its advisory headings pasted from the door's own file, never typed; a decision that names a
+    file prints the door and round that file's own name gives (`carry.door_of`), and a typed one that differs refuses."""
+    from .carry import door_of
     out = []
     for d in c.m["decisions"]:
         if d.get("file"):
-            text = show(c.clone, "HEAD", d["file"]) or (c.hand / d["file"]).read_text(encoding="utf-8")
+            text = show(c.clone, "HEAD", d["file"]) or ((c.hand / d["file"]).read_text(encoding="utf-8")
+                                                        if (c.hand / d["file"]).is_file() else None)
+            if text is None:
+                refuse(f"the decision names {d['file']}, which neither main nor the hand's checkout holds")
+            heading = next((ln.lstrip("#").strip() for ln in text.split("\n")[1:] if ln.strip()), "")
+            agent, rnd = door_of(Path(d["file"]).name, heading)
+            said = lambda a, r: (f"door {a}" if str(a).isdigit() else str(a)) + f"'s round {r}"
+            if agent is None or (str(agent), rnd or "1") != (str(d["door"]), str(d["round"])):
+                refuse(f"the decision names {d['file']}, whose own name says "
+                       + (said(agent, rnd or "1") if agent else "no door") + f", not {said(d['door'], d['round'])}")
         else:
             rp = next((r for r in lane["code"] + lane["records"] if r["agent"] == str(d["door"])
                        and (r["round"] or "1") == str(d["round"])), None)

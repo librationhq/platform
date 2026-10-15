@@ -24,7 +24,7 @@ class Ctx:
         self.m, self.clone, self.hand, self.today, self.real = m, Path(clone), Path(hand), today, real
         self.out = Path(out) if out else None
         self.u = m["unit"]
-        self.tip, self.base = self.u["tip"], self.u["base"]
+        self.tip, self.base = self.u.get("_tip") or self.u["tip"], self.u["base"]
         self.pred = m["merge"].get("predecessor_tip")
         self.mb = self.pred or self.base          # the merge base the merge itself uses
         # the evidence directory: generated from the unit and the landing's date; a typed name is admitted only
@@ -46,7 +46,11 @@ class Ctx:
 
 # ---- the reads a test replaces: the network and gh, nothing else ----------------------------
 def remote_main(clone) -> str:
-    p = run(["git", "-C", clone, "ls-remote", "origin", "refs/heads/main"],
+    return remote_head(clone, "main")
+
+
+def remote_head(clone, branch) -> str:
+    p = run(["git", "-C", clone, "ls-remote", "origin", f"refs/heads/{branch}"],
             env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
     if p.returncode:
         refuse(f"git ls-remote origin exited {p.returncode}")
@@ -127,6 +131,13 @@ def base(c: Ctx) -> None:
         refuse("tree dirty")
     if (d / ".git" / "MERGE_HEAD").exists():
         refuse("a merge is already in progress")
+    if c.u["tip"] == "self":         # the manifest sits in the unit's own tree, so it cannot name its own tip
+        if not c.u.get("_tip"):
+            refuse("[unit].tip is self: the hand passes --tip <sha>, the branch's head on origin")
+        head = remote_head(d, c.u["branch"])
+        if head != c.tip:
+            refuse(f"--tip {c.tip[:9]} is not the head of {c.u['branch']} on origin ({head[:9] or 'no such branch'})")
+        c.say(f"TIP: {c.tip}, from --tip, the head of {c.u['branch']} on origin by ls-remote")
     revs = ((c.tip, "the tip"), (c.base, "the unit's base")) + (((c.pred, "the predecessor's tip"),) if c.pred else ())
     found = git(d, "cat-file", "--batch-check", input="".join(f"{r}^{{commit}}\n" for r, _ in revs)).split("\n")
     for (rev, what), ln in zip(revs, found):

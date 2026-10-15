@@ -237,7 +237,8 @@ class Fixture:
         put(h, "DOOR-FX1-b-r2-5004.md", report("# DOOR 5004, round 2: the second door on FX-1",
                                                "## BLOCKING\n\n**None.**", "SAFE"))
         put(h, "DOOR-FX1-banner-5003.md", report("# DOOR 5003: the banner door on FX-1's package",
-                                                 "Read the package.", "SAFE"))
+                                                 "Read the package.\n\nRead M-FX1-5002-round2-report.md, the final maker's report.",
+                                                 "SAFE"))
         put(h, "M-FX1-5002-report.md", report("MAKER 5002: FX-1, the first cut", "Built it.", "Tip, not pushed: abc",
                                               header="*Saved by the hand; the maker read the fixture's re-cut branch.*"))
         put(h, "M-FX1-5002-round2-report.md", report("MAKER 5002, FX-1, round 2: the final cut",
@@ -461,6 +462,8 @@ class LandingEngine(unittest.TestCase):
             unit.write_text(unit.read_text() + "# a line the run did not write\n")
             self.refuses("gate", "the staged tree changed since the run")
             git(self.clone, "checkout", "--", "packages/spine/unit.py")
+            with mock.patch.dict(os.environ, {"FOUNDER_HELD": "fix_plan.md"}):     # land.sh would hold a path
+                self.refuses("gate", "FOUNDER_HELD is set: the gate's commit would differ from the stamped tree")
             self.refuses("gate", "the gate's capture is not one healthy run")        # every check passed: the stub ran
         self.assertIn("the fixture's stub land.sh was reached", (o / "run" / "land-capture-fx-1.txt").read_text())
         carried = (self.clone / "evidence/makers/fx-1-2026-10-14/M-FX1-5002-round2-report.md").read_text()
@@ -669,6 +672,59 @@ class LandingEngine(unittest.TestCase):
         self.m["decisions"][0]["disposition"] = "taken after all"
         with self.real_origin()[0], self.real_origin_prs():
             self.refuses("run", "the manifest changed since the dry run beyond its signing door")
+
+    def test_a_signing_door_that_never_named_the_final_makers_report_refuses(self):
+        self.setUp(src="dried")                  # "the final maker's, …, the claim that door read" (door 5147's A1)
+        hand_door = self.root / "hand/exchange/session/DOOR-FX1-banner-5003.md"
+        hand_door.write_text(hand_door.read_text().replace("Read the package.", f"PACKAGE {self.dried_pkg}")
+                             .replace("Read M-FX1-5002-round2-report.md, the final maker's report.", "Read the texts."))
+        with self.real_origin()[0], self.real_origin_prs():
+            self.refuses("run", "the signing door's report does not name the final maker's report, "
+                                "`M-FX1-5002-round2-report.md`")
+
+    def test_a_manifest_whose_tip_is_self_takes_the_branch_head_by_tip(self):
+        tip = self.m["unit"]["tip"]
+        self.m["unit"]["tip"] = "self"                  # a unit whose manifest sits in its own tree (ruling 278's engine)
+        self.refuses("check", "[unit].tip is self: the hand passes --tip <sha>")
+        self.refuses("check", f"--tip {self.fx.base[:9]} is not the head of claude/fx1-5002 on origin",
+                     extra=["--tip", self.fx.base])
+        out = self.passes("dry", extra=["--tip", tip])
+        self.assertIn(f"TIP: {tip}, from --tip, the head of claude/fx1-5002 on origin by ls-remote", out)
+        self.assertEqual(json.loads((self.root / "out/DRY-STAMP.json").read_text())["tip"], tip)
+        self.assertIn(f"`claude/fx1-5002` at {tip}", (self.root / "out/land-msg.txt").read_text())
+        self.m["unit"]["tip"] = tip
+        self.refuses("check", '--tip is admitted only for a manifest whose [unit].tip is "self"', extra=["--tip", tip])
+
+    def test_a_decision_naming_a_file_prints_the_door_and_round_the_file_names(self):
+        x = "exchange/session/DOOR-FX1-a-r2-5001.md"
+        for typed, want in (({"round": 99}, "not door 5001's round 99"), ({"door": 5009}, "not door 5009's round 2")):
+            with self.subTest(typed=typed):
+                self.m["decisions"] = [{"door": 5001, "round": 2, "id": "A1", "disposition": "left, as named", "file": x, **typed}]
+                with mock.patch.object(carry, "home", lambda: HOME):
+                    c = checks.Ctx(manifest.load(self.write_manifest()), self.clone, self.root / "hand", TODAY, False)
+                    with self.assertRaisesRegex(landing.Refused, re.escape(f"the decision names {x}, whose own name says "
+                                                                           f"door 5001's round 2, {want}")):
+                        texts.advisories(c, {"code": [], "records": []})
+        self.assertEqual(carry.door_of("DOOR-CI-333-libration-door.md", "the libration-door's review"), ("the CI door", None))
+        self.assertEqual(carry.door_of("DOOR-AC10-b-r7-5075.md", "DOOR 5075: the second door"), ("5075", "7"))
+
+    def test_the_trailers_the_unit_id_and_the_joins_have_their_shapes(self):
+        cases = [("co_author", lambda m: m["basis"].update(co_author="Claude Fable 5.1, after round 7 on 2026-10-14"),
+                  "[basis].co_author is not a name and a version"),
+                 ("session", lambda m: m["basis"].update(session="https://claude.ai/code/session_fixture, 2026-10-14, round 7"),
+                  "[basis].session is not a session URL"),
+                 ("id", lambda m: m["unit"].update(id="FX 1"), "[unit].id is not capitals, digits and hyphens"),
+                 ("joins", lambda m: m["merge"]["file"].append({"path": "x.py", "strategy": "always-anchor", "mode": "literal",
+                                                                "joins": ["", "# a typed line\n"]}),
+                  "x.py: an always-anchor join admits whitespace only")]
+        keep = self.m
+        for row, tamper, want in cases:
+            with self.subTest(row=row):
+                self.m = json.loads(json.dumps(keep))
+                tamper(self.m)
+                with self.assertRaisesRegex(landing.Refused, re.escape(want)):
+                    manifest.load(self.write_manifest())
+        self.m = keep
 
     def test_a_signing_door_that_never_read_the_package_refuses(self):
         self.setUp(src="dried")
@@ -962,6 +1018,7 @@ class LandingEngine(unittest.TestCase):
                   "two or more digits"),
                  ("rulings, words", lambda m: m["unit"].update(rulings="300 as main's round"), "says \"main's\""),
                  ("rulings, off main", lambda m: m["unit"].update(rulings="300 999"), "[unit].rulings names ruling 999"),
+                 ("co_author, a suffix", lambda m: m["basis"].update(co_author="Claude Fable 5.1, after round 7"), "says 'round'"),
                  ("substance re-cut", lambda m: m["substance"].update(what_it_is="As the second door left it after the re-cut, it stands."), "says 're-cut'"),
                  ("substance ordinal", lambda m: m["substance"].update(what_it_is="It stands after the second door read it."), "an ordinal door"),
                  ("substance retold", lambda m: m["substance"].update(what_it_is="A door refused it because the fold was unsafe."), "never retold"),
@@ -1051,7 +1108,7 @@ class LandingEngine(unittest.TestCase):
         put(w, reg, (w / reg).read_text() + "\n## 33 (provisional) · 2026-10-14 — a second entry\n\nIts own body.\n")
         git(w, "commit", "-q", "-am", "FX-1: a second entry")
         git(w, "push", "-q", str(self.root / "remote.git"), "claude/fx1-two")
-        git(self.clone, "fetch", "-q", "origin")
+        git(self.clone, "fetch", "-q", str(self.root / "remote.git"), "+refs/heads/*:refs/remotes/origin/*")
         self.m["unit"].update(branch="claude/fx1-two", tip=git(w, "rev-parse", "HEAD"))
         self.refuses("dry", "the tip's register addition heads entries 32, 33: a landing lands one entry")
 

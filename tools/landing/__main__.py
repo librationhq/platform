@@ -123,8 +123,15 @@ def land(c, mode: str) -> int:
         sd = c.m["records"].get("signing_door")
         if not sd:
             refuse("the real run needs [records].signing_door: the banner door's SAFE report on the dry run's package")
-        if not re.search(rf"^\W*PACKAGE {st['package']}\b", (c.hand / sd["path"]).read_text(encoding="utf-8"), re.M):
+        signed = (c.hand / sd["path"]).read_text(encoding="utf-8")
+        if not re.search(rf"^\W*PACKAGE {st['package']}\b", signed, re.M):
             refuse(f"the signing door's report carries no line `PACKAGE {st['package']}`: it did not quote the package it read")
+        fm = Path(c.m["records"]["final_maker"]["path"]).name      # the texts say the final maker's is "the claim that door read"
+        if fm not in signed:
+            refuse(f"the signing door's report does not name the final maker's report, `{fm}`: the texts would say that door "
+                   "read a claim it does not name")
+        if st.get("tip") != c.tip:
+            refuse(f"the tip changed since the dry run ({str(st.get('tip'))[:9]} then, {c.tip[:9]} now)")
     out.mkdir(parents=True, exist_ok=True)
     root = Path(tempfile.mkdtemp(prefix="landing.", dir=out))
     try:
@@ -137,7 +144,7 @@ def land(c, mode: str) -> int:
         for k, v in res["real"].items():
             (out / k).write_text(v, encoding="utf-8")
         (out / "banner-wrapped.txt").write_text(info["wrapped"], encoding="utf-8")
-        stamp.write_text(json.dumps({"date": c.today, "base": c.head, "manifest": manifest_digest(c.m), "package": pkg,
+        stamp.write_text(json.dumps({"date": c.today, "base": c.head, "tip": c.tip, "manifest": manifest_digest(c.m), "package": pkg,
                                      "texts": {k: sha256(v) for k, v in res["ph"].items()}}, indent=1), encoding="utf-8")
         print(f"DRY RUN — nothing written in <clone>. Would insert {info['lines']} banner lines + 1 blank at fix_plan.md "
               f"line {info['at']}, directly under the Now anchor (longest line {info['longest']}); would append the "
@@ -156,7 +163,7 @@ def land(c, mode: str) -> int:
                "git clean -fd) before the next run, which refuses a dirty tree")
     for k, v in res["real"].items():
         (out / "run" / k).write_text(v, encoding="utf-8")
-    (out / "run" / "RUN-STAMP.json").write_text(json.dumps({"date": c.today, "base": c.head, "manifest": manifest_digest(c.m),
+    (out / "run" / "RUN-STAMP.json").write_text(json.dumps({"date": c.today, "base": c.head, "tip": c.tip, "manifest": manifest_digest(c.m),
                                                             "message": sha256(res["real"]["land-msg.txt"]),
                                                             "tree": landing_tree(c.clone)}, indent=1),
                                                 encoding="utf-8")
@@ -211,13 +218,21 @@ def main(argv=None) -> int:
     ap.add_argument("--hand", required=True, help="the hand's checkout, where the unit's reports are saved")
     ap.add_argument("--out", help="where the generated texts are written (dry, run, gate, records)")
     ap.add_argument("--part", type=int, default=1, help="records: which part of the records lane")
+    ap.add_argument("--tip", help='the unit\'s tip, for a manifest whose [unit].tip is "self": the branch\'s head on origin')
     a = ap.parse_args(argv)
     show.cache_clear()
     landing._names.cache_clear()
     try:
         if a.command != "check" and not a.out:
             refuse(f"{a.command} needs --out")
-        c = checks.Ctx(manifest.load(a.manifest), Path(a.clone).resolve(), Path(a.hand).resolve(), today(),
+        m = manifest.load(a.manifest)
+        if a.tip:
+            if m["unit"]["tip"] != "self":
+                refuse('--tip is admitted only for a manifest whose [unit].tip is "self"')
+            if not manifest.HEX40.match(a.tip):
+                refuse(f"--tip is not 40 hex: {a.tip}")
+            m["unit"]["_tip"] = a.tip            # stamped and printed as the tip; the typed "self" stays the manifest's
+        c = checks.Ctx(m, Path(a.clone).resolve(), Path(a.hand).resolve(), today(),
                        real=a.command in ("run", "gate", "records"), out=a.out)
         if a.command == "gate":
             return gate.gate(c, Path(a.out) / "run" / "land-msg.txt", capture_path(c, a.out), manifest_digest(c.m), today())
