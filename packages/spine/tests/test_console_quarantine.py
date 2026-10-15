@@ -152,7 +152,12 @@ class Quarantine(unittest.TestCase):
             cur.execute("DELETE FROM intake_meta.content_keys")
             cur.execute("DELETE FROM spine.intake_overflow")
             cur.execute("DELETE FROM spine.staging_quarantine")
-            cur.execute("DELETE FROM spine.event_staging")
+            # NOT `spine.event_staging` (2026-10-12, STAGING-1, maker 5100):
+            # 0131 keeps every staged event, the owner's DELETE included.
+            # Nothing here needs it empty — the cap counts reports, and
+            # every staging read (`_staged_readmit`) keys on the test's own
+            # quarantine_id; `_sealed_readmit` and the chain reads key on
+            # the quarantine_id or the test's own card.
             cur.execute("DELETE FROM spine.reports")
             cur.execute("DELETE FROM spine.dek_registry")
             cur.execute("DELETE FROM spine.cards")
@@ -177,7 +182,8 @@ class Quarantine(unittest.TestCase):
         """
         with self.conn.cursor() as cur:
             cur.execute("DELETE FROM intake_meta.content_keys")
-            cur.execute("DELETE FROM spine.event_staging")
+            # (staged events are kept by 0131 and never counted by the cap;
+            # see `setUp`)
             cur.execute("DELETE FROM spine.reports")
             cur.execute("DELETE FROM spine.dek_registry")
             cur.execute("DELETE FROM spine.cards")

@@ -987,7 +987,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 ### The tests — `packages/spine/tests/`, by name only
 
-**165 files** (`*.py` directly under the directory; 156 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
+**166 files** (`*.py` directly under the directory; 157 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
 
 - `__init__.py`
 - `beat_watch_receiver.py`
@@ -1125,6 +1125,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `test_sms_help.py`
 - `test_sms_inbound.py`
 - `test_spend.py`
+- `test_staging_kept.py`
 - `test_stale_clock.py`
 - `test_statespec.py`
 - `test_stop_during_hold.py`
@@ -1159,7 +1160,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 *Each count is `len(re.findall(REGEX, code, re.IGNORECASE))` over the file's code: the file with every `--` comment and every single-quoted literal removed by `'(?:[^']|'')*'|--[^\n]*`, left to right. The regexes: `CREATE POLICY` = `\bCREATE\s+POLICY\b`; `CREATE TRIGGER` = `\bCREATE\s+TRIGGER\b`; `CHECK (` = `\bCHECK\s*\(`; `FORCE ROW LEVEL SECURITY` = `\bFORCE\s+ROW\s+LEVEL\s+SECURITY\b`; `GRANT` = `\bGRANT\b`.*
 
-**130 migrations**
+**131 migrations**
 
 | Migration | CREATE POLICY | CREATE TRIGGER | CHECK ( | FORCE ROW LEVEL SECURITY | GRANT |
 |---|---:|---:|---:|---:|---:|
@@ -1293,7 +1294,8 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | `0128_the_reporter_is_asked.sql` | 1 | 2 | 7 | 1 | 0 |
 | `0129_the_hardener_names_its_catalogs.sql` | 0 | 0 | 0 | 0 | 0 |
 | `0130_an_ambiguous_send_reconciles_or_resends.sql` | 0 | 3 | 1 | 0 | 0 |
-| **Total** | **65** | **95** | **234** | **64** | **52** |
+| `0131_a_staged_event_is_kept.sql` | 0 | 2 | 0 | 0 | 0 |
+| **Total** | **65** | **97** | **234** | **64** | **52** |
 
 ## 3 · The state model — `packages/spine/statespec/`
 
