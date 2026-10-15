@@ -44,11 +44,14 @@ class DrainWorkerTest(unittest.TestCase):
         db_util.stop_db()
 
     def setUp(self):
+        # NOT `spine.event_staging` (2026-10-12, STAGING-1, maker 5100): 0131
+        # keeps every staged event, the owner's DELETE included, and nothing
+        # here counts staged rows — the window is reports, the queue is
+        # `intake_overflow`.
         with self.conn.cursor() as cur:
             for t in ("intake_meta.content_keys",
                       "spine.intake_overflow", "spine.staging_quarantine",
-                      "spine.event_staging", "spine.reports",
-                      "spine.dek_registry", "spine.cards"):
+                      "spine.reports", "spine.dek_registry", "spine.cards"):
                 cur.execute(f"DELETE FROM {t}")
 
     def _q(self, sql, *params):

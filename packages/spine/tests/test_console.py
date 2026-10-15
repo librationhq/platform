@@ -2071,15 +2071,29 @@ class ConsoleReadPathTest(unittest.TestCase):
         # SEEDS ITS OWN DEGRADED CARD. The first version relied on one a
         # neighbouring test had inserted, which is the dependence a door
         # already caught once in this file.
+        # **AND ON ITS OWN TENANT (2026-10-12, STAGING-1, maker 5100).** The
+        # degraded card was seeded on the shared T1 and its staged row
+        # DELETED at the end; 0131 keeps every staged event, the owner's
+        # DELETE included, so the card now lives on a campus this test
+        # owns — `test_the_banner_fires_on_RAW_DEGRADED_ALONE`'s shape —
+        # and nothing needs withdrawing. `ahead` is the tripwire card that
+        # puts the degraded one off page one (T1's `urgent` did that).
         import json
-        degraded = self._seed(T1, "the model could not answer this",
+        own = str(uuid.uuid4())
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.tenants (tenant_id, slug, "
+                        "display_name, synthetic) VALUES (%s, %s, %s, true)",
+                        (own, "named-banner-campus", "Named Banner Campus"))
+        self._seed(own, "smell of gas behind the boiler room",
+                   priority="tripwire_lexicon")
+        degraded = self._seed(own, "the model could not answer this",
                               priority="normal")
         with self.conn.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.event_staging (tenant_id, card_id, "
                 "literal, payload) VALUES (%s, %s, "
                 "'understand.pipeline_degraded', %s)",
-                (T1, degraded, json.dumps(
+                (own, degraded, json.dumps(
                     # `cause` IS PRESENT because the real pipeline always
                     # writes one — `_seal_pipeline` adds it whenever
                     # anything degraded, and §5.1a(iv) reads it. A door
@@ -2092,7 +2106,8 @@ class ConsoleReadPathTest(unittest.TestCase):
                      "steps_degraded": ["u1"], "gated_at_u1": False,
                      "_actor": {"type": "system_job",
                                 "ref": "understand.pipeline"}})))
-        page = read_queue(self.conn, tenant_id=T1)
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+        page = read_queue(self.conn, tenant_id=own)
         self.assertEqual(
             page.assist_banner, ASSIST_DEGRADED_BANNER,
             "a card reached the operator with a DEGRADED U-pass and the "
@@ -2104,7 +2119,7 @@ class ConsoleReadPathTest(unittest.TestCase):
         # flood that produces degradation. `total` already takes its
         # pre-limit truth from `count(*) OVER ()`; the banner costs the
         # same.
-        one = read_queue(self.conn, tenant_id=T1, limit=1)
+        one = read_queue(self.conn, tenant_id=own, limit=1)
         self.assertTrue(one.truncated, "the fixture fits in one row, so "
                                        "paging cannot discriminate")
         self.assertNotIn(degraded, [r.card_id for r in one.rows],
@@ -2137,9 +2152,6 @@ class ConsoleReadPathTest(unittest.TestCase):
                         {"_actor": {"type": "system_job",
                                     "ref": "understand.pipeline"}})))
             cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
-        with self.conn.cursor() as cur:
-            cur.execute("DELETE FROM spine.event_staging WHERE tenant_id = %s "
-                        "AND card_id = %s", (T1, degraded))
         clean = read_queue(self.conn, tenant_id=self.T2)
         self.assertTrue(clean.rows, "the second campus has no cards, so "
                                     "this leg proves nothing")

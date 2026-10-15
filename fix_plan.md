@@ -16,6 +16,74 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-10-14 · EVERY STAGED EVENT IS KEPT, BY THE SCHEMA, FOR EVERY WRITER
+> (STAGING-1).** WHAT IT IS, IN THE UNIT'S OWN WORDS. Its witness,
+> `packages/spine/tests/test_staging_kept.py`, opens "STAGING-1 — EVERY STAGED
+> EVENT IS KEPT, BY THE SCHEMA, FOR EVERY WRITER."; its migration,
+> `db/migrations/0131_a_staged_event_is_kept.sql`, opens "STAGING-1: EVERY
+> STAGED EVENT IS KEPT, FOR EVERY WRITER. No staged event is rewritten,
+> deleted or truncated; the one write a staged row admits is the fold's flip
+> of `folded`, false to true, with every other column byte-equal." One
+> function, `spine.a_staged_event_is_kept()`, and two ENABLE ALWAYS triggers
+> on `spine.event_staging` hold it for `spine_app` and the owner alike, on
+> folded and unfolded rows alike, since the staged copy is the product's read
+> model after the fold: `staging_rows_are_kept` refuses every other UPDATE and
+> every DELETE, and `staging_never_truncated` refuses every TRUNCATE, each by
+> its own name (`spine_app`'s DELETE and TRUNCATE die by privilege, 42501,
+> before the triggers). The ruling that mandates it is 262, whose words are
+> "The record's reading stands; STAGING-1 lands". THE WITNESS. Its six tests
+> drive eighty-two refusals in a run, every column rewritten alone and beside
+> the fold's flip, for both roles; the sabotages of maker rounds one, three
+> and four each turn a witness red, among them the whole-row comparison
+> narrowed by each column in turn and a case-folded comparison. WHAT IT DOES
+> NOT CLOSE, AS ITS HEADER NAMES IT. A writer's own flip of `folded` before
+> the fold is admitted, and the fold then never seals that row; a forged or
+> backdated INSERT is admitted; `spine_app` can still append to `spine.events`
+> and advance `chain_state` directly; and a table owner or a superuser can
+> disable the triggers. Ruling 262 commits, before the first real campus, the
+> deployment-side closure of the chain write and of the owner's DISABLE
+> TRIGGER (the fold under its own role, the chain closed to the app role, the
+> owner's DISABLE TRIGGER refused), which the hand's docket carries as
+> FOLD-ROLE-1; a superuser stays outside any schema guard, and the hide and
+> the forged INSERT are later work, as the header names it. THE NUMBERS. The
+> migration is 0131 and the register holds this unit as entry 34 (headed 32
+> (provisional)), because HARDENER-1 holds migration 0129 and entry 32, and
+> AC-10 holds migration 0130 and entry 33; the comment-stripped ENABLE ALWAYS
+> anchor is 112, measured over the merged corpus as main's 110 and the
+> migration's two; the migration's sha256 begins `c429cad1bbebb4e9`. THE
+> DOORS. The ordinary door, door 5101, and the bypass and ruling-123 door,
+> door 5102, read every door round. Door 5102, door round one, REFUSED: "**B1.
+> The witness for the one admitted write does not measure its claim: a
+> sabotage that narrows the whole-row comparison stays green in every
+> witness.**" Each door signed every later door round: door round five
+> `evidence/doors/staging-1-2026-10-13/DOOR-STAGING1-a-r5-5101.md` SAFE and
+> `evidence/doors/staging-1-2026-10-13/DOOR-STAGING1-b-r5-5102.md` SAFE.
+> Banner door 5121, door round one, REFUSED,
+> `evidence/doors/staging-1-2026-10-13/DOOR-STAGING1-banner-5121.md`: "**B1.
+> The message says FOLD-ROLE-1's file is "a file not on main", and it is on
+> main.**" and "**B2. The log entry says ruling 262 commits the closure of all
+> four open ceilings, but its three closures reach only two of them.**" Its
+> door rounds two and three ended SAFE. Pull request three hundred
+> thirty-three was gated GREEN and approved by the CI door; records door 5135
+> REFUSED it,
+> `evidence/doors/staging-1-2026-10-13/DOOR-STAGING1-records-5135.md`: "**B1.
+> The banner retells door 5102's round-1 refusal in the hand's words, with its
+> scope changed, instead of copying it.**" The hand closed it the same day.
+> The fresh door ruling 237 calls for after door 5121's round 1 and records
+> door 5135 read this package:
+> `evidence/doors/staging-1-2026-10-13/DOOR-STAGING1-banner-5140.md`. These
+> reports, door round four's, banner door 5121's door rounds two and three and
+> the CI door's review of that pull request are carried with this landing
+> under rule 38, beside maker 5100's reports of maker rounds five to seven and
+> investigator 5099's report, on whose measurements the header rests, under
+> `evidence/makers/staging-1-2026-10-13/`. A MERGED STATE. This landing is
+> main at its base merged with `claude/staging1-5100` at `fcffe8192`: the
+> register and `test_migrations.py` resolved by one rule, both sides whole and
+> main's first, keeping the one ALWAYS assertion measured on the merged
+> corpus, and the map regenerated. The branch alone fails `test_migrations` by
+> construction. WHAT DOES NOT CHANGE. No sealed file, no bound stranger
+> source, no ledger row, no activation, no real wire.
+
 > **⟢ 2026-10-13 · A KILLED SEND IS RECOVERED BY THE BEAT, AND AN AMBIGUOUS
 > SEND RECONCILES OR RESENDS ONCE (AC-10).** WHAT IT IS, IN THE UNIT'S OWN
 > WORDS. Its witness, `packages/spine/tests/test_ac10_crash_replay.py`, opens:

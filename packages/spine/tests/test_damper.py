@@ -67,7 +67,11 @@ class DamperTest(unittest.TestCase):
             cur.execute("DELETE FROM intake_meta.content_keys")
             cur.execute("DELETE FROM spine.intake_overflow")
             cur.execute("DELETE FROM spine.staging_quarantine")
-            cur.execute("DELETE FROM spine.event_staging")
+            # NOT `spine.event_staging` (2026-10-12, STAGING-1, maker 5100):
+            # 0131 keeps every staged event, the owner's DELETE included.
+            # The window counts reports, never staged events; the one test
+            # that reads staging reads only what its own drain staged (its
+            # `staging_seq` mark).
             cur.execute("DELETE FROM spine.reports")
             cur.execute("DELETE FROM spine.dek_registry")
             # Autocommit fires each tenant's deferred checks before switching
@@ -1764,12 +1768,17 @@ class DamperTest(unittest.TestCase):
                                  "provenance": {"source": "member_web",
                                                 "chain": "direct"}})))
             enqueued_at = cur.fetchone()[0]
+        # every staged row from here on is this drain's: the clean slate
+        # `setUp` gave this read before 0131, as a mark (see `setUp`)
+        mark = self._q("SELECT coalesce(max(staging_seq), 0) FROM "
+                       "spine.event_staging WHERE tenant_id=%s", T)[0][0]
         drained = drain_overflow(self.conn, tenant_id=T,
                                  source_channel="member_web")
         self.assertEqual(len(drained), 1, "the row did not drain")
         rows = self._q(
             "SELECT payload->'provenance'->>'time' FROM spine.event_staging "
-            "WHERE tenant_id=%s AND literal='report.received'", T)
+            "WHERE tenant_id=%s AND literal='report.received' "
+            "AND staging_seq > %s", T, mark)
         self.assertEqual(len(rows), 1, "the drain sealed no report.received")
         sealed = datetime.fromisoformat(rows[0][0])
         self.assertEqual(

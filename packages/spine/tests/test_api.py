@@ -40,8 +40,13 @@ class ApiSliceTest(unittest.TestCase):
             with conn.cursor() as cur:
                 cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                             (db_util.TENANT,))
-                for table in ("intake_overflow", "event_staging", "reports",
-                              "dek_registry", "cards"):
+                # NOT `event_staging` (2026-10-12, STAGING-1, maker 5100):
+                # 0131 keeps every staged event, the owner's DELETE
+                # included. The window counts reports; every staging read
+                # below keys on the test's own card, and `_intake_rows`
+                # compares a count before with the same count after.
+                for table in ("intake_overflow", "reports", "dek_registry",
+                              "cards"):
                     cur.execute(f"DELETE FROM spine.{table}")
 
     def test_forged_tier_and_channel_refused_at_the_edge(self):
