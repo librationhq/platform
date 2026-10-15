@@ -6,7 +6,7 @@ import json
 import re
 from pathlib import Path
 
-from . import REGISTER, git, refuse, sha256, show, tree_attr
+from . import REGISTER, git, names, refuse, sha256, show, tree_attr
 
 
 # ---- the register's number, generated at landing (ruling 286) ------------------------------------
@@ -110,17 +110,20 @@ def witnesses(c) -> list:
     """The witness inventory: per test module the net diff touches, the test definitions it adds and the module's
     total at the tip (`def test_` in Python; `it(` and `test(` calls, and `.each(` tables apart, in TypeScript)."""
     out = []
-    for p in sorted(git(c.clone, "diff", "--name-only", "--no-renames", c.mb, c.tip).split("\n")):
+    for p in sorted(names(c.clone, c.mb, c.tip)):
         py = re.search(r"(^|/)test[^/]*\.py$", p)
         ts = re.search(r"\.test\.tsx?$", p)
         if not (py or ts):
             continue
         rx = re.compile(r"^\s*(?:async\s+)?def (test\w*)\(" if py else r"^\s*(?:it|test)\(\s*['\"`]", re.M)
         each = re.compile(r"^\s*(?:it|test)\.each\(", re.M)       # a table: one call site, many cases (door 5147's B2)
-        added = [ln[1:] for ln in git(c.clone, "diff", "-U0", "--no-renames", c.mb, c.tip, "--", p).split("\n")
-                 if ln.startswith("+") and not ln.startswith("+++")]
-        n_added = sum(1 for ln in added if rx.match(ln))
         whole = show(c.clone, c.tip, p) or ""
+        if py and py_tests(whole) is not None and py_tests(show(c.clone, c.mb, p) or "") is not None:
+            added = []                  # counted by the parse below; the diff's lines are read only when it cannot
+        else:
+            added = [ln[1:] for ln in git(c.clone, "diff", "-U0", "--no-renames", c.mb, c.tip, "--", p).split("\n")
+                     if ln.startswith("+") and not ln.startswith("+++")]
+        n_added = sum(1 for ln in added if rx.match(ln))
         if py:                  # by the parse, not the text: a `def test_` inside a fixture's string is no test
             now, before = py_tests(whole), py_tests(show(c.clone, c.mb, p) or "")
             if now is not None and before is not None:

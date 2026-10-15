@@ -129,10 +129,11 @@ def inputs(c: Ctx) -> None:
 # ---- C, D: the base and the origin ------------------------------------------------------------
 def base(c: Ctx) -> None:
     d = c.clone
-    c.head, ref = (git(d, "rev-parse", "HEAD", "--symbolic-full-name", "HEAD").split("\n") + ["", ""])[:2]
-    if ref != "refs/heads/main":
+    st = git(d, "status", "--porcelain=v2", "--branch").split("\n")      # HEAD, its branch and the residue, one call
+    c.head = next((ln.split()[2] for ln in st if ln.startswith("# branch.oid ")), "")
+    if next((ln.split(" ", 2)[2] for ln in st if ln.startswith("# branch.head ")), "") != "main":
         refuse("not on main")
-    if git(d, "status", "--porcelain").strip():          # covers fix_plan.md and the log too (catalogue C14)
+    if any(ln and not ln.startswith("#") for ln in st):     # covers fix_plan.md and the log too (catalogue C14)
         refuse("tree dirty")
     if (d / ".git" / "MERGE_HEAD").exists():
         refuse("a merge is already in progress")
@@ -144,14 +145,15 @@ def base(c: Ctx) -> None:
             refuse(f"--tip {c.tip[:9]} is not the head of {c.u['branch']} on origin ({head[:9] or 'no such branch'})")
         c.say(f"TIP: {c.tip}, from --tip, the head of {c.u['branch']} on origin by ls-remote")
     revs = ((c.tip, "the tip"), (c.base, "the unit's base")) + (((c.pred, "the predecessor's tip"),) if c.pred else ())
-    found = git(d, "cat-file", "--batch-check", input="".join(f"{r}^{{commit}}\n" for r, _ in revs)).split("\n")
+    refs = (f"refs/remotes/origin/{c.u['branch']}", f"refs/heads/{c.u['branch']}")
+    found = git(d, "cat-file", "--batch-check", input="".join(f"{r}^{{commit}}\n" for r, _ in revs)
+                + "".join(f"{r}\n" for r in refs)).split("\n")       # the commits and the branch's refs, one call
     for (rev, what), ln in zip(revs, found):
         if ln.split()[:2] != [rev, "commit"]:
             refuse(f"{what} {rev[:9]} is not in this clone")
-    for ln in git(d, "for-each-ref", "--format=%(refname) %(objectname)", f"refs/remotes/origin/{c.u['branch']}",
-                  f"refs/heads/{c.u['branch']}").split("\n"):
-        if ln and ln.split()[1] != c.tip:
-            refuse(f"{ln.split()[0]} is {ln.split()[1][:9]}, not the tip")
+    for ref, ln in zip(refs, found[len(revs):]):
+        if ln and not ln.endswith(" missing") and ln.split()[0] != c.tip:
+            refuse(f"{ref} is {ln.split()[0][:9]}, not the tip")
     mb = git(d, "merge-base", "HEAD", c.tip).strip()
     if mb != c.base or mb == c.tip:     # one git call on the way that lands; the reason read only when it refuses
         if gitrc(d, "merge-base", "--is-ancestor", c.base, "HEAD"):

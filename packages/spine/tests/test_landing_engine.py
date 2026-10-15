@@ -463,6 +463,11 @@ class LandingEngine(unittest.TestCase):
             unit.write_text(unit.read_text() + "# a line the run did not write\n")
             self.refuses("gate", "the staged tree changed since the run")
             git(self.clone, "checkout", "--", "packages/spine/unit.py")
+            st_path = o / "run" / "RUN-STAMP.json"                                    # the gate reads the run's tip
+            st_kept = st_path.read_text()
+            st_path.write_text(st_kept.replace(self.fx.tip, self.fx.base))
+            self.refuses("gate", "the tip changed since the run")
+            st_path.write_text(st_kept)
             with mock.patch.dict(os.environ, {"FOUNDER_HELD": "fix_plan.md"}):     # land.sh would hold a path
                 self.refuses("gate", "FOUNDER_HELD is set: the gate's commit would differ from the stamped tree")
             self.refuses("gate", "the gate's capture is not one healthy run")        # every check passed: the stub ran
@@ -698,7 +703,9 @@ class LandingEngine(unittest.TestCase):
         # the engine's own manifest names a final maker the hand saves after the manifest's commit: `sha256 = "at-dry"`
         tip, fm = self.m["unit"]["tip"], self.root / "hand" / self.m["records"]["final_maker"]["path"]
         self.m["records"]["final_maker"] = {"path": self.m["records"]["final_maker"]["path"], "sha256": "at-dry"}
-        self.refuses("check", 'the final maker\'s sha256 "at-dry" is admitted only for a manifest whose [unit].tip is "self"')
+        with self.assertRaisesRegex(landing.Refused, re.escape('the final maker\'s sha256 "at-dry" is admitted only for a '
+                                                               'manifest whose [unit].tip is "self"')):
+            manifest.load(self.write_manifest())
         self.m["unit"]["tip"] = "self"
         out = self.passes("dry", extra=["--tip", tip])
         self.assertIn(f"FINAL MAKER: {self.m['records']['final_maker']['path']} at sha256 "
