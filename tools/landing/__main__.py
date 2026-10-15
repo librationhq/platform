@@ -81,7 +81,7 @@ def one_pass(c, w, out: Path) -> dict:
     real, ph = texts.generate(c, f, lane), texts.generate(c, f, plane)
     info = write.write(c, w, real["banner.txt"], real["log-entry.txt"], tree_pii(w))
     size = carry.diff_bytes(w)
-    capline = carry.cap_line(size, lane["cap"], 2)
+    capline = carry.cap_line(size, lane["cap"], 1)     # the code PR is one diff: over the cap is ruling 290's remainder
     out.mkdir(parents=True, exist_ok=True)
     (out / "land-msg.txt").write_text(real["land-msg.txt"], encoding="utf-8")
     basis_reads(c, w, out / "land-msg.txt")

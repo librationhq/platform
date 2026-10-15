@@ -36,9 +36,10 @@ def words(n: int) -> str:
 
 
 def wrap_banner(text: str) -> str:
-    """`fill`, then: where a line would open with a bare number, that number is spelled in words; where it
-    would open with anything else the rule refuses (a quotation's digit, a marker), the token is glued to
-    the word before it. Repeated until no line breaks the rule; deterministic, and no quotation is altered."""
+    """`fill`, then: where a line would open with a bare number under a thousand (a count), that number is
+    spelled in words; where it would open with anything else the rule refuses (an id such as a door's number,
+    a quotation's digit, a marker), the token is glued to the word before it. Repeated until no line breaks
+    the rule; deterministic, and no quotation is altered."""
     t = " ".join(text.split())
     for _ in range(500):
         b = fill(t)
@@ -56,7 +57,7 @@ def wrap_banner(text: str) -> str:
         tok = re.match(r"\S+", t[off:]).group(0)
         inside = any(m.start() < off < m.end() for m in QUOTED.finditer(t.replace(GLUE, " ")))
         num = re.fullmatch(r"(\d{1,3}(?:,\d{3})*|\d+)([.,;:)]?)", tok)
-        if num and not inside and int(num.group(1).replace(",", "")) < 1_000_000:
+        if num and not inside and int(num.group(1).replace(",", "")) < 1000:   # a count is spelled; an id is glued
             t = t[:off] + words(int(num.group(1).replace(",", ""))) + num.group(2) + t[off + len(tok):]
         elif off and t[off - 1] == " ":
             t = t[:off - 1] + GLUE + t[off:]

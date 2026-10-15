@@ -568,6 +568,8 @@ class LandingEngine(unittest.TestCase):
         bad = [ln for ln in write.fill("w " * 37 + "482 refusals").rstrip("\n").split("\n") if write.BAD_OPENER.match(ln)]
         self.assertTrue(bad, "the raw fill does open a line with the number, so the repair is exercised")
         self.assertIn("four hundred eighty-two", write.wrap_banner("w " * 37 + "482 refusals"))
+        glued = write.wrap_banner("w " * 36 + "door 5129 refused")          # an id is never spelled: glued
+        self.assertIn("door 5129", " ".join(glued.replace("> ", " ").split()))
         with self.assertRaisesRegex(landing.Refused, "longer than the wrap admits"):
             write.wrap_banner("a " + "x" * 90)
 
@@ -790,6 +792,51 @@ class LandingEngine(unittest.TestCase):
         self.m["deps"] = {"requires_import": ["nosuchmodule==1.0"]}
         with self.real_origin()[0], self.real_origin_prs():
             self.refuses("run", "this python3 does not import nosuchmodule==1.0")
+
+    # ---- two strategies driven alone: the contract and the function blocks ---------------------------
+    def contract_repo(self, tip_a, main_a, main_b="1"):
+        r = self.root / "contract"
+        r.mkdir()
+        git(r, "init", "-q", "-b", "main")
+        body = lambda a, b: '{\n  "required_ids": [],\n  "files": {\n    "a.py": "%s",\n    "b.py": "%s"\n  }\n}\n' % (a, b)
+        put(r, "c.json", body("1", "1"))
+        git(r, "add", "-A")
+        git(r, "commit", "-q", "-m", "base")
+        base = git(r, "rev-parse", "HEAD")
+        git(r, "checkout", "-q", "-b", "unit")
+        put(r, "c.json", body(tip_a, "1"))
+        git(r, "commit", "-q", "-am", "the unit moves a.py")
+        tip = git(r, "rev-parse", "HEAD")
+        git(r, "checkout", "-q", "main")
+        put(r, "c.json", body(main_a, main_b))
+        git(r, "commit", "-q", "-am", "main moves")
+        p = subprocess.run(["git", "-C", str(r), "-c", "merge.conflictStyle=merge", "merge", "--no-ff", "--no-commit", tip],
+                           capture_output=True, text=True, env=ENV)
+        conflicted = p.returncode == 1
+        return r, mock.Mock(mb=base, tip=tip, pred=None), (r / "c.json").read_text() if conflicted else None
+
+    def test_the_contract_takes_each_binding_from_the_side_that_moved_it_and_refuses_both(self):
+        from tools.landing import merge
+        r, c, t = self.contract_repo(tip_a="2", main_a="1", main_b="3")
+        self.assertIsNone(t, "the two moves are on different lines: a clean merge")
+        merge.contract(c, r, "c.json", t, {"mode": "clean"})
+        got = json.loads((r / "c.json").read_text())["files"]
+        self.assertEqual(got, {"a.py": "2", "b.py": "3"})
+        self.setUp()
+        r, c, t = self.contract_repo(tip_a="2", main_a="9")
+        self.assertIsNotNone(t, "both sides moved a.py: a conflict")
+        with self.assertRaisesRegex(landing.Refused, "a.py is moved by both sides to different digests"):
+            merge.contract(c, r, "c.json", t, {"mode": "lines"})
+
+    def test_function_blocks_join_whole_and_a_twice_defined_function_refuses(self):
+        from tools.landing import merge
+        t = "import x\n\n\n<<<<<<< HEAD\ndef probe_a():\n    return 1\n=======\ndef probe_b():\n    return 2\n>>>>>>> tip\n"
+        merge.function_block(None, self.root, "h.py", t)
+        self.assertEqual((self.root / "h.py").read_text(),
+                         "import x\n\n\ndef probe_a():\n    return 1\n\n\ndef probe_b():\n    return 2\n")
+        t = "def probe_a():\n    return 0\n\n\n<<<<<<< HEAD\ndef probe_a():\n    return 1\n=======\ndef probe_b():\n    return 2\n>>>>>>> tip\n"
+        with self.assertRaisesRegex(landing.Refused, "probe_a is defined 2 times at top level, not once"):
+            merge.function_block(None, self.root, "h.py", t)
 
 if __name__ == "__main__":
     unittest.main()
