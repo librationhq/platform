@@ -573,3 +573,86 @@ describe('§5.1a leg (iv) — intake guidance on load', () => {
     expect(screen.getByRole('banner').textContent).toContain(CAMPUS_SAFETY)
   })
 })
+
+// MB-1 · THE WEB RECEIPT OPENS HER REPORT'S STATUS (the founder's ruling 144:
+// a receipt opens that one report's status and nothing else). Written before
+// the build (maker 4766; PLAN-V2 §5's W1 and W1b). Failure modes: the receipt
+// the server minted never reaches her as a link she can name (2.4.4) in the
+// region that announces the result (4.1.3); its draft sentence is unmarked
+// (ruling 69) or the page mark is missing or doubled (ruling 147); a card or
+// report id is shown, or "you can ask about this report with that reference",
+// which no route ever honoured; a report with no receipt shows a link that
+// opens nothing. W1b: the deflection, which takes only `reportId` and
+// `queued`, gains the prop `receipt` (door 4740's A7) and carries the same
+// link at its foot.
+describe("MB-1 — the web receipt opens her report's status", () => {
+  const CARD = 'card-5e1f-fictional'
+  const REPORT = 'report-7a2b-fictional'
+  const STATUS = "Your report's status"
+  const marks = () =>
+    (document.body.textContent ?? '').split('DRAFT, not locked').length - 1
+
+  async function send(result: Record<string, unknown>) {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) =>
+      new Response(JSON.stringify(input === '/api/intake/safety-posture'
+        ? { elevate_safety_line: false } : result),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }))
+    const view = await at('/')
+    fireEvent.change(screen.getByRole('textbox'),
+      { target: { value: 'The fictional north ramp light is out.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send report' }))
+    return view
+  }
+
+  function showsNoId() {
+    expect(document.body.innerHTML).not.toContain(CARD.slice(0, 8))
+    expect(document.body.innerHTML).not.toContain(REPORT)
+  }
+
+  it('W1: the admitted banner links /r/{receipt}, marked, with no id', async () => {
+    const { container } = await send({ disposition: 'admitted', card_id: CARD,
+      report_id: REPORT, emergency_redirect: false, receipt: 'RCPT' })
+    const status = container.querySelector('#report-status')!
+    await waitFor(() => expect(status.textContent).toContain('Received'))
+    const link = screen.queryByRole('link', { name: STATUS })
+    expect(link).not.toBeNull()
+    expect(link!.getAttribute('href')).toBe('/r/RCPT')
+    expect(status.contains(link)).toBe(true)
+    expect(status.textContent).toContain('DRAFT — not seated')
+    expect(marks()).toBe(1)
+    expect(status.textContent).not.toContain('you can ask about this report')
+    showsNoId()
+  })
+
+  it('W1: a report with no receipt gets no link and no mark', async () => {
+    const { container } = await send({ disposition: 'admitted', card_id: CARD,
+      report_id: REPORT, emergency_redirect: false, receipt: null })
+    const status = container.querySelector('#report-status')!
+    await waitFor(() => expect(status.textContent).toContain('Received'))
+    expect(status.textContent).not.toContain('you can ask about this report')
+    expect(screen.queryByRole('link', { name: STATUS })).toBeNull()
+    expect(marks()).toBe(0)
+    showsNoId()
+  })
+
+  it('W1b: the deflection carries the same link at its foot', async () => {
+    await send({ disposition: 'admitted', card_id: CARD, report_id: REPORT,
+      emergency_redirect: true, receipt: 'RCPT' })
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 })
+      .textContent).toContain('call 911'))
+    const link = screen.queryByRole('link', { name: STATUS })
+    expect(link).not.toBeNull()
+    expect(link!.getAttribute('href')).toBe('/r/RCPT')
+    expect(marks()).toBe(1)
+    showsNoId()
+  })
+
+  it('W1b: a queued deflection has no receipt, so no link and no mark', async () => {
+    await send({ disposition: 'queued', card_id: null, report_id: null,
+      emergency_redirect: true, receipt: null })
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 })
+      .textContent).toContain('call 911'))
+    expect(screen.queryByRole('link', { name: STATUS })).toBeNull()
+    expect(marks()).toBe(0)
+  })
+})

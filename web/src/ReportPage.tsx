@@ -20,6 +20,9 @@ type Result = {
   card_id: string | null
   report_id: string | null
   emergency_redirect: boolean
+  // Her key to that one report's status (ruling 144); null when queued or
+  // on a campus that is not fictional.
+  receipt: string | null
 }
 
 export function ReportPage() {
@@ -95,6 +98,7 @@ export function ReportPage() {
       <Deflection
         reportId={result.report_id}
         queued={result.disposition === 'queued'}
+        receipt={result.receipt}
       />
     )
   }
@@ -160,10 +164,8 @@ export function ReportPage() {
         {state === 'done' && result && !result.emergency_redirect &&
           result.disposition === 'admitted' && result.card_id && (
           <div className="banner banner--ok">
-            <strong>Received.</strong> Your report is on the record —
-            reference <code>{result.card_id.slice(0, 8)}</code>. A named
-            person owns what happens next; you can ask about this report
-            with that reference.
+            <strong>Received.</strong> Your report is on the record.
+            {result.receipt && <ReceiptLink receipt={result.receipt} />}
           </div>
         )}
         {state === 'done' && result && !result.emergency_redirect &&
@@ -184,12 +186,28 @@ export function ReportPage() {
   )
 }
 
+// MB-1 (ruling 144): her receipt's link to that one report's status. The
+// sentence is the hand's draft (ruling 69); the page mark is ruling 147's,
+// until the founder's member design round.
+function ReceiptLink({ receipt }: { receipt: string }) {
+  return (
+    <p>
+      Keep this link to see what happens to your report. We cannot give it
+      to you again. <small>DRAFT — not seated</small>{' '}
+      <a href={`/r/${receipt}`}>Your report&apos;s status</a>{' '}
+      <small>DRAFT, not locked</small>
+    </p>
+  )
+}
+
 function Deflection({
   reportId,
   queued,
+  receipt,
 }: {
   reportId: string | null
   queued: boolean
+  receipt: string | null
 }) {
   // §5.8: the deflection RENDERED — seal it now, exactly once. The seal
   // fires from the render effect, never from the submit path: a seal for
@@ -234,6 +252,7 @@ function Deflection({
         report. It errs toward showing you this — a false alarm here is
         cheap; a missed emergency is not.
       </p>
+      {receipt && <ReceiptLink receipt={receipt} />}
     </main>
   )
 }

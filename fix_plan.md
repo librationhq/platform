@@ -16,6 +16,93 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-10-12 · THE RECEIPT'S DOOR OPENS ONE REPORT'S STATUS AND NOTHING
+> ELSE (MB-1).** WHY. The founder's ruling 144
+> (`exchange/RULINGS_2026-09-30.md:154`): "The receipt given at report time
+> opens that one report's status and nothing else." Until now a reporter's
+> only way back was `GET /api/reports/{report_id}`, a read keyed by her
+> report's id. WHAT CHANGED. `packages/spine/api/receipt_door.py` (306 lines)
+> and `packages/spine/api/app.py` (+53 −67): `POST /api/reports` hands a web
+> reporter on a fictional campus a receipt — her report's id and an HMAC over
+> (campus, report), 43 characters of base64url — and `GET /r/{receipt}`
+> replaces the id-keyed read. In the module's own account, a receipt that does
+> not verify, a report that does not exist and a campus that is not fictional
+> all get one refusal page, byte for byte, a database that cannot answer gets
+> one outage page, and nothing in the door writes. The page never shows
+> another report, a reporter, a contact, an operator's name, her words, or a
+> report or card id; its only filled slots are a place label and a role-typed
+> node's label, each through the person-data register and escaped. The web
+> receipt links to it (`web/src/ReportPage.tsx` +23 −4,
+> `web/src/a11y.test.tsx` +83). `packages/spine/tests/test_member_door.py`
+> (658 lines, 6 tests) holds a member's receipt from report to close, and
+> journey 1, `test_deflection_channel` and `test_disposition_preflight` now
+> read her receipt's page and compare it byte for byte, with its whole header
+> set, against the page its expected words make. The named replay's contract
+> (`tools/stranger_sources.json`) moves one digest, journey 1's, `65c7ab56…` →
+> `3daaecf5…`, its refusal recorded first and then its pass. Five register
+> entries, read as 35a to 35e (headed 32a to 32e, provisional), record the
+> five checker changes; that number is the hand's numbering by landing order,
+> put to the founder as batch item 9
+> (`exchange/session-2026-10-11-claude/STATE-2026-10-11.md:1729`, a line
+> main's copy of that file predates). The capability ledger moves at this
+> landing under ruling 125: rows J-1, J-1.interrupted and J-1.outsider take
+> maker 5080's drafted rows, with door 5087's round-2 report added to
+> J-1.interrupted's evidence cell; J-1.interrupted goes from RED to AMBER,
+> J-1.outsider no longer cites `route:GET /api/reports/{report_id}`, and the
+> counts go AMBER 60 → 61 and RED 63 → 62. Matrix row M and 3.1.1 (door 5087's
+> round-1 A1) are not in this landing, so from this landing until their cure
+> `main` carries a false row M (`design/ACCESSIBILITY_MATRIX.md:29` names the
+> GET `/api/reports/{report_id}` this landing removes); in that door's own
+> words, "They must ride this landing, or main carries a false matrix row."
+> THE ORDER. MB-1 lands after STAGING-1 and before the appeals, as one commit:
+> main merged with `db89321a7`, the register main's whole and then the
+> branch's 203 lines, the map regenerated, and the stranger-source contract
+> taking each digest from the side that moved it, journey 1's from this branch
+> and journeys 3's and 4's from main. THE DOORS. 5087 (ordinary) SAFE in both
+> rounds, and for ruling 123 it signs journey 1's bytes at `3daaecf5…`. 5088
+> (rulings 123 and 64(b)) refused round 1 under its B1 heading "Ruling 123 /
+> register 32a: journey 1's `shown` admits a spec-forbidden disclosure that
+> main's `untold`/`told` refused, and no module at the tip refuses it." and
+> its B2 "Ruling 64(b) / register 32d: `test_deflection_channel`'s narrowing
+> weakens a checker.", then signed round 2 SAFE with its ruling-123 answer NO.
+> Banner door 5113 refused this landing's earlier package, staged on
+> `659efeedd` with the rulings file among its 41 paths: “REFUSED, on four
+> blocking findings: rule 36, a false "quoted as offered and selected", a
+> wrong count of notes, and a sentence in the register about the message that
+> the message does not make true.” The order answers its rule-36 finding: the
+> founder's rulings of 2026-10-13 landed first, alone, in RULINGS-1, and this
+> landing carries no rulings file; the landing message answers the other
+> three. Under rule 38 the doors' reports, door 5113's refusal and this
+> package's banner door's two reports among them, and investigator 5073's
+> report and maker 5080's two are carried under
+> `evidence/doors/mb-1-2026-10-12/` and `evidence/makers/mb-1-2026-10-12/`,
+> with a README in each: ten records, seven byte for byte and three as
+> labelled copies in which the spans the person-data guard refuses are
+> replaced. WHAT DOES NOT CHANGE. No migration, no sealed source, no
+> activation. The receipt opens on a fictional campus only, and every page
+> carries "DRAFT, not locked" until his member design round (ruling 147).
+> Before any real campus, the module names what is owed: the receipt is keyed
+> by the operator-session secret, so rotating it voids every receipt a person
+> holds, and a dedicated receipt key or a stored per-report token comes first;
+> a receipt never expires (PLAN-V2 F-6, his to set). J-1.interrupted's other
+> half is not built: with no member session, a link lost before it was kept
+> still leaves only a new report (MB-2's code door is the later cure). A
+> change made inside the shared page shell (`ride_back._html`) still passes
+> every test door 5088 ran — its A1, measured, and not a weakening relative to
+> `main`. THE BANNER DOOR. Door 5126 refused this package's round-five texts,
+> under the headings “B1. The log entry commits a sentence about the message
+> that the message does not make true.” and “B2. Two texts say the banner door
+> reads, before the window, the merge on this landing's base, which cannot
+> exist before the window.”, and read the cure in its round two; four of its
+> round-one advisories, on door 5113's carried citations, two maker figures,
+> the appeals' register case and the stand-in's checkout, are left to the
+> hand, and of its round-two advisories, A2 ("put to the founder" read as
+> ahead of its source) is left as named, for consistency with the other units'
+> signed texts, A4 restates round one's, and A5 (the landing order) is noted,
+> since STAGING-1's banner must sit directly under the Now anchor; the landing
+> message gives the reasons. Its report on the bytes that land is
+> `evidence/doors/mb-1-2026-10-12/DOOR-MB1-banner-r5-5126.md`.
+
 > **⟢ 2026-10-14 · EVERY STAGED EVENT IS KEPT, BY THE SCHEMA, FOR EVERY WRITER
 > (STAGING-1).** WHAT IT IS, IN THE UNIT'S OWN WORDS. Its witness,
 > `packages/spine/tests/test_staging_kept.py`, opens "STAGING-1 — EVERY STAGED
