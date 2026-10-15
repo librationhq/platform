@@ -72,6 +72,12 @@ line = 43
 opening = "**290 — "
 what = "records pull requests split under the CI door's cap"
 
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
+line = 15
+opening = "## 123 · "
+what = "the stranger-source contract, untouched here"
+
 [records]
 door_tag = "ENGINE"
 globs = ["exchange/session-2026-10-11-claude/*ENGINE*"]

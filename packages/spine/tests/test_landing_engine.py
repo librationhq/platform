@@ -159,7 +159,8 @@ class Fixture:
         put(w, "packages/spine/unit.py", '"""FIXTURE-1 — EVERY FIXTURE IS KEPT, BY THE SCHEMA.\n\n'
             'The fold flips `folded` once and refuses every other write."""\n')
         put(w, "packages/spine/tests/test_fixture_unit.py", "import unittest\n\n\nclass T(unittest.TestCase):\n"
-            "    def test_one(self):\n        pass\n\n    def test_two(self):\n        pass\n")
+            "    def test_one(self):\n        pass\n\n    def test_two(self):\n        pass\n\n\n"
+            "SOURCE = \"\"\"\n    def test_in_a_string(self):\n        pass\n\"\"\"\n")     # a string, no test: counted by the parse
         put(w, "web/src/fixture.test.tsx", "it('one', () => {});\nit.each([1, 2])('a table, %s', () => {});\n")
         s = (w / "packages/spine/shared.py").read_text()
         put(w, "packages/spine/shared.py", s.replace("return 2", "return 2 + 0  # the unit's change"))
@@ -688,10 +689,8 @@ class LandingEngine(unittest.TestCase):
         self.refuses("check", "[unit].tip is self: the hand passes --tip <sha>")
         self.refuses("check", f"--tip {self.fx.base[:9]} is not the head of claude/fx1-5002 on origin",
                      extra=["--tip", self.fx.base])
-        out = self.passes("dry", extra=["--tip", tip])
+        out = self.passes("check", extra=["--tip", tip])       # its stamp and its texts: the at-dry test's dry run
         self.assertIn(f"TIP: {tip}, from --tip, the head of claude/fx1-5002 on origin by ls-remote", out)
-        self.assertEqual(json.loads((self.root / "out/DRY-STAMP.json").read_text())["tip"], tip)
-        self.assertIn(f"`claude/fx1-5002` at {tip}", (self.root / "out/land-msg.txt").read_text())
         self.m["unit"]["tip"] = tip
         self.refuses("check", '--tip is admitted only for a manifest whose [unit].tip is "self"', extra=["--tip", tip])
 
@@ -705,7 +704,10 @@ class LandingEngine(unittest.TestCase):
         self.assertIn(f"FINAL MAKER: {self.m['records']['final_maker']['path']} at sha256 "
                       f"{landing.sha256(fm.read_bytes())[:16]}, pinned at this dry run", out)
         pkg = next(ln.split()[1] for ln in out.split("\n") if ln.startswith("PACKAGE "))
-        self.assertEqual(json.loads((self.root / "out/DRY-STAMP.json").read_text())["final_maker"], landing.sha256(fm.read_bytes()))
+        stamp = json.loads((self.root / "out/DRY-STAMP.json").read_text())
+        self.assertEqual((stamp["final_maker"], stamp["tip"]), (landing.sha256(fm.read_bytes()), tip))   # --tip, stamped
+        self.assertIn(f"TIP: {tip}, from --tip", out)
+        self.assertIn(f"`claude/fx1-5002` at {tip}", (self.root / "out/land-msg.txt").read_text())      # and printed
         hand_door = self.root / "hand/exchange/session/DOOR-FX1-banner-5003.md"
         hand_door.write_text(hand_door.read_text().replace("Read the package.", f"PACKAGE {pkg}"))
         fm.write_text(fm.read_text() + "a line the dry run never read\n")

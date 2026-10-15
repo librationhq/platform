@@ -121,10 +121,34 @@ def witnesses(c) -> list:
                  if ln.startswith("+") and not ln.startswith("+++")]
         n_added = sum(1 for ln in added if rx.match(ln))
         whole = show(c.clone, c.tip, p) or ""
-        if py and n_added:
-            out.append((p, n_added, len(rx.findall(whole))))
+        if py:                  # by the parse, not the text: a `def test_` inside a fixture's string is no test
+            now, before = py_tests(whole), py_tests(show(c.clone, c.mb, p) or "")
+            if now is not None and before is not None:
+                n_added, total = len(now - before), len(now)
+            else:
+                total = len(rx.findall(whole))
+            if n_added:
+                out.append((p, n_added, total))
         elif ts and (n_added or any(each.match(ln) for ln in added)):
             out.append((p, n_added, len(rx.findall(whole)), sum(1 for ln in added if each.match(ln)), len(each.findall(whole))))
+    return out
+
+
+def py_tests(src: str):
+    """The qualified names of a module's test functions (`Class.test_x`, or `test_x` at top level), or None when the
+    source does not parse."""
+    import ast
+    try:
+        tree = ast.parse(src)
+    except SyntaxError:
+        return None
+    out = set()
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test"):
+            out.add(node.name)
+        elif isinstance(node, ast.ClassDef):
+            out |= {f"{node.name}.{f.name}" for f in node.body
+                    if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef)) and f.name.startswith("test")}
     return out
 
 
