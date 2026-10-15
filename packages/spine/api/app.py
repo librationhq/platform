@@ -615,8 +615,9 @@ def report_read(receipt: str) -> HTMLResponse:
 
 @app.post("/r/{receipt}", response_class=HTMLResponse, include_in_schema=False)
 async def report_contest(receipt: str, request: Request) -> HTMLResponse:
-    """HER LINK MAY FILE ONE — the founder's ruling 261 of 2026-10-13, as
-    selected: "the receipt proves the contest; her link may file one". Her
+    """HER LINK MAY FILE ONE — the founder's ruling 261 of 2026-10-13
+    (exchange/RULINGS_2026-10-13.md:11, "Yes to both"): the receipt proves
+    the contest, and her link may file one. Her
     receipt page's form posts here, url-encoded (`why`); the receipt proves
     the contest exactly as the report door's JSON contest does
     (`appeal.submit_appeal`), so it is in her name. The answer is MB-1's page

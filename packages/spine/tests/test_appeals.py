@@ -453,8 +453,9 @@ class Appeals(unittest.TestCase):
         self.assertTrue(body["appeal_id"] and body["card_id"])
 
     def test_her_RECEIPT_page_files_a_CONTEST_in_her_NAME(self):
-        """The founder's ruling 261 (2026-10-13), as selected: "the receipt
-        proves the contest; her link may file one". Her report's receipt
+        """The founder's ruling 261 (2026-10-13,
+        exchange/RULINGS_2026-10-13.md:11, "Yes to both"): the receipt
+        proves the contest, and her link may file one. Her report's receipt
         page carries the contest form, and no other page does (an appeal's
         own page, the refusal). A contest filed from it is hers: sealed as
         her receipt's holder, the proof the receipt. The page answers with

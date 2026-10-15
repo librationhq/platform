@@ -240,8 +240,9 @@ SESSIONLESS = {
     #: that opens nothing (④), and her receipt opens that one report's
     #: status and nothing else — no words of hers, no id, no person.
     "GET /r/{receipt}",
-    #: 2026-10-13 (the appeals' round 7; the founder's ruling 261, "the
-    #: receipt proves the contest; her link may file one"; re-bound under
+    #: 2026-10-13 (the appeals' round 7; the founder's ruling 261,
+    #: exchange/RULINGS_2026-10-13.md:11, "Yes to both": the receipt proves
+    #: the contest, and her link may file one; re-bound under
     #: ruling 123): her receipt page's contest. It gives a holder of her ids
     #: nothing: without her receipt it is the receipt door's one refusal,
     #: and with it, it files a contest in her name, which is what the
@@ -346,8 +347,9 @@ def _page_html(texts):
                     f"<small>{door.NOT_SEATED}</small></p>")
         return f"<p>{html.escape(text)}</p>"
     safety, title, *said, _ = texts
-    # 2026-10-13 (the appeals' round 7; ruling 261, "her link may file
-    # one"): her report's page carries the contest form right after D12,
+    # 2026-10-13 (the appeals' round 7; ruling 261,
+    # exchange/RULINGS_2026-10-13.md:11, "Yes to both": her link may file
+    # one): her report's page carries the contest form right after D12,
     # the sentence that says the link may contest. Its markup is written out
     # here, never taken from the renderer, so a change there cannot move it.
     form = ("<form method=post><label for=why>What is wrong with how this "

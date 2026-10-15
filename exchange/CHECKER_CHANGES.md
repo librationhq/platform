@@ -1739,3 +1739,19 @@ The apply harness printed:
 **A correction to the round-12 note.** That note's landing order left MB-1 out. The hand's corrected order (from door 5120's finding on AC-10) is RULINGS-1 → R-1 → AC-10 (0130, entry 33) → STAGING-1 (0131, entry 34) → MB-1 (its entries 32a to 32e, read as 35a to 35e) → the appeals (0132) → EM-1 (37). So this unit's entries 32 and 33, with their notes, are read together as **entry 36** at landing, not 35. The migration stays 0132, since MB-1 adds none. No heading is edited.
 
 **How the landing merges onto MB-1.** MB-1 lands as one commit that applies its doored tip `db89321a7`, an ancestor of this branch since the round-5b re-cut. On a stand-in of that base, a plain merge from `a2eed0dfb` conflicts in eight files. The landing's window therefore merges with `db89321a7` as the merge base. Main's side of each file that only MB-1 changed is then MB-1's tip itself, so where this unit changed MB-1's files further, the merged file is this unit's, with no conflict. The register, the map and the stranger-source contract are resolved by round 12's rule.
+
+### 33 · round-18 note — ruling 261 cited by its line, and journey 1 re-bound — 2026-10-15 (maker 4976; rulings 64, 89, 123 and 235)
+
+*Appended on `claude/appeals-recut-4976` from `c51a506d1`. Nothing above is edited.*
+
+**The cure (records door 5137's A3, on #338).** Five comments and docstrings put the hand's reading of ruling 261 in quotation marks as his selection: `report_contest` in `api/app.py`, the module docstring of `api/receipt_door.py`, `test_her_RECEIPT_page_files_a_CONTEST_in_her_NAME` in `test_appeals.py`, and two comments in journey 1 (the `SESSIONLESS` entry for `POST /r/{receipt}`, and `_page_html`'s form). His selected option is "Yes to both" (`exchange/RULINGS_2026-10-13.md:11`). Each site now cites the ruling with that line, quotes only that label, and states the reading without quotation marks. No code, assertion or test moves. The map's `report_contest` line is regenerated.
+
+**The re-binding** (ruling 123, `exchange/RULINGS_2026-09-30.md:15-19`; in-branch under ruling 235):
+- Journey 1's digest moves `754072608c3c362de18dc1012e740428e37100d13335e8f91b8d408a78526a5d` → `8af2dbf8a955eff0e6183926aad4319d85435b482d261e38715ca9397924364f` (71,173 bytes). Its only change is the two comments above (+6 −4).
+- The refusal first, at 23:53:59 IST: `packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_journey_1_member_reports.py`.
+- After the edit, at 23:54:05: `source contract OK`.
+- Journey 5 does not move.
+
+**Doors owed on this re-binding:** ruling 123's two, an ordinary door's signature over journey 1's bytes at `8af2dbf8…` and a second door's written NO. Door 5063's signature at `75407260…` covers the bytes before this note, not these.
+
+**Revert:** `git revert <this note's commit>`. No revert has been run.

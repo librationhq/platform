@@ -37,8 +37,9 @@ once, through `ride_back._html`, until his member design round (ruling 147).
 The page is English (`lang=en`): a member's language on the record
 (his decision of 2026-10-01) is another unit's.
 
-**HER LINK MAY FILE ONE** (the founder's ruling 261 of 2026-10-13, as
-selected: "the receipt proves the contest; her link may file one"). Her
+**HER LINK MAY FILE ONE** (the founder's ruling 261 of 2026-10-13,
+exchange/RULINGS_2026-10-13.md:11, "Yes to both"): the receipt proves the
+contest, and her link may file one. Her
 report's page ends with the contest form, after D12, and D12 says so: "see
 this page and contest in your name". The form posts back to the page's own
 address (`POST /r/{receipt}`, `api/app.py`), so the receipt never appears in

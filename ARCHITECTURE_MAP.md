@@ -48,7 +48,7 @@
 - `def intake_safety_posture` — §5.1a(iv): the intake surface reads this ON LOAD. True when the
 - `def mount_console` — Serve `web/dist` from this process: the hashed assets, then the SPA
 - `def notice_page` — THE NOTICE PAGE — the honest end of an SMS, and the ONLY place a
-- `async def report_contest` — HER LINK MAY FILE ONE — the founder's ruling 261 of 2026-10-13, as
+- `async def report_contest` — HER LINK MAY FILE ONE — the founder's ruling 261 of 2026-10-13
 - `def report_read` — THE RECEIPT'S DOOR — the reporter's read (ruling 144): her receipt
 - `def ride_back_answer` — THE REPORTER'S ANSWER to the ride-back ask (2026-09-30; the
 - `def sms_inbound` — D4 — the inbound half of the founder's channel pivot. A member
