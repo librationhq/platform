@@ -1,0 +1,130 @@
+"""tools/landing — THE LANDING ENGINE (the founder's ruling 278 of 2026-10-14).
+
+One tool, driven by a per-unit TOML manifest (`tools/landing/manifests/<unit>.toml`),
+performs every check the eight bespoke landing windows performed, generates every
+derivable sentence of the five landing texts from the measured record, carries the
+evidence in two lanes (ruling 279) with the account's home path redacted (ruling
+287), splits records pull requests under the CI door's cap (ruling 290), and drives
+a landing to its gate. It never merges: the hand merges.
+
+    python3 -m tools.landing check   --manifest M --clone C --hand H
+    python3 -m tools.landing dry     --manifest M --clone C --hand H --out DIR
+    python3 -m tools.landing run     --manifest M --clone C --hand H --out DIR
+    python3 -m tools.landing gate    --manifest M --clone C --hand H --out DIR
+    python3 -m tools.landing records --manifest M --clone C --hand H --out DIR --part K
+
+Every refusal is one line opening `REFUSE: `; the process then exits 1 (fail
+closed). `CATALOGUE_MAP.md` traces every check of the windows' catalogue
+(`exchange/session-2026-10-11-claude/INV-LANDING-ENGINE-5141.md` §1) to the
+function and test that implements it here, or says why it is generated away.
+
+This file holds what every module shares: the refusal, the git runner, and the
+facts that are the same for every landing.
+"""
+import functools
+import hashlib
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+#: The engine imports the tree's own modules by path (the person-data guard); it never writes their bytecode
+#: into the tree it measures (as `evals/check_landing.py` does not).
+sys.dont_write_bytecode = True
+
+#: The GitHub remote, anchored: the windows' one regex (catalogue §1.D).
+ANCHOR = re.compile(r"^(https://github\.com/|git@github\.com:)librationhq/platform(\.git)?$")
+SLUG = "librationhq/platform"
+NOW_ANCHOR = "## Now (top unchecked item = next pass's work)\n\n"
+REGISTER = "exchange/CHECKER_CHANGES.md"
+FIX_PLAN, LOG = "fix_plan.md", "session/HANDOFF_LOG.md"
+#: The walls (THE_HANDOFF §2): never opened, never carried, never staged.
+WALLED = re.compile(r"(^|/)sheets/|exchange/founder-lane/|exchange/sealed-lane/|DOSSIER"
+                    r"|crucible/ANSWERS|(^|/)\.env")
+LOAD_CEILING = 8.0          # ruling 284: no gate at a 1-minute load of 8 or more
+
+
+class Refused(Exception):
+    """One refusal. `__main__` prints `REFUSE: <reason>` and exits 1."""
+
+
+def refuse(reason) -> None:
+    raise Refused(" ".join(str(reason).split()))     # always one line
+
+
+def run(argv, cwd=None, input=None, env=None) -> subprocess.CompletedProcess:
+    return subprocess.run([str(a) for a in argv], cwd=cwd, input=input, env=env,
+                          capture_output=True, text=True)
+
+
+def git(repo, *args, input=None, ok=(0,)) -> str:
+    """git -C repo ARGS, stdout; any status outside `ok` refuses (fail closed)."""
+    p = run(["git", "-C", repo, *args], input=input)
+    if p.returncode not in ok:
+        refuse(f"git {' '.join(map(str, args))[:120]} exited {p.returncode}: "
+               f"{(p.stderr.strip().splitlines() or [''])[0][:200]}")
+    return p.stdout
+
+
+def gitrc(repo, *args) -> int:
+    return run(["git", "-C", repo, *args]).returncode
+
+
+@functools.lru_cache(maxsize=None)
+def show(repo, rev, path):
+    """The blob at rev:path as text, or None where it does not exist. Cached for one command: the engine never
+    moves HEAD, and `__main__` clears the cache at every command's start."""
+    p = run(["git", "-C", repo, "show", f"{rev}:{path}"])
+    return p.stdout if p.returncode == 0 else None
+
+
+def blob(repo, rev, path):
+    """The blob id at rev:path (rev ':' alone is the index), or None."""
+    spec = f":{path}" if rev == ":" else f"{rev}:{path}"
+    p = run(["git", "-C", repo, "rev-parse", "-q", "--verify", spec])
+    return p.stdout.strip() if p.returncode == 0 else None
+
+
+@functools.lru_cache(maxsize=None)
+def _names(repo, a, b, opts) -> tuple:
+    return tuple(p for p in git(repo, "diff", "--name-only", "--no-renames", *opts, a, b).split("\n") if p)
+
+
+def names(repo, a, b, *opts) -> list:
+    return list(_names(str(repo), a, b, opts))
+
+
+def sha256(data) -> str:
+    return hashlib.sha256(data if isinstance(data, bytes) else data.encode("utf-8")).hexdigest()
+
+
+def last_line(text: str) -> str:
+    """What `tail -n 1` prints: the last line, a trailing newline not counted."""
+    lines = text.split("\n")
+    return (lines[:-1] if text.endswith("\n") else lines)[-1] if text else ""
+
+
+def fmt(n: int) -> str:
+    return f"{n:,}"
+
+
+def plural(n: int, one: str, many: str = None) -> str:
+    return f"{fmt(n)} {one if n == 1 else (many or one + 's')}"
+
+
+def listing(items) -> str:
+    """'a', 'a and b', 'a, b and c' — the texts' own list form."""
+    items = list(items)
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1] if items else ""
+
+
+def tree_attr(repo: Path, rel: str, name: str):
+    """A module-level literal of a file in the tree, read by ast — never imported."""
+    import ast
+    src = (Path(repo) / rel).read_text(encoding="utf-8")
+    for node in ast.walk(ast.parse(src)):
+        tgt = node.target if isinstance(node, ast.AnnAssign) else (
+            node.targets[0] if isinstance(node, ast.Assign) and len(node.targets) == 1 else None)
+        if isinstance(tgt, ast.Name) and tgt.id == name and node.value is not None:
+            return ast.literal_eval(node.value)
+    refuse(f"{rel} holds no literal {name}")

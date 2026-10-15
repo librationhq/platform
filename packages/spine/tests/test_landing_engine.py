@@ -1,0 +1,795 @@
+"""THE LANDING ENGINE (`tools/landing`, ruling 278), driven end to end on a fictional
+landing, and every refusal the windows' catalogue names exercised by a tampered fixture.
+
+Hermetic: each test builds temporary git repositories (a main, a unit branch, a bare
+remote standing in for GitHub through a `url.<bare>.insteadOf` rewrite, and a hand's
+checkout holding fictional door and maker reports), with no network, no Docker, no
+`gh` and no real remote. The tree tools the engine reuses are the repository's own
+files copied into the fixture (`evals/check_landing.py`, `packages/spine/pii.py`,
+`packages/spine/tests/sqltext.py`); the map, the §22 seal and the stranger contract
+are small stand-ins with the same command-line contract, so the engine's handling of
+their verdicts is what is tested, never their internals.
+
+The end-to-end tests are the primary verdict: `dry` then `run` on the fixture end in
+a staged tree whose porcelain, generated texts and carried records are checked; the
+controls each tamper one thing and assert the one `REFUSE` line it must produce.
+"""
+import contextlib
+import io
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+import textwrap
+import unittest
+from pathlib import Path
+from unittest import mock
+
+REPO = Path(__file__).resolve().parents[3]
+import sys  # noqa: E402
+sys.path.insert(0, str(REPO))
+from tools import landing  # noqa: E402
+from tools.landing import __main__ as cli, carry, checks, gate, manifest, texts, write  # noqa: E402
+
+GH = "https://github.com/librationhq/platform.git"
+HOME = "/Users/fixture-account"           # a fictional home: the redaction's subject in these tests
+ENV = {**os.environ, "GIT_ALLOW_PROTOCOL": "file", "GIT_AUTHOR_NAME": "Fixture", "GIT_AUTHOR_EMAIL": "fixture@example.edu",
+       "GIT_COMMITTER_NAME": "Fixture", "GIT_COMMITTER_EMAIL": "fixture@example.edu",
+       "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull}
+TODAY = "2026-10-14"
+
+
+def git(cwd, *args, check=True):
+    p = subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True, env=ENV)
+    if check and p.returncode:
+        raise AssertionError(f"git {args}: {p.stderr}")
+    return p.stdout.strip()
+
+
+def put(root, rel, text):
+    p = Path(root) / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(text, encoding="utf-8")
+
+
+def filler(n, last):
+    return "".join(f"filler line {i}\n" for i in range(1, n)) + last + "\n"
+
+
+ARCHMAP = '''import pathlib, sys
+root = pathlib.Path(__file__).resolve().parents[1]
+mods = sorted(p.name for p in (root / "packages/spine").glob("*.py"))
+migs = sorted(p.name for p in (root / "db/migrations").glob("*.sql"))
+text = "# map\\n\\n**%d modules · %d migrations**\\n\\n" % (len(mods), len(migs))
+text += "".join("| `%s` | module |\\n" % m for m in mods) + "".join("| `%s` |\\n" % m for m in migs)
+if sys.argv[1:] == ["--check"]:
+    sys.exit(0 if (root / "ARCHITECTURE_MAP.md").read_text() == text and not (root / "BREAK_MAP").exists() else 1)
+print(text, end="")
+'''
+PINS = 'import pathlib, sys\nr = pathlib.Path(__file__).resolve().parents[1]\nok = not (r / "BREAK_SEAL").exists()\n' \
+       'print("" if (r / "QUIET_SEAL").exists() else "• §22 seal: ✓ intact (5 blocks)" if ok else "• §22 seal: ✗ moved")\n' \
+       'sys.exit(0 if ok else 1)\n'
+STRANGER = ('def check_source(root):\n    if (root / "BREAK_STRANGER").exists():\n'
+            '        raise Exception("source differs from reviewed contract: x")\n    return {"files": {}}\n')
+
+
+def migrations_test_file(always):
+    return textwrap.dedent(f'''\
+        import re
+        ALLOWED_WEAKENINGS: dict[str, list[str]] = {{
+            "0001": [],
+        }}
+        def l6(version):
+            return ALLOWED_WEAKENINGS.get(version, [])
+        class T:
+            def test_anchor(self, stripped):
+                self.assertEqual(
+                    sum(len(re.findall(r"ENABLE\\s+ALWAYS\\s+TRIGGER", s, re.IGNORECASE))
+                        for s in stripped), {always},
+                    "the ENABLE ALWAYS TRIGGER anchor moved")
+                self.assertEqual(
+                    sum(len(re.findall(r"ENABLE\\s+ROW\\s+LEVEL\\s+SECURITY", s,
+                                       re.IGNORECASE)) for s in stripped), 1,
+                    "the RLS anchor moved")
+        ''')
+
+
+def report(title, body, last, header="*Saved verbatim by the orchestrating hand from a fictional agent's message.*"):
+    return f"{header}\n\n{title}\n\n{body}\n\n{last}\n"
+
+
+class Fixture:
+    """main, a unit branch FX-1 and a hand's checkout, built once per class and copied per test."""
+
+    def __init__(self, root: Path):
+        self.root = root
+        w = root / "work"
+        w.mkdir(parents=True)
+        git(w, "init", "-q", "-b", "main")
+        for rel in ("evals/check_landing.py", "packages/spine/pii.py", "packages/spine/tests/sqltext.py"):
+            put(w, rel, (REPO / rel).read_text(encoding="utf-8"))
+        put(w, "packages/spine/tests/__init__.py", "")
+        put(w, "packages/spine/tests/test_fictional_register.py",
+            '_COMMIT_TRAILER = {("evidence/", b"landing-bot@example.org")}\n')
+        put(w, "tools/session.py", 'SEALED = [\n    "AGENTS.md",\n    "evals/check_pins.py",\n]\n')
+        put(w, "tools/door.py", 'MAX_DIFF_BYTES = 800_000\nMANIFEST_PREFIXES = ("evidence/captures/",)\n')
+        put(w, "tools/archmap.py", ARCHMAP)
+        put(w, "tools/stranger.py", STRANGER)
+        put(w, "evals/check_pins.py", PINS)
+        put(w, "AGENTS.md", "# the door\n")
+        put(w, ".github/workflows/gates.yml", "name: gates\non:\n  pull_request:\njobs:\n  gates:\n    name: shard "
+            "${{ matrix.shard }} of 2\n    strategy:\n      matrix:\n        shard: [1, 2]\n  checker:\n    name: the "
+            "deterministic checker\n")
+        put(w, "fix_plan.md", "# fix_plan\n\n## Now (top unchecked item = next pass's work)\n\n> **⟢ 2026-10-01 · AN "
+            "OLDER BANNER (X-0).** It stays.\n\n- [ ] the next item\n")
+        put(w, "session/HANDOFF_LOG.md", "# the log\n\n## 2026-10-01 — an older entry\n\nIt stays.\n")
+        put(w, "exchange/CHECKER_CHANGES.md", "# the register\n\n## 1 · 2026-09-01 — the first\n\nBody.\n\n"
+            "## 2 · 2026-09-02 — the second\n\nBody.\n")
+        put(w, "exchange/RULINGS_2026-09-12.md", filler(262, "## 13. THE AUTHORITY THAT REPLACES IT"))
+        put(w, "exchange/STANDING_AUTHORITY.md", filler(143, "**36 · A RULING IS CITABLE ONLY FROM AN ARTIFACT**")
+            + filler(15, "**38 · EVIDENCE A LANDING RESTS ON MUST BE RETRIEVABLE**"))
+        put(w, "exchange/RULINGS_2026-10-14.md", "# RULINGS\n\n" + "".join(
+            f"**{n} — ruling {n} of the fixture.** Selected: **\"Yes\"**.\n\n" for n in (278, 279, 282, 286, 287, 290))
+            + "**300 — the fixture's own ruling.** Selected: **\"Land the fixture\"**.\n")
+        put(w, "db/migrations/0001_a.sql", "CREATE TRIGGER a; ALTER TABLE t ENABLE ALWAYS TRIGGER a;\n"
+            "ALTER TABLE t ENABLE ROW LEVEL SECURITY;\n")
+        put(w, "db/migrations/0002_b.sql", "-- ENABLE ALWAYS TRIGGER in a comment does not count\n"
+            "ALTER TABLE u ENABLE ALWAYS TRIGGER b;\n")
+        put(w, "packages/spine/tests/test_migrations.py", migrations_test_file(2))
+        put(w, "packages/spine/shared.py", "def top():\n    return 1\n\n\n" + "".join(f"# line {i}\n" for i in range(30))
+            + "\n\ndef bottom():\n    return 2\n")
+        self.regen(w)
+        git(w, "add", "-A")
+        git(w, "commit", "-q", "-m", "base")
+        self.base = git(w, "rev-parse", "HEAD")
+        # the unit, on its branch: a migration, a module, the register entry, both-sided and tip-only files
+        git(w, "checkout", "-q", "-b", "claude/fx1-5002")
+        put(w, "db/migrations/0003_c.sql", "-- FIXTURE-1: EVERY FIXTURE IS KEPT.\nALTER TABLE v ENABLE ALWAYS TRIGGER c;\n")
+        put(w, "packages/spine/tests/test_migrations.py", migrations_test_file(3))
+        put(w, "packages/spine/unit.py", '"""FIXTURE-1 — EVERY FIXTURE IS KEPT, BY THE SCHEMA.\n\n'
+            'The fold flips `folded` once and refuses every other write."""\n')
+        s = (w / "packages/spine/shared.py").read_text()
+        put(w, "packages/spine/shared.py", s.replace("return 2", "return 2 + 0  # the unit's change"))
+        r = (w / "exchange/CHECKER_CHANGES.md").read_text()
+        put(w, "exchange/CHECKER_CHANGES.md", r + "\n## 32 (provisional) · 2026-10-14 — the fixture unit's checker move"
+            "\n\nThe unit's entry.\n\n## ADDED test_fixture (1 calls)\n")
+        self.regen(w)
+        git(w, "add", "-A")
+        git(w, "commit", "-q", "-m", "FX-1: the unit\n\nCo-Authored-By: Claude Opus 5.5 <landing-bot@example.org>")
+        self.tip = git(w, "rev-parse", "HEAD")
+        # a variant that also moves a sealed path
+        git(w, "checkout", "-q", "-b", "claude/fx1-sealed")
+        put(w, "AGENTS.md", "# the door, moved\n")
+        git(w, "commit", "-q", "-am", "moves a sealed path")
+        self.sealed_tip = git(w, "rev-parse", "HEAD")
+        git(w, "checkout", "-q", "-b", "claude/fx1-sealed-list", self.tip)
+        put(w, "tools/session.py", 'SEALED = [\n    "AGENTS.md",\n]\n')
+        git(w, "commit", "-q", "-am", "moves the SEALED list itself")
+        self.sealed_list_tip = git(w, "rev-parse", "HEAD")
+        # a predecessor P on the base, and a unit FX-2 cut onto P; main will land P as one commit
+        git(w, "checkout", "-q", "-b", "claude/pred", self.base)
+        put(w, "packages/spine/pred.py", "PRED = 1\n")
+        r0 = (w / "exchange/CHECKER_CHANGES.md").read_text()
+        self.pred_entry = "\n## 32 (provisional) · 2026-10-12 — the predecessor's entry\n\nBody.\n"
+        put(w, "exchange/CHECKER_CHANGES.md", r0 + self.pred_entry)
+        self.regen(w)
+        git(w, "add", "-A")
+        git(w, "commit", "-q", "-m", "PRED: the predecessor")
+        self.pred = git(w, "rev-parse", "HEAD")
+        git(w, "checkout", "-q", "-b", "claude/fx2-5006")
+        put(w, "packages/spine/fx2.py", '"""FIXTURE-2 — CUT ONTO ITS PREDECESSOR."""\n')
+        put(w, "exchange/CHECKER_CHANGES.md", r0 + self.pred_entry + "\n## 32 (provisional) · 2026-10-14 — FX-2's entry\n\nBody.\n")
+        self.regen(w)
+        git(w, "add", "-A")
+        git(w, "commit", "-q", "-m", "FX-2: the unit")
+        self.fx2_tip = git(w, "rev-parse", "HEAD")
+        # main moves on: another unit lands, appending its register entry and a module (the map conflicts)
+        git(w, "checkout", "-q", "main")
+        put(w, "packages/spine/other.py", "OTHER = 1\n")
+        s = (w / "packages/spine/shared.py").read_text()
+        put(w, "packages/spine/shared.py", s.replace("return 1", "return 1 + 0  # main's change"))
+        r = (w / "exchange/CHECKER_CHANGES.md").read_text()
+        put(w, "exchange/CHECKER_CHANGES.md", r + "\n## 32 (provisional) · 2026-10-13 — another unit's entry\n\nBody.\n")
+        self.regen(w)
+        git(w, "add", "-A")
+        git(w, "commit", "-q", "-m", "land: another unit (#1)")
+        put(w, "packages/spine/pred.py", "PRED = 1\n")         # the predecessor lands as one commit
+        put(w, "exchange/CHECKER_CHANGES.md", (w / "exchange/CHECKER_CHANGES.md").read_text() + self.pred_entry)
+        self.regen(w)
+        git(w, "add", "-A")
+        git(w, "commit", "-q", "-m", "land: the predecessor — PRED (rulings 300) (#2)")
+        self.main = git(w, "rev-parse", "HEAD")
+        git(root, "clone", "-q", "--bare", str(w), "remote.git")
+        git(root, "clone", "-q", str(root / "remote.git"), "clone")
+        git(root / "clone", "config", "remote.origin.url", GH)
+        git(root / "clone", "config", f"url.{root / 'remote.git'}.insteadOf", GH)
+        self.hand()
+
+    @staticmethod
+    def regen(w):
+        put(w, "ARCHITECTURE_MAP.md", subprocess.run([sys.executable, w / "tools/archmap.py"], capture_output=True,
+                                                     text=True, check=True).stdout)
+
+    def hand(self):
+        h = self.root / "hand" / "exchange/session"
+        put(h, "DOOR-FX1-a-5001.md", report("# DOOR 5001: the ordinary door on FX-1, first read",
+                                            "## BLOCKING\n\n**B1. The fixture's first finding is real.**", "REFUSED"))
+        put(h, "DOOR-FX1-a-r2-5001.md", report("# DOOR 5001, round 2: the ordinary door on FX-1",
+                                               "## BLOCKING\n\n**None.**\n\n## Advisory\n\n**A1. A fixture advisory.**",
+                                               "SAFE"))
+        put(h, "DOOR-FX1-b-r2-5004.md", report("# DOOR 5004, round 2: the second door on FX-1",
+                                               "## BLOCKING\n\n**None.**", "SAFE"))
+        put(h, "DOOR-FX1-banner-5003.md", report("# DOOR 5003: the banner door on FX-1's package",
+                                                 "Read the package.", "SAFE"))
+        put(h, "M-FX1-5002-report.md", report("MAKER 5002: FX-1, the first cut", "Built it.", "Tip, not pushed: abc"))
+        put(h, "M-FX1-5002-round2-report.md", report("MAKER 5002, FX-1, round 2: the final cut",
+                                                     f"Scratch at {HOME}/Work/x and -Users-fixture-account-Work-y.",
+                                                     "Tip, not pushed: def"))
+        put(h, "INV-FX1-5000.md", report("INVESTIGATOR 5000: the fixture's question", "Measured.", "REPORT-ONLY"))
+
+    def manifest(self, root, **over):
+        h = root / "hand"
+        pin = lambda rel: {"path": rel, "sha256": landing.sha256((h / rel).read_bytes()),
+                           "last": landing.last_line((h / rel).read_text())}
+        x = "exchange/session/"
+        m = {
+            "unit": {"id": "FX-1", "title": "every fixture is kept by the schema", "evidence_dir": "fx-1-2026-10-14",
+                     "branch": "claude/fx1-5002", "tip": self.tip, "base": self.base, "rulings": "300; 64 89"},
+            "merge": {"mechanics": "merge", "file": [
+                {"path": "exchange/CHECKER_CHANGES.md", "strategy": "register-append", "hunks": 1},
+                {"path": "ARCHITECTURE_MAP.md", "strategy": "regenerate-map"},
+                {"path": "packages/spine/shared.py", "strategy": "line-for-line"}]},
+            "basis": {"kind": "founder", "date": "2026-10-14", "ruling": 300, "cite": "exchange/RULINGS_2026-10-14.md:15",
+                      "quote": "Land the fixture", "gloss": "the fixture lands",
+                      "signers": [x + "DOOR-FX1-a-r2-5001.md", x + "DOOR-FX1-b-r2-5004.md"],
+                      "session": "https://claude.ai/code/session_fixture", "co_author": "Claude Fable 5.1"},
+            "records": {"door_tag": "FX1", "globs": [x + "*FX1*"], "final_maker": pin(x + "M-FX1-5002-round2-report.md"),
+                        "lane": [pin(x + n) for n in ("DOOR-FX1-a-5001.md", "DOOR-FX1-a-r2-5001.md",
+                                                      "DOOR-FX1-b-r2-5004.md", "M-FX1-5002-report.md", "INV-FX1-5000.md")],
+                        "not_carried": []},
+            "substance": {"what_it_is": "Its module opens: \"FIXTURE-1 — EVERY FIXTURE IS KEPT, BY THE SCHEMA.\" "
+                                        "The fold flips `folded` once, under ruling 300.",
+                          "what_it_does_not_do": "- it does not close the fixture's ceiling;",
+                          "what_does_not_change": "No real wire."},
+            "decisions": [{"door": 5001, "round": 2, "id": "A1", "disposition": "left, as named"}],
+            "basis_cites": [{"file": "exchange/RULINGS_2026-10-14.md", "line": 15, "opening": "**300 — ",
+                             "what": "ruling 300, the fixture's own"}],
+        }
+        for k, v in over.items():
+            sect, _, key = k.partition("__")
+            if key:
+                m[sect][key] = v
+            else:
+                m[sect] = v
+        return m
+
+
+def toml(m) -> str:
+    """The manifest dict as TOML — the subset the engine reads, written by hand (stdlib has no writer)."""
+    def val(v):
+        if isinstance(v, str):
+            return json.dumps(v, ensure_ascii=False)
+        if isinstance(v, bool):
+            return "true" if v else "false"
+        if isinstance(v, (int, float)):
+            return str(v)
+        if isinstance(v, list):
+            return "[" + ", ".join(val(x) for x in v) + "]"
+        if isinstance(v, dict):
+            return "{" + ", ".join(f"{json.dumps(k)} = {val(x)}" for k, x in v.items()) + "}"
+        raise TypeError(v)
+    out = []
+    cites = m.pop("basis_cites", [])
+    for sect in ("unit", "deps", "merge", "basis", "records", "substance"):
+        if sect not in m:
+            continue
+        out.append(f"[{sect}]")
+        for k, v in m[sect].items():
+            if sect == "merge" and k == "file":
+                continue
+            out.append(f"{k} = {val(v)}")
+        if sect == "merge":
+            for f in m["merge"].get("file", []):
+                out.append("[[merge.file]]")
+                out += [f"{k} = {val(v)}" for k, v in f.items()]
+        if sect == "basis":
+            for c_ in cites:
+                out.append("[[basis.cites]]")
+                out += [f"{k} = {val(v)}" for k, v in c_.items()]
+    for d in m.get("decisions", []):
+        out.append("[[decisions]]")
+        out += [f"{k} = {val(v)}" for k, v in d.items()]
+    return "\n".join(out) + "\n"
+
+
+class LandingEngine(unittest.TestCase):
+    """The engine end to end on the fixture, then one tampered fixture per refusal."""
+
+    @classmethod
+    def setUpClass(cls):
+        # no git process of this module or of the engine under test may reach a network: file transport only
+        cls.no_network = mock.patch.dict(os.environ, {"GIT_ALLOW_PROTOCOL": "file"})
+        cls.no_network.start()
+        cls.tmp = Path(tempfile.mkdtemp(prefix="landing-engine-test."))
+        cls.fx = Fixture(cls.tmp / "template")
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+        cls.no_network.stop()
+
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp(dir=self.tmp)) / "fx"
+        shutil.copytree(self.tmp / "template", self.root, symlinks=True)
+        self.clone = self.root / "clone"
+        git(self.clone, "config", "--remove-section", f"url.{self.tmp / 'template' / 'remote.git'}")
+        git(self.clone, "config", f"url.{self.root / 'remote.git'}.insteadOf", GH)
+        self.m = self.fx.manifest(self.root)
+        self.m["records"]["signing_door"] = {"path": "exchange/session/DOOR-FX1-banner-5003.md"}
+
+    # ---- the driver ------------------------------------------------------------------------------
+    def engine(self, cmd, m=None, today=TODAY, extra=()):
+        (self.root / "fx.toml").write_text(toml(json.loads(json.dumps(m or self.m))), encoding="utf-8")
+        out = io.StringIO()
+        with mock.patch.object(carry, "home", lambda: HOME), mock.patch.object(cli, "today", lambda: today), \
+                contextlib.redirect_stdout(out):
+            rc = cli.main([cmd, "--manifest", str(self.root / "fx.toml"), "--clone", str(self.clone),
+                           "--hand", str(self.root / "hand"), *(["--out", str(self.root / "out")] if cmd != "check" else []),
+                           *extra])
+        return rc, out.getvalue()
+
+    def refuses(self, cmd, fragment, m=None, **kw):
+        rc, out = self.engine(cmd, m, **kw)
+        lines = [ln for ln in out.split("\n") if ln.startswith("REFUSE: ")]
+        self.assertEqual(rc, 1, out[-600:])
+        self.assertEqual(len(lines), 1, out[-600:])
+        self.assertIn(fragment, lines[0])
+        return lines[0]
+
+    def passes(self, cmd, m=None, **kw):
+        rc, out = self.engine(cmd, m, **kw)
+        self.assertEqual(rc, 0, out[-1200:])
+        return out
+
+    def real_origin(self):
+        """A real run's origin: the GitHub URL with no rewrite; its two network reads answered locally."""
+        git(self.clone, "config", "--remove-section", f"url.{self.root / 'remote.git'}")
+        head = lambda d: git(d, "rev-parse", "HEAD")
+        return [mock.patch.object(checks, "remote_main", head), mock.patch.object(checks, "open_prs", lambda d: 0)]
+
+    def main_moves(self, rel, text, msg="main moves"):
+        put(self.clone, rel, text)
+        git(self.clone, "add", "-A")
+        git(self.clone, "commit", "-q", "-m", msg)
+        git(self.clone, "push", "-q", str(self.root / "remote.git"), "main")
+
+    def pin_hand(self):
+        self.m["records"] = {**self.fx.manifest(self.root)["records"], "signing_door": self.m["records"]["signing_door"]}
+
+    # ---- the end-to-end verdict: dry, then run, then the records lane ---------------------------------
+    def test_dry_then_run_then_records_lands_the_fixture_staged_and_every_text_generated(self):
+        out = self.passes("dry")
+        pkg = next(ln.split()[1] for ln in out.split("\n") if ln.startswith("PACKAGE "))
+        self.assertEqual(git(self.clone, "status", "--porcelain"), "", "dry writes nothing in <clone>")
+        o = self.root / "out"
+        for name in ("land-msg.txt", "banner.txt", "banner-wrapped.txt", "log-entry.txt", "README-doors.md",
+                     "README-makers.md", "README-records-1-doors.md", "README-records-1-makers.md", "DRY-STAMP.json"):
+            self.assertTrue((o / name).is_file(), name)
+        msg = (o / "land-msg.txt").read_text()
+        self.assertIn("lands as entry 4, the next number in main's register", msg)       # ruling 286
+        self.assertIn("2 checkers that built none of it signed", msg)
+        self.assertIn('"**B1. The fixture\'s first finding is real.**"', msg)             # pasted, never typed
+        self.assertNotIn("fixture-account", msg + (o / "README-makers.md").read_text())
+        hand_door = self.root / "hand/exchange/session/DOOR-FX1-banner-5003.md"
+        hand_door.write_text(hand_door.read_text().replace("Read the package.", f"Read the package. PACKAGE {pkg}"))
+        with self.real_origin()[0], self.real_origin_prs():
+            out = self.passes("run")
+        self.assertIn("READY", out)
+        por = git(self.clone, "status", "--porcelain").split("\n")
+        self.assertIn(" M fix_plan.md", por)
+        self.assertIn(" M session/HANDOFF_LOG.md", por)
+        self.assertIn("A  evidence/doors/fx-1-2026-10-14/DOOR-FX1-banner-5003.md", por)
+        self.assertIn("A  evidence/makers/fx-1-2026-10-14/M-FX1-5002-round2-report.md", por)
+        carried = (self.clone / "evidence/makers/fx-1-2026-10-14/M-FX1-5002-round2-report.md").read_text()
+        self.assertIn("<HOME>/Work/x", carried)
+        self.assertIn("<HOME>-Work-y", carried)
+        self.assertTrue(carried.startswith("*Carried by the landing engine with the account's home path replaced"))
+        self.assertIn("lands as entry 4.*", (self.clone / "exchange/CHECKER_CHANGES.md").read_text())
+        fp = (self.clone / "fix_plan.md").read_text()
+        self.assertIn("## Now (top unchecked item = next pass's work)\n\n> **⟢ 2026-10-14 · EVERY FIXTURE IS KEPT", fp)
+        # the records lane, once the code PR has merged (here: committed and pushed on the fixture's main)
+        git(self.clone, "add", "-A")
+        git(self.clone, "commit", "-q", "-F", str(o / "run" / "land-msg.txt"))
+        git(self.clone, "push", "-q", str(self.root / "remote.git"), "main")
+        with mock.patch.object(checks, "remote_main", lambda d: git(d, "rev-parse", "HEAD")), self.real_origin_prs():
+            out = self.passes("records", extra=["--part", "1"])
+        self.assertIn("READY — records part 1 of 1", out)
+        por = git(self.clone, "status", "--porcelain").split("\n")
+        self.assertIn("A  evidence/doors/fx-1-2026-10-14/README-records-1.md", por)
+        self.assertIn("A  evidence/makers/fx-1-2026-10-14/INV-FX1-5000.md", por)
+        self.assertIn(" M session/HANDOFF_LOG.md", por)
+        rmsg = (o / "records-1" / "land-msg.txt").read_text()
+        self.assertTrue(rmsg.startswith("records: every fixture is kept by the schema — FX-1, the records lane, part 1 of 1"))
+
+    def real_origin_prs(self):
+        return mock.patch.object(checks, "open_prs", lambda d: 0)
+
+    # ---- A, B: the inputs and the hand's records ----------------------------------------------------
+    def test_a_tampered_carried_file_refuses(self):
+        p = self.root / "hand/exchange/session/DOOR-FX1-a-r2-5001.md"
+        p.write_text(p.read_text() + "tampered\n")
+        self.refuses("check", "DOOR-FX1-a-r2-5001.md in the hand's checkout is not the pinned bytes")
+
+    def test_a_missing_SAFE_last_line_on_the_signing_door_refuses(self):
+        p = self.root / "hand/exchange/session/DOOR-FX1-banner-5003.md"
+        p.write_text(p.read_text().replace("\nSAFE\n", "\nREFUSED\n"))
+        self.refuses("check", "the report does not end SAFE")
+
+    def test_a_fixed_row_passed_as_the_signing_door_refuses(self):
+        x = "exchange/session/DOOR-FX1-banner-5003.md"
+        h = self.root / "hand" / x
+        self.m["records"]["lane"].append({"path": x, "sha256": landing.sha256(h.read_bytes()), "last": "SAFE"})
+        self.refuses("check", "is a fixed carried row, never the signing door's report")
+
+    def test_a_report_saved_and_neither_carried_nor_named_refuses(self):
+        put(self.root / "hand/exchange/session", "DOOR-FX1-b-r3-5004.md", report("# DOOR 5004, round 3", "x", "SAFE"))
+        self.refuses("check", "neither carried nor named not-carried")
+
+    def test_the_account_name_left_in_a_record_refuses(self):
+        p = self.root / "hand/exchange/session/M-FX1-5002-report.md"
+        p.write_text(p.read_text().replace("Built it.", "Built it as fixture-account."))
+        self.pin_hand()
+        self.refuses("dry", "carries the account name (ruling 287)")
+
+    # ---- C, D: the base and the origin ------------------------------------------------------------------
+    def test_a_wrong_base_refuses(self):
+        self.m["unit"]["base"] = self.fx.main
+        self.refuses("check", "the merge base of main and the tip is not")
+
+    def test_the_tip_already_on_main_refuses(self):
+        self.m["unit"]["tip"], self.m["unit"]["branch"] = self.fx.base, "claude/none"
+        self.refuses("check", "the tip is already on main")
+
+    def test_a_dirty_tree_refuses(self):
+        put(self.clone, "stray.txt", "x\n")
+        self.refuses("check", "tree dirty")
+
+    def test_an_insteadOf_rewrite_refuses_a_real_run(self):
+        self.refuses("run", "git rewrites origin to")
+
+    def test_a_pushInsteadOf_rule_refuses(self):
+        git(self.clone, "config", "url.https://example.org/x.pushInsteadOf", GH)
+        self.refuses("check", "a pushInsteadOf rule would send the gate's push elsewhere")
+
+    def test_the_remotes_main_elsewhere_refuses(self):
+        with mock.patch.object(checks, "remote_main", lambda d: "0" * 40):
+            self.refuses("check", "the remote's main is not")
+
+    def test_an_open_pull_request_refuses_a_real_run(self):
+        p = self.real_origin()
+        with p[0], mock.patch.object(checks, "open_prs", lambda d: 1):
+            self.refuses("run", "a PR is open")
+
+    # ---- E, F, G: the seal, rule 36, the unit's dependencies ----------------------------------------------
+    def test_a_sealed_path_moved_refuses(self):
+        self.m["unit"]["tip"], self.m["unit"]["branch"] = self.fx.sealed_tip, "claude/fx1-sealed"
+        self.refuses("check", "the tip moves the sealed paths ['AGENTS.md'], not the [] the manifest admits")
+
+    def test_a_sealed_path_admitted_under_unattended_refuses(self):
+        self.m["unit"]["tip"], self.m["unit"]["branch"] = self.fx.sealed_tip, "claude/fx1-sealed"
+        self.m["deps"] = {"sealed_moves": ["AGENTS.md"]}
+        self.m["basis"]["kind"] = "unattended"
+        self.refuses("check", "a sealed path may move under founder, never under unattended")
+
+    def test_a_stale_cite_refuses(self):
+        self.m["basis_cites"][0]["opening"] = "**301 — "
+        self.refuses("check", "exchange/RULINGS_2026-10-14.md:15 does not open '**301 — '")
+
+    def test_settings_not_contiguous_refuses(self):
+        self.m["deps"] = {"settings_contiguous": {"file": "exchange/PROVISIONAL_SETTINGS.md", "through": 105}}
+        self.refuses("check", "main's provisional settings are not PS-1..PS-105")
+
+    # ---- the hand's words: substance and decisions ------------------------------------------------------
+    def test_a_number_in_substance_refuses(self):
+        self.m["substance"]["what_it_is"] = "It drives 112 refusals in a run."
+        self.refuses("check", "states a number of three or more digits outside a quotation")
+
+    def test_a_round_or_main_in_substance_refuses(self):
+        self.m["substance"]["what_it_is"] = "It was built in maker round two."
+        self.refuses("check", "says 'round'")
+
+    def test_a_quotation_not_in_the_units_files_refuses(self):
+        self.m["substance"]["what_it_is"] = 'Its module opens: "FIXTURE-1 — EVERY FIXTURE IS LOST."'
+        self.refuses("check", "which is not verbatim in the unit's files")
+
+    def test_a_ruling_not_on_main_refuses(self):
+        self.m["substance"]["what_it_is"] = "The fold flips `folded` once, under ruling 999."
+        self.refuses("check", "names ruling 999, which no rulings file on main heads")
+
+    def test_a_decision_naming_a_heading_the_door_never_wrote_refuses(self):
+        self.m["decisions"][0]["id"] = "A9"
+        self.refuses("dry", "door 5001's round-2 report holds no heading A9")
+
+    def test_a_round_descriptor_in_a_generated_text_refuses(self):
+        self.m["decisions"][0]["disposition"] = "left, as maker 5002's round 2 left it"
+        self.refuses("dry", "carries a round descriptor")
+
+    # ---- H: the merge and the merged state -----------------------------------------------------------------
+    def test_a_conflict_the_manifest_does_not_name_refuses(self):
+        self.m["merge"]["file"] = [f for f in self.m["merge"]["file"] if f["path"] != "exchange/CHECKER_CHANGES.md"]
+        self.refuses("dry", "the conflicted set is ['ARCHITECTURE_MAP.md', 'exchange/CHECKER_CHANGES.md']")
+
+    def test_a_file_both_sides_changed_and_undeclared_refuses(self):
+        self.m["merge"]["file"] = [f for f in self.m["merge"]["file"] if f["path"] != "packages/spine/shared.py"]
+        self.refuses("dry", "changed on both sides and declared by no manifest row: ['packages/spine/shared.py']")
+
+    def test_main_rewriting_its_register_refuses_the_append(self):
+        r = (self.clone / "exchange/CHECKER_CHANGES.md").read_text()
+        self.main_moves("exchange/CHECKER_CHANGES.md", r.replace("## 1 · 2026-09-01 — the first", "## 1 · 2026-09-01 — rewritten"))
+        self.refuses("dry", "the merge base's file is not a byte-prefix of main's")
+
+    def test_an_anchor_that_is_not_the_measured_count_refuses(self):
+        self.main_moves("db/migrations/0002_b.sql", (self.clone / "db/migrations/0002_b.sql").read_text()
+                        + "ALTER TABLE w ENABLE ALWAYS TRIGGER d;\n")
+        self.refuses("dry", "the ALWAYS anchor: the assertion says 3, the tree's own stripper counts 4")
+
+    def test_the_seal_refusing_the_merged_tree_refuses(self):
+        self.main_moves("BREAK_SEAL", "x\n")
+        self.refuses("dry", "evals/check_pins.py refuses the merged tree")
+
+    def test_check_source_refusing_the_merged_tree_refuses(self):
+        self.main_moves("BREAK_STRANGER", "x\n")
+        self.refuses("dry", "check_source refuses the merged tree")
+
+    def test_a_bespoke_resolution_whose_hunks_moved_refuses(self):
+        from tools.landing import merge
+        pin = {"result_sha256": "0" * 64, "hunks": [{"ours": "a\n", "theirs": "b\n", "out": "a\nb\n"}]}
+        (self.root / "p.json").write_text(json.dumps(pin))
+        c = mock.Mock(m={"_path": str(self.root / "fx.toml")})
+        t = "<<<<<<< HEAD\na\n=======\nc\n>>>>>>> tip\n"
+        with self.assertRaisesRegex(landing.Refused, "conflict hunks are not the 1 the pinned file names"):
+            merge.bespoke(c, self.root, "x.py", t, {"pinned": "p.json"})
+        t = "<<<<<<< HEAD\na\n=======\nb\n>>>>>>> tip\n"
+        with self.assertRaisesRegex(landing.Refused, "not the pinned 0000000000000000"):
+            merge.bespoke(c, self.root, "x.py", t, {"pinned": "p.json"})
+
+    # ---- T, W: the texts, the dry run's comparison, the write --------------------------------------------
+    def test_a_banner_line_opening_with_a_digit_is_respelled_or_glued_never_left(self):
+        words = ["word"] * 18
+        text = " ".join(words) + " and then 482 refusals \"and 12 quoted\" " + " ".join(["filler"] * 30) + " 7."
+        for cut in range(0, 40):                      # every alignment of the number against the wrap
+            t = " ".join(["x" * (1 + cut % 9)] * (cut // 9 + 1)) + " " + text
+            b = write.wrap_banner(t)
+            for ln in b.rstrip("\n").split("\n"):
+                self.assertFalse(write.BAD_OPENER.match(ln), ln)
+                self.assertLessEqual(len(ln), 78)
+            self.assertIn("\"and 12 quoted\"", " ".join(b.replace("> ", " ").split()), "a quotation is never altered")
+        bad = [ln for ln in write.fill("w " * 37 + "482 refusals").rstrip("\n").split("\n") if write.BAD_OPENER.match(ln)]
+        self.assertTrue(bad, "the raw fill does open a line with the number, so the repair is exercised")
+        self.assertIn("four hundred eighty-two", write.wrap_banner("w " * 37 + "482 refusals"))
+        with self.assertRaisesRegex(landing.Refused, "longer than the wrap admits"):
+            write.wrap_banner("a " + "x" * 90)
+
+    def test_a_changed_date_between_dry_and_run_refuses(self):
+        self.passes("dry", today="2026-10-14")
+        with self.real_origin()[0], self.real_origin_prs():
+            self.refuses("run", "the date changed since the dry run (2026-10-14 then, 2026-10-15 now)", today="2026-10-15")
+
+    def test_main_moving_between_dry_and_run_refuses(self):
+        self.passes("dry")
+        self.main_moves("packages/spine/third.py", "THIRD = 3\n")
+        with self.real_origin()[0], self.real_origin_prs():
+            self.refuses("run", "main moved since the dry run")
+
+    def test_the_manifest_changing_after_the_dry_run_refuses(self):
+        self.passes("dry")
+        self.m["decisions"][0]["disposition"] = "taken after all"
+        with self.real_origin()[0], self.real_origin_prs():
+            self.refuses("run", "the manifest changed since the dry run beyond its signing door")
+
+    def test_a_signing_door_that_never_read_the_package_refuses(self):
+        self.passes("dry")
+        with self.real_origin()[0], self.real_origin_prs():
+            self.refuses("run", "the signing door's report does not name the package it read")
+
+    # ---- the cap (ruling 290) and the gate's hold (ruling 284) ------------------------------------------
+    def test_an_oversized_records_lane_splits_under_the_cap_and_a_failed_split_refuses(self):
+        real = carry.tree_attr
+        with mock.patch.object(carry, "tree_attr", lambda r, f, n: 11_000 if n == "MAX_DIFF_BYTES" else real(r, f, n)), \
+                mock.patch.object(carry, "home", lambda: HOME):
+            c = checks.Ctx(manifest.load(self.write_manifest()), self.clone, self.root / "hand", TODAY, False)
+            lane = carry.lanes(c)
+            self.assertGreater(len(lane["parts"]), 1)
+            self.assertEqual(sum(map(len, lane["parts"])), len(self.m["records"]["lane"]), "every row in one part")
+            for k, part in enumerate(lane["parts"], 1):
+                if len(part) > 1:            # a part of one file over the cap alone is ruling 290's remainder
+                    self.assertLessEqual(carry.part_bytes(c, part, lane, k), 11_000)
+        with self.assertRaisesRegex(landing.Refused, "over the CI door's 9,500-byte cap, with 2 files: the split failed"):
+            carry.cap_line(9_501, 9_500, 2)
+        self.assertIn("ruling 290", carry.cap_line(9_501, 9_500, 1))
+
+    def write_manifest(self):
+        (self.root / "fx.toml").write_text(toml(json.loads(json.dumps(self.m))), encoding="utf-8")
+        return self.root / "fx.toml"
+
+    def test_a_load_of_eight_or_more_holds_the_gate(self):
+        with mock.patch.object(gate, "load_1min", lambda: 8.5):
+            with self.assertRaisesRegex(landing.Refused, "the 1-minute load is 8.50, 8 or more: the gate waits"):
+                gate.hold(None)
+
+    def test_the_check_runs_are_derived_from_the_workflows(self):
+        self.assertEqual(gate.check_run_names(self.clone), ["shard 1 of 2", "shard 2 of 2", "the deterministic checker"])
+
+
+    # ---- more of the catalogue's rows, each a tampered fixture (check runs only the pre-merge refusals) ----
+    def test_the_inputs_refuse_each_way_the_windows_did(self):
+        x = "exchange/session/"
+        cases = [
+            ("A7", lambda m: m["records"].update(signing_door={"path": "notes/DOOR-FX1-banner-5003.md"}), "not a door report path under exchange/"),
+            ("A8", lambda m: m["records"].update(signing_door={"path": x + "DOOR-FX1-banner-5999.md"}), "no such report in the hand's checkout"),
+            ("A10", lambda m: m["records"].update(signing_door={"path": x + "DOOR-FX1-b-r2-5004.md"}), "is not named DOOR-FX1-banner[-rN]-NNNN.md"),
+            ("A12", lambda m: m["substance"].update(what_does_not_change="Read by DOOR-FX1-banner-5003.md."), "the hand's words already name"),
+            ("A15", lambda m: m["records"].pop("final_maker"), "[records] needs final_maker and globs"),
+            ("A16", lambda m: m["records"]["final_maker"].update(sha256="0" * 64), "M-FX1-5002-round2-report.md in the hand's checkout is not the pinned bytes"),
+            ("A18", lambda m: m["records"]["lane"].append(dict(m["records"]["final_maker"])), "is the final maker's report and a records-lane row at once"),
+            ("B1", lambda m: (self.root / "hand" / x / "INV-FX1-5000.md").unlink(), "no such report in the hand's checkout: exchange/session/INV-FX1-5000.md"),
+            ("B3", lambda m: m["records"]["lane"][0].update(last="SAFE"), "does not end with its pinned last line"),
+            ("B6", lambda m: m["merge"]["file"].append({"path": "x.py", "strategy": "bespoke", "pinned": "absent.json"}), "missing absent.json"),
+            ("B9", lambda m: m["basis_cites"].append({"file": x + "INV-FX1-5000.md", "line": 3, "opening": "not it", "at": "hand", "what": "w"}),
+             "exchange/session/INV-FX1-5000.md:3 in the hand's checkout does not carry 'not it'"),
+            ("C7", lambda m: m["unit"].update(tip="1" * 40), "the tip 111111111 is not in this clone"),
+            ("C8", lambda m: m["unit"].update(branch="claude/fx1-sealed"), "refs/remotes/origin/claude/fx1-sealed is"),
+            ("C9", lambda m: m["unit"].update(base=self.fx.sealed_tip, branch="claude/none"), "is not an ancestor of main"),
+            ("C12", lambda m: m["merge"].update(mechanics="merge-tree", predecessor_tip="2" * 40), "the predecessor's tip 222222222 is not in this clone"),
+            ("C13", lambda m: m["merge"].update(mechanics="merge-tree", predecessor_tip=self.fx.main), "the predecessor's tip is not in the tip's history"),
+            ("F3", lambda m: m["basis"].update(quote="Land something else"), "ruling 300's line does not carry 'Land something else'"),
+            ("G4", lambda m: m["deps"].update(register_headings_once=["## 9 · "]), "main's register holds '## 9 · ' 0 times, not once"),
+            ("G6", lambda m: m["deps"].update(files_absent=["AGENTS.md"]), "main already holds AGENTS.md"),
+            ("X1", lambda m: m["deps"].update(requires_import=["nosuchmodule==1.0"]), None),
+        ]
+        for row, tamper, want in cases:
+            with self.subTest(row=row):
+                self.setUp()
+                self.m.setdefault("deps", {})
+                tamper(self.m)
+                if want:
+                    self.refuses("check", want)
+                else:            # X1: a dry run prints, a real run refuses
+                    self.assertIn("DRY: this python3 does not import nosuchmodule==1.0", self.passes("check"))
+
+    def test_the_origin_refuses_each_way_the_windows_did(self):
+        cases = [("D1", ["config", "--add", "remote.origin.url", "https://example.org/x.git"], "origin has no URL or more than one"),
+                 ("D2", ["config", "remote.origin.url", "https://example.org/x.git"], "origin is not the GitHub remote"),
+                 ("D4", ["config", "remote.origin.pushurl", "https://example.org/x.git"], "a configured push URL of origin is not the GitHub remote"),
+                 ("D6", ["config", "remote.origin.pushurl", "https://github.com/librationhq/platform"], "are not its fetch URL")]
+        for row, args, want in cases:
+            with self.subTest(row=row):
+                self.setUp()
+                git(self.clone, *args)
+                self.refuses("check", want)
+
+    def test_the_base_refuses_off_main_and_mid_merge(self):
+        git(self.clone, "checkout", "-q", "-b", "elsewhere")
+        self.refuses("check", "not on main")
+        self.setUp()
+        (self.clone / ".git" / "MERGE_HEAD").write_text(self.fx.tip + "\n")
+        self.refuses("check", "a merge is already in progress")
+
+    def test_the_units_migration_must_follow_mains_last_and_be_new(self):
+        self.main_moves("db/migrations/0003_main.sql", "SELECT 1;\n")
+        self.refuses("check", "main's last migration is 0003, so db/migrations/0003_c.sql does not follow it contiguously")
+        self.setUp()
+        self.main_moves("db/migrations/0003_c.sql", "SELECT 1;\n")
+        self.refuses("check", "main already holds db/migrations/0003_c.sql")
+
+    def test_a_migration_rekey_moves_the_units_file_to_the_next_free_number(self):
+        self.main_moves("db/migrations/0003_main.sql", "SELECT 1;\n")
+        self.m["merge"]["file"].append({"path": "db/migrations/0003_c.sql", "strategy": "migration-rekey"})
+        out = self.passes("dry")
+        self.assertIn("re-keyed to `db/migrations/0004_c.sql`, the next free number, bytes unchanged", out)
+
+    def test_the_units_own_entry_or_evidence_already_on_main_refuses(self):
+        r = (self.clone / "exchange/CHECKER_CHANGES.md").read_text()
+        self.main_moves("exchange/CHECKER_CHANGES.md", r + "\n## 32 (provisional) · 2026-10-14 — the fixture unit's checker move\n")
+        self.refuses("check", "main already holds the unit's own register entry")
+        self.setUp()
+        self.main_moves("evidence/doors/fx-1-2026-10-14/x.md", "x\n")
+        self.refuses("check", "main already holds evidence/doors/fx-1-2026-10-14 or evidence/makers/fx-1-2026-10-14")
+
+    def test_a_sealed_path_admitted_by_the_founder_lands_and_main_moving_one_refuses(self):
+        self.m["unit"]["tip"], self.m["unit"]["branch"] = self.fx.sealed_tip, "claude/fx1-sealed"
+        self.m["deps"] = {"sealed_moves": ["AGENTS.md"]}
+        self.assertIn("PACKAGE", self.passes("dry"))
+        self.setUp()
+        self.m["unit"]["tip"], self.m["unit"]["branch"] = self.fx.sealed_tip, "claude/fx1-sealed"
+        self.m["deps"] = {"sealed_moves": ["AGENTS.md"]}
+        self.main_moves("AGENTS.md", "# the door, moved on main\n")
+        self.refuses("check", "main moved a sealed path since")
+
+    def test_a_tip_that_rewrites_the_sealed_list_refuses(self):
+        self.m["unit"]["tip"], self.m["unit"]["branch"] = self.fx.sealed_list_tip, "claude/fx1-sealed-list"
+        self.refuses("dry", "the merged tree's SEALED is not main's")
+
+    def test_a_seal_that_does_not_print_intact_refuses(self):
+        self.main_moves("QUIET_SEAL", "x\n")
+        self.refuses("dry", "check_pins.py did not print the §22 seal intact")
+
+    def test_a_map_that_is_not_its_regeneration_refuses(self):
+        self.main_moves("BREAK_MAP", "x\n")
+        self.refuses("dry", "archmap --check is not byte-equal after regeneration")
+
+    def test_a_hunk_count_or_a_declared_both_sides_file_that_is_not_refuses(self):
+        self.m["merge"]["file"][0]["hunks"] = 2
+        self.refuses("dry", "exchange/CHECKER_CHANGES.md has 1 conflict hunks, not 2")
+        self.setUp()
+        self.m["merge"]["file"].append({"path": "packages/spine/unit.py", "strategy": "line-for-line"})
+        self.refuses("dry", "declared line-for-line, but not changed on both sides: ['packages/spine/unit.py']")
+
+    def test_a_unit_cut_onto_a_predecessor_lands_by_merge_tree_its_predecessors_entry_once_on_main(self):
+        m = self.m
+        m["unit"].update(id="FX-2", title="every fixture cut onto a predecessor lands", evidence_dir="fx-2-2026-10-14",
+                         branch="claude/fx2-5006", tip=self.fx.fx2_tip)
+        m["merge"] = {"mechanics": "merge-tree", "predecessor_tip": self.fx.pred, "file": [
+            {"path": "exchange/CHECKER_CHANGES.md", "strategy": "register-append", "clean_ok": True},
+            {"path": "ARCHITECTURE_MAP.md", "strategy": "regenerate-map"}]}
+        m["substance"]["what_it_is"] = 'Its module opens: "FIXTURE-2 — CUT ONTO ITS PREDECESSOR."'
+        out = self.passes("dry")
+        msg = (self.root / "out" / "land-msg.txt").read_text()
+        self.assertIn(f"`git merge-tree --merge-base={self.fx.pred[:9]} HEAD {self.fx.fx2_tip[:9]}`", msg)
+        self.assertIn("lands as entry 5", msg)
+        self.assertIn("main's file whole, then the unit's", out)
+        self.setUp()
+        git(self.clone, "reset", "-q", "--hard", "HEAD~1")           # main without the predecessor: this fixture's
+        git(self.root / "remote.git", "update-ref", "refs/heads/main", git(self.clone, "rev-parse", "HEAD"))   # own refs
+        m["unit"]["base"] = self.fx.base
+        self.m = m
+        self.refuses("check", "main's register holds '## 32 (provisional) · 2026-10-12 — the predecessor's entry' 0 times, not once")
+
+    def test_the_person_data_guard_refuses_a_receipt_shape_and_a_digest_claim(self):
+        cases = [("J3", "Token " + "Zq" * 21 + "x here."), ("J4", "0" * 64 + "  some/path.md")]
+        for row, line in cases:
+            with self.subTest(row=row):
+                self.setUp()
+                p = self.root / "hand/exchange/session/M-FX1-5002-report.md"
+                p.write_text(p.read_text().replace("Built it.", "Built it.\n" + line))
+                self.pin_hand()
+                self.refuses("dry", "M-FX1-5002-report.md holds")
+
+    def test_the_banner_already_present_or_two_now_anchors_or_the_entry_already_logged_refuses(self):
+        fp = (self.clone / "fix_plan.md").read_text()
+        self.main_moves("fix_plan.md", fp + "\n> **⟢ 2026-10-14 · EVERY FIXTURE IS KEPT BY THE SCHEMA (FX-1).** Already.\n")
+        self.refuses("dry", "the banner is already present in fix_plan.md")
+        self.setUp()
+        self.main_moves("fix_plan.md", fp + "\n## Now (top unchecked item = next pass's work)\n\n")
+        self.refuses("dry", "the Now anchor does not stand exactly once in fix_plan.md")
+        self.setUp()
+        lg = (self.clone / "session/HANDOFF_LOG.md").read_text()
+        self.main_moves("session/HANDOFF_LOG.md", lg + "\n## 2026-10-14 — product landing: every fixture is kept by the schema "
+                        "(FX-1, ruling 300; register entry 4, migration 0003)\n")
+        self.refuses("dry", "the entry is already in the log")
+
+    def test_texts_that_moved_since_the_dry_run_refuse(self):
+        out = self.passes("dry")
+        pkg = next(ln.split()[1] for ln in out.split("\n") if ln.startswith("PACKAGE "))
+        hand_door = self.root / "hand/exchange/session/DOOR-FX1-banner-5003.md"
+        hand_door.write_text(hand_door.read_text().replace("Read the package.", f"PACKAGE {pkg}"))
+        real = texts.message
+        with self.real_origin()[0], self.real_origin_prs(), \
+                mock.patch.object(texts, "message", lambda c, f, lane: real(c, f, lane) + "moved\n"):
+            self.refuses("run", "the texts moved since the dry run the door read: ['land-msg.txt']")
+
+    def test_a_real_run_without_its_signing_door_refuses(self):
+        self.m["records"].pop("signing_door")
+        self.m["records"]["not_carried"] = [{"path": "exchange/session/DOOR-FX1-banner-5003.md", "why": "not yet signed"}]
+        self.passes("dry")
+        with self.real_origin()[0], self.real_origin_prs():
+            self.refuses("run", "the real run needs [records].signing_door")
+
+    def test_an_import_the_gate_needs_refuses_a_real_run(self):
+        self.m["deps"] = {"requires_import": ["nosuchmodule==1.0"]}
+        with self.real_origin()[0], self.real_origin_prs():
+            self.refuses("run", "this python3 does not import nosuchmodule==1.0")
+
+if __name__ == "__main__":
+    unittest.main()

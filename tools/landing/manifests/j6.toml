@@ -1,0 +1,322 @@
+# The manifest of J6, for the landing engine (tools/landing, ruling 278).
+# Written by maker 5143 from J6's package (maker 4956's round 19); the substance paragraphs are the SUBSTANCE
+# units of the hand's current texts (exchange/session-2026-10-11-claude/INV-LANDING-ENGINE-5141.md §4), edited only
+# where the engine's substance check refused a number outside a quotation (said in the report).
+
+[unit]
+id = "J6"
+title = "a web distress card whose page never confirmed the guidance is paged, and a named human's own recorded attempt moves it"
+evidence_dir = "j6-2026-10-14"
+branch = "claude/j6-recut3-4956"
+tip = "ef62f2a2f6538ad237b2e2d2907d3a5cd246541e"
+base = "a2eed0dfb42a3416b5ef437168285d245d555c81"
+ruling_tag = "UNDER RULING 246"
+rulings = "246 265 276; 64 89 123 235"
+
+[deps]
+# ruling 282: J6 was re-cut onto EM-1's doored tip, so EM-1 must have landed (its register headings, derived from
+# [merge].predecessor_tip, stand once on main); J6's provisional setting is PS-106, so PS-1..PS-105 must stand.
+settings_contiguous = { file = "exchange/PROVISIONAL_SETTINGS.md", through = 105 }
+
+[merge]
+mechanics = "merge-tree"
+predecessor_tip = "dc0adf8eecd750d7a91ca51b7dcd2d1c791fd8b2"
+
+[[merge.file]]
+path = "exchange/CHECKER_CHANGES.md"
+strategy = "register-append"
+hunks = 1
+clean_ok = true
+
+[[merge.file]]
+path = "exchange/PROVISIONAL_SETTINGS.md"
+strategy = "register-append"
+hunks = 1
+
+[[merge.file]]
+path = "ARCHITECTURE_MAP.md"
+strategy = "regenerate-map"
+
+[[merge.file]]
+path = "packages/spine/triage/handoff.py"
+strategy = "bespoke"
+hunks = 4
+pinned = "j6.handoff.json"
+
+[[merge.file]]
+path = "packages/spine/api/console_api.py"
+strategy = "line-for-line"
+
+[[merge.file]]
+path = "packages/spine/escalation.py"
+strategy = "line-for-line"
+
+[basis]
+kind = "founder"
+date = "2026-10-11"
+ruling = 246
+cite = "exchange/RULINGS_2026-10-11.md:49"
+quote = "Yes, once it is older than the provisional clock"
+gloss = "a named human's recorded attempt may move a web distress card whose page never confirmed the guidance, once it is older than the provisional clock"
+under = "his general delegation of 2026-10-13, rulings 265 and 276"
+under_cites = ["exchange/RULINGS_2026-10-13.md:21", "exchange/RULINGS_2026-10-13.md:51"]
+signers = ["exchange/session-2026-10-11-claude/journeys/DOOR-J6-a-r10-5040.md", "exchange/session-2026-10-11-claude/journeys/DOOR-J6-b-r10-5041.md"]
+session = "https://claude.ai/code/session_01YU286HZGotaSPXtW4kmAR3"
+co_author = "Claude Fable 5.1"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 49
+opening = "**Ruling 246 — a never-rendered web distress card"
+what = "ruling 246, the never-rendered web distress card's lane"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-13.md"
+line = 21
+opening = "**265 — "
+what = "ruling 265, his general delegation of 2026-10-13"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-13.md"
+line = 51
+opening = "**276 — "
+what = "ruling 276, the same delegation's landing order"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
+line = 37
+opening = "## 126 · "
+what = "ruling 126, the texted card's act it widens"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
+line = 428
+opening = "**Ruling 189 — "
+what = "ruling 189, the governed handoff's cadence"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 425
+opening = "## 72 · "
+what = "ruling 72, provisional settings"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
+line = 490
+opening = "**Ruling 209 — "
+what = "ruling 209, provisional settings"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
+line = 174
+opening = "## 147 · "
+what = "ruling 147, operator screens locked weekly under the DRAFT mark until then"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-13.md"
+line = 27
+opening = "**267 — "
+what = "ruling 267, his weekly lock"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-13.md"
+line = 7
+opening = "**259 — The ten standing authorities, granted.**"
+what = "ruling 259, class 7, the provisional numbers (J6's setting renumbered PS-104 to PS-106)"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 78
+opening = "## 64 · "
+what = "ruling 64, instrument changes"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 989
+opening = "## 89 · "
+what = "ruling 89, instrument changes"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
+line = 15
+opening = "## 123 · "
+what = "ruling 123, the stranger-source re-bindings"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 5
+opening = "**Ruling 235 — "
+what = "ruling 235, the maker writes the register entry"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 29
+opening = "**Ruling 241 — "
+what = "ruling 241, what a public record may carry of his words"
+
+[records]
+door_tag = "J6"
+globs = ["exchange/session-2026-10-11-claude/journeys/*J6*"]
+signing_door = {path = "exchange/session-2026-10-11-claude/journeys/DOOR-J6-banner-r4-5133.md", sha256 = "56cade377e2c7c62128f613dc7b6a76157fe5d92198920e996e735db514ff8e5"}
+final_maker = {path = "exchange/session-2026-10-11-claude/journeys/M-J6-4956-round12-report.md", sha256 = "8b8ef6176fe2e94d386b9d3ffb525a7379874c6ac0b9cb5b2cf264b9d975fab7", last = "Tip, not pushed: `ef62f2a2f6538ad237b2e2d2907d3a5cd246541e`"}
+lane = [
+  {path = "exchange/session-2026-10-11-claude/journeys/DOOR-J6-a-ordinary.md", sha256 = "6936c6895bd31566fcdfea766e61797ba81eee9165451fd8acda5c015c229df7", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/journeys/DOOR-J6-a-r10-5040.md", sha256 = "66fafd26fdb69d150f041acad078132147d4d4ee32184c1c64c5b22f18be766c", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/journeys/DOOR-J6-a-r2-5040.md", sha256 = "4bbd59b1e6693a76122243fa8eab6e466104755c7d40895936e434ffea11f7c4", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/journeys/DOOR-J6-a-r3-5040.md", sha256 = "d12c81a3925cbcc3c09642bd98615c287520359a627a3981bfb173dd0ad0bff1", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/journeys/DOOR-J6-a-r4-5040.md", sha256 = "f016304bb143d04739ce97582a9c3eb709cc98e7514df042c850b1df09e08765", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/journeys/DOOR-J6-a-r5-5040.md", sha256 = "ed1cd3419d5075a2d937ad662acbe2b927b2ef9bda00ec394b8ccc082a5a5b2f", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/journeys/DOOR-J6-a-r6-5040.md", sha256 = "ef1f41dba36b0fd50328e8c37958f64d1e384eaf7901dcc9e9832c31ada4f1d9", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/journeys/DOOR-J6-a-r7-5040.md", sha256 = "7c3723ee60de3325eefbc61efffb6d586f2d996f13c759b577cca80b64a7650b", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/journeys/DOOR-J6-a-r7-read-5040.md", sha256 = "cd8db3fa8f71cba497ff766aa6463784fb9d35590d8963f016acf71af06fb520", last = "READ — awaiting heavy ok"},
+  {path = "exchange/session-2026-10-11-claude/journeys/DOOR-J6-a-r8-5040.md", sha256 = "44c402ac00d32afa7a3d32cd4bda8c5f35b488c882011b0ff0c5de51c0b6fcf9", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/journeys/DOOR-J6-a-r9-5040.md", sha256 = "8f0758a8274dc9e742b816a7f7c24fd9ab343dcc701c1efb9508f1cfea94dd1f", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/journeys/DOOR-J6-b-64b.md", sha256 = "92c892ebfb175cccdbce9b50e008162eab0b1e52976056a2c6553386427bd31c", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/journeys/DOOR-J6-b-r10-5041.md", sha256 = "cf6d3151416f9da6bd9acc9bba1369c8fe557e1acc43382d8bc66e94d08903b8", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/journeys/DOOR-J6-b-r2-5041.md", sha256 = "d43c57cfb3d865492317723c84c943745f0b40333cd6ae62477dad39ce7079ce", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/journeys/DOOR-J6-b-r3-5041.md", sha256 = "a71deeaa5efbd33a7ac4f7a6a81bd6c6f01158d5a87ff098d1301843a5687dda", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/journeys/DOOR-J6-b-r4-5041.md", sha256 = "7bb194b229538e74fb99f219c08a11fd9aec40ffb854cdc7b6ffd358aba77142", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/journeys/DOOR-J6-b-r5-5041.md", sha256 = "de0ebfb798dfe89dd7d2ec763a769bcdcfb0abb799f73ccf80c13ee93cea0094", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/journeys/DOOR-J6-b-r6-5041.md", sha256 = "2c2adc9db7fa398f059e92ba01322a6ff5cd9f502a8d1dfae37ff57f9ec3ef3b", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/journeys/DOOR-J6-b-r7-5041.md", sha256 = "3276cb25698cc395d0e8afdfa4667a79a44d897e27367b6e7aadbf7ac15bc721", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/journeys/DOOR-J6-b-r8-5041.md", sha256 = "468ec4e63fc6900d3e441339ee53a04f113a6329700dc4ac81239ddfd16f2379", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/journeys/DOOR-J6-b-r9-5041.md", sha256 = "4b54f975afd212b32b4ee6c299636e5e4f00bd9e907e63862915dab4a00ff4d3", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/journeys/DOOR-J6-banner-5129.md", sha256 = "b3ffc5b42f4d7ef2d9c33ced0db43dc29531e3cb2d214e44fa088771552a7242", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/journeys/DOOR-J6-banner-5133.md", sha256 = "b43e8f752d86d886cfe097115762ea4045827835c32c5e219e95c1dc318798fb", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/journeys/DOOR-J6-banner-r2-5129.md", sha256 = "1827d5330653953743439b75775158f717a7bc91bed86bcf2a02c4e0890c7c65", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/journeys/DOOR-J6-banner-r2-5133.md", sha256 = "c696cfbbc712323fd8d4e70180b0c41adb2321d2c3a363dca567c164760a3967", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/journeys/DOOR-J6-banner-r3-5133.md", sha256 = "187a096466c6107df4cdd0182fe19dc2abe1f6a8d5095ed0af7dedaec4c575c1", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/journeys/DOOR-J6-c-design-5042.md", sha256 = "732dbac0fb7881be1802a1edeeeea9ad5b0128b43f4c91d5093b3e8a3fb85183", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/journeys/DOOR-J6-c-r10-5042.md", sha256 = "4cc757a70b50d60fd1bd72fd287a9304b80e10b3be8e511fa82235540f0bca35", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/journeys/DOOR-J6-c-r3-5042.md", sha256 = "3ddc8eec22acf87b82ae2483895fd0778cd77bcebf9ea1e29c16d303d6eab8bc", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/journeys/DOOR-J6-c-r4-5042.md", sha256 = "a771e18e59503b87e6bed181ba8bc1037451285e404ce1f31991f8eefbc12ff7", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/journeys/DOOR-J6-c-r5-5042.md", sha256 = "55a0ac1f28b00575f72d687fbccdc35af197e644c21b1257321eccabc5b56b32", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/journeys/DOOR-J6-c-r6-5042.md", sha256 = "3f7d2e2cc7e7410cb01014948f4bf12eb87d2787aef4e3946a1b4e82644384ca", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/journeys/DOOR-J6-c-r7-5042.md", sha256 = "b24b7e70a147ef2e3b19b2ee4463d2706fb94c9fc87ed5616808fee513417576", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/journeys/DOOR-J6-c-r8-5042.md", sha256 = "6b7f25fbd6f9b808b7219e17c7a1c36faba3ef2a83bc99e48ae54bffac7f76fb", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/journeys/DOOR-J6-c-r9-5042.md", sha256 = "a46335d12ffac692254439ea922ed6cf81100118fa82f7f22b6ce8b76e841757", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/journeys/INV-J6-held-cards.md", sha256 = "631fc1dcf926735ccd0ee1050c4560739855da7af53065adad51035dc0a8af46", last = "REPORT-ONLY"},
+  {path = "exchange/session-2026-10-11-claude/journeys/M-J6-4956-round10-report.md", sha256 = "6625616f20233f5bf2c63c99e3ac54805800aa3434ae5899dbf9db55ae63f32f", last = "Tip (not pushed): `07cbe0da2bcccdad282adb5672b4c4f576316bf9`, porcelain 0."},
+  {path = "exchange/session-2026-10-11-claude/journeys/M-J6-4956-round11-report.md", sha256 = "c9e040ec0d97c902660eb9182c2cdbc183ed22ec2643fff0bc010463363e3f47", last = "No branch commit this round; the tip stays `07cbe0da2bcccdad282adb5672b4c4f576316bf9`."},
+  {path = "exchange/session-2026-10-11-claude/journeys/M-J6-4956-round13-report.md", sha256 = "dab282d0cb05aa9544072e0cd2db8123117ac70478909b0205522cea00d5c6db", last = "Doors 5040's and 5041's round-10 reports list the same runs as owed."},
+  {path = "exchange/session-2026-10-11-claude/journeys/M-J6-4956-round13-runs-report.md", sha256 = "0d2af7af2bab31594e07639ef3da216b16e8b9f14034abe745c3330e4ee363f0", last = "The package is ready for the fresh banner door."},
+  {path = "exchange/session-2026-10-11-claude/journeys/M-J6-4956-round14-report.md", sha256 = "7793ee2f0d241828caaa3c6c1c8d89989a121b16a153b7a11bad277f15d79c67", last = "The window's run inputs are unchanged apart from the banner door: `BANNER_DOOR=exchange/session-2026-10-11-claude/journeys/DOOR-J6-banner-r2-5129.md` once door 5129 signs, and `MAKER_R13` as before."},
+  {path = "exchange/session-2026-10-11-claude/journeys/M-J6-4956-round15-report.md", sha256 = "4024a712825b9891eb52147f0e7450fb2a099bb5fdc29b07a49f5f3c90a6ed56", last = ""},
+  {path = "exchange/session-2026-10-11-claude/journeys/M-J6-4956-round16-report.md", sha256 = "f23e3ea051e4cedef65c440b6b0dbcf95d5efc5ebc825e236a305503db2acf83", last = ""},
+  {path = "exchange/session-2026-10-11-claude/journeys/M-J6-4956-round17-report.md", sha256 = "fb5c4eba05a163dd5c953bd16abf89559b0fb78cebbaeb4d17b71438378ab712", last = ""},
+  {path = "exchange/session-2026-10-11-claude/journeys/M-J6-4956-round18-report.md", sha256 = "c83152b24a87adc58e883cc730a7ee06d989a10bdc694547876a73c04bd6b635", last = ""},
+  {path = "exchange/session-2026-10-11-claude/journeys/M-J6-4956-round19-report.md", sha256 = "8b020a0d8a0576f432aeb0c534f62afa6988969e6c018d0317991df0b963591e", last = ""},
+  {path = "exchange/session-2026-10-11-claude/journeys/M-J6-4956-round2-report.md", sha256 = "cf0f94b6d6b1979dc9818c8d917d76586a94cfa07069f42f18f3e3529f944c37", last = "685fe4f511c837b094027984d91cdd570e670a27"},
+  {path = "exchange/session-2026-10-11-claude/journeys/M-J6-4956-round3-report.md", sha256 = "03413f82c7a635c9488033aeb366aa0872db3d0f02554794c5a7859b1ba16ccf", last = "ba6d5cdf70a42b4f3cb00725261e79af9f2055db"},
+  {path = "exchange/session-2026-10-11-claude/journeys/M-J6-4956-round4-report.md", sha256 = "bc824f0732f721b85aba84e2527fea3b8e60597944941d07bef345bf57298f51", last = "7cd8223d31d79b4d75ba474e6c866327b8369ed1"},
+  {path = "exchange/session-2026-10-11-claude/journeys/M-J6-4956-round5-report.md", sha256 = "5d441804528c550d9a5a15f80cb90ab1672ee5556f8bc3a38c7203b5cec78068", last = "a07e56a0b4592b645a649045a499b2dd9d1fa9a6"},
+  {path = "exchange/session-2026-10-11-claude/journeys/M-J6-4956-round6-report.md", sha256 = "9d65f8b10fa6e82b7d1c29b115f6222ac397e44bb5504d1e266a65c7b811df28", last = "76468cbbe2e185a98998e4fb5e5ae5aeea48f511"},
+  {path = "exchange/session-2026-10-11-claude/journeys/M-J6-4956-round7-report.md", sha256 = "82a79c3bae32ce5374618869b592216cb932789a37232152e7f26777a5eb3093", last = "Branch sha (not pushed): `12496217a0b367fece4889b3033c4d766f06bef0`"},
+  {path = "exchange/session-2026-10-11-claude/journeys/M-J6-4956-round8-report.md", sha256 = "7df0a1c655b18400a09bc940dd8d83b67f3350cdc16250d23172f4acf2d6e480", last = "Branch sha (not pushed): `96c5518296a07546927ff3a469517e323ac5f622`"},
+  {path = "exchange/session-2026-10-11-claude/journeys/M-J6-4956-round9-report.md", sha256 = "b8a296eebd069410f9555b7989b638d6556bc077721f40a1f022a0b946681a48", last = "Tip (not pushed): `0b219cdfead17cb69a2ae750c046067b79a3027a`, porcelain 0."},
+  {path = "exchange/session-2026-10-11-claude/journeys/M-J6-held-card-report.md", sha256 = "365981da02fc80bd14c77226801f0526d67f8d34c3e7b9f2792962edfa94b547", last = "Branch tip (local, not pushed, as the brief requires): 4d211a9fa840c2168d3b50a67db7bebab8caba87"},
+]
+not_carried = []
+
+[substance]
+what_it_is = '''
+Its witness class, NeverRenderedWebCardIsOwnedAndEnds in packages/spine/tests/test_overlay_release.py, opens: "Ruling 246: a web distress card whose page never confirmed the guidance is found and paged once it is older than the provisional clock, a named human may then record their own attempt exactly as on a texted card, and a claimed owner's silence escalates on ruling 189's cadence." The act it widens, record_contact_attempt in packages/spine/triage/release.py, carries in its module docstring: "**(J6, 2026-10-11 — the founder's ruling 246: the same act, for a web card whose page never confirmed the guidance.)**"
+Pass 1c of the governed handoff's sweep (packages/spine/triage/handoff.py) takes an engaged card holding a member_web report whose page never confirmed the guidance once its card is UNRENDERED_MINUTES old (PROVISIONAL, 2 minutes), records it manual_required / no_compatible_predecessor / discovery_only as pass 1b does, and pass 5 pages the on-call human where a contact is configured; nothing is sent. Ruling 126's act, record_contact_attempt, accepts such a card exactly as a texted card once the clock has run, and refuses a younger one, saying when it opens. The holds read (packages/spine/console/holds.py) serves attempt_open, rendered_after_attempt, unrendered_web and unrendered_minutes, and the console's emergency-hold row (web/src/console/Holds.tsx) offers the attempt on such a card behind the witnessed seat. The floor-4 clock (packages/spine/escalation.py) opens a handoff_unconfirmed task when a claimed owner stays silent past ruling 189's cadence (HANDOFF_MINUTES_PER_CONTACT = 2, HANDOFF_ATTEMPTS_PER_RUNG = 3). The machine never asserts the contact.
+J6's console sentences are the hand's DRAFT under ruling 147's mark, which shows on exactly the states that show them and on no state of a wholly texted card, whose words ruling 267 seated; his weekly lock put J6's new sentences in its next frames (exchange/RULINGS_2026-10-13.md:27).
+'''
+what_it_does_not_do = '''
+- the sweep does not re-read pass 1c's predicate under the card lock (handoff.py, pass 1b's ceiling);
+- the clock's two constants are not a read of the settings row (escalation.py: "constants, not a read of 0127's settings row");
+- web_unrendered spells pass 1c's clauses a second time, so a change to one must be made in the other (release.py).
+'''
+what_does_not_change = ""
+
+[[decisions]]
+door = 5042
+round = 7
+id = "A2"
+disposition = "carried as its round-8 A2 and its round-9 and round-10 A1, the two strings of seated words that render under the mark on web rows (WEB_REACH's third sentence and W-2), is left for his next lock list, as that door asks"
+
+[[decisions]]
+door = 5042
+round = 10
+id = "A1"
+disposition = "the same two strings as its round-7 A2, carried; left for his next lock list"
+
+[[decisions]]
+door = 5129
+round = 1
+id = "A1, A2, A4, A5, A6, A7 and A8"
+disposition = "taken in maker 4956's round 14"
+
+[[decisions]]
+door = 5129
+round = 1
+id = "A3"
+disposition = "left: the copied verdict lines are the doors' own words"
+
+[[decisions]]
+door = 5129
+round = 2
+id = "A1, A2, A3, A4 and A5"
+disposition = "taken in maker 4956's round 15"
+
+[[decisions]]
+door = 5129
+round = 2
+id = "A6"
+disposition = "left, as its round-1 A3 is"
+
+[[decisions]]
+door = 5133
+round = 1
+id = "A2, A3 and A6"
+disposition = "taken in maker 4956's round 16"
+
+[[decisions]]
+door = 5133
+round = 1
+id = "A1"
+disposition = "the hand's, in how it builds the landing clone"
+
+[[decisions]]
+door = 5133
+round = 1
+id = "A4, A7 and A8"
+disposition = "left"
+
+[[decisions]]
+door = 5133
+round = 3
+id = "A1 and A2"
+disposition = "taken in maker 4956's round 18"
+
+[[decisions]]
+door = 5133
+round = 3
+id = "A3"
+disposition = "taken by the hand, who shortened that header's classification"
+
+[[decisions]]
+door = 5041
+round = 10
+id = "A1"
+disposition = "cured: the engine refuses unless main's provisional settings are PS-1 to PS-105, contiguous ([deps].settings_contiguous)"
+
+[[decisions]]
+door = 5040
+round = 10
+id = "A1 and A2"
+disposition = "left as named"
+
+[[decisions]]
+door = 5041
+round = 10
+id = "A2, A3 and A4"
+disposition = "left as named"
+
+[[decisions]]
+door = 5040
+round = 7
+id = "A2"
+disposition = "resolves on main, whose exchange/RULINGS_2026-10-13.md:27 opens \"**267 — Item 48,\""

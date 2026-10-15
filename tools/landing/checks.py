@@ -1,0 +1,314 @@
+"""Every pre-merge refusal, read-only: the inputs, the hand's records, the base,
+the origin, the cites and the unit's true dependencies (ruling 282).
+
+`check` runs these alone; `dry` and `run` run them first. Nothing here writes.
+"""
+import fnmatch
+import os
+import re
+from pathlib import Path
+
+from . import (ANCHOR, FIX_PLAN, LOG, REGISTER, SLUG, git, gitrc, last_line, names, refuse,
+               run, sha256, show, tree_attr)
+from .carry import redact
+from .manifest import check_substance, norm, rulings_on
+
+MIGRATION = re.compile(r"^db/migrations/(\d{4})_[^/]+\.sql$")
+PS_ROW = re.compile(r"^\| PS-(\d+)(?![0-9])", re.M)
+
+
+class Ctx:
+    """One landing's run: the manifest, the clone, the hand's checkout, the clock."""
+
+    def __init__(self, m, clone, hand, today, real, out=None):
+        self.m, self.clone, self.hand, self.today, self.real = m, Path(clone), Path(hand), today, real
+        self.out = Path(out) if out else None
+        self.u = m["unit"]
+        self.tip, self.base = self.u["tip"], self.u["base"]
+        self.pred = m["merge"].get("predecessor_tip")
+        self.mb = self.pred or self.base          # the merge base the merge itself uses
+        self.ed = f"evidence/doors/{self.u['evidence_dir']}"
+        self.em = f"evidence/makers/{self.u['evidence_dir']}"
+        self.tag = m["records"].get("door_tag") or self.u["id"].replace("-", "")
+        self.facts = {}
+
+    def say(self, line):
+        print("  " + line)
+
+    def hand_file(self, rel) -> Path:
+        p = self.hand / rel
+        if not p.is_file():
+            refuse(f"no such report in the hand's checkout: {rel}")
+        return p
+
+
+# ---- the reads a test replaces: the network and gh, nothing else ----------------------------
+def remote_main(clone) -> str:
+    p = run(["git", "-C", clone, "ls-remote", "origin", "refs/heads/main"],
+            env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+    if p.returncode:
+        refuse(f"git ls-remote origin exited {p.returncode}")
+    return p.stdout.split("\t")[0].strip()
+
+
+def open_prs(clone) -> int:
+    p = run(["gh", "pr", "list", "--repo", SLUG, "--state", "open", "--json", "number", "-q", "length"], cwd=clone)
+    if p.returncode:
+        refuse(f"gh pr list exited {p.returncode}: {p.stderr.strip()[:160]}")
+    return int(p.stdout.strip() or 0)
+
+
+# ---- A, B: the inputs and the hand's records -------------------------------------------------
+def inputs(c: Ctx) -> None:
+    r = c.m["records"]
+    rows = {Path(x["path"]).name for x in r["lane"]} | {Path(r["final_maker"]["path"]).name}
+    rows |= {Path(x["path"]).name for x in r["not_carried"]}
+    fm = r["final_maker"]
+    p = c.hand_file(fm["path"])
+    if sha256(p.read_bytes()) != fm.get("sha256"):
+        refuse(f"{fm['path']} in the hand's checkout is not the pinned bytes")
+    if fm.get("last") is not None and redact(last_line(p.read_text(encoding="utf-8")))[0] != fm["last"]:
+        refuse(f"{fm['path']} does not end with its pinned last line")
+    if Path(fm["path"]).name in {Path(x["path"]).name for x in r["lane"]}:
+        refuse(f"{fm['path']} is the final maker's report and a records-lane row at once")
+    for x in r["lane"]:
+        p = c.hand_file(x["path"])
+        if sha256(p.read_bytes()) != x["sha256"]:
+            refuse(f"{x['path']} in the hand's checkout is not the pinned bytes")
+        if redact(last_line(p.read_text(encoding="utf-8")))[0] != x["last"]:
+            refuse(f"{x['path']} does not end with its pinned last line")
+    for x in r["not_carried"]:
+        c.hand_file(x["path"])
+        if not x.get("why"):
+            refuse(f"{x['path']} is not carried and the manifest gives no reason")
+    sd = r.get("signing_door")
+    if sd:
+        bn = Path(sd["path"]).name
+        if not re.match(r"^exchange/[A-Za-z0-9._/-]+/DOOR-[A-Za-z0-9-]+\.md$", sd["path"]):
+            refuse(f"not a door report path under exchange/: {sd['path']}")
+        p = c.hand_file(sd["path"])
+        if last_line(p.read_text(encoding="utf-8")) != "SAFE":
+            refuse(f"the report does not end SAFE: {sd['path']}")
+        if not re.fullmatch(rf"DOOR-{re.escape(c.tag)}-banner(-r\d+)?-\d{{4}}\.md", bn):
+            refuse(f"the signing door's report is not named DOOR-{c.tag}-banner[-rN]-NNNN.md: {bn}")
+        if bn in rows:
+            refuse(f"{bn} is a fixed carried row, never the signing door's report")
+        if sd.get("sha256") and sha256(p.read_bytes()) != sd["sha256"]:
+            refuse(f"{sd['path']} in the hand's checkout is not the pinned bytes")
+        if len(f"`{c.ed}/{bn}`,") > 76:
+            refuse(f"the signing door's carried path is {len(c.ed + bn) + 4} characters; the banner's wrap admits 76")
+        said = " ".join(c.m["substance"].values()) + " ".join(d.get("disposition", "") for d in c.m["decisions"])
+        if bn in said or sd["path"] in said:
+            refuse(f"the hand's words already name {bn}")
+    lanes = {x["path"] for x in r["lane"]} | {fm["path"]} | ({sd["path"]} if sd else set())
+    for s in c.m["basis"]["signers"]:
+        if s not in lanes:
+            refuse(f"the signer {s} is in neither lane")
+        if last_line(c.hand_file(s).read_text(encoding="utf-8")) != "SAFE":
+            refuse(f"the signer {s} does not end SAFE")
+    # the not-carried list: every report the hand saved for this unit is carried or named
+    every = set()
+    for g in r["globs"]:
+        root = c.hand / Path(g).parent
+        every |= {str(Path(g).parent / n) for n in (os.listdir(root) if root.is_dir() else [])
+                  if fnmatch.fnmatch(n, Path(g).name)}
+    told = lanes | {x["path"] for x in r["not_carried"]}
+    if every - told:
+        refuse(f"saved for this unit and neither carried nor named not-carried: {sorted(every - told)[:4]}")
+    for f in c.m["merge"]["file"]:
+        if f["strategy"] == "bespoke" and not (Path(c.m["_path"]).parent / Path(f["pinned"]).name).is_file():
+            refuse(f"missing {f['pinned']}")
+
+
+# ---- C, D: the base and the origin ------------------------------------------------------------
+def base(c: Ctx) -> None:
+    d = c.clone
+    if git(d, "branch", "--show-current").strip() != "main":
+        refuse("not on main")
+    head = git(d, "rev-parse", "HEAD").strip()
+    c.head = head
+    if git(d, "status", "--porcelain").strip():
+        refuse("tree dirty")
+    if (d / ".git" / "MERGE_HEAD").exists():
+        refuse("a merge is already in progress")
+    for rev, what in ((c.tip, "the tip"), (c.base, "the unit's base")) + (((c.pred, "the predecessor's tip"),) if c.pred else ()):
+        if run(["git", "-C", d, "rev-parse", "--verify", "-q", f"{rev}^{{commit}}"]).stdout.strip() != rev:
+            refuse(f"{what} {rev[:9]} is not in this clone")
+    for ref in (f"refs/remotes/origin/{c.u['branch']}", f"refs/heads/{c.u['branch']}"):
+        got = run(["git", "-C", d, "rev-parse", "--verify", "-q", ref]).stdout.strip()
+        if got and got != c.tip:
+            refuse(f"{ref} is {got[:9]}, not the tip")
+    if gitrc(d, "merge-base", "--is-ancestor", c.base, "HEAD"):
+        refuse(f"the unit's base {c.base[:9]} is not an ancestor of main")
+    if not gitrc(d, "merge-base", "--is-ancestor", c.tip, "HEAD"):
+        refuse("the tip is already on main")
+    if git(d, "merge-base", "HEAD", c.tip).strip() != c.base:
+        refuse(f"the merge base of main and the tip is not {c.base[:9]}")
+    if c.pred and gitrc(d, "merge-base", "--is-ancestor", c.pred, c.tip):
+        refuse("the predecessor's tip is not in the tip's history")
+    if c.pred and not gitrc(d, "merge-base", "--is-ancestor", c.pred, "HEAD"):
+        refuse("the predecessor's tip is on main itself, so the merge is a plain one: drop merge-tree")
+    if git(d, "diff", "--stat", "--", FIX_PLAN, LOG).strip():
+        refuse("fix_plan.md or the log was touched before the engine")
+
+
+def origin(c: Ctx) -> None:
+    d, real = c.clone, c.real
+    urls = [u for u in git(d, "config", "--get-all", "remote.origin.url", ok=(0, 1)).split("\n") if u]
+    if len(urls) != 1:
+        refuse("origin has no URL or more than one")
+    if not ANCHOR.match(urls[0]):
+        refuse(f"origin is not the GitHub remote: {urls[0]}")
+    fetch = git(d, "ls-remote", "--get-url", "origin").strip()
+    c.standin = not ANCHOR.match(fetch)
+    if c.standin:
+        if real:
+            refuse(f"git rewrites origin to {fetch} (a url.<base>.insteadOf), which is not the GitHub remote")
+        c.say(f"DRY: origin {urls[0]} is rewritten by url.<base>.insteadOf to the stand-in {fetch}; a real run refuses this")
+    for u in git(d, "config", "--get-all", "remote.origin.pushurl", ok=(0, 1)).split("\n"):
+        if u and not ANCHOR.match(u):
+            refuse(f"a configured push URL of origin is not the GitHub remote: {u}")
+    if git(d, "config", "--get-regexp", r"^url\..*\.pushinsteadof$", ok=(0, 1)).strip():
+        refuse("a pushInsteadOf rule would send the gate's push elsewhere")
+    push = [u for u in git(d, "remote", "get-url", "--push", "--all", "origin").split("\n") if u]
+    if push != [git(d, "remote", "get-url", "origin").strip()]:
+        refuse(f"origin's push URL(s) {push} are not its fetch URL")
+    bad = [u for u in push if not ANCHOR.match(u)]
+    if bad and real:
+        refuse(f"a push URL of origin is not the GitHub remote: {bad}")
+    if remote_main(d) != c.head:
+        refuse(f"the remote's main is not {c.head[:9]}")
+    if c.standin:
+        c.say("DRY: the open pull requests are read only on a real run (this origin is a stand-in)")
+    elif open_prs(d):
+        refuse("a PR is open")
+
+
+# ---- F: rule 36, every cite on main at this base (or in the hand's checkout, said so) ---------
+def cites(c: Ctx) -> None:
+    for x in c.m["basis"].get("cites", []):
+        f, n, want = x["file"], int(x["line"]), x["opening"]
+        if x.get("at") == "hand":
+            lines = c.hand_file(f).read_text(encoding="utf-8").split("\n")
+            if len(lines) < n or want not in lines[n - 1]:
+                refuse(f"{f}:{n} in the hand's checkout does not carry {want!r}")
+            on = (show(c.clone, "HEAD", f) or "").split("\n")
+            x["_main"] = ("absent" if not show(c.clone, "HEAD", f) else
+                          "carries" if any(want in ln for ln in on) else f"{len(on) - 1} lines, without it")
+            continue
+        lines = (show(c.clone, "HEAD", f) or "").split("\n")
+        if len(lines) < n or not lines[n - 1].startswith(want):
+            refuse(f"{f}:{n} does not open {want!r}")
+        if x.get("quote") and lines[n - 1].count(x["quote"]) < 1:
+            refuse(f"{f}:{n} does not carry the quoted words {x['quote']!r}")
+    b = c.m["basis"]
+    if b["kind"] == "founder":
+        f, _, n = b["cite"].partition(":")
+        line = ((show(c.clone, "HEAD", f) or "").split("\n") + [""] * int(n))[int(n) - 1]
+        if b["quote"] not in line:
+            refuse(f"ruling {b['ruling']}'s line does not carry {b['quote']!r} (rule 36)")
+
+
+# ---- G, E, X: the unit's true dependencies (ruling 282) ---------------------------------------
+def deps(c: Ctx) -> None:
+    d, dp = c.clone, c.m["deps"]
+    main_migs = sorted(int(m.group(1)) for p in git(d, "ls-tree", "-r", "--name-only", "HEAD", "db/migrations").split("\n")
+                       if (m := MIGRATION.match(p)))
+    new = sorted(p for p in names(d, c.mb, c.tip, "--diff-filter=A") if MIGRATION.match(p))
+    c.facts["new_migrations"] = new
+    rekey = any(f["strategy"] == "migration-rekey" for f in c.m["merge"]["file"])
+    last = main_migs[-1] if main_migs else 0
+    for i, p in enumerate(new):
+        if run(["git", "-C", d, "cat-file", "-e", f"HEAD:{p}"]).returncode == 0:
+            refuse(f"main already holds {p}")
+        if not rekey and int(MIGRATION.match(p).group(1)) != last + 1 + i:
+            refuse(f"main's last migration is {last:04d}, so {p} does not follow it contiguously")
+    reg = (show(d, "HEAD", REGISTER) or "").split("\n")
+    want = list(dp.get("register_headings_once", []))
+    if c.pred:      # the predecessor landed: its register addition's headings stand once on main
+        pb, pt = show(d, c.base, REGISTER) or "", show(d, c.pred, REGISTER) or ""
+        want += [ln for ln in pt[len(pb):].split("\n") if re.match(r"^## \d+[a-z]?\b", ln)] if pt.startswith(pb) else []
+    for h in want:
+        if sum(ln.startswith(h) for ln in reg) != 1:
+            refuse(f"main's register holds {h[:60]!r} {sum(ln.startswith(h) for ln in reg)} times, not once")
+    tb, tt = show(d, c.mb, REGISTER) or "", show(d, c.tip, REGISTER) or ""
+    own = [ln for ln in tt[len(tb):].split("\n") if re.match(r"^## \d+", ln)] if tt.startswith(tb) else []
+    if any(ln in reg for ln in own):
+        refuse("main already holds the unit's own register entry")
+    for p in dp.get("files_absent", []):
+        if run(["git", "-C", d, "cat-file", "-e", f"HEAD:{p}"]).returncode == 0:
+            refuse(f"main already holds {p}")
+    if git(d, "ls-tree", "--name-only", "HEAD", c.ed, c.em).strip():
+        refuse(f"main already holds {c.ed} or {c.em}")
+    st = dp.get("settings_contiguous")
+    if st:
+        nums = [int(n) for n in PS_ROW.findall(show(d, "HEAD", st["file"]) or "")]
+        if sorted(nums) != list(range(1, st["through"] + 1)):
+            refuse(f"main's provisional settings are not PS-1..PS-{st['through']}, contiguous (highest "
+                   f"{max(nums or [0])}, {len(nums)} rows)")
+    sealed_main = set(tree_attr_at(d, "HEAD", "tools/session.py", "SEALED"))
+    moves = set(dp.get("sealed_moves", []))
+    tip_moves = sealed_main & set(names(d, c.mb, c.tip))
+    if tip_moves != moves:
+        refuse(f"the tip moves the sealed paths {sorted(tip_moves)}, not the {sorted(moves)} the manifest admits")
+    if moves and c.m["basis"]["kind"] != "founder":
+        refuse("a sealed path may move under founder, never under unattended")
+    if moves and sealed_main & set(names(d, c.base, "HEAD")):
+        refuse(f"main moved a sealed path since {c.base[:9]}, so the unit's seal must be re-derived first")
+    for spec in dp.get("requires_import", []):
+        mod, _, ver = spec.partition("==")
+        p = run(["python3", "-P", "-c", f"import {mod}; print({mod}.__version__)"])
+        if p.returncode or p.stdout.strip() != ver:
+            if c.real:
+                refuse(f"this python3 does not import {spec}, so the gate's oracle would fail on import")
+            c.say(f"DRY: this python3 does not import {spec}; a real run refuses")
+
+
+def tree_attr_at(repo, rev, rel, name):
+    import tempfile
+    with tempfile.TemporaryDirectory() as t:
+        (Path(t) / rel).parent.mkdir(parents=True)
+        (Path(t) / rel).write_text(show(repo, rev, rel) or "", encoding="utf-8")
+        return tree_attr(t, rel, name)
+
+
+def substance(c: Ctx) -> None:
+    d = c.clone
+    corpus = [norm(show(d, c.tip, p) or "") for p in names(d, c.mb, c.tip)]
+    ls = git(d, "ls-tree", "-r", "--name-only", "HEAD", "exchange").split("\n")
+
+    trees = {rev: git(d, "ls-tree", "-r", "--name-only", rev).split("\n") for rev in ("HEAD", c.tip)}
+
+    def exists(path, line):
+        if "/" not in path:            # a bare file name: some file of that name, on main or at the tip
+            path = next((p for rev in trees for p in trees[rev] if p.rsplit("/", 1)[-1] == path), path)
+        for rev in ("HEAD", c.tip):
+            t = show(d, rev, path)
+            if t is not None and line <= t.count("\n") + 1:
+                return True
+        return False
+    check_substance(c.m, corpus, rulings_on(d, "HEAD", ls, show), exists)
+
+
+def base_records(c: Ctx) -> None:
+    """A records-lane part: main, clean, the origin anchored, no PR open, its basis's line on main, the pins."""
+    d = c.clone
+    if git(d, "branch", "--show-current").strip() != "main":
+        refuse("not on main")
+    if git(d, "status", "--porcelain").strip():
+        refuse("tree dirty")
+    if (d / ".git" / "MERGE_HEAD").exists():
+        refuse("a merge is already in progress")
+    c.head = git(d, "rev-parse", "HEAD").strip()
+    origin(c)
+    b = c.m["records"].get("basis") or c.m["basis"]
+    if b["kind"] == "founder":
+        f, _, n = b["cite"].partition(":")
+        line = ((show(d, "HEAD", f) or "").split("\n") + [""] * int(n))[int(n) - 1]
+        if b["quote"] not in line:
+            refuse(f"ruling {b['ruling']}'s line does not carry {b['quote']!r} on main (rule 36)")
+    inputs(c)
+
+
+def pre(c: Ctx) -> None:
+    inputs(c), base(c), origin(c), cites(c), deps(c), substance(c)
