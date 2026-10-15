@@ -20,7 +20,7 @@ import time
 from pathlib import Path
 
 import tools.landing as landing
-from . import REGISTER, Refused, git, names, refuse, run, sha256, show
+from . import REGISTER, Refused, git, landing_tree, names, refuse, run, sha256, show
 from . import carry, checks, facts, gate, manifest, merge, merged, texts, write
 
 
@@ -157,7 +157,8 @@ def land(c, mode: str) -> int:
     for k, v in res["real"].items():
         (out / "run" / k).write_text(v, encoding="utf-8")
     (out / "run" / "RUN-STAMP.json").write_text(json.dumps({"date": c.today, "base": c.head, "manifest": manifest_digest(c.m),
-                                                            "message": sha256(res["real"]["land-msg.txt"])}, indent=1),
+                                                            "message": sha256(res["real"]["land-msg.txt"]),
+                                                            "tree": landing_tree(c.clone)}, indent=1),
                                                 encoding="utf-8")
     print(f"READY — {c.u['id']} staged in {c.clone} on main at {c.head[:9]}; {res['capline']}. Next: python3 -m "
           f"tools.landing gate --manifest {c.m['_path']} --clone {c.clone} --hand {c.hand} --out {out}")

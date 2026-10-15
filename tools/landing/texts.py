@@ -45,7 +45,7 @@ def commits_sentence(c, f) -> str:
     return s
 
 
-def migration_phrase(f, words=False) -> str:
+def migration_phrase(f) -> str:
     new = [Path(p).name for p in (f.get("new_migrations") or [])]
     if f.get("rekey"):
         new = [Path(f["rekey"][1]).name]
@@ -145,7 +145,6 @@ def lane_counts(c, lane, names_=False) -> str:
     dd, dm = sum(r["kind"] == "door" for r in rec), sum(r["kind"] != "door" for r in rec)
     readmes = (1 if any(r["kind"] == "door" for r in code) else 0) + 1
     src = listing(sorted({f"`{Path(r['rel']).parent}/`" for r in code + rec if not r.get("placeholder")}))
-    signers = [r for r in code[1:] if r["kind"] == "door"]
 
     def part(i, p):
         mk = [r for r in p if r["kind"] != "door"]
@@ -153,9 +152,8 @@ def lane_counts(c, lane, names_=False) -> str:
                 + (": " + listing(f"`{r['name']}`" for r in mk) if names_ and mk else "") + ")")
     final = next(r for r in code if r["kind"] != "door" and r["rel"] == c.m["records"]["final_maker"]["path"])
     return (f"This commit carries {plural(len(code) + readmes, 'file')} under rule 38 (exchange/STANDING_AUTHORITY.md:158), "
-            f"every report its Landing-Basis rests on: the signing door's report, `{code[0]['name']}`"
-            + (f"; the reports of the checkers the basis names, {listing('`' + r['name'] + '`' for r in signers)}" if signers else "")
-            + f"; the final maker's, `{final['name']}`; and a generated README.md in {c.ed}/"
+            f"ruling 279's two reports: the signing door's, `{code[0]['name']}`, the checker the Landing-Basis rests on; "
+            f"the final maker's, `{final['name']}`, the claim that door read; and a generated README.md in {c.ed}/"
             + (f" and in {c.em}/" if readmes == 2 else "") + ". The records lane (ruling 279) carries the "
             f"unit's other {plural(len(rec), 'report')}, {fmt(dd)} door and {fmt(dm)} maker or investigator, in "
             f"{plural(len(lane['parts']), 'pull request')} after this one, each split under the hand's {fmt(lane['limit'])}-byte "
@@ -164,18 +162,12 @@ def lane_counts(c, lane, names_=False) -> str:
 
 
 def redaction_sentence(lane) -> str:
-    rows = lane["code"] + lane["records"]
-    hit, rem = [r for r in rows if r["subs"]], [r for r in rows if r.get("remotes")]
-    out = []
-    if hit:
-        out.append(f"{plural(len(hit), 'carried record')} had the account's home path replaced by `<HOME>` at carry "
-                   f"({plural(sum(r['subs'] for r in hit), 'substitution')} in all; ruling 287)")
-    if rem:
-        out.append(f"{plural(len(rem), 'carried record')} had a git remote URL's user-at-host form replaced by "
-                   f"`<git-remote>` ({plural(sum(r['remotes'] for r in rem), 'substitution')} in all)")
-    if not out:
-        return "No carried record holds the account's home path or a git remote URL's user-at-host form."
-    return "; ".join(out) + ", each saying so in a header line, its README pinning the original's sha256."
+    hit = [r for r in lane["code"] + lane["records"] if r["subs"]]
+    if not hit:
+        return "No carried record holds the account's home path."
+    return (f"{plural(len(hit), 'carried record')} had the account's home path replaced by `<HOME>` at carry "
+            f"({plural(sum(r['subs'] for r in hit), 'substitution')} in all; ruling 287, its one substitution), each "
+            "saying so in a header line, its README pinning the original's sha256.")
 
 
 def not_carried(c) -> str:
@@ -185,8 +177,8 @@ def not_carried(c) -> str:
     return "Not carried: " + "; ".join(f"{x['path']}, {x['why']}" for x in nc) + "."
 
 
-ENGINE_GLOSS = {13: "a landing merges when the suite is green, a checker that built none of it has signed, and the "
-                    "basis is declared in its own commit", 278: "the landing engine", 279: "two evidence lanes",
+#: Each named by reference, never his words reworded (ruling 241): ruling 13 by its conditions, not its sentence.
+ENGINE_GLOSS = {13: "its three conditions for a landing", 278: "the landing engine", 279: "two evidence lanes",
                 286: "the register's number generated at landing", 287: "the account's home path redacted at carry",
                 290: "records pull requests split under a threshold the CI door can read whole"}
 
@@ -210,11 +202,10 @@ def basis_value(c, f, records=False) -> str:
         return (f"founder {date} · ruling 279 ({file}:{line} — \"{sel.group(1)}\") · on ruling 13's three conditions "
                 f"({f13}:{l13}): the suite green, a checker that built none of it signs at the pull request, the basis in this commit")
     b = c.m["basis"]
-    sig = [x for x in c.lanes_all if x["rel"] in b["signers"]]
-    signers = listing(f"door {x['agent']}'s {('round ' + x['round']) if x['round'] else 'first read'}, `{x['name']}`," for x in sig)
+    sd = c.lanes_all[0]                   # the code lane's first report: the signing door's (a placeholder at dry)
     f13, l13 = ruling_line(c, 13)
     cond = (f"on ruling 13's three conditions ({f13}:{l13}): the oracle's verdict in the gate's capture and in CI, "
-            f"{plural(len(sig), 'checker')} that built none of it signed ({signers} each SAFE, each in this commit), "
+            f"a checker that built none of it signed: door {sd['agent']}'s report, `{sd['name']}`, SAFE, in this commit; "
             "and the basis declared here")
     if b["kind"] == "unattended":
         return f"unattended · {b.get('gloss', '')} · {cond}".replace(" ·  · ", " · ")
@@ -282,10 +273,18 @@ def advisories(c, lane) -> list:
 
 
 def witness_sentence(f) -> str:
+    """Per module, the unit counted named: `def test_` in Python; `it(`/`test(` calls and `.each(` tables in TypeScript."""
     w = f.get("witnesses") or []
     if not w:
         return "it adds no test definition"
-    return "the witnesses it adds: " + listing(f"{fmt(n)} in `{p}` ({fmt(n)} of the module's {fmt(t)})" for p, n, t in w)
+
+    def one(p, n, t, tn=0, tt=0):
+        if not p.endswith((".ts", ".tsx", ".js", ".jsx")):
+            return f"{fmt(n)} `def test_` in `{p}` ({fmt(n)} of the module's {fmt(t)})"
+        each = f" and {plural(tn, '`.each` table')}" if tn else ""
+        return (f"{fmt(n)} `it(` or `test(` {'call' if n == 1 else 'calls'}{each} in `{p}` (of the module's "
+                f"{plural(t, 'call')} and {plural(tt, '`.each` table')})")
+    return "the witnesses it adds: " + listing(one(*x) for x in w)
 
 
 def law_list(c, named: set) -> list:
@@ -334,7 +333,7 @@ def message(c, f, lane, law=None) -> str:
     out += [f"What changes. {commits_sentence(c, f)} This landing's base is main at {f['head'][:9]}.", "",
             *merge_sentence(c, f)]
     if s["merge_note"].strip():
-        out += ["In the hand's words: " + " ".join(bullets(s["merge_note"]))]
+        out += ["", "The merge, in the hand's words:", *bullets(s["merge_note"])]
     out += ["", f"The numbers. {numbers_sentence(c, f)}", "",
             "The law the unit is built to, each ruling with its line, every one on main at this landing's base "
             "(rule 36, exchange/STANDING_AUTHORITY.md:143):", *(law or ["__LAW__"]), "",
@@ -391,7 +390,7 @@ def banner_text(c, f, lane) -> str:
     for r in refused:
         t.append(f"{('Door ' + r['agent'] + ', ') if r['agent'] else ''}{('round ' + r['round']) if r['round'] else 'its first read'}, `{r['name']}`, REFUSED: "
                  + ", ".join(f'"{b}"' for b in r["b"]) + ".")
-    t += [f"The signing door's report, the final maker's and the reports of the checkers the basis names are carried in "
+    t += [f"The signing door's report, the basis's checker, and the final maker's are carried in "
           f"this commit under `{c.ed}/` and `{c.em}/`; the records lane carries the other "
           f"{plural(len(lane['records']), 'report')} in {plural(len(lane['parts']), 'pull request')} after this one (ruling 279).",
           "WHAT DOES NOT CHANGE.", inline(s["what_does_not_change"]), invariants(f)]

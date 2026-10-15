@@ -29,20 +29,15 @@ def account() -> str:
     return Path(home()).name
 
 
-#: A git remote URL's user-at-host form (`<user>@<host>:` or `/`): the person-data guard reads it as an address,
-#: so it is replaced at carry by a disclosed token, beside the home path (the hand's decision on ruling 287).
-GIT_REMOTE = re.compile(r"\b[A-Za-z0-9._-]+@(?:github\.com|gitlab\.com|bitbucket\.org)(?=[:/])")
-
-
 def redact(text: str):
-    """The home path and the scratchpad's dash-encoded spelling of it, each replaced by `<HOME>`; and a git remote
-    URL's user-at-host form replaced by `<git-remote>`. Returns the text and the two substitution counts."""
+    """The home path and the scratchpad's dash-encoded spelling of it, each replaced by `<HOME>`: ruling 287's one
+    substitution ("Record bytes change only by that one substitution, disclosed"). Nothing else is rewritten; a report
+    holding another form the guard refuses waits, named not-carried. Returns the text and the substitution count."""
     n = 0
     for form in (home(), home().replace("/", "-")):
         n += text.count(form)
         text = text.replace(form, "<HOME>")
-    text, g = GIT_REMOTE.subn("<git-remote>", text)
-    return text, n, g
+    return text, n
 
 
 def guard_name(text: str, where: str) -> None:
@@ -51,6 +46,10 @@ def guard_name(text: str, where: str) -> None:
 
 
 # ---- one report, read from its own bytes ---------------------------------------------------------
+#: A save header's own disclosure that it was re-cut ("This header was re-cut at …"), never a mention of another re-cut.
+RECUT = re.compile(r"\bthis header was re-cut\b", re.I)
+
+
 def report(hand: Path, rel: str) -> dict:
     if not (hand / rel).is_file():
         refuse(f"no such report in the hand's checkout: {rel}")
@@ -63,25 +62,23 @@ def report(hand: Path, rel: str) -> dict:
     a = re.search(r"\b(?:DOOR|MAKER|INVESTIGATOR|WORKER)\s+(\d{4})\b", heading) or re.search(r"-(\d{4})(?:-report)?\.md$", name)
     # the round from the file's name only: a heading's "round N" is as often the maker's round it read
     r = re.search(r"-r(\d+[a-z]?)-", name) or re.search(r"round(\d+[a-z]?)", name)
-    body, n, g = redact(text)
+    body, n = redact(text)
     # a B heading is bold from `**B<n>.` to its closing `**`, across a wrapped line but never across a blank one
     bs = [" ".join(m.group(1).split()) for m in re.finditer(r"^(?:[-*]\s+|#{1,6}\s+)?(\*\*B\d+\.(?:(?!\n\s*\n).)*?\*\*)",
                                                              text, re.M | re.S)]
     return {"rel": rel, "name": name, "kind": kind, "agent": a.group(1) if a else None,
             "round": r.group(1) if r else None, "heading": redact(heading)[0], "last": redact(last_line(text))[0],
-            "b": [redact(b)[0] for b in bs], "recut": "re-cut" in lines[0].lower(),
-            "sha": sha256(raw), "subs": n, "remotes": g, "body": body}
+            "b": [redact(b)[0] for b in bs], "recut": bool(RECUT.search(lines[0])),
+            "sha": sha256(raw), "subs": n, "body": body}
 
 
 def carried_bytes(rp: dict) -> str:
     """What lands: the redacted text, under a header line saying so when a substitution was made."""
-    if not (rp["subs"] or rp.get("remotes")):
+    if not rp["subs"]:
         return rp["body"]
-    what = listing(([f"the account's home path replaced by `<HOME>` (ruling 287), {plural(rp['subs'], 'time')}"] if rp["subs"] else [])
-                   + ([f"a git remote URL's user-at-host form replaced by `<git-remote>`, {plural(rp['remotes'], 'time')}"]
-                      if rp.get("remotes") else []))
-    return (f"*Carried by the landing engine with {what}; the original's sha256 is `{rp['sha'][:16]}`, as this "
-            f"directory's README records.*\n\n" + rp["body"])
+    return (f"*Carried by the landing engine with the account's home path replaced by `<HOME>` (ruling 287), "
+            f"{plural(rp['subs'], 'time')}; the original's sha256 is `{rp['sha'][:16]}`, as this directory's README "
+            f"records.*\n\n" + rp["body"])
 
 
 def dest(c, rp) -> str:
@@ -93,27 +90,18 @@ def dest(c, rp) -> str:
 #: generate the texts once with it, so the two runs' texts can be compared byte for byte (catalogue T7/T8).
 PLACEHOLDER = {"rel": "__SIGNING_DOOR__", "name": "__SIGNING_NAME__", "kind": "door", "agent": "__SIGNING_AGENT__",
                "round": "__SIGNING_ROUND__", "heading": "__SIGNING_HEADING__", "last": "SAFE", "b": [],
-               "sha": "__SIGNING_SHA16__", "subs": 0, "remotes": 0, "recut": False, "placeholder": True,
+               "sha": "__SIGNING_SHA16__", "subs": 0, "recut": False, "placeholder": True,
                "body": "*The signing door's report is carried here at run time.*\n\nSAFE\n"}
 
 
 def lanes(c, placeholder=False) -> dict:
-    """The code lane: the signing door's report, the final maker's, and every report the Landing-Basis names as a
-    ruling-13 signer ([basis].signers, moved here from the records lane), so the code commit carries what its basis
-    rests on (rule 38). The records lane: every other report, in parts under the threshold (ruling 290)."""
+    """The code lane, ruling 279's letter: the signing door's report and the final maker's, only. The signing door is
+    the Landing-Basis's ruling-13 checker, so the commit carries what its basis rests on (rule 38). The records lane:
+    every other report, in parts under the threshold (ruling 290)."""
     r = c.m["records"]
-    signers = list(dict.fromkeys(c.m["basis"]["signers"]))
-    code = [report(c.hand, r["final_maker"]["path"])]
-    code += [report(c.hand, p) for p in signers if p != r["final_maker"]["path"] and p != r.get("signing_door", {}).get("path")]
-    if r.get("signing_door") and not placeholder:
-        code.insert(0, report(c.hand, r["signing_door"]["path"]))
-    else:
-        code.insert(0, dict(PLACEHOLDER))
-    rec = [report(c.hand, x["path"]) for x in r["lane"] if x["path"] not in signers]
-    in_code = {rp["rel"] for rp in code}
-    for s in signers:
-        if s not in in_code and not (s == r.get("signing_door", {}).get("path") and placeholder):
-            refuse(f"the signer {s} is not in the code lane, so the basis would rest on a report its commit does not carry")
+    sd = r.get("signing_door") if not placeholder else None
+    code = [report(c.hand, sd["path"]) if sd else dict(PLACEHOLDER), report(c.hand, r["final_maker"]["path"])]
+    rec = [report(c.hand, x["path"]) for x in r["lane"]]
     for rp in code + rec:
         if WALLED.search(rp["rel"]):
             refuse(f"a walled path is never carried: {rp['rel']}")
@@ -139,7 +127,7 @@ def part_bytes(c, rps, lane, k) -> int:
     for doors in (True, False):
         mine = [rp for rp in rps if (rp["kind"] == "door") == doors]
         if mine:
-            n += newfile_diff(f"{c.ed}/README-records-{k}.md", readme(c, mine, doors, part=k, lane={**lane, "parts": lane["parts"] + [rps]}))
+            n += newfile_diff(f"{c.ed if doors else c.em}/README-records-{k}.md", readme(c, mine, doors, part=k, lane={**lane, "parts": lane["parts"] + [rps]}))
     return n + RESERVE
 
 
@@ -177,7 +165,7 @@ def table(c, rps, doors: bool) -> list:
         out.append(f"| `{rp['name']}` | {cell(who)} | {cell(rp['round'] or 'first')} | {cell(cut(rp['heading'], HEAD_CELL))} | "
                    f"{cell(cut(rp['last'], LAST_CELL))} | {'its save header was re-cut' if rp.get('recut') else '—'} | "
                    f"`{rp['sha'] if rp.get('placeholder') else sha256(carried_bytes(rp))[:16]}` | "
-                   f"{'`' + rp['sha'][:16] + '`' if rp['subs'] or rp.get('remotes') else '—'} |")
+                   f"{'`' + rp['sha'][:16] + '`' if rp['subs'] else '—'} |")
     return out
 
 
@@ -194,10 +182,12 @@ def readme(c, rps, doors: bool, part=None, lane=None) -> str:
                 f"landing, byte for byte but for the redaction a header line discloses. The door that reads this pull "
                 f"request is recorded at the merge, in the hand's state file; none is named here in advance.\n\n")
     else:
-        role = ("the signing door's report and the reports of the checkers the Landing-Basis names" if doors
-                else "the final maker's report")
+        role = ("the signing door's report, the Landing-Basis's checker, so the commit holds the report its basis "
+                "rests on (rule 38); the final maker's report is in its makers directory" if doors else
+                "the final maker's report, the claim the signing door read; the signing door's report, which the "
+                "basis rests on, is in its doors directory")
         body = (f"**What these files are.** {c.u['id']}: {c.u['title']}. This commit brings the code lane (ruling "
-                f"279): {role}, so the commit holds every report its basis rests on (rule 38). The unit's other "
+                f"279): {role}. The unit's other "
                 f"{plural(len(lane['records']), 'report')} follow in the records lane, in "
                 f"{plural(len(lane['parts']), 'pull request')} after this one, each part with its own "
                 f"`README-records-<k>.md` in the directory it writes.\n\n")
@@ -210,8 +200,8 @@ def readme(c, rps, doors: bool, part=None, lane=None) -> str:
     rule = ("**What a reader may conclude, and what not.** A door's report is a check, made by an agent that built "
             "none of what it judged; its verdict covers what its heading says it read and is never a verdict on the "
             "landing commit, which the gate and CI judge. A maker's or an investigator's report is a claim, not a "
-            "check. Every file is the hand's saved bytes, the account's home path replaced by `<HOME>` and a git "
-            "remote URL's user-at-host form by `<git-remote>` where a header line says so (ruling 287); the "
+            "check. Every file is the hand's saved bytes, the account's home path replaced by `<HOME>` where a header "
+            "line says so (ruling 287, its one substitution); the "
             f"original's digest stands in the last column. A heading cell is cut at {HEAD_CELL} characters and a "
             f"last-line cell at {LAST_CELL}, each cut marked `…`; the file holds the whole line.\n")
     return intro + head + body + "\n".join(table(c, rps, doors)) + "\n\n" + rule

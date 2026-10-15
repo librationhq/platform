@@ -11,8 +11,10 @@ from . import REGISTER, git, refuse, sha256, show, tree_attr
 
 # ---- the register's number, generated at landing (ruling 286) ------------------------------------
 def register_number(c) -> int:
-    """Main's numbered entries before the first provisional heading, plus one per first-parent landing
-    on main that has added a numbered heading since (a landing's sub-entries and notes are one entry)."""
+    """Main's numbered entries before the first provisional heading, plus one per first-parent landing on main that
+    has added a numbered heading since: a single-parent commit on main's first-parent chain is one squash landing,
+    however many headings it adds (a landing's sub-entries, notes and entries are one landing). A merge commit on
+    that chain that adds headings refuses: it may hold several landings, and the register cannot say which."""
     d = c.clone
     reg = show(d, "HEAD", REGISTER) or ""
     heads = re.findall(r"^## (\d+)([a-z]?)( \(provisional[^)]*\))? · ", reg, re.M)
@@ -34,9 +36,10 @@ def register_number(c) -> int:
             break                                   # the root commit: nothing before it
         added = [ln[1:] for ln in diff.split("\n") if ln.startswith("+") and not ln.startswith("+++")]
         entries = sorted({int(m.group(1)) for ln in added if (m := re.match(r"^## (\d+)[a-z]?\b", ln))})
-        if len(entries) > 1:
-            refuse(f"the landing {landing_named(ids.split()[0], subject)} adds {len(entries)} distinct register entry headings "
-                   f"({', '.join(map(str, entries))}) in one commit, so main's register cannot say which landing holds which number")
+        if entries and len(ids.split()) > 2:
+            refuse(f"the merge commit {landing_named(ids.split()[0], subject)} on main's first-parent chain adds register "
+                   f"headings ({', '.join(map(str, entries))}): it may hold more than one landing, so main's register "
+                   "cannot say which landing holds which number")
         if entries:
             landings.append(landing_named(ids.split()[0], subject))
             if lines[first] in added:
@@ -105,7 +108,7 @@ def facts(c) -> dict:
 
 def witnesses(c) -> list:
     """The witness inventory: per test module the net diff touches, the test definitions it adds and the module's
-    total at the tip (`def test_` in Python; `it(` and `test(` in the console's TypeScript tests)."""
+    total at the tip (`def test_` in Python; `it(` and `test(` calls, and `.each(` tables apart, in TypeScript)."""
     out = []
     for p in sorted(git(c.clone, "diff", "--name-only", "--no-renames", c.mb, c.tip).split("\n")):
         py = re.search(r"(^|/)test[^/]*\.py$", p)
@@ -113,11 +116,15 @@ def witnesses(c) -> list:
         if not (py or ts):
             continue
         rx = re.compile(r"^\s*(?:async\s+)?def (test\w*)\(" if py else r"^\s*(?:it|test)\(\s*['\"`]", re.M)
+        each = re.compile(r"^\s*(?:it|test)\.each\(", re.M)       # a table: one call site, many cases (door 5147's B2)
         added = [ln[1:] for ln in git(c.clone, "diff", "-U0", "--no-renames", c.mb, c.tip, "--", p).split("\n")
                  if ln.startswith("+") and not ln.startswith("+++")]
         n_added = sum(1 for ln in added if rx.match(ln))
-        if n_added:
-            out.append((p, n_added, len(rx.findall(show(c.clone, c.tip, p) or ""))))
+        whole = show(c.clone, c.tip, p) or ""
+        if py and n_added:
+            out.append((p, n_added, len(rx.findall(whole))))
+        elif ts and (n_added or any(each.match(ln) for ln in added)):
+            out.append((p, n_added, len(rx.findall(whole)), sum(1 for ln in added if each.match(ln)), len(each.findall(whole))))
     return out
 
 

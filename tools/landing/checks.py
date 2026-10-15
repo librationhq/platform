@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 
 from . import (ANCHOR, REGISTER, SLUG, git, gitrc, last_line, names, refuse,
-               run, sha256, show, show_many, tree_attr_at)
+               run, sha256, show, show_many, show_pairs, tree_attr_at)
 from .carry import redact
 from .manifest import RULING_REF, check_fields, fields, heading_number, norm, rulings_at
 
@@ -97,23 +97,19 @@ def inputs(c: Ctx) -> None:
             refuse(f"{bn} is a fixed carried row, never the signing door's report")
         if sd.get("sha256") and sha256(p.read_bytes()) != sd["sha256"]:
             refuse(f"{sd['path']} in the hand's checkout is not the pinned bytes")
-        # no path-length check (the windows' A11): the banner names no carried file, so no path meets its wrap
-        said = " ".join(text for _, text, _ in fields(c.m))          # every hand-typed field (A12)
+        # no path-length check (the windows' A11): the banner names a carried file only as a REFUSED report's
+        # basename, and a basename longer than the wrap refuses there (`write.wrap_banner`)
+        said = " ".join(f[1] for f in fields(c.m))          # every hand-typed field (A12)
         if bn in said or sd["path"] in said:
             refuse(f"the hand's words already name {bn}")
-    lanes = {x["path"] for x in r["lane"]} | {fm["path"]} | ({sd["path"]} if sd else set())
-    for s in c.m["basis"]["signers"]:
-        if s not in lanes:
-            refuse(f"the signer {s} is in neither lane")
-        if last_line(c.hand_file(s).read_text(encoding="utf-8")) != "SAFE":
-            refuse(f"the signer {s} does not end SAFE")
     # the not-carried list: every report the hand saved for this unit is carried or named
     every = set()
     for g in r["globs"]:
         root = c.hand / Path(g).parent
         every |= {str(Path(g).parent / n) for n in (os.listdir(root) if root.is_dir() else [])
                   if fnmatch.fnmatch(n, Path(g).name)}
-    told = lanes | {x["path"] for x in r["not_carried"]}
+    told = ({x["path"] for x in r["lane"] + r["not_carried"]} | {fm["path"]}
+            | ({sd["path"]} if sd else set()))
     if every - told:
         refuse(f"saved for this unit and neither carried nor named not-carried: {sorted(every - told)[:4]}")
     for f in c.m["merge"]["file"]:
@@ -140,11 +136,12 @@ def base(c: Ctx) -> None:
                   f"refs/heads/{c.u['branch']}").split("\n"):
         if ln and ln.split()[1] != c.tip:
             refuse(f"{ln.split()[0]} is {ln.split()[1][:9]}, not the tip")
-    if gitrc(d, "merge-base", "--is-ancestor", c.base, "HEAD"):
-        refuse(f"the unit's base {c.base[:9]} is not an ancestor of main")
-    if not gitrc(d, "merge-base", "--is-ancestor", c.tip, "HEAD"):
-        refuse("the tip is already on main")
-    if git(d, "merge-base", "HEAD", c.tip).strip() != c.base:
+    mb = git(d, "merge-base", "HEAD", c.tip).strip()
+    if mb != c.base or mb == c.tip:     # one git call on the way that lands; the reason read only when it refuses
+        if gitrc(d, "merge-base", "--is-ancestor", c.base, "HEAD"):
+            refuse(f"the unit's base {c.base[:9]} is not an ancestor of main")
+        if mb == c.tip:
+            refuse("the tip is already on main")
         refuse(f"the merge base of main and the tip is not {c.base[:9]}")
     if c.pred and gitrc(d, "merge-base", "--is-ancestor", c.pred, c.tip):
         refuse("the predecessor's tip is not in the tip's history")
@@ -223,6 +220,22 @@ def cites(c: Ctx) -> None:
             refuse(f"[basis].ruling is {b['ruling']}, but {b['cite']} heads ruling {heading_number(line)} (rule 36)")
         if b["quote"] not in line:
             refuse(f"ruling {b['ruling']}'s line does not carry {b['quote']!r} (rule 36)")
+        day = re.search(r"RULINGS_(\d{4}-\d{2}-\d{2})\.md$", f)       # the date is the rulings file's, never typed apart
+        if not day or day.group(1) != b["date"]:
+            refuse(f"[basis].date is {b['date']}, but the basis cites {f}" + ("" if day else ", whose name carries no date"))
+    # the delegation a basis lands under: each of its cited lines on main heads a ruling it names, and every ruling it
+    # names has such a line (checked as a cite is)
+    named = {int(n) for r in RULING_REF.finditer(b.get("under", "")) for n in re.findall(r"\d+", r.group(1))}
+    headed = set()
+    for x in b.get("under_cites", []):
+        f, _, n = x.partition(":")
+        lines = (show(c.clone, "HEAD", f) or "").split("\n")
+        h = heading_number(lines[int(n) - 1]) if n.isdigit() and 0 < int(n) <= len(lines) else None
+        if h not in named:
+            refuse(f"[basis].under_cites {x} heads " + (f"ruling {h}" if h else "no ruling") + f", which [basis].under does not name")
+        headed.add(h)
+    if named - headed:
+        refuse(f"[basis].under names rulings {sorted(named - headed)} that no [basis].under_cites line heads (rule 36)")
     if cited & {64, 89} and not c.m["substance"]["checker_moves"].strip():
         refuse("the cites name ruling 64 or 89, instrument changes, so [substance].checker_moves must say what instrument moved")
 
@@ -241,6 +254,8 @@ def deps(c: Ctx) -> None:
             refuse(f"main already holds {p}")
         if not rekey and int(MIGRATION.match(p).group(1)) != last + 1 + i:
             refuse(f"main's last migration is {last:04d}, so {p} does not follow it contiguously")
+    show_pairs(d, [("HEAD", REGISTER), (c.mb, REGISTER), (c.tip, REGISTER), ("HEAD", "tools/session.py")]
+               + ([(c.base, REGISTER), (c.pred, REGISTER)] if c.pred else []))       # one process for deps' reads
     reg = (show(d, "HEAD", REGISTER) or "").split("\n")
     want = list(dp.get("register_headings_once", []))
     if c.pred:      # the predecessor landed: its register addition's headings stand once on main

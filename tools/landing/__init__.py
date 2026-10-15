@@ -86,14 +86,14 @@ def show(repo, rev, path):
 show.cache_clear = _BLOBS.clear
 
 
-def show_many(repo, rev, paths) -> list:
-    """`show` for many paths in one `git cat-file --batch` (one process, not one per blob); the same cache."""
-    want = [q for q in dict.fromkeys(paths) if (str(repo), rev, q) not in _BLOBS]
+def show_pairs(repo, pairs) -> list:
+    """`show` for many (rev, path) pairs in one `git cat-file --batch` (one process, not one per blob); the same cache."""
+    want = [rq for rq in dict.fromkeys(pairs) if (str(repo), *rq) not in _BLOBS]
     if want:
         out = subprocess.run(["git", "-C", str(repo), "cat-file", "--batch"], capture_output=True,
-                             input="".join(f"{rev}:{q}\n" for q in want).encode("utf-8")).stdout
+                             input="".join(f"{rev}:{q}\n" for rev, q in want).encode("utf-8")).stdout
         i = 0
-        for q in want:
+        for rev, q in want:
             j = out.index(b"\n", i)
             head = out[i:j].split()
             if len(head) == 3 and head[1] == b"blob":
@@ -103,7 +103,30 @@ def show_many(repo, rev, paths) -> list:
             else:                                   # "<spec> missing", or not a blob: what `show` returns
                 _BLOBS[(str(repo), rev, q)] = None
                 i = j + 1
-    return [show(repo, rev, q) for q in paths]
+    return [show(repo, rev, q) for rev, q in pairs]
+
+
+def show_many(repo, rev, paths) -> list:
+    return show_pairs(repo, [(rev, q) for q in paths])
+
+
+def landing_tree(repo) -> str:
+    """The tree `land.sh` would commit: the index with every dirty path added, built in a temporary index so the real
+    one is never touched (`land.sh` stages every dirty path, so a tree of the index alone would miss an unstaged edit)."""
+    import os
+    import shutil
+    d = Path(repo)
+    tmp = d / ".git" / "landing-engine-stamp.index"
+    shutil.copyfile(d / ".git" / "index", tmp)
+    try:
+        env = {**os.environ, "GIT_INDEX_FILE": str(tmp)}
+        for args in (["add", "-A", "--", "."], ["write-tree"]):
+            p = run(["git", "-C", d, *args], env=env)
+            if p.returncode:
+                refuse(f"git {args[0]} for the landing tree exited {p.returncode}: {p.stderr.strip()[:200]}")
+        return p.stdout.strip()
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def blob(repo, rev, path):

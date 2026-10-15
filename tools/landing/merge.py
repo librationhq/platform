@@ -66,9 +66,13 @@ def register_append(c, w, p, t):
         entry = next((h for h in heads if re.match(r"^## \d+", h)), None)
         if not entry:
             refuse("the tip's register addition carries no entry heading")
+        nums = sorted({int(re.match(r"^## (\d+)", h).group(1)) for h in heads if re.match(r"^## \d+", h)})
+        if len(nums) > 1:           # the engine lands one entry per landing; main's past is read as it is (facts)
+            refuse(f"the tip's register addition heads entries {', '.join(map(str, nums))}: a landing lands one entry, "
+                   "its sub-entries lettered under one number")
         c.facts["entry_heading"] = entry[3:]
-        res += (f"\n*Landing note, generated at landing (ruling 286): the entry directly above, headed "
-                f"\"{entry[3:].split(' — ')[0]}\", lands as entry {c.facts['entry']}.*\n")
+        res += (f"\n*Landing note, generated at landing (ruling 286): the unit's entry, from the heading "
+                f"\"{entry[3:].split(' — ')[0]}\" to this note, lands as entry {c.facts['entry']}.*\n")
     (w / p).write_text(res, encoding="utf-8")
     c.facts.setdefault("appended", {})[p] = (x.count("\n"), len(x.encode()))
     return (f"main's file whole, then the unit's {x.count(chr(10)):,} lines over `{c.mb[:9]}` whole, "

@@ -13,7 +13,8 @@ from .manifest import QUOTED
 BAD_OPENER = re.compile(r'^> ?([0-9]|[-*+]\s|#|>|\||```|~~~|"|=+\s*$|-+\s*$)')
 GLUE = "\x00"
 #: The words after which a number is an id, never a count: glued, never spelled (the hand's decision).
-ID_WORDS = {"ruling", "rulings", "round", "rounds", "door", "doors", "entry", "entries", "migration", "migrations", "rule", "rules"}
+ID_WORDS = {"ruling", "rulings", "round", "rounds", "door", "doors", "entry", "entries", "migration", "migrations", "rule",
+            "rules", "last", "as"}
 
 
 # ---- the banner's wrap: the windows' fill, and a line never opens with a digit or a marker ---------
@@ -63,7 +64,11 @@ def wrap_banner(text: str) -> str:
         while before and (re.fullmatch(r"[\d,.;:()]+", before[-1]) or before[-1].lower() in ("and", "or", "to")):
             before.pop()                # a list of ids ("rulings 278, 279 and 282") takes its head word's kind
         prev = re.sub(r"[^a-z]", "", (before or [""])[-1].lower())
-        if num and not inside and prev not in ID_WORDS and int(num.group(1).replace(",", "")) < 1000:
+        nxt = t[off + len(tok):].lstrip(" " + GLUE)[:1]
+        # an id: after an id word or a list of them ("main's last, 0130"; "as 32 ("), zero-led ("0132"), or one a
+        # parenthesis names ("33 (MB-1 …)"); gluing never changes a word, so a doubtful number is glued, never spelled
+        is_id = prev in ID_WORDS or num and num.group(1).startswith("0") or nxt == "("
+        if num and not inside and not is_id and int(num.group(1).replace(",", "")) < 1000:
             # a count is spelled; an id (a ruling's, a round's, a door's, an entry's, a migration's) is glued
             t = t[:off] + words(int(num.group(1).replace(",", ""))) + num.group(2) + t[off + len(tok):]
         elif off and t[off - 1] == " ":

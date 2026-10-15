@@ -20,11 +20,15 @@ MODES = {"always-anchor": {"literal", "delta", "unmoved"}, "contract": {"clean",
 SUBSTANCE = ("what_it_is", "what_it_does_not_do", "what_does_not_change", "checker_moves", "merge_note", "revert")
 #: A quoted span: double quotes or backticks — verified verbatim in the tip's files or a carried report.
 QUOTED = re.compile(r'"[^"\n]+"|“[^”\n]+”|`[^`\n]+`')
+DOUBLE_QUOTED = re.compile(r'"[^"\n]+"|“[^”\n]+”')
+#: A sha's shape: 7 to 40 hex characters with a digit among them, standing alone (door 5146's round-2 A2). Shas are
+#: generated, or quoted in double quotes from the record; a backticked sha is still a typed one.
+SHA_SHAPE = re.compile(r"(?<![\w-])(?=[0-9a-fA-F]*\d)[0-9a-fA-F]{7,40}(?![\w-])")
 #: A `path:line` cite — admitted, and checked to exist. Nothing else is masked by its shape.
 PATH_LINE = re.compile(r"[\w./-]*[\w-]\.(?:py|md|sql|tsx?|json|toml|ya?ml|sh|txt)(?::\d+(?:-\d+)?)\b")
 RULING_REF = re.compile(r"\brulings?\s+(\d+(?:(?:,\s*|\s+and\s+)\d+)*)", re.I)
 #: A ruling's heading line in a rulings file (rule 36's population).
-HEADING = re.compile(r"^(?:\*\*(?:Ruling )?(\d+) — |## (\d+) · |## (\d+)\. )")
+HEADING = re.compile(r"^(?:\*\*(?:Ruling )?(\d+) — |## (\d+) · |## (\d+)\. |\*\*(\d+)\. )")
 #: The words a hand-typed field may not use: rounds, re-cuts, carry facts and main's state are generated.
 BANNED = [(re.compile(r"\b(rounds?|carried|main's|main|re-cuts?)\b", re.I), "says {0!r}: rounds, re-cuts, the carry and main's state are generated"),
           (re.compile(r"\bcuts?\s+(?:left|leaves)\b", re.I), "says {0!r}: a cut's descriptor is generated"),
@@ -72,9 +76,12 @@ def load(path) -> dict:
     if b.get("kind") not in ("founder", "unattended"):
         refuse("[basis].kind is neither founder nor unattended")
     need = ("date", "ruling", "cite", "quote") if b["kind"] == "founder" else ()
-    for k in need + ("session", "co_author", "signers"):
+    for k in need + ("session", "co_author"):
         if not b.get(k):
             refuse(f"[basis].{k} is missing")
+    if "signers" in b:          # ruling 279's letter: the signing door is ruling 13's checker, and the code lane two reports
+        refuse("[basis].signers is retired: the signing door is the basis's checker, and the code lane carries the "
+               "signing door's and the final maker's reports only (ruling 279)")
     for x in b.setdefault("cites", []):
         if not (isinstance(x.get("file"), str) and isinstance(x.get("line"), int) and x.get("opening") and x.get("what")):
             refuse(f"a [[basis.cites]] row needs file, line, opening and what: {x}")
@@ -94,7 +101,7 @@ def load(path) -> dict:
         if not s[k].strip():
             refuse(f"[substance].{k} is missing")
     m.setdefault("deps", {}), m.setdefault("decisions", [])
-    for p in [x["path"] for x in r["lane"]] + [r["final_maker"]["path"]] + list(b["signers"]):
+    for p in [x["path"] for x in r["lane"] + r["not_carried"]] + [r["final_maker"]["path"]]:
         if WALLED.search(p):
             refuse(f"a walled path in the manifest: {p}")
     return m
@@ -124,23 +131,39 @@ def heading_number(line: str):
     return int(next(g for g in h.groups() if g)) if h else None
 
 
+#: The ruling numbers rule 36 reads in a field, masked from the field rule only after it has read them.
+RULING_NUMBERS = re.compile(r"\d+")
+
+
 def fields(m) -> list:
-    """(name, text, a carry-claim field?) for every word the hand types into the manifest."""
-    out = [("[unit].title", m["unit"]["title"], False), ("[basis].gloss", m["basis"].get("gloss", ""), False)]
-    out += [(f"[[basis.cites]] {x['file']}:{x['line']} what", x["what"], False) for x in m["basis"]["cites"]]
-    out += [(f"[substance].{k}", m["substance"][k], False) for k in SUBSTANCE]
-    out += [(f"[records].not_carried {x['path']} why", x.get("why", ""), True) for x in m["records"]["not_carried"]]
-    out += [(f"[[decisions]] door {d.get('door')} {d.get('id')} disposition", d.get("disposition", ""), True)
+    """(name, text, a carry-claim field?, what rule 36 has read there) for every word the hand types into the manifest:
+    the unit's title, rulings and ruling tag; the basis's gloss and the delegation it lands under; the cites' words;
+    the substance; the not-carried reasons; the dispositions. The basis's date, ruling, cite and quote are checked
+    against the cited line itself (`checks.cites`), and the paths and pins against the files."""
+    u, b = m["unit"], m["basis"]
+    out = [("[unit].title", u["title"], False, None), ("[unit].rulings", u["rulings"], False, RULING_NUMBERS),
+           ("[unit].ruling_tag", u.get("ruling_tag", ""), False, RULING_REF),
+           ("[basis].gloss", b.get("gloss", ""), False, None), ("[basis].under", b.get("under", ""), False, RULING_REF)]
+    out += [(f"[[basis.cites]] {x['file']}:{x['line']} what", x["what"], False, None) for x in b["cites"]]
+    out += [(f"[substance].{k}", m["substance"][k], False, None) for k in SUBSTANCE]
+    out += [(f"[records].not_carried {x['path']} why", x.get("why", ""), True, None) for x in m["records"]["not_carried"]]
+    out += [(f"[[decisions]] door {d.get('door')} {d.get('id')} disposition", d.get("disposition", ""), True, None)
             for d in m["decisions"]]
     return out
 
 
 def check_fields(m, corpus: list, rulings: dict, exists) -> None:
     """The field rule, over every hand-typed field: each quotation verbatim in the tip's files or a carried report,
-    each ruling it names on main, each `path:line` real — and outside those, no digit-run of two or more, no round,
-    re-cut, carry fact or claim about main, no ordinal door, no retold refusal. A disposition or a not-carried reason
-    may not assert a carry. Its ceiling: a single digit and a spelled number pass; the door's judgment is the rest."""
-    for name, text, carry_field in fields(m):
+    each ruling it names on main, each `path:line` real — and outside those, no digit-run of two or more, no sha's
+    shape outside a double-quoted span, no round, re-cut, carry fact or claim about main, no ordinal door, no retold
+    refusal. A disposition or a not-carried reason may not assert a carry. In the unit's rulings and ruling tag and
+    the basis's delegation, the ruling numbers are masked once rule 36 has read them, and every other word is read.
+    Its ceiling: a single digit, a spelled number and a hex run under seven pass; the door's judgment is the rest."""
+    for name, text, carry_field, read in fields(m):
+        if read is RULING_NUMBERS:
+            for n in map(int, RULING_NUMBERS.findall(text)):
+                if n not in rulings:
+                    refuse(f"{name} names ruling {n}, which no rulings file on main heads (rule 36)")
         for span in QUOTED.findall(text):
             inner = span[1:-1]
             if not re.search(r"[^\W\d_]", inner):       # a bare number is verbatim somewhere in any corpus
@@ -152,7 +175,12 @@ def check_fields(m, corpus: list, rulings: dict, exists) -> None:
             for n in map(int, re.findall(r"\d+", ref.group(1))):
                 if n not in rulings:
                     refuse(f"{name} names ruling {n}, which no rulings file on main heads (rule 36)")
+        sha = SHA_SHAPE.search(DOUBLE_QUOTED.sub(" ", text))
+        if sha:
+            refuse(f"{name} carries {sha.group(0)!r}, a sha's shape: a sha is generated, or quoted in double quotes from the record")
         masked = QUOTED.sub(" ", text)
+        if read is not None:                # rule 36 has read these numbers; the words around them are read below
+            masked = read.sub(" ", masked)
         for p in PATH_LINE.findall(masked):
             path, _, line = p.partition(":")
             if not exists(path, int(line.split("-")[0])):

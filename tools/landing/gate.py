@@ -11,7 +11,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from . import LOAD_CEILING, SLUG, last_line, refuse, run, sha256
+from . import LOAD_CEILING, SLUG, landing_tree, last_line, refuse, run, sha256
 from . import checks
 
 
@@ -127,6 +127,8 @@ def gate(c, message: Path, capture: Path, digest: str, today: str, poll=60, time
         refuse("the manifest changed since the run")
     if sha256(message.read_text(encoding="utf-8")) != st["message"]:
         refuse("the message moved since the run wrote it")
+    if landing_tree(c.clone) != st.get("tree"):          # the bytes land.sh would commit are the run's (door 5146's A3)
+        refuse("the staged tree changed since the run: the clone no longer holds the bytes the run produced")
     checks.origin(c)                     # D1–D7, the remote's main and no open PR, again, just before land.sh pushes
     if not run(["git", "-C", c.clone, "status", "--porcelain"]).stdout.strip():
         refuse("the clone holds no staged landing; run the engine first")
