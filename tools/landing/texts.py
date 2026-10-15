@@ -149,8 +149,8 @@ def lane_counts(c, lane, names_=False) -> str:
             f"the signing door's report, `{code[0]['name']}`, and the final maker's, `{code[1]['name']}`, each with a "
             f"generated README.md, in {c.ed}/ and in {c.em}/ (2 under each). The records lane (ruling 279) carries the "
             f"unit's other {plural(len(rec), 'report')}, {fmt(dd)} door and {fmt(dm)} maker or investigator, in "
-            f"{plural(len(lane['parts']), 'pull request')} after this one, each split under the CI door's "
-            f"{fmt(lane['cap'])}-byte cap (ruling 290): " + "; ".join(part(i, p) for i, p in enumerate(lane["parts"], 1))
+            f"{plural(len(lane['parts']), 'pull request')} after this one, each split under the {fmt(lane['limit'])}-byte "
+            f"threshold (ruling 290; the CI door's cap is {fmt(lane['cap'])}): " + "; ".join(part(i, p) for i, p in enumerate(lane["parts"], 1))
             + f". Each carried file is the hand's saved bytes, read from the file of the same name at {src} in its checkout.")
 
 
@@ -366,7 +366,7 @@ def records_texts(c, lane, k: int, capline: str) -> dict:
                      f"orchestrating hand saved for this unit, carried under rule 38 (exchange/STANDING_AUTHORITY.md:158) "
                      f"after the code landing carried the signing door's and the final maker's reports, each with a "
                      f"generated README-records-{k}.md in {listing(d + '/' for d in dirs)}:", *names_, "",
-                     f"{redaction_sentence({'code': [], 'records': part})} Under the CI door's cap (ruling 290), {capline}.", "",
+                     f"{redaction_sentence({'code': [], 'records': part})} Under ruling 290, {capline}.", "",
                      f"Revert: git revert of this one commit takes part {k}'s {plural(len(part) + len(dirs), 'file')} out "
                      "whole, and nothing else. Never revert part of it.", "",
                      trailers(c, {}, records=True).rstrip("\n")]) + "\n"

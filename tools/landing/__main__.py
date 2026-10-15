@@ -82,7 +82,7 @@ def one_pass(c, w, out: Path) -> dict:
     real, ph = texts.generate(c, f, lane), texts.generate(c, f, plane)
     info = write.write(c, w, real["banner.txt"], real["log-entry.txt"], tree_pii(w))
     size = carry.diff_bytes(w)
-    capline = carry.cap_line(size, lane["cap"], 1)     # the code PR is one diff: over the cap is ruling 290's remainder
+    capline = carry.size_line(size, lane, 1, code=lane["code"])     # the code PR: over the threshold refuses
     out.mkdir(parents=True, exist_ok=True)
     (out / "land-msg.txt").write_text(real["land-msg.txt"], encoding="utf-8")
     basis_reads(c, w, out / "land-msg.txt")
@@ -175,7 +175,7 @@ def records(c, k: int) -> int:
             ww = shared_clone(c, root) if w is None else w
             carry.records_part(c, ww, lane, k)
             size = carry.diff_bytes(ww)
-            capline = carry.cap_line(size, lane["cap"], len(lane["parts"][k - 1]))
+            capline = carry.size_line(size, lane, len(lane["parts"][k - 1]))
             t = texts.records_texts(c, lane, k, capline)
             write.append_entry(c, ww, t["log-entry.txt"])
             out.mkdir(parents=True, exist_ok=True)

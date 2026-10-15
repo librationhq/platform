@@ -608,20 +608,34 @@ class LandingEngine(unittest.TestCase):
             self.refuses("run", "the signing door's report does not name the package it read")
 
     # ---- the cap (ruling 290) and the gate's hold (ruling 284) ------------------------------------------
-    def test_an_oversized_records_lane_splits_under_the_cap_and_a_failed_split_refuses(self):
-        real = carry.tree_attr
-        with mock.patch.object(carry, "tree_attr", lambda r, f, n: 11_000 if n == "MAX_DIFF_BYTES" else real(r, f, n)), \
-                mock.patch.object(carry, "home", lambda: HOME):
+    def test_an_oversized_records_lane_splits_under_the_threshold_and_a_failed_split_refuses(self):
+        with mock.patch.object(carry, "home", lambda: HOME):
+            c = checks.Ctx(manifest.load(self.write_manifest()), self.clone, self.root / "hand", TODAY, False)
+            self.assertEqual(carry.lanes(c)["limit"], carry.SPLIT_DEFAULT, "the default threshold, well under the cap")
+            self.m["records"]["split_bytes"] = 11_000
             c = checks.Ctx(manifest.load(self.write_manifest()), self.clone, self.root / "hand", TODAY, False)
             lane = carry.lanes(c)
             self.assertGreater(len(lane["parts"]), 1)
             self.assertEqual(sum(map(len, lane["parts"])), len(self.m["records"]["lane"]), "every row in one part")
             for k, part in enumerate(lane["parts"], 1):
-                if len(part) > 1:            # a part of one file over the cap alone is ruling 290's remainder
+                if len(part) > 1:            # a part of one file over the threshold alone is ruling 290's remainder
                     self.assertLessEqual(carry.part_bytes(c, part, lane, k), 11_000)
-        with self.assertRaisesRegex(landing.Refused, "over the CI door's 9,500-byte cap, with 2 files: the split failed"):
-            carry.cap_line(9_501, 9_500, 2)
-        self.assertIn("ruling 290", carry.cap_line(9_501, 9_500, 1))
+            self.m["records"]["split_bytes"] = 900_000
+            c = checks.Ctx(manifest.load(self.write_manifest()), self.clone, self.root / "hand", TODAY, False)
+            with self.assertRaisesRegex(landing.Refused, "at most the door's 800,000-byte cap"):
+                carry.lanes(c)
+        lane = {"limit": 9_500, "cap": 800_000}
+        with self.assertRaisesRegex(landing.Refused, "over the 9,500-byte split threshold, with 2 files: the split failed"):
+            carry.size_line(9_501, lane, 2)
+        self.assertIn("ruling 290's remainder", carry.size_line(9_501, lane, 1))
+
+    def test_a_code_PR_over_the_threshold_refuses_naming_what_to_move(self):
+        self.m["records"]["split_bytes"] = 5_000
+        line = self.refuses("dry", "the code PR's diff is ")
+        self.assertIn("over the 5,000-byte split threshold (measured as the CI door measures it; its cap is 800,000)", line)
+        self.assertIn("move to the records lane", line)
+        self.assertIn("M-FX1-5002-round2-report.md (", line)
+        self.assertIn("DOOR-FX1-banner-5003.md (", line)
 
     def write_manifest(self):
         (self.root / "fx.toml").write_text(toml(json.loads(json.dumps(self.m))), encoding="utf-8")

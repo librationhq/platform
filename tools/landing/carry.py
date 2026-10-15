@@ -15,6 +15,9 @@ from . import WALLED, fmt, git, last_line, listing, plural, refuse, sha256, tree
 
 CAP_FILE, CAP_NAME, PREFIXES = "tools/door.py", "MAX_DIFF_BYTES", "MANIFEST_PREFIXES"
 RESERVE = 8_000        # ponytail: a fixed reserve for a part's log entry; `records` measures the real diff and refuses over the cap
+#: Ruling 290's split threshold when the manifest names none: well under the door's cap, because the door's working
+#: limit is below its cap (it could not judge PR #335 at 761,123 bytes, under its 800,000-byte MAX_DIFF_BYTES).
+SPLIT_DEFAULT = 400_000
 
 
 # ---- the account's home path (ruling 287) -----------------------------------------------------
@@ -92,10 +95,13 @@ def lanes(c, placeholder=False) -> dict:
         if WALLED.search(rp["rel"]) or "/" in rp["name"]:
             refuse(f"a walled path is never carried: {rp['rel']}")
     cap = tree_attr(c.clone, CAP_FILE, CAP_NAME)
-    lane = {"code": code, "records": rec, "parts": [], "cap": cap}
+    limit = r.get("split_bytes", SPLIT_DEFAULT)
+    if not isinstance(limit, int) or not 0 < limit <= cap:
+        refuse(f"[records].split_bytes is {limit!r}: it must be a whole number of bytes, at most the door's {fmt(cap)}-byte cap")
+    lane = {"code": code, "records": rec, "parts": [], "cap": cap, "limit": limit}
     part = []
-    for rp in rec:       # greedy, in the manifest's order: a part grows while its whole diff stays under the cap
-        if part and part_bytes(c, part + [rp], lane, len(lane["parts"]) + 1) > cap:
+    for rp in rec:       # greedy, in the manifest's order: a part grows while its whole diff stays under the threshold
+        if part and part_bytes(c, part + [rp], lane, len(lane["parts"]) + 1) > limit:
             lane["parts"].append(part)
             part = []
         part.append(rp)
@@ -122,10 +128,11 @@ def newfile_diff(path: str, text: str) -> int:
 
 
 def diff_bytes(w) -> int:
-    """The diff the CI door measures: the tree against HEAD, its manifested prefixes excluded."""
+    """The diff the CI door measures, by its own rule (`tools/door.py`'s MANIFEST_PREFIXES excluded, git's default
+    rename detection, the bytes counted whole): the tree against HEAD is exactly the PR's `base...head`."""
     ex = [f":(exclude){p}" for p in tree_attr(w, CAP_FILE, PREFIXES)]
     git(w, "add", "-A", "-N", "--", ".")
-    return len(git(w, "diff", "HEAD", "--", ".", *ex).encode())
+    return len(git(w, "diff", "-M", "HEAD", "--", ".", *ex).encode())
 
 
 # ---- the READMEs: generated from the carried files ------------------------------------------------
@@ -258,11 +265,24 @@ def records_part(c, w, lane, k: int) -> list:
     return put(c, w, rps, readmes)
 
 
-def cap_line(size: int, cap: int, files: int) -> str:
-    if size <= cap:
-        return f"its diff is {fmt(size)} bytes, under the CI door's {fmt(cap)}-byte cap"
+def size_line(size: int, lane: dict, files: int, code=None) -> str:
+    """The PR's diff against ruling 290's threshold, the size measured by the CI door's own rule (`diff_bytes`).
+    A records part over it with more than one file is a failed split; one file over it alone is ruling 290's
+    remainder. The code PR over it refuses, naming its carried reports and their bytes, which can move to the
+    records lane, and what the unit's own change weighs without them."""
+    limit, cap = lane["limit"], lane["cap"]
+    head = (f"its diff, measured as the CI door measures it, is {fmt(size)} bytes, against the {fmt(limit)}-byte split "
+            f"threshold (ruling 290; the door's cap is {fmt(cap)})")
+    if size <= limit:
+        return head + ", under it"
+    if code is not None:
+        carried = sorted(((newfile_diff(rp["name"], carried_bytes(rp)), rp["name"]) for rp in code), reverse=True)
+        moved = sum(n for n, _ in carried)
+        refuse(f"the code PR's diff is {fmt(size)} bytes, over the {fmt(limit)}-byte split threshold (measured as the CI door "
+               f"measures it; its cap is {fmt(cap)}): move to the records lane " + listing(f"{name} ({fmt(n)} bytes)" for n, name in carried)
+               + f"; without them the unit's own change and the two text edits weigh about {fmt(size - moved)} bytes"
+               + (", so the unit itself must be split" if size - moved > limit else ""))
     if files > 1:
-        refuse(f"this part's diff is {fmt(size)} bytes, over the CI door's {fmt(cap)}-byte cap, with {files} files: the split failed")
-    return (f"its diff is {fmt(size)} bytes, over the CI door's {fmt(cap)}-byte cap with one file alone: ruling 28 "
-            "applies — the oracle green and two checkers that built none of it signed, the could-not-judge recorded, "
-            "never written as an approval (ruling 290)")
+        refuse(f"this part's diff is {fmt(size)} bytes, over the {fmt(limit)}-byte split threshold, with {files} files: the split failed")
+    return (head + ", over it with one file alone: ruling 290's remainder — ruling 28 applies, the oracle green and two "
+            "checkers that built none of it signed, the could-not-judge recorded, never written as an approval")
