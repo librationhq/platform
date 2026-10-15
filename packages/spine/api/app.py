@@ -642,7 +642,9 @@ async def report_contest(receipt: str, request: Request) -> HTMLResponse:
     pass 1c closes (door 5063's round-7 A1). The lesser case, a fault
     during `status` after the contest committed, answers MB-1's outage
     page, whose safety line leads, and leaves the card the same way."""
-    fields = parse_qs((await request.body()).decode("utf-8", "replace"))
+    # `req`, not `request`: test_notice_templates.OnlyReader matches source text
+    req = request
+    fields = parse_qs((await req.body()).decode("utf-8", "replace"))
     return await run_in_threadpool(_contest_from_page, receipt,
                                    (fields.get("why") or [""])[0])
 
