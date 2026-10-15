@@ -1,6 +1,6 @@
-*Saved verbatim by the orchestrating hand from worker 4976's SubagentHandback message (M-APPEALS, the minimal appeals path, ruling 252; the harness refuses sub-agent report writes); extracted by scratchpad/handback.py at 16:32 IST, 2026-10-11. Disclosure: the text below is the agent's own; nothing added or removed.*
+*Saved verbatim by the orchestrating hand from worker 4976's SubagentHandback message (M-APPEALS, the minimal appeals path, ruling 252; the harness refuses sub-agent report writes); extracted by scratchpad/handback.py at 16:32 IST, 2026-10-11. Disclosure: the text below is the agent's own; nothing added or removed. The account's home path and its dash-encoded spelling are replaced by `<HOME>` in this carried copy, 2 times, before carry — ruling 287's one substitution, applied by the hand on 2026-10-15; the pre-substitution bytes are kept in the hand's scratchpad.*
 
-MAKER 4976 — the appeal (ruling 252). Branch `claude/appeals-4976`, local only: nothing pushed, nothing fetched. Worktree `/Users/deepankerseth/Work/.libration-platform-worktrees/appeals-4976`, built on `a2eed0dfb`. The tree is clean and my container count is 0. test_paging and test_stale_clock leave their container running by design, so I removed my own `spine-intake-test-pg-4976` with `docker rm -f -v`.
+MAKER 4976 — the appeal (ruling 252). Branch `claude/appeals-4976`, local only: nothing pushed, nothing fetched. Worktree `<HOME>/Work/.libration-platform-worktrees/appeals-4976`, built on `a2eed0dfb`. The tree is clean and my container count is 0. test_paging and test_stale_clock leave their container running by design, so I removed my own `spine-intake-test-pg-4976` with `docker rm -f -v`.
 
 **Commits**
 - `d79169e68` feat: the appeal through the report door (ruling 252)
@@ -90,6 +90,6 @@ The seat id is shown because ruling 215's published name does not exist on main.
 
 **Ledger rows the records unit corrects:** J-1.appeals, AC-13, J-1.interrupted, J-1.outsider, J-all.privacy.
 
-**Revert:** `git -C /Users/deepankerseth/Work/.libration-platform-worktrees/appeals-4976 revert --no-edit 758fafd42 d79169e68`
+**Revert:** `git -C <HOME>/Work/.libration-platform-worktrees/appeals-4976 revert --no-edit 758fafd42 d79169e68`
 
 758fafd42c06f07db4e6181b4b9064e9a455e859

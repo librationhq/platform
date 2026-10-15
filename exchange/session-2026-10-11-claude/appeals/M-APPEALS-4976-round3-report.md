@@ -1,4 +1,4 @@
-*Saved verbatim by the orchestrating hand from worker 4976's round-3 SubagentHandback message (M-APPEALS round 3 on doors 5049, 5050 and 5051; the harness refuses sub-agent report writes); extracted by scratchpad/handback.py at 00:42 IST, 2026-10-12. Disclosure: the text below is the agent's own; nothing added or removed.*
+*Saved verbatim by the orchestrating hand from worker 4976's round-3 SubagentHandback message (M-APPEALS round 3 on doors 5049, 5050 and 5051; the harness refuses sub-agent report writes); extracted by scratchpad/handback.py at 00:42 IST, 2026-10-12. Disclosure: the text below is the agent's own; nothing added or removed. The account's home path and its dash-encoded spelling are replaced by `<HOME>` in this carried copy, 1 time, before carry — ruling 287's one substitution, applied by the hand on 2026-10-15; the pre-substitution bytes are kept in the hand's scratchpad.*
 
 MAKER 4976 — round 3 of the appeal is finished. All 14 items are committed, each cure went red first and then green, and every module passed once at the tip. Branch `claude/appeals-4976` (local only; nothing pushed or fetched). Tip `d099d4a21dcdbfdd0aeeda8a5f2f16fd2dc42c14`.
 
@@ -87,7 +87,7 @@ Since main: 23 files, +2122 −87.
 **Doors owed on this tip:** a fresh ordinary door and a fresh ruling-64(b) door. Ruling 123's second door is not owed, since no bound file moved.
 
 **Revert, newest first:**
-`git -C /Users/deepankerseth/Work/.libration-platform-worktrees/appeals-4976 revert --no-edit d099d4a21 9c0cf699f ec034bf99 90e82925e 3c0e5dcb1 de8adeb00 e1a5db29d fcc922db1 a4e61bb6f 35803ca96 5fb080e8f 57b80fc3d 59a97554a 8f3a90bf8`
+`git -C <HOME>/Work/.libration-platform-worktrees/appeals-4976 revert --no-edit d099d4a21 9c0cf699f ec034bf99 90e82925e 3c0e5dcb1 de8adeb00 e1a5db29d fcc922db1 a4e61bb6f 35803ca96 5fb080e8f 57b80fc3d 59a97554a 8f3a90bf8`
 then round 2's `8a8d15817 f28cbea00 091192cd9 45379e52d c87351785 856e29043`, and round 1's `758fafd42 d79169e68`.
 
 d099d4a21dcdbfdd0aeeda8a5f2f16fd2dc42c14

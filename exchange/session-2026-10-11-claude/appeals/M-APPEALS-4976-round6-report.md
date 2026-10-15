@@ -1,4 +1,4 @@
-*Saved verbatim by the orchestrating hand from maker 4976's round-6 SubagentHandback message (M-APPEALS round 6 on `claude/appeals-recut-4976`, `3a45ca946..39f4e7ac6`: doors 5063 r4 and 5064 r4's advisories cured, journey 1 re-bound again; the round was cut by the fourth strike with its commits made and finished after the resume; the harness refuses sub-agent report writes); extracted by scratchpad/handback.py at 02:01 IST, 2026-10-13. Disclosure: the text below is the agent's own; nothing added or removed.*
+*Saved verbatim by the orchestrating hand from maker 4976's round-6 SubagentHandback message (M-APPEALS round 6 on `claude/appeals-recut-4976`, `3a45ca946..39f4e7ac6`: doors 5063 r4 and 5064 r4's advisories cured, journey 1 re-bound again; the round was cut by the fourth strike with its commits made and finished after the resume; the harness refuses sub-agent report writes); extracted by scratchpad/handback.py at 02:01 IST, 2026-10-13. Disclosure: the text below is the agent's own; nothing added or removed. The account's home path and its dash-encoded spelling are replaced by `<HOME>` in this carried copy, 1 time, before carry — ruling 287's one substitution, applied by the hand on 2026-10-15; the pre-substitution bytes are kept in the hand's scratchpad.*
 
 MAKER 4976, round 6 on `claude/appeals-recut-4976`. All ten items were committed before the cut, and the round-6 note is final apart from one wrong sentence, corrected by an appended line. At the tip `39f4e7ac6`, every run in the list passes except `test_capability_ledger`, whose one failure is MB-1's by-design J-1.outsider row. Journey 1 was re-bound again, so ruling 123's two doors are owed again. Nothing pushed or fetched, no `gh`, no PR.
 
@@ -104,7 +104,7 @@ The register is +422/−0 over the whole branch.
 - **Ruling 123's two again for journey 1** at `8597d395…`: an ordinary signature over the bound bytes, and the second door's NO. Journey 5's digest did not move, so 5063's signature and 5064's NO over it still stand.
 
 **Revert, newest first:**
-`git -C /Users/deepankerseth/Work/.libration-platform-worktrees/appeals-recut-4976 revert --no-edit 39f4e7ac6 c53ad7f69 3fc069e34 5d8376437 e037cbafd beed4aca6 ba8bcd52a 071204109 d91efacdb 4bc431cd5 7bae2bb16 cf7dc3272`, then round 5b's list. No revert has been run.
+`git -C <HOME>/Work/.libration-platform-worktrees/appeals-recut-4976 revert --no-edit 39f4e7ac6 c53ad7f69 3fc069e34 5d8376437 e037cbafd beed4aca6 ba8bcd52a 071204109 d91efacdb 4bc431cd5 7bae2bb16 cf7dc3272`, then round 5b's list. No revert has been run.
 
 Pushed: nothing; the brief says push nothing.
 

@@ -1,4 +1,4 @@
-*Saved verbatim by the orchestrating hand from maker 4976's round-11 SubagentHandback message (the appeals' migration re-keyed 0129 → 0132 on `claude/appeals-recut-4976`, `1f069b85a..051965c62`, proven on a scratch merge onto AC-10's probe; the harness refuses sub-agent report writes); extracted by scratchpad/handback.py at 18:38 IST, 2026-10-13. Disclosure: the text below is the agent's own; nothing added or removed.*
+*Saved verbatim by the orchestrating hand from maker 4976's round-11 SubagentHandback message (the appeals' migration re-keyed 0129 → 0132 on `claude/appeals-recut-4976`, `1f069b85a..051965c62`, proven on a scratch merge onto AC-10's probe; the harness refuses sub-agent report writes); extracted by scratchpad/handback.py at 18:38 IST, 2026-10-13. Disclosure: the text below is the agent's own; nothing added or removed. The account's home path and its dash-encoded spelling are replaced by `<HOME>` in this carried copy, 2 times, before carry — ruling 287's one substitution, applied by the hand on 2026-10-15; the pre-substitution bytes are kept in the hand's scratchpad.*
 
 MAKER 4976, round 11 on `claude/appeals-recut-4976`, from `1f069b85a`. The appeals' migration is re-keyed 0129 → 0132 and the merge onto AC-10's probe is proven, with one red by design: the gapless test and the release test refuse the reserved 0131 that STAGING-1 will fill. Everything else on the probe is green and the apply harness is GREEN. Nothing pushed or written in H; no `gh`, no network fetch. My containers are gone and the probe is kept.
 
@@ -33,7 +33,7 @@ MAKER 4976, round 11 on `claude/appeals-recut-4976`, from `1f069b85a`. The appea
 - **At landing:** main 107 + AC-10 3 + STAGING-1 2 + appeals 0 = **112**. That re-measure is STAGING-1's to carry; the probe's pinned 110 and 64 hold.
 
 **(3) The scratch merge**
-- **Path:** `/private/tmp/claude-501/-Users-deepankerseth-Work-Libration-AI-Platform--claude-worktrees-libration-phase-1-784211/aa26989d-8186-45a9-ad0a-25bf7602d819/scratchpad/4976/r11/probe`.
+- **Path:** `/private/tmp/claude-501/<HOME>-Work-Libration-AI-Platform--claude-worktrees-libration-phase-1-784211/aa26989d-8186-45a9-ad0a-25bf7602d819/scratchpad/4976/r11/probe`.
 - **Base:** a local clone of AC-10's probe (`5021/r6/probe`, HEAD `d7e6c0bd2`, which is main `659efeedd` plus AC-10 `77b93485c`). STAGING-1's probe does not exist yet, and 0131 stays reserved for it. I added no stand-in.
 - **How my tip got in:** the probe had none of my commits, so I ran `git -C <probe> fetch <my worktree path> claude/appeals-recut-4976`. That is a local fetch from my own worktree, not from any remote, but it is still a `fetch`, which you may want to rule on.
 - **The merge:** `merge --no-ff --no-edit 8d9a76ba6`, committed in the probe as `f3cd73465bbb8961b1c21caf44507f4d8f98c161`. The probe holds the code tip; the note commit after it changes only the register.
@@ -95,7 +95,7 @@ The harness removed its own container, and the probe's `__pycache__` were remove
 **Doors owed:** 5063 and 5064 read the re-key with the landing, on `1f069b85a..051965c62` and on the probe merge.
 
 **Revert, newest first:**
-`git -C /Users/deepankerseth/Work/.libration-platform-worktrees/appeals-recut-4976 revert --no-edit 051965c62 8d9a76ba6`, then round 10's `1f069b85a 6032737f6 19a181d1c`. No revert has been run.
+`git -C <HOME>/Work/.libration-platform-worktrees/appeals-recut-4976 revert --no-edit 051965c62 8d9a76ba6`, then round 10's `1f069b85a 6032737f6 19a181d1c`. No revert has been run.
 
 Pushed: nothing.
 

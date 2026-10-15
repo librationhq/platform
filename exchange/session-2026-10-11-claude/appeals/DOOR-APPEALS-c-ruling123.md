@@ -1,11 +1,11 @@
-*Saved verbatim by the orchestrating hand from worker 5013's structured hand-back through the Workflow runner (DOOR-APPEALS-c, ruling 123's second door; run wf_8c666110-782, agent a19d89238cf90e265; the harness refuses sub-agent report writes); extracted from the run's journal by scratchpad/wfreport.py at 16:45 IST, 2026-10-11. Disclosure: the text below is the agent's own 'report' field; nothing added or removed. Served model per its transcript: claude-opus-5-5.*
+*Saved verbatim by the orchestrating hand from worker 5013's structured hand-back through the Workflow runner (DOOR-APPEALS-c, ruling 123's second door; run wf_8c666110-782, agent a19d89238cf90e265; the harness refuses sub-agent report writes); extracted from the run's journal by scratchpad/wfreport.py at 16:45 IST, 2026-10-11. Disclosure: the text below is the agent's own 'report' field; nothing added or removed. Served model per its transcript: claude-opus-5-5. The account's home path and its dash-encoded spelling are replaced by `<HOME>` in this carried copy, 1 time, before carry — ruling 287's one substitution, applied by the hand on 2026-10-15; the pre-substitution bytes are kept in the hand's scratchpad.*
 
 # DOOR 5013 — ruling 123's second door over the re-binding in `758fafd42` (branch `claude/appeals-4976`)
 
 Worker 5013, report-only. Started 16:33:36 IST and finished 16:42:40 IST, Sun Oct 11 2026 (both from `date`). I built none of this.
 
 **Measured opening.**
-- **Subject.** Worktree `/Users/deepankerseth/Work/.libration-platform-worktrees/appeals-4976`.
+- **Subject.** Worktree `<HOME>/Work/.libration-platform-worktrees/appeals-4976`.
   - HEAD before and after: `758fafd42c06f07db4e6181b4b9064e9a455e859` (`git -C … rev-parse HEAD`). Unchanged.
   - Porcelain line count: 0 before and 0 after (`git -C … status --porcelain | wc -l`).
   - Commits over main `a2eed0dfb`: `d79169e68` then `758fafd42` (`git log --oneline -3`).

@@ -1,4 +1,4 @@
-*Saved verbatim by the orchestrating hand from worker 5051's SubagentHandback message (DOOR-APPEALS-c round 2, ruling 123's second door over the journey-1 re-binding; the harness refuses sub-agent report writes); extracted by scratchpad/handback.py at 19:54 IST, 2026-10-11. Disclosure: the text below is the agent's own; nothing added or removed.*
+*Saved verbatim by the orchestrating hand from worker 5051's SubagentHandback message (DOOR-APPEALS-c round 2, ruling 123's second door over the journey-1 re-binding; the harness refuses sub-agent report writes); extracted by scratchpad/handback.py at 19:54 IST, 2026-10-11. Disclosure: the text below is the agent's own; nothing added or removed. The account's home path and its dash-encoded spelling are replaced by `<HOME>` in this carried copy, 1 time, before carry — ruling 287's one substitution, applied by the hand on 2026-10-15; the pre-substitution bytes are kept in the hand's scratchpad.*
 
 # DOOR 5051: ruling 123's second door over the round-2 re-binding in `8a8d15817` (branch `claude/appeals-4976`)
 
@@ -7,7 +7,7 @@ Worker 5051, report-only. I built none of this. Started Sun Oct 11 19:45:46 IST 
 **The second door's answer: NO.** The re-binding does not bind unreviewed bytes and does not weaken the instrument. Round 2 moves one digest, journey 1's, to the sha256 of exactly the bytes at `f28cbea00`, which are the bytes at the tip. Every round-2 hunk in that file is quoted in entry 33 with its reason. No assertion is loosened. `tools/stranger.py` is byte-identical to main. This NO covers these exact bytes. Ruling 123's first condition (an ordinary door's signature on them) is still owed; see Could not verify.
 
 ## Measured opening
-- **Subject.** `W=/Users/deepankerseth/Work/.libration-platform-worktrees/appeals-4976`.
+- **Subject.** `W=<HOME>/Work/.libration-platform-worktrees/appeals-4976`.
   - At the start: `git -C W log --oneline -1` gave `8a8d15817 records: re-bind journey 1 for round 2; register entry 33`, and `git -C W status --short` printed nothing.
   - At the end: `rev-parse HEAD` gave `8a8d15817fa7097dc44b6273b21ddbf5d9c959b2`, and `status --porcelain | wc -l` gave `0`.
   - `git -C H rev-parse --short main` gave `a2eed0dfb`.

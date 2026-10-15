@@ -1,4 +1,4 @@
-*Saved verbatim by the orchestrating hand from maker 4976's round-10 SubagentHandback message (the appeals' round 10, 3ccfd87c5..1f069b85a — the round-8 doors' two lines); the harness refuses sub-agent report writes; extracted by scratchpad/handback.py at 18:10 IST, 2026-10-13. Disclosure: the text below is the agent's own; nothing added or removed.*
+*Saved verbatim by the orchestrating hand from maker 4976's round-10 SubagentHandback message (the appeals' round 10, 3ccfd87c5..1f069b85a — the round-8 doors' two lines); the harness refuses sub-agent report writes; extracted by scratchpad/handback.py at 18:10 IST, 2026-10-13. Disclosure: the text below is the agent's own; nothing added or removed. The account's home path and its dash-encoded spelling are replaced by `<HOME>` in this carried copy, 1 time, before carry — ruling 287's one substitution, applied by the hand on 2026-10-15; the pre-substitution bytes are kept in the hand's scratchpad.*
 
 MAKER 4976, round 10 on `claude/appeals-recut-4976`, from `3ccfd87c5`. Both cures and the round-10 note are committed, and all the brief's runs pass at the tip. Journey 1 and `tools/stranger_sources.json` are untouched, so 5063's signature at `754072608c3c…` and 5064's NO stand. Nothing pushed, fetched or written in H, no `gh`, and no receipt printed: none of this round's logs holds a quoted receipt-shaped string.
 
@@ -64,7 +64,7 @@ MAKER 4976, round 10 on `claude/appeals-recut-4976`, from `3ccfd87c5`. Both cure
 **Doors owed:** 5063 and 5064 read round 10 with the landing's texts.
 
 **Revert, newest first:**
-`git -C /Users/deepankerseth/Work/.libration-platform-worktrees/appeals-recut-4976 revert --no-edit 1f069b85a 6032737f6 19a181d1c`, then round 9's `3ccfd87c5 805692e93 933187945 8c54027eb`. No revert has been run.
+`git -C <HOME>/Work/.libration-platform-worktrees/appeals-recut-4976 revert --no-edit 1f069b85a 6032737f6 19a181d1c`, then round 9's `3ccfd87c5 805692e93 933187945 8c54027eb`. No revert has been run.
 
 Pushed: nothing.
 

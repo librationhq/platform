@@ -1,4 +1,4 @@
-*Saved verbatim by the orchestrating hand from maker 4976's round-13 SubagentHandback message (the appeals' landing package under `<S>/4976/land/`, entry 36 after MB-1; one records-only branch commit `9d049f2f6`, not pushed; the harness refuses sub-agent report writes); extracted by scratchpad/handback.py at 22:24 IST, 2026-10-13. Disclosure: the text below is the agent's own; nothing added or removed. The hand's decisions: the merge-tree design with MB-1's tip as the base stands for the doors to judge; the note commit stays unpushed until a door reads it; the lost round-3 report of door 5064 is restored from the transcript next session.*
+*Saved verbatim by the orchestrating hand from maker 4976's round-13 SubagentHandback message (the appeals' landing package under `<S>/4976/land/`, entry 36 after MB-1; one records-only branch commit `9d049f2f6`, not pushed; the harness refuses sub-agent report writes); extracted by scratchpad/handback.py at 22:24 IST, 2026-10-13. Disclosure: the text below is the agent's own; nothing added or removed. The hand's decisions: the merge-tree design with MB-1's tip as the base stands for the doors to judge; the note commit stays unpushed until a door reads it; the lost round-3 report of door 5064 is restored from the transcript next session. The account's home path and its dash-encoded spelling are replaced by `<HOME>` in this carried copy, 2 times, before carry — ruling 287's one substitution, applied by the hand on 2026-10-15; the pre-substitution bytes are kept in the hand's scratchpad.*
 
 MAKER 4976, round 13 (with the hand's addendum): the appeals' landing package
 
@@ -10,7 +10,7 @@ On this round's stand-ins the pinned window does what the brief asks:
 - **(b) with `SKIP_LEDGER=1`** proves the rest and prints the ledger red;
 - **a second stand-in with MB-1 landed** passes in full, with `test_capability_ledger` green on the merged tree.
 
-Nothing is pushed. There was no fetch and no `gh` write, and nothing was written in H. `<S>` = `/private/tmp/claude-501/-Users-deepankerseth-Work-Libration-AI-Platform--claude-worktrees-libration-phase-1-784211/aa26989d-8186-45a9-ad0a-25bf7602d819/scratchpad`.
+Nothing is pushed. There was no fetch and no `gh` write, and nothing was written in H. `<S>` = `/private/tmp/claude-501/<HOME>-Work-Libration-AI-Platform--claude-worktrees-libration-phase-1-784211/aa26989d-8186-45a9-ad0a-25bf7602d819/scratchpad`.
 
 ## State
 - **Opened** 21:17:52 IST: W at `edc2b102a94e9041dbf7a6d5182f474402f7fb09`, porcelain 0, 0 containers named 4976.
@@ -216,7 +216,7 @@ Nothing is pushed. There was no fetch and no `gh` write, and nothing was written
 - I read MB-1's and AC-10's scratch packages read-only. I ran `gh pr list` and `gh pr view` reads only.
 
 ## Revert
-- **The branch:** `git -C /Users/deepankerseth/Work/.libration-platform-worktrees/appeals-recut-4976 revert 9d049f2f6`. It is a records-only commit, and nothing else changed in W.
+- **The branch:** `git -C <HOME>/Work/.libration-platform-worktrees/appeals-recut-4976 revert 9d049f2f6`. It is a records-only commit, and nothing else changed in W.
 - **The package:** scratch files under `<S>/4976/land/` only.
 
 ## Branch

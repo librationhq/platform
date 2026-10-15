@@ -1,4 +1,4 @@
-*Saved verbatim by the orchestrating hand from worker 4976's round-4 SubagentHandback message (M-APPEALS round 4 on doors 5063 and 5064; the harness refuses sub-agent report writes); extracted by scratchpad/handback.py at 05:41 IST, 2026-10-12. Disclosure: the text below is the agent's own; nothing added or removed.*
+*Saved verbatim by the orchestrating hand from worker 4976's round-4 SubagentHandback message (M-APPEALS round 4 on doors 5063 and 5064; the harness refuses sub-agent report writes); extracted by scratchpad/handback.py at 05:41 IST, 2026-10-12. Disclosure: the text below is the agent's own; nothing added or removed. The account's home path and its dash-encoded spelling are replaced by `<HOME>` in this carried copy, 1 time, before carry — ruling 287's one substitution, applied by the hand on 2026-10-15; the pre-substitution bytes are kept in the hand's scratchpad.*
 
 MAKER 4976, round 4 of the appeal (`claude/appeals-4976`, local only, nothing pushed or fetched). All nine items were already committed when the session limit hit, every cure went red then green, and the full module run at the tip had already finished green. Nothing was lost; the only cleanup was my own symlink.
 
@@ -83,7 +83,7 @@ No bound file moved since `d099d4a21`, so no re-binding is owed.
 **Doors owed:** a fresh ordinary door and a fresh ruling-64(b) door.
 
 **Revert, newest first:**
-`git -C /Users/deepankerseth/Work/.libration-platform-worktrees/appeals-4976 revert --no-edit 127cf5edf d5b947882 2bbbf6787 1a981d89d e04f3c546 bd31d3190 d04e181d1 94e80454c 642912203`
+`git -C <HOME>/Work/.libration-platform-worktrees/appeals-4976 revert --no-edit 127cf5edf d5b947882 2bbbf6787 1a981d89d e04f3c546 bd31d3190 d04e181d1 94e80454c 642912203`
 then round 3's `d099d4a21 9c0cf699f ec034bf99 90e82925e 3c0e5dcb1 de8adeb00 e1a5db29d fcc922db1 a4e61bb6f 35803ca96 5fb080e8f 57b80fc3d 59a97554a 8f3a90bf8`, round 2's `8a8d15817 f28cbea00 091192cd9 45379e52d c87351785 856e29043`, and round 1's `758fafd42 d79169e68`.
 
 127cf5edfa2507702eb727ee0ca843d04b5ed1bd

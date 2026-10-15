@@ -1,12 +1,12 @@
-*Saved verbatim by the orchestrating hand from maker 4976's round-12 SubagentHandback message (the appeals' scratch merge onto STAGING-1's final probe, `<S>/4976/r12/probe` at `d28928c9f`; the round-12 note at `edc2b102a`); the harness refuses sub-agent report writes; extracted by scratchpad/handback.py at 19:38 IST, 2026-10-13. Disclosure: the text below is the agent's own; nothing added or removed.*
+*Saved verbatim by the orchestrating hand from maker 4976's round-12 SubagentHandback message (the appeals' scratch merge onto STAGING-1's final probe, `<S>/4976/r12/probe` at `d28928c9f`; the round-12 note at `edc2b102a`); the harness refuses sub-agent report writes; extracted by scratchpad/handback.py at 19:38 IST, 2026-10-13. Disclosure: the text below is the agent's own; nothing added or removed. The account's home path and its dash-encoded spelling are replaced by `<HOME>` in this carried copy, 3 times, before carry — ruling 287's one substitution, applied by the hand on 2026-10-15; the pre-substitution bytes are kept in the hand's scratchpad.*
 
 MAKER 4976, round 12 on `claude/appeals-recut-4976`. The appeals' scratch merge onto STAGING-1's final probe is built and green on every run below, and the round-12 note is committed. One slip: two modules ran with the one-minute load above 10 without the bounded wait (both passed; below). Nothing pushed, no `gh`, no fetch, nothing written in H; no receipt printed.
 
 ## State
 - **Opened** 19:27:31 IST: W at `051965c628f62bc7ee2b21c47865b6577d8bf846`, porcelain 0, 0 containers named 4976.
 - **Closed** 19:36:18 IST: W at `edc2b102a94e9041dbf7a6d5182f474402f7fb09`, porcelain 0 (`--ignored` included), 0 containers named 4976.
-- **The probe** is kept for the doors: `<S>/4976/r12/probe`, full path `/private/tmp/claude-501/-Users-deepankerseth-Work-Libration-AI-Platform--claude-worktrees-libration-phase-1-784211/aa26989d-8186-45a9-ad0a-25bf7602d819/scratchpad/4976/r12/probe`. HEAD `d28928c9f03cd4dc69ef4b8903db5a363220d1ad`, porcelain 0, no `__pycache__`.
-- **How my commits reached the probe:** it is a local `git clone` of `<S>/5100/r6/probe` at `86aa496fb` (main + 0130 + 0131). Its `objects/info/alternates` names the shared store (`/Users/deepankerseth/Work/Libration AI Platform/.git/objects`), so my objects are read from disk, not fetched. The clone already carried that line; I appended a duplicate, then rewrote the file to the single line.
+- **The probe** is kept for the doors: `<S>/4976/r12/probe`, full path `/private/tmp/claude-501/<HOME>-Work-Libration-AI-Platform--claude-worktrees-libration-phase-1-784211/aa26989d-8186-45a9-ad0a-25bf7602d819/scratchpad/4976/r12/probe`. HEAD `d28928c9f03cd4dc69ef4b8903db5a363220d1ad`, porcelain 0, no `__pycache__`.
+- **How my commits reached the probe:** it is a local `git clone` of `<S>/5100/r6/probe` at `86aa496fb` (main + 0130 + 0131). Its `objects/info/alternates` names the shared store (`<HOME>/Work/Libration AI Platform/.git/objects`), so my objects are read from disk, not fetched. The clone already carried that line; I appended a duplicate, then rewrote the file to the single line.
 - I read STAGING-1's round-5 report and AC-10's round-6 report whole.
 
 ## The commit on the branch
@@ -97,7 +97,7 @@ Doors 5063 and 5064, round 9:
 - over the probe at `<S>/4976/r12/probe`, HEAD `d28928c9f`.
 
 ## Revert, newest first
-`git -C /Users/deepankerseth/Work/.libration-platform-worktrees/appeals-recut-4976 revert --no-edit edc2b102a 051965c62 8d9a76ba6 1f069b85a 6032737f6 19a181d1c 3ccfd87c5 805692e93 933187945 8c54027eb`, then round 8's `f96b80351 8e83f662e 01e50ae6c` and the rest. No revert has been run.
+`git -C <HOME>/Work/.libration-platform-worktrees/appeals-recut-4976 revert --no-edit edc2b102a 051965c62 8d9a76ba6 1f069b85a 6032737f6 19a181d1c 3ccfd87c5 805692e93 933187945 8c54027eb`, then round 8's `f96b80351 8e83f662e 01e50ae6c` and the rest. No revert has been run.
 
 The tip: `claude/appeals-recut-4976` at `edc2b102a94e9041dbf7a6d5182f474402f7fb09`. Pushed: nothing.
 

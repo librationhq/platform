@@ -1,4 +1,4 @@
-*Saved verbatim by the orchestrating hand from worker 4976's round-5a SubagentHandback message (M-APPEALS round 5a on claude/appeals-4976, 127cf5edf..f18b868ee; the harness refuses sub-agent report writes); extracted by scratchpad/handback.py at 06:52 IST, 2026-10-12. Disclosure: the text below is the agent's own; nothing added or removed.*
+*Saved verbatim by the orchestrating hand from worker 4976's round-5a SubagentHandback message (M-APPEALS round 5a on claude/appeals-4976, 127cf5edf..f18b868ee; the harness refuses sub-agent report writes); extracted by scratchpad/handback.py at 06:52 IST, 2026-10-12. Disclosure: the text below is the agent's own; nothing added or removed. The account's home path and its dash-encoded spelling are replaced by `<HOME>` in this carried copy, 1 time, before carry — ruling 287's one substitution, applied by the hand on 2026-10-15; the pre-substitution bytes are kept in the hand's scratchpad.*
 
 MAKER 4976, round 5a on `claude/appeals-4976`. All six items are committed and every module, check and test the brief named passes at the tip. Item 7 (round 5b) is read but not built, as the brief asked. Local only: nothing pushed or fetched, no `gh`, no PR.
 
@@ -98,7 +98,7 @@ MAKER 4976, round 5a on `claude/appeals-4976`. All six items are committed and e
 **Doors owed on this tip:** a fresh ordinary door and a fresh ruling-64(b) door. No ruling-123 door, since no bound file moved.
 
 **Revert, newest first:**
-`git -C /Users/deepankerseth/Work/.libration-platform-worktrees/appeals-4976 revert --no-edit f18b868ee 1bf83259b c2f5cff5b 0e46f7632 ce59cbac0 5d3c89f8b`
+`git -C <HOME>/Work/.libration-platform-worktrees/appeals-4976 revert --no-edit f18b868ee 1bf83259b c2f5cff5b 0e46f7632 ce59cbac0 5d3c89f8b`
 then:
 - round 4: `127cf5edf d5b947882 2bbbf6787 1a981d89d e04f3c546 bd31d3190 d04e181d1 94e80454c 642912203`
 - round 3: `d099d4a21 9c0cf699f ec034bf99 90e82925e 3c0e5dcb1 de8adeb00 e1a5db29d fcc922db1 a4e61bb6f 35803ca96 5fb080e8f 57b80fc3d 59a97554a 8f3a90bf8`

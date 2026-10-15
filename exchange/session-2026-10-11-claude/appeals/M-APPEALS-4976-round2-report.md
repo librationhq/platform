@@ -1,4 +1,4 @@
-*Saved verbatim by the orchestrating hand from worker 4976's SubagentHandback message (M-APPEALS round 2, the four blocking cures on doors 5011, 5012 and 5013; the harness refuses sub-agent report writes); extracted by scratchpad/handback.py at 19:17 IST, 2026-10-11. Disclosure: the text below is the agent's own; nothing added or removed.*
+*Saved verbatim by the orchestrating hand from worker 4976's SubagentHandback message (M-APPEALS round 2, the four blocking cures on doors 5011, 5012 and 5013; the harness refuses sub-agent report writes); extracted by scratchpad/handback.py at 19:17 IST, 2026-10-11. Disclosure: the text below is the agent's own; nothing added or removed. The account's home path and its dash-encoded spelling are replaced by `<HOME>` in this carried copy, 1 time, before carry — ruling 287's one substitution, applied by the hand on 2026-10-15; the pre-substitution bytes are kept in the hand's scratchpad.*
 
 MAKER 4976, round 2 on the appeal (`claude/appeals-4976`, local only; nothing pushed, nothing fetched). The new tip is `8a8d15817fa7097dc44b6273b21ddbf5d9c959b2`. Every round-2 module passed there, each cure went red first under the door's own drive and then green, the tree is clean, and my container count is 0.
 
@@ -100,6 +100,6 @@ Since main: 15 files, +1449 −45.
 - Journey 1's own contest contains "smoke", which trips the wire. Its card's hold was already confirmed by a human (`handoff_confirmed`), so the hit is sealed and the card is not re-engaged.
 - **Trailer:** I kept the brief's `Claude-Session: libration-phase-1-784211` line. The harness's newer reminder asks for a session-URL line instead; I did not use it, so this branch stays consistent with your landing shape.
 
-**Revert**, newest first: `git -C /Users/deepankerseth/Work/.libration-platform-worktrees/appeals-4976 revert --no-edit 8a8d15817 f28cbea00 091192cd9 45379e52d c87351785 856e29043`. To return to main, follow it with `758fafd42 d79169e68`.
+**Revert**, newest first: `git -C <HOME>/Work/.libration-platform-worktrees/appeals-4976 revert --no-edit 8a8d15817 f28cbea00 091192cd9 45379e52d c87351785 856e29043`. To return to main, follow it with `758fafd42 d79169e68`.
 
 8a8d15817fa7097dc44b6273b21ddbf5d9c959b2

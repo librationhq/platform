@@ -1,4 +1,4 @@
-*Saved verbatim by the orchestrating hand from maker 4976's round-9 SubagentHandback message (the minimal appeals path, round 9 on `claude/appeals-recut-4976`, `f96b80351..3ccfd87c5`; the harness refuses sub-agent report writes); extracted by scratchpad/handback.py at 17:39 IST, 2026-10-13. Disclosure: the text below is the agent's own; nothing added or removed.*
+*Saved verbatim by the orchestrating hand from maker 4976's round-9 SubagentHandback message (the minimal appeals path, round 9 on `claude/appeals-recut-4976`, `f96b80351..3ccfd87c5`; the harness refuses sub-agent report writes); extracted by scratchpad/handback.py at 17:39 IST, 2026-10-13. Disclosure: the text below is the agent's own; nothing added or removed. The account's home path and its dash-encoded spelling are replaced by `<HOME>` in this carried copy, 1 time, before carry — ruling 287's one substitution, applied by the hand on 2026-10-15; the pre-substitution bytes are kept in the hand's scratchpad.*
 
 MAKER 4976, round 9 on `claude/appeals-recut-4976`, from `f96b80351`. The three advisories are cured, each in its own commit, plus the round-9 note. Every listed run passes at the tip, and journey 1 and its contract are untouched, so 5063's signature stands. Nothing pushed, fetched or written in H; no `gh`.
 
@@ -78,7 +78,7 @@ MAKER 4976, round 9 on `claude/appeals-recut-4976`, from `f96b80351`. The three 
 2. door 5064.
 
 **Revert, newest first:**
-`git -C /Users/deepankerseth/Work/.libration-platform-worktrees/appeals-recut-4976 revert --no-edit 3ccfd87c5 805692e93 933187945 8c54027eb`, then round 8's `f96b80351 8e83f662e 01e50ae6c`. No revert has been run.
+`git -C <HOME>/Work/.libration-platform-worktrees/appeals-recut-4976 revert --no-edit 3ccfd87c5 805692e93 933187945 8c54027eb`, then round 8's `f96b80351 8e83f662e 01e50ae6c`. No revert has been run.
 
 Pushed: nothing.
 

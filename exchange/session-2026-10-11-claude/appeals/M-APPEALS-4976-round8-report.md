@@ -1,4 +1,4 @@
-*Saved verbatim by the orchestrating hand from maker 4976's round-8 SubagentHandback message (the minimal appeals path, round 8 on `claude/appeals-recut-4976`, `82fb510fa..f96b80351`; the harness refuses sub-agent report writes); extracted by scratchpad/handback.py at 12:56 IST, 2026-10-13. Disclosure: the text below is the agent's own; nothing added or removed.*
+*Saved verbatim by the orchestrating hand from maker 4976's round-8 SubagentHandback message (the minimal appeals path, round 8 on `claude/appeals-recut-4976`, `82fb510fa..f96b80351`; the harness refuses sub-agent report writes); extracted by scratchpad/handback.py at 12:56 IST, 2026-10-13. Disclosure: the text below is the agent's own; nothing added or removed. The account's home path and its dash-encoded spelling are replaced by `<HOME>` in this carried copy, 1 time, before carry — ruling 287's one substitution, applied by the hand on 2026-10-15; the pre-substitution bytes are kept in the hand's scratchpad.*
 
 MAKER 4976, round 8 on `claude/appeals-recut-4976`. B1 is cured on the receipt page's contest route: an emergency written there now gets the §5.8 deflection page and the render seal, the next sweep takes the card, and a queued alarm is told plainly that it waits in line. Door 5064's A1 and A2 are witnessed. Journey 1's bytes did not move, so door 5063's signature at `75407260…` stands and no re-binding was needed. All modules pass at the tip except `test_capability_ledger`'s by-design red. Nothing pushed, no `gh`, and no receipt printed: 0 receipt-shaped strings in any round-8 log.
 
@@ -114,7 +114,7 @@ The heading and the two middle sentences are the member page's existing deflecti
 No new ruling-123 signature is needed while journey 1 stays at `75407260…`; 5063's signature and 5064's NO over it stand.
 
 **Revert, newest first:**
-`git -C /Users/deepankerseth/Work/.libration-platform-worktrees/appeals-recut-4976 revert --no-edit f96b80351 8e83f662e 01e50ae6c`, then round 7's `82fb510fa 687bb8f87 88d3e6f7e 0db7da2ba 6cff863a1 f3c93c7c1 3fec9f975 a32934f50 b1caea522 d72ce1823`. No revert has been run.
+`git -C <HOME>/Work/.libration-platform-worktrees/appeals-recut-4976 revert --no-edit f96b80351 8e83f662e 01e50ae6c`, then round 7's `82fb510fa 687bb8f87 88d3e6f7e 0db7da2ba 6cff863a1 f3c93c7c1 3fec9f975 a32934f50 b1caea522 d72ce1823`. No revert has been run.
 
 Pushed: nothing.
 

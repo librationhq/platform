@@ -1,4 +1,4 @@
-*Saved verbatim by the orchestrating hand from maker 4976's round-7 SubagentHandback message (M-APPEALS round 7 on `claude/appeals-recut-4976`, `39f4e7ac6..82fb510fa`: rulings 263 and 261 built; cut by the fifth strike after items 1–3 and finished after the resume; the harness refuses sub-agent report writes); extracted by scratchpad/handback.py at 07:35 IST, 2026-10-13. Disclosure: the text below is the agent's own; nothing added or removed.*
+*Saved verbatim by the orchestrating hand from maker 4976's round-7 SubagentHandback message (M-APPEALS round 7 on `claude/appeals-recut-4976`, `39f4e7ac6..82fb510fa`: rulings 263 and 261 built; cut by the fifth strike after items 1–3 and finished after the resume; the harness refuses sub-agent report writes); extracted by scratchpad/handback.py at 07:35 IST, 2026-10-13. Disclosure: the text below is the agent's own; nothing added or removed. The account's home path and its dash-encoded spelling are replaced by `<HOME>` in this carried copy, 1 time, before carry — ruling 287's one substitution, applied by the hand on 2026-10-15; the pre-substitution bytes are kept in the hand's scratchpad.*
 
 MAKER 4976, round 7 on `claude/appeals-recut-4976`. Rulings 263 and 261 are built: her receipt page now answers "why not" with one DRAFT sentence per outcome, and the page carries a contest form that files in her name. Door 5064's A1 and door 5063's A1–A3 are cured, the drafts are in `exchange/SHEET-DRAFTS.md`, the round-7 note is written, and journey 1 is re-bound under ruling 123, so its two doors are owed again. Every module the brief listed passes at the tip, but two that the round moved were not run (see "Not done"). Nothing pushed or fetched, no `gh`.
 
@@ -134,7 +134,7 @@ MAKER 4976, round 7 on `claude/appeals-recut-4976`. Rulings 263 and 261 are buil
 2. Door 5064, the 64(b) door, with ruling 123's second-door NO.
 
 **Revert, newest first:**
-`git -C /Users/deepankerseth/Work/.libration-platform-worktrees/appeals-recut-4976 revert --no-edit 82fb510fa 687bb8f87 88d3e6f7e 0db7da2ba 6cff863a1 f3c93c7c1 3fec9f975 a32934f50 b1caea522 d72ce1823`, then round 6's `39f4e7ac6 c53ad7f69 3fc069e34 5d8376437 e037cbafd beed4aca6 ba8bcd52a 071204109 d91efacdb 4bc431cd5 7bae2bb16 cf7dc3272`. No revert has been run.
+`git -C <HOME>/Work/.libration-platform-worktrees/appeals-recut-4976 revert --no-edit 82fb510fa 687bb8f87 88d3e6f7e 0db7da2ba 6cff863a1 f3c93c7c1 3fec9f975 a32934f50 b1caea522 d72ce1823`, then round 6's `39f4e7ac6 c53ad7f69 3fc069e34 5d8376437 e037cbafd beed4aca6 ba8bcd52a 071204109 d91efacdb 4bc431cd5 7bae2bb16 cf7dc3272`. No revert has been run.
 
 Pushed: nothing.
 
