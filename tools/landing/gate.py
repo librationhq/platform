@@ -33,21 +33,37 @@ def hold(c) -> None:
 
 
 def check_run_names(repo) -> list:
-    """Every job name of every pull-request workflow, a `${{ matrix.X }}` expanded over its list."""
+    """Every job name of every pull-request workflow, a `${{ matrix.X }}` expanded over its list. Read line by
+    line (a top-level `on:` block naming `pull_request`, then each job's own `name:` and flow-list matrix)."""
     out = []
     for wf in sorted(Path(repo, ".github/workflows").glob("*.yml")):
-        text = wf.read_text(encoding="utf-8")
-        if not re.search(r"^on:\s*\n(?:\s+.*\n)*?\s+pull_request:", text, re.M):
-            continue
-        jobs = text.split("\njobs:\n", 1)[-1]
-        for block in re.split(r"\n(?=  [A-Za-z0-9_-]+:\s*\n)", "\n" + jobs):
-            m = re.search(r"^    name: (.+)$", block, re.M)
-            if not m:
+        lines = wf.read_text(encoding="utf-8").split("\n")
+        on, jobs = [], {}
+        top, job = None, None
+        for ln in lines:
+            if ln and not ln[0].isspace() and not ln.startswith("#"):
+                top = ln.split(":", 1)[0].strip().strip("'\"")
+                if top == "on" and ln.split(":", 1)[1].strip():
+                    on.append(ln.split(":", 1)[1])            # `on: [push, pull_request]` or `on: pull_request`
                 continue
-            name = m.group(1).strip().strip("'\"")
+            if top == "on":
+                on.append(ln)
+            elif top == "jobs":
+                m = re.match(r"^  ([A-Za-z0-9_-]+):\s*$", ln)
+                if m:
+                    job = jobs.setdefault(m.group(1), [])
+                elif job is not None:
+                    job.append(ln)
+        if not any(re.search(r"\bpull_request\b", x) for x in on):
+            continue
+        for block in jobs.values():
+            name = next((ln.split(":", 1)[1].strip().strip("'\"") for ln in block if re.match(r"^    name:", ln)), None)
+            if not name:
+                continue
             var = re.search(r"\$\{\{\s*matrix\.(\w+)\s*\}\}", name)
             if var:
-                vals = re.search(rf"^\s+{var.group(1)}: \[([^\]]*)\]", block, re.M)
+                vals = next((re.match(rf"^\s+{var.group(1)}: \[([^\]]*)\]", ln) for ln in block
+                             if re.match(rf"^\s+{var.group(1)}: \[", ln)), None)
                 if not vals:
                     refuse(f"{wf.name}: the matrix {var.group(1)} of {name!r} is not a flow list")
                 out += [name.replace(var.group(0), v.strip()) for v in vals.group(1).split(",")]

@@ -634,6 +634,11 @@ class LandingEngine(unittest.TestCase):
 
     def test_the_check_runs_are_derived_from_the_workflows(self):
         self.assertEqual(gate.check_run_names(self.clone), ["shard 1 of 2", "shard 2 of 2", "the deterministic checker"])
+        names = gate.check_run_names(REPO)               # this repository's own workflows, read the same way
+        self.assertIn("success-condition (the oracle)", names)
+        self.assertIn("the deterministic checker", names)
+        shards = [n for n in names if n.startswith("shard ")]
+        self.assertTrue(shards and all(n.endswith(f" of {len(shards)}") for n in shards), shards)
 
 
     # ---- more of the catalogue's rows, each a tampered fixture (check runs only the pre-merge refusals) ----
