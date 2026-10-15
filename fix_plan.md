@@ -16,6 +16,43 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-10-15 · THE RULINGS OF 2026-10-14 JOIN MAIN (RULINGS-2).** WHAT IT
+> IS. `exchange/RULINGS_2026-10-14.md`, the hand's record of the founder's
+> rulings 278–293: sixteen rulings, each a paragraph that opens with its
+> number in bold, given in session through the question tool. In the hand's
+> words, ruling 278 reforms the landing process into one landing engine that
+> every unit lands through; ruling 279 puts a unit's evidence in two lanes,
+> its code landing carrying only the signing door's and the final maker's
+> reports and a records landing the rest; ruling 280 makes consequence, not a
+> count of refusals, what pages the founder; ruling 281 cures REG-1 now, under
+> that rule; ruling 282 lets units land in a dependency-true order the hand
+> picks by readiness; ruling 283 sets Phase 1's bar at every row of the
+> capability ledger GREEN or deferred by his word; ruling 284 has the hand
+> pace its work under the session limit; ruling 285 has the hand report in a
+> daily digest, with a push only for what pages him; ruling 286 has the
+> register's entry numbers generated at landing, in landing order; ruling 287
+> has the account name redacted mechanically from records as they are carried;
+> ruling 288 keeps FLAKE-BEAT-1's time bound and reads a RED under a loaded
+> host as environmental, to be re-run; ruling 289 resumes R-1 under the paging
+> rule of ruling 280; ruling 290 splits records landings to fit the CI door's
+> size cap; ruling 291 keeps the hand's file of the floors' enumerations, to
+> land in the records lane; ruling 292 deletes, once its unit lands, a backup
+> ref that over-quoted a ruling's option, rewriting no history; and ruling 293
+> has the digest written at both of the hours offered. WHY FIRST AND ALONE.
+> Under rule 36 (`exchange/STANDING_AUTHORITY.md:143`) a ruling is citable
+> only from an artifact that predates the landing citing it, and a landing
+> that records a ruling cites only prior rulings. Ruling 275
+> (`exchange/RULINGS_2026-10-13.md:49`) set that road for the file of the
+> rulings of 2026-10-13, which lands by itself, before any landing cites it.
+> This landing walks the same road for the file of 2026-10-14, and the landing
+> engine and every landing it cuts rest their basis on this file being on
+> main. THE DOOR. The banner door that read these texts before the window
+> signed in
+> `evidence/doors/rulings-2-2026-10-14/DOOR-RULINGS2-banner-5149.md`, carried
+> byte for byte under rule 38 (`exchange/STANDING_AUTHORITY.md:158`) beside a
+> README that says what it is. WHAT DOES NOT CHANGE. No code, no migration, no
+> sealed path and no activation.
+
 > **⟢ 2026-10-15 · THE RECEIPT'S DOOR OPENS ONE REPORT'S STATUS AND NOTHING
 > ELSE (MB-1).** WHY. The founder's ruling 144
 > (`exchange/RULINGS_2026-09-30.md:154`): "The receipt given at report time
