@@ -37,6 +37,37 @@ once, through `ride_back._html`, until his member design round (ruling 147).
 The page is English (`lang=en`): a member's language on the record
 (his decision of 2026-10-01) is another unit's.
 
+**HER LINK MAY FILE ONE** (the founder's ruling 261 of 2026-10-13, as
+selected: "the receipt proves the contest; her link may file one"). Her
+report's page ends with the contest form, after D12, and D12 says so: "see
+this page and contest in your name". The form posts back to the page's own
+address (`POST /r/{receipt}`, `api/app.py`), so the receipt never appears in
+the page. The receipt proves the contest exactly as the report door's JSON
+contest does. An appeal's own page has no form and keeps D12's first words.
+~~ponytail: an emergency-worded contest filed here is answered with her
+page … A rendered deflection on this route is the upgrade.~~ — round 8,
+2026-10-13 (doors 5063 and 5064, B1): an emergency-worded contest filed here
+is answered with the §5.8 deflection page (`deflection_page`). When the
+contest engaged her card, the route seals that render as the member page's
+callback does (`redirect.deflection_sealed`, the card to `contact_attempted`,
+so the governed handoff's pass 1 takes it). When it is queued, the page says
+honestly that what she said waits in line, and nothing is sealed, since
+nothing is engaged yet; its card engages at the drain, as a queued emergency
+report's does (ruling 246's lane).
+The server seals as it composes the page: the seal records that the
+deflection was SENT, not that she saw it, and no record may read it as "she
+saw the guidance" (doors 5063 and 5064, round-7 A2; 2026-10-13).
+
+**A CONTEST, FIRST** (the founder's ruling 252; the appeals' round 5b,
+2026-10-12). When she has said through the report door that her report's
+handling was wrong, her page leads with that contest, before any row below,
+`returned` too: that a named human holds it, never which (ruling 215's
+interim), then the answer's outcome, a record-expired one citing its policy
+and never a date of the record (`appeal.receipt`). These are the hand's
+drafts, each marked `NOT_SEATED`; the seat's typed reason is not shown,
+as above. The contest is read only through this receipt: MB-1 deleted the
+read keyed by an id.
+
 **BEFORE ANY REAL CAMPUS** (PLAN-V2 §1.2, D-1, verbatim): "Before any real
 campus: this receipt is keyed by the operator-session secret
 `SPINE_SESSION_SECRET`, so rotating that secret voids every receipt a person
@@ -63,7 +94,7 @@ import html
 import uuid
 from typing import NamedTuple
 
-from packages.spine import ride_back
+from packages.spine import appeal, ride_back
 from packages.spine.api import session
 from packages.spine.pii import non_fictional_pii
 from packages.spine.tenancy import assert_session_tenant
@@ -122,8 +153,31 @@ DRAFTS = {
                "is now.",
 }
 NO_NEED_TO_REPORT_AGAIN = "You do not need to report it again."
-ANYONE_WITH_THE_LINK = ("Anyone with this link can see this page, so keep it "
-                        "to yourself.")
+#: D12. ~~"Anyone with this link can see this page, so keep it to
+#: yourself."~~ — the founder's ruling 261 (2026-10-13) widens it, on her
+#: report's page, to say what the link can do now. DRAFT under the mark until
+#: his weekly lock (`exchange/SHEET-DRAFTS.md`).
+ANYONE_WITH_THE_LINK = ("Anyone with this link can see this page and contest "
+                        "in your name, so keep it to yourself.")
+#: D12's first words, kept for an un-anchored appeal's own page, which has no
+#: form: its link can see the page and nothing more (round 7). DRAFT.
+ANYONE_WITH_THE_APPEAL_LINK = ("Anyone with this link can see this page, so "
+                               "keep it to yourself.")
+#: The §5.8 deflection her receipt page answers an emergency contest with
+#: (round 8). The heading and the first two sentences are the member
+#: page's own deflection (`web/src/ReportPage.tsx`); the last is new. All are
+#: the hand's words, DRAFT under the mark (`exchange/SHEET-DRAFTS.md`).
+DEFLECTION_HEADING = "If someone may be in danger, call 911 now"
+DEFLECTION_SAYS = (
+    "Your words suggest this could be an emergency.",
+    "Call 911, or Campus Safety at 555-0199 (demo) — a person answers, "
+    "immediately.")
+CONTEST_RECEIVED = "We received what you said, and the campus will see it too."
+CONTEST_QUEUED = ("We saved what you said, but it is still waiting in line. "
+                  "Do not wait for it.")
+#: The contest form's words (ruling 261), the member page's own (DRAFT).
+CONTEST_LABEL = "What is wrong with how this was handled?"
+CONTEST_BUTTON = "Say this is wrong"
 #: The states whose page adds D11 (PLAN-V2 §1.4).
 _STILL_OPEN = {"received", "unrouted", "routed", "reopened"}
 
@@ -155,25 +209,31 @@ ROLE_TYPES = ("duty_seat", "response_team", "org_unit")
 #: The MAC's own prefix: no other signature under the same key (the operator
 #: session's, the email stop link's) can read as a receipt.
 _DOMAIN = b"libration.receipt\x00"
+#: An un-anchored appeal's own receipt (ruling 252; the appeals' round 5b,
+#: 2026-10-12): the same shape over the appeal's id, under its own prefix,
+#: so a report's receipt never reads as an appeal's, nor the reverse.
+APPEAL_DOMAIN = b"libration.appeal\x00"
 
 
-def _mac(tenant_id: str, report: bytes) -> bytes:
+def _mac(tenant_id: str, report: bytes, domain: bytes = _DOMAIN) -> bytes:
     # ponytail: one key, no keyring — the operator-session secret; the
     # upgrade is the module docstring's "Before any real campus" line.
     return hmac.new(session._secret(),
-                    _DOMAIN + uuid.UUID(str(tenant_id)).bytes + report,
+                    domain + uuid.UUID(str(tenant_id)).bytes + report,
                     hashlib.sha256).digest()[:16]
 
 
-def token(tenant_id: str, report_id: str) -> str:
+def token(tenant_id: str, report_id: str, domain: bytes = _DOMAIN) -> str:
     """Her receipt: the report's 16 bytes and 16 of their MAC, base64url
-    without padding — 43 characters."""
+    without padding — 43 characters. (`domain=APPEAL_DOMAIN`: an
+    un-anchored appeal's, over its id.)"""
     report = uuid.UUID(str(report_id)).bytes
-    return base64.urlsafe_b64encode(report + _mac(tenant_id, report)).rstrip(
-        b"=").decode("ascii")
+    return base64.urlsafe_b64encode(
+        report + _mac(tenant_id, report, domain)).rstrip(b"=").decode("ascii")
 
 
-def read(receipt: str, tenant_id: str) -> str | None:
+def read(receipt: str, tenant_id: str,
+         domain: bytes = _DOMAIN) -> str | None:
     """The report id THIS campus's key signed, or None — touching no
     database. One spelling opens: the decoded bytes must re-encode to the
     receipt exactly, which refuses the sibling last characters, `+`, `/`
@@ -187,7 +247,8 @@ def read(receipt: str, tenant_id: str) -> str | None:
         return None
     if (len(raw) != 32
             or base64.urlsafe_b64encode(raw).rstrip(b"=").decode() != receipt
-            or not hmac.compare_digest(raw[16:], _mac(tenant_id, raw[:16]))):
+            or not hmac.compare_digest(raw[16:],
+                                       _mac(tenant_id, raw[:16], domain))):
         return None
     return str(uuid.UUID(bytes=raw[:16]))
 
@@ -198,6 +259,8 @@ class Status(NamedTuple):
     card_id: str    # for a later answer keyed by the receipt; never rendered
     place: str | None
     role: str | None
+    # ruling 252 (round 5b): her contest's words, shown first, or None
+    contest: str | None = None
 
 
 _STATUS = (
@@ -252,7 +315,9 @@ def status(conn, tenant_id: str, report_id: str) -> Status | None:
             place = None
     if "{owner role}" in seated:
         role = _role(conn, owner_ref)
-    return Status(key, str(card_id), place, role)
+    with conn.cursor() as cur:
+        contest = appeal.receipt(cur, tenant_id=tenant_id, report_id=report_id)
+    return Status(key, str(card_id), place, role, contest)
 
 
 # ── THE PAGE (D-3's server shape; the member design round replaces it) ──────
@@ -279,6 +344,17 @@ def _page(*said: str) -> str:
                            f"<h1>{html.escape(TITLE)}</h1>", *said)
 
 
+def _form() -> str:
+    """The contest form (ruling 261). No `action`: it posts to the page's own
+    address, so the receipt is never written into the page. No `<p>`: the
+    page's sentences are its paragraphs."""
+    return ("<form method=post><label for=why>"
+            f"{html.escape(CONTEST_LABEL)}</label> <small>{NOT_SEATED}</small>"
+            "<br><textarea id=why name=why required maxlength=20000 rows=3>"
+            f"</textarea><br><button type=submit>{html.escape(CONTEST_BUTTON)}"
+            "</button></form>")
+
+
 def render(st: Status) -> str:
     """Her status page: the safety line, the title, what it says of her
     report, D11 while it is still open, D12, and the page's mark."""
@@ -290,10 +366,44 @@ def render(st: Status) -> str:
         said = [_p(filled)] if filled else []
         if not filled or st.key == "not_campus":   # F-2: his first sentence,
             said.append(_drafted(DRAFTS[st.key]))  # then the draft's second
+    if st.contest:   # ruling 252: her contest leads, before `returned` too
+        said.insert(0, _drafted(st.contest))
     if st.key in _STILL_OPEN:
         said.append(_drafted(NO_NEED_TO_REPORT_AGAIN))
     said.append(_drafted(ANYONE_WITH_THE_LINK))
+    said.append(_form())    # ruling 261: her link may file a contest
     return _page(*said)
+
+
+def appeal_said(conn, tenant_id: str, appeal_id: str) -> str | None:
+    """An un-anchored appeal's words for its own receipt's page, on a
+    fictional campus only (as `status`); None otherwise. Its receipt is
+    minted only for the person whose appeal opened (`api/app.py::_appeal`),
+    so each reads her own appeal and never another's answer."""
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute("SELECT 1 FROM spine.tenants WHERE tenant_id = %s "
+                    "AND synthetic", (tenant_id,))
+        if cur.fetchone() is None:
+            return None
+        return appeal.receipt(cur, tenant_id=tenant_id, appeal_id=appeal_id)
+
+
+def render_appeal(said: str) -> str:
+    """An un-anchored appeal's page: the safety line, the title, what it
+    says of her appeal, D12, and the page's mark."""
+    return _page(_drafted(said), _drafted(ANYONE_WITH_THE_APPEAL_LINK))
+
+
+def deflection_page(queued: bool) -> str:
+    """The §5.8 deflection for an emergency contest from her receipt page:
+    the safety line, the heading, the two deflection sentences, then that
+    what she said was received, or, when queued, that it waits in line."""
+    return ride_back._html(
+        DEFLECTION_HEADING, _p(ride_back.SAFETY),
+        f"<h1>{html.escape(DEFLECTION_HEADING)}</h1>",
+        *(_drafted(s) for s in DEFLECTION_SAYS),
+        _drafted(CONTEST_QUEUED if queued else CONTEST_RECEIVED))
 
 
 def refused_page() -> str:

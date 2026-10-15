@@ -1,0 +1,605 @@
+"""THE APPEAL — "this is wrong", said through the door she reported through
+(the founder's ruling 252 of 2026-10-11; ARCHITECTURE.md "Appeals + the
+door"; maker 4976).
+
+His words: *"A person who received a disposition can say 'this is wrong'
+through the same door they reported through; it lands as a sealed event on
+the card, re-opens it to a named human, and the receipt shows the contest
+and who holds it. No new surface beyond the report door and the receipt;
+wording under the DRAFT mark."*
+
+**WHAT THIS DOES.** `open_appeal` is called by the member's report door
+(`POST /api/reports` with an `appeal` body). ANCHORED, it ~~names a report by
+the id her receipt gave her and proves it with the receipt's opaque token
+(0129)~~ carries her receipt — MB-1's (ruling 144), the one capability her
+report has, which names the report and proves it (round 5b, 2026-10-12;
+the founder's batch, the addendum to item 38): the appellant is the
+receipt's holder, sealed `reporter-of:<report id>` as the ride-back answer
+is, and no receipt, one this campus's key did not sign, and one over no
+report on a fictional campus are one flat refusal, byte for byte the
+receipt's own door's (`GET /r/{receipt}`), that writes nothing (door
+5011's B1). ~~only the identity that filed that report may contest it~~ —
+that identity was a self-asserted ref the open queue let anyone guess.
+UN-ANCHORED (canon's standing question, "I believe I should have been
+covered for X"), it names nothing and births a bare card of its own. Either
+way one `spine.appeals` row (0004) and, in the same transaction, a sealed
+`appeal.opened` on the card (the appellant's own act, `HUMAN_ACT_LITERALS`)
+and, when the campus has one, `appeal.routed{to}` to a named human (the
+machine's act). `answer_appeal` is a witnessed seat's sealed
+`appeal.answered{outcome, reason}` (`by` is the event's actor, as every
+human act's is). `receipt` is what ~~the person's read~~ her receipt's
+page shows (`api/receipt_door.py`).
+
+**THE NAMED HUMAN** is a seat in the operators directory (0092), active:
+the card's live assignee if its work is assigned (§5.4), else the campus's
+on-call contact (0120) when that names a seat. A campus with neither leaves
+the appeal `opened`, seals no route, and the receipt says only "You said
+this was wrong.": the machine never invents a holder. The receipt says a
+named human holds it and does not name the seat (ruling 215's interim,
+~~above~~ below, at `HELD`; door 5049's A8); the seat's read and the sealed
+`appeal.routed{to}` do.
+
+**WHAT "RE-OPENS IT" IS, AND IS NOT.** The statespec has no edge that a
+member's appeal performs: `reopen_for_correction` is a named human's act
+and only from a terminal, and an escalation task cannot sit on a terminal
+card (0115's `stale_blocks_terminals`). So the card's tuple is untouched,
+and the routed appeal row itself is the task on the named human; the seat
+reads it at `GET /api/console/appeals`. should-have-been's correction is
+that human's own next act through the routes that exist (reopen,
+corrections).
+
+**WHY THE UN-ANCHORED APPEAL HAS A CARD.** 0004 reads `card_id IS NULL` as
+the un-anchored question and 0003's F-4 lets appeal seals ride card-less,
+but the published verifier refuses any event outside a verified card
+(`verify_libration_export.py` step 5, RED [coverage]; `proof/export.py`
+names the residual). A card-less seal would turn every campus export RED,
+so the appeal births the card its seals ride, and `concerns` says it is
+un-anchored.
+
+**CEILINGS, NAMED.**
+  * ponytail: UN-ANCHORED, the identity is what the door has today — the
+    web body's self-asserted `reporter_ref` (tier `unverified`; no member
+    session exists on main), so a caller who varies it opens a new appeal
+    each time. ~~Anchoring needs it to equal the report's own
+    `reporter_ref`, so a stranger must know both~~ — door 5011's B1: the
+    ref was the guessable half and the open queue serves the other; the
+    anchor is ~~the receipt's token~~ her receipt now (MB-1's, round 5b).
+    The upgrade is FD-1's member
+    session raising the key to an authenticated identity (canon:
+    "rate-limited per authenticated member").
+  * THE THROTTLE, CONTENT-AND-IDENTITY (canon, "Appeals + the door"; the
+    threat row on scripted appeal floods; door 5011's B3). Inside Registry
+    seed #19's window, on the SAME anchor (one report, or none):
+      - the SAME IDENTITY collapses into her open, unanswered appeal, and a
+        later submission's words are not kept (canon's identity collapse;
+        door 5049's A7: a person's second, different claim inside the
+        window is swallowed this way, said plainly);
+      - ANOTHER identity with the same content key (the report door
+        damper's own `content_key` over the words, where and when, kept on
+        0011's short clock in `intake_meta`, never in `concerns` — door
+        5049's A5; so this leg's window is the burst's, not seed #19's)
+        opens her OWN appeal on the card the first one birthed: ~~collapses into
+        it and writes no permanent row beyond it~~ — the hand's interim on
+        doors 5050 A6 and 5049 A2, pending his batch item 39: a second
+        person's identical contest is never dropped and never answered by
+        the first person's answer. One reviewable item is one card.
+    Anchored, the identity is the report's receipt. ~~so only the identity
+    leg applies there~~ — doors 5063 and 5064, B1: a hit steps the identity
+    leg aside, and `3c0e5dcb1` had confined the content leg to un-anchored
+    appeals, so one receipt's identical alarms wrote a row each. The content
+    leg runs on the SAME ANCHOR too: a receipt's identical words inside the
+    burst are its one appeal; it never crosses to another anchor's card.
+    What bounds a flood is the web door's cap (door 5050's B1,
+    `submit_appeal`): every appeal counts against it, and an un-anchored
+    appeal or an anchored alarm is gated by it.
+    Corrected 2026-10-12 (door 5063's A2; the sentences above stand as
+    written): the regression was `fcc922db1`'s, not `3c0e5dcb1`'s.
+    `fcc922db1` let a content match collapse only into the SAME identity's
+    appeal and join only an un-anchored card, and a hit steps the identity
+    aside, so an anchored alarm's repeat opened a row of its own;
+    `3c0e5dcb1` carried that into `_same_words`. Measured in exports, 30
+    identical alarms from one receipt: 1 row at `a4e61bb6f`, 30 at
+    `fcc922db1`.
+    The bound is a RATE, not a total (door 5064's A5, 2026-10-12): every
+    queued appeal opens at the drain, at the cap's rate shared with all
+    `member_web` load and, if it trips the wire, ahead of quieter work, so
+    one receipt's varied alarms each become a permanent row once drained
+    (door 5063's A3: 200 queued, 200 rows), as varied emergency reports
+    already do on main. Bounded is not collapsed.
+  * ponytail: the identity collapse keeps the held appeal and drops a
+    later submission's words (B2's cure: never another report's appeal).
+    ~~a flood cannot grow a table 0112 makes permanent.~~ — false for a
+    flood that varies the identity (door 5011's B3). ~~One that varies BOTH
+    words and refs is bounded by nothing here … an appeal has no queue that
+    would not itself be a permanent row.~~ — door 5050's B1: an un-anchored
+    appeal now counts against the web door's cap and queues past it as a
+    report does (`submit_appeal`), so a flood that varies its words, where
+    or when as well as its refs writes at most the cap's worth a minute;
+    what it writes is permanent (0112), and that ceiling is the identity's,
+    upgraded with the member session that makes the identity real. A
+    corroboration count on the held appeal is the upgrade (a column).
+  * ponytail: the appellant's words live in `concerns`, which 0112 holds
+    immutable ("the appellant's own words"), and in no sealed payload; no
+    shred reaches them yet. An `appeal_content` class with a registered
+    location is the upgrade, and it needs a ruling, since 0112 refuses the
+    rewrite a scrub is.
+  * AN EMERGENCY IN AN APPEAL (door 5011's B4; ARCHITECTURE.md:258 —
+    "redirect is a state, not an exit"; §5.1a(iv) tripwire-first). The
+    tripwire runs on the appeal's words before anything else. Its verdict
+    is sealed on `appeal.opened` as intake seals it on `report.received`
+    (`{version, hit}`); a hit is never held behind an earlier, quieter
+    appeal of the same identity (the identity leg steps aside). ~~identical
+    words still collapse, into a card the same words engaged~~ — since the
+    interim on doors 5050 A6 and 5049 A2, identical words JOIN the card the
+    same words engaged as their own appeal, so every hit seals its own
+    tripwire record (door 5050's A9 named the earlier gap). The
+    un-anchored appeal's card is born `engaged`, as intake births a
+    report's; an anchored one engages its report's card by the
+    statespec's own `overlay_engage` guard (overlay `none`, base not a
+    terminal), a compare-and-swap.
+  * ponytail: a card whose hold already ran (`handoff_confirmed`) or is
+    live, or one that is terminal (0003's I2 refuses a live overlay
+    there), is not engaged: the hit is sealed and the reply leads with
+    911, nothing more. `overlay_reengage` exists in the statespec but no
+    performer seals a second engagement's deflection yet (app.py's render
+    route says so). And a bare engaged card has no report, so no render
+    can seal its deflection and no handoff can release it — the seat sees
+    it first on `GET /api/console/appeals`. ~~its release is owed with the
+    J-1.distress lane.~~ — door 5049's A3: it is DISCOVERED by the governed
+    handoff's pass 1d (`triage/handoff.py`, `_APPEAL_ENGAGED`) as a manual
+    obligation and pass 5 PAGES the on-call; what stays owed is its
+    release by a named human's own confirmation, J-1.distress's lane.
+  * ANCHORED APPEALS NEED A RECEIPT ~~TOKEN~~ — since round 5b, MB-1's,
+    which only an admitted web report on a fictional campus is handed — so
+    a report that was given none — texted, queued past the cap, drained, or
+    re-admitted, or filed on a campus that is not fictional — can be
+    contested only by the un-anchored standing question (~~0129's header;~~
+    door 5050's A9). Said here, beside the anchor it narrows.
+  * Not built: the SMS door (its receipt carries no id to anchor on, and a
+    keyword needs new reply sentences), a page or an escalation clock for
+    an unanswered appeal, and the departed member's non-SSO door.
+"""
+from __future__ import annotations
+
+import json
+
+from packages.spine.intake import damper
+from packages.spine.intake.damper import content_key
+from packages.spine.intake.tripwire import TRIPWIRE_VERSION, tripwire_hit
+from packages.spine.reasons import has_visible_character
+from packages.spine.tenancy import assert_session_tenant
+
+#: Registry seed #19 (GROUNDWORK §7d, ratified wholesale D-048): the appeal
+#: burst-collapse window, 24 h — `damper.ADMISSION`'s shape, so his number
+#: replaces a constant rather than a design.
+APPEAL_BURST = {"window_seconds": 24 * 60 * 60}
+
+#: 0004's `answer_class` CHECK, in its order.
+OUTCOMES = ("covered", "should_have_been", "correctly_not_covered",
+            "record_expired")
+
+#: The person's words — the hand's, under the DRAFT mark (ruling 252).
+#: ~~"You said this was wrong. A named human holds that: {who}."~~ — the
+#: interim of door 5013's A1: ruling 215's reading has a member surface show
+#: a seat's published name "and never the internal handle", no published
+#: name exists yet, and his batch item 26 is pending. So the sentence names
+#: NO handle until his word; the seat's own read shows who holds it.
+HELD = "You said this was wrong. A named human holds that."
+UNHELD = "You said this was wrong."
+#: ~~ANSWERED = "Answered: {outcome}. {reason}"~~ — round 5b, 2026-10-12:
+#: her contest is read on her receipt's page now (ruling 144's door,
+#: `api/receipt_door.py`), where every word is the hand's (SR-5) and no
+#: reason a human typed is shown. The seat's reason stays on the sealed
+#: `appeal.answered` and on the seat's own read.
+ANSWERED = "Answered: {outcome}."
+OUTCOME_WORDS = {
+    "covered": "you were covered",
+    "should_have_been": "you should have been covered, and a correction "
+                        "follows",
+    "correctly_not_covered": "you were correctly not covered",
+    # canon: cited by POLICY, never by the record's own dates (W8-P3c)
+    "record_expired": "the record has expired under {policy}",
+}
+#: Her page's "why not", one sentence per outcome `OUTCOMES` names — the
+#: founder's ruling 263 of 2026-10-13, as selected: "Seated sentences per
+#: outcome, never free text". It replaces item 38's interim (round 5b: the
+#: outcome shown, no reason at all). The hand's words in the member voice,
+#: each 20 words or fewer, DRAFT under class 3 of ruling 259: they ship
+#: under the mark and he locks them weekly (`exchange/SHEET-DRAFTS.md`).
+#: The seat's typed reason stays sealed on `appeal.answered` and on the
+#: seat's own read; no free text reaches her page.
+WHY_NOT = {
+    "covered": "The person who checked found that our notice did reach you.",
+    "should_have_been": "The person who checked found that you should have "
+                        "been told, and that we did not tell you.",
+    "correctly_not_covered": "The person who checked found the problem was "
+                             "not where you were, so no notice went to you.",
+    "record_expired": "We no longer keep the record that would show what "
+                      "happened, so we cannot say more than this.",
+}
+
+
+def _proved(cur, tenant_id, report_id) -> tuple:
+    """The anchor (round 5b): the report her receipt named
+    (`receipt_door.read`, in `submit_appeal`), here and on a fictional
+    campus — exactly where `receipt_door.status` opens her page. Returns
+    `(card_id, verification_tier)`; NotYours otherwise. ~~The anchor's
+    proof (0129; door 5011's B1): the receipt's token hash names this
+    report.~~"""
+    cur.execute(
+        "SELECT r.card_id, r.verification_tier FROM spine.reports r "
+        "JOIN spine.tenants t ON t.tenant_id = r.tenant_id AND t.synthetic "
+        "WHERE r.tenant_id = %s AND r.report_id = %s", (tenant_id, report_id))
+    row = cur.fetchone()
+    if row is None:
+        raise NotYours("no report of a fictional campus is that receipt's")
+    return row
+
+
+class NotYours(LookupError):
+    """The anchor is not proved — no receipt, one this campus's key did not
+    sign, or one over no report on a fictional campus (~~no token, a wrong
+    one, or no such report~~). The door answers every one exactly as the
+    receipt's own door refuses a link that opens nothing."""
+
+
+def _stage(cur, tenant_id, card_id, literal, payload, actor) -> None:
+    cur.execute(
+        "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
+        "payload) VALUES (%s, %s, %s, %s)",
+        (tenant_id, card_id, literal, json.dumps({**payload,
+                                                  "_actor": actor})))
+
+
+def _named_human(cur, tenant_id, card_id) -> str | None:
+    """The card's live assignee, else the on-call — each only if it is an
+    active seat in this campus's directory."""
+    cur.execute(
+        "SELECT o.handle FROM ("
+        "  SELECT 1 AS rank, a.assignee_ref AS ref "
+        "  FROM spine.assignment_states a WHERE a.tenant_id = %s "
+        "  AND a.card_id = %s "
+        "  AND a.state IN ('assigned', 'assignee_acknowledged') "
+        "  UNION ALL "
+        "  SELECT 2, c.contact_ref FROM spine.oncall_contacts c "
+        "  WHERE c.tenant_id = %s) seat "
+        "JOIN spine.operators o ON o.tenant_id = %s "
+        "  AND o.handle = seat.ref AND o.active "
+        "ORDER BY seat.rank LIMIT 1",
+        (tenant_id, card_id, tenant_id, tenant_id))
+    row = cur.fetchone()
+    return row[0] if row else None
+
+
+def _same_words(cur, tenant_id, key, report_id=None):
+    """THE CONTENT LEG, on 0011's short clock (door 5049's A5), and on ONE
+    ANCHOR: the digest lives in `intake_meta.content_keys` under the
+    namespace `appeal` (un-anchored) or `appeal:<report id>` (anchored) and
+    expires with its burst (`damper.BURST`, pushed out by each hit; the
+    standing worker's `sweep_expired_keys` deletes it), never in the
+    immutable `concerns`. A repeat inside that clock names the earliest open
+    appeal ON THE SAME ANCHOR with the same words (and, un-anchored, the
+    same where and when), found by recomputing the damper's `content_key`
+    over the rows' own words — so it can never cross to another anchor's
+    card (door 5064's S3′). Returns `(appeal_id, card_id, routed_to)` or
+    None. The caller holds the campus's appeal lock (`record_content_key`
+    requires the arrival path's lock). ponytail: a scan of the anchor's
+    window of open appeals, stopped at the first match and reached only on
+    a repeat; a keyed index if a campus ever carries thousands."""
+    namespace = "appeal" if report_id is None else f"appeal:{report_id}"
+    if damper.record_content_key(cur.connection, tenant_id=tenant_id,
+                                 source_channel=namespace, key=key) < 2:
+        return None
+    cur.execute(
+        "SELECT appeal_id, card_id, routed_to, concerns FROM spine.appeals "
+        "WHERE tenant_id = %s AND state <> 'answered' "
+        "AND concerns->>'report_id' IS NOT DISTINCT FROM %s "
+        "AND created_at > now() - make_interval(secs => %s) "
+        "ORDER BY created_at, appeal_id",
+        (tenant_id, str(report_id) if report_id else None,
+         APPEAL_BURST["window_seconds"]))
+    for appeal_id, card, held_by, concerns in cur.fetchall():
+        said = concerns.get("uncovered_claim", concerns)
+        parts = (said.get("description"), said.get("where"), said.get("when"))
+        if content_key(" ".join(p for p in parts if p)) == key:
+            return appeal_id, card, held_by
+    return None
+
+
+def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
+                report_id: str | None = None,
+                where: str | None = None, when: str | None = None,
+                provenance: dict | None = None) -> dict:
+    """Open (or collapse into) this identity's appeal. Returns
+    `{appeal_id, card_id, report_id, held_by, collapsed}` — of the open
+    appeal when collapsed, so the receipt named is that contest's. Raises
+    `NotYours` for an anchor ~~its token does not prove~~ on no report of a
+    fictional campus; never refuses for volume. ponytail (round 5b): it
+    takes `report_id` as read from her receipt by its callers — the door
+    (`submit_appeal`) and the drain (a row the door wrote after that read);
+    a caller holding a bare id is outside the door, and nothing here
+    re-reads a receipt."""
+    if report_id is None and not has_visible_character(by):
+        raise ValueError("an appeal carries the identity that asks it")
+    with conn.transaction(), conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        card_id = None
+        if report_id is not None:
+            card_id, tier = _proved(cur, tenant_id, report_id)
+            by, via = f"reporter-of:{report_id}", "receipt"
+        else:
+            by, tier, via = by.strip(), "unverified", "self_asserted"
+        # ONE DECISION AT A TIME: two concurrent first appeals must not both
+        # open (damper.submit_report's lock). ponytail: one lock per campus,
+        # since the content leg crosses identities; per-key locks if
+        # appeals ever contend. The burst keys on the ANCHOR (door 5011's
+        # B2: on the identity alone, a contest of report B was swallowed by
+        # an open contest of report A and answered with A's ids) and on
+        # identity OR content inside it (B3: see the module's throttle).
+        key = content_key(" ".join(p for p in (words, where, when) if p))
+        hit = tripwire_hit(words)
+        cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
+                    (f"{tenant_id}:appeal",))
+        # THE IDENTITY LEG — a hit steps it aside (B4)
+        if not hit:
+            cur.execute(
+                "SELECT appeal_id, card_id, routed_to, "
+                "concerns->>'report_id' FROM spine.appeals "
+                "WHERE tenant_id = %s AND state <> 'answered' "
+                "AND concerns->>'report_id' IS NOT DISTINCT FROM %s "
+                "AND opened_by = %s "
+                "AND created_at > now() - make_interval(secs => %s) "
+                "ORDER BY created_at LIMIT 1",
+                (tenant_id, str(report_id) if report_id else None, by,
+                 APPEAL_BURST["window_seconds"]))
+            held = cur.fetchone()
+            if held is not None:
+                # the same identity: canon's collapse into her open appeal
+                return {"appeal_id": str(held[0]), "card_id": str(held[1]),
+                        "report_id": held[3], "held_by": held[2],
+                        "collapsed": True}
+        same = _same_words(cur, tenant_id, key, report_id)
+        if same is not None and report_id is not None:
+            # THE SAME RECEIPT, the same words, inside the burst (doors 5063
+            # and 5064, B1): a hit steps the identity leg aside, never this
+            # one — the receipt's identical alarms are its one appeal
+            return {"appeal_id": str(same[0]), "card_id": str(same[1]),
+                    "report_id": str(report_id), "held_by": same[2],
+                    "collapsed": True}
+        if same is not None:
+            # ANOTHER person, the same words (the hand's interim on doors
+            # 5050 A6 and 5049 A2; his batch item 39 pending): her own
+            # appeal, joined to the card the first one birthed — never
+            # dropped, and no second card
+            card_id = same[1]
+            concerns = {"uncovered_claim": {"description": words,
+                                            "where": where, "when": when}}
+            sealed = {"kind": "uncovered_claim"}
+        elif card_id is None:
+            # born held, as intake births a report's card (intake.py)
+            cur.execute("INSERT INTO spine.cards (tenant_id, overlay) "
+                        "VALUES (%s, %s) RETURNING card_id",
+                        (tenant_id, "engaged" if hit else "none"))
+            card_id = cur.fetchone()[0]
+            concerns = {"uncovered_claim": {"description": words,
+                                            "where": where, "when": when}}
+            sealed = {"kind": "uncovered_claim"}
+        else:
+            concerns = {"report_id": str(report_id), "description": words}
+            sealed = {"kind": "report", "report_id": str(report_id)}
+            if hit:
+                # the statespec's `overlay_engage` guard, as a CAS
+                cur.execute(
+                    "UPDATE spine.cards SET overlay = 'engaged' "
+                    "WHERE tenant_id = %s AND card_id = %s "
+                    "AND overlay = 'none' AND base NOT IN ('resolved', "
+                    "'closed_unverified', 'closed_not_campus', 'merged')",
+                    (tenant_id, card_id))
+        held_by = _named_human(cur, tenant_id, card_id)
+        cur.execute(
+            "INSERT INTO spine.appeals (tenant_id, card_id, opened_by, "
+            "concerns, state, routed_to) VALUES (%s, %s, %s, %s, %s, %s) "
+            "RETURNING appeal_id",
+            (tenant_id, card_id, by, json.dumps(concerns),
+             "routed" if held_by else "opened", held_by))
+        appeal_id = str(cur.fetchone()[0])
+        # `tier` is the reporter's tier as witnessed at intake (anchored) or
+        # the door's (un-anchored); `via` is the proof this door took.
+        _stage(cur, tenant_id, card_id, "appeal.opened",
+               {"appeal_id": appeal_id, "concerns": sealed, "tier": tier,
+                "via": via,
+                "tripwire": {"version": TRIPWIRE_VERSION, "hit": hit},
+                # the server's own {source, chain, time}, as report.received
+                # seals it — for a queued appeal, the moment it was RECEIVED
+                # (door 5064's A8; door F5's law for a report)
+                **({"provenance": provenance} if provenance else {})},
+               {"type": "human", "ref": by})
+        if held_by:
+            _stage(cur, tenant_id, card_id, "appeal.routed",
+                   {"appeal_id": appeal_id, "to": held_by},
+                   {"type": "system_job", "ref": "appeal.route"})
+    return {"appeal_id": appeal_id, "card_id": str(card_id),
+            "report_id": str(report_id) if report_id else None,
+            "held_by": held_by, "collapsed": False}
+
+
+def submit_appeal(conn, *, tenant_id: str, by: str | None, words: str,
+                  provenance: dict, receipt: str | None = None,
+                  where: str | None = None,
+                  when: str | None = None) -> dict:
+    """The web door's discipline for an appeal (door 5050's B1): it is a
+    report-class write. The damper's `_validate` runs first (an invisible
+    body is refused before anything is written). An UN-ANCHORED appeal,
+    and an ANCHORED one whose words trip the wire, then count against
+    `member_web`'s cap (`damper.window_counts` counts every appeal as
+    landed) under the same per-channel lock, and past the cap are QUEUED in
+    `spine.intake_overflow` as a report is — never dropped, opened when the
+    queue drains. ~~An ANCHORED appeal births no card and is bounded by the
+    receipts admitted reports were given.~~ — doors 5063 and 5064, B1: one
+    receipt bounded nothing once its words tripped the wire. A calm
+    anchored appeal is bounded by its receipt's identity collapse (one open
+    appeal per receipt inside the window) and is not gated. An anchored
+    alarm's receipt is proved at the door, so a guess never queues; the
+    queue row carries ~~the token's hash, never the token~~ the report id
+    the door read from her receipt, never the receipt (round 5b). ANCHORED
+    means `receipt` is given: MB-1's capability, read here by
+    `receipt_door.read` (no database) — one this campus's key did not sign
+    is `NotYours` before anything else is asked. Returns
+    `{"disposition": "appealed", …open_appeal}` or `{"disposition":
+    "queued"}`."""
+    channel = "member_web"
+    damper._validate(source_channel=channel, verification_tier="unverified",
+                     content_text=words, provenance=provenance)
+    report_id = None
+    if receipt is not None:
+        # late: `receipt_door` reads her contest through this module
+        from packages.spine.api import receipt_door
+        report_id = receipt_door.read(receipt, tenant_id)
+        if report_id is None:
+            raise NotYours("no receipt this campus's key signed")
+        if not tripwire_hit(words):
+            return {"disposition": "appealed", **open_appeal(
+                conn, tenant_id=tenant_id, by=by, words=words,
+                report_id=report_id, provenance=provenance)}
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            _proved(cur, tenant_id, report_id)
+    with conn.transaction():
+        with conn.cursor() as cur:
+            cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
+                        (f"{tenant_id}:{channel}",))
+        landed, queued = damper.window_counts(conn, tenant_id=tenant_id,
+                                              source_channel=channel)
+        if landed + queued >= damper.ADMISSION["unverified_per_window"]:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO spine.intake_overflow (tenant_id, payload, "
+                    "priority) VALUES (%s, %s, %s)",
+                    (tenant_id, json.dumps({
+                        "source_channel": channel, "reporter_ref": by,
+                        "verification_tier": "unverified",
+                        "content_text": words, "provenance": provenance,
+                        "occurred_at": None,
+                        "appeal": {"where": where, "when": when,
+                                   "report_id": report_id}}),
+                     damper.priority_of(words)))
+            # ponytail: the overflow row is NOT a receipt — a queued appeal
+            # gets no appeal id, as a queued report gets no report id
+            # (door 5063's A4): once drained, an un-anchored one's author
+            # cannot read its contest by id. A queued-row receipt is the
+            # upgrade, for reports and appeals alike.
+            return {"disposition": "queued"}
+        return {"disposition": "appealed", **open_appeal(
+            conn, tenant_id=tenant_id, by=by, words=words, where=where,
+            when=when, report_id=report_id, provenance=provenance)}
+
+
+def answer_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
+                  outcome: str, reason: str, policy: str | None = None) -> dict:
+    """A witnessed seat's sealed answer. LookupError → no such appeal in
+    this campus; ValueError → refused, with its sentence."""
+    if outcome not in OUTCOMES:
+        raise ValueError(f"an appeal is answered in one of {OUTCOMES}")
+    if not has_visible_character(by):
+        raise ValueError("an answer is a named human's act")
+    if not has_visible_character(reason):
+        raise ValueError("an answer carries its reason")
+    if (outcome == "record_expired") != (policy is not None):
+        raise ValueError(
+            "record-expired cites the retention policy the record lawfully "
+            "expired under, and no other answer cites one")
+    with conn.transaction(), conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute("SELECT state FROM spine.appeals WHERE tenant_id = %s "
+                    "AND appeal_id = %s FOR UPDATE", (tenant_id, appeal_id))
+        row = cur.fetchone()
+        if row is None:
+            raise LookupError("no appeal with that id in this campus")
+        if row[0] == "answered":
+            raise ValueError("this appeal is answered already, and an "
+                             "answer is sealed (0112)")
+        if policy is not None:
+            cur.execute(
+                "SELECT 1 FROM spine.retention_clocks WHERE tenant_id = %s "
+                "AND policy_ref = %s LIMIT 1", (tenant_id, policy))
+            if cur.fetchone() is None:
+                raise ValueError("this campus runs no retention policy by "
+                                 "that name, so no record expired under it")
+        cur.execute(
+            "UPDATE spine.appeals SET state = 'answered', answer_class = %s, "
+            "answered_by = %s WHERE tenant_id = %s AND appeal_id = %s "
+            "RETURNING card_id", (outcome, by, tenant_id, appeal_id))
+        card_id = cur.fetchone()[0]
+        _stage(cur, tenant_id, card_id, "appeal.answered",
+               {"appeal_id": appeal_id, "outcome": outcome, "reason": reason,
+                **({"policy": policy} if policy is not None else {})},
+               {"type": "human", "ref": by})
+    return {"appeal_id": appeal_id, "outcome": outcome, "answered_by": by}
+
+
+def receipt(cur, *, tenant_id: str, report_id: str | None = None,
+            appeal_id: str | None = None) -> str | None:
+    """The words her receipt's page shows of a contest (`receipt_door.status`,
+    first on the page): of the newest appeal anchored on her report — or,
+    by `appeal_id`, of the un-anchored appeal its own receipt names
+    (`receipt_door.appeal_said`). None when there is none. ~~What her read shows: the newest appeal anchored on
+    that report, or an un-anchored appeal by its own id.~~ — round 5b
+    (2026-10-12): MB-1 deleted the read keyed by an id (`GET
+    /api/reports/{report_id}`), so the contest is read through the
+    capability her receipt carries, and an id alone opens nothing."""
+    if appeal_id is not None:
+        cur.execute(
+            "SELECT a.routed_to, a.answer_class, s.payload "
+            "FROM spine.appeals a LEFT JOIN spine.event_staging s "
+            "  ON s.tenant_id = a.tenant_id AND s.card_id = a.card_id "
+            "  AND s.literal = 'appeal.answered' "
+            "  AND s.payload->>'appeal_id' = a.appeal_id::text "
+            "WHERE a.tenant_id = %s AND a.appeal_id = %s "
+            "AND a.concerns ? 'uncovered_claim'",
+            (tenant_id, appeal_id))
+    else:
+        cur.execute(
+            "SELECT a.routed_to, a.answer_class, s.payload "
+            "FROM spine.appeals a LEFT JOIN spine.event_staging s "
+            "  ON s.tenant_id = a.tenant_id AND s.card_id = a.card_id "
+            "  AND s.literal = 'appeal.answered' "
+            "  AND s.payload->>'appeal_id' = a.appeal_id::text "
+            "WHERE a.tenant_id = %s AND a.concerns->>'report_id' = %s "
+            "ORDER BY a.created_at DESC LIMIT 1",
+            (tenant_id, str(report_id)))
+    row = cur.fetchone()
+    return None if row is None else _said(*row)
+
+
+def _said(held_by, outcome, answer) -> str:
+    """HELD or UNHELD, then the answer's outcome in the hand's words — the
+    record-expired one citing its policy, never a date of the record — and
+    that outcome's own why-not sentence (ruling 263), never another's."""
+    said = HELD if held_by else UNHELD
+    if outcome is None:
+        return said
+    told = OUTCOME_WORDS[outcome].format(policy=answer.get("policy"))
+    return said + " " + ANSWERED.format(outcome=told) + " " + WHY_NOT[outcome]
+
+
+def open_appeals(conn, *, tenant_id: str) -> list[dict]:
+    """The seat's read: every unanswered appeal on this campus, with what
+    it contests and who holds it — never who asked (the reporter shield's
+    minimization, kept)."""
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        # tripwire first (§5.1a(iv)): a LIVE hold leads the list — ~~the
+        # overlay not `none`~~, which grouped a released `handoff_confirmed`
+        # with live holds (door 5049's A4)
+        cur.execute(
+            "SELECT a.appeal_id::text, a.card_id::text, a.state, "
+            "a.routed_to, a.concerns, a.created_at, c.overlay "
+            "FROM spine.appeals a JOIN spine.cards c "
+            "ON c.tenant_id = a.tenant_id AND c.card_id = a.card_id "
+            "WHERE a.tenant_id = %s AND a.state <> 'answered' "
+            "ORDER BY c.overlay NOT IN ('engaged', 'contact_attempted'), "
+            "a.created_at, a.appeal_id",
+            (tenant_id,))
+        return [{"appeal_id": a, "card_id": c, "state": s, "held_by": h,
+                 "concerns": k, "opened_at": t, "overlay": o}
+                for a, c, s, h, k, t, o in cur.fetchall()]

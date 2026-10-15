@@ -21,8 +21,24 @@ type Result = {
   report_id: string | null
   emergency_redirect: boolean
   // Her key to that one report's status (ruling 144); null when queued or
-  // on a campus that is not fictional.
+  // on a campus that is not fictional. Since the appeals' round 5b it also
+  // proves the contest below (ruling 252; one report, one capability —
+  // the founder's batch, the addendum to item 38), in place of the
+  // ~~`receipt_token`~~ the page once held for it. Held in this component's
+  // state, never in storage or a cookie; it rides only her status link and
+  // the contest's body.
   receipt: string | null
+}
+
+// The contest's reply: the server's own words ~~and DRAFT mark~~, shown as
+// sent, and its §5.8 verdict (doors 5063 and 5064, B2: it was dropped).
+// Round 5b: MB-1's receipt link carries the page's one "DRAFT, not locked"
+// (ruling 147; MB-1's W1 refuses it doubled), so the contest's words carry
+// ruling 69's "DRAFT — not seated" instead, as the link's sentence does.
+type Contest = {
+  words: string | null
+  mark: string | null
+  emergency_redirect: boolean
 }
 
 export function ReportPage() {
@@ -31,6 +47,10 @@ export function ReportPage() {
     'idle',
   )
   const [result, setResult] = useState<Result | null>(null)
+  const [why, setWhy] = useState('')
+  const [contest, setContest] = useState<Contest | 'sending' | 'failed' | null>(
+    null,
+  )
   const statusRef = useRef<HTMLDivElement>(null)
   // §5.1a(iv): uncertainty keeps help prominent. Only a successful,
   // explicit false can reduce it to the permanent root safety strip.
@@ -84,9 +104,53 @@ export function ReportPage() {
     }
   }
 
+  // ruling 252: "this is wrong", through the same door, proved by ~~the
+  // receipt's token~~ her receipt and naming nobody (the server refuses a
+  // named body).
+  async function contestIt(e: React.FormEvent) {
+    e.preventDefault()
+    if (!result?.receipt) return
+    setContest('sending')
+    try {
+      const r = await fetch('/api/reports', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          content_text: why,
+          appeal: { receipt: result.receipt },
+        }),
+      })
+      if (!r.ok) throw new Error(r.statusText)
+      const reply = await r.json()
+      setContest({ words: reply.words ?? null, mark: reply.mark ?? null,
+                   emergency_redirect: reply.emergency_redirect === true })
+    } catch {
+      setContest('failed')
+    }
+  }
+
   useEffect(() => {
     if (state === 'done' || state === 'failed') statusRef.current?.focus()
   }, [state])
+
+  // ruling 252 (doors 5063 and 5064, B2): a contest that names an emergency
+  // gets the §5.8 deflection exactly as a report does, and its render seals
+  // against her report — so her engaged card reaches contact_attempted and
+  // the governed handoff's pass 1, as a report's would.
+  // Corrected 2026-10-12 (door 5063's A1, door 5064's A2): that holds for
+  // an ADMITTED contest only. A contest queued in a flood has engaged
+  // nothing yet, so this render's seal is refused (409, door 5063's drive);
+  // the drain engages the card and no sweep on main takes it, as a queued
+  // emergency report's (ruling 246's lane; J6's unlanded pass 1c would
+  // take it, by reading). ponytail: this branch passes queued={false}, so a
+  // queued contest reads "continues on the normal path", not "waiting in
+  // line"; the upgrade keeps the reply's disposition in `Contest` and
+  // passes it as `queued`.
+  if (state === 'done' && result?.report_id && contest
+      && typeof contest === 'object' && contest.emergency_redirect) {
+    return <Deflection reportId={result.report_id} queued={false}
+                       receipt={result.receipt} />
+  }
 
   if (state === 'done' && result?.emergency_redirect) {
     // A queued submission has no report_id yet — the deflection still
@@ -181,7 +245,37 @@ export function ReportPage() {
             anyone is in danger.
           </div>
         )}
+        {contest === 'failed' && (
+          <div className="banner banner--pending">
+            <strong>Not received.</strong> Please try again.
+          </div>
+        )}
+        {contest && typeof contest === 'object' && (
+          <div className="banner banner--ok">
+            {contest.words} <small>DRAFT — not seated</small>
+          </div>
+        )}
       </div>
+      {state === 'done' && result?.receipt &&
+        contest !== 'sending' && !(contest && typeof contest === 'object') && (
+        <form onSubmit={contestIt} aria-describedby="report-status">
+          <label htmlFor="contest-why">
+            What is wrong with how this was handled?
+          </label>
+          <textarea
+            id="contest-why"
+            required
+            rows={3}
+            maxLength={20000}
+            value={why}
+            onChange={(e) => setWhy(e.target.value)}
+          />
+          <button type="submit" disabled={!why.trim()}>
+            Say this is wrong
+          </button>
+          <p className="dim"><small>DRAFT — not seated</small></p>
+        </form>
+      )}
     </main>
   )
 }

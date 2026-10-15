@@ -21,15 +21,18 @@ import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from typing import Literal
+from urllib.parse import parse_qs
 
 import psycopg
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import (BaseModel, ConfigDict, Field, ValidationError,
+                      field_validator, model_validator)
+from starlette.concurrency import run_in_threadpool
 
-from packages.spine import ride_back
+from packages.spine import appeal, ride_back
 from packages.spine.api import receipt_door, session
 from packages.spine.console.queue import (
     EvidenceRow, QueuePage, read_evidence, read_queue)
@@ -39,6 +42,7 @@ from packages.spine.notify.dispatch import EpochStale
 from packages.spine.notify.send import (read_email_stop_token, record_dlr,
                                         record_endpoint_suppression,
                                         stop_email_by_link)
+from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.understand.health_store import (
     DbProviderHealth, health_provider)
@@ -192,6 +196,35 @@ def _safety_line_elevated() -> bool:
         return True
 
 
+class AppealIn(BaseModel):
+    """An appeal through the report door (ruling 252): ANCHORED by ~~the
+    `report_id` her receipt gave her~~ her receipt — MB-1's, the one
+    capability her report has, which names the report and proves it (round
+    5b; the founder's batch, the addendum to item 38) — or UN-ANCHORED —
+    canon's standing question, `uncovered_claim{description, where, when}`
+    — naming nothing, the description being the report body's
+    `content_text`."""
+
+    model_config = ConfigDict(extra="forbid")
+    # door 5011's B1: the anchor is PROVED, never a self-asserted ref. Any
+    # string here: one this campus's key did not sign is refused with the
+    # receipt door's own bytes, never by its shape (`receipt_door.read`).
+    receipt: str | None = Field(default=None, max_length=512)
+    where: str | None = Field(default=None, min_length=1, max_length=500)
+    when: str | None = Field(default=None, min_length=1, max_length=200)
+
+    @field_validator('receipt', 'where', 'when')
+    @classmethod
+    def storable_text(cls, value: str | None) -> str | None:
+        return session.storable_text(value)
+
+    @model_validator(mode="after")
+    def one_kind(self):
+        if self.receipt is not None and (self.where or self.when):
+            raise ValueError("an anchored appeal names its report only")
+        return self
+
+
 class ReportIn(BaseModel):
     """The member web channel's body — the TRUST BOUNDARY.
 
@@ -218,12 +251,31 @@ class ReportIn(BaseModel):
     # this channel's provenance is, the server knows and the client does
     # not get to claim.
 
+    # ruling 252: the same door says "this is wrong" (`appeal.py`).
+    appeal: AppealIn | None = None
+
     @field_validator('content_text', 'reporter_ref')
     @classmethod
     def storable_text(cls, value: str | None) -> str | None:
         # The rule itself moved to `session.storable_text` (U2g), where the
         # sign-in and console models can reach it too.
         return session.storable_text(value)
+
+    @model_validator(mode="after")
+    def an_appeal_carries_who_asks(self):
+        # canon: an appeal carries identity, which a report need not.
+        # ANCHORED, the identity is the receipt's holder, proved by ~~its
+        # token~~ the receipt itself, so a body that also names someone is
+        # refused by its shape before any read (door 5011's B1); UN-ANCHORED,
+        # it is the one this door has (`appeal.py`'s first ceiling).
+        if self.appeal is None:
+            return self
+        if self.appeal.receipt is not None:
+            if self.reporter_ref is not None:
+                raise ValueError("an anchored appeal names nobody")
+        elif not has_visible_character(self.reporter_ref):
+            raise ValueError("an appeal carries the identity that asks it")
+        return self
 
 
 SMS_CHANNEL = "member_sms"
@@ -361,9 +413,16 @@ class ReportOut(BaseModel):
     # "queued" is the honest word when §5.0's damper defers intake under
     # flood: the submission is ON THE RECORD and will land, but it is
     # NOT yet a card — and the surface must not tell the member it is.
-    disposition: Literal["admitted", "queued"]
+    disposition: Literal["admitted", "queued", "appealed"]
     card_id: str | None = None
     report_id: str | None = None
+    # ruling 252: an appeal's own id (the receipt of an un-anchored one) and
+    # the words her receipt now shows, under the DRAFT mark.
+    appeal_id: str | None = None
+    words: str | None = None
+    # the DRAFT mark rides the appeal's words on the reply too (door 5011's
+    # A2), as it does on the read
+    mark: str | None = None
     # The surface renders the §5.8 deflection on true; the seal is staged
     # at that render, not here.
     emergency_redirect: bool
@@ -375,6 +434,8 @@ class ReportOut(BaseModel):
     safety_line_elevated: bool = False
     # Her key to that one report's status (ruling 144; `receipt_door`),
     # minted only on a fictional campus; None when queued or not minted.
+    # On an opened un-anchored appeal's reply: that appeal's own receipt
+    # (ruling 252; the appeals' round 5b).
     receipt: str | None = None
 
 
@@ -522,22 +583,130 @@ def report_read(receipt: str) -> HTMLResponse:
     refused = HTMLResponse(receipt_door.refused_page(), status_code=404,
                            headers=dict(_PAGE_HEADERS))
     report_id = receipt_door.read(receipt, tenant_id)
-    if report_id is None:
+    # ruling 252 (the appeals' round 5b): an un-anchored appeal's own
+    # receipt opens that appeal's page here too — no new surface
+    appeal_id = None if report_id else receipt_door.read(
+        receipt, tenant_id, receipt_door.APPEAL_DOMAIN)
+    if report_id is None and appeal_id is None:
         return refused
     try:
         with _conn() as conn:
             with conn.cursor() as cur:
                 cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                             (tenant_id,))
-            st = receipt_door.status(conn, tenant_id, report_id)
+            if report_id is not None:
+                st = receipt_door.status(conn, tenant_id, report_id)
+            else:
+                said = receipt_door.appeal_said(conn, tenant_id, appeal_id)
     except psycopg.Error as exc:
         logging.getLogger(__name__).warning(
             "receipt door: the status read failed (%s)", type(exc).__name__)
         return HTMLResponse(receipt_door.unavailable_page(), status_code=503,
                             headers=dict(_PAGE_HEADERS))
+    if report_id is None:
+        if said is None:
+            return refused
+        return HTMLResponse(receipt_door.render_appeal(said),
+                            headers=dict(_PAGE_HEADERS))
     if st is None:
         return refused
     return HTMLResponse(receipt_door.render(st), headers=dict(_PAGE_HEADERS))
+
+
+@app.post("/r/{receipt}", response_class=HTMLResponse, include_in_schema=False)
+async def report_contest(receipt: str, request: Request) -> HTMLResponse:
+    """HER LINK MAY FILE ONE — the founder's ruling 261 of 2026-10-13, as
+    selected: "the receipt proves the contest; her link may file one". Her
+    receipt page's form posts here, url-encoded (`why`); the receipt proves
+    the contest exactly as the report door's JSON contest does
+    (`appeal.submit_appeal`), so it is in her name. The answer is MB-1's page
+    shapes only: her page again, the contest leading; the receipt door's
+    refusal byte for byte (a receipt no key signed is refused before any
+    connection opens; one over no report here, or on a campus that is not
+    fictional, after asking); or the outage page. Words the report door
+    would refuse (`ReportIn`) leave her page unchanged with status 422,
+    nothing written. Out of the OpenAPI document, as the read is.
+
+    **An emergency** (round 8; doors 5063 and 5064, B1): when the contest's
+    words trip the wire, the answer is the §5.8 deflection page
+    (`receipt_door.deflection_page`), never her status page. When the
+    contest engaged her card, the route seals that render exactly as the
+    member page's callback does (`deflection_rendered`: one
+    `redirect.deflection_sealed`, the card to `contact_attempted`, then pass
+    1). When it is queued, the page says it waits in line and nothing is
+    sealed. "Redirect is a state, not an exit" (ARCHITECTURE.md:258).
+    A database fault on the seal's own connection still answers the
+    deflection page: the appeal stays filed, nothing is sealed, and the
+    card stays `engaged`, unsealed. That is the state of a member page
+    whose render never confirmed (ruling 246's lane), which J6's unlanded
+    pass 1c closes (door 5063's round-7 A1). The lesser case, a fault
+    during `status` after the contest committed, answers MB-1's outage
+    page, whose safety line leads, and leaves the card the same way."""
+    # `req`, not `request`: test_notice_templates.OnlyReader matches source text
+    req = request
+    fields = parse_qs((await req.body()).decode("utf-8", "replace"))
+    return await run_in_threadpool(_contest_from_page, receipt,
+                                   (fields.get("why") or [""])[0])
+
+
+def _contest_from_page(receipt: str, why: str) -> HTMLResponse:
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    refused = HTMLResponse(receipt_door.refused_page(), status_code=404,
+                           headers=dict(_PAGE_HEADERS))
+    report_id = receipt_door.read(receipt, tenant_id)
+    if report_id is None:
+        return refused
+    try:
+        body = ReportIn(content_text=why, appeal=AppealIn(receipt=receipt))
+    except (ValidationError, ValueError):
+        body = None
+    try:
+        with _conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (tenant_id,))
+            out = None
+            if body is not None:
+                try:
+                    out = appeal.submit_appeal(
+                        conn, tenant_id=tenant_id, by=None,
+                        words=body.content_text,
+                        provenance=_server_provenance(), receipt=receipt)
+                except appeal.NotYours:
+                    return refused
+                except ValueError:   # the damper's `_validate`
+                    body = None
+            st = receipt_door.status(conn, tenant_id, report_id)
+    except psycopg.Error as exc:
+        logging.getLogger(__name__).warning(
+            "receipt door: the contest failed (%s)", type(exc).__name__)
+        return HTMLResponse(receipt_door.unavailable_page(), status_code=503,
+                            headers=dict(_PAGE_HEADERS))
+    if st is None:
+        return refused
+    if out is not None and tripwire_hit(body.content_text):
+        queued = out["disposition"] == "queued"
+        page = receipt_door.deflection_page(queued=queued)
+        if not queued:
+            # the member page's own seal, at this render (§5.8). It records
+            # that the deflection was SENT, not that she saw it (doors 5063
+            # and 5064, round-7 A2; door 5063's round-8 A1)
+            try:
+                deflection_rendered(uuid.UUID(report_id))
+            except HTTPException:
+                pass   # nothing live to seal (a closed card): never false
+            except psycopg.Error as exc:
+                # the seal's own database failed (door 5063's round-7 A1): a
+                # dropped seal never costs her the guidance; logged, by class
+                # and card only, as the contest's catch above is (door
+                # 5064's round-8 A1) — never her words or her receipt
+                logging.getLogger(__name__).warning(
+                    "receipt door: the seal failed (%s) on card %s",
+                    type(exc).__name__, st.card_id)
+        return HTMLResponse(page, headers=dict(_PAGE_HEADERS))
+    return HTMLResponse(receipt_door.render(st),
+                        status_code=200 if body is not None else 422,
+                        headers=dict(_PAGE_HEADERS))
 
 
 @app.get("/api/console/queue", response_model=QueuePage)
@@ -599,6 +768,8 @@ def console_card_evidence(card_id: uuid.UUID) -> list[EvidenceRow]:
 @app.post("/api/reports", response_model=ReportOut, responses={
     422: {"model": Refusal, "description": "Invalid report input."}})
 def create_report(body: ReportIn) -> ReportOut:
+    if body.appeal is not None:
+        return _appeal(body)
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
         with conn.cursor() as cur:
@@ -644,6 +815,77 @@ def create_report(body: ReportIn) -> ReportOut:
                      report_id=out["report_id"],
                      emergency_redirect=(overlay == "engaged"),
                      safety_line_elevated=elevated, receipt=receipt)
+
+
+def _appeal(body: ReportIn) -> ReportOut:
+    """Ruling 252: "this is wrong", through this door (`appeal.py`). An
+    anchor not proved by ~~its receipt's token — none, a wrong one, or a
+    report that does not exist — is the receipt's own 404~~ her receipt —
+    none this campus's key signed, or one over no report on a fictional
+    campus — is the receipt's own door's refusal (`GET /r/{receipt}`'s
+    page, status and headers), one byte-for-byte answer (door 5011's B1;
+    round 5b). The 911 guidance rides an emergency phrasing
+    (§5.1a: guidance never waits) ~~; an appeal engages no overlay, so
+    nothing is held and no deflection is sealed~~ — door 5011's B4: the
+    appeal's card is held as a report's is, and the hit is sealed
+    (`appeal.py`)."""
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (tenant_id,))
+        try:
+            out = appeal.submit_appeal(
+                conn, tenant_id=tenant_id, by=body.reporter_ref,
+                words=body.content_text, provenance=_server_provenance(),
+                receipt=body.appeal.receipt,
+                where=body.appeal.where, when=body.appeal.when)
+        except appeal.NotYours:
+            return HTMLResponse(receipt_door.refused_page(), status_code=404,
+                                headers=dict(_PAGE_HEADERS))
+        except ValueError:
+            # the damper's `_validate` (door 5050's B1): the route's one
+            # fixed refusal, nothing written and nothing echoed. (The REPORT
+            # branch maps the same `ValueError` to a 500, nothing written —
+            # on main and here alike, measured by door 5064's A12; not this
+            # unit's regression, and not changed by it.)
+            return JSONResponse(status_code=422,
+                                content={"detail": "Invalid report input."})
+        # ruling 252 (round 5b): an UN-ANCHORED appeal's own receipt, on a
+        # fictional campus as MB-1's are (SR-5), only when it OPENED — a
+        # collapse into an open appeal hands out none, so no one who names
+        # the same self-asserted ref ever holds another's receipt ("We
+        # cannot give it to you again", MB-1's words). Anchored: her
+        # report's receipt already opens her contest.
+        # Round 6 (door 5063's A2; the hand's reading of SR-5): no drafted
+        # member words leave the system for a campus that is not fictional,
+        # so there the reply carries the disposition, its ids and the 911
+        # flags, and no `words`, `mark` or receipt. (Anchored, the campus is
+        # fictional already: `_proved` refuses any other.)
+        receipt, fictional = None, True
+        if out["disposition"] == "appealed" and out["report_id"] is None:
+            with conn.cursor() as cur:
+                cur.execute("SELECT synthetic FROM spine.tenants "
+                            "WHERE tenant_id = %s", (tenant_id,))
+                fictional = cur.fetchone()[0]
+            if fictional and not out["collapsed"]:
+                receipt = receipt_door.token(
+                    tenant_id, out["appeal_id"], receipt_door.APPEAL_DOMAIN)
+    if out["disposition"] == "queued":
+        # past the web door's cap, as a report: received, not yet a card —
+        # and, as a queued report has no report id, no appeal id: the
+        # overflow row is not a receipt (door 5063's A4; `submit_appeal`)
+        return ReportOut(disposition="queued",
+                         emergency_redirect=tripwire_hit(body.content_text),
+                         safety_line_elevated=_safety_line_elevated())
+    held = out["held_by"]
+    return ReportOut(
+        disposition="appealed", card_id=out["card_id"],
+        report_id=out["report_id"], appeal_id=out["appeal_id"],
+        words=(appeal.HELD if held else appeal.UNHELD) if fictional else None,
+        mark=ride_back.DRAFT_MARK if fictional else None, receipt=receipt,
+        emergency_redirect=tripwire_hit(body.content_text),
+        safety_line_elevated=_safety_line_elevated())
 
 
 # §5.6/§5.9's notice lifecycle (the CHECK in `0003_cards_and_tuple.sql`),
