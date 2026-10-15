@@ -8,7 +8,7 @@ Every row of the check catalogue in `exchange/session-2026-10-11-claude/INV-LAND
 
 Functions are named `module.function` under `tools/landing/`; tests by method name, without the class (`LandingEngine`). `E2E` is `test_dry_then_run_then_records_lands_the_fixture_staged_and_every_text_generated`; `inputs`, `origin`, `base` name the subTest rows of `test_the_inputs_refuse_each_way_the_windows_did`, `test_the_origin_refuses_each_way_the_windows_did` and `test_the_base_refuses_off_main_and_mid_merge`.
 
-**Counts** (rows of the tables below, counted by their disposition column): implemented 117 · generated away 30 · dropped 1 — 148 rows. Of the 117 implemented, 81 name a tampered-fixture test in their witness column and 36 name none, each saying why (most are exercised by every dry run with no tamper that reaches them alone).
+**Counts** (rows of the tables below, counted by their disposition column; 28 of the named controls were each shown red against a sabotage of the check they witness, the rest are not yet so shown): implemented 117 · generated away 30 · dropped 1 — 148 rows. Of the 117 implemented, 82 name a tampered-fixture test in their witness column and 35 name none, each saying why (most are exercised by every dry run with no tamper that reaches them alone).
 
 ## A. Inputs (21)
 
