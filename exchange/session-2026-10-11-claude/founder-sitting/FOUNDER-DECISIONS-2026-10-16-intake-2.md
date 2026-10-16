@@ -1,0 +1,10 @@
+# Founder decisions received 2026-10-16 — intake 2
+
+Private intake, not yet a landed ruling. Session codex://threads/01a1416a-b92d-7300-8854-76a9519fa68d. These exact answers adopt only the presented scopes below.
+
+6. Q95. Exact answer: “Retire invocation; preserve and resolve proof obligation (Recommended)”. Retire execution of the unusable frozen repository-parent invocation; preserve its package/refusal as NOT RUN. Keep missing-workflow assurance open while preparing an adequate replacement or identifying sufficient existing evidence. No execution, refusal override or acceptance follows.
+7. Paging. Exact answer: “Complete software loop now; carrier before real use (Recommended)”. Phase1 includes named primary/backup, honest delivery and acknowledgement states, timeout escalation, restart recovery, recorded manual fallback and fictional drills. Actual carrier integration and physical reach verification are explicit Phase2 prerequisites before real use. No seam row counts as a human being told; no provider/account/spend or real-person act is newly authorized.
+8. Migration architecture. Exact answer: “Separate release host plus demonstrated recovery (Recommended)”. Version-bound migration bundle on a separate release host; independently qualified clean fictional host recovery, interrupted application and reconciled retry. Packaging/documentation alone do not earn the row. No real deployment/database-access grant.
+9. AC12. Exact answer: “Preserve floors; target 250 ms throughout (Recommended)”. Preserve workload-specific acceptance: p99 append≤250ms and visibility≤2s for the hot-tenant workload,≤500ms for the separate contention workload, with the stricter hot-tenant limit wherever applicable. Target≤250ms throughout as an engineering goal, separately reported. No reduction of throughput, resource, recovery or anchor-freshness requirements. Do not count a failed floor as a missed stretch goal, or a missed stretch goal as a failure of a separately500ms-qualified leg.
+
+Together with intake1, nine questions are answered. No remaining displayed question is assumed answered by these selections.

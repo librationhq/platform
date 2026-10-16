@@ -964,3 +964,30 @@ Worker5182 was dispatched and returned its independent docket review, one round;
 ### 2026-10-16 14:11:56 IST — derived-list dispatches confirmed
 
 Workers5183 and5184 each DISPATCHED once, maker-preparationrounds, read-onlytext work. No execution/paid-providerwork. Individualusage notexposed. The earlier5182registration/dispatch/return supplements denote one round, notthree.
+
+
+### 2026-10-16 14:24:08 IST — workers5185/5186 registered
+
+One independent list-review round and one AC5 derivation round, requestedgpt-6.1-sol high,15min each, no runtime. Registered only; dispatched status follows successful calls. Individual usage unavailable. Worker5184 retransmitted omitted hand-back rows only, no new investigation.
+
+
+### 2026-10-16 14:27:50 IST — dispatch and records review registration
+
+5185/5186 each dispatched once; source/text work only. Worker5187 registered for one independent records preparation review,15min,no runtime,individual usage unavailable. Dispatch pending successful launch.
+
+
+### 2026-10-16 14:32:32 IST — bounded correction/review rounds
+
+5185/5186/5187 each returned one report. Registered5183round2,5184round2,5188firstreview; not dispatched untilsuccessfulcalls. Text-only15minbounds; individualusageunavailable, no inventedcost.
+
+
+### 2026-10-16 14:44:20 IST — specification rounds
+
+5183round2,5184round2,5188firstreview eachdispatchedandreturnedonce. Registered5185round2,5187round2,5189firstmaker; launchedstatuspending. Individualusageunavailable; no productruntime orpaidprovider calls.
+
+| 2026-10-16 14:54:17 IST | 5185 r3 | GPT 6.1 Sol high | 10 min | independent two-delta specification review | REGISTERED before dispatch; tokens unavailable |
+| 2026-10-16 14:54:17 IST | 5189 r2 | GPT 6.1 Sol high | 15 min | remaining AC14 conditions and policy basis | REGISTERED before dispatch; tokens unavailable |
+
+| 2026-10-16 14:58:57 IST | 5190 r1 | GPT 6.1 Sol high | 20 min | EM1 actual-base composition and bounded package correction | REGISTERED before dispatch; tokens unavailable |
+
+| 2026-10-16 15:00:54 IST | 5191 r1 | GPT 6.1 Sol high | 15 min | independent AC14 derived specification review | REGISTERED before dispatch; tokens unavailable |
