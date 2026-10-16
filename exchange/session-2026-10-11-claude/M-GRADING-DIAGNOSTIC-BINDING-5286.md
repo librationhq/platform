@@ -1,0 +1,55 @@
+Saved verbatim by Codex at 2026-10-17T04:32:47.043484+05:30; original body SHA256 e42d9ed48c4c4498e5c0ff696b026765bc01454280efbe6fca8da22cebf319b3; this header is outside that body.
+
+5286 maker result: PREPARED the exact finite baseline/final binding for the six inert signal-detail helper tests. All six capture stages remain UNRUN. Independent source/plan review, root adoption and separate manual selections are required. This is neither execution clearance nor a live permission cure.
+
+T2, off-cliff, STATIC ONLY. I wrote only new files under W/5286, where W is /Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16. Root remains the sole executor. No target import, compilation, test, helper, quiet/load/process/resource probe, signal, network, Docker, SQL, provider, crypto, dependency, spending, host, vault/protected/hidden/environment-file access, publication, commit or subdelegation occurred. Original sources and historical refusals remain unchanged. THE LAWS bind; maker and checker remain separate.
+
+The source closure is exactly four byte-identical copies: old emitter and unchanged helper tests in fixture/baseline, corrected emitter and the identical tests in fixture/final. The tests are not edited. BINDING-MANIFEST binds seven local payloads—four fixture files, wrapper, driver and expectations—and twenty-four external inputs. All thirty-one current rows were rehashed and matched. Six Python payloads parse as AST; these were text/AST checks, not imports, compilation or execution. STATIC-CHECKS records four complete original/copy equality comparisons, the exact two six-method sets, and five first-failure assertIn locations. Captures remain absent.
+
+The wrapper adapts the accepted 5277 finite inert composition and calls the unchanged qualified 5249 round3 core exactly once. It adds no Popen callsite or supervisor. Ten wrapper helper-function ASTs and the driver's complete Result class remain identical to 5277. Saved source patches disclose the new two-selection routing, exact helper result judgment, removal of unused scratch/adapter capability and the final raw-size admission check. The prior 5275 publication cure and 5277 final-handler behavior remain: first and later failures are retained separately, each raw stream gets independent flush/fsync/close/hash attempts, terminal-publication failures reach compact tool output, and success is decided only after both original handlers restore. A provisional TERMINAL cannot overcome failed final output or actual tool completion.
+
+The original source-only plan listed direct helper_controls.py argv with an unspecified capture. This concrete proposal deliberately adds run_inert.py as the structured-result envelope over the same unchanged six methods. The old literal command is therefore not claimed unchanged. The new exact argv, cwd, native/environment, aliases, paths and six separate manual command invocations are written in COMMAND-PLAN. No discovery, arbitrary command argument or product selection is offered.
+
+The tests' adjacent import topology is preserved. Each original helper_controls.py prepends its own fixture directory and imports ownership_emit. The driver first refuses an already loaded ownership_emit, then requires the exact prepended sys.path, exact adjacent emitter file and identical module object in sys.modules. Root verifies the complete positive fixture population and all source pins before launch and after completion/finalization. Only the inspected helper/test pair is reachable in each selected fixture; extra files or symlinks refuse.
+
+No scratch capability is needed or added. The selected tests instantiate their Process/Pipe doubles, never Emitter. Every close_owned call is inside the unchanged killpg patch. The double signal, wait and close calls append observations only. Every method checks the entire ordered TERM/wait-0.3/three-closes/KILL/wait-0.5/three-closes trace and cached returncode zero. A scoped audit hook, reused from 5277, records and refuses listed native subprocess/socket/system/fork/spawn/exec/kill operations before test import. Any recorded attempt prevents admission even if its exception was caught. This is a backstop for the inspected finite closure, not a hostile-code sandbox. Ordinary imports and explicit evidence-file reads/writes remain reachable.
+
+EXPECTATIONS.json fixes the complete six sorted method identifiers, exact adverse exception messages and source-pinned causal test frames. Baseline must actually complete six methods with five AssertionErrors, zero errors and one success; child exit must be 1. The charged first failures are:
+
+- test_both_signal_failures_keep_their_distinct_details: missing errno at line 124.
+- test_failed_detail_collection_preserves_debt_and_later_attempts: missing detail_collection_failed at line 103.
+- test_fixture_errno_survives_reap_and_every_cleanup_attempt: missing errno at line 83.
+- test_message_and_strerror_are_bounded_with_explicit_flags: missing message at line 113.
+- test_missing_errno_remains_null_without_invention: missing errno at line 94.
+
+All five occur after the full cleanup trace assertions. test_successful_cleanup_keeps_the_existing_empty_debt_result must pass. Installed unittest assertion-formatting source was inspected as text to ground the expected complete messages. Baseline child 1 is accepted only when this full causal outcome matches; generic nonzero, setup/import errors, later KeyErrors or different failures refuse. A successful baseline wrapper decision means EXPECTED_CAUSAL_BASELINE_RED_NOT_FEATURE_PASS.
+
+Final requires those identical six methods to pass with actual child exit zero. Both selections reject errors, skips, expected failures, unexpected successes and unsuccessful subtests. Full structured events retain exception type, reason, traceback and frames; complete raw unittest names, adverse headers, Ran count and terminal summary must agree. Work stdout must be empty. Neither predicted outcome has been executed or observed by this maker.
+
+Each selection owns separate exclusive quiet/load/run captures. No root adoption receipt or historical capture copying is necessary for these independent tests. Source/native/environment pins and known original handlers must match the retained 5263 native qualification. Work requires fresh pinned quiet evidence followed by a separate unambiguous load1 at most eight, with quiet age strictly below 180 seconds and load age strictly below 20 seconds at final prelaunch. Existing output paths, stale preflights or high load stop the sequence; they grant no retry, deletion, refresh or adoption.
+
+Quiet/work child limits are 30 seconds and load is 5 seconds. Unchanged core cleanup is 0.3 + 0.3 + 0.6 = 1.2 seconds; four seconds cover checks and finalization, giving soft wrapper bounds of 35.2 and 10.2 seconds. Actual tool allowances are 45 and 20 seconds, with every individual poll below 60 seconds. Raw streams must each be at most 1,048,576 bytes at final admission. That is explicitly not a live storage cap: the unchanged core does not interrupt writes at that byte count. Trusted OS/filesystem/scheduler limits, detached descendants, host loss, supervisor SIGKILL and hard preemption remain unqualified.
+
+The manual plan requires every actual tool request, start/end, full response, returned session and poll to be preserved. Every complete raw/START/LAUNCH/TERMINAL and work structured result must be inspected before another stage is selected; actual inspection requests/results are retained too. Truncated or failed reads must be recovered before progression. Source drift, timeout, unexpected outcome, incomplete completion, pending signal, native-operation attempt, publication failure or direct-child/group debt stops without an automatic next step. No underlying native controls should be repeated merely to exercise this new consumer.
+
+Read extents are explicit in READ-EXTENTS.json. Complete semantic reads cover the registered brief, 5245 round3 source clearance, root-r2 brief/report/manifest/before pins/checkpoint/patch, both complete emitter and test pairs, original proposal command plan, 5277 wrapper/driver/plan, 5275 wrapper, 5273 round2/round3 judgments, 5279 source judgment, 5260 round4 judgment, native qualification and unchanged core/quiet sources. The new wrapper, driver, expectations and plan were read back whole. The installed unittest case/runner/util files were hashed in full; semantic inspection was restricted to the named assertion/description/representation spans. START_HERE, the Codex adapter and THE_HANDOFF were read whole; Engineering's Card and tier/rule spans were read, with literal Card and whole-file Vision pins measured. No fresh full Engineering/Vision semantic read is claimed. Initial oversized multi-file output was truncated; the affected plan, wrapper/core and orientation spans were recovered before relying on them. No runtime evidence was truncated or generated because none was run.
+
+Observed constitutional pin output:
+
+    CARD_SHA256 = "e6859954cfd6defc38cb2a1768b70a55060fa63f6e8075175727b415ed23923a"
+    512407f882187748aefa54ac0fb413b154f8800224cfa559200f72bf0179fd21  /Users/deepankerseth/Work/libration-campaign/codex-2026-10-16-main/1_Vision.md
+
+The reused 5260 round4 qualification retains its disclosed P2 manual inspection-order exception and provenance limits: the correction before later work is root attestation, not independently preserved reader-transcript proof. This preparation neither repairs that historical gap nor requalifies arbitrary commands. Source acceptance and prior finite mechanism qualification do not establish these six helper outcomes.
+
+Labeled SHA256 identities:
+
+- BRIEF.md: ef3ebcd89af5ee292a05e3a525920b177ddb4658bddcb61ace4d671f3e33d1ef.
+- root_capture.py: f35c6df83e6a0f6d89adb7f6edb54615eec1cc602be6d439a61092cf1236a128.
+- run_inert.py: 323f5cba63f03eeaa120ce9ee2aa7b2c13ce1c164d113632d7709100b5c3c413.
+- EXPECTATIONS.json: c2ff49954598483ee9cb9eca38ae50925ac0193c36bfa308f2786d77d2a335c9.
+- BINDING-MANIFEST.json: 6c4d7c5367b2e8e5060fc4e8e907de2d1a4f405a1aefb0257101a1e37e06168f.
+- COMMAND-PLAN.md: 38c811bda6e75f4c0b3746c367830f92d8566045589bd66c8e8fdab7eeab2929.
+- STATIC-CHECKS.json: bce642e673f37f315f320f19e943fdc15cdf834e350dca27a6b21dce23011076.
+- READ-EXTENTS.json: c72330460fe0c7d08c70706a8c65481224639d494e4e6c8aac8a815408f5f8c6.
+
+OUTPUT-HASHES.json records the complete saved final and artifact identities without a self-referential digest here. Explicit stop: all six stages remain UNRUN; independent binding review and root adoption/selection are next. The real PermissionError's OS cause stays UNKNOWN. A later successful inert comparison would establish retained diagnostic details only. Affected live clean/timeout/term_repeat/malformed/partial/permission controls, explicit preflight_repeat carry analysis, the pure protocol matrix and product setup 1/baseline 5/final 25 remain separately owed. No live permission retry, product qualification or platform acceptance follows. This complete response equals W/5286/FINAL-TEXT.md.
