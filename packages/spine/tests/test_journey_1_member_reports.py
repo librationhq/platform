@@ -33,7 +33,7 @@ a read (a row, the route table) or a refusal probe that writes nothing.
 | ⑤ ambiguity | report · **BEAT 2** · `POST …/ratify` · **BEAT 3** | member · worker · NAMED HUMAN · worker |
 | ⑥ distress, English | report · `POST /api/reports/{id}/deflection-rendered` · **BEAT 4** · `…/handoff-confirmed` · `…/ratify` · `…/not-campus` | member · surface · worker · NAMED HUMAN |
 | ⑥b the outsider re-enters | `…/reopen` · **BEAT** with the pinned authority · ~~`GET /api/reports/{id}`~~ `GET /r/{receipt}` · `…/ratify` · **BEAT** | NAMED HUMAN · worker · the MEMBER · NAMED HUMAN · worker |
-| ⑦ appeals | reads, and one refused TRUNCATE | — |
+| ⑦ appeals | ~~reads, and one refused TRUNCATE~~ `POST /api/reports` with ~~her receipt's id~~ her receipt, by a stranger and by her · ~~`GET /api/reports/{id}`~~ `GET /r/{receipt}` · `POST /api/console/appeals/{id}/answer` · `POST /api/reports` with no object · `GET /r/{receipt}` of her own appeal · one refused TRUNCATE (ruling 252, 2026-10-11; round 5b, 2026-10-12) | a stranger · the MEMBER · NAMED HUMAN · a resident |
 | ⑧ the stranger | **BEAT 5** · `GET …/export` · `verifier/verify_libration_export.py` | worker · named human · ANOTHER PROCESS |
 
 **REFUSAL-FIRST, LEG BY LEG** (the property, then the refusal that proves it):
@@ -49,7 +49,9 @@ read: her report's status opens only at the receipt's door, `/r/{receipt}`,
 for whoever kept the link, on another device too, and her report id there is
 refused exactly as a link that opens nothing — so a member who lost the link
 before keeping it can only report again (corrected 2026-09-30, words only, by
-maker 4766 under ruling 144 — the receipt's door, MB-1). THE
+maker 4766 under ruling 144 — the receipt's door, MB-1); ⑦, since ruling 252:
+once she appeals it, her status page tells her the contest and the answer's
+outcome — never her words, nor a reason a seat typed). THE
 CENSUS'S REACH, SAID ONCE FOR EVERY CLAIM HERE THAT RESTS ON IT:
 `test_console_route_guard._resolved()` classifies the app's routes by method
 and path; its `verbs()` drops HEAD and OPTIONS beside another method
@@ -76,8 +78,10 @@ whole, the web receipt by its disposition, redirect flag and ids), and the
 seat's sign-in and sign-out, the mail provider's callback, the email
 opt-out's act (ruling 116; its GET, asked with her ids above, is refused
 flat) and, since 2026-09-30 (U-RP), the reporter's answer to the
-ride-back ask (`POST /n/{token}/{word}`), which are not probed for what
-they return: for those ~~four~~ five the pin
+ride-back ask (`POST /n/{token}/{word}`), and, since 2026-10-13 (ruling
+261), the contest her receipt page files (`POST /r/{receipt}`, its answers
+pinned in `test_appeals.py`), which are not probed for what
+they return: for those ~~four~~ ~~five~~ six the pin
 sees a new or removed route, never a changed answer; ⑤ an ambiguous card is not routed on a guess —
 and only a witnessed seat may ratify it, after which the worker carries it on;
 ⑥ the deflection seal only for a card that has one, once — the handoff only
@@ -93,13 +97,32 @@ read again has nothing to say that it can stand behind~~ her page says the
 report was given to the role that owns it, at the place it was about
 (corrected 2026-09-30, words only, by maker 4766 under ruling 144 — the
 receipt's door, MB-1);
-⑦ nothing produced an appeal, and the table refuses its own removal; ⑧ GREEN
+~~⑦ nothing produced an appeal, and the table refuses its own removal;~~
+⑦ (ruling 252, 2026-10-11) a stranger's appeal on her receipt is refused
+exactly as ~~the receipt refuses an id that names nothing~~ her receipt's door
+refuses a link that opens nothing (round 5b, 2026-10-12), and writes nothing;
+hers is sealed on her card, routed to the campus's named on-call, and ~~her
+read says so~~ her status page leads with it — and says the answer's outcome
+once a witnessed seat gives it, then (since ruling 263, 2026-10-13) that
+outcome's seated why-not sentence, and her page carries the contest form
+(ruling 261) (an unwitnessed caller is refused, and a body
+naming the human is refused); a resident's appeal with no object births its
+own card and is answered the same way, on the page of the receipt her own
+appeal was handed; the table still refuses its own removal; ⑧ GREEN
 with the head pinned — and RED on a re-attributed report.
 
 **LEGS NOT WALKED — the tree cannot walk them, so they are absent, not
 stubbed** (rows of `exchange/CAPABILITY_LEDGER.md`):
-  * **J-1.appeals**: no producer — no route, no organ, no member door. ⑦
-    witnesses only the empty container that cannot be removed.
+  * ~~**J-1.appeals**: no producer — no route, no organ, no member door. ⑦
+    witnesses only the empty container that cannot be removed.~~ —
+    corrected 2026-10-11 (ruling 252, maker 4976): ⑦ walks the appeal
+    through the report door (`packages/spine/appeal.py`). Not walked here,
+    and not built: the SMS door (its receipt carries no id to anchor on),
+    an appeal's own escalation clock, the departed member's non-SSO door,
+    and the correction that should-have-been promises (the named human's
+    own reopen and correction routes, walked in ⑥b, are that path). The
+    burst collapse, the four answers, the foreign campus and the
+    unconfigured campus are witnessed in `test_appeals.py`.
   * **J-1.distress, the missing half**: the SMS deflection seal, the retry
     ladder, the ten lanes and SEC-5. ③'s card keeps `engaged`: only the web
     surface's render moves an overlay past it and the handoff moves only from
@@ -169,7 +192,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 import psycopg  # noqa: E402
 
-from packages.spine import ride_back, worker  # noqa: E402
+from packages.spine import appeal, ride_back, worker  # noqa: E402
+from packages.spine.ride_back import DRAFT_MARK  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests import test_living_loop as living  # noqa: E402
 from packages.spine.tests.test_console_route_guard import (  # noqa: E402
@@ -216,6 +240,14 @@ SESSIONLESS = {
     #: that opens nothing (④), and her receipt opens that one report's
     #: status and nothing else — no words of hers, no id, no person.
     "GET /r/{receipt}",
+    #: 2026-10-13 (the appeals' round 7; the founder's ruling 261,
+    #: exchange/RULINGS_2026-10-13.md:11, "Yes to both": the receipt proves
+    #: the contest, and her link may file one; re-bound under
+    #: ruling 123): her receipt page's contest. It gives a holder of her ids
+    #: nothing: without her receipt it is the receipt door's one refusal,
+    #: and with it, it files a contest in her name, which is what the
+    #: receipt is for. The set grows 23 → 24.
+    "POST /r/{receipt}",
     "POST /api/reports", "POST /api/reports/{report_id}/deflection-rendered",
     "POST /webhooks/sms/inbound", "POST /webhooks/email/events",
     "POST /api/console/session/login", "POST /api/console/session/logout",
@@ -315,9 +347,24 @@ def _page_html(texts):
                     f"<small>{door.NOT_SEATED}</small></p>")
         return f"<p>{html.escape(text)}</p>"
     safety, title, *said, _ = texts
+    # 2026-10-13 (the appeals' round 7; ruling 261,
+    # exchange/RULINGS_2026-10-13.md:11, "Yes to both": her link may file
+    # one): her report's page carries the contest form right after D12,
+    # the sentence that says the link may contest. Its markup is written out
+    # here, never taken from the renderer, so a change there cannot move it.
+    form = ("<form method=post><label for=why>What is wrong with how this "
+            "was handled?</label> <small>DRAFT — not seated</small><br>"
+            "<textarea id=why name=why required maxlength=20000 rows=3>"
+            "</textarea><br><button type=submit>Say this is wrong</button>"
+            "</form>")
+    d12 = f"{door.ANYONE_WITH_THE_LINK}{mark}"
+    parts = []
+    for s in said:
+        parts.append(para(s))
+        if s == d12:
+            parts.append(form)
     return ride_back._html(title, para(safety),
-                           f"<h1>{html.escape(title)}</h1>",
-                           *(para(s) for s in said))
+                           f"<h1>{html.escape(title)}</h1>", *parts)
 
 
 def _page_headers(api, body):
@@ -417,6 +464,11 @@ class JourneyOne(unittest.TestCase):
                     "mirrored_at) VALUES (%s,%s,'sms',%s,'sis.contacts',"
                     "%s,%s)",
                     (T1, ref, endpoint, NOW - timedelta(hours=1), NOW))
+            # the campus's named on-call (0120), so an appeal has a named
+            # human to hold it (⑦, ruling 252). The window stub keeps the
+            # page lane's after-hours arms closed, so it pages nobody here.
+            cur.execute("INSERT INTO spine.oncall_contacts (tenant_id, "
+                        "contact_ref) VALUES (%s, %s)", (T1, SEAT))
 
     @classmethod
     def tearDownClass(cls):
@@ -601,12 +653,17 @@ class JourneyOne(unittest.TestCase):
         returning = TestClient(self.api.app)
         self.addCleanup(returning.close)
         opened = returning.get(f"/r/{receipt['receipt']}")
+        # 2026-10-12 (the appeals' round 6; doors 5064 A6 and 5063 A5): her
+        # receipt is checked absent FIRST, and not through `assertNotIn`, so
+        # no failure below prints it (it left the loop that follows)
+        self.assertFalse(receipt["receipt"] in opened.text,
+                         "her receipt page carries her receipt")
         self.assertEqual((opened.status_code, _page_texts(opened.text)),
                          (200, received),
                          "her receipt's link did not open her report's "
                          "status on another client")
         for kept in (OKAFOR, SEAT, HALL, "outlet", first,
-                     receipt["report_id"], receipt["receipt"]):
+                     receipt["report_id"]):
             self.assertNotIn(kept, opened.text,
                              "her receipt page discloses fixture data")
         # MB-1 round 2 (door 5088's B1): the whole page, byte for byte, and
@@ -774,12 +831,16 @@ class JourneyOne(unittest.TestCase):
             # Check exact paragraph/heading words and known raw exclusions
             # at every step opened with this receipt.
             r = self.client.get(mine)
+            # 2026-10-12 (round 6; doors 5064 A6 and 5063 A5): her receipt
+            # checked absent first, so no failure below prints it
+            self.assertFalse(smoke["receipt"] in r.text,
+                             f"her status page {when} carries her receipt")
             self.assertEqual((r.status_code, _page_texts(r.text)),
                              (200, texts),
                              f"her status page {when} does not say where her "
                              "report is in its paragraph/heading words")
             for kept in (OKAFOR, SEAT, "boiler", "smoke", fire, HALL,
-                         smoke["report_id"], smoke["receipt"]):
+                         smoke["report_id"]):
                 self.assertNotIn(kept, r.text,
                                  f"her status page {when} discloses fixture data")
             # MB-1 round 2 (door 5088's B1): the whole page, byte for byte,
@@ -909,15 +970,154 @@ class JourneyOne(unittest.TestCase):
                    .replace("{owner role}", "Loop Facilities"),
                    still, private))
 
-        # ── ⑦ APPEALS. A verdict went against her report, and nothing
-        # produced an appeal: no route in the census offers one and the
-        # table is empty.
-        # The container is real — it refuses its own removal (0112).
-        self.assertEqual([v for v in served if "appeal" in v], [])
+        # ── ⑦ APPEALS (ruling 252, 2026-10-11; ~~"A verdict went against
+        # her report, and nothing produced an appeal: no route in the census
+        # offers one and the table is empty."~~). A verdict went against her
+        # smoke report, and she says it was wrong through the door she
+        # reported through, with ~~the id her receipt gave her~~ her
+        # receipt (round 5b, 2026-10-12: MB-1's, the one capability her
+        # report has — the founder's batch, the addendum to item 38). A
+        # stranger ~~holding that id is refused exactly as her read refuses
+        # an id that names nothing~~ holding her report id, which the open
+        # queue serves, or a receipt another campus's key signed over it, is
+        # refused exactly as her receipt's door refuses a link that opens
+        # nothing, and nothing is written. Hers is sealed on her card and
+        # routed to the campus's named on-call; ~~her read says so, then the
+        # answer a witnessed seat gives~~ her status page leads with it, then
+        # with the outcome a witnessed seat gives — never the seat's typed
+        # reason (ruling 144's SR-5). A resident who was told nothing asks
+        # with no object at all; her appeal births its own card and is
+        # handed its own receipt, whose page tells her the outcome. The
+        # census's appeal routes are the seat's two, both gated.
+        resolved = _resolved()[0]
+        self.assertEqual([v for v in served if "appeal" in v],
+                         ["GET /api/console/appeals",
+                          "POST /api/console/appeals/{appeal_id}/answer"])
+        self.assertTrue(all(_is_gated(dep) for v, dep, _ in resolved
+                            if "appeal" in v), "an appeal route is open")
+        # ~~contest = {"reporter_ref": OKAFOR, …}; the stranger was `{**contest,
+        # "reporter_ref": WREN}`~~ — door 5011's B1 (2026-10-11): a guessed
+        # ref opened her appeal. ~~The receipt's token proves the contest
+        # now~~ Her receipt proves the contest (round 5b), and the body names
+        # nobody. ~~The stranger's two probes were her report id with no
+        # token, and with her first report's token; each answered as
+        # `nowhere.json()`.~~ — the token is gone, so the probes are her
+        # report id where the receipt goes (no capability) and a receipt
+        # another campus's key signed over her report (another capability),
+        # each answered as `nowhere` is: status, page and every header.
+        contest = {"content_text": "The smoke was the hall's own; the first "
+                                   "answer was wrong.",
+                   "appeal": {"receipt": smoke["receipt"]}}
+        for guess in (smoke["report_id"],
+                      door.token("00000000-0000-4000-8000-0000000000ff",
+                                 smoke["report_id"])):
+            strange = self.client.post("/api/reports", json={
+                **contest, "appeal": {"receipt": guess}})
+            self.assertEqual(
+                (strange.status_code, strange.text,
+                 sorted(strange.headers.multi_items())),
+                (404, nowhere.text, sorted(nowhere.headers.multi_items())),
+                "a stranger contested her report, or learned that it exists")
         with self.conn.cursor() as cur:
             cur.execute("SELECT count(*) FROM spine.appeals WHERE "
                         "tenant_id = %s", (T1,))
-            self.assertEqual(cur.fetchone()[0], 0)
+            self.assertEqual(cur.fetchone()[0], 0,
+                             "a refused appeal was written")
+        appealed = self.client.post("/api/reports", json=contest)
+        self.assertEqual(appealed.status_code, 200, appealed.text)
+        # ~~held = appeal.HELD.format(who=SEAT)~~ — the interim of door
+        # 5013's A1 (ruling 215; his batch item 26 pending): the member's
+        # words name no handle, and carry the DRAFT mark on the reply too.
+        held = appeal.HELD
+        # round 6 (door 5064's A6): the receipt is checked apart, by
+        # `assertTrue`, so a failure never prints one
+        self.assertEqual(
+            {k: appealed.json()[k] for k in ("disposition", "card_id",
+                                             "report_id", "words", "mark")},
+            {"disposition": "appealed", "card_id": fire,
+             "report_id": smoke["report_id"], "words": held,
+             "mark": DRAFT_MARK})
+        self.assertTrue(appealed.json()["receipt"] is None,
+                        "her contest's reply was handed a receipt")
+        # ~~contested = self.client.get(mine); contested.json() ==
+        # {"state": "contested", "words": held, "mark": DRAFT_MARK}~~ — round
+        # 5b: her status page leads with the contest, then the row it had
+        routed = (door.SEATED["routed"].replace("{place}", "Loop Hall")
+                  .replace("{owner role}", "Loop Facilities"))
+        contested = shown("once she has contested it",
+                          page(drafted(held), routed, still, private))
+        for kept in (OKAFOR, SEAT, "the first answer was wrong"):
+            self.assertNotIn(kept, contested.text,
+                             "her read says more than the contest")
+        answer = f"/api/console/appeals/{appealed.json()['appeal_id']}/answer"
+        why = {"outcome": "should_have_been",
+               "reason": "The smoke was the hall's own; the desk has it "
+                         "again."}
+        self.client.cookies.clear()
+        self.assertEqual(self.client.post(answer, json=why).status_code, 401,
+                         "an unwitnessed caller answered an appeal")
+        self._sign_in()
+        self.assertEqual(self.client.post(
+            answer, json={**why, "by": "somebody-else"}).status_code, 422,
+            "a body named the human who answered")
+        answered = self.client.post(answer, json=why)
+        self.assertEqual(answered.status_code, 200, answered.text)
+        # ~~self.client.get(mine).json() == {"state": "answered", "words":
+        # held + " Answered: you should have been covered, and a correction
+        # follows. " + why["reason"], "mark": DRAFT_MARK}~~ — round 5b: the
+        # outcome in the hand's words; the seat's typed reason stays sealed
+        # round 7 (ruling 263): then the outcome's seated why-not sentence,
+        # written out here; the page also carries the contest form after
+        # D12, which `_page_html` writes out (ruling 261)
+        told = shown("once her contest is answered", page(
+            drafted(held + " Answered: you should have been covered, and a "
+                           "correction follows. The person who checked "
+                           "found that you should have been told, and that "
+                           "we did not tell you."), routed, still, private))
+        self.assertNotIn(why["reason"], told.text,
+                         "her page shows the reason a seat typed")
+        uncovered = self.client.post("/api/reports", json={
+            "reporter_ref": WREN,
+            "content_text": "Nobody told me the Loop Annex lost power.",
+            "appeal": {"where": "Loop Annex", "when": "Tuesday evening"}})
+        self.assertEqual(uncovered.status_code, 200, uncovered.text)
+        bare = uncovered.json()["card_id"]
+        self.assertNotIn(bare, evening + [wren, fire])
+        self.assertEqual((uncovered.json()["report_id"],
+                          uncovered.json()["words"], self._card(bare)),
+                         (None, held, ("received", "none")))
+        answered = self.client.post(
+            f"/api/console/appeals/{uncovered.json()['appeal_id']}/answer",
+            json={"outcome": "correctly_not_covered",
+                  "reason": "No notice went to the annex; its wing was "
+                            "empty that night."})
+        self.assertEqual(answered.status_code, 200, answered.text)
+        # ~~self.client.get(f"/api/reports/{uncovered.json()['appeal_id']}")
+        # .json()["state"] == "answered"~~ — round 5b: her own appeal's
+        # receipt opens its page, byte for byte, with its whole header set
+        hers = returning.get(f"/r/{uncovered.json()['receipt']}")
+        self.assertFalse(uncovered.json()["receipt"] in hers.text,
+                         "her appeal's page carries its receipt")
+        # ~~annex = page(drafted(held + " Answered: you were correctly not
+        # covered."), private)~~ — round 7: the outcome's why-not sentence
+        # (ruling 263), and D12's first words, since an appeal's own page
+        # has no form and its link contests nothing (ruling 261)
+        annex = page(drafted(held + " Answered: you were correctly not "
+                                    "covered. The person who checked found "
+                                    "the problem was not where you were, so "
+                                    "no notice went to you."),
+                     drafted(door.ANYONE_WITH_THE_APPEAL_LINK))
+        self.assertEqual((hers.status_code, hers.text),
+                         (200, _page_html(annex)),
+                         "her appeal's receipt did not open her answer")
+        self.assertEqual(sorted(hers.headers.multi_items()),
+                         _page_headers(self.api, _page_html(annex)))
+        for kept in (WREN, SEAT, "annex; its wing", "Loop Annex",
+                     uncovered.json()["appeal_id"]):
+            self.assertNotIn(kept, hers.text,
+                             "her appeal's page discloses fixture data")
+        # The container is real — it refuses its own removal (0112).
+        with self.conn.cursor() as cur:
             with self.assertRaises(psycopg.errors.RaiseException) as kept:
                 cur.execute("TRUNCATE spine.appeals")
         self.assertIn("none can remove it", str(kept.exception))
@@ -931,7 +1131,8 @@ class JourneyOne(unittest.TestCase):
         for e in events:
             by_card.setdefault(e["card_id"], []).append(
                 (e["literal"], e["actor_type"], e["actor_ref"]))
-        self.assertLessEqual(set(evening) | {wren, fire}, set(by_card),
+        self.assertLessEqual(set(evening) | {wren, fire, bare},
+                             set(by_card),
                              "a card of the evening is missing from the "
                              "stranger's verified chain")
         for card in evening + [wren, fire]:
@@ -947,7 +1148,8 @@ class JourneyOne(unittest.TestCase):
                         "redirect.handoff_confirmed", "claim.ratified",
                         "report.dispositioned", "card.reopened",
                         "card.reterminalized", "claim.reratified",
-                        "route.resolved"])):
+                        "route.resolved", "appeal.opened", "appeal.routed",
+                        "appeal.answered"])):
             rest = [lit for lit, _, _ in by_card[card]]
             for literal in story:
                 self.assertIn(literal, rest, f"{card} is missing {literal!r} "
@@ -958,8 +1160,18 @@ class JourneyOne(unittest.TestCase):
                       by_card[fire])
         for act in (("card.reopened", "human", SEAT),
                     ("card.reterminalized", "system_job", "worker.terminal"),
-                    ("claim.reratified", "human", SEAT)):
+                    ("claim.reratified", "human", SEAT),
+                    ("appeal.opened", "human",
+                     f"reporter-of:{smoke['report_id']}"),
+                    ("appeal.routed", "system_job", "appeal.route"),
+                    ("appeal.answered", "human", SEAT)):
             self.assertIn(act, by_card[fire])
+        self.assertEqual(by_card[bare],
+                         [("appeal.opened", "human", WREN),
+                          ("appeal.routed", "system_job", "appeal.route"),
+                          ("appeal.answered", "human", SEAT)],
+                         "the un-anchored appeal's card is not the three "
+                         "seals of its appeal, in order")
 
         # …and the same stranger refuses her report re-attributed after the
         # fact: one changed field, the same pins, another process.

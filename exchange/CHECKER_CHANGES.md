@@ -1369,3 +1369,832 @@ No checker, gate, workflow, bound file, numbered register entry or instrument mo
   - Of A8, only the docstring sentence (`b1dea6292`) is done here.
 - **Revert, newest first:** this note's commit, then `git revert a8fb39ad1 324283015 b1dea6292 3738c2061 8df989ea3 07ca60559 cc0f717eb`, then round 1's list above (`98d3f142b … aa3d4f281`). `324283015` and `cc0f717eb` revert together, never one alone: either alone leaves `check_source` refusing journey 1. No reversal has been run.
 - **Digest:** the next digest after the landing.
+
+## 32 · 2026-10-11 — the appeal (ruling 252): journey 1's ⑦ walks it and its census admits the seat's two appeal routes, journey 5's sentence is corrected, the human-act census registers `appeal.py`, and the named replay re-binds journeys 1 and 5 (maker 4976; rulings 64, 89, 123 and 235)
+
+*Written by the maker in its own branch under ruling 235; unlanded. The number is provisional: if another entry lands first, this one is renumbered at landing.*
+
+- **What changed:** in `d79169e68` (maker 4976, "feat: the appeal through the report door (ruling 252)"):
+  - `packages/spine/tests/test_journey_1_member_reports.py` (+127 −15). The fixture adds one `spine.oncall_contacts` row (the campus, `dean-rivera`). Base assertions changed, old → new: `self.assertEqual([v for v in served if "appeal" in v], [])` → the same list equal to `["GET /api/console/appeals", "POST /api/console/appeals/{appeal_id}/answer"]`, plus a new assertion that both are gated; `self.assertEqual(cur.fetchone()[0], 0)` (no appeal row at ⑦) → the same count, now taken after a stranger's refused appeal, with the message "a refused appeal was written"; `self.assertLessEqual(set(evening) | {wren, fire}, set(by_card), …)` → `… | {wren, fire, bare}`; the fire card's ordered story gains `"appeal.opened", "appeal.routed", "appeal.answered"` after `"route.resolved"`; the fire card's act list gains `("appeal.opened", "human", OKAFOR)`, `("appeal.routed", "system_job", "appeal.route")` and `("appeal.answered", "human", SEAT)`. New assertions: the stranger's anchor answers `(404, nowhere.json())`; her appeal, its receipt `contested` then `answered`, a 401 without a session and a 422 for a body naming the human; the un-anchored appeal's card and its three seals in order. The TRUNCATE refusal is kept. Four docstring passages are struck and corrected beside the old words.
+  - `packages/spine/tests/test_journey_5_verifier_establishes.py` (+5 −2): words only. "nothing produces one…" is struck and corrected beside the old words.
+  - `packages/spine/tests/test_human_act_actor.py` (+16 −0): `HUMAN_ACTOR_SITES` 18 → 19 keys (`appeal.py`: two mentions, `appeal.opened` and `appeal.answered`); `_HUMAN_ACT_PAYLOADS` 24 → 26 keys. Product beside it: `packages/spine/store/fold.py`'s `HUMAN_ACT_LITERALS` 24 → 26. All three counted by syntax tree at `a2eed0dfb` and at `d79169e68`.
+  - In this entry's commit, `tools/stranger_sources.json` (+2 −2): journey 1's digest `65c7ab56d8c6ad366f6eeae3b5251f36aafa3f26684996eb72f0b0303713c51d` → `1b5b2d8d008164e8ac53e7ee55008b9ea42b6ec8c6dddbcf3b7fd2885e443f43`, and journey 5's `f81a6049022ac2bb856fdc4463b5b7fabb2b137530fbce0ec67f9f977a96057c` → `01591afc7dd4af6929c1535fca92eef0781a8c496b18ec9b4c17df0dd4ed9abb`, each the file's sha256 at `d79169e68`. `reviewed_base` (`ac26388c`), the six required ids and the other twelve digests are unchanged.
+- **Why:** ruling 252 builds the appeal, and journey 1 is its end-to-end verdict. Journey 1 pinned its absence: no route naming an appeal, and zero rows. Journey 5's sentence became false in the same landing (PR-187 (1)). The fold refuses each new human act without its human, and tooth two refuses an unclassified module (sabotage S9 below).
+- **Ruling 123 — its five conditions:**
+  1. **The changed files signed by an ordinary door:** not yet; owed to the landing's ordinary door.
+  2. **A second door answering NO in writing:** not yet; owed.
+  3. **One digest per changed bound file:** two files, two digests (above).
+  4. **The refusal recorded first:** before the re-binding, `check_source()` at `d79169e68` answered `packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_journey_1_member_reports.py` (Sun Oct 11 16:09:18 IST 2026, `date`); after it, `source contract OK`.
+  5. **A register entry, a revert path and the digest:** this entry; the revert below; the digest after landing.
+- **The guard:** the maker's edit of `tools/stranger_sources.json` was not refused (the `sed` exited 0).
+- **Sabotage, each restored byte for byte:** S9 drops `appeal.opened` from `HUMAN_ACT_LITERALS`: `test_human_act_actor` is RED at `test_EVERY_production_HUMAN_ACTOR_site_is_CLASSIFIED` and journey 1 stays green. S1 (the anchor's owner check removed), S4 (the receipt's reason dropped), S10 (the receipt's contest hidden), S11 (no route sealed) and S12 (the un-anchored appeal reuses another card) each turn journey 1 RED.
+- **Revert:** both commits, newest first: `git revert <this entry's commit> d79169e68`. Reverting either one alone turns the contract red: one leaves bytes it does not bind, the other binds bytes that do not exist. No revert has been run.
+- **Digest:** the next digest after the landing.
+
+## 33 · 2026-10-11 — the appeal's round 2: door 5011's four blocking findings cured, each with that door's own drive as its witness and red first; journey 1 moves again (a receipt token, no handle, the DRAFT mark) and the named replay re-binds it; the human-act census's `appeal.opened` fixture carries its new keys (maker 4976; rulings 64, 89, 123 and 235)
+
+*Written by the maker in its own branch under ruling 235; unlanded. The number is provisional and follows entry 32. Doors on record: door 5011, the ordinary door over `758fafd42`, answered **REFUSED** with four blocking findings (`exchange/session-2026-10-11-claude/appeals/DOOR-APPEALS-a-ordinary.md`). Door 5013, ruling 123's second door over `758fafd42`'s re-binding, answered "NO" and "Verdict: SAFE" (`…/DOOR-APPEALS-c-ruling123.md`). The ruling-64(b) door's report was withheld by a safety classifier and is to be re-dispatched (the coordinator's word).*
+
+- **The cures, each pointing at the door's own heading:**
+  - **B1**, "The anchored appeal is a public oracle on who filed a report, and a correct guess opens an appeal in the reporter's name that swallows her own." → `c87351785`. An anchored appeal is proved by an opaque per-report token, minted when the web door admits a report and returned once in that receipt. Only its sha256 is stored, in `spine.reports.receipt_token_sha256` (migration 0129, number provisional). The appeal names nobody and is sealed `reporter-of:<report id>` with `tier` (the report's own) and `via: "receipt_token"`. No token, a wrong token and a report that does not exist give one byte-identical 404, and none writes a row.
+    - Witness `test_a_GUESS_at_a_receipt_learns_NOTHING_and_writes_NOTHING`. Red at `856e29043`: `AssertionError: 200 unexpectedly found in [404, 404, 200] : a guessed identity opened an appeal on her report`. Green at `c87351785`.
+  - **B2**, "The identity-only collapse swallows a contest of a different report and answers it with the first report's ids." → `856e29043`. The collapse keys on (identity, report).
+    - Witness `test_a_contest_of_a_DIFFERENT_report_is_its_OWN_appeal`. Red at `758fafd42`: "a contest of B was swallowed by the contest of A". Green at `856e29043`.
+  - **B3**, "The appeal branch skips the report door's damper, and its only throttle keys on a self-asserted identity: identical words from varied refs are written without limit into tables nothing may delete." → `45379e52d`. The throttle's key: inside Registry seed #19's window (24 h), an appeal collapses into the open, unanswered appeal of the SAME anchor (one report, or none) that shares EITHER its identity OR its content key. The content key is `intake/damper.py::content_key` over the words, where and when.
+    - Witness `test_THIRTY_identical_appeals_under_thirty_refs_are_ONE`. Red at `c87351785`: `AssertionError: 30 != 1 : identical words under varied refs opened many appeals`. Green at `45379e52d`: one appeal, one card, two seals.
+    - The false sentence at `appeal.py:55-57` is struck in place. The leg still open, varied words under varied refs, is named there.
+  - **B4**, "An emergency written into an appeal gets the 911 line and nothing else: no engaged overlay, no tripwire priority, and no recorded hit." → `091192cd9`. `appeal.opened` seals `tripwire{version, hit}`. An un-anchored card is born `engaged`. An anchored card engages by `overlay_engage`'s guard, as a compare-and-swap. A hit is never held behind a quieter appeal of the same identity.
+    - Witness `test_an_EMERGENCY_in_an_appeal_ENGAGES_its_card_and_SEALS_the_hit`. Red at `45379e52d`: `AssertionError: 'none' != 'engaged'`. Green at `091192cd9`.
+  - **Door 5013's A1** (the ruling-215 fork; his batch item 26 pending) → `f28cbea00`. The interim sentence is "You said this was wrong. A named human holds that.". The reply now carries the DRAFT mark (door 5011's A2).
+    - Red at `091192cd9`: the read showed "that: ops-lead.", and the reply raised `KeyError: 'mark'`. Green at `f28cbea00`.
+- **Changed assertions, verbatim. Journey 1** (bound):
+  - `contest = {"reporter_ref": OKAFOR, "content_text": …, "appeal": {"report_id": smoke["report_id"]}}` → `contest = {"content_text": …, "appeal": {"report_id": smoke["report_id"], "token": smoke["receipt_token"]}}`.
+  - The one stranger probe `self.client.post("/api/reports", json={**contest, "reporter_ref": WREN})` → two probes, `{"report_id": smoke["report_id"]}` and `{"report_id": smoke["report_id"], "token": receipt["receipt_token"]}`. Each must equal `(404, nowhere.json())`.
+  - `held = appeal.HELD.format(who=SEAT)` → `held = appeal.HELD`.
+  - The reply's key set `("disposition", "card_id", "report_id", "words")` → `… "words", "mark")`, with `"mark": DRAFT_MARK` expected.
+  - `for kept in (OKAFOR, "the first answer was wrong"):` → `for kept in (OKAFOR, SEAT, "the first answer was wrong"):`.
+  - `("appeal.opened", "human", OKAFOR)` → `("appeal.opened", "human", f"reporter-of:{smoke['report_id']}")`.
+- **Changed assertions, verbatim. `test_human_act_actor.py`:** `_HUMAN_ACT_PAYLOADS["appeal.opened"]` gains `"tier": "unverified", "via": "receipt_token"`. The key count is unchanged at 26.
+- **Changed assertions, verbatim. `test_appeals.py`** (unlanded; the maker's own):
+  - Door 5011 cited `:139-148`. There, `again = self._appeal(by, "I was never told about the annex either.", where="Loop Annex", when="last Tuesday")` → `again = self._contest(mine, "I was never told the fix had failed.")`. The old line is kept struck in a comment. The assertion it feeds is unchanged in text: `self.assertEqual((again.json()["appeal_id"], again.json()["words"], again.json()["report_id"]), (first.json()["appeal_id"], first.json()["words"], mine["report_id"]), "a second appeal inside the window was not collapsed into the open one")`.
+  - `"tenant_id = %s AND opened_by = %s", T1, by)` → `…, T1, f"reporter-of:{mine['report_id']}")`.
+  - The message "the collapsed un-anchored appeal birthed a card" → "the collapsed appeal birthed a card".
+  - Eight anchored calls `self._appeal(by, <words>, report_id=mine["report_id"])` → `self._contest(mine, <words>)`.
+  - `HELD = "You said this was wrong. A named human holds that: {}."` → `HELD = "You said this was wrong. A named human holds that."`. `HELD.format(ONCALL)` → `HELD`.
+  - `self.assertEqual(r.json()["words"], HELD.format(SEAT))` → `self.assertEqual((r.json()["words"], r.json()["mark"]), (HELD, MARK), …)`.
+  - The foreign campus's words "Not told." → "Nobody told me about Two Hall.", so that the content leg does not join it to the unrouted test's appeal.
+  - Added: the four witnesses above.
+- **The re-binding, in this entry's commit:** `tools/stranger_sources.json` +1 −1. Journey 1's digest `1b5b2d8d008164e8ac53e7ee55008b9ea42b6ec8c6dddbcf3b7fd2885e443f43` → `7da094818e21e8c00c91fb6e74c47f5770deaa1e48e76eb2210ea1f0ceaa25f0`, the file's sha256 at `f28cbea00`. Journey 5 (`01591afc…`), `reviewed_base` and the other twelve digests are unchanged.
+  - **The refusal, recorded first:** over the working tree at `f28cbea00`, `check_source()` answered `packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_journey_1_member_reports.py` (Sun Oct 11 18:59:41 IST 2026, `date`). After the re-binding it answered `source contract OK`.
+  - **The guard:** the maker's `sed` edit of `tools/stranger_sources.json` was not refused (exit 0).
+- **Ruling 123's five conditions for this re-binding:**
+  1. An ordinary door over these bytes: owed (a fresh one).
+  2. A second door's NO: owed. Door 5013's NO covers `1b5b2d8d…` only.
+  3. One digest for one changed bound file: met.
+  4. The refusal recorded first: above.
+  5. This entry, the revert and the digest.
+- **Corrections to entry 32, kept beside it and never edited in:**
+  - Its condition 4 named `d79169e68` for a refusal taken over the working tree that became that commit (door 5013's A2).
+  - "Four docstring passages are struck": three are docstring and one is a code comment, and a fifth passage was qualified without a strike (door 5013's A3; door 5011's A9).
+  - "the fire card's ordered story" is checked by membership, not order (door 5011's A9).
+  - Reverting `758fafd42` alone leaves journeys 1 and 5 unbound. Reverting `d79169e68` alone leaves the index binding bytes no longer in the tree (door 5013's A5).
+- **Not done and owed, as the doors named them:**
+  - Varied words under varied refs (B3's open leg).
+  - The release of a bare engaged card.
+  - The two console sentences (door 5011's A3).
+  - 0004's comment and 0003's F-4 record for the un-anchored card (A4).
+  - An unheld appeal's clock (A5).
+  - The person-data choice on `concerns` (A7), which is inside ruling 236's privacy boundary and goes to him.
+  - The appeals read under the console reader role (A8).
+  - Record-expired accepting a paused clock's policy (A10).
+- **Doors owed on the cured tip:** a fresh ordinary door, a fresh ruling-64(b) door, and ruling 123's second door on this re-binding.
+- **Revert:** newest first, `git revert <this entry's commit> f28cbea00 091192cd9 45379e52d c87351785 856e29043`, then entry 32's own pair. No revert has been run.
+- **Digest:** the next digest after the landing.
+
+### 33 · round-3 note — 2026-10-11 (maker 4976; rulings 64, 89 and 235)
+
+*Appended under entry 33, which it extends and does not edit. Unlanded. The doors over round 2 (`8a8d15817`), saved verbatim in the session record at `exchange/session-2026-10-11-claude/appeals/`:*
+- door 5049, the ordinary door: "**None.**" blocking and "SAFE", with nine advisories (`DOOR-APPEALS-a-r2-5049.md`);
+- door 5050, the ruling-64(b) vantage over both rounds: one blocking finding and "REFUSED" (`DOOR-APPEALS-b-r2-5050.md`);
+- door 5051, ruling 123's second door over journey 1 at `7da09481…`: "NO" and "SAFE" (`DOOR-APPEALS-c-r2-ruling123-5051.md`).
+
+**Re-binding: none owed this round.** No bound file moved from `8a8d15817` to this note's commit (`git diff --stat` over the fourteen bound paths printed nothing). `check_source()` answered `source contract OK`.
+
+- **The cures, red first, each its own commit:**
+  - **5050's B1**, "The appeal branch lets something through `POST /api/reports` that the report door's damper holds back: card births past the structural cap, and invisible content that its validation refuses." → `8f3a90bf8`. `appeal.submit_appeal` runs the damper's `_validate` first; an invisible body gets the route's fixed 422. An un-anchored appeal counts against `member_web`'s cap: `damper.window_counts` adds `_APPEAL_COUNT_SQL`, run under the same per-channel lock. Past the cap it is queued in `spine.intake_overflow`, and the drain's `_open_queued_appeal` opens it.
+    - Red: `(200, 'appealed') … an appeal was let past the web door's cap`.
+    - Green: 40 queued, then 40 appeals after the drain.
+  - **5049's A1 / 5050's A1** → `59a97554a`, witness only. Red with the anchor predicate removed: "a contest of B was swallowed by the contest of A".
+  - **5050's A2** → `57b80fc3d`, witness only. Red under `coalesce(receipt_token_sha256 = %s, true)`: `(200, …appealed…) != (404, …Nothing to tell on this report.)`.
+  - **5050's A3** → `5fb080e8f`, witness only. Red with the terminal guard dropped: `psycopg.errors.CheckViolation … "overlay_blocks_terminals"`.
+  - **5050's A4** → `35803ca96`, witness only. Red with the exclusion widened: `[] != [('card_waiting_received',)]`.
+  - **5050's A5** → `a4e61bb6f`, witness only. Three reds: an `x-seen` header ("Lists differ"), `token_urlsafe(1)` ("Regex didn't match … 'KA'"), and minutes for seconds ("the collapse outlived its window").
+  - **5050's A6 / 5049's A2 and A7** → `fcc922db1`. The hand's interim, pending batch item 39: the collapse stays within one identity. Another identity's identical claim gets her own appeal on the same card. The same person's later, different claim stays collapsed and disclosed.
+    - Red: "a second person's claim was folded into the first's"; and `1 != 30`.
+  - **5049's A3** → `e1a5db29d`. **The maker built the path rather than stating why `appeal.routed{to}` is the escalation.** The governed handoff's pass 1d (`_APPEAL_ENGAGED`) treats the bare engaged appeal card as a manual obligation, exactly pass 1b's situation, and pass 5 pages the on-call. The 0127 guard needed no change. Its release by a named human stays owed (J-1.distress).
+    - Red: `[] != [('manual_required', 'no_compatible_predecessor', 'discovery_only')]`.
+  - **5049's A4** → `de8adeb00`. Red: `[False, True] != [True, False]`.
+  - **5049's A5** → `3c0e5dcb1`. The digest moved to `intake_meta.content_keys` (namespace `appeal`, 0011's clock), and `concerns` holds the words only.
+    - Red: `['content_key', 'uncovered_claim'] != ['uncovered_claim']`.
+  - **5049's A6 and A8, 5050's A9** → `90e82925e`, words only, no witness possible.
+    - The omissions this note now records: reports given no receipt (texted, queued, drained or re-admitted) can be contested only un-anchored. "Re-opens it" is read as the routed row, with the card's tuple untouched (`appeal.py`). A collapsed hit no longer leaves its tripwire unrecorded, because identical words now join as their own appeal.
+  - **5049's A9** → `ec034bf99`. `web/src/ReportPage.tsx` keeps `receipt_token` in its state and offers the contest. Red (vitest): "Unable to find a label with the text of: /what is wrong/i".
+  - **5050's A10** → `9c0cf699f`. Red on three checkers before the product moved.
+- **Changed assertions, verbatim before → after:**
+  - **`test_appeals.py`** (unlanded):
+    - `x = self._contest(a, "A was wrong.").json()` / `y = self._contest(b, "B was wrong too.")` → both `"This was wrong."`.
+    - `with mock.patch.dict(appeal.APPEAL_BURST, {"window_seconds": 0}):` → `self.assertEqual(appeal.APPEAL_BURST, {"window_seconds": 24 * 60 * 60})`, then `{"window_seconds": 1}` with `time.sleep(1.2)`.
+    - `len({r.json()["appeal_id"] for r in flood}), 1` → `…, 30`, plus `len({r.json()["card_id"] …}), 1`.
+    - `(1, 1, 2)` → `(30, 1, 60)`.
+    - `setUp` gains `self.enterContext(mock.patch.dict(damper.ADMISSION, {"unverified_per_window": 500}))` for every test but the flood, which sets 20 on its own empty campus.
+    - Added: the guess test's header and token pins, and eight new witnesses (above).
+  - **`test_console_panel_sentences.py`**: in `LATE_DISPOSITION_PENDING`, in both places, `'Reporter return and appeal are not available for this disposition. Proof …'` → `'Reporter return is not available for this disposition. The reporter can appeal it through the report door. Proof …'`.
+  - **`test_disposition_preflight.py`**: `self.assertEqual(facts['capabilities']['appeal'],'unavailable')` → `…,'report_door')`.
+  - **`LateDisposition.test.tsx`**: the fixture's `appeal: 'unavailable'` → `appeal: 'report_door'`. `toContain('Reporter return and appeal are not available')` → `toContain('Reporter return is not available')` and `toContain('The reporter can appeal it through the report door.')`.
+  - **`ReportPage.test.tsx`**: new.
+- **Doors owed on this tip:** a fresh ordinary door and a fresh ruling-64(b) door. Ruling 123's second door is owed only if a later round moves a bound file.
+- **Revert**, newest first: `git revert <this note's commit> 9c0cf699f ec034bf99 90e82925e 3c0e5dcb1 de8adeb00 e1a5db29d fcc922db1 a4e61bb6f 35803ca96 5fb080e8f 57b80fc3d 59a97554a 8f3a90bf8`, then entry 33's list. No revert has been run.
+
+### 33 · corrections to the round-3 note — 2026-10-12 (maker 4976)
+
+*Appended. The round-3 note above stands as written. Each bullet points back at what it corrects.*
+
+- **The round-3 note never recorded that `3c0e5dcb1` removed the anchored content leg** (doors 5063 and 5064, B1; 5064's A10).
+  - Round 2's collapse query kept `concerns->>'content_key' = %s` for every anchor. `3c0e5dcb1` moved the digest to `intake_meta`, and with it confined the content leg to un-anchored appeals (`joined = card_id is None and _same_words(…)`).
+  - Since a hit steps the identity leg aside (B4), thirty identical emergency contests from one receipt wrote thirty permanent rows; round 2 wrote one.
+  - The cure is `642912203`.
+- **The round-3 note records 5049's A3 as cured by `e1a5db29d` (pass 1d). That is true of the bare card only** (5064's A10).
+  - The anchored half — a member's contest that engages her live report's card — reaches pass 1 only once its deflection renders. The page dropped the contest's redirect (B2).
+  - The cure is `d04e181d1`: the page renders the deflection, and that render's seal is what moves the card to `contact_attempted`.
+- **The round-3 note omits a ceiling** (5064's A7): a queued appeal whose row is poisoned is dead-lettered like a report's. A named human's re-admission then files it through `submit_report`, as an ordinary report: no appeal row, no `appeal.opened`, absent from the seat's list (door 5064's drive F).
+  - It is named in `damper.py::_open_queued_appeal`.
+  - The upgrade is an appeal-aware re-admission.
+- **The round-3 note's "every test but the flood" for setUp's cap** is corrected in `2bbbf6787`: every test runs under 500, and each cap witness re-patches 20.
+- **The round-3 tip's long sha, as my round-3 report gave it, names no object.** The report (`exchange/session-2026-10-11-claude/appeals/M-APPEALS-4976-round3-report.md` in the session record) gives `d099d4a21dcdbfdd0aeeda8a5f2f16fd2dc42c14` twice.
+  - The tip was `d099d4a21b5dea6a82281ebbe9c123c3a1fb31ce` (`git rev-parse HEAD`).
+  - I wrote the long form without reading it from the tool. The short prefix was right.
+
+### 33 · round-4 note — 2026-10-12 (maker 4976; rulings 64, 89 and 235)
+
+*Appended under entry 33. Unlanded. The doors over round 3 (`d099d4a21b5dea6a82281ebbe9c123c3a1fb31ce`), saved verbatim in the session record at `exchange/session-2026-10-11-claude/appeals/`:*
+- door 5063, the ordinary door: two blocking findings and "REFUSED" (`DOOR-APPEALS-a-r3-5063.md`);
+- door 5064, the ruling-64(b) door: two blocking findings and "REFUSED", with nineteen sabotages (`DOOR-APPEALS-b-r3-5064.md`).
+
+**Re-binding: none owed.** No bound file moved from `d099d4a21` to this note's commit.
+
+- **The cures, red first, each its own commit:**
+  - **B1 (both doors)**, "One receipt opens any number of emergency-worded appeals" → `642912203`. The content leg now runs on the same anchor (namespace `appeal:<report id>`, never crossing anchors). Every appeal counts against `member_web`'s cap, and an anchored alarm is gated by it: its receipt is proved first, and it queues with the token's hash.
+    - Red: 30 identical alarms gave `30 != 1`. 200 varied alarms on a full window gave `(200, 'appealed', True)`, not queued.
+    - Red under sabotage: M1 (appeals uncounted, "Lists differ"), M2 (lock removed, "Lists differ"), M3 (anchored unvalidated, `(200, …) != (422, …)`) and S3′ (content leg across anchors, "Tuples differ").
+  - **A9 (5064)** → `94e80454c`. Index `appeals_by_clock ON spine.appeals (tenant_id, created_at)`, placed in 0129, which this unit owns.
+    - Plan at flood scale (2,000 old appeals): `Index Only Scan using appeals_by_clock on appeals (cost=0.28..6.05)`, against the seq scan's `0.00..67.00`.
+    - Red: `'Seq Scan on appeals' unexpectedly found`.
+  - **B2 (both doors)**, "The member contest page drops the server's emergency redirect" → `d04e181d1`.
+    - Red (vitest): "Unable to find role="heading" and name "If someone may be in danger, call 911 now"".
+  - **M7d** → `bd31d3190`. Red with a year-long cookie: "expected 'receipt=…' to be ''".
+  - **M11** → `e04f3c546`. Red with the priority forced to `normal`: `('normal', False) != ('tripwire_lexicon', True)`.
+  - **A8 (5064)** → `1a981d89d`. Red: `KeyError: 'provenance'`; red again with the drain's provenance dropped.
+  - **5063's A4** (the overflow row is not a receipt) → named in code in `1a981d89d`.
+  - **Words** → `2bbbf6787` (5063's A6 and A7, 5064's A12).
+  - **The round-3 note's corrections** → `d5b947882`.
+- **Changed assertions, verbatim before → after.** No pre-existing checker assertion was removed or loosened this round.
+  - `test_appeals.py` (unlanded), renamed: `test_THIRTY_identical_appeals_under_thirty_refs_are_ONE` → `test_THIRTY_identical_claims_are_THIRTY_appeals_on_ONE_card`, with the same body.
+  - `test_appeals.py` additions:
+    - seven witnesses (one receipt's identical alarms; its varied alarms at the cap; appeals alone; forty at once; an anchored blank; never another's card; the queued alarm's drain order);
+    - in the last of those, the sealed `provenance` assertions;
+    - campuses T4–T7.
+  - `test_damper.py` (a checker module), addition: `test_appeal_count_is_indexed_at_flood_scale`.
+  - `web/src/ReportPage.test.tsx`, additions: the contest-deflection test, and `expect(document.cookie).toBe('')`.
+- **Doors owed on this tip:** a fresh ordinary door and a fresh ruling-64(b) door. Ruling 123's second door is owed only if a later round moves a bound file.
+- **Revert**, newest first: `git revert <this note's commit> d5b947882 2bbbf6787 1a981d89d e04f3c546 bd31d3190 d04e181d1 94e80454c 642912203`, then round 3's list (entry 33's round-3 note). No revert has been run.
+
+### 33 · a correction to the round-3 note's corrections — 2026-10-12 (maker 4976; door 5063's A2)
+
+*Appended. The corrections above stand as written; this points back at the first of them.*
+
+- **"The round-3 note never recorded that `3c0e5dcb1` removed the anchored content leg" names the wrong commit for B1's regression.** The commit was `fcc922db1`.
+  - `fcc922db1` let a content match collapse only into the same identity's appeal and join only an un-anchored card. A hit steps the identity leg aside (B4), so from that commit an anchored alarm's repeat opened a row of its own. `3c0e5dcb1` carried this forward into `_same_words` (`joined = card_id is None and _same_words(…)`); it did not begin it.
+  - Measured by me in scratch exports of `packages` and `db` at each commit: 30 identical alarms from one receipt, through `POST /api/reports` at the real cap, on a fresh database.
+    - `a4e61bb6f`: replies `{(200, 'appealed', True): 30}`, 1 distinct appeal id, delta (cards, appeals, staging, overflow) `(0, 1, 1, 0)`.
+    - `fcc922db1`: replies `{(200, 'appealed', True): 30}`, 30 distinct appeal ids, delta `(0, 30, 30, 0)`.
+  - That agrees with door 5063 (`DOOR-APPEALS-a-r2-5063.md`, A2: "1 row at `a4e61bb6f` and 30 rows at `fcc922db1`"). Door 5064's attribution, which I followed, was wrong. My round-4 report and `642912203`'s commit message repeat it; both are left as they are.
+  - The same correction is appended beside the claim in `appeal.py` (the throttle ceiling) and in `test_one_RECEIPT_s_identical_ALARMS_are_ONE_appeal`.
+
+### 33 · two sentences for the record — 2026-10-12 (maker 4976; door 5063's A1, door 5064's A2 and A5)
+
+*Appended. Nothing above is edited; the first bullet points back at the round-3 note's corrections, second bullet.*
+
+- **"That render's seal is what moves the card to `contact_attempted`" holds for an ADMITTED contest only.**
+  - A contest queued in a flood has engaged nothing when the page renders, so the render's seal is refused: door 5063 drove `409 "no live deflection on this card — sealing it would be a false event"`. The drain engages the card, and no sweep on main takes it: door 5063 measured episodes `[]` and pages `[]` on two sweeps, and door 5064 measured the same (`drive_r4.py` part 3).
+  - A queued emergency report ends the same way through the report path, which is main's code apart from the receipt token and the counting: door 5063 drove it to the same `[]` and `[]`, and door 5064 rests the same parity on that code identity and a drive at the tip, not on a drive of main. So this is parity with ruling 246's lane, not a regression.
+  - By my reading of J6's unlanded branch (`claude/j6-held-card-4956` at `ba6d5cdf7`, `_UNRENDERED_ENGAGED`), pass 1c would take it: an `engaged` card holding a `member_web` report, with no `redirect.contact_attempted` and no member-web `redirect.deflection_sealed`, once the card is past `UNRENDERED_MINUTES`. An anchored contest's card always holds a `member_web` report, since only that door mints a receipt token. Not driven.
+  - The page passes `queued={false}` for a contest, so a queued contest reads "continues on the normal path" rather than "waiting in line" (door 5063's A1). It is named as a ceiling in `ReportPage.tsx` beside the comment that said otherwise; the upgrade is to keep the reply's disposition and pass it.
+- **The flood bound is a rate, not a total** (door 5064's A5).
+  - Every queued appeal opens at the drain, at the cap's rate shared with all `member_web` load and, if it trips the wire, ahead of quieter work. One receipt's varied alarms each become a permanent row once drained: door 5063's A3 drained 200 queued alarms into 200 appeals from one identity.
+  - Varied emergency reports on main do the same. "Bounded" here never means "collapsed". The sentence is appended in `appeal.py`'s throttle ceiling.
+
+### 33 · round-5a note — 2026-10-12 (maker 4976; rulings 64, 89 and 235)
+
+*Appended under entry 33. Unlanded. Round 5a carries the doors' advisories over round 4 (`127cf5edfa2507702eb727ee0ca843d04b5ed1bd`), saved verbatim in the session record at `exchange/session-2026-10-11-claude/appeals/`:*
+- door 5063, the ordinary door: "**Verdict: SAFE. No blocking finding.**", with four advisories (`DOOR-APPEALS-a-r2-5063.md`);
+- door 5064, the ruling-64(b) door: "**Verdict: SAFE.** … I found nothing in round 4 that weakens or bypasses an existing check.", with five advisories (`DOOR-APPEALS-b-r2-5064.md`).
+
+**Re-binding: none owed.** None of the fourteen bound files and not `tools/stranger_sources.json` moved from `127cf5edf` to this note's commit (`git diff --stat` over them printed nothing).
+
+- **What changed, and why, each its own commit:**
+  - **5063's A2** → `5d3c89f8b`, records only. B1's regression was `fcc922db1`'s, not `3c0e5dcb1`'s. I re-measured it in scratch exports: at `a4e61bb6f`, 30 identical alarms from one receipt gave 1 distinct appeal id and delta (cards, appeals, staging, overflow) `(0, 1, 1, 0)`; at `fcc922db1` they gave 30 and `(0, 30, 30, 0)`. Corrected append-only, in three places: `appeal.py`, the witness's comment, and the correction above.
+  - **5063's A4 / 5064's A3** → `ce59cbac0`, a witness. A direct appeal's sealed `provenance` was unasserted; the new witness asserts it. The red ran in a scratch copy of HEAD, with the witness laid over it:
+    - the calm anchored call without `provenance=provenance`: `AssertionError: Tuples differ: (None, None) != ('member_web', 'direct')`;
+    - the gated call (an un-anchored appeal, or an admitted anchored alarm) without it: the same line.
+    - Unsabotaged: `Ran 1 test` / `OK`.
+  - **5064's A1** → `0e46f7632`, a witness. S3b (the anchor predicate dropped from `_same_words`'s scan, the per-report namespace kept) passed green; the new witness is the shape the door named. The red ran in a scratch copy under S3b: `AssertionError: Tuples differ` on Dana's second alarm's (appeal id, card id), both unlike Dana's own. Unsabotaged: `OK`.
+  - **5064's A4** → `c2f5cff5b`, words only. `_open_queued_appeal`'s docstring said "A queued un-anchored appeal". The old word is struck and kept; the drain opens queued anchored alarms by their token's hash too.
+  - **5063's A1 / 5064's A2 and A5** → `1bf83259b`, sentences only (above, "two sentences for the record"). The render seal moves an admitted contest only; a queued one is parity with ruling 246's lane. The flood bound is a rate, not a total. Each sentence is appended beside the code's words that said otherwise. The page's `queued={false}` for a contest is named as a ceiling; no behaviour changed.
+- **Changed assertions, verbatim before → after.** No pre-existing assertion was removed, loosened or renamed this round. Two tests were added to `test_appeals.py` (unlanded), each "absent → present":
+  - `test_a_DIRECT_appeal_SEALS_where_it_was_RECEIVED`:
+    - `self.assertEqual(out["disposition"], "appealed")`;
+    - `self.assertEqual((said.get("source"), said.get("chain")), ("member_web", "direct"), "a direct appeal sealed no provenance")`;
+    - `self.assertLessEqual(datetime.fromisoformat(said["time"]), now)`;
+    - each for a calm anchored contest and an un-anchored appeal.
+  - `test_a_receipt_s_REPEATED_alarm_never_lands_on_ANOTHER_s_appeal`:
+    - `self.assertEqual({(x["disposition"], x["emergency_redirect"]) for x in (a, d1, d2)}, {("appealed", True)})`;
+    - `self.assertEqual((d1["card_id"], a["card_id"]), (dana["card_id"], ana["card_id"]))`;
+    - `self.assertEqual((d2["appeal_id"], d2["card_id"]), (d1["appeal_id"], dana["card_id"]), "Dana's repeated alarm was answered with another receipt's appeal")`.
+  - `test_one_RECEIPT_s_identical_ALARMS_are_ONE_appeal` gains a three-line comment (the A2 correction). Its assertions are unchanged.
+- **Not this round:** round 5b, after MB-1's two doors sign: the contest re-homed onto `GET /r/{receipt}`, the two-capability question, journey 1 ⑦'s legs and the re-binding. Also left as recorded ceilings rather than changed: door 5063's A3 (varied alarms from one receipt become a row each once drained) and the page's `queued={false}`.
+- **Doors owed on this tip:** a fresh ordinary door and a fresh ruling-64(b) door. Ruling 123's second door is not owed, since no bound file moved.
+- **Revert**, newest first: `git revert <this note's commit> 1bf83259b c2f5cff5b 0e46f7632 ce59cbac0 5d3c89f8b`, then round 4's list (the round-4 note). No revert has been run.
+
+### 33 · round-5b note — 2026-10-12 (maker 4976; rulings 64, 89, 123 and 235)
+
+*Appended under entry 33, on a new branch. Nothing above is edited. Entries 32 and 33 follow MB-1's 32a–32e here, and every number is provisional: the landing renumbers.*
+
+- **The re-cut.** Branch `claude/appeals-recut-4976` starts from MB-1's doored tip `db89321a77e298cbfa467c5c88e9bcd054e9a361`. The appeals' 37 commits `a2eed0dfb..f18b868ee` were re-applied in order with `git cherry-pick -x`, so each new commit carries git's own "(cherry picked from commit …)" line.
+  - Counted by whether git stopped on a conflict: 32 applied clean, 5 were resolved. Every collision was resolved in favour of what MB-1 deletes staying deleted:
+    - `d79169e68` → `728997bf7`: MB-1's `GET /r/{receipt}` kept, `ReportReadOut` and `REENTERED_TRIAGE` left deleted, the contest hunk of the deleted read dropped (re-homed in `b0d89b152`), the imports merged, journey 1's docstring kept from both sides, the map regenerated;
+    - `758fafd42` → `4ecae6f17`: the register appended behind MB-1's entries; journey 5's re-binding applied; journey 1's binding left at MB-1's digest;
+    - `8a8d15817` → `df96856de`: the register only; journey 1's binding left at MB-1's digest;
+    - `8f3a90bf8` → `af527f432`: the map regenerated;
+    - `90e82925e` → `f27ba4ae4`: its only `app.py` hunk extended the deleted read's docstring and is dropped; `appeal.py` applied.
+  - Among the clean ones, `c87351785` → `af0e3dca2`: git merged `create_report`'s tail itself, MB-1's receipt beside my token, and `81dc11280` later drops the token.
+  - None was re-made in place. No commit only extended what MB-1 deletes: `90e82925e`'s `app.py` hunk did, but beside a change to `appeal.py`. The dropped hunks' re-homed form is `b0d89b152`.
+  - So the intermediate commits carry journey 1's binding at MB-1's digest, and the re-cut's intermediate trees are not each green. Only the tip is the claim.
+- **The decision this round rests on**, the hand's, recorded for the founder in the session record: `exchange/session-2026-10-11-claude/FOUNDER-BATCH-2026-10-11.md`, "Addendum to item 38 (07:13 IST, 2026-10-12) — how the appeals' contest will be proved after MB-1, and why the hand reads that as settled by your ruling 144 rather than by its own choice".
+  - It answers door 5063 r3's warning that the move "may be decided silently" (`appeals/DOOR-APPEALS-a-r3-5063.md` §7).
+  - The commits that rest on it are `81dc11280` (the receipt proves the contest; the token is dropped) and the three after it.
+  - If the founder answers item 38 the other way, revert newest first back through `81dc11280`. That restores the token's proof, with the contest still read on her receipt page (`b0d89b152`). Journey 1's ⑦ and the un-anchored read then need re-cutting on the token.
+- **What 5b changed, each its own commit:**
+  - `a896d82fd`: the contest's `Deflection` passes MB-1's required `receipt` (door 5087's (7)). Red: `src/ReportPage.tsx(146,13): error TS2741: Property 'receipt' is missing in type '{ reportId: string; queued: false; }'`.
+  - `b0d89b152`: her receipt page leads with her contest, before `returned` too.
+    - `receipt_door.status` asks `appeal.receipt`, now keyed on her report.
+    - The words are the hand's drafts, marked `NOT_SEATED`: that a named human holds it, never which; then the answer's outcome, a record-expired one citing its policy and no date.
+    - The seat's typed reason is no longer shown to her. The page is ruling 144's door, where every word is the hand's (SR-5) and "a reason a human typed" is among what it never shows. `ANSWERED` is `"Answered: {outcome}."`, the old form struck beside it.
+  - `81dc11280`: MB-1's receipt proves the anchored contest.
+    - `AppealIn.receipt` replaces `report_id` and `token`. `submit_appeal` reads it with `receipt_door.read`, and `_proved` asks for that report on a fictional campus, so the contest is available exactly where the receipt opens.
+    - Every refusal is the receipt door's own (`GET /r/{receipt}`'s 404 page, status and every header).
+    - The queued anchored alarm carries the report id the door read, never the receipt; the `token_sha256` carry is gone.
+    - Dropped: 0129's column, the minting, the pass through the damper and intake (`intake.py` is MB-1's again, byte for byte), `ReportOut.receipt_token`, `NOTHING_TO_TELL`, and the page's `receipt_token`.
+    - 0129 keeps its number, renamed `0129_the_appeal_count_has_an_index.sql`, with `appeals_by_clock` intact. Its header says HARDENER-1 lands as 0129 and this unit re-keys then.
+  - `ba866e60d`: an un-anchored appeal that opens is handed its own receipt.
+    - It is an HMAC over (campus, appeal id) under `APPEAL_DOMAIN`, on a fictional campus only, and it opens at `GET /r/{receipt}`. That is MB-1's route; nothing new is added.
+    - A collapse hands out none, so whoever names the same self-asserted ref never holds another's receipt. A queued appeal gets no id and no receipt.
+  - `91995da1c`: journey 1's ⑦ rewritten on the receipt route (below).
+  - `3bbf547fe`: journey 1 re-bound (below).
+- **Changed assertions, verbatim before → after.** Unlanded files first, then MB-1's, then the bound file.
+  - **`test_appeals.py`** (unlanded):
+    - `_contest`: `appeal = {"report_id": mine["report_id"]}` plus `appeal["token"] = token` → `{"receipt": mine["receipt"]}`.
+    - The guess witness:
+      - `self._appeal(ref, "A guess.", report_id=dana["report_id"])` → `…, receipt=dana["report_id"])`;
+      - `nowhere = self.client.get(f"/api/reports/{uuid.uuid4()}")` → `self.client.get("/r/" + "A" * 43)`;
+      - the three token guesses → four receipt guesses (her report id, `"A" * 43`, another campus's `door.token(…)` over her report, `door.token(T1, str(uuid.uuid4()))`), with `* 3` → `* 4` in both comparisons;
+      - `self.assertRegex(dana["receipt_token"], r"^[A-Za-z0-9_-]{43}$")` → `self.assertTrue(re.fullmatch(r"[A-Za-z0-9_-]{43}", dana["receipt"]), …)`;
+      - `"receipt_token"` → `"receipt"` in the sealed `via`.
+    - The no-receipt witness. **Its meaning changes, said in its docstring.** Before, no hash was stored, so no token could ever prove those reports. MB-1's receipt can always be computed, so what bars a texted or drained report now is that neither was handed one.
+      - Added: `assertNotIn("receipt", texted.json(), …)` and `assertNotIn("receipt", filed, …)`.
+      - `{"report_id": report_id, "receipt_token": "any-token-at-all"}` → `{"receipt": guess}`, for the two report ids and `"B" * 43`.
+      - `nowhere` → the receipt door's.
+    - Four reads re-pinned from `self.client.get(f"/api/reports/{…}")` to the receipt page:
+      - `.json()["state"] == "contested"` → the page's third paragraph equals `self._contested(HELD)`, in both the anchored-card and the different-report witnesses;
+      - `{"state": "answered", "words": f"{HELD} Answered: {said}. {reason}", "mark": MARK}` → `self._contested(f"{HELD} Answered: {said}.")`, plus the reason, `SEAT` and `ONCALL` absent from the page;
+      - ben's `{"state": "contested", "words": HELD, "mark": MARK}` → his own receipt's page equals `self._page(self._contested(HELD))`, ana's leads with her answer, an appeal id alone opens nothing, and an appeal's receipt contests nothing;
+      - the unheld appeal's `{"state": "contested", "words": "You said this was wrong.", "mark": MARK}` → its own receipt's page.
+    - Added: `self.assertTrue(later["receipt"] is None, …)` (a collapse hands out no receipt), and two new witnesses, `test_a_receipt_on_a_campus_that_is_NOT_FICTIONAL_contests_NOTHING` and `test_a_QUEUED_anchored_alarm_drains_onto_HER_card_and_never_queues_her_receipt`, with campus T8.
+    - Every receipt check is written so that a failure prints no receipt.
+  - **`ReportPage.test.tsx`** (unlanded): `TOKEN` → `RECEIPT`; `receipt_token: TOKEN` → `receipt: RECEIPT` (×2); `appeal: { report_id: 'r-1', token: TOKEN }` → `appeal: { receipt: RECEIPT }`; the four storage assertions unchanged, now over `RECEIPT`.
+  - **`test_member_door.py`** (MB-1's), added to M6: `said += [appeal.HELD, appeal.UNHELD, *(appeal.ANSWERED.format(outcome=o) for o in appeal.OUTCOME_WORDS.values())]`. The door prints a contest's words now, so they are its constants. Bite: a 23-word HELD passes HEAD's M6 and fails here (`Lists differ: ['A named human holds that, and will look …'] != []`).
+  - **`test_journey_1_member_reports.py`** (bound), in ⑦:
+    - the contest body `{"report_id": …, "token": smoke["receipt_token"]}` → `{"receipt": smoke["receipt"]}`;
+    - the two probes `{"report_id": …}` and `{"report_id": …, "token": receipt["receipt_token"]}` → her report id and another campus's receipt over her report, compared on `(status_code, text, sorted(headers))` against `nowhere`, where `(status_code, json())` was compared before;
+    - the reply's compared keys gain `"receipt": None`;
+    - `contested.json() == {"state": "contested", …}` → `shown("once she has contested it", page(drafted(held), routed, still, private))`;
+    - the answered JSON → `shown("once her contest is answered", page(drafted(held + " Answered: you should have been covered, and a correction follows."), routed, still, private))`, plus the reason absent;
+    - the un-anchored read by id → its own receipt's page, byte for byte through `_page_html` and `_page_headers`, with five fixture strings absent.
+    - The docstring's ⑦ row, ④ clause and ⑦ leg are corrected with the old words struck. Census, seals and TRUNCATE are unchanged; journey 1 still does not witness the emergency hold (5051's A2).
+- **Reds, each before its product change**, each in a scratch copy of the commit before it with only the witness laid over it:
+  - The three anchored reads: `Tuples differ: (200, 'We have your report. It is with the campu…') != (200, 'You said this was wrong. A named human ho…')`.
+  - The guess witness: `Lists differ: [(422, b'{"detail":"Invalid report input."}'[215 chars]on')] != [(404, b"<!doctype html><html lang=en><meta [2063 chars]-8')]`.
+  - The no-receipt witness: `Tuples differ: (422, b'{"detail":"Invalid report input."}') != (404, b"<!doctype html>…")`.
+  - The not-fictional witness: `Lists differ: [(422, …)] != [(404, …)]`.
+  - The queued-anchored witness: `KeyError: 'disposition'`.
+  - The identical-alarms witness: `KeyError: 'emergency_redirect'`.
+  - The page test: `Unable to find a label with the text of: /what is wrong/i`.
+  - Ben and the unheld appeal: `None unexpectedly found in (None, None)` and `Tuples differ: (404, …) != (200, …)`.
+  - Journey 1 as re-cut: `KeyError: 'receipt_token'`.
+  - Bite: each sabotage turned its witness red, namely the synthetic join dropped from `_proved`, the receipt written into the queued row, the drain's report id dropped, one prefix for both receipts, and a receipt minted on a collapse.
+- **The re-binding** (ruling 123, `exchange/RULINGS_2026-09-30.md:15-19`, in-branch under ruling 235). Journey 1's digest moves `3daaecf52295e689aec5ecfcd7a806b3c2572c149e5466a7e8a9c6a11e4becc2` → `d4d558be6f9c6d4ef462a914adf5758c3c45655c133287dbec181ffc33623c38` (67,843 bytes; its bytes at `91995da1c`).
+  - The refusal first, over the tree at `91995da1c` before the edit (the clock read 12:57:06 IST just after): `packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_journey_1_member_reports.py`.
+  - After the edit (12:57:30): `source contract OK`.
+  - The edit was a script's replacement of one line; nothing refused it.
+- **Re-read, unchanged:** `disposition_read`'s `appeal: "report_door"` and the console's "The reporter can appeal it through the report door." still hold. The un-anchored contest is always open at the report door, and an anchored one is open to whoever holds her receipt.
+- **Doors owed on this tip:**
+  - a fresh ordinary door;
+  - a fresh ruling-64(b) door;
+  - ruling 123's two for journey 1: an ordinary signature over the bound bytes, and the second door's NO.
+- **Not done here:**
+  - `test_human_act_actor.py`'s `appeal.opened` fixture still says `"via": "receipt_token"`, where the code now seals `"receipt"`. It is a shape sample that module stages directly, and that module is not on this round's run list.
+  - The page's `queued={false}` ceiling and door 5063's A3 stand as recorded above.
+- **Revert**, newest first: `git revert <this note's commit> 3bbf547fe 91995da1c ba866e60d 81dc11280 b0d89b152 a896d82fd`. Then the 37 re-applied commits newest first, `4fcc2dec9` back to `728997bf7`. No revert has been run.
+
+### 33 · round-5b, after the note — 2026-10-12 (maker 4976; rulings 64, 89 and 235)
+
+*Appended. The round-5b note above stands as written; this extends it.*
+
+- **A red the round made and its per-file runs missed.** The whole web suite, run at the round-5b note's commit `d1c255671`, failed one test: MB-1's W1 in `a11y.test.tsx`, "the admitted banner links /r/{receipt}, marked, with no id", with `AssertionError: expected 2 to be 1` at `expect(marks()).toBe(1)`.
+  - W1 refuses a doubled page mark (ruling 147).
+  - Since `81dc11280` the contest's form shows whenever she holds a receipt, and it carried its own "DRAFT, not locked" beside her receipt link's. Once answered, the contest's reply did the same.
+  - My earlier runs of `ReportPage.test.tsx` alone could not see it.
+- **The cure, `973302ce1`.** MB-1's link carries the page's one mark. The contest's form and reply carry ruling 69's "DRAFT — not seated", as the link's own sentence does. MB-1's witness is unchanged.
+- **Changed assertions:** `ReportPage.test.tsx` (unlanded) gains two, "absent → present":
+  - `expect((document.body.textContent ?? '').split('DRAFT, not locked').length - 1).toBe(1)`;
+  - `expect(screen.getByRole('status').textContent).toContain(`${HELD} DRAFT — not seated`)`.
+- **Red, then green.** With the page as committed, both new assertions and W1 failed with `expected 2 to be 1`. After the cure, `ReportPage.test.tsx` and `a11y.test.tsx` gave `Tests 35 passed (35)`.
+- **Revert**, newest first: `git revert <this note's commit> 973302ce1`, then the round-5b note's list. No revert has been run.
+
+### 33 · a correction to the round-4 note's citation — 2026-10-12 (maker 4976; doors 5064 A7 and 5063 A6)
+
+*Appended. The round-4 note stands as written; this points back at its second line.*
+
+- **The round-4 note cites `DOOR-APPEALS-a-r3-5063.md` for door 5063's two blocking findings and "REFUSED" over the appeals' round 3.** That path in the session record (`exchange/session-2026-10-11-claude/appeals/`) now holds door 5063's later SAFE report over round 5a, saved at 07:13.
+  - The hand overwrote the file and restored the REFUSED report as `appeals/DOOR-APPEALS-a-over-round3-5063-RESTORED.md` (restored 13:18 IST; its last line reads `REFUSED`).
+  - Read that citation as the restored file.
+- **The round-5b note's citation of the same path is right as written.** It reads `appeals/DOOR-APPEALS-a-r3-5063.md` §7, which is door 5063's read over round 5a.
+
+### 33 · round-6 note — 2026-10-12 (maker 4976; rulings 64, 89, 123 and 235)
+
+*Appended under entry 33, on `claude/appeals-recut-4976` from `3a45ca946`, new commits only. Nothing above is edited.*
+
+**The doors over round 5b**, saved verbatim in the session record at `exchange/session-2026-10-11-claude/appeals/`:
+- **Door 5063, the ordinary door** (`DOOR-APPEALS-a-r4-5063.md`): "**Verdict: SAFE. No blocking finding.**" It signed both re-bound files:
+  - "**I sign `packages/spine/tests/test_journey_1_member_reports.py`'s bytes at `d4d558be6f9c6d4ef462a914adf5758c3c45655c133287dbec181ffc33623c38` on this base (`db89321a7`, tip `3a45ca946`).**"
+  - "**I sign `packages/spine/tests/test_journey_5_verifier_establishes.py`'s bytes at `01591afc7dd4af6929c1535fca92eef0781a8c496b18ec9b4c17df0dd4ed9abb` on this base.**"
+- **Door 5064, the ruling-64(b) and ruling-123 second door** (`DOOR-APPEALS-b-r4-5064.md`): "**Verdict: SAFE, and RULING 123: NO.**", for journeys 1 and 5.
+
+**The door's condition, carried into this record.** Door 5063's item 4 and A1 attach a condition, under rulings 101 and 198.
+- Until the founder answers item 38, no record (ledger row, landing body, digest) may say her receipt page answers the covenant's whole question, "was I covered, and why not?".
+- J-1.appeals' evidence is to read: "outcome shown; reason sealed, not shown". This register says it so.
+
+**What changed, and why, each its own commit:**
+- `cf7dc3272` (5064's A1): the four-answers and nobody-holds-it witnesses pin their pages whole, against `_page_html` bytes and the `_page_headers` set, with the receipt checked absent first.
+  - At HEAD, its K1 (a hidden card id on a record-expired page), K2 (a dated paragraph there) and K3 (a hidden appeal id on an unheld page) each passed: "Ran 2 tests … OK".
+  - With the new witnesses, K1 and K2 turn the record-expired subtest red (`"…</p><span hidden>a17c5435-… != …</p><p>You do not need to report it again…"`, `"…<p>2026-10-12</p>… != …"`), and K3 the unheld page (`"…/h1><span hidden>c555510b-… != …/h1><p>You said this was wrong…"`).
+- `7bae2bb16` (5064's A2, its C2): an appeal's receipt opens nothing on a campus that is not fictional, in the shape of MB-1's M4. Red under C2: `Tuples differ: (200, b"<!doctype html>…[531 chars]ml>") != (404, b"<!doctype html>…[451 chars]ml>")`.
+- `4bc431cd5` (5064's A3, its C3): a queued anchored alarm drains before quieter reports.
+  - Under C3 the committed witness passed. The new one failed: `AssertionError: 'appeal_id' not found in {'priority': 'normal', …`.
+- `d91efacdb` (5064's A4, its C1b): an alarm's receipt is proved before it queues. Red under C1b: `Tuples differ: (200, b'{"disposition":"queued","card_id":[131 chars]ll}') != (404, b"<!doctype html><html lang=en><meta[451 chars]ml>")`.
+- `071204109` (5063's A2): an un-anchored appeal on a campus that is not fictional is told no draft words.
+  - Its reply carries the disposition, `card_id`, `appeal_id` and the 911 flags, and no `words`, `mark` or receipt. This is the hand's reading of SR-5: no drafted member words leave the system for a real campus.
+  - Red first, the witness over HEAD: `Tuples differ: ('appealed', 'You said this was wrong. A named human h[28 chars]ked') != ('appealed', None, None)`.
+- `ba8bcd52a` (5064's A8, 5063's A4): the `appeal.opened` fixture in `test_human_act_actor.py` carries its producer's keys: `"via": "receipt"`, `tripwire` and `provenance`. Fixture data only: by AST, 44 → 44 assertion sites, none removed or added, and no red is possible.
+- `beed4aca6` (5063's A3): `disposition_read.py`'s comment says "her receipt", not "her receipt's token". It is corrected in place, which is lawful for a comment, with the old words named beside the new. It now says no page offers a late contest. That surface is the founder's with item 38, and nothing was built for it.
+- `e037cbafd` (5064's A6, 5063's A5): journey 1 prints no receipt on any failure (below).
+- `5d8376437`: journey 1 re-bound (below).
+- `3fc069e34` (5064's A7, 5063's A6): the round-4 citation now names the restored report.
+
+**Changed assertions, verbatim before → after:**
+- **`test_appeals.py`** (unlanded), by AST 143 → 161 sites, none removed. The 18 added:
+  - the `_whole` helper's four checks (status, the receipt absent, the bytes, the headers) and the two calls to it;
+  - the not-fictional appeal page's four;
+  - the no-drafts reply's three;
+  - the unproved alarm's three (her receipt handed, the refusal, the overflow count);
+  - the drain's priority, and the 20-admitted-3-queued pin.
+  - One fixture changes: the T8 witness's `for n in range(20)` → `for n in range(23)`.
+  - Two campuses are added, T8's neighbour T9.
+- **`test_journey_1_member_reports.py`** (bound), by AST 119 → 123 sites:
+  - Before: `self.assertEqual({k: appealed.json()[k] for k in ('disposition', 'card_id', 'report_id', 'words', 'mark', 'receipt')}, {…, 'mark': DRAFT_MARK, 'receipt': None})`. After: the same without `'receipt'`, plus `self.assertTrue(appealed.json()['receipt'] is None, "her contest's reply was handed a receipt")`.
+  - Added before the pages' equalities: `self.assertFalse(receipt['receipt'] in opened.text, …)`, `self.assertFalse(smoke['receipt'] in r.text, …)` and `self.assertFalse(uncovered.json()['receipt'] in hers.text, …)`.
+  - The ④ loop's and `shown`'s `assertNotIn(kept, …)` are unchanged in source. Their tuples lose `receipt["receipt"]` and `smoke["receipt"]`, now checked by the added `assertFalse` before them.
+  - Meaning unchanged: the same membership is refused, and no failure prints a receipt.
+  - Bite: with her receipt leaked into her page as a comment, journey 1 fails at `AssertionError: True is not false : her receipt page carries her receipt`. That log holds no receipt-shaped string.
+- **`test_human_act_actor.py`** (a checker module): fixture data only, as above.
+
+**The re-binding** (ruling 123, `exchange/RULINGS_2026-09-30.md:15-19`; in-branch under ruling 235):
+- Journey 1's digest moves `d4d558be6f9c6d4ef462a914adf5758c3c45655c133287dbec181ffc33623c38` → `8597d395d58490c6be068457269fbfb91e66746c0e3fb2e64edc6385b5c0ed0f` (68,737 bytes, its bytes at `e037cbafd`).
+- The refusal first, at 14:08:15 IST with the old digest: `packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_journey_1_member_reports.py`.
+- After the edit, at 14:08:31: `source contract OK`.
+- Journey 5's digest does not move, so 5063's signature and 5064's NO over it stand.
+
+**Doors owed on this tip:**
+- a fresh ordinary door and a fresh ruling-64(b) door, each over the record and the delta `3a45ca946..` this note;
+- ruling 123's two for journey 1 at `8597d395…`: an ordinary signature and the second door's NO.
+
+**Not done:**
+- A late-contest form on `/r/{receipt}` is the founder's with item 38, and was not built.
+- 5064's A5 (her receipt is now a write capability carried in a URL, while D12 says only "see") is for the founder with item 38, and is unchanged here.
+- The page's `queued={false}` and door 5063's earlier A3 stand as recorded.
+
+**Revert**, newest first: `git revert <this note's commit> 3fc069e34 5d8376437 e037cbafd beed4aca6 ba8bcd52a 071204109 d91efacdb 4bc431cd5 7bae2bb16 cf7dc3272`, then the round-5b lists. No revert has been run.
+
+### 33 · a correction to the round-6 note — 2026-10-13 (maker 4976)
+
+*Appended. The round-6 note stands as written.*
+
+- **It says "Two campuses are added, T8's neighbour T9." That is wrong: round 6 adds one campus, T9.** T8 was added in round 5b.
+  - Measured: `git diff 3a45ca946 HEAD -- packages/spine/tests/test_appeals.py` adds one `T9 = …` line and no `T8 = …` line.
+- **The rest of the note is final.** The session limit cut this maker at about 14:15 IST on 2026-10-12, after `c53ad7f69` and while the runs were under way. It resumed at 01:46 IST on 2026-10-13 with the tree as it stood (`c53ad7f69`, porcelain 0), and re-ran every module at the tip.
+
+### 33 · round-7 note — 2026-10-13 (maker 4976; rulings 64, 89, 123, 235, 259, 261, 263 and 265; it also extends entry 32, whose census of journey 1 grows 23 → 24)
+
+*Appended on `claude/appeals-recut-4976` from `39f4e7ac6`, new commits only. Nothing above is edited.*
+
+**The doors over round 6**, saved verbatim in the session record at `exchange/session-2026-10-11-claude/appeals/`:
+- **Door 5063, the ordinary door** (`DOOR-APPEALS-a-r5-5063.md`): "**Verdict: SAFE. No blocking finding.**" It signed: "**I sign `packages/spine/tests/test_journey_1_member_reports.py`'s bytes at `8597d395d58490c6be068457269fbfb91e66746c0e3fb2e64edc6385b5c0ed0f` on this base (`db89321a7`, tip `39f4e7ac6`).**"
+- **Door 5064, the ruling-64(b) and ruling-123 second door** (`DOOR-APPEALS-b-r5-5064.md`): "**Verdict: SAFE, and RULING 123: NO.**"
+
+**The rulings this round answers** (`exchange/RULINGS_2026-10-13.md`):
+- **263, as selected:** "Seated sentences per outcome, never free text".
+- **261, as selected:** "Yes to both". Its question reads "your receipt proves the contest (one report, one capability) and the link that shows her page may also file a contest in her name, with the member sentence widened to say so"; this round reads it as "the receipt proves the contest; her link may file one".
+- **259**, classes 2, 3 and 9: privacy defaults, DRAFT words under the weekly lock, and sheet lines in a drafts file.
+- **265:** product design inside the covenant is the hand's.
+- **267** queues the per-outcome "why not" sentences for next week's frames.
+
+**Door 5063's round-4 condition, quoted verbatim** (`DOOR-APPEALS-a-r4-5063.md`, its item 4): "until he answers, no record (ledger row, landing body, digest) may say her page answers "why not". J-1.appeals' evidence should read "outcome shown; reason sealed, not shown"."
+- **Dated 2026-10-13:** the condition is answered by the per-outcome why-not sentences of ruling 263 once he seats them. Until he locks them at his weekly lock, they show under the mark.
+- The evidence line "outcome shown; reason sealed, not shown" stays true: the seat's typed reason is still sealed on `appeal.answered` and never on her page. What her page now adds is the hand's DRAFT sentence for the outcome, not the seat's reason.
+- This replaces the round-6 note's wider paraphrase of the condition (door 5064's round-5 A2).
+
+**What changed, and why, each its own commit:**
+- **`d72ce1823` (ruling 263):** `appeal.WHY_NOT` holds one sentence per outcome `OUTCOMES` names, and `_said` puts that outcome's own sentence after "Answered: <outcome>.". Item 38's interim (round 5b: the outcome alone) is replaced.
+  - Red, the witnesses over HEAD: the four-answers subtests and the two-people witness each failed. For example: `Tuples differ: (200,[76 chars]red. DRAFT — not seated') != (200,[76 chars]red. The person who checked found that our not[34 chars]ted')`.
+  - Green: `Ran 3 tests … OK`, with M6.
+  - Bite: every outcome showing the covered sentence turns three subtests red.
+- **`b1caea522` (ruling 261):** her report's page ends with the contest form, after D12. The form has no action, so the receipt is never written into the page.
+  - `POST /r/{receipt}` files the contest with the receipt as proof, so it is in her name. It answers only in MB-1's page shapes: her page with the contest leading, the receipt door's refusal, the outage page, or her page unchanged with 422.
+  - **D12 was a DRAFT**, rendered through `_drafted` with "DRAFT — not seated", so its words changed under the mark. An un-anchored appeal's own page keeps D12's first words.
+  - Red, the witnesses over HEAD:
+    - `'<form method=post>' not found in …`;
+    - `Lists differ: [(405, b'{"detail":"Method Not Allowed"}'), …] != [(404, b"<!doctype html>…")]`;
+    - `AttributeError: … no attribute 'ANYONE_WITH_THE_APPEAL_LINK'`.
+  - Green: `Ran 10 tests … OK`, with the four answers and the whole of test_member_door.
+  - Bite: the form on an appeal's page (`'<form' unexpectedly found in …`) and the page's contest filed un-anchored (`Tuples differ: (200, …We have your report… != (200, …You said this was wrong…`) each turn the form witness red.
+- **`a32934f50` (door 5064's round-5 A1):** the unheld anchored contest's report page on T2 is compared whole. Under its W1 leak the committed suite passed whole (`Ran 37 tests … OK`); this witness fails: `"<!do[476 chars]</p><span hidden>ebb9bbfc-… != "<!do[476 chars]</p><p>You do not need to report it again…`.
+- **`3fec9f975` (door 5063's round-5 A2):** `_shown` checks the receipt absent first. Bite: with her receipt leaked into her page, two `_shown` witnesses fail at `AssertionError: True is not false : a page carries its receipt`, and the log holds no receipt.
+- **`f3c93c7c1`:** journey 1 carries the why-not sentences, the form (through `_page_html`) and its census `POST /r/{receipt}` (23 → 24).
+  - Red, HEAD's journey: `AssertionError: Items in the first set but not the second: 'POST /r/{receipt}' : a session-less route the census classifies was added or removed …`.
+  - Green: `Ran 1 test in 30.267s`, OK.
+- **`6cff863a1`:** journey 1 re-bound (below).
+- **`0db7da2ba` (class 9):** `exchange/SHEET-DRAFTS.md`, the entry "The appeals' seated why-not sentences, ruling 263".
+
+**The DRAFT sentences, verbatim, with their word counts:**
+- `covered`, 11 words: "The person who checked found that our notice did reach you."
+- `should_have_been`, 18 words: "The person who checked found that you should have been told, and that we did not tell you."
+- `correctly_not_covered`, 18 words: "The person who checked found the problem was not where you were, so no notice went to you."
+- `record_expired`, 18 words: "We no longer keep the record that would show what happened, so we cannot say more than this."
+- D12 widened, 18 words: "Anyone with this link can see this page and contest in your name, so keep it to yourself."
+- D12's first words, kept on an appeal's page, 13 words: "Anyone with this link can see this page, so keep it to yourself."
+- The form, 8 and 4 words: "What is wrong with how this was handled?" and "Say this is wrong".
+
+**The outcomes behind them.** They are enumerated from the code (`OUTCOMES`): `covered`, `should_have_been`, `correctly_not_covered`, `record_expired`. Ruling 263's option text lists "(record expired, should have been, held, answered)".
+- "Held" (and "unheld") are the contest's states before an answer. They carry no outcome, and their sentences already exist.
+- The other two answer outcomes, `covered` and `correctly_not_covered`, each get their own sentence.
+- This mapping is the hand's to confirm.
+
+**Changed assertions, verbatim before → after:**
+- **`test_appeals.py`** (unlanded), by AST 161 → 176 sites. Three are re-pinned:
+  - `self.assertEqual((status, shown[2]), (200, self._contested(f'{HELD} Answered: {said}.')))` → `…self._contested(f'{HELD} Answered: {said}. {why_not[outcome]}')))`, with the four outcome sentences written out in the test;
+  - `self.assertEqual(self._whole(mine['receipt'], self._report_page(self._contested(f'{HELD} Answered: {said}.'))), 200)` → the same with `{why_not[outcome]}`;
+  - `self.assertEqual(self._shown(ana['receipt'])[1][2], self._contested(f'{HELD} Answered: you were correctly not covered.'), …)` → `… covered. The person who checked found the problem was not where you were, so no notice went to you.'), …)`.
+  - Added:
+    - "another outcome's sentence absent";
+    - the `_shown` absence check;
+    - the form witness's eleven: the form present, absent elsewhere ×1 in a loop, her receipt absent, the bytes, the headers, in her name, the seal, the second's status, the collapse count;
+    - the refusal witness's two;
+    - the unheld page's two.
+  - The appeal page's expected D12 is now `door.ANYONE_WITH_THE_APPEAL_LINK`, and the not-fictional drafts list gains it.
+- **`test_member_door.py`** (MB-1's), by AST 54 → 55:
+  - Added: `self.assertEqual(set(appeal.WHY_NOT), set(appeal.OUTCOMES), 'an outcome has no why-not sentence, or one too many')`.
+  - M6's word list gains the four sentences, `ANYONE_WITH_THE_APPEAL_LINK`, `CONTEST_LABEL` and `CONTEST_BUTTON`.
+- **`test_journey_1_member_reports.py`** (bound), by AST 123 → 123:
+  - No assertion's source changes.
+  - `_page_html` writes the form out literally after the widened D12.
+  - `SESSIONLESS` gains `"POST /r/{receipt}"`.
+  - ⑦'s expected answered pages gain the outcome sentences, and the appeal page's D12 is its first words.
+
+**The re-binding** (ruling 123, `exchange/RULINGS_2026-09-30.md:15-19`; in-branch under ruling 235):
+- Journey 1's digest moves `8597d395d58490c6be068457269fbfb91e66746c0e3fb2e64edc6385b5c0ed0f` → `754072608c3c362de18dc1012e740428e37100d13335e8f91b8d408a78526a5d` (71,060 bytes, its bytes at `f3c93c7c1`).
+- The refusal first, at 07:23:23 IST: `packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_journey_1_member_reports.py`.
+- After the edit, at 07:23:38: `source contract OK`.
+- Journey 5 does not move.
+
+**Two dated corrections to the round-6 note** (doors 5063's round-5 A3 and 5064's round-5 A3):
+- **Its groupings.** By AST, `_whole` makes 3 checks plus 2 calls to it, where the note said "four checks … and the two calls"; the no-drafts reply makes 4, where it said "three". The total of 18 stands.
+- **Its revert line** omits `39f4e7ac6`. The literal list of all twelve round-6 commits, newest first: `39f4e7ac6 c53ad7f69 3fc069e34 5d8376437 e037cbafd beed4aca6 ba8bcd52a 071204109 d91efacdb 4bc431cd5 7bae2bb16 cf7dc3272`.
+
+**Doors owed on this tip.** Each is the delta `39f4e7ac6..` this note, in order:
+1. door 5063, the ordinary door, with ruling 123's signature over journey 1 at `75407260…`;
+2. door 5064, the ruling-64(b) door, with ruling 123's second-door NO.
+
+**Not done:**
+- An emergency-worded contest filed from her receipt page is answered with her page, whose safety line leads with 911; no §5.8 deflection renders or seals there. Its held card waits for pass 1c (J6, unlanded; ruling 246's lane), as a queued contest's does. This is named as a `ponytail:` ceiling in `receipt_door`; a rendered deflection on that route is the upgrade.
+- `exchange/SHEET-DRAFTS.md` in this branch carries only the appeals' entry, under the hand's header. It merges under the hand's entries 1 and 2 at landing.
+- D12's lock is the founder's at his weekly lock.
+
+**Revert**, newest first, this round: `git revert <this note's commit> 0db7da2ba 6cff863a1 f3c93c7c1 3fec9f975 a32934f50 b1caea522 d72ce1823`, then round 6's twelve above. No revert has been run.
+
+### 33 · a correction to the round-7 note — 2026-10-13 (maker 4976)
+
+*Appended. The round-7 note stands as written.*
+
+- **It counts "the form witness's eleven". By AST the form witness adds 9 assertions:**
+  - the form present;
+  - absent elsewhere (one site, in a loop);
+  - her receipt absent;
+  - the bytes;
+  - the headers;
+  - in her name;
+  - the seal;
+  - the second contest's status;
+  - the collapse count.
+- **The totals stand.** test_appeals gains 18 sites and loses 3, 161 → 176: the three re-pinned, "another outcome's sentence", the `_shown` absence check, these 9, the refusal witness's 2 and the unheld page's 2.
+- **Revert, newest first, all of round 7.** The round-7 note's own line predates the count correction. In full: `git revert <this line's commit> 687bb8f87 88d3e6f7e 0db7da2ba 6cff863a1 f3c93c7c1 3fec9f975 a32934f50 b1caea522 d72ce1823`, then round 6's twelve (`39f4e7ac6 … cf7dc3272`, in the round-7 note). No revert has been run.
+
+### 33 · round-8 note — 2026-10-13 (maker 4976; rulings 64, 89, 235 and 259)
+
+*Appended on `claude/appeals-recut-4976` from `82fb510fa`, new commits only. Nothing above is edited.*
+
+**The doors over round 7**, saved verbatim in the session record at `exchange/session-2026-10-11-claude/appeals/`:
+- **Door 5063, the ordinary door** (`DOOR-APPEALS-a-r6-5063.md`): "**Verdict: REFUSED, on one blocking finding.**" Its signing sentence: "**I sign `packages/spine/tests/test_journey_1_member_reports.py`'s bytes at `754072608c3c362de18dc1012e740428e37100d13335e8f91b8d408a78526a5d` on this base (`db89321a7`, tip `82fb510fa`).**"
+- **Door 5064, the ruling-64(b) and ruling-123 second door** (`DOOR-APPEALS-b-r6-5064.md`): "**Verdict: REFUSED, on one blocking finding (B1); RULING 123: NO.**"
+
+**The cure of B1, the same harm in both reports** (`01e50ae6c`).
+- **The harm.** An emergency written into her receipt page's contest form got her status page back: no §5.8 deflection, no seal, and no sweep took the card. On a full window the alarm was queued and her page came back unchanged.
+- **Now:**
+  - When the contest's words trip the wire, `POST /r/{receipt}` answers with `receipt_door.deflection_page`.
+  - When the contest engaged her card, the route seals that render by calling the member page's own callback, `deflection_rendered`: one `redirect.deflection_sealed`, the card to `contact_attempted`, and pass 1 takes it. A 409 from the callback, such as on a closed card, seals nothing.
+  - When the alarm is queued, the page's last sentence says it waits in line, and nothing is sealed.
+  - The `ponytail:` ceiling that pointed at J6's pass 1c is struck in `receipt_door`.
+- **Red first,** the witnesses over HEAD:
+  - (h): `Tuples differ: (200,[118 chars]itle>Report status</title><body style='font:16[849 chars]ml>") != (200,[118 chars]itle>If someone may be in danger, call 911 now[546 chars]ml>")`;
+  - (i): `Tuples differ: (200,[118 chars]itle>Report status</title><body style='font:16[758 chars]ml>") != (200,[118 chars]itle>If someone may be in danger, call 911 now[564 chars]ml>")`.
+- **Green:** `Ran 4 tests … OK`, with the form witness.
+- **Bite:**
+  - the seal removed: `Lists differ: [(0,)] != [(1,)]`;
+  - the queued alarm told it was received: `…p>We received what you said, and the campus wi… != …p>We saved what you said, but it is still wait…`.
+
+**Door 5064's A1 (its F1) and A2: one witness,** `test_the_RECEIPT_PAGE_route_s_own_REFUSALS_store_NOTHING`. It covers:
+- words the report door refuses (25,000 characters, blank, a NUL): 422, her page unchanged, nothing stored;
+- her report id under another report's MAC: refused byte for byte;
+- an appeal's own receipt posted: refused byte for byte;
+- a receipt no key signed: refused with `_conn` patched to raise.
+
+Bite:
+- F1 (refused words filed): `Tuples differ: (200, b"<!doctype html>…[1032 chars]ml>") != (422, b"<!doctype html>…[930 chars]ml>")`;
+- an unsigned receipt opening a connection first: `AssertionError: a connection opened for an unsigned receipt`.
+
+**Door 5063's A1 goes to his weekly lock.** Two of ruling 263's sentences say more than their outcome class guarantees:
+- `covered`'s "our notice did reach you";
+- `correctly_not_covered`'s "the problem was not where you were".
+
+Under class 3 of ruling 259 a DRAFT sentence does not block. They are not changed here. The door's suggested wording and its reasons are in its report.
+
+**Changed assertions, verbatim before → after:**
+- **`test_appeals.py`** (unlanded), by AST 176 → 193, none removed. The 17 added:
+  - (h)'s six: the receipt absent, the page, the headers, one seal, `contact_attempted`, the sweep's `('waiting_proof', None, 'callback_stage')`;
+  - (i)'s five: the receipt absent, the page, the headers, overflow +1, no seal;
+  - the refusals witness's six: 422 with her page ×1 in a loop, rows unchanged ×2, refused ×1 in a loop, the unsigned refusal under the patch, `read` None.
+  - Plus the helper `_deflection` and campus T10.
+- **`test_member_door.py`** (MB-1's): M6's word list gains the deflection page's five strings. By AST, 55 → 55 assertion sites.
+- **Journey 1:** its bytes do not move (`git diff --quiet 82fb510fa HEAD` over it and the contract, rc=0). Door 5063's signature at `75407260…` stands, and no re-binding is owed.
+
+**The DRAFT words, verbatim, with their word counts** (also in `exchange/SHEET-DRAFTS.md`):
+
+| words | text |
+|---|---|
+| 9 | If someone may be in danger, call 911 now |
+| 8 | Your words suggest this could be an emergency. |
+| 13 | Call 911, or Campus Safety at 555-0199 (demo) — a person answers, immediately. |
+| 12 | We received what you said, and the campus will see it too. |
+| 17 | We saved what you said, but it is still waiting in line. Do not wait for it. |
+
+The drafts entry's heading says "drafted 12:37 IST". The clock read 12:36:32 when it was written.
+
+**Doors owed on this tip**, delta `82fb510fa..` this note, under §4.8b:
+1. door 5063, the ordinary door, re-reading B1's cure;
+2. door 5064, the ruling-64(b) door, re-reading B1's cure.
+
+Journey 1 is unchanged, so no new ruling-123 signature is needed. 5064's NO over `75407260…` stands.
+
+**Revert**, newest first, this round: `git revert <this note's commit> 8e83f662e 01e50ae6c`, then round 7's ten (`82fb510fa 687bb8f87 88d3e6f7e 0db7da2ba 6cff863a1 f3c93c7c1 3fec9f975 a32934f50 b1caea522 d72ce1823`). No revert has been run.
+
+### 33 · round-9 note — 2026-10-13 (maker 4976; rulings 64, 89 and 235)
+
+*Appended on `claude/appeals-recut-4976` from `f96b80351`, new commits only. Nothing above is edited.*
+
+**The doors over round 8**, saved verbatim in the session record at `exchange/session-2026-10-11-claude/appeals/`:
+- **Door 5063, the ordinary door, under §4.8b** (`DOOR-APPEALS-a-r7-5063.md`): "**Verdict: SAFE. My round-6 B1 is cured.**"
+- **Door 5064, the ruling-64(b) and ruling-123 door, under §4.8b** (`DOOR-APPEALS-b-r7-5064.md`): "**Verdict: SAFE, and RULING 123: NO.**"
+
+**Three cures from their advisories, each its own commit:**
+- **`8c54027eb` (door 5063's A1).** A database fault on the seal's own connection answered a bare "500 Internal Server Error", with no 911 on it.
+  - The route now catches `(HTTPException, psycopg.Error)` around `deflection_rendered` and still answers the deflection page. The appeal stays filed, nothing is sealed, and the card stays `engaged`, unsealed.
+  - That is the state of a member page whose render never confirmed: ruling 246's lane, which J6's unlanded pass 1c closes.
+  - The lesser case, a fault during `status` after the contest committed, answers MB-1's outage page, safety line first. It is named in the docstring and left as it is.
+  - Red, with the route's second connection failing and the witness over HEAD: `AssertionError: Tuples differ: (500, 'Internal Server Error') != (200, "<!doctype html><html lang=en><meta [673 chars]ml>")`.
+  - Green: `Ran 2 tests … OK`.
+- **`933187945` (door 5064's A1, its D5).** The emergency witness gains a closed-card case. On a `closed_not_campus` card, an emergency from her receipt page still gets the deflection page, with 0 seals and the card left `closed_not_campus/none`.
+  - D5 driven (a seal inserted on the callback's 409): the committed emergency witness passed under it. The only failure among the module's 42 was the seal-fault witness counting D5's extra connection (`3 != 2`).
+  - With the new case: `AssertionError: Lists differ: [(1, 'closed_not_campus/none')] != [(0, 'closed_not_campus/none')]`.
+  - Green: `Ran 1 test … OK`.
+- **`805692e93` (doors 5063 and 5064, A2).** One line beside the route's seal in `receipt_door.py`'s docstring. Words only, and no new DRAFT words.
+
+**The seal on her receipt page's route attests sending, not seeing.** The server seals as it composes the page. The seal records that the deflection was sent, not that she saw it, and no record may read it as "she saw the guidance".
+
+**Changed assertions, verbatim before → after.** `test_appeals.py` (unlanded), by AST 193 → 200, none removed. The 7 added:
+- the seal-fault witness's four:
+  - `self.assertFalse(mine['receipt'] in alarm.text, …)`;
+  - `self.assertEqual((alarm.status_code, alarm.text), (200, _page_html(self._deflection('We received what you said, and the campus will see it too.'))), …)`;
+  - `self.assertEqual(len(calls), 2, …)`;
+  - the (appeals, seals, overlay) row `[(1, 0, 'engaged')]`;
+- the closed-card case's three:
+  - the receipt absent;
+  - `self.assertEqual((late.status_code, late.text), (200, expected), …)`;
+  - the (seals, base/overlay) row `[(0, 'closed_not_campus/none')]`.
+
+**Journey 1 and `tools/stranger_sources.json` are untouched:** `git diff --quiet f96b80351 HEAD` over both gives rc=0. Door 5063's signature at `754072608c3c362de18dc1012e740428e37100d13335e8f91b8d408a78526a5d` stands, and so does door 5064's NO.
+
+**Doors owed**, each round 8 under §4.8b, on the delta `f96b80351..` this note:
+1. door 5063;
+2. door 5064.
+
+**Revert**, newest first: `git revert <this note's commit> 805692e93 933187945 8c54027eb`, then round 8's `f96b80351 8e83f662e 01e50ae6c`. No revert has been run.
+
+### 33 · round-10 note — 2026-10-13 (maker 4976; rulings 64, 89 and 235)
+
+*Appended on `claude/appeals-recut-4976` from `3ccfd87c5`, new commits only. Nothing above is edited.*
+
+**The doors over round 9**, saved verbatim in the session record at `exchange/session-2026-10-11-claude/appeals/`:
+- **Door 5063, the ordinary door, under §4.8b** (`DOOR-APPEALS-a-r8-5063.md`): "**Verdict: SAFE.**"
+- **Door 5064, the ruling-64(b) and ruling-123 door, under §4.8b** (`DOOR-APPEALS-b-r8-5064.md`): "**Verdict: SAFE, and RULING 123: NO.**"
+
+**Two cures from their advisories:**
+- **`19a181d1c` (door 5064's A1).** The seal's catch was wide and silent. It now splits:
+  - the callback's `HTTPException` (nothing live, e.g. a closed card) stays silent;
+  - a `psycopg.Error` logs one warning, "receipt door: the seal failed (<class>) on card <card id>", the way the sibling catch "receipt door: the contest failed" does. It never carries her words or a receipt.
+  - Her page is unchanged.
+  - Red, the extended witness over HEAD: `AssertionError: no logs of level WARNING or higher triggered on packages.spine.api.app`.
+  - Green: `Ran 2 tests … OK`.
+- **`6032737f6` (door 5063's A1).** The comment at the seal call in `_contest_from_page` now reads: "the member page's own seal, at this render (§5.8). It records that the deflection was SENT, not that she saw it". This is words only.
+
+**Changed assertions, verbatim before → after.** `test_appeals.py` (unlanded), by AST 200 → 203, none removed.
+- Before: `with mock.patch.object(api, "_conn", second_fails):`.
+- After: `with mock.patch.object(api, "_conn", second_fails), self.assertLogs("packages.spine.api.app", level="WARNING") as logs:`.
+- Added:
+  - `self.assertEqual(logs.output, [f"WARNING:packages.spine.api.app:receipt door: the seal failed (OperationalError) on card {mine['card_id']}"], …)`;
+  - `self.assertFalse(any(mine["receipt"] in m or "trapped" in m for m in logs.output), …)`.
+- The witness's earlier assertions are unchanged. The deflection page is still compared byte for byte, and the (appeals, seals, overlay) row is still `[(1, 0, 'engaged')]`.
+
+**Journey 1 and `tools/stranger_sources.json` are untouched:** `git diff --quiet 3ccfd87c5 HEAD` over both gives rc=0. Door 5063's signature at `754072608c3c362de18dc1012e740428e37100d13335e8f91b8d408a78526a5d` stands, and so does door 5064's NO.
+
+**Doors owed:** doors 5063 and 5064 read round 10 with the landing's texts.
+
+**Revert**, newest first: `git revert <this note's commit> 6032737f6 19a181d1c`, then round 9's `3ccfd87c5 805692e93 933187945 8c54027eb`. No revert has been run.
+
+### 33 · round-11 note — the migration re-keyed 0129 → 0132 — 2026-10-13 (maker 4976; class 7 of ruling 259; rulings 64, 89 and 235)
+
+*Appended on `claude/appeals-recut-4976` from `1f069b85a`. Nothing above is edited. Every "0129" this entry's earlier notes give for the appeals' migration (`appeals_by_clock`) reads as **0132** from `8d9a76ba6`. The notes stand as the number then stood.*
+
+**Why the number moved.**
+- Main (`659efeedd`) took 0129 for HARDENER-1.
+- AC-10 re-keyed to 0130 (`claude/ac10-crash-5021` at `77b93485c`).
+- STAGING-1 is being re-keyed to 0131.
+- The appeals land after both, so their migration takes 0132.
+
+**Every byte moved, before → after (`8d9a76ba6`):**
+- `db/migrations/0129_the_appeal_count_has_an_index.sql` → `db/migrations/0132_the_appeal_count_has_an_index.sql` (`git mv`).
+- Line 1: `-- 0129 — THE APPEAL COUNT HAS AN INDEX …` → `-- 0132 — …`, with the old line struck beside it and a dated RE-KEYED paragraph (6 lines). The older header paragraphs keep 0129 where they tell the number as it then stood.
+- The self-record: `VALUES ('0129', …)` → `VALUES ('0132', …)`.
+- The file has no `COMMENT ON` and no body comment naming its number.
+- `intake/damper.py`: "served by 0129's `appeals_by_clock`" → "served by 0132's …".
+- `test_damper.py`: the plan test's message "0129 built for this predicate" → "0132 built …". The message only; the assertion is unchanged.
+- `ARCHITECTURE_MAP.md`, regenerated on the branch: the row `0129_the_appeal_count_has_an_index.sql` → `0132_…`. The branch's count stays 129.
+- **Not moved:**
+  - `test_migrations.py` has no key for this migration (it adds no weakening, no ALWAYS trigger and no RLS), so it is untouched.
+  - No apply-harness probe names the migration.
+  - `appeal.py`'s three mentions of 0129 are struck history about the receipt-token column round 5b removed, and they stay.
+
+**The anchors**, by `test_ENABLE_REPLICA_TRIGGER_IS_AN_ENUMERATED_WEAKENING`'s own definition: each `db/migrations/[0-9]*.sql` through `test_migrations.strip_comments`, then `ENABLE\s+ALWAYS\s+TRIGGER` and `ENABLE\s+ROW\s+LEVEL\s+SECURITY`, IGNORECASE.
+- The appeals' 0132 alone: ALWAYS 0, RLS 0. Its only statement is `CREATE INDEX`.
+- Over the probe's merged corpus (main + AC-10 + the appeals; 131 files, 0001–0130 and 0132): ALWAYS 110, RLS 64. That equals the probe's pinned 110 and 64, and the appeals move neither.
+- **At landing:** with STAGING-1's two, the anchor is main 107 + AC-10 3 + STAGING-1 2 + the appeals 0 = **112**. The re-measure is STAGING-1's to carry.
+
+**The scratch merge** is at `<scratchpad>/4976/r11/probe`:
+- **How it was built:**
+  - a local `git clone` of AC-10's probe at `d7e6c0bd2` (main `659efeedd` + AC-10 `77b93485c`);
+  - then this branch, brought in from this worktree by a local `git fetch` of the worktree's own path (no remote);
+  - then `merge --no-ff --no-edit 8d9a76ba6`, committed in the probe as `f3cd73465`.
+- **The base:** AC-10's probe. STAGING-1's probe does not exist yet, and 0131 is reserved for STAGING-1.
+- **Three files conflicted.** All are resolved by `<scratchpad>/4976/r11/resolve_4976.py`, both sides kept whole:
+  - `exchange/CHECKER_CHANGES.md`, 1 hunk: main's and AC-10's entries, one blank line, then MB-1's and the appeals'. The result is append-only against main (+1105/−0).
+  - `ARCHITECTURE_MAP.md`, 3 hunks: both rows kept, then regenerated. Regeneration moved 3 count lines, which were merge artifacts: `**98 modules · 496 public symbols**` → `**100 modules · 516 public symbols**`, `**165 files**` → `**167 files**`, and `**130 migrations**` → `**131 migrations**`.
+  - **`tools/stranger_sources.json`, 1 hunk, outside the brief's list.** AC-10 re-bound journeys 3 and 4, and this unit re-bound journey 5, on adjacent lines. Each line is taken from the side that moved it: journeys 3 and 4 from AC-10, journey 5 from the appeals. Journey 1 merged clean to this unit's `75407260…`.
+  - `test_migrations.py` did not conflict; this branch does not touch it.
+- **The gapless result.** It is red by design, on the reserved 0131:
+  - `test_migrations_exist_and_gapless`: `AssertionError: Lists differ: [1, 2[479 chars]… 128, 129, 130, 132] != [1, 2[479 chars]… 128, 129, 130, 131]`.
+  - `test_migration_release`'s corpus test refuses the same gap: `AssertionError: 1 != 0 : migrate: REFUSED: migration versions must be contiguous from 0001`.
+  - Both turn green once STAGING-1's 0131 lands before this unit. No stand-in was added.
+  - The branch alone (0001–0128 and 0132) is refused by the gapless test by construction. It is shaped for the merge.
+- **The apply harness** applies `sorted(glob('*.sql'))` with no contiguity check. On the probe it printed `• applied 0130_an_ambiguous_send_reconciles_or_resends.sql · …`, then `• applied 0132_the_appeal_count_has_an_index.sql · sha reconciled 8719f14e0c72…`, then `db-apply: GREEN — migration zero applies and its laws hold on real PostgreSQL`.
+
+**Doors owed:** 5063 and 5064 read the re-key with the landing.
+
+**Revert**, newest first: `git revert <this note's commit> 8d9a76ba6`, then round 10's `1f069b85a 6032737f6 19a181d1c`. No revert has been run.
+
+### 33 · round-12 note — the landing number and the merged proof — 2026-10-13 (maker 4976; rulings 64, 89, 123 and 235)
+
+*Appended on `claude/appeals-recut-4976` from `051965c62`. Nothing above is edited.*
+
+**The landing order and the number.** The order is main `659efeedd` (HARDENER-1, 0129, entry 32) → AC-10 (0130, entry 33) → STAGING-1 (0131, entry 34) → the appeals (0132). This unit's register entries 32 and 33 (with their notes) are read together as **entry 35** at landing. Their headings are not edited.
+
+**The proof is a scratch merge** onto STAGING-1's final probe, at `<scratchpad>/4976/r12/probe`.
+- **How it was built:**
+  - a local `git clone` of `<scratchpad>/5100/r6/probe` at `86aa496fb` (main + 0130 + 0131);
+  - `objects/info/alternates` names the shared object store, so the appeals' commits are read from disk, not fetched;
+  - `git merge --no-ff --no-edit 051965c62`, committed inside the probe only as `d28928c9f03cd4dc69ef4b8903db5a363220d1ad`, with parents `86aa496fb` and `051965c62`.
+- **Three files conflicted, and nothing else.** Each was resolved by `<scratchpad>/4976/resolve_4976.py`, which refuses any other conflicting file:
+  - **`exchange/CHECKER_CHANGES.md`, 1 hunk:** the probe's side whole (HARDENER-1's 32, AC-10's 33 read as 32, STAGING-1's 34 read as 32), one blank line, then the appeals' whole addition over `a2eed0dfb` (119,097 bytes).
+    - The probe's register starts with `86aa496fb`'s and with `659efeedd`'s (True, True) and ends with the appeals' addition (True).
+    - Numstat against `86aa496fb`: +931/−0.
+  - **`ARCHITECTURE_MAP.md`, 4 hunks:** the probe's side, then regenerated by `tools/archmap.py`. Its diff against the probe's own map is exactly this unit's additions:
+    - module and symbol counts 98/496 → 100/516;
+    - the appeal and receipt-door symbols and modules;
+    - test files 166 → 168 (`test_appeals.py`, `test_member_door.py`);
+    - migrations 131 → 132 and the `0132_…` row;
+    - routes 63 → 66: `GET`/`POST /r/{receipt}` and the seat's two appeal routes, with MB-1's `GET /api/reports/{report_id}` gone.
+  - **`tools/stranger_sources.json`, 1 hunk:** each bound line from the side that moved it. Journeys 3 and 4 come from AC-10 (in the probe) and journey 5 from the appeals. Journey 1 merged clean to the appeals' `754072608…`.
+- **`test_migrations.py` did not conflict.** The appeals do not touch it. Under L6, 0132 needs no key: `ALLOWED_WEAKENINGS.get(version, [])` defaults to empty, and 0132's only statement is `CREATE INDEX`, which no enumerated weakening spelling matches. `"0129"`, `"0130"` and `"0131"` keep their own blocks.
+
+**The ALWAYS anchor, by definition and measurement.** The definition is the test's own: each `db/migrations/[0-9]*.sql` through the probe's `test_migrations.strip_comments`, then `ENABLE\s+ALWAYS\s+TRIGGER` and `ENABLE\s+ROW\s+LEVEL\s+SECURITY`, IGNORECASE.
+
+| corpus | files | ALWAYS | RLS |
+|---|---|---|---|
+| main 0001..0129 | 129 | 107 | 64 |
+| 0130 | 1 | 3 | 0 |
+| 0131 | 1 | 2 | 0 |
+| 0132 | 1 | **0** | 0 |
+| merged | 132 | **112** | 64 |
+
+The one assertion stays `…stripped), 112,`. The appeals add none.
+
+**Runs on the probe**, once each, one per call, `SPINE_TEST_WORKER=4976`:
+
+| run | load (1-min) before | result |
+|---|---|---|
+| test_migrations | 4.52 | `Ran 10 tests in 0.422s` / OK; `test_migrations_exist_and_gapless … ok`, `L6: … ok` |
+| test_migration_release | 3.96 | `migration-release: current corpus 132 hashes and repeat verified` / `Ran 18 tests in 39.085s` / OK |
+| test_schema_immutability | 7.04 | `Ran 6 tests in 17.334s` / OK |
+| apply harness (`CONTAINER='spine-scratch-pg-4976'`) | 6.94 | exit 0 (lines below) |
+| test_appeals | 9.50 | `Ran 42 tests in 36.916s` / OK |
+| test_member_door | 8.75 | `Ran 6 tests in 19.456s` / OK |
+| test_journey_1_member_reports | 8.27 | `Ran 1 test in 20.885s` / OK |
+| test_journey_5_verifier_establishes | 8.24 | `Ran 1 test in 21.257s` / OK |
+| test_damper (both sides changed it) | 9.46 | `Ran 58 tests in 22.995s` / OK |
+| test_human_act_actor (both sides changed it) | **11.83** | `Ran 10 tests in 18.113s` / OK |
+| test_suite_integrity | **11.26** | `Ran 6 tests in 39.984s` / OK |
+| test_fictional_register | 9.63 | `Ran 13 tests in 12.768s` / OK |
+| test_stranger | — | `Ran 34 tests in 4.852s` / OK |
+| `tools/archmap.py --check` on the probe | — | `archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration` |
+
+The apply harness printed:
+- `• applied 0129_the_hardener_names_its_catalogs.sql · sha reconciled 919e8642d1ff…`
+- `• applied 0130_an_ambiguous_send_reconciles_or_resends.sql · sha reconciled 14a7347293bb…`
+- `• applied 0131_a_staged_event_is_kept.sql · sha reconciled c429cad1bbeb…`
+- `• applied 0132_the_appeal_count_has_an_index.sql · sha reconciled 8719f14e0c72…`
+- `db-apply: GREEN — migration zero applies and its laws hold on real PostgreSQL`
+
+**A slip, disclosed:** the 1-minute load read 11.83 before `test_human_act_actor` and 11.26 before `test_suite_integrity`. Those two runs went ahead without the bounded minute's wait; both passed.
+
+**Ruling 123 and the sealed set:**
+- `git diff --name-only a2eed0dfb..051965c62` (48 files) ∩ the 14 bound files = journeys 1 and 5. Both were re-bound in-branch and signed by door 5063: journey 1 at `754072608…`, journey 5 at `01591afc…`.
+- `check_source` on the probe: `source contract OK`.
+- SEALED (12 entries) ∩ the diff = `[]`.
+
+**The person-data guard** over `a2eed0dfb..051965c62`: 48 paths, 9,859 added lines, `line hits 0 [], joined []`.
+
+**The branch alone is red by construction.** It holds 0001–0128 and 0132; 0129–0131 are absent, so the gapless law and the release tool refuse it. It lands only as the merged state proven above.
+
+**Doors owed:** doors 5063 and 5064, round 9, over `3ccfd87c5..` this note (rounds 10–12) and over the probe at `d28928c9f`.
+
+**Revert**, newest first: `git revert <this note's commit> 051965c62 8d9a76ba6`, then round 10's `1f069b85a 6032737f6 19a181d1c`, then round 9's `3ccfd87c5 805692e93 933187945 8c54027eb`. No revert has been run.
+
+### 33 · round-13 note — the landing number read as 36 — 2026-10-13 (maker 4976; rulings 64, 89 and 235)
+
+*Appended on `claude/appeals-recut-4976` from `edc2b102a`. Nothing above is edited.*
+
+**A correction to the round-12 note.** That note's landing order left MB-1 out. The hand's corrected order (from door 5120's finding on AC-10) is RULINGS-1 → R-1 → AC-10 (0130, entry 33) → STAGING-1 (0131, entry 34) → MB-1 (its entries 32a to 32e, read as 35a to 35e) → the appeals (0132) → EM-1 (37). So this unit's entries 32 and 33, with their notes, are read together as **entry 36** at landing, not 35. The migration stays 0132, since MB-1 adds none. No heading is edited.
+
+**How the landing merges onto MB-1.** MB-1 lands as one commit that applies its doored tip `db89321a7`, an ancestor of this branch since the round-5b re-cut. On a stand-in of that base, a plain merge from `a2eed0dfb` conflicts in eight files. The landing's window therefore merges with `db89321a7` as the merge base. Main's side of each file that only MB-1 changed is then MB-1's tip itself, so where this unit changed MB-1's files further, the merged file is this unit's, with no conflict. The register, the map and the stranger-source contract are resolved by round 12's rule.
+
+### 33 · round-18 note — ruling 261 cited by its line, and journey 1 re-bound — 2026-10-15 (maker 4976; rulings 64, 89, 123 and 235)
+
+*Appended on `claude/appeals-recut-4976` from `c51a506d1`. Nothing above is edited.*
+
+**The cure (records door 5137's A3, on #338).** Five comments and docstrings put the hand's reading of ruling 261 in quotation marks as his selection: `report_contest` in `api/app.py`, the module docstring of `api/receipt_door.py`, `test_her_RECEIPT_page_files_a_CONTEST_in_her_NAME` in `test_appeals.py`, and two comments in journey 1 (the `SESSIONLESS` entry for `POST /r/{receipt}`, and `_page_html`'s form). His selected option is "Yes to both" (`exchange/RULINGS_2026-10-13.md:11`). Each site now cites the ruling with that line, quotes only that label, and states the reading without quotation marks. No code, assertion or test moves. The map's `report_contest` line is regenerated.
+
+**The re-binding** (ruling 123, `exchange/RULINGS_2026-09-30.md:15-19`; in-branch under ruling 235):
+- Journey 1's digest moves `754072608c3c362de18dc1012e740428e37100d13335e8f91b8d408a78526a5d` → `8af2dbf8a955eff0e6183926aad4319d85435b482d261e38715ca9397924364f` (71,173 bytes). Its only change is the two comments above (+6 −4).
+- The refusal first, at 23:53:59 IST: `packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_journey_1_member_reports.py`.
+- After the edit, at 23:54:05: `source contract OK`.
+- Journey 5 does not move.
+
+**Doors owed on this re-binding:** ruling 123's two, an ordinary door's signature over journey 1's bytes at `8af2dbf8…` and a second door's written NO. Door 5063's signature at `75407260…` covers the bytes before this note, not these.
+
+**Revert:** `git revert <this note's commit>`. No revert has been run.

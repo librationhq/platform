@@ -191,11 +191,21 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
                      "oldest_draft_at": oldest.isoformat()})
 
     # ── the WAITING-CARD clock: pre-track cards nobody is moving ──────
+    # NOT the card an un-anchored appeal births (ruling 252, 2026-10-11;
+    # maker 4976): it carries no report, no organ moves it off `received`
+    # and no named human can; measured, this clock took it for a card
+    # nobody moved and would re-open its task after every answer, forever.
+    # Excluded by its appeal, not by the missing report: this module's
+    # witnesses build their waiting cards bare. The appeal's own aging is
+    # `appeal.py`'s owed clock.
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT card_id, base, created_at FROM spine.cards "
-            "WHERE tenant_id = %s AND base = ANY(%s) "
-            "  AND now() - created_at > make_interval(mins => %s)",
+            "SELECT c.card_id, c.base, c.created_at FROM spine.cards c "
+            "WHERE c.tenant_id = %s AND c.base = ANY(%s) "
+            "  AND now() - c.created_at > make_interval(mins => %s) "
+            "  AND NOT EXISTS (SELECT 1 FROM spine.appeals a "
+            "    WHERE a.tenant_id = c.tenant_id AND a.card_id = c.card_id "
+            "    AND a.concerns ? 'uncovered_claim')",
             (tenant_id, list(_CARD_WAITING_BASES), waiting["minutes"]))
         stuck = cur.fetchall()
     for card_id, base, since in stuck:

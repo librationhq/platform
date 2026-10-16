@@ -67,7 +67,13 @@ class LastInchFact(Fact):
 class UnavailableCapabilities(Fact):
     finalizer: Literal["unavailable"] = "unavailable"
     reporter_return: Literal["unavailable"] = "unavailable"
-    appeal: Literal["unavailable"] = "unavailable"
+    # ruling 252 (door 5050's A10; maker 4976): ~~"unavailable"~~ — the
+    # reporter appeals through the report door, by her receipt (MB-1's;
+    # corrected in place 2026-10-12, the appeals' round 6, door 5063's A3,
+    # from "her receipt's token") or by the un-anchored question
+    # (`packages/spine/appeal.py`). Through the API: no page offers a late
+    # contest (`/r/{receipt}` carries no form; the founder's, item 38).
+    appeal: Literal["report_door"] = "report_door"
     acceptance_transfer: Literal["unavailable"] = "unavailable"
     late_proof: Literal["not_evaluated"] = "not_evaluated"
     same_human_evaluation: Literal["not_evaluated"] = "not_evaluated"

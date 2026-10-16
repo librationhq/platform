@@ -126,6 +126,7 @@ from packages.spine.console.quarantine_read import (  # noqa: E402
 from packages.spine.api.app import ReportIn  # noqa: E402
 from packages.spine.api.session import WitnessedOperator  # noqa: E402
 from packages.spine.intake.damper import submit_report  # noqa: E402
+from packages.spine.intake.tripwire import TRIPWIRE_VERSION  # noqa: E402
 from packages.spine.notify.lifecycle import _ACTS  # noqa: E402
 from packages.spine.store.fold import (  # noqa: E402
     HUMAN_ACT_LITERALS, fold_staging)
@@ -313,6 +314,11 @@ HUMAN_ACTOR_SITES = {
     # TWO since F-008 (A) (2026-09-24): the manual entry's keying human,
     # and `close_work_order`'s `actor_ref` — the console close's human.
     "workorder/store.py": (2, ("workorder.linked", "workorder.closed")),
+    # 2026-10-11 (the appeal, ruling 252; maker 4976): TWO mentions — the
+    # appellant's own `appeal.opened` (by the identity the report door
+    # holds) and the witnessed seat's `appeal.answered`. The route between
+    # them, `appeal.routed`, is the machine's and is not counted.
+    "appeal.py": (2, ("appeal.opened", "appeal.answered")),
     # ── NOT staging writers: the ENFORCER and a READ ──
     # (and, since PR-120, a SECOND read — `triage/handoff.py`, last below)
     # `store/fold.py` is the refusal itself — the one site that ASKS the
@@ -461,6 +467,25 @@ _HUMAN_ACT_PAYLOADS = {
     "card.reopened": {
         "prior_terminal": "resolved",
         "reason": "the notice sent residents toward the closed stair"},
+    # 2026-10-11 (ruling 252; maker 4976): the appeal's two human acts,
+    # shaped as `appeal.py` seals them — what is contested (never the
+    # appellant's words), and the answer's outcome and reason.
+    "appeal.opened": {
+        "appeal_id": "00000000-0000-4000-8000-0000000000a6",
+        "concerns": {"kind": "report",
+                     "report_id": "00000000-0000-4000-8000-0000000000a7"},
+        # ~~"via": "receipt_token"~~ — 2026-10-12 (the appeals' round 6;
+        # doors 5063 A4 and 5064 A8): MB-1's receipt proves the anchor now,
+        # and `appeal.py` seals the tripwire's verdict and the server's
+        # provenance too, so the fixture carries what its producer carries
+        "tier": "unverified", "via": "receipt",
+        "tripwire": {"version": TRIPWIRE_VERSION, "hit": False},
+        "provenance": {"source": "member_web", "chain": "direct",
+                       "time": "2026-10-11T19:00:00+00:00"}},
+    "appeal.answered": {
+        "appeal_id": "00000000-0000-4000-8000-0000000000a6",
+        "outcome": "covered",
+        "reason": "The outage notice reached this address."},
     # PR-120 (0127): the two card-free artifact facts. **Not staged payloads
     # — REQUEST BODIES**, because nobody can type theirs: 0127 derives it
     # (ids, sha256, clock) from the artifact and revocation rows, and its
