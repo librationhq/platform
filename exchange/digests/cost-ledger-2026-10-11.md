@@ -1174,3 +1174,25 @@ One independent list-review round and one AC5 derivation round, requestedgpt-6.1
 2026-10-16T22:36:09.260316+05:30 —5221r4 and5218r4 reviewers returned; post21digest40 confirmed rounds=13maker25reviewer2investigator. 5217r4 registered15min maker before dispatch. Tokens/dollars unavailable.
 
 2026-10-16T22:38:16.328151+05:30 —5219r4 maker15min and5223maker25min registered beforedispatch. Post21digest40returnedrounds unchanged; tokens/dollars unavailable.
+
+2026-10-16T22:39:37.347199+05:30 —5217r4maker returned; post21digest41confirmedrounds=14maker25reviewer2investigator. 5218r5registered8minreviewerbeforedispatch; tokens/dollars unavailable.
+
+2026-10-16T22:41:50.474694+05:30 —5218r5reviewer and5219r4maker returned; post21digest43confirmedrounds=15maker26reviewer2investigator.5220r5/5221r5registered8minreviewersbeforedispatch; tokens/dollars unavailable.
+
+2026-10-16T22:44:13.707151+05:30 —5224maker35minregistered beforedispatch; confirmed43returnedrounds pending5220r5preservation/count. Tokens/dollars unavailable.
+
+2026-10-16T22:45:18.754785+05:30 —5220r5/5221r5reviewersreturned; post21digest45confirmedrounds=15maker28reviewer2investigator. 5223/5224staticmakersactive. Tokens/dollars unavailable.
+
+2026-10-16T22:46:29.809707+05:30 —5223makerreturned; post21digest46confirmedrounds=16maker28reviewer2investigator.5225reviewer20minregistered beforedispatch. Tokens/dollars unavailable.
+
+2026-10-16T22:47:56.612946+05:30 —5215r7reviewer20min registeredbeforedispatch,staticpreparationfirst. Confirmed46returnedroundsunchanged;tokens/dollarsunavailable.
+
+2026-10-16T22:53:35.807689+05:30 — 5225 reviewer returned; post21digest47 confirmed rounds = 16 maker + 29 reviewer + 2 investigator. Persistence-only reply adds no round. 5215r7 sole bounded runtime transferred; 5224 completing static final. Tokens/dollars unavailable.
+
+2026-10-16T22:55:01.320362+05:30 — 5224 maker returned; post21digest48 confirmed rounds =17 maker +29 reviewer +2 investigator. 5226 investigator15min and5227 reviewer20min registered before dispatch. 5215r7 final pending after approval stop. Tokens/dollars unavailable.
+
+2026-10-16T22:58:07.031734+05:30 — 5215r7 reviewer returned; post21digest49 confirmed rounds =17maker+30reviewer+2investigator. 5215r8 reviewer12min registered before dispatch; preparation static. Tokens/dollars unavailable.
+
+2026-10-16T22:59:46.294453+05:30 — 5227 reviewer and5226 investigator returned; post21digest51 confirmed rounds =17maker+31reviewer+3investigator. 5224r2 maker25min registered before dispatch. Tokens/dollars unavailable.
+
+2026-10-16T23:01:06.788376+05:30 — 5228reviewer20min registered beforedispatch. Confirmed51returned rounds unchanged pending5215r8final. Tokens/dollars unavailable.
