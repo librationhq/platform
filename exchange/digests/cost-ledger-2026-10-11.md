@@ -1555,3 +1555,11 @@ Root5285 all8local17externalpins rechecked; manualadoptionc23956a2ea732c6254e317
 2026-10-17T04:51:23.561331+05:30 — T0private records/T2off-cliff. Full5289review and5288source/plan read;reviewpreserved5feacf24e54da9b10d4420d3e52bbb0b956d96c6132633679d4d112d8477be83.178returned=61maker+109reviewer+8investigator. Rootadopts exactexistingceremonybinding afterACCEPT,43inputs15native2sourcepinsmatch; adoptiona9d6d32b52807cd7643151737b71a83e014e173791d515823fe79e065b4f2069; rootinspectselection878a877cdf48b77622cf5dfa3908ac375c196ed9a15e7af4cf5f13e5e64fca44. Selectfreshinspectquiet first,thenfullread,separateload<=8,fixedobservations; fullgate notarmeduntilactualinspectionadopted. Qualifiedcore reusedunchanged; allhistoriclimits retained, everyeventualgateexternallyUNRECONCILED.5290 DISPATCHED afterregistration,STATIC; permissionfailureSTOP remains, no retry. Rootsoleexecutor, goalACTIVE,noquestion/publication.
 
 2026-10-17T04:55:46.492321+05:30 — 5290 investigator complete preserved/read,179returns=61maker+109reviewer+9investigator; tokens/dollars unavailable. Runtime control remains failed, gate live; counts not acceptance.
+
+2026-10-17T05:05:13.100636+05:30 —5291/5292 maker complete/read/preserved;181returns=63maker+109reviewer+9investigator. All new runtimeUNRUN; tokens/dollars unavailable.
+
+2026-10-17T05:09:15.663501+05:30 — Full5293 maker read/preserved;182returns=64maker+109reviewer+9investigator.5296/5297 bounded STATIC reviewers registered. Reports not passes; tokens/dollars unavailable.
+
+2026-10-17T05:10:21.415876+05:30 —5294/5295 full reviews preserved/read;184returns=64maker+111reviewer+9investigator.5298bounded30minmakerregistered. Source verdicts only; tokens/dollars unavailable.
+
+2026-10-17T05:15:27.831045+05:30 —5296/5297fullreviewsread/preserved;186returns=64maker+113reviewer+9investigator.5301bounded35minmakerregistered. Tokens/dollarsunavailable.

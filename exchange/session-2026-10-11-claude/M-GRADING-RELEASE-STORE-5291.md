@@ -1,0 +1,41 @@
+5291 bounded static implementation handback: new durable release-store source and storage witnesses are ready for independent ordinary and bypass review. They are unqualified: all 28 authored test methods and every runtime behavior remain UNRUN. No C1–C18 integration pass or signing qualification is claimed.
+
+T2, off-cliff; delegated maker, report-only on campaign canon. Only the two assigned new prototype files and new worker-5291 artifacts were authored. Existing source, fixtures, MAIN, campaign canon and vault were untouched. Root retains sole runtime authority and the records gate. No target import, compilation, test/helper, SQL, cryptography, process/resource probe, provider/network/dependency/spend/host action, commit, publication or subdelegation ran. Checks used text, AST, JSON and SHA256 only.
+
+The implementation provides checked exact schema/history/hash-chain replay, immutable content-addressed originals in the same SQLite authority, immutable registration/reopen binding, one consumed start identity, authoritative revoke intent, settled evidence prefix, optional PREPARED, direct refusal, atomic cutoff plus unique decision, one signing-intent identity and exact terminal commit/replay. New state and terminal bytes escape only after COMMIT. Unknown outcomes require reading the same authority; no replacement reference/database or execution retry is minted. Lifetime advisory ownership precedes writable opening; guarded operations reject reentry and preserve an existing transaction after failed BEGIN.
+
+The fixed limits and terminal reserve are enforced during append and replay: 4096 events/8MiB journal, 600KiB per final outer event, 5MiB per original, 64MiB originals, with 8 rows/3MiB journal and 2MiB originals reserved for the terminal path. Both nested hex expansions and the future signed terminal size are measured before decision. Registration preflights the bounded refusal path.
+
+Three internal interface details are explicit in CONTRACT.md rather than represented as previously frozen policy: the closed registration envelope, concrete EvidenceCommit execution-row keys, and clock metadata. Root acknowledged the envelope choice and explicitly authorized the clock detail for review. An initially considered append-only tick log could exhaust the refusal path under repeated reads; the implementation instead uses one checked registration-bound monotone clock row, exact schema/triggers, checksum and event-time floor. Every read/command durably observes new maxima before dependent work. Repeated polls consume no release capacity. Rollback cannot recreate a missed tick; existing decisions and terminals remain immutable. This metadata is not authenticated time or storage antirollback proof.
+
+The API is private storage beneath the future trusted coordinator: constructor/register/reopen, start_execution, revoke, settle, reconcile_accounting, prepare, decide_release, signing_intent, signing_material, commit_terminal, retain_originals, snapshot and poll. No public arbitrary-event, SQL, Ledger, launch, scorer or sign(bytes) interface exists. Underscored Python state is not a malicious-code sandbox. The coordinator must hold G over its own Ledger audit and this store decision, preserving owner lock -> G -> ReleaseStore transaction -> Ledger guard/transaction. The store invokes none of those execution components.
+
+Registration syntax and pin correspondence do not establish independent approval. Supplied audit ancestry/allowed deltas, actual observation provenance, complete fixture scoring/control mapping, aggregate arithmetic, current key/profile freshness, signature verification and public authentication remain coordinator/collector/exporter/signer/front-door responsibilities. This component checks immutable bytes, references and transitions; it does not appoint those inputs as trusted. The positive aggregate storage witness uses the existing arithmetic fixture only for bounded wire shape, not as a six-trial integration result. Missing referenced originals cannot satisfy readiness.
+
+Tests-first evidence is preserved in TESTS-FIRST.py.txt and TESTS-FIRST.json: the initial 21 methods were saved and hashed while release_store.py did not exist. Final tests contain 28 methods = those 21 plus seven supplemental static-review witnesses. The last capacity-replay witness preceded its source guard. One initial fault hook was tightened to charge committed-but-lost decision COMMIT, rather than the preceding clock observation; no method or assertion was removed or weakened. No executed RED or GREEN is claimed.
+
+Witness intent covers exact registration replay/conflict, closed keys/types/bounds, event framing/hash and corruption, consumed starts, authoritative revocation, original availability/reference integrity, allowed/forbidden transitions, direct refusal without PREPARED, atomic cutoff/decision rollback, denied versus committed-but-lost COMMIT, one signing identity, mismatched versus exact terminal replay, nested-hex/reserve limits, durable read-clock rollback/reopen, and second-owner/non-reentrancy. STATIC-CHECKS.json records successful ast.parse of both final files only; that is syntax evidence, not compilation or execution. Initial snapshot/hash identity and both exact design-document pins were also rechecked.
+
+Observed authority pins:
+
+- BRIEF_SHA256: efd33f77486315788aaf9b8a60c87b6100d1af5bcbd6fb750b353808075cf0aa
+- CARD_SHA256: e6859954cfd6defc38cb2a1768b70a55060fa63f6e8075175727b415ed23923a
+- VISION_SHA256: 512407f882187748aefa54ac0fb413b154f8800224cfa559200f72bf0179fd21
+- RELEASE_DESIGN_SHA256: cd0749e8ee09b44ed687cbff83ad55ac9e27f8e0ba0901624950dac2309e1e94
+- RELEASE_AMENDMENT_SHA256: 3e5c254e34e61c6e312a70b63675151277e43bd7bc40bd974e4e0112369865d1
+
+Owned-file manifest (each entry labels its SHA256):
+
+- RELEASE_STORE_SHA256: 5e3f3a12be9a0c8878ff2545e4083a8905a99088b89a2a6c75234e69b0fa4d0d — /Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/isolated-grading-prototype/grading/release_store.py
+- TEST_RELEASE_STORE_SHA256: 0dfa2041f2906ef907967178f4e6a0fbaef53f5f492f0e983c67fe0beaef1d2d — /Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/isolated-grading-prototype/tests/test_release_store.py
+- CONTRACT_SHA256: df763fee08a30d4011ade8ec2ed949fc633c6d0c188f5e73b5a95f2914570def — /Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5291/CONTRACT.md
+- INITIAL_TESTS_SNAPSHOT_SHA256: affdccea1f955af13af32eaa943db1b2cda4b189c7af4ce306de8727d1a7c533 — /Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5291/TESTS-FIRST.py.txt
+- TESTS_FIRST_RECORD_SHA256: a535a4daa9ce6eb3877f714882735e627dbd06824465d80fe25dd29ea2b88561 — /Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5291/TESTS-FIRST.json
+- STATIC_CHECKS_SHA256: 18396863fb059d6fceb147bb4be70ec623872f8e9342c03d7ae9dc2c05ff85cb — /Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5291/STATIC-CHECKS.json
+- READ_PINS_SHA256: da54d0346a21fe3b3cd0e9630fe734e40bf9aa9469b4a88cb41bb95a1bdbc0e2 — /Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5291/READ-PINS.json
+
+Worker artifacts also include FINAL-TEXT.md and ARTIFACT-HASHES.json. The manifest records FINAL-TEXT.md's hash and intentionally omits its own self-digest. This saved complete FINAL-TEXT.md is the complete returned answer. READ-PINS.json records finite producer/authority inputs and actual reading extents; no recipient implementation or protected material was read.
+
+Next action is root's separate independent ordinary and bypass source review of these exact bytes, including the additive clock/register schemas and capacity/refusal guarantee. Only after that may root qualify under its separately reviewed serial interval. Existing runner25 remains UNRUN. Coordinator/collector/signer/front-door integration, independent verifier vectors, production scorer parity, real custody/isolation/provider trust, physical scheduling and filesystem durability/antirollback remain owed. Concealed assurance/disclosure/reuse policy remains unselected; platform acceptance remains not_assessed.
+
+Recorded stop: bounded implementation handback complete; no runtime, publication or next firing is armed.
