@@ -16,6 +16,23 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-10-16 · FOUNDER RULINGS 294–313 — TWENTY OPERATIVE CHOICES.** The
+> founder's dated session answers supply this separate records landing's
+> basis. The operative record preserves the reviewed choices, including
+> bounded public grading work, own unacknowledged triage-action recovery under
+> current entitlement, and exactly 36 checksum-line conversions in eight
+> identified report copies. The copied reviews remain scoped text-preparation
+> findings; the second checker is a replacement actor, not the first checker's
+> continuation. Original reports remain preserved. This landing supplies no
+> implementation, runtime qualification, concealed-grading permission or
+> acceptance result. Ratified floor artifacts and prototype proposal artifacts
+> still owe their own reviewed public carry before dependent public claims
+> rely on them. The exact checksum identity table is included; authorized
+> transformed report copies remain a later package's work. All existing
+> privacy, custody, spending, activation and landing limits remain. Dependent
+> packages cite these rulings only after this records landing; the record
+> never supplies its own prior authority.
+
 > **⟢ 2026-10-13 · A PERSON TOLD A DISPOSITION SAYS IT IS WRONG THROUGH THE
 > DOOR SHE REPORTED THROUGH, AND HER RECEIPT SHOWS THE CONTEST AND WHO HOLDS
 > IT (THE APPEALS, RULING 252).** WHAT IT IS, IN THE UNIT'S OWN WORDS. The
