@@ -1,0 +1,20 @@
+# Founder rulings 2026-10-16 — records evidence
+
+This minimal records unit contains the operative twenty choices numbered provisionally 294–313, two complete scoped text-preparation reports, this README and one separately supplied future package/banner signature. It carries no floor packet, prototype artifact, private intake or implementation. Their applicable reviewed public carry remains owed before dependent public claims rely on them. No runtime, implementation, concealed-grader qualification or acceptance result is claimed.
+
+The operative record is newly authored public materialization of candidate r7 (SHA256 `92446c41c3678bec59df41b0b3eb2568c143f9af4880a21a08907c82706fbe31`, 20,018 bytes). Only its private opening paragraph is replaced by a truthful public opening, and a final publication-status paragraph is appended. Every intervening operative clause, historical scope paragraph and exact ruling-313 identity table is byte-preserved. Root must review and adopt this exact authoring choice before execution. The separately saved before/after authoring record is package preparation evidence, not a landed ruling or a signature.
+
+Ruling 313's table originates in the exact eight-file proposal at labeled SHA256 `03b02ddae279ea368dfbee5e3b761fc63ed21c99f34a05bfaac6f0b72d823eb0`, with matching JSON SHA256 `cd015ced23956d95b4d6a14941a5526cf30f7606c740083bac7639892ea46cc5`. It lists original report identities and original line indices, not final authorized-copy pins. The 36 report conversions and two separately counted home substitutions remain later replacement-package work. This records unit performs none of them.
+
+The first report reviews candidate r4 through ruling 310. The second is a distinct replacement checker reviewing the appended r6 text through ruling 313; it expressly claims no continuity with the first checker. Their read limits, historical sources, verdict scope and caveats remain in full. Neither signs r7's appended identity table, this public materialization, this package, a window or a landing. A fresh independent package/banner review remains required.
+
+| Full carried report | Original labeled SHA256 | Copied labeled SHA256 | Added identity headers | R287 home substitutions | Checksum conversions | Other body transformations |
+|---|---|---|---:|---:|---:|---:|
+| `PREPARATION-5194-r4.md` | `1aa156b1d0141c6ca22a0179111478c00af1e4727722f18b7e863530c77877f9` | `17e7a8277a08b7a6e1aa608948390fc12e985ee216cf9888eb500d02b04ef864` | 1 | 0 | 0 | 0 |
+| `PREPARATION-5194-replacement-r6.md` | `bd3523952b3e50e89c47fc54ba6970c535c74fa674354570b734edceef44d8be` | `1bb1c77dbc30608157cc869d23f303d17c916959f64d6fa1d6b28001c9cda412` | 1 | 0 | 0 | 0 |
+
+Both originals remain preserved. The only carried-report changes are their disclosed source-identity headers; no body byte changes. Publication text contains no robot attribution address. The private external commit message uses truthful Codex attribution under the current generic trailer checker and THE_HANDOFF §4.9. Proposed ruling 297's one-path source exception is not used by this records unit, and proposed ruling 298 is not its own prior authority.
+
+The future exact signature is `DOOR-RECORDS-RULINGS-2026-10-16.md` in this directory. Its original external source must match the separately supplied full SHA256, end with SAFE, pass the same public-text guards and copy byte-for-byte without collision. It is excluded from the fixed package inventory and SUMS to avoid a mutual hash cycle. No future verdict is asserted here.
+
+The dated founder session instruction, prior ruling 13 and ruling 28, and the standing records ceremony supply the landing basis. Numbering and exact current base remain window preconditions. The root-authored banner is copied without rewording. The window prepares and verifies exactly the declared paths; it performs no commit, push, PR creation, gate or merge. Qualified dry/real preparation, the full scripts/land.sh gate, CI, independent whole-PR records review and normal merge remain separate obligations.
