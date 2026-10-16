@@ -1005,3 +1005,16 @@ One independent list-review round and one AC5 derivation round, requestedgpt-6.1
 | 2026-10-16 15:27:01 IST | 5194 r1 | GPT 6.1 Sol high | 15 min | independent six-decision operative-record review | REGISTERED before dispatch; tokens unavailable |
 
 | 2026-10-16 15:31:26 IST | 5195 r1 | GPT 6.1 Sol high | 15 min | remaining acceptance-input and fictional-campus language investigation | REGISTERED before dispatch; tokens unavailable |
+
+| 2026-10-16 15:39:11 IST | 5195 r2 | GPT 6.1 Sol high | 5 min | source/adoption qualification and known REG1 registry completion | REGISTERED before dispatch; tokens unavailable |
+
+| 2026-10-16 15:41:18 IST | 5196 r1 | GPT 6.1 Sol high | 20 min | EM1 final text/carry successor package | REGISTERED before dispatch; tokens unavailable |
+
+
+### 2026-10-16 15:47:00 IST — package dispatch
+
+5196 dispatched once after registration, GPT6.1Sol high,20-minute first round. 5195round2 returned once, correction preserved. Individual usage unavailable; no invented cost or product/runtime call.
+
+| 2026-10-16 15:49:24 IST | 5197 r1 | GPT6.1Sol high | 15min | isolated grading architecture proposal, no runtime | REGISTERED before dispatch; tokens unavailable |
+
+| 2026-10-16 15:51:49 IST | 5198 r1 | GPT6.1Sol high | 15min | inherited AC5 instrument reuse/gap investigation | REGISTERED before dispatch; tokens unavailable |
