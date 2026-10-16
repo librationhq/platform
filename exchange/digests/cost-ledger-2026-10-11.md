@@ -1018,3 +1018,13 @@ One independent list-review round and one AC5 derivation round, requestedgpt-6.1
 | 2026-10-16 15:49:24 IST | 5197 r1 | GPT6.1Sol high | 15min | isolated grading architecture proposal, no runtime | REGISTERED before dispatch; tokens unavailable |
 
 | 2026-10-16 15:51:49 IST | 5198 r1 | GPT6.1Sol high | 15min | inherited AC5 instrument reuse/gap investigation | REGISTERED before dispatch; tokens unavailable |
+
+| 2026-10-16 15:58:44 IST | 5196 r2 | GPT6.1Sol high | 15min | EM1 saved-maker/finaltext/runtimefill package finalization | REGISTERED before dispatch; tokens unavailable |
+
+| 2026-10-16 16:01:17 IST | 5200 r1 | GPT6.1Sol high | 15min | independent isolated grading proposal review | REGISTERED before dispatch; tokens unavailable |
+
+| 2026-10-16 16:09:57 IST | 5199 r1 | GPT6.1Sol high | 25min | independent EM1 final package and actual-composition runtime review | REGISTERED before dispatch; tokens unavailable |
+
+| 2026-10-16 16:09:57 IST | 5197 r2 | GPT6.1Sol high | 15min | proposal-only mandatory aggregate grading contract correction | REGISTERED before dispatch; tokens unavailable |
+
+| 2026-10-16 16:11:48 IST | 5201 r1 | GPT6.1Sol high | 25min | AC5 explicit semantic260fixture candidate, text/data only | REGISTERED before dispatch; tokens unavailable |
