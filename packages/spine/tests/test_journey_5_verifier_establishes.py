@@ -40,10 +40,13 @@ stubbed:**
     answers "what did the system know about card X at time T". The CLI
     judges only the checkpoints over a card's CURRENT root, so an earlier
     state of a card is not verifiable from the bundle either;
-  * **the appeal** (J-1.appeals; AC-13; G-A13-b): nothing produces one.
+  * **the appeal** (J-1.appeals; AC-13; G-A13-b): ~~nothing produces one.
     The table (0004), its literals (0002) and its permanence guard (0112)
     are the whole of it: no route, service or organ opens, routes or
-    answers an appeal;
+    answers an appeal;~~ — corrected 2026-10-11, words only (ruling 252,
+    maker 4976): the report door opens one and a witnessed seat answers it
+    (`packages/spine/appeal.py`), and journey 1's ⑦ walks it into the
+    chain its stranger verifies; this journey walks none;
   * **a person's own record** (E10.6; G-A13-a): the export route's own
     docstring names it a future door, not this one;
   * **the export's reach** (J-all.privacy; G-A16-c): the bundle for one card

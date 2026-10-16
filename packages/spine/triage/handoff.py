@@ -864,6 +864,25 @@ _SMS_ONLY_ENGAGED = (
     " AND NOT EXISTS(SELECT 1 FROM spine.emergency_handoffs h"
     " WHERE h.tenant_id=c.tenant_id AND h.card_id=c.card_id)"
     " ORDER BY c.created_at,c.card_id LIMIT %s")
+#: Pass 1d (the appeal, ruling 252; door 5049's A3; maker 4976): the bare
+#: `engaged` card an un-anchored appeal births on a tripwire hit (`appeal.py`)
+#: — no report at all, so no render can ever give it a compatible
+#: predecessor: pass 1b's situation exactly. The guard records it
+#: manual_required / no_compatible_predecessor / discovery_only and pass 5
+#: pages the on-call human. Nothing is sent. Disjoint from 1b (which needs a
+#: report). (J6's pass 1c, unlanded on `claude/j6-held-card-4956`, sits beside
+#: this one; whichever lands second keeps both.)
+# ponytail: `_discover` does not re-read this predicate under the card lock,
+# pass 1b's ceiling: no product path gives a bare appeal card a report.
+_APPEAL_ENGAGED = (
+    "SELECT c.card_id FROM spine.cards c WHERE c.tenant_id=%s AND c.overlay='engaged'"
+    " AND NOT EXISTS(SELECT 1 FROM spine.reports r WHERE r.tenant_id=c.tenant_id"
+    " AND r.card_id=c.card_id)"
+    " AND EXISTS(SELECT 1 FROM spine.appeals a WHERE a.tenant_id=c.tenant_id"
+    " AND a.card_id=c.card_id AND a.concerns ? 'uncovered_claim')"
+    " AND NOT EXISTS(SELECT 1 FROM spine.emergency_handoffs h"
+    " WHERE h.tenant_id=c.tenant_id AND h.card_id=c.card_id)"
+    " ORDER BY c.created_at,c.card_id LIMIT %s")
 #: Pass 2a: a state the guard can move now — bind, or manualize (A6).
 _MOVABLE = ("SELECT h.episode_id FROM spine.emergency_handoffs h WHERE h.tenant_id=%s"
             " AND h.phase<>'human_confirmed' AND (" + _BINDABLE + " OR " + _INVALID + ")"
@@ -1443,7 +1462,8 @@ def sweep(conn, *, tenant_id, fake, claimant, out=None) -> dict:
     ROWS(ep), isolated per row (`_isolated`):
 
       1. discovery (A), then 1b. SMS-only `engaged` cards as manual
-      obligations (PR-126 (4)); 2a. state the guard can move now — bind or
+      obligations (PR-126 (4)), then 1d. the bare `engaged` card an
+      un-anchored appeal births (ruling 252); 2a. state the guard can move now — bind or
       manualize; 2b. records owed once — the missed deadline, S1; 3.
       recovery and restoration — expired claims, reconcile rows, seam
       restorations, three bounded arms (Decision A3); 4. the ladder's moves
@@ -1462,7 +1482,7 @@ def sweep(conn, *, tenant_id, fake, claimant, out=None) -> dict:
     ran, before its transaction's COMMIT, so a COMMIT refused afterwards
     leaves it counted — except `claimed`, `accepted`, `refused` and
     `unknown`, taken after the COMMIT returned.
-      discovered — pass-1 and pass-1b episodes this sweep's INSERT created
+      discovered — pass-1, pass-1b and pass-1d episodes this sweep's INSERT created
         (a concurrent same-card discovery creates none).
       bound — waiting_proof→queued bindings `_state` wrote, in pass 2a or
         in a drift re-read of any pass.
@@ -1523,6 +1543,8 @@ def sweep(conn, *, tenant_id, fake, claimant, out=None) -> dict:
     for (card,) in _nominate(conn, t, _UNDISCOVERED, (t, n)):
         _isolated(conn, t, card, out, lambda: _discover(conn, t, card, out), label="card_id", classify=False)
     for (card,) in _nominate(conn, t, _SMS_ONLY_ENGAGED, (t, n)):
+        _isolated(conn, t, card, out, lambda: _discover(conn, t, card, out), label="card_id", classify=False)
+    for (card,) in _nominate(conn, t, _APPEAL_ENGAGED, (t, n)):
         _isolated(conn, t, card, out, lambda: _discover(conn, t, card, out), label="card_id", classify=False)
     for (ep,) in _nominate(conn, t, _MOVABLE, (t, n)):
         _isolated(conn, t, ep, out, lambda: _state(conn, t, ep, out))

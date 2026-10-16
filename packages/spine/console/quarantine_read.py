@@ -58,9 +58,12 @@ DECISION, and the four measurements it rests on are:
      — which is a destroyed emergency, undeniably, with nobody's words on the
      screen. (**The tier read `authenticated_member` here until 2026-08-21 —
      the re-door's quarantine F-4.** That row is not constructible:
-     `damper.py`'s `damped = (verification_tier == "unverified" and …)` is the
-     only door into `spine.intake_overflow`, so every row the two
-     report-shaped writers can quarantine claims `unverified`. `fix_plan.md`'s
+     `damper.py`'s `damped = (verification_tier == "unverified" and …)` is
+     ~~the only door into `spine.intake_overflow`~~ one of two doors into
+     `spine.intake_overflow` — since ruling 252, `appeal.py::submit_appeal`
+     queues an appeal past the web cap too (door 5063's A6), and it writes
+     `unverified` as well — so every row the report-shaped writers and the
+     appeal can quarantine claims `unverified`. `fix_plan.md`'s
      account of the same row already said `unverified`; this copy had
      drifted.)
 

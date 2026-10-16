@@ -50,7 +50,9 @@ function valid(v: unknown, cardId: string): v is Facts {
     && list(h.open_tasks, x => object(x) && text(x.task_id) && text(x.kind) && text(x.opened_at))
     && Array.isArray(h.correction_holds) && Array.isArray(h.rest_holds)
     && list(v.audiences, audience) && list(v.work_orders, order) && list(v.last_inch, task)
-    && ['finalizer', 'reporter_return', 'appeal', 'acceptance_transfer'].every(k => capabilities[k] === 'unavailable')
+    && ['finalizer', 'reporter_return', 'acceptance_transfer'].every(k => capabilities[k] === 'unavailable')
+    // ruling 252: the reporter appeals through the report door
+    && capabilities.appeal === 'report_door'
     && ['late_proof', 'same_human_evaluation'].every(k => capabilities[k] === 'not_evaluated')
 }
 
@@ -92,7 +94,7 @@ export function LateDisposition({ cardId, session }: { cardId: string; session: 
       <summary>Late completion is not available.</summary>
       <p>Ending this card as not campus: this is a snapshot, not permission to close. Viewing it changes no work or obligations.</p>
       {!data.applicable && <p>This card is not active; late disposition does not apply to its current state: <span className="mono">{data.base}</span>.</p>}
-      <p>Reporter return and appeal are not available for this disposition. Proof for this disposition has not been evaluated. Accepted-work and transfer accounting are not available.</p>
+      <p>Reporter return is not available for this disposition. The reporter can appeal it through the report door. Proof for this disposition has not been evaluated. Accepted-work and transfer accounting are not available.</p>
       <p>Existing holds above: {data.holds.unserved.length} owed audience slots, {data.holds.in_flight.length} notices in flight, {data.holds.open_tasks.length} open clock tasks. Emergency hold: {data.holds.live_overlays.includes(data.holds.overlay) ? 'present' : 'not present'}. Clearing these is not readiness.</p>
       <h3>Audience history</h3>
       {data.audiences.length === 0 && <p>No audience rows recorded. This does not establish readiness.</p>}

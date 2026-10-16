@@ -649,6 +649,24 @@ class MemberDoorWords(unittest.TestCase):
                 door.REENTERED_TRIAGE, door.NO_NEED_TO_REPORT_AGAIN,
                 door.ANYONE_WITH_THE_LINK, *door.SEATED.values(),
                 *door.DRAFTS.values()]
+        # 2026-10-12 (the appeals' round 5b, ruling 252): the door prints a
+        # contest's words too (`appeal.receipt`), so they are its constants
+        from packages.spine import appeal
+        said += [appeal.HELD, appeal.UNHELD,
+                 *(appeal.ANSWERED.format(outcome=o)
+                   for o in appeal.OUTCOME_WORDS.values())]
+        # 2026-10-13 (round 7, ruling 263): and each outcome's why-not
+        # sentence, one per outcome the organ names
+        self.assertEqual(set(appeal.WHY_NOT), set(appeal.OUTCOMES),
+                         "an outcome has no why-not sentence, or one too many")
+        said += list(appeal.WHY_NOT.values())
+        # round 7 (ruling 261): the receipt page's contest form and D12's
+        # first words, which an appeal's own page keeps
+        said += [door.ANYONE_WITH_THE_APPEAL_LINK, door.CONTEST_LABEL,
+                 door.CONTEST_BUTTON]
+        # round 8 (doors 5063 and 5064, B1): the deflection page's words
+        said += [door.DEFLECTION_HEADING, *door.DEFLECTION_SAYS,
+                 door.CONTEST_RECEIVED, door.CONTEST_QUEUED]
         self.assertEqual([s for w in said for s in _sentences(w)
                           if len(s.split()) > 20], [],
                          "a sentence the door can print is over 20 words")

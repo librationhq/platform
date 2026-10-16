@@ -16,6 +16,114 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-10-13 · A PERSON TOLD A DISPOSITION SAYS IT IS WRONG THROUGH THE
+> DOOR SHE REPORTED THROUGH, AND HER RECEIPT SHOWS THE CONTEST AND WHO HOLDS
+> IT (THE APPEALS, RULING 252).** WHAT IT IS, IN THE UNIT'S OWN WORDS. The
+> appeal organ, `packages/spine/appeal.py`, opens: "THE APPEAL — "this is
+> wrong", said through the door she reported through"; its witness,
+> `packages/spine/tests/test_appeals.py`, names its end-to-end verdict as
+> journey 1's ⑦ and ⑧: "an anchored appeal on her own receipt and an
+> un-anchored one, each routed to a named human, answered by a witnessed seat
+> and shown on the receipt; a stranger's id refused as the receipt refuses;
+> and the three seals of each in the chain the published verifier calls GREEN
+> with the head pinned." The receipt's door is MB-1's, "a receipt opens that
+> one report's status and nothing else" (`packages/spine/api/receipt_door.py`,
+> whose witness is the member door, `test_member_door.py`); this unit adds to
+> it the contest form on her receipt's page, an un-anchored appeal's own page,
+> one why-not sentence per outcome, and the §5.8 deflection for an emergency
+> contest. WHAT IT DOES. An anchored appeal carries her receipt, the one
+> capability her report has, and a receipt that does not verify gets the
+> receipt door's own flat refusal and writes nothing; an un-anchored appeal
+> births a bare card of its own. Either way one appeal row, a sealed
+> `appeal.opened` and, when the campus has one, `appeal.routed` to a named
+> human, the card's live assignee or else the on-call seat; with neither, the
+> receipt names nobody. A witnessed seat's answer is sealed with its outcome
+> and reason; her page shows the outcome and the hand's DRAFT why-not sentence
+> for it, and the seat's typed reason stays sealed, never on her page. An
+> emergency in a contest from her page gets the §5.8 deflection page. A burst
+> from one identity collapses into her open appeal, and every appeal counts
+> against the web door's cap. WHAT IT DOES NOT DO, AS THE CODE NAMES IT. An
+> un-anchored appeal's identity is the web body's self-asserted ref, so a
+> caller who varies it opens a new appeal each time; the flood bound is a
+> rate, not a total; the appellant's words live where 0112 holds them
+> immutable, and no shred reaches them; a report given no receipt (texted,
+> queued, drained, re-admitted, or on a campus that is not fictional) is
+> contested only by the un-anchored question; the SMS door, a page or an
+> escalation clock for an unanswered appeal, and the departed member's non-SSO
+> door are not built. Her page's why-not sentences stay DRAFT until he seats
+> them, and door 5063's condition stands, in its words: "until he answers, no
+> record (ledger row, landing body, digest) may say her page answers "why
+> not"". THE NUMBERS. The migration is 0132
+> (`0132_the_appeal_count_has_an_index.sql`, one index) because HARDENER-1,
+> AC-10 and STAGING-1 hold 0129 to 0131, and the register entry reads as 36,
+> the branch's entries 32 and 33 read together, in the hand's numbering by
+> landing order (HARDENER-1 32, AC-10 33, STAGING-1 34, MB-1 35a to 35e); his
+> ruling 286 answered that item for the engine's landings, the number assigned
+> from main's register at the real run and never typed, and this landing, cut
+> before the engine, carries the number its window reads there, 36; the
+> comment-stripped ENABLE ALWAYS anchor stays 112 over the merged corpus,
+> since 0132 adds none. The unit is 48 files over `a2eed0dfb`: MB-1's 30 and
+> the appeals' 27, which share nine (the register, the map, the contract,
+> `app.py`, `receipt_door.py`, `test_disposition_preflight.py`, journey 1,
+> `test_member_door.py` and `ReportPage.tsx`); MB-1's 30 land in MB-1's own
+> commit, and this one carries the appeals' 27, +4,365 −102. A MERGED STATE ON
+> MB-1. The branch was re-cut onto MB-1's doored tip `db89321a7`, and MB-1
+> lands first, so this landing merges `claude/appeals-recut-4976` at
+> `dcfb9c51b` onto main with `db89321a7` as the merge base, and where the
+> appeals changed MB-1's files further, six files on a stand-in, the appeals'
+> side lands; the map and the stranger-source contract are resolved by one
+> rule, each hunk's drop asserted, the map regenerated, and the register,
+> whether git merges it clean or not, must equal main's register whole, then
+> the appeals' addition. THE LEDGER'S CONDITION. On the round-12 probe, whose
+> base had no MB-1 landing, `test_capability_ledger` was red on MB-1's own
+> row, by design; this landing's window refuses unless MB-1's ledger rows are
+> on its base and the module is green on its merged tree. THE DOORS. An
+> ordinary door and a bypass door read rounds one to twelve; a ruling-123 door
+> read every round up to thirteen that moved the stranger-source contract,
+> which is rounds one and two and the re-cut's rounds five-b to seven, and
+> round eighteen moves it again, its register note naming the two ruling-123
+> doors the journey's new bytes require; and the ordinary door alone read
+> round thirteen's note. The first ordinary door, door 5011, refused round
+> one, and the judgment of door 5012 on it, in that door's own words, "was not
+> delivered"; door 5050 refused round two; doors 5063 and 5064 read every
+> round from three to twelve, refused rounds three and seven, and signed every
+> other, the last at `edc2b102a` and on the merged probe (after it the branch
+> adds the register's note reading the entry as 36, which the ordinary door
+> read SAFE in its round ten, the cure of the one red the first gate met,
+> `test_notice_templates`, an alias in `packages/spine/api/app.py`, and round
+> eighteen's cure, which cites ruling 261 by its line and quotes only his
+> selected option's words):
+> `evidence/doors/appeals-2026-10-13/DOOR-APPEALS-a-r9-5063.md` SAFE and
+> `evidence/doors/appeals-2026-10-13/DOOR-APPEALS-b-r9-5064.md` SAFE, with NO
+> on ruling 123. The landing message quotes every refusal from its door's own
+> report. The banner door refused this package as round fourteen left it and
+> read the cure. The fresh round-eighteen source-only reports
+> `DOOR-APPEALS-a-r2-5159.md` and `DOOR-APPEALS-b-r2-5160.md` sign the
+> complete journey at
+> `8af2dbf8a955eff0e6183926aad4319d85435b482d261e38715ca9397924364f`: ordinary
+> door 5159 "**Verdict: SAFE for the round-18 source change and ordinary
+> journey-byte signature.**"; second door 5160 "**Verdict: SAFE for the
+> round-18 source re-binding. Ruling 123: NO. Ruling 64(b): NO.**". Neither
+> ran modules or approved a merged state or this package. Records door `5137`
+> (`DOOR-APPEALS-records-5137.md`), REFUSED, read closed PR #338 at
+> `119ca7191` on `fafca3cf0`; that report carries the register's historical A3
+> citation. Door 5162 (`DOOR-APPEALS-banner-5162.md`) read the preceding
+> frozen package, "**Verdict: REFUSED.**". That report is carried as
+> historical evidence; the signing banner report is the later report named by
+> the window. Under rule 38 the twenty-seven door reports on the branch's
+> rounds one to thirteen, with the refusals and the two restored first reads
+> of round three, the banner door's refused first read and its fourth read,
+> which records its third read's runs, are carried in that directory with the
+> two fresh source reviews, the historical records review, the preceding
+> frozen-package report and the banner door's signing report,
+> `evidence/doors/appeals-2026-10-13/DOOR-APPEALS-banner-r2-5172.md`, and the
+> carried fourth read records its second and third reads as SAFE on the
+> maker's round-fifteen and round-sixteen texts; those two reports are saved
+> under the session directory and not carried; the maker's fourteen reports,
+> rounds one to thirteen, are carried under
+> `evidence/makers/appeals-2026-10-13/`. WHAT DOES NOT CHANGE. No sealed file,
+> no ledger row, no activation, no real wire.
+
 > **⟢ 2026-10-15 · THE RULINGS OF 2026-10-14 JOIN MAIN (RULINGS-2).** WHAT IT
 > IS. `exchange/RULINGS_2026-10-14.md`, the hand's record of the founder's
 > rulings 278–293: sixteen rulings, each a paragraph that opens with its
