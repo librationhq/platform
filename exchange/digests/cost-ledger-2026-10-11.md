@@ -1028,3 +1028,16 @@ One independent list-review round and one AC5 derivation round, requestedgpt-6.1
 | 2026-10-16 16:09:57 IST | 5197 r2 | GPT6.1Sol high | 15min | proposal-only mandatory aggregate grading contract correction | REGISTERED before dispatch; tokens unavailable |
 
 | 2026-10-16 16:11:48 IST | 5201 r1 | GPT6.1Sol high | 25min | AC5 explicit semantic260fixture candidate, text/data only | REGISTERED before dispatch; tokens unavailable |
+
+| 2026-10-16 16:16:51 IST | 5200 r2 | GPT6.1Sol high | 10min | independent corrected grading evidence-contract review | REGISTERED before dispatch; tokens unavailable |
+
+| 2026-10-16 16:19:56 IST | 5202 r1 | GPT6.1Sol high | 10min | fresh independent composite grading proposal review | REGISTERED before dispatch; tokens unavailable |
+
+| 2026-10-16 19:57:49 IST | 5199 r2 | GPT6.1Sol high | 20min | remaining EM1 review and qualified web/helper checks | REGISTERED before dispatch; individual tokens unavailable |
+
+| 2026-10-16 19:57:49 IST | 5201 r2 | GPT6.1Sol high | 20min | AC5 semantic fixture completion, text/data only | REGISTERED before dispatch; individual tokens unavailable |
+
+| 2026-10-16 19:57:49 IST | 5203 r1 | GPT6.1Sol high | 20min | isolated grading concrete engineering plan, preparation only | REGISTERED before dispatch; individual tokens unavailable |
+
+
+2026-10-16 19:58:57 IST — 5199round2,5201round2,5203first round each dispatched once after registration.5202 returned once. Individual token/cost telemetry unavailable; no invented price or paid provider call.
