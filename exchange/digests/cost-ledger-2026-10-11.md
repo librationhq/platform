@@ -1041,3 +1041,19 @@ One independent list-review round and one AC5 derivation round, requestedgpt-6.1
 
 
 2026-10-16 19:58:57 IST — 5199round2,5201round2,5203first round each dispatched once after registration.5202 returned once. Individual token/cost telemetry unavailable; no invented price or paid provider call.
+
+| 2026-10-16 20:02:27 IST | 5204 r1 | GPT6.1Sol high | 20min | diagnose and prepare minimal web rejection cure; runtime initially withheld | REGISTERED before dispatch; individual tokens unavailable |
+
+| 2026-10-16 20:05:26 IST | 5205 r1 | GPT6.1Sol high | 20min | independent full260 semantic/source review | REGISTERED before dispatch; individual tokens unavailable |
+
+| 2026-10-16 20:07:24 IST | 5202 r2 | GPT6.1Sol high | 15min | independent concrete grading plan review | REGISTERED before dispatch; individual tokens unavailable |
+
+| 2026-10-16 20:11:09 IST | 5201 r3 | GPT6.1Sol high | 20min | focused semantic fixture corrections and concrete witnesses | REGISTERED before dispatch; individual tokens unavailable |
+
+| 2026-10-16 20:11:09 IST | 5203 r2 | GPT6.1Sol high | 15min | staged grading authorization proposal, no implementation | REGISTERED before dispatch; individual tokens unavailable |
+
+| 2026-10-16 20:15:28 IST | 5206 r1 | GPT6.1Sol high | 20min | independent ordinary web cure source review | REGISTERED before dispatch; individual tokens unavailable |
+
+| 2026-10-16 20:15:28 IST | 5207 r1 | GPT6.1Sol high | 20min | independent bypass web cure source review | REGISTERED before dispatch; individual tokens unavailable |
+
+| 2026-10-16 20:16:36 IST | 5202 r3 | GPT6.1Sol high | 10min | independent staged grading authorization scope review | REGISTERED before dispatch; individual tokens unavailable |
