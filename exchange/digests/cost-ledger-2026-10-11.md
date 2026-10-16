@@ -1069,3 +1069,13 @@ One independent list-review round and one AC5 derivation round, requestedgpt-6.1
 | 2026-10-16 20:28:25 IST | 5190 r2 | GPT6.1Sol high | 20min | controlled index-only web cure composition and register/helper draft | REGISTERED before dispatch; individual tokens unavailable |
 
 | 2026-10-16 20:30:06 IST | 5205 r2 | GPT6.1Sol high | 20min | independent focused AC5 semantic/source recheck | REGISTERED before dispatch; individual tokens unavailable |
+
+| 2026-10-16 20:37:09 IST | 5208 r2 | GPT6.1Sol high | 20min | independent controlled composition/helper ordinary review | REGISTERED before dispatch; individual tokens unavailable |
+
+| 2026-10-16 20:37:09 IST | 5209 r2 | GPT6.1Sol high | 20min | independent controlled composition/helper bypass review | REGISTERED before dispatch; individual tokens unavailable |
+
+| 2026-10-16 20:37:09 IST | 5201 r4 | GPT6.1Sol high | 20min | source-faithful AC5 U5 and usage fixture correction | REGISTERED before dispatch; individual tokens unavailable |
+
+| 2026-10-16 20:40:18 IST | 5190 r3 | GPT6.1Sol high | 10min | bounded captured-patch helper correction | REGISTERED before dispatch; individual tokens unavailable |
+
+| 2026-10-16 20:40:51 IST | 5210 r1 | GPT6.1Sol high | 10min | bounded21digest actual-dispatch/return reconciliation | REGISTERED before dispatch; individual tokens unavailable |
