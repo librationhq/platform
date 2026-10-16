@@ -1202,3 +1202,33 @@ One independent list-review round and one AC5 derivation round, requestedgpt-6.1
 2026-10-16T23:11:43.497708+05:30 —5224r2maker and5228reviewer returned; post21digest54confirmedrounds=18maker33reviewer3investigator.5227r2reviewer15min registered beforedispatch.5217r5static active. Tokens/dollars unavailable.
 
 2026-10-16T23:15:17.944380+05:30 —5217r5maker,5227r2reviewer returned; post21digest56confirmedrounds=19maker34reviewer3investigator.5196r5maker25min/5218r6reviewer20min/5224r3maker15minregisteredbeforedispatch. Tokens/dollars unavailable.
+
+2026-10-16T23:19:09.022786+05:30 —5224r3maker returned; post21digest57confirmedrounds=20maker34reviewer3investigator.5226r2investigator20minregisteredbeforedispatch. Tokens/dollarsunavailable.
+
+2026-10-16T23:20:36.059942+05:30 —5218r6reviewerreturned; post21digest58confirmedrounds=20maker35reviewer3investigator.5217r6maker20minregisteredbeforedispatch. Tokens/dollarsunavailable.
+
+2026-10-16T23:23:29.760700+05:30 —5196r5makerreturned; post21digest59confirmedrounds=21maker35reviewer3investigator.5229reviewer25minregisteredbeforedispatch. Tokens/dollarsunavailable.
+
+
+2026-10-16T23:29:46.170342+05:30 —5217r6 maker,5226r2 investigator,5229 reviewer returned; post21digest62 confirmed=22maker36reviewer4investigator.5218r7 reviewer15min and5228r2 reviewer20min registered beforedispatch. Tokens/dollars unavailable.
+
+
+2026-10-16T23:30:44.881757+05:30 —5229r2 reviewer6min registered beforedispatch;62 confirmed prior rounds unchanged. Tokens/dollars unavailable.
+
+
+2026-10-16T23:32:22.243154+05:30 —5194r2 reviewer12min registered beforedispatch forr6; unused8minr5briefsuperseded, notseparateround.62confirmed priorreturnsunchanged. Tokens/dollarsunavailable.
+
+
+2026-10-16T23:34:16.007410+05:30 —5218r7/5229r2 reviewersreturned;64confirmedpost21digest=22maker38reviewer4investigator.5215r9 qualifier20min/5224r4maker20min registeredbeforedispatch.5194r2 replacementnewactorusesexistingregistered12min,failedtargetdidno round. Tokens/dollarsunavailable.
+
+
+2026-10-16T23:36:49.633440+05:30 —5194r2/5228r2 reviewersreturned;66confirmedpost21digest=22maker40reviewer4investigator.5226r3investigator20minregisteredbefore dispatch.5215r9soleboundedruntime transferred afterrootplanread. Tokens/dollarsunavailable.
+
+
+2026-10-16T23:38:26.572800+05:30 —5217r7maker8minregisteredbeforedispatch;66confirmedroundsunchangedpending5215r9fullreport. Rootruntime releasedby5215r9. Tokens/dollarsunavailable.
+
+
+2026-10-16T23:40:27.182270+05:30 —5215r9reviewer/5224r4makerreturned;68confirmedpost21digest=23maker41reviewer4investigator.5196records maker25minregisteredbeforedispatch. Tokens/dollarsunavailable.
+
+
+2026-10-16T23:41:17.661590+05:30 —5217r7makerreturned;69confirmed=24maker41reviewer4investigator.5218r8reviewer5min/5229r3reviewer12minregisteredbeforedispatch. Tokens/dollarsunavailable.

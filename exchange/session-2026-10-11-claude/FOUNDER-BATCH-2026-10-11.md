@@ -589,3 +589,9 @@ Initial interrupted5199r1 and5201r1 lack a separately established terminal retur
 
 **Individual Codex token and dollar telemetry is unavailable for this interval.** No zero, estimate, old Claude figure or cumulative goal counter substitutes for it; total interval consumption remains unknown. The bounded reconciliation did not reopen historical cost closure underR232.
 
+
+
+### 2026-10-16T23:32:22.243154+05:30 — two pending choices settled by direct founder answers
+
+Exact intake5 preserved at founder-sitting/FOUNDER-DECISIONS-2026-10-16-intake-5.md SHA256463db4f9cb1d5617cb83c60203c1347436af242148333292a49ab79b1d5bfeab. Founder selected narrow own-action recovery including currently entitled completed cards after browser-state loss; bounded registered retention/minimal own metadata, no other actor/raw/claims/reasons/hidden counts/revoked associations or real activation grant. Founder selected exact36 checksum-format conversions across the eight pinned reports in proposal03b02ddae279ea368dfbee5e3b761fc63ed21c99f34a05bfaac6f0b72d823eb0. Originals preserved, eachpubliccopy/READMEdiscloses, replacementfreshreview; no general normalization/redaction/guardweakening. Both questions answered; no displayed question pending at this cut.
+Privatecandidate-r6 c2c840c895e301972b9ca26fb0d9159ba202f6524baaea53f4da4f26fc3b815e appendsonly provisional312/313 andscopeclarification to r5. Rulingnumbers/mainauthority notyetlanded. Separate reviewedrecordslanding mustprecededependentpubliccitation. EM1P2staysfrozenBLOCKED; authorizedrecut mustreplaceproposal-onlyheader andrerootagainstactualnewmain. No stale package reuse afterrecordsadvance.
