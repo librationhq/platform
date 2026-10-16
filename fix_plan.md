@@ -16,6 +16,19 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ RULINGS-3 — 2026-10-17: two exact report-copy lines.** Ruling 314
+> records the founder's selected allowance for one checksum-line conversion in
+> each of two identified report copies. The checksum and path remain
+> unchanged; the originals and all other original body bytes are kept. Each
+> later public copy and its README must disclose its single conversion. The
+> earlier allowance for eight reports and thirty-six lines under ruling 313
+> remains separate. This records landing carries the exact-text review and the
+> complete signing package review, with their scopes preserved. It performs no
+> report conversion or implementation change and establishes no runtime or
+> platform acceptance. The dependent emergency package must use the landed
+> ruling, prepare its exact copies, and complete fresh review and the existing
+> landing ceremony.
+
 > **⟢ 2026-10-16 · FOUNDER RULINGS 294–313 — TWENTY OPERATIVE CHOICES.** The
 > founder's dated session answers supply this separate records landing's
 > basis. The operative record preserves the reviewed choices, including
