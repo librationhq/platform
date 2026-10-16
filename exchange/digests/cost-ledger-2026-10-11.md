@@ -1433,3 +1433,9 @@ T0records/T2sourceoff-cliff. Full5252read/preserved628d1050;rootreadwholefocused
 2026-10-17T03:02:41.272641+05:30 —134 confirmed returned rounds =46maker+80reviewer+8investigator.5258registered30min STATIC maker, brief d2c86b669973d72acba2cfc0377f6ee5cedb01cec7a4d2db932673b763a7a489. Tokens/dollars unavailable; no test-pass count.
 
 2026-10-17T03:04:14.889815+05:30 —136 returned=48maker+80reviewer+8investigator;5256r2registered20minSTATIC review (43c98570576a1e564d78d4985c12e9326c65134bb7ef37799c69d41d79599c29);5259registered25minSTATIC review (369033c9c83e91990c47013817d3eaa52ddce555acde94e4b11dfb0c198c1ac0).5258dispatched. Tokens/dollars unavailable.
+
+2026-10-17T03:08:36+0530 —138returned=48maker+82reviewer+8investigator.5256round3registered10minSTATICreview brief7253db4be52514f9f36c79f4f75155307e0d778f1e1912edd016422be3f20c4f. Root small test-context repair is not an agent round. Tokens/dollars unavailable.
+
+2026-10-17T03:12:25+0530 —140 returned=49maker+83reviewer+8investigator.5260registered25min STATIC independent review briefed36e8445aac1ce841ad566d55dfb2203da8376d8169a668552ed028fc10d40d. Tokens/dollars unavailable. All six capture work selections UNRUN.
+
+2026-10-17T03:13:34+0530 —5261registered30min STATIC maker brief87f03d2af8d90954a12a67966c86ea65933f61a7c77a2088ec02138ca0858771;140returned unchanged, tokens/dollars unavailable.5260dispatched.
