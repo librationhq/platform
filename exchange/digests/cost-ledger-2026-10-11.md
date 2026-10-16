@@ -991,3 +991,17 @@ One independent list-review round and one AC5 derivation round, requestedgpt-6.1
 | 2026-10-16 14:58:57 IST | 5190 r1 | GPT 6.1 Sol high | 20 min | EM1 actual-base composition and bounded package correction | REGISTERED before dispatch; tokens unavailable |
 
 | 2026-10-16 15:00:54 IST | 5191 r1 | GPT 6.1 Sol high | 15 min | independent AC14 derived specification review | REGISTERED before dispatch; tokens unavailable |
+
+| 2026-10-16 15:07:07 IST | 5189 r3 | GPT 6.1 Sol high | 15 min | self-contained AC14 specification cure | REGISTERED before dispatch; tokens unavailable |
+
+| 2026-10-16 15:14:28 IST | 5191 r2 | GPT 6.1 Sol high | 10 min | corrected AC14 specification independent review | REGISTERED before dispatch; tokens unavailable |
+| 2026-10-16 15:14:28 IST | 5192 r1 | GPT 6.1 Sol high | 20 min | fresh EM1 ordinary source review | REGISTERED before dispatch; tokens unavailable |
+| 2026-10-16 15:14:28 IST | 5193 r1 | GPT 6.1 Sol high | 20 min | fresh EM1 bypass and R123 source review | REGISTERED before dispatch; tokens unavailable |
+
+| 2026-10-16 15:27:01 IST | 5192 r2 | GPT 6.1 Sol high | 20 min | complete original ordinary full-source reading | REGISTERED before dispatch; tokens unavailable |
+
+| 2026-10-16 15:27:01 IST | 5193 r2 | GPT 6.1 Sol high | 20 min | complete original bypass full-source reading | REGISTERED before dispatch; tokens unavailable |
+
+| 2026-10-16 15:27:01 IST | 5194 r1 | GPT 6.1 Sol high | 15 min | independent six-decision operative-record review | REGISTERED before dispatch; tokens unavailable |
+
+| 2026-10-16 15:31:26 IST | 5195 r1 | GPT 6.1 Sol high | 15 min | remaining acceptance-input and fictional-campus language investigation | REGISTERED before dispatch; tokens unavailable |
