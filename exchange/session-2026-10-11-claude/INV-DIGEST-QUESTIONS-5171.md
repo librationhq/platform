@@ -1,0 +1,58 @@
+*Saved verbatim by the Codex hand from worker5171 at 2026-10-16 12:33:05 IST; one save header added, report text unchanged.*
+
+Worker 5171 — pending-decision audit
+
+Brief SHA256 verified: `532f60123a08c6d4b7d8fdeab7e8a68c4abe1a3920b0a91438b871d75425e2a9`.
+
+T0, off-cliff, read-only. No runtime, tests, project imports, writes, network, settings changes or subagents.
+
+Source shorthand below: `S/` means `exchange/session-2026-10-11-claude/` in the successor hand checkout.
+
+The next digest should identify itself as the overdue 2026-10-16 09:00 IST digest and disclose its actual writing time. Preserve the four required parts. For WHAT WAITS ON HIM, the following rows preserve the inherited forks and distinguish new permission from implementation.
+
+| ID | Pending judgment and options | Reason and exact source |
+|---|---|---|
+| SPOTLIGHT | **Machine-setting permission, still open. Proposed order:** (1) authorize exclusion of only the copied scratchpad from Spotlight; (2) leave settings unchanged and wait for fresh runtime clearance. | The user requested an explanation, which is not consent. The indexed directory and whether exclusion would cure load are unestablished. `S/STATE-2026-10-11.md:2035`, `:2094`, `:2145`, `:2151`. |
+| SOURCE-EMAIL | **New source allowance under ruling 236, unapproved. Proposed alternatives:** (1) expressly admit the draft’s one exact source-path/complete-email-digest pair; (2) expressly use a literal pin with two exact source paths. Retaining refusal remains available. | The digest-versus-literal choice is substantive: the old evidence-pin rationale rejected opaque digests. Neither choice permits evidence-tree copies or a broad address/domain exemption. Private draft `/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5163/proposed-register.md:61–98`, `:111–113`; `exchange/RULINGS_2026-10-11.md:9`. Do not quote the address. |
+| REMOTE-287 | **Recorded ranking:** (1) authorize the second mechanical substitution to `<git-remote>`, disclosed; (2) leave the two affected maker reports uncarried with reasons, as currently taken. | Ruling 287 authorizes one home-path substitution; the remote spelling is a new class. `S/FOUNDER-BATCH-2026-10-11.md:469` (21:00 digest, item 1); `S/CHAPTER-CLOSE-2026-10-16.md:78`; `exchange/RULINGS_2026-10-14.md:33`. Preserve that the earlier door recommended the reverse ranking. |
+| RULINGS-ROAD | **Recorded ranking:** (1) make ruling 275’s separate records-landing road standing for every rulings file; (2) require his explicit word for each file. | The 2026-10-14 file landed on a disclosed extension of a grant naming the 2026-10-13 file. `S/FOUNDER-BATCH-2026-10-11.md`, 21:00 digest item 2; `S/CHAPTER-CLOSE-2026-10-16.md:79`; `exchange/RULINGS_2026-10-13.md:49`. |
+| CI-DOOR | **Three distinct matters:** ordinary preparation of cure A; his account/token-state inquiry; paid-run authority. **Proposed paid-run options:** (1) expressly authorize one retry after an established zero-token exit; (2) ask for each retry. | Do not present cure A as necessarily “his merge under 27.” Rulings 64/89 supersede that blanket reservation; sealed changes and new paid/account permissions remain his. Existing diagnosis is not current account evidence. `S/FOUNDER-BATCH-2026-10-11.md`, 21:00 digest item 3; `S/CHAPTER-CLOSE-2026-10-16.md:80`; `exchange/RULINGS_2026-09-24.md:78–120`, `:989–1024`. |
+| ENGINE-64B | **Interpretation question, with an authorized conservative route already recorded:** (1) one of the engine’s two fresh doors also carries the exact 64(b) bypass question in writing; (2) wait for his answer on whether an additional door is owed beyond ruling 278’s two. | This need not stop ordinary preparation. The handoff explicitly permits the first route if the hand would not wait. Do not silently omit the bypass charge. `S/HANDOFF-TO-CODEX-2026-10-16.md:25`, `:102`; ruling 278 at `exchange/RULINGS_2026-10-14.md:7`; rulings 64/89 as above. |
+| DEFER-GRAMMAR | **Recorded ranking:** (1) retain the ledger law: affected rows complete GREEN or are superseded by his word onto a scope row; (2) authorize a new `DEFERRED-P<n>` state and its checker change. | The triage reports 127 of 153 non-GREEN rows cannot carry the existing later-phase state. That is a substantive completion/acceptance choice, not a reason to reserve every checker merge to him. `S/CHAPTER-CLOSE-2026-10-16.md:81`; `S/INV-LEDGER-TRIAGE-5152.md:285–292`. |
+| SEALED-AC3 | **This digest’s one new SEALED—PENDING item:** AC-3’s twelve per-channel conditions. **Proposed order:** (1) he supplies the full twelve in fictional/public terms; (2) he writes the list into the marked public floors section himself. Keeping it pending remains available. | Five conditions are public; seven cannot be invented or treated as recovered. `exchange/FLOOR-ENUMERATIONS.md:29–33`. Carry AC-1’s eight scenarios and AC-2’s six classes by reference to the two previous digests, without asking them anew as new items. |
+| SEALED-READ | **Preserve the actual three options, not a substituted two-option grant:** (1) a one-line permission rule admitting `cat` of the one path for that session, followed by the hand’s once-only read under 257; (2) he opens it and pastes the lists; (3) he writes the lists into `exchange/FLOOR-ENUMERATIONS.md` himself. | This remains a source-access/privacy refusal. The old grant was actor/day specific; do not infer its transfer to Codex or treat the earlier proposed permission rule as already enacted. `S/REFUSALS-2026-10-11.md`, section “The hand’s own read of the sealed lane’s floors file under ruling 257”; `exchange/FLOOR-ENUMERATIONS.md:3–7`; `exchange/RULINGS_2026-10-14.md:47` (291). This is inherited context, alongside AC-3, rather than another newly enumerated floor item. |
+| ORACLE-WAIVER | **Proposed options:** (1) have him lift/amend the sealed judgment-invariants waiver because its “no appeal path” premise changes; (2) retain the waiver with an explicit determination of its continuing scope. | The hand cannot edit the sealed oracle or decide its foundation. `S/CHAPTER-CLOSE-2026-10-16.md:83`; `S/STATE-2026-10-11.md:2004`, reporting records door 5137’s A2. I did not open the sealed file. |
+| OLD-CARRIES-287 | **Proposed options:** (1) authorize a separate records landing applying the disclosed substitution to previously carried records; (2) leave historical tree copies as they stand and apply 287 prospectively. | The selected ruling rejected neither history nor append-only law; it selected prospective carry redaction, while the purge-tree option was not selected. Do not silently broaden it. `S/CHAPTER-CLOSE-2026-10-16.md:84`; `exchange/RULINGS_2026-10-14.md:33`. The quoted “287 files” is a historical measurement at `89416c7b7`, not a fresh count. |
+| STAGING-241-1 | **Carry its original three options:** (1) operative hardening clause may remain in header/texts; (2) strip the texts but retain the header; (3) re-cut the header too. Original ranking was 1, then 2. | STAGING-1’s landing does not itself answer the reserved exposure question. `S/FOUNDER-BATCH-2026-10-11.md`, first digest item 2; `S/CHAPTER-CLOSE-2026-10-16.md:86`. |
+
+The triage’s ten additional HIS-WORD questions must remain visible, but their recommendations are not founder selections. Suggested compact carry rows follow; all option orders here are **proposed**, except where explicitly noted:
+
+| ID | Judgment; proposed alternatives | Reason/source |
+|---|---|---|
+| ACT10 | Establish whether act 10 is completed or remains owed; do not select either from ledger wording. | G-A2-a/J-3.stale-approval; triage `:326`. |
+| MIRROR | Authorize a named public-mirror sync after preparation, or retain the hold. | Publication; triage `:327`. |
+| Q22 | Select a blast-radius cap requiring the second signature, or leave governed sending held at that unresolved boundary. Do not invent a numeric option. | Triage `:328`; its inference/no-ruling-found limitation remains. |
+| GRADED-TRANCHE | Approve a concrete prepared first tranche in its firing session, or keep paid execution held. | Triage `:329`; `exchange/RULINGS_2026-09-30.md:150–155` (143). No standing paid approval follows from this digest. |
+| AUDITOR | He engages/contact-contracts the auditor, or engagement remains pending while preparation continues. | Triage `:330`; contact is his act. |
+| DOC-ROW | Permit closure on the tracked accessibility document, or supersede the row onto AC-7. | Triage `:331`; a grammar/admission question, not proof that the document meets acceptance. |
+| HOST-PREREQ | Accept the documented host prerequisite, or require `migrate.py` in the image through the sealed-file process. | Triage `:332`. |
+| DEP-REGISTER | He supplies the first sealed dependency-register entry after LOGIN-LOG-1’s pin, or the row remains pending; separately decide whether its document can close the row. | Triage `:333`. |
+| JUDGE-ROW | Clarify Phase-1 ledger placement/timing, or retain the row pending the first capable feature; do not ask again whether the narrow prospective policy should be adopted. | Triage `:334` must be read with ruling 230, `exchange/RULINGS_2026-09-30.md:851–952`. R230 already adopts prospective policy; literal charter, bindings, grant, pin/publication and appointments remain owed. |
+| WEEKLY-WORDS | Keep or amend the presented DRAFT sentences at the weekly lock, or retain DRAFT pending adequate frames. | Triage `:335`; ruling 147; earlier frames at batch items 42/48/51’s surrounding addenda. |
+
+I-10’s proposed Phase-2 pager deferral is an additional unresolved judgment: proposed option 1 is Phase 2, because the triage found no ruling requiring its provider wire in Phase 1; option 2 is retain it in Phase 1 and build the wire. The negative search is not authority. Cite triage `:217`, `:318–319`. No Phase-1 deferral has been ruled. The 17 rows already assigned later phases are existing scope, not 17 new deferral approvals.
+
+Corrections to prevent repeated questions:
+
+- Inherited Claude session/coauthor trailers and dated founder basis are settled by the current user decisions. Truthful Codex support preparation is authorized. Do not reopen either.
+- Rulings 64 and 89 permit instrument landings by the hand under their safeguards. They preserve the sealed set and other expressly reserved matters. “Every checker merge is his under 27” is obsolete.
+- The prior digest’s AC-1 reference incorrectly calls it first-digest “item 1”; it is WHAT WAITS item 4.
+- The “fifteen” SEALED—PENDING count includes the explanatory occurrence: triage identifies fourteen list marks plus that occurrence (`:323–325`). Preserve ruling 291’s wording when citing it, but do not invent a fifteenth floor list.
+- Settled stale WAITS-FOUNDER rows listed in triage `:299–301` need evidence-backed ledger corrections, not repeated founder questions.
+- Current host load is a runtime prerequisite. A Spotlight explanation or exclusion permission does not itself establish runtime clearance.
+
+Disclosure for another digest part, without retelling refusal headings:
+
+The later old-hand disclosures extend the earlier 21:00 disclosure. Maker 5143’s round 5 disclosed two whole-module runs inside the appeals’ first gate, a disk-reading waiter during both gates, three diagnostics and two back-to-back runs resting on one load read (`S/STATE-2026-10-11.md:2007`). Door 5155 then disclosed its two demonstration modules at one-minute loads 9.23 and 8.77, above the rule’s 8 (`:2013`). State these as recorded departures and the present per-run, separate-command load/quiet checks; no waiver follows. They belong with the ruling-142 disclosure record, not as freshly decided permission.
+
+AUDITED
