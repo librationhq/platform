@@ -1057,3 +1057,15 @@ One independent list-review round and one AC5 derivation round, requestedgpt-6.1
 | 2026-10-16 20:15:28 IST | 5207 r1 | GPT6.1Sol high | 20min | independent bypass web cure source review | REGISTERED before dispatch; individual tokens unavailable |
 
 | 2026-10-16 20:16:36 IST | 5202 r3 | GPT6.1Sol high | 10min | independent staged grading authorization scope review | REGISTERED before dispatch; individual tokens unavailable |
+
+| 2026-10-16 20:22:29 IST | 5208 r1 | GPT6.1Sol high | 20min | replacement ordinary web cure review, positive packet only | REGISTERED before dispatch; individual tokens unavailable |
+
+| 2026-10-16 20:22:29 IST | 5209 r1 | GPT6.1Sol high | 20min | replacement bypass web cure review, positive packet only | REGISTERED before dispatch; individual tokens unavailable |
+
+| 2026-10-16 20:24:10 IST | 5204 r2 | GPT6.1Sol high | 5min | own prior byte-audit scope clarification from command history only | REGISTERED before dispatch; individual tokens unavailable |
+
+| 2026-10-16 20:24:10 IST | 5199 r3 | GPT6.1Sol high | 5min | own prior byte-audit scope clarification from command history only | REGISTERED before dispatch; individual tokens unavailable |
+
+| 2026-10-16 20:28:25 IST | 5190 r2 | GPT6.1Sol high | 20min | controlled index-only web cure composition and register/helper draft | REGISTERED before dispatch; individual tokens unavailable |
+
+| 2026-10-16 20:30:06 IST | 5205 r2 | GPT6.1Sol high | 20min | independent focused AC5 semantic/source recheck | REGISTERED before dispatch; individual tokens unavailable |
