@@ -1,0 +1,7 @@
+*Saved verbatim by Codex, 2026-10-17T01:42:55.251499+05:30; full returned text from W/5234/FINAL-TEXT.md; body SHA256 11d3a6ba1e15b9136272fcf7783f169d78a1d86f4f59f53226aaa670d8d3cc2d. Source claims remain subject to independent review and root verification.*
+
+Prepared the static release design in [RELEASE-INTEGRATION.md](/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5234/RELEASE-INTEGRATION.md), with [SOURCE-PINS.json](/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5234/SOURCE-PINS.json). All 27 tracked inputs match frozen HEAD; authority pins match. No prototype files changed and no product runtime ran.
+
+The proposal binds collected fixture evidence to basis/run/case/call identities, adds durable single-terminal signing and a separate fixed-response front door, preserves v2 bytes, and assigns an independent offline verifier. Recipient signature/context/arithmetic verification remains distinct from trusted private membership validation; proposed public metadata and concealed assurance/exposure policy require review.
+
+Interrupted local signing can recover only the same durably reserved preimage, pinned TEST key and logical authorization, yielding identical bytes. This differs from retrying an unknown provider dispatch. Release deadlines remain fixed; the recorded-decision versus interrupted-delivery interpretation is explicitly flagged for review. All new implementation and qualification are UNRUN; no adoption or execution is armed.
