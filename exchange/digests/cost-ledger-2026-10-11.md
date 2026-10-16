@@ -1364,3 +1364,32 @@ T0 records, off-cliff.5242/5243/5244 dispatched after registration, STATIC only.
 Actual landed tree equals reviewed8a29616dcb48cf064adce2e071d3b72516fbc818; rulings digest0633f282e27d7221785bed8489a4bf83c18a5d3a8da7048ea49f9cda92179727. Explicit message-byte disclosure: GitHub removed only final LF; landed message digested77ec840b28c88cb99bd45fc6806c5390aa3b9dd702028ccad1a7c8d1580842; every preceding byte and Git-parsed3trailers identical. Earlier premerge guard stopped because git-show formatter ADDED finalLF; raw commit exactly matched package, no merge had then been invoked. Both guard events preserved, no source exception or changed authority inferred. All four owned connected campaign/records checkouts explicitly fetchedmain; MAIN fast-forwarded, private H not rebased.
 
 Rulings294–313 now retrievable on main; implementation/floor/prototype public carry and measured acceptance still owed. Next EM1 qualification/new immutable package on this actualbase, plus backend preparation and bounded grading diagnostic/design review. Root sole localexecutor; grading STOP remains, no test armed.112completed returns unchanged; no founderquestion.
+
+
+2026-10-17T02:12:45.423340+05:30 — T0 records/T2 preparation off-cliff. Full5242maker and5244review preserved, plus complete5234proposal;114confirmed=38maker68reviewer8investigator. Rootread all reports; adopts F1/F2 as ordinary contract cures, no new founderfork, proposal notreadytofreeze. Diagnostic UNRUN pending independent review. REGISTERED BEFORE DISPATCH: 5245 independent reviewer15min STATIC brief SHA256 2a2fa4815cdc54e66208fc2ab847df996b4dad717b3fa83b4a9ddc6d6dd615e9; 5246 maker30min STATIC brief SHA256 4c634bd9076c742e49a10d7e7e12137bb95fe0c26633a3205bc3fcbed51243bb. Worker5247 RESERVED future independent EM1 package/banner reviewer, NOT DISPATCHED/no brief/signature yet. Rootsole runtime, gradingSTOP. MAIN9bc records landed.
+
+
+2026-10-17T02:18:21.723060+05:30 — Full5243 static qualification preparation and5245 static diagnostic review preserved with exact body hashes;116 confirmed post21digest returned rounds=38maker70reviewer8investigator. Both registered before dispatch; no runtime qualification credited by these returns. Individual tokens/dollars unavailable.5246 remains in flight;5247 reserved, not dispatched.
+
+
+### 2026-10-17T02:21:27.718694+05:30 — continuation; three bounded assignments and one diagnostic selected
+
+T0records/T2source/qualification, off-cliff. Previous goal turn PROGRESS: full5243/5245 preserved, source findings changed next execution arrangement, exact tree metadata source supplied to ongoing5246. Standing goal file reread whole. Full5246 now read/preserved, prepared BLOCKED at actualmain9bc;117confirmed post21digest returns=39maker70reviewer8investigator. Tokens/dollars unavailable. Concrete finitecarry/twolines/posthelpercopy findings remain uncured; no executablepackage/signature.
+REGISTERED BEFORE DISPATCH: 5248 STATIC maker 25min brief SHA256 66a9455f24d5cb228ddb3c8f1dcf63193b8bcf999d2cfe68d457a6220fa7ffbd; 5249 STATIC maker 25min brief SHA256 0d4cfbb4877711abbf36ad40d5762db734c76b992da8a7bebcf2322b0654dac8; 5250 STATIC reviewer 20min brief SHA256 0ad8ece4efe0562098262b2851a1f386fb5dae2c2670351d0fea7f33f14656e3.5247 remains reserved future package/banner reviewer, not dispatched.5248 narrow release-ordering/refusal supplement;5249 safe backend execution composition;5250 independent finitecarry/window/disclosure finding adjudication. AllSTATIC, no sharedwrites.
+Root selects exactly permission diagnostic under5245 sourceplan SAFE, sourceplan c3b9df7e5b2a02868b7c3037c1ef61bd289d4eaafb1b9d3938f45d281cb8db6b; all8pins verified/freshoutputpaths absent. Written selection75d6a3ef02c8fb340a83fc56d64de52dcda25ec768889fcb6e327b898a4413f4. Root owns sole runtime; fresh pinnedquiet then separate immediate load<=8 required. Fullrawinnerdiagnostic/ownerreconciliation evenouterfailure. Anyunexpected/denial/highload/debtstops; noautonext/retry. Othergradingcontrols/productremainUNRUN. No new founderquestion pending, publication or acceptance.
+
+
+### 2026-10-17T02:24:01.979238+05:30 — actual diagnostic localizes fixture failure; grading remains stopped
+
+T2 off-cliff.5248/5249/5250 DISPATCHED afterregistration, allSTATIC. Root selected diagnostic exactly once: quietzero02:21:54IST, separateimmediateload4.47, control02:22:05-06IST outer85/1method1failure0errors; innerchild83/exit84. New842bytecomplete diagnostic captures secondguest58378close_owned SIGTERM PermissionError; first58377hasnodebt; bothalreadyrecordedreturn0aftercleanup. No explicitpipe/terminal/root/writererror. Supervisor syntheticprobe faultseparatelytargetsfirst58377. ExactOSreasonunknown; thisnewobservationdoesnotretroactivelyexplainoldfailure. CurrentPcontrolNOTQUALIFIED, originalfailurepreserved.
+Rootreadallrawinner/ownerjournals/fullstderr/metadata andverified19records plus8sourcepins. ROOT-STOP-permission-diagnostic SHA256e2c01f8ec532a419d84584e110c2a887d2ea77f4e4707ef4dcc85ee301d7aec1. Ownerterminal known58376/58377/58378 absent/debt[]/roots[],noresourcecleanupactowed. Noauto-retry/nextcontrol/product. RootruntimeSTOPPED.
+REGISTERED BEFORE DISPATCH:5245round2 independentSTATICinvestigation12min, briefSHA256f4ab05807f5874f79e0f1fb35d3e1ad1c663ae5674a35bfa2ee97a4b1dc1ed3e; awaitsfreecapacity, notdispatchedyet. Exactsourceorderingandboundednextdiagnostic/cureonly, noOSassumption/permissionweakening.117completedcountunchanged.5250interimconfirmspossiblefresh2lineformattingdecision, fullreviewpendingbeforequestion.5249identifiesDockerpublishnotexplicitloopback andnamecleanupownership; successorproposalpreparationcontinues. No newpublication/spend/hostchange/founderanswerinferred.
+
+
+2026-10-17T02:26:14.945213+05:30 —5250completefullreportpreserved;118returned=39maker71reviewer8investigator.5245round2dispatchedafterpriorregistration.5248/5249activeSTATIC. Tokens/dollarsunavailable.
+
+
+2026-10-17T02:30:23+0530 — Full5248 and5249 STATIC maker returns preserved verbatim after hash checks.120 confirmed post21digest returned rounds=41maker71reviewer8investigator. No runtime qualification credited.5245round2 remains active, not counted yet;5247 reserved not dispatched. Individual tokens/dollars unavailable.
+
+
+2026-10-17T02:30:57+0530 —5245round2 complete full return preserved.121confirmed=41maker72reviewer8investigator. Classified by original worker role; no runtime result added. Individual tokens/dollars unavailable.
