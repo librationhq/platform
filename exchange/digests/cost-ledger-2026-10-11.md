@@ -1232,3 +1232,18 @@ One independent list-review round and one AC5 derivation round, requestedgpt-6.1
 
 
 2026-10-16T23:41:17.661590+05:30 —5217r7makerreturned;69confirmed=24maker41reviewer4investigator.5218r8reviewer5min/5229r3reviewer12minregisteredbeforedispatch. Tokens/dollarsunavailable.
+
+
+2026-10-16T23:46:17.791425+05:30 —5218r8 reviewer/5226r3 investigator fullreturns preserved;71confirmed=24maker42reviewer5investigator.5215r10 qualifier15min and5228r3reviewer18min registered beforedispatch; tokens/dollars unavailable. Root soleunusedruntime.
+
+
+2026-10-16T23:47:45.971716+05:30 —5196recordsmakerreturned;72confirmed=25maker42reviewer5investigator. Existingregistered5215r10/5228r3/5229r3dispatched. Tokens/dollarsunavailable.
+
+
+2026-10-16T23:49:49.424134+05:30 —5215r10qualifierreturned;73confirmed=25maker43reviewer5investigator.5194r3recordsreviewer20min registeredbeforedispatch. Root15minexecutioninterval registered, not delegatedround. Tokens/dollarsunavailable.
+
+
+2026-10-16T23:51:48.460612+05:30 —5229r3/5228r3 reviewersreturned;75confirmed=25maker45reviewer5investigator.5224r5maker10minregisteredbeforedispatch. Rootledger41qualified, notdelegatedround. Tokens/dollarsunavailable.
+
+
+2026-10-16T23:56:03.259215+05:30 —5194r3fullsavedreviewverifieddespitetransportfatal;76confirmed=25maker46reviewer5investigator.5228r4reviewer12min/5217r8maker30minregisteredbefore dispatch.5224r5unstartedfailedagentresumesame10min, no duplicatecompletedround. Tokens/dollarsunavailable.
