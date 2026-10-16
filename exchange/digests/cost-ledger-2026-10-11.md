@@ -1119,3 +1119,34 @@ One independent list-review round and one AC5 derivation round, requestedgpt-6.1
 2026-10-16 21:37:13 IST —5214r2 maker returned; post21digest10confirmedrounds=5maker4reviewer1investigator.5216r2 registered20min independent reviewer beforedispatch.5217 dispatched;5211r2 active. Tokens/dollars unavailable, not zero.
 
 2026-10-16 21:40:00 IST —5215r3 registered10min independent static reviewer before dispatch. Confirmed post21digest returns remain10;5211r2,5216r2,5217 active. Tokens/dollars unavailable, not zero.
+
+2026-10-16 21:41:34 IST —5211r2 and5216r2 reviewers returned. Post21digest12 confirmed returned rounds =5maker6reviewer1investigator.5217 active;5215r3 registered not yet dispatched. Tokens/dollars unavailable, not zero.
+
+2026-10-16 21:42:22 IST —5214r3 registered20min maker beforedispatch;5215r3 dispatched. Confirmed returns12; no token/dollar telemetry.
+
+2026-10-16 21:44:10 IST —5217 maker returned; post21digest13confirmedrounds=6maker6reviewer1investigator.5218registered20min independentreviewer beforedispatch.5215r2 retransmission is not a new round. Tokens/dollars unavailable.
+
+2026-10-16 21:47:11 IST —5215r3 reviewer returned; post21digest14confirmedrounds=6maker7reviewer1investigator.5219registered15minmaker beforedispatch.5214r3/5218active. Tokens/dollarsunavailable.
+
+2026-10-16 21:48:29 IST —5215r4 registered12min runtime reviewer beforedispatch; confirmedreturns14.5214r3/5218/5219active. Tokens/dollarsunavailable.
+
+2026-10-16 21:49:54 IST —5218reviewer returned; post21digest15confirmedrounds=6maker8reviewer1investigator.5215r4/5214r3/5219active. Tokens/dollars unavailable.
+
+2026-10-16 21:51:45 IST —5214r3maker returned; post21digest16confirmedrounds=7maker8reviewer1investigator.5216r3registered10min/5218r2registered7min reviewers beforedispatch. Tokens/dollarsunavailable.
+
+2026-10-16 21:56 IST —5219 maker returned; post21digest17 confirmed returned rounds=8maker8reviewer1investigator.5216r3/5218r2 dispatched static;5215r4 active sole runtime. Tokens/dollars unavailable, not zero.
+
+2026-10-16 21:59 IST —5218r2 reviewer returned; post21digest18 confirmed returned rounds=8maker9reviewer1investigator.5220/5221 each12min independent reviewers registered before dispatch.5215r4/5216r3 active. Tokens/dollars unavailable.
+
+2026-10-16 22:01 IST —5216r3 reviewer returned; post21digest19 confirmed rounds=8maker10reviewer1investigator.5214r4 registered12minmaker beforedispatch;5220/5221 active.5215r4 runtime released, final pending, not yet counted. Tokens/dollars unavailable.
+
+2026-10-16T21:59:31.508692+05:30 —5215r4 reviewer returned; post21digest20 confirmed rounds=8maker11reviewer1investigator.5215r5 registered10minreviewer beforedispatch.5221 final also returned but preservation/count reconciliation next. Prior21:59/22:01 labels are inaccurate manual estimates, entered before21:57:49; exact runtime logs remain authoritative. Tokens/dollars unavailable.
+
+2026-10-16T22:04:48.058317+05:30 —5220/5221 reviewers and5214r4 maker returned; post21digest23confirmedrounds=9maker13reviewer1investigator. Persistence-only messages do not add rounds.5219r2 registered15minmaker beforedispatch.5215r5 final pending. Tokens/dollars unavailable.
+
+2026-10-16T22:05:43.270415+05:30 —5215r5 reviewer returned; post21digest24confirmedrounds=9maker14reviewer1investigator.5216r4 registered7minreviewer beforedispatch;5219r2staticactive. Tokens/dollars unavailable.
+
+
+2026-10-16T22:06:51.607841+05:30 — 5217r2 registered25minmaker beforedispatch; confirmedpost21digest24rounds unchanged.5216r4/5219r2 active, allstatic. Tokens/dollarsunavailable.
+
+2026-10-16T22:07:33.152525+05:30 —5216r4reviewer returned; post21digest25confirmedrounds=9maker15reviewer1investigator.5215r6 registered12minreviewer beforedispatch.5217r2/5219r2active. Tokens/dollarsunavailable.
