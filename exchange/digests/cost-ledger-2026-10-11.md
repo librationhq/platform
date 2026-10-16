@@ -1247,3 +1247,12 @@ One independent list-review round and one AC5 derivation round, requestedgpt-6.1
 
 
 2026-10-16T23:56:03.259215+05:30 —5194r3fullsavedreviewverifieddespitetransportfatal;76confirmed=25maker46reviewer5investigator.5228r4reviewer12min/5217r8maker30minregisteredbefore dispatch.5224r5unstartedfailedagentresumesame10min, no duplicatecompletedround. Tokens/dollarsunavailable.
+
+
+2026-10-17T00:02:05.261157+05:30 —5224r5 maker and5228r4 reviewer full returns preserved;78confirmed=26maker47reviewer5investigator.5229r4 reviewer6min registered before dispatch. Tokens/dollars unavailable.
+
+
+2026-10-17T00:05:01.538573+05:30 —5217r8 maker and5229r4 reviewer fullreturns preserved;80confirmed=27maker48reviewer5investigator.5218r9 reviewer20min and5223r2 maker35min registered before dispatch. Tokens/dollars unavailable.
+
+
+2026-10-17T00:08:01.941254+05:30 —5230 qualifier20min registeredbefore dispatch, STATIC preparation only.80confirmed prior returns unchanged; tokens/dollars unavailable.
