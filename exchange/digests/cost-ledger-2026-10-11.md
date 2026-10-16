@@ -1419,3 +1419,17 @@ T0records/T2sourceoff-cliff. Full5252read/preserved628d1050;rootreadwholefocused
 2026-10-17T02:45:07.513902+05:30 — 5245 round3 full independent source review returned/preserved SHA256 cee47554e602c9326bef1c310825979392f2c8d866594a915e0b29e2a3d68fb2; 125 confirmed post21digest=42 maker+75 reviewer+8 investigator. 5254 and5248 round2 dispatched after registration, static only. Per-round tokens/dollars unavailable; no spend estimate or test-pass count inferred.
 
 2026-10-17T02:46:51.455156+05:30 —5249round2 fullmakerreturn preserved SHA256 bb8fe82cb08588399a99ea7e2487bd2a32f7cdec7383184c36627402a422e6c1;126confirmed post21digest=43maker+75reviewer+8investigator. Actualtokens/dollarsunavailable. AllfournewcontrolsUNRUN.
+
+2026-10-17T02:48:54.449982+05:30 —5248round2 fullmakerreturn 145eb754acc521c5cd13e7721972098954a0c593d564c2a898683112ce8d1a9e preserved;127confirmed=44maker75reviewer8investigator.5253round2 and5251round2 REGISTERED20minSTATIC each beforedispatch. Tokens/dollarsunavailable.
+
+2026-10-17T02:51:24.818917+05:30 —5255 registered independent records-text reviewer15minSTATIC, briefSHA73358d6167b7166499eb5a8392f695b81d277c9b4500f359ef0e0794d0add524, notdispatchedyet.127completed unchanged.
+
+2026-10-17T02:53:04.674497+05:30 —130confirmed=45maker77reviewer8investigator.5249r3registered15minSTATICmaker SHA60d36ff53cd16edb23abed04a35dd6ecc88cad4caeec3a11c91aadf1f6138c88;5256registered25minSTATICreviewer SHA08d24a9c6e5f7ae199636f05d814838eb428a466535368905578fb700d2f086e.Tokens/dollarsunavailable.
+
+2026-10-17T02:55:20.346811+05:30 —131confirmed=45maker78reviewer8investigator.5257registered25minSTATICmaker briefSHA0911880af6f3a9d26a6d28d4b8daecc33cdbc5863da55de621b6e69958a2ee72,notdispatchedyet.Tokens/dollarsunavailable.
+
+2026-10-17T02:58:55.224205+05:30 — 133 confirmed = 46 maker + 79 reviewer + 8 investigator returned rounds since21digest. 5253r3 registered20min STATIC review (d4a951bc77d8ac2cec9277ee538a9a8498be1584b46a0fea85bee207b351e38c); 5254r2 registered25min STATIC maker (0fefe4bf93f689f9a7c8884b5d725d61465ea39a43b2e0c7e9f146a59ef5d2ce). 5257 dispatched. Tokens/dollars unavailable.
+
+2026-10-17T03:02:41.272641+05:30 —134 confirmed returned rounds =46maker+80reviewer+8investigator.5258registered30min STATIC maker, brief d2c86b669973d72acba2cfc0377f6ee5cedb01cec7a4d2db932673b763a7a489. Tokens/dollars unavailable; no test-pass count.
+
+2026-10-17T03:04:14.889815+05:30 —136 returned=48maker+80reviewer+8investigator;5256r2registered20minSTATIC review (43c98570576a1e564d78d4985c12e9326c65134bb7ef37799c69d41d79599c29);5259registered25minSTATIC review (369033c9c83e91990c47013817d3eaa52ddce555acde94e4b11dfb0c198c1ac0).5258dispatched. Tokens/dollars unavailable.
