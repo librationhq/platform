@@ -1091,3 +1091,31 @@ One independent list-review round and one AC5 derivation round, requestedgpt-6.1
 | 2026-10-16 20:50:52 IST | 5205 r3 | GPT6.1Sol high | 15min | independent exact19row AC5 source-faithful repair review | REGISTERED before dispatch; individual tokens unavailable |
 
 2026-10-16 21:00:04 IST — 5205r3 and5196r3 returned; complete text saved. Interval total74 confirmed returned rounds,25maker/38reviewer/11investigator, originalworkerrole grouping. Individual tokens/dollars unavailable, not zero. No rounds currently inflight;5211 reservedonly. Bounded helperinterval ended.21:00digest appended.
+
+| 2026-10-16 21:03:04 IST | 5211 r1 | GPT6.1Sol high | 25min | independent final EM1 successor review/runtime | REGISTERED before dispatch; individualtokens unavailable |
+
+| 2026-10-16 21:03:04 IST | 5213 r1 | GPT6.1Sol high | 20min | AC5 native refusal and observed usage implementation | REGISTERED before dispatch; individualtokens unavailable |
+
+| 2026-10-16 21:04:29 IST | 5214 r1 | GPT6.1Sol high | 25min | AC5 inherited instrument fail-closed population/observation upgrade | REGISTERED beforedispatch; individualtokens unavailable |
+
+| 2026-10-16 21:10:04 IST | 5213 r2 | GPT6.1Sol high | 5min | narrow native-producer documentation reconciliation | REGISTERED beforedispatch; individualtokens unavailable |
+
+2026-10-16 21:14:23 IST —5213round2 returned (maker; current post21digest returned rounds2).5215 registered20min independent reviewer, dispatch pending; tokens/cost unavailable, not zero.5211/5214 active; no paid model calls.
+
+2026-10-16 21:17:11 IST —5214maker returned; current post21digest3 returnedrounds.5216reviewer registered20min,dispatchpending.5211/5215 active, no runtime by5214; tokens/dollars unavailable,notzero.
+
+2026-10-16 21:18:11 IST —5215reviewer returned,current post21digest4returnedrounds=3maker1reviewer.5212round2 registered10minreviewer(originalinvestigator identity),dispatchpending.5211/5216active. Token/costunavailable,notzero.
+
+2026-10-16 21:20:56 IST —5212round2returned (originalinvestigatoridentity; reviewtask), current post21digest5confirmedrounds=3maker1reviewer1investigator.5215round2registered25minruntime reviewer,dispatchpending.5211readonlyfinal/5216staticactive. Tokens/dollarsunavailable,notzero.
+
+2026-10-16 21:25:00 IST —5216reviewer and5211reviewer returned; current post21digest7confirmedrounds=3maker3reviewer1investigator.5196r4registered15minmaker,dispatchpending;5215r2active. No currentwindow/gate. Token/costunavailable,notzero.
+
+2026-10-16 21:26:06 IST —5214round2registered20minmaker,dispatchpending.5196r4/5215r2active. Confirmedpost21digestreturnsremain7, notcountinginterimupdates. Tokens/dollarsunavailable,notzero.
+
+2026-10-16 21:30:46 IST —5215r2reviewer and5196r4maker returned,current post21digest9confirmedrounds=4maker4reviewer1investigator.5211r2registered20minreviewer,dispatchpending;5214r2active. Tokens/dollarsunavailable,notzero.
+
+2026-10-16 21:32:13 IST —5217registered25minmaker publicfictionalcontracts,dispatchpending;5211r2/5214r2active. Currentpost21digestconfirmedreturns9. Tokens/dollarsunavailable,notzero.
+
+2026-10-16 21:37:13 IST —5214r2 maker returned; post21digest10confirmedrounds=5maker4reviewer1investigator.5216r2 registered20min independent reviewer beforedispatch.5217 dispatched;5211r2 active. Tokens/dollars unavailable, not zero.
+
+2026-10-16 21:40:00 IST —5215r3 registered10min independent static reviewer before dispatch. Confirmed post21digest returns remain10;5211r2,5216r2,5217 active. Tokens/dollars unavailable, not zero.
