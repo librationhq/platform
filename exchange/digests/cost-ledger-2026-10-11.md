@@ -1079,3 +1079,15 @@ One independent list-review round and one AC5 derivation round, requestedgpt-6.1
 | 2026-10-16 20:40:18 IST | 5190 r3 | GPT6.1Sol high | 10min | bounded captured-patch helper correction | REGISTERED before dispatch; individual tokens unavailable |
 
 | 2026-10-16 20:40:51 IST | 5210 r1 | GPT6.1Sol high | 10min | bounded21digest actual-dispatch/return reconciliation | REGISTERED before dispatch; individual tokens unavailable |
+
+| 2026-10-16 20:43:56 IST | 5208 r3 | GPT6.1Sol high | 5min | independent singlebuffer helper correction rereview | REGISTERED before dispatch; individual tokens unavailable |
+
+| 2026-10-16 20:43:56 IST | 5209 r3 | GPT6.1Sol high | 5min | independent singlebuffer helper correction rereview | REGISTERED before dispatch; individual tokens unavailable |
+
+| 2026-10-16 20:46:17 IST | 5196 r3 | GPT6.1Sol high | 20min | final EM1 web-cure successor package | REGISTERED before dispatch; individual tokens unavailable |
+
+| 2026-10-16 20:48:51 IST | 5212 r1 | GPT6.1Sol high | 15min | retainedQ95 proof obligation source investigation | REGISTERED before dispatch; individual tokens unavailable |
+
+| 2026-10-16 20:50:52 IST | 5205 r3 | GPT6.1Sol high | 15min | independent exact19row AC5 source-faithful repair review | REGISTERED before dispatch; individual tokens unavailable |
+
+2026-10-16 21:00:04 IST — 5205r3 and5196r3 returned; complete text saved. Interval total74 confirmed returned rounds,25maker/38reviewer/11investigator, originalworkerrole grouping. Individual tokens/dollars unavailable, not zero. No rounds currently inflight;5211 reservedonly. Bounded helperinterval ended.21:00digest appended.
