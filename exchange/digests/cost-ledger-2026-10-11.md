@@ -922,3 +922,45 @@ Worker5164 pre-dispatch brief correction at 2026-10-16 03:33:08 IST: maker added
 | 5173 (round2 completion) | Saved 2026-10-16 13:07:39 IST SHA25649e7c7157c333be141ef5a6673f156a330b3b4d2c3ed844ca1f37aacd5124c3e | GPT6.1Sol high | unavailable | PREPARED; all runtimeUNRUN | 1 of 1 |
 | 5174 (round2 static review) | Correctionreview registered 2026-10-16 13:07:39 IST BEFOREdispatch; brief98959073021e2d33202fd44d7df688c577af79ec1efa8f474834aa32541fac86 | GPT6.1Sol high | unavailable | REGISTERED; runtimeHELD | 0 of 1 |
 | 5174 (round2 completion) | Saved 2026-10-16 13:10:34 IST SHA256f5c2f10f39da8032df2317431e56cd9e5cd957160e7859ddefbb5279cb74694f | GPT6.1Sol high | unavailable | STATIC PREPARATION REVIEW CLEAR.; runtimeUNRUN | 1 of 1 |
+| 5175 (records door id reserved) | Existingprivatebriefdraft awaitsactualPR/head, reserved 2026-10-16 13:22:11 IST; NOdispatch orround | GPT6.1Sol high intended | unavailable | RESERVED, not dispatched | 0 of 0 |
+| 5176 (founder decision investigation) | T0off-cliff read-only; registered 2026-10-16 13:22:11 IST BEFOREdispatch; brief4048f5a5cde34c85f8988ae12dc30b8ded9d6518eca9d63cb9cc0750dbf74089 | GPT6.1Sol high requested | unavailable | REGISTERED; runtimeheld | 0 of 1 |
+| 5177 (founder decision investigation) | T0off-cliff read-only; registered 2026-10-16 13:22:11 IST BEFOREdispatch; brieff729caa3d92d543f260c61459f6cd3c182ca0227487846c72eec8ed41f171248 | GPT6.1Sol high requested | unavailable | REGISTERED; runtimeheld | 0 of 1 |
+| 5178 (founder decision investigation) | T0off-cliff read-only; registered 2026-10-16 13:22:11 IST BEFOREdispatch; briefd6792ead36bb7e724fb1a922fd6958cc472595b7ac2476ccba11332519610d87 | GPT6.1Sol high requested | unavailable | REGISTERED; runtimeheld | 0 of 1 |
+| 5175 (records door actual registration) | PR339 head5b7158f; registered 2026-10-16 13:28:20 IST BEFOREdispatch; finalbrief0788ff16989e3b0b0421f04e4cd0e1d6ea179bf2aab3e29fc167ef609c64ff8c; supersedes idreservation only | GPT6.1Sol high requested | unavailable | REGISTERED, no runtime | 0 of 1 |
+| 5179 (concrete founder decision preparation) | T0 read-only registered 2026-10-16 13:31:05 IST BEFOREdispatch; brief7bf5b17c0a05f5152b33c6be02b265f47f1a42e2013b64b25fad809e45ef5290 | GPT6.1Sol high requested | unavailable | REGISTERED; no runtime/refusedact | 0 of 1 |
+| 5180 (concrete founder decision preparation) | T0 read-only registered 2026-10-16 13:31:05 IST BEFOREdispatch; briefdeb6a1ac206a12e1fc193fdd149002951624f25fe3a16d2e9b976774d29e58c7 | GPT6.1Sol high requested | unavailable | REGISTERED; no runtime/refusedact | 0 of 1 |
+
+
+### 2026-10-16 13:37:05 IST — dispatch accounting
+
+Workers 5179 and 5180 DISPATCHED, one investigator round each, gpt-6.1-sol high, separately registered briefs. Actual per-worker tokens and price unavailable; no estimate presented as metering. No runtime or paid-provider execution granted.
+
+
+### 2026-10-16 13:44:37 IST — worker5181 registered
+
+One independent floor-extraction review, gpt-6.1-sol high, no source-lane access, runtime held. Brief 8c333840111815af671ffcd992a57f24027b60f2cd9bfe5bd105d7660c15f6b7. Not dispatched until subsequent successful spawn. Per-worker usage unavailable.
+
+
+### 2026-10-16 13:48:00 IST — review accounting
+
+Worker5175 COMPLETE, one independently returned records-review round, report saved. Worker5181 DISPATCHED, one candidate-review round. Workers5179 and5180 returned investigator reports; preservation/verification follows, each one round, no runtimes. Per-worker tokens/cost unavailable; no invented figure.
+
+
+### 2026-10-16 13:50:19 IST — floor review round2 registered
+
+Worker5181 round1 returned, candidate reconciliation required; round2 text-delta review registered, no runtime and no lane access. Per-round metering unavailable.
+
+
+### 2026-10-16 13:59:20 IST — worker5182 registered
+
+Independent decision-docket investigator, gpt-6.1-sol high, oneboundedround. Notdispatched untilsuccessfulspawn; usageunavailable. Worker5181round2returned, corrective-documentdelta signedwithlimits; no acceptanceororiginalsourceauthenticitysignoff.
+
+
+### 2026-10-16 14:07:46 IST — decision preparations
+
+Worker5182 was dispatched and returned its independent docket review, one round; private preservation follows. Workers5183/5184 registered as derived-list makers, gpt-6.1-sol high,15min each, no runtime. They count dispatched only after successfulspawn. Usage unavailable.
+
+
+### 2026-10-16 14:11:56 IST — derived-list dispatches confirmed
+
+Workers5183 and5184 each DISPATCHED once, maker-preparationrounds, read-onlytext work. No execution/paid-providerwork. Individualusage notexposed. The earlier5182registration/dispatch/return supplements denote one round, notthree.
