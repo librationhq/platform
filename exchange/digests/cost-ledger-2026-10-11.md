@@ -1851,3 +1851,13 @@ REGISTERED BEFORE DISPATCH5365 bounded30min minimum current records binding make
 2026-10-17T09:03:01.302807+05:30 —5397 independence-onlycomplete countsconsumedreviewerround. Since21ISTdigest279=90maker+171reviewer+18investigator;5398/5399inflightexcluded, per-agenttokens/dollarsunavailable.09digestwritten.
 
 2026-10-17T03:33:47.989691+00:00 — Registered5400 MAKER15minSTATIC, notyetdispatched;279completedunchanged.
+
+2026-10-17T03:35:26.740359+00:00 —5399initialreview complete;280=90maker+172reviewer+18investigator since21digest. New09digestwindow:1reviewer return. Tokens/dollarsunavailable.
+
+2026-10-17T03:39:04.840547+00:00 —5398makercomplete;281=91maker+172reviewer+18investigator since21digest. Since09digest2returns=1maker+1reviewer. Registered5401/5402 REVIEWER20min each, notyetdispatched; tokens/dollars unavailable.
+
+2026-10-17T09:15:29.970323+05:30 —5400maker/5401ordinary/5402bypass completed;284=92maker+174reviewer+18investigator since21digest; since09digest5=2maker+3reviewer. Registered5403/5404 REVIEWER20min each beforedispatch; per-agent tokens/dollarsunavailable.
+
+2026-10-17T09:18:36.977418+05:30 —Registered5405 REVIEWER15min beforedispatch;284completedunchanged; root9modeledpreflight/executionstages complete, not9tests oragentrounds. Tokens/dollarsunavailable.
+
+2026-10-17T09:20:37.307548+05:30 —5403reviewer completed;285=92maker+175reviewer+18investigator since21digest; since09digest6=2maker+4reviewer.5404/5405active excluded, tokens/dollarsunavailable.
