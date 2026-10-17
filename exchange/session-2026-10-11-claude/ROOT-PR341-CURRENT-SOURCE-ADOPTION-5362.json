@@ -1,0 +1,62 @@
+{
+  "schema": "root-source-package-adoption/v1",
+  "author": "accountable root Codex",
+  "timestamp_utc": "2026-10-17T02:04:51.398627+00:00",
+  "tier": "T2 off-cliff; T0 private preservation",
+  "decision": "ADOPT exact finalized5362 source/content/message and copied actual5361 signer after ordinary5361 and independent bypass5363 review. Source/package only; no runtime selection or landing acceptance.",
+  "records": [
+    {
+      "path": "/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5362/package/prepare_records.py",
+      "bytes": 20184,
+      "sha256": "84c59ff8c9e4270e81b602e71d5731c869c410549c4bba43763b921d426109c4"
+    },
+    {
+      "path": "/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5362/package/SUMS-records.json",
+      "bytes": 1680,
+      "sha256": "79a62df8822afd5507a234ac78b8b9feeae3d8be78cef3a02f1cbbf1f664b5eb"
+    },
+    {
+      "path": "/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5362/OUTPUT-HASHES.json",
+      "bytes": 3834,
+      "sha256": "7df77049196ade7d5013ec59fa431c31ab1a10c7df7d3f6b261e7e8138607bb5"
+    },
+    {
+      "path": "/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5362/ROOT-LAND-MESSAGE.txt",
+      "bytes": 1511,
+      "sha256": "404454e35cc8f1dd3a04a24bbd6b82e68164425c634bbf5af29d029d5f6e2372"
+    },
+    {
+      "path": "/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5362/ROOT-SUBJECT.txt",
+      "bytes": 50,
+      "sha256": "d36cdc41df077a8b73ab9db38d0e1f79a691c9baaa13231338b62ec28792116f"
+    },
+    {
+      "path": "/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5362/ROOT-MERGE-BODY.txt",
+      "bytes": 1460,
+      "sha256": "8111521d3f2b1e19280f98f8287158e3efae9e7aa7c030124f81703515023e7d"
+    },
+    {
+      "path": "/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5362/ROOT-MESSAGE-ISSUANCE.json",
+      "bytes": 832,
+      "sha256": "67185af83801f4bc72eb846e16d2f5f10141eb3e7e8d44d59074eee9c493d704"
+    },
+    {
+      "path": "/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5361/FINAL-TEXT.md",
+      "bytes": 7227,
+      "sha256": "f4dd6aca1be18b994036042cf05e0c27e6e719390b0294ce7dbf8fd8ed317a9d"
+    },
+    {
+      "path": "/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5363/FINAL-TEXT.md",
+      "bytes": 4550,
+      "sha256": "579cfb38dc75e1f0dbf947c4ef29513c9477184bfa72bc47be22805cbca649a8"
+    },
+    {
+      "path": "/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5362/DOOR-PR341-CORRECTION.md",
+      "bytes": 8708,
+      "sha256": "fe204d4c781833986cb294412f06139cf957987a08623cb307a178f07aeff73d"
+    }
+  ],
+  "frozen_status_correction": "5363 P3: frozen SUMS status says root message unissued. The actual pinned ROOT-MESSAGE-ISSUANCE and message exist. Source reads files, not status. This disclosed append-only adoption corrects that stale description; no frozen bytes change.",
+  "limits": "Current native/environment qualification, fresh quiet/load/state/guards, actual preparation/full staged diff, gate/current CI and normal explicit-message exact-head landing with postmerge reconciliation remain owed. Historical failure and original commit remain unchanged. R314 two conversions unapplied.",
+  "construction_note": "Initial adoption writer checked an incorrect prepare_records.sh filename after copying signer, then stopped before receipt creation. Correct actual path prepare_records.py is now verified. Signer copied exactly once; no target preparation ran."
+}
