@@ -1,0 +1,39 @@
+{
+  "owner": "root",
+  "recorded_at": "2026-10-17T07:59:09.378562+05:30",
+  "decision": "adopt exact5365 completed preparation after independent5376 actual-evidence acceptance; no gate, landing, CI or publication acceptance",
+  "pins": {
+    "5365/RUNTIME-EVIDENCE-INDEX.json": {
+      "bytes": 14951,
+      "sha256": "294776c2290793a4fe6e06e5484830d7712f96a70f0ff42d1f566a2a0fd8c271"
+    },
+    "5365/RUNTIME-RESULT.json": {
+      "bytes": 7096,
+      "sha256": "73d86cbbcadf712eec1ff6080b356e513d51e4208b8cf9623084a768e0a3401d"
+    },
+    "5365/ROOT-ACTUAL-REPORT.md": {
+      "bytes": 1103,
+      "sha256": "19984c1d3b749f834a84826574a9cee0d8bdd04d037351a8334a1cd9ee49b5e6"
+    },
+    "5365/ROOT-ADOPTION.json": {
+      "bytes": 549,
+      "sha256": "0238a33e26d4e1ae5a38d987269cd8688708303168ffa919bd2c14ef2b6f0d05"
+    },
+    "5365/STAGED-DIFF.patch": {
+      "bytes": 24647,
+      "sha256": "2957ba2d7c6a826499df172090118f3933fcf5849ee64136c5983354ba4777ed"
+    },
+    "5376/FINAL-TEXT.md": {
+      "bytes": 5761,
+      "sha256": "dd9d2306bde216ff7d53c053d611d586e57a8889bb894858a3d4852d53e982e6"
+    },
+    "5376/OUTPUT-HASHES.json": {
+      "bytes": 1957,
+      "sha256": "9a86c4a3425384d768d1cac084d97047a809953affbe6ec04f83e7a949fb855b"
+    }
+  },
+  "target": "/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/records-landing-pr341-correction-2026-10-17-r1",
+  "base": "316f4013ca924e6531c4961816d7bb7729e930c2",
+  "prepared_tree": "8d319eb2aabd7f31c310d290907c2e7a7173ec7d",
+  "limits": "Thirteen separately selected completed preparation stages, exact six-path staged package. Historical failed attempts and PR341 malformed squash message preserved. R314 conversions unapplied. Fresh full ceremony source review, current execution prerequisites, full gate, CI, records review and ordinary merge remain."
+}
