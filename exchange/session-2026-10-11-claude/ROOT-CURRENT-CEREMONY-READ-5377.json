@@ -1,0 +1,24 @@
+{
+  "at": "2026-10-17T02:53:49.229906+00:00",
+  "complete_raw_read": true,
+  "read_receipt_sha256": "2a3d7d3353c797bd9e9bc676a9e04d83375394c5846bd9e23b75a4fb3fb05a73",
+  "static_outputs_complete_byte_comparison": [
+    "head",
+    "branch",
+    "status",
+    "diff",
+    "unstaged",
+    "index",
+    "flags",
+    "origin",
+    "push-origin",
+    "whitespace",
+    "local-branch"
+  ],
+  "index_entries": 1974,
+  "flags_all_H": true,
+  "display_recovery": "Aggregate display clipped; entire diff recovered separately. Complete index and flags decoded and compared byte-for-byte to bound independently reviewed static observations, no sampling. Other complete decoded outputs read. Initial file-only admission writer expected12 local observations; actual fixed population is11. Assertion stopped before any write; corrected to explicit set, all data unchanged.",
+  "semantic_admission": "Fresh node v26.0.0 and npm11.12.1 match qualified historical versions; node26 meets every distinct locked engine range read. Exact qualified Python3.14.3/native/default handlers and fixed entrypoints. Driver environment exact; Bash only normal PWD/SHLVL/_ additions. Exact qualified daemon32a92c4c-48b7-41f4-a061-8f6686eb2b39 and image2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a linux/arm64. Eight names absent; remote main316f4013 unchanged, derived local/remote branches absent, open PRs empty.",
+  "exclusive_execution": true,
+  "scope": "one separately selected existing ceremony; no external lifecycle qualification"
+}

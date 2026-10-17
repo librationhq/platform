@@ -1,0 +1,15 @@
+{
+  "schema": "records-ceremony-inspection/v1",
+  "owner": "root",
+  "decision": "adopt complete actual inspection; proceed once under existing ceremony",
+  "binding_sha256": "ac3309358ad4bf9142b0594dcf38fba2037ec692a9a4651178df0b006771e13f",
+  "root_adoption_sha256": "b306d917817ae6d9e5c67e9095055d62c915607ffcf3427ff91ab105d7fd5bad",
+  "terminal_sha256": "6fb04f41ef253f4832727c5822d78f27b7b3655d18fb3cafebf2256dc69e15b9",
+  "stdout_sha256": "88150ccdf91c8773b5f135b33ba29485aa043bb408ca7195f4fccefca42ffab2",
+  "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "actual_tool_record_sha256": "6952c0a312de40de39c21469000b82173355d694c2ea0f9e98774cf6f2be2b5a",
+  "read_complete_raw_and_actual_tool_completion": true,
+  "native_versions_and_effective_environment_admitted": true,
+  "exact_daemon_and_image_admitted": true,
+  "exclusive_execution": true
+}
