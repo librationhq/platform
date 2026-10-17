@@ -1,0 +1,28 @@
+{
+  "owner": "root",
+  "utc": "2026-10-17T02:08:01.036269+00:00",
+  "decision": "adopt exact5364 helper and focused witness at source scope after ordinary5366 and independent bypass5367; runtime unselected",
+  "pins": {
+    "5364/root_capture.py": {
+      "bytes": 37475,
+      "sha256": "9598d630f4a7893d9ea0433dc541e9bbc63870c9dd10fe5c66edb94682569b20"
+    },
+    "5364/test_result_first_inert.py": {
+      "bytes": 7725,
+      "sha256": "ec0a9f19d23637f44f758518d66369014aa62e633c32adcb7808700d94ff6539"
+    },
+    "5364/OUTPUT-HASHES.json": {
+      "bytes": 1625,
+      "sha256": "8bee08ae1a88ec1e2c004f3707c44fd944936aa13c181e765396eee173bf5c4c"
+    },
+    "5366/FINAL-TEXT.md": {
+      "bytes": 4556,
+      "sha256": "4497b8678fb5903ade0c77e90f35872ab3192007f5abd381fe0ddaca7fee6301"
+    },
+    "5367/FINAL-TEXT.md": {
+      "bytes": 5626,
+      "sha256": "4dcfff308b7e1be93dd5e9ae8a4a8be895f386e1356d0ffcc92be3dfb1eec053"
+    }
+  },
+  "limits": "One helper removes unsupported stale ancestor sends and validates same-invocation creator result before observation. All eight native obligations and original failures/unknown OS causes persist.5368 binding remains unadopted pending5369. No native or product pass."
+}

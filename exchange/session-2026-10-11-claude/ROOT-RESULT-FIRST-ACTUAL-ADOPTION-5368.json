@@ -1,0 +1,32 @@
+{
+  "owner": "root",
+  "utc": "2026-10-17T02:14:17.118421+00:00",
+  "decision": "adopt exact5368 actual one passing modeled method after independent5371 review; no native/resource/platform acceptance",
+  "pins": {
+    "5368/RUNTIME-EVIDENCE-INDEX.json": {
+      "bytes": 3808,
+      "sha256": "30cf7f33cf0d6d227c277688f0280b9c936ce29e7a54cb49c42f82e4fc3a0740"
+    },
+    "5368/RUNTIME-RESULT.md": {
+      "bytes": 2463,
+      "sha256": "6ea55e5a2fa9a25bc22fc9637685d261ede5cf59ef00c26d8eeaff653e3ed004"
+    },
+    "5368/ROOT-ADOPTION.json": {
+      "bytes": 438,
+      "sha256": "95298ea1e09c48a448f032114ea4b0ebc376451a13f280b6707317f747f77319"
+    },
+    "5371/FINAL-TEXT.md": {
+      "bytes": 4364,
+      "sha256": "1cfe1dad11413e96dabb8d5ae31581701633729d8ab559e9176fbed1b44339d6"
+    },
+    "5364/root_capture.py": {
+      "bytes": 37475,
+      "sha256": "9598d630f4a7893d9ea0433dc541e9bbc63870c9dd10fe5c66edb94682569b20"
+    },
+    "5364/test_result_first_inert.py": {
+      "bytes": 7725,
+      "sha256": "ec0a9f19d23637f44f758518d66369014aa62e633c32adcb7808700d94ff6539"
+    }
+  },
+  "limits": "One method with six modeled variants; actual helper and caller catch only. Eight native cases remain unselected. Original failures and OS/permission uncertainty unchanged. No new test repeat or real-use claim."
+}

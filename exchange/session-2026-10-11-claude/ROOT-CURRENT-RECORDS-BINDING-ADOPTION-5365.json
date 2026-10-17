@@ -1,0 +1,9 @@
+{
+  "schema": "5365-records-source-adoption/v1",
+  "owner": "root",
+  "binding_sha256": "41ff0f9ba29b5d008ae21f3594881d497c3ea46f2f5b030c8e57b7989398d4c8",
+  "command_plan_sha256": "ec3e8c637d71866e151028780f0d7ef65a469ed611007e87817344d3ea43bbc0",
+  "independent_review_sha256": "f5f6e76fbd391a8b9e0cc6d985b670d78f9899690ee59632b301b093361ef9c8",
+  "bypass_review_sha256": "8827ed88d8868cb73f4dc55b63255db8318a99aa7f594fb9dd74179f891edcc2",
+  "decision": "adopt exact independently reviewed fixed records preparation binding; runtime unselected"
+}
