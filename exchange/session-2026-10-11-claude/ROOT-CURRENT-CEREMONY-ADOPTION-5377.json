@@ -1,0 +1,15 @@
+{
+  "schema": "records-ceremony-adoption/v1",
+  "owner": "root",
+  "decision": "adopt exact independently reviewed binding",
+  "scope": "one unchanged full records landing ceremony; direct-group capture only; external state requires root reconciliation",
+  "binding_sha256": "ac3309358ad4bf9142b0594dcf38fba2037ec692a9a4651178df0b006771e13f",
+  "command_plan_sha256": "0230ff09ce73dba0283304f0fc7ee250eea175c39b72fae486b6364ba3d50c54",
+  "prepared_package_review_sha256": "dd9d2306bde216ff7d53c053d611d586e57a8889bb894858a3d4852d53e982e6",
+  "known_owned_target": "/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/records-landing-pr341-correction-2026-10-17-r1",
+  "exclusive_execution": true,
+  "reserved_worker": 5377,
+  "external_state_requires_reconciliation": true,
+  "binding_review_sha256": "26d104706dc280a737e525d7d945a6bbffac07c45ef943e8670b73efc987a3a0",
+  "bypass_review_sha256": "b6f21309b46e77f95d9653b8f6a90352dcb9fbb868d961db848a5c91fabc1dda"
+}

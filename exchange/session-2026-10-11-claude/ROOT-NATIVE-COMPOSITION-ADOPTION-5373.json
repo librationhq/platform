@@ -1,0 +1,16 @@
+{
+  "owner": "root",
+  "recorded_at": "2026-10-17T08:03:26.997752+05:30",
+  "decision": "adopt exact5373 source after independent ordinary5374 and bypass5375 acceptance; only registered-escape quiet is selected next",
+  "binding_sha256": "79b31c220c20b4395c3ce6c4674e0f529865844587412de2d64f3e08c6558703",
+  "actual_source_adoption_sha256": "da1efeb518fe296d8e750d5c5a266aa070d7e3d68f62effd0007e7e58582426d",
+  "ordinary_review": {
+    "bytes": 7001,
+    "sha256": "fabdc3987b8e2f565e35db0cb9a687226d47bc787735da78f4ad861140c16d7b"
+  },
+  "bypass_review": {
+    "bytes": 5097,
+    "sha256": "fa4ee9d24fbb71fe04d5c6899b40d2b32d109ea83219c8812ce7c1233b54a0cc"
+  },
+  "scope": "All eight obligations unchanged; actual5368modeled acceptance unchanged/not rerun. Source availability is not runtime selection, native/resource reservation or acceptance. Original5332failure/causeUNKNOWN andpermissionlaneSTOP remain. No gate, backend397, resource or runner25 selected."
+}
