@@ -1,0 +1,22 @@
+# PR341: current independent factual assessment
+
+17 October 2026 — independent checker 5358.
+
+I built neither PR341's payload nor its merge. I previously reviewed an earlier proposed correction at source/preparation scope. This is a new assessment of retained primary commit, parser and CI evidence, not a replacement historical signature or approval of a new corrective package. No fresh network, parser, checker or gate run was performed.
+
+[PR341](https://github.com/librationhq/platform/pull/341) merged as `316f4013ca924e6531c4961816d7bb7729e930c2`; its reviewed head was `6944956c11975fa8fae1ca14912a7e83b21ff864`. The retained Git object reads independently agree that both have tree `84fd56b0e1d593c2abcd7dfc192ce4bb240a777d` and parent `9bcf98d6cc5c2dea2cd2e467c443f2c76d66e85b`. The saved post-merge API observation records the merge on 17 October at 00:24:33UTC. Equal trees establish equal record bytes, including the existing ruling; they do not establish equal commit messages or formal landing compliance.
+
+The reviewed message ends with contiguous `Landing-Basis`, `Codex-Session` and `Co-Authored-By` keys. The squash message separates the final coauthor key from the preceding session key by a blank line. The retained actual Git parser results contain all three keys for the reviewed head and only `Co-authored-by` for the squash commit. Both parser commands completed zero; parser completion is not a compliance verdict. The published [trailer rule](https://github.com/librationhq/platform/blob/316f4013ca924e6531c4961816d7bb7729e930c2/exchange/THE_HANDOFF.md#49-attribution-and-what-git-actually-parses) requires one unbroken final paragraph. The [deterministic reader](https://github.com/librationhq/platform/blob/316f4013ca924e6531c4961816d7bb7729e930c2/evals/check_landing.py) consumes Git's parsed keys. On that evidence, the merged message has a formal basis/session-trailer defect. Key capitalization is not the defect. The exact client/service cause of the inserted blank is not established.
+
+The retained pre-merge [check-runs evidence at the reviewed head](https://api.github.com/repos/librationhq/platform/commits/6944956c11975fa8fae1ca14912a7e83b21ff864/check-runs) records:
+
+- `success-condition (the oracle)`: success, completed 17 October at 00:19:52UTC.
+- `the deterministic checker`: success, completed 16 October at 23:51:37UTC.
+- `the door (libration-door)`: failure, completed 16 October at 23:51:51UTC. Its corresponding [PR review](https://api.github.com/repos/librationhq/platform/pulls/341/reviews), submitted at 23:51:48UTC, is COMMENTED and explicitly says THE DOOR COULD NOT JUDGE. That is a non-verdict, not approval or a substantive refusal.
+- `AI code review (advisory)`: success, completed 17 October at 00:20:05UTC. That job status does not turn the App's non-verdict into a model approval.
+
+All these rows concern `6944956c11975fa8fae1ca14912a7e83b21ff864`. The [CI source](https://github.com/librationhq/platform/blob/316f4013ca924e6531c4961816d7bb7729e930c2/.github/workflows/door.yml) passes the PR base/head to the deterministic check. Historical green checks therefore do not certify the subsequently generated squash message, or supply a current gate result for a new correction. No served-model identity or current protection/merge clearance is asserted here.
+
+The primary messages are independently retrievable through the [reviewed Git commit API](https://api.github.com/repos/librationhq/platform/git/commits/6944956c11975fa8fae1ca14912a7e83b21ff864) and [squash Git commit API](https://api.github.com/repos/librationhq/platform/git/commits/316f4013ca924e6531c4961816d7bb7729e930c2). A reader can retrieve those exact objects and pass each unchanged message to Git's trailer parser. This assessment rests on those primary routes and the named head/check/time evidence, not on private prior-review signatures. It does not make an unavailable old report retrievable or retroactively certify PR341.
+
+The evidence supports a new dated append-only correction recording both facts: the reviewed records tree was published, and its squash message is formally defective. Preserve the original commits, ruling and historical records. Any new corrective package still needs its own truthful declared basis, independent review, current green gate/required checks and complete landing ceremony. This assessment grants no waiver, history rewrite, checker relaxation, ruling change, execution or landing approval.

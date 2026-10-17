@@ -16,6 +16,15 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-10-17 · PR341 CORRECTIVE RECORDS.** The reviewed R314 tree reached
+> main unchanged, but the squash separated the basis/session from the
+> coauthor. Git parsed only the coauthor. This prospective correction uses a
+> new current assessment and primary records; historical review originals stay
+> unchanged outside the proposed tree. The old commit remains defective, and
+> the5348 preparation refusal remains failed. No guard exception, report
+> conversion or retroactive compliance follows. Review and the existing
+> ceremony remain owed.
+
 > **⟢ RULINGS-3 — 2026-10-17: two exact report-copy lines.** Ruling 314
 > records the founder's selected allowance for one checksum-line conversion in
 > each of two identified report copies. The checksum and path remain
