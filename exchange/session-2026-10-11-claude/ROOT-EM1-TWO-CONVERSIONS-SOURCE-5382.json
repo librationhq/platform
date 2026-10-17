@@ -1,0 +1,15 @@
+{
+  "at": "2026-10-17T03:02:12.321366+00:00",
+  "owner": "root",
+  "decision": "adopt exact5382 source preparation within private blocked contract; runtime and final assembly unselected",
+  "maker_final_sha256": "d54dc288e53d6e9859d27d30737b11e34c2d8964373a19bdc8fd360aab1cdc84",
+  "output_index_sha256": "0eabd40059e2272793ebf49a3a5a6cdd30c9063cf92088688eb92452af9ade98",
+  "ordinary_review_sha256": "316dce18fbd8bd7d0b69bf00e79f30a78cbdc5fa17c2b3b01eb17a7eb267994d",
+  "bypass_review_sha256": "0ed9148b9dc5ea9c637f939292dba444d54067b3af81f973a27b966d0acc7c4e",
+  "helper_sha256": "542e4585fd154d0e3570f851ae995f265ca0edc0422b626cfa1097cfd61d28e3",
+  "manifest_sha256": "c75cc4218ff343c71dc80509ac854523c9d0d8f00f4e06662ef050d9d367387f",
+  "scope": "Exactly two R314 copies and fixed supplemental helper; separate per-lane audit/buffer/install; wholewindow STOP; original80/R313 remain unchanged",
+  "runtime": "UNRUN",
+  "final_package": "ABSENT",
+  "source_reviews_not_acceptance_of_native_or_product": true
+}

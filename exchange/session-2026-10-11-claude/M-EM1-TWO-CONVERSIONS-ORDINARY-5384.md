@@ -1,0 +1,36 @@
+# Saved complete independent report 5384
+
+Saved 2026-10-17T03:02:33.472400+00:00. Original SHA256 316dce18fbd8bd7d0b69bf00e79f30a78cbdc5fa17c2b3b01eb17a7eb267994d; body unchanged. Source-only judgment, not runtime acceptance.
+
+Independent ordinary reviewer 5384 — **ACCEPT the exact 5382 private R314 source candidate within its stated contract.** No actionable source defect found. This accepts the two prepared copies and bounded helper delta, not execution, final assembly, signature, publication or landing. All 5382 runtime remains UNRUN; the whole-window STOP remains necessary.
+
+T2, off-cliff, STATIC ONLY. I authored none of 5382, 5252 or their relevant EM1 instruments/copies. My earlier 5376/5378/5380 assignments reviewed separate records/native evidence; their judgments supply no EM1 qualification. I wrote only 5384 reports. I did not interact with the brief-reported live 5377 session 26568, processes, shards or scratch. No target import/evaluation/compilation/execution, helper/control/test, process/native/signal/Docker/Git/network/environment mutation, spend, source correction, delegation or publication occurred.
+
+Registered brief SHA256: `73c891cf1652e91cee96a05b0db01018e737f9738dffc94a03511b6a42683a3d`. Vision SHA256: `512407f882187748aefa54ac0fb413b154f8800224cfa559200f72bf0179fd21`. Card SHA256: `e6859954cfd6defc38cb2a1768b70a55060fa63f6e8075175727b415ed23923a` over the exact 3212 bytes between markers, including both boundary newlines. THE LAWS bind.
+
+I read the complete 5382 brief/addendum/authority note, maker final/input/output manifests, helper, supplemental manifest, README, patches, check map, qualification delta and fictional definitions; exact originals and complete copied bytes; complete 5252 helper/manifest/integration contract/qualification plan/control definitions and relevant historical maker/refusal/ordinary/bypass/integration reports. The stopped template was inspected with existing attribution/remote literals masked in display. Full byte comparisons remained unfiltered. All 5382 declared input/output pins and fifteen frozen 5252 artifact pins match. Finite 64 direct input identities and static comparisons are saved in [INPUT-IDENTITIES](/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5384/INPUT-IDENTITIES.json) and [STATIC-REVIEW](/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5384/STATIC-REVIEW.json); hashed historical metadata does not imply a new audit of every historical payload.
+
+The complete founder proposal matches SHA256 `fff4037565f18f0776e8b5988a3e02ac89951995ed47f912fe8ce1ca5d97dacd`; the registered authoritative MAIN R314 file matches SHA256 `ff50d504e43e472f963660a5b8d4de2c07d82b6057f6af5c580e7bed76173cbb`. Its grant is exactly 5237 original line 9 and 5239 original line 7, one labeled Vision-row conversion each, immutable originals and all other body bytes preserved. R313 eight/36 and R287 remain separate. I verified the file/authority contents without executing Git or independently asserting landed-ref freshness. The maker's stale-H observation and corrected MAIN scope remain disclosed. Future actual base/tree binding remains owed.
+
+Both outputs meet that grant. I independently derived each complete output, removed its truthful header and inverted only the authorized row to reproduce its exact pinned original. Complete original/copy lengths and hashes, fixed original indices, exact LF row once, zero home substitutions, all other body bytes and actual final lines agree. The README supplies original/resulting identities. The 5237 historical refusal remains REFUSED_HISTORY; 5239 remains SAFE_SOURCE_ONLY. Other five rows and copied bytes are byte-identical 5252. Seven source identities, roles, targets and sentinels remain intact.
+
+Critical SHA256 identities:
+
+| Artifact | SHA256 |
+|---|---|
+|5382 maker final|`d54dc288e53d6e9859d27d30737b11e34c2d8964373a19bdc8fd360aab1cdc84`|
+|5382 OUTPUT-HASHES|`0eabd40059e2272793ebf49a3a5a6cdd30c9063cf92088688eb92452af9ade98`|
+|New helper,16249 bytes|`542e4585fd154d0e3570f851ae995f265ca0edc0422b626cfa1097cfd61d28e3`|
+|New manifest,10180 bytes|`c75cc4218ff343c71dc80509ac854523c9d0d8f00f4e06662ef050d9d367387f`|
+|5237 copy,12367 bytes|`5a6997acaad09ddbf85cd63cb4452e650c005a3522263982ff76c9c9c4bd98c9`|
+|5239 copy,11736 bytes|`79784b418914d2cafd2760b7e374832df337fa0d7387707a746dd728283ff9e2`|
+
+The [exact preservation map](/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5384/CHECK-PRESERVATION.md) accounts for every affected boundary. Complete source/manifest patches equal actual differences. Only audited_supplement changes as a function AST. Whole-manifest admission precedes metadata-dependent behavior; the complete prerequisite loop precedes source reads. Only the two fixed source keys receive exact full-field R314 specifications. Original full pins precede position/row/count checks; exact derived header/body/output pins and package-copy equality precede unchanged sentinel/raw-row/residue/attribution refusals. Other rows retain zero conversions/no raw indices. No formatter or raw-row exception is introduced.
+
+The original 80 inventory/canonical rows, exact R313 exception and unchanged helper/web identities remain pinned; no original 80 payload re-audit or new projected-tree proof is claimed. The finite 90-target union remains unchanged. Canonical/path/symlink/hardlink/alias/case/ancestor/protected-root/preexistence guards, inherited 13 pins, exact dry-child admission, exclusive/no-follow supplemental leaves, captured buffers and final original 80 output pins persist. Root selected separate per-lane audit/buffer/install. A late supplemental refusal may leave earlier private original-lane outputs; no combined zero-write, rollback or concurrent-ancestor guarantee follows.
+
+The template is byte-identical 5252, with unconditional early STOP, old helper/package pin and unreachable legacy population. That intentional unassembled state is not a source defect in this charge. Later finite assembly must rebind actual base/projected trees and inventory/helper/manifest/copies/window/texts/READMEs/union/SUMS, preserve actual relied-on retrievable evidence, and receive applicable review. No reserved 5247 report/signature or receipt exists here.
+
+[Minimum next proof](/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5384/MINIMUM-NEXT-PROOF.md) requires distinct bypass review; frozen reviewed fixtures/observer/launch; real seven-source and original 80 positives with exact output/barrier observations; inherited controls plus the four R314 fictional definition groups. Near misses must reach their stated first guard with earlier inputs valid and observed zero supplemental writes. Production metadata/original mutations fail their earlier full pin; synthetic rebindings cannot certify real authority/native behavior. All controls remain UNRUN. Shared-dry-store, assertions, stable filesystem, actual ancestry and full-window obligations remain distinct.
+
+One combined display clipped and was recovered by bounded reads; an initial Card calculation omitted the leading LF, corrected to the registered boundary before final reporting. No source or authority drift occurred. Exact-source review complete; root owns the next firing. **STOP.**
