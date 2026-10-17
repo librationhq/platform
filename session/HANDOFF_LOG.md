@@ -1661,3 +1661,9 @@ Basis: founder 2026-10-11 — ruling 252 (`exchange/RULINGS_2026-10-11.md:73`, t
 The twenty dated founder choices enter as an operative records unit with the exact checksum-copy identity table, two complete scoped preparation reports, their README and a fresh independent package/banner report. The second preparation checker is a distinct replacement actor. The root-authored banner is inserted unchanged; the record supplies no own prior authority.
 
 No implementation, runtime qualification or acceptance result is claimed. Floor and prototype artifacts still owe reviewed public carry before dependent public claims; the dated session basis, full gate, CI and independent records review govern landing.
+
+## 2026-10-17 — ruling 314, separate records unit
+
+The founder's dated choice records exactly two additional checksum-line conversions in the complete operative identity table. This records unit carries the exact ruling, one complete exact-text review, its README and the separately supplied independent package/banner signing report. The root banner is carried without rewording. The two identified original report bodies are not converted in this unit.
+
+The basis is the founder's instruction of 2026-10-17 and prior ruling 298 through the existing ceremony; ruling 314 is not its own prior authority. Dependent implementation must use the landed ruling and complete fresh review. No implementation, runtime qualification or acceptance result is claimed; the full gate, CI, records review and normal landing remain required.
