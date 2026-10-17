@@ -1,0 +1,41 @@
+5349 independent verdict: ACCEPT the exact5346 correction at the affected source/plan scope. It resolves my5345 F1 emerging zero/cache-completion defect without inventing a successful reap or leaving later signals/waits eligible. No further concrete blocking defect was demonstrated in this correction. The exact5340 refusal remains preserved. All three inert methods, their variants and native runtime remain UNRUN; binding, root adoption and later execution selection are separate work.
+
+T2, off-cliff; bounded15-minute independent STATIC report-only review, new5349 only, root sole executor. I authored5345's source refusal, not5340/5346 implementation or tests. Retained earlier source knowledge is reused only at exact pins. No candidate/history edits, target import/compile/test/helper/native/process/signal/network/Git/resource/SQL/host/spend/protected/hidden/vault action or subdelegation occurred. Standard-library nonexecuting file/text/hash/JSON/AST inspection only; no extracted target function was evaluated. THE LAWS and retained same-session orientation/pins remain held.
+
+I read the complete5346 brief, report, qualifier, tests, focused patch, manual plan and manifests/chronology records, plus the whole original5345 refusal. The prior5340 source/test/plan context is confirmed through exact current byte correspondence and my retained complete source review. All eight candidate pins, ten input pins and ten frozen output rows match. The focused patch regenerates byte-for-byte. INPUT-MANIFEST binds22 finite files, distinguishing current semantic reads, source comparisons and retained core/wrapper/guest hash-only checks. There is no new historical raw-capture audit.
+
+The causal transition is corrected at qualify_recovery.py:102–165. A still-owned, initially uncached handle gains explicit live_wait_custody. After each stage wait, :131–137 retires it if a call returned, returncode became non-None, or ChildProcessError/errno ECHILD ended wait custody. That retirement occurs even when returned zero triggers the ambiguity error at:125. The after-wait and next-stage guards break on retired custody, while the final0.2 wait is gated by the same live, uncached condition. A present numeric group cannot restore authority.
+
+For the original falsifiable counterexample—first wait returns/caches0, all probes remain present—the source now permits only the initial INT and that one wait. It retains the wait-stage error, unknown reap source, false direct_child_reaped and creator-reap debt; it neither writes independent_child_exit nor asks for a cached final status. Final group observation still occurs, with present/unknown retaining debt, then safe finalization proceeds and qualification cannot succeed. A cached completion emerging during an error similarly retires custody and retains unresolved-status debt. Direct ECHILD without a cache preserves its error and creator-reap uncertainty while preventing later sends/waits. These are static source conclusions, not actual kernel or PID-reuse observations.
+
+Ordinary error continuation is preserved where justified. A send error does not itself erase owned wait custody. An ordinary wait error with no return/cache/ECHILD keeps the later bounded stages available. An accepted nonzero returned status records the independent reap once and retires further waits; the redundant final cached0.2 call is removed. A still-eligible uncached handle retains its final0.2 opportunity. Initial cached-status and known resolver-reap handling are byte-identical to5340 and receive no broader qualification from this recheck.
+
+Preservation is independently supported. finalize_control is the only changed qualifier function, and errno is the only added import. Replacing that function with its5340 body and removing the import reconstructs the whole old file exactly. The final observation through every stream/evidence operation, both handler restorations, qualification predicate, publication and raw-failure handling is byte-identical. Main/resolver extraction, ownership predicates, early target attachment, cases, budgets and native/environment constants remain unchanged. INT0.3/TERM0.3/KILL0.6, stage wait0.025, final0.2, child20 and outer25.2 remain soft bounds. The retained core/wrapper/guest file hashes match; no new full-source or execution acceptance of them is claimed.
+
+Exactly three inert method IDs remain:
+
+- FinalizationWitness.test_probe_eperm_preserves_primary_unknown_and_later_continuation
+- FinalizationWitness.test_wait_send_failures_continue_and_known_reap_has_no_second_status
+- FinalizationWitness.test_finalization_failures_keep_exact_remaining_trace_and_nonzero
+
+The first and third method ASTs are unchanged. The second retains its existing ordinary wait-error, first-send-error and known-resolver cases, adds exactly one fixed zero-cache variant at test_qualifier_finalization.py:113–131, and corrects the redundant cached final-wait expectation. Its Child double returns/caches0 at the first wait while every group probe stays present. Assertions charge exactly one INT/0.025 wait, retired custody, no false reap/exit/final status, unresolved debt and primary wait-stage cause, final present observation, all eight stream/evidence operations, both restorations, one publication, false qualification and125. The existing error doubles still require later TERM/KILL and now forbid the redundant0.2 call after their simulated-9 completion. This is a meaningful local witness for F1, not a new method/matrix. Direct ECHILD and cache-only error transitions are source-inspected, without newly authored dedicated variants or runtime claims.
+
+The chronology disclosure is internally consistent and bounded. Reversing only the final test's errno import and extracted-namespace entry exactly reconstructs the recorded10032-byte initial test hash0665332a3b418b5ef7eeef69c2b3c666af6b0bef3fb081aa7324a71a8024483c. TESTS-FIRST-SNAPSHOT records01:22:54.701114UTC with implementation absent; TEST-CONTEXT-CORRECTION records01:23:30.987272UTC with implementation present and the exact final10059-byte test hash. The later namespace correction supplies errno needed by the extracted actual function. These retained records and reversible bytes support the disclosed construction sequence; they are neither an independent clock/file-existence witness nor RED/GREEN results. The final test is honestly different from its initial snapshot.
+
+The manual plan correctly supplies no execution binding, copied wrapper/guest, adoption or retry. Root may later bind the exact three methods through the existing lineage and obtain independent actual evidence before any separately selected corrected native case. The original required native obligations are not reduced. No old ten-method rerun, new framework or founder fork is indicated by this source correction.
+
+Preserve5332 actual125/child1, missing QUAL-RESULT, real probe EPERM and UNKNOWN underlying cause/resolver outcome/creator reap. Later absence cannot reconstruct those facts. This recheck supplies no OS explanation, retrospective pass, permission-diagnostic result, product/runner25 acceptance or execution authority.
+
+Labeled SHA256 identities:
+
+- REGISTERED5349_BRIEF:86e111e42086a6b64f1a24c9de9e9294d1c09b372c8f505aab4b352095948ffd.
+- FROZEN5346_REPORT:bfbddd5851d4c5508855aec0cbe71a131aad77e9471d441e65f7b41246dc84bb.
+- CORRECTED_QUALIFIER:86dcca2c9e23f244fbdb785698316151443d840b2086f3adc60db5031a4f8103.
+- THREE_METHOD_WITNESS:503d793cfaca61b5c684806d669eb911295f1adfd71539ca1acac5da61a17aa4.
+- EXACT_PATCH:39c175cf28e6beb0cba47665023328cbd6a2b5db78f3f36e2dcaefd0b6a97431.
+- MANUAL_PLAN:999b62cdeaa60a5b9af0e26591eef2dd6ba4cc64e89e958dd4186c6f1bc3cd62.
+- SOURCE_MANIFEST:165b2073b0145357435abf556d58e17fb695605ffd26b1257460cc034b888461.
+- STATIC_CHECKS:0987a331aaa3cc0ced6d6c6b629716dc5b7168e7f121b2b337f6a6e2b3d0cd61.
+- INPUT_MANIFEST:70a443a4e62fa870e92f9d12e75e9806b5ce532cd35331c8dc56e5f8fd53add6.
+
+This complete text is saved verbatim as5349/FINAL-TEXT.md and equals the final response. OUTPUT-HASHES.json binds the complete report and two owned manifests without self-digest. Explicit STOP: exact affected-transition source correction ACCEPT, all runtime UNRUN, no candidate edit, binding/adoption, execution, probe, retry, resource action, publication or next firing armed.
