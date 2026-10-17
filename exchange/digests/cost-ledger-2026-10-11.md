@@ -1573,3 +1573,13 @@ Root5285 all8local17externalpins rechecked; manualadoptionc23956a2ea732c6254e317
 2026-10-17T05:28:33.051643+05:30 —5301makerfullreturnpreserved;191returns=66maker+116reviewer+9investigator;tokens/dollarsunavailable;reportsnotpasses.
 
 2026-10-17T05:31:03.903963+05:30 —5302makerfullreturnpreserved;192returns=67maker+116reviewer+9investigator;tokens/dollarsunavailable, reportsnotpasses.
+
+2026-10-17T05:36:08.872253+05:30 —5303/5305fullreports preserved;194returns=67maker+118reviewer+9investigator.5306/5307bounded20/30minregistered. Reportsnotpasses;tokens/dollarsunavailable.
+
+2026-10-17T05:37:38.522244+05:30 —5304fullreturnpreserved;195returns=67maker+119reviewer+9investigator.5308review20minregistered;tokens/dollarsunavailable.
+
+2026-10-17T05:40:22.079325+05:30 —5306fullreviewpreserved;196returns=67maker+120reviewer+9investigator.5309bounded35minmakerregistered beforedispatch;tokens/dollarsunavailable.
+
+2026-10-17T05:42:09.993846+05:30 —5307fullreviewpreserved;197returns=67maker+121reviewer+9investigator;5310review15minregistered;tokens/dollarsunavailable.
+
+2026-10-17T05:46:54.964474+05:30 —5308/5310 fullreturns preserved;199returns=67maker+123reviewer+9investigator;5311 bounded20min STATIC maker registered. Reports not passes; per-agent tokens/dollars unavailable.
