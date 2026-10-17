@@ -1667,3 +1667,21 @@ No implementation, runtime qualification or acceptance result is claimed. Floor 
 The founder's dated choice records exactly two additional checksum-line conversions in the complete operative identity table. This records unit carries the exact ruling, one complete exact-text review, its README and the separately supplied independent package/banner signing report. The root banner is carried without rewording. The two identified original report bodies are not converted in this unit.
 
 The basis is the founder's instruction of 2026-10-17 and prior ruling 298 through the existing ceremony; ruling 314 is not its own prior authority. Dependent implementation must use the landed ruling and complete fresh review. No implementation, runtime qualification or acceptance result is claimed; the full gate, CI, records review and normal landing remain required.
+
+## 2026-10-17 — PR341 prospective correction with current assessment
+
+Reviewed head `6944956c11975fa8fae1ca14912a7e83b21ff864` and squash
+`316f4013ca924e6531c4961816d7bb7729e930c2` share tree
+`84fd56b0e1d593c2abcd7dfc192ce4bb240a777d`. Git's retained squash parse
+contains only the coauthor after a blank separated the basis/session.
+The old object remains formally defective; no retrospective compliance follows.
+
+The new incident and current assessment use primary records and their own
+stated scopes. Historical5303/5304 originals stay unchanged outside this tree;
+this candidate does not rely on their signatures or claim their retrieval.
+Actual5348 preparation failed125/child1 at the public guard before record writes.
+No guard exception, old-report formatting conversion or retry is supplied.
+
+Ordinary basis: standing19/89, with rule38 and the existing ceremony.
+R314 remains unchanged; its dependent conversions remain unapplied here.
+Independent review, public guards, full gate/CI and actual trailers remain owed.
