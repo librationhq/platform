@@ -1,0 +1,42 @@
+5356 independent verdict: ACCEPT the exact completed5352 evidence for three passing modeled finalization methods. The separate quiet/load/run actual tools completed0, all three complete method records are ok, and the full capture/readback/restoration chain agrees. No material evidence defect was found. This establishes those modeled assertions and their finite capture, not native cleanup, API/permission/resource/product behavior. Root adoption of this judgment and any later selection remain separate; no new runtime is armed.
+
+T2, off-cliff; bounded15-minute independent STATIC actual-evidence review, new5356 reports only, root sole executor. I built neither5352 nor5346. My complete5353 source/plan acceptance is disclosed and reused at its exact unchanged pins; it was not treated as an actual pass. No target import/compile/test/helper/native/Git/process/network/resource/signal/SQL/host/spend action, source/canon/vault/history edit or subdelegation occurred. Only nonexecuting standard-library file/text/JSON/hash inspection was used. THE LAWS and retained same-session orientation/pins remain held.
+
+I read the complete RUNTIME-RESULT and23-file index, every actual tool/reader envelope and all15 capture files. All23 indexed lengths/hashes match current complete bytes. The actual capture population is exactly five files per stage—START,LAUNCH,TERMINAL,stdout,stderr—with no extra cleanup/partial file. Each whole reader output reconstructs byte-for-byte from its complete sorted five-file population. All14 current external binding rows and the local wrapper match; INPUT-MANIFEST binds45 finite files and distinguishes retained source knowledge from actual evidence. No historical raw corpus was requalified wholesale.
+
+The source/adoption chain is exact. Binding57eabdb030cb58ac01d911ddc5732e621bd8f550f17836500689aba7409695f5 and actual adoption488b0bfc20ae854276dd3e3df1db3edd04862535a735adec5985eee60daaeab7 agree with every request/launch/terminal. The adoption pins the actual full plan and5353 review; INDEPENDENT-REVIEW.md equals my complete frozen5353 report. The recomputed manifest snapshot9f216dbbc7fd2b547e59fa83b1595ffd346825230b4231dcc6f32f264bfa797a matches all three stages. The actual first selection chooses quiet only; later load/run are distinct actual invocations. Runtime-unselected adoption wording is not reused as selection authority.
+
+The actual run argv names exactly the unchanged5346 driver and these three methods, together and in this order:
+
+- FinalizationWitness.test_probe_eperm_preserves_primary_unknown_and_later_continuation
+- FinalizationWitness.test_wait_send_failures_continue_and_known_reap_has_no_second_status
+- FinalizationWitness.test_finalization_failures_keep_exact_remaining_trace_and_nonzero
+
+The complete614-byte stderr reconstructs exactly from those three ok lines, the separator, Ran3tests in0.061s and final OK. Stdout is empty. No failure/error/skip or other completion record appears; child0 corroborates successful unittest completion. TERMINAL.inert_evidence reports tests_run=3 and the same exact method list only after the accepted source's raw judge. This is three methods with14 source-defined internal exercise calls, not14 tests. No separate per-exercise/subtest event stream was retained or invented. The fixed loops and assertions remain interpreted through the accepted pinned driver.
+
+Actual tool results establish final completion beyond provisional terminals. Quiet/load/run each returned exit0 directly, with no session or poll, and actual_decision0, child_exit0, restored_signals[2,15], null primary exception, empty later errors and debt. Their terminals independently agree on accepted/normalized/child/wrapper0, direct child reaped, direct group empty, AUTHENTICATED_GROUP_RESOLVED and no timeout, sent/pending signal, cleanup/probe error or debt. No cleanup invocation is recorded. The actual zero decision also follows the accepted source's final clean/pending-signal and restoration checks; the summary does not contain a separate pending_signals field, and none is fabricated here.
+
+Quiet child/group63232 and supervisor63231, load child/group63259 and supervisor63258, and run child/group63266 and supervisor63265 reconcile exactly between LAUNCH and TERMINAL. START's initial completion defaults are provisional, not reap evidence. Every actual request uses the exact resolved Python-I-B, current5352 wrapper/B/A/fixed selection/stage, env-i with declared PATH/LANG/LC_ALL, login=false and5352 cwd. Child argv/cwd/environment and raw identities match the accepted binding. Recorded wrapper native identity equals the retained5263 profile, including version/machine/flags/environment/uptime identity and original handlers. This is finite recorded identity plus unchanged trusted launch propagation, not a new test-child startup/loaded-image attestation or current host/process probe.
+
+Freshness independently reproduces the report. Quiet ends before separate load starts; scoped quiet reports oracle processes[] and recent[]. Raw load is5.69/4.47/4.22, with one recognized load1<=8. At run START, quiet age14.623004913330078seconds and load age7.835108041763306seconds; at actual child LAUNCH,14.637609004974365 and7.849712133407593seconds. Both satisfy strict180/20 limits. Run prerequisite paths/lengths/hashes equal the exact quiet/load terminals.
+
+Read-before-next custody is supported at millisecond envelope precision. Quiet tool ends01:39:13.072UTC and complete reader ends01:39:13.219, before load starts01:39:17.337. Load tool ends01:39:19.883 and complete reader ends01:39:20.027, before run starts01:39:25.409. Run tool ends01:39:27.839 and reader ends01:39:27.982. All reader requests are present, return0 without sessions, and their20000-token budgets exceed original1721/1382/2010-token outputs. Reconstruction confirms no omitted/truncated content rather than relying on a summary assertion.
+
+External request-to-result intervals are2.758/2.546/2.430seconds, within45/20/45 observation allowances. Wrapper elapsed times are0.31317291711457074/0.017444208962842822/0.145528957946226seconds, within35.2/10.2/35.2 soft bounds. Unittest0.061seconds and tool service wall-time fields describe different scopes; no equality or hard-host timing guarantee is inferred.
+
+The actual successes establish the fixed mocked probe/error/finalization and zero-cache-retirement assertions only. Fictional helper PID4242, simulated signals/statuses/streams, modeled125 outcomes and successful fake reap are not native cleanup evidence. Qualifier top level/main and guest/resource routes were not selected. Direct-ECHILD/cache-only transitions retain5349's source-inspection limits; this run supplies no dedicated native fault qualification. Historical failures and UNKNOWN causes remain unchanged, including5332 missing QUAL-RESULT/realEPERM/unknown creator result and the permission uncertainty named in the brief. No API/permission cause, native recovery matrix, resource execution, runner25/product/AC5 or retrospective pass follows. Existing trusted interpreter/OS/scheduler/filesystem and detached/host-loss limits remain.
+
+Labeled SHA256 identities:
+
+- REGISTERED5356_BRIEF:099925eed2c2fd238d366a834bfb1a00c6d60357ba07fd2fe1276967f147084e.
+- RUNTIME_INDEX:298e1b5223555a48e1ccca974fc24778bde6f2a9b910b3229749936010a041ba.
+- BINDING_MANIFEST:57eabdb030cb58ac01d911ddc5732e621bd8f550f17836500689aba7409695f5.
+- ACTUAL_ADOPTION:488b0bfc20ae854276dd3e3df1db3edd04862535a735adec5985eee60daaeab7.
+- ADOPTED5353_SOURCE_REVIEW:493b7b5be22a5d0ae07108014cf1e981d8cd82a05ef20038ab0098fa936ecaf5.
+- COMPLETE_RUN_STDERR:61082106b4e4fdbe32b514dc5d178781f03fabe25a91ac3ee65edf9e5c4b772a.
+- ACTUAL_RUN_TOOL:74b8a8840e7aa13d686cb77a122d915c8459a53b629e1f4a1db3d56e61303a82.
+- ACTUAL_RUN_READER:202a00d8f00b2e9b2d2f43e871da979c67d81f452e1e5af24fabf91d9a65585c.
+- EVIDENCE_CHECKS:e50dcee6d8343fc0e053ac3d9393f84d580a346b67906a7e3701bf54f161e14c.
+- INPUT_MANIFEST:7a9582642fb4e07fdc48e6926cf708bb655707fa1d1e93b8642de932e74b5a37.
+
+This complete report is saved verbatim as5356/FINAL-TEXT.md and equals the final response. OUTPUT-HASHES.json binds it and the two owned manifests without self-digest. Explicit STOP: exact actual three-method modeled evidence ACCEPT; no new runtime, probe, source edit, retry, resource action, publication or next firing armed. Root adoption and any later selection remain its separate acts.

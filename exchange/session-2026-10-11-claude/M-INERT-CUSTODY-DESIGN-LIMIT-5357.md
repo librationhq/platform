@@ -1,0 +1,29 @@
+5357 ends with the original direct-send continuation proof obligation **OPEN**. Root directed a bounded design-limit handback; no source candidate, patch, admission change or passing witness is supplied. This is not a proof that all coordinated designs are impossible. All runtime here is **UNRUN**.
+
+T2, off-cliff, STATIC maker investigation; root sole executor. Only new 5357 reports were written. My 5350/5355 investigation and distinct 5340/5346 source authorship remain disclosed; they are evidence, not independent acceptance of a new correction. The complete 5355 final/contract/trace and 5357 brief were read; exact same-session 5350 evidence/source knowledge was reused. All 11 exact 5292 source-manifest rows and the prior report pins match. INPUT-MANIFEST.json records precise read extents.
+
+The required invariant is joint: before the fixture releases the exact second leaf's child identity, every potential sender must already have retired irreversibly for it, or have been excluded from authority from launch. Actual owner status must distinguish live/exited/unknown; cached None, ambiguous 0/ECHILD or the corroborative observer cannot supply that status. Shared descendant cleanup and product guests remain unchanged. Unknown/debt must refuse success and live/unknown-root deletion.
+
+The existing deliberate control path matters. supervise.py:87–98 injects the first group's probe refusal; :167–170 routes its resource error into cleanup. That cleanup sends TERM to the fixture and directly continues TERM/KILL/observation work across registered groups at :111–138. instrument_controls.py:114 fails on fixture 83, then its :247–280 finally still refreshes all groups, attempts TERM at :255 and conditional KILL at :265, waits/closes and records debt/root state. Prefix:183–193 retains registered groups after guest terminals. These are existing control/failure/ancestor-cleanup paths, not external host-loss assumptions. Actual 5344 reached fixture 83/inner 84/owner 85; later owner debtfree cleanup did not qualify it.
+
+A fixture-only retirement leaves those ancestor sends. A sole-fixture delegation design would need explicit per-group request/actual-cleanup evidence so skipping the supervisor's other-group branch could not pass. Root rejected that route because it substitutes delegated work for the original supervisor direct-send obligation. No delegation was implemented and the second group was not removed from the proof subject.
+
+The smallest pre-reap outline considered keeps the supervisor as direct sender and fixture as reaper, explicitly retires the outer owner's exact-leaf authority, and requires an authenticated matching retirement acknowledgment before fixture release. The present one-way journals provide neither that agreement nor complete failure/release semantics. Missing acknowledgment can mean retirement with delivery failure or no retirement yet; those are not interchangeable. A proposed bounded release before agreement can leave a pending sender branch; indefinite retention loses bounded completion. A post-reap record, delay, probe or cached status is not an acknowledgment. No happy-path handshake was generated while its error/stop/ancestor-finally transition contract remained undefined.
+
+DESIGN-LIMIT.md distinguishes the already exercised refusal, fixture stop, failed admission and ancestor finally from hypothetical acknowledgment failures. It does not claim acknowledgment loss, PID reuse, arbitrary SIGKILL, kernel stall, host/storage loss or harmful signaling occurred in 5344. Retained trusted-host/soft-bound limits remain; external-loss possibilities are not a causal explanation for EPERM or the basis for changing the actual verdict.
+
+The single MODELED-TRACE.json uses fictional identities and existing event vocabulary to expose retained ancestor authority after a hypothetical correct local completion. It is static, UNRUN and explicitly not an actual chronology. No executable modeled method was authored to imply that fixture-only success establishes joint custody. There are zero before/after source-check changes: all original fixture 0/protocol 12, first-group refusal, direct other-group continuation/absence, status/channel/root/debt/stop and truthful diagnostic obligations remain.
+
+The next prerequisite is an ordinary finite engineering decision on the pre-reap failure/release contract while preserving that direct-send test. No founder-reserved permission exception is identified. Root may keep this lane stopped while sequencing substantive platform work. No general process framework, changed launch topology or further protocol is designed here; any later candidate still requires independent ordinary/bypass review and separate actual root binding/selection.
+
+The registered brief matches SHA256 ed9c15fe85b4842e8f98bff2b84e05bb447dc896b46952d27d286a304c35eb52. Artifacts are under /Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5357:
+
+| Artifact | Bytes | SHA256 |
+|---|---:|---|
+| DESIGN-LIMIT.md | 7230 | `7f89d42e11a43f3bb3b3b23353e2443c3837d12c0c2b5b3926dd3bf36209be7d` |
+| MODELED-TRACE.json | 2261 | `284f667c2cafdcfd73a1caedf18adbd0a660800d7cff1c2381c293f66065f853` |
+| MANUAL-STOP.md | 810 | `34df2d2f0d41466cdf3c77c01a31e2525093e9bce7bd2379c00bc6c24b28e0e4` |
+| INPUT-MANIFEST.json | 4538 | `f5702b84db03da4210e76c4423a5f56e456b630d833ede7cfded1144c342d550` |
+| SOURCE-PIN-CHECKS.json | 2823 | `6439c935929130338979cd901730091d45eaa80b367205f809101658406ea910` |
+
+No target import/compile/test/helper/native/process/signal/network/Git/resource action, source edit or subdelegation occurred. Historical 5242/current 5344 stay FAILED with UNKNOWN OS cause; original TERM errno 1 and 85/83/84 remain frozen. This full report equals FINAL-TEXT.md; OUTPUT-HASHES.json separately binds owned reports. No cure, acceptance, adoption, retry, runner 25 or firing is armed. **STOP.**
