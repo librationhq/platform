@@ -1,0 +1,52 @@
+5412 independent actual verdict: **ACCEPT the recorded5398 native observation and root's exact, dated scheduling reservation for the existing one-two-generations contract.** No material capture, provenance, command, reconciliation or reservation defect found within this bounded scope. This is neither resource execution acceptance nor an OS lease. Root separately verifies this report before issuing NATIVE-REVIEW; I issue no receipt, owner, reservation or future runtime selection.
+
+T2 off-cliff, bounded15-minute STATIC report-only; only new5412 reports written. I authored none of5398 source/observer/core or its actual captures/reservation and executed none of these stages. Prior5401 source and5409 actual recovery reviews are independent checking, not authorship;5403/5406 concern the separate fictional suite. Actual independence holds. No target import/test/runtime/poll/process/signal/resource/Docker/Git/network/host operation, spending, publication or delegation occurred here. Actual handle1721 was never polled by me.
+
+Brief SHA256:c5509450090870031386d3c6d10487e74977d075d64e5aaf8cc23817d20e69f7. Exact earlier door/Vision/Card/applicable THE_HANDOFF walls/laws/64(b)/89/123 readings were reused; THE LAWS bind. Recomputed Card:3212 bytes, SHA256e6859954cfd6defc38cb2a1768b70a55060fa63f6e8075175727b415ed23923a. Vision SHA256512407f882187748aefa54ac0fb413b154f8800224cfa559200f72bf0179fd21. No session or live host inventory ran.
+
+Principal exact SHA256 identities:
+
+| Input | SHA256 |
+|---|---|
+|BindingB|d57d122ab404b1e1e848385ba3b75bd417d939e36459da2603ea33df019041f5|
+|Source adoptionA|b16e5c57fe3eec649e228b63f554c98b9431aa1b7285e6fa25d3ce50b5b5d6ed|
+|Eight-case actual qualification|1c6eb4405d176b5313385417e42a26a82ea62da9c21ccda894d462e51e9df2a6|
+|Observer90-file index|085b2cad4592e602b1ec2135ef0b1a28e7a6d69e7fb58035616a18953200ec19|
+|Run TERMINAL|ee5c30cf1cdd9d4610926e55f19048bcde824a794472ce0451093fc2c799c1cb|
+|Observation/stdout,8314bytes|0c39f331c1d2a54be298624708da9df438ba0bd902a22b4f3e2508a93eb63be7|
+|Root reservation|28eb10443bf8b5f5b7336201439bc88d760d2640fb626e96a02c403bd9febd4f|
+|Consumer reconciliation|0d7ccdfd9957baf1902a05d871d2091133fd9233f96c82f6cd047404654f838d|
+
+All90 indexed lengths/hashes match. I read the complete root observer report, index, reservation/reconciliation and all indexed actual files, including original requests/initial responses/POLL1/completion, all main and nested command captures, and every reader. Each main/command reader reproduces all corresponding raw file bytes exactly; the runtime reader binds NATIVE-INTENT and exact observation/stdout equality and records empty native-tmp. No truncation, missing stream, unknown command completion or partial outcome is substituted. ACTUAL-AUDIT.json records every comparison and finite read extent; INPUT/OUTPUT identities accompany this report.
+
+Full observe_native.py and native_receipt/admit_owner/bound_owner paths were read again; unchanged main, source/qualification gates and complete plan semantics were reused at their exact current pins. All six bound local files and critical core/quiet/native-profile input pins match; actualB/A, plan and source-review digests reconcile. Qualification receipt binds all eight exact terminal/result/actualtool rows and the complete independent5409 review. Native main calls qualification_admission before creating runtime paths, and current actual execution passes that frozen branch. The prior eight-case acceptance therefore supplies its intended prerequisite, without being mistaken for Docker observation proof.
+
+Quiet/load complete in their initial actual0/child0 responses. Run initially yields1721 and its sole recorded empty-input1000ms POLL1 completes0, with no session; completed poll, COMPLETE and native alias agree. No retry, repoll, overwrite or file-only completion is inferred. Every stage's exact env-i/native-I-B/B/A/native-selection/argv/cwd/environment, source snapshot, START/LAUNCH/TERMINAL, raw hashes and recorded qualified Python identity agree. Direct child PID=PGID and supervisor relationship authenticate ownership. All three outer captures are reaped/group-absent and clean: no timeout, primary/later/pending/debt/probe/cleanup error or sent cleanup signal. Actual completed output confirms child0/actual_decision0/restored[2,15] after the provisional terminal.
+
+Fresh quiet lists scoped oracle processes[]/recent[]. Load1=3.07. Saved quiet reader precedes load selection; load reader precedes run selection. Prerequisite terminal pins and order match. At run LAUNCH, quiet age11.6283919811s and load age6.3455641270s meet strict<180/<20. Run starts1792210616.851251, launches04:16:56.970427UTC and ends1792210620.774783, elapsed3.9235214579s within child300/wrapper305.2. All nine commands meet their30s limits and the observer's240s total. Complete-response/poll and saved whole-second clocks support finite observed completion; run's conservative selected-to-reader upper bound is13s. No separate root completion timestamp or hard host deadline is invented. The current plan supplies300/305.2/internal240/30 bounds; I do not invent an additional generic observer tool allowance.
+
+Observer child startup correctly differs from wrapper startup: it records the qualified native hash/version/version_info/arm64, isolated1, no bytecode, optimize0 and default INT/TERM handlers; its complete ENV includes the fixed Docker PATH/HOME/context/native-tmp plus only the qualified CF addition. Each Docker command receives the declared Docker environment and cwd. Requested Docker is/usr/local/bin/docker, resolved to Docker Desktop's local binary, recorded SHA25631ae2d64e51d9dfc728a2934941615cdd92f31279ed6d5c1fb2bfc0a44637a8f. Version output is Docker29.8.2 build7fc2dff. This is dated observed identity, not a later binary guarantee.
+
+Exactly nine fixed command labels/argv occur, each with its own PREPARED, STARTED PID, completed0 TERMINAL, final stream hashes and empty stderr. They execute serially inside the outer run:
+
+1. Docker--version.
+2. context show, exactly desktop-linux.
+3. context inspect desktop-linux, exactly one context and admitted local Unix socket endpoint.
+4. --context desktop-linux info ID.
+5. --context desktop-linux version Server.
+6. --context desktop-linux info Architecture, observed aarch64.
+7. --context desktop-linux image inspect pgvector/pgvector:pg18.
+8. Exact-image inspect of the observed immutable sha256 ID.
+9. Exact anchored reserved-name container query, stdout empty.
+
+The context endpoint is validated before daemon reads; no alternate remote daemon is selected. Family/exact image JSON and raw bytes agree, identify Linux arm64, PG_MAJOR=18 and declared/var/lib/postgresql volume. ImageID is sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a. The query targets only spine-intake-test-pg-5243. The loopback127.0.0.1:10744 bind probe succeeds after that query and before observer end; its context manager closes the socket and the durable record says lease_held=false. The exact command population is read-only, with no pull/create/run/remove/prune; no Docker resource is created by this invocation. Current name/port observations are scoped and dated, not universal absence or continuing availability.
+
+Reservation has the existing exact schema/owner/root/B/worker5243/name/port10744/exclusive-through-final-cleanup decision and actual reconciliation digest. Both timestamps are real finite numbers: reserved1792210687.0455308, expires1792217887.0455308, ordered after observer end and7200 seconds apart. This is root's genuine campaign scheduling commitment for one later existing two-generations selection. It does not itself establish resource ownership, readiness, an OS lock or an indefinite grant. At eventual work, bound_owner must still require remaining>=4150, immutable exact owner/journal/native receipt/qualification/source/fixture mappings and fresh ordinary quiet/load gates; final reservation hash/expiry checks remain. This review cannot guarantee future remaining time or availability.
+
+Consumer reconciliation is supported at its named scope. Retained5377 gate actual handle26568 completesPOLL19; its resources-after actual0/child0 and pinned terminal f679a2be929ea09f86ffbcd01d52af8ae7121e3737c72e3912bb5d1df842a281 reconcile raw streams. Its read-only query reports empty stdout for the exact six shard names, worker5377 and spine-scratch-pg; it claims observation only. Existing5398 modeled/native cases and5400 fictional suite have completed independent scoped judgments and no database-resource selection. The earlier5373 failed new-cleanup-signal result still has creator known reap/absence while qualified_fixed_case=false and errors/debt remain; physical cleanup does not rehabilitate that failed set or explain its UNKNOWN OS cause.
+
+I read the complete registered5410/5411 briefs: neither authorizes local target/process/resource runtime;5411 additionally permits read-only external research. Parent directly reports both completed since reconciliation was written. That narrows the named active scheduling set; I obtained no live host/process inventory and make no universal claim about unrelated actors. Root's explicit promise to select no conflicting gate/test/container consumer through final cleanup supplies the campaign scheduling restraint. Exact name absence and the closed port probe corroborate present scoped availability, while any later conflict/change still stops the affected step. PR342 remains separate; this report makes no remote state or landing judgment.
+
+No owner/admit/journal/resource-generation execution exists in this reviewed cut. Actual native observation plus this dated reservation are sufficient for their stated existing receipt boundary only. Root must separately verify this complete report and issue its genuine NATIVE-REVIEW before separately selecting admit/quiet/load/run. No resource creation, database migration, two-generation result, remaining resource-fault qualification, backend397, public landing, platform or real-use pass follows.
+
+One static bookkeeping correction is retained: an initial timing summary inserted an unsupported generic360s observer observation allowance; it was removed before judgment. Actual response/clock evidence and the declared300/305.2/240/30 limits were unchanged; no target or evidence was modified. All prior refusals/failures remain preserved. Complete input/output identities and ACTUAL-AUDIT accompany this bounded handback. **STOP.**
