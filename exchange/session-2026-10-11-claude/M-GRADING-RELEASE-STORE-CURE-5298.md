@@ -1,0 +1,47 @@
+5298 narrow STATIC correction proposal is saved under new worker 5298 only. It addresses adopted ordinary review 5295 F1/F2/F3 and subsequently relayed bypass 5296 F2. P, worker5291, existing producer modules/fixtures and campaign canon remain unchanged. Replacement installation and independent ordinary/bypass rechecks are owed. All 35 authored methods are UNRUN; no runtime acceptance is claimed.
+
+T2, off-cliff; report-only maker under the registered bounded correction brief. Root retains sole execution authority and the live 5288 records gate. No target import, compilation, test/helper, SQL, crypto, native/process/resource/Docker/provider/network/dependency/spend/host action, commit/publication, vault/protected/hidden/environment-file access or subdelegation occurred. AST parsing and text/JSON/hash comparisons are the only checks performed. No unfinished bypass artifact was read; the completed 5296 report was read only after root relayed its adoption.
+
+F1 ordering correction: the single internal decide_release API now takes an already-owned type-exact Ledger or None, replacing the obsolete precomputed audit_sha256 argument. While the trusted coordinator holds G, the method commits its separate clock observation, begins the ReleaseStore decision transaction, validates history, invokes the real Ledger.audit_snapshot with the retained settled prefix inside that transaction, checks/retains the exact returned original, then appends cutoff and unique decision through the existing checked path and commits before returning. It opens/mutates no Ledger, accepts no callback and exposes no SQL, connection, arbitrary-event or transaction capability. Existing decision replay consults no backend. Missing/failed/misbound audit, unexplained delta/revoke or insufficient audit-retention room cannot buy aggregate; registered refusal precedence remains unchanged. Current provenance/key policy and external G ownership remain trusted-coordinator obligations, not new storage authority.
+
+The authored composition witness uses an actual fictional Ledger and asserts this literal sequence: store observation BEGIN/COMMIT -> store decision BEGIN -> audit entry -> Ledger BEGIN/COMMIT -> audit exit -> cutoff -> release_decided -> store COMMIT. It asserts G and the store transaction are active at audit entry, rejects store reentry, checks retained original bytes/hash, and verifies both zero-prefix and exact nonzero settled-prefix arguments. Additional witnesses cover unavailable audit without PREPARED, complete PREPARED defeated by unavailable live audit, and after-audit decision failure rolling back events and retained audit originals. These are source witnesses, not observed real-order evidence.
+
+F2 witness correction: decision and terminal COMMIT-denial hooks now arm only after their named row has actually been inserted. They assert one target-boundary marker and exactly one fault hit, preserve the original absence/replay assertions, and include successful same-input controls. The distinct clock-COMMIT-denial test stays unchanged. A new terminal committed-but-response-lost/reopen witness requires identical bytes and no second signing identity/event. The existing decision response-loss hook remains event-conditioned and counts its hit.
+
+F3 witness correction: the originals-capacity limit now includes all baseline retained bytes, then leaves one byte too little for the addition. The test asserts that the addition-retention boundary was reached, and events plus the entire originals table remain unchanged. The identical addition with one more byte of allowance must commit through that same boundary. Original wrong-hash checks remain.
+
+Bypass 5296 F2 correction: _evidence no longer uses parsed-dictionary membership for call-original correspondence. It compares retained original bytes with canonical bytes of already closed-schema/exact-integer-validated audit evidence. This distinguishes false from 0 and true from 1 while retaining Boolean/null support for appropriate internal objects. New valid integer 0/1 controls reach complete SETTLED/PREPARED and reopen with exact binding. Boolean variants reach the charged evidence boundary but must refuse settlement/preparation, retain prefix 0, preserve consumed-start/registration/raw-original binding and refuse the same correspondence after reopen. Their separate tests-first snapshot was saved before this source change.
+
+Chronology and scope are explicit. TESTS-FIRST.py.txt/JSON saved 32 methods before replacement source existed: all 28 original methods plus four new ones. Subsequent static tightening added exact nonzero-prefix assertions, a fifth new unavailable-PREPARED witness and exact originals rollback comparison. BYPASS-TESTS-FIRST.py.txt/JSON then saved 35 methods before the exact-byte correspondence cure. Final 35 = 28 original + 7 new. Four original test methods change instrumentation, capacity control or real-Ledger composition; no original method or assertion-call AST subtree was removed. Source function AST changes are confined to decide_release and _evidence, plus import/docstrings. Actual RED/GREEN remains UNRUN.
+
+PROPOSED.patch is the exact original-to-proposal unified diff. SOURCE-MANIFEST.json records both original and replacement bytes/hashes. CONTRACT-AMENDMENT.md records caller obligations, refusal/retention limits and the later bypass correction without rewriting 5291 history. READ-PINS.json records finite inputs and actual reading extents, including inherited accepted-contract reads. STATIC-CHECKS.json records syntax-only ast.parse, all original assertion-call AST preservation, method counts and original pin identity. No target source executed during these checks.
+
+Observed authority/original hashes:
+
+- BRIEF_SHA256: 83be3fe4041a448e64ce5d5bcc92496f9846b8401e4014208ccf5cec98b9c449
+- ORDINARY_REVIEW_SHA256: fc60bc3e917eb0f36dc74613bdcb16e911d56110feb73842a4f4a46ea9abd8d4
+- BYPASS_REVIEW_SHA256: a9289336914063828a91f38378e4d5805235a6a6d6ec51ef9942dc29c8a4cb9e
+- CARD_SHA256: e6859954cfd6defc38cb2a1768b70a55060fa63f6e8075175727b415ed23923a
+- VISION_SHA256: 512407f882187748aefa54ac0fb413b154f8800224cfa559200f72bf0179fd21
+- ORIGINAL_RELEASE_STORE_SHA256: 5e3f3a12be9a0c8878ff2545e4083a8905a99088b89a2a6c75234e69b0fa4d0d
+- ORIGINAL_TESTS_SHA256: 0dfa2041f2906ef907967178f4e6a0fbaef53f5f492f0e983c67fe0beaef1d2d
+
+Owned correction artifacts, with labeled SHA256:
+
+- REPLACEMENT_RELEASE_STORE_SHA256: 1dc5166447a4088e336f5820b084d63399f229cdb683c0e7f82553bec1571e18 — /Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5298/proposal/grading/release_store.py
+- REPLACEMENT_TESTS_SHA256: f8600d5c6dbbf19a353ba40ca1ed488f0997e76f2848bb2f0526943a91dfcdbc — /Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5298/proposal/tests/test_release_store.py
+- PROPOSED_PATCH_SHA256: 2122146b5258fabd25e90cf4936a987f9fc3233853fa53daa3813315c213b182 — /Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5298/PROPOSED.patch
+- SOURCE_MANIFEST_SHA256: f200d3f4a18aa908d40209048ead804d7e7c0c50fa9af71c7d0e1f12baa79570 — /Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5298/SOURCE-MANIFEST.json
+- CONTRACT_AMENDMENT_SHA256: 0c710aafeac43ce83776a0e6875804fa279717c192f83e7c266843bc0678c5b0 — /Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5298/CONTRACT-AMENDMENT.md
+- TESTS_FIRST_SNAPSHOT_SHA256: b23a42c49865293fbe64cfe58c3749ee759bccdc3204c49ca8ea59bba8785e69 — /Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5298/TESTS-FIRST.py.txt
+- TESTS_FIRST_RECORD_SHA256: 867ba448ca4ba93c6d847767fda7133ed3e1a9dfbae112ea997f5fcd4b7ac339 — /Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5298/TESTS-FIRST.json
+- BYPASS_TESTS_FIRST_SNAPSHOT_SHA256: f8600d5c6dbbf19a353ba40ca1ed488f0997e76f2848bb2f0526943a91dfcdbc — /Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5298/BYPASS-TESTS-FIRST.py.txt
+- BYPASS_TESTS_FIRST_RECORD_SHA256: 707bf1ce17e3349ddb50a0e1a6cf9a8f825e1e1d6d81cce45371bbc830531f3d — /Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5298/BYPASS-TESTS-FIRST.json
+- STATIC_CHECKS_SHA256: 0b84e9b93fd0924064dd6a3470eba503f662e52e7d7c3f650ed7d837dc1b82b3 — /Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5298/STATIC-CHECKS.json
+- READ_PINS_SHA256: d06bac617a27659d9e672cb1d02b516b0995654faf2d0229858e80f344444fbd — /Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5298/READ-PINS.json
+
+FINAL-TEXT.md and ARTIFACT-HASHES.json are also new 5298 artifacts. The artifact manifest hashes the complete final report and every other authored file, intentionally omitting its own self-digest. Saved FINAL-TEXT.md equals this complete returned response. The registered BRIEF.md remains untouched.
+
+Next action: root independently rechecks these exact replacement bytes through ordinary and bypass reviewers before any installation or separately authorized serial qualification. Runner25, coordinator/collector/exporter/signer/front-door integration, independent verifier vectors, real custody/isolation/provider trust, physical clocks and filesystem/antirollback guarantees remain owed or unqualified. Concealed assurance/disclosure/reuse policy remains unselected; platform acceptance remains not_assessed.
+
+Recorded stop: narrow correction proposal handback complete; no replacement installed, execution selected or publication armed.
