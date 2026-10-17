@@ -1,0 +1,38 @@
+5311 is prepared as a fresh, exact-bound successor of 5301. The only functional test change is `root=Path(scratch).resolve()` before deriving any fixture path. The strict `safe()` guard remains unchanged. This is maker source preparation, with independent review and every new execution still owed.
+
+T2, off-cliff, bounded STATIC work; root remained sole executor. I wrote only new 5311 artifacts. No target import, compilation, test/helper execution, native/process/resource probe, signal, SQL, Docker, network, provider, dependency/host change, publication, or subdelegation occurred. Same-session doctrine and pins remain unchanged. Frozen 5301 and 5293 sources and evidence were not edited.
+
+The original failure is preserved as failure. Complete 5301 stdout contains ten `ValueError` refusals of `/tmp/5301-entry-…/captures` before an inner capture existed. Complete stderr contains ten secondary `FileNotFoundError` setup errors and `FAILED (errors=10)`. The actual outer tool completed 125 with child 1 and rejected the setup/error population. That is not the predicted six causal assertion failures and four passes, and is not causal baseline RED. Its 24-file failure index and exact actual records remain bound as historical evidence. The prior 5307 judgment remains source/plan acceptance of 5301, not runtime acceptance or independent approval of this successor.
+
+The delivered source change is narrow:
+
+- `test_entry_inert.py` adds only `.resolve()` to its existing fixture-owned scratch path. Reverting that one expression reproduces the complete frozen 5301 file byte for byte. All ten method bodies, all 35 assertion calls including multiplicity, and all fault injections are preserved.
+- `root_capture.py` reuses 5301 exactly except its truthful 5311 docstring, `maker5311` manifest-owner identity, and `5311-` run prefix. Reverting those three identity substitutions reproduces the complete old wrapper. Its `safe`, `main`, resolver, registration/cleanup paths, inert result judge, admission, reservation, native and resource guards are otherwise unchanged.
+- `observe_native.py`, `qualify_recovery.py`, `qual_guest.py`, and WITNESS-EXPECTATIONS.json are byte-identical copies. The legacy guest schema and scratch prefix remain compatibility labels. No new framework, control, or acceptance mechanism was added.
+
+FOCUSED.patch contains the entire 5301-to-5311 source diff. The unchanged core remains explicit `5249/round3/capture_core.py`; fixture, control caller and adapter remain explicit 5293 paths. The wrapper's `__file__` root gives fresh 5311 captures, owner, journal, temporary paths, reviews and receipts. Neither an old capture nor an old adoption/reservation is reused.
+
+COMMAND-PLAN.md carries the complete relocated finite plan and preserved native/resource policies. MANUAL-SELECTIONS.json contains six separate exact quiet/load/run request templates for entry-baseline and entry-final, with concrete fresh binding digest, absolute script/native/cwd paths and fixed environment. Its adoption-digest placeholder explicitly requires a future real root fact. No review, approval, adoption, reservation, capture or runtime receipt was manufactured.
+
+Root must obtain independent review of these exact bytes, save real INDEPENDENT-REVIEW.md and ROOT-ADOPTION.json, and supply the latter's actual digest. Every quiet, load and run is a separate manual selection with complete actual evidence inspection before the next. Fresh quiet age remains below 180 seconds, load age below 20 seconds and load1 at most 8; inert core/soft limits remain 30/35.2 seconds and load 5/10.2. Baseline prediction is exactly six charged assertion failures plus four passes, zero errors/skips, child 1 and accepted outer 0. Final prediction is ten passes, child 0 and accepted outer 0. Both are **UNRUN**. A setup error, wrong causal population or nonzero/incomplete outer outcome means STOP, never expected RED.
+
+The eight required native cases and optional duplicate remain separately selectable only after real source adoption. Their exact controls, creator/guest custody, escalation/reap/absence checks and independent cleanup remain intact. Native observation/review/admission and real other-consumer reconciliation plus exclusive reservation are still required before the resource control. Removing the old native-age constraint remains the inherited 5301 policy; quiet/load freshness, immutable actual evidence, fresh adapter guards and the reservation covering 4150 seconds remain unchanged. All native selections, the resource control and backend397 remain UNRUN. No detached-descendant, physical durability, host-preemption, broader backend acceptance, Q/AC5, Phase1, real-use or activation claim follows.
+
+Checks actually performed were standard-library text/JSON/hash/diff/AST inspection only. Five Python files parse as AST; none was compiled or imported. The full single-expression test revert and three-identity wrapper revert match exactly; the ten test bodies, 35 assertions and unchanged wrapper functions reconcile. All seven local and 49 external binding entries match current bytes. Both reused fixture populations are exactly 259 regular unaliased files, with all 518 file hashes matching the frozen manifest and 133 migration identities retained. The 574 INPUT-MANIFEST rows overlap these populations; they are not separate test counts. The historical 24 indexed failure records also match exact sizes/hashes. Static closure checks confirm the six manual templates and absence of maker-created root receipts, runtime and captures.
+
+Read extents are explicit in READ-EXTENTS.json: whole registered brief, complete 5301 failure report/index, test/wrapper/observer/qualifier/guest/expectations/binding/plan, complete 5307 report, complete actual failed stdout/stderr/run-tool envelope, and unchanged core. INPUT-MANIFEST.json records the additional exact byte inventory. Those hash-only inputs are not claimed as a fresh semantic audit of every product file or prior runtime campaign; no native binary was read or loaded in this task.
+
+All artifacts are under `/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5311`: five delivered Python files, WITNESS-EXPECTATIONS.json, COMMAND-PLAN.md, MANUAL-SELECTIONS.json, BINDING-MANIFEST.json, FOCUSED.patch, STATIC-CHECKS.json, INPUT-MANIFEST.json, READ-EXTENTS.json, this complete FINAL-TEXT.md and ARTIFACT-HASHES.json. The supplied ROOT-BRIEF.md is preserved. The artifact manifest binds the final report and omits itself.
+
+- BRIEF_SHA256: 507f2c151df6e781ef1e5732ae50b5f22a096c2721917b0ee5dd41e095e4ca0a
+- ROOT_CAPTURE_SHA256: 5f621a17a8571fea00a19102f50b7880b7d6c8b2b13f2ff00e78632b4b11fc5c
+- INERT_TEST_SHA256: fb34abd87f49db9efa566165621b1b0e62ed96e8c621189735f153d9154b7214
+- BINDING_SHA256: 96851031a7e638b48da5a8da2af4525d0fb2ca6ec384382cd0dc944f3884c203
+- COMMAND_PLAN_SHA256: 4583145f82d98035952b53174538275ca053797dd59a9b0efcbb66b84b201125
+- MANUAL_SELECTIONS_SHA256: 8443430b45ad0e7b1abe7ebc92252ca7b406315b0f3fb10498de836082f436eb
+- FOCUSED_PATCH_SHA256: c994eac540ddf6d207423590e9724c9ad0a071795d6fd2c64d57ed4b38c7e5ab
+- PRESERVED_FAILURE_SHA256: efc2df21c588b697943d441dc8aadb51f11a1b66368e6fc38e28cfefe12dccaa
+- PRESERVED_FAILURE_INDEX_SHA256: 9b17cb79808ba8e731d7f52044937986ac3a0289f586b71318e998253661e422
+- PRIOR_5307_REVIEW_SHA256: 9b51499593d5afe5c4abed100ee843e5780f41c799afda50ab11c5a9c3666718
+
+Explicit maker STOP after handback: no automatic retry, next firing, native/resource operation, installation or publication is armed. Final report bytes are frozen; any correction must be a separate appended artifact.
