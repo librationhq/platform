@@ -1999,3 +1999,12 @@ REGISTERED BEFORE DISPATCH5365 bounded30min minimum current records binding make
 
 
 2026-10-18T04:46:04.706787+05:30 —Registered5471 MAKER25minSTATIC beforedispatch;342completed unchanged. Tokens/dollars unavailable.
+
+
+2026-10-18T04:49:20.995022+05:30 —5470 reviewer complete verified/preserved;343=107makers+214reviewers+22investigators. After late21cut310,33=8makers+23reviewers+2investigators.5471active excluded; tokens/dollars unavailable.
+
+
+2026-10-18T04:57:25.016077+05:30 —5471 maker verified/preserved;344=108makers+214reviewers+22investigators. After late21cut310,34=9makers+23reviewers+2investigators. Registered5472/5473 REVIEWER25minSTATIC beforedispatch, excluded until complete verified/preserved. Tokens/dollars unavailable.
+
+
+2026-10-18T04:59:35.508635+05:30 —Registered5475 REVIEWER15minSTATIC beforedispatch;344completed unchanged.5474root correction is not an agent return; token/dollar telemetry unavailable.
