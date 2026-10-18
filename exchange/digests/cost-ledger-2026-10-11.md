@@ -2317,3 +2317,5 @@ T2 off-cliff REGISTERED BEFORE DISPATCH5566 independent20-minute STATIC bypass r
 2026-10-19T03:24:44.825944+05:30 —5595 root MAKER, T2 off-cliff STATIC read-only request admission source successor; no new agent round, tokens unavailable; registered before source edit.
 
 2026-10-19T03:28:55.566620+05:30 —5594 ordinary handback complete and root-verified;5595 root source complete, excluded from agent counts;5596 independent ordinary source follow-up registered35min, not yet dispatched; tokens unavailable.428 verified agent handbacks=128 makers+269 reviewers+31 investigators.
+
+2026-10-19T03:34:47.370589+05:30 —5592 ordinary and5593 bypass completed once, reports root-verified;430 verified completed handbacks=128 makers+271 reviewers+31 investigators.5597 fresh bypass45min and5598 maker45min registered, not yet dispatched; tokens unavailable. No target execution.
