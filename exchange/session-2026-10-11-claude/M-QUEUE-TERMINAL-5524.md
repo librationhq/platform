@@ -1,0 +1,22 @@
+Saved 2026-10-18T15:47:44.208721+05:30 — root5524 source handback, preserved verbatim below; private candidate, independent review pending.
+
+# 5524 — queue terminal records and atomic transfer candidate
+
+Root MAKER, T2 off-cliff. Eight source/test files are prepared for independent review under R160. This is product-source progress, not source adoption, executed acceptance or platform completion.
+
+The existing drained_at field now marks terminal records. Successful report/appeal transfer or quarantine preserves the queue identity, priority and original clock while scrubbing the entire payload in the same outer transaction. An inner savepoint rolls back failed intake while the outer claim lock remains held, preventing another drainer from taking that row before quarantine. Completion/quarantine failures propagate and roll back; they do not classify a valid report as poison. The one explicit failure-class change is InsufficientPrivilege as WORLD, preserving valid input when runtime permissions are missing.
+
+Every direct active read in damper/worker filters drained_at IS NULL. Console0023 already does and remains unchanged. This includes the unchanneled sweep: a scrubbed payload has a NULL generated channel and must never be swept again. Admission/burst limits, channel vocabulary, priority order, deferral, report arrival and appeal functions are unchanged. No new member/operator visibility, receipt, browser acknowledgement, contact event or runtime DELETE is supplied.
+
+Provisional0135 adds a terminal-payload constraint and an ALWAYS transition guard, and transactionally replaces three nonunique indexes with the same keys/order over active rows. Existing runtime privileges stay unchanged. The database owner's preexisting maintenance power is not eliminated or newly authorized; no owner-hardening claim follows. A preexisting unsanitized terminal row fails migration validation rather than being silently scrubbed. Actual schema and deployed-data compatibility remain untested.
+
+Fifteen test methods preceded source edits; the exact initial bytes are preserved. One later method observes transfer visibility from a second connection. All16 are UNRUN. Existing active-count/age-plan/schema check changes and the new actual apply-harness probe are explicitly proposed under R64; no old assertion method is dropped. A later complete integration must reconcile0133/0134/0135 and all source-contract bindings. This mixed release sequence is not an executable selected checkout, and no old native/resource profile qualifies it.
+
+Actual preparation: six bases verified against Git blobs and their saved hashes; seven Python files parsed as AST data;41 saved static assertions checked unchanged limits/functions, active SQL coverage, no production overflow DELETE, retained old assertion counts, three exact enumerated DROP INDEX shapes, no new grants, the added ALWAYS statement, the declared source anchor and old apply-harness main modulo its single new call. Whitespace diff produced no findings. These are not application or database tests. Preparation corrections and read limits are disclosed in CHANGE-RECORD.
+
+Source manifest SHA256: 030177c2b09f453db1e984109ca5b1da95bf79bfb9116171a5f32761a63cefee.
+Complete patch SHA256: f768c04688bf947efd3f1d82c9aead79e65220f02af79c9530044dde581f606a.
+
+Open work: independent ordinary/bypass/checker review; full coherent composition and all current execution prerequisites; actual transaction/race/rollback/role/query-plan tests and retained regression; independent result judgment and landing ceremony. R160's queued browser receipt/acknowledgement is the next separate product unit. Existing quarantine readmission still uses its incumbent quarantine-time fallback where channel time is absent; the now-retained original queue clock is a later focused correction opportunity, not a claim closed here. No complete emergency/handoff/AC5 floor is accepted.
+
+All native/resource/backend STOPs and5214NOT_READY remain.5520/5521 service failures remain without judgment or retry.382 completed agent returns stay unchanged; root preparation is not an agent round. No runtime or public act occurred. Goal ACTIVE. Source is pending independent review, not adopted. Next action: preserve this handback, then prepare the bounded queued-render continuation contract against these exact proposed semantics while independent review remains required before integration or execution. No runtime firing is armed.
