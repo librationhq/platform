@@ -2319,3 +2319,14 @@ T2 off-cliff REGISTERED BEFORE DISPATCH5566 independent20-minute STATIC bypass r
 2026-10-19T03:28:55.566620+05:30 —5594 ordinary handback complete and root-verified;5595 root source complete, excluded from agent counts;5596 independent ordinary source follow-up registered35min, not yet dispatched; tokens unavailable.428 verified agent handbacks=128 makers+269 reviewers+31 investigators.
 
 2026-10-19T03:34:47.370589+05:30 —5592 ordinary and5593 bypass completed once, reports root-verified;430 verified completed handbacks=128 makers+271 reviewers+31 investigators.5597 fresh bypass45min and5598 maker45min registered, not yet dispatched; tokens unavailable. No target execution.
+
+2026-10-19T03:39:22.080433+05:30 —5596 ordinary handback verified;431 completed=128 makers+272 reviewers+31 investigators.5599 root test cure registered, no agent round;5600 maker50min registered, not yet dispatched; tokens unavailable. All source-only.
+
+
+2026-10-19T03:47:12.919991+05:30 —5597 reviewer and5598 maker verified/preserved;433 completed=129 makers+273 reviewers+31 investigators. Root5599 excluded.5601/5602 new complete5598 source reviews registered45min each, not yet dispatched.5600 prior actual dispatch now recorded. No token/active-duration/provider-cost estimate, additional spend/model/account route or target execution.
+
+
+2026-10-19T03:49:10.963044+05:30 —5601/5602 actually dispatched after registration;5603 root test-only successor registered before edit, excluded from433 agent handbacks. No target execution or new spend/model/account route.
+
+
+2026-10-19T03:52:58.938939+05:30 — Root5603 excluded from433 completed agent handbacks;5604 independent30-minute source review registered awaiting completion of5601. No extra spend/model/account route, target execution or invented time/token measurement.
