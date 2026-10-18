@@ -2330,3 +2330,21 @@ T2 off-cliff REGISTERED BEFORE DISPATCH5566 independent20-minute STATIC bypass r
 
 
 2026-10-19T03:52:58.938939+05:30 — Root5603 excluded from433 completed agent handbacks;5604 independent30-minute source review registered awaiting completion of5601. No extra spend/model/account route, target execution or invented time/token measurement.
+
+
+2026-10-19T03:58:32.099848+05:30 —5600 maker verified and preserved;434 completed handbacks =130 makers+273 reviewers+31 investigators.5605 maker registered50-minute STATIC allocation, not yet dispatched. No target execution, additional spend/model/account route or inferred active-duration/token figure.
+
+
+2026-10-19T04:00:00.406892+05:30 —5605 actually dispatched;5606/5607 registered40-minute STATIC source reviews awaiting their named current work.434 completed handbacks unchanged, no target execution or additional spend/model/account route.
+
+
+2026-10-19T04:04:31.870069+05:30 —5601/5602 completed independent reviews verified and original reports preserved;436 completed handbacks=130 makers+275 reviewers+31 investigators.5605 timing acknowledged.5604/5606 previously registered, dispatch next. No target execution, additional spend/model/account route or estimated active-duration/token figures.
+
+
+2026-10-19T04:06:54.233929+05:30 —5604/5606 actually dispatched,5605 continues. Root5608 records/adoption unit registered, excluded from436 agent handbacks. No new route/spend/account, actual target execution or estimated usage.
+
+
+2026-10-19T04:12:29.491802+05:30 — Founder requested pause; all agents directed to hand back and stop.5604 complete reviewer and5605 partial maker handbacks verified/preserved;438 completed=131 makers+276 reviewers+31 investigators. Root5608 excluded. No execution/new spend/route/account/reset; no automatic resumption.
+
+
+2026-10-19T04:13:41.963152+05:30 —5606 partial reviewer handback verified/preserved;439 completed=131 makers+277 reviewers+31 investigators. All children stopped under founder instruction;5607 undispatched. No retry/reset/account/model/spend route and no further work before CONTINUE.

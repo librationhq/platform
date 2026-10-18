@@ -723,3 +723,42 @@ Evidence on record branch claude/checkpoint-continuation-20260923, beneath excha
 NAMED_CONDITIONS=() and G-A3 RED/UNMEASURED remain. No authoritative conditions, E* list, floor, proof/register/ledger/binding or Phase 1 acceptance is invented. Q39/R239 is saved/asked and unanswered: 44 specially held public inputs still need founder release for the unchanged combined fictional-register/PII reader and normal public CI. No narrower substitute, exception or CI trigger is selected. Final landing gate, PR, merge and candidate CI remain open; no full DL1/G-A3/floor/GREEN/landing verdict follows. This exact nine-file ordinary-record checkpoint completes custody only, with its eventual commit identity reported separately in the maker handback.
 
 No checker, gate, workflow, bound file, numbered register entry or instrument moved in this record append. The carried delivery-receipt test/model changes remain explicitly disclosed by the source-candidate identities above.
+
+
+## PRIVATE-SOURCE-5608 · 2026-10-19 — complete fixed132 readiness composition; source adoption only, not landed
+
+T2 off-cliff STATIC accountable-root integration under R64/R89/R123 and the founder's campaign goal. This entry covers the whole unadopted5518 integration plus its reviewed5598 cure. It does not register only the final49-byte correction. The candidate remains private, no public landing or runtime firing is declared.
+
+**What changed and why:** Starting from the recorded5484/5457 source chain,5518 composes exact independently qualified finite5501 qualifier,5503 fixed132 adapter and5504 core leaves. It adds two actual-core qualification modes and the fixed dependency/import observer; binds complete paired public132 execution exports, all nine5492 product overlays and the5503 adapter overlay; updates source/reuse/native/core/qualifier/dependency/resource admission chains; makes resource owners immutable per selection and records actual cleanup cwd separately. Original work interruption/freshness cannot wrongly veto already-owned cleanup after known work resolution. Unknown custody still refuses daemon action. No historical finite helper evidence is represented as whole-current cleanup-branch qualification.
+
+5592/5593 then refused5518 because its selected pipeline class was defined after unittest.main;5592 also identified stale descriptive metadata. Those reports and source bytes stay unchanged.5598 moves only the existing49-byte main block to EOF in both paired test files, retains all82 pipeline/173 positive definitions and every test body/assertion, changes seven root identity labels and one observer import label, and regenerates exact bindings, population metadata, state descriptions and transformation records. The control remains the separate one-method/three-causal-error selection. No requirement is reduced, skip added or failed actual relabeled.
+
+**Exact basis and patch chain:** Local public object7d9185acef112b0da5b3123350f9de6e9428066c; no remote freshness claim.5598 BINDING-MANIFEST SHA25670270d64c54b3607978a1850c9af05a66d1531d36456396563610dd4e748b60f, SOURCE-MANIFESTeb083b7122ba583effefbf3dab10ebb1ea76bbf9a4b448ffe31f6d15b8e413fc.5518/SOURCE.patch SHA2560a867d35811a93c401c978bb3478b4de7e53b35eaac607e650513044d77a4159 and5598/SOURCE.patchc15db1ff31c4b9014a7dd2a52bccf5d091a35ddad694f1b21760fcf7c9d95994 preserve the complete source history. B retains315 prior input identities and15 individually explained ancestry/refusal additions; the complete330 inputs,522 frozen outputs and both244-file populations remain bound. External5504 core SHA256ae61b449e54da9c4ce154217fa8c870925c1e9cb96cf5f372f4969c2e1c78d0c. Every current bound local member and both directly corrected test paths have their own digest below; complete export rows remain in FIXTURE-MANIFEST.
+
+**Independent judgments, original text preserved:** Ordinary5601, `exchange/session-2026-10-11-claude/DOOR-READINESS-SOURCE-5601.md`, complete20898bytes SHA256e29a7006265a0fe2f308be58de4a8fbbda21949d408c62757358751fd9a68df5; exact heading: **Complete source: ACCEPT for the specified static source-cure/composition review.** Different-vantage5602, `exchange/session-2026-10-11-claude/BYPASS-READINESS-SOURCE-5602.md`, complete18876bytes SHA256acf89fa121bf2fe72a48d4ac66e92d495da247e4f064b1748d48f07deefd491e; exact opening: **Source judgment: ACCEPT for the bounded static source-review purpose. Evidence/reuse judgment: ACCEPT the exact limited composition and historical reuse described below. Prospective qualification-plan judgment: ACCEPT as a plan whose actual proof remains owed. Explicit R64(b)/R123 bypass answer: NO. Execution readiness: NOT_READY.** Neither reviewer built5598. Root verified and retained originals, not a substituted root judgment.
+
+**Revert:** Decline5598 and create no further dependent receipt or invocation; keep5598,5518, both refusals and all historical actuals unchanged. If source adoption has occurred, append a withdrawal naming its exact receipt and stop dependent work; do not delete or rewrite the receipt. No runtime resources exist under this unit. A later public integration would require its own reviewed revert-by-PR using the actual landed commit identities, not an invented commit. Reversion never makes the refused5518 invocation executable.
+
+**Digest and limits:** PRIVATE-SOURCE-5608 is explained in `exchange/session-2026-10-11-claude/ROOT-READINESS-SOURCE-DIGEST-5608.md`. Source adoption and narrowly bounded historical reuse remain distinct from actual current core/qualifier/native/dependency/resource/product qualification. No backend133/397 admission, device/provider run, hidden-data access, account/host change, public act or platform acceptance is granted.5497 remains failed;5520/5521 remain judgment-null;5592/5593 remain refusals of their original bytes. All later steps require exact separate selection and prerequisites. This entry itself neither runs nor qualifies a test.
+
+| Current bound member | Bytes | SHA256 |
+| --- | ---: | --- |
+| `root_capture.py` | 64142 | `d12c8f7bbee84129654337ecbba8ad773b4c0efdb85e5fc134b8924e35ec8a46` |
+| `qualify_recovery.py` | 22427 | `7ff5e1fd37f2718564fc5b0c389357bd8fd8f984155eaf90c881991643bbe0f3` |
+| `observe_native.py` | 5989 | `908e61d091a82f81f15aa8123988b66b054e38b7ef6c547a2dd60e5aeb90586f` |
+| `qual_guest.py` | 376 | `2be4701ba21ad6aecdc7dee25ab567748474ce925c8bdb83cd2885d1f9ad0e90` |
+| `qualify_core.py` | 7204 | `fd293c7dd996850a8d8c83829d188cdeddfe789a373aefbfb758ac862de33a58` |
+| `observe_dependencies.py` | 2123 | `3883995303ccf73bcb75e1771a8fc6993b223418194bda0938dd7d9bd7326f74` |
+| `control/db_util.py` | 33817 | `ee1286deeea52e248c5f294d94437b5629c24ec91f48eb21a6b702d4e6edd0a6` |
+| `control/adapter_control.py` | 4197 | `8f8a0560fbcac320c51c63af72aa1944d166f0a748a575b8e173c191dc8d1c72` |
+| `MODEL-CONTRACT.json` | 2052 | `a5bc62fe66faa9c0dc5bdc5b12e82287a7f6e536ef8bbed7f1ef5bfab288deb0` |
+| `MODEL-REUSE.json` | 1875 | `40a1f14340404782eed1e727be40c8dfc818d5276ed6de2b94f4c8cf5c4e5869` |
+| `EQUIVALENCE.json` | 2913 | `a5a922e82b3b7494287d1b948d41dc551bcf6a60b42cba70973e3acde71206d8` |
+| `FIXTURE-MANIFEST.json` | 161325 | `cbf900790be4165aa7ae7be1d2c871fc28b33219f4d92bee2341cc504e6d8fa0` |
+| `PRODUCT-COMMANDS.json` | 7984 | `765c51436d989bf07829555fae7cf0d5eddb1dbcb962668b07e22e5f1d8fe63d` |
+| `LEAF-EVIDENCE.json` | 2280 | `97755a40c7429a0e95e5f9b7daa435725956096254e9648fd729078643ba856e` |
+| `COMMAND-PLAN.md` | 9776 | `095c9c80876119853c9cb61446b8871a6987fe06a399310e252b9b370df5e1e1` |
+| `ROOT-RECEIPTS.md` | 2653 | `27093b4bf48d8f0d6d83835efda9c79c9bd97e38368ccf89546fceed89d88686` |
+| `TRANSFORMATIONS.json` | 5779 | `7a06880c1dba32e2b17e37a32376ed494bfe04b6dae6e2ffea1249c10ce3ed39` |
+| `execution/positive/packages/spine/tests/test_pipeline.py` | 160773 | `e2025c1e5787ab30036af49cd8bdfa3a746a89309ff3e5c71e02c25a262e5389` |
+| `execution/control5485/packages/spine/tests/test_pipeline.py` | 160773 | `e2025c1e5787ab30036af49cd8bdfa3a746a89309ff3e5c71e02c25a262e5389` |

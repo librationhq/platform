@@ -1,0 +1,70 @@
+{
+  "recorded_at": "2026-10-19T04:13:41.963152+05:30",
+  "purpose": "founder-requested pause; identity is not acceptance",
+  "files": {
+    "/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5600/SOURCE-MANIFEST.json": {
+      "bytes": 3296,
+      "sha256": "634d79a48dd0081de1ea4f9c1176fadcb4bb8bd92844c58962c5bb05b0209ea7"
+    },
+    "/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5600/REPORT.md": {
+      "bytes": 12339,
+      "sha256": "5b876bb9416506f7efdbf14a34a3237f1df981d5ae8d648bc96b66bf34b0ab02"
+    },
+    "/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5603/SOURCE-MANIFEST.json": {
+      "bytes": 538,
+      "sha256": "77d447a66331f0a1f64392471f63ddff04d1a324b474d41666b5757e33aa2cf8"
+    },
+    "/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5603/REPORT.md": {
+      "bytes": 3036,
+      "sha256": "fc3d540f2ac486a447d7c31b5d76d4f1861414f9dbac2776ee9ef24b00087397"
+    },
+    "/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5604/OUTPUT-HASHES.json": {
+      "bytes": 2042,
+      "sha256": "3057ec83756a4ec7422879851f83b53781669820a3fd9fed49cb1431aa7ad03d"
+    },
+    "/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5604/REPORT.md": {
+      "bytes": 12110,
+      "sha256": "66b96105a0eda4ca9d8172c3f9131eb7ecaad10cad1c08d6058c80bfcce2b87f"
+    },
+    "/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5605/SOURCE-MANIFEST.json": {
+      "bytes": 2191,
+      "sha256": "072b2b15fb787df4353146fac0dbf55d4a32c476fb292a3a40c3541ee44ea316"
+    },
+    "/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5605/OUTPUT-HASHES.json": {
+      "bytes": 2378,
+      "sha256": "209721e6047d48c17e66518543846aef6f3ddc1dca537590890e7394e5772d32"
+    },
+    "/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5605/REPORT.md": {
+      "bytes": 8215,
+      "sha256": "46125e7c600041eb9ce9bf961b6d59cce925e1c7c70fc1528f1e2fd3446934fe"
+    },
+    "/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5606/OUTPUT-HASHES.md": {
+      "bytes": 752,
+      "sha256": "f06141a1c0c62b32b4f4978e79ee35a04c7b1a955f6391154701dec7311cbd40"
+    },
+    "/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5606/REPORT.md": {
+      "bytes": 9651,
+      "sha256": "732999ddf92e98ced48ca4c5ba7bf5474ed66a559f20a27f22d5638d7aa47226"
+    },
+    "/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5607/BRIEF.md": {
+      "bytes": 6667,
+      "sha256": "a9342028f4bb18767f0939b1770ddf47e5ceded49466933a7367f74acfced145"
+    },
+    "/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5608/OUTPUT-HASHES.json": {
+      "bytes": 1719,
+      "sha256": "13bbe061ed9c3741d416b192d452754b7372deb8d351291ab5d2622d64bc5bbe"
+    },
+    "/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5608/REPORT.md": {
+      "bytes": 4608,
+      "sha256": "37a80e7fd1b7d745d76b916756fc803a1162dc16d3be10829e256b4e31599027"
+    },
+    "/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5598/BINDING-MANIFEST.json": {
+      "bytes": 79828,
+      "sha256": "70270d64c54b3607978a1850c9af05a66d1531d36456396563610dd4e748b60f"
+    },
+    "/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5598/ROOT-ADOPTION.json": {
+      "bytes": 458,
+      "sha256": "02ddf3c865b57fba2527c18c85ce8f81891346f7986162f440bb4092d192ed92"
+    }
+  }
+}
