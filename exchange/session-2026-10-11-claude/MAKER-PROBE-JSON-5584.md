@@ -1,0 +1,13 @@
+# 5584 — missing JSON binding in the actual0134 apply probe
+
+Root MAKER, T2 off-cliff, private source only. **UNREVIEWED / UNRUN / NOT_READY.** One source path succeeds exact5570: db/apply_harness.py,183,179 bytes, SHA256 `423d2d8f1f8c5344dff981a410e72d51c0c6485789431257069c19fe38c82d6e`.
+
+5583's in-progress independent bypass review identified that probe_0134_native_refusal_priority calls json.dumps while the module has no global json binding. Its only existing import json belongs to probe_0127_governed_handoff's local scope. Root independently inspected those scopes, the native-u1 first case and main's invocation. If the harness reaches that case normally, Python cannot resolve json from the sibling function's local import. This is a supported source defect; no actual NameError, failed DB run or successful cure run was observed.
+
+The correction adds only `import json` at module level, beside the existing standard-library imports. Removing those12 added bytes reproduces every predecessor byte and the complete predecessor AST. The actual0134 probe's source is unchanged, as are all25 cases, assertions, SQL, probe invocation, P1 checksum readback, numbering and other checks. No new dependency, scope exception, suppression or fallback is introduced. The old function-local import is retained to avoid an unrelated edit.
+
+EXISTING-WITNESS.json records the actual probe's identity before the import edit. That existing probe is the prospective causal regression witness: its first native case already exercises the missing binding, followed by the remaining projection cases. No new import-presence test was added; that would only mirror this implementation. The full actual harness must still execute through its real database path when the existing holds permit. Syntax parsing and inverse byte/AST comparisons succeeded without importing or executing target code. RED/GREEN remains UNRUN.
+
+Frozen5570,5574's original bounded ordinary review and the current5583 review subject are unchanged. This cure does not erase the finding or supply a new affirmative review.5583 must finish all remaining joins and its complete final report must be integrated. Fresh nonmaker ordinary/bypass judgments, coherent P0/P1/P2 composition, register/revert/digest, authorized execution and the normal landing ceremony remain owed.
+
+No target/scanner/test/SQL/DB/Docker/native/browser/build/provider/network execution, source adoption or public act occurred. All existing execution STOPs,5214 round4 NOT_READY and pending5520/5521 decision persist. Full platform goal ACTIVE; root unit excluded from completed-agent counts.

@@ -2244,3 +2244,76 @@ T2 off-cliff REGISTERED BEFORE DISPATCH5562 independent30-minute STATIC bypass r
 
 
 2026-10-18T22:36:21.479822+05:30 —5562 actually DISPATCHED after registration. Current source work:5560 ordinary and5561 bypass reviews of5557;5562 independent bypass review of5552. Root next traces and prepares the R173 timestamp correction, preserving5559 first. No runtime firing is armed. This private checkpoint saves the completed reports, root test supplement record and scheduled digest; it does not adopt source or publish.408 completed returns unchanged; full goal ACTIVE.
+
+
+2026-10-18T22:45:30.124201+05:30 — Previous goal turn PROGRESS: root5557 source supplement, independent handbacks, fresh digest and private checkpoint0c44c406 were preserved. Whole goal reread now; live roster confirmed root plus three active independent reviewers. Full5560 ordinary final read, six indexed outputs verified, REPORT==FINAL and original saved.409 verified completed returns =125 makers+255 reviewers+29 investigators. Exact5557 supplement is ordinary source SAFE; all37 cases UNRUN and independent5561 return is not yet verified or counted.5562 accounting bypass remains active.
+
+T2 off-cliff REGISTERED BEFORE DISPATCH5563 STATIC maker,45-minute allocation, to completed5560 actor. Brief SHA256 f20dbf2d124e26ecbc6cf82598abf757917b9eb58a38abe4544c79d55994ec63. Cure preserved5559 R173 timestamp omission with an OV-2 plan erratum before tests, exact queued database timestamp in producer and actual Python/SQL consumers, and one narrow additive0137 replacement of0127's source function plus tightly pinned migration-checker change. Original0127 and all frozen predecessors remain unchanged; ordinary/bypass/register/revert/digest conditions retained. Exact candidate paths and limits are in the brief. Not yet dispatched at this entry. Root inspected the full queue receipt helper, complete0136, affected0127 function and actual5540 Python source reader; R132/R173 and R64/R89 primary clauses freshly read. No source candidate edited or implementation accepted yet.
+
+Checkpoint diagnostic disclosure: the earlier git diff --cached --check returned2 on eight trailing spaces on blank quoted lines in the private batch digest (821,827,833,839,853,863,869,883). The private record commit preserved those bytes; it is not whitespace-clean. No product source is implicated. A later public rendering needs reviewed clean formatting under applicable copy rules; history and preserved reports are not silently rewritten. Current H tip0c44c406 has only preexisting HANDOFF_LOG dirty before these records.
+
+Read/preparation limits: a fresh broad STATE tail and one provenance/search output clipped; neither is claimed as a full read. A Git status command was mistakenly addressed to W, which is not a repository, and two guessed source paths were absent; corrected reads used the actual H and inventory-discovered db/migrations paths. No target ran. Memory search had only an unrelated continuity-skill hit and supplied no campaign fact. Fresh Card3212 hash and Vision pin match. All native/resource/backend STOPs,5214 round4 NOT_READY and pending5520/5521 retry decision remain. Goal ACTIVE; source work continues, no runtime firing armed.
+
+
+2026-10-18T22:47:18.979478+05:30 —5563 actually DISPATCHED after registration and is active. Full5561 independent bypass final read, all eight indexed outputs verified, REPORT==FINAL and original preserved.410 verified completed returns =125 makers+256 reviewers+29 investigators. Both5560 ordinary and5561 bypass accept the exact5557 test supplement at source scope; root reconciles their matching limits. All37 tests and actual reset-at-headers sensitivity remain UNRUN. No source adoption or source binding follows.
+
+T2 off-cliff REGISTERED BEFORE DISPATCH5564 fresh independent R123 binding reviewer,30-minute STATIC allocation, charged whether binding exact5545 Journey1 digest0c14f027 to the existing contract binds unreviewed bytes or weakens the instrument. Brief SHA2563c5674d58ac9c58820359c7cd30137473b1c3b93fb4d3bb138c78f97a74192cf. It must inspect full old-to-new journey, existing5551 ordinary review scope and actual5547+5540 route/source joins; no binding edit, execution or blanket later-composition signature. New actor not yet dispatched at this entry.5562 accounting bypass remains active. All runtime STOPs,5214 round4 NOT_READY and pending5520/5521 decision persist. Full goal ACTIVE; root continues integration and useful distinct source work.
+
+
+2026-10-18T22:51:50.673328+05:30 —5564 actually DISPATCHED after registration as fresh actor journey_binding_5564. Live inventory confirms root plus5563 queued timestamp maker,5562 accounting bypass reviewer and5564 independent journey-binding reviewer all RUNNING. Four active slots are used on distinct work. Completed5560/5561 reviews have been verified and preserved;410 completed returns unchanged. Root's next work is integration of those exact accepted source deltas, review of5563's complete handback, and a separate5554 bypass assignment when an independent slot opens. No source adoption, source-contract edit, runtime firing or public act is armed. All holds remain; full goal ACTIVE. This turn made source-review and critical-path assignment progress.
+
+
+2026-10-18T22:57:29.915981+05:30 — Previous goal turn PROGRESS:5560/5561 completed independent reviews verified and preserved;5563 maker and5564 independent R123 reviewer dispatched. Whole objective reread now and all three agent handles confirmed RUNNING.410 completed returns unchanged.
+
+T2 off-cliff REGISTERED BEFORE EDIT5565 root MAKER: prepare the concrete P1 operator-command/recovery prefix from5544's exact31-path group, including intermediate app/harness/migration checker rather than later final copies. Brief SHA25603d65eaf804de185dd789f030ccef66cff11713c2f102ee1fb3cbb50f58fde03. All83 frozen5540 identities freshly verified. Exact5547 auth correction/test retained; no current journey/source-contract change; P0 settings prerequisite and P2/P3 obligations remain. Own only5565 private candidates/records; no adoption, runtime or public act. A broad manifest/app diff output clipped; focused affected-node reads will supply the actual prefix design, not an assertion of complete clipped-file inspection. Root retains integration and independent review requirements. All holds and pending5520/21 decision unchanged; full goal ACTIVE.
+
+
+2026-10-18T23:08:30.394425+05:30 — Full5562 final read, all10 indexed outputs verified, REPORT==FINAL and original preserved.411 verified completed returns =125 makers+257 reviewers+29 investigators. Independent ordinary5558 and bypass5562 both accept exact5552 at static source scope. All19 methods/25 projection fixtures remain UNRUN; the original5549 refusal remains unchanged.
+
+T2 off-cliff REGISTERED BEFORE DISPATCH5566 independent20-minute STATIC bypass review of exact5554 eligibility correction to completed5562 actor, who built none of it and is distinct from5556 ordinary. Brief SHA256b8da1dae3eb0f3f0b834e9fc25140acfd73ab91ae29b9112c8de42ff4b07c19d. Not yet dispatched. Root5565 prepares P1 while5563 timestamp maker and5564 journey-binding review continue.5565 scope clarification precedes source edits: actual0133 is already literal source needing no new exception; the P1 checker moves only RLS64→80 with ALWAYS112 retained. Future0134/0135 allowances/probes remain in later units. Full goal and all runtime STOPs/pending5520-21 decision persist; no runtime/public act.
+
+
+2026-10-19T00:02:59.918734+05:30 — Registered static allocations before dispatch:5567 investigator35min,5568 reviewer30min,5569 maker40min. No model/API spending or retry-route change authorized.5563/5564/5566 allocation overruns preserved; elapsed intervals are not asserted as active work.414 completed handbacks =126 makers+259 reviewers+29 investigators, including explicitly partial5563/5566. Root integration excluded. All runtime/usage holds unchanged.
+
+
+2026-10-19T00:08:36.806320+05:30 —5568 finished source review within allocation;415 completed handbacks. Registered5571 investigator25min before dispatch, no spend/route change. Root5570 source assembly is excluded from agent return count.
+
+
+2026-10-19T00:19:30.657988+05:30 — Verified completed source-only returns5567 investigator,5569 maker,5571 investigator.418 cumulative handbacks=127 makers+260 reviewers+31 investigators; root5572 excluded. No active-duration/token/provider-cost estimate inferred. No new spend, model/provider/account change or target execution. Registered5573/5574/5575 bounded25/40/35-minute STATIC reviews before dispatch; full reports and output identities preserved.
+
+
+2026-10-19T00:28:35.619579+05:30 —5573 ordinary STATIC review verified,419 cumulative handbacks=127 makers+261 reviewers+31 investigators. Root5576 excluded. Registered5577/5578 independent40-minute source reviews; no execution/spend/provider/model/account change. No active-work duration estimate inferred.
+
+
+2026-10-19T00:29:41.363962+05:30 —5575 ordinary STATIC review verified,420 handbacks=127 makers+262 reviewers+31 investigators. Registered5579 bounded45-minute source maker; no new spend/target execution/configuration change. No elapsed active-time estimate inferred.
+
+
+2026-10-19T00:30:23.703323+05:30 —5574 ordinary STATIC review verified;421 completed handbacks=127 makers+263 reviewers+31 investigators. No new target execution/provider/spend/model/account change; active-work duration not inferred.
+
+
+2026-10-19T00:39:39.598684+05:30 — Root5580 source unit prepared, excluded from421 agent handbacks.5581 registered35-minute STATIC review, not yet dispatched. No target execution, provider/spend/model/account change or inferred active-duration measurement.
+
+
+2026-10-19T00:43:02.387262+05:30 —5577/5578 source reviews verified and preserved;423 completed handbacks=127 makers+265 reviewers+31 investigators.5583 registered40-minute STATIC review,5581 already registered35minutes; neither dispatched yet. No new spend/provider/model/account change or target execution; no active-duration estimate.
+
+
+2026-10-19T00:48:19.956075+05:30 — Root5582/5584 excluded from423 completed agent handbacks.5585/5586 registered40-minute STATIC reviews awaiting current reviewers to finish; no dispatch yet. No target execution/spend/provider/model/account change or active-duration estimate.
+
+
+2026-10-19T01:00:56.257491+05:30 —5581 ordinary source review verified/preserved;424 completed handbacks=127 makers+266 reviewers+31 investigators.5585 already registered40-minute review can now dispatch. No target execution/spend/provider/model/account change or active-duration estimate.
+
+
+2026-10-19T03:04:55.383352+05:30 — Registered before dispatch5587 maker45min,5588 ordinary reviewer40min,5589 independent bypass reviewer40min. Fresh allocations after confirmed missing handles; prior5579/5583 interrupted and5585 without judgment remain uncounted.5586 never dispatched.424 completed handbacks unchanged. No active-duration/token/cost estimate, additional spend or provider/model/account change.5520/5521 stopped-review holds unaffected.
+
+
+2026-10-19T03:15:30.676437+05:30 —5588 verified completed source review;425 handbacks=127 makers+267 reviewers+31 investigators. Founder-authorized5592/5593 replacement source reviews registered35min each before dispatch, exactly one attempt each through current route. Failed5520/5521 excluded from completions. No token/active-duration/provider-cost estimate, reset/credit purchase or billing/model/account change.
+
+
+2026-10-19T03:16:35.345520+05:30 —5589 verified/preserved;426 completed handbacks=127 makers+268 reviewers+31 investigators.5592/5593 each dispatched exactly once after founder authorization and registration; pending and not counted. No token/active-duration/provider-cost estimate or extra billing/account/model/reset/credit route. Root units excluded.
+
+
+2026-10-19T03:17:35.540669+05:30 —5587 maker verified/preserved;427 completed=128 makers+268 reviewers+31 investigators.5594 independent ordinary source review registered45min before dispatch. No runtime or added spend/model/account/billing/reset/credit route; elapsed wall interval not active work.
+
+2026-10-19T03:24:44.825944+05:30 —5595 root MAKER, T2 off-cliff STATIC read-only request admission source successor; no new agent round, tokens unavailable; registered before source edit.
+
+2026-10-19T03:28:55.566620+05:30 —5594 ordinary handback complete and root-verified;5595 root source complete, excluded from agent counts;5596 independent ordinary source follow-up registered35min, not yet dispatched; tokens unavailable.428 verified agent handbacks=128 makers+269 reviewers+31 investigators.
