@@ -2074,3 +2074,48 @@ REGISTERED BEFORE DISPATCH5365 bounded30min minimum current records binding make
 
 
 2026-10-18T06:38:03.692397+05:30 —Registered5501MAKER25minSTATIC and5502INVESTIGATOR20minSTATIC beforedispatch.367completedunchanged;5500/5501/5502pendingexcluded. Tokens/dollarsunavailable.
+
+
+2026-10-18T06:40:53.597824+05:30 —5500reviewer verified/preserved;368=114makers+230reviewers+24investigators;afterlate21cut310,58=15makers+39reviewers+4investigators. Registered5503MAKER25minSTATIC beforedispatch;5501/5502/5503pendingexcluded. Tokens/dollarsunavailable.
+
+
+2026-10-18T06:47:42.860672+05:30 —5501maker and5502investigator complete originals verified/preserved;370=115makers+230reviewers+25investigators;afterlate21cut310,60=16makers+39reviewers+5investigators.5503pendingexcluded. Root orientation/read-only verification/private continuity are not agent rounds; tokens/dollars unavailable.
+
+
+2026-10-18T06:50:09.453616+05:30 —5503maker verified/preserved;371=116makers+230reviewers+25investigators;afterlate21cut310,61=17makers+39reviewers+5investigators. Registered5504MAKER30minSTATIC and5505/5506REVIEWER30minSTATIC beforedispatch;pendingexcluded. Tokens/dollarsunavailable.
+
+
+2026-10-18T06:58:20.358743+05:30 —5504makerverified/preserved;372=117makers+230reviewers+25investigators;aftercut310,62=18makers+39reviewers+5investigators.5509ordinaryregistered30minSTATIC;5510reservednotdispatched;5505/5506pendingexcluded. Root5507/5508plans notagentrounds;tokens/dollarsunavailable.
+
+
+2026-10-18T07:01:52.722775+05:30 —5505/5506 complete original reviews verified/preserved;374=117makers+232reviewers+25investigators;aftercut310,64=18makers+41reviewers+5investigators.5510REVIEWER30minSTATIC registered beforedispatch;5509/5510pendingexcluded. Root orientation/preservation notagentrounds;tokens/dollarsunavailable.
+
+
+2026-10-18T07:05:28.743480+05:30 —5509 reviewer complete verified/preserved;375=117makers+233reviewers+25investigators;aftercut310,65=18makers+42reviewers+5investigators.5510pendingexcluded. Root5511finite qualification is not an agent round;tokens/dollarsunavailable.
+
+
+2026-10-18T07:06:36.372998+05:30 —Registered5512REVIEWER25minSTATIC complete5501actual judgment beforedispatch;375completedunchanged,pendingexcluded. Root5511actual notagentround;tokens/dollarsunavailable.
+
+
+2026-10-18T07:09:39.317838+05:30 —5510verified/preserved;376=117makers+234reviewers+25investigators;aftercut310,66=18makers+43reviewers+5investigators.5512pendingexcluded;root5513notagentround;tokens/dollarsunavailable.
+
+
+2026-10-18T07:10:33.360966+05:30 —Registered5514REVIEWER15minSTATIC actualjudge beforedispatch;376completedunchanged;5512/5514pendingexcluded. Root5513actualnotagentround;tokens/dollarsunavailable.
+
+
+2026-10-18T07:13:52.176791+05:30 —5512complete reviewer verified/preserved;377=117makers+235reviewers+25investigators;aftercut310,67=18makers+44reviewers+5investigators.5514pendingexcluded. Founderorientation/rootreads/privatepreservation notagentrounds;tokens/dollarsunavailable.
+
+
+2026-10-18T07:14:11.324065+05:30 —5514reviewer verified/preserved;378=117makers+236reviewers+25investigators;aftercut310,68=18makers+45reviewers+5investigators. No pendingreviewer count. Rootorientation/preservation notagentrounds;tokens/dollarsunavailable.
+
+
+2026-10-18T07:16:38.395304+05:30 —Registered5516 INVESTIGATOR20minSTATIC beforedispatch, briefSHA2562492c96c853d4c301fcb082f8444795219fa585c13df77355602d68234d4eeda;378completed unchanged/pendingexcluded. Root5515selection and5511/5513adoptions notagentrounds;tokens/dollarsunavailable.
+
+
+2026-10-18T07:18:04.418554+05:30 —Registered5517REVIEWER25minSTATIC beforedispatch;378completedunchanged,5516/5517pendingexcluded. Root5515actual/readernotagentrounds;tokens/dollarsunavailable.
+
+
+2026-10-18T07:22:36.010415+05:30 —5516investigator verified/preserved;379=117makers+236reviewers+26investigators;aftercut310,69=18makers+45reviewers+6investigators. Registered5518MAKER35minSTATIC beforedispatch;5517/5518pendingexcluded;tokens/dollarsunavailable.
+
+
+2026-10-18T07:25:38.540396+05:30 — 5517 reviewer verified/preserved; 380 completed = 117 makers + 237 reviewers + 26 investigators; after cut310,70 = 18 makers + 46 reviewers + 6 investigators. 5518 dispatched STATIC and excluded pending completion. Root orientation, preservation and actual adoption are not agent rounds. Tokens/dollars unavailable.

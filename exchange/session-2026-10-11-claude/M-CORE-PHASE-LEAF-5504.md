@@ -1,0 +1,26 @@
+Saved 2026-10-18T06:58:20.358743+05:30; complete original5504handback follows unchanged. BodySHA256b34686b165390564e754b52983a9264f0d66e46fb6d8934d8ffa91a527172687.
+
+5504 is complete as a **T2 off-cliff STATIC maker leaf proposal. All tests remain UNRUN; native/resource/backend execution remains STOP.** Root owns independent review and every next action.
+
+The 12,358-byte core leaf changes only the returned-child inner cleanup loop. It honors wait retirement immediately after cleanup_observe and takes a fresh exists() observation only for an unattempted stage with live signal authority. Initial and final observations remain. Attempt-before-send marking, per-stage reset, custody/environment guards, errors/ESRCH, owned waits, production time bounds, constructors, utilities and normalization are unchanged. Restoring the specified block restores the complete original module AST. Thirty-seven file/hash/AST comparisons pass; these are static checks, not runtime tests.
+
+The complete witness and immutable snapshot were written before the candidate. Snapshot and final witness are byte-identical; this is source-writing chronology, not executed tests-first evidence. The existing 5439 model remains the basis: eleven historical/leaf paired meanings, two admission guards, swallowed-extra-wait sensitivity, six constructor substitutes and the no-call false-resolved-facts perturbation remain. Only two leaf event goldens lose explicitly identified redundant probes. Their original errors/statuses/retirement checks remain; historical 5249 goldens are unchanged and that source stays fake-only.
+
+Six new current 5439/leaf pairs cover repeated post-KILL zero, matched consumption inside the loop, unknown wait inside the loop, mandatory first-pre-send unknown, mandatory final unknown and final present. Faults bind to executed initial/loop/final source coordinates and exact tick/wait positions, not a shifting probe queue. Complete event, operation, clock, phase, status, error and retirement tapes are required. The phase decoder explicitly distinguishes raw 9->-9 and 1792->7 from the old fixture's identity convention.
+
+Both versions must retain the original launch-publication RuntimeError and normalized 125 in failure-cleanup cases. The discriminator is avoiding nonauthorizing probe debt while preserving truthful resolution evidence; no successful work exit is fabricated. First eligible probes must still suppress sending on uncertainty. Known work status 0 plus final unknown/present must still refuse. Two labeled in-memory one-call AST controls demonstrate the mandatory guards: stale-presence substitution must reject exactly mandatory-presend-probe-missing, and invented final absence must reject exactly mandatory-final-probe-missing. Unexpected fixture errors cannot substitute for those semantic rejections.
+
+The fixed future population is 45 supervise calls: the prior 31 plus 12 phase calls and two negative controls, producing 46 serialized case records including the no-call fact perturbation. No model call ran. COMMAND-PLAN gives one direct pinned native 3.14 -I -B fake-only invocation, fixed source/hash/import/effect boundaries, finite output/clock limits and root's fresh quiet/load/full-tool-completion obligations. Every complete record remains available without duplicate whole-result copies. The model is reviewed fixed-source effect isolation, not a generic sandbox or new launcher.
+
+This is not an observed native core defect, an OS diagnosis, a kernel workaround or a runnable full-consumer successor. The real 5497 EPERM was qualifier-side; its refusal and separately evidenced guest completion remain unchanged. No 5501 or 5503 source was reviewed or changed here. Old one-iteration whole traces and clean 5497 outer captures cannot certify the new phase. New independent ordinary/bypass review, complete finite actuals and nonbuilder judgment, changed-source binding/adoption, targeted known-owned native repeated-grace failure/interruption cleanup, all eight mandatory qualifier cases, full main/resource/backend/AC5 and complete-platform obligations remain owed. No retry, receipt, adoption or execution is armed.
+
+Principal SHA256 pins under /Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5504:
+
+- candidate/capture_core.py: ae61b449e54da9c4ce154217fa8c870925c1e9cb96cf5f372f4969c2e1c78d0c
+- model_custody.py: 9de1b926224cd3d7744b932f8e3ab353465bba01578f245af26e303c1babb7d2
+- MODEL-SOURCES.json: fe0111138c0f10c0de0716af78acd39e7d25712ece6fc469bdbf4669d22a29fb
+- CORE.patch: 9e30df80e7673454ee52609ca3d30ed54cb626374e863b0f455862fbe20c4886
+- STATIC-CHECKS.json: 41a62edee68595d6c190a3d9b056f4f0e3a1d77896b282ef09234f5613339fdd
+- INPUT-IDENTITIES.json: d52def621d073629d4ff5ea1ab84e129f55f9f49606b93782e9b6ca6373f6104
+
+REPORT and FINAL-TEXT contain this complete handback identically. GUARD-MAP, CHECKER-CHANGES, MODEL.patch and READ-PROVENANCE preserve exact source/checker differences and honest read extents. OUTPUT-HASHES pins every authored output except itself. Only new 5504 files were written. No subject import/evaluation/compile/test/run, native/process/signal/probe/service/network/Docker/SQL, protected/vault access, configuration/account/spend/publication/commit or subdelegation occurred. STOP for independent review; root owns every next act.
