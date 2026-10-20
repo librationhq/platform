@@ -2380,3 +2380,11 @@ T2 off-cliff REGISTERED BEFORE DISPATCH5566 independent20-minute STATIC bypass r
 2026-10-20T18:29:30.787424+00:00 —5628 ineligible review handback verified,451=136makers+283reviewers+32investigators. It reviewed no subject and adds no signature.5629 freshP2bypass45min registered; no funding/model/account change.
 
 2026-10-20T18:33:25.957485+00:00 —5625 proposalreview verified,452=136makers+284reviewers+32investigators.5630review40minregistered; root5627excluded. No newbilling/model/account/retryroute.
+
+2026-10-20T18:36:14.571512+00:00 —5626ordinaryreview verified,453=136makers+285reviewers+32investigators.5631review45minregistered; root5632excluded. No spend/fallback/accountchange.
+
+2026-10-20T18:48:29.195858+00:00 —5633maker35minregistered,notyetdispatched.453 verified agenthandbacks unchanged;root5632excluded. No newbilling/model/account/reset/fallback.
+
+2026-10-20T18:49:46.185141+00:00 —5629/5630/5631reviewers verified/preserved;456=136makers+288reviewers+32investigators.5633registered35minmaker next; no newbilling/account/model/retryroute.
+
+2026-10-20T18:52:38.131783+00:00 —5634maker50min and5635maker40min registeredbefore dispatch;5633active35min.456verified handbacks unchanged. No newmodel/billing/account/reset/retry route.
