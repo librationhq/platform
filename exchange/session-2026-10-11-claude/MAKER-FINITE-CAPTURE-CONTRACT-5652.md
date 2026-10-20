@@ -1,0 +1,60 @@
+Preserved 2026-10-20T20:46:09.315315+00:00; original W/5652/REPORT.md, 11886 bytes, SHA256 606f77d25662a0b83c1dab91011cd0f441f4b3ed23ed5d45e72577c4278d53b4. Agent maker; held exact5641 integration, source only. Original body follows unchanged.
+
+# 5652 — finite capture contract and historical correction prepared
+
+**SOURCE PREPARATION COMPLETE; independent review and all new runtime qualification remain owed. The exact5641 integration is HELD.** This packet supplies a concrete fixed capture source, manual tool envelope, evidence join and append-only record correction for frozen5649 F1/F2. It does not change5641 bytes, supply a finite PASS, grant a recovery attempt or cure the later reported original-wrapper lifetime defect. Root must independently select and review a corrected mechanism/test/capture successor before use.
+
+T2 off-cliff STATIC maker. This actor previously made5647 corrections and now makes5652; neither prior review independence nor historical acceptance is borrowed to sign this new work. Writes are only under5652. The original5641/5647/5649 records and all historical actuals remain frozen. No live5650/5651 draft was read. Parent's later lifetime-hold instruction is attributed, not independently adjudicated here. Full platform acceptance remains open.
+
+## What F1 preparation now contains
+
+The new candidate capture_finite.py is fixed to the exact5641 subject B dee5ae60b45f7cb7a346cc94a3c37f3e263e231f125836593481041fc29b9eba, its54112-byte test SHA256547e8a271190a1c1a236eb441219d13eeefce5d44f53e66aeef1a0d613e3a3ac and67 named matrix methods. It exposes exactly quiet/load/finite; fixed native-I/-B, child argv/cwd/environment, fixed capture paths and source identities are in CONTRACT.json. There is no generic argv, arbitrary output destination, alternate provider, recovery selector or retry route.
+
+The wrapper keeps child stdout and stderr in separate raw regular files. Unittest failure diagnostics remain on original child stderr. With known direct-child reap and empty group, it fsyncs and closes each owned descriptor once, records raw hashes, publishes a provisional terminal and then a separate handler-restoration finalization. Known-complete failed diagnostic streams remain complete evidence of failure; completeness never changes the test verdict. Unknown custody prevents final-stream claims and adds no secondary wait/signal/cleanup path.
+
+Exact raw stdout bytes are forwarded only after known completion, without extracting or reconstructing JSON. Root later preserves each original exec/poll request and complete actual returned object, including any failure or truncation. Earlier running results must have empty output; the final completed result must have exit0, no remaining handle and output exactly equal to raw stdout UTF-8 decoding. Split output, synthesized concatenation, outer diagnostics mixed into a supposed success, truncation, interruption, missing telemetry or incomplete custody stop the step. Raw stderr is reviewed separately in full. A returned object is faithfully serialized; no claim is made that the serialized file bytes were supplied by the tool itself. The JSON comparisons alone cannot authenticate tool provenance; root must preserve original returns, and the independent actual reviewer must compare them with the saved history. A plausible manufactured result never qualifies.
+
+This is the precise relationship missing from the old direct-test envelope: stdout is deliberately isolated at the child boundary, preserved, then forwarded unchanged. It is not recovered by searching for a JSON object in a combined tool stream. Successful external correspondence is still an obligation to demonstrate, not a fact established by this source.
+
+The source uses unchanged external5504 capture_core.py, SHA256ae61b449e54da9c4ce154217fa8c870925c1e9cb96cf5f372f4969c2e1c78d0c. Five small need/digest/read/publish/note source segments are byte-identical to5641; SOURCE-EQUIVALENCE records their individual hashes. All other wrapper behavior is newly prepared. This limited source reuse creates no broad cleanup guarantee or automatic qualification from older modeled/native evidence.
+
+## Manual authority and bootstrap
+
+The packet distinguishes source-only adoption from finite evidence qualification. It requires the exact subject source-only adoption and a separate new wrapper source-only adoption, independent ordinary and bypass reviews, independent record-correction factual review, root digest, registered new instrument and revert. verify_sources does not call subject recovery_authority or require the finite PASS that the capture is meant to earn. It touches no original recovery enrollment, origin register or claim.
+
+Every stage then requires a separately selected exact root request. Quiet/load actuals and complete ROOT-READs are independently bound before the next stage. The same strict under180-second quiet age, under20-second load age and load≤8 remain. Final source/native/freshness checks occur immediately before core entry; time consumed by checking cannot relax freshness. The current accountable root is the only prospective executor, with other agents static and no concurrent test. The schema's actor/quiet/no-parallel declarations are accountable provenance, not fabricated host measurements.
+
+Capture directories use exclusive acquisition. Ownership is set only after mkdir succeeds, so a duplicate cannot write even a partial record into the older capture. The assignment and capture-root directories are fsynced at publication boundaries before child entry. Later selection/preflight refusal consumes that fixed stage. Failures, partials and unresolved handles remain; no deletion, recut, alternate actor or automatic second attempt is authorized. The founder's narrow recovery allowance for eight original obligations is not an allowance to retry this new wrapper.
+
+The existing core's30-second supervise bound is cooperative. A35-second observed total is a soft refusal. Neither is hard preemption for blocked native construction, fsync, wait, owner death or detached processes. Those limits are explicit in source, contract and prospective obligations.
+
+## Join to the existing validator
+
+The exact proposed later copies are ACTUAL-TOOL.json to FINITE-tool.json, stdout.bin to FINITE-stdout.bin, and stderr.bin to FINITE-stderr.bin. Each is a byte-for-byte copy of its preserved source file, with full source-to-copy verification. The existing three-member actual manifest stays tool/stdout/stderr; existing complete tool/stdout equality and exact PASS JSON/matrix checks remain unchanged.
+
+The existing independently authored finite review, which the current finite receipt hashes, must bind the entire new capture provenance: C/A, source, all original request/results, START/LAUNCH/TERMINAL/FINALIZATION, source/native and manual-read joins, raw channels and copy relationship. That independent reviewer must decide this chain is sufficient; this maker cannot self-approve it. No alternative admission path or changed validator is created. No three-file actual, root receipt or independent-review placeholder was manufactured.
+
+The later5641 lifetime finding now prevents adoption/use of this exact subject integration. Numeric PID equality here joins records from a completed original invocation; it is never authority for a later process action or proof of a surviving wrapper lifetime. The new lifetime defect is outside5652's cure scope. A corrected subject/test/matrix and capture binding must be explicit and independently reviewed; neither the67 existing method names nor this packet's identity can silently be reused as corrected-mechanism qualification.
+
+## F2 historical correction
+
+RECORD-CORRECTION identifies the exact two frozen EQUIVALENCE descriptors and proposes new append-only wording:
+
+1. The pipeline main-entrypoint inverse is in original5598/TRANSFORMATIONS.json under source_transformations.test_entrypoint_relocations. It is not the later5641/candidate/TRANSFORMATIONS record, which concerns current recovery-source changes and qualifier inverse. The two original pipeline file identities and exact relocation boundaries are named without inventing current product execution.
+2. The inherited core_delta's “native repeated phase owed” is an earlier preparation-time status, not a current claim that the two original5598 core actuals remain unrun. Complete independent5614 accepted those two bounded actuals, and root5618 adopted them under original5598 B/A. The original receipt SHA256430f9cefa0d7416db5c85d2a2ae4274fd968cb5bad4865ffa7a9c23d919780fb and complete independent judgment SHA256acbc00736e5c3dc7890ecd10ab36c1b4a596f8fb1684e9498dd7c06a3092fd90 retain those origins. Current changed-source reuse and the new wrapper qualification remain separately owed.
+
+The historical report was read in full and the receipt/terminal/result/tool/raw identities verified, but the original causal tapes were not independently re-adjudicated event by event in this maker assignment. Root5618 remains adoption of a different independent review, never root self-review. Root5612 remains the earlier limited model-reuse decision at its own time. No successful original case is rerun for cosmetic relabeling; unknown-reap's old refusal and the full eight-obligation accounting remain untouched. The record correction itself still needs independent factual review and no publication follows it.
+
+## Verification performed and honest limits
+
+All10 indexed5649 outputs and all41 indexed5641 outputs matched their frozen identities. The subject manifest's27 files and366 opaque input rows matched. Explicit source/native/historical-record dependencies are recorded. Five helper source segments matched exactly by nonexecuting AST/source extraction. The new source parsed as AST; JSON and binding relationships were checked as data. SOURCE.patch is a complete addition-only patch for the new candidate, with no modification to original5641. These checks verify source identity and preparation consistency, not test or platform behavior.
+
+QUALIFICATION-OBLIGATIONS specifies causal evidence still needed: actual two-stream/forwarding behavior, full failing unittest diagnostics, actual tool correspondence versus modeled admissions, authority bootstrap, strict preflight/manual progression, duplicate/directory durability, one-close descriptor failures, sticky unknown-custody refusal, interruption/restoration, publication/forwarding failures, historical reuse and corrected-subject integration. No low-value mirror test suite was added. None of these new obligations has been executed by this maker.
+
+READ-PROVENANCE gives exact complete versus focused reads. The whole subject test and unchanged external core were read. root_capture.py was read in relevant complete helper/admission/finalization spans, not re-reviewed whole; qualify_recovery.py was identity-checked, not semantically reviewed whole here. Opaque hashes never become claims to have read fixture or protected contents. Initial absent-path and truncated-display preparation errors are disclosed there and were resolved before relying on the affected records.
+
+No target import/eval/bytecode compilation/test/helper/scanner/native execution, process inspection/probe/signal, SQL/DB/Docker, browser/provider/network, build/install, host/account/spend, commit/push/merge/public act occurred. No subagent, source adoption, live enrollment, claim, attempt selection, capture actual or acceptance receipt was created. No original source or actual was changed. This actor cannot independently sign its own capture or record correction.
+
+## Handback
+
+Fresh5652 start2026-10-20T20:16:00Z;50-minute deadline21:06:00Z; mandatory handback21:01:00Z. TIMING records actual completion. REPORT equals FINAL-TEXT. OUTPUT-INDEX pins every authored output except itself; SOURCE-MANIFEST and the candidate binding identify exact new instrument/dependency bytes. Independent review is the next permissible consideration, followed by explicit corrected-subject integration and only separately authorized qualification. No execution is armed. STOP at handback.

@@ -2431,3 +2431,12 @@ T2 off-cliff REGISTERED BEFORE DISPATCH5566 independent20-minute STATIC bypass r
 
 
 2026-10-20T20:28:18.007528+00:00 —5650 reviewer complete/preserved,466=141makers+293reviewers+32investigators. Root5653 excluded.5654 maker60min preregistered, NOT DISPATCHED; briefSHA256 a0bb09de6535f904f5c7f22292d708968f3065ac63e5831e5ce947ba880b9fb7.5651/5652 active. No model/billing/account/reset/fallback change; no fabricated usage/cost figure.
+
+
+2026-10-20T20:32:12.538661+00:00 —5651 maker verified/preserved;467=142makers+293reviewers+32investigators. Root5655 composition maker60min preregistered, briefSHA256 003b53987a799b843d5a764a2d96367d37d6608447eb1d5f8c97af52ed7b7bbd; root excluded from handback counts.5654 acknowledged60min allocation and5652 active. No model/billing/account/reset/fallback change or usage estimate.
+
+
+2026-10-20T20:46:09.315315+00:00 —5652maker verified/preserved;468=143makers+293reviewers+32investigators. Root5655excluded.5656ordinary/5657bypass fresh60min reviews preregistered NOTDISPATCHED, handback5minearly. Approved GPT6.1Sol/high sessionroute, no model/billing/account/spend/reset/fallback change.
+
+
+2026-10-20T20:47:09.063934+00:00 —5656/5657 actuallydispatched60min; root5658ordinary45min registered/excluded from handback count.468verifiedagenthandbacks unchanged. No model/billing/account/spending/reset/fallback change.
