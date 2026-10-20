@@ -2440,3 +2440,8 @@ T2 off-cliff REGISTERED BEFORE DISPATCH5566 independent20-minute STATIC bypass r
 
 
 2026-10-20T20:47:09.063934+00:00 —5656/5657 actuallydispatched60min; root5658ordinary45min registered/excluded from handback count.468verifiedagenthandbacks unchanged. No model/billing/account/spending/reset/fallback change.
+
+
+2026-10-20T20:59:10.394371+00:00 —5654maker verified/preserved;469=144makers+293reviewers+32investigators.5659maker60minregisteredNOTDISPATCHED;root5660ordinary50minregistered/excluded. Existingapprovedsessionroute; no newmodel/billing/account/spend/reset/fallback.
+
+2026-10-20T21:09:03.852740+00:00 —5656/5657verifiedpreserved;471=144makers+295reviewers+32investigators. Root5660completeexcluded.5661bypass60min and5662maker60min registeredBEFOREdispatch with exactbriefpins inSTATE.5659activeactual20:59:36UTC. Currentapprovedroute, no model/billing/account/reset/fallback/spend change; usageunavailable, no estimate.
