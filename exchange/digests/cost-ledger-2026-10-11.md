@@ -2528,3 +2528,19 @@ T2 off-cliff STATIC preregistered5665 independentbypass60min,5666 rootordinary60
 2026-10-20T23:13:44.004912+00:00|5687maker30outputsverified/preserved|492=151+308+33|root5693ACCEPTsourceonly/excluded|5696root60/5697review40/5698review60preregistered,briefs{'5696': '6ae7dc03ce7f3d376af7f4e14a9618fa1f9d253c89e00d03288721030b2991e9', '5698': '039febcc86c6e807b7f862da5b8a459e52e63cdfde06a265658d5ad8cd1fe50b', '5697': 'b3bad13d0adbfc2d7b7689bccf8da0542f0e463cff533dda3a2c7fcf8b0bf511'};5698notdispatched.
 
 2026-10-20T23:19:06.309828+00:00|root5696ordinarycomplete23:17:45UTC/5outputsverified/preserved|sourceACCEPTonly/all32UNRUN|rootexcluded/count492unchanged;5697ack23:13:53/cutoff23:48:53;5694/5695active,5698notdispatched.
+
+2026-10-20T23:24:57.294076+00:00|5694bypass11outputs and5697bypass8outputs verified/preserved|494=151makers+310reviewers+33investigators; root excluded|source-only judgments/all runtimeUNRUN;5695active,5698nextdispatch; no model/billing/account/reset/spendchange.
+
+2026-10-20T23:26:14.778231+00:00|5699investigation50min preregistered beforedispatch|brief4bcf8c0ccbbb92954b4f71bbe49d64c7e00b01f57ed049495f019df63e252c72;five-minute-early handback|5698dispatched60min/awaitingack;494returns unchanged;no model/billing/account/reset/spendchange.
+
+2026-10-20T23:27:53.489701+00:00|root5700assessment35min preregistered,cutoff2026-10-20T23:57:53.489701+00:00|brief31fa6de318e6f2eb76fbff3645c5b3d7ebeb94fd4ffe2f9214f41735ff413d61|rootexcluded;5698/5699ackclocksrecorded;494returns unchanged.
+
+2026-10-20T23:32:12.086781+00:00|root5700complete9outputsverified/preserved|rootexcluded/count494unchanged;5695/5698/5699continue;no execution or route change.
+
+2026-10-20T23:33:18.617283+00:00|root5701maker40min preregistered|briefbc120a243535309c3dfde6ef40b572c53064437c12f827ab24fcf4e064535e9b;cutoff2026-10-21T00:08:18.617283+00:00|rootexcluded/count494;no execution/spend.
+
+2026-10-20T23:39:22.398049+00:00|5695maker22outputs+5698reviewer13outputsverified/preserved;496=152+311+33|root5701complete/excluded|5702maker50/5703rootreview60/5704bypass60/5705ordinary35preregistered, five-minute-early handbacks,briefs{'5702': '6a2c8b7c3bce060970d0ad88f121b52f4f3cdb8c1293110b373571b4ce24b308', '5703': '43f2af8a1c5a041f7f2cc23a0312ace6f02b714bcdd8bd4719435165e54e6a1e', '5704': 'ebfae32dac6609102a6c149c7c5ea40befa40b89a2ac9c9a364b31e1cf7d2541', '5705': '4b186f7d6649b1ecda6a779ff0bd177a67324858a9b76fbaa0881b75e479c24d'}; no model/billing/account/reset/spendchange.
+
+2026-10-20T23:50:24.880546+00:00|5699investigator13outputs+5705reviewer10outputs androot5703sixoutputs verified/preserved|498=152+312+34;rootexcluded|5706bypass35min/5707copyreview60min preregistered,five-minute-early,briefs{'5706': 'b17d95e20227d4e3cd3f3c810f4e3c48daf189e912961233d713ad3e5f77fd83', '5707': 'fcda8281b2b537858b574334c84928147951727a5cc47157d87366b3520a630c'};no model/billing/account/reset/spendchange.
+
+2026-10-20T23:51:25.968536+00:00|root5708memberpacket40min preregistered/early2026-10-21T00:26:25.968536+00:00|briefebea2359c0903f3a32fa1820ea5d530262d1e9e3e48d12e8ea484fe1865842b2;rootexcluded/count498|5704/5707ackclocks recorded;no execution/spend.
