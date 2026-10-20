@@ -1,0 +1,7 @@
+Saved original5618 report 2026-10-20T23:11:14.485509+05:30; private record.
+
+# 5618 — root adopts two bounded current core actuals
+
+T2 off-cliff, 2026-10-20T23:11:14.485509+05:30. Complete5614 independent judgment read; all12 reviewer outputs verified; original preserved. Root previously read both complete5613 actual populations and verified56 members, then checked the independent causal reasoning: retained original failure/interruption125, actual resistant guest escalation and repeated graces, one matched raw9→-9, final absence, retired control, finalized streams, handler restoration and completed outer0. This supports only the two current owned-process cases at exact B/A. No supported discrepancy remains. The one complete original report is copied unchanged to the required5598 name, SHA256acbc00736e5c3dc7890ecd10ab36c1b4a596f8fb1684e9498dd7c06a3092fd90. CORE-QUALIFICATION-REVIEW.json SHA256430f9cefa0d7416db5c85d2a2ae4274fd968cb5bad4865ffa7a9c23d919780fb binds the exact two terminals/results/completed tools.
+
+This is root adjudication of independent evidence, not self-review or new execution. Current qualifier set, native/dependency observations, resource qualification and product acceptance remain owed. Historical5497 failure, source5214r4 NOT_READY, soft-bound/owner-death limitations and all other scope restrictions survive. No receipt permits later signals to recorded process IDs. No public act occurred. Next root work remains the separately selected reviewed qualifier cases and product source corrections.

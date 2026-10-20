@@ -1,0 +1,11 @@
+Saved original root checkpoint 2026-10-20T23:09:34.355169+05:30; private record.
+
+# 5616 — first qualifier checkpoint
+
+Recorded 2026-10-20T23:09:34.355169+05:30. T2 off-cliff root. Exactly one of eight required current qualifier cases, registered-escape, has completed. Quiet, load and run each executed once under its saved ROOT-SELECTION and current5598 B/A. Exact returned request/result/clock envelopes and the completed first poll are preserved; initial run handle29191 completed with outer0, qualifier0 and no remaining tool handle. Load1 was3.23. No failed attempt, renewal or retry occurred.
+
+Root read the complete START, LAUNCH, QUAL-GUEST, target launch and cleanup-opportunity records, both guest streams, both outer streams, QUAL-RESULT and complete TERMINAL before this record. Run stdout equals the8994-byte QUAL-RESULT, SHA2568857fc125cdfbbf50640d2095224f3583ac903c3f78868dd62c0fcbae9096586. The target retained its exact injected original RuntimeError while actual owned escalation sent INT, TERM and KILL, consumed matched raw9 as-9, and established final absence. Shared creator custody remained retired: creator cleanup sent and waited no further. All eight stream operations and handler restoration[2,15] succeeded; no primary/later/control debt at the qualifier or outer layer. The deliberate target failure is not relabeled successful target work.
+
+CASE-registered-escape-HASHES.json pins this case's selection, four exact tool envelopes, complete capture population and completed-tool record. Original read timing is root transcript/attestation, not newly reconstructed reader telemetry. Snapshot f1e19b203302d43c5e9206e0fe3976601d3420d57b56e064357ef16c9fbdba68 matches the current core cases. This is finite owned-process recovery evidence, no DB/Docker/provider/resource or platform pass. Old5497 evidence remains unchanged.
+
+Seven cases remain unselected/unrun: missing-registration, mismatched-registration, unknown-reap, residual-group, first-send-failure, new-cleanup-signal, old-interruption. Optional cleanup-escape is excluded. No all-case acceptance receipt exists; independent complete actual review follows all required actuals. Next stage/case requires root's separate selection and complete prior-stage reading under the unchanged reviewed procedure. No automatic next/retry or broader execution is armed by this checkpoint.
