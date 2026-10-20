@@ -2484,3 +2484,27 @@ T2 off-cliff STATIC preregistered5665 independentbypass60min,5666 rootordinary60
 
 
 2026-10-20T22:10:05.818881+00:00 — Root5677complete/excluded.5678/5679source/proposalreviews preregistered40min each, notdispatched; approvedexistingGPT6.1Sol/highroute, no billing/model/account/reset/fallback/spendchange.479verifiedagenthandbacks=147makers+299reviewers+33investigators.
+
+
+2026-10-20T22:11:26.301548+00:00 —5674verified/preserved;480=147makers+300reviewers+33investigators.5679previouslyregistered40min eligiblefordispatch, no route/model/billing/account/spendchange.
+
+
+2026-10-20T22:12:53.546950+00:00 — Root5680registered45min/excluded;5679actualstart22:11:48UTC40min/cutoff22:46:48.480verifiedreturns=147+300+33. Existingrouteonly/no billing/model/account/spendchange.
+
+
+2026-10-20T22:21:16.451704+00:00 —5675/5679 verified/preserved;482=147makers+302reviewers+33investigators. Previously registered5678 ordinary40min now eligible, existing approved route only; no new billing/model/account/reset/spend.
+
+
+2026-10-20T22:24:04.041320+00:00 —5680root complete/excluded;5681ordinary/5682bypass preregistered60min each, existing approved route/no change in billing/model/account/reset/spend.5678actualstart22:21:33UTC;482verified agent returns unchanged.
+
+
+2026-10-20T22:24:53.878539+00:00 —5682 actualstart22:24:17UTC/60min; root5683registered50min/excluded.482agentreturns unchanged; no new billing/model/account/reset/spend.
+
+
+2026-10-20T22:27:17.458366+00:00 —5678verified/preserved;483=147makers+303reviewers+33investigators.5681preregistered60min eligiblefordispatch; no newroute/billing/model/account/reset/spend.
+
+
+2026-10-20T22:28:39.614352+00:00 —5672verified/preserved;484=148makers+303reviewers+33investigators.5684bypass preregistered60min existingroute;5681actualstart22:27:28UTC. No model/billing/account/reset/spendchange.
+
+
+2026-10-20T22:32:33.351984+00:00 —5682verified/preserved;485=148makers+304reviewers+33investigators.5683rootcomplete/excluded;5685root/5686bypassregistered60min each,currentrouteonly/no model/billing/account/reset/spendchange.
