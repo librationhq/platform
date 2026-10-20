@@ -2401,3 +2401,33 @@ T2 off-cliff REGISTERED BEFORE DISPATCH5566 independent20-minute STATIC bypass r
 
 
 2026-10-20T19:21:09.307513+00:00 —5638reviewer verified;460=139makers+289reviewers+32investigators.5642ordinary/5643bypass fresh60minreviewsregistered,notdispatched;5641makeractive60min. Root5640excluded. No newmodel/billing/account/spending/reset/fallback.
+
+
+2026-10-20T19:48:17.656186+00:00 —5642/5643 reviewerhandbacks verified/preserved;462=139makers+291reviewers+32investigators. Includes partial/ineligible/refused returns,notcapabilities. Root5644/45/46excluded. No newbilling/model/account/reset/fallback.
+
+
+2026-10-20T19:49:22.315178+00:00 —5647 maker45minregistered,notdispatched;462verifiedhandbacksunchanged. Existingapprovedsessionroute;no model/billing/account/reset/fallbackchange.
+
+
+2026-10-20T19:51:00.392216+00:00 —5648 reviewer35minregistered,notdispatched;5647maker45minactive.462verifiedhandbacksunchanged. Nonewbilling/model/account/reset/fallback.
+
+
+2026-10-20T20:03:40.644239+00:00 —5641maker verified/preserved;463=140makers+291reviewers+32investigators. Root5649 excluded. No model/billing/account/reset/fallbackchange.
+
+
+2026-10-20T20:07:19.096586+00:00 —5650review60minregistered,notdispatched;463verifiedhandbacksunchanged. No model/billing/account/reset/fallback change.
+
+
+2026-10-20T20:08:07.930362+00:00 —5648reviewer verified/preserved;464=140makers+292reviewers+32investigators.5650registered60min nextdispatch;no model/billing/account/reset/fallbackchange.
+
+
+2026-10-20T20:09:07.495316+00:00 —5651maker50minregistered,notdispatched;5650review60minactuallydispatched.464verifiedhandbacksunchanged;no newmodel/billing/account/reset/fallback.
+
+
+2026-10-20T20:14:51.651551+00:00 —5647maker verified/preserved;465=141makers+292reviewers+32investigators. Root5649excluded;5650/5651active. No model/billing/account/reset/fallbackchange.
+
+
+2026-10-20T20:15:44.716389+00:00 —5652maker50minregistered,notdispatched;465verifiedhandbacksunchanged. No model/billing/account/reset/fallbackchange.
+
+
+2026-10-20T20:28:18.007528+00:00 —5650 reviewer complete/preserved,466=141makers+293reviewers+32investigators. Root5653 excluded.5654 maker60min preregistered, NOT DISPATCHED; briefSHA256 a0bb09de6535f904f5c7f22292d708968f3065ac63e5831e5ce947ba880b9fb7.5651/5652 active. No model/billing/account/reset/fallback change; no fabricated usage/cost figure.
