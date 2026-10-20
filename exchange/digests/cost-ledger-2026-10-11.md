@@ -2370,3 +2370,13 @@ T2 off-cliff REGISTERED BEFORE DISPATCH5566 independent20-minute STATIC bypass r
 2026-10-20T18:00:20.378873+00:00 —5617 completed verified maker handback;445 total=134makers+280reviewers+31investigators, includes partial/refused outcomes, not capabilities.5621 registered investigator35min, notyetdispatched; other5619/5620 active. No paid-model spend or alternate route.
 
 2026-10-20T18:06:52.911757+00:00 —5619 verifiedcomplete reviewer,446total=134makers+281reviewers+31investigators.5622registeredmaker35min,notyetdispatched. Allboundedsource/proposalworkSTATIC; nospend/fallback.
+
+2026-10-20T18:10:38.955148+00:00 —5620verifiedmaker,447total=135makers+281reviewers+31investigators.5624registeredindependentactualreview40min,notyetdispatched; root5623recordsworkexcludedfromagentcount. No spend/fallback.
+
+2026-10-20T18:20:59.372243+00:00 —5621investigator and5622maker verified/preserved;449=136makers+281reviewers+32investigators.5625reviewer35min/5626reviewer45min registeredbeforedispatch. Root work excluded; no new spend/model/billing/account/reset/retry route.
+
+2026-10-20T18:26:37.975697+00:00 —5624reviewer verified/preserved;450=136makers+282reviewers+32investigators.5628review40min registeredbeforedispatch. Root5627excluded. No spend/fallback/retry/accountchange.
+
+2026-10-20T18:29:30.787424+00:00 —5628 ineligible review handback verified,451=136makers+283reviewers+32investigators. It reviewed no subject and adds no signature.5629 freshP2bypass45min registered; no funding/model/account change.
+
+2026-10-20T18:33:25.957485+00:00 —5625 proposalreview verified,452=136makers+284reviewers+32investigators.5630review40minregistered; root5627excluded. No newbilling/model/account/retryroute.
