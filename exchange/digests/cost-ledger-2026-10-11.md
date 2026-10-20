@@ -2388,3 +2388,16 @@ T2 off-cliff REGISTERED BEFORE DISPATCH5566 independent20-minute STATIC bypass r
 2026-10-20T18:49:46.185141+00:00 —5629/5630/5631reviewers verified/preserved;456=136makers+288reviewers+32investigators.5633registered35minmaker next; no newbilling/account/model/retryroute.
 
 2026-10-20T18:52:38.131783+00:00 —5634maker50min and5635maker40min registeredbefore dispatch;5633active35min.456verified handbacks unchanged. No newmodel/billing/account/reset/retry route.
+
+2026-10-20T19:01:37.315268+00:00 — 5638 review registered for 40 minutes, not dispatched. 456 verified handbacks unchanged; root 5637 excluded. No billing, model, account, reset or fallback change.
+
+2026-10-20T19:02:53.585057+00:00 —5633 maker verified/preserved;457=137makers+288reviewers+32investigators.5638 next dispatch; root5639excluded. No billing/model/account/reset/fallback change.
+
+
+2026-10-20T19:15:15.777177+00:00 —5641 maker60minutes registered, not dispatched.457 verified handbacks unchanged. Founder recovery grant changes no model/billing/account/spend route; no usage reset or credit purchase.
+
+
+2026-10-20T19:15:50.520830+00:00 —5634/5635 verified makerhandbacks;459=139makers+288reviewers+32investigators.5641nextdispatch,root5640excluded. No newbilling/model/account/spend route.
+
+
+2026-10-20T19:21:09.307513+00:00 —5638reviewer verified;460=139makers+289reviewers+32investigators.5642ordinary/5643bypass fresh60minreviewsregistered,notdispatched;5641makeractive60min. Root5640excluded. No newmodel/billing/account/spending/reset/fallback.
