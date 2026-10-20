@@ -2508,3 +2508,13 @@ T2 off-cliff STATIC preregistered5665 independentbypass60min,5666 rootordinary60
 
 
 2026-10-20T22:32:33.351984+00:00 —5682verified/preserved;485=148makers+304reviewers+33investigators.5683rootcomplete/excluded;5685root/5686bypassregistered60min each,currentrouteonly/no model/billing/account/reset/spendchange.
+
+2026-10-20T22:41:28.699070+00:00 |5681 ordinary product|start22:27:28 complete22:36:11 UTC;60min allocation, before55min handback|whole report +7 outputs verified/preserved; source ACCEPT only, runtime UNRUN|486=148+305+33; root excluded. 5686 ack22:32:56/cutoff23:27:56;5684/root5685 active.
+
+2026-10-20T22:45:48.017536+00:00 |5684 bypass|start22:28:52 complete22:42:42 UTC|9outputs verified/preserved;NOT_READY P1|5686 bypass start22:32:56 complete beforecutoff;14outputs verified/preserved/source ACCEPT only|488=148+307+33. Root5685 source ACCEPT22:43:54, excluded.5687maker60min pre-registered, brief f60c5264005f1bc1b4c2bc57f0be914648f53dbbfea0a24bb23a60c7f6aead56; not dispatched.
+
+2026-10-20T22:48:06.253666+00:00 |5688maker40min +5689maker60min|registered beforedispatch; five-minute-early handbacks|briefs {'5688': 'fa5d3f2d61279808107187475b8a6f6038f1551b72a03de18775cde2f13ab140', '5689': 'be9b1c03740ed99bf8948f508bf4ac2bd0dec4fcbe31bcc55e15dd417fdb9432'}|5687ack22:45:57/cutoff23:40:57; all STATIC/no runtime/spend;488returns unchanged.
+
+2026-10-20T22:49:16.154197+00:00|root5690 source registration/proposal25min pre-registered|brief0a9adacb48036c677b82c32215bbdd0d346ec7d2c8a3e3be8a5bbeb86a84625e;handback23:09:01.014208UTC|rootexcluded;5688ack22:48:15/5689ack22:48:25, allSTATIC.
+
+2026-10-20T22:54:07.497270+00:00|root5690complete22:52:30UTC before20min handback|8outputs verified/source-only registration;unreviewed unsent route proposal|rootexcluded;488returns unchanged;5687/5688/5689active.
