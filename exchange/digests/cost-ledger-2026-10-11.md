@@ -2518,3 +2518,13 @@ T2 off-cliff STATIC preregistered5665 independentbypass60min,5666 rootordinary60
 2026-10-20T22:49:16.154197+00:00|root5690 source registration/proposal25min pre-registered|brief0a9adacb48036c677b82c32215bbdd0d346ec7d2c8a3e3be8a5bbeb86a84625e;handback23:09:01.014208UTC|rootexcluded;5688ack22:48:15/5689ack22:48:25, allSTATIC.
 
 2026-10-20T22:54:07.497270+00:00|root5690complete22:52:30UTC before20min handback|8outputs verified/source-only registration;unreviewed unsent route proposal|rootexcluded;488returns unchanged;5687/5688/5689active.
+
+2026-10-20T22:58:10.064005+00:00|5688makercompletebeforecutoff;22outputsverified/preserved|489=149+307+33|root5691ordinary30min and5692assessment30min preregistered;briefs{'5691': '7af4d2570eee06f74ee1e0d4a603d0e6865454b37767f87edd754d43709c90ea', '5692': '62797af1e8a2f883aa7398ac16d22741251b9a14567bdbe8455f83cd83f10c98'};5692notdispatched;rootexcluded.
+
+2026-10-20T23:02:31.359494+00:00|root5691complete23:00:52UTC;6outputsverified/preserved;binding source ACCEPT only|rootexcluded/count489;5692ack22:58:23/cutoff23:23:23,5687/5689active.
+
+2026-10-20T23:09:15.989778+00:00|5689maker12outputs+5692reviewer10outputs verified/preserved|491=150+308+33; no runtime|5693root45/5694review45/5695maker55 pre-registered, five-minute-early handback|briefs{'5693': '6d7cbddfe329b3ab096a88ef56d2724b5f7de8353862686a63d16f85fd333541', '5694': 'bb7110332f44a8b86bee3420204ba47544785d6358817f9d189fab0205f059cc', '5695': 'f835a38aae49347accdb4976575b9010bad1bafc9015ad0c7744478dcaa959d2'}; rootexcluded.
+
+2026-10-20T23:13:44.004912+00:00|5687maker30outputsverified/preserved|492=151+308+33|root5693ACCEPTsourceonly/excluded|5696root60/5697review40/5698review60preregistered,briefs{'5696': '6ae7dc03ce7f3d376af7f4e14a9618fa1f9d253c89e00d03288721030b2991e9', '5698': '039febcc86c6e807b7f862da5b8a459e52e63cdfde06a265658d5ad8cd1fe50b', '5697': 'b3bad13d0adbfc2d7b7689bccf8da0542f0e463cff533dda3a2c7fcf8b0bf511'};5698notdispatched.
+
+2026-10-20T23:19:06.309828+00:00|root5696ordinarycomplete23:17:45UTC/5outputsverified/preserved|sourceACCEPTonly/all32UNRUN|rootexcluded/count492unchanged;5697ack23:13:53/cutoff23:48:53;5694/5695active,5698notdispatched.

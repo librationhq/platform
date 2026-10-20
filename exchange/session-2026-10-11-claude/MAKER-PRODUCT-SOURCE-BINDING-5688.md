@@ -1,0 +1,58 @@
+Preserved verbatim from maker5688 after whole-report read and22output verification; preparation only, no independent instrument signature or actual refusal.
+
+# 5688 — exact named-replay source-contract rebinding preparation
+
+**PREPARED SOURCE ONLY / UNREVIEWED / ALL RUNTIME UNRUN / DO NOT LAND OR EXECUTE.** The sole proposed public payload is tools/stranger_sources.json. It changes exactly one SHA256 value for the independently accepted5680journey source. All14bound files were checked against the fixed public basis overlaid with the exact100path5680composition;13remain byte-exact. No product source is edited. I am the maker of this binding and issue no independent ordinary/bypass NO, instrument signature, actual refusal/success, register/digest/adoption record or permission.
+
+T2 off-cliff STATIC, own5688 only, no children. Actual acknowledgment2026-10-20T22:48:15Z; hard deadline23:28:15Z; mandatory five-minute-early cutoff23:23:15Z. Whole3405-byte brief verified at fa5d3f2d61279808107187475b8a6f6038f1551b72a03de18775cde2f13ab140. Existing door/Card/full-goal/handoff/walls bind; no INITIATE/status/resume/fetch or memory use. Fixed public Git reads use7d9185acef112b0da5b3123350f9de6e9428066c in the explicitly named main checkout, never HEAD. Only5688was written; predecessors/H/canon/vault remain untouched.
+
+## Exact candidate and basis
+
+Before tools/stranger_sources.json:2603bytes SHA2560c4da556d2e00c5b0ec2c8d30d284c34a60e571959930443075a8174c658988b. Proposed candidate:2603bytes SHA256054cb91f6af1e724486811dccf97fccd62fe35f9244c033fd2dd70f6b53bcb50. SOURCE.patch:1095bytes SHA25665499b036859bf0bf09dc83ba5331392283a761180b15a111d87f8516878bff3. BEFORE-stranger_sources.json preserves the exact fixed public image; the candidate and inverse are its single64character value substitution, with every other byte retained.
+
+Only packages/spine/tests/test_journey_1_member_reports.py moves:
+
+- Fixed public71173bytes:8af2dbf8a955eff0e6183926aad4319d85435b482d261e38715ca9397924364f.
+- Exact568073667bytes:5c0065b0f22a3004b1119be82f8134561bdcea71f33024818ea33f60b482e6e8.
+
+Exact product dependency is5680/SOURCE-MANIFEST.json66080bytes SHA256908916171d63527a565324e3a2f65d890b3ab1c5aae5b110108c8e9e8cbf49ce, on fixed public7d9185acef112b0da5b3123350f9de6e9428066c. All100candidate paths independently match their manifest rows. Whole5680REPORT3784bytes/fac18c20be29090fb973aca69425b1cb7ce40d627a76f0988748d93e64d3f032 and complete5681/5682source judgments were read. Their accepted SOURCE status is separate from the maker's earlier unreviewed manifest label and from this newly authored binding. Full100pathcopy is not supplied or needed; SOURCE-MANIFEST binds one payload and exact product/review dependencies, and PRODUCT-IDENTITY-CHECKS records every100path identity.
+
+BOUND-FILE-CHECKS records before/current hashes and physical source for all14entries. Each old pin matches its fixed public body. Each new pin matches either exact5680candidate bytes when overlaid or the unchanged fixed public object. Exactly one differs; no unrelated pin is silently blessed. AST-derived capture.STORIES+LEDGER reproduces the same six ordered required_ids, and the unchanged check_source derivation produces exactly the same14file names. No ID/order, file population, other13digest, format or extra JSON field changes.
+
+## reviewed_base is retained for its actual historical meaning
+
+Keep ac26388c7d8173a6d0942dbbfb351a58ace913b3. check_source132–150 validates required_ids, exact file population and explicit hashes; it performs no lookup/checkout/ancestry test of reviewed_base. A fixed Python-source search finds no literal consumer of that key. It is the historical label carried by this contract, not a claim every current file is that commit's blob or a substitute for this packet's explicit public basis/overlay manifest.
+
+It is not universally ignored: stranger_capture.Capture271–289 hashes encoded(source) and retains the complete contract in provenance; audit_exports434–442 compares whole source/source_id, and child compares the complete contract after replay. Moving reviewed_base casually would change provenance without establishing new ancestry. This preparation leaves it unchanged and changes source identity only through the necessary journey digest. Existing actuals cannot be relabeled under the new contract.
+
+## Complete bound-file delta and retained oracles
+
+The two new R201entries are the latest increment, not the complete public-base delta. JOURNEY-DIFF.txt exposes all four public→5680regions: retained dated EM-1module prose; retained receipt guidance GET/deflection-rendered POST entries24→26; latest GET /api/intake/report-surface and POST /api/intake/fictional-reports entries26→28; and retained literal receipt guidance/watch enhancement-shell expectation in _page_html. The separate complete LATEST-JOURNEY-DIFF proves that5655→5680is exactly the latest two route entries/comment. Root confirmed this comparison-basis distinction during preparation. No change outside the exact binding scope follows.
+
+All123assertion-call ASTs are unchanged against public; the entire JourneyOneclass and _PageTexts/_page_texts/_page_headers/_ambiguous/_off_campus definitions are byte-exact. Only _page_html changes among top-level definitions: its retained literal enhancement shell is explicit, not a renderer-derived wildcard. Unchanged assertion syntax alone does not independently prove unchanged oracle strength; the changed helper/full journey source rests on accepted5681/5682product evidence plus the relevant fresh reads disclosed here.
+
+Fresh source reads cover complete expected page/header helpers, named-story exact route/opaque-mount/SPA membership, receipt whole-page/header comparisons and all-GET privacy walk. The exact SESSIONLESSset remains asserted, now28; every session-less GET, including the new scope GET, remains subject to reporters-absent and exact with_words/with_ids checks. The POST remains a census member; this GET-only privacy walk does not newly execute or qualify that POST. Current API route joins and complete report_surface helper show missing/mismatched scope refusing before shared producer/appeal entry, actual synthetic tenant checks, distinct-domain HMAC over captured tenant/cookie and scope-or-null GET with no-store/no-referrer/VaryCookie. This context is not member identity, receipt/discovery authority, instant remote revocation or real intake activation. No product/API comment/word is edited by5688.
+
+## Check inventory and static causal expectations
+
+The instrument bodies remain exact fixed public bytes. CHECK-INVENTORY gives function-segment hashes for check_source, check_selection, child and validate_child and enumerates unchanged checks: exact ordered six-ID declaration; exact14file coverage; every covered SHA256; standard loader and exact unique suite selection; repeated post-replay source equality; raw export/lifecycle/provenance revalidation; bounded Stage1claims. Current binding changes only the one reviewed expected value.
+
+CAUSAL-STATIC-EXPECTATIONS states source-derived outcomes, not executed results: old contract+5680overlay would refuse journey1's mismatch; proposed contract+sameoverlay has all14static equalities and would reach check_source's return if its reads/unchanged capture identity hold; a different covered file's altered bytes would still refuse at that filename; changed/reordered/missing/extra/duplicate required_ids would fail declaration equality; changed14file population would fail coverage before hashes; actual suite selection/loader defects retain their separate refusals. Removing the corresponding hash/coverage/selection guard would remove its boundary protection; no mutant or fixture was run.
+
+The existing test_source_drift_and_loader_error_refuse_before_execution and selection-refusal designs were read. No tests were added for this one-value metadata preparation. The actual required refusal-first record remains owed: the hash mismatch here is STATIC evidence and is not a manufactured R123oracle refusal. No subsequent successful source check, held replay/verifier, actual loader/gate or runtime qualification is claimed.
+
+## Review and ceremony still owed
+
+R123/R124 and applicable complete R64/R89sections were freshly read from the fixed public basis. R123 makes each lawful source rebind an instrument change: exact changed bytes need an ordinary nonbuilder door and a separate different-vantage door charged with whether it binds unreviewed bytes or weakens the instrument, plus refusal-first/register/revert/digest requirements. My earlier product5682review did not sign this nonexistent-at-that-time binding; now I built it and cannot independently sign it. This packet prepares the check inventory, not an independent NO.
+
+CEREMONY-TEXT-CANDIDATES contains explicitly unissued register/digest wording and a revert description, no invented entry number or actual root/checker record. Pre-use revert is to decline/preserve the candidate. An eventual governed inverse PR can restore the old JSON; while the journey stays new, that intentionally makes source checking fail closed and does not constitute product/runtime rollback. No old actual is revived or relabeled.
+
+The accountable hand must combine fresh binding reviews, any actual authorized refusal/success evidence, exact root ceremony and actual-current-main reconciliation before use/landing. If actual current main differs, all14bodies/complete composition must be reconciled and any changed postimage re-reviewed; this fixed-basis one-line diff is no blind application grant. No private report body enters the sole public JSON payload. The14file contract remains neither complete import/product closure nor authenticity/fresh-acquisition proof.
+
+R124earlier holds, held verifier/external sequences and all unrelated refused acts stand. Separate records/current-main reconciliation, lexical census, word seating, fictional-DRAFT restrictions/activation, qualified native/DB/resource/browser/runtime/fullgate and suite/checker/basis-in-commit landing ceremony remain owed. Source preparation/acceptance is not platform completion, the later comprehensive adversarial examination, real use or permission. Nothing in5688reroutes the stopped capture sequence.
+
+## Coverage and completion
+
+INPUT-IDENTITIES binds28explicit source inputs; all100product identities,14pin comparisons, exact before/after/payload/diff and output index are separately recorded. Whole5680/5681/5682reports/current binding/instrument source were read; relevant journey/route/helper/test/ruling bodies were read fresh. Prior same-actor whole journey/product context is retained, not claimed as a new exhaustive100file semantic audit. Remaining bound/held verifier bodies are opaque identity checks where not explicitly read. Exploratory fixed-public grep returned historical reviewed_base report snippets, which were not used as current authority; actual consumers support the interpretation above. Relevant test excerpts were reread after a broad display clipped. An initial manifest-list shape assumption failed as inert metadata processing, then all100rows were verified correctly before candidate creation; no target/helper refusal or security denial occurred.
+
+Only allowed file/hash/JSON/nonexecutingAST/text/explicit local public Git plus owned5688preparation occurred. No target import/eval/compile/test/helper/scanner/native/process/DB/Docker/browser/network/provider/build/install/host/account/spend/public act, source adoption, actual checker/register/root record or permission action occurred. REPORT.md equals FINAL-TEXT.md; complete OUTPUT-INDEX identifies this bounded handback. **STOP; no automatic follow-up.**
