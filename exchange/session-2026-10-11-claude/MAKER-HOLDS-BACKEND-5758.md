@@ -1,0 +1,49 @@
+Saved verbatim by root at 2026-10-21T04:09:16.631865+00:00; founder-requested pause, source unreviewed, all target tests UNRUN.
+
+#5758 — backend source frozen for founder-requested clean pause
+
+**PARTIAL. SOURCE UNREVIEWED. ALL TESTS UNRUN. STOP pending CONTINUE.** This is a maker handback, not source acceptance, adoption, execution permission or a platform verdict. The founder requested a clean usage pause; this record preserves the candidate and exact unfinished work instead of rushing a completeness claim.
+
+Acknowledgement was2026-10-21 03:37:06 UTC. Original hard cutoff04:37:06 UTC and early handback04:32:06 UTC are superseded by the clean pause acknowledged04:03:37 UTC. Source froze at that pause; only inert handback records followed. T2 off-cliff private candidate, own5758 only; no children. No target/helper/tests/import/compile/native/process/DB/resource/browser/provider/network/host/spend/public act occurred. Python scripts only transformed/read/hash/AST-examined inert source; fixed public Git source was read. No live keys, source adoption, authority/route/actual/selection record, protected semantic content or active5759 source was accessed or created.
+
+## Frozen interface and source
+
+CLIENT-INTERFACE-V1.md is immutable:6026 bytes, SHA2569ba50f1dc5baa07a377c978665c81c570c34c276bf9ec4b26c0daf9366fbe952. It was released early to root5759, marked implementation pending. Six authenticated no-store/no-referrer POST routes live under `/api/console/holds-command/`: prepare, execute, recover, discover, cancel, acknowledge. The five closed operations bind card and exact validated reason, plus claims.audience_idx/notice_id/task_id as appropriate. Minimal point receipt is only command_id/card_id/operation/outcome. V1 explains unknown, refused, committed, cancellation/expiry, unavailable and stale's INTERNAL effect without claiming sealed proof. No V2 was released.
+
+There are16 changed/new candidate leaves:14 Python, one SQL migration and one explicit local provisional JSON record. FORWARD.patch and INVERSE.patch are118059 bytes each and were generated as inert diffs, never applied. COMPOSITION-MANIFEST.json maps the complete113-path overlay: the frozen104 base, seven replacements of existing overlay leaves and nine additional paths. Two of the additional paths are modified public fixed-Git performer dependencies; seven are wholly new leaves. The97 unchanged overlay references were not freshly semantically rereviewed. Existing public opaque slots remain metadata references only; none was opened/copied.
+
+The source extends the existing CommandService rather than copying its transaction/retained lifecycle. It adds family-specific validation, purpose/digest, disclosure/capture, performer and restored-evidence hooks. Every command point/list route filters family, and slots key tenant/stable-owner/card/family. The triage HTTP injection refuses a Holds service. Both families retain the shared fence, remaining SQL budget, leases through outer commit and locked replay/final behavior. A fresh disclosure SQL statement follows outcome/audit derivation before returning. Holds permits explicit zero-report capture, stores the finite captured count and preserves current report/captured ancestor/shield/DEK checks.
+
+The five performer joins are substantive:
+
+- Contact and handoff retain actual channel/overlay/synthetic guards and now return their actual primary INSERT staging ids through optional private callbacks.
+- Audience discharge retains its exact unserved/no-in-flight CAS, primary obligation stage and complete_protect bundle, with actual RETURNING witness.
+- Notice resolve retains queued-row suppression/per-row stages, audience serving, protect completion and its actual primary notice.resolved witness. Sending/delivered behavior was not broadened.
+- Stale returns the actual successful task UPDATE's task/card/resolved_at witness and creates a private typed command/task-effect link in the same outer transaction. It invents no literal or staging UUID. Stale resolver and open_task acquire parent before task mutation; ride_back's existing parent-first caller was checked. This is not an all-updater deadlock-freedom claim.
+
+Only named HoldsDomainRefused sites are classified as safely rolled-back domain refusal. Arbitrary/infrastructure/deferred commit failure remains unknown. Final replay does not invoke the performer; a deliberately new identical contact after ACK uses a fresh server UUID. Child→card membership is checked at prepare and locked/revalidated at execute.
+
+All five old body-only interactive HTTP paths now stop with409 PREPARED_COMMAND_REQUIRED before opening a connection. This is an explicit protective narrowing; the trusted internal performers retain their existing guards. Previously admitted headerless/nonfictional HTTP lanes are not covered by this new fictional profile. Compatibility must be adjudicated, not silently described as preserved or restored through a bypass.
+
+## Authority, policy and lifecycle limits
+
+The exact newly approved five-action proposal and5755 direct-session authority record were read. No new question was asked. The source enforces an absolute604800-second operator disclosure cap from preparation, and after ACK no more than min(that cap,ACK+86400 seconds). ACK immediately removes discovery. Execution600 seconds and private binding86400 seconds remain separate; execution expiry can return expired during the remaining lawful disclosure window. Physical pauses do not extend this new family's operator access.
+
+The new config/provisional_holds_command_policy.json is an explicit **local provisional** HC policy/schema/purpose/key fixture record, not an invented on-main registry or ruling. It deliberately reuses TC physical private classes and TC retained safety/hold/exit/purge accounting while adding a separate Holds family, HMAC purpose/domain and nonpausable disclosure ceiling. Accounting is2592000 seconds. Existing triage values and key bytes were not changed. This shared physical-envelope choice requires independent review against the proposal; it is not self-approved.
+
+Migration0138 adds family-aware slot/operation constraints, purpose checks, typed final/task-effect integrity, private RLS tables and exact local policy admission. Typed task links cascade with command-map deletion. Schema-owner source recognizes the exact new migration/function/trigger identities. TC key inventory/restore SQL now scopes its own purpose so it does not mutate Holds keys. No migration was applied or SQL catalog result observed.
+
+An explicit fictional install/reopen helper returns OwnedHoldsService under an already-owned TC runtime, with a separately supplied public synthetic inventory and metadata fingerprint checks. It performs no startup/key/ready fallback. Explicit single-process rotation/retirement source respects the shared fence and every retained binding, including hidden/held rows. This is not real custody or a demonstrated durable/multi-process Holds inventory.
+
+## Exact unfinished gaps
+
+1. **Installation integration is unfinished:** no API lifespan/profile currently calls the new explicit helper or assigns holds_command_service. New routes deliberately remain503 until explicitly installed. A correct owned opt-in profile handoff is still required; this is a source gap, not only an unrun check.
+2. **Holds key restart/restore requires further design/review:** the public synthetic single-process fixture has no independent durable Holds key journal. Typed restored outcome checks exist, but a complete admitted inventory reconciliation across restore/restart is not established.
+3. **An inaccessible physically retained old slot can block NEW:** the calendar access cap does not automatically erase an old unresolved slot or infer a new decision. An explicit safe expired-slot/new-intent protocol may be needed. V1 cannot silently change.
+4. Migration numbering/constraint names, deferred typed checks, schema-owner catalog expectations and the shared physical-envelope policy must be independently checked and later qualified. No SQL application or runtime result is claimed.
+5. Prospective tests are authored for five actual performers, contact response-loss/replay/NEW, rollback after effect, named refusal, legacy refusal, cross-family routes/slots, stale zero-report/other-task behavior, calendar/ACK limits and typed restored evidence. **All UNRUN.** Historical timestamps are fixture facts written through private preparation; the missing-evidence restore case mocks that seam, not a restored database. Full race/deferred cutpoint/terminal-discovery/current-identity/ancestry/shred/hold/exit/purge/key lifecycle coverage remains owed.
+6. Existing HTTP tests expecting body-only effects need explicit replacement/regression work. Root5759 frontend composition and actual copy frames remain separate and were not inspected here.
+
+FOLLOW-ON.md records these precise obligations. READ-COVERAGE.json distinguishes whole displayed inputs, clipped historical displays, prior design context and selected source joins. In particular, whole5747 report bytes were read/hashed but its initial tool display clipped; this handback does not claim a fresh whole semantic reread of that report or the entire144KB command/211KB API files. Fourteen Python sources were AST-parsed only; STATIC-EXAMINATION.json is syntax evidence, not tests, a review or acceptance.
+
+REPORT.md and FINAL-TEXT.md are identical. OUTPUT-INDEX.json is self-excluded and excludes the supplied BRIEF; it records all other own outputs, including candidate/before trees and inert source-generation history. Root owns preservation/checkpointing. The original5676 refusal history is not rewritten, no5677 runtime grant was used, and the latest founder pause controls. **STOP. Resume only after CONTINUE and root registration.**
