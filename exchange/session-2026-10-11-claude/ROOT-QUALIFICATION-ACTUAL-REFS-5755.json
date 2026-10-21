@@ -1,0 +1,55 @@
+{
+  "original_records_unchanged": true,
+  "references": [
+    {
+      "path": "/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5677/finite-capture/capture-models/quiet/ACTUAL-TOOL.json",
+      "bytes": 1157,
+      "sha256": "642031f693648f036f929055bbf7f0d18724b107a9fe76fd0cdae45a304dd995"
+    },
+    {
+      "path": "/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5677/finite-capture/capture-models/quiet/FINALIZATION.json",
+      "bytes": 615,
+      "sha256": "53cf02ce77dbabff35175277facded1f5a2e91dac5f452b725c4dbb8536eccd8"
+    },
+    {
+      "path": "/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5677/finite-capture/capture-models/quiet/LAUNCH.json",
+      "bytes": 896,
+      "sha256": "1b45f4301699917d4fb42886371479d7a819575a75867ba35b7b25054a93dc01"
+    },
+    {
+      "path": "/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5677/finite-capture/capture-models/quiet/ROOT-READ.json",
+      "bytes": 1461,
+      "sha256": "7ffe80fbfc0de0d341ae1d96cc72744d83b8eb8defa73f3dccffa5a5e70e1fdd"
+    },
+    {
+      "path": "/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5677/finite-capture/capture-models/quiet/START.json",
+      "bytes": 2952,
+      "sha256": "60d0760059a7c9a9968d0d5799c17c1b03bf407f15f1367999b9ad69c4f3eaa9"
+    },
+    {
+      "path": "/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5677/finite-capture/capture-models/quiet/TERMINAL.json",
+      "bytes": 3984,
+      "sha256": "4b37cec80dac5db46d1f03b8df4f5c30f332ab7474cbb686738d5653824fdfca"
+    },
+    {
+      "path": "/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5677/finite-capture/capture-models/quiet/TOOL-TRANSCRIPT.json",
+      "bytes": 2132,
+      "sha256": "2358b2bc9a6b55b3064b0beb29f628bee253b766b6a533395bccf46d984d0cd6"
+    },
+    {
+      "path": "/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5677/finite-capture/capture-models/quiet/stderr.bin",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5677/finite-capture/capture-models/quiet/stdout.bin",
+      "bytes": 1025,
+      "sha256": "f94ecdb9f6f1542046433aaf8369864019a0a51a105fcfa23ed08bc90fe9f8d7"
+    },
+    {
+      "path": "/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5677/candidate/SELECTIONS/capture-models/load.json",
+      "bytes": 1956,
+      "sha256": "d4449f75732a9bf4526928a6a05ad9464df01b92213d4736fe86268cdf04d38a"
+    }
+  ]
+}
