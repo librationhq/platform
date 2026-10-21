@@ -1,0 +1,33 @@
+5927 final — independent bypass review of frozen 5921
+
+One P2 remains open: the future owned-consumer test does not bind its cursor before testing omitted-retained source derivation. Root independently confirmed the concrete path after both reviews were frozen. No additional supported P0/P1/P2 was established in the bounded production delta. All 14 new cases remain UNRUN; one requires unavailable genuine W7 and additionally needs this test correction.
+
+F1 — bind the actual cursor before testing owned source derivation
+
+The new test_command_clock_inheritance.py calls tc._clock(context._cur, ...) without retained at lines 247 and 256. Selected command_admission_installation.py storage_transaction:387–393 creates and checks a context but does not bind its cursor. _create:447–458 stores the cursor and transaction id without assigning _storage_context. The P _entry:109–127 creates a fresh _BudgetCursor. The sole selected assignment of cur._storage_context is the actual _bind_storage_cursor at installation:504–507; neither test call reaches it or the lifecycle helper that invokes it.
+
+After future genuine W7, the first call would therefore still take commands.py:515–527's explicit legacy-None path. The preceding retained_only() fixture has real retained OPEN with the local row rolled back. With neither bound context nor explicit retained, this new clock obtains no pause. The physical assertion at line 248 cannot establish inheritance or reach the subsequent destructive-purpose checks. The second omitted-retained call likewise cannot test owned inheritance after local CLOSE but before retained acknowledgement.
+
+This is a prospective source defect, not an observed test failure. Use the existing real binding method with the same context, tenant, owner and Budget at both calls; preserve the real W7 prerequisite and every assertion. Do not manually attach an approving attribute, replace the source, pass retained and keep claiming omitted-source coverage, or relax the categorical guard. Correction and independent review remain owed. Root has proposed preparing a separate test-only afterimage; this review does not inspect or accept it.
+
+Bounded production assessment
+
+The new private source constructor reads actual retained admissions and safety state, binds cursor/tenant/retained/Budget identity and refuses a caller-supplied dictionary. Standalone clock creation reads its actual source before insertion. Full synchronization lazily reads one additional actual cohort source, compares it to its existing snapshot/admission data, and reuses it within that same cursor and loop. There is no clock-to-full-sync recursion or per-cohort-clock retained rescan. Full-history validation and physical fanout remain potentially costly and Budget-limited.
+
+Clock creation now combines locally active global stays with actual retained global OPEN, including local rollback and local-CLOSE/retained-OPEN gaps. Ordinary pause identity, cause and max(anchor, original OPEN) stay exact; no local close is fabricated. Targeted stays do not spread. Actual pending/local reconciling restore identities use their separate native membership path; an ordinary cause named restore earns no exception. All nine selected production _clock callsites carry available retained sources; the optional omitted-source path works only with an actually bound storage cursor, which F1 fails to establish in its future test.
+
+P independently reads actual retained state. Its new branches admit exact ordinary OPEN forms as incomplete protection while retaining unknown/orphan/cause/onset/pending checks. Retained acknowledgement alone does not settle a still-open physical pause. The unchanged close adapter preserves original closed_at and uses greatest(paused_at, original_close), making late settlement zero length. Destructive purposes remain refused while proof is incomplete; ready/no-active-R incomplete debt also remains refused. The complete READY guard is byte-preserved and still categorically closes the actual storage context path.
+
+Test causality and limits
+
+The whole new module and selected fixture/caller contexts were read. Thirteen direct/current cases use actual retained/local faults, six physical classes, early/late and overlapping protection, targeted exclusion, ordinary restore cause, rollback, actual-source spies, causal physical negatives with restored positives, explicit legacy None and real pending-restore native membership. They do not inherit the broken predecessor completed-restore helper or its test methods. Physical constructor support is not end-to-end reservation/debt/API qualification. The future owned case remains unavailable and requires F1 correction.
+
+The selected composition still references unchanged 5909 protective tests; separately reviewed 5920 is not silently composed. All inherited tests remain UNRUN. Native SQLite/PostgreSQL, schema, commit/rollback, cleanup, interruption, locks, source custody and actual consumer behavior remain unqualified. Finite-prefix debt progress, full source-history bounds, floor/checkpoint/compaction, selected restore and complete READY/storage closure remain outstanding. Whole-transaction timeout can roll back earlier attempted work.
+
+Evidence and independence
+
+SOURCE-FREEZE is 5,983 bytes, SHA256 9672fef4732068e950d61920b4d683ea2b0087f6a905d4f1279b3eb40f072c73. All 22 frozen members, canonical binding, 30 selected leaves, exact symbolic SQL and schema reference were verified. Source index has 26 rows plus itself and REPORT equals FINAL. Six inert literal patch reconstructions match. Nonexecuting AST confirms only the five declared commands bodies plus the new constructor change, with 114 other direct bodies exact; P changes only _storage_protection, with 61 other direct bodies exact. The new module defines 14 tests. No target import or discovery occurred.
+
+Actual start was 23:18:09 UTC. Original registration 23:14:42.027954, mandatory 23:44:42.027954 and hard 23:49:42.027954 UTC were never reset. My PRIMARY froze at 23:23:25.294046 UTC before reading root 5926's opinion. Root's initial PRIMARY omitted F1; after exchange root traced and confirmed it, preserving its primary with additive correction. Both original primaries remain unchanged. My prior production-P ancestry authorship remains excluded from independent certification.
+
+Only own 5927 evidence was written. No target/helper import, eval, compile, test, SQL/DB/native/process/Node/network/browser/host/Git/vault/public/spending/adoption/authority action or child agent occurred. 5832 STOP and unanswered 5876 remain unchanged. REPORT equals FINAL; indexed completion records explicit STOP. No follow-on work begins under this review.

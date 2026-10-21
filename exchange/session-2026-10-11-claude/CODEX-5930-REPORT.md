@@ -1,0 +1,10 @@
+5930 maker COMPLETE — test-only actual cursor-binding correction, UNREVIEWED
+
+One new copy of5921 test_command_clock_inheritance.py changes only FutureOwnedClockInheritanceTest.test_ready_incomplete_inheritance_refuses_destruction_and_derives_bound_R. Before each of its two omitted-retained _clock calls, it invokes real tc._bind_storage_cursor with the exact yielded context/current cursor/installation/tenant/context Budget, checks returnedcursor identity and actualcontext attachment, and passes that returnedcursor to _clock/_now. No manualcontextassignment or suppliedretained shortcut. Existing real complete()W7 and every physical/destructive/debt/close assertion remain.
+
+This addresses5927F1 in source, not runtime. All14testsremainUNRUN;oneactualW7caseunavailable. Root5926missand5927finding/original5921source arepreserved. Rootmaker cannotindependentlysignthiscure;ordinaryandbypassreviewowed. No production change, newtest, skip, guardlift, fakeREADY/receipt/proof or5928selection/adoption.
+
+Immutableinterface1381/SHA45f2b661dcedaee13ba0aff7f1c2765351e5fadf23f2eba6c9893852d2fd0fa4 frozen23:26:19.996297UTC beforeedit. Newtest19481/SHA829fc3f1faa3484f221d2a5665ef437c8ca7955024569834b85cfcbb567f6486, original19101/SHAa54fd1df9e2b1903dc6e7726772fe90f2b21cd0a5ee39f4c0272888e5ea9648a. SOURCE-FREEZE2581/SHA3a3caf1537259963309b4e8b53b4be598d01e540d77c5fa49a7dace30f659c60 binds10members. NonexecutingAST confirms onlyonemethodchanged,17otherimmediatedirectmethods exact and14testdefinitions; literalforward/reversepatch supplied. Identity/structuredoesnotprovebehavior. COMPOSITION-PRECISION labels inheritedancestorchanged_leaves metadata; current selectedleafdelta isonlytest.
+
+T2 off-cliffSTATIC,originalmandatory23:40:55.632777/hard23:45:55.632777UTC retained. Onlyown5930source/evidence; no target/helperimport/eval/compile/tests/native/SQL/DB/Node/process/network/Git/host/public/vault/spend/adoption/authority.5832STOP/unanswered5876 unchanged. Rootexcludeddelegatedcounts. REPORT==FINAL;explicitSTOP.
+Completed 2026-10-21T23:27:50.916042+00:00.

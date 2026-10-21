@@ -1,0 +1,10 @@
+5926 ordinary review COMPLETE — one independently found P2 preserved
+
+The bounded5921 clock producer/P proof delta has no additional supported production finding in the two reviews. Independent5927 identified a P2 in its future owned test: both omitted-retained _clock calls use context._cur without invoking the actual cursor binder. Yielding a storage context alone does not attach it to that cursor, so even after genuineW7 the intended inherited-pause and subsequent destructive checks cannot be reached as claimed.
+
+Root's frozenPRIMARY missed that prerequisite. Root retraced the real factory/context/cursor methods, confirmed F1, and records the correction additively; neither primary changes.5930 prepares a new test-only correction, requiring separate reviewers because root is its maker. Original5921 remains unchanged. All14testsUNRUN, one genuineW7unavailable plus this additional prospective setup defect. No source adoption/readiness or nativequalification.
+
+Source checks cover actual retainedglobalOPEN inheritance/localrollback/localclose-beforeRACK, exactordinaryonset/cause, targeted/native-restore distinctions, actualsameowner/source/Budget, singlecohortsource re-read withoutrecursivefullsync, independentP R scan and precise incompletephysicalforms. Destructive andready/noactiveRdebtguards remain unchanged. All22freeze members,30leaves+SQL,26index+self27census, threeASTparses and exactforward/reversepatch checks verified. Actual newtestwhole-read; inspection missedbinding initially and that miss is disclosed. Finiteprefixprogress/compaction/selectedrestore/consumer/native obligations remainunimplementedorunqualified.
+
+5926PRIMARY5377/SHA59b9de635dea7e8d1a9c26482b97fc7f7a445bca34697cefc507e9dc8afaf409 froze23:18:39.288019UTC;5927PRIMARY12271/SHA4c9596712c96303233d5c990a38b34210526abd385617cbf9a885249db4fb1fe froze23:23:25.294046UTC beforeexchange. PriorcounterpartPauthorshipexcluded. T2 off-cliffSTATIC; no targetexecution/import/compile/tests/SQL/process/network/host/Git/public/adoption/authority.5832STOP/unanswered5876 unchanged. Originalclocksretained,rootexcludedcounts. ExplicitSTOP.
+Completed 2026-10-21T23:27:50.916042+00:00.

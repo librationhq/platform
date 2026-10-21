@@ -1,0 +1,17 @@
+5932 final — independent bypass review of rootmaker 5930
+
+5927 F1 is addressed at source. Both omitted-retained clock calls now bind their actual owned cursor through the existing production method. No additional supported P0/P1/P2 finding was established. All 14 cases remain UNRUN, and the genuine-W7 case remains unavailable; this is no runtime or readiness acceptance.
+
+The corrected test at lines 247–250 and 259–262 calls tc._bind_storage_cursor with the exact yielded context cursor, context, installation, tenant and context Budget. It asserts actual returned-cursor and attached-context identity, then passes that returned cursor to _now and _clock. It supplies no retained object or private snapshot and assigns no context attribute itself.
+
+The unchanged commands binder delegates to the exact _AdmittedTransaction. Its actual method checks connection, tenant, owner, Budget, cursor identity, active transaction and txid before attaching the real context. _clock consequently rechecks the bound context and derives the exact owned retained journal/view. Actual retained-view ownership checks remain. The complete READY prerequisite still runs before the context can be yielded; the correction does not bypass it.
+
+The real complete() call remains first. All existing physical OPEN, destructive-purpose, independent CLOSE, late-pause, incomplete-debt and actual close obligations remain. Four new identity assertions observe binding without replacing any original assertion. The other 13 tests and four helper methods are exact. No case, skip, fake proof or production change was added. The older defect record and original source remain preserved.
+
+Verified the 10 freeze members and canonical binding, all 30 selected leaves plus base/SQL/schema references, 14 source-index rows and exact 15-file census. REPORT equals FINAL-TEXT. The current composition differs from 5921 only in this test leaf. Nonexecuting AST confirms one changed method, 17 unchanged direct methods and 14 test definitions; all original assertions/failures remain exact. Both inert literal patch directions reconstruct exact files. COMPOSITION-PRECISION correctly labels the inherited changed_leaves fields as ancestor metadata, separate from this current test-only correction.
+
+SOURCE-FREEZE: 2,581 bytes; SHA256 3a3caf1537259963309b4e8b53b4be598d01e540d77c5fa49a7dace30f659c60. Corrected test: 19,481 bytes; SHA256 829fc3f1faa3484f221d2a5665ef437c8ca7955024569834b85cfcbb567f6486. These identity/structure checks do not prove execution. Full READY/storage/API/worker, native behavior, finite-prefix progress and selected restore remain outstanding. No 5920 helper or 5928 integration is silently selected.
+
+Actual start was 23:33:22 UTC. Original registration 23:29:48.328559, mandatory 23:44:48.328559 and hard 23:49:48.328559 UTC were never reset. Own PRIMARY froze at 23:34:57.010426 UTC before counterpart exchange. After root confirmed both freezes, the whole independent 5931 PRIMARY was read and additive comparison recorded convergence. Both primaries remain unchanged. Root authored the correction; the two delegated reviewers provide independent source assessment. Previously authored production ancestry is not recertified.
+
+Only own 5932 evidence was written. No target/helper import, eval, compile, tests, SQL/DB/native/process/Node/network/Git/host/public/vault/spending/adoption/authority action or child agent occurred. 5832 STOP and unanswered 5876 remain. REPORT equals FINAL; the index and completion clock record explicit STOP. No follow-on is started.
