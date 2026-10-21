@@ -1,0 +1,10 @@
+{
+  "unit": "5770",
+  "source": "original collaboration FINAL_ANSWER received in root conversation",
+  "verbatim": "Agent errored: Error running remote compact task: Connection failed: error sending request",
+  "received_after_acknowledgement": "2026-10-21 04:39:00 UTC",
+  "receipt_time_not_independently_recorded": true,
+  "judgment_received": false,
+  "retry_invoked": false,
+  "classification": "connection failure; no evidence of substantive refusal, usage cap or approval-review denial"
+}
