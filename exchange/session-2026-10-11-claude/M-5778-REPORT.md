@@ -1,0 +1,49 @@
+Private original saved 2026-10-21T13:05:44.033038+00:00 from5778/REPORT.md;9671bytes SHA256:402cf463af53e6c3396693ffe791d4ee8b55a874b2b9b164c5e301eb98f442e6. Original follows unchanged.
+
+# 5778 — backend correction prepared; independent review and actual qualification owed
+
+T2 off-cliff STATIC MAKER. Registered2026-10-21 12:44:32.568920UTC; actual acknowledgement12:46:35UTC. Early handback13:24:32UTC, hard deadline13:29:32UTC. This packet is a source correction, never an independent signature over its own work. Complete acting-plane replacement remains NOT_READY. All tests are UNRUN.
+
+## Exact owned change
+
+Five necessary backend paths replace their exact5764 preimages, pinned against5775's119-row reference composition. No client source or external legacy regression file was edited. Originals remain immutable; before/ retains exact preimages. SOURCE-LEAVES.json identifies each old/new byte string. FORWARD.patch and INVERSE.patch describe only these five existing paths; inert hunk reconstruction reproduced every candidate and every original byte string in both directions. Neither patch was applied to a checkout.
+
+COMPOSITION-MANIFEST.json carries119 reference rows, with exactly five owned replacements and114 retained rows. Apply only owned_delta_paths to the root's latest composition. The114 retained5775 rows are historical reference metadata, not refreshed current ownership and not permission to overwrite5776/5777/5781/5782 or later client/test work. The recorded public basis7d9185acef112b0da5b3123350f9de6e9428066c was not refreshed. Retained/protected references were not opened or copied.
+
+1. db/migrations/0138_holds_command_family.sql now INSERTs its own schema_migrations version0138 row before COMMIT, with the same placeholder-and-harness-reconciliation convention used by ordinary migrations. Existing5734/candidate/db/apply_harness.py:536–547 updates an existing row to the actual file hash and requires UPDATE RETURNING to return the version/hash. This source correction supplies the missing row; it does not invent a prerequisite row in installation or tests. New0138 SHA256:1168281d4be976974af8af860263b4d313d0ec00f1d53861cfedc54491c83226. The exact hc_typed_consistent function body is unchanged, SHA256e05d2e6cef69e33b19ba656a1033eb612a44cee2be6cbe28534b0ee968149550.
+
+2. packages/spine/triage/command_installation_fixture.py re-pins HOLDS_SCHEMA_SHA256 to that exact new SQL digest. The admitted5764 source search found this actual schema identity consumer; existing exact version/hash, owner, relation/RLS/trigger/function and policy guards remain. The0133 pin is unchanged. Historical metadata and immutable originals keep their old hashes deliberately.
+
+3. packages/spine/api/console_api.py adds the ordinary fastapi.responses.JSONResponse import. The five legacy route guards, fixed409 body and no-store/no-referrer headers remain unchanged. This binds their previously unbound response constructor; it grants no body-only mutation and supplies no legacy compatibility cure.
+
+4. packages/spine/triage/holds_commands.py changes only the occupied-slot under-cap branch in replace_expired_slot_for_new: flagged NEW raises flat CommandUnavailable rather than returning the older command to matching. It occurs before old receipt matching or outcome finalization. No slot permits normal fresh preparation; at/after604800seconds the existing fresh entitlement/capture and exact slot detachment path permits normal fresh preparation. That preparation mints the new UUID. Flag absence retains existing matching/mismatch behavior. The shared transaction, sorted locks, entitlement, exact body binding, old physical records, retention, stale-effect and effect-evidence mechanisms are unchanged by this delta; actual qualification of their behavior remains owed.
+
+5. packages/spine/tests/test_holds_commands.py adds or strengthens the prospective causal witnesses below.17of20 prior test method bodies remain byte-identical; three prior methods are replaced by seven methods that split the combined foreign-child/legacy witness and cover V3. Existing external legacy success expectations are not bulk-converted here.
+
+## Immutable V3 released before dependent edits
+
+CLIENT-INTERFACE-V3.md is3393bytes, SHA2566b7d98af662f9187eb94bb0b3b7266863b239e9b74775580b2934084ff32470a. It was released before dependent source edits and remains unchanged. V1 stays6026bytes SHA2569ba50f1dc5baa07a377c978665c81c570c34c276bf9ec4b26c0daf9366fbe952; V2 stays2622bytes SHA256bed35239b33f75f285719b1598026ed7f64c10cee34bf7238a64b647747e82eb. V3 supersedes only V2's occupied-under-cap successful matching for explicit NEW.
+
+A successful flagged prepare now has the source contract of a fresh server UUID and prepared outcome. An occupied own Holds slot inside the seven-day calendar cap returns the same flat404 unavailable, even for exact claims, an execution-expired command or a final unacknowledged result. It must leave the old command group unchanged and require normal reconciliation/cancel/ACK as appropriate. No extra cause, age, existence, identifier or historical field is exposed. Only literal true is accepted on prepare; all other routes and the triage family reject the flag. The client still owes deliberate new human consent in a live context epoch; timeout or unavailable never grants automatic retry authority. Root separately assigned the consumer; this packet edits no client.
+
+## Prospective witnesses, all UNRUN
+
+CAUSAL-WITNESSES.json names the24 prospective methods and distinguishes retained/changed bodies. The new ordinary migration fixture calls the existing real SQL application setup, then performs only UPDATE RETURNING checksum reconciliation on existing rows. Missing migration registration fails rather than being repaired by an INSERT. The admission witness compares the actual file hash, exact0138 row and installer pin, reaches the actual installer schema-owner check, and requires a corrupt pin to be refused. It does not invoke the apply_harness entry point or establish a real catalog result in this unit.
+
+All five legacy routes have distinct fictional actionable targets and require the exact409 JSON and cache/referrer headers. Their performer connection is forbidden, and relevant card/audience/notice/task/staging rows must remain unchanged. The foreign-child no-dangling-slot witness is retained separately.
+
+V3 witnesses require exact and changed under-cap flagged claims to return identical flat404 while the old map/slot/binding/sources/events/task-effect/clocks/holds remain unchanged; absent-flag exact matching and mismatch409 remain. Separate601second execution-expired and one-microsecond-before-seven-day-cap cases must not finalize or mutate the old group. A controlled exact604800second boundary must detach only the old slot, return a distinct prepared UUID and preserve old history/physical holds; known old IDs stay unavailable and preparation does not resolve the old task. A committed but unacknowledged result refuses NEW until normal recovery and explicit ACK, after which flagged preparation returns and executes only a fresh identity. Current elevated shield, nonprepare route flags, invalid flag values and triage-family flag closure stay negative witnesses.
+
+The controlled tc._now fixture is not actual clock/race evidence; SQL statement_timestamp remains the database clock in a future run. Tests have not been imported, collected or executed. No test count, AST parse or hash is acceptance.
+
+## Examination, boundaries and remaining work
+
+Required5772/5773 primaries/comparisons and5775 report/NEW trace informed this maker correction. The earlier5773 independent report remains frozen historical evidence; it cannot sign5778. INPUT-IDENTITIES.json pins those records and states read coverage. The five change hunks were maker-read; four changed Python files were parsed only as nonexecuting AST. SQL registration, exact new schema pin, unchanged typed-function body and ordinary JSONResponse binding were examined as inert source. PATCH-RECONSTRUCTION.json records exact forward/inverse source reconstruction. These establish source identity and structure only.
+
+Legacy admitted-channel compatibility remains expressly OPEN. The independent5772/5773 compatibility finding is not closed by returning409 everywhere, by widening the new synthetic/profile/scope guards, or by restoring a body-only mutation.5780 investigates that separate design. No such widening occurs here. Root5781's narrow legacy-expectation work and root/5782 client work are separate owners and signatures.
+
+Independent nonmaker source reviews are required over these exact changed bytes. Real migration/catalog/RLS/constraint/trigger/admission behavior, bounded runtime, race/clock/retention/restore witnesses, client build/journeys and remaining platform obligations remain unqualified.5760's runtime question remains unanswered; no invocation or authority is inferred from silence. Founder CONTINUE remains current. No adoption, selection, authority record, actual capability record, real key operation, publication or platform-complete claim is made.
+
+Work stayed within5778, inert text/hash/JSON/nonexecuting AST. No children, target/helper/test import or execution, compilation, DB/resource/native/host process probe, browser/network/provider/public action occurred. The explicitly named5755/FOUNDER-AUTHORITY-2026-10-21.json was admitted as the direct-human authority record; that exception grants no broader founder/protected/vault access. No protected content was reproduced. An earlier own inert patch-reconstruction calculation returned a mismatch; corrected reconstruction proved all ten directions before freeze. That was neither a target failure nor an approval refusal. No refusal was bypassed.
+
+PREPARED — MAKER UNREVIEWED — ALL TESTS UNRUN — COMPLETE REPLACEMENT NOT_READY
