@@ -1,0 +1,11 @@
+Saved root5830 handback 2026-10-21T16:51:24.525428+00:00; original body unchanged below.
+
+5830 explicit partial checkpoint at 2026-10-21T16:51:24.525428+00:00. Root-owned T2 off-cliff STATIC source task deferred before source editing because the founder has now approved exact5760 bounded qualification continuation. Root is prioritizing that newly unblocked critical path. No product/test/SQL source was authored and no PostgreSQL phase implementation or qualification is claimed. Root excluded from handback counts.
+
+Actual selected commands control/remaining-budget/idle outer-transaction/restore entry and5778 installation _entry/_schema_owner/_pg/_apply were inspected, plus historical0133/0138 SQL and exact5826/5829 interface freezes. Existing request FOR SHARE versus lifecycle FOR UPDATE OF control supplies the actual P serialization primitive. P must own a committed phase write followed by fresh transaction readback, never call precommit data proof. Symbolic SQL must remain unnumbered and historical0133/0138 remain immutable. W2/W4 source, later W7 and full owned resolver/catalog/provider/traffic/restore/retention joins all remain owed.
+
+Concrete compatibility finding:5778 _apply stores NULL material_sha256 for triage keys, while canonical5826 public inventory hashes all keys. An eventual P legacy-generation0 check must compare actual legacy NULL semantics plus actual K pending old inventory; it must not pretend P already stored the fingerprint. W4 can establish exactly those K-bound fingerprints; nonlegacy NULL must refuse. K maker explicitly confirmed no canonical incompatibility. No private key bytes enter P/R. No implementation decision establishes native behavior.
+
+5826 exact canonical interfacea91da3b6553b24f8f22542b700331221b24d39373e66e26bb39176e5296f75ac and consumer addendum084a1ceb6cdbf69e4d753db546a7cf4b0e3d5c3158eef08935962e59358b6a05;5829 interface478690e1d47e9704cdd16b90fa2a4d190da23a6bc00851f32dcb0280437e0387. Later source must bind final independently checked exact source, not mutable snapshots inspected during making.
+
+All testsUNRUN. Explicit task stop; next P implementation requires a separately registered scope, with this original timing preserved. This is not a paused or completed platform goal.
