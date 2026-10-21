@@ -1,0 +1,11 @@
+5911 ordinary review COMPLETE — frozen5904 allocator
+
+T2 off-cliff STATIC. One supported P2 imported-TestCase discovery defect in original5904; both independent reviews found it. No additional production allocator P0/P1/P2 or nonreuse bypass established in this bounded source review. Native behavior/fullintegration remain unqualified.20authored tests and inherited tests UNRUN; actual discovery UNRUN.
+
+RootPRIMARY5340/SHA25658e0f19c7056d04f5836733ce1b5ae67af768d50800dd8f2a76a747d63dea94e froze22:39:31.465337UTC.5914PRIMARY8079/SHA256d4bca949a04d8a289d6a3201f501c60d1f77cc58705df7206253046a1291154b confirmed22:57:24UTC before current opinions exchanged; readwhole. Both predict20intended+48imported=68 discovered cases from actual standard-loader/shard source, conditional on imports. No loader/test executed. Preserveoriginalfinding and exact originalsource; the separately frozen5912 copiedtest correction removesonlytheglobalFixturealias afterbindings. That replacement has separate5919/5916 independent source reviews; it doesnotrewrite5904or retroactively makeitsreviewclean.
+
+Both source reviews support canonicalbounded122bit allocation, disjointlegacyv4/encodedv8 families, exactroot0actualG, readonlyplanning, actualW1/frontier/marker/table oneownedtransaction, exactlatestIreplaywithoutincrement, stalehead/plan refusal, oldcaptureclosedafterenablement, fullprefix/suffix/root/tip consistency and closedheader/schema rules. Native SQLitePRAGMA/DDL/COMMIT, lock/drain/cancellation/cleanup/durability remain UNRUN. No wholeindependentKrollback, pruning orboundedallstorehistory guarantee. Actualcaller/compaction/selectedrestore areseparatework, notsuppliedbythisreview.
+
+Verified18freeze members/binding,28selectedleaves,22indexrows+self23census,3ASTparses,50unchangedfunctionbodies,5changed/13addedand4literalpatchreconstructions. Originalsourcefreeze5013/SHA256b417180c5ad24982fa04cbaaa706c7821bee54c34fc8690ed9c0d4c692fe0024; Kb7dc7ca8720256a24940a3ec2e2f52d50ad4d19653002bae1d5cf13c1caf2c19. No newtargetexecution/import/SQL/DB/native/process/network/host/Git/public/adoption/authority.5832STOP/unanswered5876unchanged. Rootexcludeddelegatedcounts. ExplicitSTOP; qualifiedcorrectedcompositionandruntimeevidence stillowed.
+
+Completed 2026-10-21T22:59:30.609640+00:00; original clocks unchanged.

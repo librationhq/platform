@@ -3305,3 +3305,117 @@ T2 off-cliff STATIC {"unit": 5910, "owner": "joint_acquisition_5848", "role": "m
 2026-10-21T22:34:09.688533+00:00 —5909 actual start22:32:01UTC;5910 actual start22:32:13UTC, original clocks unchanged.5904 source freeze announced firstpostwrite22:32:03UTC,5013/SHA256b417180c5ad24982fa04cbaaa706c7821bee54c34fc8690ed9c0d4c692fe0024; final packaging pending, current root source review not begun.
 T2 off-cliff STATIC {"unit": 5911, "owner": "root", "role": "ordinary reviewer", "registered": "2026-10-21T22:32:53.248319+00:00", "mandatory": "2026-10-21T23:12:53.248319+00:00", "hard": "2026-10-21T23:17:53.248319+00:00", "status": "preregistered before current5904 source review", "brief_sha256": "ca01ed4edb53702757b4939adcaa5a0c2ae36982dfdc073e4dfee1cdf23cdcc0"}; ledger preregistered before current source review.5911 freezes primary before future nonbuilder comparison; no maker self-review.
 Checkpoint040 restart saved9438/SHA256871051847225d008ccb14886ca175ba156f131ad373aa54797bc357a5d7ba445, active assignments and original deadlines recorded. Pending5876 unanswered,5832 STOP unchanged; count621, next unused5912. Private checkpoint commit pending; no pause/source adoption or runtime/public act.
+
+
+2026-10-21T22:36:35.662977+00:00 —Checkpoint040 completed22:34:42.259172UTC, commit1ec69fcaa2271a04038d7fd6c3d4d94c013da4e7, parent7d93c8cf52afcc98aa69c22a4ad543a0e658f84c;11 exact owned paths read back, empty index, only unchanged unrelated HANDOFF_LOG dirty. No push. Restart saved9438/SHA256871051847225d008ccb14886ca175ba156f131ad373aa54797bc357a5d7ba445.
+5904 complete indexed handback observed22:33:58UTC, report7093/SHA2563637df4725b0aa7dd2569e486f95c7d2537e2cbc1ae31ffdcc75be7cf4aea825 preserved verbatim. Root verified18 freeze members/canonical binding,22 indexrows plus self23 census,28 selected leaves andREPORT==FINAL; report/delta/limits read. Bounded allocator prerequisite delivered,20 tests UNRUN, independent review ongoing, no caller/compaction/native/operational acceptance. Count622=203makers+375reviewers+44investigators; root excluded.
+5910 frozen interface42dddd1cd7279ce9c32710a633b7a858312167250bd8fd134b4463ae598d5735 read whole; pending-only keyset pages and exact existing-debt reconciliation proposed, no source acceptance. Budget-prefix traversal limitation explicit, retain for review.5909/5910 moving implementation unread.
+T2 off-cliff STATIC {"unit": 5912, "owner": "postgres_phases_5846", "role": "maker", "registered": "2026-10-21T22:36:15.830114+00:00", "mandatory": "2026-10-21T23:11:15.830114+00:00", "hard": "2026-10-21T23:16:15.830114+00:00", "status": "preregistered not dispatched", "brief_sha256": "a8febdd0418716372b7f7a445cc949654ac682de6b63c4a0c548f285cc00453d"}; ledger preregistered before dispatch.5912 owns installation caller plus dedicated test only; same frozen5904 K is dependency, never self-certified. Actual P fence/drain/Budget and originalI retry must remain; startup/observe unchanged, unsupported histories refuse. No K/P/R/commands/catalog/SQL overlap. Full goalACTIVE, pending5876 unanswered/5832STOP unchanged. Nextunused5913.
+
+
+2026-10-21T22:41:38.499680+00:00 —5912 actual start22:36:51UTC, original clock unchanged. Its immutable caller interface3542/SHA25677cdff443cc9a23cf9e2a7f19494523a0136c0319655080192e5d02cd1203f9c announced before edits; root whole read pending.5909 immutable interface2601/SHA25640fb31108e5b9d6016e844d738a306b6316a6023e7bfd03797ab5ef15a34bb97 read whole; completed restore map and new PREPARE row join proposed, no source acceptance.
+Root5911 PRIMARY5340/SHA25658e0f19c7056d04f5836733ce1b5ae67af768d50800dd8f2a76a747d63dea94e frozen22:39:31.465337UTC before any current counterpart. One P2: imported Fixture TestCase adds48 unintended discovered tests to20 new methods. Actual shard source and local stdlib loader read, no loader/test executed. No further supported production allocator defect in bounded source scope; independent review owed, all20UNRUN.
+T2 off-cliff STATIC5912 ROOT-TEST-DISCOVERY-SCOPE-ADDENDUM.md1485/SHA256370cc1e4d551a08743897c01ac253db00ead48a54b13d0ffd7d83e4d86a75ec5 preregistered before relay/edit: add only copied5904 allocation-test afterimage to remove imported TestCase namespace alias, preserve20 bodies/fixture bindings/originalmodule/allKsource. No new test execution or broader source scope, clock unchanged.
+Root challenged5910 pagination interface: unchanged finite already-correct prefix can exhaust every visit budget, not merely adversarial arrivals. Maker agrees and will retain exact eventual-progression gap as partial, no silent durable cursor/schema. Full checkpoint/floor work remains owed. Moving implementations unread. Count622 unchanged; nextunused5913;5832STOP/unanswered5876/fullgoalACTIVE unchanged.
+
+
+2026-10-21T22:45:05.247686+00:00 —T2 off-cliff STATIC {"unit": 5913, "owner": "root", "role": "integration investigator", "registered": "2026-10-21T22:44:52.252077+00:00", "mandatory": "2026-10-21T23:04:52.252077+00:00", "hard": "2026-10-21T23:09:52.252077+00:00", "status": "preregistered before focused integration investigation", "brief_sha256": "950cc3f5ef8a5eb6e85d548ea4b14dc2c009bc1250c3909d4939def5894d7b6a"}; ledger preregistered before focused investigation. Root only chooses next concrete nonoverlapping source slice from existing5894 design and frozen current dependencies; no implementation or duplicate design mandate, no new policy/authority. Current makers keep original clocks.5912 immutable interface read whole; narrow originalI retry/planner/capture wiring, no silent currentK acceptance.5910 fixed finite-prefix progress gap explicitly retained by maker. Root5911 independent primary remains frozen, future counterpart owed. Count622 unchanged; nextunused5914; fullgoalACTIVE,5832STOP/unanswered5876 unchanged.
+
+
+2026-10-21T22:50:18.694050+00:00 — Continuation: full human objective reread, goalACTIVE.5909 STOP22:48:16UTC, report5800/SHA256a3d8c99647053780724309b9c52b1e9ce1bfd50dd5eee20e2371296bbf528f36;5912 STOP22:48:33UTC, report6752/SHA256443958482e6de6c0acd9f77334f88e460a9bff005509eb45f47cea69c9ef99ae. Both reports read whole/preserved;21 freeze members each and28/29 selected leaves+SQL verified. Indices23/25 members verified;5909exactcensus24,5912census verification pending. Bounded source makers complete, no runtime or operational acceptance; all36/23new+20copied tests UNRUN, W7 prerequisites unavailable. Count624=205makers+375reviewers+44investigators;root excluded.5910 announced partial STOP22:49:35UTC, final verification pending/notcountedcomplete. Root final-file lookup prematurely expected FINAL-TEXT rather than maker FINAL before packaging; file-only missing-path error, no target run/refusal; evidence preserved.
+T2 off-cliff STATIC registrations preregistered before dispatch/currentreview:
+[
+  {
+    "unit": 5914,
+    "owner": "qualification_bypass_5867",
+    "role": "bypass reviewer",
+    "registered": "2026-10-21T22:50:01.439165+00:00",
+    "mandatory": "2026-10-21T23:15:01.439165+00:00",
+    "hard": "2026-10-21T23:20:01.439165+00:00",
+    "status": "preregistered not dispatched",
+    "brief_sha256": "926150b2eb8b95fa5fa54b2eab954e407906af5403df43ce915cbaedaecdb76b"
+  },
+  {
+    "unit": 5915,
+    "owner": "postgres_phases_5846",
+    "role": "bypass reviewer",
+    "registered": "2026-10-21T22:50:01.439165+00:00",
+    "mandatory": "2026-10-21T23:20:01.439165+00:00",
+    "hard": "2026-10-21T23:25:01.439165+00:00",
+    "status": "preregistered not dispatched",
+    "brief_sha256": "1be895e9cd169c257b39fc022fa0547748908d3b6155c2907735facdfbb86f70"
+  },
+  {
+    "unit": 5916,
+    "owner": "joint_acquisition_5848",
+    "role": "bypass reviewer",
+    "registered": "2026-10-21T22:50:01.439165+00:00",
+    "mandatory": "2026-10-21T23:25:01.439165+00:00",
+    "hard": "2026-10-21T23:30:01.439165+00:00",
+    "status": "preregistered not dispatched",
+    "brief_sha256": "27adb3ed97571b5a01c91da3b2ae6df26cbd8dc473424afe804f6674f0bac6a9"
+  },
+  {
+    "unit": 5917,
+    "owner": "root",
+    "role": "ordinary reviewer",
+    "registered": "2026-10-21T22:50:01.439165+00:00",
+    "mandatory": "2026-10-21T23:25:01.439165+00:00",
+    "hard": "2026-10-21T23:30:01.439165+00:00",
+    "status": "preregistered not dispatched",
+    "brief_sha256": "54c169025392c478c176a9f1ca1adef305d7a34a1acf40d4e700627085ca3921"
+  }
+]
+Exact separate frozen source reviews, primary opinions withheld until independent freeze. No moving sources, adoption/authority/publicact.5832STOP/unanswered5876 unchanged;nextunused5918.
+
+
+2026-10-21T22:54:00.649523+00:00 —5914 actualstart22:50:33UTC;5915actualstart22:50:36UTC;5916actualstart22:50:42UTC, original clocks unchanged.5910 partialSTOP22:49:35UTC verified26indexrows/exact27census/REPORT==FINAL.md5797/SHA25646e28d9d71fbf0cc3f3a2c2431bac5f98be6b37763278a849007cf255781669b, reportreadwhole/preserved. No completed-maker increment.5912exact26census nowverified.
+Root5913 investigation completed22:51:51.972581UTC beforemandatory; report7423/SHA2569cf43c25bb197b2048aa668d82918f4ce80545b8bb93bf8f5e20cf0cbfb0678b,7indexrows+self8. Nextcoherent slice is coordinated retainedglobalclock inheritance/Pproof; compaction/debt/selectedrestore/fullREADY remainopen. No moving implementation read or newpolicy. Two wrongfilename reads corrected viaexactcomposition; read-onlysource error not targetrun/refusal. Rootexcludedcounts.
+Root5917PRIMARY4209/SHA2569281b27c49f19ae71e80008f121ad07d6087da1b82b0f8553b8d49c763b6a5d0 frozen22:53:15.866644UTC before5915opinion; no additional supported currentdelta P0-P2, source-only/all36UNRUN. Counterpartowed.
+T2 off-cliff STATIC {"unit": 5918, "owner": "root", "role": "ordinary reviewer", "registered": "2026-10-21T22:53:43.912498+00:00", "mandatory": "2026-10-21T23:28:43.912498+00:00", "hard": "2026-10-21T23:33:43.912498+00:00", "status": "preregistered before current source review", "brief_sha256": "3e3d9b59996ef9e8f6c0c90e8b0022456b5cbf1d14645c48980dc3581183fae3"}; ledger preregistered before current source review.
+T2 off-cliff STATIC {"unit": 5919, "owner": "root", "role": "ordinary reviewer", "registered": "2026-10-21T22:53:43.912498+00:00", "mandatory": "2026-10-21T23:28:43.912498+00:00", "hard": "2026-10-21T23:33:43.912498+00:00", "status": "preregistered before current source review", "brief_sha256": "44618600c247224ed60d702de7b13143f5bd355f3b0ab633e30fdfb5fc73e9eb"}; ledger preregistered before current source review.
+Count624 unchanged; nextunused5920. FullgoalACTIVE;5832STOP/unanswered5876; noexecution/adoption/authority/publicact.
+
+
+2026-10-21T22:59:49.834093+00:00 —5915 completed22:58:08UTC report5777/SHA256ae28129f2d31046eff85cb01164cb5fbe8ccb1390cf071bda0aae138160006cf;5916 completed22:58:25UTC report3609/SHA256c65d96dc5612eed1d6ef9502252c55be0c117053b8174709320f277240407662. Reportsreadwhole/preserved;14+self15 and12+self13 indices/censuses verified. Count626=205makers+377reviewers+44investigators,rootexcluded. Root5917/5919completed22:57:31.424238UTC, reports2560/2196443b3cd028724b4e05c26672c2ac1df38cceb50d5a8ab15fb30391da95ca and2109/3289c48b03b8092abdc2618c4b5cc151d5a695735fd7649b70181b8d23a7df6f.5917initialfixturemisspreserved; independent5915identifiedjointowner._state refusal blocking5completedrestoretests, roottracedandconfirmedP2. Productionnarrowcure remains source-supported; causalfixturesnotclosed.5919/5916no-newfindingconverges;rootmethodcount correctedadditively.
+Root5918PRIMARY4479/aba5c6fbd9982226d52207008d1bb0d7919b603590aa645e766fb60ab008a2a1 frozen22:56:04.903298UTC beforefuturecounterpart;5910partial progression remainsunimplemented. Root5911completed22:59:30.609640UTC,report2314/7b567991a34cd48c53a894e72c8d8499bc16cd604be20ba11edfbd987926a4c6;independent5914primary8079/d4bca949a04d8a289d6a3201f501c60d1f77cc58705df7206253046a1291154b frozen22:57:24UTC,sameP2testdiscovery/noadditionalallocatorfinding.5914final/indexpending. Oldsourcefindingnoterasedbyseparatelyreviewed5912testcopycorrection.
+T2 off-cliff STATIC registrations before dispatch/source edits:
+[
+  {
+    "unit": 5920,
+    "owner": "joint_acquisition_5848",
+    "role": "maker",
+    "registered": "2026-10-21T22:59:07.595758+00:00",
+    "mandatory": "2026-10-21T23:29:07.595758+00:00",
+    "hard": "2026-10-21T23:34:07.595758+00:00",
+    "status": "preregistered not dispatched",
+    "brief_sha256": "6cb792d2a2475f279179ba9b4222a68ccd6b042b35e77607a2ac20be34f3b0b0"
+  },
+  {
+    "unit": 5921,
+    "owner": "postgres_phases_5846",
+    "role": "maker",
+    "registered": "2026-10-21T22:59:07.595758+00:00",
+    "mandatory": "2026-10-21T23:39:07.595758+00:00",
+    "hard": "2026-10-21T23:44:07.595758+00:00",
+    "status": "preregistered not dispatched",
+    "brief_sha256": "d3d4b26ff2822fd3217df8ec195456bf30d51e1bb69b894122aaf0f40d9276f7"
+  },
+  {
+    "unit": 5922,
+    "owner": "qualification_bypass_5867",
+    "role": "bypass reviewer",
+    "registered": "2026-10-21T22:59:07.595758+00:00",
+    "mandatory": "2026-10-21T23:29:07.595758+00:00",
+    "hard": "2026-10-21T23:34:07.595758+00:00",
+    "status": "preregistered not dispatched",
+    "brief_sha256": "1d5492da12ec8f706da4075a8cb9f7947a5131468fb2f1ee997ea68b775521fb"
+  }
+]
+
+5920ownsprotectivetesthelperonly;5921ownsnewcommands/P/newclocktest;5922reviewsfrozen5910only. Nooverlappingwriters/movingreads; originalclocks. FullgoalACTIVE,5832STOP/unanswered5876;noexecution/adoption/authority/publicact. Nextunused5923.
+
+
+2026-10-21T23:03:49.002366+00:00 —5914complete22:59:28UTC, report5253/SHA25606e2ccf62f432b10b973e7cec084ba18b2d4a418a0e5047c59690696339cc007 preservedverbatim;15indexrows/exact16censusverified andREPORT==FINAL. IndependentallocatorP2discovery findingconverges;native/fullintegrationunqualified. Count627=205makers+378reviewers+44investigators;rootexcluded,5910partialnotcountedcomplete.5920actualstart23:00:04UTC,5921actualstart23:00:17UTC,5922actualstart23:01:04UTC originalclocksretained.
+Checkpoint041 interface observations:5921INITIAL-INTERFACE3521/SHA7b706e2ed9ba7ff87adc4e9ea060e17e30f7064f8b25e7bf5a44108087a2def6 and INITIAL-COMPOSITION11464/632d9c3e759d8c89faf854964bc65575ec5781adbd48f59f3b85564dff18cb7b frozenbeforeedits23:02:28UTC; rootinterfacewhole-read, movingimplementationunread.5920INITIAL-INTERFACE SHAb2fea1fde8ec75e534d73008c2c7cd1458a2b39b7569a26858a655bacdfcb38b reportedbeforeedits, rootwhole-readpending.5922actualstart23:01:04UTC. Originalclocksretained.
+Restart041 saved11027/SHA25645f5cffcc1ea028faf4326bce6a69c80452125afeb168ea5a095dea65c3e0a65. FreshhandoffSHA7a44a2fe1ff223a069ff71f40a067742cd9a39f5c7b8b32a9d013355699a0d15,CARD/Vision unchanged;untouchedHANDOFF_LOG162671/SHA6b0e61bd8dee0d60d611db339c26ac0a2010048f8b86271547f343b3d9f43bd5. Privatecheckpointpending, goalACTIVE notpause;5832STOP/unanswered5876, no targetexecution/adoption/publicact. Nextunused5923.
