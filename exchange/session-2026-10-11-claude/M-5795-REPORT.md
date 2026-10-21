@@ -1,0 +1,18 @@
+5795 completed the independent STATIC challenge of the exact frozen 5792 initial interface. No P0/P1 defect was established; two P2 contract precisions remain in the immutable PRIMARY.md:
+
+- F1: bind the new Holds whoami header to the exact returned identity body, preserving the incumbent issuer's fenced current-versus-returned-identity equality check.
+- F2: specify how the reopened explicit owner recovers the same durable profile transition ID after the initiation call's result is lost, so the named exact-ID reconciler is reachable without guessing or creating a new transition.
+
+PRIMARY.md is 13,476 bytes, SHA256 f15b97f2adb4989ffb93036b471227d1dfa1f20996f4799439d833ce4116e075, frozen at 2026-10-21 13:51:57 UTC and reported to root. It carries concrete hypothetical interruption/identity schedules, source/authority evidence, rejected counterexamples and ten coverage dimensions. The target is 12,621 bytes, SHA256 8b50de888a07cadfede96a667d4163b3e9a34f922625705e1aca052126b255ea.
+
+Later 5792 addenda and root5794 remain unopened. This report supplies no final-design, joint-protocol or final-source signature. The explicitly test-only provider was not mistaken for real activation. Exact human recovery authority was read only from the admitted 5755 record and public R126/R246/R259/R265/R276; the separate 5760 execution question remains unanswered.
+
+All tests UNRUN. No target/helper/test execution, runtime/provider/database/browser/process probe, network action, children, product/canon edit, activation, publication, adoption or acceptance record. Report writing stayed inside 5795. ARRIVAL.md discloses the public traveling-constitution Card/pin reads required by the user-supplied repository door; no vault content was read or reproduced. INPUT-IDENTITIES.json distinguishes actual targeted coverage from metadata, searches and truncated output. OUTPUT-INDEX.json excludes itself and identifies all other files in the owned directory.
+
+Explicit recorded stop: the initial-only review is complete and handed back; no source work or further review begins without a new bounded instruction. REPORT.md and FINAL-TEXT.md are byte-identical. Clock and handback status are recorded in CLOCK-HANDBACK.json.
+
+Post-freeze continuation, 2026-10-21 13:56:37 UTC: after the initial handback, root gave a new bounded instruction and separately released only 5792/IMPLEMENTATION-RESOLUTION.md and PROFILE-TRANSITION-DURABILITY.md. Thus the earlier unopened/stop statements describe the primary handback, not this later status. Both released documents were read whole; root5794 and5791 remain unopened. No primary bytes or initial judgment changed.
+
+SECONDARY.md is 6,971 bytes, SHA256 cfa6b458846f2137cfce581e920bdc23e5115fe2f8a9bad2cc98ebf532ef0414. It records F3, a further P2 precision: immutable profile-transition inventory anchor D1 must be distinguished from lawful current inventory D2 after rotation or selected restore, with an exact descendant/current-readiness proof. It also verifies the claimed old K table/R record-kind refusal seams by static source reading and explains the safe staged prefix ordering. No P0/P1 defect was established. The later W1 instruction to read K after a lost acknowledgement addresses F2's mechanism in principle; exact transition-ID selection still awaits a named seam. SECONDARY-INPUTS.json identifies this separately released evidence.
+
+No final-design or final-source signature is supplied. All tests remain UNRUN and no product/target execution or edits occurred. Explicit recorded stop after the bounded secondary handback: further implementation, adoption, runtime action and broader reviews remain outside this report's authority.
