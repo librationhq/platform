@@ -1,0 +1,9 @@
+Private original root source-only registration; no runtime permission or public publication.
+
+# 5733 source-only registration complete
+
+T2 off-cliff STATIC, completed2026-10-21T01:24:10.282966+00:00before01:43:01.892830UTC earlycutoff. Exact5722binding SHA256:bf7df7773dc8f1fde0ba5dfff2e76cecb13e443eb45393ea5e902c602c8dc0bd; newsourceadoption SHA256:b0966f901cb74bc5bedc9a625dbb4ca9dd66f80f0ecfa9b98d7fc8c962bc66f7. Five existing-schema records issued: two verbatimprivate reviews, digest, instrumentregister and adoption. The register preceded adoption. SOURCE-REGISTRATION.json pins everyissuedrecord. ExistingREVERT.md and all7source/49directinput rows match beforeandafter; no source/makerindex rewrite.
+
+Root read exactcommandplan/contract/revert, verify_sources source-onlyschema and historical registration precedent. Whole5728/5729handbacks and their explicitly bounded conclusions were read before disposition. Retainedfullsource reviews are not replacedbyfreshhashchecks. Guessed PLAN/INSTRUMENT-CONTRACT/REVERT/root_capture names were ordinary inspection misses; actual indexedCOMMAND-PLAN/CONTRACT/REVERT/capture_finite names were used. No targetimport/eval/compile/helper/test was invoked.
+
+Original5676STOP/pending5677remain. All16bootstrap/36consumer/6focusedmethods areUNRUN. No currentbootstrapreuse, routebasis, manualselection, actual/tool/transcript/root-read/permission or qualificationreceipt wasissued. Exactaffectedstepexception, actual16qualification/currentindependentinterface-reuse/sufficiency, completeobligationhistory and per-callapproval stillowed. Source identity doesnotauthenticatethetooloruser. No native/resource/product/word/landing/realuse follows. Rootexcludedfromagentcounts. STOP5733; current5732serverbypass and5726client remainarmed, thenfullcomposition and independent review.
