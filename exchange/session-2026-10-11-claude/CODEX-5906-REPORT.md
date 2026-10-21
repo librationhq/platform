@@ -1,0 +1,19 @@
+5906 final ordinary source review of frozen5900
+
+T2 off-cliff STATIC. Complete bounded review; STOP. Root did not build5900; prior root5890 dependency is excluded from independent certification. Final judgment: four distinct P2 source defects require correction. All26 new and19 prior storage tests remain UNRUN; three new real-context cases remain unavailable. Owned storage is categorically closed and new-table DELETE privilege absent.
+
+Root PRIMARY froze22:18:23.519453UTC before counterpart assignment/opinion;5908 PRIMARY froze22:27:51UTC before reading root. Both remain immutable. Root's two findings and counterpart's three overlap once. Both reviewers traced and support the four mechanisms after comparison. Source findings are not observed runtime failures.
+
+1. The legacy target guard rejects admission_intention but not profile_prepare/profile_ready, although raw ProfileStore accepts those kinds and the old target format cannot carry their A/H/G state. The explicit refusal-only scope requires all three unsupported kinds to refuse. Assess the earlier same-receipt replay path too. Preserve real old-only positives and add profile-prepare/profile-ready negatives with unchanged durable state. Root F1 was accepted by5908 after comparison, narrowing its initial positive target-fence observation.
+
+2. Standalone deletion commits its outer transaction, then attempts independent R ACK, then increments committed_command_groups. ACK failure reports zero already committed work, and absent-home retry cannot recover that count. Count after known outer commit and before ACK; rollback/no-delete and absent replay remain zero. Root F2 independently matches5908 F1. Actual commit-ACK-failure, rollback and replay witnesses remain required.
+
+3. Candidate selection prepends100 due admission-accounting records to incumbent accounting. Their cleanup unconditionally stays; the same prefix can consume every repeated100-group visit. The three-queue round counter does not rotate within this prefix. Retain the cleanup prohibition and shared allowance while ensuring incumbent eligible work cannot starve. Require repeated visits with more than100 stayed new records and eligible old work.
+
+4. Debt enumeration uses include_completed=True on a chronological scanner that always stops at100.100 completed records can hide a later pending lost-ACK operation permanently. Once its physical clock is deleted, the clock query cannot recover it. Discover unresolved operations despite completed history and separately reconcile completed existing debts, or provide bounded complete continuation. Require the greater-than100-history/lost-ACK/actual debt-handback case.
+
+Root read whole5908 PRIMARY and traced commands944–1026,1120–1196 and1990–2058; scanner248–259/wrapper660; raw target710–747 and early receipt return. Earlier review traced actual worker partial boundary and consumed-group count-before-ACK control. The two queue/debt defects were missed by root initially and are explicit post-comparison findings.
+
+Structural checks:20 freeze members,28 source leaves plus SQL,25 index rows plus index; report equality; four nonexecuting AST parses; four forward/four inverse literal patch reconstructions; old codecs/function boundaries preserved as STATIC-CHECKS records. Evidence preparation syntax error occurred before any write and was corrected; no target execution or tool refusal. Sourcefreeze SHA2561d83005d85ea155feb3014a2ab6d1029674899d96aca26b5e830cd5337ceea8f; maker report SHA25625b7445b48f83e2d2cf8f2b35baea538ab93b389bc761c3ce55249cd0f7b6723. Original5900 remains unchanged. New bounded correction, independent reviews, explicit composition and actual qualification are owed. No adoption/authority/public act;5832 STOP and unanswered5876 unchanged.
+
+Completed at 2026-10-21T22:30:21.423218+00:00

@@ -1,0 +1,17 @@
+5905 final ordinary source review of frozen5901
+
+T2 off-cliff STATIC. Complete bounded review; STOP. Root did not build5901. Prior root5890 dependency is excluded from independent certification. Final judgment: two supported P1 source defects require correction. All28 prospective tests remain UNRUN; five real-W7 positives remain unavailable. This is not operational acceptance.
+
+My immutable PRIMARY initially found none. Independently frozen5907 found both defects. After reading its whole PRIMARY and location correction, I traced the actual sources and support both. Root PRIMARY froze22:24:29.948108UTC; counterpart freeze observed22:25:27UTC. Neither current judgment was exchanged before both freezes. The initial miss remains preserved.
+
+F1: completed restore membership is proved with actual random barrier identifiers, but _storage_protection also requires ordinary UUID5 pauses for that same retained interval. Actual begin creates random barriers; own-session sync skips ordinary materialization; finalization closes the actual barriers and acknowledges R. A lawful completed restore can therefore be refused absent an unrelated later sync. Distinguish fully joined completed sessions from ordinary safety hooks, including ordinary hooks with cause restore. Preserve exact closure and physical-clock proof. Require a real completed-restore positive and ordinary-cause/forged-membership negatives.
+
+F2: for a new pending R PREPARE, _storage_fenced_root checks its safety bound but omits equality between the envelope's recorded FENCED row and the actual P FENCED phase row. R's DATA validator permits another positive write_transaction distinct from read_transaction. Existing old-root/current-P checks do not supply this missing new-receipt join. Select the unique actual new envelope and compare its complete fenced row while retaining source/revision/root checks. Require real matching and one-field contradictory-row cases; unavailable old-active/W7 prerequisites must not be fabricated.
+
+Post-comparison trace:5901 helpers819–1055 and _fenced_retained255–260;5893 begin1231/1247–1260, sync1391–1394, finalize1698/1744–1746/1757/1776; retained envelope149–159 and state/prepare300–398;5850 validator356–373.5907 LOCATION-PRECISION corrects approximate original pointers without changing its finding. These are source inferences, not executed failures.
+
+Prior structural checks stand:22 freeze members/binding,28 source leaves plus5897 SQL,24 index rows plus index, report equality; two AST parses without imports;46 unchanged P methods plus9 other functions and61318-byte prefix; two changed methods plus five helpers; two forward/two inverse inert patch reconstructions. Own initial patch-header/count assumptions were corrected. Final-report preparation also had a Python syntax error before any file write; corrected evidence authoring is not a target run or tool refusal.
+
+Exact sourcefreeze SHA2566173e3766c07be331ecffb84501a5248568e108df6b00bbad488bb9fe24e6ea8; P SHA256df4fa2b454dbc5932ecc0a4b88dc84ae030b34c469d37268496b2367c493a0b5; tests SHA256cb5e4b2c85f705273506b87abdddec7d99bf7dcba89828df9699b3491aeed4d6. Categorical READY stays closed. Correction, separate independent review, explicit composition, actual qualification and broader retention/restore integration remain owed. No source adoption, target execution, authority or public act.5832 STOP and unanswered5876 remain.
+
+Completed at 2026-10-21T22:30:21.423218+00:00
