@@ -1048,3 +1048,83 @@ Specialist engagement remains proposal-only: scoped accessibility and native-lan
 **COST.**
 
 Since the previous442-return cutoff,83 additional completed agent handbacks were verified:29 makers,49 reviewers and5 investigators. Cumulative525=161 makers+328 reviewers+36 investigators. Root work is excluded; completed negative/partial judgments are included; pending or not-yet-preserved returns are excluded. These are work-accounting counts, not passing tests or integrated capabilities. Per-round token and dollar telemetry is unavailable; the goal counter is not interval billing data. No paid provider call, account/model/billing change, reset or credit purchase is claimed or authorized here. Complete functional platform, readiness for the separate comprehensive adversarial examination and authorization for real use remain distinct.
+
+
+## Digest — 2026-10-21 21:00 IST
+
+Actually written 2026-10-21T15:35:29.883090+00:00 UTC (2026-10-21T21:05:29.883090+05:30 IST). Evidence cutoff:565 verified and preserved completed agent handbacks. Source work remains active; this is a scheduled account, not a pause or completion claim.
+
+**WHAT LANDED.**
+
+No new merge. Explicit origin/main fetch and GitHub PR read at15:25:20–15:25:27UTC, followed by exact local ref/log checks, confirm main7d9185acef112b0da5b3123350f9de6e9428066c.341 PR records:231 merged,110 closed without merging,zero open. Latest remains#342, codex-records-pr341-current-assessment-2026-10-17. No merge since the09:00digest. READ-CAPTURES.json and LOCAL-REMOTE-REF-READ.json retain requests/results. Both actual ledger paths exchange/CAPABILITY_LEDGER.md and exchange/CAPABILITY_LEDGER_IDS.txt are unchanged: zero rows moved,zero added,zero reworded. FLOOR-ENUMERATIONS is still absent from main; its actual private hand copy was read, never called landed.
+
+Private source progress: the121-path composition is an identity/reference map, not an installed or runnable product. The Holds acknowledgement repair exposed a deeper lost-response ambiguity: an old action's acknowledgement cannot safely erase an uncertain new preparation. The reviewed forward design now uses a server-issued reservation ID that becomes the actual command ID. A positive creation fence prevents future creation of that identity; it proves neither that no prior action occurred nor that existing work was cancelled. Independent review identified a hidden-command-existence response distinction; the accepted design correction makes absent/purged/undisclosable actual histories share the same control-only response and requires rollback of any actual cancellation that loses final disclosure.
+
+The isolated server and client companion context sources now have bounded independent review. They bind the current signed-in observation without pretending it is a fictional report context or enabling an unwired command consumer. A new source review caught pytest-style tests incompatible with the actual unittest gate. The corrected tests retain27 original cases plus3 focused additions, with independent source acceptance of the narrow correction. No test was run. The current client maker is implementing one bounded shared owner for exact known identities/reservations and honest uncertainty; the backend maker is preparing a bounded durable intention record in the existing key journal; the complete owned profile/generation lifecycle remains unwired. Both remain unfinished, private, unqualified source work. An unused reservation must not be turned into fictional past-work uncertainty; a lost preparation must not be erased by a fence or another action's ACK.
+
+The137-migration consumer's historical132 renewal-barrier source defect has been corrected, independently reviewed and source-adopted as exact5768. Source adoption is not execution authority. Its current39 finite models remain unrun. The newly prepared capture successor binds those39 and the future24-case bootstrap qualification while preserving the original5722 lifetime and all original stopped/partial histories; ordinary and bypass source reviews are active. It supplies no bootstrap authority, actual pass, reusable invocation or permission to repeat a stopped stage. The93 recovery cases remain a separate subject.
+
+The earlier seven-of-eight recovery qualifier evidence and two cleanup witnesses remain historical bounded evidence; they do not qualify the changed current capture mechanism. The eighth's20.504-second preflight-expiry refusal, the5676 process-list permission failure and the expired successful5677 replacement quiet are preserved. The successful quiet expired before load invocation. No new load/finite/native/resource/product run is inferred. The exact5760 successor execution permission remains unanswered. Runtime qualification is the current critical-path dependency; authorized static source preparation continues.
+
+Adverse judgments and the incomplete review below are preserved verbatim. A later source correction does not rewrite the original judgment or create a test pass:
+
+- 5750: 5750 final source verdict: NOT_READY. P2 F1 is a supported regression in the current-root global renewal barrier. DO NOT LAND OR EXECUTE this exact 5743 subject until the narrow source correction receives independent judgment and the separate runtime/authority prerequisites are met.
+
+- 5751: **NOT_READY, bounded STATIC source only. P2 F1 remains supported:** the label change drops part of the current-root historical132 resource barrier from global preflight renewal. Other reviewed profile/history/evidence changes strengthen their checks. No runtime, adoption, instrument, authority or platform signature is supplied.
+
+- 5771: **INCOMPLETE. No supported causal finding established before stop; this is not a supported NO, approval, acceptance or source qualification. All tests UNRUN.**
+
+- 5772: 5772 independent ordinary backend review: **CHANGES REQUIRED.** Two additional P1 blockers were confirmed after comparison with released5773; my primary's P1 legacy-admission gap remains separately identified. No source acceptance or runtime qualification follows. All tests remain **UNRUN**.
+
+- 5773: **CHANGES REQUIRED: two supported P1 source blockers. All tests UNRUN.** This review supplies no source acceptance, runtime qualification, adoption, authority, selection or actual record. Neither finding establishes an unauthorized action or disclosure bypass: both prevent the candidate from delivering the functional protocol it claims. There is no blanket NO over the platform or the 115-path composition.
+
+- 5774: 5774 independent client/source-regression review: **CHANGES REQUIRED**. Two P1 source defects and one P2 projection-refresh defect remain in the frozen 5765 client. This is a bounded static judgment, not source adoption, a landing signature, runtime qualification or platform acceptance. All tests are **UNRUN**; 5766 remains a late PARTIAL handback, never a pass.
+
+- 5779: 5779 independent correction review: **CHANGES REQUIRED** for one remaining legacy test-source mismatch. The production causes of all three5774 findings are corrected in5776 by static inspection. The original5774 CHANGES REQUIRED report remains unchanged as the judgment on its frozen5765/5766 inputs. No executed pass, old-red/new-green result, source adoption or platform acceptance is claimed; all tests remain **UNRUN**.
+
+- 5783: 5783 independent ordinary source review — the five-path5778 correction is coherent in source; one retained integration prerequisite remains a supported P1. Complete composed qualification remains NOT_READY. All tests UNRUN.
+
+- 5796: 5796 independent protocol-design primary — CHANGES REQUIRED, one supported P1
+
+- 5805: 5805 — CHANGES REQUIRED for exact5801: supported P1 test/gate incompatibility. The two pure production helpers remain coherent within their explicitly unintegrated scope; no protocol/profile/DB/recovery/product acceptance or runtime evidence follows. All27 prospective test methods and all runtime are UNRUN.
+
+- 5807: 5807 independent bypass source review — CHANGES REQUIRED: P1 test leaves cannot run in the repository gate
+
+Several early source assignments also handed back partial work after an observed clock discontinuity; these remain partial and never become timely complete reviews by relabeling. Subsequent bounded reviews examined corrected exact sources. Counts include completed negative/partial handbacks, not only accepted work. Complete integrated behavior, backend concurrency/restore, source-to-runtime adoption, full qualification and the landing ceremony remain owed.
+
+**WHAT WAS DECIDED UNDER STANDING AUTHORITY.**
+
+- R259/R265 ordinary engineering: preserve current entitlement, original recovery clocks, genuine credential classes and human first-performance controls while correcting lost-response ownership and source/test incompatibilities. No new person-visible history, role, final wording or recurring founder decision was invented.
+- R64/R89/R123 instrument discipline: accept exact5768 for source-only adoption after independent changed-source judgments; require fresh review of the5806 producer successor, genuine actual evidence and all original authorization/selection/history checks before use.
+- Ordinary architecture coordination: one client owner and one backend owner for the shared protocol; retire neither uncertainty nor evidence to simplify implementation. The current interface correction distinguishes unused control, known ID of unknown existence, observed actual work and future-creation fencing. Root reconciliation is not an independent implementation signature.
+- R293 recordkeeping: preserve exact reports and append corrections locally. No push, publication, merge, host-setting change, account/billing change or real use is authorized by this digest.
+
+**WHAT WAITS ON HIM.**
+
+The concrete pending decision is the already-present5760 execution question, proposed in5767: one additional quiet check and the five unattempted stages, tied to the exact independently reviewed current candidate, including24 capture and93 recovery tests. First recommendation remains the reviewed bounded scope: it enables the required qualification without claiming the previous quiet is still fresh or silently adding retries. Second recommendation is to leave that sequence stopped while static implementation continues; this preserves the current execution boundary but cannot establish runtime readiness. Do not ask again or infer assent from general CONTINUE. Each separately selected stage, fresh preflight, normal tool approval, complete evidence and refusal stop rule still applies. Source/capture changes do not broaden the proposal's grant.
+
+The original enumeration file contains15 literal SEALED — PENDING marks, comprising one global historical caveat and14 floor entries. Their current reconciliation is explicit below; resolved search/ratification answers are not reopened as founder blockers. The private extracted candidate is source-limited evidence, and the dated founder answers supersede the older NOT RATIFIED headings in the preserved derived drafts. No counted acceptance follows:
+
+- Global historical caveat: the founder authorized the14-input search on2026-10-16; the resulting private extraction and later derivations preserve the earlier refusal and source limitations. The original lane is not reopened by this digest.
+- AC-1: eight derived complete journeys and at least30 successful executions selected by the founder's ratification of exact derived packet r2; implementation and actual qualification remain owed.
+- AC-2: six governed-send classes/three-lock structure recovered; full mutation and worker-race obligations survive. Current complete qualification is unearned.
+- AC-3: the twelve derived conditions per channel are ratified; honest delivery states and independent sequences remain required.
+- AC-6: allocation/expansion inputs recovered; concealed evaluation custody, scoring and human/setup restrictions remain separate. No hidden-case execution or new human appointment is authorized.
+- AC-7: source matrices/pairs/profiles and ratified24-journey specification retained; professional accessibility, actual devices and degraded-profile evidence cannot be substituted by source review or jsdom. Specialist engagement proposal still needs preparation, not an invented new permission before that preparation.
+- AC-8: false-execution/injection matrix inputs recovered. Q95's unusable invocation was retired by the founder while its missing-workflow proof obligation stayed open; source work is not that proof.
+- AC-9: temporal shapes/domains recovered and24 derived probes ratified, with independent history-model obligations retained; current actual qualification remains owed.
+- AC-10: twelve durable-boundary inputs recovered; crash, ambiguity, reconciliation and concurrent-correlation obligations remain, without promoting a historical local witness into current integrated acceptance.
+- AC-11: property classes/axes/critical-set/covering-array source structure recovered. The old pending label is not by itself an unanswered founder question. No new authority conflict has been established here; construction and evidence must satisfy the adopted floor.
+- AC-12: tamper-family inputs recovered. The founder already preserved distinct250ms hot-tenant and500ms contention floors with250ms throughout as an engineering target; throughput, visibility, freshness, recovery and resource requirements remain.
+- AC-13: source controls and ratified120-case matrix/omission-context specialization retained. Privacy, proofing, expiry, human appeal and lawful continuation remain required; ratification is no implementation pass.
+- AC-14: source language/script/state inputs and the founder-ratified complete100-condition emergency specification retained, alongside2400utterances,12lanes, property tests and supplementary witnesses. None is discharged by one visible emergency message.
+- AC-15: the derived complete schedules were ratified; the full crash/recovery/interleaving obligations and stated limits remain unearned until demonstrated.
+- AC-16: surface/direction/outcome inputs recovered; full shield, foreign-projection, named-backup and leakage evidence remains required.
+
+AC-5 is a separate resolved derivation: the founder selected260 directly evidenced reports, preserving the100 onset and100 breaker-blocked reports plus60 distinct fault/probe reports, per-report limits and three-run qualification. AC-4's publicly enumerated matrix and supplementary obligations also remain binding. No Phase1 deferral is proposed.
+
+Concealed grading retains the founder's one-time setup preference and the authorized public fictional prototype stage only; final host/custody/mechanism and real concealed operation require their concrete later decisions. First recommendation remains a fully scoped, independently reviewed mechanism before setup; second remains the existing manual process until that mechanism earns approval. Specialist accessibility/native-language work remains scope/budget proposal preparation; first recommendation is the approved scoped specialist route, second qualified founder-nominated reviewers with the same evidence requirements. Neither is contact/hiring/spending authority. Real carrier integration/physical reach, real deployment, keys and real-use authorization remain later prerequisites. Spotlight settings are unchanged.
+
+**COST.**
+
+Since the09:00digest525-return cutoff,40 additional completed handbacks were verified and preserved:19 makers,19 reviewers,2 investigators. Cumulative565=180makers+347reviewers+38investigators. Root work is excluded; completed negative/partial judgments are included, active or unsaved returns excluded. These counts are work accounting, not tests, outcomes or percentage complete. Active assignments at this cut are5811client maker,5813backend maker,5814independent capture-source reviewer; root5815counterpart review is preregistered and begins after this digest. No model/billing fallback is used. Per-round tokens/dollars are unavailable; the long-running goal counter is not interval billing data. No paid provider/model call, credit purchase, reset or account change was made in this digest work. Complete functional platform, readiness for the separate comprehensive adversarial examination and permission for real use remain distinct.
