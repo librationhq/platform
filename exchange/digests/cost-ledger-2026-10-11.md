@@ -3802,3 +3802,59 @@ Nextunused5940;completedcount638unchanged;goalACTIVE;5832STOPandspent5677/5760 r
 
 
 2026-10-22T02:29:34.181964+00:00 —5938 preparation complete02:28:18.965260UTC;report4007/SHA313ba5d55217b8f9fdb277f7f5b4fdbdb572090e8085c75dc819c3aa63811091 saved. Source-only A813/11f1666cab2ef63e7704f195dafb99a4bce53c0f0854fb4b7a5e04129edeb8a7;authority2025/9f4537d09aa1ced07092962d3f6ccda650a732a394c3bc588242c3a3db70cff0;no source edit/runtime/claim.5940 independent final pending;original clocks.5937/5939 reports saved;5935/36usageSTOP partial. Count639 unchanged. Checkpoint043NEXT 5340/SHA18e71059e065d323dd254b8a9cd5942f8dfb448345020ba82b0cb7098d5592b0. Nextunused5941; explicit runtime STOP until5940and manualfirstprogram selection; goalACTIVE. Localrecordscheckpoint follows; neverpush.
+
+
+2026-10-22T02:31:17.429964+00:00 —5938 complete including privatecheckpoint04302:30:12.009770UTC,commitf530c10fcad659be789a244ca001c5de8e79e376;6ownedfiles verified,only unrelatedHANDOFF_LOGdirty.5938STOP originalclockmet. T2off-cliff5941 preregistration; no selection/use until5940final accepted:
+{
+  "unit": 5941,
+  "owner": "root",
+  "role": "manual first route-bootstrap qualification and complete original evidence reading",
+  "registered": "2026-10-22T02:31:14.853814+00:00",
+  "mandatory": "2026-10-22T02:56:14.853814+00:00",
+  "hard": "2026-10-22T03:01:14.853814+00:00",
+  "status": "preregistered; wait for5940 final before selection or use",
+  "brief_sha256": "1186020990bb22489d9151489feda0d12643e08e0ebdf8de16a06747b84558cd"
+}
+No runtime yet; nextunused5942. Count639unchanged;goalACTIVE;5940originalclock.
+
+
+2026-10-22T02:34:45.352091+00:00 —5940completed02:33:31.149365UTC beforemandatory;root read7337/SHAf35f3d6e05b81be59657adbf7f338a24547f9408c74d5418385458f0c2056356 whole and verified22members/exact23census. No supportedP0-P2 permission/history/schema issue; accepted at exactbounded scope. Count640=208makers+387reviewers+45investigators;rootexcluded. Root5941 now separately manually selects only first route-bootstrap after that acceptance:
+{
+  "at": "2026-10-22T02:34:42.254879+00:00",
+  "decision": "root manually selects first route-bootstrap only after complete5940final read and acceptance",
+  "review": {
+    "bytes": 7337,
+    "sha256": "f35f3d6e05b81be59657adbf7f338a24547f9408c74d5418385458f0c2056356"
+  },
+  "review_index_members": 22,
+  "review_census": 23,
+  "selection": {
+    "path": "/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5872/candidate/TRIPLET-SELECTIONS/route-bootstrap.json",
+    "bytes": 4270,
+    "sha256": "806e847dec7ca966ee3abf8287e40fe0933762e4ad2f51b3f827d487ed0b8fb1"
+  },
+  "outer_module": {
+    "bytes": 12818,
+    "sha256": "5a6bcb36a31e30b2578c1aaafa91b82aaa38f2a811dea88daefa6d5d7a2cc178"
+  },
+  "runtime": "not invoked yet",
+  "other_agents": "all stopped; no delegated runtime"
+}
+Actualouterinvocation next; no nextprogram/admission automatic. Original5941clock remains02:56:14.853814mandatory/03:01:14.853814hard. No retry/fallback;5832STOPand5935/36serviceSTOP unchanged.
+
+
+2026-10-22T02:40:19.211117+00:00 —5941 first route-bootstrap attempted02:35:40.050Z outercall3fa4e6f206ff4612ad9965db472f8eb5/cell669 and STOPPED.7requests completed,3directchildren,zeroinnerpolls. Quiet/load passed;finite35cases reports R12/R14 failed,child1/wrapper125/finish125;rawfinalized/knownreaped/groupempty perrecords. FixedclaimSTOP preserved;noADMIT/no laterprogram. Rootalso detected actualouterrecipe omitted changed-original-handle check: actual12747/b8e1317fac6fe4e08e4dfa81c6437a492cbbc9e647bf6355ca1cbaaa63042b61 vsselected12818/5a6bcb36a31e30b2578c1aaafa91b82aaa38f2a811dea88daefa6d5d7a2cc178. No polls occurred but exactsource mismatch invalidates qualification;rootdisclosed. Bothfailureandmismatchpreserved, no retry/recut/waiver. T2STATICactualreview5942 preregistered:
+{
+  "unit": 5942,
+  "owner": "qualification_bypass_5867",
+  "role": "independent failed-actual evidence and static cause review",
+  "registered": "2026-10-22T02:40:14.850583+00:00",
+  "mandatory": "2026-10-22T03:00:14.850583+00:00",
+  "hard": "2026-10-22T03:05:14.850583+00:00",
+  "status": "preregistered before dispatch",
+  "brief_sha256": "d7445554273d437467b764c69cc83e6d0accc3108c68dce4845958f4c6deead2"
+}
+5941continues onlyevidence/reportunderoriginalclock; nextunused5943. Count640unchanged;goalACTIVE.
+
+
+2026-10-22T02:55:17.444596+00:00 —5941 stopped first qualification; report5203/SHA5921ada150984f49aceb7496cb07bd2ccc793311341dabc806d38fd298e1c496 complete02:53:54.063207UTC.5942 complete02:51:12.697003UTC;root whole-read report8484/SHAa423a8331bcaa01cb43c860a61e7ab098ef05de773cf9a67281ab2a61c6f054b and verified21members/exact22census. Two P1 findings accepted diagnostically, not qualification: omitted exact-source handle check and fixture resource-generation conflation.35ran/R12,R14failed; no retry/laterprogram/ADMIT. Count641=208makers+388reviewers+45investigators. All actorsSTOP;5935/36refusalsunchanged. Checkpoint044NEXT saved;nextunused5943;fullgoalACTIVE. No public act. Original5941mandatory02:56:14.853814/hard03:01:14.853814 retained. Privatecheckpoint follows.
