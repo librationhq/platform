@@ -1,0 +1,228 @@
+{
+  "schema": "root5975-additive-source-activation/v1",
+  "owner": "root",
+  "tier": "T2 off-cliff static source adoption",
+  "started": "2026-10-23T08:22:24.971434+00:00",
+  "completed": "2026-10-23T08:22:24.975005+00:00",
+  "source_root": "/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5964/candidate",
+  "binding_sha256": "3735e738f829a4b3a6ffcb5bbba5b6bd2db9d311a0a62dc24e982b91d8f934a7",
+  "adoption_sha256": "c0c3703f23591d3155466e5a72a8cbfce3619df0c1db850936a7f2fa22868419",
+  "unchanged_frozen_source_leaves": {
+    "CANDIDATE-STATE.md": {
+      "bytes": 487,
+      "sha256": "3fd84a86b864614f56174191300878dd8d7f1cf7930610aa532002fc0b6d281f"
+    },
+    "CANONICAL-VECTORS.json": {
+      "bytes": 35483,
+      "sha256": "6ea8b65ec1c037c4cf1455caa56a759cc4810d0eb036a1fc138126852ae0e8e0"
+    },
+    "COMMAND-INVENTORY.json": {
+      "bytes": 39118,
+      "sha256": "03798e3bb76be0740e2cb3fb921912cc9c12b29164f217a494ea5a78b1888731"
+    },
+    "COMMAND-PLAN.md": {
+      "bytes": 4848,
+      "sha256": "b44595e6cab005edb5bf6225631458ec1a0680767e8db13ef6c61540b57c106b"
+    },
+    "CONTRACT.json": {
+      "bytes": 8392,
+      "sha256": "d9743ab5d7f0ea2d838fed43315456e749c4640cf6867af990b9e1a7401fc84b"
+    },
+    "JS-ROUTE-MODEL-MATRIX.json": {
+      "bytes": 2567,
+      "sha256": "6948fa432c1363d90727431b453cbeca0904a868b3ed5bb6d9020b226d793850"
+    },
+    "LOADER-CONTRACT.json": {
+      "bytes": 247,
+      "sha256": "0eceba5cf6a637f44065aa64f7a426386be1057ca0075631119e68cbd9db3bed"
+    },
+    "LOADER-MODEL-MATRIX.json": {
+      "bytes": 50065,
+      "sha256": "b1c8d257d2d5c9d47ffe593d82a8a0fb9f21e8cddcab1c9ef9225278f77c1cfc"
+    },
+    "LOADER-SOURCE-COVERAGE.json": {
+      "bytes": 6876,
+      "sha256": "73cfdf75b6479fc2bb72a50b28c80c468f09c8074a6000f5cc0ff2cfc59e873d"
+    },
+    "NATIVE-OBSERVATION-CONTRACT.json": {
+      "bytes": 947,
+      "sha256": "3f977840f9588a8fb3c0c7816bd167cf4695ed76e20b43a21e6054731d057de6"
+    },
+    "READER-HOST-MODEL-MATRIX.json": {
+      "bytes": 3238,
+      "sha256": "f55f655b767cfe63c476264401190d7596ad182784963090eb54e3a6ffbc7902"
+    },
+    "READER-MODEL-MATRIX.json": {
+      "bytes": 8576,
+      "sha256": "706afea431ac062188e1dfd8f1d82aa6c41deb2b393ac164c45e91a67efb430d"
+    },
+    "RECORD-REQUIREMENTS.md": {
+      "bytes": 6155,
+      "sha256": "3071e3d07cc8505b0b67bc63ba243b56b4c484c5b655a4443e06681354640b5b"
+    },
+    "REVERT.md": {
+      "bytes": 541,
+      "sha256": "4c8b5757e04d458c86b5f3f5cacbe112f9d4c7b0479c755fc9ae3c7a2bac8b17"
+    },
+    "ROUTE-MODEL-MATRIX.json": {
+      "bytes": 16684,
+      "sha256": "8ef485c664ffb119339ec3008a3cfa652887ad09d571c0bc956842f0d4522a19"
+    },
+    "SHA-VECTORS.json": {
+      "bytes": 18677,
+      "sha256": "fbdad6c5bbcfb7cc6df37be98879c7ff1a292fc315ed7d22c1e0e20725e67bca"
+    },
+    "TESTED-RECIPE-MODEL-MATRIX.json": {
+      "bytes": 1585,
+      "sha256": "b9b37f7e18e10f5716bf695ee41a4d91033d340e97b4cafd6cb4fef866adc74d"
+    },
+    "capture_js.py": {
+      "bytes": 36644,
+      "sha256": "1bce63b043e5d0b92007299eb05a0186fdde3cb7f83b0562d91aa60692c49feb"
+    },
+    "dispatch.template.js": {
+      "bytes": 5171,
+      "sha256": "fc1ab84b68d079e8d143b4e6f3cc8b3daed90d9b374928ec6c8e02b3fb9d4e71"
+    },
+    "fixture_core_publication.py": {
+      "bytes": 6280,
+      "sha256": "7e626d353c69f2a8a9e965768562d737b295e3bb044ac78b64e5eeedbd70cb2c"
+    },
+    "fixture_resource_observer.py": {
+      "bytes": 11734,
+      "sha256": "3dc6b513d46b817d32cb0df9bd2b8429793998a401e378eeea8566c22915b5eb"
+    },
+    "js_evidence_bridge.py": {
+      "bytes": 10627,
+      "sha256": "f2a29ebc866b751eb8dee718ec67fe0850bef2d58a5badf0cd696e930bc57532"
+    },
+    "js_qualification_recipe.js": {
+      "bytes": 12557,
+      "sha256": "10083552d4937f1bfee9aef4177099fb89377659441a4b2892e36b91248acfde"
+    },
+    "js_route_models.cjs": {
+      "bytes": 24771,
+      "sha256": "41949f0649228ad5233f5db108d26e08bceeaa9b626d125954c36a1edce59f4b"
+    },
+    "loader_models.cjs": {
+      "bytes": 58992,
+      "sha256": "904cd032d8de88cf6b6256ffa99f306f2455d01afae280232e71b147b696b7be"
+    },
+    "node_observation.cjs": {
+      "bytes": 252,
+      "sha256": "4069e40bc5d2977485c66bdee4f3f853fc67956a3b77d4923d1f70225b5efe55"
+    },
+    "preload.template.js": {
+      "bytes": 10747,
+      "sha256": "733b2414bdd243698b29f1076a68feef75457eb5fbd0b8038a81d235e295ab9b"
+    },
+    "read_payload.py": {
+      "bytes": 4518,
+      "sha256": "0cc7bae6911148c7d591e68d76f8ca8b01a87afa8ea28123f1c70345f3357646"
+    },
+    "recipe_models.cjs": {
+      "bytes": 1493,
+      "sha256": "aaa706e6585af09a0bf61815bb893af70b71deefe1af2f8504d0336cc3520543"
+    },
+    "route_bootstrap_models.py": {
+      "bytes": 3895,
+      "sha256": "6ca8363031b98db0ea5a48258203003f6b3d3054a281729b13ca9c662f92f4c8"
+    },
+    "runtime_identity.cjs": {
+      "bytes": 376,
+      "sha256": "6bbc051eec8a5996df4641fa4da3965d0aca8e6464853ab424bc0a30ff950deb"
+    },
+    "staged_records.py": {
+      "bytes": 23711,
+      "sha256": "fd001e497fbf3ebfe5554e3abf0f6fb11039639ce7336adf189ec4b77cc1e99a"
+    },
+    "test_js_route.py": {
+      "bytes": 65234,
+      "sha256": "96ec6405c68a45005904a072f564d375cdb9cc7014937918fe1403b4ba7f8956"
+    },
+    "test_reader_host_models.py": {
+      "bytes": 13421,
+      "sha256": "1128e052e689ddf5a546dc1836a74f041546dbadd694bc00d42eeaaba50ea225"
+    },
+    "test_reader_models.py": {
+      "bytes": 28147,
+      "sha256": "a4de2021c2910ca58921770ddb2be1faac74430952d67663c52294f185fd4b69"
+    },
+    "test_staged_records.py": {
+      "bytes": 27867,
+      "sha256": "9faadb1d1d4d1a7ec1d08cbe745823b3875f442657cb64d01a8347ac4afa1fd0"
+    },
+    "tested/RECIPE-MODEL-MATRIX.json": {
+      "bytes": 1585,
+      "sha256": "b9b37f7e18e10f5716bf695ee41a4d91033d340e97b4cafd6cb4fef866adc74d"
+    },
+    "tested/conditional_recipe.js": {
+      "bytes": 12418,
+      "sha256": "0a057ab4d45336a2dd7bf50703fc776f70e87d22089010cd18e1efec6c4b0e3d"
+    },
+    "tested/production_models.cjs": {
+      "bytes": 23914,
+      "sha256": "010b4ff318405c6b701cf5ccbd5e23913ad0902bd3f2f75cec331bcfa4b75135"
+    },
+    "tested/recipe_models.js": {
+      "bytes": 23864,
+      "sha256": "587c1069c9919e6dd3bb226feeaafd4ff5b93dc09c7aee1efb41124331fd3728"
+    }
+  },
+  "added_metadata": {
+    "BINDING-MANIFEST.json": {
+      "bytes": 16957,
+      "sha256": "3735e738f829a4b3a6ffcb5bbba5b6bd2db9d311a0a62dc24e982b91d8f934a7"
+    },
+    "INDEPENDENT-BYPASS-REVIEW.md": {
+      "bytes": 13406,
+      "sha256": "e7368f95e5dcaad686b6106fc89e109c2caf744cdb858bfd58073b1ce42b9570"
+    },
+    "INDEPENDENT-REVIEW.md": {
+      "bytes": 12223,
+      "sha256": "1c245cd1d6b4877b3e6f49a91d725c9af78d1c74fb963fce7174c6f250629c84"
+    },
+    "ROOT-ADOPTION.json": {
+      "bytes": 815,
+      "sha256": "c0c3703f23591d3155466e5a72a8cbfce3619df0c1db850936a7f2fa22868419"
+    },
+    "ROOT-DIGEST.md": {
+      "bytes": 3344,
+      "sha256": "5ba914e1c5896d10eb04e1040da1331e8e427c05ab2a9e4fe48380a118e9de98"
+    },
+    "ROOT-INSTRUMENT-REGISTER.json": {
+      "bytes": 6143,
+      "sha256": "da0b36bc9473497afa96f1a2a354773399e2e4247f5d9e1159b52cd304c4a129"
+    }
+  },
+  "source_file_census": 40,
+  "post_adoption_file_census": 46,
+  "ordinary_binding_review": {
+    "path": "/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5973/REPORT.md",
+    "bytes": 9758,
+    "sha256": "43f5a69270ee57ea9e1764bd02ef78a30edf1cdb9b72e1373126e4c21cb09135"
+  },
+  "bypass_binding_review": {
+    "path": "/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5974/REPORT.md",
+    "bytes": 10818,
+    "sha256": "781b386cb32d107d23c0b3cca9ad79de246f1588cc8462e78f6dc88c2c5d708b",
+    "R123_answer": "NO"
+  },
+  "source_reviews": [
+    {
+      "path": "/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5970/REPORT.md",
+      "bytes": 12223,
+      "sha256": "1c245cd1d6b4877b3e6f49a91d725c9af78d1c74fb963fce7174c6f250629c84"
+    },
+    {
+      "path": "/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5971/REPORT.md",
+      "bytes": 13406,
+      "sha256": "e7368f95e5dcaad686b6106fc89e109c2caf744cdb858bfd58073b1ce42b9570"
+    }
+  ],
+  "decision": "activate exact reviewed source-only adoption; no execution or human authority",
+  "historical_pending_wording": "Preserved in frozen5964 source and proposed root digest. This separate later activation resolves only source-adoption pending status; originals remain unchanged.5964 original output census is historical; exactly6 root5975 metadata additions now coexist with40 frozen leaves.",
+  "execution": "NONE; all candidate behavior UNRUN",
+  "authority": "Fresh exact human decision and independent original permission/history authentication still owed",
+  "stops": "5941FAILED/NONCONFORMING and all prior stops,5935/5936service refusals unchanged"
+}

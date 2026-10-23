@@ -1,0 +1,13 @@
+{
+  "at": "2026-10-23T08:23:37.480770+00:00",
+  "tool": "request_user_input_async",
+  "state": "SENT; genuine human response not yet received or authenticated",
+  "proposal_path": "/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5972/FOUNDER-PROPOSAL.md",
+  "proposal_sha256": "2fa04583abda9326dce1d25d5f397a3ca5195326ea4f633ae2960f857340f7ba",
+  "options": [
+    "Authorize the exact three-program qualification (Recommended)",
+    "Keep execution held"
+  ],
+  "original_question_reference": "Retrieve genuine original tool-call record before authority construction; this local note is not that original",
+  "execution": "HELD; source adoption only"
+}
