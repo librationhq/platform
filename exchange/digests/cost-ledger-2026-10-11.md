@@ -4144,3 +4144,123 @@ Count651unchanged;nextunused5964. Root5960mandatory07:26:09.446912/hard07:31:09.
 
 
 2026-10-23T07:25:09.828821+00:00 — T2 off-cliff STATIC root5960 honest partial frozen, no execution armed.5961 partial excluded;5962 native source complete and5963 focused review complete, all UNRUN; complete reports and exact output/input identities read/verified. Count653=213makers+393reviewers+47investigators, nextunused5964. See CODEX-RESTART-2026-10-23-048.md. RootREPORTcc04e023d59a0eaec955ac42dfa8b87125ebc8efbaeb8df285ec51dd460ef0ad. Missing controls, full source reconciliation and whole-candidate reviews remain. Prior stops preserved. Full goal ACTIVE unfinished; current wave explicitly STOPPED at private checkpoint, next bounded source task requires registration. No runtime/adoption/claim/selection/retry/public act.
+
+
+2026-10-23T07:27:56.292983+00:00 — Checkpoint048 a4dc814248a49671c9b1af55846228bc9e74137c verified: ten exact owned files, index empty, unrelated HANDOFF unchanged, no push. Root5960 partial stopped before mandatory. Distinct successor reconciliation and disjoint source corrections/review preregistered below before work/dispatch; not deadline extensions or completion credit for partials. T2 off-cliff STATIC only.
+[
+  {
+    "unit": 5964,
+    "owner": "root",
+    "role": "successor source reconciliation, full reading and integration",
+    "registered": "2026-10-23T07:27:43.227328+00:00",
+    "mandatory": "2026-10-23T08:02:43.227328+00:00",
+    "hard": "2026-10-23T08:07:43.227328+00:00",
+    "status": "preregistered STATIC only",
+    "brief_sha256": "b1bb44e81ec4a05274a1b4b0a8633f331434efe4c6ece8e02707507c563cd13d"
+  },
+  {
+    "unit": 5965,
+    "owner": "loader_controls_5965",
+    "role": "complete JavaScript causal model controls",
+    "registered": "2026-10-23T07:27:43.227328+00:00",
+    "mandatory": "2026-10-23T07:52:43.227328+00:00",
+    "hard": "2026-10-23T07:57:43.227328+00:00",
+    "status": "preregistered STATIC only",
+    "brief_sha256": "0bdecb19be4da4ce6b12eb1f3757caa9d65199b3140759b7a6735ebc79975bf7"
+  },
+  {
+    "unit": 5966,
+    "owner": "reader_controls_5966",
+    "role": "complete bounded-reader causal model controls",
+    "registered": "2026-10-23T07:27:43.227328+00:00",
+    "mandatory": "2026-10-23T07:47:43.227328+00:00",
+    "hard": "2026-10-23T07:52:43.227328+00:00",
+    "status": "preregistered STATIC only",
+    "brief_sha256": "60e9085951cdd9df8056abc939816b67b48075e73e5a8e2330ff1153b549ffc6"
+  },
+  {
+    "unit": 5967,
+    "owner": "native_review_5967",
+    "role": "independent native staged authority and evidence-join source review",
+    "registered": "2026-10-23T07:27:43.227328+00:00",
+    "mandatory": "2026-10-23T07:52:43.227328+00:00",
+    "hard": "2026-10-23T07:57:43.227328+00:00",
+    "status": "preregistered STATIC only",
+    "brief_sha256": "d4ad165ce546805cf9f1588706743c96876ab375f299713461b7cf4863b6a9b3"
+  }
+]
+Count653 unchanged; nextunused5968. All candidate behavior UNRUN; prior stops/service refusals untouched. Full goal ACTIVE unfinished.
+
+
+2026-10-23T07:39:48.613911+00:00 — Root readwhole5967report andverified42input identities/exact12fileoutputcensus. AcceptCHANGES REQUIRED disposition: P1literaltruncation falsepositive andP2standalonepopulation mismatch, correctedonly5964source withS27–S30 pendingreview.5967completed07:36:16.913633 beforemandatory. Count654=213makers+394reviewers+47investigators. Original5961partialreader21temporaryfilewitnesses retainedseparately alongside5966deterministicmodels; no nativecoveragecredit.5968review preregistered beforedispatch:
+{
+  "unit": 5968,
+  "owner": "correction_review_5968",
+  "role": "independent review of native corrections and retained reader witness integration",
+  "registered": "2026-10-23T07:39:32.398391+00:00",
+  "mandatory": "2026-10-23T07:54:32.398391+00:00",
+  "hard": "2026-10-23T07:59:32.398391+00:00",
+  "status": "preregistered STATIC only",
+  "brief_sha256": "b0a87abca339eb00c6415a5208a682b312586601af15561b09f4996b8da13dd3"
+}
+Nextunused5969. Root5964 and5965/5966 originaldeadlinesunchanged; STATIConly, allUNRUN, noexecutionauthority.
+
+
+2026-10-23T07:45:18.591622+00:00 — T2 off-cliff STATIC5969 independent reader model source review preregistered beforedispatch.5966 frozen report readwhole and exact10fileoutputcensus verified; its11inputidentities and source reading remain root work. Counts unchanged pendingverification.
+{
+  "unit": 5969,
+  "owner": "reader_review_5969",
+  "role": "independent causal reader model source review",
+  "registered": "2026-10-23T07:45:06.303357+00:00",
+  "status": "preregistered STATIC only",
+  "mandatory": "2026-10-23T08:05:06.303357+00:00",
+  "hard": "2026-10-23T08:10:06.303357+00:00",
+  "brief_sha256": "a4cdde3e4dbbf7c1e9be3f0db815e2dde50512867a9e258955291416385a0399"
+}
+Nextunused5970. Root5964 originaldeadlineunchanged; priorstops preserved; noexecutionauthority.
+
+
+2026-10-23T07:50:12.656995+00:00 — Root readwhole5966 and5968/5969 handbacks, verified exactoutputcensuses and11/32/12 respectiveinput identities.5966 complete reader source contribution24methods accepted for integration only;5968 named corrections sourceacceptable;5969 reader component sourceacceptable. AllUNRUN. Count657=214makers+396reviewers+47investigators.5965 stillactive onoriginalclock; root5964 assembling123Python cases in4populations; no wholecandidate acceptance or executionauthority. Nextunused5970.
+
+
+2026-10-23T07:52:58.533202+00:00 — Root whole-read5965report and58992bytemodelsource, verified17inputs/exact17fileoutputcensus, copiedtwofrozenfiles.5965completed07:50:25.726374beforemandatory;146authoredcases,allUNRUN. Count658=215makers+396reviewers+47investigators. Wholecandidate reviews preregisteredbefore dispatch; codeheld, documentation/finalfreeze stillroot5964work.
+[
+  {
+    "unit": 5970,
+    "owner": "whole_ordinary_5970",
+    "role": "independent whole-candidate ordinary source review",
+    "registered": "2026-10-23T07:52:43.019114+00:00",
+    "mandatory": "2026-10-23T08:17:43.019114+00:00",
+    "hard": "2026-10-23T08:22:43.019114+00:00",
+    "status": "preregistered STATIC only",
+    "brief_sha256": "ec13ca22aafa903117c69a9d2178e2bda575ec9437a8a9a7b0e972f18abcc60d"
+  },
+  {
+    "unit": 5971,
+    "owner": "whole_bypass_5971",
+    "role": "independent whole-candidate bypass source review",
+    "registered": "2026-10-23T07:52:43.019114+00:00",
+    "mandatory": "2026-10-23T08:17:43.019114+00:00",
+    "hard": "2026-10-23T08:22:43.019114+00:00",
+    "status": "preregistered STATIC only",
+    "brief_sha256": "0e4d72cc85d990e2f768038a77234d9a157f18db3c8106826742ed10726f966f"
+  }
+]
+Nextunused5972. No executionauthority; originalroot5964deadlineunchanged.
+
+
+2026-10-23T07:59:15.085401+00:00 — Root5964 COMPLETE_STATIC_SOURCE_INTEGRATION_STOPPED07:58:35.905918 beforemandatory. Exact40leaf SOURCE-FREEZE SHAce36d056927e5fd64c24c3dd21037ba597bc5f547ec0ee48102be824edbdcc9f;REPORTfb486b15b110b08b4084eeb2ffe717b0c55004ee222814d34e84b9a6ed555b68. Whole5970/5971reviewsactive originalmandatory08:17:43.019114. AllUNRUN; sourcecomplete isnotacceptance. Count658unchanged. Distinctroot5972admin/disposition/proposalpreparation preregisteredbeforework, noextension5964:
+{
+  "unit": 5972,
+  "owner": "root",
+  "role": "private checkpoint, whole-review disposition and contingent exact execution-proposal preparation",
+  "registered": "2026-10-23T07:58:58.478971+00:00",
+  "mandatory": "2026-10-23T08:23:58.478971+00:00",
+  "hard": "2026-10-23T08:28:58.478971+00:00",
+  "status": "preregistered STATIC/admin only",
+  "brief_sha256": "8b9e3af00d98b08030dee5ec65c5ab152622db632ea04002b46a4555031c554d"
+}
+Nextunused5973. No executionauthority or priorrefusalreplacement. FullgoalACTIVEunfinished.
+
+
+2026-10-23T08:01:54.763521+00:00 — Checkpoint049 preparation: completed5964 source freeze and5965–5969 handbacks privately carried with unchanged bodies. Whole5970/5971 reviews active onoriginal08:17:43mandatory; root5972active08:23:58mandatory. See CODEX-RESTART-2026-10-23-049.md. Count658 unchanged. AllbehaviorUNRUN; noexecutionauthority; fullgoalACTIVEunfinished.

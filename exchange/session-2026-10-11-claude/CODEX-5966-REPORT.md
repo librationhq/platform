@@ -1,0 +1,35 @@
+Private campaign record copy of /Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/5966/REPORT.md. Source SHA256: 81736bea7a1aa90aeb3160dfbb7ad096414cdee1bfc5f4511adfd5c91923d8ad. Body below is unchanged. This is not public publication, source adoption or runtime acceptance.
+
+# 5966 — reader causal model source
+
+T2, off-cliff. The bounded reader model source contribution is complete and frozen; all behavior remains UNRUN. This is not runtime qualification, source adoption, execution permission, integrated-candidate acceptance or platform acceptance. The original5941 FAILED/STOP and5935/5936 service refusals remain unchanged. No follow-on is armed by this handback.
+
+## Delivered component
+
+Two owned candidate files: test_reader_models.py and READER-MODEL-MATRIX.json, intended for the parent5964 assembly. ReaderModels has24 named methods: all21 original semantic method names retained, plus growing-read, returned-read-bound precedence and missing-payload/no-fallback cases. These are authored obligations, not passing results. LR09 has three separately labeled state/schema/purpose fixtures, LR13 three argument positions, LR16 three canonical vectors and LR18 five separately changed metadata fields; subfixtures are not extra top-level cases.
+
+The models execute the actual reader source only during a future authorized firing. At that time load_target reads one source buffer, verifies4518bytes and SHA2560cc7bae6911148c7d591e68d76f8ca8b01a87afa8ea28123f1c70345f3357646, applies an exact-once source mutation for the paired control when requested, then consumes that same buffer. Module import alone does not load the reader. No reader source was imported, compiled, evaluated or tested during preparation.
+
+A fictional file/descriptor boundary supplies open, fstat, read and close outcomes while preserving the production reader's control flow. Descriptor integer17 is deliberately reused only after release; generations remain distinct. The models record the ordered operation requests/results, buffer length/hash identities, metadata, validation decisions and remaining owned generations. The boundary is a model of those supplied outcomes, not an implementation of the reader or evidence about the installed kernel/filesystem.
+
+Every named fixture has a paired causal source change. Controls isolate payload hash versus length, symlink flag, regular-file predicate, size upper bound, each contract field, contract hash, duplicate-key rejection, selector, argument format, strict ASCII decoding, read-only flags, canonical formatting, each metadata tuple member, exact checked-buffer consumption, and resource ownership. Read fault with omitted close leaves an owned generation; a retry after an after-close error attempts an unowned close; failed-open cleanup attempts a never-owned descriptor. The growing-read model has unchanged observed metadata so the final length guard is independently responsible. Missing payload is checked through build_envelope and directly through bounded_read; a fallback mutant fabricates empty bytes without reading any payload.
+
+Some redundant safeguards intentionally continue to refuse after the targeted guard is removed. Oversize-file guard removal exposes the forbidden read, then the returned-byte bound still refuses. Removing the immediate returned-byte bound permits later metadata/length validation, while the final length guard still refuses. Removing only the contract-pin argument-format check permits a contract read, then the genuine contract hash check still refuses. These controls assert those precise forbidden transitions; they do not pretend that one removed guard makes the entire route pass.
+
+## Preserve the native witnesses
+
+The deterministic models replace the earlier fixture implementation for causal isolation, not its native-host obligation. Root has expressly retained the original5961 temporary-file21method source in a separate ReaderHostModels population, with disclosed LR01–LR21 to RH01–RH21 names and a separate matrix. Those21 host witnesses remain separately required and UNRUN. This component does not count them as its24 methods or claim that fake descriptors establish native O_NOFOLLOW behavior, timestamp visibility, actual file replacement, kernel descriptor semantics or host recovery. The original permissive native rule—refusal or exact checked bytes under timestamp-dependent mutation—must remain honestly qualified in that separate population.
+
+## Evidence interface
+
+READER_EVIDENCE is a JSON-compatible list. Each invocation records case, variant, entry (bounded_read/main/build_envelope), role (baseline/mutant), consumed source identity, ordered trace, validation results, returned/exception-type outcome and still-open generations. No live exception, bytes object or native handle is exported. Raw read-result bytes are represented by exact length/hash identities; the fictional fixture source/data remains separately named. Subfixture and control roles are explicit.
+
+Root owns final aggregate emission and has reported adding this as a separate stderr diagnostic alongside the wrapper trace, leaving the existing six-key stdout unchanged. Child stderr is a separately captured raw file, rather than the normal stdout-transcript DATA transfer. No actual stderr size, disk consumption, token fit, runtime duration or freshness margin is established here. The fixed cases bound authored model operations; that is not a measured resource result.
+
+## Static verification and limits
+
+STATIC-CHECKS.json records nonexecuting AST parsing of this model and27 exact source-mutation variants; each seam occurs exactly once in the pinned reader source and each resulting source parses as AST only. All24 method names match the matrix, all21 original names are retained, and all11 read-input identities matched before freeze. Three shared canonical vector records were parsed as data and checked for length/hash/canonical consistency, including NUL/DEL, all128ASCII codes and the16384-byte boundary. No vector was run through the candidate reader or JavaScript implementation. The canonicalizer mutant retains the decoded envelope but changes its serialized bytes.
+
+Independent review of these actual sources and root's complete integration remains required. External founder authority, authentic tool originals, host store properties, actual native qualification and owner-loss recovery cannot be established by these fictional records. No production-reader defect was established by this source preparation. No tests, candidate imports/compile/eval, native invocation, process probe, network/database action, reader/claim/adoption/selection/retry, public communication, push or merge occurred. Only5966 private files were written.
+
+Registered07:27:43.227328UTC; mandatory07:47:43.227328UTC; hard07:52:43.227328UTC. Completion metadata records the original clock; no extension or reset. REPORT.md and FINAL.md are identical. Explicit STOP after this frozen handback. Parent owns further integration and review.
