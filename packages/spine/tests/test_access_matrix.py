@@ -251,7 +251,7 @@ class AccessMatrixTest(unittest.TestCase):
         printing a diff, because the rubber-stamp failure mode is the
         one this file most has to survive."""
         self.assertEqual(
-            len(self.surfaces), 85,
+            len(self.surfaces), 86,
             f"the surface count moved to {len(self.surfaces)}. A table or "
             "view entered or left the system. (84→85 on 2026-09-30, measured "
             "by maker 4718, is 0128's spine.ride_back_asks — the ride-back "
@@ -364,7 +364,11 @@ class AccessMatrixTest(unittest.TestCase):
             "every other write path, proven by its absence from GRANTED. "
             "68→69 is 0085's spine.send_classes (Q-20 topic axis, card 9 "
             "+ the orthogonal re-rule) — the six-class reference, GLOBAL "
-            "+ GRANTED TO NO ROLE.)")
+            "+ GRANTED TO NO ROLE.) "
+            "Newest, after every entry above: 85→86 on 2026-10-26, measured "
+            "by maker 6620, is SR-1's 0133 spine.operator_session_revocations "
+            "— tenant-scoped, RLS-ENABLED and RLS-FORCED, no GRANT: spine_app's "
+            "reach rides 0116's DEFAULT PRIVILEGES.")
         self.assertEqual(
             len(self.roles), 5,
             f"the role count moved to {len(self.roles)}. A role is the "
