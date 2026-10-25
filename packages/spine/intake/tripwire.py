@@ -50,7 +50,8 @@ import unicodedata
 # The selected "dragging her into" gate remains: it loses bare "dragging her"
 # and unlisted continuations; retained A3 phrases recover only their own cases.
 # NEVER trade a false positive away for a false negative; gate the phrase, or keep the noise
-# Detection True on a past disclosure does not select a fire route. R218's
+# A hit is not told apart by tense: a matching past disclosure takes the same
+# lane, hold, page and emergency SMS reply as a present danger. R218's
 # own-screen crisis/confidential resources, SV1, GS1b, EM2x and TW3 remain owed.
 TRIPWIRE_VERSION = "v1.7"
 
