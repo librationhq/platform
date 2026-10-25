@@ -16,7 +16,7 @@
     "packages/spine/tests/test_capability_ledger.py": "ae3e9fed63a07074aecd993f67c5ad3b84592e87a700b8fe684d1a3f5f44fe31",
     "packages/spine/tests/test_journey_1_member_reports.py": "8af2dbf8a955eff0e6183926aad4319d85435b482d261e38715ca9397924364f",
     "packages/spine/tests/test_journey_2_operator_accepts.py": "d9a7c75e87c6287c6db87180834c1ffcb448ee3c184b90107fdfe4cc6c1e393f",
-    "packages/spine/tests/test_journey_3_recipient_guided.py": "0d02dd2609c9acc9185d8ba4a409ddfad44846664c9211720cb0ed474924f1ef",
+    "packages/spine/tests/test_journey_3_recipient_guided.py": "fefba15b2131c438369451932fb26f4fc635c5560a86403514161fa870a5c903",
     "packages/spine/tests/test_journey_4_maintainer_recovers.py": "58cf8c9fb3ed6ea293161a7bf85cb199cf452416bb2bd23a03fc26172c6f95d4",
     "packages/spine/tests/test_journey_5_verifier_establishes.py": "01591afc7dd4af6929c1535fca92eef0781a8c496b18ec9b4c17df0dd4ed9abb",
     "packages/spine/tests/test_living_loop.py": "2ad86c75ef65a5f532ffae6f2048d94db50995065f0487724a2ab7e0c541c8d6",
