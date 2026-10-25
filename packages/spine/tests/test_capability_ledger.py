@@ -247,6 +247,13 @@ SUPERSEDED_ONTO_RED = {
     "G-J1-b": ("G-J1-b2", "ruling 116 of 2026-09-25 answered the question this "
                           "row waited on; G-J1-b2 carries the owed work "
                           "(docket 2026-09-25)")}
+#: Rule 25 (ruling 283 of 2026-10-14: Phase 1's bar is "Every row GREEN or
+#: deferred by your word"): the only rows that may read `DEFERRED→<phase>`,
+#: each mapped to (the named later phase, the tracked record of his word,
+#: `exchange/RULINGS_*.md`, and the ruling's number). The pin, not the class,
+#: is the guard: ruling 283 covers any row. EMPTY: no landing has deferred a
+#: row yet. It grows or shrinks only by an edit a door reads.
+FOUNDER_DEFERRED: dict[str, tuple[str, str, str]] = {}
 #: Rule 22: the ledger's ids, one per line, in the table's order (the pinned
 #: 212 as the table stood at 7bd83e50). A landing that adds a row appends its
 #: id at the end; no line is ever removed. The
@@ -815,7 +822,15 @@ _ROWS = [
      "exchange/MERGED_FLOORS_PROPOSAL.md", "SUPERSEDED→G-J1-b2"),
     ("G-J1-b2", "journey", "email opt-out per channel (supersedes G-J1-b)",
      "—", "", "n/a", "", "RED"),
+    # rule 25's honest deferral: a row the planted pin defers, its evidence
+    # the pinned record (a tracked file, so rule 12 admits it)
+    ("G-A9-z", "ac", "a planted deferral", "—", "", "UNMEASURED",
+     "exchange/RULINGS_2026-10-14.md", "DEFERRED→phase-2"),
 ]
+#: Rule 25's teeth while `FOUNDER_DEFERRED` is empty: the self-check plants a
+#: pin IN MEMORY (never in the pin's source) for the fixture's `G-A9-z`.
+_DEFER_RECORD = "exchange/RULINGS_2026-10-14.md"
+_PLANT_DEFER = {"G-A9-z": ("phase-2", _DEFER_RECORD, "ruling 283")}
 #: Rules 23 and 24: a RED row written without its bars.
 _BARLESS = "G-LS-9 | loop | a step | — |  | n/a |  | RED |\n"
 #: Rule 22's fixture id file: the fixture's ids in order, and its pin.
@@ -1130,6 +1145,33 @@ LIES = [
         capability="an as-of query layer (supersedes G-LS-1)",
         state="SUPERSEDED→G-LS-1", evidence="exchange/MERGED_FLOORS_PROPOSAL.md")),
      "itself superseded"),
+    # ── rule 25 (ruling 283): a deferral is his word, pinned and recorded ──
+    ("D1 a deferral on a row the pin does not name", _render(_with(
+        "G-A9-a", state="DEFERRED→phase-2", evidence=_DEFER_RECORD)),
+     "is not pinned in `FOUNDER_DEFERRED`"),
+    ("D2 a deferral to a phase the pin does not name", _render(_with(
+        "G-A9-z", state="DEFERRED→phase-3")), "the pin defers it to `phase-2`"),
+    ("D3 a deferral whose evidence does not name the pinned record",
+     _render(_with("G-A9-z", evidence="exchange/MERGED_FLOORS_PROPOSAL.md")),
+     "does not name the record of his word"),
+    ("D4 a pinned deferral whose row is deleted",
+     _render([r for r in _ROWS if r[0] != "G-A9-z"]),
+     "pinned in `FOUNDER_DEFERRED` and has no row"),
+    ("D5 a pinned row that does not read its deferral", _render(_with(
+        "G-A9-z", state="RED")), "does not read its deferral"),
+    ("D6a a bare DEFERRED", _render(_with("G-A9-z", state="DEFERRED")),
+     "not a deferral's one form"),
+    ("D6b a deferral naming no phase", _render(_with(
+        "G-A9-z", state="DEFERRED→")), "not a deferral's one form"),
+    ("D6c a phase that is not a lowercase hyphenated word", _render(_with(
+        "G-A9-z", state="DEFERRED→Phase 2")), "not a deferral's one form"),
+    ("D6d a negated deferral", _render(_with(
+        "G-A9-z", state="NOT-DEFERRED→phase-2")), "not a deferral's one form"),
+    ("D6e a longer token", _render(_with(
+        "G-A9-z", state="DEFERRED→phase-2→phase-3")),
+     "not a deferral's one form"),
+    ("D6f a lowercase deferral", _render(_with(
+        "G-A9-z", state="deferred→phase-2")), "not a deferral's one form"),
 ]
 
 #: Door 4533's A13/A14 run-marker lies need a door line the tree does not
@@ -1187,10 +1229,12 @@ class CapabilityLedger(unittest.TestCase):
     def setUpClass(cls):
         cls.tree = Tree()
 
+    @mock.patch.dict(FOUNDER_DEFERRED, _PLANT_DEFER)
     def test_the_SELF_CHECK_the_honest_fixture_is_clean(self):
         self.assertEqual(check(_render(_ROWS), self.tree, {"AC-1"}), [])
 
     @mock.patch.dict(HEDGED, _PLANT_HEDGE)
+    @mock.patch.dict(FOUNDER_DEFERRED, _PLANT_DEFER)
     def test_the_SELF_CHECK_every_planted_lie_is_refused_by_name(self):
         for lie, text, fragment, *required in LIES:
             with self.subTest(lie=lie):
