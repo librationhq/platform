@@ -2688,11 +2688,19 @@ def console_authorize_confession(
     **THE HUMAN WHO POSTS THIS IS NOT NECESSARILY THE HUMAN WHO SIGNS IT, AND
     THE ASYMMETRY IS THE RULED LAW RATHER THAN A HOLE I LEFT.** The approver
     is the correction's actor, off the chain. This seat chooses the EXPIRY —
-    §5.6's third triad leg — and nothing else. Whether one operator may seat
+    §5.6's third triad leg — ~~and nothing else. Whether one operator may seat
     the clock on a colleague's confession is a question canon does not answer
     and this route does not decide: it is **flagged §11-A39** rather than
     settled by a rule I invented. What is NOT in doubt is the one that matters: no
-    caller, witnessed or not, can put a name on a confession.
+    caller, witnessed or not, can put a name on a confession.~~
+    Corrected 2026-10-25, unit NA-1, words only: this seat chooses the expiry,
+    and its own operator id and handle, taken from the session alone, are
+    sealed with that expiry as `authorized_by` and `expiry` in the
+    confession's `notice.approved`, in the approval's own transaction; the
+    response's `authorized_by` is read back from that seal. §11-A39 is no
+    longer open: the founder's ruling C3-3 (`design/console/DESIGN.md:935`)
+    lets any witnessed seat set the expiry. No caller can put a name on the
+    APPROVER; the posting seat's own name is sealed as the authorizer.
 
     The refusals, each its own honest answer:
       * no session → 401 (the guard, before this body runs);
