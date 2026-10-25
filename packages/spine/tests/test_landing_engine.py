@@ -673,6 +673,20 @@ class LandingEngine(unittest.TestCase):
                 self.m["merge"]["file"][at] = {"path": reg, **row}
                 self.refuses("check", f"{reg} is resolved only by register-append")
 
+    def test_the_register_in_another_spelling_or_a_non_normal_merge_path_refuses(self):
+        """6343 A4: `manifest.load` compares a row's path with the register's case-folded, and refuses a non-normal path,
+        so the register's law refuses where it lives, not at a later check of the work tree."""
+        reg = "exchange/CHECKER_CHANGES.md"
+        at = next(i for i, f in enumerate(self.m["merge"]["file"]) if f["path"] == reg)
+        for path, fragment in (("./" + reg, "is not a normal path"), ("exchange//CHECKER_CHANGES.md", "is not a normal path"),
+                               (reg + "/", "is not a normal path"), ("exchange/../" + reg, "is not a normal path"),
+                               ("/" + reg, "is not a normal path"), ("exchange/checker_changes.md", "names the register in another spelling"),
+                               ("EXCHANGE/CHECKER_CHANGES.MD", "names the register in another spelling")):
+            with self.subTest(path=path):
+                rows = json.loads(json.dumps(self.m["merge"]["file"]))
+                rows[at]["path"] = path                         # still register-append: the exact-path guard is not met
+                self.refuses("check", fragment, m={**self.m, "merge": {**self.m["merge"], "file": rows}})
+
     def test_a_signing_door_path_with_a_dot_dot_segment_refuses(self):
         """6333 A2: the signing door's report is read from inside the hand's checkout, never through `..`."""
         self.m["records"]["signing_door"] = {"path": "exchange/session/../session/DOOR-FX1-banner-5003.md"}
