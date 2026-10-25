@@ -51,27 +51,37 @@ from packages.spine.statespec.model import REFINEMENT, Base, CardState
 #: boundary for the reason every sibling restates its column's: a value the
 #: statespec's consumers cannot read must come back as a refusal that says
 #: so, never as a row nobody can act on.
+class TriageDomainRefused(ValueError):
+    """Only explicit prewrite validation/base refusal; never driver failures."""
+    def __init__(self, message: str, code: str):
+        if code not in ("invalid_claim", "invalid_urgency", "wrong_base"):
+            raise ValueError("invalid refusal code")
+        super().__init__(message)
+        self.code = code
+
+
 URGENCIES = ("routine", "elevated", "urgent", "critical")
 
 
 def _named(actor_ref: str, act: str) -> None:
     if not has_visible_character(actor_ref):
-        raise ValueError(
+        raise TriageDomainRefused(
             f"{act} needs a named human: E6.1's ladder ends at 'ratified — "
             "a named human owned it', and an unnamed ratification owns "
-            "nothing")
+            "nothing", "invalid_claim")
 
 
 def _reasoned(reason: str, act: str) -> None:
     if not has_visible_character(reason):
-        raise ValueError(
+        raise TriageDomainRefused(
             f"{act} needs a recorded reason: a blank string is not a reason "
-            "— it is the absence of one wearing the shape of a field")
+            "— it is the absence of one wearing the shape of a field", "invalid_claim")
 
 
 def ratify(conn, *, tenant_id: str, card_id: str, issue_class: str,
            entity_ref: str, urgency: str, safety_adjacent: bool,
-           actor_ref: str, reason: str) -> None:
+           actor_ref: str, reason: str, staged_receipt=None,
+           operator_command_id: str | None = None) -> None:
     """`operator_ratify` — a named human completes the claims the mind
     could not, and the card leaves triage.
 
@@ -169,19 +179,19 @@ def ratify(conn, *, tenant_id: str, card_id: str, issue_class: str,
     _named(actor_ref, "a ratification")
     _reasoned(reason, "a ratification")
     if urgency not in URGENCIES:
-        raise ValueError(
+        raise TriageDomainRefused(
             f"{urgency!r} is not one of U4's ratified bands {URGENCIES!r} — "
             "an urgency outside the closed vocabulary sets no clock and "
-            "names no band the rest of the machine can read")
+            "names no band the rest of the machine can read", "invalid_urgency")
     if not has_visible_character(entity_ref):
-        raise ValueError(
+        raise TriageDomainRefused(
             "a ratification names the ONE entity the report is about: §5.1's "
             "U3 resolves exactly one on the confident path, and routing "
-            "traverses from it — an unnamed entity reaches no owner")
+            "traverses from it — an unnamed entity reaches no owner", "invalid_claim")
     if not has_visible_character(issue_class):
-        raise ValueError(
+        raise TriageDomainRefused(
             "a ratification names the issue class: it is what routing "
-            "matches a duty seat against, and a blank one owns nobody")
+            "matches a duty seat against, and a blank one owns nobody", "invalid_claim")
     payload = {
         "issue_class": issue_class,
         "entities": [entity_ref],
@@ -200,6 +210,8 @@ def ratify(conn, *, tenant_id: str, card_id: str, issue_class: str,
         # tell those two apart forever.
         "_actor": {"type": "human", "ref": actor_ref},
     }
+    if operator_command_id is not None:
+        payload["operator_command_id"] = operator_command_id
     # WHICH base this card is standing in — READ, then re-asserted by the
     # CAS. `commit_action` takes ONE base (it builds `Base(base_now)` and
     # puts that value in the WHERE clause), so a tuple would be a type
@@ -289,11 +301,11 @@ def ratify(conn, *, tenant_id: str, card_id: str, issue_class: str,
                 "there is nothing to ratify")
         base = row[0]
         if base not in _RATIFY_BASES:
-            raise ValueError(
+            raise TriageDomainRefused(
                 f"a card in {base!r} cannot be ratified; §5.9 allows it from "
                 f"{_RATIFY_BASES!r}. `triage_review` is the mind asking for a "
                 "human; `triaged` is the unratified limbo his 2026-08-29 "
-                "ruling gave a clock and this act gives a lever")
+                "ruling gave a clock and this act gives a lever", "wrong_base")
         literal = RATIFICATION_LITERALS[0]
         if sealed_seq is not None or staged_count:
             literal = RATIFICATION_LITERALS[1]
@@ -333,7 +345,7 @@ def ratify(conn, *, tenant_id: str, card_id: str, issue_class: str,
             # reader-side verifier can actually resolve.
             payload["supersedes_seq"] = None if staged_count else sealed_seq
         commit_action(conn, tenant_id, card_id, "operator_ratify", payload,
-                      expect_base=base, literal=literal)
+                      expect_base=base, literal=literal, staged_receipt=staged_receipt)
 
 
 def _lawful_bases(action_name: str) -> tuple[str, ...]:
@@ -378,7 +390,8 @@ RATIFICATION_LITERALS = REFINEMENT["operator_ratify"]
 
 
 def dispose_not_campus(conn, *, tenant_id: str, card_id: str,
-                       actor_ref: str, reason: str) -> None:
+                       actor_ref: str, reason: str, staged_receipt=None,
+                       operator_command_id: str | None = None) -> None:
     """`early_not_campus` — **the honest second exit.** "This is not
     ours," said by a name, with a reason, and recorded.
 
@@ -419,18 +432,20 @@ def dispose_not_campus(conn, *, tenant_id: str, card_id: str,
             "nothing to dispose")
     base = row[0]
     if base not in _NOT_CAMPUS_BASES:
-        raise ValueError(
+        raise TriageDomainRefused(
             f"a card in {base!r} is past the point where 'not ours' is an "
             f"early disposition; §5.9 allows it from {_NOT_CAMPUS_BASES!r}. "
             "A card already routed or notified is ended by the acts that "
-            "own those tracks, never by re-classing its origin")
+            "own those tracks, never by re-classing its origin", "wrong_base")
     payload = {
         "disposition": "not_campus",
         "disposition_reason": reason,
         "_actor": {"type": "human", "ref": actor_ref},
     }
+    if operator_command_id is not None:
+        payload["operator_command_id"] = operator_command_id
     # The read above is a LAWFULNESS check, never the authority: the CAS
     # inside `commit_action` re-asserts `base` at the write, so a card that
     # moved in between is refused rather than written over.
     commit_action(conn, tenant_id, card_id, "early_not_campus", payload,
-                  expect_base=base)
+                  expect_base=base, staged_receipt=staged_receipt)

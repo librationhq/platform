@@ -214,6 +214,7 @@ _DOMAIN = b"libration.receipt\x00"
 #: 2026-10-12): the same shape over the appeal's id, under its own prefix,
 #: so a report's receipt never reads as an appeal's, nor the reverse.
 APPEAL_DOMAIN = b"libration.appeal\x00"
+QUEUE_DOMAIN = b"libration.queue-receipt\x00"
 
 
 def _mac(tenant_id: str, report: bytes, domain: bytes = _DOMAIN) -> bytes:
@@ -262,6 +263,9 @@ class Status(NamedTuple):
     role: str | None
     # ruling 252 (round 5b): her contest's words, shown first, or None
     contest: str | None = None
+    emergency_guidance: bool = False
+    watch_guidance: bool = True
+    guidance_available: bool = True
 
 
 _STATUS = (
@@ -271,7 +275,7 @@ _STATUS = (
     "AND s.payload ? 'verdict_error'), (SELECT s.payload->>'owner_ref' FROM "
     "spine.event_staging s WHERE s.tenant_id = c.tenant_id "
     "AND s.card_id = c.card_id AND s.literal = 'route.resolved' "
-    "ORDER BY s.created_at DESC, s.staging_seq DESC LIMIT 1) "
+    "ORDER BY s.created_at DESC, s.staging_seq DESC LIMIT 1), c.overlay "
     "FROM spine.reports r JOIN spine.cards c ON c.tenant_id = r.tenant_id "
     "AND c.card_id = r.card_id JOIN spine.tenants t "
     "ON t.tenant_id = r.tenant_id AND t.synthetic "
@@ -302,7 +306,7 @@ def status(conn, tenant_id: str, report_id: str) -> Status | None:
         row = cur.fetchone()
     if row is None:
         return None
-    card_id, base, resolve, returned, owner_ref = row
+    card_id, base, resolve, returned, owner_ref, overlay = row
     if base == "triaged" and returned:
         key = "returned"
     else:
@@ -318,7 +322,39 @@ def status(conn, tenant_id: str, report_id: str) -> Status | None:
         role = _role(conn, owner_ref)
     with conn.cursor() as cur:
         contest = appeal.receipt(cur, tenant_id=tenant_id, report_id=report_id)
-    return Status(key, str(card_id), place, role, contest)
+    return Status(
+        key, str(card_id), place, role, contest,
+        emergency_guidance=(base != "merged" and overlay in
+                            ("engaged", "contact_attempted")),
+        watch_guidance=base not in ("resolved", "closed_unverified",
+                                   "closed_not_campus", "merged"),
+        guidance_available=base != "merged")
+
+
+# Marked draft words for the already-authorized fictional receipt surface.
+# A hold means guidance applies; it establishes neither danger nor contact.
+GUIDANCE_WORDS = {
+    "heading": "If someone may be in danger, call 911 now",
+    "body": "If someone may be in danger, call 911 or Campus Safety at "
+            "555-0199 (demo). Do not wait for this page.",
+    "continuation": "Your report is still with the campus. This guidance "
+                    "does not mean that anyone has been contacted.",
+    "mark": NOT_SEATED,
+}
+
+
+def guidance_status(st: Status) -> dict:
+    """Only presentation state for the report whose receipt was checked.
+
+    No raw reason, run/card/report id, human identity or survivor relation.
+    Finishing this watch is not a promise that a later reopened report can
+    never change: the saved receipt remains the manual recovery path.
+    """
+    if not st.guidance_available:
+        return {"available": False}
+    return {"available": True, "emergency_guidance": st.emergency_guidance,
+            "watch": st.watch_guidance,
+            "words": dict(GUIDANCE_WORDS) if st.emergency_guidance else None}
 
 
 # ── THE PAGE (D-3's server shape; the member design round replaces it) ──────
@@ -373,7 +409,50 @@ def render(st: Status) -> str:
         said.append(_drafted(NO_NEED_TO_REPORT_AGAIN))
     said.append(_drafted(ANYONE_WITH_THE_LINK))
     said.append(_form())    # ruling 261: her link may file a contest
+    # Every existing report page gets the same enhancement shell, including
+    # its existing unknown/merged shape. Only the capability-checked JSON may
+    # supply updates; merged is unavailable there and discloses no survivor.
+    # Reads never seal a render. The contest/status and editable form survive.
+    content = ""
+    if st.emergency_guidance:
+        content = (f'<h2 id="receipt-guidance-heading">'
+                   f'{html.escape(GUIDANCE_WORDS["heading"])}</h2>'
+                   + _drafted(GUIDANCE_WORDS["body"])
+                   + _drafted(GUIDANCE_WORDS["continuation"]))
+    block = ('<section id="report-guidance" data-report-guidance '
+             'aria-live="assertive" aria-atomic="true">'
+             + content + '</section>'
+             '<div id="guidance-updates" role="status" aria-live="polite">'
+             'Automatic guidance updates have not started. '
+             '<a href="" target="_blank" rel="noreferrer">'
+             'Open the latest status in another tab</a>. '
+             f'<small>{NOT_SEATED}</small></div>'
+             '<script type="module" src="/assets/receipt-guidance.js"></script>')
+    # Safety/title lead, then the leading contest (R252), or the first status
+    # sentence where there is no contest. No server-rendered form is replaced.
+    said.insert(1, block)
     return _page(*said)
+
+
+def render_queued(emergency: bool, *, said: str | None = None) -> str:
+    """The queue receipt shows no payload, identity, count or quarantine reason."""
+    guidance = ''
+    if emergency:
+        guidance = (f'<h2 id="receipt-guidance-heading">'
+                    f'{html.escape(GUIDANCE_WORDS["heading"])}</h2>'
+                    + _drafted(GUIDANCE_WORDS['body'])
+                    + _drafted(GUIDANCE_WORDS['continuation']))
+    return _page(
+        _drafted(said if said is not None else
+                 'Received, and waiting in line. Your submission is saved but has not yet been opened.'),
+        '<section id="report-guidance" data-report-guidance aria-live="assertive" '
+        'aria-atomic="true">' + guidance + '</section>',
+        '<div id="guidance-updates" role="status" aria-live="polite">'
+        'Automatic guidance updates have not started. '
+        '<a href="" target="_blank" rel="noreferrer">Open the latest status in another tab</a>. '
+        f'<small>{NOT_SEATED}</small></div>',
+        _drafted(ANYONE_WITH_THE_APPEAL_LINK),
+        '<script type="module" src="/assets/receipt-guidance.js"></script>')
 
 
 def appeal_said(conn, tenant_id: str, appeal_id: str) -> str | None:

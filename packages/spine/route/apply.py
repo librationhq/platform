@@ -155,9 +155,14 @@ def _guard_and_effect(action_name, before, belt=None):
 
 def commit_action(conn, tenant_id, card_id, action_name, payload,
                   expect_base=None, implicated_refs=None, literal=None,
-                  expect_resolve=None, belt=None, rides=None):
+                  expect_resolve=None, belt=None, rides=None, staged_receipt=None):
     """One transaction, §5.7: the card moves and its proof event stages
     together, or neither happens. Returns the card's state after the move.
+
+    Optional staged_receipt collects the exact INSERT RETURNING identity for
+    the command wrapper. It remains tentative until the outer commit succeeds;
+    a rollback invalidates it. Absent a collector, incumbent SQL/return behavior
+    and payloads stay unchanged. Never infer receipt identity by newest/time.
 
     **PUBLIC because it is the statespec's engine, not routing's private
     helper** (renamed from `_commit`, 2026-08-27). It computes the state
@@ -338,8 +343,12 @@ def commit_action(conn, tenant_id, card_id, action_name, payload,
                 if literal is not None:
                     cur.execute(
                         "INSERT INTO spine.event_staging (tenant_id, "
-                        "card_id, literal, payload) VALUES (%s, %s, %s, %s)",
+                        "card_id, literal, payload) VALUES (%s, %s, %s, %s)"
+                        + (" RETURNING staging_id" if staged_receipt is not None else ""),
                         (tenant_id, card_id, literal, json.dumps(payload)))
+                    if staged_receipt is not None:
+                        staged_receipt.append({"staging_id": str(cur.fetchone()[0]),
+                                               "literal": literal})
     if refused is not None:
         raise refused
     return after

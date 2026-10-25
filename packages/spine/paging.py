@@ -65,6 +65,9 @@ from __future__ import annotations
 import json
 from datetime import datetime, timezone
 
+from psycopg import Error as DatabaseError
+
+from packages.spine import paging_delivery
 from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
 
@@ -294,44 +297,104 @@ def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
     return 1
 
 
+def _ack_connection_idle(conn) -> None:
+    if conn.autocommit is not True or int(conn.info.transaction_status) != 0:
+        raise paging_delivery.Conflict(
+            "idle autocommit connection required; no outer transaction")
+
+
+def _is_ack_contract_refusal(exc) -> bool:
+    # Schema identity only: never route or disclose using database prose.
+    return (exc.sqlstate, getattr(exc.diag, "constraint_name", None)) == (
+        "23514", "paging_ack_unconfigured")
+
+
+def _acknowledgement_contract(cur, tenant_id, page_id) -> str:
+    assert_session_tenant(cur, tenant_id)
+    try:
+        cur.execute("SELECT spine.page_ack_contract_kind(%s,%s)",
+                    (tenant_id, page_id))
+        row = cur.fetchone()
+    except DatabaseError as exc:
+        if not _is_ack_contract_refusal(exc):
+            raise
+        raise paging_delivery.Unconfigured(
+            "page acknowledgement contract is unconfigured") from exc
+    if row is None or row[0] not in ("legacy-v1", "joined-v1"):
+        raise paging_delivery.Unconfigured(
+            "page acknowledgement contract is unconfigured")
+    return row[0]
+
+
 def acknowledge_page(conn, *, tenant_id: str, page_id: str,
                      actor_ref: str) -> None:
-    """`page.acknowledged` — the on-call human answers, by name.
+    """Answer a positively classified page using its existing ACK contract.
 
-    Mirrors `escalation.resolve_stale_task`'s edge: an unnamed
-    acknowledgment is the anonymous gravity the console refuses, and a
-    page that is already answered (or never existed) refuses loudly
-    rather than double-sealing."""
+    Nomination holds no transaction or page lock across the prepared owner.
+    A joined root without a prepared flow refuses; ACK never prepares it.
+    Each actual owner and the SQL edge independently recheck classification.
+    """
     if not has_visible_character(actor_ref):
         raise ValueError(
             "acknowledging a page needs a named human — an unnamed "
             "acknowledgment is the anonymous gravity the console refuses")
-    with conn.transaction():
-        with conn.cursor() as cur:
-            assert_session_tenant(cur, tenant_id)
-            cur.execute(
-                "UPDATE spine.pages SET acked_at = now(), acked_by = %s "
-                "WHERE tenant_id = %s AND page_id = %s "
-                "  AND acked_at IS NULL "
-                "RETURNING subject_kind, subject_id, card_id",
-                (actor_ref, tenant_id, page_id))
-            row = cur.fetchone()
-            if row is None:
-                raise ValueError(
-                    f"no UNACKED page {page_id!r} in this campus — it may "
-                    "be already acknowledged, or not exist. Nothing was "
-                    "written")
-            subject_kind, subject_id, card_id = row
-            payload = {
-                "page_id": str(page_id),
-                "subject_kind": subject_kind,
-                "subject_id": str(subject_id),
-                "_actor": {"type": "human", "ref": actor_ref}}
-            if card_id is None:
-                # card_scope's card-free arm (0120): system-scoped.
-                payload["scope"] = "system"
-            cur.execute(
-                "INSERT INTO spine.event_staging (tenant_id, card_id, "
-                "literal, payload) VALUES (%s, %s, %s, %s)",
-                (tenant_id, card_id, "page.acknowledged",
-                 json.dumps(payload)))
+    _ack_connection_idle(conn)
+    with conn.cursor() as cur:
+        contract = _acknowledgement_contract(cur, tenant_id, page_id)
+    if contract == "joined-v1":
+        paging_delivery.acknowledge_delivery(
+            conn, tenant_id=tenant_id, page_id=page_id, actor_ref=actor_ref)
+    else:
+        _acknowledge_legacy_page(
+            conn, tenant_id=tenant_id, page_id=page_id, actor_ref=actor_ref)
+
+
+def _acknowledge_legacy_page(conn, *, tenant_id: str, page_id: str,
+                             actor_ref: str) -> None:
+    """The original human fact, only for positive legacy in this transaction.
+
+    Repeated legacy ACK still refuses rather than double-sealing. SQL guards
+    independently exclude a joined root or a contradictory prepared flow.
+    """
+    if not has_visible_character(actor_ref):
+        raise ValueError(
+            "acknowledging a page needs a named human — an unnamed "
+            "acknowledgment is the anonymous gravity the console refuses")
+    _ack_connection_idle(conn)
+    try:
+        with conn.transaction():
+            with conn.cursor() as cur:
+                if _acknowledgement_contract(cur, tenant_id, page_id) != "legacy-v1":
+                    raise paging_delivery.Unconfigured(
+                        "legacy acknowledgement requires a positive legacy contract")
+                cur.execute(
+                    "UPDATE spine.pages SET acked_at = now(), acked_by = %s "
+                    "WHERE tenant_id = %s AND page_id = %s "
+                    "  AND acked_at IS NULL "
+                    "RETURNING subject_kind, subject_id, card_id",
+                    (actor_ref, tenant_id, page_id))
+                row = cur.fetchone()
+                if row is None:
+                    raise ValueError(
+                        f"no UNACKED page {page_id!r} in this campus — it may "
+                        "be already acknowledged, or not exist. Nothing was "
+                        "written")
+                subject_kind, subject_id, card_id = row
+                payload = {
+                    "page_id": str(page_id),
+                    "subject_kind": subject_kind,
+                    "subject_id": str(subject_id),
+                    "_actor": {"type": "human", "ref": actor_ref}}
+                if card_id is None:
+                    # card_scope's card-free arm (0120): system-scoped.
+                    payload["scope"] = "system"
+                cur.execute(
+                    "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                    "literal, payload) VALUES (%s, %s, %s, %s)",
+                    (tenant_id, card_id, "page.acknowledged",
+                     json.dumps(payload)))
+    except DatabaseError as exc:
+        if not _is_ack_contract_refusal(exc):
+            raise
+        raise paging_delivery.Unconfigured(
+            "page acknowledgement contract is unconfigured") from exc

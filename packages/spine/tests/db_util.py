@@ -2,6 +2,7 @@
 # duplicated minimally on purpose — the harness stays the gate, tests stay
 # tests; drift between them is caught by both running migration zero).
 # Deps (psycopg) are REQUIRED: absence FAILS the suite, never skips (D-081.4).
+import hashlib
 import os
 import subprocess
 import time
@@ -72,10 +73,36 @@ def start_db() -> None:
         raise RuntimeError("postgres never became ready")
     time.sleep(2)
     for mig in MIGRATIONS:
-        r = _run("docker", "exec", "-i", CONTAINER, "psql", "-U", "postgres",
-                 "-v", "ON_ERROR_STOP=1", "-q", stdin=mig.read_bytes())
-        if r.returncode != 0:
-            raise RuntimeError(f"{mig.name} failed: {r.stderr.decode()}")
+        _apply_migration(mig)
+
+
+def _apply_migration(mig: Path) -> None:
+    # Hash the same immutable byte string sent to psql, never a second read.
+    payload = mig.read_bytes()
+    digest = hashlib.sha256(payload).hexdigest()
+    version = mig.name.split("_")[0]
+    if not version or any(c < "0" or c > "9" for c in version):
+        raise RuntimeError(f"{mig.name}: invalid migration version")
+    r = _run("docker", "exec", "-i", CONTAINER, "psql", "-U", "postgres",
+             "-v", "ON_ERROR_STOP=1", "-q", stdin=payload)
+    if r.returncode != 0:
+        raise RuntimeError(f"{mig.name} failed: {r.stderr.decode()}")
+    # Same contract as apply_harness: SQL registers its own version row;
+    # reconcile ONLY that existing row and require the exact single result.
+    # The validated version and digest contain only ASCII digits/hex.
+    sql = ("SET app.tenant_id = '';"
+           f"UPDATE spine.schema_migrations SET file_sha256='{digest}' "
+           f"WHERE version='{version}' "
+           "RETURNING version || '|' || file_sha256;")
+    r = _run("docker", "exec", "-i", CONTAINER, "psql", "-U", "postgres",
+             "-v", "ON_ERROR_STOP=1", "-qtA", stdin=sql.encode("ascii"))
+    if r.returncode != 0:
+        raise RuntimeError(
+            f"{mig.name} checksum reconciliation failed: {r.stderr.decode()}")
+    recorded = r.stdout.decode().strip()
+    if recorded != f"{version}|{digest}":
+        raise RuntimeError(
+            f"{mig.name}: checksum reconciliation did not return its exact record: {recorded!r}")
 
 
 def stop_db() -> None:

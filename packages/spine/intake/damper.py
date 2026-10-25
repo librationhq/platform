@@ -71,6 +71,7 @@ import json
 import re
 import unicodedata
 from datetime import datetime
+from uuid import UUID
 
 import psycopg
 
@@ -135,9 +136,12 @@ _DRAIN_BATCH = 3
 # `except Exception` by construction, which is the behaviour we want.
 # Everything OUTSIDE this set — DataError, IntegrityError,
 # ProgrammingError, ValueError, KeyError, TypeError — is row-shaped, and
-# stays poison. Widening here must never narrow that.
+# stays poison except the explicit R160 permission correction below.
+# R160: InsufficientPrivilege (42501) is a ProgrammingError, but describes
+# the runtime authority, never the submission. Leave that row active.
 WORLD = (psycopg.OperationalError, psycopg.InternalError,
-          psycopg.InterfaceError, OSError, MemoryError)
+          psycopg.InterfaceError, psycopg.errors.InsufficientPrivilege,
+         OSError, MemoryError)
 
 # A model-free floor heuristic — NOT language identification. §5.1's LEP
 # handling is post-intake and model-fed; this only decides QUEUE ORDER.
@@ -521,7 +525,7 @@ _ADMISSION_COUNT_SQL = (
 _CLAIM_SQL = (
     "SELECT overflow_id, payload, priority, enqueued_at "
     "FROM spine.intake_overflow "
-    "WHERE tenant_id = %s AND source_channel = %s "
+    "WHERE tenant_id = %s AND source_channel = %s AND drained_at IS NULL "
     "AND (not_before IS NULL OR not_before <= now()) "
     "ORDER BY array_position("
     "ARRAY['tripwire_lexicon','lep_low_confidence','normal']::text[], "
@@ -545,7 +549,12 @@ _CLAIM_SQL = (
 # whole slice exists to remove.
 _BACKLOG_COUNT_SQL = (
     "SELECT count(*) FROM ("
-    "SELECT 1 FROM spine.intake_overflow WHERE tenant_id = %s LIMIT %s) q")
+    "SELECT 1 FROM spine.intake_overflow WHERE tenant_id = %s "
+    "AND drained_at IS NULL LIMIT %s) q")
+
+_AGE_SQL = (
+    "SELECT EXTRACT(EPOCH FROM now() - min(enqueued_at)) "
+    "FROM spine.intake_overflow WHERE tenant_id = %s AND drained_at IS NULL")
 
 # THE APPEAL IS A REPORT-CLASS WRITE ON THE WEB DOOR (ruling 252; door 5050's
 # B1): an appeal writes permanent rows, so every appeal landed in the window
@@ -910,11 +919,12 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
                 # the sweep and the drain can never disagree about what
                 # channel a row belongs to.
                 "INSERT INTO spine.intake_overflow "
-                "(tenant_id, payload, priority, not_before) "
-                "VALUES (%s, %s, %s, CASE WHEN %s THEN "
+                "(tenant_id, payload, priority, web_receipt_kind, not_before) "
+                "VALUES (%s, %s, %s, %s, CASE WHEN %s THEN "
                 "now() + make_interval(secs => %s) END) "
                 "RETURNING overflow_id",
-                (tenant_id, json.dumps(payload), priority, deferred,
+                (tenant_id, json.dumps(payload), priority,
+                 "report" if source_channel == "member_web" else None, deferred,
                  BURST["window_seconds"]))
             overflow_id = cur.fetchone()[0]
     return {"disposition": "overflowed", "overflow_id": str(overflow_id)}
@@ -963,33 +973,56 @@ def drain_overflow(conn, *, tenant_id: str, source_channel: str,
     Report and its sealed event exist, THEY are the record — leaving the
     payload behind would keep the reporter's words and contact in a
     table no crypto-shred touches.
+
+    R160 supersedes that deletion: terminalize with an empty payload in
+    the transfer transaction. The outer claim lock also survives intake
+    rollback while a savepoint isolates bad data from its quarantine.
     """
     return _drain_locked(conn, tenant_id=tenant_id,
                          source_channel=source_channel, limit=limit)
+
+
+def _retire_overflow(conn, *, tenant_id: str, overflow_id) -> None:
+    """Called under the claim lock and the transfer/quarantine transaction."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE spine.intake_overflow SET payload = '{}'::jsonb, "
+            "drained_at = now() WHERE tenant_id = %s AND overflow_id = %s "
+            "AND drained_at IS NULL", (tenant_id, overflow_id))
+        if cur.rowcount != 1:
+            raise RuntimeError("claimed intake_overflow row did not retire")
+
+
+def _quarantine_overflow(conn, *, tenant_id: str, overflow_id,
+                         payload, reason: str) -> None:
+    with conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO spine.staging_quarantine "
+            "(tenant_id, staging_row, reason) VALUES (%s, %s, %s)",
+            (tenant_id, json.dumps({"source": INTAKE_SOURCE,
+                                    "overflow_id": str(overflow_id),
+                                    "payload": payload}), reason))
+    _retire_overflow(conn, tenant_id=tenant_id, overflow_id=overflow_id)
 
 
 def _drain_locked(conn, *, tenant_id: str, source_channel: str,
                   limit: int) -> list[dict]:
     drained = []
     for _ in range(limit):
-        claimed: dict = {}
-        try:
-            with conn.transaction():
-                with conn.cursor() as cur:
-                    cur.execute(_CLAIM_SQL,
-                                (tenant_id, source_channel))
-                    row = cur.fetchone()
-                if row is None:
-                    claimed["empty"] = True
-                else:
-                    overflow_id, payload, priority, queued_at = row
-                    claimed["id"] = overflow_id
-                    claimed["payload"] = payload
+        # R160: retain the claim across a failed intake's savepoint rollback.
+        # No second drainer can race the transfer into quarantine (0110).
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.execute(_CLAIM_SQL, (tenant_id, source_channel))
+                row = cur.fetchone()
+            if row is None:
+                break
+            overflow_id, payload, priority, queued_at = row
+            try:
+                with conn.transaction():
                     if "appeal" in payload:
-                        # ruling 252 (door 5050's B1): an un-anchored appeal
-                        # queued past the web cap opens when it drains.
                         out = _open_queued_appeal(conn, tenant_id, payload,
-                                                  queued_at)
+                                                queued_at)
                     else:
                         out = intake_report(
                             conn, tenant_id=tenant_id,
@@ -998,74 +1031,27 @@ def _drain_locked(conn, *, tenant_id: str, source_channel: str,
                             verification_tier=payload["verification_tier"],
                             content_text=payload["content_text"],
                             provenance=payload["provenance"],
-                            # door F5: the reporter's own "when" survives.
                             occurred_at=payload.get("occurred_at"),
-                            # …and so does the moment WE first received it:
-                            # the queue row's own enqueued_at, sealed into
-                            # provenance.time. The row is deleted moments
-                            # later (door F4), so this is the last chance to
-                            # keep it anywhere at all.
                             arrived_at=queued_at,
-                            # The row's own tier — but NOT for the reason
-                            # this comment first gave. It said "after a
-                            # shred it would judge empty text", and at the
-                            # DRAIN that is false: there is no card and no
-                            # envelope yet, so no shred can have happened,
-                            # and the member's words are right here in
-                            # `payload["content_text"]`. A rule that is
-                            # right for a READ was imported into a WRITE
-                            # whose input is present.
-                            #
-                            # It stays because the queue's own judgment is
-                            # what the law's claim order already used, and
-                            # `intake_report` now FLOORS it upward against a
-                            # fresh tripwire check — which is what actually
-                            # protects a report the lexicon learned about
-                            # while it sat in the queue.
+                            # Preserve the queue lane; intake floors it upward
+                            # against the current lexicon, as before.
                             intake_priority=priority)
-                    with conn.cursor() as cur:
-                        cur.execute(  # census W1
-                            "DELETE FROM spine.intake_overflow WHERE "
-                            "tenant_id = %s AND overflow_id = %s",
-                            (tenant_id, overflow_id))
-                    drained.append({"priority": priority,
-                                    "overflow_id": str(overflow_id),
-                                    **out})
-        except Exception as exc:  # the row is poison, not the queue
-            # TWO axes, and they narrow in OPPOSITE directions (doors
-            # R3-A and R4-A). Over data SHAPES the catch must be WIDE:
-            # any payload the store rejects is poison. Over failure
-            # CLASS it must be NARROW: an OperationalError/InternalError
-            # is the WORLD failing, not the row — a lock wait (what
-            # ALTER TABLE, CREATE INDEX and VACUUM FULL all take), a
-            # deadlock, a serialisation failure, a shutdown. Filing one
-            # of those as "undrainable" DELETES a good member's report
-            # and asserts something about the data the code has no
-            # basis for. Leave it queued and claimable; it will drain
-            # when the world recovers.
-            if "id" not in claimed or isinstance(exc, WORLD):
-                raise
-            # FRESH transaction: the row's own has already rolled back,
-            # so the dead-letter write cannot ride it.
-            with conn.transaction():
-                with conn.cursor() as cur:
-                    cur.execute(
-                        "INSERT INTO spine.staging_quarantine "
-                        "(tenant_id, staging_row, reason) "
-                        "VALUES (%s, %s, %s)",
-                        (tenant_id, json.dumps(
-                            {"source": INTAKE_SOURCE,
-                             "overflow_id": str(claimed["id"]),
-                             "payload": claimed["payload"]}),
-                         f"undrainable intake_overflow row: "
-                         f"{type(exc).__name__}"))
-                    cur.execute(  # census W2
-                        "DELETE FROM spine.intake_overflow WHERE "
-                        "tenant_id = %s AND overflow_id = %s",
-                        (tenant_id, claimed["id"]))
-            continue
-        if claimed.get("empty"):
-            break
+            except Exception as exc:
+                if isinstance(exc, WORLD):
+                    raise
+                _quarantine_overflow(
+                    conn, tenant_id=tenant_id, overflow_id=overflow_id,
+                    payload=payload,
+                    reason=f"undrainable intake_overflow row: {type(exc).__name__}")
+                continue
+            from packages.spine.intake import queue_receipts
+            queue_receipts.transferred(conn, tenant_id=tenant_id,
+                                       overflow_id=overflow_id, out=out)
+            # A completion failure is not bad input. It propagates and rolls
+            # back this transfer; never file the original report as poison.
+            _retire_overflow(conn, tenant_id=tenant_id, overflow_id=overflow_id)
+        drained.append({"priority": priority, "overflow_id": str(overflow_id),
+                        **out})
     return drained
 
 
@@ -1125,6 +1111,8 @@ def sweep_unchanneled(conn, *, tenant_id: str, limit: int = 20) -> int:
     single full channel freeze the whole tenant's queue. A row that
     cannot land does not belong in the rate path at all — it belongs in
     the dead-letter, which is where this puts it.
+    R160: only active rows can be swept. Scrubbed terminal rows have a
+    NULL generated channel too, but are already transferred, not poison.
     """
     swept = 0
     for _ in range(limit):
@@ -1133,24 +1121,16 @@ def sweep_unchanneled(conn, *, tenant_id: str, limit: int = 20) -> int:
                 cur.execute(
                     "SELECT overflow_id, payload FROM spine.intake_overflow "
                     "WHERE tenant_id = %s AND source_channel IS NULL "
+                    "AND drained_at IS NULL "
                     "ORDER BY enqueued_at LIMIT 1 FOR UPDATE SKIP LOCKED",
                     (tenant_id,))
                 row = cur.fetchone()
-                if row is None:
-                    return swept
-                overflow_id, payload = row
-                cur.execute(
-                    "INSERT INTO spine.staging_quarantine "
-                    "(tenant_id, staging_row, reason) VALUES (%s, %s, %s)",
-                    (tenant_id, json.dumps(
-                        {"source": INTAKE_SOURCE,
-                         "overflow_id": str(overflow_id),
-                         "payload": payload}),
-                     "queue row names no usable source_channel"))
-                cur.execute(  # census W3
-                    "DELETE FROM spine.intake_overflow WHERE "
-                    "tenant_id = %s AND overflow_id = %s",
-                    (tenant_id, overflow_id))
+            if row is None:
+                return swept
+            overflow_id, payload = row
+            _quarantine_overflow(
+                conn, tenant_id=tenant_id, overflow_id=overflow_id,
+                payload=payload, reason="queue row names no usable source_channel")
         swept += 1
     return swept
 
@@ -1183,9 +1163,11 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
     reason false about it, and nothing in the repo could see it happen.
 
     **IT RE-ENTERS THROUGH THE REAL DOOR, AND THAT IS THE WHOLE DESIGN.**
-    The payload goes back through `submit_report` — not `intake_report`, not
-    a direct INSERT — so every law the arrival path enforces decides again,
-    with nothing bypassed and nothing special-cased:
+    Reports go through `submit_report`; appeals retain their type through
+    the same admission helper as `submit_appeal`, using the queue's already
+    decoded anchor and rechecking its tenant. No reporter receipt is minted.
+    Malformed appeal markers refuse rather than becoming reports. The
+    existing cap, collapse and validation rules decide again:
 
       * **THE CAP DECIDES AGAIN.** A re-admitted report is `admitted` only if
         the window has room; otherwise it comes back `overflowed` and waits
@@ -1215,18 +1197,12 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
         The one thing worse than a destroyed report is a destroyed report
         marked handled.
 
-    **WHEN THE PERSON REPORTED IS NOT IN THE RECORD, AND THIS DOES NOT
-    INVENT IT.** Both writers copy the overflow row's `payload` and drop its
-    `enqueued_at`; the payload never carried one. §5.0's rule is *"`time` is
-    the channel's own timing where it has one; when the channel gives none,
-    the received moment IS the time"* — so where the reporter's channel
-    supplied a `provenance.time` it survives UNTOUCHED, and where it did not
-    this fills the quarantine row's own `created_at`: the earliest moment
-    about this payload the record can prove. That is an UPPER bound on when
-    the person actually reported (later than the truth, never earlier) and it
-    is strictly better than the alternative of letting `intake_report`
-    default it to `now()`, which would erase the whole dwell. Named as a
-    bound rather than presented as the reporter's moment.
+    **THE BEST RETAINED ARRIVAL CLOCK SURVIVES.** The channel's own
+    `provenance.time` wins. Otherwise R160's retained original queue row
+    supplies enqueued_at, scoped to this tenant. A still-active original
+    refuses re-admission rather than duplicating live work. Legacy records
+    without a retained original use quarantine.created_at, the historical
+    upper-bound fallback. Neither clock changes a report's received_at.
 
     **AND SINCE C5-7 THE REVERSAL IS IN THE SEALED CHAIN, NOT ONLY ON THE
     ROW** (the fifth council, 2026-08-14: *"a named human's reversal of the
@@ -1238,18 +1214,29 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
     lived only on `reconciled_by`, a column on a mutable table that no
     verifier reads. 0102 mints `quarantine.readmitted` and this act stages
     it in the SAME transaction as the CAS and the re-entry, card-scoped
-    against the card the re-entry mints, actor = the witnessed human.
+    against the card the re-entry returns, actor = the witnessed human.
 
     **IT SEALS WHEN THE RE-ENTRY LANDS, AND THE LIMIT IS DECLARED RATHER
-    THAN HIDDEN.** An `overflowed` re-entry mints no card, `quarantine` is
+    THAN HIDDEN.** An `overflowed` report or `queued` appeal mints no card;
+    `quarantine` is
     not one of 0002's four card-free namespaces, and a card-free seal would
     be refused at the fold and quarantined — the re-admission's own record
     destroyed by the machinery it records. That branch keeps the row's
     account (0101) and nothing more; 0102's header carries the two rulings
     that could close it, neither of which this act invents.
 
-    **THE PERSON IS UNTOUCHED.** Nothing here writes to them, tells them, or
-    reads them for any purpose but the lane. What a person is told about a
+    **R174 REMOVES THE SUCCESSFULLY RE-ADMITTED REPORT'S QUARANTINE COPY.**
+    After an ordinary report and the reversal event are written, this same
+    transaction keeps only the intake source, original queue identity when
+    present, and an empty payload. The UPDATE requires the actual matching
+    report and card. Its failure rolls the whole re-admission back. The
+    quarantine row, reasons, clock and named-human columns remain. Requeued
+    submissions and appeals are outside this report-only cleanup; their
+    duplicate-copy obligations remain open. No prior history is backfilled.
+
+    **THE PERSON IS UNTOUCHED.** This act does not contact them or restore
+    a receipt capability. Intake and appeal rules read the retained payload.
+    What a person is told about a
     report that was destroyed and then restored — after the surface already
     told them it was received — is the T1 question the founder reserved, and
     this act does not answer it in either direction. **The seal is held to
@@ -1275,7 +1262,9 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
     would FABRICATE a report out of an event, so it is refused with a
     `ValueError` that says which shape it found. Those rows are still on the
     read (they are equally invisible today and equally a human's problem);
-    re-staging one is a different act nobody has ruled.
+    re-staging one is a different act nobody has ruled. A mixed envelope
+    with both the intake source and staged-event identity also refuses, so
+    cleanup cannot erase a fold consumer's poison witness.
 
     **AUTOCOMMIT IS REQUIRED, AND IT IS REFUSED RATHER THAN ASSUMED**
     (`resolve_restore_reach_task`'s own posture, ARC-β door P2-1). On an
@@ -1285,10 +1274,11 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
     else's commit, and the row could be marked reconciled by a transaction
     that never lands the report.
 
-    Returns: `quarantine_id`, `disposition` (`admitted` or `overflowed` —
-    `submit_report`'s own word, never smoothed), `readmitted_by`,
-    `readmitted_at`, plus whichever of `card_id`/`report_id`/`overflow_id`
-    the disposition earned.
+    Returns: `quarantine_id`, `readmitted_by`, `readmitted_at` and the
+    admission result unchanged: report `admitted`/`overflowed`, appeal
+    `appealed`/`queued`, with only the identities that result earned.
+    Existing reversal payload fields are unchanged; an unanchored appeal
+    has report_id null and its own appeal.opened event on the same card.
     """
     if not conn.autocommit:
         raise ValueError(
@@ -1360,6 +1350,8 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
                 f"{INTAKE_SOURCE!r}) — it is an unfoldable staged EVENT, and "
                 "pushing it through intake would fabricate a report out of "
                 "something that never was one")
+        if any(key in row_ for key in ("staging_id", "card_id", "literal")):
+            raise ValueError("quarantined queue envelope carries staged-event identity")
         payload = row_.get("payload")
         if not isinstance(payload, dict):
             raise ValueError(
@@ -1367,38 +1359,66 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
                 "to re-admit — the envelope is a shape this repo did not "
                 "write, and guessing a report out of it is exactly the "
                 "invention this act refuses")
-        # §5.0's own fill, done with the truest moment the record holds. The
-        # reporter's channel time survives untouched where it exists; where
-        # it does not, the quarantine's own clock is an upper bound on when
-        # we received it — see the docstring. Copied, never mutated in place:
-        # a rollback rolls back the DATABASE, not this dict (fold.py's F4).
+        # R160 retains terminal queue rows. Their clock is immutable; old
+        # records without that row retain the historical quarantine fallback.
+        arrived_at = quarantined_at
+        original_id = row_.get("overflow_id")
+        if original_id is not None:
+            if not isinstance(original_id, str):
+                raise ValueError("quarantined queue identity must be a UUID")
+            try:
+                original_id = str(UUID(original_id))
+            except ValueError:
+                raise ValueError("quarantined queue identity must be a UUID") from None
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT enqueued_at, drained_at, web_receipt_kind "
+                    "FROM spine.intake_overflow "
+                    "WHERE tenant_id = %s AND overflow_id = %s",
+                    (tenant_id, original_id))
+                original = cur.fetchone()
+            if original is not None:
+                if original[1] is None:
+                    raise ValueError("the original submission is still queued")
+                expected_kind = "appeal" if "appeal" in payload else "report"
+                if original[2] is not None and original[2] != expected_kind:
+                    raise ValueError("quarantined submission type differs from its queue record")
+                arrived_at = original[0]
         provenance = payload.get("provenance")
         if isinstance(provenance, dict):
             provenance = dict(provenance)
-            provenance.setdefault("time", quarantined_at.isoformat())
-        out = submit_report(
-            conn, tenant_id=tenant_id,
-            source_channel=payload.get("source_channel"),
-            reporter_ref=payload.get("reporter_ref"),
-            verification_tier=payload.get("verification_tier"),
-            content_text=payload.get("content_text"),
-            provenance=provenance,
-            occurred_at=payload.get("occurred_at"))
+            provenance.setdefault("time", arrived_at.isoformat())
+        if "appeal" in payload:
+            # Presence decides the type. A malformed marker must refuse,
+            # never silently become an ordinary report.
+            from packages.spine.appeal import readmit_queued_appeal
+            out = readmit_queued_appeal(
+                conn, tenant_id=tenant_id, payload=payload, provenance=provenance)
+        else:
+            out = submit_report(
+                conn, tenant_id=tenant_id,
+                source_channel=payload.get("source_channel"),
+                reporter_ref=payload.get("reporter_ref"),
+                verification_tier=payload.get("verification_tier"),
+                content_text=payload.get("content_text"),
+                provenance=provenance,
+                occurred_at=payload.get("occurred_at"))
         # ── C5-7 · THE REVERSAL ENTERS THE CHAIN ─────────────────────────
         # Staged INSIDE the same transaction as the CAS and the re-entry, so
         # the row's reconciliation, the report's arrival and the record of
         # WHO overruled the machine land together or not at all (§5.7's
         # atomicity law; `resolve_restore_reach_task`'s own shape).
         #
-        # THE CARD IS THE ONE THE RE-ENTRY MINTED, read from the act's own
+        # THE CARD IS THE ONE THE RE-ENTRY RETURNED, read from the act's own
         # answer rather than looked up: `quarantine` is not one of 0002's
         # four system-scoped namespaces, so `card_scope` requires a card,
-        # and this is the same card `report.received` sealed against one
-        # frame ago. The reversal and the arrival stand on one chain.
+        # and this is the same card the report/appeal belongs to. An anchored
+        # appeal can reuse its report's card; a collapse can reuse an appeal.
+        # The reversal stays card-scoped with the unchanged payload fields.
         #
         # **AND IT SEALS ONLY WHEN THE RE-ENTRY LANDED — declared, not
-        # discovered.** `submit_report` answers `overflowed` when the cap has
-        # no room (C4-3's law: a re-admitted report does not jump the queue),
+        # discovered.** Reports answer `overflowed`, appeals `queued`, when
+        # their existing admission rule queues them (C4-3: no private lane),
         # and that branch mints NO CARD — the card is born later, in whichever
         # drain lands the row. Sealing card-free would be refused by
         # `card_scope` at the fold and QUARANTINED: a dead-letter row about a
@@ -1432,6 +1452,24 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
                         "_actor": {"type": "human",
                                    "ref": operator_ref.strip()},
                     })))
+        # R174 authorizes this copy's removal once an ordinary report exists.
+        # Requeue/appeal cleanup remains separate; no history is backfilled.
+        if "appeal" not in payload and out.get("disposition") == "admitted":
+            kept = {"source": INTAKE_SOURCE, "payload": {}}
+            if "overflow_id" in row_:
+                kept["overflow_id"] = row_["overflow_id"]
+            with conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE spine.staging_quarantine q SET staging_row = %s::jsonb "
+                    "WHERE q.tenant_id = %s AND q.quarantine_id = %s "
+                    "AND q.reconciled_at IS NOT NULL AND EXISTS ("
+                    "SELECT 1 FROM spine.reports r WHERE r.tenant_id = q.tenant_id "
+                    "AND r.report_id = %s AND r.card_id = %s)",
+                    (json.dumps(kept), tenant_id, quarantine_id,
+                     out.get("report_id"), card_id))
+                if cur.rowcount != 1:
+                    raise RuntimeError(
+                        "quarantine copy was not scrubbed against its admitted report")
     return {"quarantine_id": str(quarantine_id),
             "readmitted_by": operator_ref.strip(),
             "readmitted_at": reconciled_at.isoformat(), **out}
@@ -1449,9 +1487,6 @@ def overflow_age_seconds(conn, *, tenant_id: str):
     be honest without his number.
     """
     with conn.cursor() as cur:
-        cur.execute(
-            "SELECT EXTRACT(EPOCH FROM now() - min(enqueued_at)) "
-            "FROM spine.intake_overflow "
-            "WHERE tenant_id = %s", (tenant_id,))
+        cur.execute(_AGE_SQL, (tenant_id,))
         val = cur.fetchone()[0]
     return float(val) if val is not None else None

@@ -54,6 +54,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from psycopg import pq
+from packages.spine.statespec.model import Base, Overlay, TERMINALS
 
 from packages.spine.understand.client import (
     ABORT_CAUSES, CallAborted, CallResult, ProviderStreamError,
@@ -301,6 +302,8 @@ class _Slot:
     prompt_chars: int = 0
     out_chars: int = 0
     exc: BaseException | None = None
+    observation: Any = None  # optional immutable invocation identity
+    wake: threading.Event | None = None  # shared by this round's collector
 
 
 def _spawn(call, step: str, prompt: str, slot: _Slot) -> None:
@@ -324,6 +327,8 @@ def _run_step(call, step: str, prompt: str, slot: _Slot) -> None:
         if slot.progress_at is None:
             slot.progress_at = now
         slot.last_progress_at = now
+        if slot.wake is not None:
+            slot.wake.set()
 
     try:
         result = call(step, prompt, on_progress)
@@ -354,7 +359,12 @@ def _run_step(call, step: str, prompt: str, slot: _Slot) -> None:
                 slot.out_chars = 0   # the recording of the failure itself
     finally:
         slot.done_at = time.monotonic()
+        if slot.observation is not None:
+            slot.observation.emit('slot_done', t=slot.done_at,
+                                  error_type=type(slot.exc).__name__ if slot.exc else None)
         slot.done.set()
+        if slot.wake is not None:
+            slot.wake.set()
 
 
 @dataclass
@@ -542,6 +552,13 @@ def _wait_alive(slot: _Slot, round_started: float,
         return "hard_timeout" if live >= hard_deadline else "first_progress"
 
 
+def _record_health(health, slot, ok, latency_ms):
+    if slot.observation is None:
+        health.record(ok, latency_ms)
+    else:
+        slot.observation.health_record(health, ok, latency_ms)
+
+
 def _await_round(pending: dict, health: ProviderHealth,
                  round_started: float, leaves: dict[str, bool],
                  wait_until: float | None = None) -> tuple[dict, dict]:
@@ -591,7 +608,7 @@ def _await_round(pending: dict, health: ProviderHealth,
             # to take: the law aborts at the budget, and a row claiming
             # 25s for a wait we ended at 4s is the same class of lie as
             # blaming the provider for our own queue.
-            health.record(False, _ms(slot.started))
+            _record_health(health, slot, False, _ms(slot.started))
             out[step] = (Abstained(cause=expired), _ms(slot.started))
             continue
         latency = int((slot.done_at - slot.started) * 1000)
@@ -602,7 +619,7 @@ def _await_round(pending: dict, health: ProviderHealth,
             # `not_dispatched` and `transport_error` exist to stop. The
             # runner's own deadlines are the belt; the client's are the
             # only ones that can actually end a call.
-            health.record(False, latency)
+            _record_health(health, slot, False, latency)
             # CLAMPED AT THE SEAM. `CallAborted.cause` is typed by a
             # COMMENT, so an unmodelled string reached pydantic and
             # raised ValidationError out of the whole round: a door
@@ -633,21 +650,21 @@ def _await_round(pending: dict, health: ProviderHealth,
         # in §5.1a(iv)'s outage set. The client built the payload that
         # tells them apart; nothing read it.
         if isinstance(slot.exc, ProviderStreamError):
-            health.record(False, latency)
+            _record_health(health, slot, False, latency)
             out[step] = (Abstained(cause="transport_error",
                                    failure_kind=slot.exc.kind[:64],
                                    detail=f"provider:{slot.exc.kind}"[:200]),
                          latency)
             continue
         if isinstance(slot.exc, StreamTruncated):
-            health.record(False, latency)
+            _record_health(health, slot, False, latency)
             out[step] = (Abstained(
                 cause="transport_error", failure_kind="truncated",
                 detail=f"truncated after {len(slot.exc.events)} frame(s)"),
                 latency)
             continue
         if slot.exc is not None:
-            health.record(False, latency)
+            _record_health(health, slot, False, latency)
             # THE WIRE'S FAILURE, not the model's. This sealed
             # `refusal`, and §5.1a(iii) floors a refusal into the
             # protected triage lane on the strength of "safety refusals
@@ -674,11 +691,83 @@ def _await_round(pending: dict, health: ProviderHealth,
         # is an ANSWER; only the wire's, the runner's and the budget's
         # abstentions are failures.
         parsed = parse_response(step, slot.result, leaves)
+        if slot.observation is not None:
+            slot.observation.emit('validation', type_name=type(parsed).__name__,
+                                  cause=parsed.cause if isinstance(parsed, Abstained) else None)
         answered = (not isinstance(parsed, Abstained)
                     or parsed.cause in MODEL_DECLINABLE_CAUSES)
-        health.record(answered, latency)
+        _record_health(health, slot, answered, latency)
         out[step] = (parsed, latency)
+    for step, (parsed, latency) in out.items():
+        if pending[step].observation is not None:
+            pending[step].observation.emit('collector_result',
+                type_name=type(parsed).__name__, latency_ms=latency,
+                cause=parsed.cause if isinstance(parsed, Abstained) else None)
     return out, abandoned
+
+
+def _collect_round(pending, health, round_started, leaves, *, wake,
+                   on_result, wait_until=None):
+    """Deliver resolved slots while siblings retain their existing budgets.
+
+    The incumbent classifier remains responsible for parsing, health and
+    observation. A card boundary returns only unresolved slots, without a
+    health sample. Clear the wake before inspecting all slots so a completion
+    between inspection and wait cannot disappear. The callback must retain
+    its failures until started siblings have been collected.
+    """
+    remaining = dict(pending)
+    out = {}
+    hard_deadline = round_started + BUDGETS['hard_timeout_seconds']
+    while remaining:
+        wake.clear()
+        now = time.monotonic()
+        ready = [step for step, slot in remaining.items() if slot.done.is_set()]
+        if not ready and wait_until is not None and now >= wait_until:
+            return out, remaining
+        deadlines = {
+            step: min(hard_deadline,
+                      max(round_started, slot.last_progress_at or round_started)
+                      + BUDGETS['first_progress_seconds'])
+            for step, slot in remaining.items()
+        }
+        if not ready:
+            ready = [step for step, due in deadlines.items() if now >= due]
+        if not ready:
+            due = min(deadlines.values())
+            if wait_until is not None:
+                due = min(due, wait_until)
+            wake.wait(max(0.0, due - time.monotonic()))
+            continue
+        for step in ready:
+            slot = remaining[step]
+            if slot.done.is_set():
+                # The incumbent classifier cannot wait on a finished slot.
+                result, handed = _await_round(
+                    {step: slot}, health, round_started, leaves,
+                    wait_until=wait_until)
+                assert not handed
+                value = result[step]
+            else:
+                # Recheck progress without entering a per-slot wait: progress
+                # arriving after the scan must not block completed siblings.
+                now = time.monotonic()
+                if wait_until is not None and now >= wait_until:
+                    return out, remaining
+                live = max(round_started, slot.last_progress_at or round_started)
+                live += BUDGETS['first_progress_seconds']
+                if now < min(live, hard_deadline):
+                    continue
+                cause = 'hard_timeout' if live >= hard_deadline else 'first_progress'
+                _record_health(health, slot, False, _ms(slot.started))
+                value = (Abstained(cause=cause), _ms(slot.started))
+                if slot.observation is not None:
+                    slot.observation.emit('collector_result',
+                        type_name=type(value[0]).__name__, latency_ms=value[1], cause=cause)
+            del remaining[step]
+            out[step] = value
+            on_result(step, value)
+    return out, {}
 
 
 def _structurally_skipped(claim) -> bool:
@@ -1391,7 +1480,8 @@ def run_pipeline(conn, *, tenant_id: str, card_id: str, call,
                  taxonomy_release: str,
                  health: ProviderHealth | None = None,
                  provider: str | None = None,
-                 graph_release: str | None = _READ_THE_GRAPH_RELEASE) -> dict:
+                 graph_release: str | None = _READ_THE_GRAPH_RELEASE,
+                 observation=None) -> dict:
     """Run §5.1's three rounds under the card's LEASE. Returns what was
     gathered, as claims.
 
@@ -1416,16 +1506,31 @@ def run_pipeline(conn, *, tenant_id: str, card_id: str, call,
     caller and `_seal`'s loud unpack rely on. `None` seals NULL — the
     legacy/history shape — and is never back-filled.
     """
-    with _card_lease(conn, tenant_id, card_id):
-        try:
-            return _run_pass(conn, tenant_id=tenant_id, card_id=card_id,
-                             call=call, prompts=prompts,
-                             input_refs=input_refs, model_for=model_for,
-                             taxonomy_release=taxonomy_release, health=health,
-                             provider=provider, graph_release=graph_release)
-        except BaseException as exc:      # noqa: BLE001 — landed, then re-raised
-            _land_for_a_human(conn, tenant_id, card_id, type(exc).__name__)
-            raise
+    if observation is not None:
+        observation.validate(tenant_id=tenant_id, card_id=card_id,
+                             provider=provider, input_refs=input_refs, health=health)
+    try:
+        with _card_lease(conn, tenant_id, card_id):
+            try:
+                result = _run_pass(conn, tenant_id=tenant_id, card_id=card_id,
+                                   call=call, prompts=prompts,
+                                   input_refs=input_refs, model_for=model_for,
+                                   taxonomy_release=taxonomy_release, health=health,
+                                   provider=provider, graph_release=graph_release,
+                                   observation=observation)
+            except BaseException as exc:  # original landing/error behavior
+                _land_for_a_human(conn, tenant_id, card_id, type(exc).__name__)
+                raise
+    except BaseException as exc:
+        if observation is not None:
+            try:
+                observation.finish()
+            except RuntimeError as failure:
+                exc.add_note(str(failure))  # retain the original exception
+        raise
+    if observation is not None:
+        observation.finish()  # an incomplete observed run fails explicitly
+    return result
 
 
 def _land_for_a_human(conn, tenant_id, card_id, why: str) -> None:
@@ -1534,7 +1639,8 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
               taxonomy_release: str,
               health: ProviderHealth | None = None,
               provider: str | None = None,
-              graph_release: str | None = _READ_THE_GRAPH_RELEASE) -> dict:
+              graph_release: str | None = _READ_THE_GRAPH_RELEASE,
+              observation=None) -> dict:
     """The pass itself. Separated from `run_pipeline` ONLY so the lease
     is the outermost thing a reader sees — wrapping the body in place
     would have buried a mutual-exclusion law inside a hundred-line
@@ -1678,10 +1784,19 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
         # and stamping `round_started` first would spend the round's
         # first-progress budget on it.
         built.update(_round_prompts(prompts, round_, claims))
+        if observation is not None:
+            # Model setup, like prompt setup, validates a whole dispatchable
+            # round before any call/probe. Structural U5 is excluded.
+            for step in round_:
+                if step not in STEPS_WITHOUT_AN_INPUT:
+                    observation.validate_model(model_for(step)[0])
         round_started = time.monotonic()
         pending: dict[str, _Slot] = {}
+        wake = threading.Event()
         skipped: dict[str, Abstained] = {}
         probe_holder = None
+        setup_failure = None
+        probe_release_failure = None
         for step in round_:
             # **NOT ASKED, NOT PAID FOR** (C5-5). BEFORE `admit()`, and
             # the order decides what the unerasable ROW SAYS: placed
@@ -1717,15 +1832,32 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
             # per-step skip because health only changes when a result
             # arrives. A door disproved it single-threaded: READING the
             # circuit changed it.
+            admission_started = time.monotonic() if observation is not None else None
             allowed, probe = health.admit()
+            invocation = (observation.admitted(step, allowed, probe,
+                                               started_t=admission_started)
+                          if observation is not None else None)
             if not allowed:
                 skipped[step] = Abstained(cause="breaker_open")
                 continue
             if probe:
                 probe_holder = step
-            slot = _Slot(started=time.monotonic())
+            slot = _Slot(started=time.monotonic(), observation=invocation, wake=wake)
             try:
-                _spawn(call, step, built[step], slot)
+                bound_call = invocation.bind(call) if invocation is not None else call
+            except BaseException as exc:
+                setup_failure = exc
+                if probe:
+                    try:
+                        health.release_probe()  # this call never started
+                    except BaseException as cleanup:
+                        # A cancelled release is unresolved, not a refund.
+                        # Keep it while ordinary prior-call resolution runs.
+                        probe_release_failure = cleanup
+                        exc.add_note('probe release failed: ' + type(cleanup).__name__)
+                break  # resolve already-started siblings through normal collection/sealing
+            try:
+                _spawn(bound_call, step, built[step], slot)
             except RuntimeError:
                 # The ONLY way a step is never dispatched now that there
                 # is no queue: the OS refused the thread. Still ours,
@@ -1737,115 +1869,143 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
                 skipped[step] = Abstained(cause="not_dispatched")
                 continue
             pending[step] = slot
-        results, at_deadline = (
-            _await_round(pending, health, round_started, leaves,
-                         wait_until=None if landed else card_deadline_at)
-            if pending else ({}, {}))
-        if at_deadline:
-            # **THE LANDING, MID-WAIT (D-137).** The sentinel says the
-            # card's promise came due while these steps were still on
-            # the wire: land the card (operator-visible NOW), then
-            # RE-AWAIT the same slots under their OWN budgets — no
-            # abandonment, no `card_deadline` step rows, no early
-            # conclusion. The probe-holder latch D-135's door feared
-            # cannot form here: the holder resolves in the re-await and
-            # records normally, which clears `probing`.
-            _land_the_card(conn, tenant_id, card_id,
-                           BUDGETS["card_landing_seconds"])
-            landed = True
-            late, none_left = _await_round(at_deadline, health,
-                                           round_started, leaves)
-            assert not none_left
-            results.update(late)
-        for step in round_:
-            # A SKIPPED step never reached the provider, so it seals NO
-            # latency — recording 0 made an outage look like an
-            # improvement in §8.1's time-to-understand.
-            output, latency = results.get(step) or (skipped[step], None)
-            # C5-6's REFUSAL STOOD HERE until 2026-08-20 and it refuses
-            # nothing now: council 6 ruling 1 + A46-RAT make the drafted
-            # question lawful on a danger-carrying card, so U6's answer
-            # passes through this loop WHOLE and the law is recorded at
-            # the seal instead (`clarify_responder_only`, below).
-            # F-8, at the same seam and for the same reason: this is the
-            # last point before the row is sealed, and the row cannot be
-            # repaired.
-            output = _the_graph_release_must_be_the_one_in_force(
-                step, output, graph_release)
-            # F-3, the same seam and the same reason: the identifiers U3
-            # and U8 hand back are the other unverified echo, and this is
-            # the last point before a row that can never be repaired.
-            output = _an_identifier_must_be_on_the_list(
-                step, output, on_the_list)
-            # The dispatched step's slot is still in `pending` and carries
-            # the provider's token usage; a skipped/abstained step has no
-            # slot and no tokens (NULL). This is what makes the spend
-            # breaker (piece 1) see real money — the usage the real call
-            # read out reaches `ai_runs` here.
-            slot = pending.get(step)
-            served = slot.model_served if slot else None
-            # H5 (ruling ②: ONE METER, ESTIMATES FLAGGED). A dispatched
-            # step whose provider reported no usage was TERMINATED — by
-            # our budget, a truncation, or a provider error — and the
-            # vendor billed its input plus whatever crossed the wire.
-            # Sealing NULL priced that traffic at $0.00, so the ceiling
-            # undercounted in exactly the storm hours it exists for. The
-            # estimate: chars/4 for the input we certainly sent, chars/4
-            # for the ANSWER text that reached us — which is counted ONLY
-            # on a truncation (StreamTruncated carries its frames). TWO
-            # residuals, both under-counts, both named: the server-side
-            # reasoning a cut call generated unseen (0117's header), and
-            # the frames a hard-timeout ABORT saw but the client discards
-            # at the raise (CallAborted carries no events — fire2's u2
-            # had deltas flowing at 18.4s and they are not in this
-            # estimate). A vendor-actual count always wins; only its
-            # absence estimates.
-            #
-            # AND THE BRANCH IS WIDER THAN "TERMINATED", disclosed (the
-            # door's #4): a bare-output FAKE call and a completed real
-            # call whose stream carried no usage frames also land here —
-            # witness ledgers gain flagged noise-scale estimates
-            # (~prompt/4 tokens), filterable by the flag, priced honestly
-            # rather than $0.00.
-            #
-            # A nanosecond sliver (the door's #7): an expired-but-alive
-            # thread completing between these two attribute reads can
-            # tear actual-in/NULL-out sealing unflagged — disclosed
-            # rather than locked; the flag stays true of the sealed
-            # values and no money direction survives the window.
-            tin = slot.tokens_in if slot else None
-            tout = slot.tokens_out if slot else None
-            testim = False
-            if slot is not None and slot.dispatched.is_set() and tin is None:
-                tin = max(1, slot.prompt_chars // 4)
-                tout = slot.out_chars // 4
-                testim = True
-            runs[step], claims[step] = _seal(
-                conn, tenant_id, card_id, step, output, built, input_refs,
-                model_for, latency, leaves, taxonomy_release,
-                tokens_in=tin, tokens_out=tout,
-                tokens_estimated=testim,
-                provider=provider, model_served=served)
-            # Q-40's mismatch, MEASURED HERE against the very id `_seal`
-            # sealed — `model_for(step)` is what the call was built with
-            # (`worker.assemble_understanding` hands `build_call` the same
-            # `model[0]`), so this compares the request to the answer and
-            # nothing in between. A provider that echoed nothing (`None`)
-            # disagrees with nobody.
-            if served is not None and served != model_for(step)[0]:
-                served_mismatch.append(step)
-            # A NEVER-ASKED STEP IS NOT A DEGRADED PASS (C5-5). Left in,
-            # `degraded` would be non-empty on every card in the system:
-            # the literal would read `understand.pipeline_degraded`
-            # forever, `pipeline_completed` would become unreachable, and
-            # the console could no longer tell a healthy pass from a
-            # broken one. Worse at the margin — `card_triage_signals`
-            # floors an LEP card when `steps_degraded` reaches FOUR, so a
-            # free +1 on every card would push three real failures over
-            # §5.1a(iv)'s outage line.
-            if (isinstance(claims[step], Abstained)
-                    and not _structurally_skipped(claims[step])):
-                degraded.append(step)
+        seal_failures = []
+
+        def seal_result(step, result):
+            nonlocal landed
+            try:
+                output, latency = result
+                # C5-6's REFUSAL STOOD HERE until 2026-08-20 and it refuses
+                # nothing now: council 6 ruling 1 + A46-RAT make the drafted
+                # question lawful on a danger-carrying card, so U6's answer
+                # passes through this loop WHOLE and the law is recorded at
+                # the seal instead (`clarify_responder_only`, below).
+                # F-8, at the same seam and for the same reason: this is the
+                # last point before the row is sealed, and the row cannot be
+                # repaired.
+                output = _the_graph_release_must_be_the_one_in_force(
+                    step, output, graph_release)
+                # F-3, the same seam and the same reason: the identifiers U3
+                # and U8 hand back are the other unverified echo, and this is
+                # the last point before a row that can never be repaired.
+                output = _an_identifier_must_be_on_the_list(
+                    step, output, on_the_list)
+                # The dispatched step's slot is still in `pending` and carries
+                # the provider's token usage; a skipped/abstained step has no
+                # slot and no tokens (NULL). This is what makes the spend
+                # breaker (piece 1) see real money — the usage the real call
+                # read out reaches `ai_runs` here.
+                slot = pending.get(step)
+                served = slot.model_served if slot else None
+                # H5 (ruling ②: ONE METER, ESTIMATES FLAGGED). A dispatched
+                # step whose provider reported no usage was TERMINATED — by
+                # our budget, a truncation, or a provider error — and the
+                # vendor billed its input plus whatever crossed the wire.
+                # Sealing NULL priced that traffic at $0.00, so the ceiling
+                # undercounted in exactly the storm hours it exists for. The
+                # estimate: chars/4 for the input we certainly sent, chars/4
+                # for the ANSWER text that reached us — which is counted ONLY
+                # on a truncation (StreamTruncated carries its frames). TWO
+                # residuals, both under-counts, both named: the server-side
+                # reasoning a cut call generated unseen (0117's header), and
+                # the frames a hard-timeout ABORT saw but the client discards
+                # at the raise (CallAborted carries no events — fire2's u2
+                # had deltas flowing at 18.4s and they are not in this
+                # estimate). A vendor-actual count always wins; only its
+                # absence estimates.
+                #
+                # AND THE BRANCH IS WIDER THAN "TERMINATED", disclosed (the
+                # door's #4): a bare-output FAKE call and a completed real
+                # call whose stream carried no usage frames also land here —
+                # witness ledgers gain flagged noise-scale estimates
+                # (~prompt/4 tokens), filterable by the flag, priced honestly
+                # rather than $0.00.
+                #
+                # A nanosecond sliver (the door's #7): an expired-but-alive
+                # thread completing between these two attribute reads can
+                # tear actual-in/NULL-out sealing unflagged — disclosed
+                # rather than locked; the flag stays true of the sealed
+                # values and no money direction survives the window.
+                tin = slot.tokens_in if slot else None
+                tout = slot.tokens_out if slot else None
+                testim = False
+                if slot is not None and slot.dispatched.is_set() and tin is None:
+                    tin = max(1, slot.prompt_chars // 4)
+                    if tout is None:
+                        tout = slot.out_chars // 4
+                    testim = True
+                runs[step], claims[step] = _seal(
+                    conn, tenant_id, card_id, step, output, built, input_refs,
+                    model_for, latency, leaves, taxonomy_release,
+                    tokens_in=tin, tokens_out=tout,
+                    tokens_estimated=testim,
+                    provider=provider, model_served=served)
+                # Q-40's mismatch, MEASURED HERE against the very id `_seal`
+                # sealed — `model_for(step)` is what the call was built with
+                # (`worker.assemble_understanding` hands `build_call` the same
+                # `model[0]`), so this compares the request to the answer and
+                # nothing in between. A provider that echoed nothing (`None`)
+                # disagrees with nobody.
+                if served is not None and served != model_for(step)[0]:
+                    served_mismatch.append(step)
+                # A NEVER-ASKED STEP IS NOT A DEGRADED PASS (C5-5). Left in,
+                # `degraded` would be non-empty on every card in the system:
+                # the literal would read `understand.pipeline_degraded`
+                # forever, `pipeline_completed` would become unreachable, and
+                # the console could no longer tell a healthy pass from a
+                # broken one. Worse at the margin — `card_triage_signals`
+                # floors an LEP card when `steps_degraded` reaches FOUR, so a
+                # free +1 on every card would push three real failures over
+                # §5.1a(iv)'s outage line.
+                if (isinstance(claims[step], Abstained)
+                        and not _structurally_skipped(claims[step])):
+                    degraded.append(step)
+                if isinstance(claims[step], Abstained) and claims[step].cause == 'refusal':
+                    landed = True
+            except BaseException as exc:
+                # An early seal can fail while sibling calls are still live.
+                # Retain the failure, collect those calls, then raise it.
+                seal_failures.append(exc)
+
+        try:
+            _, at_deadline = _collect_round(
+                pending, health, round_started, leaves, wake=wake,
+                on_result=seal_result,
+                wait_until=None if landed else card_deadline_at)
+            if at_deadline:
+                if not landed:
+                    try:
+                        _land_the_card(conn, tenant_id, card_id,
+                                       BUDGETS["card_landing_seconds"])
+                        landed = True
+                    except BaseException as exc:
+                        seal_failures.append(exc)
+                # The same unresolved calls retain their own budgets and
+                # contribute exactly one eventual health/accounting result.
+                _, none_left = _collect_round(
+                    at_deadline, health, round_started, leaves,
+                    wake=wake, on_result=seal_result)
+                assert not none_left
+            for step, output in skipped.items():
+                seal_result(step, (output, None))
+            if seal_failures:
+                first, *later = seal_failures
+                if later:
+                    raise first from BaseExceptionGroup('later step sealing failures', later)
+                raise first
+        except BaseException as cleanup:
+            if setup_failure is not None:
+                setup_failure.add_note('started-call collection/sealing failed: ' + type(cleanup).__name__)
+                if probe_release_failure is not None:
+                    raise setup_failure from BaseExceptionGroup(
+                        'probe release and prior-call cleanup failed',
+                        [probe_release_failure, cleanup])
+                raise setup_failure from cleanup
+            raise
+        if setup_failure is not None:
+            if probe_release_failure is not None:
+                raise setup_failure from probe_release_failure
+            raise setup_failure
         # U1 GATES EVERYTHING — hoisted OUT of the healthy path. It used
         # to sit after a `continue`, so a breaker-skipped round 1 jumped
         # past it and seven steps ran on a report U1 exists to stop,
@@ -1875,7 +2035,7 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
                    gated=_gated(claims), route=route,
                    clarify_responder_only=(
                        _no_question_when_they_may_be_in_danger(claims)),
-                   served_mismatch=served_mismatch)
+                   served_mismatch=served_mismatch, landed=landed)
     return {"claims": claims, "runs": runs, "route": route,
             "landed": landed, "degraded": degraded, "causes": causes}
 
@@ -1909,15 +2069,57 @@ def _seal(conn, tenant_id, card_id, step, response, built, input_refs,
     # reason the distinction could go unnoticed.
     step_inputs = (input_refs + [f"taxonomy:{taxonomy_release}"]
                    if step == "u2" else input_refs)
-    run_id, out = record_step(
-        conn, tenant_id=tenant_id, card_id=card_id, step=step,
-        model_id=model_id, model_version=model_version,
-        prompt=built[step], input_refs=step_inputs,
-        source_refs=input_refs, response=response, latency_ms=latency,
-        tokens_in=tokens_in, tokens_out=tokens_out,
-        tokens_estimated=tokens_estimated, leaves=leaves,
-        provider=provider, model_served=model_served)
+    terminal_conflict = False
+    with conn.transaction():
+        run_id, out = record_step(
+            conn, tenant_id=tenant_id, card_id=card_id, step=step,
+            model_id=model_id, model_version=model_version,
+            prompt=built[step], input_refs=step_inputs,
+            source_refs=input_refs, response=response, latency_ms=latency,
+            tokens_in=tokens_in, tokens_out=tokens_out,
+            tokens_estimated=tokens_estimated, leaves=leaves,
+            provider=provider, model_served=model_served)
+        if isinstance(out, Abstained) and out.cause == 'refusal':
+            terminal_conflict = not _engage_native_refusal(conn, tenant_id, card_id)
+    if terminal_conflict:
+        # The call happened, but the human terminal decision wins. The
+        # production card lease requires an AUTOCOMMIT, IDLE connection,
+        # so this transaction has committed, not merely released a savepoint.
+        # Raise here to retain sibling draining and prevent a false landed
+        # flag, another round or a successful pipeline conclusion. Other
+        # engagement/storage failures still raise inside the atomic seal.
+        raise ValueError('native refusal cannot reopen a terminal card; call recorded')
     return run_id, out
+
+
+def _engage_native_refusal(conn, tenant_id, card_id) -> bool:
+    """The trusted step seal is the cause; rendering/contact remain separate.
+
+    Called only inside the same transaction as record_step. Preserve existing
+    contact, confirmation and every parallel work axis. A human who advanced
+    the base after an early landing is never moved back into the queue.
+    False means only that a locked terminal card refused the effect; the
+    caller commits the completed call facts before raising that conflict.
+    Missing/invalid state and genuine storage failures still raise here.
+    """
+    with conn.cursor() as cur:
+        cur.execute('SELECT base,overlay FROM spine.cards '
+                    'WHERE tenant_id=%s AND card_id=%s FOR UPDATE',
+                    (tenant_id, card_id))
+        row = cur.fetchone()
+        if row is None:
+            raise ValueError('native refusal has no card in this tenant')
+        base, overlay = Base(row[0]), Overlay(row[1])
+        if base in TERMINALS:
+            return False
+        if base is Base.RECEIVED:
+            raise ValueError('native refusal precedes entry into understanding')
+        cur.execute('UPDATE spine.cards SET base=%s,overlay=%s '
+                    'WHERE tenant_id=%s AND card_id=%s',
+                    (Base.TRIAGE_REVIEW.value if base is Base.UNDERSTANDING else base.value,
+                     Overlay.ENGAGED.value if overlay is Overlay.NONE else overlay.value,
+                     tenant_id, card_id))
+    return True
 
 
 #: §5.9's `u_pipeline_start` — received → understanding. The model lists
@@ -1980,7 +2182,7 @@ def enter_understanding(conn, *, tenant_id: str, card_id: str) -> None:
 def _seal_pipeline(conn, tenant_id, card_id, literal, degraded, causes,
                    gated, route, build_failed: str | None = None,
                    clarify_responder_only: bool = False,
-                   served_mismatch: list[str] | None = None):
+                   served_mismatch: list[str] | None = None, landed: bool = False):
     # §5.1 created `{cause}` to carry THE CAUSE. The first version wrote
     # the constant "abstention" — "the pipeline degraded because a step
     # abstained" — a tautology in the one slot that matters: §5.1a(iv)
@@ -2064,7 +2266,11 @@ def _seal_pipeline(conn, tenant_id, card_id, literal, degraded, causes,
                                 "tenant_id = %s AND card_id = %s",
                                 (tenant_id, card_id))
                     now = cur.fetchone()[0]
-                    if now != "triage_review":
+                    # A committed early landing may already have been taken
+                    # forward by a human. Keep that work; never rewind it.
+                    advanced = (landed and Base(now) not in TERMINALS
+                                and Base(now) not in {Base.RECEIVED, Base.UNDERSTANDING})
+                    if now != "triage_review" and not advanced:
                         # NOT a silent no-op. A degraded run whose card
                         # did not land is the §5.1a floor's queue quietly
                         # missing the card it exists for.

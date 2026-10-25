@@ -39,6 +39,8 @@ is one connect per outcome — fine for the walking skeleton; a pooled
 """
 from __future__ import annotations
 
+import time
+
 from psycopg.types.json import Json
 
 from packages.spine.understand.pipeline import BREAKER
@@ -136,6 +138,20 @@ class DbProviderHealth:
                             "opened_at = NULL, probing = false, "
                             "updated_at = now() WHERE provider = %s",
                             (Json(outcomes), self.provider))
+
+    def record_observed(self, ok, latency_ms, observation):
+        """One unchanged record, observed after its connection/transaction exit.
+
+        The interval bounds commit completion, not an exact DB commit clock or
+        a historical locked-state snapshot. No final rolling window is adopted
+        as this invocation's private historical state.
+        """
+        if observation.provider_key != self.provider:
+            raise ValueError('observation provider differs from durable health provider')
+        started = time.monotonic()
+        self.record(ok, latency_ms)
+        observation.emit('health_record', ok=ok, latency_ms=latency_ms,
+                         operation_started_t=started, durable_commit_completed=True)
 
     @property
     def is_open(self) -> bool:

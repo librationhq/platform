@@ -108,19 +108,15 @@ becomes true and this one is still right.
 
 ── WHAT IS IN THE RECORD AND WHAT IS NOT ──────────────────────────────────
 
-**THE ENQUEUE MOMENT IS NOT PRESERVED, AND THE SURFACE MUST NOT INVENT ONE.**
-Both report-shaped writers copy the overflow row's `payload` and drop its
-`enqueued_at` (`damper.py:741-744`, the drain path's dead-letter, and
-`:829-832`, the sweep's; the cites read `:730-733`/`:818-821` until
-2026-08-21, when the re-door's quarantine F-5 measured them onto lines that
-carry neither write), and the payload never carried one. So the earliest
-moment about this report that the record can
-prove is `created_at` — the moment the machine wrote it into the quarantine —
-and that is the only clock this read reports. It is an UPPER bound on when the
-person actually reported: for the sweep path the two are within one drain tick
-(five seconds), and for the drain path within one claim, but neither is a
-guarantee this module can make. `readmit_quarantined` uses the same moment for
-the same reason and says so there.
+**THIS SURFACE SHOWS THE QUARANTINE CLOCK.** R160 now preserves the
+original queue identity, priority and enqueued_at in its terminal row; legacy
+records may lack that row. This read deliberately remains on created_at — when
+the machine wrote the quarantine — and labels it quarantined_at, not arrival.
+Re-admission can use the retained original queue clock for provenance without
+adding that field to this surface. Reconciled rows are excluded by _OPEN; R174's
+empty payload after ordinary report re-admission therefore creates no new row
+or false live recovery offer. Fold-event quarantine rows are not scrubbed.
+
 """
 from __future__ import annotations
 
@@ -185,8 +181,8 @@ class QuarantinedRow(BaseModel):
     #: only catch that by reading what the machine actually claimed.
     reason: str
     #: WHEN THE MACHINE DESTROYED IT — `created_at`. Read the module
-    #: docstring: this is NOT when the person reported, and the enqueue
-    #: moment is not in the record at all.
+    #: docstring: this is NOT when the person reported. The retained queue
+    #: may hold an earlier clock, but this read does not return it.
     quarantined_at: datetime
 
     #: WHICH WRITER, from the row's own marker: `spine.intake_overflow` for
@@ -209,8 +205,8 @@ class QuarantinedRow(BaseModel):
     claimed_tier: str | None
     #: THE LANE, RECOMPUTED — `damper.priority_of` under TODAY's lexicon, the
     #: same function the arrival path computes with. The lane the row carried
-    #: when it was queued is NOT in the record (both writers drop the queue
-    #: row's `priority` column), so this is a fresh derivation and is named
+    #: when it was queued may survive in R160's terminal queue row. This
+    #: read does not join it: the lane is a fresh derivation and is named
     #: as one. That is also the SAFE direction: the tripwire lexicon only
     #: ever grows, so a report the old lexicon missed reads as the emergency
     #: it is — the same floor-upward rule `intake_report` applies at landing.
@@ -298,7 +294,11 @@ def _row(quarantine_id, reason, created_at, staging_row) -> QuarantinedRow:
         quarantined_at=created_at,
         source=row.get("source") if isinstance(row.get("source"), str)
         else None,
-        readmittable=row.get("source") == INTAKE_SOURCE,
+        # Match readmit_quarantined's presence check, including null/empty
+        # event identity. Keep the evidence visible without offering intake.
+        readmittable=(row.get("source") == INTAKE_SOURCE
+                      and not any(key in row for key in
+                                  ("staging_id", "card_id", "literal"))),
         claimed_channel=payload.get("source_channel")
         if isinstance(payload.get("source_channel"), str) else None,
         claimed_tier=payload.get("verification_tier")

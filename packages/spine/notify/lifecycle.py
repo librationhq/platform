@@ -105,6 +105,7 @@ forbids, created by the ending itself.
 from __future__ import annotations
 
 import json
+from packages.spine.triage.holds_refusal import HoldsDomainRefused
 
 from packages.spine.notify.locking import lock_notice_parent
 from packages.spine.reasons import has_visible_character
@@ -216,15 +217,15 @@ def complete_protect(cur, *, tenant_id: str, card_id) -> bool:
 
 def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                 reason: str, act: str,
-                actor_type: str = "human") -> dict:
+                actor_type: str = "human", staged_receipt=None, operator_command_id=None) -> dict:
     literal, from_states, to_state, rows_may_exist, supersedes_approval = \
         _ACTS[act]
     if not has_visible_character(actor_ref):
-        raise ValueError(
+        raise HoldsDomainRefused(
             f"a notice is {act}d by a NAMED human — an ending signed by "
             "nobody is a false record of who was in the loop")
     if not has_visible_character(reason):
-        raise ValueError(
+        raise HoldsDomainRefused(
             f"{act} carries its reason: an ending nobody can explain is "
             "an ending nobody can appeal")
     with conn.transaction():
@@ -258,7 +259,7 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                     # refusal, which stays a ValueError.
                     raise LookupError(
                         f"no notice {notice_id!r} is readable in this tenant")
-                raise ValueError(
+                raise HoldsDomainRefused(
                     f"notice {notice_id!r} cannot be {act}d: it is "
                     f"{got[0]!r} and {act} moves only "
                     f"from {'/'.join(from_states)} — the statespec's own "
@@ -387,6 +388,8 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                 "held_rows_withdrawn": withdrawn,
                 "_actor": {"type": actor_type, "ref": actor_ref.strip()},
             }
+            if operator_command_id is not None:
+                payload["operator_command_id"] = operator_command_id
             if supersedes_approval:
                 # THE WITHDRAWAL POINTS BACK (founder ruling 2026-08-12): the
                 # record reads "approved (via this approval_id), then withdrawn
@@ -399,8 +402,11 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                     str(prior_approval_id) if prior_approval_id else None)
             cur.execute(
                 "INSERT INTO spine.event_staging (tenant_id, card_id, "
-                "literal, payload) VALUES (%s, %s, %s, %s)",
+                "literal, payload) VALUES (%s, %s, %s, %s) RETURNING staging_id",
                 (tenant_id, card_id, literal, json.dumps(payload)))
+            staged = cur.fetchone()[0]
+            if staged_receipt is not None:
+                staged_receipt.append({"staging_id": str(staged), "literal": literal})
     out = {"notice_id": str(notice_id), "state": to_state,
            "held_rows_withdrawn": withdrawn}
     if supersedes_approval:
@@ -410,12 +416,13 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
 
 
 def resolve_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
-                   reason: str) -> dict:
+                   reason: str, staged_receipt=None, operator_command_id=None) -> dict:
     """notice_active → notice_resolved: the incident is over and a named
     human says so, with the reason on the record. Still-held rows end
     with it — withdrawn, never sent, never stranded."""
     return _end_notice(conn, tenant_id=tenant_id, notice_id=notice_id,
-                       actor_ref=actor_ref, reason=reason, act="resolve")
+                       actor_ref=actor_ref, reason=reason, act="resolve", staged_receipt=staged_receipt,
+                       operator_command_id=operator_command_id)
 
 
 def expire_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,

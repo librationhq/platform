@@ -162,6 +162,7 @@ un-anchored.
 from __future__ import annotations
 
 import json
+from uuid import UUID
 
 from packages.spine.intake import damper
 from packages.spine.intake.damper import content_key
@@ -457,6 +458,20 @@ def submit_appeal(conn, *, tenant_id: str, by: str | None, words: str,
         report_id = receipt_door.read(receipt, tenant_id)
         if report_id is None:
             raise NotYours("no receipt this campus's key signed")
+    return _submit_received_appeal(
+        conn, tenant_id=tenant_id, by=by, words=words, provenance=provenance,
+        report_id=report_id, where=where, when=when)
+
+
+def _submit_received_appeal(conn, *, tenant_id, by, words, provenance,
+                            report_id, where=None, when=None):
+    """Shared admission after receipt decoding or trusted queue recovery.
+
+    An anchored report is still checked by _proved/open_appeal before any
+    admission write. This is not a public entry point for a bare report id.
+    """
+    channel = "member_web"
+    if report_id is not None:
         if not tripwire_hit(words):
             return {"disposition": "appealed", **open_appeal(
                 conn, tenant_id=tenant_id, by=by, words=words,
@@ -474,7 +489,8 @@ def submit_appeal(conn, *, tenant_id: str, by: str | None, words: str,
             with conn.cursor() as cur:
                 cur.execute(
                     "INSERT INTO spine.intake_overflow (tenant_id, payload, "
-                    "priority) VALUES (%s, %s, %s)",
+                    "priority, web_receipt_kind) VALUES (%s, %s, %s, 'appeal') "
+                    "RETURNING overflow_id",
                     (tenant_id, json.dumps({
                         "source_channel": channel, "reporter_ref": by,
                         "verification_tier": "unverified",
@@ -483,15 +499,60 @@ def submit_appeal(conn, *, tenant_id: str, by: str | None, words: str,
                         "appeal": {"where": where, "when": when,
                                    "report_id": report_id}}),
                      damper.priority_of(words)))
+                overflow_id = str(cur.fetchone()[0])
             # ponytail: the overflow row is NOT a receipt — a queued appeal
             # gets no appeal id, as a queued report gets no report id
             # (door 5063's A4): once drained, an un-anchored one's author
             # cannot read its contest by id. A queued-row receipt is the
             # upgrade, for reports and appeals alike.
-            return {"disposition": "queued"}
+            # R160 supplies that upgrade below: the API signs this queue
+            # identity in its own domain. The bare row id opens no door.
+            # R160: this identity is separately authenticated in the queue domain.
+            return {"disposition": "queued", "overflow_id": overflow_id}
         return {"disposition": "appealed", **open_appeal(
             conn, tenant_id=tenant_id, by=by, words=words, where=where,
             when=when, report_id=report_id, provenance=provenance)}
+
+
+def readmit_queued_appeal(conn, *, tenant_id: str, payload: dict,
+                          provenance: dict) -> dict:
+    """Re-admit the typed payload retained by the operator's quarantine act.
+
+    The queue writer already decoded the reporter's capability; as in the
+    drain, only its report reference survives. Never mint a substitute
+    receipt. The existing tenant/fictional-report check runs again.
+    """
+    details = payload.get("appeal")
+    if (not isinstance(details, dict) or "report_id" not in details
+            or set(details) - {"report_id", "where", "when"}):
+        raise ValueError("queued appeal must carry its recorded appeal fields")
+    if (payload.get("source_channel") != "member_web"
+            or payload.get("verification_tier") != "unverified"
+            or payload.get("occurred_at") is not None):
+        raise ValueError("queued appeal does not match the web appeal envelope")
+    by = payload.get("reporter_ref")
+    if by is not None and not isinstance(by, str):
+        raise ValueError("queued appeal identity must be text or absent")
+    for field in ("where", "when"):
+        if details.get(field) is not None and not isinstance(details[field], str):
+            raise ValueError("queued appeal context must be text or absent")
+    report_id = details["report_id"]
+    if report_id is not None:
+        if not isinstance(report_id, str):
+            raise ValueError("queued appeal report reference must be a UUID")
+        try:
+            report_id = str(UUID(report_id))
+        except ValueError:
+            raise ValueError("queued appeal report reference must be a UUID") from None
+    elif not has_visible_character(by):
+        raise ValueError("an appeal carries the identity that asks it")
+    damper._validate(source_channel="member_web", verification_tier="unverified",
+                     content_text=payload.get("content_text"), provenance=provenance)
+    return _submit_received_appeal(
+        conn, tenant_id=tenant_id, by=by, words=payload["content_text"],
+        provenance=provenance, report_id=report_id,
+        where=details.get("where"), when=details.get("when"))
+
 
 
 def answer_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,

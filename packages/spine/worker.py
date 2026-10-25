@@ -268,6 +268,9 @@ from functools import partial
 import psycopg
 
 from packages.spine import ride_back
+from packages.spine.triage.commands import (
+    CommandMaintenanceWorld, CommandRestoreWorld,
+    command_maintenance_for_worker)
 from packages.spine.intake.damper import WORLD
 from packages.spine.escalation import sweep_stale
 from packages.spine.paging import sweep_pages
@@ -1790,7 +1793,8 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
          understanding: Understanding | None = None, sign=None,
          window_at=None,
          now: datetime | None = None, claimant: str | None = None,
-         trusted_ca_pem: bytes | None = None) -> dict:
+         trusted_ca_pem: bytes | None = None,
+         command_maintenance=None) -> dict:
     """ONE beat. Returns what moved, per organ, plus what refused.
 
     Nothing here is a schedule: this is the unit, and `run_forever` is the
@@ -1833,6 +1837,8 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
         except _Partial as exc:  # some moved, then refused: both are true
             out[name] = exc.report
             out["errors"][name] = str(exc)
+        except (CommandMaintenanceWorld, CommandRestoreWorld):
+            raise  # sanitized command cleanup failure must reach reconnect
         except Exception as exc:  # noqa: BLE001 — one organ, never the beat
             out["errors"][name] = f"{type(exc).__name__}: {exc}"
         # THE WORLD, NOT THE ORGAN (G-J4-d; maker 4547, door 4553): a dead
@@ -1932,6 +1938,10 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
           lambda: sweep_pages(conn, tenant_id=tenant_id,
                               window_at=window_at, now=now),
           window_at, "calendar_window (the page fires after hours)")
+    organ("command_maintenance",
+          lambda: command_maintenance_for_worker(
+              conn, tenant_id=tenant_id, maintenance=command_maintenance),
+          command_maintenance, "fictional_command_maintenance")
     # **THE MARK IS LAST, AND IT IS NOT AN ORGAN** (§11-A38, ruling C3-4).
     # Last, because the claim it makes is "a beat completed" — stamping it
     # first would say so before it was true. Not an `organ()`, for two
@@ -2519,43 +2529,48 @@ def main(argv=None) -> int:  # pragma: no cover
               f"{os.path.join(os.environ['SPINE_LOCAL_TSA_DIR'], 'ca.crt')}"
               ", read once at boot", flush=True)
     trusted_ca_pem = sign.pin if sign is not None else None
-    # **THE CALENDAR IS ITS OWN SEAM** — and it LANDED (R-3, ruled
-    # 2026-08-28: "Prep + on-call page"), FOR BOTH ORGANS (the R-3
-    # door's B2: a first cut handed the clock to routing alone and left
-    # the mind's identical `calendar_window` gap welded — organ 1 could
-    # never assemble from this function even with key, route, price and
-    # release all landed, and the weld's only disclosure was the very
-    # comment that cut deleted). The window assembles FIRST, on its own
-    # connection, and feeds the MIND's assembly and the routing organ
-    # alike. 0119 made the hours a RATIFIED ROW (08:00–18:00
-    # tenant-local, weekdays — his own numbers); the clock is boot-once
-    # like the mind and unconfigured-honest like the mind (no timezone /
-    # no row / a malformed-by-ratification row → None with the reason,
-    # printed aloud — never a guessed clock, Q-31's own refusal).
-    conn = _connect(dsn, tenant_id)
-    try:
-        window_at, window_reason = assemble_window(conn,
-                                                   tenant_id=tenant_id)
-    finally:
-        conn.close()
-    if window_reason:
-        print(f"worker: calendar unconfigured — {window_reason}",
-              flush=True)
-    # BOTH WIRES, UNCONFIGURED, AND SAID SO: no provider exists for either
-    # seam (ruling 71: fakes disclosed as fakes, no real wire without his
-    # word; 85: Twilio and the SES domain are his), so `run_forever` gets
-    # neither and nothing sends before a provider.
-    print("worker: wires unconfigured — sms (no provider), "
-          "email (no provider)", flush=True)
-    conn = _connect(dsn, tenant_id)
-    try:
-        understanding = assemble_understanding(conn, window_at=window_at)
-    finally:
-        conn.close()
-    run_forever(dsn, tenant_id=tenant_id, interval=args.interval,
-                once=args.once, understanding=understanding,
-                window_at=window_at, sign=sign, trusted_ca_pem=trusted_ca_pem)
-    return 0
+    from packages.spine.triage.command_runtime import PROFILE_ENV, configured_runtime
+    with configured_runtime(os.environ.get(PROFILE_ENV), tenant_id=tenant_id, role="worker") as command_owner:
+        print("worker: commands unconfigured" if command_owner is None else
+              "worker: fictional command stores opened; admission remains per visit", flush=True)
+        # **THE CALENDAR IS ITS OWN SEAM** — and it LANDED (R-3, ruled
+        # 2026-08-28: "Prep + on-call page"), FOR BOTH ORGANS (the R-3
+        # door's B2: a first cut handed the clock to routing alone and left
+        # the mind's identical `calendar_window` gap welded — organ 1 could
+        # never assemble from this function even with key, route, price and
+        # release all landed, and the weld's only disclosure was the very
+        # comment that cut deleted). The window assembles FIRST, on its own
+        # connection, and feeds the MIND's assembly and the routing organ
+        # alike. 0119 made the hours a RATIFIED ROW (08:00–18:00
+        # tenant-local, weekdays — his own numbers); the clock is boot-once
+        # like the mind and unconfigured-honest like the mind (no timezone /
+        # no row / a malformed-by-ratification row → None with the reason,
+        # printed aloud — never a guessed clock, Q-31's own refusal).
+        conn = _connect(dsn, tenant_id)
+        try:
+            window_at, window_reason = assemble_window(conn,
+                                                       tenant_id=tenant_id)
+        finally:
+            conn.close()
+        if window_reason:
+            print(f"worker: calendar unconfigured — {window_reason}",
+                  flush=True)
+        # BOTH WIRES, UNCONFIGURED, AND SAID SO: no provider exists for either
+        # seam (ruling 71: fakes disclosed as fakes, no real wire without his
+        # word; 85: Twilio and the SES domain are his), so `run_forever` gets
+        # neither and nothing sends before a provider.
+        print("worker: wires unconfigured — sms (no provider), "
+              "email (no provider)", flush=True)
+        conn = _connect(dsn, tenant_id)
+        try:
+            understanding = assemble_understanding(conn, window_at=window_at)
+        finally:
+            conn.close()
+        run_forever(dsn, tenant_id=tenant_id, interval=args.interval,
+                    once=args.once, understanding=understanding,
+                    window_at=window_at, sign=sign, trusted_ca_pem=trusted_ca_pem,
+                    command_maintenance=None if command_owner is None else command_owner.maintenance)
+        return 0
 
 
 if __name__ == "__main__":  # pragma: no cover

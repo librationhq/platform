@@ -28,6 +28,7 @@ from typing import Callable
 
 from packages.spine.understand.client import (ANTHROPIC, OPENAI_COMPAT,
                                                CallResult, stream_call)
+from packages.spine.understand.contracts import Abstained
 from packages.spine.understand.runs import Prompt
 
 
@@ -104,6 +105,28 @@ def _assemble(events: list[str]) -> tuple[str, int | None, int | None,
     return "".join(text), tokens_in, tokens_out, model_served
 
 
+def _anthropic_refused(events: list[str]) -> bool:
+    """Read only the provider's native stop reason, never model text.
+
+    Called after `stream_call` has required `message_stop`; an error or
+    truncated stream must keep its transport meaning even if it carried
+    a refusal delta before it failed. Usage-only deltas do not erase a
+    reason; if the provider supplies another reason, its last value wins.
+    """
+    reason = None
+    for raw in events:
+        try:
+            frame = json.loads(raw)
+        except (json.JSONDecodeError, ValueError):
+            continue
+        if not isinstance(frame, dict) or frame.get("type") != "message_delta":
+            continue
+        delta = frame.get("delta")
+        if isinstance(delta, dict) and "stop_reason" in delta:
+            reason = delta["stop_reason"]
+    return reason == "refusal"
+
+
 def make_anthropic_call(*, model: str, api_key: str,
                         first_progress_seconds: float,
                         hard_timeout_seconds: float, max_tokens: int,
@@ -130,7 +153,7 @@ def make_anthropic_call(*, model: str, api_key: str,
         "content-type": "application/json",
     }
 
-    def call(step: str, prompt, on_progress):
+    def invoke(step: str, prompt, on_progress, observation):
         system, user = _turns(prompt)
         body = {
             "model": model,
@@ -151,19 +174,44 @@ def make_anthropic_call(*, model: str, api_key: str,
             on_progress=on_progress,
             first_progress_seconds=first_progress_seconds,
             hard_timeout_seconds=hard_timeout_seconds,
-            adapter=ANTHROPIC, tls=tls)
+            adapter=ANTHROPIC, tls=tls,
+            **({"observation": observation} if observation is not None else {}))
         text, tokens_in, tokens_out, model_served = _assemble(raw["events"])
         # The model was PROMPTED for JSON; a well-formed answer parses to
         # the object `parse_response` validates. A malformed one is handed
         # back as the raw string, which `parse_response` turns into an
         # honest `Abstained("invalid_output")` — this module never guesses
         # a claim the model did not make.
-        try:
-            output = json.loads(text)
-        except (json.JSONDecodeError, ValueError):
-            output = text
+        if _anthropic_refused(raw["events"]):
+            # A typed abstention is trusted by parse_response; model JSON
+            # remains a dict and cannot promote itself into this cause.
+            output = Abstained(cause="refusal")
+        else:
+            try:
+                output = json.loads(text)
+            except (json.JSONDecodeError, ValueError):
+                output = text
+        if observation is not None:
+            observation.emit('provider_result', parser_event_count=len(raw['events']),
+                             input_tokens=tokens_in,
+                             output_tokens=tokens_out, model_served=model_served,
+                             cause=output.cause if isinstance(output, Abstained) else None)
         return CallResult(output, tokens_in, tokens_out, model_served)
 
+    def call(step: str, prompt, on_progress):
+        return invoke(step, prompt, on_progress, None)
+
+    def bind_observation(observation):
+        # Bind the SAME configured factory; no replacement result, route,
+        # endpoint, calibration call or provider dispatch occurs at binding.
+        observation.validate_factory(provider='anthropic', model=model, host=host)
+        def bound(step, prompt, on_progress):
+            if step != observation.step:
+                raise ValueError('observation step differs from actual call')
+            return invoke(step, prompt, on_progress, observation)
+        return bound
+
+    call.bind_observation = bind_observation
     return call
 
 

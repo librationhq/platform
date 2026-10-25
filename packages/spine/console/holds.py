@@ -98,6 +98,8 @@ from packages.spine.notify.lifecycle import REST_HOLDS, rest_holds
 from packages.spine.ride_back import holds_rows
 from packages.spine.statespec.model import NOTICE_IN_FLIGHT, OVERLAY_LIVE
 from packages.spine.tenancy import assert_session_tenant
+from packages.spine.triage.release import (
+    UNRENDERED_MINUTES, sms_only, web_unrendered)
 
 #: **DERIVED FROM THE STATESPEC, NEVER RESTATED.** `terminals_unblocked`
 #: reads `s.overlay not in OVERLAY_LIVE` and `n.state in NOTICE_IN_FLIGHT`;
@@ -238,6 +240,9 @@ class CardHolds(BaseModel):
     #: that block every terminal; only `contact_attempted` has a human act
     #: (§5.8's order: engaged → contact_attempted → handoff_confirmed), and
     #: the surface must say that rather than offer a refused button.
+    #: (2026-10-01, EM-1, the founder's ruling 126: for a TEXTED card —
+    #: `sms_only` below — `engaged` has a human act too, a named human's own
+    #: recorded attempt, which the surface offers in both live states.)
     overlay: str
     #: **THE ONE CLAUSE THAT ARRIVES UNFILTERED, so its set travels with
     #: it.** The three lists below are already narrowed to the rows that
@@ -257,9 +262,47 @@ class CardHolds(BaseModel):
     rest_holds: list[RestHold] = []
     #: The ride-back ask (rulings 134–137): the newest one, raw.
     ride_back: list[RideBackHold] = []
+    #: EM-1 (ruling 126): the card holds a report and every report on it
+    #: arrived by text, so no surface can render it a deflection and its
+    #: overlay moves by a named human's recorded attempt instead. The same
+    #: read the act refuses on (`triage/release.py::sms_only`); a boolean,
+    #: never the number.
+    sms_only: bool = False
+    #: J6 (ruling 246): a named human's recorded attempt is open on this
+    #: card — it is wholly texted, or it is a web report whose page never
+    #: confirmed the guidance and its card is past the provisional clock
+    #: (`triage/release.py::web_unrendered`). The same reads the act refuses
+    #: on; whether the hold is live is `overlay`'s to say.
+    attempt_open: bool = False
+    #: J6 round 2 (doors 4992 A1, 4993 A4): the member surface confirmed the
+    #: guidance AFTER a named human's recorded attempt — a
+    #: `redirect.deflection_sealed{surface: member_web}` staged after a
+    #: `human_recorded` attempt. The act is then closed (`attempt_open`),
+    #: and the row says the render came after the attempt.
+    rendered_after_attempt: bool = False
+    #: J6 round 2 (doors 4992 A3, 4993 A7): the card is not wholly texted
+    #: and is a web report whose page has not confirmed the guidance
+    #: (`web_unrendered` reads it), so its row may promise a recorded
+    #: attempt after the clock; a card of any other channel, or with no
+    #: report, is told no attempt can be recorded for it.
+    unrendered_web: bool = False
+    #: J6 round 2 (door 4992's A5): PS-119's value, so the row's "after N
+    #: minutes" is read, never typed into the page.
+    unrendered_minutes: int = UNRENDERED_MINUTES
 
 
-def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
+def read_holds(conn, *, tenant_id: str, card_id: str, scope_context=None) -> CardHolds:
+    # Headerless incumbent data/debt remains exact; scoped reads retain locks.
+    if scope_context is None:
+        return _read_holds(conn, tenant_id=tenant_id, card_id=card_id)
+    from packages.spine.api import report_surface
+    with conn.transaction(), conn.cursor() as cur:
+        cur.execute("SELECT set_config('app.tenant_id', %s, true)", (tenant_id,))
+        report_surface.require_scope(cur, tenant_id, scope_context)
+        return _read_holds(conn, tenant_id=tenant_id, card_id=card_id)
+
+
+def _read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
     """The four clauses for one card. Raises `LookupError` when no card row
     is readable in this tenant — the caller turns that into ONE flat 404."""
     # AS A UUID, NOT AS A STRING THE CALLER TYPED — `console/ledger.py`
@@ -307,6 +350,19 @@ def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
             cur, tenant_id=tenant_id, card_id=wanted)]
         asks = [RideBackHold(**a) for a in holds_rows(cur, tenant_id,
                                                       wanted)]
+        texted = sms_only(cur, tenant_id, wanted)
+        web = None if texted else web_unrendered(cur, tenant_id, wanted)
+        cur.execute(
+            "SELECT EXISTS(SELECT 1 FROM spine.event_staging a "
+            "JOIN spine.event_staging d ON d.tenant_id = a.tenant_id "
+            "AND d.card_id = a.card_id "
+            "WHERE a.tenant_id = %s AND a.card_id = %s "
+            "AND a.literal = 'redirect.contact_attempted' "
+            "AND a.payload->>'variant' = 'human_recorded' "
+            "AND d.literal = 'redirect.deflection_sealed' "
+            "AND d.payload->>'surface' = 'member_web' "
+            "AND d.staging_seq > a.staging_seq)", (tenant_id, wanted))
+        rendered_late = cur.fetchone()[0]
     corrections = ([CorrectionHold(**h) for h in correction_holds(
         conn, tenant_id=tenant_id, card_id=wanted)[1]]
         if card[1] == "reopened_for_correction" else [])
@@ -315,4 +371,7 @@ def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
     return CardHolds(card_id=wanted, overlay=card[0], unserved=unserved,
                      in_flight=in_flight, open_tasks=open_tasks,
                      correction_holds=corrections, rest_holds=waits,
-                     ride_back=asks)
+                     ride_back=asks, sms_only=texted,
+                     attempt_open=texted or bool(web and web[1]),
+                     rendered_after_attempt=rendered_late,
+                     unrendered_web=web is not None)

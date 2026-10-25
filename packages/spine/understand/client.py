@@ -78,6 +78,7 @@ finished" must be answered by whoever knows.
 from __future__ import annotations
 
 import http.client
+import hashlib
 import json
 from collections import namedtuple
 import socket
@@ -509,7 +510,7 @@ CallResult = namedtuple("CallResult",
 def stream_call(*, host: str, port: int, path: str, headers: dict,
                 body: dict, on_progress, first_progress_seconds: float,
                 hard_timeout_seconds: float, adapter: Adapter,
-                tls: bool = False) -> dict:
+                tls: bool = False, observation=None) -> dict:
     """POST a streaming request; return the assembled JSON payload.
 
     `on_progress` is called on EVERY progress-classified event (per-frame
@@ -518,6 +519,8 @@ def stream_call(*, host: str, port: int, path: str, headers: dict,
     what makes §5.1's first-progress budget a statement about the
     PROVIDER rather than about total latency.
     """
+    if observation is not None and host not in ('127.0.0.1', 'localhost'):
+        raise ValueError('raw invocation observation is fictional loopback only')
     cls = http.client.HTTPSConnection if tls else http.client.HTTPConnection
     started = time.monotonic()
     conn = cls(host, port,
@@ -530,6 +533,11 @@ def stream_call(*, host: str, port: int, path: str, headers: dict,
         # most the first-progress budget; everything after it is bounded
         # by the watchdog, whose clock started before the connect.
         conn.connect()
+        if observation is not None:
+            if conn.sock.getpeername()[0] not in ('127.0.0.1', '::1'):
+                raise ValueError('raw observation peer is not actual loopback')
+            observation.emit("client_connected", local=list(conn.sock.getsockname()),
+                             peer=list(conn.sock.getpeername()))
         # THE READ PHASE GETS A GENEROUS SOCKET TIMEOUT, and that is not
         # a retreat — it is what makes the watchdog the only deadline.
         # A buffered socket reader CANNOT BE RESUMED after a timeout
@@ -546,9 +554,18 @@ def stream_call(*, host: str, port: int, path: str, headers: dict,
         dog = _Watchdog(conn.sock, first_progress_seconds,
                         hard_timeout_seconds, started=started)
         dog.start()
-        conn.request("POST", path, body=json.dumps(body),
+        serialized = json.dumps(body)
+        conn.request("POST", path, body=serialized,
                      headers={**headers, "accept": "text/event-stream"})
+        if observation is not None:
+            # json.dumps defaults to ensure_ascii; these are the exact ASCII
+            # body bytes http.client sends. Headers/credentials are never traced.
+            request_bytes = serialized.encode('ascii')
+            observation.emit('request_sent', request_bytes=len(request_bytes),
+                             request_sha256=hashlib.sha256(request_bytes).hexdigest())
         resp = conn.getresponse()
+        if observation is not None:
+            observation.emit('http_status', status=resp.status)
         if resp.status >= 400:
             # A refusal the provider MADE, distinct from one we made.
             # Its own type so the sealed `detail` says more than
@@ -556,6 +573,8 @@ def stream_call(*, host: str, port: int, path: str, headers: dict,
             # and flattening them is docketed.
             raise ProviderHTTPError(f"provider returned HTTP {resp.status}")
         total = 0
+        if observation is not None:
+            observed_wire_lines = 0
         done = False
         while True:
             # BOUNDED. `http.client` caps HEADER lines at 65 536 and the
@@ -564,6 +583,11 @@ def stream_call(*, host: str, port: int, path: str, headers: dict,
             # 30s backstop that is multi-gigabyte, and an OOM takes every
             # concurrent card with it.
             line = resp.readline(MAX_FRAME_BYTES)
+            if observation is not None and line:
+                # This stamps completed readline, not unobservable socket-byte
+                # arrival or the server send. No collection-time retimestamping.
+                observed_wire_lines += 1
+                observation.emit('wire_line', raw_hex=line.hex())
             if not line:
                 break
             # **THE LIMIT ARGUMENT IS NOT A BOUND, MEASURED.**
@@ -589,6 +613,8 @@ def stream_call(*, host: str, port: int, path: str, headers: dict,
                 continue
             data = line[5:].strip().decode("utf-8", "replace")
             chunks.append(data)
+            if observation is not None:
+                observation.emit("sse_data", data=data)
             # THE PROVIDER SAYS WHAT COUNTS AS PROGRESS, TOO. This fired
             # on the first `data:` line whatever it was — the same guess
             # the sentinel was, one field over. `is_terminal` moved to
@@ -617,11 +643,17 @@ def stream_call(*, host: str, port: int, path: str, headers: dict,
                 # now read the SAME liveness: per documented frame, here
                 # and there.
                 dog.progressed()
+                if observation is not None:
+                    observation.emit("adapter_progress")
                 on_progress()
             # THE PROVIDER SAYS WHEN IT IS FINISHED. This module does
             # not get to guess, and guessing is exactly what `[DONE]`
             # was.
             if adapter.is_terminal(data):
+                if observation is not None:
+                    observation.emit("adapter_terminal", data=data,
+                                     wire_line_count=observed_wire_lines,
+                                     parser_event_count=len(chunks))
                 done = True
                 break
         # DID WE END THIS? `shutdown(SHUT_RDWR)` makes the pending recv

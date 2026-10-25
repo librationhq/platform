@@ -695,13 +695,39 @@ def login(body: LoginIn, request: Request, response: Response) -> WhoAmI:
 
 
 @router.get("/session/whoami", response_model=WhoAmI)
-def whoami(operator: WitnessedOperator = Depends(require_operator)) -> WhoAmI:
+def whoami(request: Request, response: Response,
+           operator: WitnessedOperator = Depends(require_operator)) -> WhoAmI:
     """The first surface behind the acting-plane guard — proof of the seam end
     to end. It takes NO body and NO query: the answer is the session's operator,
     resolved from the signed cookie against the directory, and a client cannot
     ask it to be anyone else. Refuses 401 (the flat refusal) without a session.
     """
-    return _whoami(operator)
+    who = _whoami(operator)
+    # Local import avoids a reverse module-load cycle with report_surface's
+    # existing session signer. The identity body/status remains incumbent.
+    from packages.spine.api import report_surface
+    response.headers.update({"Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "Vary": "Cookie"})
+    try:
+        with _conn() as conn, conn.transaction(), conn.cursor() as cur:
+            proof = report_surface.issue_operator_scope(
+                cur, who.model_dump(), request.cookies.get(SESSION_COOKIE))
+        response.headers[report_surface.HEADER] = proof
+    except Exception:
+        # Unknown/real/moved directory supplies no positive rendering proof.
+        # It does not rewrite the witnessed identity or invent a sign-out.
+        pass
+    # Independent auxiliary issuance: neither proof is a fallback for the other.
+    try:
+        from packages.spine.api import holds_surface
+        with _conn() as conn, conn.transaction(), conn.cursor() as cur:
+            holds_proof = holds_surface.issue_holds_operator_scope(
+                cur, body_identity=who.model_dump(),
+                operator_cookie=request.cookies.get(SESSION_COOKIE))
+        response.headers[holds_surface.HEADER] = holds_proof
+    except Exception:
+        # Context unavailability preserves the incumbent witnessed body/status.
+        pass
+    return who
 
 
 # ── THE T1 CROSSING — OIDC authorization-code (founder ruling C3-1c) ────────

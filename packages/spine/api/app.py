@@ -17,6 +17,7 @@ import json
 import logging
 import os
 import pathlib
+import re
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -24,20 +25,24 @@ from typing import Literal
 from urllib.parse import parse_qs
 
 import psycopg
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import (BaseModel, ConfigDict, Field, ValidationError,
                       field_validator, model_validator)
 from starlette.concurrency import run_in_threadpool
 
 from packages.spine import appeal, ride_back
-from packages.spine.api import receipt_door, session
+from packages.spine.api import receipt_door, report_surface, session
 from packages.spine.console.queue import (
-    EvidenceRow, QueuePage, read_evidence, read_queue)
+    DEFAULT_QUEUE_LIMIT, MAX_QUEUE_CURSOR_LENGTH, MAX_QUEUE_LIMIT,
+    EvidenceRow, QueueCard, QueuePage, decode_queue_cursor,
+    read_evidence, read_queue, read_queue_card, validate_queue_card_id,
+    validate_queue_limit)
 from packages.spine.intake.damper import submit_report
 from packages.spine.intake.tripwire import tripwire_hit
+from packages.spine.intake import queue_receipts
 from packages.spine.notify.dispatch import EpochStale
 from packages.spine.notify.send import (read_email_stop_token, record_dlr,
                                         record_endpoint_suppression,
@@ -47,7 +52,9 @@ from packages.spine.tenancy import assert_session_tenant
 from packages.spine.understand.health_store import (
     DbProviderHealth, health_provider)
 
-app = FastAPI(title="Libration spine", version="0.1.0")
+from packages.spine.triage.command_runtime import api_lifespan
+
+app = FastAPI(title="Libration spine", version="0.1.0", lifespan=api_lifespan)
 
 
 class Refusal(BaseModel):
@@ -76,8 +83,12 @@ async def validation_refused(request: Request, exc: RequestValidationError):
     input; `uuid_parsing` names the character it failed on).
     """
     endpoint = request.scope.get("endpoint")
-    if endpoint is create_report:
-        return JSONResponse(status_code=422, content={"detail": "Invalid report input."})
+    if endpoint in command_endpoints:
+        return JSONResponse(status_code=422, content={"detail":"Invalid command input."},
+                            headers={"Cache-Control":"no-store","Referrer-Policy":"no-referrer"})
+    if endpoint in (create_report, fictional_report):
+        return JSONResponse(status_code=422, content={"detail": "Invalid report input."},
+                            headers={"Cache-Control": "no-store"} if endpoint is fictional_report else None)
     if endpoint is sms_inbound:
         # U2e (door 4447 advisory 7): a 400 — the fault is in the caller's
         # input, and a 5xx would say it was ours.
@@ -106,6 +117,32 @@ app.openapi = _openapi
 from packages.spine.api.console_api import router as console_router  # noqa: E402
 
 app.include_router(console_router)
+from packages.spine.api.console_commands import (  # noqa: E402
+    router as command_router, ENDPOINTS as command_endpoints,
+    PATHS as command_paths)
+app.include_router(command_router)
+from packages.spine.api.holds_commands import router as holds_command_router, PATHS as holds_command_paths, error as holds_command_error
+app.include_router(holds_command_router)
+
+
+@app.middleware("http")
+async def command_response_headers(request, call_next):
+    if request.url.path in command_paths or request.url.path in holds_command_paths:
+        try:
+            response = await call_next(request)
+        except Exception:
+            if request.url.path in holds_command_paths:return holds_command_error(503)
+            return JSONResponse(status_code=503,content={"detail":"Command outcome unavailable. Recover before deciding again."},
+                                headers={"Cache-Control":"no-store","Referrer-Policy":"no-referrer"})
+    else:
+        response = await call_next(request)
+    if request.url.path in command_paths or request.url.path in holds_command_paths:
+        if request.url.path in holds_command_paths and response.status_code in (401,422):
+            return holds_command_error(response.status_code)
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["Referrer-Policy"] = "no-referrer"
+    return response
+
 
 # THE HUMAN'S SEAT — the operator session seam + the acting-plane guard, in its
 # OWN module for the same reason the console read edge is: this shared file
@@ -433,7 +470,8 @@ class ReportOut(BaseModel):
     # owes the elevation, through the posture route).
     safety_line_elevated: bool = False
     # Her key to that one report's status (ruling 144; `receipt_door`),
-    # minted only on a fictional campus; None when queued or not minted.
+    # minted only on a fictional campus; queued submissions use a separate
+    # queue domain under R160. None when no receipt could be minted.
     # On an opened un-anchored appeal's reply: that appeal's own receipt
     # (ruling 252; the appeals' round 5b).
     receipt: str | None = None
@@ -471,96 +509,179 @@ def deflection_rendered(report_id: uuid.UUID) -> DeflectionSealOut:
         with conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                         (tenant_id,))
-        with conn.transaction():
-            with conn.cursor() as cur:
+        return _record_web_deflection(conn, tenant_id, report_id)
+
+
+def _record_web_deflection(conn, tenant_id, report_id, *, preserve_human_attempt=False):
+    """Shared incumbent transaction; caller has established the tenant.
+
+    Receipt continuation additionally refuses a machine predecessor after a
+    human attempt. Existing report-id and server-contest semantics are kept.
+    """
+    with conn.transaction():
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT r.card_id, c.overlay, r.source_channel "
+                "FROM spine.reports r "
+                "JOIN spine.cards c ON c.tenant_id = r.tenant_id "
+                "AND c.card_id = r.card_id "
+                "WHERE r.tenant_id = %s AND r.report_id = %s "
+                "FOR UPDATE OF c",
+                (tenant_id, report_id))
+            row = cur.fetchone()
+            if row is None:
+                raise HTTPException(404, "unknown report")
+            card_id, overlay, source_channel = row
+            if source_channel != MEMBER_WEB_CHANNEL:
+                raise HTTPException(
+                    409, "This endpoint cannot confirm a web deflection "
+                         "for this report.")
+            # `contact_attempted` is STILL the live §5.8 hold (M5a,
+            # ruling ④): a re-confirmed render after the advance
+            # below must answer already_sealed, never a false 409 —
+            # the deflection genuinely rendered, twice.
+            if overlay not in ("engaged", "contact_attempted"):
+                raise HTTPException(
+                    409, "no live deflection on this card — sealing "
+                         "it would be a false event")
+            import json
+            cur.execute(
+                "SELECT count(*) FROM spine.event_staging "
+                "WHERE tenant_id = %s AND card_id = %s "
+                "AND literal = 'redirect.deflection_sealed'",
+                (tenant_id, card_id))
+            already = cur.fetchone()[0] > 0
+            if preserve_human_attempt and overlay == "contact_attempted" and not already:
+                # A human/other-source attempt owns this state. A late
+                # browser must not manufacture its machine predecessor.
+                raise HTTPException(409, "no compatible web render")
+            if not already:
                 cur.execute(
-                    "SELECT r.card_id, c.overlay, r.source_channel "
-                    "FROM spine.reports r "
-                    "JOIN spine.cards c ON c.tenant_id = r.tenant_id "
-                    "AND c.card_id = r.card_id "
-                    "WHERE r.tenant_id = %s AND r.report_id = %s "
-                    "FOR UPDATE OF c",
-                    (tenant_id, report_id))
-                row = cur.fetchone()
-                if row is None:
-                    raise HTTPException(404, "unknown report")
-                card_id, overlay, source_channel = row
-                if source_channel != MEMBER_WEB_CHANNEL:
-                    raise HTTPException(
-                        409, "This endpoint cannot confirm a web deflection "
-                             "for this report.")
-                # `contact_attempted` is STILL the live §5.8 hold (M5a,
-                # ruling ④): a re-confirmed render after the advance
-                # below must answer already_sealed, never a false 409 —
-                # the deflection genuinely rendered, twice.
-                if overlay not in ("engaged", "contact_attempted"):
-                    raise HTTPException(
-                        409, "no live deflection on this card — sealing "
-                             "it would be a false event")
-                import json
+                    "INSERT INTO spine.event_staging (tenant_id, "
+                    "card_id, literal, payload) VALUES "
+                    "(%s, %s, 'redirect.deflection_sealed', %s)",
+                    (tenant_id, card_id, json.dumps({
+                        "surface": "member_web",
+                        "report_ref": str(report_id),
+                        "_actor": {"type": "system_job",
+                                   "ref": "member_web_surface"}})))
+            # ── RULING ④'s MACHINE HALF (M5a): the confirmed render
+            # IS the contact attempt — the surface genuinely showed
+            # the person the 911 guidance, and the machine records
+            # exactly what it did, nothing more. The CAS is the
+            # dedup (engaged → contact_attempted fires exactly once
+            # per engagement; seal and advance commit in ONE
+            # transaction, so no crash can split them — the window
+            # the already-sealed path actually heals is the DEPLOY
+            # boundary: a card sealed before M5a sits at `engaged`
+            # and advances the next time the surface re-confirms;
+            # there is no backfill, said plainly). The card stays
+            # under a LIVE hold either way — only a named human's
+            # handoff-confirmed (triage/release.py) releases it.
+            #
+            # NARROWED FROM §5.8's OWN SRC, disclosed (the M5a
+            # door's #5): the statespec's contact_attempted text
+            # says "retrying on the seeded cadence/ladder — the
+            # wait is a named floor-4 clock member." M5a ships ONE
+            # attempt (ruling ④'s "Auto-attempt" re-scopes the
+            # count) and NO floor-4 clock for a card parked at
+            # contact_attempted — the retry cadence and the clock
+            # member are OWED, docketed in the M5a banner. And the
+            # per-card deflection_sealed dedup above would deny a
+            # SECOND engagement its own seal if a reengage performer
+            # ever lands (REFINEMENT maps overlay_reengage →
+            # redirect.deflection_sealed; "each engagement seals its
+            # own deflection") — no such performer exists today;
+            # that day, this dedup must become per-engagement.
+            cur.execute(
+                "UPDATE spine.cards SET overlay = 'contact_attempted' "
+                "WHERE tenant_id = %s AND card_id = %s "
+                "AND overlay = 'engaged'",
+                (tenant_id, card_id))
+            if cur.rowcount == 1:
                 cur.execute(
-                    "SELECT count(*) FROM spine.event_staging "
-                    "WHERE tenant_id = %s AND card_id = %s "
-                    "AND literal = 'redirect.deflection_sealed'",
-                    (tenant_id, card_id))
-                already = cur.fetchone()[0] > 0
-                if not already:
-                    cur.execute(
-                        "INSERT INTO spine.event_staging (tenant_id, "
-                        "card_id, literal, payload) VALUES "
-                        "(%s, %s, 'redirect.deflection_sealed', %s)",
-                        (tenant_id, card_id, json.dumps({
-                            "surface": "member_web",
-                            "report_ref": str(report_id),
-                            "_actor": {"type": "system_job",
-                                       "ref": "member_web_surface"}})))
-                # ── RULING ④'s MACHINE HALF (M5a): the confirmed render
-                # IS the contact attempt — the surface genuinely showed
-                # the person the 911 guidance, and the machine records
-                # exactly what it did, nothing more. The CAS is the
-                # dedup (engaged → contact_attempted fires exactly once
-                # per engagement; seal and advance commit in ONE
-                # transaction, so no crash can split them — the window
-                # the already-sealed path actually heals is the DEPLOY
-                # boundary: a card sealed before M5a sits at `engaged`
-                # and advances the next time the surface re-confirms;
-                # there is no backfill, said plainly). The card stays
-                # under a LIVE hold either way — only a named human's
-                # handoff-confirmed (triage/release.py) releases it.
-                #
-                # NARROWED FROM §5.8's OWN SRC, disclosed (the M5a
-                # door's #5): the statespec's contact_attempted text
-                # says "retrying on the seeded cadence/ladder — the
-                # wait is a named floor-4 clock member." M5a ships ONE
-                # attempt (ruling ④'s "Auto-attempt" re-scopes the
-                # count) and NO floor-4 clock for a card parked at
-                # contact_attempted — the retry cadence and the clock
-                # member are OWED, docketed in the M5a banner. And the
-                # per-card deflection_sealed dedup above would deny a
-                # SECOND engagement its own seal if a reengage performer
-                # ever lands (REFINEMENT maps overlay_reengage →
-                # redirect.deflection_sealed; "each engagement seals its
-                # own deflection") — no such performer exists today;
-                # that day, this dedup must become per-engagement.
-                cur.execute(
-                    "UPDATE spine.cards SET overlay = 'contact_attempted' "
-                    "WHERE tenant_id = %s AND card_id = %s "
-                    "AND overlay = 'engaged'",
-                    (tenant_id, card_id))
-                if cur.rowcount == 1:
-                    cur.execute(
-                        "INSERT INTO spine.event_staging (tenant_id, "
-                        "card_id, literal, payload) VALUES "
-                        "(%s, %s, 'redirect.contact_attempted', %s)",
-                        (tenant_id, card_id, json.dumps({
-                            "surface": "member_web",
-                            "report_ref": str(report_id),
-                            "_actor": {"type": "system_job",
-                                       "ref": "member_web_surface"}})))
-                if already:
-                    return DeflectionSealOut(sealed=True,
-                                             already_sealed=True)
+                    "INSERT INTO spine.event_staging (tenant_id, "
+                    "card_id, literal, payload) VALUES "
+                    "(%s, %s, 'redirect.contact_attempted', %s)",
+                    (tenant_id, card_id, json.dumps({
+                        "surface": "member_web",
+                        "report_ref": str(report_id),
+                        "_actor": {"type": "system_job",
+                                   "ref": "member_web_surface"}})))
+            if already:
+                return DeflectionSealOut(sealed=True,
+                                         already_sealed=True)
     return DeflectionSealOut(sealed=True)
+
+
+def _queue_receipt(conn, tenant_id: str, overflow_id: str) -> str | None:
+    # Called only after the producer returned its committed queued outcome.
+    # Scope proof and minting are optional; failure of either withholds the
+    # capability without changing that known outcome into a failed submission.
+    try:
+        fictional = conn.execute('SELECT synthetic FROM spine.tenants WHERE tenant_id=%s',
+                                 (tenant_id,)).fetchone()
+        if fictional is None or not fictional[0]:
+            return None
+        return receipt_door.token(tenant_id, overflow_id, receipt_door.QUEUE_DOMAIN)
+    except Exception:  # No producer, admission or COMMIT operation is inside this catch.
+        logging.getLogger(__name__).warning('queue receipt unavailable')
+        return None
+
+
+def _queue_read(tenant_id: str, overflow_id: str) -> HTMLResponse:
+    try:
+        with _conn() as conn:
+            conn.execute("SELECT set_config('app.tenant_id',%s,false)", (tenant_id,))
+            state = queue_receipts.lookup(conn, tenant_id=tenant_id, overflow_id=overflow_id)
+            said = None
+            if state is not None and not state.queued and state.report_id is None:
+                said = receipt_door.appeal_said(conn, tenant_id, state.appeal_id)
+    except psycopg.Error as exc:
+        logging.getLogger(__name__).warning('queue receipt: read failed (%s)', type(exc).__name__)
+        return HTMLResponse(receipt_door.unavailable_page(), status_code=503, headers=dict(_PAGE_HEADERS))
+    if state is None:
+        return HTMLResponse(receipt_door.refused_page(), status_code=404, headers=dict(_PAGE_HEADERS))
+    if state.queued:
+        return HTMLResponse(receipt_door.render_queued(state.emergency), headers=dict(_PAGE_HEADERS))
+    if state.report_id is None:
+        if said is None:
+            return HTMLResponse(receipt_door.refused_page(), status_code=404, headers=dict(_PAGE_HEADERS))
+        # Keep the queue capability's continuation on a new unanchored appeal.
+        # Its incumbent appeal-only page has no guidance acknowledgement path.
+        return HTMLResponse(receipt_door.render_queued(state.emergency, said=said),
+                            headers=dict(_PAGE_HEADERS))
+    # The saved queue URL continues to work. The destination grants only the
+    # report originally submitted/proved, or this newly opened appeal.
+    try:
+        target = receipt_door.token(tenant_id, state.report_id)
+    except Exception:
+        logging.getLogger(__name__).warning('queue receipt: transfer link unavailable')
+        return HTMLResponse(receipt_door.unavailable_page(), status_code=503, headers=dict(_PAGE_HEADERS))
+    return RedirectResponse('/r/' + target, status_code=303, headers=dict(_PAGE_HEADERS))
+
+
+def _queue_guidance(tenant_id: str, overflow_id: str, *, record=False) -> JSONResponse:
+    try:
+        with _conn() as conn:
+            conn.execute("SELECT set_config('app.tenant_id',%s,false)", (tenant_id,))
+            if record:
+                result = queue_receipts.acknowledge(conn, tenant_id=tenant_id, overflow_id=overflow_id)
+            else:
+                state = queue_receipts.lookup(conn, tenant_id=tenant_id, overflow_id=overflow_id)
+                if state is None:
+                    raise queue_receipts.Unavailable()
+                result = {'available': True, 'emergency_guidance': state.emergency,
+                          'watch': state.watch,
+                          'words': dict(receipt_door.GUIDANCE_WORDS) if state.emergency else None}
+    except queue_receipts.Unavailable:
+        return JSONResponse({'available': False}, status_code=404, headers=dict(_PAGE_HEADERS))
+    except queue_receipts.NoGuidance:
+        return JSONResponse({'available': False}, status_code=409, headers=dict(_PAGE_HEADERS))
+    except psycopg.Error as exc:
+        logging.getLogger(__name__).warning('queue receipt: guidance failed (%s)', type(exc).__name__)
+        return JSONResponse({'available': False}, status_code=503, headers=dict(_PAGE_HEADERS))
+    return JSONResponse(result, headers=dict(_PAGE_HEADERS))
 
 
 @app.get("/r/{receipt}", response_class=HTMLResponse, include_in_schema=False)
@@ -588,6 +709,9 @@ def report_read(receipt: str) -> HTMLResponse:
     appeal_id = None if report_id else receipt_door.read(
         receipt, tenant_id, receipt_door.APPEAL_DOMAIN)
     if report_id is None and appeal_id is None:
+        overflow_id = receipt_door.read(receipt, tenant_id, receipt_door.QUEUE_DOMAIN)
+        if overflow_id is not None:
+            return _queue_read(tenant_id, overflow_id)
         return refused
     try:
         with _conn() as conn:
@@ -611,6 +735,81 @@ def report_read(receipt: str) -> HTMLResponse:
     if st is None:
         return refused
     return HTMLResponse(receipt_door.render(st), headers=dict(_PAGE_HEADERS))
+
+
+@app.get("/r/{receipt}/guidance", include_in_schema=False)
+def report_guidance(receipt: str) -> JSONResponse:
+    """Minimal continuation of the same fictional one-report capability.
+
+    This route does not accept an appeal-domain receipt or a bare report id.
+    Reads never imply rendering, delivery, contact or confirmed handoff.
+    R160 additionally resolves a queue-domain receipt through its exact transfer.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    report_id = receipt_door.read(receipt, tenant_id)
+    if report_id is None:
+        overflow_id = receipt_door.read(receipt, tenant_id, receipt_door.QUEUE_DOMAIN)
+        if overflow_id is not None:
+            return _queue_guidance(tenant_id, overflow_id)
+        return JSONResponse({"available": False}, status_code=404,
+                            headers=dict(_PAGE_HEADERS))
+    try:
+        with _conn() as conn:
+            conn.execute("SELECT set_config('app.tenant_id', %s, false)",
+                         (tenant_id,))
+            st = receipt_door.status(conn, tenant_id, report_id)
+    except psycopg.Error as exc:
+        logging.getLogger(__name__).warning(
+            "receipt guidance: read failed (%s)", type(exc).__name__)
+        return JSONResponse({"available": False}, status_code=503,
+                            headers=dict(_PAGE_HEADERS))
+    result = receipt_door.guidance_status(st) if st else {"available": False}
+    return JSONResponse(result, status_code=200 if result["available"] else 404,
+                        headers=dict(_PAGE_HEADERS))
+
+
+@app.post("/r/{receipt}/deflection-rendered", include_in_schema=False)
+def receipt_deflection_rendered(receipt: str) -> JSONResponse:
+    """A holder acknowledges this report's displayed guidance, nothing else.
+
+    Capability and fictional scope are checked before the incumbent locked
+    seal transaction. This remains a surface acknowledgement, never proof
+    of human perception or contact. No caller-supplied source payload exists.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    report_id = receipt_door.read(receipt, tenant_id)
+    if report_id is None:
+        overflow_id = receipt_door.read(receipt, tenant_id, receipt_door.QUEUE_DOMAIN)
+        if overflow_id is not None:
+            return _queue_guidance(tenant_id, overflow_id, record=True)
+        return JSONResponse({"available": False}, status_code=404,
+                            headers=dict(_PAGE_HEADERS))
+    try:
+        with _conn() as conn:
+            conn.execute("SELECT set_config('app.tenant_id', %s, false)",
+                         (tenant_id,))
+            with conn.transaction():
+                # Hold the same card through both scope check and sealing.
+                row = conn.execute(
+                    "SELECT c.card_id FROM spine.reports r "
+                    "JOIN spine.cards c ON c.tenant_id=r.tenant_id AND c.card_id=r.card_id "
+                    "JOIN spine.tenants t ON t.tenant_id=r.tenant_id AND t.synthetic "
+                    "WHERE r.tenant_id=%s AND r.report_id=%s AND c.base <> 'merged' "
+                    "FOR UPDATE OF c", (tenant_id, report_id)).fetchone()
+                if row is None:
+                    return JSONResponse({"available": False}, status_code=404,
+                                        headers=dict(_PAGE_HEADERS))
+                result = _record_web_deflection(
+                    conn, tenant_id, report_id, preserve_human_attempt=True)
+    except HTTPException:
+        return JSONResponse({"available": False}, status_code=409,
+                            headers=dict(_PAGE_HEADERS))
+    except psycopg.Error as exc:
+        logging.getLogger(__name__).warning(
+            "receipt guidance: acknowledgement failed (%s)", type(exc).__name__)
+        return JSONResponse({"available": False}, status_code=503,
+                            headers=dict(_PAGE_HEADERS))
+    return JSONResponse(result.model_dump(), headers=dict(_PAGE_HEADERS))
 
 
 @app.post("/r/{receipt}", response_class=HTMLResponse, include_in_schema=False)
@@ -640,9 +839,12 @@ async def report_contest(receipt: str, request: Request) -> HTMLResponse:
     deflection page: the appeal stays filed, nothing is sealed, and the
     card stays `engaged`, unsealed. That is the state of a member page
     whose render never confirmed (ruling 246's lane), which J6's unlanded
-    pass 1c closes (door 5063's round-7 A1). The lesser case, a fault
-    during `status` after the contest committed, answers MB-1's outage
-    page, whose safety line leads, and leaves the card the same way."""
+    pass 1c closes (door 5063's round-7 A1). For a nonqueued contest, a
+    fault during `status` after the contest committed still answers MB-1's
+    outage page, whose safety line leads, and leaves the card the same way.
+    A confirmed queued contest instead returns its queue link, or the
+    existing static queued deflection if that optional link is unavailable;
+    it does not depend on another read of the earlier report's status."""
     # `req`, not `request`: test_notice_templates.OnlyReader matches source text
     req = request
     fields = parse_qs((await req.body()).decode("utf-8", "replace"))
@@ -677,6 +879,18 @@ def _contest_from_page(receipt: str, why: str) -> HTMLResponse:
                     return refused
                 except ValueError:   # the damper's `_validate`
                     body = None
+            if out is not None and out["disposition"] == "queued":
+                queued_receipt = _queue_receipt(conn, tenant_id, out["overflow_id"])
+                if queued_receipt is not None:
+                    return RedirectResponse("/r/" + queued_receipt, status_code=303,
+                                            headers=dict(_PAGE_HEADERS))
+                # The real producer queues an anchored contest only after
+                # proving its fictional report and finding emergency words.
+                # Keep that saved acknowledgement even if the optional scope
+                # read/mint failed. This static page neither polls nor seals
+                # the earlier report using the URL the form was posted to.
+                return HTMLResponse(receipt_door.deflection_page(queued=True),
+                                    headers=dict(_PAGE_HEADERS))
             st = receipt_door.status(conn, tenant_id, report_id)
     except psycopg.Error as exc:
         logging.getLogger(__name__).warning(
@@ -710,9 +924,23 @@ def _contest_from_page(receipt: str, why: str) -> HTMLResponse:
                         headers=dict(_PAGE_HEADERS))
 
 
-@app.get("/api/console/queue", response_model=QueuePage)
-def console_queue() -> QueuePage:
+@app.get("/api/console/queue", response_model=QueuePage, openapi_extra={
+    "parameters": [
+        {"name": "limit", "in": "query", "required": False,
+         "schema": {"type": "integer", "minimum": 1, "maximum": MAX_QUEUE_LIMIT,
+                    "default": DEFAULT_QUEUE_LIMIT},
+         "description": "Maximum rows in this live page; one value only."},
+        {"name": "cursor", "in": "query", "required": False,
+         "schema": {"type": "string", "minLength": 1, "maxLength": MAX_QUEUE_CURSOR_LENGTH},
+         "description": "Opaque next_cursor from a prior live page; not a snapshot."},
+    ]
+})
+def console_queue(request: Request, response: Response) -> QueuePage:
     """The operator's queue — this system's FIRST read path.
+
+    Optional limit is 1..200 (default 200); cursor is a bounded versioned
+    key, not a historical snapshot. Each read returns suffix total and
+    whole visible queue_total, banner and backlog from one snapshot.
 
     Every endpoint before this one was a write. Reading is where the
     reporter shield stops being an invariant of the store and becomes an
@@ -732,9 +960,78 @@ def console_queue() -> QueuePage:
     retired sentence and cites a different migration. `console/queue.py`'s
     header carries the measurement.
     """
+    # Flat refusals and all parsing BEFORE opening a connection. Do not let
+    # framework coercion turn booleans/floats into integers or reflect input.
+    try:
+        limits = request.query_params.getlist("limit")
+        cursors = request.query_params.getlist("cursor")
+        if len(limits) > 1 or len(cursors) > 1:
+            raise ValueError("Invalid queue page input.")
+        limit = DEFAULT_QUEUE_LIMIT
+        if limits:
+            if re.fullmatch(r"[0-9]{1,3}", limits[0], re.ASCII) is None:
+                raise ValueError("Invalid queue page input.")
+            limit = validate_queue_limit(int(limits[0]))
+        after = decode_queue_cursor(cursors[0]) if cursors else None
+    except ValueError:
+        raise HTTPException(status_code=422, detail="Invalid queue page input.") from None
     tenant_id = os.environ["SPINE_TENANT_ID"]
-    with _conn() as conn:
-        return read_queue(conn, tenant_id=tenant_id)
+    scope_context = None
+    if request.headers.get(report_surface.HEADER) is not None or cursors:
+        # The incumbent first-page read remains reduced and identity-free.
+        try:
+            operator = session.require_operator(session=request.cookies.get(session.SESSION_COOKIE))
+        except HTTPException as exc:
+            if exc.status_code != 401:
+                raise
+            operator = None
+        if operator is not None:
+            tenant_id = operator.tenant_id
+        scope_context = report_surface.ScopeContext(
+            request.headers.get(report_surface.HEADER), request.cookies.get(session.SESSION_COOKIE),
+            None if operator is None else operator.operator_id)
+    try:
+        with _conn() as conn:
+            page = read_queue(conn, tenant_id=tenant_id, limit=limit, after=after,
+                              scope_context=scope_context)
+    except report_surface.ScopeUnavailable:
+        return Response(status_code=409, headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
+    response.headers["Cache-Control"] = "no-store"
+    return page
+
+
+@app.get("/api/console/queue/{card_id}", response_model=QueueCard)
+def console_queue_card(
+    card_id: str, request: Request, response: Response,
+    operator: session.WitnessedOperator = Depends(session.require_operator),
+) -> QueueCard:
+    """A fresh exact-card read of the existing visible queue projection.
+
+    Missing/foreign/no-longer-active all refuse alike. The UI must clear stale
+    raw/acts on absence, never infer an earlier action succeeded from it.
+    R213 requires a witnessed operator for this new console read.
+    No authority for later acts is granted by this historical read.
+    """
+    headers = {"Cache-Control": "no-store"}
+    try:
+        card_id = validate_queue_card_id(card_id)
+    except ValueError:
+        raise HTTPException(status_code=422, detail="Invalid queue card input.",
+                            headers=headers) from None
+    tenant_id = operator.tenant_id
+    scope_context = report_surface.ScopeContext(
+        request.headers.get(report_surface.HEADER), request.cookies.get(session.SESSION_COOKIE), operator.operator_id)
+    try:
+        with _conn() as conn:
+            selected = read_queue_card(conn, tenant_id=tenant_id, card_id=card_id,
+                                       scope_context=scope_context)
+    except report_surface.ScopeUnavailable:
+        return Response(status_code=409, headers=headers)
+    if selected is None:
+        raise HTTPException(status_code=404, detail="Queue card unavailable.",
+                            headers=headers)
+    response.headers.update(headers)
+    return selected
 
 
 @app.get("/api/console/cards/{card_id}/evidence",
@@ -766,12 +1063,38 @@ def console_card_evidence(card_id: uuid.UUID) -> list[EvidenceRow]:
                              card_id=str(card_id))
 
 
+@app.post("/api/intake/fictional-reports", response_model=ReportOut, responses={
+    422: {"model": Refusal, "description": "Invalid report input."}})
+def fictional_report(body: ReportIn, request: Request, response: Response) -> ReportOut:
+    """The DRAFT UI's dedicated capability. No unscoped machine-API fallback.
+
+    Missing scope refuses before the shared implementation; supplied scope
+    must prove the current synthetic tenant/context there before producer entry.
+    Incumbent machine intake is not a rendering attestation or member identity.
+    """
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    if request.headers.get(report_surface.HEADER) is None:
+        return Response(status_code=409, headers={"Cache-Control": "no-store"})
+    out = create_report(body, request)
+    if isinstance(out, Response):
+        out.headers["Cache-Control"] = "no-store"
+        out.headers["Referrer-Policy"] = "no-referrer"
+    return out
+
+
 @app.post("/api/reports", response_model=ReportOut, responses={
     422: {"model": Refusal, "description": "Invalid report input."}})
-def create_report(body: ReportIn) -> ReportOut:
-    if body.appeal is not None:
-        return _appeal(body)
+def create_report(body: ReportIn, request: Request) -> ReportOut:
+    # Only the new fictional UI path carries this header. Incumbent unscoped
+    # API contracts remain distinct; missing scope never becomes a UI fallback.
     tenant_id = os.environ["SPINE_TENANT_ID"]
+    supplied_scope = request.headers.get(report_surface.HEADER)
+    if supplied_scope is not None:
+        if not report_surface.matches(supplied_scope, _fictional_report_scope(request, tenant_id)):
+            return Response(status_code=409, headers={"Cache-Control": "no-store"})
+    if body.appeal is not None:
+        return _appeal(body, tenant_id=tenant_id)
     with _conn() as conn:
         with conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
@@ -794,7 +1117,8 @@ def create_report(body: ReportIn) -> ReportOut:
             return ReportOut(disposition="queued",
                              emergency_redirect=tripwire_hit(
                                  body.content_text),
-                             safety_line_elevated=elevated)
+                             safety_line_elevated=elevated,
+                             receipt=_queue_receipt(conn, tenant_id, out["overflow_id"]))
         with conn.cursor() as cur:
             # census R7: the overlay drives the member-facing
             # emergency_redirect — scoped to the campus that took the report.
@@ -818,7 +1142,7 @@ def create_report(body: ReportIn) -> ReportOut:
                      safety_line_elevated=elevated, receipt=receipt)
 
 
-def _appeal(body: ReportIn) -> ReportOut:
+def _appeal(body: ReportIn, *, tenant_id: str | None = None) -> ReportOut:
     """Ruling 252: "this is wrong", through this door (`appeal.py`). An
     anchor not proved by ~~its receipt's token — none, a wrong one, or a
     report that does not exist — is the receipt's own 404~~ her receipt —
@@ -830,7 +1154,7 @@ def _appeal(body: ReportIn) -> ReportOut:
     nothing is held and no deflection is sealed~~ — door 5011's B4: the
     appeal's card is held as a report's is, and the hit is sealed
     (`appeal.py`)."""
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id = tenant_id or os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
         with conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
@@ -864,6 +1188,8 @@ def _appeal(body: ReportIn) -> ReportOut:
         # flags, and no `words`, `mark` or receipt. (Anchored, the campus is
         # fictional already: `_proved` refuses any other.)
         receipt, fictional = None, True
+        if out["disposition"] == "queued":
+            receipt = _queue_receipt(conn, tenant_id, out["overflow_id"])
         if out["disposition"] == "appealed" and out["report_id"] is None:
             with conn.cursor() as cur:
                 cur.execute("SELECT synthetic FROM spine.tenants "
@@ -876,9 +1202,10 @@ def _appeal(body: ReportIn) -> ReportOut:
         # past the web door's cap, as a report: received, not yet a card —
         # and, as a queued report has no report id, no appeal id: the
         # overflow row is not a receipt (door 5063's A4; `submit_appeal`)
+        # R160 now gives that row a separately authenticated queue capability.
         return ReportOut(disposition="queued",
                          emergency_redirect=tripwire_hit(body.content_text),
-                         safety_line_elevated=_safety_line_elevated())
+                         safety_line_elevated=_safety_line_elevated(), receipt=receipt)
     held = out["held_by"]
     return ReportOut(
         disposition="appealed", card_id=out["card_id"],
@@ -1710,6 +2037,35 @@ def email_stop_record(token: str) -> HTMLResponse:
         "to a campus text.",
         "Nothing here can turn routine email back on yet.",
         button=False)
+
+
+def _fictional_report_scope(request: Request, tenant_id: str) -> str | None:
+    """Fail closed from actual tenant state; dev prose/caller flags prove nothing.
+
+    Capture tenant once per request. Reuse its value for producer admission,
+    including appeal, rather than re-reading process configuration downstream.
+    No operator identity is resolved/disclosed and no report is looked up.
+    """
+    try:
+        with _conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tenant_id,))
+                cur.execute("SELECT synthetic FROM spine.tenants WHERE tenant_id = %s", (tenant_id,))
+                row = cur.fetchone()
+        if row is None or row[0] is not True:
+            return None
+        return report_surface.token(tenant_id, request.cookies.get(session.SESSION_COOKIE))
+    except Exception:  # scope unavailable never enables the fictional surface
+        return None
+
+
+@app.get("/api/intake/report-surface")
+def intake_report_surface(request: Request) -> JSONResponse:
+    """A positive rendering context only; no member/session/report disclosure."""
+    scope = _fictional_report_scope(request, os.environ["SPINE_TENANT_ID"])
+    return JSONResponse({"scope": scope}, headers={
+        "Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
+        "Vary": "Cookie"})
 
 
 @app.get("/api/intake/safety-posture", response_model=SafetyPostureOut)

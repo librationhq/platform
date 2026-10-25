@@ -62,6 +62,8 @@ import json
 
 from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
+from packages.spine.api import report_surface
+from packages.spine.triage.holds_refusal import HoldsDomainRefused
 
 #: The waiting classes this sweep clocks, and the literal each seals.
 #: `notice_draft` rides `notice.stale_escalated` (floor 4's approval
@@ -113,6 +115,17 @@ from packages.spine.tenancy import assert_session_tenant
 #: survives the drift; the number does not.
 _CARD_WAITING_BASES = ("received", "understanding", "triage_review",
                        "routing_exception", "triaged")
+
+#: THE HANDOFF WAIT'S CADENCE, ratified (ruling 189 of 2026-09-30: Registry
+#: row 15's "2 min per contact, 3 attempts before next rung"): a claimed
+#: owner of a manual emergency episode has two minutes from the claim, and
+#: from each of the first three human-recorded attempts after it, to act
+#: again; the fourth does not reset it (the rung is spent).
+# ponytail: constants, not a read of 0127's settings row — that row does not
+# carry these values until the 0127 amendment ruling 189 names writes them;
+# read them from it then.
+HANDOFF_MINUTES_PER_CONTACT = 2
+HANDOFF_ATTEMPTS_PER_RUNG = 3
 
 
 def _clock_minutes(cur, key: str) -> dict:
@@ -317,8 +330,74 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
             literal="report.stale_escalated",
             payload={"resolve": "owner_assigned", "card_id": str(card_id),
                      **clock})
+    # ── the HANDOFF-UNCONFIRMED clock: a claimed emergency nobody ends ──
+    # (J6, 2026-10-11; the founder's ruling 246, and §5.8: "the handoff wait
+    # is a named member of the W3-2 floor-4 waiting-task clock class", with
+    # `handoff_unconfirmed past seed` on §8.1's page list by name — the page
+    # lane's arm 1 pages every open task after hours.) A manual episode a
+    # named human has CLAIMED, on a card whose hold is still live, whose
+    # owner has let the cadence run out: two minutes since the claim or the
+    # latest of the first three human-recorded attempts after it. The claim
+    # is the episode's newest `owner_claimed` fact (a re-claim restarts the
+    # rung). An unclaimed manual episode is pass 5's page, not this clock.
+    # (J6 round 2, door 4993's A5: a task this clock opened — open, or
+    # answered by a named human — after the claim and after every recorded
+    # attempt since stands; the clock opens another only once a new attempt
+    # or a re-claim follows it, so at most one task per attempt count and an
+    # answer is not undone by the next sweep.)
+    opened_handoffs = 0
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT h.card_id, h.episode_id, greatest(k.at, a.at) "
+            "FROM spine.emergency_handoffs h "
+            "JOIN spine.cards c ON c.tenant_id = h.tenant_id "
+            "  AND c.card_id = h.card_id "
+            "CROSS JOIN LATERAL (SELECT max(s.created_at) AS at "
+            "  FROM spine.event_staging s WHERE s.tenant_id = h.tenant_id "
+            "  AND s.card_id = h.card_id "
+            "  AND s.literal = 'redirect.handoff_progress' "
+            "  AND s.payload->>'episode_id' = h.episode_id::text "
+            "  AND s.payload->>'operation' = 'owner_claimed') k "
+            "CROSS JOIN LATERAL (SELECT max(f.created_at) AS at FROM ("
+            "  SELECT s.created_at FROM spine.event_staging s "
+            "  WHERE s.tenant_id = h.tenant_id AND s.card_id = h.card_id "
+            "  AND s.literal = 'redirect.contact_attempted' "
+            "  AND s.payload->>'variant' = 'human_recorded' "
+            "  AND s.created_at >= k.at "
+            "  ORDER BY s.created_at LIMIT %s) f) a "
+            "WHERE h.tenant_id = %s AND h.phase = 'manual_required' "
+            "  AND h.owner_operator_id IS NOT NULL "
+            "  AND c.overlay IN ('engaged', 'contact_attempted') "
+            "  AND now() - greatest(k.at, a.at) "
+            "      > make_interval(mins => %s) "
+            "  AND NOT EXISTS (SELECT 1 FROM spine.escalation_tasks t "
+            "    WHERE t.tenant_id = h.tenant_id AND t.card_id = h.card_id "
+            "    AND t.kind = 'handoff_unconfirmed' "
+            "    AND t.opened_at >= greatest(k.at, (SELECT max(s.created_at) "
+            "      FROM spine.event_staging s WHERE s.tenant_id = h.tenant_id "
+            "      AND s.card_id = h.card_id "
+            "      AND s.literal = 'redirect.contact_attempted' "
+            "      AND s.payload->>'variant' = 'human_recorded' "
+            "      AND s.created_at >= k.at)))",
+            (HANDOFF_ATTEMPTS_PER_RUNG, tenant_id,
+             HANDOFF_MINUTES_PER_CONTACT))
+        unconfirmed = cur.fetchall()
+    for card_id, episode_id, since in unconfirmed:
+        opened_handoffs += _open(
+            conn, tenant_id=tenant_id, card_id=str(card_id),
+            kind="handoff_unconfirmed", literal="report.stale_escalated",
+            payload={"episode_id": str(episode_id),
+                     # J6 round 3, door 5042's A1: the moment the cadence
+                     # ran from — the claim, or the latest of the first
+                     # three recorded attempts after it, by any named human;
+                     # never "the owner's last act" (the waiting-card arm's
+                     # own rule: no label finer than the clock that ran).
+                     "cadence_from": since.isoformat(),
+                     "minutes_per_contact": HANDOFF_MINUTES_PER_CONTACT,
+                     "attempts_per_rung": HANDOFF_ATTEMPTS_PER_RUNG})
     return {"notice_tasks": opened_notices, "card_tasks": opened_cards,
-            "ack_tasks": opened_acks, "routed_tasks": opened_routed}
+            "ack_tasks": opened_acks, "routed_tasks": opened_routed,
+            "handoff_tasks": opened_handoffs}
 
 
 def open_task(cur, *, tenant_id: str, card_id: str, kind: str) -> str | None:
@@ -335,6 +414,12 @@ def open_task(cur, *, tenant_id: str, card_id: str, kind: str) -> str | None:
     id inside its own `verification.negative` — no escalation word is true
     of "a second No" (`report.stale_escalated` names a clock that ran out).
     The caller owns the transaction."""
+    if kind == "handoff_unconfirmed":
+        report_surface.require_fictional(cur, tenant_id)
+    cur.execute("SELECT card_id FROM spine.cards WHERE tenant_id=%s AND card_id=%s FOR UPDATE",
+                (tenant_id, card_id))
+    if cur.fetchone() is None:
+        raise LookupError(card_id)
     cur.execute(
         "INSERT INTO spine.escalation_tasks (tenant_id, card_id, "
         "kind) VALUES (%s, %s, %s) "
@@ -360,8 +445,11 @@ def _open(conn, *, tenant_id, card_id, kind, literal, payload) -> int:
     telling that mattered). The task and the axis are `open_task`'s."""
     with conn.transaction():
         with conn.cursor() as cur:
-            task_id = open_task(cur, tenant_id=tenant_id, card_id=card_id,
-                                kind=kind)
+            try:
+                task_id = open_task(cur, tenant_id=tenant_id, card_id=card_id, kind=kind)
+            except report_surface.ScopeUnavailable:
+                # Only the new J6 arm is off; old clocks/debt remain.
+                return 0
             if task_id is None:
                 return 0
             cur.execute(
@@ -375,7 +463,7 @@ def _open(conn, *, tenant_id, card_id, kind, literal, payload) -> int:
 
 
 def resolve_stale_task(conn, *, tenant_id: str, task_id: str,
-                       actor_ref: str, reason: str) -> None:
+                       actor_ref: str, reason: str, scope_context=None, task_receipt=None) -> None:
     """`stale_resolved` — a NAMED HUMAN answers the clock.
 
     The statespec rules this act INTERNAL ("no table literal"), so the
@@ -385,27 +473,45 @@ def resolve_stale_task(conn, *, tenant_id: str, task_id: str,
     two open clocks are two debts, and paying one does not pay the other.
     """
     if not has_visible_character(actor_ref):
-        raise ValueError(
+        raise HoldsDomainRefused(
             "answering an escalation needs a named human — an unnamed "
             "resolution is the anonymous gravity the console refuses")
     if not has_visible_character(reason):
-        raise ValueError(
+        raise HoldsDomainRefused(
             "answering an escalation needs a recorded reason: the clock "
             "noticed silence, and 'handled' with no sentence behind it is "
             "how silence wins twice")
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
+            # Locator is not authority. Lock parent first, then lock/revalidate child.
+            cur.execute("SELECT card_id FROM spine.escalation_tasks WHERE tenant_id=%s AND task_id=%s", (tenant_id, task_id))
+            located = cur.fetchone()
+            if located and located[0] is not None:
+                cur.execute("SELECT card_id FROM spine.cards WHERE tenant_id=%s AND card_id=%s FOR UPDATE", (tenant_id, located[0]))
+                if cur.fetchone() is None: raise LookupError(task_id)
+            cur.execute("SELECT kind,card_id FROM spine.escalation_tasks WHERE tenant_id=%s AND task_id=%s FOR UPDATE",
+                        (tenant_id, task_id))
+            task = cur.fetchone()
+            if task and (not located or task[1] != located[0]):
+                raise RuntimeError("stale task association changed")
+            if task is not None and task[0] == "handoff_unconfirmed":
+                report_surface.require_fictional(cur, tenant_id)
+            if scope_context is not None and (scope_context.proof is not None
+                    or (task is not None and task[0] == "handoff_unconfirmed")):
+                identity = report_surface.require_scope(cur, tenant_id, scope_context)
+                if identity["handle"] != actor_ref:
+                    raise report_surface.ScopeUnavailable()
             cur.execute(
                 "UPDATE spine.escalation_tasks SET resolved_at = now(), "
                 "resolved_by = %s, resolution_note = %s "
                 "WHERE tenant_id = %s AND task_id = %s "
                 "  AND resolved_at IS NULL "
-                "RETURNING card_id",
+                "RETURNING card_id,resolved_at",
                 (actor_ref, reason, tenant_id, task_id))
             row = cur.fetchone()
             if row is None:
-                raise ValueError(
+                raise HoldsDomainRefused(
                     f"no OPEN escalation task {task_id!r} in this campus — "
                     "it may be already answered, or not exist. Nothing was "
                     "written")
@@ -420,6 +526,8 @@ def resolve_stale_task(conn, *, tenant_id: str, task_id: str,
                     "    AND t.resolved_at IS NULL)",
                     (tenant_id, card_id))
 
+            if task_receipt is not None:
+                task_receipt.append({"task_id": str(task_id), "card_id": str(card_id), "resolved_at": row[1]})
 
 def read_stale_tasks(conn, *, tenant_id: str) -> list[dict]:
     """The open clocks, oldest first — ids and kinds and ages, never a

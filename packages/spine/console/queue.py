@@ -46,7 +46,13 @@ test is measuring the role, not a policy that would bind anyone.
 """
 from __future__ import annotations
 
-from datetime import datetime
+import base64
+import binascii
+from dataclasses import dataclass
+from datetime import datetime, timezone
+import json
+import re
+from uuid import UUID
 
 import psycopg
 from pydantic import BaseModel, ConfigDict
@@ -87,35 +93,137 @@ def _refuse_a_busy_connection(conn, who: str) -> None:
 #: scan. Filtering here meant ranking every card the tenant ever had
 #: before 200 rows survived.
 
-_SQL = """
-SELECT card_id, base, resolve, protect, overlay, stale_pending,
+# The suffix count belongs to this cursor; the queue-wide summary below
+# deliberately has no cursor predicate. Both run in ONE reduced-role snapshot.
+_ROW_COLUMNS = """card_id, base, resolve, protect, overlay, stale_pending,
        report_id, source_channel, verification_tier, intake_priority,
        intake_rank, received_at, occurred_at, content_withheld,
        content_text, report_count, floored, card_created_at,
-       content_shredded, assist_state,
-       -- THE BANNER OVER THE WHOLE FILTERED SET, not the page. A door
-       -- seeded 201 cards with the one degraded card ranking last, and
-       -- page 1 said NOTHING while a raw card waited — under exactly
-       -- the >200-card flood that produces degradation. `total` already
-       -- got its pre-limit truth from `count(*) OVER ()`; this costs the
-       -- same.
-       bool_or(assist_state = 'raw_degraded') OVER () AS any_degraded,
-       -- THE TOTAL BEFORE THE LIMIT. A queue that silently drops rows
-       -- tells the operator a smaller truth than it has and gives them
-       -- no way to know: no count, no cursor, no "more". `count(*)
-       -- OVER ()` is computed over the whole filtered set, before LIMIT.
-       count(*) OVER () AS total_matching
+       content_shredded, assist_state"""
+
+_SQL = f"""
+SELECT {_ROW_COLUMNS}, count(*) OVER () AS total_matching
 FROM console.queue
--- KEYSET, not OFFSET. The cursor is the ORDER BY's own key, so the next
--- page starts exactly where this one stopped even if cards land or are
--- resolved in between — an offset would silently skip or repeat a card
--- under precisely the flood that makes a second page necessary.
 WHERE (%s::int IS NULL)
    OR (intake_rank, card_created_at, card_id)
      > (%s::int, %s::timestamptz, %s::uuid)
 ORDER BY intake_rank, card_created_at, card_id
 LIMIT %s
 """
+
+_CARD_SQL = f"SELECT {_ROW_COLUMNS} FROM console.queue WHERE card_id = %s"
+
+_SUMMARY_SQL = """
+SELECT count(*) AS queue_total,
+       coalesce(bool_or(assist_state = 'raw_degraded'), false) AS any_degraded
+FROM console.queue
+"""
+
+# Ordinary resource bounds, not acceptance/capacity promises. The existing
+# no-parameter HTTP caller retains its first-page size.
+DEFAULT_QUEUE_LIMIT = 200
+MAX_QUEUE_LIMIT = 200
+MAX_QUEUE_CURSOR_LENGTH = 512
+_CURSOR_TIME = re.compile(
+    r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}"
+    r"(?:\.[0-9]{1,6})?(?:Z|[+-][0-9]{2}:[0-9]{2})", re.ASCII)
+_CURSOR_UUID = re.compile(
+    r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-"
+    r"[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", re.ASCII)
+
+
+def validate_queue_limit(limit: int) -> int:
+    if type(limit) is not int or not 1 <= limit <= MAX_QUEUE_LIMIT:
+        raise ValueError("Invalid queue page input.")
+    return limit
+
+
+def validate_queue_card_id(value: str) -> str:
+    if type(value) is not str or _CURSOR_UUID.fullmatch(value) is None:
+        raise ValueError("Invalid queue card input.")
+    return str(UUID(value))
+
+
+@dataclass(frozen=True)
+class QueueCursor:
+    """Only the live ORDER BY key; no row content or snapshot authority.
+
+    A cursor is untrusted and not a capability: the read still applies the
+    tenant context and reduced role. Mutating ranks or newly arriving head
+    rows can cross this boundary between reads. It is not stable history.
+    """
+
+    intake_rank: int
+    card_created_at: datetime
+    card_id: str
+
+    def __post_init__(self):
+        if (type(self.intake_rank) is not int
+                or not -(2**31) <= self.intake_rank < 2**31
+                or type(self.card_created_at) is not datetime
+                or self.card_created_at.tzinfo is None
+                or self.card_created_at.utcoffset() is None
+                or type(self.card_id) is not str
+                or _CURSOR_UUID.fullmatch(self.card_id) is None):
+            raise ValueError("Invalid queue page input.")
+        try:
+            # Canonical UUID and UTC instant make encode/decode equality
+            # independent of the driver's UUID/timezone representations.
+            instant = self.card_created_at.astimezone(timezone.utc)
+            identity = str(UUID(self.card_id))
+        except (ValueError, OverflowError) as exc:
+            raise ValueError("Invalid queue page input.") from exc
+        object.__setattr__(self, 'card_created_at', instant)
+        object.__setattr__(self, 'card_id', identity)
+
+    @classmethod
+    def from_row(cls, row: "QueueRow") -> "QueueCursor":
+        return cls(row.intake_rank, row.card_created_at, row.card_id)
+
+
+def encode_queue_cursor(key: QueueCursor) -> str:
+    if type(key) is not QueueCursor:
+        raise ValueError("Invalid queue page input.")
+    payload = [1, key.intake_rank,
+               key.card_created_at.isoformat(timespec='microseconds').replace(
+                   '+00:00', 'Z'), key.card_id]
+    raw = json.dumps(payload, separators=(',', ':'), allow_nan=False).encode('ascii')
+    return base64.urlsafe_b64encode(raw).decode('ascii').rstrip('=')
+
+
+def decode_queue_cursor(value: str) -> QueueCursor:
+    """Strict, bounded v1 URL-safe unpadded base64 JSON before any SQL.
+
+    There is deliberately no signed/revision/snapshot custody claim here.
+    Only [version, rank, card birth, UUID] is carried, never QueueRow.
+    """
+    def nonfinite(_):
+        raise ValueError("Invalid queue page input.")
+
+    if (type(value) is not str or not 1 <= len(value) <= MAX_QUEUE_CURSOR_LENGTH
+            or re.fullmatch(r'[A-Za-z0-9_-]+', value, re.ASCII) is None):
+        raise ValueError("Invalid queue page input.")
+    try:
+        raw = base64.b64decode(value + '=' * (-len(value) % 4),
+                               altchars=b'-_', validate=True)
+        if base64.urlsafe_b64encode(raw).decode('ascii').rstrip('=') != value:
+            raise ValueError("Invalid queue page input.")
+        payload = json.loads(raw.decode('ascii'), parse_constant=nonfinite)
+        if (type(payload) is not list or len(payload) != 4
+                or type(payload[0]) is not int or payload[0] != 1
+                or type(payload[2]) is not str
+                or _CURSOR_TIME.fullmatch(payload[2]) is None):
+            raise ValueError("Invalid queue page input.")
+        # fromisoformat accepts some non-RFC offsets (e.g. +01:99);
+        # check the zone's components before parsing the instant.
+        stamp = payload[2]
+        if stamp[-1] != 'Z' and (int(stamp[-5:-3]) > 23 or int(stamp[-2:]) > 59):
+            raise ValueError("Invalid queue page input.")
+        return QueueCursor(payload[1], datetime.fromisoformat(
+            stamp.replace('Z', '+00:00')), payload[3])
+    except (ValueError, TypeError, OverflowError, UnicodeError,
+            binascii.Error, RecursionError) as exc:
+        raise ValueError("Invalid queue page input.") from exc
 
 
 class QueueRow(BaseModel):
@@ -170,10 +278,10 @@ class QueueRow(BaseModel):
     #: by it), carried so the console sorts by the same thing rather
     #: than by something that merely agrees with it most of the time.
     card_created_at: datetime
-    #: The member erased their words. Rendered as a distinct state, not
-    #: as an empty report — a card that says nothing and a card whose
-    #: reporter exercised a right are different facts, and only one of
-    #: them means the operator has nothing to read.
+    #: A same-card envelope has a recorded shred. This card-level marker
+    #: is distinct from empty text and does not identify the requester or
+    #: establish that every report on the card was erased. The reduced
+    #: console view withholds content while this marker is present.
     content_shredded: bool
     #: How many reports stand behind this ONE row. 0015's view emitted a
     #: row per REPORT and the console works CARDS — an operator who
@@ -252,29 +360,22 @@ class QueuePage(BaseModel):
     total: int
     #: Submissions the damper queued that are not cards yet.
     backlog: Backlog
-    #: §5.8's named banner when ANY matching card is `raw_degraded` —
-    #: not merely the ones on this page, and not for `declined` or
-    #: `not_run`.
-    #:
-    #: **SAME SCOPE AS `total`, AND THE EARLIER WORDING OVERSTATED IT.**
-    #: This said "the WHOLE work queue". `bool_or(...) OVER ()` is
-    #: evaluated AFTER the keyset `WHERE`, so its frame is "from this
-    #: cursor onward" — exactly what `total` above states honestly, and
-    #: the two docstrings sat adjacent claiming different scopes with
-    #: only one of them true. On the first page (no cursor) they agree
-    #: and the claim held; a door measured the divergence by reading a
-    #: page whose cursor was PAST the degraded card and getting no
-    #: banner. Unreachable from the API today, which exposes neither
-    #: `limit` nor `after` — so this is written down for whoever adds
-    #: pagination, who would otherwise inherit it. §5.8's row is "Model API slow/down → U-steps time
-    #: out": a model that DECLINED is working correctly, and a model
-    #: never ASKED is not degraded. Both facts live on the card's own
-    #: `assist_state`; collapsing them into the banner would put the
-    #: three states back into two one level up. Derived from the
-    #: RECORD rather than from live breaker health, for `order.py`'s
-    #: reason: breaker state is transient, and a signal computed from it
-    #: evaporates at exactly the moment the queue still holds every card
-    #: the outage produced. "Nothing waits silently" (§5.8).
+    #: Whole visible work queue, before the cursor predicate. Same
+    #: reduced-role snapshot as rows, suffix total and backlog, even
+    #: when this cursor's suffix is empty.
+    queue_total: int
+    #: A DB wall-clock observation when this read's repeatable-read
+    #: snapshot was established. Not a revision, freshness guarantee,
+    #: transaction commit clock, or cross-page snapshot handle.
+    as_of: datetime
+    #: Present iff additional suffix rows existed beyond this page in
+    #: this snapshot. Fetching it makes a NEW live-page read.
+    next_cursor: str | None = None
+    #: §5.8's banner if ANY card in the entire visible queue is raw_degraded,
+    #: including cards before the cursor. A prior comment documented a
+    #: suffix-only implementation: this is now computed separately before
+    #: applying the cursor. Declined/not_run still do not raise the banner.
+    #: The record, not transient breaker health, is the source.
     assist_banner: str | None = None
 
     @property
@@ -282,9 +383,30 @@ class QueuePage(BaseModel):
         return self.total > len(self.rows)
 
 
-def read_queue(conn, *, tenant_id: str, limit: int = 200,
-               after: "QueueRow | None" = None) -> QueuePage:
+class QueueCard(BaseModel):
+    """A currently visible queue projection and its read observation only.
+
+    Absence cannot distinguish a terminal/missing card from revoked visibility;
+    it is never evidence that an operator's earlier act succeeded.
+    """
+    model_config = ConfigDict(extra="forbid")
+
+    row: QueueRow
+    as_of: datetime
+
+
+def _queue_row(record: dict) -> QueueRow:
+    return QueueRow(**(record | {"card_id": str(record["card_id"]),
+                                "report_id": str(record["report_id"])}))
+
+
+def read_queue(conn, *, tenant_id: str, limit: int = DEFAULT_QUEUE_LIMIT,
+               after: "QueueCursor | None" = None, scope_context=None) -> QueuePage:
     """The operator's queue for one tenant, read under reduced privilege.
+
+    Each call reads a new live page. A cursor is only the prior page's
+    ordering key: rank moves and new head rows between reads can cross it.
+    It cannot establish complete cross-page historical enumeration.
 
     **THE CONNECTION MUST BE IDLE, and that is a correctness rule, not a
     style one.** The docstring used to promise that "neither the context
@@ -310,28 +432,14 @@ def read_queue(conn, *, tenant_id: str, limit: int = 200,
     this guard that recommendation would carry the defect onto the write
     path.
     """
-    # A door found `truncated=True` carrying no way to reach what it
-    # named: the operator is told rows exist and handed nothing. `after`
-    # is that way — pass back the LAST row of the page you have.
-    if limit < 1:
-        # A door found `limit=0` returning `total=0, truncated=False`
-        # with seven cards present: `total` is read off the first row,
-        # and with no rows there is nothing to read it from. Unreachable
-        # from the API today, and the first `?limit=` handler would have
-        # inherited it. Refusing is smaller than making a rowless page
-        # report a true total.
-        raise ValueError("read_queue needs a limit of at least 1: a page "
-                         "with no rows cannot report how many it left "
-                         "behind")
-    if conn.info.transaction_status != psycopg.pq.TransactionStatus.IDLE:
-        raise RuntimeError(
-            "read_queue needs an IDLE connection: inside an open "
-            "transaction its SET LOCAL ROLE and tenant context survive "
-            "the call and silently replace the caller's own")
+    validate_queue_limit(limit)
+    if after is not None and type(after) is not QueueCursor:
+        raise ValueError("Invalid queue page input.")
+    _refuse_a_busy_connection(conn, "read_queue")
     with conn.transaction():
         with conn.cursor() as cur:
             # THE PAGE IS ONE SNAPSHOT, and it was not. This function
-            # runs TWO statements and its docstring claimed "the backlog
+            # originally ran TWO statements and its docstring claimed "the backlog
             # an operator is shown is the backlog that existed when the
             # queue they are looking at was read" — false under READ
             # COMMITTED, where every statement takes its own snapshot. A
@@ -349,6 +457,10 @@ def read_queue(conn, *, tenant_id: str, limit: int = 200,
             # stricter level costs nothing it can lose.
             cur.execute("SET LOCAL TRANSACTION ISOLATION LEVEL "
                         "REPEATABLE READ")
+            if scope_context is not None:
+                from packages.spine.api import report_surface
+                cur.execute("SELECT set_config('app.tenant_id', %s, true)", (tenant_id,))
+                report_surface.require_scope(cur, tenant_id, scope_context, allow_member=True)
             try:
                 _assume_reader(cur)
             except psycopg.errors.InsufficientPrivilege as exc:
@@ -373,8 +485,15 @@ def read_queue(conn, *, tenant_id: str, limit: int = 200,
                     "application role are the same. Naming the grantee "
                     "needs the app-role decision (Q-12)."
                 ) from exc
-            cur.execute("SELECT set_config('app.tenant_id', %s, true)",
-                        (tenant_id,))
+            # Scoped admission may establish the snapshot earlier; this SELECT
+            # records its observation clock before projection reads.
+            # Carry its observed DB wall clock, not an application timestamp
+            # manufactured after the read, nor transaction-start now().
+            cur.execute("SELECT set_config('app.tenant_id', %s, true), "
+                        "clock_timestamp()", (tenant_id,))
+            as_of = cur.fetchone()[1]
+            cur.execute(_SUMMARY_SQL)
+            summary = dict(zip([d.name for d in cur.description], cur.fetchone()))
             key = (None, None, None) if after is None else (
                 after.intake_rank, after.card_created_at, after.card_id)
             cur.execute(_SQL, (key[0], *key, limit))
@@ -387,15 +506,49 @@ def read_queue(conn, *, tenant_id: str, limit: int = 200,
             b = dict(zip([d.name for d in cur.description],
                          cur.fetchone()))
     total = rows[0]["total_matching"] if rows else 0
+    page_rows = [_queue_row({k: v for k, v in row.items()
+                             if k != "total_matching"}) for row in rows]
     return QueuePage(
-        rows=[QueueRow(**{k: v for k, v in r.items() if k != "total_matching"}
-                       | {"card_id": str(r["card_id"]),
-                          "report_id": str(r["report_id"])})
-              for r in ({k: v for k, v in row.items()
-                         if k != "any_degraded"} for row in rows)],
-        total=total, backlog=Backlog(**b),
+        rows=page_rows, total=total, queue_total=summary["queue_total"],
+        as_of=as_of, backlog=Backlog(**b),
+        next_cursor=(encode_queue_cursor(QueueCursor.from_row(page_rows[-1]))
+                     if total > len(page_rows) else None),
         assist_banner=(ASSIST_DEGRADED_BANNER
-                       if rows and rows[0]["any_degraded"] else None))
+                       if summary["any_degraded"] else None))
+
+
+def read_queue_card(conn, *, tenant_id: str, card_id: str, scope_context=None) -> QueueCard | None:
+    """Select one already-admitted visible projection, never hidden state.
+
+    This is a new live read for off-page selection/reload/post-act revalidation.
+    The same view, columns and reduced role as the page remain the authority.
+    Its observation timestamp has the same limited meaning as QueuePage.as_of.
+    """
+    card_id = validate_queue_card_id(card_id)
+    _refuse_a_busy_connection(conn, "read_queue_card")
+    with conn.transaction():
+        with conn.cursor() as cur:
+            cur.execute("SET LOCAL TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+            if scope_context is not None:
+                from packages.spine.api import report_surface
+                cur.execute("SELECT set_config('app.tenant_id', %s, true)", (tenant_id,))
+                report_surface.require_scope(cur, tenant_id, scope_context, allow_member=True)
+            try:
+                _assume_reader(cur)
+            except psycopg.errors.InsufficientPrivilege as exc:
+                raise RuntimeError(
+                    f"the connected role cannot assume {READER_ROLE!r}: "
+                    "0015 grants it to CURRENT_USER at migration time; "
+                    "the application-role decision is still Q-12.") from exc
+            cur.execute("SELECT set_config('app.tenant_id', %s, true), "
+                        "clock_timestamp()", (tenant_id,))
+            as_of = cur.fetchone()[1]
+            cur.execute(_CARD_SQL, (card_id,))
+            record = cur.fetchone()
+            if record is None:
+                return None
+            row = dict(zip([d.name for d in cur.description], record))
+    return QueueCard(row=_queue_row(row), as_of=as_of)
 
 
 class EvidenceRow(BaseModel):

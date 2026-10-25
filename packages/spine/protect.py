@@ -75,6 +75,7 @@ reader needs a new key. Whether that is what the founder meant by
 from __future__ import annotations
 
 import json
+from packages.spine.triage.holds_refusal import HoldsDomainRefused
 
 from packages.spine.notify.lifecycle import complete_protect
 from packages.spine.reasons import has_visible_character
@@ -92,7 +93,7 @@ _IN_FLIGHT = sorted(n.value for n in NOTICE_IN_FLIGHT)
 
 def discharge_audience(conn, *, tenant_id: str, card_id: str,
                        audience_idx: int, actor_ref: str,
-                       reason: str) -> dict:
+                       reason: str, staged_receipt=None, operator_command_id=None) -> dict:
     """`protect.obligation_discharged` — the per-audience seal. Moves ONE
     audience `unserved → discharged` and stages the literal in the SAME
     transaction, `triage/release.py`'s shape exactly: the CAS is the
@@ -106,12 +107,12 @@ def discharge_audience(conn, *, tenant_id: str, card_id: str,
     for a blank name, a blank reason, and the CAS's own refusal.
     """
     if not has_visible_character(actor_ref):
-        raise ValueError(
+        raise HoldsDomainRefused(
             "a discharge is a HUMAN act and carries the human's name — an "
             "obligation ended by nobody is the anonymous gravity this "
             "console refuses")
     if not has_visible_character(reason):
-        raise ValueError(
+        raise HoldsDomainRefused(
             "a discharge carries its reason — 'why these people are no "
             "longer owed a notice' is the whole of what this seal records")
     with conn.transaction():
@@ -176,7 +177,7 @@ def discharge_audience(conn, *, tenant_id: str, card_id: str,
                         f"{card_id!r} in this campus")
                 status, live = row
                 if live:
-                    raise ValueError(
+                    raise HoldsDomainRefused(
                         f"audience {audience_idx} has a notice in flight "
                         f"({', '.join(live)}) — a discharge is the record "
                         "that this campus never told these people and never "
@@ -187,7 +188,7 @@ def discharge_audience(conn, *, tenant_id: str, card_id: str,
                         "corrected final update; only an UN-SERVED one is "
                         "discharged)")
                 if status != "unserved":
-                    raise ValueError(
+                    raise HoldsDomainRefused(
                         f"audience {audience_idx} is already {status!r} — a "
                         "discharge ends an obligation that is still OWED, "
                         "and an audience a notice already served is not "
@@ -231,7 +232,7 @@ def discharge_audience(conn, *, tenant_id: str, card_id: str,
                 # land between the CAS and this re-read — each commits only
                 # after `complete_protect` takes the lock this act holds. It
                 # stays the belt for a writer that leaves flight without it.)**
-                raise ValueError(
+                raise HoldsDomainRefused(
                     f"audience {audience_idx} moved while this discharge "
                     "was being written — its notice left flight in the same "
                     "moment. Read what still holds this card open and act "
@@ -239,7 +240,7 @@ def discharge_audience(conn, *, tenant_id: str, card_id: str,
             cur.execute(
                 "INSERT INTO spine.event_staging (tenant_id, card_id, "
                 "literal, payload) VALUES "
-                "(%s, %s, 'protect.obligation_discharged', %s)",
+                "(%s, %s, 'protect.obligation_discharged', %s) RETURNING staging_id",
                 (tenant_id, card_id, json.dumps({
                     # ARCHITECTURE §5.9's three fields, spelled as it
                     # spells them. `_actor` is 0002's ratified vocabulary
@@ -249,7 +250,11 @@ def discharge_audience(conn, *, tenant_id: str, card_id: str,
                     "audience_ref": str(audience_idx),
                     "reason": reason.strip(),
                     "ratified_by": actor_ref.strip(),
-                    "_actor": {"type": "human", "ref": actor_ref.strip()}})))
+                    "_actor": {"type": "human", "ref": actor_ref.strip()},
+                    **({"operator_command_id": operator_command_id} if operator_command_id is not None else {})})))
+            staged = cur.fetchone()[0]
+            if staged_receipt is not None:
+                staged_receipt.append({"staging_id": str(staged), "literal": "protect.obligation_discharged"})
             # ── AND THE LAW, the moment an obligation ends (U11f, door 4450
             # A3 — D-6's discharge half): the evaluation `_end_notice` runs,
             # over the row this seal just wrote, in its transaction. ~~Lock
