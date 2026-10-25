@@ -379,12 +379,14 @@ class LandingEngine(unittest.TestCase):
         self.m["deps"] = {}
 
     # ---- the driver ------------------------------------------------------------------------------
-    def engine(self, cmd, m=None, today=TODAY, extra=()):
-        (self.root / "fx.toml").write_text(toml(json.loads(json.dumps(m or self.m))), encoding="utf-8")
+    def engine(self, cmd, m=None, today=TODAY, extra=(), mpath=None):
+        mp = Path(mpath) if mpath else self.root / "fx.toml"
+        mp.parent.mkdir(parents=True, exist_ok=True)
+        mp.write_text(toml(json.loads(json.dumps(m or self.m))), encoding="utf-8")
         out = io.StringIO()
         with mock.patch.object(carry, "home", lambda: HOME), mock.patch.object(cli, "today", lambda: today), \
                 contextlib.redirect_stdout(out):
-            rc = cli.main([cmd, "--manifest", str(self.root / "fx.toml"), "--clone", str(self.clone),
+            rc = cli.main([cmd, "--manifest", str(mp), "--clone", str(self.clone),
                            "--hand", str(self.root / "hand"), *(["--out", str(self.root / "out")] if cmd != "check" else []),
                            *extra])
         return rc, out.getvalue()
@@ -570,12 +572,21 @@ class LandingEngine(unittest.TestCase):
         self.assertIn("lands as entry 5.*", (self.clone / "exchange/CHECKER_CHANGES.md").read_text())
         fp = (self.clone / "fix_plan.md").read_text()
         self.assertIn("## Now (top unchecked item = next pass's work)\n\n> **⟢ 2026-10-14 · EVERY FIXTURE IS KEPT", fp)
-        # the records lane, once the code PR has merged (here: committed and pushed on the fixture's main)
+        # the records lane, once the code PR has merged (here: committed and pushed on the fixture's main); the manifest
+        # lands with the code, as a `tip = "self"` manifest does, and the hand's copy of it is what `records` reads
+        rel = "tools/landing/manifests/fx-1.toml"
+        put(self.clone, rel, toml(json.loads(json.dumps(self.m))))
         git(self.clone, "add", "-A")
         git(self.clone, "commit", "-q", "-F", str(o / "run" / "land-msg.txt"))
         git(self.clone, "push", "-q", str(self.root / "remote.git"), "main")
         with mock.patch.object(checks, "remote_main", lambda d: git(d, "rev-parse", "HEAD")), self.real_origin_prs():
-            out = self.passes("records", extra=["--part", "1"])
+            # 6333 B2: a lane row moved to not_carried between the code landing and `records` refuses
+            moved = json.loads(json.dumps(self.m))
+            row = moved["records"]["lane"].pop()
+            moved["records"]["not_carried"].append({"path": row["path"], "why": "set aside after the code landing"})
+            self.refuses("records", "is not the one main holds at its committed path", m=moved,
+                         mpath=self.root / "hand" / rel, extra=["--part", "1"])
+            out = self.passes("records", mpath=self.root / "hand" / rel, extra=["--part", "1"])
         self.assertIn("READY — records part 1 of 1", out)
         por = git(self.clone, "status", "--porcelain").split("\n")
         self.assertIn("A  evidence/doors/fx-1-2026-10-14/README-records-1.md", por)
