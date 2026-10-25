@@ -710,5 +710,30 @@ class CandidateInterface(_Fixture, unittest.TestCase):
                                 "BEHAVIOR: read acquisition changed durable history")
 
 
+# Outside r2's literal inventory: added by this re-cut for the cure
+# plan's seventh transition row (a handled bit with no digest), which no r2
+# case covers. r2's CASE_INVENTORY and every r2 byte above are unchanged.
+class InvalidHandledState(_Fixture, unittest.TestCase):
+    def test_bit_without_digest_refuses(self):
+        self.assertTrue(self._has_bit(), "SETUP: handled-state column absent")
+        f = self._fresh("invalid-state", 4)
+        with self.conn.transaction(), self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.notices SET living_delta_parked=false "
+                        "WHERE tenant_id=%s AND notice_id=%s "
+                        "AND living_delta_digest IS NULL",
+                        (incumbent.T1, f["notice"]))
+            self.assertEqual(cur.rowcount, 1, "SETUP: invalid-state row missing")
+        before = self._history(f)
+        out = self._observe(f)
+        self.assertEqual(
+            [e for e in out["unobservable"] if e["notice_id"] == f["notice"]],
+            [{"notice_id": f["notice"], "code": "living_delta_state_invalid"}],
+            "BEHAVIOR: a bit with no digest was not refused visibly")
+        self.assertTrue(self._history(f) == before,
+                        "BEHAVIOR: invalid-state refusal wrote history")
+        self.assertIs(self._bit(f), False)
+        self._no_leak(f, out)
+
+
 if __name__ == "__main__":
     unittest.main()
