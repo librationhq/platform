@@ -95,7 +95,7 @@ def inputs(c: Ctx) -> None:
     sd = r.get("signing_door")
     if sd:
         bn = Path(sd["path"]).name
-        if not re.match(r"^exchange/[A-Za-z0-9._/-]+/DOOR-[A-Za-z0-9-]+\.md$", sd["path"]):
+        if not re.match(r"^exchange/[A-Za-z0-9._/-]+/DOOR-[A-Za-z0-9-]+\.md$", sd["path"]) or ".." in sd["path"].split("/"):
             refuse(f"not a door report path under exchange/: {sd['path']}")
         p = c.hand_file(sd["path"])
         if last_line(p.read_text(encoding="utf-8")) != "SAFE":
