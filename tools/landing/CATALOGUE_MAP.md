@@ -20,7 +20,7 @@ Functions are named `module.function` under `tools/landing/`; tests by method na
 | A4 | LANDMSG required | generated away | the message is generated (`texts.message`) | E2E |
 | A5 | LANDMSG exists | generated away | as A4 | E2E |
 | A6 | BANNER_DOOR required | implemented | `__main__.land` ("the real run needs [records].signing_door") | `test_a_real_run_without_its_signing_door_refuses` |
-| A7 | BANNER_DOOR path shape | implemented | `checks.inputs` (any `exchange/…/DOOR-*.md`) | inputs A7 |
+| A7 | BANNER_DOOR path shape | implemented | `checks.inputs` (any `exchange/…/DOOR-*.md`, no `..` segment: door 6333's A2) | inputs A7; `test_a_signing_door_path_with_a_dot_dot_segment_refuses` |
 | A8 | BANNER_DOOR exists in H | implemented | `checks.Ctx.hand_file` | inputs A8 |
 | A9 | BANNER_DOOR ends SAFE | implemented | `checks.inputs`; again after the carry, `carry.code_lane` | `test_a_missing_SAFE_last_line_on_the_signing_door_refuses` |
 | A10 | named as this unit's banner-door report | implemented | `checks.inputs` (`DOOR-<door_tag>-banner[-rN]-NNNN.md`, the tag from `[records].door_tag` or the id) | inputs A10 |
@@ -142,7 +142,7 @@ Functions are named `module.function` under `tools/landing/`; tests by method na
 | H16 | no conflict marker left | implemented | `merged.after` (every branch-side text file, unless main or the tip carries the line) | — every strategy refuses its own leftover marker first |
 | H17 | contract, ledger and settings are main's | generated away | computed and stated (`texts.numbers_sentence`) | E2E |
 | H18 | contract working tree equals the index | implemented | `merged.after` (the whole working tree equals the index) | — exercised by every dry run |
-| H19 | register base a prefix of the sides | implemented | `merge.register_append` | `test_main_rewriting_its_register_refuses_the_append` |
+| H19 | register base a prefix of the sides | implemented | `merge.register_append`; `manifest.load` resolves the register by no other strategy, so no row skips it (door 6333's B1) | `test_main_rewriting_its_register_refuses_the_append`; `test_the_register_resolved_by_any_strategy_but_register_append_refuses` |
 | H20 | merged register is HEAD's whole then the addition | implemented | `merge.register_append` (hunk side for side, or the clean merge's bytes) | — H19's tamper refuses first (`merge.register_append`); E2E shows the composed bytes and tampers nothing |
 | H21 | named headings stand once | implemented | `merge.register_append` | — exercised by every dry run |
 | H22 | migrations contiguous | implemented | `merged.migrations` | — `checks.deps` refuses first |
@@ -238,9 +238,9 @@ Functions are named `module.function` under `tools/landing/`; tests by method na
 | a claim about main, a count, a round, a re-cut, a carry, an ordinal door, a retold refusal, in any hand-typed field | `manifest.check_fields` over `manifest.fields` | `test_a_number_in_substance_refuses`; `test_a_round_or_main_in_substance_refuses`; `test_a_quotation_not_in_the_units_files_refuses`; `test_a_ruling_not_on_main_refuses`; `test_the_field_rule_refuses_each_typed_channel` |
 | the check-run names | derived from the workflow files (`gate.check_run_names`), never typed | `test_the_check_runs_are_derived_from_the_workflows` |
 
-## Rounds 3 to 5: the checks that are no row of the catalogue
+## Rounds 3 to 6: the checks that are no row of the catalogue
 
-The doors 5146 and 5147 asked for these; each is listed with its function and its witness, by the same definition.
+The doors 5146 and 5147 asked for these, and the doors 6332 and 6333 for the last four; each is listed with its function and its witness, by the same definition.
 
 | check | where | witness |
 |---|---|---|
@@ -267,3 +267,7 @@ The doors 5146 and 5147 asked for these; each is listed with its function and it
 | a README cell cut at its length carries `…`, and the README says so | `carry.cut`, `carry.readme` | — E2E only |
 | the witnesses the unit adds, per module, by the unit counted (Python's test functions by the parse, so a `def test_` inside a string is none; `it(`/`test(` calls and `.each(` tables apart in TypeScript), and the register's untouched lines | `facts.witnesses`, `facts.py_tests`, `texts.witness_sentence` | — E2E only (its fixture holds a test-shaped string) |
 | a both-sides `always-anchor` row in `delta` mode, and a `contract` row in `rebind` mode | `merge.always_anchor`, `merge.contract` | — no fixture reaches them (door 5146's A17) |
+| `records` reads only the manifest main holds at its committed path, under the hand's checkout or the clone, so a lane row moved or re-pinned after the code landing refuses (door 6333's B2) | `__main__.records` | `test_dry_then_run_then_records_lands_the_fixture_staged_and_every_text_generated` (a lane row moved to not-carried between the code landing and `records`) |
+| a `REVIEW-` report whose own heading says it is an independent review that built none of the candidate is a reviewer's: filed under `evidence/reviewers/<dir>/` with its own README, named so in the lane counts and the records message; one whose heading does not refuses (door 6332's B1) | `carry.report`, `carry.group`, `carry.dest`, `carry.readme`, `texts.lane_counts`, `texts.records_message` | `test_an_independent_review_is_classed_filed_and_counted_as_a_review_never_a_maker` |
+| the code lane's reversal names only the change classes the unit has: functional always, product and checker when its paths or its checker moves show them (door 6332's A1) | `texts.change_classes` | `test_the_reversal_names_only_the_change_classes_the_unit_has` |
+| the engine's own manifest loads and lands the engine's own register entry by its register-append row (door 6332's A3 and A5) | `manifest.load` | `test_the_engines_own_manifest_loads_and_enters_its_register_entry` |
