@@ -248,6 +248,34 @@ SESSIONLESS = {
     #: and with it, it files a contest in her name, which is what the
     #: receipt is for. The set grows 23 → 24.
     "POST /r/{receipt}",
+    #: 2026-10-25 (the code door, MB-2, unit MD-3; maker 6614; ruling 144):
+    #: the code door's form, where a member starts to prove she holds a
+    #: contact on file, before any session exists. It takes no input: one
+    #: form, the same for every caller, so it gives a holder of her ids
+    #: nothing. On a campus that is not fictional it answers one empty 404.
+    "GET /m/code",
+    #: 2026-10-25 (the code door, MB-2, unit MD-3; maker 6614; ruling 144):
+    #: the code request. It takes only a handle and answers one
+    #: acknowledgment page whatever the handle, so it gives a holder of her
+    #: ids, or of her handle, nothing on the page. On a handle
+    #: `contact_on_file` finds, a code goes to that contact on file (the
+    #: fake wire at this head) and never to the caller, with one live code
+    #: per contact; a throttled handle+source sends nothing. A malformed or
+    #: empty body gets the same page, never the framework's 422; on a
+    #: campus that is not fictional, one empty 404.
+    "POST /m/code",
+    #: 2026-10-25 (the code door, MB-2, unit MD-3; maker 6614; ruling 144):
+    #: the code check. It takes only a handle and a code, so it gives a
+    #: holder of her ids nothing. Without the live code sent to her contact
+    #: it answers `member_door.refused()`'s one page; with it, unless her
+    #: handle+source is throttled, a DRAFT page that opens no record at
+    #: this head (MD-4 mints the session). A holder of her handle can spend
+    #: a live code's `member_door.ATTEMPTS` wrong tries, so she waits up to
+    #: `member_code.CODE_LIFETIME` for a new code: a delay, not access. A
+    #: malformed or empty body, or a database error, gets the refusal,
+    #: never the framework's 422; on a campus that is not fictional, one
+    #: empty 404. The set grows 24 → 27.
+    "POST /m/code/verify",
     "POST /api/reports", "POST /api/reports/{report_id}/deflection-rendered",
     "POST /webhooks/sms/inbound", "POST /webhooks/email/events",
     "POST /api/console/session/login", "POST /api/console/session/logout",
