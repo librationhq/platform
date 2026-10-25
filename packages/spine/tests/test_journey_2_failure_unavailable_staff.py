@@ -35,7 +35,7 @@ and the ack sweep compares it with the database's `now()`.
 |---|---|---|
 | ① the routed card | one beat routes the report to the desk, `(active, owner_assigned)`; that beat opens the routed clock's task (`card_waiting_owner_assigned`) and pages it | every later task and page assertion is filtered by kind or subject, so this task satisfies none of them |
 | ② the one-minute hand-off | the dispatcher assigns to the seat that never answers with `ack_minutes: 1` (200, `assigned_by` the dispatcher); the database's `now()` is before the row's `ack_deadline` | CONTROL: a beat at once opens no ack task (`ack_tasks == 0`) and the open clocks list none for the card: the clock is not early |
-| ③ the real minute | polled on the database's clock until `now() > ack_deadline` (bounded at 90 s from the assign); then ONE beat opens ONE `assignment_ack` task (`ack_tasks == 1`) and records ONE page (`pages_sent == 1`); `stale_pending` is set; `assign.stale_escalated` is staged once, naming the first assignment and the absent seat under `escalation.sweep`, and the next beat folds it, once; ONE page row for the task, `escalation_task`, `seam`, the on-call contact, its seal naming no member | ONCE: the next beat opens no second task and sends no second page, and exactly one `assignment_ack` task stays open |
+| ③ the real minute | polled on the database's clock until `now() > ack_deadline` (bounded at 90 s from the assign); then ONE beat opens ONE `assignment_ack` task (`ack_tasks == 1`) and records ONE page (`pages_sent == 1`); `stale_pending` is set; `assign.stale_escalated` is staged once, naming the first assignment and the absent seat under `escalation.sweep`, and after the next beat it is folded, exactly once; ONE page row for the task, `escalation_task`, `seam`, the on-call contact, its seal naming no member | ONCE: the next beat opens no second task and sends no second page, and exactly one `assignment_ack` task stays open |
 | ④ the redirect and the answer | the dispatcher redirects with a typed reason (`reassigned_by` the dispatcher; rows `[(absent, reassigned), (assignee, assigned)]`); the redirect leaves the clock open, as built; the assignee acknowledges (200); a named human answers the clock (200, `resolved_by` the session's handle) | a second answer is 409; one more beat opens no ack task on the redirected-away row, whose deadline has passed |
 
 **LEGS NOT WALKED — left out, each with its reason; none is stubbed:**
@@ -232,8 +232,8 @@ class UnavailableStaff(unittest.TestCase):
         self.assertEqual([m for m in MEMBERS if m in json.dumps(paged)], [],
                          "the page's seal names a member")
 
-        # ONCE: the next beat neither re-opens nor re-pages; it folds the
-        # staged word (the chain organ runs before the stale organ).
+        # ONCE: the next beat neither re-opens nor re-pages; after it, the
+        # staged word is folded, exactly once.
         again = self._beat()
         self.assertEqual((again["stale"]["ack_tasks"],
                           again["page"]["pages_sent"]), (0, 0),
