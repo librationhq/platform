@@ -3,18 +3,17 @@ RESTART: the worker a maintainer left running loses its database mid-night,
 a report is filed after the server is back, and a stranger's copy of the
 published CLI is the verdict.
 
-**THE JOURNEY (the capability ledger's G-J4-d, J-4's "restarts are
-handled"):** one real standing worker process, the production entry, beats
-on this class's own campus. A report is filed and the worker folds and
-anchors it. The class's own Postgres container is restarted under the
-worker. A second report is filed after the restart, while the worker still
-holds its dead connection or sleeps in its backoff. The same process
-reconnects, which the operator reads through the health route, and it folds
-and anchors the second report. The artifact the story ends in is the
-route's export of that card, GREEN in the published CLI's own process with
-the CA and the head pinned, its chain holding both reports' intake events:
-the night it verifies spans the restart (TESTING_DOCTRINE.md §2's model).
-The cure's isolated witnesses are `test_worker_seams.py::
+**THE JOURNEY (the capability ledger's G-J4-d):** one real standing worker
+process, the production entry, beats on this class's own campus. A report
+is filed and the worker folds and anchors it. The class's own Postgres
+container is restarted under the worker. A second report is filed after
+the restart. The same process reconnects, which the operator reads as the
+health route's last beat, and it folds and anchors the second report. The
+artifact the story ends in is the route's export of that card, GREEN in
+the published CLI's own process with the CA and the head pinned, its chain
+holding both reports' intake events: the night it verifies spans the
+restart (TESTING_DOCTRINE.md §2's model). The capability ledger lists
+G-J4-d's witnesses as tests of `test_worker_seams.py::
 StandingWorkerReconnects`; this module walks the same restart across the
 route, the worker process and the CLI.
 
@@ -26,7 +25,7 @@ route, the worker process and the CLI.
 | ② before the restart | report A, filed through `POST /api/reports`, is admitted, then folded and anchored by that process | A's export, signed in, answers 200 with a Merkle leaf over each of A's events, within `BACKOFF_SECONDS` + 30 s |
 | ③ the restart | `docker restart` of this class's own container returns 0 | a fresh connection is answered, and the mark it reads is `down` |
 | ④ after the restart | report B is filed through the route and admitted | the receipt's `disposition` |
-| ⑤ the reconnect | within `BACKOFF_SECONDS` + 30 s the same process reconnects, beats, and folds and anchors B; on SIGTERM it exits 0 | the operator's `GET /api/console/health` shows `db_reachable` and a `last_beat_at` later than `down`; the process's `poll()` is None; B's export answers 200 with a Merkle leaf over each of B's events; exit 0; its output holds the reconnect line at least once |
+| ⑤ the reconnect | within `BACKOFF_SECONDS` + 30 s the same process reconnects, beats, and folds and anchors B; on SIGTERM it exits 0 | the reconnect: the operator's `GET /api/console/health` shows a `last_beat_at` later than `down`, the process's `poll()` is None, and B's export answers 200 with a Merkle leaf over each of B's events; then exit 0, and its output holds the reconnect line at least once. The same read's `db_reachable` is asserted too, but it is the route's own reads reaching the database, not the worker's connection |
 | ⑥ the stranger | with the worker gone, B's export bytes are GREEN in the published CLI's own process, CA and head pinned, and that chain holds A's and B's `report.received` events | `verifier/verify_libration_export.py`'s exit 0, `GREEN:` and `head pinned and reached`; the literals read from the exported events |
 
 **WHICH SIDE OF THE LINE.** Every human act is a route crossed through
@@ -48,41 +47,44 @@ restart can fold and anchor B: ⑤ needs no claim about the race in ④.
     `main()` assembles the mind with no loopback override, so the mind
     stays unconfigured and both wires stay unconfigured. The report filed
     after the restart is therefore folded and anchored by the reconnected
-    worker and verified GREEN by the CLI; no model reads it. A model outage under a beat is journey 4's leg ③, not this
-    module's.
+    worker and verified GREEN by the CLI; no model reads it. A model
+    outage under a beat is journey 4's leg ③, not this module's.
   * **The race in ④ is not decided.** Whether B is filed while the worker
     still holds its dead connection or while it sleeps in its backoff is
     not asserted.
+  * **Later beats are not walked.** B is filed before the reconnect is
+    observed, so ⑤ shows that the beats after the reconnect fold and
+    anchor B. It does not show that later beats keep doing so.
   * **Two deaths are not walked:** a half-open socket psycopg has not
     noticed (`worker.py`'s ponytail in `beat`'s `organ()` helper), and a
     database that is down at the worker's boot (`main()` ends the process).
   * **The API is not a real process here.** The routes are crossed through
     `TestClient` in this process, and each request opens its own
-    connection, so no long-lived API connection crosses the restart. The
-    API as a real process is G-J4-b's (`test_process_export.py`).
-  * **No ledger state moves and nothing is admitted.** A state moves only
-    by a landing whose door cites the witness, and E* grows only by a dated
-    doctrine append; this module cannot admit itself.
+    connection, so no long-lived API connection crosses the restart.
+    `test_process_export.py`'s first line names that module G-J4-b and its
+    subject a real loopback API and worker.
+  * **This module moves no ledger row and admits nothing.** A state
+    changes only by a landing whose door cites the witness (the capability
+    ledger's law), and E* grows only by a dated append to the testing
+    doctrine; this module cannot admit itself.
   * OpenSSL is this machine's, for the local authority and the CLI alike.
 
-**RED-FIRST — MEASURED on this module's bytes before this section was
-written (since then only the docstring has changed, never the code): two
-sabotages, each one hunk of product bytes in `packages/spine/worker.py`
-applied, the module run, the file restored; 2 of 2 RED as a failure
-(`Ran 1 test`, `FAILED (failures=1)`), each at ⑤'s assertion that the
-operator's read shows a beat later than `down`, after ① to ④ had passed;
-green again once both were restored (the diffs and the run lines are in
-the maker's report):**
+**RED-FIRST — two sabotages, each one hunk of product bytes in
+`packages/spine/worker.py`, applied, the module run, the file restored.
+Both were RED as a failure (`Ran 1 test`, `FAILED (failures=1)`), each at
+⑤'s assertion that the operator's read shows a beat later than `down`,
+after ① to ④ had passed; the module was green again once both were
+restored. The code below this docstring is unchanged since it was
+measured.**
 
   * **S1, the cure removed:** `if conn.closed: raise
     psycopg.OperationalError(...)` deleted from `beat`'s `organ()` helper.
-    Each beat after the restart logged its organs' errors and the mark's
-    own (`last_beat: OperationalError: the connection is closed`), and the
-    operator's last beat stood at `down` for the whole bound.
+    The output the failure printed holds the mark's own error,
+    `OperationalError: the connection is closed`, at least once, and the
+    reconnect line not at all.
   * **S2, the reconnect keeps the corpse:** `conn = None` deleted from
-    `run_forever`'s `WORLD` handler. The reconnect line was logged, twice
-    in the output the failure printed, and the operator's last beat stood
-    at `down` for the whole bound.
+    `run_forever`'s `WORLD` handler. The output the failure printed holds
+    the reconnect line at least once.
 """
 import json
 import os
