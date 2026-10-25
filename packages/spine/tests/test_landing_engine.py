@@ -617,6 +617,11 @@ class LandingEngine(unittest.TestCase):
                     self.refuses("records", refused, m=repinned, mpath=run_m, extra=["--part", "1"])
                 finally:
                     inv.write_text(kept)
+            with self.subTest(case="a records manifest that types its evidence directory"):    # 6404 A3: no route honours it
+                typed = json.loads(json.dumps(self.m))
+                typed["unit"]["evidence_dir"] = "fx-1-2026-10-14"
+                self.refuses("records", "[unit].evidence_dir is never typed: a code landing's evidence directory is generated",
+                             m=typed, mpath=run_m, extra=["--part", "1"])
             with self.subTest(case="the run's manifest, naming its signing door, with no copy on main (a typed tip)"):
                 out = self.passes("records", mpath=run_m, extra=["--part", "1"])
                 self.assertIn("READY — records part 1 of 1", out)
@@ -1038,7 +1043,7 @@ class LandingEngine(unittest.TestCase):
             ("B6", lambda m: m["merge"]["file"].append({"path": "x.py", "strategy": "bespoke", "pinned": "absent.json"}), "missing absent.json"),
             ("B9", lambda m: m["basis_cites"].append({"file": x + "INV-FX1-5000.md", "line": 3, "opening": "the fixture", "at": "hand", "what": "w"}),
              "exchange/session/INV-FX1-5000.md:3 in the hand's checkout does not open 'the fixture'"),
-            ("A13", lambda m: m["unit"].update(evidence_dir="fx-1-2026-10-14"), "a typed [unit].evidence_dir is admitted only for a records part"),
+            ("A13", lambda m: m["unit"].update(evidence_dir="fx-1-2026-10-14"), "[unit].evidence_dir is never typed: a code landing's evidence directory is generated"),
             ("C7", lambda m: m["unit"].update(tip="1" * 40), "the tip 111111111 is not in this clone"),
             ("C8", lambda m: m["unit"].update(branch="claude/fx1-sealed"), "refs/remotes/origin/claude/fx1-sealed is"),
             ("C9", lambda m: m["unit"].update(base=self.fx.sealed_tip, branch="claude/none"), "is not an ancestor of main"),

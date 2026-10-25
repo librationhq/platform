@@ -27,9 +27,9 @@ class Ctx:
         self.tip, self.base = self.u.get("_tip") or self.u["tip"], self.u["base"]
         self.pred = m["merge"].get("predecessor_tip")
         self.mb = self.pred or self.base          # the merge base the merge itself uses
-        # the evidence directory: generated from the unit and the landing's date; a typed name is admitted only
-        # for a records part, where the code lane already stands on main under it (checks.base_records)
-        self.edir = self.u.get("evidence_dir") or f"{self.u['id'].lower()}-{today}"
+        # the evidence directory: generated from the unit and the landing's date (`manifest.load` refuses a typed
+        # one); a records part finds the code lane's on main (checks.base_records)
+        self.edir = f"{self.u['id'].lower()}-{today}"
         self.ed, self.em = f"evidence/doors/{self.edir}", f"evidence/makers/{self.edir}"
         self.er = f"evidence/reviewers/{self.edir}"      # independent reviews that are not doors (6332 B1)
         self.tag = m["records"].get("door_tag") or self.u["id"].replace("-", "")
@@ -293,9 +293,6 @@ def deps(c: Ctx) -> None:
     for p in dp.get("files_absent", []):
         if run(["git", "-C", d, "cat-file", "-e", f"HEAD:{p}"]).returncode == 0:
             refuse(f"main already holds {p}")
-    if c.u.get("evidence_dir"):
-        refuse("a typed [unit].evidence_dir is admitted only for a records part, where the code lane already stands on "
-               f"main under it; a code landing's directory is generated ({c.u['id'].lower()}-<date>)")
     if git(d, "ls-tree", "--name-only", "HEAD", c.ed, c.em, c.er).strip():
         refuse(f"main already holds {c.ed} or {c.em}, or its reviewers' directory {c.er}")
     st = dp.get("settings_contiguous")
@@ -358,15 +355,12 @@ def base_records(c: Ctx) -> None:
         refuse("a merge is already in progress")
     c.head = git(d, "rev-parse", "HEAD").strip()
     origin(c)
-    if not c.u.get("evidence_dir"):            # the code lane's directory, found on main by the final maker's report
-        name = Path(c.m["records"]["final_maker"]["path"]).name
-        hits = sorted({p.split("/")[2] for p in git(d, "ls-tree", "-r", "--name-only", "HEAD", "evidence/makers").split("\n")
-                       if p.endswith("/" + name) and p.split("/")[2].startswith(c.u["id"].lower() + "-")})
-        if len(hits) != 1:
-            refuse(f"the code lane is not on main once under evidence/makers/{c.u['id'].lower()}-<date>/ ({len(hits)} found)")
-        c.edir = hits[0]
-    elif not git(d, "ls-tree", "--name-only", "HEAD", f"evidence/makers/{c.edir}").strip():
-        refuse(f"the typed [unit].evidence_dir {c.edir} is not on main")
+    name = Path(c.m["records"]["final_maker"]["path"]).name     # the code lane's directory, found on main by that report
+    hits = sorted({p.split("/")[2] for p in git(d, "ls-tree", "-r", "--name-only", "HEAD", "evidence/makers").split("\n")
+                   if p.endswith("/" + name) and p.split("/")[2].startswith(c.u["id"].lower() + "-")})
+    if len(hits) != 1:
+        refuse(f"the code lane is not on main once under evidence/makers/{c.u['id'].lower()}-<date>/ ({len(hits)} found)")
+    c.edir = hits[0]
     c.ed, c.em, c.er = f"evidence/doors/{c.edir}", f"evidence/makers/{c.edir}", f"evidence/reviewers/{c.edir}"
     inputs(c)
 

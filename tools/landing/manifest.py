@@ -82,6 +82,9 @@ def load(path) -> dict:
             refuse(f"[unit].{k} is not 40 hex: {u[k]}")
     if u["title"][:1].isupper():
         refuse("[unit].title is the lower-case subject")
+    if "evidence_dir" in u:          # 6404 A3: the typed route no landing honoured is gone
+        refuse("[unit].evidence_dir is never typed: a code landing's evidence directory is generated (<id>-<date>), "
+               "and records finds the code lane's directory on main by the final maker's report")
     mg = m.setdefault("merge", {})
     if mg.get("mechanics") not in ("merge", "merge-tree"):
         refuse("[merge].mechanics is neither merge nor merge-tree")
