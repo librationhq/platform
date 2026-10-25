@@ -27,9 +27,9 @@ UNAVAILABLE = {'code': 'COMMAND_UNAVAILABLE', 'detail': 'Command unavailable.'}
 # Fail before DB startup if composed with old/mixed production or fixture bytes.
 # These are source identities, never native acceptance or source adoption.
 SOURCE_PINS = (
-    (transport, 'dc5a5c4bc2b13376a1c48654ba3aa920c53813399c9b6efbc3e69f349f574ed5'),
-    (tc, '4e4920731f2ad4e3f679f6d797ef47b24e4ad73db21e43aebc7da6c41e893789'),
-    (hc, '31854a7cd4ea98ea9cfcc874b8e023850ddd90bc0c4e4beab907f520b035e43d'),
+    (transport, 'adf0844ec1930c9523ac0a8a9aef7b02810c0ed9ba59bef59def5d76b8617a43'),
+    (tc, '0aafd692598e3bb6ec9b08a0f312e377152a4913400cc9b5ea06f007c5cf5521'),
+    (hc, '0cfd90ad3398523188525da4534587e3a615d50f1e9ced5f6a1af40f9cf6e4b6'),
     (old_holds, '39d7d93adffe37ba12559e8e0295b0fadc2906f83fe6f23d48c7e1ec2afb7dd5'),
     (rt, '6e3fa63e76d5a5c542256a333de60f24851cf102b3ad97bdb52ef8f77c054ff9'),
     (rt._http, '7b247a7fa5cdfb6ce8ca581a07eb0b5ee8240efcfcce07cb77e527a7cfb3c276'),
@@ -134,7 +134,9 @@ class HoldsAdmissionIntegrationTest(rt._RuntimeFixtureCustody, unittest.TestCase
         with mock.patch.object(transport, '_conn', wraps=original) as acquisition:
             for index, headers in enumerate(cases):
                 with self.subTest(case=index, header_occurrences=len(headers)):
-                    self.request('discover', {}, headers, status=503)
+                    # F1 (founder, 2026-10-25): a context-header refusal is a not-started
+                    # state and reads the seated 404 "Command unavailable.", not the 503.
+                    self.request('discover', {}, headers, status=404)
             acquisition.assert_not_called()
             cookie = self.client.cookies.get(session.SESSION_COOKIE)
             self.client.cookies.clear()
