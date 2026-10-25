@@ -42,7 +42,11 @@
 # `sys.stdout`/`sys.stderr` that a runner has REPLACED with a Python object
 # (`unittest -b`) never reaches the descriptors this reads; a password sent to
 # SQL encoded (hex, base64, bytea) escapes the substring check; a non-constant-
-# time compare (`hashpw(...) == stored`) stays green (door 5110's A4).
+# time compare (`hashpw(...) == stored`) stays green (door 5110's A4); a
+# logger set to propagate=False that owns a FileHandler sends its records to
+# a file which neither the root-logger capture nor the descriptor read ever
+# sees (door 5110's round-2 A1); a grep of packages/spine outside its tests
+# finds neither FileHandler nor propagate=False (with or without spaces).
 import logging
 import os
 import pathlib

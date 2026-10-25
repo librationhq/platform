@@ -821,6 +821,50 @@ class DockerfileDeclaration(unittest.TestCase):
             "deployed image would run a different spine than every witness "
             "did. Move both, in one commit, or neither.")
 
+    def test_CIs_gates_install_line_CARRIES_every_declared_pin(self):
+        """CI's shards install the spine from their own pip line, which
+        spells the declaration a third time (door 5110's round-1 A6). Until
+        this test, that line was tied to `pyproject.toml` only through the
+        drift guard and the §22 seal, which hold the workflow to its
+        embedded block, never to the declaration. Read here: the `pip
+        install` block of the `gates` job only, so a pin elsewhere in the
+        file (another job, a comment) cannot satisfy it. `httpx` is the
+        test extra and is allowed beside the declared pins.
+        """
+        pyproject = (REPO / "packages" / "spine" / "pyproject.toml"
+                     ).read_text(encoding="utf-8")
+        declared = self._pins(
+            pyproject.split("dependencies = [")[1].split("\n]")[0])
+        workflow = (REPO / ".github" / "workflows" / "ai-code-gates.yml"
+                    ).read_text(encoding="utf-8")
+        jobs = re.split(r"(?m)^  (?=[A-Za-z0-9_-]+:\s*$)", workflow)
+        gates = [j for j in jobs if j.startswith("gates:")]
+        self.assertEqual(len(gates), 1, "expected ONE `gates` job in "
+                                        "ai-code-gates.yml")
+        install = re.search(r"pip install(?:[^\n]*\\\n)*[^\n]*", gates[0])
+        self.assertIsNotNone(install, "the `gates` job has no `pip install`")
+        ci = self._pins(install.group(0))
+        # A parser that reads nothing passes a drift check vacuously.
+        self.assertTrue(declared and ci, f"read no pins: declared="
+                                         f"{sorted(declared)} ci={sorted(ci)}")
+
+        def name(pin):
+            return re.sub(r"\[.*\]", "", pin.split("==")[0]).lower()
+
+        missing = sorted(declared - ci)
+        self.assertFalse(
+            missing,
+            f"CI's `gates` pip line lacks the declared pin(s) {missing} — CI "
+            "would then test a different spine than the image runs. Move "
+            "pyproject.toml, the Dockerfile and the workflow together.")
+        names = {name(p) for p in declared}
+        other = sorted(p for p in ci - declared if name(p) in names)
+        self.assertFalse(
+            other,
+            f"CI's `gates` pip line pins {other} at a version the declaration "
+            "does not — CI would then test a different spine than the image "
+            "runs.")
+
     def test_the_test_only_dep_is_NOT_INSTALLED_in_the_image(self):
         """Asserted on the INSTALLED PINS, not on the file's text: the
         Dockerfile's comment names `httpx` in order to explain why it is
