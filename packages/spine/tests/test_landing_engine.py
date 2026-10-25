@@ -1206,15 +1206,25 @@ class LandingEngine(unittest.TestCase):
     def test_another_gates_oracle_is_seen_by_its_python_executable(self):
         """A Python interpreter running `evals/run_evals.py` holds the gate; a process that only names the path (a
         shell, `pgrep -f`, `awk`, an editor) does not; an unreadable process table refuses."""
+        t = tempfile.TemporaryDirectory()
+        self.addCleanup(t.cleanup)
+        venv = Path(t.name) / "venv dir/bin/python3"           # a `--copies` venv stub at a whitespace path (6456 A1)
+        venv.parent.mkdir(parents=True)
+        venv.write_text("")
         holds = ["/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/Resources/Python.app"
                  "/Contents/MacOS/Python evals/run_evals.py",
                  "python3 evals/run_evals.py",                                   # land.sh's form
-                 "python3.12 -I /tmp/x/evals/run_evals.py"]
-        admits = ["/bin/zsh -c ps -axo args= | awk '/evals\\/run_evals\\.py/' | wc -l",
-                  "pgrep -f evals/run_evals.py",
-                  "awk /evals\\/run_evals\\.py/",
+                 "python3.12 -I /tmp/x/evals/run_evals.py",
+                 f"{venv} evals/run_evals.py",                                    # its own path holds whitespace
+                 "python3.13t evals/run_evals.py", "python3.7m evals/run_evals.py",   # free-threaded, ABI-suffixed
+                 "python3.12-dbg evals/run_evals.py", "pypy3 evals/run_evals.py"]
+        admits = ["/bin/zsh -c ps -axo args= | awk '/evals/run_evals.py/' | wc -l",   # each names the literal path, so
+                  "pgrep -f evals/run_evals.py",                                     # each bites without the
+                  "awk /evals/run_evals.py/",                                        # executable test (6455 A5)
                   "vim evals/run_evals.py",
-                  "/bin/zsh -c sed -n 1,9p evals/run_evals.py"]                  # a shell naming the path itself
+                  "/bin/zsh -c sed -n 1,9p evals/run_evals.py",                  # a shell naming the path itself
+                  f"/bin/sh -c {venv} evals/run_evals.py",                        # a shell naming a real whitespace path
+                  f"{Path(t.name) / 'no such/bin/python3'} evals/run_evals.py"]   # a whitespace path that does not exist
         for row in holds:
             with self.subTest(holds=row), self.host(f"/sbin/launchd\n{row}\n"):
                 self.assertTrue(gate.oracle_running())

@@ -17,15 +17,26 @@ from . import checks
 
 
 def oracle_running() -> bool:
-    """Another gate's oracle on this host: a line of `ps -axo args=` whose executable (its first field) is a Python
-    interpreter and which names `evals/run_evals.py`. A process that only names the path (a shell, `pgrep -f`, `awk`,
-    an editor) is no oracle; an unreadable process table refuses."""
-    # ponytail: an interpreter whose own path holds whitespace, or whose basename is not python*, is not seen; Homebrew's framework Python re-execs and shows `…/Python.app/Contents/MacOS/Python` (measured), which is
+def interpreter(ln: str) -> bool:
+    """A `ps -axo args=` line's executable is a Python interpreter: the executable is its first word, or a longer
+    leading run of its whitespace-separated words that is an existing file (an interpreter whose own path holds
+    whitespace), and its basename begins `python` or `pypy`, in any case (`python3.13t`, `python3.7m`,
+    `python3.12-dbg`, `pypy3`, Homebrew's re-exec'd `…/Python.app/Contents/MacOS/Python`)."""
+    words = ln.split()
+    return any(os.path.basename(run_).lower().startswith(("python", "pypy")) and (k == 1 or os.path.isfile(run_))
+               for k, run_ in ((k, " ".join(words[:k])) for k in range(1, len(words) + 1)))
+
+
+    """Another gate's oracle on this host: a line of `ps -axo args=` whose executable is a Python interpreter
+    (`interpreter`) and which names `evals/run_evals.py`. A process that only names the path (a shell, `pgrep -f`,
+    `awk`, an editor) is no oracle; an unreadable process table refuses."""
+    # ponytail: an interpreter whose basename begins neither python nor pypy (graalpy) and the instant before an env
+    # launcher execs its interpreter (`/usr/bin/env python3 …`) are not seen, nor (as before) an oracle in a container,
+    # one run as `-m evals.run_evals` or one run from inside evals/; a launcher-name list or a container probe if they bite.
     p = run(["ps", "-axo", "args="])
     if p.returncode:
         refuse(f"ps exited {p.returncode}: the process table is unreadable, so another gate's oracle cannot be ruled out")
-    return any(ln.split() and re.search(r"[Pp]ython[0-9.]*$", ln.split()[0]) and "evals/run_evals.py" in ln
-               for ln in p.stdout.split("\n"))
+    return any(ln.split() and "evals/run_evals.py" in ln and interpreter(ln) for ln in p.stdout.split("\n"))
 
 
 def hold(c) -> None:
