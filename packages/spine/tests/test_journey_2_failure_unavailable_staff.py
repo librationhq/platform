@@ -57,8 +57,10 @@ and the ack sweep compares it with the database's `now()`.
 `_confident`); the SMS wire is the living loop's fake. The minute is real
 and costs about a minute of this module's wall. The breach is timed on the
 database's clock against a deadline the route computed on the host's
-clock; if the two clocks disagree by more than the minute, ② fails at its
-first clock reading, an environment fault and not a product verdict.
+clock: if the database's clock runs ahead of the host's by the minute or
+more, ② fails at its first clock reading, and if it runs behind by more
+than about 30 s, ③'s 90 s bound fails; either is an environment fault, not
+a product verdict.
 Privacy is claimed only as far as it is asserted: the page row's columns
 and its seal's keys, and no resident or reporter named in that seal.
 
