@@ -16,7 +16,6 @@ from . import SLUG, landing_tree, last_line, refuse, run, sha256
 from . import checks
 
 
-def oracle_running() -> bool:
 def interpreter(ln: str) -> bool:
     """A `ps -axo args=` line's executable is a Python interpreter: the executable is its first word, or a longer
     leading run of its whitespace-separated words that is an existing file (an interpreter whose own path holds
@@ -27,6 +26,7 @@ def interpreter(ln: str) -> bool:
                for k, run_ in ((k, " ".join(words[:k])) for k in range(1, len(words) + 1)))
 
 
+def oracle_running() -> bool:
     """Another gate's oracle on this host: a line of `ps -axo args=` whose executable is a Python interpreter
     (`interpreter`) and which names `evals/run_evals.py`. A process that only names the path (a shell, `pgrep -f`,
     `awk`, an editor) is no oracle; an unreadable process table refuses."""
