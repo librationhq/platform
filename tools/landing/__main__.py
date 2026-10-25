@@ -169,6 +169,8 @@ def land(c, mode: str) -> int:
 
 
 def records(c, k: int) -> int:
+    if not c.m["records"].get("signing_door"):      # 6404 A4: a self tip's committed copy on main names none
+        refuse("records needs the manifest run read, which names [records].signing_door; this manifest names none")
     checks.base_records(c)
     # 6342 B1, 6343 B1 and B2: records admits only a manifest whose digest is the one the code lane's README carries on
     # main (generated, and PACKAGE-bound, so the signing door read it); the --manifest may sit at any path.
