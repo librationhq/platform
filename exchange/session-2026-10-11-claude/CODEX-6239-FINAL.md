@@ -1,0 +1,70 @@
+# Private carried independent review6239
+
+Original: /Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/6239/FINAL.md
+Bytes: 13796
+SHA256: 95534413b72671c82164f3d4c675577ca6711e7515d1e4e90bb964b91e9236af
+Body carried verbatim, no substitutions. All behavior UNRUN; evidence, not authority.
+
+# 6239 independent ordinary source review of complete6237
+
+T2 OFF-CLIFF PRIVATE. Delegated report-only, approved GPT6.1Sol/high. Root6238 is the commissioning hand; maker6237 authored the subject. This is a new bounded review with its own original registration, not a retry or continuation of6235. No source selection or acceptance is made here.
+
+The review supports the CI07 repair and the specific benign assignment-first CI08 repair at source. One new P2 finding remains: descriptor-value metadata inspection can invoke a custom metaclass property before the shape guard refuses the unsupported descriptor. That observation is narrowly about metadata access. It does not establish an Atomic constructor, native/DB effect, false completion or general hostile-object sandbox failure. All behavior is UNRUN.
+
+Both entire final source leaves and every one of the36 actual focused control method bodies were read. Actual admitted CPython, Atomic, helper and setup/custody interfaces, selected6226 design, old6230 source and prior6233/6234 defect evidence were used. Current peer review outputs were excluded. Maker descriptions were reconciled against source rather than accepted as evidence of behavior.
+
+## Subject identity and preservation
+
+The complete production leaf is /Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/6237/source/qualification/prepared_atomic_integration.py:22172 bytes, SHA2560a108a2f52e9dd183b20aaa69943675caeae6d20704bb3fa86f36cfa167b055f. The complete focused control leaf is /Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/6237/source/qualification/tests/test_current_atomic_integration.py:50491 bytes, SHA25609542b291f54cbf57f20cd0b91ad279bcad4c371a07c1ae4ee7ffeb64923995f.
+
+The prepared10190-byte prefix remains exact, SHA256f9c18eee3def8085e9171560f2938b1ce099b818355f9ba3ca0c1b62c8090da4. All prepared function/class ASTs remain exact. The fixed32 current inventory is the original30 names in order plus the two supplements; its independent expected literal matches and each selected Atomic method exists. Prepared3 and legacy26 OPEN_TWO_PHASE remain separate and are not silently included in current32.
+
+The original34 Atomic methods and all129 original assertion-call AST expressions remain in order in selected6219. Two predecessor methods add assertions: current backup_due equality and expiry bounded by its original value. They do not remove or change an original assertion. Selected6219 has36 methods and143 assertion expressions overall. These predecessor changes are not6237 edits. Four producer kinds, five lock rows and eight fault rows remain present;6237 modifies neither selected6219 nor6225 source.
+
+Compared with old6230, the production change consists of the new24-line shape helper, one early call in public entry, one early call in direct private-suite entry and three public docstring lines. Other definitions retain their prior ASTs. Focused controls contain36 methods:31 exact prior ASTs, one CI07 correction and four additions. The prior32 obligations are preserved. Authored assertion calls rise from208 to276; this is source census, not evidence that any assertion passed. Independent evidence is in STATIC-CENSUS-AND-PRESERVATION.json, ATOMIC-ASSERTION-PRESERVATION.json and DEFINITION-AND-ENTRY-AUDIT.json.
+
+## Finding6239-O01 — P2: metadata hook can run before shape refusal
+
+At production lines325 and336-340, _current_result_shape rejects a custom result metaclass but does not constrain the metaclass of a guarded state value's type. It then calls type.__getattribute__ on that type's __mro__ and each kind's __dict__. Directly invoking type.__getattribute__ bypasses an overriding __getattribute__ method; it still performs metaclass descriptor lookup. It is not an unconditional hook-free raw metadata primitive for those unconstrained descriptor-value types.
+
+An ordinary TestResult subclass with exactly type as its metaclass and ordinary result attribute machinery can have a statically installed unsupported _testRunEntered descriptor. Give that descriptor's class a custom metaclass with a benign __dict__ property that appends one observation and returns its authentic namespace through the builtin type dictionary descriptor. TestResult.__init__ does not read or assign _testRunEntered. During rejection, the helper obtains the stored descriptor as data, then invokes its type's metaclass namespace property. The authentic namespace reveals __get__, and the helper subsequently raises the expected descriptor refusal. The metadata observation has already happened. No forged metadata, mutated context, concurrent class change, Atomic constructor or native effect is needed.
+
+SHAPE-METADATA-TRACE.md contains the exact inert proposed control and causal sequence. It was not compiled, imported, instantiated or run. The descriptor value's own __get__ need not execute. The finding concerns the explicit request for no unintended hook observation before shape refusal and the source description of raw namespace inspection. Existing new control796-851 covers ordinary descriptor types and a custom result metaclass, not a descriptor-value type with this benign custom metaclass.
+
+Smallest bounded repair: constrain metaclasses on the inspected guarded-value type graph before dispatching metadata lookup, or use a demonstrably nondispatching primitive with an explicit supported boundary. Preserve ordinary callbacks and prepared bytes. Add an authentic-namespace metadata-property zero-effect control and an isolated guard-omission discriminator. This report proposes that source repair only; it performs none. FINDINGS.json records the exact claim, evidence, consequence and scope.
+
+## CI07 correction and ordinary framework semantics
+
+All16 original final-mutation variants remain:14 outcome/count/stop variants in the corrected control at286-312 and two routing variants in the separate control314-357. Assertions are independently inside each subTest. The intact-routing variants retain one ordinary class cleanup and module cleanup. The routing variants correctly account for admitted unittest behavior rather than imposing a second cleanup custodian.
+
+For _moduleSetUpFailed=True, admitted TestSuite class/module teardown returns without draining the isolated callbacks; the failed flag and finite prior class remain, while the ordinary final entered flag store occurs. For _previousTestClass=None, teardown has no previous class/module to route, and both isolated callback stacks remain unconsumed. Each case retains the exact corrupted routing value,32 constructions and returned visits, stopped status and absence of completed. The adapter neither repairs fields nor drains callbacks. Final class/module callback mutation, between-case corruption and omitted-final-predicate controls remain independently present. Thirty-two constructions/visits are bookkeeping evidence in authored controls, never a statement that real current cases passed.
+
+## CI08 assignment-first repair and omission trace
+
+Public entry checks genuine TestResult and the supported shape before journal attribute access, strict preflight and idle observation. Direct private-suite entry checks the shape before setting _entered or _generating. Inherited read/fallback/write/delete interception and supported state descriptor protocols are inspected across the result MRO; ordinary inherited startTest, stopTest and addSuccess callback overrides remain supported. One-use journal and inert inspection obligations remain intact. The metadata boundary finding above qualifies the breadth of the new helper; it does not negate the original assignment-first repair.
+
+The new assignment-first control739-794 is causally specific. Its hook first stores the legitimate _testRunEntered=True value and then inspects list(suite); it does not fabricate context. With the shape guard present, refusal precedes journal/stop/idle/constructor effects. With only the new helper omitted, CPython's intended entered-state assignment occurs before its intended suite iteration, so the hook constructs the first case and adds an idle observation: constructors0 to1, idle1 to2. CPython subsequently runs the stored first case; testsRun is1 while the earlier retained visit count remains0. The final stopped status is late and does not prove prevention of that earlier effect. Source inspection supports the exact omitted-guard discriminator, with no runtime claim.
+
+## Complete lifecycle, ownership and compatibility review
+
+The current adapter borrows the caller's exact installer argument. It does not acquire a selector/factory/DSN, discover cases, choose a resource namespace, join work, reset state, commit, roll back or close caller resources. No manual setUp/tearDown/cleanup path was added. Standard unittest owns module/class/instance lifecycle and callback ordering. Atomic setup retains its own ordinary resource/temp/tenant/operator/profile/genesis/API stack ownership; the coordinator does not become a second cleanup owner.
+
+Before each constructor, the adapter retains strict actual-list outcome checks, exactFalse stop state, exact integer count, expected class/module context and retained visit progression. It performs actual sticky custody and idle checks, then repeats the strict predicates after preflight so a preflight mutation cannot authorize construction. Ordinary failures/errors/subtests/skips/expected and unexpected outcomes stop another constructor even with failfastFalse. Setup errors/skips can return a visit with count0; static class/method skip can count1 without running a body. Final callback and cleanup effects must still satisfy the final predicates before completed is recorded.
+
+Known no-effect constructor/preflight refusal records a stopped journal and leaves normal cleanup to unittest. KeyboardInterrupt and _UnknownReap preserve the original exception and journal/result/installer/suite/case references and propagate without uncertain compensating cleanup. Stop failures preserve their first and secondary identities rather than replacing the original reason. Admitted _Outcome semantics distinguish synchronous SystemExit and CancelledError body errors, which the framework records; they are not uniformly propagated as every BaseException. Actual sticky state is not cleared by a new result or a stopped marker.
+
+The actual admitted compatibility chain read includes CPython3.14 suite.py102-133,142-230 and250-325; case.py53-83,414-450,483-487 and644-722; result.py38-47,59-63 and111-183. The selected6219 Atomic constructor/setup/installer and paging_preparation_fixture_support require/idle/resource/tenant/settings helpers were checked against the current call contract. The actual setup chain continues through admitted6031 SourceCaptureJourneys134-142,5786 Holds43-57 and6109 CommandRuntime404-432/441-444, with actual6109 _RuntimeFixtureCustody53-95 and5734 _UnknownReap27-33/_FixtureGuard43-124. Exact per-control semantic coverage for all36 methods and interface/ownership limits appears in FULL-SOURCE-AND-CONTROL-COVERAGE.json.
+
+Controls that call the actual constructor with fictional lifecycle hooks, the actual idle body with a fictional external seam, and the actual sticky primitive with isolated finite classes are distinguished from actual native/DB setup. They do not qualify backend identity, privilege, transaction custody or full product composition. No excluded transitive body was read to fill a gap.
+
+## Metadata reconciliation, owed work and authority
+
+Maker CAUSAL-CONTROL-COVERAGE.json contains an already-root-flagged authored_control_methods=32 aggregate. Actual source has36 methods, and all36 unique coverage rows match their actual source spans/hashes. This is stale report metadata, not a removed test or executed source failure. COVERAGE-METADATA-AUDIT.json provides the reconciliation.
+
+CI13 actual serial installer backend/DB identity and transaction/native custody, CI16 actual current30+2 with original assertions, prepared3, legacy26 OPEN_TWO_PHASE, historical25, journeys18, G01-G09, native/privilege/RLS work and full transitive/schema/installation/profile/genesis/API/login composition remain owed. Pool/worker/resource/timing/statement/lock and whole-phase qualification also remain separate. Source counts, identity checks and lifecycle surrogates establish no behavior pass or acceptance.
+
+All119 exact admitted identities were checked before use and are rechecked in INPUT-CHECKS.final.json. A first formatter-only attempt stopped when a CPython path was outside the campaign-relative display prefix; the complete ordinary read/hash check was then performed without that display assumption. No target failed or ran. Only ordinary bytes, hashes, JSON and nonexecuting AST inspection were used. No imports, eval, compilation, discovery, target tests, SQL parser, DB/native/process/network/provider/session/status/verify helper, peer output, child, retry/fallback or publication occurred. Only own6239 reports were written. No source, canon, H, sealed/founder/vault/protected/transitive or account/authority/owner/attempt/lifetime/budget/spending/namespace state was changed.
+
+Registration remains2026-10-24T05:47:24.675450+00:00, mandatory stop06:22:24.675450+00:00, hard stop06:27:24.675450+00:00; no clock was reset. COMPLETION.json records the actual sealed completion against that original clock, and INDEX.json recursively inventories every packet file with exact bytes/hashes, including its own exact size without a self hash.
+
+STOP. No automatic next firing. All holds unchanged:6154 spent/stopped; Node FAILED_SPENT; JS HELD_UNATTEMPTED. Functional completion remains separate from adversarial readiness and real use. Whole platform ACTIVE UNFINISHED. This packet is independent source evidence for root disposition only.

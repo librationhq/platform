@@ -1,0 +1,64 @@
+# Verbatim private source review 6182
+
+Source: /Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/6182/FINAL.md
+Source bytes: 12580
+SHA256: 5218c7b412a347add2c871e77c1e72997120f4322d8fe19d8e79a7af3680d7a0
+Body unchanged. Source review only, all behavior UNRUN.
+
+---
+
+# 6182 — independent ordinary source review of the prepared Atomic cure
+
+T2 OFF-CLIFF, report-only. Review COMPLETE: one residual P2 control-discrimination finding, no supported local P0/P1 defect identified. The replacement6179 leaf substantially repairs the earlier findings, but its P10 paused-clock negative still cannot isolate the running-clock requirement. Root should adjudicate the focused test-only correction below before treating that finite semantic coverage as complete. Candidate UNACCEPTED; all behavior UNRUN; runtime STOPPED. This is source-review evidence, not source adoption, consumer acceptance, actual discovery, qualification or landing authority.
+
+I built none of the reviewed adapter or tests. The exact admitted base is `/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/`. Paths below are relative to that base. Only the43 admitted files and own6182 commission/output files were read. The new sibling review was not read and no judgments were exchanged with it. No child was created.
+
+## O6182-01 — P2: P10 paused-clock negative still rejects before its semantic guard
+
+Location: `6179/source/qualification/tests/test_prepared_atomic_cutover.py:465-477`, specifically the `retention_clocks.state='paused'` mutation at468. `replace_evidence` at133-138 changes only the callback-selected `fresh` row and recomputes the outer commitment. The original writer remains `state='running'`.
+
+The unchanged adapter's `_historical_snapshot` at `6173/source/qualification/prepared_atomic_cutover.py:226-280` validates the clock row's cardinality/tenant/xmin but does not inspect its state. Its writer/fresh comparison at327-329 therefore refuses this mismatch before `qualify_pre_capture_seed` at331 reaches the running-clock check. That actual semantic predicate remains present at `6165/source-overlay/packages/spine/tests/legacy_ack_witness_data.py:111-119`.
+
+The new coherent cases at tests1027-1046 isolate frozen flow pair/high-water/phase/slot, infinite expiry and changed policy, but contain no coherent `retention_clocks.state='paused'` case. The positive no-op controls do not distinguish loss of that predicate.
+
+Static counterexample: hypothetically omit just `clock['state'] != 'running'` from the unchanged qualifier. The retained paused-clock negative still rejects at adapter327-329, with the expected WitnessRefused and empty connection log. A coherent writer/fresh paused-clock model with recomputed fabricated row digest and whole-byte commitment instead reaches the qualifier with every other supplied premise intact. No control in the replacement leaf supplies that discriminator. This counterfactual was neither edited nor run; it is not a demonstrated adapter bypass. The current source correctly refuses a coherent paused clock through its unchanged qualifier.
+
+Consequence: the running-clock part of P10 remains without isolated finite regression coverage. This is a local quality defect, distinct from external PostgreSQL/native qualification debt and from a demonstrated product failure. Bounded remedy: add the paused-clock case to an existing coherent negative loop, using `assert_prepared_semantic_cause` and exact underlying cause `original root/clock/deadline/expiry changed`; retain transparent qualifier/row-check reach and empty connection log. Keep the old disagreement negative. No predicate change, genuine-evidence rewrite or runtime permission is needed for that source-only correction. This reviewer made no candidate edit.
+
+## What the cure establishes at the source level
+
+The complete replacement leaf was read, including all37 retained methods and9 additions. Its first51676 bytes are byte-identical to the complete original6173 leaf; every original method source segment occurs exactly once with its original digest. The unchanged adapter was read whole and retains SHA256 `b6047185386ca92885c94c371eb33957d1f5ba7e113f275c80f7fb1c8cb4e9e5`. Exact source identity is not semantic or behavioral acceptance.
+
+The helper892-906 changes the same single field in writer/fresh, recomputes only the fabricated row digest and whole-byte commitment, and clearly prohibits applying this repair to retained genuine evidence. Assertions914-938 restore the changed field/digest and compare every other JSON premise with the original; context and other cases remain fixed. The three no-op positives at982-1008 use this same helper and remain exactly equal to the complete original inputs. Transparent mocks wrap the unchanged qualifier and `_check_rows`; they supply neither a passing return nor the expected refusal.
+
+The added attempt/duty/both-operator/flow controls1010-1046 require an exact outer WitnessRefused, exact underlying SeedRefused type/message, one qualifier call and one actual writer row-predicate call, with the changed arguments and no connection action. This prevents the earlier writer/fresh or stale-envelope refusal from satisfying those particular controls. ACKed-root controls1048-1066 correctly distinguish the earlier adapter root guard, requiring exact message, no chained cause, one writer snapshot check and zero qualifier calls. Thus O6176-01's specifically cited attempt/duty/actor/backup/clock-pair cases and6177-F01's P34 stale-digest issue are repaired in authored source. The paused-clock finding above is a remaining case of the same masking pattern, not a retraction of those repairs.
+
+The P21/P26 matrix1068-1108 enumerates all10 actual original row positions, including both operator rows. Every position receives an existing-key value mutation and a valid numeric xmin mutation before and after INSERT:40 authored cases. After-only instrumentation installs the drift after valid RETURNING; exact values/xmin messages, preservation/return/binding call counts and pristine preread establish the intended boundary. Empty historical slices have no invented position.
+
+The six P23/P26 after-only controls1110-1133 leave the preread and returned pair valid. The companion retains its valid singleton and gains an illegal extra; each other new slice gains an illegal row. Each requires its exact unexpected-slice refusal. The isolated second-binding control1135-1162 changes only the second query response, asserts identical SQL/arguments, two valid preservation reaches and valid returned pair, then exact SQL binding refusal. All transactional negatives assert one owner rollback, expected INSERT count, cleared staging, no owner COMMIT attempt/response, no ordinary BEGIN and no durable store result. Those source traces repair6177-F02's specific missing row/phase/binding controls. They remain fabricated resource models.
+
+Static lifecycle structure is coherent: PreparedModels has36 methods, StaticBoundaries1, and PreparedCausalControls9. Each directly derives from unittest.TestCase. The added class borrows setup/classify only; it does not inherit the old test class or duplicate its methods. No top-level runner, `load_tests` hook or main guard was found. Arithmetic gives66 authored added subcases, including3 positives,16 coherent semantic negatives,40 row/phase cases,6 after-slice cases and1 binding case. Neither AST structure nor this arithmetic demonstrates importability, actual discovery, execution or successful subtests. Package/initializer/native loading remains unqualified.
+
+## Whole-source and obligation assessment
+
+`CONTROL-REVIEW.json` assesses every P01-P34 and G01-G09, preserves all43 exact contract strings and records concrete locations, rationale and limits. It carries O6182-01 against P10. It does not treat the method count as exhaustive scalar coverage or a passed suite.
+
+The adapter validates all three complete retained inputs before connection actions, with closed envelope/context/row/xmin rosters, disjoint seven-UUID creation identities and same original database. It uses the unchanged prepared qualifier and type-aware JSON comparison; no legacy-only witness/snapshot/cutover validator is substituted. Original actor/duty/fact/flow/attempt/clock/pair/support semantics remain in the read source. Supplied JSON, commitments and lifetime labels cannot authenticate their own custody.
+
+The source requires canonical module/file/product identities, separate caller-owned idle/autocommit owner/ordinary resources, effective companion owner, nonbypass/RLS/read/lock/INSERT observations, original database and distinct backend observations. Four neutral function excerpts match the admitted legacy classifier exactly; the owner and ordinary readers'17 selector ASTs match. I read their candidate bodies and unchanged ordinary/data contracts rather than inheriting their prior selection as correctness proof. Installed privileges, SQL algorithms, catalog/trigger closure and native identity were not established by these comparisons.
+
+One owned transaction visibly sets READ COMMITTED/local UTC/original tenant/limits, takes the three fixed NOWAIT locks, checks preservation/support and actual SQL binding, performs the sole five-column paired INSERT, checks the15-key return, and repeats preservation/binding before normal transaction exit. Only afterward can its commit flag and separate unchanged ordinary RR/RO reread occur. Failures propagate with no replay/repair/compensation; failures after COMMIT may leave durable classification and still return no cutover. The seven-key output is revalidated/copied; fixed fields retain root=subject and at=original preparation. The models prove none of PostgreSQL's corresponding behavior.
+
+The entire admitted original Atomic body and the historical fixture/tests were read. All34 Atomic segment hashes match6113 and6173 obligation records. All24 admitted historical test-method segment hashes match6173. The historical24 observation does not reconcile or reduce the required25 obligations. All34 Atomic, all25 historical obligations and all18 capture journeys remain open/UNRUN; journey bodies were not admitted and were not accessed. Original shared seven-table snapshot remains unchanged.
+
+Original5 must retain its real infinity UPDATE, explicit isfinite=false, current Unconfigured/chained23514/paging_ack_unconfigured and unchanged snapshot plus corrupted clock/companion. Original6 uses a separate pristine seed, finite policy mismatch, exact Conflict/chained23514/paging_ack_binding and unchanged state. Original30 uses a third pristine absent-head seed, heads[], actual admission0 and worker blocker evidence, generic source NOWAIT55P03/pc_subject_busy, stillheads[], then exactly(1,legacy_unqualified), equal root/flow ACK, postrelease time and unresolved duty. Current-issued-clock writer refusals remain additional work, never replacements.
+
+P31's fixed fields are supplied, but actual Atomic writer/setup handoff is absent and ungranted. P32's identity preservation is not consumer acceptance. G01-G03 have partial supplied-resource assertion seams only. G04-G09 remain genuine external work. Whole-byte authenticated custody, real exclusion spanning every COMMIT and consumer handoff, old termination/distinct current native identity, actual selectors/ACL/install/catalog/trigger/import closure, worker/fault custody and connection/observer/whole-phase deadlines are unqualified. These disclosed external obligations are not newly demonstrated local defects. The stopped Node/6013 lanes remain stopped.
+
+## Verification and explicit stop
+
+BRIEF/admission pins match registration. All43 admitted files,906352 bytes total, match expected sizes and SHA256 at entry and final recheck. `INPUT-CHECKS.json`, `INPUT-CHECKS-FINAL.json` and `READ-COVERAGE.json` distinguish identity checks from whole/partial/structured semantic inspection. `STATIC-CHECKS.json` records independent nonexecuting AST/byte comparisons and inventories. No target import/eval/compile/discovery/test, SQL parser/DB/native/process probe, network/provider/session helper, spending, child, protected lane or vault access occurred. All writes are own6182 outputs.
+
+The original registration is2026-10-24T01:08:04.312234+00:00; mandatory stop01:38:04.312234+00:00; hard stop01:43:04.312234+00:00. These were never reset. `COMPLETION.json` records completion against those original boundaries. `OUTPUT-INDEX.json` is the exact recursive census, including its own byte size and deliberately no self hash.
+
+EXPLICIT STOP: bounded independent ordinary source review complete. One P2 finding is submitted to root for adjudication. Whole goal ACTIVE UNFINISHED; candidate UNACCEPTED; runtime STOPPED; every behavior UNRUN. No next source edit, adoption, consumer work, execution, acceptance or landing is armed here.

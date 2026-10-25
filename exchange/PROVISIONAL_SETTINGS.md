@@ -218,3 +218,56 @@ Basis: complete5226r2 protocol SHA25682c24e472074eb2a81ed07d8133a7832f2488e57d01
 Effective retention subtracts the union of relevant completed pause intervals, with open substantive pauses preventing destruction and no double extension across overlap or restart. The exact current-session restore barrier is handled only by the independently reviewed internal reconciliation adapter; it cannot age a premature clock into eligibility. A class's existing anchor, committed shortening and policy/safety revision remain reconstructible. Holds preserve records, never stale execution authority.
 
 Consumer bindings must name these exact IDs/aliases and this record identity. The maker records the final source binding, full causal tests and independent review; source preparation alone is not measured acceptance. The thirteen values apply only to this fictional component. Other settings retain their prior status. Separate records landing of founder decisions precedes dependent public citation; this private append does not modify that frozen package.
+
+
+## Paging operational rule registration — 2026-10-23T17:10:17.182830+00:00
+
+Private source registration underR209; stable alias pending numeric registration at landing underR286. Exact source record6062/POLICY.md SHA256 ed4c1104e778a035449103e78478cf8049c9bfffb2a989061af31212730d5757.
+
+# Fictional paging operational rule PD-OP-24H-BIRTH-1
+
+Accountable root selection under R209 and the selected R302 software-loop scope; 2026-10-23. T2 off-cliff PRIVATE SOURCE REGISTRATION ONLY. PROVISIONAL, FICTIONAL ONLY, UNMEASURED, founder-strikeable. Independent source review and the landing/activation/qualification ceremonies remain required. No PS integer is claimed before landing under R286.
+
+Exact policy_ref: fictional/paging-delivery/birth-24h/v1. Revision: 1. Data class: existing delivery_notice local spelling. Duration D: 86400 wall seconds (24 hours). Origin: an immutable, finite database clock_timestamp() observation taken by the new joined-root birth guard AFTER its required settings/tenant/birth admission fence. Store that observation as a distinct companion field; it is not pages.sent_at, client time, GUC time, preparation time, restart time or claimed commit time. No caller override. Expiry E = that origin + 86400 seconds, finite and immutable for the workflow's original applicable rule.
+
+Scope is prospective newly born joined-v1 fictional page roots only. Existing pages/clocks are not reanchored, renewed, backfilled or silently assigned this rule. Missing/disabled/unregistered birth settings remain an explicit immutable missing-rule marker and owed blocked debt. A later configuration cannot rewrite their birth. A separately authorized existing-clock cohort is not selected by this registration; do not invent that exception.
+
+Reason: existing 0120 seeds an independently governed 30-minute ACK interval. A finite day provides a provisional fictional drill/recovery window substantially beyond its primary-plus-backup interval while bounding stale operational access. This is engineering judgment, not measured response time, availability, human reach, service promise or adequate real-campus policy. Runtime uses the actual current valid ACK interval and the existing strict E > max(admission_time, original_ack_deadline) + ACK_seconds rule, plus fresh post-creation support recheck; any unsupported interval/debt refuses, with no automatic extension.
+
+Birth freezes only the applicable rule and its authoritative origin. First successful preparation may select the latest authoritative active distinct backup, then co-commits first clock issuance, admitted pair/provenance, flow and required attempts. A failed first preparation commits none of those. Once admitted, replay/restart/configuration change cannot replace the pair/clock or lengthen E. Pauses/holds do not extend this wall-clock operational authority.
+
+This selects an operational cutoff; it grants no deletion, proof/history lifetime, archive destruction, hold lift, restore bypass, scope expansion or adoption of 5997/6005. Existing lawful parent cleanup and authoritative restore duties remain; a restored or retired admitted pair cannot appear never-admitted. The unresolved finite proof/history lifecycle remains an open obligation. This is not a new real-campus setting: staff seating and founder ratification/activation remain required before real use.
+
+Consumers: proposed page_ack_contracts birth stamp and paging_preparation_settings rule validation; prepare_configured_delivery and the shared explicit preparation owner; direct SQL first-admission guards. Configuration writer remains the existing reviewed migration/deployment principal. Runtime gets only tenant-scoped read authority over settings, no new role, definer, console endpoint, UPDATE/MAINTAIN allowance or arbitrary registration digest. The private source binds this exact registration identity; later public source must bind its actually reviewed carried registration, never imply a private path is publicly retrievable.
+
+Required evidence: genuine ordinary/EH producer positives; caller future sent_at does not extend E; unavailable latest configuration and missing birth stamp refuse; concurrent birth/installer ordering; rollback before first preparation COMMIT; exact replay after lost response; invalidation before first success permits lawful backup replacement without policy renewal; current support and post-creation expiry refusal; direct precommitted matching clock rejection and direct SQL completeness/issuance enforcement; actual privilege checks and parent/restore limitations. All presently UNRUN. Revise only through an appended reasoned rule and independent review on concrete evidence, prospectively; no existing workflow is renewed by revision.
+
+
+## Paging rule actual-wall clarification — 2026-10-23T17:17:04.391751+00:00
+
+Exact6062/POLICY-ADDENDUM.md SHA256 411b1dd1fc91f74718f70e32ebc78b0093215d4bbcf4c9ea3ec58500c57340a4.
+
+# PD-OP-24H-BIRTH-1 actual-wall enforcement clarification
+
+Appends to6062/POLICY.md SHA256 ed4c1104e778a035449103e78478cf8049c9bfffb2a989061af31212730d5757. Same prospective fictional scope/value/origin. The original rule remains unchanged. T2 off-cliff private source selection underR209, allbehaviorUNRUN; independent review owed.
+
+6065 identifies a genuine mismatch between the newly selected wall-clock cutoff and retained6019 witness-time behavior. For workflows bound to the immutable PD-OP-24H-BIRTH-1 birth rule, an explicit Python at or SQL witness/GUC must not admit operational activity after actual database wall time reaches the applicable cutoff. This registration is not narrowed to at=None or HTTP-only. Existing witness-time validation, nonregression and stricter earlier expiry remain binding. Other positively authorized cohorts retain their existing semantics; a mutable tenant synthetic flag or clientGUC is not the selector for this rule.
+
+Actual wall admission is checked after required resources: first preparation and its post-creation support check (including explicit-at calls), existing-flow preparation replay, reads and redacted expiry observation, step/claim, transfer after new attempt identity admission, and SQL ACK first-edge/replay/direct operational writes. Existing manual actual-wall veto remains. Independent direct-SQL validation must close ordinary-DML alternatives rather than trusting the Python caller. Where current clock expiry shortens frozen expiry, the stricter applicable bound wins. No user timestamp extends either bound.
+
+Expiry prevents new operational authority; it must not suppress an honest late result from a previously issued port act, necessary expiry/cancellation bookkeeping or already-authorized cleanup. Preserve existing completion/unknown-outcome handling with no new send, replay extension, disclosure or erasure grant. Exact state-transition guards need independent final-source review; this is not a claim that a blanket UPDATE veto is correct.
+
+For tests, freeze explicit causal controls with actual time pastE and a formerly admissible witness beforeE; new firstpreparation/ACK/claim must not gain authority, read must redact expired state, and latecompletion must retain an honest supported outcome. Positive beforeE and other-cohort controls remain separate. No tests have run. No new real-campus, protected-access, restore or lifetime authority follows.
+
+
+## 2026-10-23T18:41:31.669984+00:00 —PD-LEASE-30S-1 provisional fictional source setting
+
+Selected by accountable root6080 underR209, source contractb6167b37264354d063cb90159db282bd9247f74ee111a46ce79a6532c35d6224. PRIVATE SOURCE PREPARATION, UNMEASURED, FICTIONAL ONLY; independent review owed and noPSinteger untilR286landing.
+
+
+R209 permits reasoned provisional fictional numbers; this root selects30 seconds for the initial explicit fictional boot profile. This is unmeasured engineering judgment: finite lease gives crash reconciliation a bounded eligibility delay and is far below the inherited30-minute ACK seed, without claiming a transport timeout, availability or human-response SLA. Existing core still refuses if30 exceeds an individual flow's frozen ack_seconds. No clamping, old-policy rewrite or production default.
+
+CLI adds `--fictional-paging` and required paired `--paging-lease-seconds 30`. Neither alone is valid. Both absent remains unconfigured and creates no port. Reject noninteger/nonpositive/non30 values before signal/resource/signer/database/runtime assembly; reject invalid pair equally early. Runtime requires exact synthetic tenant through fixed port check and every endpoint act. The tenant flag is an accidental-misconfiguration check, not an immutable security boundary against arbitrary SQL. No real activation follows. Direct beat/helper inputs retain exact positive-int and boundary/callable validation, with core enforcing its per-flow bound; model fixtures may use distinct finite test values, not secretly change the configured boot number. No PS integer before R286 landing. Founder may strike this provisional rule. No command is armed by this registration.
+
+
+Endpoint operational source binding reuses original6062PD-OP-24H-BIRTH-1 clock/policy/frozen expiry and stricter current expiry for positively joined new-birth fictional workflows; it selects no new duration, renewal, history lifetime, disclosure API, erasure, restore bypass or realuse. Exactreceipt/sourcecontract remains independently reviewed beforeacceptance; currentproof/history/lifecycle/install obligations remain open.

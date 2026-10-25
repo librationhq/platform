@@ -1,0 +1,39 @@
+# Private carried review6247
+
+Original: /Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/6247/FINAL.md
+Bytes: 7642
+SHA256: dc1f4399fbb93dd77912fdaee7dab37cc21be338169088c852e7e30561ee96f0
+Body carried verbatim, no substitutions. Evidence, not authority; all behavior UNRUN.
+
+---
+
+# 6247 exact revision2 factual and authority recheck
+
+**ACCEPT_FOR_FOUNDER_CHOICE_ONLY.** The exact revised proposal and question close6244-F1. No remaining supported factual, scope or authority correction was found within the declared review boundary. This judgment permits presentation of these exact private texts for a founder decision. It is not founder approval, source adoption/acceptance, behavior qualification or execution authority.
+
+T2 OFF-CLIFF PRIVATE delegated report-only. Root6238 made the revision; this reviewer did not. This is a new bounded revision recheck after completed6244, not a retry or a replacement for a refusal. Own6247 reports only. Original registration2026-10-24T06:15:47.236651+00:00; mandatory06:50:47.236651; hard06:55:47.236651. No clock reset. Original controls, final checks, exact completion time and recursive index accompany this report.
+
+Exact accepted subjects, read completely, are under `/Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/6238/PROPOSED-EXECUTION-r2/`:
+
+- FOUNDER-PROPOSAL.md:13399 bytes, SHA256 `ca55f7aa1b32645058ae74bf1c4a9ecaf1a22261e28d7c376a99b42d26f64d6a`.
+- QUESTION-DRAFT.md:2529 bytes, SHA256 `9bb7803c4158d2cd49abca1dcec02d847097e8b7aa07c94c67512008a2d67771`.
+
+The question links the revised proposal path and binds its exact new hash. All570 admitted bodies,13488462 bytes, authenticated before use. All552 bodies from6244 retain their exact admitted identities. FINAL-INPUT-CHECKS.json records the concluding reauthentication. A matching digest establishes identity, not semantic acceptance or human authority.
+
+I read the complete revision and full exact diff against immutable revision1, and reconstructed the expected new bytes independently from6244's two prescribed sentence replacements. Proposal line17 changes only its first sentence to distinguish full validation at defined success/progression boundaries from failure-only preservation under separate original or owned custody. Question line3 changes only its last sentence to the corresponding distinction, while leaving speed and behavior unproven. The only other changes are the proposal path/hash in the first question line. Both reconstructed byte strings equal the actual revision exactly. EXACT-REVISION.diff preserves the complete diff; REVISION-CHECKS.json records both old and new subject identities and exact replacement checks. Original proposal/question and all source remain unchanged.
+
+The actual narrow consumers support the new wording. In `6238/candidate/js_evidence_bridge.py`, finish245–257 checks borrowed custody, exclusively acquires FINISH and retains original TRANSFER.json before success boundary260/finish_checks261. `capture_js.py` retain_failure962–969 requires original or owned directory custody, anchors and an unconsumed fixed target, explicitly without success closure. Failure diagnostics cannot themselves authorize progression. The bridge's finish_checks163–183 requires claim_checks/full source validation, accepted/finalized raw and terminal joins and source/native identities. Each successful publication and next-selection/complete path in finish260–301 keeps its validation boundary, fence and custody checks.
+
+Authored V22 at `test_validation_boundaries.py`823–831 changes current capture source after a qualified claim, expects finish refusal, and requires exact failed/unknown TRANSFER retention with no next selection. This is source evidence of the intended distinction, not an executed result. NARROW-SOURCE-EVIDENCE.json retains exact identities and seven freshly read source function excerpts, including actual entry freshness checks.6244-F1 is fully closed as a factual prose correction. No source defect, speed improvement or runtime success is inferred.
+
+Unchanged material is reused explicitly from the completed6244 review, whose whole FINAL.md was reread:12549 bytes, SHA256 `5f2c92ad944162649dc9ff244dd54e12c8dffff17c1e5db3577463db8d1ea6f5`. Its13-file index remains exact and agrees with root's authentication record, including total752078 bytes. Prior INDEX.json is2106 bytes, SHA256 `d81d7050cc7ae331d702d814a427733026a8b756b5e8590b58dcd0e179820a23`. Those records are provenance, not authority. This recheck does not gratuitously redo the broad source/history review.
+
+The complete revised texts retain the supported unchanged facts and limits reviewed in6244:41 source leaves plus4 inert proposals; exact B/reader/payload/loader/contract/command bindings;210=53+24+21+37+75 authored Python methods and separate19/26/149 JavaScript populations with original obligations; old133 pass on older6153 only; failed/spent Node before finite and unattempted JavaScript; missing exact failure-age sample without reconstruction; two separate manual phases/program, first-reader consumption, complete external original evidence and independent actual judgments before each later phase/program; seven serial operations and nine original-claim finish anchors;24 fixed shell requests,96 maximum original-handle polls,6 separate outer calls,9 direct qualification children distinct from3 readers and3 ps plus dynamic scoped Git descendants; strict unchanged resource/transfer/depth/payload/trace limits; sole custodian and stopping on unknown debt.
+
+They also retain the candid first-run trust boundary and unmeasured timing/headroom/output/disk fit. Fictional stores do not establish installed serialization, atomicity, persistence or owner-loss recovery. Local strings/digests/references cannot authenticate humans, sessions or original messages. No extra host-conformity action, native/transitive qualification, atomic load/import, ABA/post-observation protection, hard preemption or session-loss recovery is implied. COVERAGE.json tracks all17 claim categories, marking exactly which work was freshly performed here and which unchanged substantive6244 review is reused. Excluded native/core/external bodies and unadmitted transitive history were not opened; inherited declarations retain their original evidentiary limits.
+
+This exact factual/authority acceptance is only the condition for presenting a genuine choice. The founder has not answered; the question has not been presented by this reviewer. Genuine exact permission, source adoption/instrument registration, actual manual selections, original-message authentication and all later actual evidence reviews remain future requirements. Keeping execution held while independent authorized source work continues remains the real second alternative. No actor/path/command/hash/label/recut renews an allowance. Purpose/lifetime, validated-evidence-6232 namespace and proposed attempts remain fixed.
+
+No product/database/resource runs, earlier recovery retry, concealed-data access, real people/provider/accounts, paid model/API spend, host settings, publication,push/merge/deployment, platform acceptance or real use is conferred. The private handoff's whole founder goal and constraints are not reproduced here; relevant authority judgment is reused from6244 on unchanged exact admitted evidence. No current peer outputs, H, vault, canon or excluded bodies were accessed. No target import/eval/compile/test/VM/DB/native/process/network/provider action occurred. Reviewer filesystem/Python work only read admitted bytes, performed hashes/JSON/nonexecuting AST/diff operations and wrote this6247 directory.
+
+**STOP.** The bounded recheck is complete. All current behavior remains UNRUN;6154 SPENT, Node FAILED_SPENT, JavaScript HELD_UNATTEMPTED. All holds remain unchanged. No automatic successor or target execution is armed. The whole platform remains ACTIVE_UNFINISHED.

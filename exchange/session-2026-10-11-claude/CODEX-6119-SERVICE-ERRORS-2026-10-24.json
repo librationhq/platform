@@ -1,0 +1,47 @@
+{
+  "at": "2026-10-23T21:21:26.459668+00:00",
+  "root": 6119,
+  "stopped": [
+    {
+      "unit": 6115,
+      "handle": "/root/historical_intent_bypass_6105",
+      "live_tool_status": "errored",
+      "service_error_verbatim": "You\u2019ve hit your usage limit. Visit https://chatgpt.com/settings/usage to purchase more credits or try again at Oct 30th, 2026 11:11 PM.",
+      "observation_basis": "collaboration.list_agents current terminal snapshot plus delivered FINAL_ANSWER errors",
+      "observed_at": "2026-10-23T21:21:26.456276+00:00",
+      "file_count": 93,
+      "status": "INCOMPLETE/UNACCEPTED; preserve originals without writes; no retry/redispatch/replacement",
+      "completion_present": false,
+      "final_present": false
+    },
+    {
+      "unit": 6117,
+      "handle": "/root/paging_composition_review_6075",
+      "live_tool_status": "errored",
+      "service_error_verbatim": "You\u2019ve hit your usage limit. Visit https://chatgpt.com/settings/usage to purchase more credits or try again at Oct 30th, 2026 11:11 PM.",
+      "observation_basis": "collaboration.list_agents current terminal snapshot plus delivered FINAL_ANSWER errors",
+      "observed_at": "2026-10-23T21:21:26.458603+00:00",
+      "file_count": 9,
+      "status": "INCOMPLETE/UNACCEPTED; preserve originals without writes; no retry/redispatch/replacement",
+      "completion_present": false,
+      "final_present": true
+    },
+    {
+      "unit": 6118,
+      "handle": "/root/tenant_context_bypass_6112",
+      "live_tool_status": "errored",
+      "service_error_verbatim": "You\u2019ve hit your usage limit. Visit https://chatgpt.com/settings/usage to purchase more credits or try again at Oct 30th, 2026 11:11 PM.",
+      "observation_basis": "collaboration.list_agents current terminal snapshot plus delivered FINAL_ANSWER errors",
+      "observed_at": "2026-10-23T21:21:26.459529+00:00",
+      "file_count": 5,
+      "status": "INCOMPLETE/UNACCEPTED; preserve originals without writes; no retry/redispatch/replacement",
+      "completion_present": false,
+      "final_present": false
+    }
+  ],
+  "clock_disclosure": "First current clock after interruption was2026-10-23T21:20:34UTC, after6114 hard21:11:39.477214. No resumed engineering permitted under6114; late closure only under6119. No timing claim inferred from file names or draft text.",
+  "draft_6117": "FINAL/REPORT exist but COMPLETION,INDEX,RECHECK,SOURCE-STATUS absent. Draft claims those outputs exist; current census contradicts completion language. Preserve draft verbatim as incomplete evidence; no completed-review credit or acceptance. Newer public132 producer examination is not represented as completed in that final draft.",
+  "founder_answers": "Structured reply repeats same5972/6036 decisions already authenticated6096 and applied. Not a new allowance;6097 repair completed under6036 and5964 Node alreadyfailed under5972. Does not authorize6115/6117/6118 replacements.",
+  "tally": "772 completed delegated=245makers+463reviewers+64investigators;3newterminalfailed attempts uncompleted and not added to that tally.",
+  "goal_turn_classification": "Progress: source reconciliation, direct reader correction, independently accepted investigation and recovered provenance changed next actions. New terminal service failures now require preserved stops; no goal completion or pause."
+}

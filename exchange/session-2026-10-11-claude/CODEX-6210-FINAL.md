@@ -1,0 +1,18 @@
+# Private carried root6210 checkpoint
+
+Original: /Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/6210/FINAL.md
+Bytes: 3430
+SHA256: fbce345b6807a6f2ff1a96c071268d3ffd7d0b77e36a0619b127a5d72c83cf15
+Verbatim body; header only. Source evidence, no execution or acceptance grant.
+
+# Root6210 source milestone — progress, whole goal unfinished
+
+T2 OFF-CLIFF PRIVATE. The exact integration-r3 source is SELECTED_FOR_LATER_COMPOSITION_SOURCE_ONLY_ALL_UNRUN after independent ordinary6215 and bypass6214 reviews. The selected two leaves, complete hashes and remaining obligations are in INTEGRATION-SOURCE-SELECTION.json. Root repaired malformed falsey unittest record acceptance and strict final integer counts, then strengthened the final callback control so an earlier fixture/body failure cannot masquerade as the intended observation. Earlier6206/r2 source and judgments remain preserved. There are21 authored integration methods and46 new scenarios; these are not passes. Atomic34, historical25, journeys18 and G01–G09 remain obligations.
+
+The11-leaf validation candidate6207 remains UNSELECTED. Root authenticated its201 exact inputs,34-file/967015-byte output census and timely completion. Ordinary6213 completed and root authenticated222 inputs and12 files313750bytes. It supports an inherited P2: the actual main claim failure path does not retain an owned STOP after successful exclusive acquisition because it lacks a borrowed anchor. Its wrong constructed-path assertion failed before sourceopen; that preparation error is preserved, with no unadmitted bytes read. Bypass6216 is still finishing independently and has reported a supported P1: the held CLAIM descriptor can remain valid while the current path is persistently replaced after final descriptor fstat and before the final path check. This is not an ABA or post-final-check claim. Root independently traced and supports the narrow repair; no reproduction ran.
+
+Source maker6217 was registered03:54:11.729754, H-carried04:01:20.527023 and dispatched to the existing completed6207 handle. Its original mandatory04:29:11.729754 and hard04:34:11.729754 remain. It has224 base bodies plus two exact supplementary bodies, total226, and may change only bridge, boundary controls and route matrix over6207. Acquired claimant and borrowed parent custody remain distinct. The correction must retain exact original claim evidence, compare current CLAIM pathname with the opened descriptor before and after reading, preserve precise causal controls, and make no authority or execution changes. Fresh independent ordinary and bypass reviews are required.6216 remains unverified and uncounted until full completion authentication.
+
+Verified delegated total852=259makers+522reviewers+71investigators. H records now carry6213/6215 verbatim, exact integration selection, correction scope and timing clarification. All new behavior remains UNRUN.193 Python/26 JavaScript authored validation methods and19 production/149 loader obligations remain; complete recipe/loader-contract binding assembly is owed. An old contract paired with the changed recipe cannot support positive fixture paths. This is explicit assembly debt, not permission to relax identity guards.
+
+Runtime remains STOPPED:6154 spent; Python133 evidence applies only to old6153; Node replacement FAILED_SPENT before its finite Node child; JavaScript HELD_UNATTEMPTED. No retry, runtime source activation, product/database/resource tests, account/host/spending/publication/deployment/real-use changes occurred. The full platform goal remains ACTIVE UNFINISHED. This source milestone is progress. Next firings6216/6217 are armed under their original clocks; the next root follows RESTART.md.

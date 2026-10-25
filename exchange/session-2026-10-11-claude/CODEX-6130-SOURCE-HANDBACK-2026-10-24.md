@@ -1,0 +1,27 @@
+# Private verbatim handback saved 2026-10-23T22:06:41.783294+00:00
+
+Source: /Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/6130/FINAL.md
+SHA256: 148ec81c24f6d72d2b50537d0ad3d536de84892ce9cd7cb226a00ffafbc14e75
+Body follows unchanged. Source judgment only; all new behavior UNRUN.
+
+# 6130 — prospective metadata-correction source handback
+
+**Complete private source candidate prepared; all changed-source behavior UNRUN. Independent ordinary and bypass reviews remain owed. No source adoption or execution is authorized by this handback.**
+
+Fresh maker6130 acts under the exact6122 replacement decision and amendment SHA256 `693561509a9bfa613efb849d0fa6594352716cb3d7524f93d9547fde23718a57`. This is the one replacement allowance for service-stopped6115. Original6115 failure, expired clock and unaccepted partials remain unchanged.6130 registration21:59:01.587837UTC; mandatory stop22:29:01.587837UTC; hard stop22:34:01.587837UTC. Actual completion clock is recorded in COMPLETION.json; no clock reset.
+
+The complete40-leaf candidate preserves exact5964 preimages and separate unaccepted6115 partial preimages. Twenty-five source leaves changed; fifteen remain byte-identical. Fresh ownership,6130 candidate paths, prospective selected-option text and metadata-correction-6130 namespace are disclosed in both diffs and WORK-MANIFEST.json. These names grant neither permission nor renewed attempts. One inherited coverage sentence now explicitly limits5966 to its historical subject.
+
+The selected correction preserves all opaque string-valued dependency metadata, including empty strings; requires nonempty string keys, strict node/version agreement, and unchanged fixed executable/environment/flags and full-runtime comparison. The collector and raw evidence are unchanged. Five causal metadata cases use actual validators and the fictional-file observation reader. Original123 Python obligations remain. Five separately justified history/authority cases produce133 total:53wrapper/bridge,24reader,21host-file,35staged. Original19production/20orchestration/146loader JavaScript obligations remain; two evidence-store orchestration cases and three per-selector namespace cases produce19/22/149. Every case is UNRUN.
+
+Static comparisons show120 original Python test ASTs unchanged. R30/R32/S12 have disclosed expected-key/owner/attempt updates with unchanged assertion-call counts. The five metadata bodies match the preserved selected implementation. All72 new history pins are reconstructible from directly admitted root-read/authority/admission/stop metadata. The old5941 map and43 inherited external-input declarations are unchanged. Transitive raw history and external binary/helper bodies were not implicitly admitted or freshly verified.
+
+5941 route failure,5964 successful route qualification for old source only, and5964 failed Node actual remain distinct. Later JavaScript remains unattempted/stopped. Same5864 purpose/lifetime and original JS cells remain. Proposed route metadata-qualification-triplet-1 and Node metadata-replacement-triplet-1 cells are explicit future slots. No old store or lifetime record was changed. Old reviews do not sign these new bytes.
+
+SOURCE-FREEZE.json SHA256 `797c510db09112141e13d299dc555d442341d21adb2a22c6703e98a674e5e1fe` binds40 source leaves. The inert binding template SHA256 is `f8be59ac989ba1e6b566420cfe335269b29dca7dd68ba363e814e81f49abc7f7`. The13106-byte payload SHA256 is `c34c4a1085a5ef2f4d0160a3c4cad0f1e5b568d88676ac7f4c922f5ebf359adf`. Binding/adoption/register/authentication/authority proposals remain outside operative filenames; genuine future references are UNBOUND. No operative records or live markers exist in the candidate.
+
+COMMAND-INVENTORY retains24 exact prospective exec schemas,96maximum nested original-handle polls,6separate outer calls and9direct qualification children plus3metadata readers. Quiet helpers additionally imply3ps+sum(N)git descendants; futureN is unobserved. Failure prefixes0through8, normal approvals without reusable prefixes, same-buffer length/hash before fixed eval, strict quiet<180s/load<20s/load<=8 and30s cooperative/35s observed-soft budgets remain. Success cannot select the next program.
+
+READ-COVERAGE distinguishes full-byte/JSON/AST processing from semantic authority and changed-source inspection.161 input identities and40 final source identities were rechecked unchanged. Preparation and consistency scripts imported only ordinary Python libraries; no candidate module was imported or executed. No target eval/compile/discovery/tests, SQL/DB/native/process/runtime/provider/network query, hidden/protected source, children, Git mutation, vault write, public action, account/host change or spend occurred. All writes stay within6130. Store authenticity/durability, owner-loss recovery, Python hash-then-import trust and transitive-loader limits remain explicit.
+
+**Explicit STOP.** Next is fresh makers-distinct ordinary and bypass review of exact6130 bytes, then root adjudication. Later genuine founder execution authority must separately cover changed-source route qualification, one failed-Node replacement and carry-forward of unattempted JS, with separate Phase A/B selections and successful actual review/admission between boundaries. No runtime firing is armed. REPORT.md and FINAL.md are identical; INDEX.json gives the recursive census with its own entry deliberately unhashed.

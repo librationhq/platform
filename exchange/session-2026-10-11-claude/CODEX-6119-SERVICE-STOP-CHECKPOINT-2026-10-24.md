@@ -1,0 +1,15 @@
+# 6119 — Three service stops preserved; restart checkpoint
+
+T0 OFF-CLIFF records only. Whole platform remains ACTIVE UNFINISHED. Current collaboration.list_agents confirms all three selected handles terminalerrored with the same verbatim usage-limit message retained in SERVICE-STOP-RECORD.json. No failed-step retry, replacement actor, changed command, model/account/billing route or usage reset was attempted.
+
+Root preserved6115's93 files,6117's9 files and6118's5 files with exact SHA256 censuses and then independently rechecked that every path, byte count and digest was unchanged. These are partial unaccepted artifacts.6117's draft favorable FINAL/REPORT does not establish a complete review: its named COMPLETION,INDEX,RECHECK andSOURCE-STATUS records are absent. No missing reviewer record was fabricated or completed by root. No completed-unit credit was added; the tally remains772, with these three failures separately recorded.
+
+6114's engineering clock expired during the interruption. At the first current clock21:20:34UTC, its hard21:11:39.477214UTC had already passed. Root performed no resumed engineering under6114.6119 registered records-only at21:21:01.959741UTC and wrote an explicitly late closure for6114 at21:21:52.492543UTC; no backdating or clock reset. That closure's36 hashed outputs/exact37-file census are verified.
+
+The latest structured human answers match the exact5972 and6036 revision2 proposal hashes, freshly checked. They confirm already-used grants:5964 route123PASS then NodeFAILED/NOT ADMITTED and later JSUNATTEMPTED/STOPPED;6097 specific source repair completed and reviewed6100/6102. These duplicate answers do not authorize another attempt of6115/6117/6118 or the failed Node program.
+
+RESTART.md preserves exact statuses, source choices, integration evidence, Atomic fixture obligations and separate permissions for service continuation versus native execution. It leaves unaffected source work available under a fresh bounded registration and explicitly forbids using it to take over any stopped obligation. A future6115 completion still needs independent source review and a concrete separately approved execution program. Source review, actual qualification, complete functional build, adversarial readiness and real use remain distinct.
+
+The previous goal turn made concrete progress through source reconciliation and evidence that changed integration choices; this records-only turn preserves the terminal failures and establishes a usable restart boundary. This is not completion, a founder-requested global pause or a three-turn blocked audit. No target imports/tests/process/SQL/database execution, publication/push/merge/deployment/spending/host change occurred. Exact designated H carry and STATE/COST append are recorded separately by the root readback receipt.
+
+EXPLICIT STOP:6119 ends after verified record carry and sealing. No failed step, execution program or automatic retry is armed. The global goal stays ACTIVE UNFINISHED; no new permission is inferred from elapsed time or service reset.

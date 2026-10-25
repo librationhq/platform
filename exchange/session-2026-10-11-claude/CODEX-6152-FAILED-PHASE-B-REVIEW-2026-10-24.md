@@ -1,0 +1,68 @@
+# 6152 failed Phase B evidence review — carried private record
+
+Source: /Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/6152/FINAL.md
+Bytes: 13130
+SHA256: be30c5acbef6f7ed0e988ad2d8f10d6e3eadcc90e0149ce51cb49e8660baedec
+Root authenticated complete report, 260 admitted bodies, 25 exact native spans, four supplements, exact 14-file census and original clock. Verbatim body below; no substitutions. This is a failed qualification record, not a successful admission or permission to retry.
+
+---
+
+REPORT=FINAL
+
+6152 independent failed Phase B actuals review. T2 OFF-CLIFF PRIVATE STATIC; delegated report-only. This review grants no execution, repair, retry, renewed allowance, later-program selection or successful qualification admission. The goal remains active; the failed runtime sequence remains stopped.
+
+Verdict: the preserved Phase B actuals are internally joined and record a genuine failed qualification. The immediate defect is a stale deterministic reader source pin. The failure is not a reader runtime defect established by24 attempted reader tests: class setup refuses before any of those methods runs. Preserve6130 and its spent attempt unchanged.
+
+Evidence paths below are relative to /Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16. INPUT-CHECK.json records all260 admitted file identities and all25 exact native spans. All match. SUPPLEMENT-CHECK.json records all four additionally admitted bodies; all match. No missing input. BRIEF SHA2564cfb91d8c2bc18d86cd175a48dda36320002fe7e607e89481bea6b4773e43b9e; admission7b5fbcf606ea32f9fe544a56193963d1cbcc2203785fd641b2e9e6f7b01d9b58; supplement1d4479f6d0d897952d3533047f53dd6a6dd4ad7aea81c02de4b60694da3dbf1f.
+
+P1 — model and dependent matrix pin an earlier reader.
+
+6130/candidate/test_reader_models.py:17 expects0cc7bae6911148c7d591e68d76f8ca8b01a87afa8ea28123f1c70345f3357646. Lines44–46 require4518 bytes and that exact hash before the same source buffer is compiled/consumed. Lines155–157 call this loader during ReaderModels.setUpClass. The actual6130 reader is4518 bytes, SHA256305d42a7597f9fded5cac75ebb552a16d786a7b3098c10d7de6daf882600aa12. The expected hash exactly matches5964/candidate/read_payload.py. Static complete comparison finds only line1's unit label and line15's fixed ROOT path changed; this still changes source identity and correctly triggers the exact guard. The preserved raw traceback names these exact loader/setup lines.
+
+READER-MODEL-MATRIX.json:36–38 repeats the same obsolete reader identity. BINDING-MANIFEST.json and ROOT-INSTRUMENT-REGISTER.json both correctly inventory the current305d42a... reader and the unchanged stale model and matrix; all40 file identities in each inventory match their bodies. Thus a valid inventory hash does not establish internal dependency consistency. Falsifiable consequence: with these unchanged bytes, the loader's explicit equality cannot hold, so all24 deterministic reader obligations remain unexecuted, and aggregate acceptance cannot occur. SOURCE-DIAGNOSIS.json records the identities, static census and mutation seams.
+
+No separate supported reader-behavior failure was found. Eleven named mutation seam constants each occur exactly once in the current reader; the additional argument/selector/key/state clauses and open/fallback seams remain present. The three shared canonical vectors have matching source strings, lengths, hashes and canonical envelope data. These are source/data checks, not passing behavioral evidence. The temporary-file ReaderHostModels loader has no obsolete fixed reader hash: it identifies and consumes its own one buffer. Its population is separate and cannot replace the missing deterministic24. The analogous exact-core fixture still pins the admitted5504 core ae61b449... correctly. Loader-model delivered payload/contract literals agree with this6130 package. No additional stale source pin was found in the inspected dependency fixtures; no promise is made that a corrected package would pass.
+
+Actual selection and original evidence.
+
+The actual outer call input is byte-identical to6148/SELECTED-PHASE-B-CALL.js:6187 bytes, SHA256433f07cd06432831fbbbcb73b2dc545605a2b1da56205064037b53bf8405c28c. It selects route-bootstrap, bindingf8be59ac..., adoptionfffe85a8..., payload13106/c34c4a10..., contract5d72c39e..., and Phase A admission63a18a9a.... Permission question/answer copies link the selected option to exact6133 proposal6400212e.... Authentication, source adoption, activated authority, accepted6150 review, Phase A admission and separate Phase B selection identities join. These admitted permission copies were read in full; this review did not inspect unadmitted native permission log regions. CONTROL-AND-PACKET-JOINS.json preserves the explicit comparisons.
+
+All six yield/wait pairs share cell1156; final wait call41e244... receives the failed outer completion. The three notices report quiet checked, load checked, then STOP_NO_RETRY_OR_RESUME. The original outer completion says Error: bridge failed; no retry. The retrieved original store object exactly equals LIVE-PAYLOAD-ORIGINALS.json; staged outer and payload bundles preserve the same call, six wait pairs, completion and seven operations.
+
+| Operation | Native status | Exit | Native seconds | Stored tool seconds |
+| --- | --- | ---: | ---: | ---: |
+| claim | completed |0|0.071924250|0.071922125|
+| quiet | completed |0|0.402625625|0.402637000|
+| finish-quiet | completed |0|0.177936959|0.177961584|
+| load | completed |0|0.326323208|0.326340250|
+| finish-load | completed |0|0.404082833|0.404116500|
+| finite | failed |125|4.252193583|4.252217792|
+| finish-finite | failed |125|0.000008209|0.000008209|
+
+Every original command, cwd, complete output and exit equals its corresponding native CommandExecution event. There were seven original exec requests and zero nested polls. Durations are distinct recorded measurements, not asserted equal. Packet elapsed_seconds are separately0.48158049999619834,0.4119633329974022 and4.332000209018588 for quiet/load/finite. OPERATION-JOINS.json preserves these native/stored comparisons. All three finish-command base64 payloads decode to the exact preceding original transcript plus failure data, and equal their local TRANSFER.json objects. The finite transfer contains qualification-failed / Original qualification result exit125, not null.
+
+Raw output, execution census and diagnostic meaning.
+
+The complete finite stdout is7274 bytes, SHA256373d649c2592d451de0a8a271dc0e4f4909141ceadd749b0e2098d4d70024325, exactly equal to original/native tool output. It says FAIL, fictional_only true, native_qualified false and real_lifetime_used false. Its133 names match the static declared populations:53 wrapper/bridge,24 deterministic reader,21 temporary-file reader and35 staged-admission methods. The only reported failed entries are ReaderModels.setUpClass and census / Not every named obligation executed. The24 LR methods were not entered. The other109 named methods have no reported failure;109 executions is consistent with the aggregator/unittest flow, not an explicit testsRun counter in emitted output. This report does not certify133 passed, nor treat133 names as133 executions. Emitting actual testsRun and per-population setup/run status would improve a future report but is not needed to identify this failure.
+
+The complete finite stderr is451982 bytes, SHA2566500b3e6478600c369999723ede993312c5dbab4afa55598c91bf31c18cb4d21. Both JSON lines were parsed as structured data, including all40 resource trace bodies, generation histories, backend states, events, violations, retained-debt lists, nested diagnostic JSON and39 core-publication mapping bodies. The reader-evidence line contains zero traces. Resource traces cover R12–17 and R36–48. Their deliberately injected duplicate-close, stale-generation, inherited-fault and unknown-custody outcomes are fixture evidence, not extra failures of the outer finite child. R37/R38 mutants deliberately exhibit violations; R39/R40 refused closes and R41/R42 retained debt are expected fault-control observations. R44's finalization durability faults preserve provisional success records while diagnostic errors and the completed tool record preserve failure; those records must not be relabeled as successful finalizations. R47 covers seven exact core publication faults, including after-effect file-close and an unlink failure with both published and partial names. R48's wrong-publisher mutant may return wrapper success while its fidelity assertion rejects the substitution. These distinctions agree with the inspected causal source methods. All39 core provenance records name the unchanged12358-byte5504 core and same-buffer loading; they explicitly deny syscall/custody qualification and directory durability.
+
+RAW-DIAGNOSTIC-SEMANTICS.json summarizes every resource trace. Its field core_publication_records initially counts the nine keys in the publication mapping, not nine publication objects; RAW-DIAGNOSTIC-CORE-SEMANTICS.json is the explicit correction and records each actual mapping/event sequence. There are39 publication mapping bodies. No raw source evidence was altered.
+
+Custody, failure preservation and stop boundary.
+
+Quiet/load raw outputs and empty raw stderrs match their original results and packet hashes; their completed conditional reads remain mechanical evidence. The finite child exited1; TERMINAL.accepted is false, wrapper exit125 and FINALIZATION exit125. The final finite packet records direct_child_reaped true, direct_group_empty true, streams_finalized true, wait/signal custody retired, restored signals[2,15], no pending signal, timeout, stream error, cleanup/probe error, later error or debt. Its finalization binds the exact terminal. Together with the completed failed outer tool, this supports custody closure of this recorded failed attempt within packet evidence. It does not establish detached-cleanup qualification, global host absence, or a successful program admission.
+
+js_evidence_bridge.py:117–125 preserves the transfer before refusing its explicit failure; lines167–175 publish STOP and return125. The stopped claim records recipe observed failure/unknown; no later stage. The payload's sequential awaits and ack guard stop on finish-finite125, record STOP_NO_RETRY_OR_RESUME and throw. The selected dispatcher marks its entry stopped. In the complete admitted outer execution there is no Node or JavaScript program operation or automatic next program; broader global absence was not investigated. The failed route is not admitted for later programs.
+
+First engineering recommendation, advisory: prepare a future isolated source package carrying the narrow two-leaf correction, after its final destination/root literals are settled. Recompute the exact final reader bytes and hash, update both the explicit ReaderModels expected identity and READER-MODEL-MATRIX reader_source, preserve the same-buffer guard and every causal mutation test, then close every changed identity edge through manifest, instrument register, adoption/authority and rendered/source/model bindings. Review the relocation diff separately from the two-leaf correction. An ordinary two-file overlay can display the proposed correction but is not by itself a complete qualification package: the aggregator resolves both modules and matrix from its ROOT, while the test resolves read_payload.py beside itself. Executable overlay routing would require additional explicit integration. Do not import a test from one package while silently testing a reader from another.
+
+Before any future execution decision, a source-only checker can read final bytes once, parse the test's literal expected identity without importing it, compare that and the matrix to the reader's actual identity, require each causal seam exactly once, compare declared AST method populations and canonical vector data, and walk declared file identities and fixed path/payload/contract literals against the final package. Finalize location-sensitive bytes first; hashing before relocation recreates this defect. Never remove the guard, calculate the expected pin from the same target dynamically, ignore location/header differences, or substitute the old reader. This recommendation grants no preparation or execution authority by itself.
+
+Second recommendation, advisory: retain the failed sequence on hold if complete static dependency closure and a new independent package review cannot be provided. This preserves the evidence and avoids spending another bounded attempt on an already visible mismatch. A blind hash swap in spent6130 or a retry under the prior grant is not a safe repair route. Any later runtime proposal remains the founder/root's separate authority decision under its applicable rules.
+
+Coverage and completion.
+
+COVERAGE.json distinguishes full identity coverage from the semantic review above. Earlier historical/source-model bodies were identity-checked rather than comprehensively re-reviewed, as the brief permits. No repository/session/status/verify script, target execution/import/eval/compile/test/discovery, database/SQL parsing, process query, network/provider action, protected/vault read or child delegation occurred. Only named file bodies, the25 exact native spans and own6152 output tree were accessed. No source, operative record or lifetime cell was written. All own outputs are listed recursively by exact identity in CENSUS.json, whose self row is deliberately unhashed. COMPLETION.json uses the original registration clock without reset and records completion before mandatory/hard limits.
+
+EXPLICIT STOP

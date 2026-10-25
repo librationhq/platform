@@ -1,0 +1,14 @@
+# Private carried record — root6210
+
+Original: /Users/deepankerseth/Work/libration-campaign/codex-reviews-2026-10-16/6210/CLAIMANT-RETENTION-CORRECTION.md
+Bytes: 2582
+SHA256: b3bd279899193b2e1a9776f74575d811a942cd5b56ad18966fb761974e5f3ce2
+Carried verbatim; header only. Source evidence, no execution or acceptance grant.
+
+# Root6210 claimant-retention source correction
+
+T2 OFF-CLIFF PRIVATE ordinary engineering disposition. Root source trace independently confirms an inherited contract gap:6207 js_evidence_bridge.main except only attempts STOP when borrowed_claim_anchor exists, but actual claim sets claim_owned/acquisition identity and never sets borrowedanchor. After successful exclusive claim mkdir and unchanged owned parent, a later claim publication/quiet-selection/fsync failure emits bounded stderr but no owned STOP.6199 already lacked this claimant branch: label inherited, not introduced by6207. Source prediction only, allUNRUN. Consuming directory and exit125 still preventprogress; P2 diagnostic preservation defect, no claimed successful bypass.
+
+Repair exact existing acquired-claimant failure channel separately from borrowed-original-claim finish channel. Only invocation.claim_owned from that invocation's successful exclusive mkdir plus retained acquisition identity/currentcanonicalnonpartial same-directory checks can authorize claimant STOP. Never synthesize borrowed anchor or claim ownership from currentstat. Losing/pre-acquisition/no-identity/replaced/aliased/partial parent cannot write STOP; preserve original refusal and bounded retention-uncertain/tool diagnostics. No full success DAG/authority/freshness must be fabricated merely to preserve owned failure evidence. Keep sampled EntryRefusal diagnostics exact. Existing borrowed parent revalidation and owned finish-child rules remain unchanged. Use truthful claimant versus borrower custody wording. No cleanup, retry, repair, extra process/resource work or sourceactivation.
+
+New sparse correction only js_evidence_bridge.py, test_validation_boundaries.py and ROUTE-MODEL-MATRIX.json over frozen6207; reports identify allother8 finalleaves by exactreference. Add genuine bridge.main claim controls with coherent prerequisites, successful acquisition/publication followed by one isolated quiet-selection/fence/publication failure while parentremainsowned, exactoriginalerror/STOP/no successor, plus deliberate omission mutant/witness and loser/replaced/noidentity refusal paths as meaningful. Preserve all193Python,26JS,19production,149loader obligations and all24C mappings; report additionalnames/census honestly, notpasses. No old report/evidence rewriting. Full complete-candidate ordinary/bypass review remains owed, and current6213/6216 reviews stay on frozen6207. Additional future findings must be explicitly adjudicated; no anticipatory broadfix. Existing runtime6154spent/stopped and allholds unchanged.
