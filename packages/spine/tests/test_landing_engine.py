@@ -384,8 +384,18 @@ class LandingEngine(unittest.TestCase):
         mp.parent.mkdir(parents=True, exist_ok=True)
         mp.write_text(toml(json.loads(json.dumps(m or self.m))), encoding="utf-8")
         out = io.StringIO()
+        committed = getattr(self, "committed", None)
+        real_read = getattr(checks, "committed_manifest", None)      # absent before the binding: the red runs
+
+        def copy(c, rel):
+            """The committed manifest the binding reads (checks.bound): the fixture commits the bytes it passes (the
+            file of that name beside --manifest), unless a test sets `self.committed` ("real": git's own read)."""
+            if committed == "real":
+                return real_read(c, rel)
+            p = mp.parent / Path(rel).name
+            return p.read_text(encoding="utf-8") if p.is_file() else None
         with mock.patch.object(carry, "home", lambda: HOME), mock.patch.object(cli, "today", lambda: today), \
-                contextlib.redirect_stdout(out):
+                mock.patch.object(checks, "committed_manifest", copy, create=True), contextlib.redirect_stdout(out):
             rc = cli.main([cmd, "--manifest", str(mp), "--clone", str(self.clone),
                            "--hand", str(self.root / "hand"), *(["--out", str(self.root / "out")] if cmd != "check" else []),
                            *extra])
@@ -1040,6 +1050,67 @@ class LandingEngine(unittest.TestCase):
         por = git(self.clone, "status", "--porcelain").split("\n")
         self.assertIn("A  evidence/makers/fx-1-2026-10-14/INV-FX1-5000.md", por)
         self.assertIn("A  evidence/doors/fx-1-2026-10-14/README-records-1.md", por)
+
+    def test_a_manifest_copy_that_differs_from_the_tips_committed_one_refuses_at_check_dry_and_run(self):
+        """6459 item 4(d), 6333 A1: a `tip = "self"` manifest is the one the tip's tree commits at
+        tools/landing/manifests/<its name>, digest for digest. A hand copy that differs in a lane row, the final maker or
+        split_bytes refuses at check, dry and run; one that differs only by its signing door is admitted."""
+        self.committed = "real"                           # git's own read of the tip's tree, never the fixture's answer
+        rel, x = "tools/landing/manifests/fx-1.toml", "exchange/session/"
+        m = json.loads(json.dumps(self.m))
+        del m["records"]["signing_door"]
+        m["unit"]["tip"] = "self"
+        m["records"]["final_maker"] = {"path": m["records"]["final_maker"]["path"], "sha256": "at-dry"}
+        unit = self.root / "unit"
+        git(self.root, "clone", "-q", "--template=", "-b", "claude/fx1-5002", str(self.root / "remote.git"), str(unit))
+        put(unit, rel, toml(json.loads(json.dumps(m))))
+        git(unit, "add", "-A")
+        git(unit, "commit", "-q", "-m", "FX-1: the unit's own manifest")
+        head = git(unit, "rev-parse", "HEAD")
+        git(unit, "push", "-q", "origin", "claude/fx1-5002")
+        git(self.clone, "fetch", "-q", "origin", "claude/fx1-5002")
+        hand_m = self.root / "hand" / rel
+        fm = self.root / "hand" / m["records"]["final_maker"]["path"]
+        variants = {"a lane row": lambda v: v["records"]["lane"].reverse(),
+                    "the final maker": lambda v: v["records"].update(
+                        final_maker={"path": m["records"]["final_maker"]["path"], "sha256": landing.sha256(fm.read_bytes())}),
+                    "split_bytes": lambda v: v["records"].update(split_bytes=700_000)}
+        want = f"--manifest is not {rel} as the tip's tree holds it (they differ beyond [records].signing_door)"
+        door = self.root / "hand" / x / "DOOR-FX1-banner-5003.md"
+        said = door.read_text()
+        door.unlink()                                       # no signing door yet: the banner door reads the dry run
+        for name, tamper in variants.items():
+            v = json.loads(json.dumps(m))
+            tamper(v)
+            for cmd in ("check", "dry", "run"):
+                with self.subTest(differs=name, cmd=cmd):           # origin's branch is the pushed head (ls-remote)
+                    self.refuses(cmd, want, m=v, mpath=hand_m, extra=["--tip", head])
+        door.write_text(said)
+        signed = json.loads(json.dumps(m))
+        signed["records"]["signing_door"] = {"path": x + "DOOR-FX1-banner-5003.md"}
+        with self.subTest("only the signing door differs"):
+            self.assertIn("CHECK: every pre-merge refusal passed", self.passes("check", m=signed, mpath=hand_m, extra=["--tip", head]))
+
+    def test_a_typed_tip_manifest_is_bound_to_mains_committed_copy_and_its_bespoke_pins(self):
+        """A typed tip's manifest is the one main's tree commits (a manifest cannot name the sha of the commit that holds
+        it): none committed refuses, a differing one refuses, an equal one passes; a bespoke row's pinned file beside
+        --manifest is the committed one beside the committed manifest, byte for byte (6333 A1, its second bullet)."""
+        self.committed = "real"
+        rel = "tools/landing/manifests/fx.toml"
+        self.refuses("check", f"{rel} is not in main's tree: --manifest must be a copy of the committed manifest of its name")
+        other = json.loads(json.dumps(self.m))
+        other["records"]["lane"].reverse()
+        self.main_moves(rel, toml(other), "a manifest committed on main")
+        self.refuses("check", f"--manifest is not {rel} as main's tree holds it")
+        self.main_moves(rel, toml(json.loads(json.dumps(self.m))), "the manifest, as passed")
+        self.passes("check")
+        self.m["merge"]["file"].append({"path": "x.py", "strategy": "bespoke", "pinned": "fx-x.json"})
+        self.main_moves(rel, toml(json.loads(json.dumps(self.m))), "the manifest with a bespoke row")
+        self.main_moves("tools/landing/manifests/fx-x.json", '{"committed": 1}\n', "its pinned file")
+        put(self.root, "fx-x.json", '{"committed": 1}\n')
+        self.passes("check")
+        put(self.root, "fx-x.json", '{"committed": 2}\n')
+        self.refuses("check", f"fx-x.json beside --manifest is not tools/landing/manifests/fx-x.json as main's tree holds it")
 
     def test_a_decision_naming_a_file_prints_the_door_and_round_the_file_names(self):
         x = "exchange/session/DOOR-FX1-a-r2-5001.md"
