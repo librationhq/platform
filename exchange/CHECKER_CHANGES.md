@@ -2212,3 +2212,17 @@ The apply harness printed:
 - **Why:** main's own laws, which a new RLS table with one FK moves by construction. The unit is investigator 6330's MD-1 (W/6330/UNITS.json); the table has no production writer and, at this unit, no reader.
 - **Doors:** owed — stream C's precheck and two fresh doors against this head, entered by a later dated line.
 - **Revert:** with this unit's migration, never alone.
+
+## 35 (provisional) · 2026-10-25 — MD-2's migration (intake_meta.member_door_attempts, provisional number) moves three count pins by exactly its own measured contribution: ENABLE RLS 65 → 66, surfaces 86 → 87, internal RI triggers 460 → 464 (maker 6609, stream C; rulings 64, 64(b) and 235)
+
+*Written by maker 6609 (Claude Opus 5.5) inside its branch `claude/c-md2-door-6609`, stacked on MD-1's branch at `8186355e4`, under ruling 235. The number 35 is provisional and the hand assigns it at integration. Nothing above is edited.*
+
+- **What changed, pin by pin** (each measured three ways by the test's own rule: at MD-1's head `8186355e4`, at this head, and over this unit's migration alone; the live counts on a scratch database built from `8186355e4`'s own 133 migrations, then this unit's migration applied on top):
+  - `packages/spine/tests/test_migrations.py`, the `ENABLE ROW LEVEL SECURITY` anchor: 65 → 66. The test's own `strip_comments` and regex give 65 over `8186355e4`'s corpus, 66 at the head, 1 over this unit's migration alone. One dated re-measure comment is added beside the existing ones. The ALWAYS anchor does not move (112; 0 over the file alone).
+  - `packages/spine/tests/test_access_matrix.py`, the surface total: 86 → 87. The test's own catalog filter gives 86 on `8186355e4`'s migrations and 87 with this unit's migration applied; the one added surface is `intake_meta.member_door_attempts`. One dated clause opens the message history.
+  - `packages/spine/tests/test_tenant_coherence.py`, the internal RI trigger total: 460 → 464. The test's own predicate gives 460 on `8186355e4`'s migrations and 464 with this unit's migration applied; the internal triggers of the table's one FK (`member_door_attempts_tenant_id_fkey`, `tenant_id` → `spine.tenants`) number 4; none is soft (0 before, 0 after). One dated clause opens the message history.
+- **The refusals, recorded first** (at this branch's first commit, before any pin moved): quoted in the maker's report for each of the three modules.
+- **Ruling 64(b)'s question** (every check enumerated before and after: does any weaken, skip or acquire a bypass?): no. Each assertion is the same exact-equality check before and after, over the same derivation; only the expected integer changes, and by the measured contribution of one new table. No check is removed, skipped, loosened to an inequality or given an exemption. Reverting any one pin alone at the head reds its module (the refusals above are that state).
+- **Why:** main's own laws, which a new RLS table with one FK moves by construction. The table has no production writer or reader at this unit (no route calls `packages/spine/api/member_door.py`); `spine_app` reaches it S/I/U/D by 0116's `intake_meta` default privileges (measured `t t t t`).
+- **Doors:** owed — stream C's precheck and two fresh doors against this head, entered by a later dated line.
+- **Revert:** with this unit's migration, never alone.

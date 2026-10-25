@@ -384,9 +384,12 @@ class TenantCoherenceTest(unittest.TestCase):
         # exactly the pre-cure list would have passed the floor added
         # to make that visible.
         self.assertEqual(
-            len(triggers), 460,
+            len(triggers), 464,
             f"the internal RI trigger count moved to {len(triggers)} "
-            "(456 → 460 on 2026-10-25, measured by maker 6600: MD-1's "
+            "(460 → 464 on 2026-10-25, measured by maker 6609: MD-2's "
+            "intake_meta.member_door_attempts added ONE FK, "
+            "tenant_id→tenants, ×4 = +4. Before: "
+            "456 → 460 on 2026-10-25, measured by maker 6600: MD-1's "
             "spine.member_subjects added ONE FK, tenant_id→tenants, ×4 = "
             "+4. Before: "
             "440 → 456 on 2026-09-30, measured by maker 4718: 0128's "
