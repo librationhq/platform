@@ -2198,3 +2198,17 @@ The apply harness printed:
 **Doors owed on this re-binding:** ruling 123's two, an ordinary door's signature over journey 1's bytes at `8af2dbf8…` and a second door's written NO. Door 5063's signature at `75407260…` covers the bytes before this note, not these.
 
 **Revert:** `git revert <this note's commit>`. No revert has been run.
+
+## 34 (provisional) · 2026-10-25 — MD-1's migration (spine.member_subjects, provisional number) moves three count pins by exactly its own measured contribution: ENABLE RLS 64 → 65, surfaces 85 → 86, internal RI triggers 456 → 460 (maker 6600, stream C; rulings 64, 64(b) and 235)
+
+*Written by maker 6600 (Claude Opus 5.5) inside its branch `claude/c-md1-identity-6600`, off `main` at `7d9185ace`, under ruling 235. The number 34 is provisional and the hand assigns it at integration. Nothing above is edited.*
+
+- **What changed, pin by pin** (each measured three ways — door 4722's method, entry 25 — by the test's own rule: at `main`'s schema, at this head, and over this unit's migration alone):
+  - `packages/spine/tests/test_migrations.py`, the `ENABLE ROW LEVEL SECURITY` anchor: 64 → 65. The test's own `strip_comments` and regex give 64 over the corpus without this unit's migration, 65 at the head, 1 over that file alone. One dated re-measure comment is added beside the existing ones. The ALWAYS anchor does not move (112).
+  - `packages/spine/tests/test_access_matrix.py`, the surface total: 85 → 86. `AccessMatrixTest._surfaces()` on the worker's own database gives 86 at the head and 85 after dropping `spine.member_subjects`; the one added surface is `spine.member_subjects`. One dated clause opens the message history.
+  - `packages/spine/tests/test_tenant_coherence.py`, the internal RI trigger total: 456 → 460. The test's own query gives 460 at the head and 456 after dropping the table; the internal triggers of the table's one FK (`tenant_id` → `spine.tenants`) number 4. One dated clause opens the message history.
+- **The refusals, recorded first** (at `5729f8448`, before any pin moved): `test_migrations` "AssertionError: 65 != 64 : the ENABLE ROW LEVEL SECURITY anchor moved"; `test_access_matrix` "AssertionError: 86 != 85 : the surface count moved to 86."; `test_tenant_coherence` "AssertionError: 460 != 456 : the internal RI trigger count moved to 460".
+- **Ruling 64(b)'s question** ("enumerate every check before and after; does any weaken, skip or acquire a bypass?"): no. Each assertion is the same exact-equality check before and after, over the same derivation; only the expected integer changes, and by the measured contribution of one new table. No check is removed, skipped, loosened to an inequality or given an exemption. Reverting any one pin alone at the head reds its module (the refusals above are that state).
+- **Why:** main's own laws, which a new RLS table with one FK moves by construction. The unit is investigator 6330's MD-1 (W/6330/UNITS.json); the table has no production writer and, at this unit, no reader.
+- **Doors:** owed — stream C's precheck and two fresh doors against this head, entered by a later dated line.
+- **Revert:** with this unit's migration, never alone.
