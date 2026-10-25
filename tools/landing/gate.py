@@ -16,15 +16,22 @@ from . import checks
 
 
 def oracle_running() -> bool:
-    """Another gate's oracle on this host (`evals/run_evals.py` in the process table)."""
-    p = run(["ps", "-A", "-o", "command="])
-    return any("evals/run_evals.py" in ln and "grep" not in ln for ln in p.stdout.split("\n"))
+    """Another gate's oracle on this host: a line of `ps -axo args=` whose executable (its first field) is a Python
+    interpreter and which names `evals/run_evals.py`. A process that only names the path (a shell, `pgrep -f`, `awk`,
+    an editor) is no oracle; an unreadable process table refuses."""
+    # ponytail: an interpreter whose own path holds whitespace, or whose basename is not python*, is not seen; Homebrew's framework Python re-execs and shows `…/Python.app/Contents/MacOS/Python` (measured), which is
+    p = run(["ps", "-axo", "args="])
+    if p.returncode:
+        refuse(f"ps exited {p.returncode}: the process table is unreadable, so another gate's oracle cannot be ruled out")
+    return any(ln.split() and re.search(r"[Pp]ython[0-9.]*$", ln.split()[0]) and "evals/run_evals.py" in ln
+               for ln in p.stdout.split("\n"))
 
 
 def hold(c) -> None:
     # no load, CPU or headroom ceiling: the founder's ruling of 2026-10-25, not yet on main
     if oracle_running():
-        refuse("another gate's oracle is running on this host (evals/run_evals.py): the gate waits (ruling 284)")
+        refuse("another gate's oracle is running on this host (a Python interpreter on evals/run_evals.py): the gate "
+               "waits (the hand's quiet-host rule, named in ruling 288's selected option)")
     if run(["docker", "info"]).returncode:
         refuse("Docker is not running: the oracle's databases would red the gate at minute nine (THE_HANDOFF §4.3)")
 
