@@ -284,7 +284,7 @@ class TenantCoherenceTest(unittest.TestCase):
         self.assertEqual(
             governed, 54,
             f"the governed foreign-key count moved to {governed} (53 → 54 "
-            "on 2026-10-13, measured by maker 5103: 0129's "
+            "on 2026-10-13, measured by maker 5103: 0133's "
             "spine.operator_roles added ONE tenancy-carrying edge, composite "
             "(tenant_id, handle) into spine.operators per the law "
             "(`operator_roles_seat_is_in_the_directory`); it carries no "
@@ -391,7 +391,7 @@ class TenantCoherenceTest(unittest.TestCase):
         self.assertEqual(
             len(triggers), 460,
             f"the internal RI trigger count moved to {len(triggers)} "
-            "(456 → 460 on 2026-10-13, measured by maker 5103: 0129's "
+            "(456 → 460 on 2026-10-13, measured by maker 5103: 0133's "
             "spine.operator_roles added ONE FK, the composite (tenant_id, "
             "handle)→operators edge that moves the governed-edge pin 53 → "
             "54; both sides carry a tenant_id, so ×4 = +4, its RI ENABLE "
