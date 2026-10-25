@@ -255,8 +255,9 @@ class JourneyOneAbstention(unittest.TestCase):
             (sealed.get("abstained"), sealed.get("cause"), confidence),
             (True, "low_confidence", None),
             f"U3's sealed run is not the model's declination: {sealed}")
-        # U5 is never asked (`pipeline.STEPS_WITHOUT_AN_INPUT`): its
-        # structural skip is sealed on every card and is not a failure.
+        # U5 is not asked (`pipeline.STEPS_WITHOUT_AN_INPUT`): its
+        # structural skip is sealed beside U3's declination on this card,
+        # and the pipeline does not count it as degraded.
         self.assertEqual(
             sorted((p["step"], p["cause"])
                    for p in self._staged(card, "understand.abstained")),
