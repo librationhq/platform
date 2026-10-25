@@ -8,7 +8,7 @@
 // the page is at — and sends it, alone, when the member says the handling
 // was wrong. Fictional data only.
 import { StrictMode } from 'react'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { RouterProvider, createMemoryHistory, createRouter } from '@tanstack/react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -17,6 +17,14 @@ import { router } from './router'
 // ~~const TOKEN = 'fictional-receipt-token-for-the-test-only-x'~~
 const RECEIPT = 'fictional-receipt-for-the-test-only-xxxxxxx'
 const HELD = 'You said this was wrong. A named human holds that.'
+// A locally typed handle: the build typechecks tests, and @types/node is not
+// a dependency. The listener only observes; vitest's own detection stays on.
+type RejectionListener = (reason: unknown) => void
+const proc = (globalThis as unknown as { process: {
+  on(event: 'unhandledRejection', listener: RejectionListener): unknown
+  off(event: 'unhandledRejection', listener: RejectionListener): unknown
+} }).process
+const macrotask = () => new Promise<void>((done) => { setTimeout(done, 0) })
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -216,5 +224,76 @@ describe('the rendered emergency guidance confirmation', () => {
     })
     expect(screen.getByRole('main').innerHTML).toBe(before)
     expect(current.seals()).toHaveLength(1)
+  })
+
+  // Door 5199's [P1]: the seal's native failure (a relative URL handed to
+  // Node's fetch) escaped as an unhandled rejection, and main's page still
+  // said the step was recorded. The fetch here is a plain function, not a
+  // vi spy: a spy attaches its own handlers to every promise it returns
+  // (@vitest/spy's settled results), so a spied rejection is never unhandled.
+  it('contains the native seal failure: no unhandled rejection, help stays, nothing claims a record', async () => {
+    const sealPath = '/api/reports/r-fictional/deflection-rendered'
+    const inputs: string[] = []
+    const rejections: unknown[] = []
+    const observe: RejectionListener = (reason) => { rejections.push(reason) }
+    const original = globalThis.fetch
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      inputs.push(String(input))
+      if (input === '/api/intake/safety-posture') return json({ elevate_safety_line: false })
+      if (input === sealPath) throw new TypeError(`Failed to parse URL from ${sealPath}`)
+      if (input !== '/api/reports') throw new Error(`Unexpected request: ${String(input)}`)
+      return json({ disposition: 'admitted', report_id: 'r-fictional', card_id: 'c-fictional',
+        emergency_redirect: true, receipt: RECEIPT })
+    }) as typeof fetch
+    proc.on('unhandledRejection', observe)
+    try {
+      render(<StrictMode><RouterProvider router={createRouter({ routeTree: router.routeTree,
+        history: createMemoryHistory({ initialEntries: ['/'] }) })} /></StrictMode>)
+      fireEvent.change(await screen.findByLabelText('What is happening, and where?'),
+        { target: { value: 'Smoke in the fictional lounge.' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Send report' }))
+      await screen.findByRole('heading', { name: 'If someone may be in danger, call 911 now' })
+      await waitFor(() => expect(inputs).toContain(sealPath))
+      await act(async () => { await macrotask(); await macrotask() })
+      expect(rejections).toEqual([])
+      expect(screen.getByRole('main').textContent).toContain('Call 911')
+      expect(screen.getByRole('main').textContent)
+        .not.toContain('Redirecting you to people is a step we record, not an exit.')
+      expect(screen.queryByText('This guidance was recorded.')).toBeNull()
+      expect(inputs.every((input) => input.startsWith('/'))).toBe(true)
+      cleanup() // unmount while this stub still answers, as a11y.test.tsx now does
+    } finally {
+      globalThis.fetch = original
+      proc.off('unhandledRejection', observe)
+    }
+  })
+
+  it('returns the failure words and an enabled retry after a failed retry, then records on the third', async () => {
+    const seal = vi.fn()
+      .mockImplementationOnce(() => Promise.reject(new Error('offline')))
+      .mockImplementationOnce(() => Promise.reject(new Error('still offline')))
+      .mockImplementationOnce(() => Promise.resolve(json({ sealed: true, already_sealed: false })))
+    const view = await send(seal)
+    await screen.findByText(unconfirmed, { exact: false })
+    fireEvent.click(screen.getByRole('button', { name: retryName }))
+    expect(view.seals()).toHaveLength(2)
+    await waitFor(() => expect((screen.getByRole('button', { name: retryName }) as
+      HTMLButtonElement).disabled).toBe(false))
+    expect(screen.getByText(unconfirmed, { exact: false })).toBeTruthy()
+    expect(screen.queryByText('This guidance was recorded.')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: retryName }))
+    await screen.findByText('This guidance was recorded.')
+    expect(view.seals()).toHaveLength(3)
+  })
+
+  // Kills the `typeof body.already_sealed !== 'boolean'` branch. Rows for
+  // `null` and a JSON string were measured and dropped: with the `=== null`
+  // or `typeof` check removed, the `in` operator throws inside the same try,
+  // so the page shows the same failure state and neither row can turn red.
+  it('treats a non-boolean dedup acknowledgment as unconfirmed', async () => {
+    const view = await send(() => Promise.resolve(json({ sealed: true, already_sealed: 'yes' })))
+    await screen.findByText(unconfirmed, { exact: false })
+    expect(screen.queryByText('This guidance was recorded.')).toBeNull()
+    expect(view.seals()).toHaveLength(1)
   })
 })
