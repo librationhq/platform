@@ -14,6 +14,11 @@ the approved count, and with nobody approved any addition parks.
     members — the people the approval's snapshot bound, less any member whose
     own revocation withdrew them (the send's own definition). `approved_count`
     is |B|, so after a revocation it is below the count the approval bound.
+    B is read inside C's own repeatable-read, read-only transaction
+    (`_read_approved_baseline`, the candidate's `approved_baseline_reader`),
+    so a withdrawal committed between the two reads cannot fabricate a
+    departure (RA1-F1); a withdrawal committed after that snapshot is seen
+    on the next beat.
   * **C**, the audience observed now: `living_candidate.acquire_candidate`
     under the snapshot's recorded seeds (0133), the signed graph, the same
     criteria and the first look's window rule (`draft.IMPACT_WINDOW`) at the
@@ -36,6 +41,14 @@ is ON — the hand's choice under the plan's F-1, reversible by his word). It
 never puts a person where they could travel: the seal and the return carry
 counts and notice ids; the digest column is never sealed, exported or logged.
 
+THE HANDLED BIT (RA1-F2): `living_delta_parked`, written with the digest,
+says the last recorded identity has already required a park. The same
+identity upgrades to a park once when a shrinking |B| carries it over the
+guard, and never reopens after that, a human's answer included. A digest
+with no bit is refused as `legacy_digest_state_unavailable`, never guessed;
+a bit with no digest as `living_delta_state_invalid`. The rechecks before the
+record establish coherence, not currentness at return or at commit.
+
 THE CEILINGS, NAMED: only the LAST delta per notice is remembered (D, then D′,
 then D again re-parks D); the yield to a human rests on PostgreSQL's
 `deadlock_timeout` (default 1 s, set nowhere in this repo) exceeding
@@ -48,6 +61,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from functools import partial
 
 from packages.spine.criteria.people import assert_active_card
 from packages.spine.escalation import open_task
@@ -89,6 +103,34 @@ def exceeds_guard(*, changed: int, baseline: int) -> bool:
 def _digest(approval_id: str, added: list, dropped: list) -> bytes:
     return hashlib.sha256(json.dumps([approval_id, added, dropped],
                                      separators=(",", ":")).encode()).digest()
+
+
+def _read_approved_baseline(cur, *, context, approval_id: str, snapshot_id: str,
+                            seeds: list, criteria: str) -> dict:
+    """B, on the candidate's own cursor and snapshot: the context-pinned
+    snapshot re-read, its bindings compared with the preflight's, the
+    signed-count belt kept. `_signed_audience` is looked up at call time.
+    Any refusal here reaches the observer only as
+    `candidate:approved-baseline-unavailable`."""
+    if (context["approval_id"], context["signed_snapshot_id"]) != (
+            approval_id, snapshot_id):
+        raise ValueError("binding moved")
+    cur.execute(
+        "SELECT seeds, criteria_version, inclusion_traces "
+        "FROM spine.impact_snapshots WHERE tenant_id = %s AND card_id = %s "
+        "AND snapshot_id = %s AND NOT harm_correction",
+        (context["tenant_id"], context["card_id"], snapshot_id))
+    row = cur.fetchone()
+    if row is None or row[0] != seeds or row[1] != criteria:
+        raise ValueError("binding moved")
+    traces = row[2]
+    signed, members, withdrawn = _signed_audience(
+        cur, tenant_id=context["tenant_id"], traces=traces)
+    if len(signed) != len(traces):
+        raise ValueError("signed-count belt")
+    return {"approval_id": approval_id, "signed_snapshot_id": snapshot_id,
+            "signed": tuple(sorted(signed)), "members": tuple(sorted(members)),
+            "withdrawn": tuple(sorted(withdrawn))}
 
 
 def observe_standing_notices(conn, *, tenant_id: str, now) -> dict:
@@ -139,7 +181,7 @@ def _observe(conn, *, tenant_id: str, notice_id: str, now) -> str:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
             "SELECT n.card_id, n.approval_id, s.snapshot_id, s.seeds, "
-            "s.criteria_version, s.inclusion_traces FROM spine.notices n "
+            "s.criteria_version FROM spine.notices n "
             "JOIN spine.approvals a ON a.tenant_id = n.tenant_id "
             "AND a.approval_id = n.approval_id AND a.card_id = n.card_id "
             "JOIN spine.impact_snapshots s ON s.tenant_id = n.tenant_id "
@@ -152,7 +194,7 @@ def _observe(conn, *, tenant_id: str, notice_id: str, now) -> str:
         row = cur.fetchone()
         if row is None:
             raise _Unobservable("no_row")
-        card_id, approval_id, snapshot_id, seeds, criteria, traces = row
+        card_id, approval_id, snapshot_id, seeds, criteria = row
         card_id, approval_id = str(card_id), str(approval_id)
         if seeds is None:
             raise _Unobservable("seeds_unrecorded")
@@ -163,26 +205,24 @@ def _observe(conn, *, tenant_id: str, notice_id: str, now) -> str:
             assert_active_card(cur, tenant_id, card_id)
         except ValueError:
             raise _Unobservable("inactive_card") from None
-        try:
-            signed, members, _ = _signed_audience(cur, tenant_id=tenant_id,
-                                                  traces=traces)
-        except ValueError:
-            raise _Unobservable("baseline_unavailable") from None
-        if len(signed) != len(traces):
-            raise _Unobservable("baseline_unavailable")
-    approved = set(members)
+    reader = partial(_read_approved_baseline, approval_id=approval_id,
+                     snapshot_id=str(snapshot_id), seeds=list(seeds),
+                     criteria=criteria)
     try:
         candidate = acquire_candidate(
             conn, tenant_id=tenant_id, card_id=card_id, notice_id=notice_id,
             seeds=list(seeds), window_start=now - IMPACT_WINDOW[0],
             window_end=now + IMPACT_WINDOW[1], evaluation_at=now,
-            depth_bound=DEPTH_BOUND, freshness_threshold=FRESHNESS_THRESHOLD)
+            depth_bound=DEPTH_BOUND, freshness_threshold=FRESHNESS_THRESHOLD,
+            approved_baseline_reader=reader)
     except CandidateUnavailable as exc:
         raise _Unobservable(f"candidate:{exc.code}") from None
     context = candidate["context"]
     if (context["approval_id"], context["signed_snapshot_id"]) != (
             approval_id, str(snapshot_id)):
         raise _Unobservable("moved")
+    # B and C from ONE snapshot (RA1-F1): no separate pre-candidate B read.
+    approved = set(candidate["approved_baseline"]["members"])
     observed = {person["member_ref"] for person in candidate["people"]}
     added, dropped = sorted(observed - approved), sorted(approved - observed)
     owed = len(approved)
@@ -207,16 +247,28 @@ def _observe(conn, *, tenant_id: str, notice_id: str, now) -> str:
                 or locked.card_id != card_id
                 or str(locked.approval_id) != approval_id):
             raise _Unobservable("moved")
-        cur.execute("SELECT living_delta_digest FROM spine.notices "
-                    "WHERE tenant_id = %s AND notice_id = %s",
+        cur.execute("SELECT living_delta_digest, living_delta_parked "
+                    "FROM spine.notices WHERE tenant_id = %s AND notice_id = %s",
                     (tenant_id, notice_id))
-        if (cur.fetchone()[0] or _digest(approval_id, [], [])) == digest:
-            return "unchanged"
+        stored, handled = cur.fetchone()
+        # THE TRANSITION TABLE (RA1-F2; the cure plan's seven rows).
+        if stored is None and handled is not None:
+            raise _Unobservable("living_delta_state_invalid")
+        if stored is None:
+            if not added and not dropped:
+                return "unchanged"
+        elif bytes(stored) == digest:
+            if handled is None:
+                raise _Unobservable("legacy_digest_state_unavailable")
+            if handled or not parked:
+                return "unchanged"
+            # same identity, not yet parked, now over the guard: one upgrade
         cur.execute(
-            "UPDATE spine.notices SET living_delta_digest = %s "
+            "UPDATE spine.notices SET living_delta_digest = %s, "
+            "living_delta_parked = %s "
             "WHERE tenant_id = %s AND notice_id = %s "
             "AND state = 'notice_active' AND approval_id = %s",
-            (digest, tenant_id, notice_id, approval_id))
+            (digest, parked, tenant_id, notice_id, approval_id))
         if cur.rowcount != 1:
             raise _Unobservable("moved")
         classification = "parked" if parked else "within_guard"
