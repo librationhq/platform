@@ -9,7 +9,7 @@ The facts the sentences read are measured in `facts`; the banner's wrap and the 
 import re
 from pathlib import Path
 
-from . import fmt, listing, plural, refuse, sha256, show, tree_attr
+from . import fmt, last_line, listing, plural, refuse, sha256, show, tree_attr
 from .carry import dest, group, guard_name, readme
 
 #: The ceremony's own cites, made by every landing (rule 36 checks each on main at the base).
@@ -130,7 +130,32 @@ def door_line(c, rp, where) -> str:
     s = f"`{rp['name']}` ({who}), which opens \"{h}\": {rp['last']}"
     if rp["b"]:
         s += ", " + listing(f'"{b}"' for b in rp["b"])
+    elif rp["last"] == "REFUSED":                 # 6459 R6, ruling 279: retold with what was measured, never refused
+        s += NO_B
     return s + f" — {where}"
+
+
+#: A carried report that ends REFUSED and holds no B heading: what the engine measured, and nothing about why.
+NO_B = ", and it holds no `**B<n>.` heading for the engine to quote"
+
+
+def refusal_sentence(c, lane) -> str:
+    """The log entry's sentence on refusals, true of the record: every refusal the landing carries is quoted in its door's
+    own words, save a carried report ending REFUSED with no B heading (retold by its heading and last line) and a
+    not-carried report ending REFUSED (named, never quoted)."""
+    bare = [r["name"] for r in lane["code"] + lane["records"] if r["last"] == "REFUSED" and not r["b"]]
+    held = [Path(x["path"]).name for x in c.m["records"]["not_carried"]
+            if (c.hand / x["path"]).is_file() and last_line((c.hand / x["path"]).read_text(encoding="utf-8")) == "REFUSED"]
+    s = "The landing message carries every ruling it cites with its line and every refusal in its door's own words"
+    if not bare and not held:
+        return s + "."
+    s = ("The landing message carries every ruling it cites with its line, and quotes in its door's own words every "
+         "refusal it carries that holds a `**B<n>.` heading")
+    if bare:
+        s += f"; {listing(f'`{n}`' for n in bare)} {'ends' if len(bare) == 1 else 'end'} REFUSED with none, retold by heading and last line"
+    if held:
+        s += f"; {listing(f'`{n}`' for n in held)}, not carried, {'ends' if len(held) == 1 else 'end'} REFUSED and {'is' if len(held) == 1 else 'are'} not quoted"
+    return s + "."
 
 
 def where(c, lane, rp) -> str:
@@ -424,8 +449,12 @@ def banner_text(c, f, lane) -> str:
     t += ["THE DOORS.", f"{plural(len(doors), 'door report')} read this unit: "
           + listing(f"{fmt(sum(r['last'] == v for r in doors))} ending {v}" for v in sorted({r['last'] for r in doors})) + "."]
     for r in refused:
-        t.append(f"{('Door ' + r['agent'] + ', ') if r['agent'] else ''}{('round ' + r['round']) if r['round'] else 'its first read'}, `{r['name']}`, REFUSED: "
-                 + ", ".join(f'"{b}"' for b in r["b"]) + ".")
+        who = f"{('Door ' + r['agent'] + ', ') if r['agent'] else ''}{('round ' + r['round']) if r['round'] else 'its first read'}, `{r['name']}`"
+        if r["b"]:
+            t.append(f"{who}, REFUSED: " + ", ".join(f'"{b}"' for b in r["b"]) + ".")
+        else:                                     # 6459 R6: its heading and its last line, as door_line quotes them
+            h = r["heading"] if len(r["heading"]) <= 240 else r["heading"][:240].rsplit(" ", 1)[0] + " …"
+            t.append(f"{who}, which opens \"{h}\": REFUSED{NO_B}.")
     t += [f"The signing door's report, the basis's checker, and the final maker's are carried in "
           f"this commit under `{c.ed}/` and `{c.em}/`; the records lane carries the other "
           f"{plural(len(lane['records']), 'report')} in {plural(len(lane['parts']), 'pull request')} after this one (ruling 279).",
@@ -442,8 +471,7 @@ def entry(c, f, lane) -> str:
                f"`{c.tip[:9]}` ({plural(f['commits'], 'commit')} over `{c.base[:9]}`; {plural(f['files'], 'file')}, "
                f"+{fmt(f['ins'])} −{fmt(f['del'])} over `{c.mb[:9]}`). {inline(c.m['substance']['what_it_is'])}"
                + (f" {inline(c.m['substance']['checker_moves'])}" if c.m["substance"]["checker_moves"].strip() else ""))
-    basis = (f"Basis: {basis_value(c, f)}. {lane_counts(c, lane)} {redaction_sentence(lane)} The landing message carries "
-             "every ruling it cites with its line and every refusal in its door's own words.")
+    basis = f"Basis: {basis_value(c, f)}. {lane_counts(c, lane)} {redaction_sentence(lane)} {refusal_sentence(c, lane)}"
     return f"\n{head}\n\n{summary}\n\n{basis}\n"
 
 
@@ -462,10 +490,7 @@ def tidy(text: str) -> str:
 
 
 def generate(c, f, lane) -> dict:
-    c.lanes_all = lane["code"] + lane["records"]
-    for r in c.lanes_all:
-        if r["last"] == "REFUSED" and not r["b"]:
-            refuse(f"{r['name']} ends REFUSED and holds no **B** heading to quote: the engine will not retell its refusal")
+    c.lanes_all = lane["code"] + lane["records"]      # a REFUSED report with no B heading is retold (door_line, NO_B)
     doors = [r for r in lane["code"] if r["kind"] == "door"]
     makers = [r for r in lane["code"] if r["kind"] != "door"]
     out = {"land-msg.txt": message(c, f, lane), "banner.txt": tidy(banner_text(c, f, lane)), "log-entry.txt": tidy(entry(c, f, lane)),

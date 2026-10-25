@@ -1586,11 +1586,51 @@ class LandingEngine(unittest.TestCase):
         self.m["unit"].update(branch="claude/fx1-two", tip=git(w, "rev-parse", "HEAD"))
         self.refuses("dry", "the tip's register addition heads entries 32, 33: a landing lands one entry")
 
-    def test_a_refused_report_with_no_B_heading_refuses(self):
+    def test_a_refused_report_with_no_B_heading_is_retold_never_refused(self):
+        """6459 R6, ruling 279 (every report lands): a carried report that ends REFUSED and holds no B heading is retold
+        with what the engine measured (its heading, REFUSED, no B heading to quote), in the message, the banner and the
+        log entry's refusal sentence, never refused and never given a reason. Before: the whole landing refused."""
         p = self.root / "hand/exchange/session/DOOR-FX1-a-5001.md"
         p.write_text(p.read_text().replace("**B1. The fixture's first finding\nwraps onto a second line.**", "Nothing bold."))
         self.pin_hand()
-        self.refuses("dry", "DOOR-FX1-a-5001.md ends REFUSED and holds no **B** heading to quote")
+        self.passes("dry")
+        o = self.root / "out"
+        msg, banner, ent = ((o / n).read_text(encoding="utf-8") for n in ("land-msg.txt", "banner.txt", "log-entry.txt"))
+        no_b = ", and it holds no `**B<n>.` heading for the engine to quote"
+        self.assertIn("- `DOOR-FX1-a-5001.md` (door 5001, its first read), which opens \"DOOR 5001: the ordinary door on FX-1, "
+                      f"first read\": REFUSED{no_b} — in the records lane, part 1;", msg)
+        self.assertIn("Door 5001, its first read, `DOOR-FX1-a-5001.md`, which opens \"DOOR 5001: the ordinary door on FX-1, "
+                      f"first read\": REFUSED{no_b}.", banner)
+        self.assertIn("quotes in its door's own words every refusal it carries that holds a `**B<n>.` heading; "
+                      "`DOOR-FX1-a-5001.md` ends REFUSED with none, retold by heading and last line.", ent)
+        for t in (msg, banner, ent):
+            self.assertNotRegex(t, r"(?i)found nothing|no finding|because")
+        self.assertEqual(ent.count("\n"), 6)
+        self.assertNotIn("\n", banner)
+
+    def test_a_not_carried_refused_report_is_named_in_the_refusal_sentence(self):
+        """texts.py's refusal sentence (6459 R6's neighbour): a not-carried report that ends REFUSED is not quoted, and the
+        log entry says so by name instead of claiming every refusal is in its door's own words."""
+        x = "exchange/session/DOOR-FX1-a-5001.md"
+        self.m["records"]["lane"] = [r for r in self.m["records"]["lane"] if r["path"] != x]
+        self.m["records"]["not_carried"] = [{"path": x, "why": "held for the fixture's founder"}]
+        self.passes("dry")
+        ent = (self.root / "out/log-entry.txt").read_text(encoding="utf-8")
+        self.assertIn("quotes in its door's own words every refusal it carries that holds a `**B<n>.` heading; "
+                      "`DOOR-FX1-a-5001.md`, not carried, ends REFUSED and is not quoted.", ent)
+        self.assertNotIn("every refusal in its door's own words.", ent)
+
+    def test_a_refused_report_with_B_headings_is_retold_with_them_and_the_sentence_stays(self):
+        """The retelling with B headings is unchanged, and with no bare or not-carried refusal the sentence is the old one."""
+        self.passes("dry")
+        o = self.root / "out"
+        msg, banner, ent = ((o / n).read_text(encoding="utf-8") for n in ("land-msg.txt", "banner.txt", "log-entry.txt"))
+        self.assertIn("first read\": REFUSED, \"**B1. The fixture's first finding wraps onto a second line.**\" — in the records "
+                      "lane, part 1;", msg)
+        self.assertIn("`DOOR-FX1-a-5001.md`, REFUSED: \"**B1. The fixture's first finding wraps onto a second line.**\".", banner)
+        self.assertIn("The landing message carries every ruling it cites with its line and every refusal in its door's own "
+                      "words.", ent)
+        self.assertNotIn("holds no `**B<n>.` heading", msg + banner)
 
     def test_a_ruling_the_texts_name_without_its_line_refuses(self):
         real = texts.law_list
