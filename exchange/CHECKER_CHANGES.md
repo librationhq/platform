@@ -2198,3 +2198,34 @@ The apply harness printed:
 **Doors owed on this re-binding:** ruling 123's two, an ordinary door's signature over journey 1's bytes at `8af2dbf8…` and a second door's written NO. Door 5063's signature at `75407260…` covers the bytes before this note, not these.
 
 **Revert:** `git revert <this note's commit>`. No revert has been run.
+
+## 34 (provisional, SR-1) · 2026-10-26 — a signed-out session stays out: four count pins move by one table, `INSERT_ONLY_TABLES` gains its name, journey 2's copied-token pin flips to 401 with a refusal leg, and journey 2 is re-bound (maker 6620; rulings 64, 123 and 235)
+
+*Written by the maker on its own branch `claude/c-sr1-revocation-6620` from `7d9185ace`; unlanded. The number is provisional and follows entry 33. Nothing above is edited.*
+
+- **What changed, pin by pin.** Each is measured three ways: on main `7d9185ace` (132 migrations), at this head (133), and 0133's own contribution. Each moves by exactly that contribution.
+  - `test_migrations.py`, ENABLE ALWAYS TRIGGER anchor: 112 → 113. Main 112, head 113, 0133 alone 1 (the insert-only trigger on `spine.operator_session_revocations`).
+  - `test_migrations.py`, ENABLE ROW LEVEL SECURITY anchor: 64 → 65. Main 64, head 65, 0133 alone 1.
+  - `test_access_matrix.py`, surfaces: 85 → 86. Main 85, head 86, 0133 alone 1 (one table, no view).
+  - `test_tenant_coherence.py`, internal RI triggers on tables with a `tenant_id` column: 456 → 460. Main 456, head 460, 0133 alone 4 (one FK, `tenant_id` → `spine.tenants`, four internal triggers, each ENABLE ALWAYS by 0046's derivation).
+- **`INSERT_ONLY_TABLES`** (`test_schema_immutability.py`) gains `"spine.operator_session_revocations"`, in sorted position. That file calls the addition the second half of adding the trigger; the trigger is 0133's statement-level `BEFORE UPDATE OR DELETE OR TRUNCATE … EXECUTE FUNCTION spine.forbid_release_mutation()`, reused as 0006 reuses it.
+- **Journey 2** (bound), commit `73b8010d4`, a strengthening:
+  - The pin `self.assertEqual(self.client.get("/api/console/session/whoami").status_code, 200, "logout now revokes server-side: the seam is closed — move J-2.interrupted in the ledger and this line in the same act")` → `… .status_code, 401, "a token copied before logout still answers after it")`. Red first: `AssertionError: 401 != 200 : logout now revokes server-side: the seam is closed — move J-2.interrupted in the ledger and this line in the same act` (`Ran 1 test in 77.434s`, `FAILED (failures=1)`; run at `c55eb2b1d`, whose journey bytes are main's).
+  - Added leg: the copy's act `self._post_as(copied, assign, hand_off)` must equal `(401, flat.text)`, and `self._assignments(card)` stays `[]`.
+  - Three sentences made false by SR-1 are struck and dated in place (the ③ row's last sentence, the J-2.interrupted cure bullet, the comment above the pin).
+- **The re-binding, in this entry's commit:** `tools/stranger_sources.json` +1 −1. Journey 2's digest `d9a7c75e87c6287c6db87180834c1ffcb448ee3c184b90107fdfe4cc6c1e393f` → `902e01896ec7e4ba4446c15b46fbb4d2aa6c5942ee5be9d55a9454346296ae91`, the file's sha256 at `73b8010d4`. `reviewed_base`, `required_ids` and the other 13 digests are unchanged.
+  - **The refusal, recorded first** (2026-10-25T20:26:11Z, `date -u`): `packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_journey_2_operator_accepts.py`.
+  - **The guard:** the maker's edit of `tools/stranger_sources.json` was not refused (a `sed` substitution of the one value, exit 0). `test_stranger` before the edit: `Ran 34 tests in 2.471s`, `FAILED (errors=44)`; after it, `check_source()` returned without a refusal.
+- **Ruling 123's five conditions for this re-binding:**
+  1. An ordinary door over journey 2's bytes at `73b8010d4`: owed — this round's ordinary door on journey 2's bytes, entered by a later dated line.
+  2. A second door's written NO to "does this bind unreviewed bytes or weaken the instrument?": owed — a second door charged only with ruling 123's question, entered by a later dated line.
+  3. One digest for one changed bound file: met.
+  4. The refusal recorded first: above.
+  5. This entry, the revert below, and the digest above.
+- **Why.** SR-1 makes `POST /api/console/session/logout` end the session server-side. The journey's pin ordered its own flip ("logout now revokes server-side: the seam is closed — move J-2.interrupted in the ledger and this line in the same act", `test_journey_2_operator_accepts.py:476-477` at `7d9185ace`). The count pins red on any new table, trigger, RLS table or FK by design, and the immutable-at-rest list is held against the catalog's derivation.
+- **Ruling 64(b): enumerate every check before and after; does any weaken, skip or acquire a bypass?**
+  - The four count pins: each assertion is the same `assertEqual` over the same derivation, with the expected number raised by exactly this migration's measured contribution. No check is removed; none weakens, skips or gains a bypass. Each pin at its old value reds against this corpus: the run at `c55eb2b1d`, before the move, answered `86 != 85`, `460 != 456`, `Lists differ: ['spine.operator_session_revocations'] != []` and `113 != 112` (`Ran 19 tests in 200.299s`, `FAILED (failures=4)`). The ENABLE RLS assertion sits after the ALWAYS one in the same test, so its old value's red was not reached in that run and is not shown.
+  - `INSERT_ONLY_TABLES`: one name added; the derived class and the list must still be equal, and the module now drives UPDATE, DELETE and TRUNCATE refusals on the new table by the function's name. A strengthening.
+  - Journey 2: every assertion of the method at `7d9185ace` remains; one expected status moves 200 → 401 (the absence it pinned is now refused), and one assertion pair is added. A strengthening; nothing weakens, skips or acquires a bypass.
+- **Doors:** owed — stream C's precheck and two fresh doors against this head.
+- **Revert:** with this unit's migration and session.py change, never alone: newest first, `git revert <this entry's commit> `73b8010d4` `b23857163` `ebaf91d69` `c55eb2b1d``. No revert has been run.
