@@ -373,7 +373,8 @@ def probe_0133_native_refusal_reaches_triage():
     ai_run it names and whose step is one of u1-u8; each negative breaks
     exactly one of those conditions and must read `false`. A card without a
     report stays absent (0022's law). The column list and the grant set are
-    asserted equal to main's (measured at 0132; recorded in the K1 report).
+    asserted equal to main's as measured on main's schema through 0132; the
+    grant literal below is that measurement.
     """
     import json
     # Measured on main's schema (7d9185ace, migrations through 0132).

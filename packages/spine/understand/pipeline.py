@@ -689,8 +689,10 @@ def _await_round(pending: dict, health: ProviderHealth,
 
 def _collect_round(pending, health, round_started, leaves, *, wake,
                    on_result, wait_until=None):
-    """Hand each slot to `on_result` as soon as it resolves; the slots still
-    running keep the budgets they started with.
+    """Give each slot to `on_result` once it resolves, without moving the
+    deadline of any slot still running: that deadline is anchored at the
+    later of the slot's own last progress and the round's start, and capped
+    by a round bound computed once per call from the round's start.
 
     The incumbent classifier remains responsible for parsing and
     health. A card boundary returns only unresolved slots, without a
