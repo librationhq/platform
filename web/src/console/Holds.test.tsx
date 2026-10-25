@@ -242,10 +242,22 @@ describe('the four clauses, each named as its own standing card', () => {
 
   it('an ENGAGED overlay says why there is no act, and offers none',
      async () => {
+       // (J6 round 2: the fixture gains `unrendered_web: true` — the row's
+       // attempt promise is now for a web report alone, and this case's
+       // card was always one.)
        const { container } = await withActs(SEAT, [{}, 200],
-         holds({ ...CLEAR, overlay: 'engaged' }))
+         { ...holds({ ...CLEAR, overlay: 'engaged' }), unrendered_web: true,
+           unrendered_minutes: 2 })
+       // ~~.toContain('has not been rendered to the person yet')~~ —
+       // re-pinned 2026-10-11 (J6, ruling 246): that sentence is false once
+       // a named human's attempt can move a never-rendered web card; the
+       // minimum true one replaces it, and the act stays absent while the
+       // read does not open it.
+       // (re-pinned 2026-10-12, J6 round 4, door 5042's round-3 A3: his
+       // ratified "Shown a better door" (lexicon.ts, A35-RAT) names the
+       // render; ~~'The page has not confirmed the guidance'~~.)
        expect(container.textContent)
-         .toContain('has not been rendered to the person yet')
+         .toContain('The page has not confirmed it showed a better door.')
        expect(container.querySelector('.signhold')).toBeNull()
      })
 
@@ -324,11 +336,23 @@ describe('the four clauses, each named as its own standing card', () => {
     // the member surface's write moves engaged → contact_attempted and the
     // row does not clear, it grows a button. An operator who read the old
     // words concluded there was nothing to do and left.
+    // (J6 round 2: the fixture gains `unrendered_web: true`, as above.)
     const { container } = await withActs(SEAT, [{}, 200],
-      holds({ ...CLEAR, overlay: 'engaged' }))
+      { ...holds({ ...CLEAR, overlay: 'engaged' }), unrendered_web: true,
+        unrendered_minutes: 2 })
+    // ~~.toContain('this row will offer its act once the member surface '
+    // + 'records the attempt')~~ — re-pinned 2026-10-11 (J6, ruling 246):
+    // false for a web card whose page never confirms; the row now says when
+    // a named human's own attempt opens, and still never that it clears.
+    // ~~.toContain('after 2 minutes a named human may record their own '
+    // + 'attempt here')~~ — re-pinned 2026-10-12 (J6 round 3, door 5042's
+    // A3): the sentence now says from when the minutes run.
+    // (re-pinned 2026-10-12, J6 round 4, door 5042's round-3 A5: the
+    // anchor is his Ledger word; ~~'From 2 minutes after the report arrived,
+    // a named human may record their own attempt here.'~~)
     expect(container.textContent)
-      .toContain('this row will offer its act once the member surface '
-        + 'records the attempt')
+      .toContain('From 2 minutes after this case opened, a named human '
+        + 'may record their own attempt here.')
     expect(container.textContent).not.toContain('this row clears when')
   })
 })
@@ -654,5 +678,300 @@ describe('a TEXTED emergency — a named human records their own attempt', () =>
       TEXTED('engaged'))
     expect([...container.querySelectorAll('p.unsigned')]
       .map((el) => el.textContent)).toEqual([SEATED.W8])
+  })
+})
+
+// ── J6 · a WEB card whose page never confirmed the guidance (the founder's
+// ruling 246; maker 4956, 2026-10-11) ───────────────────────────────────────
+//
+// Past the provisional clock the read opens a named human's own attempt on
+// such a card (`attempt_open`, `sms_only` false), and the row must offer it
+// exactly as on a texted card — never the texted card's words, never a
+// rendered deflection that did not happen. Written before the row's web
+// branch; the sabotage the builder names: `attemptable` read as `smsOnly`
+// alone (both fail at `holdFor`). NOT RUN by its maker: the brief allowed
+// no web test run, and this worktree carries no `node_modules`.
+const UNRENDERED = (overlay: string) =>
+  ({ ...holds({ ...CLEAR, overlay }), attempt_open: true,
+     unrendered_web: true, unrendered_minutes: 2 }) as CardHolds
+
+describe('a WEB card whose page never confirmed — a named human records '
+         + 'their own attempt', () => {
+  it('J6-H1 at ENGAGED: the attempt is the one act, the mark once, and no '
+     + 'word that she texted', async () => {
+    const { container, calls } = await withActs(SEAT, [{}, 200],
+      UNRENDERED('engaged'))
+    const btn = holdFor(container, 'record your attempt')
+    const acts = [...container.querySelectorAll('.signhold')]
+      .map((el) => el.textContent!)
+    expect(acts.some((t) => t.includes('confirm the handoff'))).toBe(false)
+    // (re-pinned 2026-10-12, J6 round 4, door 5042's round-3 A3: his
+    // ratified "Shown a better door" (lexicon.ts, A35-RAT) names the
+    // render; ~~'The page has not confirmed the guidance'~~.)
+    expect(container.textContent)
+      .toContain('The page has not confirmed it showed a better door.')
+    expect(container.textContent).not.toContain('reported by text')
+    expect(container.textContent!.split('DRAFT, not locked').length - 1)
+      .toBe(1)
+    typeReason(btn, 'rang the campus desk line back; no answer')
+    fireEvent.pointerDown(btn)
+    const post = await waitFor(() => {
+      const c = posts(calls)[0]
+      expect(c).toBeTruthy()
+      return c!
+    }, { timeout: HOLD_MS * 3 })
+    expect(post.url).toBe(`/api/console/cards/${CARD}/contact-attempted`)
+  })
+
+  it('J6-H2 at CONTACT_ATTEMPTED: both acts, the recorded attempt named, '
+     + 'and no word of a rendered deflection', async () => {
+    const { container, queryAllByText } = await withActs(SEAT, [{}, 200],
+      UNRENDERED('contact_attempted'))
+    holdFor(container, 'record your attempt')
+    holdFor(container, 'confirm the handoff')
+    // (J6 round 4, door 5042's round-3 A2: the mark at contact_attempted
+    // with the attempt open, ruling 147's failure mode; EM-1's H-2 holds it
+    // for a texted card.)
+    expect(queryAllByText('DRAFT, not locked')).toHaveLength(1)
+    expect(container.textContent)
+      .toContain('A named human recorded an attempt to reach this person')
+    expect(container.textContent).not.toContain('the deflection was rendered')
+  })
+})
+
+// ── J6 round 2 · the render that comes after the attempt (doors 4992 A1 and
+// 4993 A4; maker 4956, 2026-10-11) — NOT RUN by its maker, as above ─────────
+describe('a WEB card whose page confirmed AFTER the recorded attempt', () => {
+  it('J6-H3 says the render came after the attempt, marked, with the '
+     + 'confirmation and no attempt', async () => {
+    const { container } = await withActs(SEAT, [{}, 200],
+      { ...holds({ ...CLEAR, overlay: 'contact_attempted' }),
+        rendered_after_attempt: true } as CardHolds)
+    // (re-pinned 2026-10-12, J6 round 4, door 5042's round-3 A3: his
+    // ratified "Shown a better door" (lexicon.ts, A35-RAT) names the
+    // render; ~~'The page confirmed the guidance after the attempt was recorded.'~~.)
+    expect(container.textContent)
+      .toContain('The page showed a better door after the attempt was '
+        + 'recorded.')
+    expect(container.textContent!.split('DRAFT, not locked').length - 1)
+      .toBe(1)
+    holdFor(container, 'confirm the handoff')
+    const acts = [...container.querySelectorAll('.signhold')]
+      .map((el) => el.textContent!)
+    expect(acts.some((t) => t.includes('record your attempt'))).toBe(false)
+  })
+})
+
+// ── J6 round 2 · a card of another channel (doors 4992 A3 and 4993 A7;
+// maker 4956) — NOT RUN by its maker, as above ─────────────────────────────
+describe('an ENGAGED card that is neither texted nor a web report', () => {
+  it('J6-H4 says no attempt can be recorded for its channel, marked, and '
+     + 'offers none', async () => {
+    const { container } = await withActs(SEAT, [{}, 200],
+      holds({ ...CLEAR, overlay: 'engaged' }))
+    expect(container.textContent)
+      .toContain('No attempt can be recorded here for this channel.')
+    expect(container.textContent)
+      .not.toContain('may record their own attempt here')
+    expect(container.textContent!.split('DRAFT, not locked').length - 1)
+      .toBe(1)
+    expect(container.querySelector('.signhold')).toBeNull()
+  })
+})
+
+// ── J6 round 2 · the minutes are the read's (door 4992 A5; maker 4956) —
+// NOT RUN by its maker, as above ────────────────────────────────────────────
+describe('the engaged web row reads its minutes from the holds read', () => {
+  it('J6-H5 renders the served minutes, never a literal', async () => {
+    const { container } = await withActs(SEAT, [{}, 200],
+      { ...holds({ ...CLEAR, overlay: 'engaged' }), unrendered_web: true,
+        unrendered_minutes: 7 } as CardHolds)
+    // (re-pinned 2026-10-12, J6 round 3, door 5042's A3: the anchored
+    // sentence; ~~'after 7 minutes a named human may record their own
+    // attempt here'~~ and ~~'after 2 minutes'~~.)
+    // (re-pinned 2026-10-12, J6 round 4, door 5042's round-3 A5;
+    // ~~'From 7 minutes after the report arrived, …'~~)
+    expect(container.textContent)
+      .toContain('From 7 minutes after this case opened, a named human '
+        + 'may record their own attempt here.')
+    expect(container.textContent).not.toContain('From 2 minutes')
+  })
+})
+
+// ── J6 round 3 · the web row's counterpart to the texted row's W-1 (door
+// 5042's A3; maker 4956, 2026-10-12) ────────────────────────────────────────
+describe('an ENGAGED web card whose page has not confirmed', () => {
+  it('J6-H6 says how anyone could reach the person, never that she texted',
+     async () => {
+       const { container } = await withActs(SEAT, [{}, 200],
+         { ...holds({ ...CLEAR, overlay: 'engaged' }), unrendered_web: true,
+           unrendered_minutes: 2 } as CardHolds)
+       expect(container.textContent)
+         .toContain('This person reported on the web. This panel shows no way '
+           + 'to reach them, and nothing on this console can call, text or '
+           + 'write to them.')
+       // (J6 round 4, door 5042's round-3 A1 and door 5078's A2: the third
+       // sentence follows W-1's tightening — the operator's OWN attempt.)
+       expect(container.textContent)
+         .toContain('If you try to reach them by your campus\'s own means, '
+           + 'record here what you tried and what happened.')
+       expect(container.textContent).not.toContain('reported by text')
+     })
+})
+
+// ── J6 round 3 · the minutes are never "undefined" (door 5041's A5; maker
+// 4956, 2026-10-12) ─────────────────────────────────────────────────────────
+describe('an engaged web row whose read carries no minutes', () => {
+  it('J6-H7 never prints "undefined", and keeps the true half', async () => {
+    const { container } = await withActs(SEAT, [{}, 200],
+      { ...holds({ ...CLEAR, overlay: 'engaged' }),
+        unrendered_web: true } as CardHolds)
+    expect(container.textContent).not.toContain('undefined')
+    // (re-pinned 2026-10-12, J6 round 4, door 5042's round-3 A3: his
+    // ratified "Shown a better door" (lexicon.ts, A35-RAT) names the
+    // render; ~~'The page has not confirmed the guidance.'~~.)
+    expect(container.textContent)
+      .toContain('The page has not confirmed it showed a better door.')
+  })
+})
+
+// ── J6 round 4 · the clock task's kicker is true of a handoff task (door
+// 5042's round-3 A8; maker 4956, 2026-10-12) ────────────────────────────────
+describe('an open handoff_unconfirmed task', () => {
+  it('J6-H8 says the handoff went unconfirmed past its clock, marked; other '
+     + 'clocks keep their kicker', async () => {
+    const { container, queryAllByText } = await withActs(SEAT, [{}, 200],
+      holds({ ...CLEAR, open_tasks: [
+        { task_id: TASK, kind: 'handoff_unconfirmed',
+          opened_at: new Date(Date.now() - 3 * 60000).toISOString() },
+        { task_id: 'bbbbbbbb-0000-4000-8000-000000000002', kind: 'waiting_card',
+          opened_at: new Date(Date.now() - 3 * 3600000).toISOString() }] }))
+    const kicks = [...container.querySelectorAll('.esckick')]
+      .map((el) => el.textContent!)
+    // (re-pinned 2026-10-12, J6 round 5, door 5042's round-4 B1: the row
+    // cannot read whether the handoff was confirmed since, so the kicker
+    // says only what opened the task, in the past tense; ~~'escalation · the
+    // handoff is unconfirmed past its clock'~~.)
+    expect(kicks).toContain('escalation · the handoff went unconfirmed past '
+      + 'its clock')
+    expect(kicks).toContain('escalation · the clock noticed silence')
+    expect(queryAllByText('DRAFT, not locked')).toHaveLength(1)
+    // (J6 round 5, door 5042's round-4 A2: the answer's reason box is true
+    // of this kind too; other clocks keep the incumbent question.)
+    const wells = [...container.querySelectorAll('.reasonlabel')]
+      .map((el) => el.textContent!)
+    expect(wells).toContain('What you did after the handoff went unconfirmed, '
+      + 'in your words')
+    expect(wells).toContain('What you did about the silence, in your words')
+    // (J6 round 5, door 5042's round-4 A3: one placement for the mark —
+    // after the row's lines, as in the overlay row.)
+    const mark = container.querySelector('.esc .exportnote')!
+    expect(mark.previousElementSibling!.className).toBe('escmeta')
+  })
+})
+
+// ── J6 round 5 · the task outlives the confirmation (door 5042's round-4 B1;
+// maker 4956, 2026-10-12) ────────────────────────────────────────────────────
+// confirm_handoff closes no task, and only a named human's answer resolves
+// one, so an open handoff_unconfirmed task can stand beside a confirmed
+// handoff. Its kicker must not say the handoff "is unconfirmed".
+describe('an open handoff_unconfirmed task after the handoff was confirmed', () => {
+  it('J6-H9 never says the handoff is unconfirmed now', async () => {
+    const { container } = await withActs(SEAT, [{}, 200],
+      holds({ ...CLEAR, overlay: 'handoff_confirmed', open_tasks: [
+        { task_id: TASK, kind: 'handoff_unconfirmed',
+          opened_at: new Date(Date.now() - 3 * 60000).toISOString() }] }))
+    expect(container.querySelector('.esc.high')).toBeNull()
+    const kick = container.querySelector('.esckick')!.textContent!
+    expect(kick).not.toContain('is unconfirmed')
+    // (J6 round 6, door 5042's round-5 A3: the whole kicker, so a drift to
+    // another present tense, "remains unconfirmed", reds here too.)
+    expect(kick).toBe('escalation · the handoff went unconfirmed past its clock')
+  })
+})
+
+// ── J6 round 5 · the composed panel: a live hold and a handoff task (door
+// 5040's round-4 A3; maker 4956, 2026-10-12) ────────────────────────────────
+describe('a texted card still engaged with an open handoff_unconfirmed task', () => {
+  // (re-pinned 2026-10-13, J6 round 7, door 5078's round-3 A2: the
+  // founder's ruling 267 (exchange/RULINGS_2026-10-13.md:27) seated W-1 to
+  // W-8, the texted row's only words, so that row carries no mark; the
+  // task row's kicker is J6's and stays marked. ~~2 marks~~ and ~~[1, 1]~~;
+  // the two-unlocked-rows composition moves to J6-H12, below.)
+  it('J6-H10 marks the task row and leaves the seated texted row unmarked, '
+     + 'with both kickers', async () => {
+    const { container, queryAllByText } = await withActs(SEAT, [{}, 200],
+      { ...holds({ ...CLEAR, overlay: 'engaged', open_tasks: [
+        { task_id: TASK, kind: 'handoff_unconfirmed',
+          opened_at: new Date(Date.now() - 3 * 60000).toISOString() }] }),
+        sms_only: true, attempt_open: true } as CardHolds)
+    expect(queryAllByText('DRAFT, not locked')).toHaveLength(1)
+    const rows = [...container.querySelectorAll('.esc')]
+    expect(rows.map((r) => r.querySelectorAll('.exportnote').length))
+      .toEqual([0, 1])
+    const kicks = [...container.querySelectorAll('.esckick')]
+      .map((el) => el.textContent!)
+    expect(kicks).toEqual(['emergency overlay · the hold is live',
+      'escalation · the handoff went unconfirmed past its clock'])
+  })
+})
+
+// ── J6 round 7 · the composed panel with two unlocked rows (door 5040's
+// round-4 A3, moved here from J6-H10; door 5078's round-3 A2; maker 4956,
+// 2026-10-13) ───────────────────────────────────────────────────────────────
+describe('a web card still engaged with an open handoff_unconfirmed task', () => {
+  it('J6-H12 carries one mark in each row, and both kickers', async () => {
+    const { container, queryAllByText } = await withActs(SEAT, [{}, 200],
+      { ...holds({ ...CLEAR, overlay: 'engaged', open_tasks: [
+        { task_id: TASK, kind: 'handoff_unconfirmed',
+          opened_at: new Date(Date.now() - 3 * 60000).toISOString() }] }),
+        attempt_open: true, unrendered_web: true,
+        unrendered_minutes: 2 } as CardHolds)
+    expect(queryAllByText('DRAFT, not locked')).toHaveLength(2)
+    const rows = [...container.querySelectorAll('.esc')]
+    expect(rows.map((r) => r.querySelectorAll('.exportnote').length))
+      .toEqual([1, 1])
+    const kicks = [...container.querySelectorAll('.esckick')]
+      .map((el) => el.textContent!)
+    expect(kicks).toEqual(['emergency overlay · the hold is live',
+      'escalation · the handoff went unconfirmed past its clock'])
+  })
+})
+
+// ── J6 round 9 · a texted card at contact_attempted as the read serves it
+// (doors 5041's and 5040's round-7 A1; maker 4956, 2026-10-14) ─────────────
+// The read serves `attempt_open` true for every texted card; EM-1's
+// `TEXTED` fixture leaves it unset, so H-2 cannot see the `!smsOnly` term
+// of `showsUnlockedJ6Words`. This is that state, as served: no mark.
+describe('a texted card at contact_attempted with the attempt open', () => {
+  it('J6-H13 carries no mark', async () => {
+    const { queryAllByText } = await withActs(SEAT, [{}, 200],
+      { ...TEXTED('contact_attempted'), attempt_open: true } as CardHolds)
+    // (2026-10-14, J6 round 10, door 5042's round-8 A1: the row is there —
+    // W-2's first sentence, which the texted branch renders at
+    // `contact_attempted` (`Holds.tsx:459`, `ATTEMPT_RECORDED` at `:403`) —
+    // so the absence below cannot pass on a row that failed to render.)
+    expect(queryAllByText(
+      /^A named human recorded an attempt to reach this person\. /))
+      .toHaveLength(1)
+    expect(queryAllByText('DRAFT, not locked')).toHaveLength(0)
+  })
+})
+
+// ── J6 round 5 · the incumbent rendered row keeps its own sentence (door
+// 5041's round-4 A1, σT; maker 4956, 2026-10-12) ─────────────────────────────
+describe('a rendered card at contact_attempted with no recorded attempt', () => {
+  it('J6-H11 keeps the incumbent sentence and never says "after the '
+     + 'attempt was recorded"', async () => {
+    const { container, queryAllByText } = await withActs(SEAT, [{}, 200],
+      holds({ ...CLEAR, overlay: 'contact_attempted' }))
+    expect(container.textContent)
+      .toContain('the deflection was rendered — a named human confirms the '
+        + 'person reached the emergency channel')
+    expect(container.textContent)
+      .not.toContain('after the attempt was recorded')
+    // (J6 round 6, door 5041's round-5 A1, σD: the incumbent row carries
+    // no draft words, so it carries no mark.)
+    expect(queryAllByText('DRAFT, not locked')).toHaveLength(0)
   })
 })
