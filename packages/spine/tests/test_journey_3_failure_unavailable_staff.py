@@ -115,7 +115,7 @@ from packages.spine.tests import test_walked_reach as walked
 from packages.spine.window import assemble_window
 
 T1, SEAT, WREN, NADIA = loop.T1, loop.SEAT, loop.WREN, loop.NADIA
-#: Every resident's ref, number and address: none may ride a page.
+#: ponytail: the fixture's residents only; read member_contacts to widen.
 RESIDENTS = (*loop.EP, *loop.EP.values(), *loop.MAIL.values())
 HIGH_NEED = "restore_reach_high_need"
 
