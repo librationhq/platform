@@ -240,7 +240,7 @@ Functions are named `module.function` under `tools/landing/`; tests by method na
 
 ## Rounds 3 to 6: the checks that are no row of the catalogue
 
-The doors 5146 and 5147 asked for these, and the doors 6332 and 6333 for the last four; each is listed with its function and its witness, by the same definition.
+The doors 5146 and 5147 asked for these, and the doors 6332, 6333, 6342 and 6343 for the rows that name them; each is listed with its function and its witness, by the same definition.
 
 | check | where | witness |
 |---|---|---|
@@ -271,3 +271,4 @@ The doors 5146 and 5147 asked for these, and the doors 6332 and 6333 for the las
 | a `REVIEW-` report whose own heading says it is an independent review that built none of the candidate is a reviewer's: filed under `evidence/reviewers/<dir>/` with its own README, named so in the lane counts and the records message; one whose heading does not refuses (door 6332's B1) | `carry.report`, `carry.group`, `carry.dest`, `carry.readme`, `texts.lane_counts`, `texts.records_message` | `test_an_independent_review_is_classed_filed_and_counted_as_a_review_never_a_maker` |
 | the code lane's reversal names only the change classes the unit has: functional always, product and checker when its paths or its checker moves show them (door 6332's A1) | `texts.change_classes` | `test_the_reversal_names_only_the_change_classes_the_unit_has` |
 | the engine's own manifest loads and lands the engine's own register entry by its register-append row (door 6332's A3 and A5) | `manifest.load` | `test_the_engines_own_manifest_loads_and_enters_its_register_entry` |
+| a final maker's report named `REVIEW-` refuses: it is a maker's claim, filed under makers/ beside the code lane's README, never a review (door 6342's A3) | `checks.inputs` | `test_a_final_maker_named_as_a_review_refuses` |
