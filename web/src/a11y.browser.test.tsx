@@ -1,0 +1,350 @@
+// @vitest-environment node
+/// <reference types="vite/client" />
+// AC-7's REAL-ENGINE layer for the distress surfaces: `/emergency-help`, the
+// standing safety line (the root `<header>`, the banner landmark) on every
+// route, and Stranded (the not-found page). `vitest.config.ts:5-14` records
+// jsdom's ceiling and these legs as owed; this file is where they run.
+//
+// HOW: Vite's own `build()` writes the production bundle to a temp dir,
+// `preview()` serves it over HTTP on an OS-assigned port, playwright-core
+// drives the INSTALLED Google Chrome (`channel: 'chrome'`, no browser
+// download), and the repository's pinned axe-core is injected and proved by
+// version before any scan. Every `/api/**` request is aborted: `preview`
+// inherits `server.proxy` (vite's `preview?.proxy ?? server.proxy`), so a
+// developer's running API would otherwise change what is scanned.
+//
+// WHAT NO RUN HERE COUNTS FOR. Every run in this file is automated. None
+// counts toward ruling 308's manual runs (72 baseline + 12 profile). The
+// emulated and injected profiles (text spacing, 200% root font-size,
+// reduced motion, forced colours) earn NO native P2, P3, P4 or P5 credit.
+//
+// A MISSING BROWSER FAILS, BY NAME. There is no skip path in this file: a
+// skip reads as a pass. Not covered: the Stranded root-crash state (the
+// root `errorComponent`), reachable only through a product change.
+import { build, preview, type PreviewServer } from 'vite'
+import { chromium, type Browser, type Page } from 'playwright-core'
+import type axeCore from 'axe-core'
+import AXE_SOURCE from 'axe-core/axe.min.js?raw'
+import { afterAll, describe, expect, it } from 'vitest'
+
+import { router } from './router'
+
+const CHANNEL = 'chrome'
+const AXE_VERSION = '4.12.1'
+const CAMPUS_SAFETY = '555-0199'
+// The product's seated h1 bytes (EmergencyHelp.tsx:8, router.tsx:52), read.
+const EMERGENCY_H1 = 'If someone may be in danger'
+const STRANDED_H1 = 'That page does not exist'
+const STRANDED = '/a11y-browser-no-such-page'
+const HEIGHT: Record<number, number> = { 320: 640, 768: 1024, 1440: 900 }
+const T = 120_000
+const NO_BACKEND = 'no backend: every /api read refused'
+// WCAG 1.4.12 / the floors packet's P5 values, injected.
+const SPACING = '* { line-height: 1.5 !important; letter-spacing: 0.12em !important;'
+  + ' word-spacing: 0.16em !important } p { margin-bottom: 2em !important }'
+const TEXT_200 = 'html { font-size: 200% !important }'
+
+/** L3: every `incomplete` any scan returns must match a row here, judged
+ *  with a measured reason (axe's own message plus a measurement), never
+ *  "unknown". Measured at this file's first run: empty on these surfaces. */
+type Judged = { rule: string; route: string; width: number; profile: string;
+                reason: string; judgedBy: string }
+const INCOMPLETE_JUDGED: Judged[] = []
+
+/** The census: the PRODUCTION router's own flat index (as a11y.test.tsx's
+ *  `declaredRoutes`), never a typed list. */
+const census: string[] = [...new Set(Object.values(
+  router.routesById as Record<string, { fullPath?: string }>)
+  .map((r) => r.fullPath)
+  .filter((p): p is string => typeof p === 'string' && p.startsWith('/')))].sort()
+
+type Fs = { mkdtempSync(prefix: string): string
+            rmSync(p: string, o: { recursive: boolean; force: boolean }): void }
+type Env = { browser: Browser; base: string }
+const WEB = decodeURIComponent(new URL('..', import.meta.url).pathname)
+let outDir: string | null = null
+let server: PreviewServer | null = null
+let browser: Browser | null = null
+let pending: Promise<Env> | null = null
+// `@types/node` is not a dependency here; the specifier is computed so the
+// import is typed `any` and narrowed to the two calls used.
+const nodeFs = async () => (await import(/* @vite-ignore */ `node:${'fs'}`)) as Fs
+const nodeTmp = async () => ((await import(/* @vite-ignore */ `node:${'os'}`)) as
+  { tmpdir(): string }).tmpdir()
+
+async function setUp(): Promise<Env> {
+  const fs = await nodeFs()
+  outDir = fs.mkdtempSync(`${await nodeTmp()}/a11y-browser-`)
+  // vitest sets NODE_ENV=test and vite defines `process.env.NODE_ENV` from it,
+  // which would bundle React's development build. Production, for the build.
+  const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } })
+    .process.env
+  const was = env.NODE_ENV
+  env.NODE_ENV = 'production'
+  try {
+    await build({ root: WEB, logLevel: 'warn', build: { outDir, emptyOutDir: true } })
+  } finally { env.NODE_ENV = was }
+  server = await preview({ root: WEB, logLevel: 'warn', build: { outDir },
+    preview: { host: '127.0.0.1', port: 0, strictPort: true, open: false } })
+  const base = (server.resolvedUrls?.local[0] ?? '').replace(/\/$/, '')
+  expect(base).toMatch(/^http:\/\/127\.0\.0\.1:[1-9][0-9]*$/)
+  try {
+    browser = await chromium.launch({ channel: CHANNEL, headless: true })
+  } catch (e) {
+    throw new Error(`L5 MISSING BROWSER: chromium.launch({ channel: '${CHANNEL}' }) `
+      + 'failed, so this witness FAILS; it never skips. Install Google Chrome '
+      + '(Linux: /opt/google/chrome/chrome). Cause: '
+      + String((e as Error).message).split('\n')[0])
+  }
+  return { browser, base }
+}
+const env = () => (pending ??= setUp())
+
+afterAll(async () => {
+  await browser?.close()
+  await server?.close()
+  if (outDir) (await nodeFs()).rmSync(outDir, { recursive: true, force: true })
+}, T)
+
+type Media = Parameters<Page['emulateMedia']>[0]
+async function open(route: string, width: number, media?: Media, css?: string) {
+  const e = await env()
+  const ctx = await e.browser.newContext({ viewport: { width, height: HEIGHT[width] } })
+  const page = await ctx.newPage()
+  await page.route('**/api/**', (r) => r.abort())
+  if (media) await page.emulateMedia(media)
+  await page.goto(e.base + route, { waitUntil: 'networkidle' })
+  await page.waitForSelector('main')
+  if (css) await page.addStyleTag({ content: css })
+  await page.addScriptTag({ content: AXE_SOURCE })
+  expect(await page.evaluate(() =>
+    (window as unknown as { axe: typeof axeCore }).axe.version)).toBe(AXE_VERSION)
+  return { page, done: () => ctx.close() }
+}
+
+/** axe over the whole document, or over the banner element only. */
+async function scan(page: Page, where: string, banner: boolean) {
+  const r = await page.evaluate(async (b) => {
+    const axe = (window as unknown as { axe: typeof axeCore }).axe
+    const ctx = b ? document.querySelector('header') as Element : document
+    const res = await axe.run(ctx, { resultTypes: ['violations', 'incomplete'] })
+    const msg = (n: axeCore.NodeResult) =>
+      [...n.any, ...n.all, ...n.none].map((c) => c.message).join('; ')
+    return {
+      violations: res.violations.map((v) =>
+        `${v.id} [${v.nodes.map((n) => n.target.join(' ')).join(', ')}]`),
+      incomplete: res.incomplete.map((v) =>
+        ({ id: v.id, msg: v.nodes.map(msg).join(' | ') })),
+    }
+  }, banner)
+  expect(r.violations, `axe violations, ${where}`).toEqual([])
+  return r.incomplete
+}
+
+/** L3, applied to every scan: an unmatched incomplete fails and names itself. */
+function judge(inc: { id: string; msg: string }[], route: string, width: number,
+               profile: string) {
+  const unmatched = inc.filter((i) => !INCOMPLETE_JUDGED.some((j) => j.rule === i.id
+    && j.route === route && j.width === width && j.profile === profile))
+    .map((i) => `L3 INCOMPLETE IS NOT A PASS: ${i.id} on ${route} @${width} `
+      + `${profile} is unjudged: ${i.msg}`)
+  expect(unmatched).toEqual([])
+}
+
+const h1s = (page: Page) => page.$$eval('h1', (hs) => hs.map((h) => h.textContent ?? ''))
+
+/** Route identity: no scan reads Stranded under another route's name. */
+async function identity(page: Page, route: string) {
+  const got = await h1s(page)
+  if (route === STRANDED) expect(got, 'Stranded h1').toEqual([STRANDED_H1])
+  else expect(got, `${route} must not be Stranded`).not.toContain(STRANDED_H1)
+  if (route === '/emergency-help') expect(got, 'route identity').toEqual([EMERGENCY_H1])
+}
+
+/** "Clipped": a focusable control whose box is empty, leaves the viewport
+ *  horizontally, or is cut by an ancestor whose overflow is not `visible`. */
+async function layout(page: Page, scopes: string[]) {
+  return page.evaluate((sels) => {
+    const out: string[] = []
+    const de = document.documentElement
+    const vw = de.clientWidth
+    const F = 'a[href],button,input,textarea,select,[tabindex]'
+    for (const s of sels) {
+      const sc = document.querySelector(s)
+      if (!sc) { out.push(`${s}: absent`); continue }
+      if (sc.scrollWidth > sc.clientWidth) out.push(`${s}: overflows ${sc.scrollWidth}>${sc.clientWidth}`)
+      for (const el of sc.querySelectorAll(F)) {
+        const name = `${el.tagName}:${(el.textContent ?? '').trim().slice(0, 30)}`
+        const r = el.getBoundingClientRect()
+        if (r.width === 0 || r.height === 0) { out.push(`${name}: empty box`); continue }
+        if (r.left < -0.5 || r.right > vw + 0.5) out.push(`${name}: outside viewport`)
+        for (let a = el.parentElement; a && a !== de; a = a.parentElement) {
+          const cs = getComputedStyle(a)
+          if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue
+          const b = a.getBoundingClientRect()
+          if (r.left < b.left - 0.5 || r.right > b.right + 0.5 || r.top < b.top - 0.5
+              || r.bottom > b.bottom + 0.5) out.push(`${name}: clipped by ${a.tagName}.${a.className}`)
+        }
+      }
+    }
+    return { out, scrollWidth: de.scrollWidth, clientWidth: de.clientWidth }
+  }, scopes)
+}
+
+const distress = (route: string) => route === '/emergency-help' || route === STRANDED
+const everyRoute = () => [...census, STRANDED]
+
+describe('L5 automated — the browser launches, or the witness fails by name', () => {
+  it(`L5 automated: Chrome (channel '${CHANNEL}') launches and serves the build, `
+     + `never a skip (${NO_BACKEND})`, async () => {
+    const e = await env()
+    expect(e.browser.version()).toMatch(/^[0-9]+\./)
+    expect(census).not.toContain(STRANDED)
+  }, 3 * T)
+})
+
+describe('L1 automated — full-page axe, identity and reflow on the distress pages', () => {
+  for (const route of ['/emergency-help', STRANDED]) {
+    for (const width of [320, 768, 1440]) {
+      it(`L1 automated: ${route} @${width}px, axe at document scope, best-practice `
+         + `included (${NO_BACKEND})`, async () => {
+        const { page, done } = await open(route, width)
+        try {
+          await identity(page, route)
+          judge(await scan(page, `${route} @${width}`, false), route, width, 'baseline')
+          if (width === 320) {
+            const m = await layout(page, [])
+            expect(m.scrollWidth, `L1 reflow ${route} @320`).toBeLessThanOrEqual(m.clientWidth)
+          }
+        } finally { await done() }
+      }, T)
+    }
+  }
+})
+
+describe('L2 automated — the standing safety line on every route', () => {
+  it('L2 automated: census tripwire, read from router.routesById', () => {
+    expect(census.length).toBeGreaterThanOrEqual(3)
+    for (const p of ['/', '/console', '/emergency-help']) expect(census).toContain(p)
+  })
+  for (const route of everyRoute()) {
+    for (const width of [320, 1440]) {
+      it(`L2 automated: ${route} @${width}px, banner landmark, first Tab stop, Enter, `
+         + `banner-scoped axe (${NO_BACKEND})`, async () => {
+        const { page, done } = await open(route, width)
+        try {
+          await identity(page, route)
+          const b = await page.evaluate(() => {
+            const h = document.querySelector('header')
+            return h && { text: h.textContent ?? '',
+              demotedBy: h.parentElement?.closest('section,article,aside,nav,main')?.tagName ?? null }
+          })
+          expect(b, 'L2 banner exists').not.toBeNull()
+          expect(b?.demotedBy ?? null, 'L2 banner not demoted').toBeNull()
+          expect(b?.text).toContain('911')
+          expect(b?.text).toContain(CAMPUS_SAFETY)
+          judge(await scan(page, `banner ${route} @${width}`, true), route, width, 'banner')
+          await page.keyboard.press('Tab')
+          const first = await page.evaluate(() => {
+            const a = document.activeElement
+            return { tag: a?.tagName ?? null, href: a?.getAttribute('href') ?? null,
+                     inBanner: !!a && a.closest('header') === document.querySelector('header') }
+          })
+          expect(first, 'L2 first Tab stop is the banner <a href>')
+            .toEqual({ tag: 'A', href: '/emergency-help', inBanner: true })
+          await page.keyboard.press('Enter')
+          await page.waitForURL((u) => u.pathname === '/emergency-help', { timeout: 10_000 })
+          await page.waitForSelector('main h1')
+          expect(await h1s(page), 'L2 Enter lands on /emergency-help').toEqual([EMERGENCY_H1])
+        } finally { await done() }
+      }, T)
+    }
+  }
+})
+
+describe('L3 automated — incomplete is never a pass', () => {
+  it('L3 automated: every judged row carries a measured reason and a judge', () => {
+    for (const j of INCOMPLETE_JUDGED) {
+      expect(j.reason.trim().length).toBeGreaterThan(0)
+      expect(j.reason).not.toMatch(/unknown/i)
+      expect(j.judgedBy.trim().length).toBeGreaterThan(0)
+    }
+  })
+})
+
+describe('L4 — the profiles at 320px (automated injection and emulation; no native credit)', () => {
+  const profiles: [string, string, string][] = [
+    ['a', 'text spacing (WCAG 1.4.12, P5 values) INJECTED CSS, automated', SPACING],
+    ['b', '200% root font-size, INJECTED CSS, not browser text-only zoom; emulation', TEXT_200],
+  ]
+  for (const route of everyRoute()) {
+    const scopes = distress(route) ? ['header', 'main'] : ['header']
+    for (const [leg, label, css] of profiles) {
+      it(`L4(${leg}) ${label}: ${route} @320, no overflow, no clipped control (${NO_BACKEND})`,
+         async () => {
+        const { page, done } = await open(route, 320, undefined, css)
+        try {
+          await identity(page, route)
+          const m = await layout(page, scopes)
+          expect(m.out, `L4(${leg}) clipped or overflowing, ${route}`).toEqual([])
+          if (distress(route)) expect(m.scrollWidth).toBeLessThanOrEqual(m.clientWidth)
+        } finally { await done() }
+      }, T)
+    }
+    it(`L4(c) reduced motion, emulated (earns no P4 credit): ${route} @320 (${NO_BACKEND})`,
+       async () => {
+      const { page, done } = await open(route, 320, { reducedMotion: 'reduce' })
+      try {
+        const r = await page.evaluate((d) => {
+          // The banner is the FIRST <header>; /console's own masthead is not it.
+          const h = document.querySelector('header')
+          const band = h ? [h, ...h.querySelectorAll('*')] : []
+          const els = [...band, ...(d ? document.querySelectorAll('main *') : [])]
+          const secs = (v: string) => Math.max(...v.split(',').map((x) =>
+            parseFloat(x) * (x.trim().endsWith('ms') ? 0.001 : 1)))
+          return {
+            matches: matchMedia('(prefers-reduced-motion: reduce)').matches,
+            moving: els.filter((el) => { const cs = getComputedStyle(el)
+              return secs(cs.animationDuration) > 0 || secs(cs.transitionDuration) > 0 })
+              .map((el) => el.tagName),
+            hidden: band.filter((el) => {
+              const cs = getComputedStyle(el)
+              return cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0' })
+              .map((el) => el.tagName),
+          }
+        }, distress(route))
+        expect(r).toEqual({ matches: true, moving: [], hidden: [] })
+      } finally { await done() }
+    }, T)
+    it(`L4(d) forced colours, emulated; earns no ruling-308 P3/P6 credit: ${route} @320, `
+       + `structural only, NOT colour-contrast (${NO_BACKEND})`, async () => {
+      const { page, done } = await open(route, 320, { forcedColors: 'active' })
+      try {
+        const look = () => page.evaluate(() => {
+          const a = document.querySelector('header a[href="/emergency-help"]')
+          if (!a) return null
+          const cs = getComputedStyle(a)
+          const r = a.getBoundingClientRect()
+          const h = document.querySelector('header')?.getBoundingClientRect()
+          return { forced: matchMedia('(forced-colors: active)').matches,
+            boxes: r.width > 0 && r.height > 0 && !!h && h.width > 0 && h.height > 0,
+            visible: cs.visibility === 'visible' && cs.display !== 'none',
+            focused: document.activeElement === a,
+            outline: cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0,
+            other: [cs.borderStyle, cs.borderWidth, cs.textDecorationLine,
+                    cs.backgroundColor, cs.boxShadow].join('|') }
+        })
+        const before = await look()
+        expect(before && { forced: before.forced, boxes: before.boxes, visible: before.visible })
+          .toEqual({ forced: true, boxes: true, visible: true })
+        await page.keyboard.press('Tab')
+        const after = await look()
+        expect(after?.focused, 'L4(d) the emergency link takes keyboard focus').toBe(true)
+        // A computable indicator: an outline, or any border, decoration,
+        // background or shadow that differs from the unfocused link.
+        expect(!!after && (after.outline || after.other !== before?.other),
+               'L4(d) the focused emergency link keeps a computable focus indicator').toBe(true)
+      } finally { await done() }
+    }, T)
+  }
+})
