@@ -58,10 +58,9 @@ class _Journey(unittest.TestCase):
     _understanding = loop.LivingLoop._understanding
 
     @classmethod
-    def setUpClass(cls):
-        if cls is _Journey:
-            return
-        db_util.start_db()
+    def _open(cls):
+        """The living campus and its roster, on the class's own database
+        (each subclass calls `start_db()` itself)."""
         loop.prepare_living_campus(cls)
         cls.client.cookies.clear()
         r = cls.client.post("/api/console/session/login",
@@ -74,8 +73,6 @@ class _Journey(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
-        if cls is _Journey:
-            return
         cls.conn.close()
         db_util.stop_db()
 
@@ -141,6 +138,11 @@ class _Journey(unittest.TestCase):
 
 
 class DeliveredAfterHours(_Journey):
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        cls._open()
+
     def _beat(self, answers=None, wire=None):
         """ONE beat of the real worker (journey 2's `_beat`): the stub
         model when there is a card to understand, the fake wire, the local
@@ -211,6 +213,11 @@ class DeliveredAfterHours(_Journey):
 
 
 class DeliveredAnyHour(_Journey):
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        cls._open()
+
     def _beat(self, *, wire=None, sign=None):
         out = worker.beat(self.conn, tenant_id=T1, adapter=wire,
                           understanding=self._understanding(), sign=sign,
