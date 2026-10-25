@@ -3,7 +3,7 @@
 2026-09-30 for the shield seats).
 
 `db/fixtures/FICTIONAL_CAMPUS_REGISTRY.md` is the registry the hand fills
-every later campus-fact fork from; migration 0129 seeds its first table into
+every later campus-fact fork from; migration 0133 seeds its first table into
 `spine.operator_roles`; `packages/spine/roles.py` reads it. Written by maker
 5103 (Claude Opus 5.5) before the table and the reader existed.
 
@@ -33,7 +33,7 @@ What this file does not witness: who CALLS the reader. No consumer is wired
 in this unit (AC-2's cure 5 and AC-16's fork F-2 consume it in their own
 rounds), so nothing here proves an approval or a shield resolution is
 refused; and a non-synthetic tenant flipped from synthetic after a shield
-seat exists keeps it (the enclosure's ceiling, 0129's header).
+seat exists keeps it (the enclosure's ceiling, 0133's header).
 
 Disclosed 2026-10-13 (round 2; doors 5107 and 5108, each their A1): the
 application role can create a shield seat on a non-synthetic campus by
@@ -123,7 +123,7 @@ class OperatorRoles(unittest.TestCase):
             got = cur.fetchall()
         self.assertEqual(
             sorted(got, key=repr), sorted(want, key=repr),
-            "migration 0129's seed and section 1 of "
+            "migration 0133's seed and section 1 of "
             "db/fixtures/FICTIONAL_CAMPUS_REGISTRY.md disagree; change both "
             "in one act")
 
