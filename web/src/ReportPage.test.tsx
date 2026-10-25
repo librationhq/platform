@@ -127,12 +127,12 @@ describe('the rendered emergency guidance confirmation', () => {
   const json = (value: unknown, status = 200) =>
     new Response(JSON.stringify(value), { status })
 
-  async function send(seal: () => Promise<Response>, queued = false,
+  async function send(seal: (init?: RequestInit) => Promise<Response>, queued = false,
                       receipt: string | null = RECEIPT, reportId = 'r-fictional') {
     const sealPath = `/api/reports/${reportId}/deflection-rendered`
-    const read = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const read = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       if (input === '/api/intake/safety-posture') return json({ elevate_safety_line: false })
-      if (input === sealPath) return seal()
+      if (input === sealPath) return seal(init)
       if (input !== '/api/reports') throw new Error(`Unexpected request: ${input}`)
       return json({ disposition: queued ? 'queued' : 'admitted',
         report_id: queued ? null : reportId, card_id: queued ? null : 'c-fictional',
@@ -184,7 +184,7 @@ describe('the rendered emergency guidance confirmation', () => {
     const admitted = await send(seal)
     await screen.findByText('This guidance was recorded.')
     expect(admitted.seals()).toHaveLength(1)
-    expect(admitted.seals()[0][1]).toEqual({ method: 'POST' })
+    expect(admitted.seals()[0][1]).toEqual({ method: 'POST', signal: expect.any(AbortSignal) })
     admitted.unmount()
     vi.restoreAllMocks()
     const queued = await send(seal, true)
@@ -295,5 +295,145 @@ describe('the rendered emergency guidance confirmation', () => {
     await screen.findByText(unconfirmed, { exact: false })
     expect(screen.queryByText('This guidance was recorded.')).toBeNull()
     expect(view.seals()).toHaveLength(1)
+  })
+
+  // The bound on each seal attempt: the provisional setting SEAL_WAIT_MS,
+  // registered in exchange/PROVISIONAL_SETTINGS.md. Only setTimeout and
+  // clearTimeout are faked. Testing Library drains each async query with a
+  // setTimeout(0), and advances fake time itself only when a `jest` global
+  // exists, so a test-local one stands in while the fake clock runs; it is
+  // removed with the fake clock, and every advance here is explicit.
+  const BOUND_MS = 10_000
+  const recorded = 'This guidance was recorded.'
+  const recordStep = 'Redirecting you to people is a step we record, not an exit.'
+  // A request that never answers, as a browser's fetch does: it settles only
+  // when its signal aborts, and then rejects with the signal's reason.
+  const hang = (init?: RequestInit) => new Promise<never>((_resolve, reject) => {
+    const signal = init?.signal
+    signal?.addEventListener('abort', () => { reject(signal.reason) }, { once: true })
+  })
+  const shim = globalThis as { jest?: { advanceTimersByTime(ms: number): void } }
+  const fakeTimeouts = () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    shim.jest = { advanceTimersByTime: (ms) => { vi.advanceTimersByTime(ms) } }
+  }
+  const realTimeouts = () => { vi.useRealTimers(); delete shim.jest }
+  const elapse = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+  const signalOf = (call: [unknown, RequestInit?]) => call[1]?.signal ?? undefined
+  const retryButton = () => screen.getByRole('button', { name: retryName }) as HTMLButtonElement
+
+  it('bounds a seal that never answers: nothing at the bound less 1 ms, the failure words and a retry at it', async () => {
+    const rejections: unknown[] = []
+    const observe: RejectionListener = (reason) => { rejections.push(reason) }
+    proc.on('unhandledRejection', observe)
+    fakeTimeouts()
+    try {
+      const seal = vi.fn()
+        .mockImplementationOnce(hang)
+        .mockImplementationOnce(() => Promise.resolve(json({ sealed: true, already_sealed: true })))
+      const view = await send(seal)
+      await elapse(BOUND_MS - 1)
+      expect(screen.queryByText(unconfirmed, { exact: false })).toBeNull()
+      expect(screen.queryByRole('button', { name: retryName })).toBeNull()
+      expect(view.seals()).toHaveLength(1)
+      const first = signalOf(view.seals()[0])
+      expect(first?.aborted).not.toBe(true)
+      await elapse(1)
+      expect(screen.queryByText(unconfirmed, { exact: false })).not.toBeNull()
+      expect(first).toBeInstanceOf(AbortSignal)
+      expect(first?.aborted).toBe(true)
+      expect(retryButton().disabled).toBe(false)
+      expect(screen.getByText(unconfirmed, { exact: false }).closest('[role="status"]')
+        ?.textContent).toContain('DRAFT — not seated')
+      expect(screen.queryByText(recorded)).toBeNull()
+      expect(screen.getByRole('main').textContent).not.toContain(recordStep)
+      realTimeouts()
+      await act(async () => { await macrotask(); await macrotask() })
+      expect(rejections).toEqual([])
+      fireEvent.click(retryButton())
+      await screen.findByText(recorded)
+      expect(view.seals()).toHaveLength(2)
+      const second = signalOf(view.seals()[1])
+      expect(second).toBeInstanceOf(AbortSignal)
+      expect(second).not.toBe(first)
+      expect(second?.aborted).toBe(false)
+    } finally {
+      realTimeouts()
+      proc.off('unhandledRejection', observe)
+    }
+  })
+
+  it('bounds a body that never arrives after its headers', async () => {
+    fakeTimeouts()
+    try {
+      const view = await send((init) => Promise.resolve(
+        { ok: true, status: 200, json: () => hang(init) } as unknown as Response))
+      await elapse(BOUND_MS - 1)
+      expect(screen.queryByText(unconfirmed, { exact: false })).toBeNull()
+      await elapse(1)
+      expect(screen.queryByText(unconfirmed, { exact: false })).not.toBeNull()
+      expect(retryButton().disabled).toBe(false)
+      expect(screen.queryByText(recorded)).toBeNull()
+      expect(view.seals()).toHaveLength(1)
+    } finally {
+      realTimeouts()
+    }
+  })
+
+  it('bounds the retry the same way: its own bound returns the failure words and an enabled retry', async () => {
+    fakeTimeouts()
+    try {
+      const seal = vi.fn()
+        .mockImplementationOnce(() => Promise.reject(new Error('offline')))
+        .mockImplementationOnce(hang)
+      const view = await send(seal)
+      await screen.findByText(unconfirmed, { exact: false })
+      fireEvent.click(retryButton())
+      expect(view.seals()).toHaveLength(2)
+      await elapse(BOUND_MS - 1)
+      expect(retryButton().disabled).toBe(true)
+      await elapse(1)
+      expect(retryButton().disabled).toBe(false)
+      expect(screen.getByText(unconfirmed, { exact: false })).toBeTruthy()
+      expect(screen.queryByText(recorded)).toBeNull()
+      expect(signalOf(view.seals()[1])?.aborted).toBe(true)
+    } finally {
+      realTimeouts()
+    }
+  })
+
+  it.each(['confirmed', 'rejected'])('leaves no live bound after a %s attempt', async (outcome) => {
+    fakeTimeouts()
+    try {
+      const view = await send(outcome === 'confirmed'
+        ? () => Promise.resolve(json({ sealed: true, already_sealed: false }))
+        : () => Promise.reject(new Error('offline')))
+      await screen.findByText(outcome === 'confirmed' ? recorded : unconfirmed, { exact: false })
+      const before = screen.getByRole('main').innerHTML
+      await elapse(BOUND_MS)
+      expect(signalOf(view.seals()[0])?.aborted).toBe(false)
+      expect(screen.getByRole('main').innerHTML).toBe(before)
+      expect(view.seals()).toHaveLength(1)
+    } finally {
+      realTimeouts()
+    }
+  })
+
+  it('does not abort a hanging seal on unmount; under StrictMode the first attempt runs on', async () => {
+    fakeTimeouts()
+    try {
+      const view = await send(hang)
+      await elapse(BOUND_MS - 1)
+      expect(screen.queryByText(unconfirmed, { exact: false })).toBeNull()
+      expect(view.seals()).toHaveLength(1)
+      const signal = signalOf(view.seals()[0])
+      expect(signal?.aborted).toBe(false)
+      view.unmount()
+      expect(signal?.aborted).toBe(false)
+      await elapse(1)
+      expect(signal?.aborted).toBe(true)
+    } finally {
+      realTimeouts()
+    }
   })
 })

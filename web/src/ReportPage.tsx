@@ -294,6 +294,12 @@ function ReceiptLink({ receipt }: { receipt: string }) {
   )
 }
 
+// How long one render-seal attempt (its headers and its body) may wait
+// before the page shows the failure words and an enabled retry —
+// PROVISIONAL (ruling 72): chosen by the hand on 2026-10-25, unmeasured,
+// with its row in exchange/PROVISIONAL_SETTINGS.md.
+const SEAL_WAIT_MS = 10_000
+
 function Deflection({
   reportId,
   queued,
@@ -324,9 +330,13 @@ function Deflection({
     const attempt = { reportId, pending: true, confirmed: false }
     request.current = attempt // synchronous guard against repeated clicks
     setConfirmation({ reportId, state: retry ? 'retrying' : 'pending' })
+    // Each attempt is bounded, headers and body; the abort lands in the catch.
+    const controller = new AbortController()
+    const bound = setTimeout(() => { controller.abort() }, SEAL_WAIT_MS)
     try {
       const response = await fetch(`/api/reports/${reportId}/deflection-rendered`, {
         method: 'POST',
+        signal: controller.signal,
       })
       if (!response.ok) throw new Error('Render confirmation refused')
       const body: unknown = await response.json()
@@ -344,6 +354,7 @@ function Deflection({
         setConfirmation({ reportId, state: 'failed' })
       }
     } finally {
+      clearTimeout(bound)
       attempt.pending = false
     }
   }
