@@ -558,7 +558,8 @@ class LandingEngine(unittest.TestCase):
         msgfile = o / "run" / "land-msg.txt"
         kept = msgfile.read_text()
         msgfile.write_text(kept + "\n")
-        with mock.patch.object(gate, "hold", lambda c: None), self.real_origin()[0], self.real_origin_prs():
+        with mock.patch.object(os, "getloadavg", lambda: (30.0, 30.0, 30.0)), self.host("/bin/zsh\n"), \
+                self.real_origin()[0], self.real_origin_prs():           # the real hold runs: only the host's reads answered
             self.refuses("gate", "the message moved since the run wrote it")
             msgfile.write_text(kept)
             git(self.clone, "config", "url.https://example.org/x.pushInsteadOf", GH)
@@ -1033,7 +1034,7 @@ class LandingEngine(unittest.TestCase):
         with self.real_origin()[0], self.real_origin_prs():
             self.refuses("run", "the signing door's report carries no line `PACKAGE ")
 
-    # ---- the cap (ruling 290) and the gate's hold (ruling 284) ------------------------------------------
+    # ---- the cap (ruling 290) and the gate's hold: another gate's oracle, Docker down; no load ceiling ---------
     def test_an_oversized_records_lane_splits_under_the_threshold_and_a_failed_split_refuses(self):
         with mock.patch.object(carry, "home", lambda: HOME):
             c = checks.Ctx(manifest.load(self.write_manifest()), self.clone, self.root / "hand", TODAY, False)
@@ -1069,10 +1070,23 @@ class LandingEngine(unittest.TestCase):
         (self.root / "fx.toml").write_text(toml(json.loads(json.dumps(self.m))), encoding="utf-8")
         return self.root / "fx.toml"
 
-    def test_a_load_of_eight_or_more_holds_the_gate(self):
-        with mock.patch.object(gate, "load_1min", lambda: 8.5):
-            with self.assertRaisesRegex(landing.Refused, "the 1-minute load is 8.50, 8 or more: the gate waits"):
-                gate.hold(None)
+    def host(self, ps, ps_rc=0):
+        """The hold's two reads of the host answered: the process table (`ps`, as given) and `docker info` (up).
+        Every other argv the gate runs goes to the real `run`."""
+        real = gate.run
+
+        def answer(argv, *a, **kw):
+            if argv[0] == "ps":
+                return subprocess.CompletedProcess(argv, ps_rc, ps, "")
+            if list(argv[:2]) == ["docker", "info"]:
+                return subprocess.CompletedProcess(argv, 0, "", "")
+            return real(argv, *a, **kw)
+        return mock.patch.object(gate, "run", answer)
+
+    def test_no_load_holds_the_gate(self):
+        # no load, CPU or headroom gate: the founder's ruling of 2026-10-25, not yet on main
+        with mock.patch.object(os, "getloadavg", lambda: (30.0, 30.0, 30.0)), self.host("/bin/zsh\n"):
+            self.assertIsNone(gate.hold(None))
 
     def test_the_check_runs_are_derived_from_the_workflows(self):
         self.assertEqual(gate.check_run_names(self.clone), ["shard 1 of 2", "shard 2 of 2", "the deterministic checker"])

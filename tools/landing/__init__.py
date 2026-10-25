@@ -42,7 +42,6 @@ FIX_PLAN, LOG = "fix_plan.md", "session/HANDOFF_LOG.md"
 #: The walls (THE_HANDOFF §2): never opened, never carried, never staged.
 WALLED = re.compile(r"(^|/)sheets/|exchange/founder-lane/|exchange/sealed-lane/|DOSSIER"
                     r"|crucible/ANSWERS|(^|/)\.env")
-LOAD_CEILING = 8.0          # ruling 284: no gate at a 1-minute load of 8 or more
 
 
 class Refused(Exception):

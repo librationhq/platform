@@ -1,4 +1,4 @@
-"""The gate and after: the load hold (ruling 284), Docker, `scripts/land.sh` in the
+"""The gate and after: the hold (another gate's oracle, Docker; no load ceiling), `scripts/land.sh` in the
 foreground with its capture, then CI read by the raw API (THE_HANDOFF §4.5) with the
 check-run names derived from the workflow files, never typed — and the ruling-13
 state printed: the suite, the signer, the basis. It never merges: the hand merges.
@@ -11,12 +11,8 @@ import tempfile
 import time
 from pathlib import Path
 
-from . import LOAD_CEILING, SLUG, landing_tree, last_line, refuse, run, sha256
+from . import SLUG, landing_tree, last_line, refuse, run, sha256
 from . import checks
-
-
-def load_1min() -> float:
-    return os.getloadavg()[0]
 
 
 def oracle_running() -> bool:
@@ -26,9 +22,7 @@ def oracle_running() -> bool:
 
 
 def hold(c) -> None:
-    load = load_1min()
-    if load >= LOAD_CEILING:
-        refuse(f"the 1-minute load is {load:.2f}, {LOAD_CEILING:g} or more: the gate waits (ruling 284)")
+    # no load, CPU or headroom ceiling: the founder's ruling of 2026-10-25, not yet on main
     if oracle_running():
         refuse("another gate's oracle is running on this host (evals/run_evals.py): the gate waits (ruling 284)")
     if run(["docker", "info"]).returncode:

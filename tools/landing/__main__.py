@@ -6,7 +6,7 @@ dry      the merge, the carry and the texts in a temporary shared clone; nothing
 run      the same pass again in a temporary clone, compared with the dry run's (refuses if the date,
          main, the manifest or any text moved), then the real write in <clone>: the merged tree and the
          carried records staged, the banner and the log entry unstaged — one squash-ready commit.
-gate     the load hold, Docker, scripts/land.sh in the foreground with its capture, CI by the raw API,
+gate     the hold (another gate's oracle, Docker), scripts/land.sh in the foreground with its capture, CI by the raw API,
          the ruling-13 state printed. Never merges.
 records  after the code PR merged: records-lane part K built in <clone>, its message to --out.
 """
@@ -36,7 +36,8 @@ def package_digest(texts_: dict) -> str:
 
 
 def capture_path(c, out) -> Path:
-    """The gate's capture, named so the load rule's `land-capture-*.txt` glob sees an engine gate running."""
+    """The gate's capture, named in the `land-capture-*.txt` form THE_HANDOFF's capture counts glob
+    (`exchange/THE_HANDOFF.md:1086`)."""
     return Path(out) / "run" / f"land-capture-{c.u['id'].lower()}.txt"
 
 
