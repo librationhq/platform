@@ -2198,3 +2198,29 @@ The apply harness printed:
 **Doors owed on this re-binding:** ruling 123's two, an ordinary door's signature over journey 1's bytes at `8af2dbf8…` and a second door's written NO. Door 5063's signature at `75407260…` covers the bytes before this note, not these.
 
 **Revert:** `git revert <this note's commit>`. No revert has been run.
+
+## 34 (provisional, PG-1) · 2026-10-25 — the page-delivery word's card-scope widening is enumerated and re-witnessed, four count pins and the insert-only census move, the stop order gains organ 11, and journey 2 and the living loop re-bind (maker 6622, stream C; rulings 64, 89, 123 and 235; PR-187(1))
+
+*Written inside branch `claude/c-pg1-delivery-6622` off `7d9185ac` under ruling 235; unlanded. Main's last top-level entry is 33 and other branches also claim 34 onward, so the number is provisional and the hand assigns it at integration; nothing above is edited.*
+
+- **What changed (instrument files, against `7d9185ac`):**
+  - `packages/spine/tests/test_migrations.py` +27 −2: one `ALLOWED_WEAKENINGS` key, `"0133": ["DROP CONSTRAINT"]`, with its authorization comment; the ENABLE ALWAYS anchor 112 → 113 and the ENABLE RLS anchor 64 → 66, with one dated comment and one dated docstring paragraph.
+  - `db/apply_harness.py` +45 −0: one function, `probe_page_delivery_word()`, and one call to it in `main()` after `probe_0127_governed_handoff()` and before the GREEN line.
+  - `packages/spine/tests/test_access_matrix.py` +6 −2: the surface total 85 → 87, one dated clause.
+  - `packages/spine/tests/test_tenant_coherence.py` +6 −2: the internal RI trigger total 456 → 472, one dated clause.
+  - `packages/spine/tests/test_schema_immutability.py` +4 −1: `"spine.oncall_roster"` joins `INSERT_ONLY_TABLES`, with one dated `#:` line.
+  - `packages/spine/tests/test_living_loop.py` +5 −1: the stop-order list gains `"page_delivery"` after `"page"`, with its comment.
+  - `tools/stranger_sources.json` +2 −2: journey 2's digest `d9a7c75e87c6287c6db87180834c1ffcb448ee3c184b90107fdfe4cc6c1e393f` → `713327076731ff04b1b9273d7f5636d8fb4277e7d0003d66e1a6847bceeffa6b`; the living loop's `2ad86c75ef65a5f532ffae6f2048d94db50995065f0487724a2ab7e0c541c8d6` → `791239153b23f23627b793b00d2d2c006497043a20afabc399292307ab9d0111`. The other 12 digests, `reviewed_base` and `required_ids` did not move.
+  - Did not move: `test_tenant_coherence`'s governed foreign-key pin (53; the head measures 55) and DESIGN §11's A20 row (the head derives 120 / 94 / 125 / 94); both are outside the unit's edit scope and both tests are red at the head, named for root in the maker's report.
+- **Why:**
+  - The widening: card_scope is restated whole from its newest statement (0127), every arm byte-identical (a mechanical diff of the two blocks with the one added token removed prints nothing), with exactly one token added to the card-free enumerated list, `'page.delivery_attempted'`, ratified on the founder's behalf by the substitute founder under A41 (Q-002), not by him. A fold-quarantine page has no card, so its delivery seal must say `scope`. L6 refused the unenumerated DROP CONSTRAINT first (`AssertionError: Lists differ: ['DROP CONSTRAINT'] != []`); the re-witness prints its line in db-apply.
+  - The pins, each by its measured contribution: ALWAYS +1 (the roster's insert-only trigger) and RLS +2 (the two new tables), counted over the migrations at `7d9185ac` (112, 64) and at the head (113, 66) and over the migration alone (1, 2); the surface total +2 (the two tables) and the RI trigger total +16 (four FKs × 4), each the head's red value against the landed pin; the census and the stop order by their own messages.
+  - The two bound files, by PR-187(1): the stop-order pin is forced by its own message, and journey 2's "no pager wire" became false at the build, corrected words-only in its own commit.
+- **Ruling 123's five conditions, per re-bound file (journey 2; the living loop):**
+  1. An ordinary door over the file's bytes: owed — this round's ordinary door on the file's bytes, entered by a later dated line.
+  2. A second door charged only with ruling 123's question: owed — entered by a later dated line.
+  3. One digest per changed bound file: met (the two above).
+  4. The refusal recorded first: met — `check_source()` refused the living loop at the build's instrument commit and journey 2 at its correction commit (the maker's report).
+  5. This entry, the revert and the digest.
+- **Revert:** F, E, D, C, B, A2, A together, newest first, never one alone.
+- **Digest:** the next digest after the landing.
