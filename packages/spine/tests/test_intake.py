@@ -710,7 +710,7 @@ class IntakeSliceTest(unittest.TestCase):
         so that before the build this is an assertion failure, not an
         ERROR; and `tripwire_hit` must fire on the entry's own text. The
         known collisions are a trade, not a failure mode: they are carried
-        in the lexicon's header and his digest, never asserted here.
+        in his digest, never asserted here.
 
         σ: narrow `jump off` (to `jump off the`) — red at that entry. First
         assertion expected to fail before the build: 'suicid' not found in
