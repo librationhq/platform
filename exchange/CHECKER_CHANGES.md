@@ -1179,6 +1179,6 @@ No checker, gate, workflow, bound file, numbered register entry or instrument mo
 
 **Its witnesses.** One hermetic test module, `packages/spine/tests/test_landing_engine.py`.
 
-**Doors.** An ordinary door and a bypass door over this branch's head are owed. Doors 6332 (ordinary) and 6333 (bypass) refused the earlier head `f67d61c1c`; the commits after it are maker 6336's answer to their blocking findings, not yet doored.
+**Doors.** An ordinary door and a bypass door over this branch's head are owed. Doors 6332 (ordinary) and 6333 (bypass) refused the earlier head `f67d61c1c`, and doors 6342 (ordinary) and 6343 (bypass) refused `1fe269098`; the commits after `f67d61c1c` up to `1fe269098` are maker 6336's answer to the first pair's blocking findings, and the commits after `1fe269098` are maker 6346's answer to the second pair's, not yet doored.
 
 **Reversal.** A reviewed reversal PR removes `tools/landing/`, its test module and its manifests together, and appends a dated entry here pointing back to this one; this entry stays.
