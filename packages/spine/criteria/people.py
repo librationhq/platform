@@ -783,12 +783,18 @@ def not_consumed(*, ratified: str, why: str) -> dict:
 
 
 #: GROUNDWORK §7d row 6 (D-048), against §5.5/B-2.
+#: 2026-10-01 (RA-1, D-7): the `why` is amended going forward. It read
+#: ~~"the B-2 living-audience guard that would consume it is §5.5 machinery
+#: and is unbuilt; this computation measures no audience against those
+#: bands"~~ — true until `notify/living_audience.py` consumed row 6 on a
+#: standing notice. Rows sealed before carry the old words, and keep them.
 NO_MAGNITUDE_SEEDS = not_consumed(
     ratified="GROUNDWORK §7d row 6 — living-audience magnitude guard, "
              ">5% or >25 members parks (ratified wholesale, D-048)",
-    why="the B-2 living-audience guard that would consume it is §5.5 "
-        "machinery and is unbuilt; this computation measures no "
-        "audience against those bands")
+    why="the B-2 living-audience guard consumes it after approval, on a "
+        "standing notice (notify/living_audience.py), never inside this "
+        "computation; this computation measures no audience against "
+        "those bands")
 
 #: GROUNDWORK §7d row 9 (D-048), against §5.6.
 NO_DOUBT_EXPANSION_CEILING = not_consumed(
@@ -949,7 +955,7 @@ def _as_of_utc(recipient) -> str:
 
 def seal_assessment(conn, *, audience: Audience, criteria_version: str,
                     registry_thresholds: dict,
-                    harm_correction: bool = False) -> str:
+                    harm_correction: bool = False, seeds=None) -> str:
     """§5.5 step 6 — *"Snapshot everything — criteria version, graph
     release, memberships-as-of — into `impact.assessed`."*
 
@@ -988,6 +994,12 @@ def seal_assessment(conn, *, audience: Audience, criteria_version: str,
     same finding as the absent doubt-rule registry — so inventing a
     versioning scheme here would be a vocabulary nobody ratified.
 
+    **`seeds` ARE THE §5.5 STEP-1 ENTITIES THIS AUDIENCE EXPANDED FROM
+    (0129; RA-1, 2026-10-01)**, recorded so the living-audience comparison
+    observes a standing notice under the SAME seeds instead of guessing
+    them. `None` records none — a confession, or a hand-built audience —
+    and the comparison refuses such a snapshot by name.
+
     One transaction: the snapshot row and its seal land together or
     neither does (§5.7, the idiom `route/apply.py` established).
     """
@@ -1010,6 +1022,16 @@ def seal_assessment(conn, *, audience: Audience, criteria_version: str,
             "the graph release is missing, so the snapshot cannot say "
             "which graph produced this audience — §5.5 PINS the release "
             "per assessment and `graph_release_ref` is NOT NULL")
+    # THE SEEDS ARE HELD TO THE SAME NAME SHAPE AS EVERYTHING ELSE THIS
+    # INSERT-ONLY ROW SEALS, and checked HERE, inline: a helper would be a
+    # new `is_name_shaped` caller, and `test_workorder`'s shield census
+    # derives and pins that set (the RA-1 errata's A7).
+    if seeds is not None and (
+            type(seeds) not in (list, tuple) or not seeds
+            or not all(type(s) is str and is_name_shaped(s) for s in seeds)):
+        raise ValueError(
+            "seeds must be a non-empty list of name-shaped entity refs — "
+            "they are sealed into a row that can never be corrected")
 
     # **THE DIGEST COMMITS TO THE MEMBERSHIP EVIDENCE**, sorted so the
     # same evidence digests the same however the rows arrived. Declared
@@ -1214,12 +1236,14 @@ def seal_assessment(conn, *, audience: Audience, criteria_version: str,
                 "threshold_versions, recipient_count, inclusion_traces, "
                 # 0086's LINEAGE marker, sealed with the row because the
                 # row can never be told anything afterwards.
-                "harm_correction) "
-                "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING snapshot_id",
+                "harm_correction, seeds) "
+                "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) "
+                "RETURNING snapshot_id",
                 (audience.tenant_id, audience.card_id, criteria_version,
                  audience.release_id, digest, json.dumps(thresholds),
                  len(audience.people), json.dumps(traces),
-                 bool(harm_correction)))
+                 bool(harm_correction),
+                 None if seeds is None else list(seeds)))
             snapshot_id = str(cur.fetchone()[0])
             # **EVERY WAY THE ANSWER IS SHORT RIDES IN THE SEAL.** §5.5
             # makes each of these a VISIBLE narrowing; a seal that

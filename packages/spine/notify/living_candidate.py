@@ -5,6 +5,16 @@ is unresolved; absence of wiring is not an authorization mechanism. The owner
 must supply an exclusively owned connection. Nothing here seals an assessment,
 writes an event, reconstructs history, or decides B2/B5. The result describes
 one repeatable-read observation, with no currentness claim after completion.
+
+2026-10-01 (RA-1), a dated line; the words above are kept: the first
+sentence is no longer true. Its one product caller is
+`notify/living_audience.py`, the living-audience comparison in the worker's
+last-inch organ, which reads a candidate on a FICTIONAL campus only (the
+enclosure, `spine.tenants.synthetic`) until §10's access logging is ON — the
+hand's reading of the plan's F-1 (door 4651's C1 fallback), reversible by the
+founder's word. The purpose/access-audit custody for a real campus stays
+unresolved, and the enclosure is what holds that line, not an absence of
+wiring.
 """
 from collections.abc import Mapping, Sequence
 from dataclasses import fields
