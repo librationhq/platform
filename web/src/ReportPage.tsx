@@ -303,21 +303,63 @@ function Deflection({
   queued: boolean
   receipt: string | null
 }) {
-  // §5.8: the deflection RENDERED — seal it now, exactly once. The seal
+  // §5.8: the deflection RENDERED — confirm that render. The seal
   // fires from the render effect, never from the submit path: a seal for
   // an unshown surface would be a false event.
-  const sealed = useRef(false)
+  // The callback deduplicates per card, including a lost reply followed by
+  // a retry. An attempted request is not a confirmed seal or a human ack.
+  const activeReport = useRef<string | null>(null)
+  const request = useRef<{
+    reportId: string; pending: boolean; confirmed: boolean
+  } | null>(null)
+  const [confirmation, setConfirmation] = useState<{
+    reportId: string | null
+    state: 'pending' | 'retrying' | 'failed' | 'confirmed'
+  }>({ reportId, state: 'pending' })
+
+  async function confirmRender(retry = false) {
+    if (reportId === null) return
+    if (request.current?.reportId === reportId
+        && (request.current.pending || request.current.confirmed)) return
+    const attempt = { reportId, pending: true, confirmed: false }
+    request.current = attempt // synchronous guard against repeated clicks
+    setConfirmation({ reportId, state: retry ? 'retrying' : 'pending' })
+    try {
+      const response = await fetch(`/api/reports/${reportId}/deflection-rendered`, {
+        method: 'POST',
+      })
+      if (!response.ok) throw new Error('Render confirmation refused')
+      const body: unknown = await response.json()
+      if (typeof body !== 'object' || body === null || Array.isArray(body)
+          || !('sealed' in body) || body.sealed !== true
+          || !('already_sealed' in body) || typeof body.already_sealed !== 'boolean') {
+        throw new Error('Render confirmation missing')
+      }
+      attempt.confirmed = true
+      if (activeReport.current === reportId && request.current === attempt) {
+        setConfirmation({ reportId, state: 'confirmed' })
+      }
+    } catch {
+      if (activeReport.current === reportId && request.current === attempt) {
+        setConfirmation({ reportId, state: 'failed' })
+      }
+    } finally {
+      attempt.pending = false
+    }
+  }
+
   useEffect(() => {
     // No reportId means the submission is QUEUED: the guidance below is
     // shown regardless (it is for the person, not the record), but there
     // is no report to seal against yet. Sealing anyway would attest a
     // deflection on a record that does not exist.
-    if (reportId === null || sealed.current) return
-    sealed.current = true
-    void fetch(`/api/reports/${reportId}/deflection-rendered`, {
-      method: 'POST',
-    })
+    activeReport.current = reportId
+    void confirmRender()
+    return () => { activeReport.current = null }
   }, [reportId])
+
+  const confirmationState = confirmation.reportId === reportId
+    ? confirmation.state : 'pending'
 
   return (
     <main className="deflection">
@@ -338,8 +380,28 @@ function Deflection({
         <p>
           Your report was <strong>not discarded</strong> — it continues on
           the normal path too, and the campus team will see it.
-          Redirecting you to people is a step we record, not an exit.
+          {confirmationState === 'confirmed' && (
+            <> Redirecting you to people is a step we record, not an exit.</>
+          )}
         </p>
+      )}
+      {/* R201: the server mints this receipt only on a fictional campus.
+          Until words are seated, a receiptless reply gets no new prose. */}
+      {reportId !== null && typeof receipt === 'string' && receipt.length > 0 && (
+        <div role="status" aria-live="polite">
+          {confirmationState === 'confirmed' && <p>This guidance was recorded.</p>}
+          {(confirmationState === 'failed' || confirmationState === 'retrying') && (
+            <>
+              <p>We could not confirm that this guidance was recorded. Do not
+                wait for confirmation — call the numbers above.</p>
+              <button type="button" onClick={() => { void confirmRender(true) }}
+                      disabled={confirmationState === 'retrying'}>
+                Try recording this guidance again
+              </button>
+            </>
+          )}
+          {confirmationState !== 'pending' && <small>DRAFT — not seated</small>}
+        </div>
       )}
       <p className="dim">
         This screen is shown by a fixed rule, before any AI reads your
