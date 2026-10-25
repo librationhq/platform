@@ -53,7 +53,7 @@ above it moves.
   arc)."~~ — CORRECTED 2026-10-26 (SR-1, maker 6620): and every session now
   carries a revocable session id (`sid`) that `session.py::logout` ends
   server-side. A logout begun at the IdP (back-channel or front-channel) is
-  still not here: it is Phase 2 (ruling 148).
+  still not here.
 * **No `at_hash`/`auth_time`/`acr`.** The code flow hands the ID token
   straight back over TLS from the token endpoint, which is what makes
   `at_hash` optional; the rest are policy claims nobody here has ruled on.
