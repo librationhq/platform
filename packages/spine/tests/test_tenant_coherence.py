@@ -282,8 +282,14 @@ class TenantCoherenceTest(unittest.TestCase):
         # Pinned exactly, like the access matrix's totals: a lawful
         # migration moves this number and says so in the same commit.
         self.assertEqual(
-            governed, 53,
-            f"the governed foreign-key count moved to {governed} (50 → 53 "
+            governed, 55,
+            f"the governed foreign-key count moved to {governed} (53 → 55 "
+            "on 2026-10-25, measured by maker 6630: PG-1's two "
+            "tenancy-carrying edges, each composite (tenant_id, …) per the "
+            "law — spine.page_delivery_attempts→pages (tenant_id, page_id) "
+            "and →oncall_roster (tenant_id, roster_revision, slot). Its two "
+            "tenant_id→tenants edges are the registry's own and are not "
+            "counted here. Before: 50 → 53 "
             "on 2026-09-30, measured by maker 4718: 0128's ride-back ask "
             "added THREE tenancy-carrying edges, each composite (tenant_id, "
             "…) per the law — spine.ride_back_asks→cards (tenant_id, "
