@@ -923,8 +923,8 @@ _UNRENDERED_ENGAGED = (
 #: predecessor: pass 1b's situation exactly. The guard records it
 #: manual_required / no_compatible_predecessor / discovery_only and pass 5
 #: pages the on-call human. Nothing is sent. Disjoint from 1b (which needs a
-#: report). (J6's pass 1c, unlanded on `claude/j6-held-card-4956`, sits beside
-#: this one; whichever lands second keeps both.)
+#: report). (J6's pass 1c sits beside this one; the two are disjoint: 1c
+#: needs a `member_web` report and 1d needs none, so no card meets both.)
 # ponytail: `_discover` does not re-read this predicate under the card lock,
 # pass 1b's ceiling: no product path gives a bare appeal card a report.
 _APPEAL_ENGAGED = (
@@ -1575,7 +1575,7 @@ def sweep(conn, *, tenant_id, fake, claimant, out=None) -> dict:
       over_budget — accept calls that took over one second (monotonic).
       failures — [{card_id | episode_id | page_id: the id, error: the
         exception's type name}], one per row move that raised any other
-        refusal (card_id in passes 1, 1b and 1c, page_id for a stale seal), and one per
+        refusal (card_id in passes 1, 1b, 1c and 1d, page_id for a stale seal), and one per
         `callback_error`.
       pages — pass 5, present once its configuration reads succeeded:
         {sent: page rows `_page` inserted, unconfigured: episodes marked
