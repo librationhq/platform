@@ -78,6 +78,26 @@ on CI's OpenSSL 3.0.x, and this file drives that same path (journey 3's own
 sentence). THE MIXED CLOCK, said once: the beats run at the story's `NOW`
 for the window, while the page's clock runs on the database's `now()`.
 
+**RED-FIRST — MEASURED on this module's first commit, on base `7d9185ac`:
+four sabotages, each one hunk of product bytes applied, the module run, the
+file restored with `git checkout` and the status checked empty; four red,
+each at the assertion it targets.**
+  * the sweep blind to a walk (`notify/restore_reach.py:828`, the walked
+    check's `resolved_at IS NOT NULL` gaining `AND false`) → ⑥'s first
+    beat opens a task for Wren again (`1 != 0` on `opened`), and that beat
+    pages her anew;
+  * the page lane's arm 3 selecting nothing (`paging.py:187`, `AND false`)
+    → ③'s `high_need_pages` (`0 != 1`);
+  * the page's `notice_id` key carrying the member's ref (`paging.py:180`,
+    `r.notice_id` → `r.member_ref`) → ③'s `page.sent` seal names a
+    resident;
+  * the resolve's compare-and-swap without `AND resolved_at IS NULL`
+    (`notify/restore_reach.py:971`) → ⑤'s second resolve answers 200, not
+    409.
+
+Not sabotaged, so not measured here: 0120's one-page-per-subject constraint,
+0091's partial unique index, and the 401s.
+
 No E* admission claim is made by this file; formal witness admission is a
 separate record.
 """
