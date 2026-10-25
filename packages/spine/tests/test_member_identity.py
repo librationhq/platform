@@ -7,7 +7,7 @@
 #   W2 superseded or opted-out contact
 #      treated as on file                 (sabotage: drop `superseded_at`)
 #   W3 the V02 case rule broken           (sabotage: case-fold the local part)
-#   W4 the one tenancy guard skipped      (sabotage: delete the guard call)
+#   W4 the one tenancy guard not called   (sabotage: delete the guard call)
 #   W5 the binding table's fences         (sabotage: drop the index's WHERE)
 #   W6 is_sensitive fails open            (sabotage: unknown kind -> False)
 #   W7 the static acceptance              (sabotage: plant a writer line)
@@ -46,7 +46,7 @@ IDENTITY = REPO / "packages" / "spine" / "member" / "identity.py"
 WRITER = re.compile(
     r'INSERT\s+INTO\s+"?spine"?\s*\.\s*"?member_subjects"?\b', re.I)
 SCANNED = ("packages", "db", "tools", "scripts")
-SKIP_PARTS = {"node_modules", ".venv", "__pycache__", ".git"}
+PRUNED_PARTS = {"node_modules", ".venv", "__pycache__", ".git"}
 
 
 def _writers(roots):
@@ -54,7 +54,7 @@ def _writers(roots):
     hits = []
     for root in roots:
         for f in sorted(root.rglob("*")):
-            if not f.is_file() or SKIP_PARTS & set(f.parts):
+            if not f.is_file() or PRUNED_PARTS & set(f.parts):
                 continue
             rel = f.relative_to(REPO).as_posix()
             if rel.startswith("packages/spine/tests/"):
