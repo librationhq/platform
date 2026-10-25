@@ -1,4 +1,4 @@
--- 0129_the_campus_seats_its_roles.sql — REG-1: the fictional campus's
+-- 0133_the_campus_seats_its_roles.sql — REG-1: the fictional campus's
 -- registry of roles becomes rows.
 --
 -- WHOSE, AND UNDER WHAT. The founder's ruling 259 of 2026-10-13, class 5
@@ -29,6 +29,13 @@
 -- handles: its re-cut, which consumes this table, drops its own seed and its
 -- `shield_seat` column, or the second seed meets operators' UNIQUE (tenant_id,
 -- handle).
+--
+-- RE-KEYED 0129 -> 0133 on 2026-10-25 (maker 6406, Claude Opus 5.5) in the
+-- re-cut of branch claude/reg1-recut-6406 onto main 7d9185ace: main holds
+-- HARDENER-1's 0129, AC-10's 0130, STAGING-1's 0131 and the appeals' 0132,
+-- so this file is 0133. Only this note, the name line and the
+-- schema_migrations row changed; the paragraph above is as maker 5103 wrote
+-- it on 2026-10-13, and the anchors are re-measured in test_migrations.
 --
 -- THE ROW. One grant: a seat of the directory (0092), a role, a zone or none,
 -- and who granted it when. A zone is a node id of the campus graph; NULL is
@@ -165,6 +172,6 @@ VALUES
      'shield_backup', NULL, 'hand:ruling-140');
 
 INSERT INTO spine.schema_migrations (version, file_sha256)
-VALUES ('0129', '(computed by the apply harness at apply time)');
+VALUES ('0133', '(computed by the apply harness at apply time)');
 
 COMMIT;

@@ -1332,11 +1332,11 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | `0126_stored_terminal_holds.sql` | 0 | 2 | 0 | 0 | 0 |
 | `0127_governed_emergency_handoff.sql` | 7 | 30 | 37 | 7 | 0 |
 | `0128_the_reporter_is_asked.sql` | 1 | 2 | 7 | 1 | 0 |
-| `0129_the_campus_seats_its_roles.sql` | 1 | 1 | 4 | 1 | 0 |
 | `0129_the_hardener_names_its_catalogs.sql` | 0 | 0 | 0 | 0 | 0 |
 | `0130_an_ambiguous_send_reconciles_or_resends.sql` | 0 | 3 | 1 | 0 | 0 |
 | `0131_a_staged_event_is_kept.sql` | 0 | 2 | 0 | 0 | 0 |
 | `0132_the_appeal_count_has_an_index.sql` | 0 | 0 | 0 | 0 | 0 |
+| `0133_the_campus_seats_its_roles.sql` | 1 | 1 | 4 | 1 | 0 |
 | **Total** | **66** | **98** | **238** | **65** | **52** |
 
 ## 3 · The state model — `packages/spine/statespec/`

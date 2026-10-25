@@ -2,7 +2,7 @@
 
 *The founder's ruling 259 of 2026-10-13, class 5 (`exchange/RULINGS_2026-10-13.md`, recorded by the hand at 02:07 IST): "a tracked file seating the fictional campus's seats and roles (shield officer and backup, approvers by zone, on-call seats, the member fixtures), from which the hand fills every later campus-fact fork." This file is that registry. It is authored by the hand (drafted by maker 5103, Claude Opus 5.5); none of its rows is the founder's words. Every name, handle, address and number in it is fictional (D-019): the register is `@example.edu` and `555-01xx`, and nothing else.*
 
-**A real campus provides the same shape through its own registry.** The rows below are fixtures because the campus is fiction: on a real campus every grant in section 1 is that campus's own act, made by its named humans and recorded with who granted it and when, and the shield officer and the named backup are the founder's alone (ruling 140 of 2026-09-30: "On any real campus both seats are created by you and by no one else; the build refuses to seed them outside the fictional enclosure"). Migration 0129's trigger is that refusal.
+**A real campus provides the same shape through its own registry.** The rows below are fixtures because the campus is fiction: on a real campus every grant in section 1 is that campus's own act, made by its named humans and recorded with who granted it and when, and the shield officer and the named backup are the founder's alone (ruling 140 of 2026-09-30: "On any real campus both seats are created by you and by no one else; the build refuses to seed them outside the fictional enclosure"). Migration 0133's trigger is that refusal.
 
 ## How to read it
 
@@ -10,11 +10,11 @@
 - **A zone is a node id of the campus graph** (0032's `meridian-ridge-graph/v0`). ARCHITECTURE §7.1 scopes a role "by zone/building where the graph says so", and the schema names four such scopes: the one `site_zone` `zone-north`, the two `building`s it contains, `bldg-aspen` and `bldg-cedar`, and the one `floor_zone` `floor-aspen-2`. Each has an approver seat in section 1; one seat approves all four.
 - **`*` means campus-wide**: the grant satisfies every zone. In the database it is a NULL zone.
 - **A zoned grant satisfies its own zone only.** Containment is not walked: `bldg-aspen` lies inside `zone-north`, and a grant for `zone-north` alone does not answer for `bldg-aspen`. That is why section 1 names every scope.
-- **Section 1 is the database, byte for byte.** Migration 0129 seeds exactly its rows into `spine.operator_roles`, and `packages/spine/tests/test_operator_roles.py` parses the first table below and compares it with the seeded rows, in handle, display name (from `spine.operators`), role and zone. Change a row here and the migration in the same act, or that test is red.
+- **Section 1 is the database, byte for byte.** Migration 0133 seeds exactly its rows into `spine.operator_roles`, and `packages/spine/tests/test_operator_roles.py` parses the first table below and compares it with the seeded rows, in handle, display name (from `spine.operators`), role and zone. Change a row here and the migration in the same act, or that test is red.
 - **Section 2 is not seeded.** Each fixture creates its own members, contacts and seats in its own database; those rows record which journey relies on which fictional person, so a later fork reads the campus from one place.
 - **Reader:** `packages/spine/roles.py` (`holds`, `holders`) answers from section 1's table and from nothing else.
 
-## 1 · The seated roles (seeded by migration 0129 into `spine.operator_roles`)
+## 1 · The seated roles (seeded by migration 0133 into `spine.operator_roles`)
 
 | handle | display name | role | zone | relied on by |
 |---|---|---|---|---|
@@ -24,8 +24,8 @@
 | ops-lead | Operations Lead | approver | bldg-cedar | as above: Cedar Library, inside `zone-north` |
 | ops-lead | Operations Lead | approver | floor-aspen-2 | as above: Aspen Hall, level 2 |
 | r-okafor | R. Okafor | on_call | * | journey 2's `ASSIGNEE` ("the night desk hands the corridor to R. Okafor"); holds no approver role, so AC-2's cure 5 has a seat with no approval right |
-| shield-officer | Shield Officer (fictional seat) | shield_officer | * | AC-16's fork F-2, "only the tenant's designated shield officer resolves them" (ARCHITECTURE §7.1); seated by 0129 under ruling 140 |
-| shield-backup | Shield Officer Backup (fictional seat) | shield_backup | * | AC-16's fork F-2, the named backup ARCHITECTURE §5.0 names "(an elevated report never deadlocks when the officer is out)"; seated by 0129 under ruling 140 |
+| shield-officer | Shield Officer (fictional seat) | shield_officer | * | AC-16's fork F-2, "only the tenant's designated shield officer resolves them" (ARCHITECTURE §7.1); seated by 0133 under ruling 140 |
+| shield-backup | Shield Officer Backup (fictional seat) | shield_backup | * | AC-16's fork F-2, the named backup ARCHITECTURE §5.0 names "(an elevated report never deadlocks when the officer is out)"; seated by 0133 under ruling 140 |
 
 The two shield seats are seats of their own, outside the dispatch and approval chain, so an elevated report that implicates the people who run the campus's ordinary work will never be resolved by one of them, once AC-16's consumer reads this table. Until then nothing enforces it: both are ordinary console sign-in seats with 0092's sandbox password. Their handles and display names are the ones AC-16's branch `claude/ac16-shield-5007` chose for the same seats, so the two units name one campus.
 
