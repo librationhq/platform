@@ -282,6 +282,13 @@ class HoldsOperatorContextTest(unittest.TestCase):
         self.assertEqual(self.client.get('/api/console/session/whoami').status_code, 401)
 
     def test_signout_forgery_and_secret_rotation_cannot_turn_context_into_authentication(self):
+        # Sign in through the real login route, as main's test_session.py
+        # test_logout_clears_the_cookie does: a cookie set by hand carries no
+        # domain, so the server's sign-out deletion can never clear it.
+        self.client.cookies.clear()
+        signed_in = self.client.post('/api/console/session/login',
+                                     json={'handle': 'holds.operator', 'password': 'fixture'})
+        self.assertEqual(signed_in.status_code, 200, signed_in.text)
         context = self.context(self.who())
         self.client.post('/api/console/session/logout')
         refused = self.client.get('/api/console/session/whoami', headers={holds.HEADER: context.proof})
