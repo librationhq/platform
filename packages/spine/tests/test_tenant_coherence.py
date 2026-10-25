@@ -282,8 +282,13 @@ class TenantCoherenceTest(unittest.TestCase):
         # Pinned exactly, like the access matrix's totals: a lawful
         # migration moves this number and says so in the same commit.
         self.assertEqual(
-            governed, 53,
-            f"the governed foreign-key count moved to {governed} (50 → 53 "
+            governed, 54,
+            f"the governed foreign-key count moved to {governed} (53 → 54 "
+            "on 2026-10-13, measured by maker 5103: 0129's "
+            "spine.operator_roles added ONE tenancy-carrying edge, composite "
+            "(tenant_id, handle) into spine.operators per the law "
+            "(`operator_roles_seat_is_in_the_directory`); it carries no "
+            "separate tenant_id→tenants edge. Before: 50 → 53 "
             "on 2026-09-30, measured by maker 4718: 0128's ride-back ask "
             "added THREE tenancy-carrying edges, each composite (tenant_id, "
             "…) per the law — spine.ride_back_asks→cards (tenant_id, "
@@ -384,9 +389,14 @@ class TenantCoherenceTest(unittest.TestCase):
         # exactly the pre-cure list would have passed the floor added
         # to make that visible.
         self.assertEqual(
-            len(triggers), 456,
+            len(triggers), 460,
             f"the internal RI trigger count moved to {len(triggers)} "
-            "(440 → 456 on 2026-09-30, measured by maker 4718: 0128's "
+            "(456 → 460 on 2026-10-13, measured by maker 5103: 0129's "
+            "spine.operator_roles added ONE FK, the composite (tenant_id, "
+            "handle)→operators edge that moves the governed-edge pin 53 → "
+            "54; both sides carry a tenant_id, so ×4 = +4, its RI ENABLE "
+            "ALWAYS like all. Before: "
+            "440 → 456 on 2026-09-30, measured by maker 4718: 0128's "
             "spine.ride_back_asks added FOUR FKs, every one into a "
             "tenant-scoped table — tenant_id→tenants and the three composite "
             "edges into cards, reports and approvals that move the "
