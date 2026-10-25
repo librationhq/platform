@@ -1512,6 +1512,10 @@ _WEAKENING = re.compile(
     # the stripped ALWAYS anchor is 112 and ENABLE RLS stays 64. On this
     # branch alone (0001-0128 and 0131) it counts 108 and the assertion is
     # red by construction, as L3 is.
+    # Re-measured 2026-10-13 (maker 5103, REG-1, 0129): the stripped ALWAYS
+    # anchor is 107 (0129's `operator_roles_shield_enclosure`) and ENABLE
+    # RLS is 65 (spine.operator_roles); 106 and 64 are history.
+    # Re-measured 2026-10-25 (maker 6406, REG-1 re-cut onto main 7d9185ace, 0133): ALWAYS 113, ENABLE RLS 65.
     # **NOT WIDENED BEYOND HIS WORDS:** bare `ALTER TABLE … ENABLE
     # TRIGGER` also downgrades an ALWAYS trigger to origin-only and is
     # the same harm; he ruled REPLICA, the corpus carries the bare form
@@ -1923,6 +1927,18 @@ class TestMigrationCorpus(unittest.TestCase):
         (based on `a2eed0dfb`) 0129 and 0130 are absent, so the count is
         108 and this assertion, like L3, is red by construction; it is green
         merged after both.
+
+        **Re-measured 2026-10-13 (maker 5103, REG-1, 0129):** 129
+        migrations carry 107 comment-stripped ALWAYS occurrences and 65
+        ENABLE RLS, by the two regexes below over `strip_comments`; without
+        0129 they give 106 and 64, and 0129 alone gives 1 and 1. 0129 adds
+        one literal ALWAYS statement naming one pair
+        (`spine.operator_roles`: `operator_roles_shield_enclosure`, the row
+        trigger that refuses a shield seat outside the fictional enclosure,
+        ruling 140) and one ENABLE/FORCE RLS table. 106 and 64 above are
+        history; the other counts were not re-measured here.
+
+        **Re-measured 2026-10-25 (maker 6406, REG-1 re-cut onto main 7d9185ace, 0133):** 133 migrations, 113 ALWAYS, 65 ENABLE RLS.
         """
         # THE ANCHOR NUMBERS, MEASURED — not trusted. This is what makes
         # the docstring above recomputable: it REDs the day either anchor
@@ -1951,15 +1967,19 @@ class TestMigrationCorpus(unittest.TestCase):
         # Re-measured 2026-10-13 (maker 5100, round 5, re-keyed 0131): 112 =
         # main's 107 (with HARDENER-1) + AC-10's 3 + this unit's 2, over the
         # merged corpus; ENABLE RLS stays 64.
+        # Re-measured 2026-10-13 (maker 5103, 0129): 107 = 106 plus the
+        # shield enclosure's one trigger; ENABLE RLS 65 = 64 plus
+        # spine.operator_roles.
+        # Re-measured 2026-10-25 (maker 6406, re-cut, 0133): 113 = main's 112 + 0133's 1; ENABLE RLS 65.
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ALWAYS\s+TRIGGER", s, re.IGNORECASE))
-                for s in stripped), 112,
+                for s in stripped), 113,
             "the ENABLE ALWAYS TRIGGER anchor moved. Re-measure it here AND "
             "in the docstring above (and in `_WEAKENING`'s note) — a count "
             "that lives only in prose is one nobody recomputes")
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ROW\s+LEVEL\s+SECURITY", s,
-                               re.IGNORECASE)) for s in stripped), 64,
+                               re.IGNORECASE)) for s in stripped), 65,
             "the ENABLE ROW LEVEL SECURITY anchor moved — same rule, same "
             "two places")
 
