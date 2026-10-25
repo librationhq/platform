@@ -581,36 +581,67 @@ class LandingEngine(unittest.TestCase):
         self.assertIn("lands as entry 5.*", (self.clone / "exchange/CHECKER_CHANGES.md").read_text())
         fp = (self.clone / "fix_plan.md").read_text()
         self.assertIn("## Now (top unchecked item = next pass's work)\n\n> **⟢ 2026-10-14 · EVERY FIXTURE IS KEPT", fp)
-        # the records lane, once the code PR has merged (here: committed and pushed on the fixture's main); the manifest
-        # lands with the code, as a `tip = "self"` manifest does, and the hand's copy of it is what `records` reads
-        rel = "tools/landing/manifests/fx-1.toml"
-        put(self.clone, rel, toml(json.loads(json.dumps(self.m))))
+        # the records lane, once the code PR has merged: main receives only what `run` staged and left dirty (land.sh
+        # stages every dirty path), so no manifest lands with the code; `records` reads the run's manifest from wherever
+        # the hand keeps it, bound by the digest the code lane's README landed with (6342 B1, 6343 B1 and B2)
         git(self.clone, "add", "-A")
         git(self.clone, "commit", "-q", "-F", str(o / "run" / "land-msg.txt"))
         git(self.clone, "push", "-q", str(self.root / "remote.git"), "main")
+        rel, run_m = "tools/landing/manifests/fx-1.toml", self.root / "hand" / "run-manifest.toml"
+        moved = json.loads(json.dumps(self.m))                       # a lane row moved to not_carried after the code landing
+        row = moved["records"]["lane"].pop()
+        moved["records"]["not_carried"].append({"path": row["path"], "why": "set aside after the code landing"})
+        inv, repinned = self.root / "hand" / row["path"], json.loads(json.dumps(self.m))     # or re-pinned to other bytes
+        kept = inv.read_text()
+        diverged = kept.replace("Measured.", "Measured again.")
+        repinned["records"]["lane"][-1]["sha256"] = landing.sha256(diverged.encode())
+        refused = "is not the one the code lane's README carries on main"
+
+        def lands(m):                                                # a later landing puts a manifest's copy on main
+            put(self.clone, rel, toml(json.loads(json.dumps(m))))
+            git(self.clone, "add", "-A")
+            git(self.clone, "commit", "-q", "-m", "a later landing")
+            git(self.clone, "push", "-q", str(self.root / "remote.git"), "main")
         with mock.patch.object(checks, "remote_main", lambda d: git(d, "rev-parse", "HEAD")), self.real_origin_prs():
-            # 6333 B2: a lane row moved to not_carried between the code landing and `records` refuses
-            moved = json.loads(json.dumps(self.m))
-            row = moved["records"]["lane"].pop()
-            moved["records"]["not_carried"].append({"path": row["path"], "why": "set aside after the code landing"})
-            self.refuses("records", "is not the one main holds at its committed path", m=moved,
-                         mpath=self.root / "hand" / rel, extra=["--part", "1"])
-            out = self.passes("records", mpath=self.root / "hand" / rel, extra=["--part", "1"])
-        self.assertIn("READY — records part 1 of 1", out)
-        por = git(self.clone, "status", "--porcelain").split("\n")
-        self.assertIn("A  evidence/doors/fx-1-2026-10-14/README-records-1.md", por)
-        self.assertIn("A  evidence/makers/fx-1-2026-10-14/INV-FX1-5000.md", por)
-        self.assertIn("A  evidence/doors/fx-1-2026-10-14/DOOR-FX1-a-r2-5001.md", por)       # the round doors are records
-        self.assertIn(" M session/HANDOFF_LOG.md", por)
-        rmsg = (o / "records-1" / "land-msg.txt").read_text()
-        self.assert_records_correction(rmsg, 1)
-        self.assertTrue(rmsg.startswith("records: every fixture is kept by the schema — FX-1, the records lane, part 1 of 1"))
-        self.assertIn('Landing-Basis: founder 2026-10-14 · ruling 279 (exchange/RULINGS_2026-10-14.md:5 — "Yes") · on ruling '
-                      "13's three conditions (exchange/RULINGS_2026-09-12.md:262): the suite green, a checker that built none of "
-                      "it signs at the pull request, the basis in this commit", rmsg)
-        self.assertNotRegex(rmsg.split("Landing-Basis: ")[1], r"\bdoor\b|500\d", "the records basis names no door")
-        stated = int(re.search(r"its diff, measured as the CI door measures it, is ([\d,]+) bytes", rmsg).group(1).replace(",", ""))
-        self.assertEqual(stated, carry.diff_bytes(self.clone), "the records part is measured after its last write")
+            with self.subTest(case="the code lane's README carries the run's manifest digest"):
+                self.assertIn(f"`{cli.manifest_digest(manifest.load(self.root / 'fx.toml'))}`",
+                              (self.clone / "evidence/makers/fx-1-2026-10-14/README.md").read_text())
+            with self.subTest(case="a moved lane, passed directly"):
+                self.refuses("records", refused, m=moved, mpath=run_m, extra=["--part", "1"])
+            with self.subTest(case="a re-pinned lane, passed directly"):
+                inv.write_text(diverged)
+                try:
+                    self.refuses("records", refused, m=repinned, mpath=run_m, extra=["--part", "1"])
+                finally:
+                    inv.write_text(kept)
+            with self.subTest(case="the run's manifest, naming its signing door, with no copy on main (a typed tip)"):
+                out = self.passes("records", mpath=run_m, extra=["--part", "1"])
+                self.assertIn("READY — records part 1 of 1", out)
+                por = git(self.clone, "status", "--porcelain").split("\n")
+                self.assertIn("A  evidence/doors/fx-1-2026-10-14/README-records-1.md", por)
+                self.assertIn("A  evidence/makers/fx-1-2026-10-14/INV-FX1-5000.md", por)
+                self.assertIn("A  evidence/doors/fx-1-2026-10-14/DOOR-FX1-a-r2-5001.md", por)   # the round doors are records
+                self.assertIn(" M session/HANDOFF_LOG.md", por)
+                rmsg = (o / "records-1" / "land-msg.txt").read_text()
+                self.assert_records_correction(rmsg, 1)
+                self.assertTrue(rmsg.startswith("records: every fixture is kept by the schema — FX-1, the records lane, part 1 of 1"))
+                self.assertIn('Landing-Basis: founder 2026-10-14 · ruling 279 (exchange/RULINGS_2026-10-14.md:5 — "Yes") · on '
+                              "ruling 13's three conditions (exchange/RULINGS_2026-09-12.md:262): the suite green, a checker that "
+                              "built none of it signs at the pull request, the basis in this commit", rmsg)
+                self.assertNotRegex(rmsg.split("Landing-Basis: ")[1], r"\bdoor\b|500\d", "the records basis names no door")
+                stated = int(re.search(r"its diff, measured as the CI door measures it, is ([\d,]+) bytes", rmsg).group(1).replace(",", ""))
+                self.assertEqual(stated, carry.diff_bytes(self.clone), "the records part is measured after its last write")
+            git(self.clone, "reset", "-q", "--hard")
+            git(self.clone, "clean", "-fdq")
+            with self.subTest(case="the moved lane as the copy main holds"):
+                lands(moved)
+                self.refuses("records", refused, m=moved, mpath=self.clone / rel, extra=["--part", "1"])
+            with self.subTest(case="main's copy lacks the signing door, as a self tip's committed copy does"):
+                own = json.loads(json.dumps(self.m))
+                del own["records"]["signing_door"]
+                lands(own)
+                self.assertIn("READY — records part 1 of 1",
+                              self.passes("records", mpath=self.root / "hand" / rel, extra=["--part", "1"]))
 
     def real_origin_prs(self):
         return mock.patch.object(checks, "open_prs", lambda d: 0)

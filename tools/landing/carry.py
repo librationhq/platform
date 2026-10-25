@@ -12,6 +12,7 @@ import re
 from pathlib import Path
 
 from . import WALLED, fmt, git, last_line, listing, plural, refuse, sha256, tree_attr
+from .manifest import digest
 
 CAP_FILE, CAP_NAME, PREFIXES = "tools/door.py", "MAX_DIFF_BYTES", "MANIFEST_PREFIXES"
 RESERVE = 8_000        # ponytail: a fixed reserve for a part's log entry; `records` measures the real diff and refuses over the cap
@@ -217,7 +218,9 @@ def readme(c, rps, g: str, part=None, lane=None) -> str:
                 f"279): {role}. The unit's other "
                 f"{plural(len(lane['records']), 'report')} follow in the records lane, in "
                 f"{plural(len(lane['parts']), 'pull request')} after this one, each part with its own "
-                f"`README-records-<k>.md` in the directory it writes.\n\n")
+                f"`README-records-<k>.md` in the directory it writes.\n\n"
+                f"**The unit's manifest.** Its digest, its signing door aside, is `{digest(c.m)}`: the dry run and the "
+                "real run read a manifest with this digest, and `records` admits only a manifest that has it.\n\n")
         if doors and c.m["substance"]["checker_moves"].strip():
             from .texts import inline
             body += f"**The unit's checker moves, in the hand's words.** {inline(c.m['substance']['checker_moves'])}\n\n"
