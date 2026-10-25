@@ -11,7 +11,13 @@
 #   W5 F01 a campus that is not fictional    (S9 drop the route's check;
 #                                             S10 drop the wire's check)
 #   W6 A21 fresh or stale                    (S11 S12 S13)
+#   W7 F05 the per-contact bound and the
+#      handle+source throttle                (S14 a dead code is spent;
+#                                             S15 drop admit in verify)
+#   W8 one live code per contact, raced     (S16 drop the index)
 #   W9 the code itself                       (S17 random.randint)
+#   W10 the first statement; the framework  (S18 the flag read late)
+#   W11 F16 reports never wait on this door (S19, S20 in app.py)
 #   W12 one lock per campus, any spelling    (S21 the raw tenant id)
 #   W13 the documented flow                  (S2 again)
 #
@@ -428,7 +434,8 @@ class CodeDoorOnPostgres(unittest.TestCase):
     def test_A21_the_FRESHNESS_boundary(self):
         ref, h, cid = self._member("sms", bound=timedelta(days=90))
         rid = self._text(h)
-        self._age(rid, member_code.FRESHNESS + timedelta(hours=1))
+        # the literal 30 days: a moved window must red here (S13)
+        self._age(rid, timedelta(days=30) + timedelta(hours=1))
         self.assertFalse(self._fresh(ref, cid), "a text older than the "
                          "window counted")
         self._age(rid, timedelta(days=30) - timedelta(hours=1))
@@ -535,6 +542,164 @@ class CodeDoorOnPostgres(unittest.TestCase):
         stale = self.client.post("/m/code/verify", data={
             "handle": h2, "code": self._code_of(h2)})
         self.assertEqual(stale.content, member_code._STALE_PAGE.encode("utf-8"))
+
+
+    # ── W7 F05 (L-8) ────────────────────────────────────────────────────
+    def test_F05_at_most_ATTEMPTS_wrong_codes_per_contact_across_sources(self):
+        ref, h, cid = self._member("sms")
+        code = self._issue(h)
+        wrong = f"{(int(code) + 1) % 10 ** 6:06d}"
+        for src in ("203.0.113.60", "203.0.113.61", "203.0.113.62"):
+            for _ in range(2):
+                self.assertIsNone(self._verify(h, wrong, src))
+        self.assertEqual([r[1] for r in self._rows(cid)],
+                         [member_door.ATTEMPTS], "more than ATTEMPTS wrong "
+                         "codes were judged against one contact's code")
+        self.assertIsNone(self._verify(h, code, "203.0.113.63"))
+        before = len(self._sent_to(h))
+        self._issue(h, "203.0.113.64")
+        self.assertEqual(len(self._sent_to(h)), before, "a new code was "
+                         "sent while the dead one was unexpired: guessing "
+                         "restarts at once")
+        self._expire(cid)
+        self._issue(h, "203.0.113.64")
+        self.assertEqual(len(self._sent_to(h)), before + 1)
+
+    def test_F05_the_handle_source_throttle_holds_with_no_live_code(self):
+        ref, h, _ = self._member("sms")
+        for _ in range(member_door.ATTEMPTS):
+            self.assertIsNone(self._verify(h, "000000", "203.0.113.70"))
+        code = self._issue(h, "203.0.113.71")
+        k = member_door.throttle_key(h, "203.0.113.70")
+        self.assertIsNone(self._verify(h, code, "203.0.113.70"),
+                          "a throttled handle+source judged a proof")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT outcome FROM intake_meta.member_door_attempts "
+                        "WHERE tenant_id = %s AND throttle_key = %s "
+                        "ORDER BY attempted_at DESC LIMIT 1", (self.T1, k))
+            self.assertEqual(cur.fetchone()[0], "throttled")
+        self.assertEqual(self._verify(h, code, "203.0.113.72")[0], ref)
+
+    # ── W8 one live code per contact, raced ─────────────────────────────
+    def test_two_CONCURRENT_requests_make_ONE_code_and_ONE_message(self):
+        _, h, cid = self._member("sms")
+        pids = []
+
+        def b_side():
+            with psycopg.connect(self.db_util.DSN, autocommit=True) as c:
+                with c.cursor() as cur:
+                    cur.execute("SELECT set_config('app.tenant_id', %s, "
+                                "false)", (self.T1,))
+                    wire = fake_wire.FakeWire(cur, self.T1)
+                pids.append(c.info.backend_pid)
+                member_code.issue(c, self.T1, h, "203.0.113.81", wire)
+
+        with psycopg.connect(self.db_util.DSN, autocommit=True) as a:
+            with a.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (self.T1,))
+                wire = fake_wire.FakeWire(cur, self.T1)
+            with a.transaction():
+                member_code.issue(a, self.T1, h, "203.0.113.80", wire)
+                t = threading.Thread(target=b_side)
+                t.start()
+                self._await_lock(pids, t)
+        t.join(timeout=15)
+        self.assertFalse(t.is_alive(), "B never returned")
+        self.assertEqual(len(self._rows(cid)), 1, "two live codes for one "
+                         "contact")
+        self.assertEqual(len(self._sent_to(h)), 1, "two messages")
+
+    # ── W10 the first statement; the framework never answers ────────────
+    def _recording(self, seen):
+        from contextlib import contextmanager
+        real = member_code.session._conn
+
+        class Cur:
+            def __init__(s, c):
+                s._c = c
+
+            def __enter__(s):
+                s._c.__enter__()
+                return s
+
+            def __exit__(s, *a):
+                return s._c.__exit__(*a)
+
+            def execute(s, q, params=None):
+                seen.append(q)
+                return s._c.execute(q, params)
+
+            def __getattr__(s, n):
+                return getattr(s._c, n)
+
+        class Conn:
+            def __init__(s, c):
+                s._c = c
+
+            def cursor(s):
+                return Cur(s._c.cursor())
+
+            def __getattr__(s, n):
+                return getattr(s._c, n)
+
+        @contextmanager
+        def conn():
+            with real() as c:
+                yield Conn(c)
+        return mock.patch.object(member_code.session, "_conn", conn)
+
+    def test_each_route_reads_the_campus_flag_FIRST(self):
+        _, h, _ = self._member("sms")
+        calls = (lambda: self.client.get("/m/code"),
+                 lambda: self.client.post("/m/code", data={"handle": h}),
+                 lambda: self.client.post("/m/code/verify", data={
+                     "handle": h, "code": "123456"}))
+        for fictional in (True, False):
+            if not fictional:
+                with self.conn.cursor() as cur:
+                    cur.execute("UPDATE spine.tenants SET synthetic = false "
+                                "WHERE tenant_id = %s", (self.T1,))
+                self.addCleanup(self._fictional_again)
+            for call in calls:
+                seen = []
+                with self._recording(seen):
+                    call()
+                with self.subTest(fictional=fictional, first=seen[:1]):
+                    self.assertEqual(seen[:1], [member_code._SYNTHETIC])
+                    if not fictional:
+                        self.assertEqual(seen, [member_code._SYNTHETIC])
+
+    def test_the_FRAMEWORK_never_answers_on_these_routes(self):
+        ack = self.client.post("/m/code", data={"handle": UNMATCHED})
+        for path, want in (("/m/code", self._answer(ack)),
+                           ("/m/code/verify", self._refused())):
+            for kw in ({"content": b"\xff\xfehandle=\xff"},
+                       {"json": {"handle": UNMATCHED, "code": "123456"}},
+                       {"content": b""}):
+                with self.subTest(path=path, kw=kw):
+                    self.assertEqual(self._answer(self.client.post(path, **kw)),
+                                     want)
+
+    # ── W11 F16 ─────────────────────────────────────────────────────────
+    def test_F16_reports_and_the_911_redirect_never_wait_on_this_door(self):
+        boom = mock.Mock(side_effect=RuntimeError("the code door is down"))
+        client = self.TC(self.api.app, raise_server_exceptions=False)
+        self.addCleanup(client.close)
+        with mock.patch.object(member_door, "admit", boom), \
+                mock.patch.object(member_door, "record", boom), \
+                mock.patch.object(member_code, "issue", boom), \
+                mock.patch.object(member_code, "verify", boom):
+            r = client.post("/api/reports", json={
+                "reporter_ref": f"r{uuid.uuid4().hex[:8]}@example.edu",
+                "content_text": f"the south ramp rail {uuid.uuid4().hex[:6]} "
+                                "is loose"})
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertEqual(r.json()["disposition"], "admitted", r.text)
+            r = client.post("/webhooks/sms/inbound", json={
+                "from_number": next(_NUMBERS), "body": "911"})
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertTrue(r.json()["emergency_redirect"], r.text)
 
 
 if __name__ == "__main__":

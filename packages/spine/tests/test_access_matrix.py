@@ -251,9 +251,14 @@ class AccessMatrixTest(unittest.TestCase):
         printing a diff, because the rubber-stamp failure mode is the
         one this file most has to survive."""
         self.assertEqual(
-            len(self.surfaces), 87,
+            len(self.surfaces), 88,
             f"the surface count moved to {len(self.surfaces)}. A table or "
-            "view entered or left the system. (86→87 on 2026-10-25, measured "
+            "view entered or left the system. (87→88 on 2026-10-25, measured "
+            "by maker 6613, is MD-3's intake_meta.member_door_codes — the "
+            "code door's codes, tenant-scoped, RLS-ENABLED and RLS-FORCED, "
+            "reached by spine_app S/I/U/D through 0116's intake_meta "
+            "DEFAULT PRIVILEGES (measured). Before: 86→87 on 2026-10-25, "
+            "measured "
             "by maker 6609, is MD-2's intake_meta.member_door_attempts — the "
             "member door's attempts, tenant-scoped, RLS-ENABLED and "
             "RLS-FORCED, reached by spine_app S/I/U/D through 0116's "

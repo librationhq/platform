@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**103 modules · 524 public symbols**
+**105 modules · 531 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -130,6 +130,17 @@ The operator console's OWN read edge.
 - `def console_stale_tasks` — **THE OPEN CLOCKS — floor 4's visible half.** Every escalation the
 - `def console_throw_freeze` — **A NAMED HUMAN STOPS EVERY SEND ON THIS CAMPUS** (founder ruling R2,
 - `def console_withdraw_notice` — THE FIRST REAL ACT BEHIND THE AUTH GUARD (safety fork #1, founder
+
+### `packages/spine/api/member_code.py`
+
+The code door (unit MD-3): ruling 144's one-time code (MB-2), sent on
+
+- `def code_form` — —
+- `async def code_request` — —
+- `async def code_verify` — —
+- `def fresh` — Founder ruling A21's test, as lead decision L-7 reads it (the module
+- `def issue` — Send a code to `handle` when it is on file; None in every case.
+- `def verify` — `(member_ref, fresh)` when `code` is the live code of the contact on
 
 ### `packages/spine/api/member_door.py`
 
@@ -465,6 +476,12 @@ The machine's half of the three-lock invariant: assess, then DRAFT.
 The EMAIL adapter SEAM (G-23 D3) — the fallback channel's boundary.
 
 - `class EmailAdapter` — —
+
+### `packages/spine/notify/fake_wire.py`
+
+The code door's one wire, and it is a fake (unit MD-3; founder ruling A9:
+
+- `class FakeWire` — —
 
 ### `packages/spine/notify/freeze.py`
 
@@ -1039,7 +1056,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 ### The tests — `packages/spine/tests/`, by name only
 
-**170 files** (`*.py` directly under the directory; 161 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
+**171 files** (`*.py` directly under the directory; 162 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
 
 - `__init__.py`
 - `beat_watch_receiver.py`
@@ -1127,6 +1144,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `test_lifecycle.py`
 - `test_living_candidate.py`
 - `test_living_loop.py`
+- `test_member_code.py`
 - `test_member_door.py`
 - `test_member_door_throttle.py`
 - `test_member_identity.py`
@@ -1216,7 +1234,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 *Each count is `len(re.findall(REGEX, code, re.IGNORECASE))` over the file's code: the file with every `--` comment and every single-quoted literal removed by `'(?:[^']|'')*'|--[^\n]*`, left to right. The regexes: `CREATE POLICY` = `\bCREATE\s+POLICY\b`; `CREATE TRIGGER` = `\bCREATE\s+TRIGGER\b`; `CHECK (` = `\bCHECK\s*\(`; `FORCE ROW LEVEL SECURITY` = `\bFORCE\s+ROW\s+LEVEL\s+SECURITY\b`; `GRANT` = `\bGRANT\b`.*
 
-**134 migrations**
+**135 migrations**
 
 | Migration | CREATE POLICY | CREATE TRIGGER | CHECK ( | FORCE ROW LEVEL SECURITY | GRANT |
 |---|---:|---:|---:|---:|---:|
@@ -1354,7 +1372,8 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | `0132_the_appeal_count_has_an_index.sql` | 0 | 0 | 0 | 0 | 0 |
 | `0133_a_subject_is_bound_to_a_member.sql` | 1 | 0 | 1 | 1 | 0 |
 | `0134_the_member_door_counts_its_failures.sql` | 1 | 0 | 2 | 1 | 0 |
-| **Total** | **67** | **97** | **237** | **66** | **52** |
+| `0135_the_member_door_holds_one_code.sql` | 1 | 0 | 3 | 1 | 0 |
+| **Total** | **68** | **97** | **240** | **67** | **52** |
 
 ## 3 · The state model — `packages/spine/statespec/`
 
@@ -1404,7 +1423,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 *Read by `ast` over the route decorators — `@<receiver>.<verb>("<path>")` on any function in `packages/spine/` — never by importing the app: `api/app.py` imports psycopg and FastAPI and registers its SPA catch-all only when a console build exists on disk, so an import would make this list depend on the machine. A receiver bound once at module level to `APIRouter(prefix=…)` has its literal prefix prepended; a parameter annotated `FastAPI` is an app, with none; `include_router` is read as prefix-free. The shapes the header names as listed go under *Could not read*; a shape this reader does not recognise is not seen at all (the header says which are which). Sorted by path, then method.*
 
-**66 routes** — `api/app.py::app` 14 · `api/app.py::target` (inside `mount_console`) 1 · `api/console_api.py::router` 46 · `api/session.py::router` 5
+**69 routes** — `api/app.py::app` 14 · `api/app.py::target` (inside `mount_console`) 1 · `api/console_api.py::router` 46 · `api/member_code.py::router` 3 · `api/session.py::router` 5
 
 | Method | Path | Router | Handler |
 |---|---|---|---|
@@ -1465,6 +1484,9 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | POST | `/api/reports` | `api/app.py::app` | `create_report` |
 | POST | `/api/reports/{report_id}/deflection-rendered` | `api/app.py::app` | `deflection_rendered` |
 | GET | `/healthz` | `api/app.py::app` | `healthz` |
+| GET | `/m/code` | `api/member_code.py::router` | `code_form` |
+| POST | `/m/code` | `api/member_code.py::router` | `code_request` |
+| POST | `/m/code/verify` | `api/member_code.py::router` | `code_verify` |
 | GET | `/n/{token}` | `api/app.py::app` | `notice_page` |
 | POST | `/n/{token}/{word}` | `api/app.py::app` | `ride_back_answer` |
 | GET | `/r/{receipt}` | `api/app.py::app` | `report_read` |
@@ -1573,9 +1595,10 @@ already refused to default, and the refusals are not mine:
 
 *Every class in a module of §1 that declares or assigns an attribute named `wire`, as its source reads. A seam without one is refused before any row moves (`notify/send.py::_declared_wires`).*
 
-**3 declarations**
+**4 declarations**
 
 - `packages/spine/notify/email.py::EmailAdapter` — `wire: str`
+- `packages/spine/notify/fake_wire.py::FakeWire` — `wire = 'fake'`
 - `packages/spine/notify/sms.py::SmsAdapter` — `wire: str`
 - `packages/spine/triage/handoff_fake.py::GovernedHandoffFake` — `wire = 'governed_handoff_fake'`
 
