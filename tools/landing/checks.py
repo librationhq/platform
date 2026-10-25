@@ -31,6 +31,7 @@ class Ctx:
         # for a records part, where the code lane already stands on main under it (checks.base_records)
         self.edir = self.u.get("evidence_dir") or f"{self.u['id'].lower()}-{today}"
         self.ed, self.em = f"evidence/doors/{self.edir}", f"evidence/makers/{self.edir}"
+        self.er = f"evidence/reviewers/{self.edir}"      # independent reviews that are not doors (6332 B1)
         self.tag = m["records"].get("door_tag") or self.u["id"].replace("-", "")
         self.facts = {}
 
@@ -292,8 +293,8 @@ def deps(c: Ctx) -> None:
     if c.u.get("evidence_dir"):
         refuse("a typed [unit].evidence_dir is admitted only for a records part, where the code lane already stands on "
                f"main under it; a code landing's directory is generated ({c.u['id'].lower()}-<date>)")
-    if git(d, "ls-tree", "--name-only", "HEAD", c.ed, c.em).strip():
-        refuse(f"main already holds {c.ed} or {c.em}")
+    if git(d, "ls-tree", "--name-only", "HEAD", c.ed, c.em, c.er).strip():
+        refuse(f"main already holds {c.ed}, {c.em} or {c.er}")
     st = dp.get("settings_contiguous")
     if st:
         nums = [int(n) for n in PS_ROW.findall(show(d, "HEAD", st["file"]) or "")]
@@ -363,7 +364,7 @@ def base_records(c: Ctx) -> None:
         c.edir = hits[0]
     elif not git(d, "ls-tree", "--name-only", "HEAD", f"evidence/makers/{c.edir}").strip():
         refuse(f"the typed [unit].evidence_dir {c.edir} is not on main")
-    c.ed, c.em = f"evidence/doors/{c.edir}", f"evidence/makers/{c.edir}"
+    c.ed, c.em, c.er = f"evidence/doors/{c.edir}", f"evidence/makers/{c.edir}", f"evidence/reviewers/{c.edir}"
     inputs(c)
 
 

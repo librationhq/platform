@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 
 from . import fmt, listing, plural, refuse, sha256, show, tree_attr
-from .carry import dest, guard_name, readme
+from .carry import dest, group, guard_name, readme
 
 #: The ceremony's own cites, made by every landing (rule 36 checks each on main at the base).
 TEMPLATE_CITES = (("exchange/STANDING_AUTHORITY.md", 143, "**36 · "),
@@ -142,20 +142,25 @@ def where(c, lane, rp) -> str:
 
 def lane_counts(c, lane, names_=False) -> str:
     code, rec = lane["code"], lane["records"]
-    dd, dm = sum(r["kind"] == "door" for r in rec), sum(r["kind"] != "door" for r in rec)
+    dd, dr = sum(group(r) == "door" for r in rec), sum(group(r) == "reviewer" for r in rec)
+    dm = len(rec) - dd - dr
+    rv = lambda n: f", {fmt(n)} independent review" if n else ""      # named only when the lane has one (6332 B1)
     readmes = (1 if any(r["kind"] == "door" for r in code) else 0) + 1
     src = listing(sorted({f"`{Path(r['rel']).parent}/`" for r in code + rec if not r.get("placeholder")}))
 
     def part(i, p):
-        mk = [r for r in p if r["kind"] != "door"]
-        return (f"part {i}, {plural(len(p), 'file')} ({fmt(len(p) - len(mk))} door, {fmt(len(mk))} maker or investigator"
+        rw = [r for r in p if group(r) == "reviewer"]
+        mk = [r for r in p if group(r) == "maker"]
+        return (f"part {i}, {plural(len(p), 'file')} ({fmt(len(p) - len(mk) - len(rw))} door"
+                + rv(len(rw)) + (": " + listing(f"`{r['name']}`" for r in rw) if names_ and rw else "")
+                + f", {fmt(len(mk))} maker or investigator"
                 + (": " + listing(f"`{r['name']}`" for r in mk) if names_ and mk else "") + ")")
     final = next(r for r in code if r["kind"] != "door" and r["rel"] == c.m["records"]["final_maker"]["path"])
     return (f"This commit carries {plural(len(code) + readmes, 'file')} under rule 38 (exchange/STANDING_AUTHORITY.md:158), "
             f"ruling 279's two reports: the signing door's, `{code[0]['name']}`, the checker the Landing-Basis rests on; "
             f"the final maker's, `{final['name']}`, the claim that door read; and a generated README.md in {c.ed}/"
             + (f" and in {c.em}/" if readmes == 2 else "") + ". The records lane (ruling 279) carries the "
-            f"unit's other {plural(len(rec), 'report')}, {fmt(dd)} door and {fmt(dm)} maker or investigator, in "
+            f"unit's other {plural(len(rec), 'report')}, {fmt(dd)} door{rv(dr)} and {fmt(dm)} maker or investigator, in "
             f"{plural(len(lane['parts']), 'pull request')} after this one, each split under the hand's {fmt(lane['limit'])}-byte "
             f"threshold under ruling 290 (the CI door's cap is {fmt(lane['cap'])}): " + "; ".join(part(i, p) for i, p in enumerate(lane["parts"], 1))
             + f". Each carried file is the hand's saved bytes, read from the file of the same name at {src} in its checkout.")
@@ -448,12 +453,12 @@ def generate(c, f, lane) -> dict:
     doors = [r for r in lane["code"] if r["kind"] == "door"]
     makers = [r for r in lane["code"] if r["kind"] != "door"]
     out = {"land-msg.txt": message(c, f, lane), "banner.txt": tidy(banner_text(c, f, lane)), "log-entry.txt": tidy(entry(c, f, lane)),
-           "README-doors.md": readme(c, doors, True, lane=lane), "README-makers.md": readme(c, makers, False, lane=lane)}
+           "README-doors.md": readme(c, doors, "door", lane=lane), "README-makers.md": readme(c, makers, "maker", lane=lane)}
     for k, part in enumerate(lane["parts"], 1):       # the records lane's READMEs, read by the door with the rest
-        for doors_, kind in ((True, "doors"), (False, "makers")):
-            mine = [r for r in part if (r["kind"] == "door") == doors_]
+        for g in ("door", "reviewer", "maker"):
+            mine = [r for r in part if group(r) == g]
             if mine:
-                out[f"README-records-{k}-{kind}.md"] = readme(c, mine, doors_, part=k, lane=lane)
+                out[f"README-records-{k}-{g}s.md"] = readme(c, mine, g, part=k, lane=lane)
     named = named_rulings(list(out.values()), lane)
     out["land-msg.txt"] = tidy(out["land-msg.txt"].replace("__LAW__", "\n".join(law_list(c, named))))
     listed = {int(n) for n in re.findall(r"^- ruling (\d+),", out["land-msg.txt"], re.M)}

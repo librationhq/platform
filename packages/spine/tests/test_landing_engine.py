@@ -609,6 +609,35 @@ class LandingEngine(unittest.TestCase):
         self.m["records"]["signing_door"] = {"path": "exchange/session/../session/DOOR-FX1-banner-5003.md"}
         self.refuses("check", "not a door report path under exchange/")
 
+    def test_an_independent_review_is_classed_filed_and_counted_as_a_review_never_a_maker(self):
+        """6332 B1: a REVIEW- report whose heading says it is an independent review that built none of the candidate is
+        a reviewer's: filed under evidence/reviewers/, and its README row, the lane counts and the records message say so."""
+        x, name = "exchange/session/", "REVIEW-FX1-5007-static.md"
+        h = self.root / "hand" / x / name
+        put(h.parent, name, report("Worker5007 — independent static review of FX-1. Built none of the candidate.",
+                                   "Read it.", "SAFE — STATIC ONLY"))
+        self.m["records"]["lane"].append({"path": x + name, "sha256": landing.sha256(h.read_bytes()),
+                                         "last": landing.last_line(h.read_text())})
+        with mock.patch.object(texts, "generate", wraps=texts.generate) as generated:
+            self.passes("dry")
+        c, f, lane = generated.call_args_list[0].args
+        rp = next(r for r in lane["records"] if r["name"] == name)
+        self.assertEqual(rp["kind"], "reviewer")
+        self.assertEqual(carry.dest(c, rp), f"evidence/reviewers/fx-1-2026-10-14/{name}")
+        o = self.root / "out"
+        self.assertRegex((o / "README-records-1-reviewers.md").read_text(), r"\| `REVIEW-FX1-5007-static\.md` \| reviewer \|")
+        self.assertNotIn(name, (o / "README-records-1-makers.md").read_text())
+        msg = (o / "land-msg.txt").read_text()
+        self.assertIn("1 independent review", msg)
+        self.assertNotRegex(msg, r"maker or investigator: [^)]*REVIEW-FX1")
+        with mock.patch.object(carry, "home", lambda: HOME):
+            rmsg = texts.records_message(c, lane, 1, "under it")
+        self.assertIn(f"- evidence/reviewers/fx-1-2026-10-14/{name} (reviewer, last line", rmsg)
+        # the class rests on the report's own words: a REVIEW- name whose heading lacks them refuses
+        h.write_text(h.read_text().replace("Built none of the candidate.", "Built it."))
+        self.m["records"]["lane"][-1]["sha256"] = landing.sha256(h.read_bytes())
+        self.refuses("dry", "does not say it is an independent review that built none of the candidate")
+
     def test_a_report_saved_and_neither_carried_nor_named_refuses(self):
         put(self.root / "hand/exchange/session", "DOOR-FX1-b-r3-5004.md", report("# DOOR 5004, round 3", "x", "SAFE"))
         self.refuses("check", "neither carried nor named not-carried")
