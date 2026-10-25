@@ -19,8 +19,10 @@ route turn all of them into one flat refusal (the `_verify_token` contract in
 `session.py`, kept deliberately identical).
 
 ── THE DEPENDENCY TRUTH, MEASURED BEFORE A LINE WAS WRITTEN ────────────────
-This repo declares four runtime dependencies (`packages/spine/pyproject.toml`:
-psycopg, fastapi, uvicorn, procrastinate) and one test dependency (httpx).
+This repo declared four runtime dependencies when this was written
+(`packages/spine/pyproject.toml`: psycopg, fastapi, uvicorn, procrastinate;
+`bcrypt` joined them on 2026-10-13 for the T0 password check, LOGIN-LOG-1)
+and one test dependency (httpx).
 **There is no JOSE library, no PyJWT and no `cryptography` in the tree**, and
 D-081.4 makes adding one a declared, pinned act rather than an import. So the
 RS256 verification below is stdlib arithmetic: `pow()` is modular

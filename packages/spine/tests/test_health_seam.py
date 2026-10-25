@@ -810,7 +810,9 @@ class DockerfileDeclaration(unittest.TestCase):
         # of, and this one nearly shipped that way.
         declared = self._pins(
             pyproject.split("dependencies = [")[1].split("\n]")[0])
-        self.assertEqual(len(declared), 4, f"expected 4 runtime deps: "
+        # 4 -> 5 on 2026-10-13: `bcrypt`, rulings 259 (class 6) and 270
+        # (LOGIN-LOG-1), moved with both files in the same commit.
+        self.assertEqual(len(declared), 5, f"expected 5 runtime deps: "
                                            f"{sorted(declared)}")
         image = self._pins((REPO / "Dockerfile").read_text(encoding="utf-8"))
         self.assertEqual(
