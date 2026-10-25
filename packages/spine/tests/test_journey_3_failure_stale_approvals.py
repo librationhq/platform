@@ -19,20 +19,33 @@ both.
 | leg | property | refusal |
 |---|---|---|
 | A two seats (D1) | `SEAT` approves card A's draft, `OTHER_SEAT` card B's; each 200 | the SEALED approver is read in C, never the response's `approved_by` (`console_api.py:1855-1856` echoes the session whatever was sealed) |
-| B the guard (D2) | a cookieless confession, with a body the route accepts, is 401 and writes nothing (notices, approvals, events, event_staging counted before and after); the SAME body from `OTHER_SEAT` is 200, `approved_by` the correction's human, `authorized_by` the posting seat | an unguarded route answers 200 |
-| C the stranger | one beat folds and anchors; a cookieless export is 401; cards A and B are verified by the published CLI in its own process, CA and head pinned; from the verified events: A's `notice.approved` is `human` `SEAT`, B's is `human` `OTHER_SEAT`, A's apology's is `human` `SEAT` | a forged constant fails one card or the other |
+| B the guard (D2) | a cookieless confession, with a body the route accepts, is 401 and leaves the class's own database unchanged: every ordinary table of every non-system schema, discovered from `pg_class` at call time, every tenant's rows, is snapshotted (row count and an md5 of its rows) just before and just after the call, and no table may differ; the SAME body from `OTHER_SEAT` is 200, with the response's `approved_by` the correction's human and its `authorized_by` the posting seat, and the same snapshot taken around that signed call must see notices, approvals, event_staging and outbox change (the positive control) | an unguarded route answers 200; a route that refuses only after a write leaves a table changed |
+| C the stranger | one beat folds and anchors; a cookieless export is 401; cards A and B are verified by the published CLI in its own process, CA and head pinned; from the verified events, compared as multisets: A's `notice.approved` events are `human` `SEAT` once for its notice and once for its apology, B's is `human` `OTHER_SEAT` once | a forged constant fails one card or the other; a duplicated approval event fails the count |
+
+What leg B's snapshot does not see: sequence values, materialized views,
+large objects, advisory locks, server settings, and anything outside the
+class's database (a file, a socket, a wire). It reads through the lender's
+connection, whose DSN user is the database superuser (`db_util.py:27`),
+which row-level security does not filter; the positive control fails if the
+route's real writes are hidden from it. The route's connection is autocommit
+(`console_api.py:357`), so a write outside a transaction block is committed
+when it runs.
 
 Neighbours not repeated here: journey 3's ① (cookieless approve 401, a
-body-named approver 422) and ⑨; the living loop's ⑩ (the confession's
-approver is the correction's human; the smuggle 422s);
-`test_console_route_guard.py`'s census over the route table. Seams are the
-living loop's (stubbed model, local test-TSA); after the campus fixture this
-file calls no organ: every human act is a route, every machine act a beat.
-Out of scope: G-1 (approval bound to an authenticated reviewed artifact),
-AC-2's revocation matrix, the expiry fence (journey 3's ⑦), the ride-back
-approval route.
+body-named approver 422) and ⑨; the living loop's ⑩ smuggle 422s, while leg
+B re-asserts ⑩'s approver only as the control that proves the 401 is the
+guard's; `test_console_route_guard.py`'s census over the route table. Seams
+are the living loop's: the stubbed model, the scripted prompts and the
+`window_at` stub (`test_living_loop.py:551-554`), the fixed beat clock `NOW`
+(`:107`, `:566`), the local test-TSA, the fixed session secret (`:415`), no
+wire or mail adapter; the confession's expiry comes from the real clock.
+After the campus fixture this file calls no organ: every human act is a
+route, every machine act a beat. Out of scope: G-1 (approval bound to an
+authenticated reviewed artifact), AC-2's revocation matrix, the expiry fence
+(journey 3's ⑦), the J5 sealed-expiry question, the ride-back approval
+route.
 
-**RED FIRST, MEASURED** (each hunk applied to `console_api.py` alone, the
+**RED FIRST, MEASURED** (each hunk applied to one product file alone, the
 module run, the file restored):
 
 | id | hunk | refused in | failing line |
@@ -40,17 +53,31 @@ module run, the file restored):
 | D1a (door 4551's D1) | `console_approve_notice` seals `approver_ref="dean-rivera"` (`console_api.py:1850`) | C, card B | `C: card B's sealed approver is not the seat that approved it` |
 | D1b | the same, `approver_ref="ops-lead"` | C, card A | `C: card A's sealed approver is not the seat that approved it, or its apology's is not the correction's human` |
 | D2 (door 4551's D2) | `console_authorize_confession` without `operator: WitnessedOperator = Depends(require_operator)` (`:2674`), returning `"authorized_by": "dean-rivera"` | B | `200 != 401 : B: the confession route answered a cookieless caller` |
+| P6(i) | the guard made optional (a dependency that returns `None` without a session); the whole act runs, then a 401 | B, after the 401 | `B: a refused confession changed the database: spine.approvals` |
+| P6(ii) | the guard made optional; a cookieless call INSERTs one `spine.outbox` row, then a 401 | B, after the 401 | `B: a refused confession changed the database: spine.outbox` |
+| P6(iii) | the guard made optional; a cookieless call INSERTs one `spine.audiences` row for the path's card (the INSERT at `notify/confession.py:517-522`), then a 401 | B, after the 401 | `B: a refused confession changed the database: spine.audiences` |
+| P6(iv) | the guard made optional; a cookieless call UPDATEs the `expiry` of card A's notices whose `expiry IS NULL` (no row added; a 500 if no row matched), then a 401 | B, after the 401 | `B: a refused confession changed the database: spine.notices` |
+| P6(v) | the guard kept; a dependency declared before it INSERTs one `spine.outbox` row for a cookieless caller, then the guard answers 401 | B, after the 401 | `B: a refused confession changed the database: spine.outbox` |
+| DUP | `notify/compose.py`'s `record_approval` stages its `notice.approved` row twice (`:892-896`) | C, card A | `C: card A's sealed approver is not the seat that approved it, or its apology's is not the correction's human` |
 
 At main's bytes the module is GREEN.
 """
 import unittest
 from datetime import datetime, timedelta, timezone
 
+from psycopg import sql
+
 # Modules, not classes: a TestCase imported here would be run here too.
 from packages.spine.tests import test_living_loop as loop
 
 T1, SEAT, OTHER_SEAT = loop.T1, loop.SEAT, loop.OTHER_SEAT
 OKAFOR, NADIA = loop.OKAFOR, loop.NADIA
+
+#: The tables the confession path is traced to touch at main. The snapshot is
+#: NOT limited to them: they are the floor its discovery must reach.
+TRACED = {"spine.notices", "spine.approvals", "spine.events",
+          "spine.event_staging", "spine.audiences", "spine.impact_snapshots",
+          "spine.outbox", "spine.cards"}
 
 
 class StaleApprovals(unittest.TestCase):
@@ -85,18 +112,39 @@ class StaleApprovals(unittest.TestCase):
                 f"/api/console/cards/{card}/ledger").json()["entries"]
                 if e["literal"] == literal]
 
-        def counts():
+        def snapshot():
+            # Every ordinary table of every non-system schema, found now, not
+            # listed; `pg_*` covers the catalog, toast and temp schemas.
+            # ponytail: one full read per table, fine for the campus; hash
+            # per tenant if a class ever outgrows a few thousand rows.
             with self.conn.cursor() as cur:
                 cur.execute(
-                    "SELECT (SELECT count(*) FROM spine.notices "
-                    "WHERE tenant_id = %s), "
-                    "(SELECT count(*) FROM spine.approvals "
-                    "WHERE tenant_id = %s), "
-                    "(SELECT count(*) FROM spine.events "
-                    "WHERE tenant_id = %s), "
-                    "(SELECT count(*) FROM spine.event_staging "
-                    "WHERE tenant_id = %s)", (T1,) * 4)
-                return cur.fetchone()
+                    "SELECT n.nspname, c.relname FROM pg_class c "
+                    "JOIN pg_namespace n ON n.oid = c.relnamespace "
+                    "WHERE c.relkind = 'r' AND c.relpersistence <> 't' "
+                    "AND n.nspname !~ '^pg_' "
+                    "AND n.nspname <> 'information_schema'")
+                found = cur.fetchall()
+                out = {}
+                for schema, table in found:
+                    cur.execute(sql.SQL(
+                        "SELECT count(*), md5(coalesce(string_agg("
+                        "t::text, chr(10) ORDER BY t::text), '')) "
+                        "FROM {}.{} t").format(
+                            sql.Identifier(schema), sql.Identifier(table)))
+                    out[f"{schema}.{table}"] = cur.fetchone()
+                return out
+
+        def changed(a, b):
+            return sorted(k for k in a.keys() | b.keys()
+                          if a.get(k) != b.get(k))
+
+        def moves(a, b):
+            # Names and row counts only: a message never carries row content.
+            def n(s, k):
+                return (s.get(k) or (None,))[0]
+            return "; ".join(f"{k} {n(a, k)}->{n(b, k)}"
+                             for k in changed(a, b))
 
         # ── A · TWO APPROVALS, TWO SEATS (refuses D1).
         card_a = self._report("The north stair of Loop Hall is dark.")
@@ -129,17 +177,26 @@ class StaleApprovals(unittest.TestCase):
                 "expiry": (datetime.now(timezone.utc)
                            + timedelta(days=2)).isoformat()}
         self.client.cookies.clear()
-        before = counts()
+        before = snapshot()
         r = post(confess, body)
         self.assertEqual(r.status_code, 401,
                          "B: the confession route answered a cookieless "
                          f"caller: {r.status_code} {r.text}")
-        self.assertEqual(counts(), before,
-                         "B: a refused confession wrote a row")
+        after = snapshot()
+        self.assertLessEqual(TRACED, set(before),
+                             "B: the snapshot did not discover the tables")
+        self.assertEqual(changed(before, after), [],
+                         "B: a refused confession changed the database: "
+                         + moves(before, after))
         # The refusal is the guard's, not the body's: the SAME body, signed.
         self._sign_in(OTHER_SEAT)
+        signed_before = snapshot()
         r = post(confess, body)
         self.assertEqual(r.status_code, 200, r.text)
+        self.assertLessEqual(
+            {"spine.notices", "spine.approvals", "spine.event_staging",
+             "spine.outbox"}, set(changed(signed_before, snapshot())),
+            "B: the snapshot did not see the signed confession's writes")
         self.assertEqual(
             (r.json()["approved_by"], r.json()["authorized_by"]),
             (SEAT, OTHER_SEAT),
@@ -156,19 +213,20 @@ class StaleApprovals(unittest.TestCase):
             "C: the export answered a cookieless caller")
 
         def approvers(card):
-            return {(e["payload"]["notice_id"], e["actor_type"],
-                     e["actor_ref"])
-                    for e in self._skeptic(card, ca_path)
-                    if e["card_id"] == card
-                    and e["literal"] == "notice.approved"}
+            # A sorted list, not a set: a duplicated event must count twice.
+            return sorted((e["payload"]["notice_id"], e["actor_type"],
+                           e["actor_ref"])
+                          for e in self._skeptic(card, ca_path)
+                          if e["card_id"] == card
+                          and e["literal"] == "notice.approved")
 
         self.assertEqual(
             approvers(card_a),
-            {(notice_a, "human", SEAT), (apology_a, "human", SEAT)},
+            sorted([(notice_a, "human", SEAT), (apology_a, "human", SEAT)]),
             "C: card A's sealed approver is not the seat that approved it, "
             "or its apology's is not the correction's human")
         self.assertEqual(
-            approvers(card_b), {(notice_b, "human", OTHER_SEAT)},
+            approvers(card_b), [(notice_b, "human", OTHER_SEAT)],
             "C: card B's sealed approver is not the seat that approved it")
 
 
