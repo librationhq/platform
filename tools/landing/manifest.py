@@ -6,11 +6,12 @@ and its cites, the records and the hand's substance paragraphs. Every count,
 date, sha, carry sentence and quotation of a door is generated from git and the
 record, never typed here — `check_fields` refuses a hand-typed field that tries.
 """
+import json
 import re
 import tomllib
 from pathlib import Path
 
-from . import REGISTER, WALLED, refuse
+from . import REGISTER, WALLED, refuse, sha256
 
 HEX40 = re.compile(r"^[0-9a-f]{40}$")
 #: The shapes a typed id, a trailer's co-author and a session reach the texts in (door 5146's round-3 B1).
@@ -121,6 +122,17 @@ def load(path) -> dict:
         if WALLED.search(p):
             refuse(f"a walled path in the manifest: {p}")
     return m
+
+
+def digest(m) -> str:
+    """The hand's manifest as typed: the engine's own `_` keys (its path, the cites' resolved rulings) dropped at
+    every depth, so a stamp written after the checks ran equals one read before them; and `[records].signing_door`
+    dropped, since it is named only after the dry run. The code lane's README carries it, and `records` compares it."""
+    typed = lambda v: ({k: typed(x) for k, x in v.items() if not k.startswith("_")} if isinstance(v, dict)
+                       else [typed(x) for x in v] if isinstance(v, list) else v)
+    keep = json.loads(json.dumps(typed(m), sort_keys=True, default=str))
+    keep.get("records", {}).pop("signing_door", None)
+    return sha256(json.dumps(keep, sort_keys=True))
 
 
 def norm(text: str) -> str:

@@ -28,14 +28,7 @@ def today() -> str:
     return time.strftime("%Y-%m-%d")      # the local clock; the texts' date is read here, never typed
 
 
-def manifest_digest(m) -> str:
-    """The hand's manifest as typed: the engine's own `_` keys (its path, the cites' resolved rulings) dropped at
-    every depth, so a stamp written after the checks ran equals one read before them."""
-    typed = lambda v: ({k: typed(x) for k, x in v.items() if not k.startswith("_")} if isinstance(v, dict)
-                       else [typed(x) for x in v] if isinstance(v, list) else v)
-    keep = json.loads(json.dumps(typed(m), sort_keys=True, default=str))
-    keep.get("records", {}).pop("signing_door", None)
-    return sha256(json.dumps(keep, sort_keys=True))
+manifest_digest = manifest.digest
 
 
 def package_digest(texts_: dict) -> str:
@@ -177,16 +170,16 @@ def land(c, mode: str) -> int:
 
 def records(c, k: int) -> int:
     checks.base_records(c)
-    # 6333 B2: records reads only the manifest the code lane landed with, bound by the manifest file's own bytes on
-    # main at its committed path (main is the clone's HEAD, checked just above), which a fresh --out still has; the
-    # run stamp lives only in the --out `run` wrote, so it cannot bind a fresh one.
-    # ponytail: a typed-tip manifest (j6, staging-1) is bound to main's committed copy, not provably to the bytes `run`
-    # read; carry manifest_digest in the code lane's README and compare it here if that gap matters.
-    mp = Path(c.m["_path"]).resolve()
-    rel = next((mp.relative_to(r).as_posix() for r in (c.hand, c.clone) if mp.is_relative_to(r)), None)
-    if rel is None or show(c.clone, "HEAD", rel) != mp.read_text(encoding="utf-8"):
-        refuse(f"the manifest {rel or mp.name} is not the one main holds at its committed path: records reads only the "
-               "manifest the code lane landed with")
+    # 6342 B1, 6343 B1 and B2: records admits only a manifest whose digest is the one the code lane's README carries on
+    # main (generated, and PACKAGE-bound, so the signing door read it); the --manifest may sit at any path.
+    # ponytail: the binding is that README's line on main; a later landing that edits the README moves it. Read the
+    # digest from the code landing's own commit if that ever matters.
+    landed = re.search(r"^\*\*The unit's manifest\.\*\* .*?`([0-9a-f]{64})`", show(c.clone, "HEAD", f"{c.em}/README.md") or "", re.M)
+    if not landed:
+        refuse(f"{c.em}/README.md on main carries no manifest digest: the code lane did not land through this engine")
+    if landed.group(1) != manifest_digest(c.m):
+        refuse(f"the manifest's digest {manifest_digest(c.m)[:16]} is not the one the code lane's README carries on main "
+               f"({landed.group(1)[:16]}): records admits only a manifest with the digest the code landing recorded")
     lane = carry.lanes(c)
     if not 1 <= k <= len(lane["parts"]):
         refuse(f"there is no records part {k}; the lane has {len(lane['parts'])}")
