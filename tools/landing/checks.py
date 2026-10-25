@@ -294,7 +294,7 @@ def deps(c: Ctx) -> None:
         refuse("a typed [unit].evidence_dir is admitted only for a records part, where the code lane already stands on "
                f"main under it; a code landing's directory is generated ({c.u['id'].lower()}-<date>)")
     if git(d, "ls-tree", "--name-only", "HEAD", c.ed, c.em, c.er).strip():
-        refuse(f"main already holds {c.ed}, {c.em} or {c.er}")
+        refuse(f"main already holds {c.ed} or {c.em}, or its reviewers' directory {c.er}")
     st = dp.get("settings_contiguous")
     if st:
         nums = [int(n) for n in PS_ROW.findall(show(d, "HEAD", st["file"]) or "")]
