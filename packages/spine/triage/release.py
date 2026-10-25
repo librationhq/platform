@@ -34,7 +34,15 @@ was tried, in their words — which moves `engaged → contact_attempted` by a
 human act; `confirm_handoff` then applies unchanged. Each attempt is
 sealed; only the first moves the overlay. It never claims a machine act, a
 send, a reach or an artifact: it records a human's statement of their own
-attempt, and nothing else."""
+attempt, and nothing else.
+
+**(J6, 2026-10-11 — the founder's ruling 246: the same act, for a web card
+whose page never confirmed the guidance.)** A closed tab, a crash, a queued
+report or an old bundle leaves a web card `engaged` with no render to move
+it. Once its card is `UNRENDERED_MINUTES` old, with no contact the member
+surface staged, `record_contact_attempt` accepts it exactly as a texted
+card; younger, it refuses, because its page may still render, and says
+when it opens. §5.8's order holds: the machine never asserts the contact."""
 from __future__ import annotations
 
 import json
@@ -128,6 +136,52 @@ def sms_only(cur, tenant_id: str, card_id: str) -> bool:
     return cur.fetchone()[0]
 
 
+#: PROVISIONAL (rulings 72 and 209; `exchange/PROVISIONAL_SETTINGS.md`,
+#: PS-106, number provisional): how old a web card whose page never confirmed
+#: the guidance must be before the sweep's pass 1c takes it and a named
+#: human's recorded attempt may move it (ruling 246). 2 matches ruling 189's
+#: "2 min per contact". Read by `web_unrendered` below, by pass 1c
+#: (`triage/handoff.py`) and, as words, by `web/src/console/Holds.tsx`.
+#: (2026-10-11, J6 round 3, door 5040's A1: ~~"and, as words, by
+#: `web/src/console/Holds.tsx`"~~ — since round 2 `console/holds.py` serves
+#: it on the holds read as `unrendered_minutes`, and the page renders the
+#: served value; it is typed nowhere else.)
+UNRENDERED_MINUTES = 2
+
+
+def web_unrendered(cur, tenant_id: str, card_id: str):
+    """For a card holding a `member_web` report and no contact the member
+    surface staged (no `redirect.contact_attempted` with `surface:
+    member_web`): `(opens, open_now)` — the moment, as UTC text, its card
+    turns `UNRENDERED_MINUTES` old, and whether the database's clock has
+    passed it. `None` for any other card. Read on the caller's cursor.
+    (2026-10-11, J6 round 2, the hand's decision on doors 4992 A1 and 4993
+    A4: ~~"no contact the member surface staged"~~ — no contact AND no
+    `redirect.deflection_sealed` the member surface staged, so a render
+    that lands after a human's attempt (it seals only its deflection) and
+    a card sealed before M5a (seal staged, still `engaged`) both read as
+    rendered.)"""
+    # ponytail: the twin of `triage/handoff.py`'s `_UNRENDERED_ENGAGED`
+    # clauses, spelled twice because that one is a nomination scan and this
+    # a one-card read; if one changes, change the other. The surface clause
+    # is narrower than the scan's: a human's own attempt is staged without
+    # `surface`, so it does not close this card to a second attempt.
+    cur.execute(
+        "SELECT to_char((c.created_at + make_interval(mins => %(n)s))"
+        " AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'),"
+        " c.created_at + make_interval(mins => %(n)s) <= clock_timestamp()"
+        " FROM spine.cards c WHERE c.tenant_id = %(t)s AND c.card_id = %(c)s"
+        " AND EXISTS(SELECT 1 FROM spine.reports r WHERE r.tenant_id = %(t)s"
+        " AND r.card_id = %(c)s AND r.source_channel = 'member_web')"
+        " AND NOT EXISTS(SELECT 1 FROM spine.event_staging s"
+        " WHERE s.tenant_id = %(t)s AND s.card_id = %(c)s"
+        " AND s.literal IN ('redirect.contact_attempted',"
+        " 'redirect.deflection_sealed')"
+        " AND s.payload->>'surface' = 'member_web')",
+        {"t": tenant_id, "c": card_id, "n": UNRENDERED_MINUTES})
+    return cur.fetchone()
+
+
 def record_contact_attempt(conn, *, tenant_id: str, card_id: str,
                            actor_ref: str, reason: str) -> None:
     """Ruling 126's act: a NAMED human records their own attempt to reach a
@@ -137,7 +191,11 @@ def record_contact_attempt(conn, *, tenant_id: str, card_id: str,
     that human as actor. Refuses a card that is not wholly texted, a hold
     that is not live, and (as `LookupError`) a card this tenant cannot
     see — the lock below is tenant-scoped, so a real card of another
-    campus reads exactly like no card at all."""
+    campus reads exactly like no card at all.
+    (2026-10-11, J6, ruling 246: ~~"a card that is not wholly texted"~~ —
+    a card that is neither wholly texted nor `web_unrendered` and open; a
+    `web_unrendered` card younger than the clock is refused with the moment
+    it opens.)"""
     if not has_visible_character(actor_ref):
         raise ValueError(
             "a contact attempt is a HUMAN act and carries the human's name "
@@ -154,19 +212,67 @@ def record_contact_attempt(conn, *, tenant_id: str, card_id: str,
             row = cur.fetchone()
             if row is None:
                 raise LookupError(card_id)
-            if not sms_only(cur, tenant_id, card_id):
+            texted = sms_only(cur, tenant_id, card_id)
+            web = None if texted else web_unrendered(cur, tenant_id, card_id)
+            if not texted and web is None:
+                # ~~"a contact attempt is recorded here only for a card
+                # whose every report arrived by text, and this card holds no
+                # report, or holds one that did not"~~ — corrected
+                # 2026-10-11 (J6, ruling 246): a web card whose page never
+                # confirmed the guidance is accepted once old enough.
+                # DRAFT — not seated (SR-5; ruling 246; the design round
+                # locks it, ruling 147). ~~"and this card holds no report,
+                # or its page confirmed the guidance"~~ — corrected
+                # 2026-10-11 (J6 round 3, door 5042's A4): false for a card
+                # whose report came from another channel.
+                # (2026-10-12, J6 round 4, door 5042's round-3 A4 and A3:
+                # the 62-word sentence above is split, none over 20 words,
+                # and its render words derive from his "Shown a better
+                # door".)
+                # (2026-10-12, J6 round 5, door 5042's round-4 A1: ~~"…
+                # recorded here only for a card whose every report arrived by
+                # text. It is also recorded for a web report …"~~ — the
+                # first sentence was false alone; it now opens with the two
+                # kinds. ~~"the member surface's rendered deflection"~~ —
+                # the last sentence now says it in the panel's words.)
+                # (2026-10-13, J6 round 6, door 5042's round-5 B1: ~~"When a
+                # page showed a better door, that showing is the contact
+                # attempt, and no other is recorded."~~ — false on a web card
+                # whose named human recorded an attempt before the page
+                # confirmed: the render then stages only its seal, and the
+                # human's is the one recorded attempt. The last sentence now
+                # says only what holds on every rendered shape.)
                 raise ValueError(
-                    "a contact attempt is recorded here only for a card "
-                    "whose every report arrived by text, and this card "
-                    "holds no report, or holds one that did not — a web "
-                    "report's contact attempt is the member surface's "
-                    "rendered deflection, not a recorded one")
+                    "A contact attempt is recorded here for two kinds of "
+                    "card. One is a card whose every report arrived by text. "
+                    "The other is a web report whose page never confirmed it "
+                    "showed a better door. This card is neither: it holds no "
+                    "report, holds one from another channel, or its page "
+                    "showed a better door. Once a page has shown a better "
+                    "door, no further attempt is recorded here.")
             state = row[0]
             if state not in ("engaged", "contact_attempted"):
                 raise ValueError(
                     f"the overlay is {state!r}; a contact attempt can be "
                     "recorded only while the emergency hold is live "
                     "(engaged or contact_attempted)")
+            # After the live-hold check (door 4992's A2): a young card with
+            # no live hold is refused for its state, never promised a time.
+            # DRAFT — not seated (SR-5; ruling 246; the design round locks
+            # it, ruling 147): the sentence below.
+            if web is not None and not web[1]:
+                # (2026-10-12, J6 round 4, door 5042's round-3 A5 and A3,
+                # doors 5040's and 5041's round-3 A3 and A2: one clock, one
+                # phrasing — "after this case opened", his Ledger word, as
+                # the row says; two sentences of 20 or fewer; render words
+                # from his "Shown a better door". ~~"the page has not
+                # confirmed the guidance on this web report and may still do
+                # so; … minutes after the card was created"~~)
+                raise ValueError(
+                    "The page has not confirmed it showed a better door on "
+                    "this web report, and it may still do so. A named human "
+                    f"may record their own attempt here from {web[0]} UTC, "
+                    f"{UNRENDERED_MINUTES} minutes after this case opened.")
             if state == "engaged":
                 cur.execute(
                     "UPDATE spine.cards SET overlay = 'contact_attempted' "
