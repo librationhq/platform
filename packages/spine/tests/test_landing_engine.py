@@ -23,6 +23,7 @@ import shutil
 import subprocess
 import tempfile
 import textwrap
+import tomllib
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -197,6 +198,11 @@ class Fixture:
         git(w, "add", "-A")
         git(w, "commit", "-q", "-m", "FX-2: the unit")
         self.fx2_tip = git(w, "rev-parse", "HEAD")
+        # The same functional unit without a checker-register addition; generation must not invent an entry.
+        git(w, "checkout", "-q", "-b", "claude/fx1-noentry", self.tip)
+        git(w, "checkout", self.base, "--", "exchange/CHECKER_CHANGES.md")
+        git(w, "commit", "-q", "-m", "FX-1: functional unit without a register addition")
+        self.noentry_tip = git(w, "rev-parse", "HEAD")
         # main moves on: another unit lands, appending its register entry and a module (the map conflicts)
         git(w, "checkout", "-q", "main")
         put(w, "packages/spine/other.py", "OTHER = 1\n")
@@ -270,7 +276,8 @@ class Fixture:
             "substance": {"what_it_is": "Its module opens: \"FIXTURE-1 — EVERY FIXTURE IS KEPT, BY THE SCHEMA.\" "
                                         "The fold flips `folded` once.",
                           "what_it_does_not_do": "- it does not close the fixture's ceiling;",
-                          "what_does_not_change": "No real wire."},
+                          "what_does_not_change": "No real wire.",
+                          "revert": "the fold and its checker changes"},
             "decisions": [{"door": 5001, "round": 2, "id": "A1", "disposition": "left, as named"}],
             "basis_cites": [{"file": "exchange/RULINGS_2026-10-14.md", "line": 15, "opening": "**300 — ",
                              "what": "the fixture's own"}],
@@ -342,7 +349,11 @@ class LandingEngine(unittest.TestCase):
         if not hasattr(cls, "_dried"):
             t = cls("test_dry_then_run_then_records_lands_the_fixture_staged_and_every_text_generated")
             t.setUp(src="template", dst=cls.tmp / "dried")
-            cls._dried = t.engine("dry")
+            # Keep the successful dry's measured context, facts and real lane for scope-only generator cases.
+            with mock.patch.object(texts, "generate", wraps=texts.generate) as generated:
+                cls._dried = t.engine("dry")
+            if cls._dried[0] == 0:
+                cls._message_inputs = generated.call_args_list[0].args
         return cls._dried
 
     @classmethod
@@ -407,6 +418,66 @@ class LandingEngine(unittest.TestCase):
     def pin_hand(self):
         self.m["records"] = {**self.fx.manifest(self.root)["records"], "signing_door": self.m["records"]["signing_door"]}
 
+    def assert_code_reversal(self, msg, *, entry=True, migration=True):
+        """A functional reversal must leave its proof and append an accountable correction."""
+        paragraphs = [p for p in msg.split("\n\n") if p.startswith("Reversal:")]
+        self.assertEqual(len(paragraphs), 1, "the generated message needs a lawful reversal path")
+        rev = paragraphs[0]
+        self.assertRegex(rev, r"reviewed reversal PR.*coupled functional, product and checker changes together")
+        self.assertRegex(rev, r"Preserve.*carried reports.*README.*banner history.*session-log history")
+        self.assertRegex(rev, r"dated reversal account pointing back to the original landing")
+        self.assertRegex(rev, r"scope, reason, authority and independent review")
+        self.assertNotIn("git revert", rev, "a whole-commit revert would also remove historical proof")
+        if entry:
+            self.assertRegex(rev, r"Preserve the historical register entry 5 and its landing note")
+            self.assertIn("and its register entry", rev, "the account must identify the preserved entry")
+        else:
+            self.assertIn("This landing adds no register entry", rev)
+            self.assertNotRegex(rev, r"historical register entry \d+|and its register entry")
+            self.assertIn("retain existing register history", rev)
+        if migration:
+            self.assertRegex(rev, r"necessary migration effects.*same PR")
+            self.assertRegex(rev, r"migration files are immutable.*forward migration")
+            self.assertNotRegex(rev, r"delete (?:the |its )?migration|rewrite (?:the |its )?migration")
+        return rev
+
+    def assert_records_correction(self, msg, part):
+        """A records-only correction retains both the earlier evidence and its log."""
+        paragraphs = [p for p in msg.split("\n\n") if p.startswith("Correction:")]
+        self.assertEqual(len(paragraphs), 1, "the generated records message needs an additive correction path")
+        correction = paragraphs[0]
+        self.assertIn(f"part {part}", correction)
+        self.assertRegex(correction, r"dated correction or supersession.*pointing back to the original records landing")
+        self.assertRegex(correction, r"Retain the original reports.*README.*session-log history")
+        self.assertRegex(correction, r"scope, reason, authority and independent review")
+        self.assertNotRegex(correction, r"git revert|takes .*out whole|nothing else")
+
+    def test_a_functional_landing_without_a_register_addition_has_a_lawful_reversal(self):
+        self.m["unit"].update(branch="claude/fx1-noentry", tip=self.fx.noentry_tip)
+        self.m["merge"]["file"] = [f for f in self.m["merge"]["file"] if f["path"] != "exchange/CHECKER_CHANGES.md"]
+        self.passes("dry")
+        self.assert_code_reversal((self.root / "out/land-msg.txt").read_text(), entry=False)
+
+    def test_the_supplied_unit_reversal_scopes_keep_functional_dependencies_and_preserve_proof(self):
+        rc, out = self.dried()
+        self.assertEqual(rc, 0, "the class's shared dry run refused: " + out[-600:])
+        c, f, lane = self._message_inputs      # actual first generate call: measured facts and non-placeholder lane
+        for unit, kept in (("j6", ("pass 1c", "EM-1", "appeals' pass 1d")),
+                           ("staging-1", ("migration effects", "checker moves", "re-shaped cleanups", "class", "probe"))):
+            with self.subTest(unit=unit):
+                with (REPO / f"tools/landing/manifests/{unit}.toml").open("rb") as stream:
+                    scope = tomllib.load(stream)["substance"]["revert"]
+                for phrase in kept:
+                    self.assertIn(phrase, scope)
+                self.assertNotIn("register entry", scope, "historical registration is not a functional reversal target")
+                # Only the supplied words change; retain their field guards, then use the actual generator.
+                # The existing end-to-end test covers dry/run packaging of this same measured fixture.
+                with mock.patch.object(carry, "home", lambda: HOME), mock.patch.dict(c.m["substance"], {"revert": scope}):
+                    checks.substance(c)
+                    msg = texts.generate(c, f, lane)["land-msg.txt"]
+                rev = self.assert_code_reversal(msg)
+                self.assertIn(scope, rev, "the supplied scope must reach the generated message")
+
     # ---- the end-to-end verdict: dry, then run, then the records lane ---------------------------------
     def test_dry_then_run_then_records_lands_the_fixture_staged_and_every_text_generated(self):
         self.setUp(src="dried")                        # the class's one dry run, copied
@@ -418,6 +489,7 @@ class LandingEngine(unittest.TestCase):
                      "README-makers.md", "README-records-1-doors.md", "README-records-1-makers.md", "DRY-STAMP.json"):
             self.assertTrue((o / name).is_file(), name)
         msg = (o / "land-msg.txt").read_text()
+        self.assert_code_reversal(msg)
         self.assertIn("lands as entry 5, the next number in main's register", msg)       # ruling 286
         self.assertIn("a checker that built none of it signed: door 5003's report, `DOOR-FX1-banner-5003.md`, SAFE, "
                       "in this commit", msg)                                             # ruling 279's letter
@@ -438,6 +510,7 @@ class LandingEngine(unittest.TestCase):
         with self.real_origin()[0], self.real_origin_prs():
             out = self.passes("run")
         self.assertIn("READY", out)
+        self.assert_code_reversal((o / "run/land-msg.txt").read_text())
         por = git(self.clone, "status", "--porcelain").split("\n")
         self.assertIn(" M fix_plan.md", por)
         self.assertIn(" M session/HANDOFF_LOG.md", por)
@@ -492,6 +565,7 @@ class LandingEngine(unittest.TestCase):
         self.assertIn("A  evidence/doors/fx-1-2026-10-14/DOOR-FX1-a-r2-5001.md", por)       # the round doors are records
         self.assertIn(" M session/HANDOFF_LOG.md", por)
         rmsg = (o / "records-1" / "land-msg.txt").read_text()
+        self.assert_records_correction(rmsg, 1)
         self.assertTrue(rmsg.startswith("records: every fixture is kept by the schema — FX-1, the records lane, part 1 of 1"))
         self.assertIn('Landing-Basis: founder 2026-10-14 · ruling 279 (exchange/RULINGS_2026-10-14.md:5 — "Yes") · on ruling '
                       "13's three conditions (exchange/RULINGS_2026-09-12.md:262): the suite green, a checker that built none of "
@@ -768,6 +842,8 @@ class LandingEngine(unittest.TestCase):
             self.assertGreater(len(lane["parts"]), 1)
             self.assertEqual(sum(map(len, lane["parts"])), len(lane["records"]), "every records-lane row in one part")
             for k, part in enumerate(lane["parts"], 1):
+                # The real records generator is also used by part_bytes; inspect each part's actual message.
+                self.assert_records_correction(texts.records_message(c, lane, k, "a fixture cap measurement"), k)
                 if len(part) > 1:            # a part of one file over the threshold alone is ruling 290's remainder
                     self.assertLessEqual(carry.part_bytes(c, part, lane, k), 11_000)
             self.m["records"]["split_bytes"] = 900_000
