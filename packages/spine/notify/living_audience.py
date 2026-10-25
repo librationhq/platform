@@ -5,7 +5,7 @@ BY IDENTITY, with the audience its approval bound; a change beyond GROUNDWORK
 
 The hand's plan RA-1 under its Errata 1 (§1.3) and its plan door (4774). The
 founder's rulings it rests on are on `main`, as rulings 164, 175 and 178
-of `exchange/RULINGS_2026-09-30.md`: 2026-09-30, this comparison is planned
+of `exchange/RULINGS_2026-09-30.md`: 2026-09-30, this comparison is designed
 afresh, and a within-guard addition is recorded and nothing is sent until
 canon's addition ride exists; 2026-10-01, the guard is judged per direction on
 the approved count, and with nobody approved any addition parks.
