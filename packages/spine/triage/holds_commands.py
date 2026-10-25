@@ -47,7 +47,7 @@ def validate_request(route,body):
     result={**body,'card_id':tc.canonical_uuid(body['card_id']),'claims':dict(claims)}
     if 'command_id' in body:result['command_id']=tc.canonical_uuid(body['command_id'])
     if child=='audience_idx':
-        if type(claims[child]) is not int or claims[child]<0 or claims[child]>2147483647:raise tc.InvalidInput()
+        if type(claims[child]) is not int or claims[child]<0 or claims[child]>=2**31:raise tc.InvalidInput()
     elif child:result['claims'][child]=tc.canonical_uuid(claims[child])
     return result
 
