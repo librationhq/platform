@@ -2198,3 +2198,22 @@ The apply harness printed:
 **Doors owed on this re-binding:** ruling 123's two, an ordinary door's signature over journey 1's bytes at `8af2dbf8…` and a second door's written NO. Door 5063's signature at `75407260…` covers the bytes before this note, not these.
 
 **Revert:** `git revert <this note's commit>`. No revert has been run.
+
+## 34 (provisional, RP-1) · 2026-10-25 — journey 3's reply-path sentence is corrected for RP-1's threading, and the named replay re-binds journey 3 (maker 6621, stream C; rulings 64, 89, 123 and 235; PR-187 (1))
+
+*Written inside branch `claude/c-rp1-thread-6621` off `7d9185ac` under ruling 235 (`exchange/RULINGS_2026-10-11.md:5`). Main's last top-level entry is 33 and other branches also claim 34 onward, so the number is provisional and the hand assigns it at integration. Nothing above is edited.*
+
+- **What changed:**
+  - `packages/spine/tests/test_journey_3_recipient_guided.py` (+5 −0), in `b769f9819` alone: words only, five lines inserted inside the module docstring at the end of the bullet **A reply path and a real wire** (`:105-107` at `7d9185ac`, whose sentence stays), in the file's own dated-correction style. No assertion, fixture or code line moves.
+  - `tools/stranger_sources.json` (+1 −1), in this entry's commit: journey 3's digest `0d02dd2609c9acc9185d8ba4a409ddfad44846664c9211720cb0ed474924f1ef` → `fefba15b2131c438369451932fb26f4fc635c5560a86403514161fa870a5c903`, the file's sha256 at `b769f9819`.
+  - What did not move: the other 13 digests, `reviewed_base` (`ac26388c7d8173a6d0942dbbfb351a58ace913b3`) and the six `required_ids`.
+- **Why:** RP-1's build (`d9b9fbe0c`: `packages/spine/reply_thread.py` and the `sms_inbound` hunk in `packages/spine/api/app.py`) threads an inbound SMS to the recent notice deliveries of its From endpoint in the report's sealed provenance, which makes journey 3's "nothing threads a recipient's reply to the notice" (`packages/spine/tests/test_journey_3_recipient_guided.py:105-106` at `7d9185ac`) false. The bound-file rule (PR-187 (1), `exchange/PRESUMED_RULINGS.md:1908`) requires that file's words-only, dated correction in the same landing, as its own commit after the build, under ruling 123's five conditions. The provider clause of the same sentence stays true and is not touched.
+- **Ruling 123's five conditions** (`exchange/RULINGS_2026-09-30.md:15-19`):
+  1. **The changed file signed by an ordinary door:** owed — this round's ordinary door on journey 3's bytes, entered by a later dated line.
+  2. **A second door answering NO in writing** to "does this bind unreviewed bytes or weaken the instrument?": owed — a second door charged only with ruling 123's question, entered by a later dated line.
+  3. **One digest per changed bound file:** one file, one digest (above).
+  4. **The refusal recorded first:** at `b769f9819`, before the re-binding, `check_source()` raised `packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_journey_3_recipient_guided.py` (2026-10-25T20:31:59Z, `date -u`); the maker's report quotes it, and `test_stranger` was red at the same commit. After the re-binding, `check_source()` returns without raising.
+  5. **A register entry, a revert path and the digest:** this entry; the revert below; the digest below.
+- **The guard:** the maker's edit of `tools/stranger_sources.json` was not refused (the edit exited 0).
+- **Revert:** commits D, C, B and A together, newest first, never one alone: `git revert <this entry's commit> b769f9819 4702c15d9 d9b9fbe0c`. The correction without the build is false, and the build without the correction leaves a false sentence. No revert has been run.
+- **Digest:** the next digest after the landing.
