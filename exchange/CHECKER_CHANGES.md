@@ -2240,3 +2240,23 @@ The apply harness printed:
 - **Why:** main's own laws, which a new RLS table with one FK moves by construction. The table's writer and reader is `packages/spine/api/member_code.py` (the code door); `spine_app` reaches it S/I/U/D by 0116's `intake_meta` default privileges (measured `t t t t`).
 - **Doors:** owed — stream C's precheck and two fresh doors against this head, entered by a later dated line.
 - **Revert:** with this unit's migration, never alone.
+
+## 37 (provisional) · 2026-10-25 — journey 1's session-less census admits the code door's three routes (24 → 27), and the named replay re-binds the file (maker 6614, stream C; rulings 64, 89, 123 and 235)
+
+*Written by maker 6614 (Claude Opus 5.5) inside its branch `claude/c-md3-code-6614`, stacked on maker 6613's head `093a2e725`, under ruling 235. The number 37 is provisional and the hand assigns it at integration. Nothing above is edited.*
+
+- **What changed:**
+  - `packages/spine/tests/test_journey_1_member_reports.py` (+28 −0), in this branch's commit `c81f0b5fe`: `SESSIONLESS` gains three entries, `GET /m/code`, `POST /m/code` and `POST /m/code/verify` (the code door's routes, `packages/spine/api/member_code.py:355-393`), placed after `POST /r/{receipt}`, each with its own dated `#:` reason under ruling 144 saying what the route gives a holder of a member's ids (24 → 27 entries, counted by syntax tree at `093a2e725` and at `c81f0b5fe`). Only added lines, all inside the set literal; no assertion, no line of the comment block above the set and no docstring line changes.
+  - `tools/stranger_sources.json` (+1 −1), in this entry's commit: journey 1's one digest, `8af2dbf8a955eff0e6183926aad4319d85435b482d261e38715ca9397924364f` → `5164c3853c1d370ec1a65dbdf0df71791a1387eba94b94e90c87404037096048`, the file's sha256 at `c81f0b5fe`. `reviewed_base` (`ac26388c`), the six required ids, the other thirteen digests and the key order are unchanged: the two contracts, loaded as JSON, compare equal once that one value is reset, and the bytes differ only in those 64 hex characters.
+- **Why:** journey 1 pins its session-less route set exactly (`packages/spine/tests/test_journey_1_member_reports.py:767` at `c81f0b5fe`), and MD-3's code door adds three routes a member reaches before any session exists (ruling 144). At `093a2e725` the census reds naming the three, so the journey's legs after it never ran there; with the entries the journey is green, every leg included, and its GET probe now asks `GET /m/code` with her ids. `check_source` (`tools/stranger.py:132-150`) refuses bound bytes whose sha256 is not the contract's, so the census change reds `test_stranger` until that one digest moves.
+- **Ruling 123 — its five conditions:**
+  1. **The changed file signed by an ordinary door:** owed — this round's ordinary door on journey 1's bytes, entered by a later dated line.
+  2. **A second door, charged only with ruling 123's question, answering NO in writing:** owed — entered by a later dated line.
+  3. **One digest per changed bound file:** one file, one digest (above).
+  4. **The refusal recorded first:** at `c81f0b5fe`, before the re-binding, `check_source()` answered `packages.spine.tests.stranger_capture.Refused: source differs from reviewed contract: packages/spine/tests/test_journey_1_member_reports.py` (2026-10-25T19:06:53Z, `date -u`), and `test_stranger` answered `FAILED (errors=44)`, every error that same refusal; the maker's report quotes both. After the re-binding, `check_source()` returns without raising and `test_stranger` is `OK`.
+  5. **A register entry, a revert path and the digest:** this entry; the revert and the digest below.
+- **The guard:** the maker's edit of `tools/stranger_sources.json` was not refused.
+- **Ruling 64(b)'s question** (does any check weaken, skip or acquire a bypass?): no. The census's exact-equality assertion is unchanged; only its expected set grows, by the measured three. No count pin moves in this entry.
+- **Witnesses, each uncommitted and restored byte for byte:** S-J1 deletes the `GET /m/code` entry: journey 1 reds at the census naming that route. S-J2 appends the journey's fictional reporter's address to `member_code.FORM_MESSAGE`: journey 1 reds with `GET /m/code names a reporter`, so the probe reaches the route.
+- **Revert:** both commits together, newest first, and with MD-3's routes, never alone: the census pins the route set exactly. `git revert <this entry's commit> c81f0b5fe`. No revert has been run.
+- **Digest:** the next digest after the landing.
