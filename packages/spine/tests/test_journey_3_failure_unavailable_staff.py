@@ -14,7 +14,8 @@ opens her task; the page lane's any-hour arm pages the on-call contact
 (`paging.py:165-199`); the seat reads who is owed and the on-call's lane;
 the seat walks her last inch; later after-hours beats open no task and send
 no page; a second seat, in its own session, walks Nadia's ordinary last
-inch, and one more beat opens and pages nothing; and the route's export is
+inch, and one more beat opens nothing and sends no high-need page; and the
+route's export is
 verified by the published CLI in its own process and tells the two walkers
 apart. One method, for journey 3's reason: every beat is campus-wide.
 
