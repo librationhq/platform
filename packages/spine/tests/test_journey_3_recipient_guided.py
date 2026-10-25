@@ -105,6 +105,11 @@ stubbed** (rows of `exchange/CAPABILITY_LEDGER.md`):
   * **A reply path and a real wire** (J-3): nothing threads a recipient's
     reply to the notice, and a running process wires no SMS or email
     provider.
+    *(Corrected 2026-10-25, RP-1: a text from a number an SMS notice was
+    accepted to within the provisional window (72 hours) is now filed with
+    those deliveries named in the report's sealed provenance, marked
+    sender-unverified; nothing yet routes it to the notice's named human,
+    no emailed reply is read, and this journey walks no reply.)*
   * Walkable and not walked here: the high-need page to the on-call
     (J-2.unavailable; `paging.py`'s third arm, on the seam, which needs a
     campus window and an on-call contact this campus does not configure)
