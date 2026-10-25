@@ -45,7 +45,7 @@ class Ctx:
         return p
 
 
-# ---- the reads a test replaces: the network and gh, nothing else ----------------------------
+# ---- the reads a test replaces: this module's network and gh reads (the gate's own are gate.check_runs) -----
 def remote_main(clone) -> str:
     return remote_head(clone, "main")
 

@@ -510,6 +510,49 @@ class LandingEngine(unittest.TestCase):
         for path in ("exchange/CHECKER_CHANGES.md", "tools/landing/CATALOGUE_MAP.md", "ARCHITECTURE_MAP.md"):
             self.assertIn(path, m["substance"]["what_does_not_change"])
 
+    def test_every_network_read_the_engine_makes_is_named_in_its_manifest(self):
+        """6455 B1: the manifest's `what_it_does_not_do` enters the code landing's message and banner, both append-only,
+        so every network command the engine's own source runs is named there. The population, read by `ast` from
+        tools/landing/*.py: each argv given as a list literal to `run` or `subprocess.run`, or as the arguments of the
+        `git` / `gitrc` helpers, whose program is `gh`, or whose git subcommand reaches a remote (`ls-remote` without
+        `--get-url`, `fetch`, `pull`, `push`, a `clone` that is not `--shared`). Its words: `gh` and the literal words
+        after it up to the first flag or computed value; `git` and the subcommand."""
+        import ast
+        remote = {"ls-remote", "fetch", "pull", "push", "clone"}
+        found = {}
+        for src in sorted((REPO / "tools/landing").glob("*.py")):
+            for node in ast.walk(ast.parse(src.read_text(encoding="utf-8"))):
+                if not isinstance(node, ast.Call):
+                    continue
+                fn = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")
+                if fn == "run" and node.args and isinstance(node.args[0], ast.List):
+                    argv = node.args[0].elts
+                elif fn in ("git", "gitrc") and node.args:
+                    argv = [ast.Constant("git"), ast.Constant("-C"), *node.args]
+                else:
+                    continue
+                lits = [a.value if isinstance(a, ast.Constant) and isinstance(a.value, str) else None for a in argv]
+                where = f"{src.name}:{node.lineno}"
+                if lits[:1] == ["gh"]:
+                    words = ["gh"]
+                    for w in lits[1:]:
+                        if w is None or w.startswith("-"):
+                            break
+                        words.append(w)
+                    found.setdefault(" ".join(words), []).append(where)
+                elif lits[:1] == ["git"]:
+                    rest = lits[3:] if lits[1:2] == ["-C"] else lits[1:]
+                    sub = next((w for w in rest if w), None)
+                    if sub in remote and not (sub == "ls-remote" and "--get-url" in rest) \
+                            and not (sub == "clone" and "--shared" in rest):
+                        found.setdefault(f"git {sub}", []).append(where)
+        self.assertTrue(found, "the population is empty: the reader no longer sees the engine's calls")
+        said = " ".join(tomllib.loads((REPO / "tools/landing/manifests/landing-engine.toml").read_text(encoding="utf-8"))
+                        ["substance"]["what_it_does_not_do"].split())
+        unnamed = sorted(f"{w} ({', '.join(found[w])})" for w in found if w not in said)
+        self.assertEqual(unnamed, [], "network commands the engine runs that its manifest's what_it_does_not_do "
+                                      f"does not name: {unnamed}")
+
     # ---- the end-to-end verdict: dry, then run, then the records lane ---------------------------------
     def test_dry_then_run_then_records_lands_the_fixture_staged_and_every_text_generated(self):
         self.setUp(src="dried")                        # the class's one dry run, copied
