@@ -1,0 +1,667 @@
+"""G-A14-a (RA-1): a standing notice's LIVING audience is compared, by
+identity, with the audience its approval bound; a change beyond §7d row 6
+parks for a named human; nothing is applied and nothing is sent.
+
+The witnesses of the hand's RA-1 plan (investigator 4763), its Errata 1 and
+its plan door (4774), written by a witness maker BEFORE any product byte, red
+first. The founder's rulings they rest on are recorded on the records branch
+and not yet on `main`, so they are cited here by date only: 2026-09-30, the
+comparison is planned afresh; 2026-09-30, a within-guard addition is recorded
+and nothing is sent until canon's addition ride exists; 2026-10-01, the guard
+is judged per direction on the approved count, and with nobody approved any
+addition parks.
+
+FAILURE MODES, written before the code:
+  W1  a standing notice's audience changes beyond row 6 and no named human is
+      told; or a smaller change parks; or the park repeats; or something is
+      sent to the changed audience; or the park needs the mind.
+  W2  row 6's strict boundary is computed with `>=`, rounding or floats, or
+      the zero base drifts.
+  W3  a notice whose snapshot recorded no seeds is observed with guessed seeds.
+  W4  two workers record one delta twice.
+  W5  a named human's answer to a park is refused (a deadlock, an HTTP 500)
+      because the machine is recording a new delta on the same card.
+  W6  the organ reads person membership on a non-synthetic tenant before
+      §10's access logging is ON (the enclosure — a privacy boundary).
+  W7  a seed that is not name-shaped is sealed into the INSERT-only snapshot
+      row (the seeds refusal; door 4774's re-check, A6).
+
+THE CONTRACT A BUILD MUST MEET (the errata's §1.3 and §8, nothing wider):
+`packages/spine/notify/living_audience.py` with the keyword-only
+`exceeds_guard(*, changed, baseline)` and `observe_standing_notices(conn, *,
+tenant_id, now)`, calling its module-level `acquire_candidate` and
+`open_task` (W4 and W5 patch those two names); park tasks of kind
+`living_audience_parked`; seals `impact.reassessed` by the actor
+`system_job / notify.living_audience` with exactly the keys `SEAL_KEYS`, the
+sealed cause formatted from `audience_delta._SEEDS["D048-row6"]` (A4), never
+a prose copy of its numbers; the beat's `last_inch` carrying
+`living_audience` whenever anything was recorded, parked, unobservable,
+errored or enclosed; `seal_assessment(..., seeds=...)`.
+
+**`approved_count` IS THE APPROVED AUDIENCE STILL OWED** — the signed members
+less any self-withdrawal — not the count the approval bound: after a
+revocation it would be 19 for an approval that bound 20 (A7).
+
+FIRST RED AT r17 (`d3c31be4`), declared:
+  W1 FAILS at leg 2's "exactly one organ seal", which finds 0 — behavioural.
+  W2, W4, W5 ERROR on an ImportError of `notify.living_audience`, raised
+     inside the test — declared, not behavioural.
+  W3, W6 ERROR on a KeyError of `out["last_inch"]["living_audience"]`.
+  W7 ERRORS on a TypeError: `seal_assessment` takes no `seeds` keyword.
+The module itself imports at r17: its top level names only modules that exist.
+
+ISOLATION (the errata's A6). Three classes, run alphabetically. `Guard` is
+pure. `LivingAudienceEdges` builds one database; its methods run in
+alphabetical order, each on ITS OWN fictional place, and each lands its card
+there by `test_confession::_a_signed_notice`'s measured pattern — a `triaged`
+card, `assess_and_draft(entities=[its own place])`, `record_approval`, one
+wired beat to `notice_active` (door 4774's re-check, A2).
+`LivingAudienceJourney` builds one database for W1 alone. Every seal and task is filtered by its
+notice or its card, every error and refusal by its notice id.
+
+WHAT THIS CANNOT DO. The model, the wires and the TSA are the living loop's
+fakes — nothing leaves this machine (the founder's ruling 71 of 2026-09-24).
+Every person is fictional: letter-only refs, 555-01xx, example.edu. The
+mirror's changes are fixture writes (no product writer of `spine.memberships`
+or of a declaration's `revoked_at` exists). W5's yield rests on PostgreSQL's
+default `deadlock_timeout` of 1 s, which nothing in the repo sets; W5 fails
+and says so when the machine is too slow to set the race up, rather than
+attributing the result to the product. No E* admission and no SIGNAL/S2
+claim is made by this file.
+"""
+import concurrent.futures
+import json
+import os
+import threading
+import time
+import unittest
+import uuid
+from datetime import timedelta
+from unittest import mock
+
+import psycopg
+
+from packages.spine import worker
+from packages.spine.criteria import people
+from packages.spine.notify import draft
+from packages.spine.notify.audience_delta import _SEEDS
+from packages.spine.notify.compose import record_approval
+from packages.spine.tests import db_util
+from packages.spine.tests import test_living_loop as loop
+
+T1, HALL, NOW = loop.T1, loop.HALL, loop.NOW
+PARK_KIND = "living_audience_parked"
+ACTOR = ("system_job", "notify.living_audience")
+SEAL_KEYS = ["approval_id", "approved_count", "cause", "classification",
+             "delta", "notice_id", "observed_count", "task_id"]
+#: Row 6's numbers, read from the ONE copy the build reuses (D-14).
+P, Q, ABSOLUTE = _SEEDS["D048-row6"]
+
+
+def _cause(added, dropped, owed):
+    """The sealed cause, its guard numbers formatted from the seed row."""
+    return (f"observed, not applied: added {added}, dropped {dropped}, "
+            f"against {owed} approved and still owed; guard: more than "
+            f"{P}/{Q} or more than {ABSOLUTE} in either direction "
+            "(GROUNDWORK §7d row 6)")
+
+
+def _member(conn, ref, place, endpoint=None):
+    """One residence in the mirror, shaped as `prepare_living_campus` writes
+    one — a fixture write."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO spine.memberships (tenant_id, member_ref, "
+            "entity_ref, relation, valid_from, source, as_of, mirrored_at) "
+            "VALUES (%s,%s,%s,'residence',%s,'sis.housing',%s,%s)",
+            (T1, ref, place, NOW - timedelta(days=30),
+             NOW - timedelta(hours=1), NOW))
+        if endpoint:
+            cur.execute(
+                "INSERT INTO spine.member_contacts (tenant_id, member_ref, "
+                "channel, endpoint, source, as_of, mirrored_at) VALUES "
+                "(%s,%s,'sms',%s,'sis.contacts',%s,%s)",
+                (T1, ref, endpoint, NOW - timedelta(hours=1), NOW))
+
+
+def _open_campus(cls):
+    env = mock.patch.dict(os.environ)
+    cls.addClassCleanup(env.stop)
+    env.start()
+    cls.addClassCleanup(lambda: getattr(cls, "conn", None)
+                        and cls.conn.close())
+    cls.addClassCleanup(lambda: getattr(cls, "client", None)
+                        and cls.client.close())
+    loop.prepare_living_campus(cls)
+
+
+class _Campus:
+    """Reads and one beat over `self.conn` — no database is built here."""
+
+    _understanding = loop.LivingLoop._understanding
+
+    def _beat(self, *, wire=None, understanding=True, sign=None):
+        return worker.beat(
+            self.conn, tenant_id=T1, adapter=wire,
+            understanding=self._understanding() if understanding else None,
+            sign=sign, window_at=lambda now: "business_hours", now=NOW)
+
+    def _seals(self, notice):
+        """The organ's `impact.reassessed` seals on `notice`, oldest first,
+        folded or still staged, as `(actor_type, payload)`; the staging
+        envelope's `_actor` is set aside."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT 0, seq, actor_type, payload FROM spine.events "
+                "WHERE tenant_id=%s AND literal='impact.reassessed' "
+                "AND actor_ref=%s AND payload->>'notice_id'=%s "
+                "UNION ALL SELECT 1, staging_seq, payload->'_actor'->>'type', "
+                "payload FROM spine.event_staging WHERE tenant_id=%s "
+                "AND NOT folded AND literal='impact.reassessed' "
+                "AND payload->'_actor'->>'ref'=%s "
+                "AND payload->>'notice_id'=%s ORDER BY 1, 2",
+                (T1, ACTOR[1], notice, T1, ACTOR[1], notice))
+            return [(t, {k: v for k, v in p.items() if k != "_actor"})
+                    for _, _, t, p in cur.fetchall()]
+
+    def _parks(self, card):
+        """`(task_id, open)` of every park task on `card`, oldest first."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT task_id::text, resolved_at IS NULL FROM "
+                "spine.escalation_tasks WHERE tenant_id=%s AND card_id=%s "
+                "AND kind=%s ORDER BY opened_at, task_id",
+                (T1, card, PARK_KIND))
+            return cur.fetchall()
+
+
+class Guard(unittest.TestCase):
+    """W2 — the guard's boundary in integers, keyword calls only."""
+
+    def test_the_GUARD_is_ROW_6_STRICT_and_ANY_addition_parks_at_ZERO(self):
+        from packages.spine.notify.living_audience import exceeds_guard
+
+        for baseline, changed, parks in (
+                (500, 25, False),   # 5% exactly is not MORE than 5%
+                (500, 26, True),    # more than 25 members
+                (1000, 25, False),  # 25 is not more than 25
+                (1000, 26, True),
+                (100, 5, False),    # the percent term's equality never parks
+                (100, 6, True),
+                (20, 1, False),
+                (19, 1, True),
+                # With nobody approved, any addition parks: the founder's
+                # ruling of 2026-10-01, per direction on the approved count.
+                (0, 1, True),
+                (0, 0, False)):
+            with self.subTest(baseline=baseline, changed=changed):
+                self.assertIs(
+                    exceeds_guard(changed=changed, baseline=baseline), parks)
+
+
+class LivingAudienceEdges(_Campus, unittest.TestCase):
+    """W3–W7, each on its own place of four fictional residents."""
+
+    PLACES = {c: f"space-edge-{c}" for c in "abcde"}
+
+    @classmethod
+    def setUpClass(cls):
+        cls.addClassCleanup(db_util.stop_db)
+        db_util.start_db()
+        _open_campus(cls)
+        for c, place in cls.PLACES.items():
+            with cls.conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+                    "ontology_release, node_id, node_type, label, "
+                    "epistemic_class, provenance) VALUES "
+                    "(%s,%s,%s,%s,'space',%s,'asserted_fact',"
+                    "'{\"source_document\":\"plan.pdf\"}')",
+                    (T1, loop.RELEASE, cls.ontology, place,
+                     f"Edge Hall {c.upper()}"))
+            for r in "abcd":
+                _member(cls.conn, f"edge-{c}-{r}", place)
+
+    def _own_notice(self, place):
+        """`test_confession::_a_signed_notice`'s pattern on `place`."""
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
+                        "(%s,'triaged') RETURNING card_id", (T1,))
+            card = str(cur.fetchone()[0])
+        drafted = draft.assess_and_draft(
+            self.conn, tenant_id=T1, card_id=card, entities=[place],
+            owner_ref=loop.DESK, now=NOW)
+        notice = str(drafted["notice_id"])
+        record_approval(self.conn, tenant_id=T1, notice_id=notice,
+                        approver_ref=loop.SEAT,
+                        reason="the outage affects this hall")
+        out = self._beat(wire=loop.FakeWire())
+        self.assertEqual(out["errors"], {}, out)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state FROM spine.notices WHERE tenant_id=%s "
+                        "AND notice_id=%s", (T1, notice))
+            self.assertEqual(cur.fetchone()[0], "notice_active")
+        return card, notice
+
+    def _newcomers(self, c, letters):
+        for r in letters:
+            _member(self.conn, f"edge-{c}-new{r}", self.PLACES[c])
+
+    def _connection(self):
+        conn = psycopg.connect(db_util.DSN, autocommit=True)
+        self.addCleanup(conn.close)
+        conn.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+        conn.execute("SET statement_timeout='10s'")
+        conn.execute("SET lock_timeout='8s'")
+        return conn
+
+    def test_a_a_snapshot_with_NO_SEEDS_is_UNOBSERVABLE_never_GUESSED(self):
+        """W3. The notice's snapshot is sealed as every snapshot before the
+        seeds column was: the first look's own seal, with `seeds` withheld."""
+        real = draft.seal_assessment
+
+        def unseeded(conn, **kwargs):
+            kwargs.pop("seeds", None)
+            return real(conn, **kwargs)
+
+        with mock.patch.object(draft, "seal_assessment", unseeded):
+            card, notice = self._own_notice(self.PLACES["a"])
+        self._newcomers("a", "abc")          # 3 of 4: far beyond the guard
+        out = self._beat()
+        self.assertIn({"notice_id": notice, "code": "seeds_unrecorded"},
+                      out["last_inch"]["living_audience"]["unobservable"],
+                      out["last_inch"])
+        self.assertEqual(out["errors"], {}, out)
+        self.assertEqual(self._seals(notice), [],
+                         "a notice with no recorded seeds was observed")
+        self.assertEqual(self._parks(card), [],
+                         "a notice with no recorded seeds parked")
+
+    def test_b_TWO_WORKERS_record_one_delta_ONCE(self):
+        """W4. Two workers compute the same over-guard delta together (a
+        barrier after each one's real observation), then both go to record
+        it."""
+        from packages.spine.notify import living_audience
+
+        card, notice = self._own_notice(self.PLACES["b"])
+        self._newcomers("b", "abc")
+        barrier, passed = threading.Barrier(2), []
+        real = living_audience.acquire_candidate
+
+        def together(*args, **kwargs):
+            answer = real(*args, **kwargs)
+            barrier.wait(timeout=10)
+            passed.append(True)
+            return answer
+
+        workers = [self._connection(), self._connection()]
+        with concurrent.futures.ThreadPoolExecutor(2) as pool:
+            with mock.patch.object(living_audience, "acquire_candidate",
+                                   together):
+                results = [f.result(timeout=30) for f in [
+                    pool.submit(living_audience.observe_standing_notices, c,
+                                tenant_id=T1, now=NOW) for c in workers]]
+        self.assertEqual(len(passed), 2,
+                         f"the two workers never observed together: {results}")
+        self.assertEqual(len(self._seals(notice)), 1,
+                         f"two workers recorded one delta twice: {results}")
+        self.assertLessEqual(sum(o for _, o in self._parks(card)), 1,
+                             "two workers opened two parks for one delta")
+
+    def test_c_a_NAMED_HUMANS_ANSWER_is_not_REFUSED_the_MACHINE_YIELDS(self):
+        """W5. The organ is paused inside its record step, holding the card,
+        until PostgreSQL shows the human's resolve of the old park blocked
+        behind it; then it opens the new park, whose row the human holds.
+        The machine must yield (its 250 ms lock timeout) before PostgreSQL's
+        deadlock check (1 s) refuses the human."""
+        from fastapi.testclient import TestClient
+
+        from packages.spine.api.app import app
+        from packages.spine.notify import living_audience
+
+        card, notice = self._own_notice(self.PLACES["c"])
+        self._newcomers("c", "a")
+        self.assertEqual(self._beat()["errors"], {})
+        parks = self._parks(card)
+        self.assertEqual([o for _, o in parks], [True], "no first park")
+        first = parks[0][0]
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT kind FROM spine.escalation_tasks WHERE "
+                        "tenant_id=%s AND card_id=%s AND resolved_at IS NULL",
+                        (T1, card))
+            self.assertEqual(cur.fetchall(), [(PARK_KIND,)],
+                             "another open task on the card masks the race")
+        self._newcomers("c", "b")            # a second over-guard delta
+        sealed = len(self._seals(notice))
+        client = TestClient(app, raise_server_exceptions=False)
+        self.addCleanup(client.close)
+        signed = client.post("/api/console/session/login",
+                             json={"handle": loop.SEAT, "password": loop.PW})
+        self.assertEqual(signed.status_code, 200, signed.text)
+        organ_conn, watch = self._connection(), self._connection()
+        organ_pid = organ_conn.info.backend_pid
+        holding, seen, result = threading.Event(), {}, {}
+        real_open = living_audience.open_task
+
+        def paused(cur, **kwargs):
+            if kwargs.get("card_id") == card:
+                holding.set()
+                deadline = time.monotonic() + 10
+                while time.monotonic() < deadline:
+                    # How long the human has already waited, by the
+                    # database's own clock.
+                    [waited] = watch.execute(
+                        "SELECT max(extract(epoch FROM clock_timestamp() - "
+                        "l.waitstart)) FROM pg_locks l WHERE NOT l.granted "
+                        "AND %s = ANY(pg_blocking_pids(l.pid))",
+                        (organ_pid,)).fetchone()
+                    if waited is not None:
+                        seen["waited"] = float(waited)
+                        break
+                    time.sleep(0.01)
+            return real_open(cur, **kwargs)
+
+        def organ():
+            result["organ"] = living_audience.observe_standing_notices(
+                organ_conn, tenant_id=T1, now=NOW)
+
+        def human():
+            r = client.post(f"/api/console/stale/{first}/resolve",
+                            json={"reason": "checked the housing feed; the "
+                                            "newcomer is real"})
+            result["human"] = (r.status_code, r.text)
+
+        with mock.patch.object(living_audience, "open_task", paused):
+            a = threading.Thread(target=organ)
+            a.start()
+            try:
+                self.assertTrue(holding.wait(20),
+                                "the organ never reached its park write")
+                b = threading.Thread(target=human)
+                b.start()
+                b.join(40)
+            finally:
+                a.join(40)
+        self.assertIn("waited", seen,
+                      "the human's resolve never blocked behind the organ: "
+                      "the race was not set up, which says nothing of the "
+                      "product")
+        self.assertLessEqual(
+            seen["waited"], 0.7,
+            "this machine let the human wait more than 0.7 s before the "
+            "organ was released, so PostgreSQL's 1 s deadlock check could "
+            "outrun the 250 ms yield: too slow to witness the race, which "
+            "says nothing of the product")
+        self.assertEqual(result.get("human", (None,))[0], 200,
+                         f"the named human's answer was refused: {result}")
+        self.assertIn({"notice_id": notice, "error": "LockNotAvailable"},
+                      result["organ"]["errors"], result)
+        self.assertEqual(len(self._seals(notice)), sealed,
+                         "the attempt that yielded left a seal")
+        self.assertEqual(self._beat()["errors"], {})
+        self.assertEqual(len(self._seals(notice)), sealed + 1,
+                         "the next beat did not record the second delta")
+        parks = self._parks(card)
+        self.assertEqual([o for _, o in parks], [False, True], parks)
+        self.assertEqual(parks[0][0], first)
+
+    def test_d_a_NON_FICTIONAL_tenant_is_ENCLOSED_and_NOTHING_is_read(self):
+        """W6. A carve-out under the doctrine's §5: a privacy boundary."""
+        card, notice = self._own_notice(self.PLACES["d"])
+        self._newcomers("d", "abc")
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.tenants SET synthetic = false "
+                        "WHERE tenant_id = %s", (T1,))
+        self.addCleanup(self.conn.execute,
+                        "UPDATE spine.tenants SET synthetic = true "
+                        "WHERE tenant_id = %s", (T1,))
+        out = self._beat()
+        self.assertEqual(out["last_inch"]["living_audience"],
+                         {"enclosed": "not_fictional"}, out["last_inch"])
+        # The one lawful error of a beat on a non-synthetic tenant (door
+        # 4774's re-check, A1): the governed handoff's own enclosure.
+        self.assertEqual(set(out["errors"]), {"emergency_handoff"}, out)
+        self.assertTrue(out["errors"]["emergency_handoff"].startswith(
+            "HandoffRefused: "), out["errors"])
+        self.assertEqual(self._seals(notice), [])
+        self.assertEqual(self._parks(card), [])
+
+    def test_e_a_seed_that_is_NOT_NAME_SHAPED_is_REFUSED_and_NOTHING_sealed(
+            self):
+        """W7. Seeds sealed into an INSERT-only row are held to the same
+        name shape as everything else `seal_assessment` seals."""
+        place = self.PLACES["e"]
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
+                        "(%s,'triaged') RETURNING card_id", (T1,))
+            card = str(cur.fetchone()[0])
+        audience = people.dedupe(people.Audience(
+            recipients=(people.Recipient(
+                member_ref="edge-e-a", entity_ref=place,
+                entity_path=((place, "contains", place),),
+                relation="residence", source="sis.housing",
+                as_of=NOW - timedelta(hours=1),
+                membership_ref=str(uuid.uuid4())),),
+            tenant_id=T1, card_id=card, release_id=loop.RELEASE,
+            ontology_release=self.ontology,
+            freshness_threshold_seconds=172800,
+            thresholds={"depth_bound": draft.DEPTH_BOUND,
+                        "doubt_expansion": {"doubt": False,
+                                            "relations": None}}))
+
+        def seal(seeds):
+            return people.seal_assessment(
+                self.conn, audience=audience,
+                criteria_version=draft.CRITERIA_VERSION,
+                registry_thresholds={
+                    "magnitude_seeds": people.NO_MAGNITUDE_SEEDS,
+                    "doubt_expansion_ceiling":
+                        people.NO_DOUBT_EXPANSION_CEILING},
+                seeds=seeds)
+
+        def sealed():
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT seeds FROM spine.impact_snapshots "
+                            "WHERE tenant_id=%s AND card_id=%s", (T1, card))
+                snapshots = [s for (s,) in cur.fetchall()]
+                cur.execute("SELECT count(*) FROM spine.event_staging WHERE "
+                            "tenant_id=%s AND card_id=%s AND "
+                            "literal='impact.assessed'", (T1, card))
+                return snapshots, cur.fetchone()[0]
+
+        for bad in (["space edge e"], [""], [place + "\x07"], [], place, [7]):
+            with self.subTest(seeds=bad):
+                with self.assertRaises(ValueError):
+                    seal(bad)
+        self.assertEqual(sealed(), ([], 0),
+                         "a refused seed left a snapshot or a staged seal")
+        # The control: the same audience with a lawful seed IS sealed, and
+        # the column holds exactly what was given.
+        seal([place])
+        self.assertEqual(sealed(), ([[place]], 1))
+
+
+class LivingAudienceJourney(_Campus, unittest.TestCase):
+    """W1 — the end-to-end journey: a member's report, the worker's own
+    beats, a named human's routes, and the published verifier's verdict."""
+
+    _report = loop.LivingLoop._report
+    _notice_of = loop.LivingLoop._notice_of
+    _sign_in = loop.LivingLoop._sign_in
+    _authority = loop.LivingLoop._authority
+    _skeptic = loop.LivingLoop._skeptic
+
+    #: 4 fixture residents + these 15 + the declaration-only member = 20
+    #: approved, so a `>=` in the percent term parks leg 2's single newcomer
+    #: (1 × 20 ≥ 20) where the strict guard does not (door 4774's A2).
+    RESIDENTS = tuple(f"loop-res{chr(97 + i)}" for i in range(15))
+    DECLARED = "loop-decl"
+    NEWCOMERS = {"loop-newa": "+15550190", "loop-newb": "+15550191",
+                 "loop-newc": "+15550192"}
+
+    @classmethod
+    def setUpClass(cls):
+        cls.addClassCleanup(db_util.stop_db)
+        db_util.start_db()
+        _open_campus(cls)
+        for i, ref in enumerate(cls.RESIDENTS):
+            _member(cls.conn, ref, HALL, f"+155501{60 + i}")
+        with cls.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.declared_dependencies (tenant_id, "
+                "member_ref, target_ref, target_kind, relation, placed_at) "
+                "VALUES (%s,%s,%s,'space','depends on it',%s)",
+                (T1, cls.DECLARED, HALL, NOW - timedelta(days=5)))
+
+    def _held_parks(self, card):
+        """The park tasks the card's holds read shows open."""
+        r = self.client.get(f"/api/console/cards/{card}/holds")
+        self.assertEqual(r.status_code, 200, r.text)
+        return [t["task_id"] for t in r.json()["open_tasks"]
+                if t["kind"] == PARK_KIND]
+
+    def _organ_seal(self, notice, count, *, classification, added, dropped,
+                    observed):
+        seals = self._seals(notice)
+        self.assertEqual(len(seals), count,
+                         f"expected exactly {count} organ seal(s): {seals}")
+        actor_type, seal = seals[-1]
+        self.assertEqual(actor_type, ACTOR[0])
+        self.assertEqual(sorted(seal), SEAL_KEYS, seal)
+        self.assertEqual(seal["notice_id"], notice)
+        self.assertEqual(seal["approval_id"], self.approval)
+        self.assertEqual(seal["classification"], classification, seal)
+        self.assertEqual(seal["delta"], {"added": added, "dropped": dropped})
+        self.assertEqual(
+            seal["approved_count"], 20,
+            "approved_count is the approved audience STILL OWED (the signed "
+            "members less any self-withdrawal): all 20 the approval bound")
+        self.assertEqual(seal["observed_count"], observed)
+        self.assertEqual(seal["cause"], _cause(added, dropped, 20))
+        return seal
+
+    def test_a_CHANGED_AUDIENCE_beyond_the_guard_PARKS_and_NOTHING_is_sent(
+            self):
+        sign, _, ca_path = self._authority()
+        outs = []
+
+        def beat(**kwargs):
+            out = self._beat(sign=sign, **kwargs)
+            self.assertEqual(out["errors"], {}, out)
+            outs.append(out)
+            return out
+
+        # ── leg 0: a member reports, the worker drafts, a named human signs,
+        # the worker sends: a standing notice.
+        card = self._report("Loop Hall lost power on every floor.")
+        beat()
+        notice, state = self._notice_of(card)
+        self.assertEqual(state, "draft")
+        self._sign_in()
+        signed = self.client.post(f"/api/console/notices/{notice}/approve",
+                                  json={"reason": "residents need the "
+                                                  "guidance"})
+        self.assertEqual(signed.status_code, 200, signed.text)
+        beat(wire=loop.FakeWire())
+        self.assertEqual(self._notice_of(card)[1], "notice_active")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT approval_id::text FROM spine.notices WHERE "
+                        "tenant_id=%s AND notice_id=%s", (T1, notice))
+            self.approval = cur.fetchone()[0]
+
+        # ── leg 1: nothing changed, nothing is sealed.
+        beat()
+        self.assertEqual(self._seals(notice), [],
+                         "an unchanged audience sealed an observation")
+        self.assertEqual(self._held_parks(card), [])
+
+        # ── leg 2: one newcomer; 1 of 20 is not MORE than 1/20: recorded
+        # and nothing is sent (the founder's ruling of 2026-09-30).
+        _member(self.conn, "loop-newa", HALL, self.NEWCOMERS["loop-newa"])
+        beat()
+        seal = self._organ_seal(notice, 1, classification="within_guard",
+                                added=1, dropped=0, observed=21)
+        self.assertIsNone(seal["task_id"])
+        self.assertEqual(self._held_parks(card), [])
+
+        # ── leg 3: two more, on a beat with NO understanding seam — the park
+        # needs no mind.
+        for ref in ("loop-newb", "loop-newc"):
+            _member(self.conn, ref, HALL, self.NEWCOMERS[ref])
+        wire = loop.FakeWire()
+        out = beat(wire=wire, understanding=False)
+        self.assertIn("unconfigured", out["understanding"], out)
+        seal = self._organ_seal(notice, 2, classification="parked", added=3,
+                                dropped=0, observed=23)
+        self.assertIsNotNone(seal["task_id"])
+        self.assertEqual(self._held_parks(card), [seal["task_id"]])
+        stale = self.client.get("/api/console/stale")
+        self.assertEqual(stale.status_code, 200, stale.text)
+        self.assertIn(seal["task_id"], [t["task_id"] for t in
+                                         stale.json()["tasks"]
+                                         if t["kind"] == PARK_KIND])
+        self.assertEqual(set(wire.sent) & set(self.NEWCOMERS.values()),
+                         set(), "the changed audience was sent to")
+        task = seal["task_id"]
+
+        # ── leg 4: the same delta does not park again.
+        beat()
+        beat()
+        self.assertEqual(len(self._seals(notice)), 2)
+        self.assertEqual(self._parks(card), [(task, True)])
+
+        # ── leg 5: a named human answers; the answered delta stays answered.
+        answered = self.client.post(
+            f"/api/console/stale/{task}/resolve",
+            json={"reason": "checked the housing feed; the three newcomers "
+                            "are real"})
+        self.assertEqual(answered.status_code, 200, answered.text)
+        beat()
+        beat()
+        self.assertEqual(len(self._seals(notice)), 2)
+        self.assertEqual(self._parks(card), [(task, False)])
+
+        # ── leg 6: two approved residents leave, and two of the newcomers go
+        # again: the departure ALONE exceeds the guard (2 of 20), while the
+        # one addition left does not — "in either direction".
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.memberships SET superseded_at = now() "
+                        "WHERE tenant_id=%s AND member_ref = ANY(%s) AND "
+                        "superseded_at IS NULL",
+                        (T1, [loop.OKAFOR, loop.TAM, "loop-newb",
+                              "loop-newc"]))
+        beat()
+        seal = self._organ_seal(notice, 3, classification="parked", added=1,
+                                dropped=2, observed=19)
+        self.assertEqual(self._parks(card),
+                         [(task, False), (seal["task_id"], True)])
+
+        # ── leg 7: the declaration-only member revokes their own
+        # declaration. Nobody owes them the notice any more and nobody
+        # observes them: nothing new to record.
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.declared_dependencies SET revoked_at = "
+                        "now() WHERE tenant_id=%s AND member_ref=%s",
+                        (T1, self.DECLARED))
+        beat()
+        self.assertEqual(len(self._seals(notice)), 3,
+                         "a self-withdrawal was recorded as a departure")
+
+        # ── leg 8: no person where it could travel.
+        refs = [loop.WREN, loop.OKAFOR, loop.NADIA, loop.TAM, self.DECLARED,
+                *self.RESIDENTS, *self.NEWCOMERS]
+        told = (json.dumps([s for _, s in self._seals(notice)])
+                + json.dumps([o["last_inch"] for o in outs]))
+        self.assertEqual([r for r in refs if r in told], [])
+
+        # ── leg 9: the published verifier, in its own process.
+        events = self._skeptic(card, ca_path)
+        self.assertEqual(
+            [e["payload"]["classification"] for e in events
+             if e["literal"] == "impact.reassessed"
+             and e["payload"]["notice_id"] == notice],
+            ["within_guard", "parked", "parked"])
+
+
+if __name__ == "__main__":
+    unittest.main()
