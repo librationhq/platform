@@ -2198,3 +2198,36 @@ The apply harness printed:
 **Doors owed on this re-binding:** ruling 123's two, an ordinary door's signature over journey 1's bytes at `8af2dbf8…` and a second door's written NO. Door 5063's signature at `75407260…` covers the bytes before this note, not these.
 
 **Revert:** `git revert <this note's commit>`. No revert has been run.
+
+## 34 (provisional, SR-1) · 2026-10-26 — a signed-out operator session stays out: four count pins move by what one table adds, `INSERT_ONLY_TABLES` names that table, journey 2's copied token and its act are refused after logout, and journey 2 is re-bound (maker 6634, rebuilding maker 6620's work; rulings 64, 123 and 235)
+
+*Written by the maker on its own branch `claude/c-sr1-revocation-6634` from `7d9185ace`; unlanded. The number is provisional and follows entry 33. Nothing above is edited.*
+
+- **The pins.** Maker 6620 measured each one three ways: on main `7d9185ace` (132 migrations), on the SR-1 tree (133), and for 0133 alone. Each moves by exactly 0133's share.
+  - `test_migrations.py`, the ENABLE ALWAYS TRIGGER anchor: 112 → 113. 0133 alone: 1, the insert-only trigger on `spine.operator_session_revocations`.
+  - `test_migrations.py`, the ENABLE ROW LEVEL SECURITY anchor: 64 → 65. 0133 alone: 1.
+  - `test_access_matrix.py`, surfaces: 85 → 86. 0133 alone: 1 (one table, no view).
+  - `test_tenant_coherence.py`, internal RI triggers on tables with a `tenant_id` column: 456 → 460. 0133 alone: 4, from its one foreign key to `spine.tenants`.
+  - The old values, shown red. Maker 6620, at round 1's commit `c55eb2b1d` before any pin moved, for the ALWAYS, surfaces and RI pins and for the insert-only list (`Ran 19 tests in 200.299s`, `FAILED (failures=4)`). Precheck 6627, at round 1's head `28cc5d30c`, for the ENABLE RLS pin (`65 != 64`, `FAILED (failures=1)`).
+- **`INSERT_ONLY_TABLES`** in `test_schema_immutability.py` gains `spine.operator_session_revocations`, in sorted order. Behind it stands 0133's one statement-level trigger on UPDATE, DELETE and TRUNCATE, which runs `spine.forbid_release_mutation()`, the function 0005 defines.
+- **Journey 2** (bound), a strengthening, in commit `d6832ed6f`:
+  - The pin at `test_journey_2_operator_accepts.py:474-477` at `7d9185ace` expected 200 from the copied token's whoami after logout, and its message asked for its own flip once logout revoked server-side. It now expects 401, under a new message.
+  - Red first: maker 6620 ran that test at round 1's commit `c55eb2b1d`, whose journey bytes are main's, and it failed on that pin (`Ran 1 test in 77.434s`, `FAILED (failures=1)`).
+  - The added leg: the copied token's hand-off, `self._post_as(copied, assign, hand_off)`, must answer `(401, flat.text)`, and `self._assignments(card)` stays empty.
+  - Three passages that SR-1 makes false are struck through and dated in place: the end of row ③, the J-2.interrupted cure bullet, and the comment above the pin.
+- **The re-binding, in this entry's commit:** `tools/stranger_sources.json` +1 −1. Journey 2's digest moves from `d9a7c75e87c6287c6db87180834c1ffcb448ee3c184b90107fdfe4cc6c1e393f` to `902e01896ec7e4ba4446c15b46fbb4d2aa6c5942ee5be9d55a9454346296ae91`, the sha256 of that file at `d6832ed6f`. `reviewed_base`, `required_ids` and the other 13 digests stay as they were.
+  - The refusal came first. At 2026-10-25T23:41:10Z (`date -u`), with `d6832ed6f` checked out and nothing else changed, `check_source()` raised `stranger_capture.Refused` and named the journey 2 file; `test_stranger` then ran 34 tests and reported 44 errors (`Ran 34 tests in 1.803s`). After the re-binding, `check_source()` returned with no refusal.
+- **Ruling 123** (`exchange/RULINGS_2026-09-30.md:15-19`), condition by condition:
+  1. Owed: this round's ordinary door over journey 2 at `d6832ed6f`, to be entered by a later dated line.
+  2. Owed: one more door, whose only question is ruling 123's, recorded later by a dated line.
+  3. Met: the re-binding changes journey 2's digest and nothing else in that file.
+  4. Met: the refusal above, at 2026-10-25T23:41:10Z.
+  5. Met: this entry, its revert line and the digest above.
+- **Why.** SR-1 makes `POST /api/console/session/logout` end its session on the server, so journey 2's pin, which asked for this flip, flips. The count pins turn red by design on any new table, trigger, RLS table or foreign key, and the insert-only list is checked against the catalog.
+- **Ruling 64's third-door question** (`exchange/RULINGS_2026-09-24.md:80-82`), answered for every moved check:
+  - The four count pins: before and after, each is the same `assertEqual` over the same derivation; only the expected number rises, by 0133's measured share. No check is removed, none is weaker or skipped, and none has a bypass.
+  - `INSERT_ONLY_TABLES`: one name added. The derived class and the list must still match, so the module now drives UPDATE, DELETE and TRUNCATE refusals on the new table. A strengthening.
+  - Journey 2: every assertion of the method at `7d9185ace` remains; one expected status moves from 200 to 401, and one pair of assertions is added. A strengthening.
+  - The surface pin's failure message: every line of it at `7d9185ace` is kept, and the dated clause follows them as added lines.
+- Doors: owed: a precheck and two fresh full-scope doors on this head.
+- **Revert:** this unit's commits revert together and never one alone, newest first: `git revert --no-edit <this entry's commit> d6832ed6f 3faac6e2e d33a25ab7`
