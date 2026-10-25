@@ -365,7 +365,7 @@ def message(c, f, lane, law=None) -> str:
     rev = " ".join(bullets(s["revert"]))
     out += [" ".join(x for x in ("What does not change.", " ".join(bullets(s["what_does_not_change"])), invariants(f)) if x), "",
             "The full oracle's verdict is the gate capture's, not this message's.", "",
-            f"Reversal: Open a reviewed reversal PR for {u['id']}, reversing the coupled functional, product and checker changes together."
+            f"Reversal: Open a reviewed reversal PR for {u['id']}, reversing the coupled {listing(change_classes(c, f))} changes together."
             + (f" Scope, in the hand's words: {rev.rstrip('.')}." if rev else "")
             + (" Keep necessary migration effects in the same PR; migration files are immutable, so correct applied effects "
                "with an appropriate forward migration." if f.get("new_migrations") or f.get("rekey") else "")
@@ -378,6 +378,22 @@ def message(c, f, lane, law=None) -> str:
               "correction or supersession, retaining their original reports and log history.", "",
             trailers(c, f).rstrip("\n")]
     return "\n".join(out) + "\n"
+
+
+#: A test's path: a changed one is a checker move, an added one the unit's own witness (6332 A1).
+TEST_PATH = re.compile(r"(^|/)tests?/|(^|/)test_[^/]*\.py$|\.test\.[jt]sx?$")
+
+
+def change_classes(c, f) -> list:
+    """The classes of change the unit has, measured: functional always; product when it changes a path under
+    packages/, web/ or db/ that is not a test; checker when it changes evals/, a workflow or an existing test, or its
+    checker moves name one (anything but empty or "none")."""
+    # ponytail: three product roots and a test-path shape; a classification the tree declares if it grows new roots
+    moves = c.m["substance"]["checker_moves"].strip()
+    product = any(p.startswith(("packages/", "web/", "db/")) and not TEST_PATH.search(p) for p, *_ in f["numstat"])
+    checker = (any(p.startswith(("evals/", ".github/workflows/")) or (TEST_PATH.search(p) and st != "A")
+                   for p, st, *_ in f["numstat"]) or bool(moves) and not re.match(r"^\W*none\b", moves, re.I))
+    return ["functional"] + (["product"] if product else []) + (["checker"] if checker else [])
 
 
 def carried_readmes(lane) -> int:

@@ -478,6 +478,24 @@ class LandingEngine(unittest.TestCase):
                 rev = self.assert_code_reversal(msg)
                 self.assertIn(scope, rev, "the supplied scope must reach the generated message")
 
+    def test_the_reversal_names_only_the_change_classes_the_unit_has(self):
+        """6332 A1: on the engine's own manifest and changed paths (a tool, its test module and the map; its checker
+        moves "none"), the reversal names functional changes only, never product or checker changes it does not have."""
+        rc, out = self.dried()
+        self.assertEqual(rc, 0, "the class's shared dry run refused: " + out[-600:])
+        c, f, lane = self._message_inputs
+        with (REPO / "tools/landing/manifests/landing-engine.toml").open("rb") as stream:
+            sub = tomllib.load(stream)["substance"]
+        own = [(p.relative_to(REPO).as_posix(), "A", 1, 0) for p in sorted((REPO / "tools/landing").rglob("*"))
+               if p.is_file() and "__pycache__" not in p.parts]
+        own += [("packages/spine/tests/test_landing_engine.py", "A", 1, 0), ("ARCHITECTURE_MAP.md", "M", 1, 1)]
+        with mock.patch.object(carry, "home", lambda: HOME), \
+                mock.patch.dict(c.m["substance"], {"checker_moves": sub["checker_moves"], "revert": sub["revert"]}):
+            msg = texts.generate(c, {**f, "numstat": own}, lane)["land-msg.txt"]
+        rev = next(p for p in msg.split("\n\n") if p.startswith("Reversal:"))
+        self.assertIn("reversing the coupled functional changes together", rev)
+        self.assertNotRegex(rev, r"product|checker changes")
+
     # ---- the end-to-end verdict: dry, then run, then the records lane ---------------------------------
     def test_dry_then_run_then_records_lands_the_fixture_staged_and_every_text_generated(self):
         self.setUp(src="dried")                        # the class's one dry run, copied
