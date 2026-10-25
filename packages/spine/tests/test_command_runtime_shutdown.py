@@ -161,8 +161,11 @@ class _RefuseClose:
 
 
 class CommandRuntimeShutdownPostgresTest(unittest.TestCase):
-    setUpClass = classmethod(
-        _installation_tests.DurableInstallationPostgresTest.setUpClass.__func__)
+    @classmethod
+    def setUpClass(cls):
+        # Main's suite law (test_suite_integrity): the class builds its own database.
+        db_util.start_db()
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
     tearDownClass = classmethod(
         _installation_tests.DurableInstallationPostgresTest.tearDownClass.__func__)
     setUp = _installation_tests.DurableInstallationPostgresTest.setUp

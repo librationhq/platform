@@ -66,7 +66,7 @@ class CommandPostgresTest(unittest.TestCase):
         with self.conn.cursor() as cur:
             cur.execute("INSERT INTO spine.tenants(tenant_id,slug,display_name,synthetic) VALUES(%s,%s,'Command Example Campus',true)",(self.tenant,'tc-'+self.tenant))
             cur.execute("SELECT set_config('app.tenant_id',%s,false)",(self.tenant,))
-            cur.execute("INSERT INTO spine.operators(tenant_id,operator_id,handle,display_name,password_hash) VALUES(%s,%s,'example-operator','Example Operator','synthetic-unused')",(self.tenant,self.operator))
+            cur.execute("INSERT INTO spine.operators(tenant_id,operator_id,handle,display_name,password_hash) VALUES(%s,%s,'example-operator','Example Operator',crypt('fictional-unused-passphrase',gen_salt('bf')))",(self.tenant,self.operator))
             cur.execute("INSERT INTO spine.triage_command_retention_control(tenant_id,restore_epoch,mode,inventory_revision) VALUES(%s,%s,'ready',1)",(self.tenant,str(uuid.uuid4())))
             cur.execute("INSERT INTO spine.triage_command_keys_private(tenant_id,purpose,key_id,state,inventory_revision) VALUES(%s,%s,%s,'current',1)",(self.tenant,tc.PURPOSE,tc.TEST_KEY_ID))
         from tempfile import TemporaryDirectory
@@ -714,7 +714,11 @@ class CommandReadyAcknowledgementLossPostgresTest(unittest.TestCase):
             cur.execute('SELECT clock_id,expires_at FROM spine.retention_clocks WHERE tenant_id=%s AND clock_id=ANY(%s::uuid[]) ORDER BY clock_id',(self.tenant,[v[0] for v in before]));self.assertEqual(cur.fetchall(),before)
 
 class CommandWholeWorkerPrivacyPostgresTest(unittest.TestCase):
-    setUpClass=classmethod(CommandPostgresTest.setUpClass.__func__)
+    @classmethod
+    def setUpClass(cls):
+        # Main's suite law (test_suite_integrity): the class builds its own database.
+        db_util.start_db()
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
     tearDownClass=classmethod(CommandPostgresTest.tearDownClass.__func__)
     setUp=CommandPostgresTest.setUp
     def test_actual_beat_and_log_keep_real_prior_commit_without_raw_driver_sentinels(self):

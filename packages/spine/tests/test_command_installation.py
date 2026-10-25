@@ -28,7 +28,11 @@ from packages.spine.triage.command_installation_fixture import (
 
 
 class DurableInstallationPostgresTest(unittest.TestCase):
-    setUpClass = classmethod(_command_tests.CommandPostgresTest.setUpClass.__func__)
+    @classmethod
+    def setUpClass(cls):
+        # Main's suite law (test_suite_integrity): the class builds its own database.
+        db_util.start_db()
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
     tearDownClass = classmethod(_command_tests.CommandPostgresTest.tearDownClass.__func__)
     card = _command_tests.CommandPostgresTest.card
     call = _command_tests.CommandPostgresTest.call
@@ -40,7 +44,7 @@ class DurableInstallationPostgresTest(unittest.TestCase):
         with self.conn.cursor() as cur:
             cur.execute("INSERT INTO spine.tenants(tenant_id,slug,display_name,synthetic) VALUES(%s,%s,'Installation Example Campus',true)", (self.tenant, 'install-'+self.tenant))
             cur.execute("SELECT set_config('app.tenant_id',%s,false)", (self.tenant,))
-            cur.execute("INSERT INTO spine.operators(tenant_id,operator_id,handle,display_name,password_hash) VALUES(%s,%s,'fixture-operator','Fictional Operator','synthetic-unused')", (self.tenant,self.operator))
+            cur.execute("INSERT INTO spine.operators(tenant_id,operator_id,handle,display_name,password_hash) VALUES(%s,%s,'fixture-operator','Fictional Operator',crypt('fictional-unused-passphrase',gen_salt('bf')))", (self.tenant,self.operator))
         directory = tempfile.TemporaryDirectory(); self.addCleanup(directory.cleanup)
         self.key_path = Path(directory.name)/'keys.sqlite'
         self.retained_path = Path(directory.name)/'retained.sqlite'
