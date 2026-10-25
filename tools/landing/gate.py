@@ -1,7 +1,8 @@
 """The gate and after: the hold (another gate's oracle, Docker; no load ceiling), `scripts/land.sh` in the
 foreground with its capture, then CI read by the raw API (THE_HANDOFF §4.5) with the
 check-run names derived from the workflow files, never typed — and the ruling-13
-state printed: the suite, the signer, the basis. It never merges: the hand merges.
+state printed: the suite, the signer, the basis. It runs no `git merge`; its `land.sh` commits on a branch, pushes
+that branch and opens the pull request, and merges nothing; the hand merges the pull request.
 """
 import json
 import os
@@ -164,7 +165,8 @@ def gate(c, message: Path, capture: Path, digest: str, today: str, poll=60, time
     print(f"  RULING 13 — suite: {'GREEN' if green else 'NOT GREEN'} ({len(names)} check runs from the workflows; "
           f"informational: a could-not-judge door does not block under the standing rule); signer: {sd if signed else 'NONE'}; "
           f"basis: {b.stdout.strip() or 'UNREADABLE'}")
-    print("  The engine never merges. The hand merges, under THE_HANDOFF §4.6 and ruling 28, or does not.")
+    print("  The gate runs no `git merge`, and land.sh merges nothing: the hand merges the pull request, under "
+          "THE_HANDOFF §4.6 and ruling 28, or does not.")
     if not (green and signed):
         refuse("ruling 13's three conditions do not all read as held; nothing to merge on this reading")
     return 0
