@@ -17,9 +17,10 @@ axis is moved only by the notice's honest end.
 **WHICH SIDE OF THE LINE EACH ACT IS ON** (the living loop's rule, as
 `test_journey_1_member_reports.py` keeps it): after the fixture this file
 calls no organ. Every member act and every human act is an HTTP route; every
-machine act is `worker.beat`; everything else is a read.
+machine act is `worker.beat`; everything else is a read, but for leg (a)'s
+positive control, a write the database must refuse.
 
-**THREE INSTRUMENTS HOLD THAT LINE.**
+**THREE INSTRUMENTS, EACH WITHIN ITS REACH.**
 - The database. The fixture writes its rows through the machine
   connection, which after the fixture only `_beat` uses. The story reads
   through its own connection, opened read-only, so PostgreSQL refuses any
@@ -29,8 +30,9 @@ machine act is `worker.beat`; everything else is a read.
 - The checkpoint count. In product code only `store/anchor.py` inserts into
   `spine.checkpoints`. The count for the tenant is asserted 0 at leg (a), 0
   just before the ending beat, the measured count just after it, and the
-  same count after the stranger's export, so a re-anchor before or after the
-  ending turns the story red whatever route it takes.
+  same rows after the stranger's export, so a re-anchor before the ending
+  beat, or between it and the export's return, turns the story red
+  whatever route it takes.
 - The tooth, a text check over this file. It refuses the relayed-close and
   anchoring names, any lender of `LivingLoop` but `_sign_in`, `_authority`
   and `_skeptic`, the machine connection outside the fixture and `_beat`,
@@ -41,7 +43,7 @@ machine act is `worker.beat`; everything else is a read.
 
 | leg | act | who |
 |---|---|---|
-| (a) fresh | reads of `spine.cards` and `spine.events` | a read |
+| (a) belt, fresh | the positive control (a refused write); reads of `spine.checkpoints`, `spine.cards` and `spine.events` | the story's read-only connection |
 | (b) report | `POST /api/reports` | the MEMBER |
 | (b) understand, route, draft | **BEAT 1** (the stub mind, the fake wire) | the WORKER |
 | (c) notice | `POST /api/console/notices/{id}/approve` | NAMED HUMAN |
@@ -80,7 +82,8 @@ and stand-ins this file hands the product:
   writable connection the tooth cannot see (one opened by a name built at
   run time, or a session switched out of read-only by a built string) is
   refused by nothing here unless it changes an asserted outcome. A
-  re-anchor is refused by the checkpoint count whatever its route.
+  re-anchor up to the export's return is refused by the checkpoint count
+  whatever its route.
 - The verification is the seat's RECORDED WEAKENING, not the reporter's word.
   A web reporter cannot be asked at these bytes: `ride_back.askable` refuses
   any report that is not a matched text (`not_an_sms_report`,
