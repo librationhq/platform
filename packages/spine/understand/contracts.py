@@ -100,10 +100,11 @@ class Abstained(BaseModel):
     and carries no such inference.
 
     The Anthropic provider converts its trusted native `stop_reason` of
-    `refusal` to this typed result only after transport completes. Before
-    the 2026-10-16 correction, that native reason was discarded. A model's
-    refusal JSON remains rejected; this asserts no new refusal semantics
-    for other protocols.
+    `refusal` to this typed result only after transport completes. A row
+    sealed by a provider that did not read that reason records the same
+    wire as `invalid_output`, because its empty text is off contract. A
+    model's refusal JSON remains rejected; this asserts no new refusal
+    semantics for other protocols.
 
     **`spend_ceiling` IS A BUDGET, NOT A WIRE FACT.** Every cause above is
     about a step that was attempted, or the provider's health, or the
