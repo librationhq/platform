@@ -46,6 +46,21 @@ BANNED = [(re.compile(r"\b(rounds?|carried|main's|main|re-cuts?)\b", re.I), "say
 CARRY_WORDS = re.compile(r"\b(carries|carried|carry|lanes?|lands?)\b", re.I)
 
 
+def engine_keys(v, at="") -> None:
+    """6405 A1: a key that begins `_` is the engine's own, set only after the TOML is read (`digest` names them); a
+    typed one, in a table, an array of tables or an inline table, refuses."""
+    if isinstance(v, dict):
+        for k, x in v.items():
+            where = f"{at}.{k}" if at else k
+            if k.startswith("_"):
+                refuse(f"the manifest types {where}: a key that begins with _ is the engine's own, set only after the "
+                       "TOML is read, and never typed")
+            engine_keys(x, where)
+    elif isinstance(v, list):
+        for i, x in enumerate(v):
+            engine_keys(x, f"{at}[{i}]")
+
+
 def load(path) -> dict:
     p = Path(path)
     if not p.is_file():
@@ -54,6 +69,7 @@ def load(path) -> dict:
         m = tomllib.loads(p.read_text(encoding="utf-8"))
     except tomllib.TOMLDecodeError as e:
         refuse(f"the manifest is not TOML: {e}")
+    engine_keys(m)
     m["_path"] = str(p)
     u = m.get("unit", {})
     for k in ("id", "title", "branch", "tip", "base", "rulings"):
@@ -132,9 +148,11 @@ def load(path) -> dict:
 
 
 def digest(m) -> str:
-    """The hand's manifest as typed: the engine's own `_` keys (its path, the cites' resolved rulings) dropped at
-    every depth, so a stamp written after the checks ran equals one read before them; and `[records].signing_door`
-    dropped, since it is named only after the dry run. The code lane's README carries it, and `records` compares it."""
+    """The hand's manifest as typed: the keys the engine sets after the TOML is read — `_path` (`load`), `[unit]._tip`
+    (the driver, from `--tip`), and each `[[basis.cites]]` row's `_main` and `_ruling` (`checks.cites`) — dropped at
+    every depth, so a stamp written after the checks ran equals one read before them (`load` refuses a typed `_` key,
+    so none dropped is the hand's); and `[records].signing_door` dropped, since it is named only after the dry run.
+    The code lane's README carries it, and `records` compares it."""
     typed = lambda v: ({k: typed(x) for k, x in v.items() if not k.startswith("_")} if isinstance(v, dict)
                        else [typed(x) for x in v] if isinstance(v, list) else v)
     keep = json.loads(json.dumps(typed(m), sort_keys=True, default=str))

@@ -1059,6 +1059,19 @@ class LandingEngine(unittest.TestCase):
                 else:            # X1: a dry run prints, a real run refuses
                     self.assertIn("DRY: this python3 does not import nosuchmodule==1.0", self.passes("check"))
 
+    def test_a_hand_typed_underscore_key_refuses_at_load(self):
+        """6405 A1: the engine sets its `_` keys only after the TOML is read; a typed `[unit]._tip` replaced the typed tip
+        past `--tip`'s rules and the README's digest, so a typed `_` key refuses at load, at any depth."""
+        cases = [("[unit]._tip, the branch head over a typed base", lambda m: m["unit"].update(tip=self.fx.base, _tip=self.fx.tip),
+                  "unit._tip"),
+                 ("a [[records.lane]] row", lambda m: m["records"]["lane"][0].update(_note="a fixture note"), "records.lane[0]._note"),
+                 ("a [[basis.cites]] row", lambda m: m["basis_cites"][0].update(_ruling=300), "basis.cites[0]._ruling")]
+        for row, tamper, place in cases:
+            with self.subTest(row=row):
+                self.fresh_manifest()
+                tamper(self.m)
+                self.refuses("check", f"the manifest types {place}: a key that begins with _ is the engine's own")
+
     def test_the_origin_refuses_each_way_the_windows_did(self):
         cases = [("D1", ["config", "--add", "remote.origin.url", "https://example.org/x.git"], "origin has no URL or more than one"),
                  ("D2", ["config", "remote.origin.url", "https://example.org/x.git"], "origin is not the GitHub remote"),
