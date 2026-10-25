@@ -1,6 +1,7 @@
 """JOURNEY 3 · FAILURE PATH, UNAVAILABLE STAFF — the unreached high-need
 resident pages the on-call once, after hours, and a last inch a named human
-walked stays walked.
+walked stays walked through every later beat this file takes, within
+minutes of the walk on the database's clock.
 
 **THE UNIT.** A witness for the capability ledger's rows G-J3-e and
 J-2.unavailable (`exchange/CAPABILITY_LEDGER.md`). It advances them and moves
@@ -12,26 +13,33 @@ notice; the dispatching beat's fake wire refuses Wren; the last-inch organ
 opens her task; the page lane's any-hour arm pages the on-call contact
 (`paging.py:165-199`); the seat reads who is owed and the on-call's lane;
 the seat walks her last inch; later after-hours beats open no task and send
-no page; and the route's export is verified by the published CLI in its own
-process. One method, for journey 3's reason: every beat is campus-wide.
+no page; a second seat, in its own session, walks Nadia's ordinary last
+inch, and one more beat opens and pages nothing; and the route's export is
+verified by the published CLI in its own process and tells the two walkers
+apart. One method, for journey 3's reason: every beat is campus-wide.
 
 | leg | property | refusal |
 |---|---|---|
 | ① the clock | `assemble_window` is configured and reads the story's 14:00 UTC (07:00 in America/Los_Angeles) as `after_hours`; the campus has exactly one on-call contact | — |
 | ② authorized | the seat approves the beat's draft through the approve route (200) | — (journey 3's ① walks the approve refusals) |
-| ③ the dispatching beat | two last inches open (Wren `channel_failed`, high-need, first; Nadia `endpoint_suppressed`); one high-need page; the on-call's lane holds exactly one `restore_reach_high_need` page, whose subject is Wren's task, to `loop-oncall` on the seam; no page of any kind names Nadia's task | a cookieless `/escalations` and a cookieless `/dispatch` are 401; the lane's response and the `page.sent` seal carry no resident's ref, number or address |
+| ③ the dispatching beat | two last inches open (Wren `channel_failed`, high-need, first; Nadia `endpoint_suppressed`); one high-need page; the on-call's lane holds exactly one `restore_reach_high_need` page, whose subject is Wren's task, to `loop-oncall` on the seam; no page of any kind names Nadia's task | a cookieless `/escalations` and a cookieless `/dispatch` are 401; the lane's response and the staged `page.sent` seal name no identifier the campus holds (every contact's `member_ref` and `endpoint`, every membership's `member_ref`, every report's `reporter_ref`), matched case-insensitively and each phone also by its digits alone; the seal equals, whole, the content-minimal shape built from Wren's page row (`class`, `notice_id`, `page_id`, `subject_kind`, `subject_id`, `contact`, `channel`, `ack_deadline`, and `_actor` `system_job`/`paging.sweep`; no `scope`); the lane's response equals, whole, every unacknowledged page row of the tenant in the read's order, with no assignment |
 | ④ once | the next beat sends no page and opens no task; both last inches stand; still one task and one page for Wren | — |
 | ⑤ the walk | the resolve route answers 200 with `resolved_by` the seat; Wren's events are `restore_reach.opened` then `restore_reach.resolved` | the same resolve again is 409 |
-| ⑥ walked stays walked | on each of three after-hours beats: no task opens, Nadia alone stands, no page; the queue lists Nadia only; Wren's tasks, page and events are unchanged; the lane still lists the one page; Wren's SMS row is still `failed` | — |
-| ⑦ the stranger | GREEN in its own process with the CA and the head pinned; from the bundle alone, one `restore_reach.opened` under `system_job`/`notify.restore_reach` and one `restore_reach.resolved` under `human`/the seat carry Wren's task; one `page.sent` names her task, the on-call contact and the seam, and no resident | — |
+| ⑥ walked stays walked | on each of three after-hours beats, within minutes of the walk on the database's clock: no task opens, Nadia alone stands, no page; the queue lists Nadia only; Wren's tasks, page and events are unchanged; Wren's task has exactly its one high-need page under any kind, and the tenant's page set is the one read right after the walk; the lane, equal to the page rows, still lists her page unacknowledged with `stale_sealed_at` null; Wren's SMS row is still `failed` | — |
+| ⑥b who walked | a second seat signs in and walks Nadia's ordinary last inch through the resolve route: 200 with `resolved_by` that seat; one more after-hours beat opens nothing, leaves nothing standing and sends no high-need page; the queue is empty; Nadia's one task is resolved by the second seat and never paged; Wren's history and her lane entry are unchanged | the same resolve again is 409 |
+| ⑦ the stranger | GREEN in its own process with the CA and the head pinned; from the bundle alone, for Wren and for Nadia, one `restore_reach.opened` under `system_job`/`notify.restore_reach` and, at a later `seq`, one `restore_reach.resolved` under `human`/the seat that walked her (Wren: the seat; Nadia: the second seat); one `page.sent` carries Wren's task under `system_job`/`paging.sweep`, its payload equal to ③'s pinned shape less `_actor` (the fold moves it into the actor columns), and names no identifier the campus holds | — |
 
 **WHICH SIDE OF THE LINE.** Every human act is an HTTP route under a session
-cookie (approve, `/escalations`, resolve, `/dispatch`, the export); every
-machine act is `worker.beat` with the campus's real `window_at`. SQL here is
-read-only, with one campus-configuration write in `setUpClass`: the on-call
-contact (`spine.oncall_contacts`, 0120), the same fixture fact journeys 1
-and 2 and `test_walked_reach` write. No task, page or seal is written by
-hand.
+cookie (approve, `/escalations`, resolve by the seat and, in a second
+session, by the second seat, `/dispatch`, the export); every machine act is
+`worker.beat` with the campus's real `window_at`. SQL here is read-only,
+with one campus-configuration write in `setUpClass`: the on-call contact
+(`spine.oncall_contacts`, 0120), the same fixture fact journeys 1 and 2 and
+`test_walked_reach` write. No task, page or seal is written by hand. Two
+things are not a seat's act: the campus is the lender fixture's SQL-seeded
+campus (roster, contacts, graph, and the tenant timezone the window reads;
+`test_living_loop.py:404-490`), and the report is filed through the public
+intake route (`POST /api/reports`), which takes no session.
 
 **THE DISCLOSURE PIN.** After the walk, Wren's page stays on `/dispatch`,
 unacknowledged, beat after beat (⑥): the dispatch read serves every page
@@ -49,10 +57,13 @@ page, and the verifier, with `window_at` fixed to `business_hours`
 "Walkable and not walked here" (`test_journey_3_recipient_guided.py:108-110`).
 What this file adds: (1) journey 3's evening after hours by the campus's
 real window, where the after-hours arm 1 (`paging.py:208-225`) and the
-any-hour arm 3 both run, so every page assertion filters by subject kind
-and subject id; (2) the page read through the on-call's lane route, with
-its content-minimal shape; (3) the ordinary (not high-need) last inch never
-paged; (4) the verified bundle carrying the page and the walk.
+any-hour arm 3 both run, so the one-page lane assertion filters by subject
+kind and then subject id, while ⑥'s re-page assertions read every kind:
+Wren's pages by subject id alone, and the tenant's whole page set; (2) the
+page read through the on-call's lane route, equal to the page rows, and
+its seal pinned whole to the content-minimal shape; (3) the ordinary (not
+high-need) last inch never paged, and walked by a second seat; (4) the
+verified bundle carrying the page and both walks, each under its walker.
 
 **LEGS NOT WALKED.**
   * The page's delivery: the channel is the seam (0120's CHECK); a page row
@@ -64,7 +75,8 @@ paged; (4) the verified bundle carrying the page and the walk.
     `db/migrations/0120_the_page_lane.sql:223`): read from
     `paging.py:109-151`, not driven. Its stale arm selects unacknowledged
     pages without regard to whether the subject was walked, and it runs on
-    the database's `now()`, so it cannot fire inside this file.
+    the database's `now()`, so it cannot fire within a run shorter than
+    the page's 30-minute ack clock.
   * The named-human leg of the 2026-08-11 sentence, which is staged
     (`paging.py:30-32`).
   * The backup seat.
@@ -77,26 +89,54 @@ test-TSA; doors 4506 and 4510 could not verify the verifier's OpenSSL path
 on CI's OpenSSL 3.0.x, and this file drives that same path (journey 3's own
 sentence). THE MIXED CLOCK, said once: the beats run at the story's `NOW`
 for the window, while the page's clock runs on the database's `now()`.
+THE RESIDUAL: ⑥ drives later beats within minutes of the walk on the
+database's clock. An expiry of the walk keyed on the database's clock and
+longer than the run (the walked check reading `resolved_at > now() -
+interval '1 hour'` in place of `resolved_at IS NOT NULL`) passes this
+file, as it passes `test_walked_reach` and `test_restore_reach`: the
+sweep takes no `now`, so the story's clock cannot age a resolution, and an
+aged `resolved_at` would be a hand write that no route produces. Measured
+at this head: that hunk leaves this file GREEN.
 
-**RED-FIRST — MEASURED on this module's first commit, on base `7d9185ac`:
-four sabotages, each one hunk of product bytes applied, the module run, the
-file restored with `git checkout` and the status checked empty; four red,
-each at the assertion it targets.**
-  * the sweep blind to a walk (`notify/restore_reach.py:828`, the walked
-    check's `resolved_at IS NOT NULL` gaining `AND false`) → ⑥'s first
-    beat opens a task for Wren again (`1 != 0` on `opened`), and that beat
-    pages her anew;
-  * the page lane's arm 3 selecting nothing (`paging.py:187`, `AND false`)
-    → ③'s `high_need_pages` (`0 != 1`);
-  * the page's `notice_id` key carrying the member's ref (`paging.py:180`,
-    `r.notice_id` → `r.member_ref`) → ③'s `page.sent` seal names a
-    resident;
-  * the resolve's compare-and-swap without `AND resolved_at IS NULL`
-    (`notify/restore_reach.py:971`) → ⑤'s second resolve answers 200, not
-    409.
+**RED-FIRST — MEASURED at this file's head, on product bytes equal to base
+`7d9185ac`: each sabotage one hunk of product bytes applied, the module
+run, the file restored with `git checkout` and the status checked empty;
+every one red as one failure at the assertion it targets, but the last.**
+  * arm 3's `extra` gaining the member's ref upper-cased → ③'s seal screen
+    (the ref, matched case-insensitively);
+  * arm 3's `extra` gaining her SMS endpoint without its `+` → ③'s seal
+    screen (the phone, by its digits alone);
+  * arm 3's `extra` gaining a key that names no member → ③'s seal
+    equality;
+  * the page's `notice_id` key carrying the member's ref (arm 3's SELECT,
+    `r.notice_id` → `r.member_ref`) → ③'s seal screen;
+  * arm 1 re-paging a walked task as `escalation_task`, on her card or
+    card-free → ⑥'s kind-blind read of her pages;
+  * the resolve route passing a constant resolver: the seat's handle →
+    ⑥b's `resolved_by`; the second seat's → ⑤'s `resolved_by`;
+  * the dispatch read joining the task and serving its `member_ref` → ③'s
+    lane screen;
+  * the dispatch read serving every `page_id` upper-cased → ③'s lane
+    equality;
+  * the sweep blind to a walk (the walked check's `resolved_at IS NOT
+    NULL` gaining `AND false`) → ⑥'s `opened` (`1 != 0`);
+  * the page lane's arm 3 selecting nothing (`AND false`) → ③'s
+    `high_need_pages` (`0 != 1`);
+  * the resolve's compare-and-swap without `AND resolved_at IS NULL` → ⑤'s
+    second resolve answers 200, not 409;
+  * the walked check without its `member_ref` predicate → ⑥'s `standing`
+    (`0 != 1`);
+  * the walked branch re-inserting an open task for the same person → ⑥'s
+    `high_need_pages` (`1 != 0`);
+  * arm 3 without its `high_need` predicate → ③'s `high_need_pages`
+    (`2 != 1`);
+  * the walked check expiring a walk after an hour on the database's clock
+    → GREEN: THE RESIDUAL above.
 
 Not sabotaged, so not measured here: 0120's one-page-per-subject constraint,
-0091's partial unique index, and the 401s.
+0091's partial unique index, the 401s, the session guard's 401 bodies, and
+the order of the exported events' `seq` (the fold assigns it; no product
+hunk short of a fold change reorders it).
 
 No E* admission claim is made by this file; formal witness admission is a
 separate record.
@@ -256,7 +296,7 @@ class UnavailableStaff(unittest.TestCase):
                 self.assertNotIn(re.sub(r"\D", "", ident), text,
                                  f"{where} names a resident (digits alone)")
 
-    def test_an_UNREACHED_HIGH_NEED_RESIDENT_PAGES_THE_ON_CALL_ONCE_and_a_WALKED_LAST_INCH_STAYS_WALKED(  # noqa: E501
+    def test_an_UNREACHED_HIGH_NEED_RESIDENT_PAGES_THE_ON_CALL_ONCE_and_a_WALKED_LAST_INCH_STAYS_WALKED_THROUGH_THE_RUNS_LATER_BEATS(  # noqa: E501
             self):
         # ── ① THE CAMPUS AND ITS CLOCK: the real window, after hours.
         self.window, unconfigured = assemble_window(self.conn, tenant_id=T1)
