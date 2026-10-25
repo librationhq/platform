@@ -435,7 +435,7 @@ class HoldsPostgresTest(rt._RuntimeFixtureCustody,unittest.TestCase):
         self.assertEqual(self.stages(committed['command_id']),[],'stale never acquires a fake stage during restore')
         with self.conn.cursor() as cur:
             cur.execute('SELECT purpose,key_id,state FROM spine.triage_command_keys_private WHERE tenant_id=%s ORDER BY purpose,key_id',(self.tenant,))
-            self.assertEqual(cur.fetchall(),[(hc.PURPOSE,hc.TEST_KEY_ID,'lookup'),(hc.PURPOSE,'TEST_ONLY_HOLDS_BINDING_RESTORE','current'),(tc.PURPOSE,tc.TEST_KEY_ID,'current')])
+            self.assertEqual(cur.fetchall(),[(hc.PURPOSE,'TEST_ONLY_HOLDS_BINDING_RESTORE','current'),(hc.PURPOSE,hc.TEST_KEY_ID,'lookup'),(tc.PURPOSE,tc.TEST_KEY_ID,'current')])
     def assert_durable_rotation_interruption(self,boundary,*,requires_reconcile):
         from packages.spine.triage.holds_command_fixture import rotate_or_retire_fictional_holds_key
         card=self.card(overlay='engaged',reports=True);intent=self.intent('contact-attempt',card)

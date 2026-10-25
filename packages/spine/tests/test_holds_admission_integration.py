@@ -30,7 +30,7 @@ SOURCE_PINS = (
     (transport, 'adf0844ec1930c9523ac0a8a9aef7b02810c0ed9ba59bef59def5d76b8617a43'),
     (tc, '0aafd692598e3bb6ec9b08a0f312e377152a4913400cc9b5ea06f007c5cf5521'),
     (hc, '0cfd90ad3398523188525da4534587e3a615d50f1e9ced5f6a1af40f9cf6e4b6'),
-    (old_holds, '39d7d93adffe37ba12559e8e0295b0fadc2906f83fe6f23d48c7e1ec2afb7dd5'),
+    (old_holds, '974a0aa2e6e11756ad5040a8ec3ac383745467beb42c8cd4753e9e0bd1016843'),
     (rt, '6e3fa63e76d5a5c542256a333de60f24851cf102b3ad97bdb52ef8f77c054ff9'),
     (rt._http, '7b247a7fa5cdfb6ce8ca581a07eb0b5ee8240efcfcce07cb77e527a7cfb3c276'),
     (rt.db_util, '1e3a21c611776d44fc2b2b7d042119e48dcd4b5d11da9f3e39263dda5cc70b8d'),
