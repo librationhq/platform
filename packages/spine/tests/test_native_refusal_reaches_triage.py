@@ -1,5 +1,6 @@
 # K1 · A COMMITTED NATIVE REFUSAL REACHES TRIAGE BEFORE ITS PASS ENDS.
-# RED-FIRST: written on main 7d9185ace, before any K1 byte was carried.
+# RED-FIRST: first written on main 7d9185ace, before any K1 byte was
+# carried; it is red on main's code.
 """End to end: the production Anthropic factory against a loopback fake
 speaking the documented SSE, `run_pipeline` on a real database with every
 migration applied, and the triage reads a human sees.

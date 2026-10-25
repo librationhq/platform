@@ -689,7 +689,8 @@ def _await_round(pending: dict, health: ProviderHealth,
 
 def _collect_round(pending, health, round_started, leaves, *, wake,
                    on_result, wait_until=None):
-    """Deliver resolved slots while siblings retain their existing budgets.
+    """Hand each slot to `on_result` as soon as it resolves; the slots still
+    running keep the budgets they started with.
 
     The incumbent classifier remains responsible for parsing and
     health. A card boundary returns only unresolved slots, without a
@@ -2017,9 +2018,10 @@ def _seal(conn, tenant_id, card_id, step, response, built, input_refs,
 def _engage_native_refusal(conn, tenant_id, card_id) -> bool:
     """The trusted step seal is the cause; rendering/contact remain separate.
 
-    Called only inside the same transaction as record_step. Preserve existing
-    contact, confirmation and every parallel work axis. A human who advanced
-    the base after an early landing is never moved back into the queue.
+    Its one caller runs it within record_step's own transaction. Contact,
+    confirmation and every parallel work axis are left as they were. A
+    human who advanced the base after an early landing is never moved back
+    into the queue.
     False means only that a locked terminal card refused the effect; the
     caller commits the completed call facts before raising that conflict.
     Missing/invalid state and genuine storage failures still raise here.
