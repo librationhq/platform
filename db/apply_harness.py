@@ -354,8 +354,16 @@ def probe_0131_staged_event_is_kept():
             f"0131: the fold's own flip returned {flipped!r} as {who}"
     psql(stage + f"DELETE FROM spine.event_staging WHERE {mine}; ROLLBACK;",
          tenant=TENANT, expect_fail=True, named="staging_rows_are_kept")
-    psql(stage + "TRUNCATE spine.event_staging; ROLLBACK;", tenant=TENANT,
-         expect_fail=True, named="staging_never_truncated")
+    # CASCADE, because 0133's `triage_command_events_private` holds a foreign
+    # key into this table: a plain TRUNCATE now dies on that FK before any
+    # trigger fires, so it could never answer by name. CASCADE is also the
+    # owner's real way past the FK. Postgres fires BEFORE TRUNCATE triggers
+    # table by table, the named table first and the cascaded ones after, so
+    # this table's own guards still answer first (0127's guard passes while
+    # no artifact fact is staged, as the docstring says). If that order ever
+    # changed, `named=` turns this probe red; it cannot pass falsely.
+    psql(stage + "TRUNCATE spine.event_staging CASCADE; ROLLBACK;",
+         tenant=TENANT, expect_fail=True, named="staging_never_truncated")
     print("• 0131: a staged event is kept — every rewrite of every column "
           "but `folded` refused BY NAME for spine_app and the owner, a "
           "folded row's rewrite, the un-flip and the flip carrying a "
