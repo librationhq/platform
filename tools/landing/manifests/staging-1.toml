@@ -172,7 +172,7 @@ checker_moves = '''
 - the apply harness, db/apply_harness.py, gains a named probe, `probe_0131_staged_event_is_kept`, and reconciles the migration's digest at apply time;
 - the migrations witness, packages/spine/tests/test_migrations.py, lists the new migration with an empty allowance and re-measures its ALWAYS anchor.
 '''
-revert = "the migration with its checker moves and their register entry, the re-shaped cleanups, the class and the probe"
+revert = "the migration effects with their checker moves, the re-shaped cleanups, the class and the probe"
 
 [[decisions]]
 door = 5075

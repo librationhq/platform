@@ -360,13 +360,17 @@ def message(c, f, lane, law=None) -> str:
     rev = " ".join(bullets(s["revert"]))
     out += [" ".join(x for x in ("What does not change.", " ".join(bullets(s["what_does_not_change"])), invariants(f)) if x), "",
             "The full oracle's verdict is the gate capture's, not this message's.", "",
-            f"Revert: git revert of this one commit takes {u['id']} out whole"
-            + (f", in the hand's words: {rev.rstrip('.')}." if rev else ".")
-            + f" By the record: its {plural(f['files'], 'branch-side file')}"
-            + (f", {migration_phrase(f)}" if f.get("new_migrations") or f.get("rekey") else "")
-            + (f", the register entry {f['entry']} with its landing note" if f.get("entry_heading") else "")
-            + f" and the {plural(len(lane['code']) + carried_readmes(lane), 'record')} this commit brings; the records lane's pull "
-            "requests are reverted on their own. Never revert part of it.", "",
+            f"Reversal: Open a reviewed reversal PR for {u['id']}, reversing the coupled functional, product and checker changes together."
+            + (f" Scope, in the hand's words: {rev.rstrip('.')}." if rev else "")
+            + (" Keep necessary migration effects in the same PR; migration files are immutable, so correct applied effects "
+               "with an appropriate forward migration." if f.get("new_migrations") or f.get("rekey") else "")
+            + (f" Preserve the historical register entry {f['entry']} and its landing note."
+               if f.get("entry_heading") else " This landing adds no register entry; retain existing register history.")
+            + " Preserve the carried reports and their README records, all fix_plan.md banner history and "
+              "session/HANDOFF_LOG.md session-log history. Append a dated reversal account pointing back to the original landing"
+            + (" and its register entry" if f.get("entry_heading") else "")
+            + ", recording the scope, reason, authority and independent review. Correct records-only parts by dated "
+              "correction or supersession, retaining their original reports and log history.", "",
             trailers(c, f).rstrip("\n")]
     return "\n".join(out) + "\n"
 
@@ -493,8 +497,9 @@ def records_message(c, lane, k: int, capline: str) -> str:
                      f"README-records-{k}.md in {listing(d + '/' for d in dirs)}:", *names_, "",
                      f"{redaction_sentence({'code': [], 'records': part})} Under ruling 290 ({f290}:{l290}), {capline}. "
                      "The door that reads this pull request is recorded at the merge, in the hand's state file.", "",
-                     f"Revert: git revert of this one commit takes part {k}'s {plural(len(part) + len(dirs), 'file')} out "
-                     "whole, and nothing else. Never revert part of it.", "",
+                     f"Correction: Append a dated correction or supersession for part {k}, pointing back to the original records landing "
+                     "and naming the affected reports, scope, reason, authority and independent review. Retain the original reports "
+                     "and their README records and session/HANDOFF_LOG.md session-log history, including evidence that is no longer current.", "",
                      trailers(c, {}, records=True).rstrip("\n")]) + "\n"
     if DESCRIPTOR.search(msg):
         refuse("the records message carries a round descriptor")

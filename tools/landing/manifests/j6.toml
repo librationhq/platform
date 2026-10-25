@@ -235,7 +235,7 @@ checker_moves = '''
 merge_note = '''
 In packages/spine/triage/handoff.py the appeals' pass 1d, at the base, and J6's pass 1c were written beside each other on two branches; J6 lands second and keeps both: pass 1c's query and its nomination loop come before pass 1d's, every line of each side stands, and two docstring hunks are composed so that every word of both sides stands and the phrases both sides share are written once.
 '''
-revert = "pass 1c and its page, the widened act, the holds read's fields, the console row's act and words, the clock arm, the checker moves with their register entry, and the merged sweep's pass 1c lines; EM-1's own commit and the appeals' pass 1d stay"
+revert = "pass 1c and its page, the widened act, the holds read's fields, the console row's act and words, the clock arm, the checker moves, and the merged sweep's pass 1c lines; EM-1's own commit and the appeals' pass 1d stay"
 
 [[decisions]]
 door = 5042
