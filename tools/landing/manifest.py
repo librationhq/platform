@@ -7,6 +7,7 @@ date, sha, carry sentence and quotation of a door is generated from git and the
 record, never typed here — `check_fields` refuses a hand-typed field that tries.
 """
 import json
+import posixpath
 import re
 import tomllib
 from pathlib import Path
@@ -73,6 +74,12 @@ def load(path) -> dict:
     if mg.get("predecessor_tip") and not HEX40.match(mg["predecessor_tip"]):
         refuse("[merge].predecessor_tip is not 40 hex")
     for f in mg.setdefault("file", []):
+        p = f.get("path")              # 6343 A4: one spelling per file, so the register's law is met where it lives
+        if not isinstance(p, str) or not p or p.startswith("/") or p != posixpath.normpath(p) or ".." in p.split("/"):
+            refuse(f"{p!r}: a [[merge.file]] path is not a normal path from the tree's root (no ./, .., leading, "
+                   "doubled or trailing slash)")
+        if p.casefold() == REGISTER.casefold() and p != REGISTER:
+            refuse(f"{p} names the register in another spelling: it is named exactly {REGISTER}, by register-append")
         if any(not isinstance(j, str) or j.strip() for j in f.get("joins", [])):     # bytes written into a merged file
             refuse(f"{f.get('path')}: an always-anchor join admits whitespace only, never typed text")
         if f.get("strategy") not in STRATEGIES:
