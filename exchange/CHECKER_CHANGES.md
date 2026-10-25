@@ -2199,6 +2199,10 @@ The apply harness printed:
 
 **Revert:** `git revert <this note's commit>`. No revert has been run.
 
+## 32 (provisional, AC-5 model-down) · 2026-10-25 — AC-5 model-down, re-cut onto main: the named replay re-binds `packages/spine/tests/db_util.py` for the pinned box; the provisional entry below is carried byte for byte from `claude/ac5-model-down-5025`, then corrected by a dated note (maker 6453; rulings 64, 89, 96, 123, 235 and 286)
+
+*This heading was written by maker 6453 under ruling 235 (`exchange/RULINGS_2026-10-11.md:5`), on the re-cut onto `7d9185ace`. The carried heading below types no number, and the landing engine numbers an entry only from a heading of this form (ruling 286, `exchange/RULINGS_2026-10-14.md:31`). The number here is provisional; the landing note gives the landed one. No byte of the carried entry is changed.*
+
 ## Provisional · 2026-10-12 — the named replay re-binds `packages/spine/tests/db_util.py` for AC-5's pinned box (AC-5 model-down, `claude/ac5-model-down-5025`; rulings 64, 89, 96, 123 and 235; door 5090's B1)
 
 *Written by maker 5025 in the landing branch under ruling 235. PROVISIONAL: the number, the landed shas, the doors' re-read verdicts and the digest are the hand's to fill at the landing; nothing here claims a door's signature that has not been given.*
