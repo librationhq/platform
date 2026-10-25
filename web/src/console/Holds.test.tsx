@@ -18,6 +18,10 @@
  *    * the two states with NO human act (`engaged`, `approved`/`dispatching`)
  *      render an honest sentence and NO ceremony, rather than a button the
  *      store would refuse.
+ *      (2026-09-30, EM-1, the founder's ruling 126: for a TEXTED card
+ *      `engaged` HAS a human act — a named human's own recorded contact
+ *      attempt — witnessed by H-1 and H-2 at this file's foot; a web card
+ *      keeps the sentence above.)
  */
 import { fireEvent, render, waitFor } from '@testing-library/react'
 import axe from 'axe-core'
@@ -516,4 +520,139 @@ describe('the ride-back ask — a holding ask is never read as calm', () => {
        expect(container.querySelector('.escrefused')).toBeNull()
        expect(container.querySelector('.esccalm')).toBeNull()
      })
+})
+
+// ── EM-1 · a TEXTED emergency's human act (the founder's ruling 126; the
+// witness maker 4765, 2026-09-30; EM-1 plan v2 §5.5) ─────────────────────────
+//
+// A person who TEXTED a danger word has no deflection any surface can
+// render, so on her card both incumbent sentences of the overlay row are
+// false: at `engaged` no member surface will ever record the attempt, and
+// at `contact_attempted` no deflection was rendered. Ruling 126 gives a
+// named human their OWN recorded attempt, after which the incumbent
+// confirmation applies unchanged. The read says the card is texted
+// (`sms_only`, plan v2 §1.7), and these two hold the row to it. Each fails
+// first at `holdFor` (no "record your attempt" button) before the build.
+// The sabotage the builder runs: the texted branch of `OverlayRow` removed.
+const TEXTED = (overlay: string) =>
+  ({ ...holds({ ...CLEAR, overlay }), sms_only: true }) as CardHolds
+
+describe('a TEXTED emergency — a named human records their own attempt', () => {
+  it('H-1 at ENGAGED: the attempt is the one act, and it posts the reason '
+     + 'alone to its own path', async () => {
+    const { container, calls } = await withActs(SEAT, [{}, 200],
+      TEXTED('engaged'))
+    const btn = holdFor(container, 'record your attempt')
+    const acts = [...container.querySelectorAll('.signhold')]
+      .map((el) => el.textContent!)
+    expect(acts.some((t) => t.includes('confirm the handoff'))).toBe(false)
+    expect(container.textContent)
+      .not.toContain('member surface records the attempt')
+    // ~~expect(container.textContent!.split('DRAFT, not locked').length
+    // - 1).toBe(1)~~ — 2026-10-13: the founder's ruling 267 seated W-1
+    // to W-8 as rendered and took the mark off them at this landing, so
+    // the texted row at `engaged` carries NO "DRAFT, not locked".
+    expect(container.textContent!.split('DRAFT, not locked').length - 1)
+      .toBe(0)
+    // 2026-10-12 (door 5078's A1, A2 and A3): W-1 asks for the operator's
+    // OWN attempt, keeps its two scope claims in their exact scope ("this
+    // panel", "this console"), and runs no sentence past 20 words; W-7 is
+    // split at its semicolon. Each is the row's whole text, verbatim.
+    expect([...container.querySelectorAll('.escmeta')]
+      .map((el) => el.textContent)).toContain(
+      'This person reported by text. This panel shows no number for them, '
+      + 'and nothing on this console can call or text them. If you try to '
+      + 'reach them by your campus\'s own means, record here what you tried '
+      + 'and what happened. Then the handoff can be confirmed.')
+    expect([...container.querySelectorAll('.wmeta')]
+      .map((el) => el.textContent)).toContain(
+      'your record of what was tried — never a claim that anyone was '
+      + 'reached. The emergency hold stays until a named human confirms '
+      + 'the handoff')
+    typeReason(btn, 'rang back from the campus desk; no answer')
+    fireEvent.pointerDown(btn)
+    const post = await waitFor(() => {
+      const c = posts(calls)[0]
+      expect(c).toBeTruthy()
+      return c!
+    }, { timeout: HOLD_MS * 3 })
+    expect(post.url).toBe(`/api/console/cards/${CARD}/contact-attempted`)
+    expect(JSON.parse(String(post.init!.body)))
+      .toEqual({ reason: 'rang back from the campus desk; no answer' })
+  })
+
+  it('H-2 at CONTACT_ATTEMPTED: both acts, and no word of a rendered '
+     + 'deflection', async () => {
+    const { container, queryAllByText } = await withActs(SEAT, [{}, 200],
+      TEXTED('contact_attempted'))
+    holdFor(container, 'record your attempt')
+    holdFor(container, 'confirm the handoff')
+    expect(container.textContent).not.toContain('the deflection was rendered')
+    // ~~2026-10-12 (door 5078's A5): at `contact_attempted` the row's draft
+    // sentence W-2 renders, and so does ruling 147's mark, once — a mark
+    // gated to `engaged` alone would leave W-2 and both acts unmarked.~~
+    // (struck 2026-10-13, door 5079's A3: superseded by the lines below.)
+    // ~~expect(queryAllByText('DRAFT, not locked')).toHaveLength(1)~~ —
+    // 2026-10-13: seated by his ruling 267, W-2 renders with NO mark at
+    // `contact_attempted` either, in any text node of the panel.
+    expect(queryAllByText('DRAFT, not locked')).toHaveLength(0)
+    expect(container.textContent).not.toContain('DRAFT, not locked')
+    expect(container.textContent).toContain(
+      'A named human recorded an attempt to reach this person.')
+  })
+
+  // 2026-10-13 (doors 5077's and 5078's A1, round 3): the founder's ruling
+  // 267 seated W-1 to W-8 as rendered. Each is pinned WHOLE here, as the
+  // row renders it (W-5 with the fixture seat's name, W-8 inside the
+  // `Unsigned` act's own words), on the one state that renders it — so a
+  // drift of any word of a seated sentence reds. Door 5078's round-3
+  // captures are the bytes these strings were copied from.
+  const SEATED = {
+    W1: 'This person reported by text. This panel shows no number for '
+      + 'them, and nothing on this console can call or text them. If you '
+      + 'try to reach them by your campus\'s own means, record here what '
+      + 'you tried and what happened. Then the handoff can be confirmed.',
+    W2: 'A named human recorded an attempt to reach this person. A named '
+      + 'human confirms the person reached the emergency channel — or '
+      + 'records another attempt.',
+    W3: 'What was tried, by what means, and what happened — in your '
+      + 'words. Not their number or name.',
+    W4: 'Hold to record your attempt',
+    W5: 'recorded by Dean Rivera · reason required · sealed',
+    W6: 'Your attempt is sealed in your name.',
+    W7: 'your record of what was tried — never a claim that anyone was '
+      + 'reached. The emergency hold stays until a named human confirms '
+      + 'the handoff',
+    W8: 'Asking is free; acting signs your name. Sign in to record a '
+      + 'contact attempt.',
+  }
+
+  it('S-1 at ENGAGED with a seat: W-1 and W-3 to W-7, each whole as '
+     + 'rendered', async () => {
+    const { container } = await withActs(SEAT, [{}, 200], TEXTED('engaged'))
+    const btn = holdFor(container, 'record your attempt')
+    const weight = container.querySelector(`#weight-attempt-${CARD}`)!
+    expect(container.querySelector('.esc .escmeta')!.textContent)
+      .toBe(SEATED.W1)
+    expect(container.querySelector(`label[for="hold-attempt-${CARD}"]`)!
+      .textContent).toBe(SEATED.W3)
+    expect(btn.childNodes[0].textContent).toBe(SEATED.W4)
+    expect(btn.querySelector('small')!.textContent).toBe(SEATED.W5)
+    expect(weight.querySelector('b')!.textContent).toBe(SEATED.W6)
+    expect(weight.querySelector('.wmeta')!.textContent).toBe(SEATED.W7)
+  })
+
+  it('S-2 at CONTACT_ATTEMPTED: W-2 whole as rendered', async () => {
+    const { container } = await withActs(SEAT, [{}, 200],
+      TEXTED('contact_attempted'))
+    expect(container.querySelector('.esc .escmeta')!.textContent)
+      .toBe(SEATED.W2)
+  })
+
+  it('S-3 at ENGAGED with no seat: W-8 whole as rendered', async () => {
+    const { container } = await withActs(null, [{}, 200],
+      TEXTED('engaged'))
+    expect([...container.querySelectorAll('p.unsigned')]
+      .map((el) => el.textContent)).toEqual([SEATED.W8])
+  })
 })
