@@ -10,7 +10,7 @@ import re
 import tomllib
 from pathlib import Path
 
-from . import WALLED, refuse
+from . import REGISTER, WALLED, refuse
 
 HEX40 = re.compile(r"^[0-9a-f]{40}$")
 #: The shapes a typed id, a trailer's co-author and a session reach the texts in (door 5146's round-3 B1).
@@ -76,6 +76,8 @@ def load(path) -> dict:
             refuse(f"{f.get('path')}: an always-anchor join admits whitespace only, never typed text")
         if f.get("strategy") not in STRATEGIES:
             refuse(f"{f.get('path')}: no strategy of the nine: {f.get('strategy')}")
+        if f.get("path") == REGISTER and f["strategy"] != "register-append":      # 6333 B1: one place every route passes
+            refuse(f"{REGISTER} is resolved only by register-append, which holds its append-only law; never by {f['strategy']}")
         if f["strategy"] in MODES and f.get("mode") not in MODES[f["strategy"]]:
             refuse(f"{f['path']}: {f['strategy']} needs a mode of {sorted(MODES[f['strategy']])}")
         if f["strategy"] == "bespoke" and not f.get("pinned"):

@@ -594,6 +594,21 @@ class LandingEngine(unittest.TestCase):
         self.m["records"]["lane"].append({"path": x, "sha256": landing.sha256(h.read_bytes()), "last": "SAFE"})
         self.refuses("check", "is a fixed carried row, never the signing door's report")
 
+    def test_the_register_resolved_by_any_strategy_but_register_append_refuses(self):
+        """6333 B1: the register's append-only law holds whatever row the hand types; no row may skip it."""
+        reg = "exchange/CHECKER_CHANGES.md"
+        at = next(i for i, f in enumerate(self.m["merge"]["file"]) if f["path"] == reg)
+        for row in ({"strategy": "always-anchor", "mode": "unmoved", "clean_ok": True},
+                    {"strategy": "bespoke", "pinned": "register.out"}, {"strategy": "line-for-line"}):
+            with self.subTest(strategy=row["strategy"]):
+                self.m["merge"]["file"][at] = {"path": reg, **row}
+                self.refuses("check", f"{reg} is resolved only by register-append")
+
+    def test_a_signing_door_path_with_a_dot_dot_segment_refuses(self):
+        """6333 A2: the signing door's report is read from inside the hand's checkout, never through `..`."""
+        self.m["records"]["signing_door"] = {"path": "exchange/session/../session/DOOR-FX1-banner-5003.md"}
+        self.refuses("check", "not a door report path under exchange/")
+
     def test_a_report_saved_and_neither_carried_nor_named_refuses(self):
         put(self.root / "hand/exchange/session", "DOOR-FX1-b-r3-5004.md", report("# DOOR 5004, round 3", "x", "SAFE"))
         self.refuses("check", "neither carried nor named not-carried")
