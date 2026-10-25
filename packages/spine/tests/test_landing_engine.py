@@ -506,6 +506,9 @@ class LandingEngine(unittest.TestCase):
         self.assertEqual([f["strategy"] for f in rows], ["register-append"])
         reg = (REPO / "exchange/CHECKER_CHANGES.md").read_text(encoding="utf-8")
         self.assertRegex(reg, r"(?m)^## \d+ \(provisional[^)]*\) · \d{4}-\d{2}-\d{2} — the landing engine: ")
+        # 6342 A5: what does not change names the files the unit changes beyond its own package and test module
+        for path in ("exchange/CHECKER_CHANGES.md", "tools/landing/CATALOGUE_MAP.md", "ARCHITECTURE_MAP.md"):
+            self.assertIn(path, m["substance"]["what_does_not_change"])
 
     # ---- the end-to-end verdict: dry, then run, then the records lane ---------------------------------
     def test_dry_then_run_then_records_lands_the_fixture_staged_and_every_text_generated(self):

@@ -124,7 +124,9 @@ what_it_does_not_do = '''
 - no fixture reaches an `always-anchor` row in its delta mode or a `contract` row in its rebind mode;
 - the field rule's ceiling: a single digit, a spelled number, a hex run under seven characters and the words it does not list pass, and the door reads the rest.
 '''
-what_does_not_change = "No product code, no migration and no checker of the suite: the unit adds a tool, its test module and its manifests."
+what_does_not_change = '''
+No product code, no migration and no checker of the suite. Every file the unit adds is under tools/landing/ (the engine's package, its manifests and its catalogue map, tools/landing/CATALOGUE_MAP.md) or is its test module, packages/spine/tests/test_landing_engine.py. It changes two files it does not add: the checker-change register, exchange/CHECKER_CHANGES.md, where it appends the engine's one entry and removes no line; and the architecture map, ARCHITECTURE_MAP.md, where the test module is listed and its directory's file count moves by one.
+'''
 checker_moves = '''
 - none: the unit adds its own test module and moves no existing checker.
 '''
