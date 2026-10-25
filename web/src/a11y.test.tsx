@@ -30,11 +30,11 @@
 //      network profile are unreachable here — proved below rather than
 //      asserted in prose.
 //
-// **AND THIS SUITE IS NOT GATED.** `web/` sits outside every gate: CI
-// runs `python evals/run_evals.py`, whose GATES are three python
-// commands. `npm test` is a command a human must remember. Wiring it is
-// anchor-branch and belongs to the founder (Q-15); saying so here is the
-// alternative to letting a green run be quoted as a floor.
+// RETIRED 2026-10-25: the "suite outside CI" paragraph here is history. CI
+// gates it since 2026-08-29 (wired ai-code-gates.yml:110-112; job :120-135
+// runs `npx vitest run`; refused unless green :148, :162-172); the script
+// is web/package.json:10. The local oracle's GATES (evals/run_evals.py:40)
+// has no web row, so a local oracle green says nothing about `web/`.
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { RouterProvider, createMemoryHistory, createRootRoute, createRoute,
          createRouter } from '@tanstack/react-router'

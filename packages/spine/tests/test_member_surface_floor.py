@@ -1,10 +1,10 @@
 # §5.1a LEG (i)'s STANDING 911 LINE — a DELETION GUARD, and it says so.
 #
-# A door measured the gap that makes this file necessary: **`web/` is
-# outside every gate.** `GATES` is `check_pins` + the unittest suite +
-# `db-apply`; CI runs only `python evals/run_evals.py`; `web/package.json`
-# has no `test` script. Deleting `<SafetyLine />` — or `SafetyLine.tsx`
-# entirely — keeps all three gates green. That is the floor the §5.1a(iii)
+# A door measured the gap that made this file necessary. RETIRED 2026-10-25
+# as history: CI gates `web/` since 2026-08-29 (ai-code-gates.yml:110-112,
+# :120-135; refused unless green, :148, :162-172; web/package.json:10), but
+# evals/run_evals.py's GATES has no web row. When the door measured it,
+# deleting <SafetyLine /> kept all gates green. That is the floor the §5.1a(iii)
 # deferral LEANS ON: the argument for declaring the interstitial owed was
 # "the standing line is unconditional meanwhile", and nothing was holding
 # it up.

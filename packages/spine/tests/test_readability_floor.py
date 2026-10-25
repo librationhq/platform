@@ -146,12 +146,12 @@
 #
 # WHAT THIS CANNOT DO, said plainly so nobody reads it as more:
 #   1. It measures JSX **text nodes in source**, not the rendered DOM.
-#      Only a render is unfoolable, and this suite has no renderer —
-#      `web/`'s vitest harness does, and it is in no gate (Q-15). The
-#      extraction is therefore inspected rather than trusted: it asserts
-#      a floor on how much prose it found, so a parser that silently
-#      stops matching fails loudly instead of passing over an empty
-#      world.
+#      Only a render is unfoolable; this suite has none, `web/`'s vitest
+#      harness has one. RETIRED 2026-10-25, "no gate ran it": CI has run it
+#      since 2026-08-29 (ai-code-gates.yml:110-112, :120-135; refused unless
+#      green, :148, :162-172; web/package.json:10), but evals/run_evals.py's
+#      GATES has no web row. The extraction is inspected, not trusted: a floor
+#      on prose found fails a parser that silently stops matching.
 #   2. It cannot see copy that only exists at runtime (interpolated
 #      strings, server-sent text).
 #   3. **CDC ≥ 90 is a third of the floor and is NOT automatable here.**
