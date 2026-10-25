@@ -177,6 +177,16 @@ def land(c, mode: str) -> int:
 
 def records(c, k: int) -> int:
     checks.base_records(c)
+    # 6333 B2: records reads only the manifest the code lane landed with, bound by the manifest file's own bytes on
+    # main at its committed path (main is the clone's HEAD, checked just above), which a fresh --out still has; the
+    # run stamp lives only in the --out `run` wrote, so it cannot bind a fresh one.
+    # ponytail: a typed-tip manifest (j6, staging-1) is bound to main's committed copy, not provably to the bytes `run`
+    # read; carry manifest_digest in the code lane's README and compare it here if that gap matters.
+    mp = Path(c.m["_path"]).resolve()
+    rel = next((mp.relative_to(r).as_posix() for r in (c.hand, c.clone) if mp.is_relative_to(r)), None)
+    if rel is None or show(c.clone, "HEAD", rel) != mp.read_text(encoding="utf-8"):
+        refuse(f"the manifest {rel or mp.name} is not the one main holds at its committed path: records reads only the "
+               "manifest the code lane landed with")
     lane = carry.lanes(c)
     if not 1 <= k <= len(lane["parts"]):
         refuse(f"there is no records part {k}; the lane has {len(lane['parts'])}")
