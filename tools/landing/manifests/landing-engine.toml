@@ -34,6 +34,11 @@ rulings = "278 279 286 287 290"
 mechanics = "merge"
 
 [[merge.file]]
+path = "exchange/CHECKER_CHANGES.md"
+strategy = "register-append"
+hunks = 1
+
+[[merge.file]]
 path = "ARCHITECTURE_MAP.md"
 strategy = "regenerate-map"
 clean_ok = true
@@ -124,7 +129,7 @@ checker_moves = '''
 - none: the unit adds its own test module and moves no existing checker.
 '''
 merge_note = '''
-The merge meets six landings over the base: MB-1, RULINGS-2, the appeal and three records commits of the Codex hand; the one file both sides changed is the architecture map, which conflicts and is resolved by regeneration from the merged tree with the tree's own `tools/archmap.py`.
+The merge meets six landings over the base: MB-1, RULINGS-2, the appeal and three records commits of the Codex hand. Two files both sides changed: the architecture map, which conflicts and is resolved by regeneration from the merged tree with the tree's own `tools/archmap.py`; and the checker-change register, where the unit's one entry follows the other side's whole register by its append strategy.
 '''
 revert = "the engine's package, its test module, its manifests, its catalogue map and the regenerated map's rows; the units landed through it stay"
 

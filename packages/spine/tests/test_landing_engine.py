@@ -498,6 +498,15 @@ class LandingEngine(unittest.TestCase):
         self.assertIn("reversing the coupled functional changes together", rev)
         self.assertNotRegex(rev, r"product|checker changes")
 
+    def test_the_engines_own_manifest_loads_and_enters_its_register_entry(self):
+        """6332 A3 and A5: the engine's own manifest passes `manifest.load`, and its register-append row lands the engine's
+        own entry, which the register on its branch holds (`exchange/CHECKER_CHANGES.md:3`: entered before it merges)."""
+        m = manifest.load(REPO / "tools/landing/manifests/landing-engine.toml")
+        rows = [f for f in m["merge"]["file"] if f["path"] == "exchange/CHECKER_CHANGES.md"]
+        self.assertEqual([f["strategy"] for f in rows], ["register-append"])
+        reg = (REPO / "exchange/CHECKER_CHANGES.md").read_text(encoding="utf-8")
+        self.assertRegex(reg, r"(?m)^## \d+ \(provisional[^)]*\) · \d{4}-\d{2}-\d{2} — the landing engine: ")
+
     # ---- the end-to-end verdict: dry, then run, then the records lane ---------------------------------
     def test_dry_then_run_then_records_lands_the_fixture_staged_and_every_text_generated(self):
         self.setUp(src="dried")                        # the class's one dry run, copied
