@@ -1072,7 +1072,15 @@ minted in 0120: after hours a breach reaches the one on-call human. The
 sweep's two words are system acts; `acknowledged` is the on-call's own
 NAMED act, seated in the fold's human-act census. Card-scoped beside an
 escalation task's card; system-scoped — payload `scope` — for a
-fold-quarantine page, which has none)*. **A literal not in this table does not exist; adding
+fold-quarantine page, which has none)* · **delivery_attempted**
+*(ratified 2026-10-25 UTC on the founder's behalf by the substitute
+founder under founder directive A41, question Q-002, not by the founder
+himself; his word replaces it. Minted by PG-1's migration: a system act,
+one seal per delivery attempt of a page to the named primary seat of a
+fictional campus's on-call roster over the adapter's declared wire; an
+attempt and its outcome, never proof that a human was told, ruling 302.
+Card-scoped beside the page's card; system-scoped, payload `scope`, for
+a fold-quarantine page)*. **A literal not in this table does not exist; adding
 one is a versioned schema act.**
 
 #### Appeals + the door
@@ -1583,8 +1591,10 @@ barred them from carrying one; (2) six named literals, `access.member_view`,
 `access.door_answered`, `access.holder_registered`, `appeal.opened`,
 `appeal.routed` and `appeal.answered` — 0003, whose F-3 narrowed 0002's
 whole card-free `access` namespace to three literals and whose F-4 seated
-the un-anchored appeal; (3) `page.sent`, `page.acknowledged` and
-`page.stale_escalated` — 0120, for a page with no card, as a
+the un-anchored appeal; (3) `page.sent`, `page.acknowledged`,
+`page.stale_escalated` and `page.delivery_attempted` — 0120 for the
+first three and PG-1's migration for the fourth, for a page with no
+card, as a
 fold-quarantine page has none, whose seal the page lane gives `scope`
 `system`; (4) an arm of its own for exactly
 `emergency_handoff.artifact_ratified` and
