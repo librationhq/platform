@@ -2,9 +2,10 @@
 MD-2): the throttle ruling 144 names, built before any door uses it.
 
 * `refused()` is the one answer every failure gets — a bad proof, an
-  unknown handle, a campus that is not fictional, a throttled key: one
-  status, one set of headers, one body, so the answer never tells whether
-  a handle is known (F04).
+  unknown handle, a throttled key: one status, one set of headers, one
+  body, so the answer never tells whether a handle is known (F04). A
+  campus that is not fictional is closed before any member word (the code
+  door's own constant, `api/member_code.py`).
 * `throttle_key(handle, source)` is the key failed attempts are counted
   on: an HMAC of the normalized handle and the source, never either one.
 * `admit(cur, tenant_id, key)` says whether one more proof may be judged.
@@ -27,13 +28,15 @@ pointer row); `RETENTION` is the MD-2 section's retention row. PS-20's six
 digits and ten minutes are the code door's, not built here.
 
 It reads facts, opens nothing and seals nothing: a failure, a throttle and
-an attempt write no event. No route calls it yet. No logging.
+an attempt write no event. The code door (`api/member_code.py`) calls
+it. No logging.
 """
 from __future__ import annotations
 
 import hashlib
 import hmac
 import html
+import uuid
 from datetime import timedelta
 
 from fastapi.responses import HTMLResponse
@@ -134,7 +137,8 @@ def admit(cur, tenant_id, key) -> bool:
     the count sees every attempt committed while it waited. The caller
     holds that lock from `admit` to its `record`, in one transaction."""
     assert_session_tenant(cur, tenant_id)
-    cur.execute(_LOCK, (f"member_door:{tenant_id}:{bytes(key).hex()}",))
+    cur.execute(_LOCK, (f"member_door:{str(uuid.UUID(str(tenant_id)))}:"
+                        f"{bytes(key).hex()}",))
     cur.execute(_COUNT, (tenant_id, bytes(key), WINDOW))
     return cur.fetchone()[0] < ATTEMPTS
 
