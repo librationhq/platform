@@ -1166,3 +1166,19 @@ No checker, gate, workflow, bound file, numbered register entry or instrument mo
     - `archmap --check` is byte-equal.
   - **Doors owed:** doors 5101 and 5102, round 5, on `593176d83..HEAD` and on the probe rebuilt at this tip.
   - **The revert line, literal, newest first:** the commit that appends this note, then `b170850df 593176d83 434261a55 c20efe0d4 35b4a07cf bbdc90fe2 7fc76897c 1a7b60b26 3211a5fdc 63f3b176b 863156d65 d8d36fda4 baae1065f 1dee061cd 73fca73fd b394962ed c9e6976f5 f4d04d383 38953d2e0 ac65f5420 3ba5bdb15 5bbe1a0b8 eaf45f0a0 a407bf57e 8313f1f98 a6ca72fe4 2f90f0999`. With 0131, never alone. No reversal has been run.
+
+## 38 (provisional; the landing note numbers it) · 2026-10-25 — the landing engine: one tool, `tools/landing`, and a manifest per unit replace the bespoke landing windows (ruling 278, `exchange/RULINGS_2026-10-14.md:7`)
+
+*Appended on `claude/landing-engine-cure-6328` by maker 6336, as `exchange/CHECKER_CHANGES.md:3` asks of a `tools/` instrument before it merges. Nothing above is edited.*
+
+**What it replaces.** Its package docstring says it "performs every check the eight bespoke landing windows performed" (`tools/landing/__init__.py:4`). The windows were one script per unit; the engine is one tool, driven by a TOML manifest per unit under `tools/landing/manifests/`.
+
+**What it checks.** Its five commands are `check`, `dry`, `run`, `gate` and `records` (`tools/landing/__main__.py:228`), and each refusal is one line opening `REFUSE: `. `tools/landing/CATALOGUE_MAP.md` traces each check of the windows' catalogue to the function and the test that perform it, or says why it is generated away. Among them: the inputs and their pins; the base and the origin; the merge, one declared strategy per file both sides changed; this register appended only, a register row admitting no strategy but `register-append`; the merged tree's own checks; the person-data guard over every carried record; the generated texts; and the write of the banner and the log entry. `records` reads only the manifest that main holds at its committed path.
+
+**What it does not do.** It never merges: its gate runs the merged tree's `scripts/land.sh`, and the hand merges.
+
+**Its witnesses.** One hermetic test module, `packages/spine/tests/test_landing_engine.py`.
+
+**Doors.** An ordinary door and a bypass door over this branch's head are owed. Doors 6332 (ordinary) and 6333 (bypass) refused the earlier head `f67d61c1c`; the commits after it are maker 6336's answer to their blocking findings, not yet doored.
+
+**Reversal.** A reviewed reversal PR removes `tools/landing/`, its test module and its manifests together, and appends a dated entry here pointing back to this one; this entry stays.
