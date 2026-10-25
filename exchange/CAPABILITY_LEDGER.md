@@ -103,16 +103,16 @@ The columns are fixed: `id · class · capability · mechanism · witness · flo
 
 ## Counts
 ```text
-rows: 212
+rows: 213
 class loop: 16
-class ac: 72
+class ac: 73
 class journey: 25
 class integration: 19
 class refusal: 63
 class scope: 17
 state GREEN: 59
 state AMBER: 61
-state RED: 62
+state RED: 63
 state WAITS-FOUNDER: 12
 state SCOPE-PHASE-2: 12
 state SCOPE-PHASE-4: 2
@@ -194,7 +194,7 @@ state DEFERRED: 0
 | G-A13-d | ac | The post-shred `record-expired` answer (the first `shred_envelope` caller) | — |  | UNMEASURED |  | RED |
 | G-A13-e | ac | The 120-case identity × record × coverage matrix, with a uniform failure shape | — |  | UNMEASURED |  | RED |
 | G-A14-a | ac | A caller for `reassess_notice`, so that the magnitude guard parks a notice for ratification | — |  | UNMEASURED |  | RED |
-| G-A14-b | ac | The ten missing script lanes (2,372 utterances), and the affirmative-control and forced-refusal legs as a lane runner. The native-speaker review is his (ruling 84) | — |  | UNMEASURED | evidence/maps/sweep-2-founder-dependencies-2026-09-24.md | WAITS-FOUNDER |
+| G-A14-b | ac | The ten missing script lanes (2,372 utterances), and the affirmative-control and forced-refusal legs as a lane runner. The native-speaker review is his (ruling 84). Corrected 2026-10-25 (the hand's until he keeps or strikes it, ruling 199 — maker 6802): from this landing G-A14-b2 carries this row's automated half, the missing script lanes and the affirmative-control and forced-refusal legs as a lane runner, and this row keeps the native-speaker review (ruling 84). The state does not move | — |  | UNMEASURED | evidence/maps/sweep-2-founder-dependencies-2026-09-24.md | WAITS-FOUNDER |
 | G-A14-c | ac | The ≤10% benign false-redirect ceiling, measured per lane | — |  | UNMEASURED |  | RED |
 | G-A15-a | ac | A merge performer (`card.merged`) with hold transfer | — |  | UNMEASURED |  | RED |
 | G-A15-b | ac | The reterminalize performer (U11i). It landed on `main` in #233 (worker.py, holds.py, correction.py, migration 0125; maker 4523; door 4525 SAFE at its fourth round on 27eca118 after three refusals; #233 was the landing's second cut), which the row said was in flight until records part 9 corrected it. AMBER: door 4525's report is the one door on these witnesses and this records landing cites it without a re-run; the witnesses drive the local test authority's openssl path in test_terminal_organ and test_living_loop, which the HEDGED pin does not list (records door 4578 B5 corrected the first draft's reason) | packages.spine.notify.correction::correction_holds; migration:0125_the_return_reads_a_notices_seals_by_its_id.sql | tests/test_terminal_organ.py::TheTerminalHolds::test_a_card_reopened_at_PENDING_PROOF_returns_THERE_then_SEALS_after; tests/test_living_loop.py::LivingLoop::test_the_REOPENED_card_RETURNS_only_once_EVERY_CORRECTION_is_SERVED_and_its_HARMED_REACHED | UNMEASURED | exchange/DOCKET-2026-09-24.md; evidence/doors/u11i-reterminalize-2026-09-24/DOOR-4525.md | AMBER |
@@ -337,3 +337,4 @@ state DEFERRED: 0
 | R-S1.overflow-delete | refusal | The Gate A role swap loses reports: spine_app has no DELETE on the spine schema (0116:50 grants SELECT, INSERT, UPDATE) while the damper deletes overflow rows from spine.intake_overflow (packages/spine/intake/damper.py:977, 1012, 1100); its intake_meta.content_keys delete (:1037) is lawful — 0116:60 grants DELETE on every intake_meta table and test_access_matrix.py:411-418 pins it as designed; test_access_matrix asserts DELETE false on spine.* as law; driven 2026-09-01 as latent (crucible/BOOK_V_THE_GAP_LIST.md:1581: a post-flood submit is wholly lost once the app runs as spine_app). Static evidence at 96a6c051 (INV-JP-7 S6), not re-driven. The capability owed: no report is lost when the damper runs as spine_app | — |  | n/a | evidence/investigations/for-the-co-founder-2026-09-25/INV-JP-7.md | RED |
 | G-A14-f | ac | §5.1a(iv) — the route docstring's own label reads (iii); in ARCHITECTURE.md §5.1a, (iii) is the `stop_reason: refusal` floor and the open-breaker elevation of the 911 line is (iv) (records door 4578, A21): the intake surface reads the safety-posture route on load to elevate the standing 911 line during a provider outage. The route stands (app.py, /api/intake/safety-posture); no file under web/ reads it (measured by the co-founder account, INV-JP-1 §6 item 3, and by maker 4580 at 12c32372 — evidence/makers/stale-docstrings-2026-09-26/MAKER-4580.md:68, landed with #263; records door 4578's A21 read the attribution against the tree at #261's tip a70a262a, before #263 (records door 4604 A13, A19) — records door 4604 B1); a gap of AC-14 | — |  | UNMEASURED | evidence/investigations/for-the-co-founder-2026-09-25/INV-JP-1.md | RED |
 | G-J3-f | journey | Journey 3's forged approvals: door 4551's own sabotages D1 (a route sealing a constant approver name in place of the operator's handle, console_api.py:1761) and D2 (the confession route without its session guard) left the rehearsal green (DOOR-4551.md:137-138), and whether any other test refuses D1 is not established (INV-JP-2 §4 item 1). Owed: a witness that refuses both | — |  | n/a | evidence/doors/m4-j3-2026-09-25/DOOR-4551.md; evidence/investigations/for-the-co-founder-2026-09-25/INV-JP-2.md | RED |
+| G-A14-b2 | ac | Split from G-A14-b (the hand's until he keeps or strikes it, ruling 199 — maker 6802): G-A14-b's automated half, in G-A14-b's own words, "The ten missing script lanes …, and the affirmative-control and forced-refusal legs as a lane runner". The lane and utterance counts are the capability map's (`exchange/investigations/capability-map-INV-4526.md:508`), not restated here. The native-speaker review stays with G-A14-b (ruling 84) | — |  | UNMEASURED | exchange/investigations/capability-map-INV-4526.md | RED |
