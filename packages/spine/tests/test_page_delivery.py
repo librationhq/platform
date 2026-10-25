@@ -11,6 +11,8 @@ written failure modes.
 
 Fictional data only: `+1555…01xx` endpoints, fictional seat handles.
 """
+import contextlib
+import io
 import json
 import os
 import pathlib
@@ -22,6 +24,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 
 from packages.spine import page_delivery  # noqa: E402
+from packages.spine import worker  # noqa: E402
 from packages.spine.escalation import sweep_stale  # noqa: E402
 from packages.spine.notify.provider import (  # noqa: E402
     SendAmbiguous, SendRefused)
@@ -65,6 +68,35 @@ class FakeWire:
         if self.crash:
             raise Crash()
         return f"SM-{client_ref[:8]}"
+
+
+class CarrierWire(FakeWire):
+    """A wire whose failure text names the endpoint, as a real carrier's
+    client library would: a seam error, or a foreign exception."""
+
+    def __init__(self, raises=None):
+        super().__init__()
+        self.raises = raises
+
+    def send(self, *, endpoint, body, client_ref):
+        self.sent.append((endpoint, body, client_ref))
+        if self.raises is not None:
+            raise self.raises(f"carrier rejected {endpoint}")
+        return f"SM-{client_ref[:8]}"
+
+
+# L-R2-2: what counts as carrying a full endpoint. `endpoint_tail` (the
+# last two characters) is the one permitted fragment, so it is no needle.
+ENDPOINTS = (EP, EP_BACKUP, "555-0200", "oncall@example.edu")
+
+
+def _needles(endpoint):
+    digits = "".join(ch for ch in endpoint if ch.isdigit())
+    return {n for n in (endpoint, digits, digits[-7:]) if n}
+
+
+def _carried(text, endpoints=ENDPOINTS):
+    return sorted({n for e in endpoints for n in _needles(e) if n in text})
 
 
 def _tenant(cur, tenant, slug, synthetic):
@@ -465,6 +497,109 @@ class Delivery(unittest.TestCase):
         self.assertIn("A41", note)
         self.assertNotIn("founder RATIFIED", note)
 
+    # ── W14 ────────────────────────────────────────────────────────────
+    def _masked(self, node):
+        """At any depth: no `endpoint` key, and a seat is exactly its ref
+        and its tail."""
+        if isinstance(node, dict):
+            self.assertNotIn("endpoint", node)
+            if {"seat_ref", "endpoint_tail"} & set(node):
+                self.assertEqual(set(node), {"seat_ref", "endpoint_tail"})
+            for value in node.values():
+                self._masked(value)
+        elif isinstance(node, list):
+            for value in node:
+                self._masked(value)
+
+    def _roster_and_contacts(self):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.oncall_roster "
+                        "WHERE tenant_id = %s", (A,))
+            roster = cur.fetchone()[0]
+            cur.execute("SELECT count(*), max(contact_ref) FROM "
+                        "spine.oncall_contacts WHERE tenant_id = %s", (A,))
+            return (roster, *cur.fetchone())
+
+    def test_w14_NO_RESPONSE_and_NO_LOG_LINE_carries_a_FULL_ENDPOINT(self):
+        # The scan bites on each needle and passes a seat alone (L-R2-2).
+        for endpoint in ENDPOINTS:
+            for needle in _needles(endpoint):
+                self.assertIn(needle, _carried(f"<{needle}>", [endpoint]))
+        self.assertEqual(_carried(json.dumps(
+            {"seat_ref": ONCALL, "endpoint_tail": EP[-2:]})), [])
+        route = "/api/console/oncall/roster"
+        good = {"primary_ref": ONCALL, "primary_endpoint": EP,
+                "backup_ref": BACKUP, "backup_endpoint": EP_BACKUP}
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with self.assertLogs(level="DEBUG") as logs, \
+                contextlib.redirect_stdout(stdout), \
+                contextlib.redirect_stderr(stderr):
+            # (a) the roster route
+            jar = dict(self.client.cookies)
+            self.client.cookies.clear()
+            answers = [self.client.get(route),
+                       self.client.put(route, json=good)]
+            self.assertEqual([r.status_code for r in answers], [401, 401])
+            for k, v in jar.items():
+                self.client.cookies.set(k, v)
+            for bad in ({**good, "set_by": OTHER_SEAT},
+                        {"primary_ref": ONCALL, "primary_endpoint": EP,
+                         "backup_ref": BACKUP},
+                        {**good, "backup_ref": ONCALL},
+                        {"primary_ref": ONCALL,
+                         "primary_endpoint": "555-0200"},
+                        {"primary_ref": ONCALL,
+                         "primary_endpoint": "oncall@example.edu"}):
+                answers.append(self.client.put(route, json=bad))
+                self.assertEqual(answers[-1].status_code, 422, bad)
+            before = self._roster_and_contacts()
+            answers.append(self.client.put(route, json={
+                "primary_ref": ONCALL + "\n",
+                "primary_endpoint": EP_BACKUP}))
+            self.assertEqual(answers[-1].status_code, 422,
+                             "a seat ref ending in a newline")
+            self.assertEqual(self._roster_and_contacts(), before)
+            answers.append(self.client.put(route, json=good))
+            self.assertEqual(answers[-1].status_code, 200, answers[-1].text)
+            answers.append(self.client.get(route))
+            self.assertEqual(answers[-1].status_code, 200, answers[-1].text)
+            for r in answers:
+                self.assertEqual(_carried(r.text), [], r.text)
+                self._masked(r.json())
+
+            # (b) delivery through the worker's own organ, then (c)
+            def beat(raises):
+                page, _, _ = _breach_page(self.conn, A)
+                wire = CarrierWire(raises)
+                out = worker.beat(self.conn, tenant_id=A, adapter=wire)
+                worker._log_beat(out)
+                self.assertTrue(wire.sent, "the wire was never driven")
+                self.assertEqual(_carried(json.dumps(out, default=str)), [],
+                                 (out, logs.output[-1:]))
+                return page, out
+
+            page, out = beat(None)
+            self.assertGreaterEqual(out["page_delivery"]["accepted"], 1)
+            for r in (self.client.get("/api/console/dispatch"),
+                      self.client.post(
+                          f"/api/console/pages/{page}/acknowledge",
+                          json={})):
+                self.assertEqual(r.status_code, 200, r.text)
+                self.assertEqual(_carried(r.text), [], r.text)
+            self.assertGreaterEqual(
+                beat(SendRefused)[1]["page_delivery"]["refused"], 1)
+            self.assertGreaterEqual(
+                beat(SendAmbiguous)[1]["page_delivery"]["unknown"], 1)
+            _, out = beat(RuntimeError)
+            self.assertTrue(out["errors"]["page_delivery"]
+                            .startswith("RuntimeError"), out)
+        self.assertTrue(any(line.startswith(
+            "INFO:packages.spine.worker:beat:") for line in logs.output),
+            logs.output)
+        for text in ("\n".join(logs.output), stdout.getvalue(),
+                     stderr.getvalue()):
+            self.assertEqual(_carried(text), [], text)
+
 
 class Enclosure(unittest.TestCase):
     """W5: a campus that is not fictional is never given a pager."""
@@ -525,6 +660,26 @@ class Enclosure(unittest.TestCase):
                          {"enclosure": "not_fictional"})
         self.assertEqual(wire.sent, [])
         self.assertEqual(self._count("page_delivery_attempts"), 0)
+
+    def test_w14b_the_REFUSAL_on_a_REAL_campus_carries_NO_ENDPOINT(self):
+        self.client.cookies.clear()
+        r = self.client.post("/api/console/session/login",
+                             json={"handle": "pg1-c-desk", "password": PW})
+        self.assertEqual(r.status_code, 200, r.text)
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with self.assertLogs(level="DEBUG") as logs, \
+                contextlib.redirect_stdout(stdout), \
+                contextlib.redirect_stderr(stderr):
+            r = self.client.put("/api/console/oncall/roster",
+                                json={"primary_ref": "pg1-c-oncall",
+                                      "primary_endpoint": EP,
+                                      "backup_ref": "pg1-c-backup",
+                                      "backup_endpoint": EP_BACKUP})
+        self.assertEqual(r.status_code, 409, r.text)
+        self.assertEqual(r.json()["detail"]["code"], "ROSTER_FICTIONAL_ONLY")
+        for text in (r.text, "\n".join(logs.output), stdout.getvalue(),
+                     stderr.getvalue()):
+            self.assertEqual(_carried(text), [], text)
 
 
 if __name__ == "__main__":

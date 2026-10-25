@@ -45,7 +45,7 @@ router = APIRouter(prefix="/api/console/oncall", tags=["console"])
 ROSTER_FICTIONAL_ONLY = ("Pager contacts can be set only on a fictional "
                          "campus in this phase.")
 
-_REF = re.compile(r"^[!-~]{1,64}$")
+_REF = re.compile(r"^[!-~]{1,64}\Z")
 
 
 class RosterIn(BaseModel):

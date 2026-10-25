@@ -34,7 +34,9 @@ THE CRASH CONTRACT (intent, act, fenced result, unknown):
      same kind of fenced UPDATE, sealed. A late result for it then moves
      no row and seals nothing. Any exception out of `send` other than
      the two above (a crash, a bug) leaves the attempt `submitting`, and
-     this step recovers it on a later pass.
+     this step recovers it on a later pass. The organ names such an
+     exception by its type only, never its text (a carrier's text can
+     carry the endpoint).
   6. ONE RE-SEND: a page whose try 1 is `unknown` gets try 2, with try
      1's attempt id as its `client_ref`, the same roster revision and
      slot. A try 2 outcome of `unknown` is final; `refused` is never
@@ -243,6 +245,8 @@ def _attempt(conn, out, *, tenant_id, wire, wire_name, page_id, slot,
         provider_ref, outcome = None, "refused"
     except SendAmbiguous:
         provider_ref, outcome = None, "unknown"
+    except Exception as exc:
+        raise RuntimeError(f"the wire raised {type(exc).__name__}") from None
     out["sent"] += 1
     if _settle(conn, tenant_id=tenant_id, attempt_id=attempt_id,
                lease_token=lease_token, outcome=outcome,
