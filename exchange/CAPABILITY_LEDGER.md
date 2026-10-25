@@ -82,6 +82,7 @@ The columns are fixed: `id · class · capability · mechanism · witness · flo
 - **WAITS-FOUNDER**: blocked on the founder's own act. It is allowed only for the map's thirteen F-gated gaps, which the test pins as `WAITS_FOUNDER`.
 - **SCOPE-PHASE-n** (n from 2 to 5): committed scope for a later phase. It is never allowed for a row the rulings put in Phase 1. The test pins `SC-standing`, which ruling 113 put in Phase 1, and refuses it on every `ac`, `loop`, `journey` and `refusal` row, on every map gap (`G-`), and on an `SC-P<n>.` row naming a phase other than its id's.
 - **SUPERSEDED→id**: a later row replaced this one. `evidence` names the landing that did it, and the row it points at says `supersedes <this id>` in its capability and is neither RED nor itself superseded.
+- **DEFERRED→phase** (added 2026-10-25, under ruling 283, `exchange/RULINGS_2026-10-14.md:21`, whose Phase 1 bar is "Every row GREEN or deferred by your word"): the founder deferred this row to the named later phase, written as one lowercase hyphenated word. It is allowed only on a row the test pins in `FOUNDER_DEFERRED`, with the phase the pin names, and `evidence` names the tracked record of his word that the pin names. The pin is empty at this landing: it defers no row, and the test refuses the state on every row.
 
 ## The law
 
@@ -117,6 +118,7 @@ state SCOPE-PHASE-2: 12
 state SCOPE-PHASE-4: 2
 state SCOPE-PHASE-5: 3
 state SUPERSEDED: 1
+state DEFERRED: 0
 ```
 
 ## The ledger
