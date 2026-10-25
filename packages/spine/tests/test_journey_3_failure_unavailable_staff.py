@@ -103,7 +103,9 @@ separate record.
 """
 import json
 import os
+import re
 import unittest
+from datetime import datetime
 from unittest import mock
 
 from packages.spine import worker
@@ -115,9 +117,12 @@ from packages.spine.tests import test_walked_reach as walked
 from packages.spine.window import assemble_window
 
 T1, SEAT, WREN, NADIA = loop.T1, loop.SEAT, loop.WREN, loop.NADIA
-#: ponytail: the fixture's residents only; read member_contacts to widen.
-RESIDENTS = (*loop.EP, *loop.EP.values(), *loop.MAIL.values())
 HIGH_NEED = "restore_reach_high_need"
+#: The `DispatchPage` fields (`console/dispatch_read.py`), in the read's
+#: column order; the three datetimes are compared parsed.
+LANE = ("page_id", "subject_kind", "subject_id", "card_id", "contact_ref",
+        "channel", "sent_at", "ack_deadline", "stale_sealed_at")
+WHEN = ("sent_at", "ack_deadline", "stale_sealed_at")
 
 
 class UnavailableStaff(unittest.TestCase):
@@ -159,14 +164,62 @@ class UnavailableStaff(unittest.TestCase):
         return out
 
     def _lane(self):
-        """The on-call's lane: the response text and its open pages."""
+        """The on-call's lane: screened for every resident identifier, then
+        equal, whole, to what the database holds — every unacknowledged
+        page of the tenant (all kinds) in the read's order, each field its
+        row's, and no assignment (none is `assigned` on this campus)."""
         result = self.client.get("/api/console/dispatch")
         self.assertEqual(result.status_code, 200, result.text)
-        return result.text, result.json()["pages"]
+        self._names_no_resident(result.text, "the on-call's lane")
+        body = result.json()
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT page_id, subject_kind, subject_id, card_id, "
+                        "contact_ref, channel, sent_at, ack_deadline, "
+                        "stale_sealed_at FROM spine.pages WHERE tenant_id=%s "
+                        "AND acked_at IS NULL ORDER BY stale_sealed_at IS "
+                        "NULL, sent_at, page_id", (T1,))
+            rows = cur.fetchall()
+            cur.execute("SELECT count(*) FROM spine.assignment_states WHERE "
+                        "tenant_id=%s AND state='assigned'", (T1,))
+            self.assertEqual(cur.fetchone()[0], 0)
+        held = [{k: v if v is None or k in WHEN else str(v)
+                 for k, v in zip(LANE, row)} for row in rows]
+        served = [{k: datetime.fromisoformat(v) if v and k in WHEN else v
+                   for k, v in p.items()} for p in body["pages"]]
+        self.assertEqual(served, held, "the lane is not the page rows")
+        self.assertEqual(body, {"pages": body["pages"], "assignments": []})
+        return result.text, body["pages"]
+
+    def _page_set(self):
+        """The tenant's every page, any kind: (page_id, kind, subject, card)."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT page_id::text, subject_kind, subject_id::text,"
+                        " card_id::text FROM spine.pages WHERE tenant_id=%s "
+                        "ORDER BY page_id", (T1,))
+            return cur.fetchall()
+
+    def _identifiers(self):
+        """Every resident identifier the campus holds, read now: each
+        contact's `member_ref` and `endpoint`, each membership's
+        `member_ref`, each report's non-null `reporter_ref`. Returns
+        (identifier, is_phone) pairs; an sms endpoint is a phone."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT member_ref, endpoint, channel FROM "
+                        "spine.member_contacts WHERE tenant_id=%s", (T1,))
+            held = set()
+            for ref, endpoint, channel in cur.fetchall():
+                held |= {(ref, False), (endpoint, channel == "sms")}
+            cur.execute("SELECT member_ref FROM spine.memberships WHERE "
+                        "tenant_id=%s", (T1,))
+            held |= {(ref, False) for (ref,) in cur.fetchall()}
+            cur.execute("SELECT reporter_ref FROM spine.reports WHERE "
+                        "tenant_id=%s AND reporter_ref IS NOT NULL", (T1,))
+            held |= {(ref, False) for (ref,) in cur.fetchall()}
+        return held
 
     def _high_need_on_lane(self):
         return [(p["page_id"], p["subject_id"], p["contact_ref"],
-                 p["channel"]) for p in self._lane()[1]
+                 p["channel"], p["stale_sealed_at"]) for p in self._lane()[1]
                 if p["subject_kind"] == HIGH_NEED]
 
     def _pages_of(self, subject_id, kind=None):
@@ -177,17 +230,31 @@ class UnavailableStaff(unittest.TestCase):
             return [k for (k,) in cur.fetchall() if kind in (None, k)]
 
     def _page_seals(self, subject_id):
+        """(store, payload, actor_type, actor_ref) of each `page.sent` seal
+        of the subject, folded or still staged."""
         with self.conn.cursor() as cur:
-            cur.execute("SELECT payload FROM spine.events WHERE tenant_id=%s "
-                        "AND literal='page.sent' UNION ALL SELECT payload "
-                        "FROM spine.event_staging WHERE tenant_id=%s AND NOT "
-                        "folded AND literal='page.sent'", (T1, T1))
-            return [p for (p,) in cur.fetchall()
-                    if p["subject_id"] == subject_id]
+            cur.execute("SELECT 'events', payload, actor_type, actor_ref "
+                        "FROM spine.events WHERE tenant_id=%s AND "
+                        "literal='page.sent' UNION ALL SELECT 'staging', "
+                        "payload, NULL, NULL FROM spine.event_staging WHERE "
+                        "tenant_id=%s AND NOT folded AND literal='page.sent'",
+                        (T1, T1))
+            return [r for r in cur.fetchall()
+                    if r[1]["subject_id"] == subject_id]
 
     def _names_no_resident(self, text, where):
-        for resident in RESIDENTS:
-            self.assertNotIn(resident, text, f"{where} names a resident")
+        """The screen: each identifier the campus holds, matched
+        case-insensitively; each phone endpoint also by its digits alone
+        (every non-digit stripped)."""
+        # ponytail: two forms only; any other encoding of a resident is
+        # refused by the whole-record equalities below, not by this screen.
+        low = text.lower()
+        for ident, is_phone in self._identifiers():
+            self.assertNotIn(ident.lower(), low,
+                             f"{where} names a resident (as written)")
+            if is_phone:
+                self.assertNotIn(re.sub(r"\D", "", ident), text,
+                                 f"{where} names a resident (digits alone)")
 
     def test_an_UNREACHED_HIGH_NEED_RESIDENT_PAGES_THE_ON_CALL_ONCE_and_a_WALKED_LAST_INCH_STAYS_WALKED(  # noqa: E501
             self):
@@ -226,15 +293,42 @@ class UnavailableStaff(unittest.TestCase):
         self.assertEqual(self.client.get("/api/console/dispatch"
                                          ).status_code, 401)
         self._sign_in()
+        # The screen's read cannot drift to empty or partial.
+        self.assertLessEqual({*loop.EP, *loop.EP.values(), *loop.MAIL.values(),
+                              j2.REPORTER},
+                             {ident for ident, _ in self._identifiers()})
         text, pages = self._lane()
         [page] = self._high_need_on_lane()
-        self.assertEqual(page[1:], (wren_task, j2.ONCALL, "seam"))
+        self.assertEqual(page[1:], (wren_task, j2.ONCALL, "seam", None))
         self.assertNotIn(nadia_task, {p["subject_id"] for p in pages})
         self.assertEqual(self._pages_of(nadia_task), [],
                          "the ordinary last inch was paged")
-        self._names_no_resident(text, "the on-call's lane")
-        [seal] = self._page_seals(wren_task)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT page_id::text, card_id::text, contact_ref, "
+                        "channel, ack_deadline, sent_at, acked_at, "
+                        "stale_sealed_at FROM spine.pages WHERE tenant_id=%s "
+                        "AND subject_id=%s::uuid", (T1, wren_task))
+            [row] = cur.fetchall()
+        self.assertEqual(row[1], str(card))
+        # The page is sealed after this beat's fold (`worker.py`'s chain
+        # organ runs before its page organ), so ③ reads it still staged.
+        [(store, seal, _, _)] = self._page_seals(wren_task)
+        self.assertEqual(store, "staging")
         self._names_no_resident(json.dumps(seal), "the page.sent seal")
+        # The content-minimal shape (`paging.py`'s law and `_page`'s
+        # payload), whole: any added or altered field refuses. No `scope`:
+        # the page rides Wren's card.
+        sealed_shape = {
+            "class": "high_need_unreached", "notice_id": notice,
+            "page_id": row[0], "subject_kind": HIGH_NEED,
+            "subject_id": wren_task, "contact": j2.ONCALL, "channel": "seam",
+            "ack_deadline": row[4],
+            "_actor": {"type": "system_job", "ref": "paging.sweep"}}
+        self.assertEqual(
+            {**seal,
+             "ack_deadline": datetime.fromisoformat(seal["ack_deadline"])},
+            sealed_shape, "the page.sent seal is not the content-minimal "
+            "shape")
 
         # ── ④ ONCE, BEFORE THE WALK: no second page, no second task.
         once = self._beat(sign=sign)
@@ -261,6 +355,7 @@ class UnavailableStaff(unittest.TestCase):
         self.assertEqual(len(after_walk[0]), 1)
         self.assertEqual(after_walk[0][0][2:4], (True, SEAT))
         self.assertEqual(len(after_walk[1]), 1)
+        walked_pages = self._page_set()
 
         # ── ⑥ WALKED STAYS WALKED, AFTER HOURS.
         for _ in range(3):
@@ -272,7 +367,14 @@ class UnavailableStaff(unittest.TestCase):
                              [NADIA], "a walked person reappeared")
             self.assertEqual(self._history(notice), after_walk,
                              "the task, its events or its page changed")
-            # THE DISCLOSURE PIN: a walk is not the page's answer.
+            # Kind-blind, by subject id: no page of any kind re-pages her.
+            self.assertEqual(self._pages_of(wren_task), [HIGH_NEED],
+                             "the walked person was paged again")
+            self.assertEqual(self._page_set(), walked_pages,
+                             "a page was sent after the walk")
+            # THE DISCLOSURE PIN: a walk is not the page's answer. The
+            # lane's whole equality holds the page unacknowledged and its
+            # `stale_sealed_at` null.
             self.assertEqual(self._high_need_on_lane(), [page])
             self.assertEqual(self._rows(notice)[WREN][0], "failed",
                              "a human claim invented a transport receipt")
@@ -282,25 +384,60 @@ class UnavailableStaff(unittest.TestCase):
             self.assertEqual(cur.fetchone()[0], 1)
         self.assertEqual(self._pages_of(nadia_task), [])
 
+        # ── ⑥b WHO WALKED: a second seat walks Nadia's ordinary last inch.
+        self._sign_in(loop.OTHER_SEAT)
+        told = f"/api/console/escalations/{nadia_task}/resolve"
+        met = {"reason": "met her in the lobby and told her the stair is "
+                         "dark"}
+        second = self.client.post(told, json=met)
+        self.assertEqual(second.status_code, 200, second.text)
+        self.assertEqual(second.json()["resolved_by"], loop.OTHER_SEAT)
+        self.assertEqual(self.client.post(told, json=met).status_code, 409,
+                         "the second walk was recorded twice")
+        last = self._beat(sign=sign)
+        self.assertEqual((last["last_inch"]["opened"],
+                          last["last_inch"]["standing"],
+                          last["page"]["high_need_pages"]), (0, 0, 0), last)
+        self.assertEqual(self._queue(notice), [])
+        nadia = self._history(notice, NADIA)
+        self.assertEqual([t[2:4] for t in nadia[0]],
+                         [(False, loop.OTHER_SEAT)])
+        self.assertEqual(self._pages_of(nadia_task), [],
+                         "the ordinary last inch was paged")
+        self.assertEqual(self._history(notice), after_walk)
+        self.assertEqual(self._high_need_on_lane(), [page])
+        self._sign_in()
+
         # ── ⑦ THE STRANGER: the route's export, verified in its own
-        # process; then the page and the walk read from the bundle alone.
+        # process; then the page and the walks read from the bundle alone.
         events = self._skeptic(card, ca_path)
 
-        def of(literal, key):
+        def of(literal, key, subject=wren_task):
             return [e for e in events if e["literal"] == literal
-                    and e["payload"].get(key) == wren_task]
+                    and e["payload"].get(key) == subject]
 
-        self.assertEqual([(e["actor_type"], e["actor_ref"])
-                          for e in of("restore_reach.opened", "task_id")],
-                         [("system_job", "notify.restore_reach")])
-        self.assertEqual([(e["actor_type"], e["actor_ref"])
-                          for e in of("restore_reach.resolved", "task_id")],
-                         [("human", SEAT)])
+        for task, opened_by, walked_by in (
+                (wren_task, "notify.restore_reach", SEAT),
+                (nadia_task, "notify.restore_reach", loop.OTHER_SEAT)):
+            [opened] = of("restore_reach.opened", "task_id", task)
+            [resolved] = of("restore_reach.resolved", "task_id", task)
+            self.assertEqual((opened["actor_type"], opened["actor_ref"]),
+                             ("system_job", opened_by))
+            self.assertEqual((resolved["actor_type"], resolved["actor_ref"]),
+                             ("human", walked_by))
+            self.assertLess(opened["seq"], resolved["seq"])
         [sealed] = of("page.sent", "subject_id")
-        self.assertEqual((sealed["payload"]["contact"],
-                          sealed["payload"]["channel"]), (j2.ONCALL, "seam"))
         self._names_no_resident(json.dumps(sealed["payload"]),
                                 "the exported page")
+        # The fold moves `_actor` into the actor columns; the rest is the
+        # seal ③ pinned.
+        self.assertEqual(
+            {**sealed["payload"], "ack_deadline": datetime.fromisoformat(
+                sealed["payload"]["ack_deadline"])},
+            {k: v for k, v in sealed_shape.items() if k != "_actor"},
+            "the exported page is not the content-minimal shape")
+        self.assertEqual((sealed["actor_type"], sealed["actor_ref"]),
+                         ("system_job", "paging.sweep"))
 
 
 if __name__ == "__main__":
