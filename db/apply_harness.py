@@ -364,6 +364,94 @@ def probe_0131_staged_event_is_kept():
           "admitted for both")
 
 
+def probe_0133_native_refusal_reaches_triage():
+    """0133's re-witness (K1): `card_triage_signals.refused` reads a trusted
+    step-level native refusal, and nothing else about the view moved.
+
+    Each case is its own card. The positive is a staged
+    `understand.abstained` whose cause is `refusal`, whose `_actor` is the
+    ai_run it names and whose step is one of u1-u8; each negative breaks
+    exactly one of those conditions and must read `false`. A card without a
+    report stays absent (0022's law). The column list and the grant set are
+    asserted equal to main's (measured at 0132; recorded in the K1 report).
+    """
+    import json
+    # Measured on main's schema (7d9185ace, migrations through 0132).
+    main_grants = (
+        "spine_app:INSERT,spine_app:SELECT,spine_app:UPDATE,"
+        "spine_console_owner:DELETE,spine_console_owner:INSERT,"
+        "spine_console_owner:MAINTAIN,spine_console_owner:REFERENCES,"
+        "spine_console_owner:SELECT,spine_console_owner:TRIGGER,"
+        "spine_console_owner:TRUNCATE,spine_console_owner:UPDATE")
+    run_x = "00000000-0000-4000-8000-0000000013a1"
+    run_y = "00000000-0000-4000-8000-0000000013a2"
+
+    def payload(**over):
+        p = {"step": "u2", "ai_run_id": run_x, "cause": "refusal",
+             "_actor": {"type": "ai_run", "ref": run_x}}
+        p.update(over)
+        return json.dumps({k: v for k, v in p.items() if v is not None})
+
+    cases = [
+        ("00000000-0000-4000-8000-000000001331", payload(), "true"),
+        ("00000000-0000-4000-8000-000000001332",
+         payload(_actor={"type": "system_job", "ref": run_x}), "false"),
+        ("00000000-0000-4000-8000-000000001333",
+         payload(_actor={"type": "ai_run", "ref": run_y}), "false"),
+        ("00000000-0000-4000-8000-000000001334",
+         payload(ai_run_id=None), "false"),
+        ("00000000-0000-4000-8000-000000001335",
+         payload(step="u9"), "false"),
+        ("00000000-0000-4000-8000-000000001336",
+         payload(cause="transport_error"), "false"),
+    ]
+    for card, body, want in cases:
+        psql(f"INSERT INTO spine.cards (tenant_id, card_id) VALUES "
+             f"('{TENANT}', '{card}');", tenant=TENANT)
+        psql("INSERT INTO spine.reports (tenant_id, card_id, "
+             "source_channel, verification_tier, shield_level, "
+             "content_text, provenance, intake_priority) VALUES "
+             f"('{TENANT}', '{card}', 'member_web', 'unverified', "
+             "'elevated', 'refusal probe', '{}', 'normal');", tenant=TENANT)
+        psql("INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
+             f"payload) VALUES ('{TENANT}', '{card}', 'understand.abstained', "
+             f"'{body}');", tenant=TENANT)
+        got = psql("SELECT refused::text FROM spine.card_triage_signals "
+                   f"WHERE tenant_id = '{TENANT}' AND card_id = '{card}';",
+                   tenant=TENANT)
+        assert got == want, (
+            f"0133's refusal arm reads {got!r} for {body}, expected {want!r}")
+    bare = "00000000-0000-4000-8000-000000001337"
+    psql(f"INSERT INTO spine.cards (tenant_id, card_id) VALUES "
+         f"('{TENANT}', '{bare}');", tenant=TENANT)
+    psql("INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
+         f"payload) VALUES ('{TENANT}', '{bare}', 'understand.abstained', "
+         f"'{payload()}');", tenant=TENANT)
+    assert psql("SELECT count(*) FROM spine.card_triage_signals "
+                f"WHERE tenant_id = '{TENANT}' AND card_id = '{bare}';",
+                tenant=TENANT) == "0", \
+        "0133 dropped 0022's law: a card with no report reached the view"
+    cols = psql("SELECT string_agg(attname, ',' ORDER BY attnum) "
+                "FROM pg_attribute WHERE attrelid = "
+                "'spine.card_triage_signals'::regclass AND attnum > 0 "
+                "AND NOT attisdropped;")
+    assert cols == ("tenant_id,card_id,base,created_at,tier_rank,degraded,"
+                    "refused"), f"0133 moved the view's columns: {cols}"
+    grants = psql("SELECT coalesce(string_agg(DISTINCT CASE WHEN a.grantee "
+                  "= 0 THEN 'PUBLIC' ELSE a.grantee::regrole::text END "
+                  "|| ':' || a.privilege_type, ','), '') FROM pg_class k, "
+                  "aclexplode(k.relacl) a WHERE k.oid = "
+                  "'spine.card_triage_signals'::regclass;")
+    assert grants == main_grants, \
+        f"0133 changed the view's grants: {grants}"
+    psql("SET ROLE spine_console_reader; "
+         "SELECT count(*) FROM spine.card_triage_signals;",
+         tenant=TENANT, expect_fail=True, named="permission denied")
+    print("• 0133: a trusted native refusal reads refused (true), five "
+          "untrusted shapes read false, a reportless card stays absent, "
+          "columns and grants are main's")
+
+
 def main() -> int:
     # ── the Docker protocol (Live rule 2026-07-18), every step bounded ──────
     if run("docker", "info", check=False, timeout=30).returncode != 0:
@@ -2523,6 +2611,7 @@ def main() -> int:
         print("• 0113: card_deadline floors gated (true) and honors the "
               "guard ungated (false) — the widened §5.1a(iv) law holds "
               "live")
+        probe_0133_native_refusal_reaches_triage()
 
         # ── 0115: the clock over waiting (floor 4's engine) ──
         # THREE re-witnesses. (1) The widened typed CHECK is still a

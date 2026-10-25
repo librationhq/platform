@@ -1445,6 +1445,19 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # so this entry is keyed "0131" with its file; the block above moves
     # with it and still sits directly above its key.
     "0131": [],
+    # 0133 re-states the §5.1a floor view (0113's text whole) with ONE
+    # addition: an OR arm on `refused` that reads a trusted step-level
+    # native refusal — a staged `understand.abstained` whose cause is
+    # `refusal`, whose `_actor` is the ai_run it names (`ai_run_id`), on a
+    # step u1-u8 — so a committed native refusal sorts at refusal rank
+    # before its pass ends (K1). Unchanged: the column list, the owner
+    # (spine_console_owner), the grants (CREATE OR REPLACE keeps them),
+    # 0022's report-presence condition and 0113's outage floor.
+    # Re-witnessed LIVE in db/apply_harness.py by
+    # `probe_0133_native_refusal_reaches_triage` (the positive, five
+    # negatives, report presence, the column list and the grant set) and
+    # in the suite by test_native_refusal_reaches_triage.
+    "0133": ["CREATE OR REPLACE VIEW"],
 }
 
 #: Non-capturing groups ONLY — `findall` returns group tuples otherwise,
