@@ -98,7 +98,8 @@ from packages.spine.notify.lifecycle import REST_HOLDS, rest_holds
 from packages.spine.ride_back import holds_rows
 from packages.spine.statespec.model import NOTICE_IN_FLIGHT, OVERLAY_LIVE
 from packages.spine.tenancy import assert_session_tenant
-from packages.spine.triage.release import sms_only
+from packages.spine.triage.release import (
+    UNRENDERED_MINUTES, sms_only, web_unrendered)
 
 #: **DERIVED FROM THE STATESPEC, NEVER RESTATED.** `terminals_unblocked`
 #: reads `s.overlay not in OVERLAY_LIVE` and `n.state in NOTICE_IN_FLIGHT`;
@@ -267,6 +268,27 @@ class CardHolds(BaseModel):
     #: read the act refuses on (`triage/release.py::sms_only`); a boolean,
     #: never the number.
     sms_only: bool = False
+    #: J6 (ruling 246): a named human's recorded attempt is open on this
+    #: card — it is wholly texted, or it is a web report whose page never
+    #: confirmed the guidance and its card is past the provisional clock
+    #: (`triage/release.py::web_unrendered`). The same reads the act refuses
+    #: on; whether the hold is live is `overlay`'s to say.
+    attempt_open: bool = False
+    #: J6 round 2 (doors 4992 A1, 4993 A4): the member surface confirmed the
+    #: guidance AFTER a named human's recorded attempt — a
+    #: `redirect.deflection_sealed{surface: member_web}` staged after a
+    #: `human_recorded` attempt. The act is then closed (`attempt_open`),
+    #: and the row says the render came after the attempt.
+    rendered_after_attempt: bool = False
+    #: J6 round 2 (doors 4992 A3, 4993 A7): the card is not wholly texted
+    #: and is a web report whose page has not confirmed the guidance
+    #: (`web_unrendered` reads it), so its row may promise a recorded
+    #: attempt after the clock; a card of any other channel, or with no
+    #: report, is told no attempt can be recorded for it.
+    unrendered_web: bool = False
+    #: J6 round 2 (door 4992's A5): PS-106's value, so the row's "after N
+    #: minutes" is read, never typed into the page.
+    unrendered_minutes: int = UNRENDERED_MINUTES
 
 
 def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
@@ -318,6 +340,18 @@ def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
         asks = [RideBackHold(**a) for a in holds_rows(cur, tenant_id,
                                                       wanted)]
         texted = sms_only(cur, tenant_id, wanted)
+        web = None if texted else web_unrendered(cur, tenant_id, wanted)
+        cur.execute(
+            "SELECT EXISTS(SELECT 1 FROM spine.event_staging a "
+            "JOIN spine.event_staging d ON d.tenant_id = a.tenant_id "
+            "AND d.card_id = a.card_id "
+            "WHERE a.tenant_id = %s AND a.card_id = %s "
+            "AND a.literal = 'redirect.contact_attempted' "
+            "AND a.payload->>'variant' = 'human_recorded' "
+            "AND d.literal = 'redirect.deflection_sealed' "
+            "AND d.payload->>'surface' = 'member_web' "
+            "AND d.staging_seq > a.staging_seq)", (tenant_id, wanted))
+        rendered_late = cur.fetchone()[0]
     corrections = ([CorrectionHold(**h) for h in correction_holds(
         conn, tenant_id=tenant_id, card_id=wanted)[1]]
         if card[1] == "reopened_for_correction" else [])
@@ -326,4 +360,7 @@ def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
     return CardHolds(card_id=wanted, overlay=card[0], unserved=unserved,
                      in_flight=in_flight, open_tasks=open_tasks,
                      correction_holds=corrections, rest_holds=waits,
-                     ride_back=asks, sms_only=texted)
+                     ride_back=asks, sms_only=texted,
+                     attempt_open=texted or bool(web and web[1]),
+                     rendered_after_attempt=rendered_late,
+                     unrendered_web=web is not None)

@@ -169,6 +169,19 @@ export type CardHolds = {
   // false): every report on the card arrived by text, so its overlay moves
   // by a named human's recorded attempt. Optional for the same reason.
   sms_only?: boolean
+  // J6 (2026-10-11, ruling 246), always served (`holds.py`'s default is
+  // false): a named human's recorded attempt is open on this card — texted,
+  // or a web report whose page never confirmed the guidance, past the
+  // provisional clock. Optional for the same reason.
+  attempt_open?: boolean
+  // J6 round 2, always served (`holds.py`'s default is false): the page
+  // confirmed the guidance after a named human's recorded attempt.
+  rendered_after_attempt?: boolean
+  // J6 round 2, always served (default false): a web report whose page has
+  // not confirmed the guidance — the row's attempt promise is for it alone.
+  unrendered_web?: boolean
+  // J6 round 2, always served: PS-106's minutes (`UNRENDERED_MINUTES`).
+  unrendered_minutes?: number
 }
 
 /** WHO IS AT THE SEAT — the server's own answer, passed down from the
@@ -379,12 +392,51 @@ function ReleaseAct(
 // `contact_attempted`, beside the incumbent confirmation. Both incumbent
 // sentences below are false for such a card, so the texted branch wraps them
 // and renders its own, each a draft.)
+// (2026-10-11, J6, the founder's ruling 246: a WEB card whose page never
+// confirmed the guidance takes the same attempt once past the provisional
+// clock — `attemptOpen`, the read's `attempt_open`. The incumbent `engaged`
+// sentence below was false from then on and is replaced by the minimum true
+// one; at `contact_attempted` such a card was moved by a human's record, not
+// a render, so it reads W-2. Both are drafts the design round locks.)
+// DRAFT — not seated (SR-5; ruling 126): W-2 (hoisted 2026-10-11 by J6,
+// which reuses it).
+const ATTEMPT_RECORDED = 'A named human recorded an attempt to reach this '
+  + 'person. A named human confirms the person reached the emergency '
+  + 'channel — or records another attempt.'
+// DRAFT — not seated (SR-5; J6 round 3, door 5042's A3; the design round
+// locks it, ruling 147): the web row's counterpart to the texted row's W-1 —
+// how anyone could reach a person who reported on the web.
+// (2026-10-12, J6 round 4, door 5042's round-3 A1 and door 5078's A2: the
+// third sentence ~~"If your campus tries to reach them by its own means,
+// record here what was tried and what happened."~~ follows W-1's
+// tightening: it asks for the operator's OWN attempt, the one the act
+// beneath seals in their name.)
+const WEB_REACH = 'This person reported on the web. This panel shows no way '
+  + 'to reach them, and nothing on this console can call, text or write to '
+  + 'them. If you try to reach them by your campus\'s own means, record here '
+  + 'what you tried and what happened.'
+
 function OverlayRow(
-  { cardId, overlay, smsOnly, seat, onActed }:
-  { cardId: string; overlay: string; smsOnly: boolean; seat: Seat | null
-    onActed: () => void },
+  { cardId, overlay, smsOnly, attemptOpen, renderedLate, unrendered, minutes,
+    seat, onActed }:
+  { cardId: string; overlay: string; smsOnly: boolean; attemptOpen: boolean
+    renderedLate: boolean; unrendered: boolean; minutes: number | undefined
+    seat: Seat | null; onActed: () => void },
 ) {
   const releasable = overlay === RELEASABLE_OVERLAY
+  const attemptable = smsOnly || attemptOpen
+  // (2026-10-13, J6 round 7, door 5078's round-3 A2: ~~`attemptable ||
+  // renderedLate || !releasable`~~ marked the texted row too, whose only
+  // words — W-1 to W-8 — the founder's ruling 267
+  // (exchange/RULINGS_2026-10-13.md:27) seated. The mark now shows on
+  // exactly the states that show a J6 sentence that ruling left unlocked:
+  // S1 with WEB_REACH, or "No attempt can be recorded here for this
+  // channel.", at `engaged`; S3 after a late render; W-2 reused on a web
+  // row at `contact_attempted` with the attempt open — and on no state of a
+  // wholly texted card. `attempt_open` is true for every texted card, hence
+  // the `!smsOnly` outside.)
+  const showsUnlockedJ6Words =
+    !smsOnly && (attemptOpen || renderedLate || !releasable)
   return (
     <div className="esc high">
       {/* ⚑ */}
@@ -404,9 +456,7 @@ function OverlayRow(
               only in its exact scope, "this panel" and "this console"
               (door 5078's A2).) */}
           {releasable
-            ? 'A named human recorded an attempt to reach this person. A '
-              + 'named human confirms the person reached the emergency '
-              + 'channel — or records another attempt.'
+            ? ATTEMPT_RECORDED
             : 'This person reported by text. This panel shows no number for '
               + 'them, and nothing on this console can call or text them. '
               + 'If you try to reach them by your campus\'s own means, '
@@ -424,13 +474,54 @@ function OverlayRow(
             An operator who read the old words concluded there was nothing
             to do here and left — the abandonment this lane was built to
             end. */}
-        {releasable
+        {releasable && renderedLate
+          // DRAFT — not seated (SR-5; J6 round 2; the design round locks
+          // it, ruling 147): the render came after a recorded attempt.
+          // (2026-10-12, J6 round 4, door 5042's round-3 A3: derived from
+          // his ratified "Shown a better door" (`lexicon.ts`, A35-RAT), the
+          // word the Ledger gives this very seal; ~~"The page confirmed the
+          // guidance after the attempt was recorded."~~)
+          ? 'The page showed a better door after the attempt was recorded.'
+          : releasable && attemptOpen
+          ? ATTEMPT_RECORDED
+          : releasable
           ? 'the deflection was rendered — a named human confirms the '
             + 'person reached the emergency channel'
-          : 'the deflection has not been rendered to the person yet. '
-            + 'Nothing here can confirm a handoff that has not been '
-            + 'attempted; this row will offer its act once the member '
-            + 'surface records the attempt.'}
+          // DRAFT — not seated (SR-5; ruling 246; the design round locks
+          // it, ruling 147). ~~"the deflection has not been rendered to the
+          // person yet. Nothing here can confirm a handoff that has not
+          // been attempted; this row will offer its act once the member
+          // surface records the attempt."~~ — false since J6: past the
+          // clock a named human's recorded attempt moves it.
+          // (J6 round 2, door 4992's A5: the minutes are the read's,
+          // PS-106's value, no longer a literal here.)
+          // (J6 round 3, door 5042's A3: ~~"after ${minutes} minutes a named
+          // human may record their own attempt here"~~ — anchored to when the
+          // minutes run, and followed by the web row's counterpart to the
+          // texted row's W-1. "Confirmed the guidance" means the page
+          // confirmed it SHOWED the guidance, never that anyone read it; the
+          // idiom is the design round's to settle, marked as such here.)
+          // (J6 round 3, door 5041's A5: a read without the minutes keeps
+          // the true half and never prints "undefined".)
+          // (2026-10-12, J6 round 4, door 5042's round-3 A3: ~~"The page
+          // has not confirmed the guidance."~~ — derived from his "Shown a
+          // better door", and never "not shown": a queued report is shown
+          // the guidance with no seal, so the negative keeps "confirmed".)
+          : unrendered
+          ? 'The page has not confirmed it showed a better door. '
+            + (Number.isFinite(minutes)
+              // (2026-10-12, J6 round 4, door 5042's round-3 A5: ~~"after
+              // the report arrived"~~ — his Ledger word, one clock and one
+              // phrasing with the refusal, and no second reading on the
+              // queued path, whose `arrived_at` is earlier.)
+              ? `From ${minutes} minutes after this case opened, a named `
+                + 'human may record their own attempt here. '
+              : '')
+            + WEB_REACH
+          // DRAFT — not seated (SR-5; J6 round 2, doors 4992 A3 and 4993
+          // A7; the design round locks it, ruling 147): a card with no
+          // report, or from another channel, takes no recorded attempt.
+          : 'No attempt can be recorded here for this channel.'}
       </div>
       )}
       {/* ~~RULING 147 — a changed operator screen carries his phrase
@@ -444,7 +535,19 @@ function OverlayRow(
           — it went at this landing (2026-10-13): his ruling 267 locked W-1
           to W-8, the only words this row adds, as rendered, so the row is
           no longer a draft in any state and carries no mark. */}
-      {smsOnly && (seat
+      {showsUnlockedJ6Words && (
+        // RULING 147 — a changed operator screen carries his phrase
+        // "DRAFT, not locked" once, as text an assistive technology reads.
+        // ponytail: it wears the Ledger's quiet-note face (`.exportnote`)
+        // rather than minting a rule; it goes when he locks or strikes the
+        // row.
+        // (2026-10-14, J6 round 9: the struck lines above speak of the
+        // texted row; on a web card this row still adds J6's unlocked
+        // words, so the mark returns for those states only —
+        // `showsUnlockedJ6Words`, above.)
+        <p className="exportnote">DRAFT, not locked</p>
+      )}
+      {attemptable && (seat
         ? (
           <ReleaseAct
             id={`attempt-${cardId}`}
@@ -625,19 +728,50 @@ function TaskRow(
   return (
     <div className="esc">
       {/* ⚑ */}
-      <div className="esckick">escalation · the clock noticed silence</div>
+      {/* (2026-10-12, J6 round 4, door 5042's round-3 A8: for a
+          `handoff_unconfirmed` task "the clock noticed silence" is not true
+          — it opens when no handoff is confirmed on the cadence, often just
+          after a human acted. DRAFT — not seated (SR-5; the design round
+          words it, ruling 147); made true, not final.) */}
+      {/* (2026-10-12, J6 round 5, door 5042's round-4 B1: ~~"the handoff
+          is unconfirmed past its clock"~~ stated a present fact this row
+          cannot read — it gets the task's kind, id and age, not the
+          overlay; confirm_handoff closes no task, and only a named human's
+          answer resolves one — so after a confirmation it was false. The
+          kicker says only what opened the task, in the past tense. DRAFT
+          for the lock, item 48.) */}
+      <div className="esckick">
+        {t.kind === 'handoff_unconfirmed'
+          ? 'escalation · the handoff went unconfirmed past its clock'
+          : 'escalation · the clock noticed silence'}
+      </div>
       <div className="escwho">{t.kind}</div>
       <div className="escmeta">
         <span className="mono">{t.task_id}</span>
         {' · open '}
         <span className="mono">{age(t.opened_at)}</span>
       </div>
+      {/* (2026-10-12, J6 round 5, door 5042's round-4 A3: the mark moves
+          from under the kicker to after the row's lines, as in OverlayRow.) */}
+      {t.kind === 'handoff_unconfirmed' && (
+        <p className="exportnote">DRAFT, not locked</p>
+      )}
       {seat
         ? (
           <ReleaseAct
             id={`task-${t.task_id}`}
             url={`/api/console/stale/${t.task_id}/resolve`}
-            well="What you did about the silence, in your words"
+            // (2026-10-12, J6 round 5, door 5042's round-4 A2: for a
+            // `handoff_unconfirmed` task "the silence" was untrue — it opens
+            // when no handoff is confirmed on the cadence, often just after
+            // a human acted. DRAFT — not seated (SR-5; the lock's, item 48).
+            // The raw kind stays in `.escwho` above: every row on this panel
+            // shows its machine word under its kicker, the overlay row its
+            // overlay and this row its kind, and that word is what the
+            // Ledger and the record carry.)
+            well={t.kind === 'handoff_unconfirmed'
+              ? 'What you did after the handoff went unconfirmed, in your words'
+              : 'What you did about the silence, in your words'}
             label="Hold to answer the clock"
             small="answered"
             lead="This escalation stops waiting."
@@ -765,6 +899,10 @@ export function Holds(
           <div className="escwhat">emergency hold · blocks every terminal</div>
           <OverlayRow cardId={data.card_id} overlay={data.overlay}
                       smsOnly={data.sms_only === true}
+                      attemptOpen={data.attempt_open === true}
+                      renderedLate={data.rendered_after_attempt === true}
+                      unrendered={data.unrendered_web === true}
+                      minutes={data.unrendered_minutes}
                       seat={seat} onActed={onActed} />
         </div>
       )}
