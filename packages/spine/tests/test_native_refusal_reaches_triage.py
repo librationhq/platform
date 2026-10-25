@@ -24,6 +24,13 @@ must go red):
 4. EARLY DELIVERY — the refusal is sealed only when the whole round
    resolves, so one slow sibling (u3, HELD on the wire here) keeps a
    refused card out of the queue until the pass ends (sabotage S4).
+   A budget must not be what resolves the held sibling: at the ratified
+   `first_progress_seconds` a loaded machine could reach the poll after
+   the pipeline had already given up on u3, and round-end delivery would
+   then pass for early delivery. So this test raises that budget to 25 s
+   (below the fake's 45 s hold and the 30 s round bound) and, while u3
+   is held, requires that no step row for u3 and no final
+   `understand.pipeline_*` row has been staged for the card.
 5. THE CARD-DEADLINE CONFOUND — at `card_landing_seconds` the pass lands
    the card in `triage_review` by itself and stages
    `understand.card_landed`; a pass that merely hit that deadline would
@@ -123,8 +130,9 @@ class _RoutedFakeAnthropic:
             step = m.group(1).decode() if m else "?"
             if step == "u3":
                 self.u3_held.set()
-                # HELD ON THE WIRE: no headers, no frames. Bounded.
-                self.release_u3.wait(20)
+                # HELD ON THE WIRE: no headers, no frames. Bounded, and
+                # longer than the raised first-progress budget below.
+                self.release_u3.wait(45)
             c.sendall(_HEAD)
             c.sendall(_frame({"type": "message_start", "message": {
                 "id": f"msg_{step}", "model": "claude-haiku-4-5",
@@ -223,18 +231,39 @@ class NativeRefusalReachesTriageTest(unittest.TestCase):
                 "WHERE tenant_id = %s AND card_id = %s "
                 "AND literal = 'understand.card_landed'", (T, card))
             landed_rows = cur.fetchone()[0]
+            cur.execute(
+                "SELECT count(*) FROM spine.event_staging "
+                "WHERE tenant_id = %s AND card_id = %s "
+                "AND literal IN ('understand.pipeline_completed',"
+                "'understand.pipeline_degraded')", (T, card))
+            final_rows = cur.fetchone()[0]
+            cur.execute(
+                "SELECT count(*) FROM spine.event_staging "
+                "WHERE tenant_id = %s AND card_id = %s "
+                "AND literal IN ('understand.step_completed',"
+                "'understand.abstained') AND payload->>'step' = 'u3'",
+                (T, card))
+            u3_rows = cur.fetchone()[0]
         listed = [r for r in triage_order(self.watch, tenant_id=T)
                   if r["card_id"] == card]
         return {"base": base, "overlay": overlay,
                 "refused": row[0] if row else None,
                 "rank": row[1] if row else None,
-                "listed": listed, "card_landed_rows": landed_rows}
+                "listed": listed, "card_landed_rows": landed_rows,
+                "final_rows": final_rows, "u3_rows": u3_rows}
 
     def test_a_native_refusal_is_in_the_queue_while_a_sibling_is_held(self):
         # The confound (failure mode 5): no deadline landing during this test.
         saved = P.BUDGETS["card_landing_seconds"]
         P.BUDGETS["card_landing_seconds"] = 60.0
         self.addCleanup(P.BUDGETS.__setitem__, "card_landing_seconds", saved)
+        # Early delivery (failure mode 4): no budget may resolve the held
+        # u3 before the poll ends. 25 s is at or below the 30 s round bound
+        # (`hard_timeout_seconds`, unchanged) and below the fake's 45 s hold.
+        saved_fp = P.BUDGETS["first_progress_seconds"]
+        P.BUDGETS["first_progress_seconds"] = 25.0
+        self.addCleanup(P.BUDGETS.__setitem__, "first_progress_seconds",
+                        saved_fp)
 
         card = self._card_with_report()
         fake = _RoutedFakeAnthropic()
@@ -289,6 +318,10 @@ class NativeRefusalReachesTriageTest(unittest.TestCase):
         self.assertEqual(seen["rank"], 1, "refusal rank is rank 1")
         self.assertEqual(seen["card_landed_rows"], 0,
                          "a deadline landing is not an engagement")
+        self.assertEqual(seen["final_rows"], 0,
+                         f"no final pipeline event while u3 is held: {seen}")
+        self.assertEqual(seen["u3_rows"], 0,
+                         f"u3 is not sealed while it is held: {seen}")
 
         fake.release_u3.set()
         worker.join(30)
