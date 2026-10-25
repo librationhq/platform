@@ -644,6 +644,13 @@ class LandingEngine(unittest.TestCase):
             with self.subTest(case="the moved lane as the copy main holds"):
                 lands(moved)
                 self.refuses("records", refused, m=moved, mpath=self.clone / rel, extra=["--part", "1"])
+            with self.subTest(case="the re-pinned lane as the copy main holds"):     # 6404 e4: coverage of a refusal
+                inv.write_text(diverged)
+                try:
+                    lands(repinned)
+                    self.refuses("records", refused, m=repinned, mpath=self.clone / rel, extra=["--part", "1"])
+                finally:
+                    inv.write_text(kept)
             with self.subTest(case="main's copy lacks the signing door, as a self tip's committed copy does"):
                 own = json.loads(json.dumps(self.m))
                 del own["records"]["signing_door"]
@@ -940,6 +947,55 @@ class LandingEngine(unittest.TestCase):
         fm.write_text(fm.read_text() + "a line the dry run never read\n")
         with self.real_origin()[0], self.real_origin_prs(), mock.patch.object(checks, "remote_head", lambda d, b: tip):
             self.refuses("run", "the final maker's report changed since the dry run", extra=["--tip", tip])
+
+    def test_a_self_tip_unit_lands_by_its_own_route_its_signing_door_named_only_before_run(self):
+        """The engine's own route, executed end to end (6404 item 1(b) read it; 6342 B1 and 6343 B2 broke it while the
+        witness stayed green): a `tip = "self"` manifest committed on the unit's branch, `at-dry` for its final maker and
+        no signing door; dry on that head; the banner door quotes the PACKAGE; the hand names the signing door in its own
+        copy only, and run prints READY; main receives only what run staged, so its copy names no signing door; records
+        passes with the hand's copy and refuses main's copy, naming the manifest it needs (6404 A4)."""
+        rel, x, o = "tools/landing/manifests/fx-1.toml", "exchange/session/", self.root / "out"
+        m = json.loads(json.dumps(self.m))
+        del m["records"]["signing_door"]
+        m["unit"]["tip"] = "self"
+        m["records"]["final_maker"] = {"path": m["records"]["final_maker"]["path"], "sha256": "at-dry"}
+        text = toml(json.loads(json.dumps(m)))
+        unit = self.root / "unit"                           # the unit's own tree: one commit over the fixture's tip
+        git(self.root, "clone", "-q", "--template=", "-b", "claude/fx1-5002", str(self.root / "remote.git"), str(unit))
+        put(unit, rel, text)                                # the fixture's map counts no tools/ path: nothing to regenerate
+        git(unit, "add", "-A")
+        git(unit, "commit", "-q", "-m", "FX-1: the unit's own manifest")
+        head = git(unit, "rev-parse", "HEAD")
+        git(unit, "push", "-q", "origin", "claude/fx1-5002")            # a fast-forward of the copy's bare remote
+        git(self.clone, "fetch", "-q", "origin", "claude/fx1-5002")      # and of the clone's origin ref
+        self.assertEqual(git(self.clone, "rev-parse", "refs/remotes/origin/claude/fx1-5002"), head)
+        door, hand_m = self.root / "hand" / x / "DOOR-FX1-banner-5003.md", self.root / "hand" / rel
+        said = door.read_text()
+        door.unlink()                                       # the banner door reads the package after the dry run
+        out = self.passes("dry", m=m, mpath=unit / rel, extra=["--tip", head])    # the committed copy, rewritten byte-equal
+        self.assertEqual(git(unit, "status", "--porcelain"), "", "dry read the committed copy, byte for byte")
+        put(hand_m.parent, hand_m.name, (unit / rel).read_text(encoding="utf-8"))  # the hand's copy, byte-equal
+        pkg = next(ln.split()[1] for ln in out.split("\n") if ln.startswith("PACKAGE "))
+        door.write_text(said.replace("Read the package.", f"Read the package.\n\nPACKAGE {pkg}"))
+        signed = json.loads(json.dumps(m))
+        signed["records"]["signing_door"] = {"path": x + "DOOR-FX1-banner-5003.md"}   # in the hand's copy only
+        with self.real_origin()[0], self.real_origin_prs(), mock.patch.object(checks, "remote_head", lambda d, b: head):
+            out = self.passes("run", m=signed, mpath=hand_m, extra=["--tip", head])
+        self.assertIn("READY — FX-1 staged in", out)
+        git(self.clone, "add", "-A")                        # main receives only what run staged or left dirty
+        git(self.clone, "commit", "-q", "-F", str(o / "run" / "land-msg.txt"))
+        git(self.clone, "push", "-q", str(self.root / "remote.git"), "main")
+        self.assertEqual((self.clone / rel).read_text(encoding="utf-8"), text, "main holds the committed copy")
+        self.assertNotIn("signing_door", manifest.load(self.clone / rel)["records"], "main's copy names no signing door")
+        with mock.patch.object(checks, "remote_main", lambda d: git(d, "rev-parse", "HEAD")), self.real_origin_prs():
+            self.refuses("records", "records needs the manifest run read, which names [records].signing_door; this "
+                                    "manifest names none", m=m, mpath=self.clone / rel, extra=["--part", "1"])
+            self.assertEqual(git(self.clone, "status", "--porcelain"), "", "main's copy, rewritten byte-equal")
+            out = self.passes("records", m=signed, mpath=hand_m, extra=["--part", "1"])
+        self.assertIn("READY — records part 1 of 1", out)
+        por = git(self.clone, "status", "--porcelain").split("\n")
+        self.assertIn("A  evidence/makers/fx-1-2026-10-14/INV-FX1-5000.md", por)
+        self.assertIn("A  evidence/doors/fx-1-2026-10-14/README-records-1.md", por)
 
     def test_a_decision_naming_a_file_prints_the_door_and_round_the_file_names(self):
         x = "exchange/session/DOOR-FX1-a-r2-5001.md"
