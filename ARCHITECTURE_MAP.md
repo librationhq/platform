@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**100 modules · 516 public symbols**
+**102 modules · 520 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -376,6 +376,19 @@ The STANDING drain — the half of §5.0 step 4 the arrival path cannot be.
 
 - `def drain_tick` — One standing pass. Never lands more than each window admits.
 - `def run_forever` — The standing loop. RECONNECTS on a world failure.
+
+### `packages/spine/member/__init__.py`
+
+Member identity facts (stream C's member door, unit MD-1).
+
+### `packages/spine/member/identity.py`
+
+Member identity facts (unit MD-1): this module reads facts and opens no
+
+- `def contact_on_file` — `(member_ref, contact_id)` when exactly one member holds a live,
+- `def is_sensitive` — True unless the item is shown not to be (D-3, DERIVED; A17 —
+- `def lifecycle` — 'current', 'departed' or None, over this member's non-superseded
+- `def normalize_handle` — The handle's comparable spelling, or None when it is not one.
 
 ### `packages/spine/notify/__init__.py`
 
@@ -1017,7 +1030,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 ### The tests — `packages/spine/tests/`, by name only
 
-**168 files** (`*.py` directly under the directory; 159 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
+**169 files** (`*.py` directly under the directory; 160 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
 
 - `__init__.py`
 - `beat_watch_receiver.py`
@@ -1106,6 +1119,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `test_living_candidate.py`
 - `test_living_loop.py`
 - `test_member_door.py`
+- `test_member_identity.py`
 - `test_member_surface_floor.py`
 - `test_memberships.py`
 - `test_migration_release.py`
@@ -1192,7 +1206,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 *Each count is `len(re.findall(REGEX, code, re.IGNORECASE))` over the file's code: the file with every `--` comment and every single-quoted literal removed by `'(?:[^']|'')*'|--[^\n]*`, left to right. The regexes: `CREATE POLICY` = `\bCREATE\s+POLICY\b`; `CREATE TRIGGER` = `\bCREATE\s+TRIGGER\b`; `CHECK (` = `\bCHECK\s*\(`; `FORCE ROW LEVEL SECURITY` = `\bFORCE\s+ROW\s+LEVEL\s+SECURITY\b`; `GRANT` = `\bGRANT\b`.*
 
-**132 migrations**
+**133 migrations**
 
 | Migration | CREATE POLICY | CREATE TRIGGER | CHECK ( | FORCE ROW LEVEL SECURITY | GRANT |
 |---|---:|---:|---:|---:|---:|
@@ -1328,7 +1342,8 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | `0130_an_ambiguous_send_reconciles_or_resends.sql` | 0 | 3 | 1 | 0 | 0 |
 | `0131_a_staged_event_is_kept.sql` | 0 | 2 | 0 | 0 | 0 |
 | `0132_the_appeal_count_has_an_index.sql` | 0 | 0 | 0 | 0 | 0 |
-| **Total** | **65** | **97** | **234** | **64** | **52** |
+| `0133_a_subject_is_bound_to_a_member.sql` | 1 | 0 | 1 | 1 | 0 |
+| **Total** | **66** | **97** | **235** | **65** | **52** |
 
 ## 3 · The state model — `packages/spine/statespec/`
 
