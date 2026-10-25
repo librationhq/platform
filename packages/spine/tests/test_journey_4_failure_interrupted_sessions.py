@@ -34,11 +34,12 @@ route, the worker process and the CLI.
 health read, the exports fetched. Every machine act is the one real worker
 process started by its production entry. The restart is `docker restart` of
 `db_util.CONTAINER`, the container this class's own `setUpClass` built with
-`start_db()`, and no other. The verdict is the CLI in its own process. SQL
-is for reads only, each on a fresh connection: the mark and the head.
-Nothing in this process calls `worker.beat`, folds, anchors or builds an
-export, and nothing writes by SQL beyond the migrations `start_db()`
-applies. No other producer runs on this campus, so only a beat after the
+`start_db()`, and no other. The verdict is the CLI in its own process. The
+test's own SQL is reads only, each on a fresh connection: the mark and the
+head. Nothing in this process calls `worker.beat`, folds or anchors; the
+only export built here is the route's own, behind `TestClient`; and the
+test writes nothing by SQL beyond the migrations `start_db()` applies.
+No other producer runs on this campus, so only a beat after the
 restart can fold and anchor B: ⑤ needs no claim about the race in ④.
 
 **WHAT THIS CANNOT DO.**
@@ -47,8 +48,7 @@ restart can fold and anchor B: ⑤ needs no claim about the race in ④.
     `main()` assembles the mind with no loopback override, so the mind
     stays unconfigured and both wires stay unconfigured. The report filed
     after the restart is therefore folded and anchored by the reconnected
-    worker and verified GREEN by the CLI; it is not understood, routed or
-    drafted. A model outage under a beat is journey 4's leg ③, not this
+    worker and verified GREEN by the CLI; no model reads it. A model outage under a beat is journey 4's leg ③, not this
     module's.
   * **The race in ④ is not decided.** Whether B is filed while the worker
     still holds its dead connection or while it sleeps in its backoff is
@@ -66,12 +66,13 @@ restart can fold and anchor B: ⑤ needs no claim about the race in ④.
   * OpenSSL is this machine's, for the local authority and the CLI alike.
 
 **RED-FIRST — MEASURED on this module's bytes before this section was
-written (nothing outside this section has changed since): two sabotages,
-each one hunk of product bytes in `packages/spine/worker.py` applied, the
-module run, the file restored; 2 of 2 RED as a failure (`Ran 1 test`,
-`FAILED (failures=1)`), each at ⑤'s assertion that the operator's read
-shows a beat later than `down`, after ① to ④ had passed; green again with
-each restored (the diffs and the run lines are in the maker's report):**
+written (since then only the docstring has changed, never the code): two
+sabotages, each one hunk of product bytes in `packages/spine/worker.py`
+applied, the module run, the file restored; 2 of 2 RED as a failure
+(`Ran 1 test`, `FAILED (failures=1)`), each at ⑤'s assertion that the
+operator's read shows a beat later than `down`, after ① to ④ had passed;
+green again once both were restored (the diffs and the run lines are in
+the maker's report):**
 
   * **S1, the cure removed:** `if conn.closed: raise
     psycopg.OperationalError(...)` deleted from `beat`'s `organ()` helper.
