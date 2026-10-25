@@ -285,7 +285,7 @@ class NativeRefusalReachesTriageTest(unittest.TestCase):
                       f"card_triage_signals must read the refusal: {seen}")
         self.assertEqual(len(seen["listed"]), 1,
                          f"triage_order must list the card: {seen}")
-        self.assertIs(seen["listed"][0]["refused"], True)
+        self.assertIs(seen["listed"][0]["floored"], True)
         self.assertEqual(seen["rank"], 1, "refusal rank is rank 1")
         self.assertEqual(seen["card_landed_rows"], 0,
                          "a deadline landing is not an engagement")
