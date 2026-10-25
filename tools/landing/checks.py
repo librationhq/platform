@@ -71,6 +71,9 @@ def inputs(c: Ctx) -> None:
     rows = {Path(x["path"]).name for x in r["lane"]} | {Path(r["final_maker"]["path"]).name}
     rows |= {Path(x["path"]).name for x in r["not_carried"]}
     fm = r["final_maker"]
+    if Path(fm["path"]).name.startswith("REVIEW-"):        # 6342 A3: carry.report would class it a review, filed apart
+        refuse(f"{fm['path']} is named REVIEW-: the final maker's report is a maker's claim, filed under makers/ beside "
+               "the code lane's README, never a review")
     p = c.hand_file(fm["path"])
     got = sha256(p.read_bytes())
     if fm.get("sha256") == "at-dry":    # a manifest in the unit's own tree: the hand saves this report after its commit

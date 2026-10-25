@@ -707,6 +707,17 @@ class LandingEngine(unittest.TestCase):
         self.m["records"]["lane"][-1]["sha256"] = landing.sha256(h.read_bytes())
         self.refuses("dry", "does not say it is an independent review that built none of the candidate")
 
+    def test_a_final_maker_named_as_a_review_refuses(self):
+        """6342 A3: the final maker's report is a claim, filed under makers/ beside the code lane's README; a REVIEW- name
+        would file it under reviewers/ and call it a review."""
+        x, name = "exchange/session/", "REVIEW-FX1-5002-final.md"
+        h = self.root / "hand" / x / name
+        put(h.parent, name, report("Worker5002 — independent review of FX-1. Built none of the candidate.", "Built it.",
+                                   "Tip, not pushed: def"))
+        self.m["records"]["not_carried"].append({"path": self.m["records"]["final_maker"]["path"], "why": "superseded"})
+        self.m["records"]["final_maker"] = {"path": x + name, "sha256": landing.sha256(h.read_bytes()), "last": "Tip, not pushed: def"}
+        self.refuses("check", "is named REVIEW-: the final maker's report is a maker's claim")
+
     def test_a_report_saved_and_neither_carried_nor_named_refuses(self):
         put(self.root / "hand/exchange/session", "DOOR-FX1-b-r3-5004.md", report("# DOOR 5004, round 3", "x", "SAFE"))
         self.refuses("check", "neither carried nor named not-carried")
