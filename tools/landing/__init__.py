@@ -5,7 +5,8 @@ performs every check the eight bespoke landing windows performed, generates ever
 derivable sentence of the five landing texts from the measured record, carries the
 evidence in two lanes (ruling 279) with the account's home path redacted (ruling
 287), splits records pull requests under the CI door's cap (ruling 290), and drives
-a landing to its gate. It never merges: the hand merges.
+a landing to its gate. Its own code runs no `git commit`, no `git push` and no
+pull-request merge (its merge is `--no-commit`, then quit): the hand merges.
 
     python3 -m tools.landing check   --manifest M --clone C --hand H
     python3 -m tools.landing dry     --manifest M --clone C --hand H --out DIR
