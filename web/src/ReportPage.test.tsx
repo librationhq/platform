@@ -7,8 +7,9 @@
 // it in its own state — never storage, never a cookie, never the address
 // the page is at — and sends it, alone, when the member says the handling
 // was wrong. Fictional data only.
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
+import { StrictMode } from 'react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { RouterProvider, createMemoryHistory, createRouter } from '@tanstack/react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { router } from './router'
@@ -109,5 +110,111 @@ describe('the receipt offers the contest', () => {
       name: 'If someone may be in danger, call 911 now' })).toBeTruthy()
     await waitFor(() => expect(calls.map((c) => c.url))
       .toContain('/api/reports/r-1/deflection-rendered'))
+  })
+})
+
+describe('the rendered emergency guidance confirmation', () => {
+  const retryName = 'Try recording this guidance again'
+  const unconfirmed = 'We could not confirm that this guidance was recorded.'
+  const json = (value: unknown, status = 200) =>
+    new Response(JSON.stringify(value), { status })
+
+  async function send(seal: () => Promise<Response>, queued = false,
+                      receipt: string | null = RECEIPT, reportId = 'r-fictional') {
+    const sealPath = `/api/reports/${reportId}/deflection-rendered`
+    const read = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      if (input === '/api/intake/safety-posture') return json({ elevate_safety_line: false })
+      if (input === sealPath) return seal()
+      if (input !== '/api/reports') throw new Error(`Unexpected request: ${input}`)
+      return json({ disposition: queued ? 'queued' : 'admitted',
+        report_id: queued ? null : reportId, card_id: queued ? null : 'c-fictional',
+        emergency_redirect: true, receipt: queued ? null : receipt })
+    })
+    const testRouter = createRouter({ routeTree: router.routeTree,
+      history: createMemoryHistory({ initialEntries: ['/'] }) })
+    const surface = <StrictMode><RouterProvider router={testRouter} /></StrictMode>
+    const view = render(surface)
+    fireEvent.change(await screen.findByLabelText('What is happening, and where?'),
+      { target: { value: 'Smoke in the fictional lounge.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send report' }))
+    await screen.findByRole('heading', { name: 'If someone may be in danger, call 911 now' })
+    return { ...view, read, renderAgain: () => view.rerender(surface),
+      seals: () => read.mock.calls.filter(([input]) => input === sealPath) }
+  }
+
+  it.each([
+    ['network rejection', () => Promise.reject(new Error('offline'))],
+    ['HTTP refusal', () => Promise.resolve(json({ detail: 'no live deflection' }, 409))],
+    ['server failure', () => Promise.resolve(json({}, 503))],
+    ['invalid JSON', () => Promise.resolve(new Response('{'))],
+    ['unconfirmed body', () => Promise.resolve(json({ sealed: false }))],
+    ['missing dedup acknowledgment', () => Promise.resolve(json({ sealed: true }))],
+  ])('keeps help and an honest recovery after %s', async (_name, failure) => {
+    let resolveRetry!: (response: Response) => void
+    const seal = vi.fn().mockImplementationOnce(failure)
+      .mockImplementationOnce(() => new Promise<Response>((resolve) => { resolveRetry = resolve }))
+    const view = await send(seal)
+    await screen.findByText(unconfirmed, { exact: false })
+    expect(screen.getByRole('main').textContent).toContain('Call 911')
+    expect(screen.getByRole('main').textContent).toContain('555-0199')
+    expect(screen.queryByText('This guidance was recorded.')).toBeNull()
+    expect(view.seals()).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: retryName }))
+    fireEvent.click(screen.getByRole('button', { name: retryName }))
+    expect((screen.getByRole('button', { name: retryName }) as HTMLButtonElement).disabled).toBe(true)
+    expect(view.seals()).toHaveLength(2)
+    await act(async () => { resolveRetry(json({ sealed: true, already_sealed: true })) })
+    await screen.findByText('This guidance was recorded.')
+    expect(screen.queryByText(unconfirmed, { exact: false })).toBeNull()
+    expect(screen.queryByRole('button', { name: retryName })).toBeNull()
+    view.renderAgain()
+    expect(view.seals()).toHaveLength(2)
+  })
+
+  it('sends once for an admitted render and never seals a queued null report', async () => {
+    const seal = vi.fn().mockResolvedValue(json({ sealed: true, already_sealed: false }))
+    const admitted = await send(seal)
+    await screen.findByText('This guidance was recorded.')
+    expect(admitted.seals()).toHaveLength(1)
+    expect(admitted.seals()[0][1]).toEqual({ method: 'POST' })
+    admitted.unmount()
+    vi.restoreAllMocks()
+    const queued = await send(seal, true)
+    await act(async () => { await Promise.resolve() })
+    expect(queued.seals()).toHaveLength(0)
+    expect(screen.getByRole('main').textContent).toContain('saved but still waiting in line')
+    expect(screen.queryByRole('button', { name: retryName })).toBeNull()
+    expect(screen.queryByText('This guidance was recorded.')).toBeNull()
+  })
+
+  it.each([null, ''])('withholds the new unseated words without a nonempty fictional-campus receipt: %s', async (receipt) => {
+    const view = await send(() => Promise.reject(new Error('offline')), false, receipt)
+    await act(async () => { await Promise.resolve() })
+    expect(view.seals()).toHaveLength(1)
+    expect(screen.getByRole('main').textContent).toContain('Call 911')
+    expect(screen.queryByText(unconfirmed, { exact: false })).toBeNull()
+    expect(screen.queryByRole('button', { name: retryName })).toBeNull()
+    expect(screen.queryByText('This guidance was recorded.')).toBeNull()
+  })
+
+  it.each(['resolve', 'reject'])('ignores an unmounted render confirmation that later %ss', async (outcome) => {
+    let resolve!: (response: Response) => void
+    let reject!: (reason: Error) => void
+    const old = await send(() => new Promise<Response>((done, fail) => {
+      resolve = done; reject = fail
+    }))
+    expect(old.seals()).toHaveLength(1)
+    old.unmount()
+    vi.restoreAllMocks()
+    const current = await send(() => Promise.resolve(json({ sealed: true, already_sealed: true })),
+      false, RECEIPT, 'next-report-fictional')
+    await screen.findByText('This guidance was recorded.')
+    const before = screen.getByRole('main').innerHTML
+    await act(async () => {
+      if (outcome === 'resolve') resolve(json({ sealed: true, already_sealed: false }))
+      else reject(new Error('late offline'))
+    })
+    expect(screen.getByRole('main').innerHTML).toBe(before)
+    expect(current.seals()).toHaveLength(1)
   })
 })
