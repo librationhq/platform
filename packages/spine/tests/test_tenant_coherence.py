@@ -384,9 +384,13 @@ class TenantCoherenceTest(unittest.TestCase):
         # exactly the pre-cure list would have passed the floor added
         # to make that visible.
         self.assertEqual(
-            len(triggers), 456,
+            len(triggers), 472,
             f"the internal RI trigger count moved to {len(triggers)} "
-            "(440 → 456 on 2026-09-30, measured by maker 4718: 0128's "
+            "(456 → 472 on 2026-10-25, measured by maker 6622: PG-1's "
+            "four FKs (oncall_roster→tenants; page_delivery_attempts→"
+            "tenants, →pages, →oncall_roster) ×4 each = +16, each RI "
+            "ENABLE ALWAYS like all. Before: "
+            "440 → 456 on 2026-09-30, measured by maker 4718: 0128's "
             "spine.ride_back_asks added FOUR FKs, every one into a "
             "tenant-scoped table — tenant_id→tenants and the three composite "
             "edges into cards, reports and approvals that move the "
