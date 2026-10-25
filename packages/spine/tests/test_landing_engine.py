@@ -1077,6 +1077,7 @@ class LandingEngine(unittest.TestCase):
 
         def answer(argv, *a, **kw):
             if argv[0] == "ps":
+                self.ps_argv = list(argv)
                 return subprocess.CompletedProcess(argv, ps_rc, ps, "")
             if list(argv[:2]) == ["docker", "info"]:
                 return subprocess.CompletedProcess(argv, 0, "", "")
@@ -1087,6 +1088,34 @@ class LandingEngine(unittest.TestCase):
         # no load, CPU or headroom gate: the founder's ruling of 2026-10-25, not yet on main
         with mock.patch.object(os, "getloadavg", lambda: (30.0, 30.0, 30.0)), self.host("/bin/zsh\n"):
             self.assertIsNone(gate.hold(None))
+
+    def test_another_gates_oracle_is_seen_by_its_python_executable(self):
+        """A Python interpreter running `evals/run_evals.py` holds the gate; a process that only names the path (a
+        shell, `pgrep -f`, `awk`, an editor) does not; an unreadable process table refuses."""
+        holds = ["/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/Resources/Python.app"
+                 "/Contents/MacOS/Python evals/run_evals.py",
+                 "python3 evals/run_evals.py",                                   # land.sh's form
+                 "python3.12 -I /tmp/x/evals/run_evals.py"]
+        admits = ["/bin/zsh -c ps -axo args= | awk '/evals\\/run_evals\\.py/' | wc -l",
+                  "pgrep -f evals/run_evals.py",
+                  "awk /evals\\/run_evals\\.py/",
+                  "vim evals/run_evals.py",
+                  "/bin/zsh -c sed -n 1,9p evals/run_evals.py"]                  # a shell naming the path itself
+        for row in holds:
+            with self.subTest(holds=row), self.host(f"/sbin/launchd\n{row}\n"):
+                self.assertTrue(gate.oracle_running())
+                self.assertEqual(self.ps_argv, ["ps", "-axo", "args="])
+                with self.assertRaisesRegex(landing.Refused, "another gate's oracle is running"):
+                    gate.hold(None)
+        for row in admits:
+            with self.subTest(admits=row), self.host(f"/sbin/launchd\n{row}\n"):
+                self.assertFalse(gate.oracle_running())
+                self.assertIsNone(gate.hold(None))
+        with self.subTest("ps exits 1"), self.host("", ps_rc=1):
+            with self.assertRaisesRegex(landing.Refused, "ps exited 1: the process table is unreadable"):
+                gate.hold(None)
+        with self.subTest("the gate command"), self.host(holds[0] + "\n"):      # the hold on the driver's own route
+            self.refuses("gate", "another gate's oracle is running on this host")
 
     def test_the_check_runs_are_derived_from_the_workflows(self):
         self.assertEqual(gate.check_run_names(self.clone), ["shard 1 of 2", "shard 2 of 2", "the deterministic checker"])
