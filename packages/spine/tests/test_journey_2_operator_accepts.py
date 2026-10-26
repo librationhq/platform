@@ -66,6 +66,11 @@ say so (rows of `exchange/CAPABILITY_LEDGER.md`):
     for the same reason.
   * **J-2.unavailable, the missing half:** the page is recorded, never
     delivered (0120's CHECK admits only `channel = 'seam'`; no pager wire);
+    *(Corrected 2026-10-25, PG-1: a pager wire now exists for a fictional
+    campus that set an on-call roster, fakes only, and each attempt is
+    sealed; this journey sets no roster, so its page is still recorded and
+    never delivered. The delivered leg is walked in
+    `test_page_delivery_journeys.py`.)*
     nothing assigns or pages the backups `route.resolved` seals; the shield
     officer's backup seat does not exist (G-A16-b).
   * **J-2.interrupted's cure:** server-side session revocation (a session
