@@ -7,6 +7,10 @@ subject model, the closed request models, the refusal map, strict input, a
 failure at COMMIT, and the isolation level. `OwnedDb` (the builders) and
 `seed` (the shared rows) are the fixture the HTTP and process modules import;
 each test class builds its own database with `db_util.start_db()`, then seeds.
+W37 and W38 are here too: a new command id on a body otherwise
+identical acts anew; and stale-resolve on a task that is absent,
+belongs to another campus or card, or has no card answers 404 with
+no row, while the legacy route resolves the cardless task.
 """
 import dataclasses
 import json
@@ -651,6 +655,86 @@ class OwnedCommands(OwnedDb):
                           operator=self.ops["ops-avery"],
                           request=oc.parse("ratify", json.dumps(
                               self.scenario("ratify")).encode()))
+
+    def test_new_command_id_same_body_is_a_new_act(self):
+        """W37: a new command id on a body otherwise identical to a done
+        ratify acts anew (a second ratification is lawful): its own answer
+        and row, and the writer seals `claim.reratified` beside the first
+        `claim.ratified`. The first command's replay returns its stored
+        outcome and seals nothing more."""
+        first = self.scenario("ratify")
+        done = self.submit("ratify", first)
+        self.assertEqual(done.state, "done")
+        second = dict(first, command_id=str(uuid.uuid4()))
+        anew = self.submit("ratify", second)
+        self.assertEqual((anew.state, anew.command_id),
+                         ("done", second["command_id"]))
+        rows = [r for r in self.commands() if str(r[4]) == first["card_id"]]
+        self.assertEqual(sorted(str(r[0]) for r in rows),
+                         sorted([first["command_id"], second["command_id"]]))
+        literals = [r[0] for r in self.staged(first["card_id"])]
+        self.assertEqual((literals.count("claim.ratified"),
+                          literals.count("claim.reratified")), (1, 1),
+                         literals)
+        self.assertEqual(self.submit("ratify", first), done)
+        self.assertEqual([r[0] for r in self.staged(first["card_id"])],
+                         literals)
+
+    def test_stale_task_absent_foreign_other_card_or_cardless_is_404_no_row(
+            self):
+        """W38: stale-resolve on a task that does not exist, belongs to
+        another campus (the body naming that campus's own card), belongs to
+        another card than the body's, or has no card: each arm answers 404
+        `oc.UNAVAILABLE`, writes no command row in either campus, leaves its
+        task as it was and stages nothing. Then the legacy route resolves
+        the cardless task, which the owned path refused."""
+        from fastapi import HTTPException
+        rival_card = self.card("triaged", tenant=RIVAL)
+        foreign = self.task(rival_card, tenant=RIVAL)
+        card = self.card("triaged")
+        other = self.card("triaged")
+        on_other = self.task(other)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                        (TENANT,))
+            cur.execute("INSERT INTO spine.escalation_tasks (tenant_id, "
+                        "card_id, kind) VALUES (%s,NULL,'waiting_card') "
+                        "RETURNING task_id", (TENANT,))
+            cardless = str(cur.fetchone()[0])
+        arms = {"absent": (str(uuid.uuid4()), card, TENANT),
+                "foreign": (foreign, rival_card, RIVAL),
+                "other card": (on_other, card, TENANT),
+                "cardless": (cardless, card, TENANT)}
+
+        def resolved(task_id, tenant):
+            """None when the task is absent, else whether it is resolved."""
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT resolved_at IS NOT NULL FROM "
+                            "spine.escalation_tasks WHERE tenant_id = %s "
+                            "AND task_id = %s", (tenant, task_id))
+                row = cur.fetchone()
+            return None if row is None else row[0]
+        for name, (task_id, card_id, home) in arms.items():
+            with self.subTest(arm=name):
+                body = {"command_id": str(uuid.uuid4()), "card_id": card_id,
+                        "task_id": task_id, "reason": f"owned stale {name}"}
+                with self.assertRaises(HTTPException) as caught:
+                    self.submit("stale-resolve", body)
+                self.assertEqual((caught.exception.status_code,
+                                  caught.exception.detail),
+                                 (404, oc.UNAVAILABLE))
+                for tenant in (TENANT, RIVAL):
+                    self.assertEqual(self.commands(
+                        tenant=tenant, command_id=body["command_id"]), [])
+                self.assertEqual(resolved(task_id, home),
+                                 None if name == "absent" else False)
+                for c, tenant in ((card, TENANT), (other, TENANT),
+                                  (rival_card, RIVAL)):
+                    self.assertEqual(self.staged(c, tenant=tenant), [])
+        r = self.legacy(self.client(), "stale-resolve",
+                        {"task_id": cardless, "reason": "legacy resolves"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertIs(resolved(cardless, TENANT), True)
 
 
 if __name__ == "__main__":
