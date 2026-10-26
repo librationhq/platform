@@ -139,7 +139,7 @@ The code door (unit MD-3): ruling 144's one-time code (MB-2), sent on
 - `async def code_request` — —
 - `async def code_verify` — —
 - `def fresh` — Founder ruling A21's test, as lead decision L-7 reads it (the module
-- `def issue` — Send a code to `handle` when it is on file; None in every case.
+- `def issue` — Send a code to `handle` when it is on file; None whenever it returns.
 - `def verify` — `(member_ref, fresh)` when `code` is the live code of the contact on
 
 ### `packages/spine/api/member_door.py`

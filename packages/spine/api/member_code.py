@@ -8,7 +8,9 @@ failure and a throttle write no event.
   `POST /m/code/verify` calls `verify` and answers `member_door.refused()`,
   the fresh page or the stale page.
 * `issue(conn, tenant_id, handle, source, wire)` sends a code to a handle
-  on file and returns None in every case, so its outward result is one.
+  on file and returns None whenever it returns, whatever the handle, so its
+  outward result is one; a failure raises, and the route answers
+  `member_door.refused()`.
 * `verify(conn, tenant_id, handle, code, source)` returns
   `(member_ref, fresh)` or None (lead decision L-4: freshness is judged
   once, inside verify's transaction).
@@ -28,12 +30,32 @@ Not counted: a web report's `reporter_ref` (self-asserted), a ride-back
 link answer (it proves the link), STOP/START texts (they file no report),
 and this door's own past successes (a new holder of a recycled number
 would refresh himself). So an email contact is never fresh at this head:
-an email-only member always needs the second step.
+an email-only member always needs the second step. Also at this head the
+inbound route validates no provider signature (`SmsInboundIn`'s docstring,
+`api/app.py:329-332`: unauthenticated in the sandbox until the wire gate),
+so a `member_sms` row's From is caller-asserted, as a web report's
+`reporter_ref` is, and `fresh` can be made true by anyone who can reach
+that route; MD-4 must not let a fresh result open more than founder
+ruling A21 allows until the wire gate validates signatures.
 L-8: one live code per contact (a partial unique index and ON CONFLICT DO
 NOTHING); a code wrongly tried `member_door.ATTEMPTS` times is dead but
 keeps `spent_at` NULL, so it blocks the next code until it expires and
-`issue` prunes it. At most `ATTEMPTS` wrong codes are judged per contact
-per `CODE_LIFETIME`, however many sources guess.
+`issue` prunes it. The bound is per code: at most `ATTEMPTS` wrong codes
+are judged against one code, however many sources guess, and one code is
+live per contact at a time, so a code's lifetime judges at most
+`ATTEMPTS`; a `CODE_LIFETIME` window that spans an expiry can judge twice
+that, and a member with an sms and an email contact has two such bounds.
+A submission `_judgeable` rejects carries no guess and is not counted
+against the code (lead decision L-12); it still records `failed` on the
+handle+source throttle.
+THE CEILING: anyone who holds her handle can make the wire send her
+contact one code message per `CODE_LIFETIME`, and from rotating sources
+spend each code's `ATTEMPTS` wrong tries. A burned code holds her one
+live code until it expires, so her own request sends nothing meanwhile,
+and he can burn every new code: he can keep the code door shut for her
+for as long as he keeps doing so. That is a denial, never access: his
+guesses open nothing. Her way past a held door is founder ruling A21's
+second step, which MD-4 must offer.
 
 Settings, PROVISIONAL (ruling 72), each with its register row in
 `exchange/PROVISIONAL_SETTINGS.md`: `CODE_DIGITS` and `CODE_LIFETIME` are
@@ -41,7 +63,7 @@ PS-20's six digits and ten minutes, now built (the MD-3 section's PS-108,
 which also names the per-code cap `member_door.ATTEMPTS`); `FRESHNESS` is
 founder ruling A21's window (the MD-3 section's PS-109).
 
-Nothing here logs except one line naming a database error's class.
+Nothing here logs except one line naming a failure's class.
 """
 from __future__ import annotations
 
@@ -112,7 +134,8 @@ def _mac(tag, *parts) -> bytes:
 
 def _judgeable(code):
     """The code stripped, iff it is exactly `CODE_DIGITS` ASCII digits;
-    other scripts' digits are not judged."""
+    other scripts' digits are not judged. Anything else carries no guess,
+    so `verify` does not count it against the code (lead decision L-12)."""
     if not isinstance(code, str):
         return None
     s = code.strip()
@@ -157,7 +180,10 @@ _SYNTHETIC = "SELECT synthetic FROM spine.tenants WHERE tenant_id = %s"
 
 
 def issue(conn, tenant_id, handle, source, wire) -> None:
-    """Send a code to `handle` when it is on file; None in every case.
+    """Send a code to `handle` when it is on file; None whenever it returns.
+
+    It returns None whatever the handle; a failure raises, and the route
+    answers `member_door.refused()`.
 
     One transaction: the guard; `admit` on (handle, source) (a throttled
     key sends nothing, and issue records no attempt); the prune of this
@@ -189,7 +215,8 @@ def issue(conn, tenant_id, handle, source, wire) -> None:
                     return None
                 endpoint = normalize_handle(handle)
                 if "@" in endpoint:
-                    wire.send(endpoint=endpoint, subject=CODE_SUBJECT,
+                    subject = f"{CODE_SUBJECT} {receipt_door.NOT_SEATED}"
+                    wire.send(endpoint=endpoint, subject=subject,
                               body=_message(code), client_ref=str(row[0]))
                 else:
                     wire.send(endpoint=endpoint, body=_message(code),
@@ -205,10 +232,13 @@ def verify(conn, tenant_id, handle, code, source):
     on (handle, source), recording `throttled` when it refuses; the live
     row, locked FOR UPDATE; one constant-time compare (against a decoy when
     there is no row); on a match the row is spent and `passed` recorded; on
-    a miss a live row's `attempts` grows and `failed` is recorded.
+    a miss `failed` is recorded, and a live row's `attempts` grows only when
+    the code was judgeable (lead decision L-12: a code `_judgeable` rejects
+    carries no guess, so it never burns her code).
 
-    ponytail: timing is not equalized at the database: a wrong code on a
-    live row updates `attempts`, an unknown handle updates nothing."""
+    ponytail: timing is not equalized at the database: a judgeable wrong
+    code on a live row updates `attempts`, an unknown handle updates
+    nothing."""
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
@@ -230,7 +260,7 @@ def verify(conn, tenant_id, handle, code, source):
                 cur.execute(_SPEND, (tenant_id, row[0]))
                 member_door.record(cur, tenant_id, key, "passed")
                 return found[0], fresh(cur, tenant_id, found[0], contact_id)
-            if row:
+            if row and norm:
                 cur.execute(_MISS, (tenant_id, row[0]))
             member_door.record(cur, tenant_id, key, "failed")
             return None
@@ -314,10 +344,14 @@ router = APIRouter()
 
 
 def _door(act):
-    """Open the connection, read the campus flag first, then `act`. A
-    database error answers `member_door.refused()`."""
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    """Open the connection, read the campus flag first, then `act`. Any
+    failure answers `member_door.refused()`.
+
+    ponytail: a failure looks like the closed door, never an open one, and
+    the class name in the one log line is its only trace; an operator alert
+    on that line is the upgrade."""
     try:
+        tenant_id = os.environ["SPINE_TENANT_ID"]
         with session._conn() as conn:
             with conn.cursor() as cur:
                 cur.execute(_SYNTHETIC, (tenant_id,))
@@ -325,10 +359,9 @@ def _door(act):
             if not (row and row[0]):
                 return _closed()
             return act(conn, tenant_id)
-    except psycopg.Error as exc:
+    except Exception as exc:
         logging.getLogger(__name__).warning(
-            "member code door: a database call failed (%s)",
-            type(exc).__name__)
+            "member code door: a request failed (%s)", type(exc).__name__)
         return member_door.refused()
 
 
