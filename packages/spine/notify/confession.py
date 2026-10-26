@@ -49,6 +49,7 @@ from __future__ import annotations
 
 import json
 import threading
+from collections.abc import Mapping
 from datetime import datetime, timedelta, timezone
 
 from psycopg import pq
@@ -232,6 +233,8 @@ def mint_correction_audience(conn, *, tenant_id: str, card_id: str,
 def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
                                    confession_snapshot_id: str,
                                    approver_ref: str, reason: str,
+                                   authorizer: Mapping[str, str],
+                                   expiry: datetime,
                                    urgency: str = "urgent",
                                    correction_event_id: str | None = None
                                    ) -> str:
@@ -244,6 +247,13 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
     `correction.issued`. C1's wiring passes that actor here as `approver_ref`,
     and it is also the notice's `owner_ref` — the accountable name §5.6's
     triad hangs the re-notify on. No fresh sign-off is invented.
+
+    **THE AUTHORIZER AND ITS WINDOW ARE SEALED IN THE SAME APPROVAL (unit
+    NA-1).** `authorizer` (`operator_id`, `handle`: the seat that posted the
+    confession) and `expiry` (the window that seat chose) are required, with
+    no default, and `record_approval` seals both in this approval's
+    `notice.approved` payload, in this transaction; it refuses a
+    `harm_correction` approval without them.
 
     **THE URGENCY CLASS HAS A FLOOR, NOT A FIXED VALUE.** Canon
     (ARCHITECTURE.md:636-641; 0075) says a harm_correction *"is
@@ -586,7 +596,8 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
         # the newest snapshot OF THIS NOTICE'S LINEAGE and seals THIS person
         # in notice.approved.
         record_approval(conn, tenant_id=tenant_id, notice_id=notice_id,
-                        approver_ref=approver_ref, reason=reason)
+                        approver_ref=approver_ref, reason=reason,
+                        authorized_by=authorizer, expiry=expiry)
 
         # THE GUARD: read the snapshot the approval ACTUALLY BOUND and demand
         # it is the confession's.
@@ -711,6 +722,7 @@ _ONE_CONFESSION_AT_A_TIME = threading.Lock()
 
 def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
                               correction_event_id: str, expiry: datetime,
+                              authorizer: Mapping[str, str],
                               urgency: str = "urgent") -> str:
     """PIECE C1c — THE WIRING. Drive a sealed `correction.issued` all the
     way to an authorized send: C1a's audience, C1b's binding, §5.6's third
@@ -976,6 +988,12 @@ def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
     texts on the harmed person's phone past a live STOP. The worker now
     carries `AND NOT n.harm_correction`, so this sentence is a fact again
     and a confession is armed by THIS ACT ALONE.
+
+    **AND THE ORPHAN'S SEAL OVERSTATES WHAT IT RECEIVED (unit NA-1).** C1b's
+    committed `notice.approved` already names this act's `authorizer` and
+    `expiry`, so an orphan left by a failed third transaction carries a
+    sealed window that `notices.expiry` never received (it stays NULL) on a
+    notice that never flies.
     """
     # Refused BEFORE any read or write: an expiry that is already past, or
     # one with no clock at all, is a next-update the notice cannot honestly
@@ -1123,7 +1141,7 @@ def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
             notice_id = _authorize_under_the_lease(
                 conn, tenant_id=tenant_id, card_id=card_id,
                 correction_event_id=correction_event_id, expiry=expiry,
-                urgency=urgency)
+                authorizer=authorizer, urgency=urgency)
         finally:
             # The release is READ, never fired-and-forgotten: `false` means
             # this session did not hold what it just took. It is CHECKED
@@ -1167,6 +1185,7 @@ def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
 
 def _authorize_under_the_lease(conn, *, tenant_id: str, card_id: str,
                                correction_event_id: str, expiry: datetime,
+                               authorizer: Mapping[str, str],
                                urgency: str) -> str:
     """C1c's act, everything the lease above protects. Returns the
     confession's notice_id.
@@ -1371,6 +1390,9 @@ def _authorize_under_the_lease(conn, *, tenant_id: str, card_id: str,
         # machine's paraphrase of one: these are the words the person wrote
         # when they named the harm, and `approvals` is INSERT-only.
         reason=reason, urgency=urgency,
+        # NA-1 — the seat that posted this and the window it chose, sealed
+        # in C1b's approval; the SAME `expiry` is seated below.
+        authorizer=authorizer, expiry=expiry,
         # 0087 — the notice records WHICH correction it confesses, so the
         # guard above can be asked the question at all and the tally can
         # READ the tie-back instead of deriving one.
