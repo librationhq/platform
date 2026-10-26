@@ -2,8 +2,8 @@
 # stream C). Each witness is named for the failure it refuses:
 #
 #   W1 F13 no cookie verifies as another     (S1 drop the domain prefix)
-#   W2 the token's validity                  (S2 skip exp; S3 skip t)
-#   W3 a token for another campus            (S4 skip the tid compare)
+#   W2 the token's validity                  (S2 omit exp; S3 omit t)
+#   W3 a token for another campus            (S4 omit the tid compare)
 #   W4 A21 at the mint                       (S5 mint on a stale pass)
 #   W5 F12 every view is sealed              (S6 no seal; S7 no scope)
 #   W6 F14 one placeholder, whatever         (S8 render a count)
