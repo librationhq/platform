@@ -96,12 +96,12 @@ what = "the stranger-source contract, untouched here"
 door_tag = "ENGINE"
 globs = ["exchange/session-2026-10-11-claude/*ENGINE*"]
 # split_bytes, ruling 290's threshold for this unit: the smallest multiple of 50,000 at or above D + A, where D is the
-# code PR's diff that a dry run measures with a one-line provisional final maker (441,612 bytes at 8b4add145, the
-# commit before this line's, whose tree a dry run measured under its pre-rebuild sha) and A = 120,000 bytes, an allowance for the real final maker's and signing door's reports
-# (the largest engine report of this campaign is 48,219 bytes): D + A = 561,612, so 600,000. That is below the
+# code PR's diff that a dry run measures with a one-line provisional final maker (418,118 bytes at 447e19e37, the
+# commit before this line's) and A = 120,000 bytes, an allowance for the real final maker's and signing door's reports
+# (the largest maker report saved so far is 56,966 bytes): D + A = 538,118, so 550,000. That is below the
 # 800,000-byte limit of the CI door (MAX_DIFF_BYTES), and below 761,123 bytes, the size of PR #335, which that door could
 # not judge. The same value splits the records lane (carry.lanes).
-split_bytes = 600_000
+split_bytes = 550_000
 final_maker = { path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-engine-r7-6504-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/INV-LANDING-ENGINE-5141.md", sha256 = "d06c4e241309f42ae9d09b8fa63e847c7bc217f8b2943c122127e3c84af2a1ec", last = "INVESTIGATION COMPLETE"},
