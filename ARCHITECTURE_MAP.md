@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**100 modules · 520 public symbols**
+**100 modules · 522 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -363,12 +363,14 @@ E5.3 FLOOR 4's ENGINE — the clock over waiting (Movement 2 of THE
 
 —
 
+- `def engages` — Whether intake places §5.8's hold: the danger tripwire, or — on a
 - `def intake_report` — —
 
 ### `packages/spine/intake/tripwire.py`
 
 —
 
+- `def reserved_word_hit` — Every word reserved, or 911 or SOS standing apart (ruling 127).
 - `def tripwire_hit` — —
 
 ### `packages/spine/intake/worker.py`
