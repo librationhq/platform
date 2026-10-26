@@ -3,7 +3,9 @@
 // AC-7's REAL-ENGINE layer for the distress surfaces: `/emergency-help`, the
 // standing safety line (the root `<header>`, the banner landmark) on every
 // route, and Stranded (the not-found page). `vitest.config.ts:5-14` records
-// jsdom's ceiling and these legs as owed; this file is where they run.
+// jsdom's ceiling and two legs as owed: AC-7's zoom/reflow leg, run here for
+// these surfaces only, and E15.3's degraded network profile (400 kbps /
+// 400 ms), which no test here runs and which remains owed.
 //
 // HOW: Vite's own `build()` writes the production bundle to a temp dir,
 // `preview()` serves it over HTTP on an OS-assigned port, playwright-core
@@ -32,9 +34,11 @@ import { router } from './router'
 const CHANNEL = 'chrome'
 const AXE_VERSION = '4.12.1'
 const CAMPUS_SAFETY = '555-0199'
-// The product's seated h1 bytes (EmergencyHelp.tsx:8, router.tsx:52), read.
+// The product's seated h1 bytes (EmergencyHelp.tsx:8; router.tsx:52, 71,
+// 107; the error page's router.tsx:52, 72, 108), read.
 const EMERGENCY_H1 = 'If someone may be in danger'
 const STRANDED_H1 = 'That page does not exist'
+const ERROR_H1 = 'Something went wrong here'
 const STRANDED = '/a11y-browser-no-such-page'
 const HEIGHT: Record<number, number> = { 320: 640, 768: 1024, 1440: 900 }
 const T = 120_000
@@ -59,6 +63,8 @@ const census: string[] = [...new Set(Object.values(
   .filter((p): p is string => typeof p === 'string' && p.startsWith('/')))].sort()
 
 type Fs = { mkdtempSync(prefix: string): string
+            readdirSync(p: string): string[]
+            readFileSync(p: string, enc: 'utf8'): string
             rmSync(p: string, o: { recursive: boolean; force: boolean }): void }
 type Env = { browser: Browser; base: string }
 const WEB = decodeURIComponent(new URL('..', import.meta.url).pathname)
@@ -67,7 +73,7 @@ let server: PreviewServer | null = null
 let browser: Browser | null = null
 let pending: Promise<Env> | null = null
 // `@types/node` is not a dependency here; the specifier is computed so the
-// import is typed `any` and narrowed to the two calls used.
+// import is typed `any` and narrowed to the calls used.
 const nodeFs = async () => (await import(/* @vite-ignore */ `node:${'fs'}`)) as Fs
 const nodeTmp = async () => ((await import(/* @vite-ignore */ `node:${'os'}`)) as
   { tmpdir(): string }).tmpdir()
@@ -84,6 +90,15 @@ async function setUp(): Promise<Env> {
   try {
     await build({ root: WEB, logLevel: 'warn', build: { outDir, emptyOutDir: true } })
   } finally { env.NODE_ENV = was }
+  // The production bundle, asserted from its bytes. Measured with this build
+  // call: production carries React's `Minified React error` (2) and no
+  // `jsxDEV` (0); under NODE_ENV=test the bundle has 0 and 580.
+  const js = fs.readdirSync(`${outDir}/assets`).filter((f) => f.endsWith('.js'))
+    .map((f) => fs.readFileSync(`${outDir}/assets/${f}`, 'utf8')).join('\n')
+  if (!js.includes('Minified React error') || js.includes('jsxDEV')) {
+    throw new Error('PRODUCTION BUNDLE: the built JS is not React\'s production build '
+      + '(`Minified React error` absent or `jsxDEV` present), so this witness FAILS.')
+  }
   server = await preview({ root: WEB, logLevel: 'warn', build: { outDir },
     preview: { host: '127.0.0.1', port: 0, strictPort: true, open: false } })
   const base = (server.resolvedUrls?.local[0] ?? '').replace(/\/$/, '')
@@ -153,9 +168,11 @@ function judge(inc: { id: string; msg: string }[], route: string, width: number,
 
 const h1s = (page: Page) => page.$$eval('h1', (hs) => hs.map((h) => h.textContent ?? ''))
 
-/** Route identity: no scan reads Stranded under another route's name. */
+/** Route identity: no scan reads Stranded (or the error page) under another
+ *  route's name. */
 async function identity(page: Page, route: string) {
   const got = await h1s(page)
+  expect(got, `${route} must not be an error page`).not.toContain(ERROR_H1)
   if (route === STRANDED) expect(got, 'Stranded h1').toEqual([STRANDED_H1])
   else expect(got, `${route} must not be Stranded`).not.toContain(STRANDED_H1)
   if (route === '/emergency-help') expect(got, 'route identity').toEqual([EMERGENCY_H1])
@@ -327,10 +344,11 @@ describe('L2 automated — the standing safety line on every route', () => {
     for (const p of ['/', '/console', '/emergency-help']) expect(census).toContain(p)
   })
   for (const route of everyRoute()) {
-    for (const width of [320, 1440]) {
+    for (const width of [320, 768, 1440]) {
       it(`L2 automated: ${route} @${width}px, banner landmark, no content loss in the banner, `
-         + 'first Tab stop, the focused link differs from the unfocused link, Enter, '
-         + `banner-scoped axe (${NO_BACKEND})`, async () => {
+         + 'first Tab stop, the focused link differs from the unfocused link, Enter starts '
+         + `a router navigation and lands on /emergency-help, banner-scoped axe (${NO_BACKEND})`,
+         async () => {
         const { page, done } = await open(route, width)
         try {
           await identity(page, route)
@@ -360,7 +378,25 @@ describe('L2 automated — the standing safety line on every route', () => {
           expect(changed.length, 'L2 the focused emergency link differs from the unfocused '
             + `link (normal colours); properties changed: ${changed.join(', ') || 'none'}`)
             .toBeGreaterThan(0)
+          // Enter must act on every route, its own target included, where the
+          // URL already matches. Measured at main on /emergency-help: Enter
+          // adds no history entry and keeps the router's state key, but
+          // TanStack's `Link` sets `data-transitioning` on itself while the
+          // router navigates (then clears it). A link whose activation is
+          // cancelled never sets it.
+          await page.evaluate(() => {
+            const w = window as unknown as { entered?: boolean }
+            const a = document.activeElement as Element
+            w.entered = false
+            new MutationObserver(() => { if (a.getAttribute('data-transitioning')) w.entered = true })
+              .observe(a, { attributes: true, attributeFilter: ['data-transitioning'] })
+          })
           await page.keyboard.press('Enter')
+          const entered = await page.waitForFunction(() =>
+            (window as unknown as { entered?: boolean }).entered === true, null, { timeout: 10_000 })
+            .then(() => true, () => false)
+          expect(entered, 'L2 Enter starts a router navigation (the link is marked '
+            + 'data-transitioning)').toBe(true)
           await page.waitForURL((u) => u.pathname === '/emergency-help', { timeout: 10_000 })
           await page.waitForSelector('main h1')
           expect(await h1s(page), 'L2 Enter lands on /emergency-help').toEqual([EMERGENCY_H1])
@@ -371,7 +407,8 @@ describe('L2 automated — the standing safety line on every route', () => {
 })
 
 describe('L3 automated — incomplete is never a pass', () => {
-  it('L3 automated: every judged row carries a measured reason and a judge', () => {
+  it('L3 automated: every judged row has a non-empty reason that does not say "unknown", '
+     + 'and a non-empty judge (whether a reason was measured is a door\'s judgment)', () => {
     for (const j of INCOMPLETE_JUDGED) {
       expect(j.reason.trim().length).toBeGreaterThan(0)
       expect(j.reason).not.toMatch(/unknown/i)
@@ -402,29 +439,42 @@ describe('L4 — the profiles at 320px (automated injection and emulation; no na
         } finally { await done() }
       }, T)
     }
-    it(`L4(c) reduced motion, emulated (earns no P4 credit): ${route} @320 (${NO_BACKEND})`,
-       async () => {
+    it(`L4(c) reduced motion, emulated (earns no P4 credit): ${route} @320, no animation or `
+       + 'transition duration above 0 and no running animation in the banner'
+       + `${distress(route) ? ' or main' : ''} (${NO_BACKEND})`, async () => {
       const { page, done } = await open(route, 320, { reducedMotion: 'reduce' })
       try {
         const r = await page.evaluate((d) => {
           // The banner is the FIRST <header>; /console's own masthead is not it.
           const h = document.querySelector('header')
           const band = h ? [h, ...h.querySelectorAll('*')] : []
-          const els = [...band, ...(d ? document.querySelectorAll('main *') : [])]
-          const secs = (v: string) => Math.max(...v.split(',').map((x) =>
-            parseFloat(x) * (x.trim().endsWith('ms') ? 0.001 : 1)))
+          const m = d ? document.querySelector('main') : null
+          const els: Element[] = [...band, ...(m ? [m, ...m.querySelectorAll('*')] : [])]
+          // A duration that does not parse to a finite number (e.g. `auto`)
+          // counts as moving: it is never read as 0.
+          const secs = (v: string) => Math.max(...v.split(',').map((x) => {
+            const n = parseFloat(x) * (x.trim().endsWith('ms') ? 0.001 : 1)
+            return Number.isFinite(n) ? n : Infinity }))
+          const name = (el: Element) => `${el.tagName}${[...el.classList].map((c) => `.${c}`).join('')}`
           return {
             matches: matchMedia('(prefers-reduced-motion: reduce)').matches,
             moving: els.filter((el) => { const cs = getComputedStyle(el)
               return secs(cs.animationDuration) > 0 || secs(cs.transitionDuration) > 0 })
               .map((el) => el.tagName),
+            // Script-driven motion too (Web Animations, CSS animations and
+            // transitions alike): every running animation whose target is here.
+            running: document.getAnimations().filter((a) => a.playState === 'running'
+              && a.effect instanceof KeyframeEffect && !!a.effect.target
+              && els.includes(a.effect.target)).map((a) =>
+              name((a.effect as KeyframeEffect).target as Element)),
             hidden: band.filter((el) => {
               const cs = getComputedStyle(el)
               return cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0' })
               .map((el) => el.tagName),
           }
         }, distress(route))
-        expect(r).toEqual({ matches: true, moving: [], hidden: [] })
+        expect(r, `L4(c) motion under reduced motion, ${route}`)
+          .toEqual({ matches: true, moving: [], running: [], hidden: [] })
       } finally { await done() }
     }, T)
     it(`L4(d) forced colours, emulated; earns no ruling-308 P3/P6 credit: ${route} @320, `
