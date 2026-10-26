@@ -14,6 +14,12 @@ FICTIONAL ONLY: a campus whose `synthetic` flag is not true is refused
 number (`pii.ALLOWED_PHONE`); an email address is refused because this
 wire is SMS. Staff endpoints have no ruled retention class, so no real one
 may be written here.
+A seat ref is refused too (422, nothing written) when it is a way to
+reach a person, by `pii.addresses_a_person` (an address, a telephone
+shape or a dialling URI), or when it holds five or more digits: every
+number the fictional register knows has at least seven digits, and a
+response shows a ref beside its endpoint's last two, so a ref of four
+digits or fewer cannot spell a number, alone or beside its tail.
 
 THE HONESTY CEILING: setting a roster makes `page_delivery` send to it over
 the SMS seam (fakes only in this repository, A9); an accepted send means
@@ -35,7 +41,7 @@ from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 
 from packages.spine.api.session import (
     WitnessedOperator, _conn, require_operator)
-from packages.spine.pii import ALLOWED_PHONE
+from packages.spine.pii import ALLOWED_PHONE, addresses_a_person
 from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
 
@@ -46,6 +52,13 @@ ROSTER_FICTIONAL_ONLY = ("Pager contacts can be set only on a fictional "
                          "campus in this phase.")
 
 _REF = re.compile(r"^[!-~]{1,64}\Z")
+
+# The most digits a seat ref may hold. Every number the fictional register
+# knows (NANP) has at least seven digits, and a response shows each ref
+# beside its endpoint's two-character tail: seven, less two, less one is
+# four, so no ref can spell a whole number, alone or beside its tail.
+# Derived from the register's shape and the tail's width, not tuned.
+_REF_MAX_DIGITS = 4
 
 
 class RosterIn(BaseModel):
@@ -60,6 +73,23 @@ class RosterIn(BaseModel):
     def _ref(cls, v):
         if v is not None and not (_REF.match(v) and has_visible_character(v)):
             raise ValueError("a seat ref is 1-64 visible ASCII characters")
+        return v
+
+    @field_validator("primary_ref", "backup_ref")
+    @classmethod
+    def _ref_reaches_no_one(cls, v):
+        # ponytail: counts digits, never parses them, so a ref of four
+        # digits or fewer passes even when it is a short number outside
+        # NANP, such as an unseparated + number (a shape pii.py names as
+        # unchecked). Upgrade: a positive seat-name shape if the register
+        # ever widens beyond NANP. Any later writer of seat_ref or
+        # contact_ref must apply this same screen.
+        if v is not None and (
+                addresses_a_person(v)
+                or sum(ch in "0123456789" for ch in v) > _REF_MAX_DIGITS):
+            raise ValueError("a seat ref must name a seat, not an address, "
+                             "a telephone number or a dialling URI, and "
+                             "may hold at most four digits")
         return v
 
     @field_validator("primary_endpoint", "backup_endpoint")

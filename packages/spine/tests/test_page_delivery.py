@@ -600,6 +600,39 @@ class Delivery(unittest.TestCase):
                      stderr.getvalue()):
             self.assertEqual(_carried(text), [], text)
 
+    # ── W15 ────────────────────────────────────────────────────────────
+    def test_w15_a_SEAT_REF_that_REACHES_a_PERSON_is_refused_and_writes_nothing(self):
+        # A seat ref is echoed, copied into the contact row and sealed, so
+        # it is never a way to reach a person: not an endpoint, its digits,
+        # a phone shape, an address or a dialling URI, and never five or
+        # more digits. Four digits still name a seat (the control).
+        self.maxDiff = None  # the red shows every leg
+        route = "/api/console/oncall/roster"
+        good = {"primary_ref": ONCALL, "primary_endpoint": EP,
+                "backup_ref": BACKUP, "backup_endpoint": EP_BACKUP}
+        legs = [("primary_ref", ref, {"primary_ref": ref,
+                                      "primary_endpoint": EP})
+                for ref in (EP, "15550161", "555-0200",
+                            "oncall@example.edu", "tel:0161", "15550")]
+        legs.append(("backup_ref", EP_BACKUP,
+                     {**good, "backup_ref": EP_BACKUP}))
+        before = self._roster_and_contacts()
+        got = {}
+        for field, ref, body in legs:
+            r = self.client.put(route, json=body)
+            got[f"{field}={ref}"] = (r.status_code, _carried(r.text, [ref]),
+                                     _carried(r.text))
+        after = self._roster_and_contacts()
+        control = self.client.put(route,
+                                  json={**good, "primary_ref": "desk-2026"})
+        got["control primary_ref=desk-2026"] = control.status_code
+        restore = self.client.put(route, json=good)
+        want = {f"{field}={ref}": (422, [], []) for field, ref, _ in legs}
+        want["control primary_ref=desk-2026"] = 200
+        self.assertEqual(got, want)
+        self.assertEqual(after, before, "a refused seat ref wrote a row")
+        self.assertEqual(restore.status_code, 200, restore.text)
+
 
 class Enclosure(unittest.TestCase):
     """W5: a campus that is not fictional is never given a pager."""
