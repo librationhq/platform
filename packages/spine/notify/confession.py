@@ -741,8 +741,12 @@ def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
     **THE F1 BOUNDARY CLOSES HERE, BY CONSTRUCTION.** The C1a door left a
     seam: `mint_correction_audience` TRUSTS its `harmed_recipients`, and
     `compose_and_approve_confession` TRUSTS its `approver_ref`. Both now
-    come out of the SEALED EVENT and nowhere else — there is no argument
-    left for a caller to disagree with the record. **A confession may only
+    come out of the SEALED EVENT and nowhere else — ~~there is no argument
+    left for a caller to disagree with the record~~ (corrected 2026-10-25,
+    words only, unit NA-1: one caller argument remains, `authorizer`, the
+    seat that posted the confession; it names who authorized the send and
+    its window, never the approver or the harmed, and `record_approval`
+    seals it beside the approver in `notice.approved`). **A confession may only
     ever name the people a named human actually named**, and
     `correction.issued` is where that naming was sealed (folded into the
     hash chain, with the human in `actor_ref`). Anything else is a machine
