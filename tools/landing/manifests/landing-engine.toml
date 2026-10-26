@@ -117,7 +117,7 @@ lane = [
 not_carried = [
   {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-precheck-r3-6401.md", why = "its bytes fail the guard on person data, which names the kind phone; it is held for a decision of the founder"},
   {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-precheck-c5c-6419.md", why = "its bytes fail the guard on person data, which names the kind phone; it is held for a decision of the founder"},
-  {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-bypass-r3-6405.md", why = "an incomplete bypass door that, in its own words, found no blocking defect; it waits with the two prechecks on the founder's word"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-bypass-r3-6405.md", why = "a bypass door's report, incomplete by its own heading, whose blocking section names no defect; it stays held beside the two person-data prechecks while the founder weighs all three"},
   {path = "exchange/session-2026-10-11-claude/INV-LANDING-ENGINE-5141.md", why = "its bytes name a private working path and hold words the ruling-text screen classes as new, so it is held until the founder gives his word"},
   {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-5143-report.md", why = "its bytes name a private working path and hold words the ruling-text screen classes as new, so it is held until the founder gives his word"},
   {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-5143-round2-report.md", why = "its bytes name a private working path, so it is held until the founder gives his word"},
@@ -179,7 +179,7 @@ revert = "the engine's package, its test module, its manifests, its catalogue ma
 door = 5147
 round = 2
 id = "A1"
-disposition = "decided by the hand as the ruling cited here directs: only two reports sit in the code pull request, the final maker's and the signing door's, and that door is the checker named by the basis; each other report follows in a records part"
+disposition = "decided by the hand as the ruling cited here directs: only two reports sit in the code pull request, the final maker's and the signing door's, and that door is the checker named by the basis; each other report follows in a records part, except a report held back from the record, which the landing message names in its list of held reports with the reason, an exception of this record that is pending the founder and is not that ruling's direction"
 cite = "exchange/RULINGS_2026-10-14.md:9"
 
 [[decisions]]
