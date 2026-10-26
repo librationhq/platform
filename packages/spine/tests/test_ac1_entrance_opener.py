@@ -18,8 +18,9 @@ axis is moved only by the notice's honest end.
 `test_journey_1_member_reports.py` keeps it): after the fixture this file
 calls no organ. Every member act and every human act is an HTTP route; every
 machine act is `worker.beat`; everything else is a read, but for leg (a)'s
-positive controls and the story's last assertion, writes the database must
-refuse.
+positive controls (writes the database must refuse, a switch to READ WRITE,
+and a `SET ROLE` the database must refuse) and the story's last assertion,
+a write the database must refuse.
 
 **THREE INSTRUMENTS, EACH WITHIN ITS REACH.**
 - PostgreSQL's grants. `setUpClass` opens a superuser connection for the
@@ -32,15 +33,15 @@ refuse.
   lenders' included) fails for want of a grant. The health factory logs in as
   `ac1_story_health`, which can write `spine.provider_health` and no other
   table. The machine connection, the only other connection the class
-  holds, is used after the fixture only as `worker.beat`'s first argument.
-  Leg (a) opens with the belt's own witnesses: a write that matches no row,
+  holds, is used after the fixture only as `worker.beat`'s first argument,
+  and its class cleanup closes it. Leg (a) carries the belt's own witnesses: a write that matches no row,
   refused for want of privilege, and refused again after a switch to READ
   WRITE and a refused `SET ROLE postgres`; the catalog's word that the
-  reader holds no write on any table or sequence in schemas spine, graph,
-  console and intake_meta, and that the health role writes exactly one
-  table there; and the health factory's own login, refused the same kind
-  of write. The story's last assertions repeat the refused write and
-  re-read the checkpoint rows.
+  reader holds no write on any table and no use of any sequence in schemas
+  spine, graph, console and intake_meta, and that the health role writes
+  exactly one table there; and the health factory's own login, refused the
+  same kind of write. The story's last assertions repeat the refused write
+  and re-read the checkpoint rows.
 - The chain, by its rows and by the beat's own report. In product code only
   `store/anchor.py` inserts into `spine.checkpoints`, one row per call. The
   tenant's rows are asserted empty at leg (a) and just before the ending
@@ -57,7 +58,8 @@ refuse.
   attribute on an imported name, or on a chain through one, is loaded
   (never assigned or deleted) and drawn from a closed list per name (the
   three lenders of `LivingLoop` among them). Dynamic lookup is refused: the built-ins that look a name up
-  at run time (`getattr`, `vars`, `eval`, `__import__` and their kin),
+  at run time (`getattr`, `setattr`, `delattr`, `vars`, `globals`,
+  `locals`, `eval`, `exec`, `compile`, `__import__`, `breakpoint`),
   every dunder attribute, and every dunder name but `__file__`. The
   relayed-close and anchoring names are refused as identifiers. The
   attribute `machine` occurs at exactly four places (its connect, its
@@ -120,9 +122,10 @@ and stand-ins this file hands the product:
   connections is refused by nothing here unless it changes an asserted
   outcome. Nor does the tooth confine what is done with a value an allowed
   attribute names: `os.environ` and `living.EP` can be changed in place,
-  and `worker.beat` can be handed any argument. Until the story's final
-  assertion, any re-anchor, whatever path it takes, changes the checkpoint
-  rows or the beat's chain report, and so fails the story. The cleanup
+  and `worker.beat` can be handed any argument but its first. Until the
+  story's final assertion, any re-anchor (the product's anchor adds a row
+  on every call), whatever path it takes, changes the checkpoint rows or
+  the beat's chain report, and so fails the story. The cleanup
   runs after the final assertion and is not asserted.
 - The verification is the seat's RECORDED WEAKENING, not the reporter's word.
   A web reporter cannot be asked at these bytes: `ride_back.askable` refuses
@@ -189,7 +192,7 @@ FIXTURE_COUNTS = (
     "(SELECT count(*) FROM spine.member_contacts WHERE tenant_id = %s)")
 #: Each beat's chain report (`worker.beat`'s `out["chain"]`, the dict
 #: `worker._seal` returns), measured at these bytes. Beats 1 and 2 pass no
-#: signer, so they fold and anchor nothing; the ending beat's chain organ
+#: signer, so they fold but anchor nothing; the ending beat's chain organ
 #: anchors this one card (the terminal's own anchor is not in `out`).
 CHAIN_BEAT_1 = {"sealed": 13, "quarantined": 0, "anchored": 0,
                 "anchoring": "unconfigured"}
@@ -268,7 +271,8 @@ class EntranceOpener(unittest.TestCase):
         cls.addClassCleanup(cls.conn.close)
         cls.conn.execute(TENANT_SQL, (T,))
         # THE MACHINE'S CONNECTION, the one writable connection the class
-        # holds: after this method it is only `worker.beat`'s first argument.
+        # holds: after this method it is only `worker.beat`'s first argument,
+        # and its class cleanup closes it.
         cls.machine = psycopg.connect(db_util.DSN, autocommit=True)
         cls.addClassCleanup(cls.machine.close)
         cls.machine.execute(TENANT_SQL, (T,))
@@ -664,8 +668,8 @@ class EntranceOpener(unittest.TestCase):
         # methods and by closed allow-lists; it reads no string constant.
         # No SQL-verb check and no switch check: the reader is refused a
         # write by privilege whatever its session says, the machine
-        # connection reaches only `worker.beat`, and no other connection is
-        # opened by a name this file imports.
+        # connection reaches only `worker.beat`, and every `connect` in this
+        # file is one of four enumerated calls.
         imports = {
             ("", "ast", None), ("", "os", None), ("", "pathlib", None),
             ("", "unittest", None), ("datetime", "timedelta", None),
