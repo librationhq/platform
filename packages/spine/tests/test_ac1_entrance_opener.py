@@ -18,32 +18,57 @@ axis is moved only by the notice's honest end.
 `test_journey_1_member_reports.py` keeps it): after the fixture this file
 calls no organ. Every member act and every human act is an HTTP route; every
 machine act is `worker.beat`; everything else is a read, but for leg (a)'s
-positive control, a write the database must refuse.
+positive controls and the story's last assertion, writes the database must
+refuse.
 
 **THREE INSTRUMENTS, EACH WITHIN ITS REACH.**
-- The database. The fixture writes its rows through the machine
-  connection, which after the fixture only `_beat` uses. The story reads
-  through its own connection, opened read-only, so PostgreSQL refuses any
-  write the story sends through it (the lenders' included). Leg (a) opens
-  with a positive control: a write that matches no row, which the database
-  must refuse.
-- The checkpoint count. In product code only `store/anchor.py` inserts into
-  `spine.checkpoints`. The count for the tenant is asserted 0 at leg (a), 0
-  just before the ending beat, the measured count just after it, and the
-  same rows after the stranger's export, so a re-anchor before the ending
-  beat, or between it and the export's return, turns the story red
-  whatever route it takes.
-- The tooth, a text check over this file. It refuses the relayed-close and
-  anchoring names, any lender of `LivingLoop` but `_sign_in`, `_authority`
-  and `_skeptic`, the machine connection outside the fixture and `_beat`,
-  a new connection outside the fixture and `_mind`'s health factory, and,
-  outside the fixture, any identifier or string that names a switch out of
-  read-only. A name built at run time passes it; the first two instruments
-  do not depend on text.
+- PostgreSQL's grants. `setUpClass` opens a superuser connection for the
+  fixture and closes it before it returns; through it the fixture writes
+  the rows and creates two login roles in the class's own database. The
+  story reads as `ac1_story_reader`, which holds USAGE on schemas spine and
+  graph and SELECT on their tables, and nothing else: not a superuser, no
+  RLS bypass, a member of no role. No session statement grants a privilege
+  the role lacks, so each write the story sends on its connection (the
+  lenders' included) fails for want of a grant. The health factory logs in as
+  `ac1_story_health`, which can write `spine.provider_health` and no other
+  table. The machine connection, the only other connection the class
+  holds, is used after the fixture only as `worker.beat`'s first argument.
+  Leg (a) opens with the belt's own witnesses: a write that matches no row,
+  refused for want of privilege, and refused again after a switch to READ
+  WRITE and a refused `SET ROLE postgres`; the catalog's word that the
+  reader holds no write on any table or sequence in schemas spine, graph,
+  console and intake_meta, and that the health role writes exactly one
+  table there; and the health factory's own login, refused the same kind
+  of write. The story's last assertions repeat the refused write and
+  re-read the checkpoint rows.
+- The chain, by its rows and by the beat's own report. In product code only
+  `store/anchor.py` inserts into `spine.checkpoints`, one row per call. The
+  tenant's rows are asserted empty at leg (a) and just before the ending
+  beat, exactly the two rows derived from the card's own seqs just after
+  it, and the same rows after the stranger's export and at the story's
+  end. Each beat's chain report (`worker.beat`'s `out["chain"]`) is asserted
+  exactly: the first two beats anchor nothing, the ending beat anchors one
+  card. So a re-anchor before the ending beat turns the story red whatever
+  route it takes, and one after it adds a row that the later reads refuse.
+- The tooth, an `ast` check over this file. The class's own methods are the
+  only homes: a node at module level, in another class or in a module-level
+  function has no home, and every clause that permits by home refuses it;
+  a member name is bound once. Imports are a closed list, and every
+  attribute on an imported name, or on a chain through one, is loaded
+  (never assigned or deleted) and drawn from a closed list per name (the
+  three lenders of `LivingLoop` among them). Dynamic lookup is refused: the built-ins that look a name up
+  at run time (`getattr`, `vars`, `eval`, `__import__` and their kin),
+  every dunder attribute, and every dunder name but `__file__`. The
+  relayed-close and anchoring names are refused as identifiers. The
+  attribute `machine` occurs at exactly four places (its connect, its
+  `set_config`, its close in the cleanup, and `worker.beat`'s first
+  argument in `_beat`), and `connect` at exactly four (the fixture's
+  `with`, the reader's and the machine's assignments, and the health
+  factory's lambda).
 
 | leg | act | who |
 |---|---|---|
-| (a) belt, fresh | the positive control (a refused write); reads of `spine.checkpoints`, `spine.cards` and `spine.events` | the story's read-only connection |
+| (a) belt, fresh | the positive controls (refused writes, a refused `SET ROLE`); the catalog witnesses; reads of `spine.checkpoints`, `spine.cards` and `spine.events` | the story's reader connection; the health factory's connection |
 | (b) report | `POST /api/reports` | the MEMBER |
 | (b) understand, route, draft | **BEAT 1** (the stub mind, the fake wire) | the WORKER |
 | (c) notice | `POST /api/console/notices/{id}/approve` | NAMED HUMAN |
@@ -51,7 +76,7 @@ positive control, a write the database must refuse.
 | (c) notice ends | `POST /api/console/notices/{id}/resolve` | NAMED HUMAN |
 | (d) assign, acknowledge | `POST /api/console/cards/{id}/assign`, `POST /api/console/assignments/{id}/acknowledge` | NAMED HUMAN |
 | (d) the console close | `POST /api/console/work-orders/{wo_id}/close` `{"cause": "done"}` | NAMED HUMAN |
-| (e) clocks | `GET /api/console/stale`, `POST /api/console/stale/{task_id}/resolve` | NAMED HUMAN |
+| (e) clocks | `GET /api/console/stale`, `POST /api/console/stale/{task_id}/resolve` | NAMED HUMAN; the resolve seals no event on this card (measured), so this cell rests on the stale route's list emptying, not on a sealed act |
 | (f) verification | `POST /api/console/cards/{id}/attest-verification` | NAMED HUMAN |
 | (g) the ending | **BEAT 3** with the local test authority | the WORKER |
 | (h) the stranger | `GET /api/console/cards/{id}/export`, `verifier/verify_libration_export.py` | named human, ANOTHER PROCESS |
@@ -59,14 +84,21 @@ positive control, a write the database must refuse.
 **THE SEAMS.** Nothing in the product is patched; these are the arguments
 and stand-ins this file hands the product:
 - the stub mind, `worker.beat`'s `understanding` argument on the first beat
-  only, with a fake prompt builder and the model name `stub-model`;
+  only, with a fake prompt builder, the model name `stub-model` and the
+  taxonomy release `issue-taxonomy/v0` (the worker's own assembly reads the
+  release in force instead, `packages/spine/worker.py:2129`);
 - the mind's fixed `"business_hours"` window;
-- a `DbProviderHealth` the test builds over its own connection factory;
+- a `DbProviderHealth` the test builds over its own connection factory,
+  which logs in as `ac1_story_health`;
 - the beats' `window_at=None`;
 - the fixed beat clock `now=living.NOW` (2026-08-12 14:00 UTC); the routes
   are handed no clock and run on the real one;
 - the fake wire (`test_living_loop.FakeWire`);
-- the local test authority (`openssl`) for the ending beat and the verifier.
+- the local test authority (`openssl`) for the ending beat and the verifier;
+- the in-process transport: every route is called through
+  `fastapi.testclient.TestClient` over the app object, not over a socket;
+- the two login roles the fixture creates in the class's own database,
+  `ac1_story_reader` and `ac1_story_health`.
 
 **WHAT THIS CANNOT DO.**
 - The model is a stub: U1-U4 and U6-U8 are scripted answers, not an
@@ -78,12 +110,20 @@ and stand-ins this file hands the product:
   real time.
 - One audience member: the protect road with more than one recipient is not
   walked here.
-- The read-only belt covers the story's connection only. A write through a
-  writable connection the tooth cannot see (one opened by a name built at
-  run time, or a session switched out of read-only by a built string) is
-  refused by nothing here unless it changes an asserted outcome. A
-  re-anchor through any route, up to the export's return, is one that the
-  checkpoint count refuses.
+- A stand-in reached through an object the story holds, rather than
+  through a name this file imports, passes the tooth: the test client and
+  its app, the stub mind and its health store, a value a route or a beat
+  returns. The database refuses a write through such an object only on the
+  reader's connection or, beyond `spine.provider_health`, on the health
+  factory's. The routes connect with `SPINE_DATABASE_URL`, which the
+  fixture sets to the superuser's DSN, so a write through the app's own
+  connections is refused by nothing here unless it changes an asserted
+  outcome. Nor does the tooth confine what is done with a value an allowed
+  attribute names: `os.environ` and `living.EP` can be changed in place,
+  and `worker.beat` can be handed any argument. Until the story's final
+  assertion, any re-anchor, whatever path it takes, changes the checkpoint
+  rows or the beat's chain report, and so fails the story. The cleanup
+  runs after the final assertion and is not asserted.
 - The verification is the seat's RECORDED WEAKENING, not the reporter's word.
   A web reporter cannot be asked at these bytes: `ride_back.askable` refuses
   any report that is not a matched text (`not_an_sms_report`,
@@ -105,7 +145,6 @@ and stand-ins this file hands the product:
 import ast
 import os
 import pathlib
-import re
 import unittest
 from datetime import timedelta
 
@@ -137,11 +176,27 @@ TEXT = "The Aspen west door opener will not open the door for a wheelchair."
 #: - reporter_declined_and_no_sample_population: no one ever asks the
 #:   reporter, so the reporter never declines.
 REASON_CODE = "affected_people_unreachable"
-#: Checkpoint rows the ending beat writes for the tenant, measured at these
-#: bytes (beats 1 and 2 pass no signer, so they anchor nothing). Measured:
-#: two rows, seq 1-27 and seq 1-28, of a card whose 28 events are the
-#: tenant's only events.
-K_CHECKPOINTS = 2
+#: The two login roles the fixture creates in the class's own database
+#: (destroyed with it). The password is a test-only value, as `db_util.DSN`'s.
+READER = "ac1_story_reader"
+HEALTH = "ac1_story_health"
+ROLE_PASSWORD = "test"
+#: The four schemas the catalog witnesses read.
+SCHEMAS = ("spine", "graph", "console", "intake_meta")
+TENANT_SQL = "SELECT set_config('app.tenant_id',%s,false)"
+FIXTURE_COUNTS = (
+    "SELECT (SELECT count(*) FROM spine.memberships WHERE tenant_id = %s), "
+    "(SELECT count(*) FROM spine.member_contacts WHERE tenant_id = %s)")
+#: Each beat's chain report (`worker.beat`'s `out["chain"]`, the dict
+#: `worker._seal` returns), measured at these bytes. Beats 1 and 2 pass no
+#: signer, so they fold and anchor nothing; the ending beat's chain organ
+#: anchors this one card (the terminal's own anchor is not in `out`).
+CHAIN_BEAT_1 = {"sealed": 13, "quarantined": 0, "anchored": 0,
+                "anchoring": "unconfigured"}
+CHAIN_BEAT_2 = {"sealed": 8, "quarantined": 0, "anchored": 0,
+                "anchoring": "unconfigured"}
+CHAIN_BEAT_3 = {"sealed": 6, "quarantined": 0, "anchored": 1,
+                "anchoring": "on"}
 
 
 class EntranceOpener(unittest.TestCase):
@@ -154,8 +209,11 @@ class EntranceOpener(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         db_util.start_db()
-        cls._env = {k: os.environ.get(k) for k in (
-            "SPINE_DATABASE_URL", "SPINE_TENANT_ID", "SPINE_SESSION_SECRET")}
+        # Cleanups run last-in first-out, so the database stops last, and a
+        # `setUpClass` that raises after `start_db()` still runs them.
+        cls.addClassCleanup(db_util.stop_db)
+        cls.addClassCleanup(cls._restore, {k: os.environ.get(k) for k in (
+            "SPINE_DATABASE_URL", "SPINE_TENANT_ID", "SPINE_SESSION_SECRET")})
         os.environ["SPINE_DATABASE_URL"] = db_util.DSN
         os.environ["SPINE_TENANT_ID"] = T
         os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
@@ -163,49 +221,73 @@ class EntranceOpener(unittest.TestCase):
 
         from packages.spine.api.app import app
         cls.client = TestClient(app)
-        # THE TWO CONNECTIONS. The machine's is writable: the fixture's rows
-        # go through it, and after the fixture only `_beat` uses it. The
-        # story's is read-only for every statement it runs, so every write
-        # the story sends through it is one the database refuses. `set_config` is
-        # not a data write, so the read-only session may set its tenant.
-        cls.machine = psycopg.connect(db_util.DSN, autocommit=True)
-        cls.conn = psycopg.connect(
-            db_util.DSN, autocommit=True,
-            options="-c default_transaction_read_only=on")
-        for c in (cls.machine, cls.conn):
-            c.execute("SELECT set_config('app.tenant_id',%s,false)", (T,))
-        # ponytail: copied from `test_verification.RideBack.setUpClass`'s
-        # audience rows, cut to ONE person on the seeded opener, so the
-        # assessment has exactly one recipient and one notice is drafted;
-        # a shared fixture helper is the upgrade if a third story needs it.
+        # THE FIXTURE: a superuser connection, opened and closed here and
+        # never stored on the class. It creates the two roles and writes
+        # the rows.
+        # ponytail: the audience rows are copied from
+        # `test_verification.RideBack.setUpClass`'s, cut to ONE person on
+        # the seeded opener, so the assessment has exactly one recipient
+        # and one notice is drafted; a shared fixture helper is the upgrade
+        # if a third story needs it.
         story = living.NOW
-        with cls.machine.cursor() as cur:
-            cur.execute(
-                "INSERT INTO spine.memberships (tenant_id, member_ref, "
-                "entity_ref, relation, valid_from, source, as_of, "
-                "mirrored_at) VALUES (%s,%s,%s,'role',%s,'sis.roles',%s,%s)",
-                (T, living.OKAFOR, OPENER,
-                 story - timedelta(days=30),
-                 story - timedelta(hours=1), story))
-            for channel, endpoint in (("sms", living.EP[living.OKAFOR]),
-                                      ("email", "okafor@example.edu")):
+        with psycopg.connect(db_util.DSN, autocommit=True) as fx:
+            for role in (READER, HEALTH):
+                fx.execute("CREATE ROLE " + role + " LOGIN PASSWORD '"
+                           + ROLE_PASSWORD + "' NOSUPERUSER NOBYPASSRLS "
+                           "NOCREATEDB NOCREATEROLE NOREPLICATION")
+            fx.execute("GRANT USAGE ON SCHEMA spine, graph TO " + READER)
+            fx.execute("GRANT SELECT ON ALL TABLES IN SCHEMA spine, graph "
+                       "TO " + READER)
+            fx.execute("GRANT USAGE ON SCHEMA spine TO " + HEALTH)
+            fx.execute("GRANT SELECT, INSERT, UPDATE ON spine.provider_health "
+                       "TO " + HEALTH)
+            fx.execute(TENANT_SQL, (T,))
+            with fx.cursor() as cur:
                 cur.execute(
-                    "INSERT INTO spine.member_contacts (tenant_id, "
-                    "member_ref, channel, endpoint, source, as_of, "
-                    "mirrored_at) VALUES (%s,%s,%s,%s,'sis.contacts',%s,%s)",
-                    (T, living.OKAFOR, channel, endpoint,
+                    "INSERT INTO spine.memberships (tenant_id, member_ref, "
+                    "entity_ref, relation, valid_from, source, as_of, "
+                    "mirrored_at) VALUES (%s,%s,%s,'role',%s,'sis.roles',"
+                    "%s,%s)",
+                    (T, living.OKAFOR, OPENER,
+                     story - timedelta(days=30),
                      story - timedelta(hours=1), story))
+                for channel, endpoint in (("sms", living.EP[living.OKAFOR]),
+                                          ("email", "okafor@example.edu")):
+                    cur.execute(
+                        "INSERT INTO spine.member_contacts (tenant_id, "
+                        "member_ref, channel, endpoint, source, as_of, "
+                        "mirrored_at) VALUES (%s,%s,%s,%s,'sis.contacts',"
+                        "%s,%s)",
+                        (T, living.OKAFOR, channel, endpoint,
+                         story - timedelta(hours=1), story))
+            wrote = fx.execute(FIXTURE_COUNTS, (T, T)).fetchone()
+        # THE STORY'S CONNECTION logs in as the reader; RLS binds it, so it
+        # sets its own tenant (`set_config` is not a table write).
+        cls.conn = psycopg.connect(db_util.DSN, user=READER,
+                                   password=ROLE_PASSWORD, autocommit=True)
+        cls.addClassCleanup(cls.conn.close)
+        cls.conn.execute(TENANT_SQL, (T,))
+        # THE MACHINE'S CONNECTION, the one writable connection the class
+        # holds: after this method it is only `worker.beat`'s first argument.
+        cls.machine = psycopg.connect(db_util.DSN, autocommit=True)
+        cls.addClassCleanup(cls.machine.close)
+        cls.machine.execute(TENANT_SQL, (T,))
+        # VISIBILITY: the reader sees the rows the superuser wrote, so an
+        # empty read later is the tenant's truth, not the reader's blindness.
+        read = cls.conn.execute(FIXTURE_COUNTS, (T, T)).fetchone()
+        if read != wrote or 0 in wrote:
+            raise AssertionError(
+                f"the story's reader does not see the fixture's rows: it "
+                f"reads (memberships, contacts) {read}, the fixture wrote "
+                f"{wrote}")
 
-    @classmethod
-    def tearDownClass(cls):
-        cls.conn.close()
-        cls.machine.close()
-        for k, v in cls._env.items():
+    @staticmethod
+    def _restore(env):
+        for k, v in env.items():
             if v is None:
                 os.environ.pop(k, None)
             else:
                 os.environ[k] = v
-        db_util.stop_db()
 
     # ── reads ────────────────────────────────────────────────────────────
     def _q(self, sql, *params):
@@ -225,6 +307,14 @@ class EntranceOpener(unittest.TestCase):
     def _checkpoints(self):
         return self._q("SELECT seq_from, seq_to FROM spine.checkpoints "
                        "WHERE tenant_id = %s ORDER BY seq_to", T)
+
+    def _refused_write(self):
+        with self.assertRaises(
+                psycopg.errors.InsufficientPrivilege,
+                msg="the story's connection can write: a zero-row DELETE "
+                    "was not refused for want of privilege"):
+            self.conn.execute("DELETE FROM spine.cards WHERE tenant_id = %s "
+                              "AND false", (T,))
 
     def _mind(self, release):
         # ponytail: the stub mind's shape, copied from
@@ -259,7 +349,9 @@ class EntranceOpener(unittest.TestCase):
             taxonomy_release="issue-taxonomy/v0",
             window_at=lambda now: "business_hours",
             health=DbProviderHealth(
-                lambda: psycopg.connect(db_util.DSN, autocommit=True)))
+                lambda: psycopg.connect(db_util.DSN, user=HEALTH,
+                                        password=ROLE_PASSWORD,
+                                        autocommit=True)))
 
     def _beat(self, mind=None, sign=None, ca=None):
         wire = living.FakeWire()
@@ -273,15 +365,52 @@ class EntranceOpener(unittest.TestCase):
             self):
         # ── (a) THE BELT, then A FRESH TENANT: no card, no card-bearing
         # event, no checkpoint.
-        # The positive control: one write through the story's connection.
-        # `AND false` matches no row, so it cannot change a row even with
-        # the belt off; it is built from a spine table, the tenant
-        # predicate and `false`, and the database must refuse it as a write.
+        # (i) The positive control: one write through the story's
+        # connection. `AND false` matches no row, so it cannot change a row
+        # even with the belt off; the database must refuse it for want of
+        # privilege.
+        self._refused_write()
+        # (ii) A switch to READ WRITE is accepted and grants nothing; a bid
+        # for the superuser's role is refused; the write is still refused.
+        self.conn.execute(
+            "SET SESSION CHARACTERISTICS AS TRANSACTION READ WRITE")
         with self.assertRaises(
-                psycopg.errors.ReadOnlySqlTransaction,
-                msg="the story's connection can write after the fixture"):
-            self.conn.execute("DELETE FROM spine.cards WHERE tenant_id = %s "
-                              "AND false", (T,))
+                psycopg.errors.InsufficientPrivilege,
+                msg="the story's connection took the superuser's role"):
+            self.conn.execute("SET ROLE postgres")
+        self._refused_write()
+        # (iii) The catalog's word on both roles.
+        self.assertEqual(
+            self._q("SELECT session_user, current_user, rolsuper, "
+                    "rolbypassrls FROM pg_roles WHERE rolname = "
+                    "current_user"), [(READER, READER, False, False)],
+            "the story's connection is not the plain reader role")
+        self.assertEqual(
+            self._q("SELECT count(*) FROM pg_auth_members m JOIN pg_roles r "
+                    "ON r.oid = m.member WHERE r.rolname = current_user"),
+            [(0,)], "the reader is a member of a role")
+        tables = self._q(
+            "SELECT n.nspname || '.' || c.relname, has_table_privilege("
+            "current_user, c.oid, 'INSERT,UPDATE,DELETE,TRUNCATE'), "
+            "has_table_privilege(%s, c.oid, 'INSERT,UPDATE,DELETE,TRUNCATE') "
+            "FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+            "WHERE n.nspname = ANY(%s) AND c.relkind IN ('r','p','v','m','f') "
+            "ORDER BY 1", HEALTH, list(SCHEMAS))
+        self.assertTrue(tables, "the catalog witness checked no table")
+        self.assertEqual([t for t, w, _h in tables if w], [],
+                         f"the reader can write a table (of {len(tables)} "
+                         f"checked)")
+        self.assertEqual([t for t, _w, h in tables if h],
+                         ["spine.provider_health"],
+                         f"the health role does not write exactly "
+                         f"spine.provider_health (of {len(tables)} checked)")
+        self.assertEqual(
+            self._q("SELECT n.nspname || '.' || c.relname FROM pg_class c "
+                    "JOIN pg_namespace n ON n.oid = c.relnamespace WHERE "
+                    "n.nspname = ANY(%s) AND c.relkind = 'S' AND "
+                    "has_sequence_privilege(current_user, c.oid, "
+                    "'USAGE,UPDATE')", list(SCHEMAS)), [],
+            "the reader can use or advance a sequence")
         self.assertEqual(self._checkpoints(), [],
                          "the tenant is not fresh: a checkpoint exists "
                          "before the story")
@@ -295,6 +424,20 @@ class EntranceOpener(unittest.TestCase):
             "the tenant is not fresh: a card-bearing event exists before "
             "the story")
         release = self._release()
+        mind = self._mind(release)
+        # The health factory's own login: the health role, refused a write
+        # on a story table.
+        with mind.health._connect() as hc:
+            self.assertEqual(
+                hc.execute("SELECT session_user, current_user").fetchone(),
+                (HEALTH, HEALTH),
+                "the health factory does not log in as the health role")
+            with self.assertRaises(
+                    psycopg.errors.InsufficientPrivilege,
+                    msg="the health factory's connection can write a story "
+                        "table"):
+                hc.execute("DELETE FROM spine.member_contacts WHERE "
+                           "tenant_id = %s AND false", (T,))
 
         # ── (b) A MEMBER REPORTS BY WEB; BEAT 1 UNDERSTANDS, ROUTES, DRAFTS.
         r = self.client.post("/api/reports", json={
@@ -304,9 +447,12 @@ class EntranceOpener(unittest.TestCase):
         self.assertEqual(r.json()["disposition"], "admitted",
                          f"the web report was not admitted: {r.text}")
         card = r.json()["card_id"]
-        out, _wire = self._beat(mind=self._mind(release))
+        out, _wire = self._beat(mind=mind)
         self.assertEqual(out["errors"], {},
                          f"the understanding beat refused: {out}")
+        self.assertEqual(out["chain"], CHAIN_BEAT_1,
+                         "the first beat's chain report is not the measured "
+                         "one (it anchors nothing)")
         routes = self._q(
             "SELECT payload FROM spine.events WHERE tenant_id = %s AND "
             "card_id = %s AND literal = 'route.resolved'", T, card)
@@ -333,6 +479,9 @@ class EntranceOpener(unittest.TestCase):
                          f"the seat's approval was refused: {r.text}")
         out, wire = self._beat()
         self.assertEqual(out["errors"], {}, f"the send beat refused: {out}")
+        self.assertEqual(out["chain"], CHAIN_BEAT_2,
+                         "the send beat's chain report is not the measured "
+                         "one (it anchors nothing)")
         self.assertEqual(wire.sent, [living.EP[living.OKAFOR]],
                          "the send beat did not reach the one audience "
                          "member over the fake wire")
@@ -428,23 +577,32 @@ class EntranceOpener(unittest.TestCase):
         out, _wire = self._beat(sign=sign, ca=ca)
         self.assertEqual(out["errors"], {},
                          f"the ending beat refused: {out}")
+        self.assertEqual(out["chain"], CHAIN_BEAT_3,
+                         "the ending beat's chain report is not the measured "
+                         "one (its chain organ anchors this one card)")
         self.assertEqual(out["terminal"],
                          {"resolved": 1, "returned": 0, "held": []},
                          "the ending beat did not resolve exactly this card")
         self.assertEqual(self._tuple(card),
                          ("resolved", "verified_resolved", "protect_complete"),
                          f"the ending beat did not resolve the card: {out}")
-        # The ending beat writes K_CHECKPOINTS rows (measured), and each
-        # row's first and last seq are events of this card.
+        # The ending beat writes exactly two rows (measured), derived from
+        # this card's own seqs: both start at its first event; the chain
+        # organ's ends at the event before `card.proof_finalized`, and the
+        # terminal's ends at the card's last event.
         ended = self._checkpoints()
-        seqs = [s for (s,) in self._q(
-            "SELECT seq FROM spine.events WHERE tenant_id = %s AND "
-            "card_id = %s ORDER BY seq", T, card)]
+        ev = self._q("SELECT seq, literal FROM spine.events WHERE "
+                     "tenant_id = %s AND card_id = %s ORDER BY seq", T, card)
+        final = [i for i, (_s, lit) in enumerate(ev)
+                 if lit == "card.proof_finalized"]
+        self.assertEqual(len(final), 1, "not exactly one card.proof_finalized "
+                                        f"event on the card: {ev}")
         self.assertEqual(
-            [(f in seqs and t in seqs) for f, t in ended],
-            [True] * K_CHECKPOINTS,
-            f"the ending did not anchor exactly this card's events "
-            f"{K_CHECKPOINTS} time(s): checkpoints {ended}, card seqs {seqs}")
+            ended, [(ev[0][0], ev[final[0] - 1][0]), (ev[0][0], ev[-1][0])],
+            f"the ending's checkpoint rows are not the two derived from the "
+            f"card's seqs (first event to the one before "
+            f"card.proof_finalized, first event to the last): checkpoints "
+            f"{ended}, card events {ev}")
 
         # ── (h) THE STRANGER: the route's export, GREEN in another process,
         # carries this card's story in order.
@@ -462,13 +620,17 @@ class EntranceOpener(unittest.TestCase):
              lambda e: (e["actor_type"], e["actor_ref"]) == human),
             ("notice.resolved",
              lambda e: (e["actor_type"], e["actor_ref"]) == human),
+            ("assign.assigned",
+             lambda e: (e["actor_type"], e["actor_ref"]) == human),
+            ("assign.acknowledged",
+             lambda e: (e["actor_type"], e["actor_ref"]) == human),
             ("workorder.closed",
              lambda e: (e["actor_type"], e["actor_ref"]) == human
              and e["payload"].get("cause") == "done"),
             ("verification.class_selected",
              lambda e: (e["actor_type"], e["actor_ref"]) == human
              and e["payload"].get("class") == "operator_attestation"
-             and e["payload"].get("override", {}).get("old")
+             and (e["payload"].get("override") or {}).get("old")
              == "reporter_ride_back"),
             ("verification.confirmed",
              lambda e: (e["actor_type"], e["actor_ref"]) == human
@@ -489,55 +651,191 @@ class EntranceOpener(unittest.TestCase):
                       f"this story's act AFTER the acts before it: "
                       f"{[(e['literal'], e['actor_type'], e['actor_ref']) for e in events]}")  # noqa: E501
             rest = rest[hits[0] + 1:]
+        # The reader still holds no write when the story ends, and the
+        # checkpoint rows are still the ending's.
+        self._refused_write()
+        self.assertEqual(self._checkpoints(), ended,
+                         "a checkpoint was written after the ending")
 
-    # ── THE TOOTH: what a text check over this file can confine ─────────
-    def test_the_TOOTH_no_relayed_close_or_anchoring_name_no_other_lender_no_writable_connection_but_the_beats(  # noqa: E501
+    # ── THE TOOTH: what an `ast` check over this file confines ──────────
+    def test_the_TOOTH_closed_imports_and_attributes_no_dynamic_lookup_no_relayed_close_or_anchoring_name_machine_and_connect_only_at_their_four_places(  # noqa: E501
             self):
-        # It reads identifiers and string constants only; a name built at
-        # run time passes it. No SQL-verb text check: every SQL string here
-        # goes to the read-only story connection (the database refuses a
-        # write) or to the machine connection (confined below), so one
-        # would add no reach. `read[_]only` names both session switches
-        # (`default_transaction_` and `transaction_` + that word) in SET,
-        # RESET, set_config, libpq options and psycopg's attribute;
-        # `read\s+write` names every transaction-mode clause (BEGIN, START
-        # TRANSACTION, SET TRANSACTION, SET SESSION CHARACTERISTICS). RESET
-        # ALL leaves the session read-only (measured: the write after it is
-        # refused). The brackets and `\s` keep the pattern from matching
-        # itself.
-        switch = re.compile(r"read[_]only|read\s+write", re.I)
+        # DB-free. It confines by node position inside the class's own
+        # methods and by closed allow-lists; it reads no string constant.
+        # No SQL-verb check and no switch check: the reader is refused a
+        # write by privilege whatever its session says, the machine
+        # connection reaches only `worker.beat`, and no other connection is
+        # opened by a name this file imports.
+        imports = {
+            ("", "ast", None), ("", "os", None), ("", "pathlib", None),
+            ("", "unittest", None), ("datetime", "timedelta", None),
+            ("", "psycopg", None), ("packages.spine", "worker", None),
+            ("packages.spine.tests", "db_util", None),
+            ("packages.spine.tests", "test_living_loop", "living"),
+            ("packages.spine.understand.health_store", "DbProviderHealth",
+             None),
+            ("fastapi.testclient", "TestClient", None),
+            ("packages.spine.api.app", "app", None)}
+        allowed = {
+            "ast": {"Assign", "AsyncFunctionDef", "Attribute", "Call",
+                    "ClassDef", "Constant", "Expr", "FunctionDef", "Import",
+                    "ImportFrom", "Lambda", "Load", "Name", "alias", "arg",
+                    "iter_child_nodes", "keyword", "parse", "walk",
+                    "withitem"},
+            "os": {"environ"}, "os.environ": {"get", "pop"},
+            "pathlib": {"Path"}, "unittest": {"TestCase"},
+            "timedelta": set(), "psycopg": {"connect", "errors"},
+            "psycopg.errors": {"InsufficientPrivilege"},
+            "worker": {"beat", "Understanding"},
+            "db_util": {"start_db", "stop_db", "DSN", "TENANT"},
+            "living": {"LivingLoop", "FakeWire", "NOW", "OKAFOR", "EP"},
+            "living.LivingLoop": {"_sign_in", "_authority", "_skeptic"},
+            "DbProviderHealth": set(), "TestClient": set(), "app": set()}
+        modules = {"ast", "os", "pathlib", "unittest", "psycopg", "worker",
+                   "db_util", "living"}
+        dynamic = {"getattr", "setattr", "delattr", "vars", "globals",
+                   "locals", "eval", "exec", "compile", "__import__",
+                   "breakpoint"}
+
+        def dunder(s):
+            return s.startswith("__") and s.endswith("__")
+
+        def dotted(n):
+            parts = []
+            while isinstance(n, ast.Attribute):
+                parts.insert(0, n.attr)
+                n = n.value
+            return ".".join([n.id, *parts]) if isinstance(n, ast.Name) else None
+
         tree = ast.parse(pathlib.Path(__file__).read_text(encoding="utf-8"))
         up = {c: p for p in ast.walk(tree) for c in ast.iter_child_nodes(p)}
-        home = {}
-        for fn in ast.walk(tree):
-            if isinstance(fn, ast.FunctionDef):
-                home.update({n: fn.name for n in ast.walk(fn) if n not in home})
+        owner = [n for n in tree.body
+                 if isinstance(n, ast.ClassDef) and n.name == "EntranceOpener"]
+        self.assertEqual(len(owner), 1, "home: not exactly one EntranceOpener "
+                                        "class in the module body")
+        body = owner[0].body
+        self.assertEqual(
+            [s.lineno for s in body if not isinstance(
+                s, (ast.Assign, ast.FunctionDef)) and not (
+                isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant))],
+            [], "home: a class-body statement that is not a docstring, a "
+                "plain binding or a method")
+        bound = [s.name for s in body if isinstance(s, ast.FunctionDef)] + [
+            t.id for s in body if isinstance(s, ast.Assign)
+            for t in s.targets if isinstance(t, ast.Name)]
+        self.assertEqual(sorted(bound), sorted(set(bound)),
+                         f"home: a class member's name is bound twice: "
+                         f"{sorted(bound)}")
+        home = {n: m.name for m in body if isinstance(m, ast.FunctionDef)
+                for n in ast.walk(m)}
+        m_sites, c_sites = [], []
         for n in ast.walk(tree):
-            fn, at = home.get(n), getattr(n, "lineno", "?")
+            if not isinstance(n, (ast.Import, ast.ImportFrom, ast.Name,
+                                  ast.Attribute, ast.keyword, ast.arg,
+                                  ast.FunctionDef, ast.AsyncFunctionDef,
+                                  ast.ClassDef, ast.alias)):
+                continue
+            fn, p, at = home.get(n), up.get(n), f"line {n.lineno}"
+            if isinstance(n, (ast.Import, ast.ImportFrom)):
+                src = "" if isinstance(n, ast.Import) else (
+                    "." * n.level + (n.module or ""))
+                for a in n.names:
+                    self.assertIn((src, a.name, a.asname), imports,
+                                  f"imports: {src} {a.name} as {a.asname} is "
+                                  f"outside the closed list at {at}")
             ids = ({n.id} if isinstance(n, ast.Name)
                    else {n.attr} if isinstance(n, ast.Attribute)
-                   else {n.arg} if isinstance(n, ast.keyword) and n.arg
+                   else {n.arg} if isinstance(n, (ast.keyword, ast.arg))
+                   and n.arg
+                   else {n.name} if isinstance(n, (ast.FunctionDef,
+                                                   ast.AsyncFunctionDef,
+                                                   ast.ClassDef))
                    else {n.asname, *n.name.split(".")} - {None}
                    if isinstance(n, ast.alias) else set())
             self.assertFalse(ids & {"record_poll", "checkpoint_card"},
                              f"names: a relayed close or an anchoring name "
-                             f"is back at line {at}: {ids}")
-            if "LivingLoop" in ids:
-                self.assertIn(getattr(up[n], "attr", None),
-                              {"_sign_in", "_authority", "_skeptic"},
-                              f"lenders: a LivingLoop lender outside the "
-                              f"allow-list at line {at}")
-            if "machine" in ids:
-                self.assertIn(fn, {"setUpClass", "tearDownClass", "_beat"},
-                              f"machine: the writable connection is used "
-                              f"outside the fixture and the beat at line {at}")
+                             f"is back at {at}: {ids}")
+            self.assertFalse(ids & dynamic, f"dynamic lookup: {ids & dynamic} "
+                                            f"at {at}")
+            if isinstance(n, ast.Name):
+                self.assertFalse(dunder(n.id) and n.id != "__file__",
+                                 f"dynamic lookup: the dunder name {n.id} at "
+                                 f"{at}")
+                if n.id in modules:
+                    self.assertTrue(
+                        isinstance(p, ast.Attribute) and p.value is n
+                        and isinstance(n.ctx, ast.Load),
+                        f"aliases: the module name {n.id} is used other than "
+                        f"as an attribute's base at {at}")
+            if isinstance(n, ast.Attribute):
+                self.assertFalse(dunder(n.attr), f"dynamic lookup: the dunder "
+                                                 f"attribute {n.attr} at {at}")
+                base = dotted(n.value)
+                if base is not None and base.split(".")[0] in allowed:
+                    self.assertIn(n.attr, allowed.get(base, set()),
+                                  f"attributes: {base}.{n.attr} is outside "
+                                  f"the closed list at {at}")
+                    self.assertIsInstance(n.ctx, ast.Load,
+                                          f"attributes: {base}.{n.attr} is "
+                                          f"assigned or deleted at {at}")
+            if isinstance(n, ast.Attribute) and n.attr == "machine":
+                pp = up.get(p)
+                site = None
+                if dotted(n) not in ("cls.machine", "self.machine"):
+                    pass
+                elif (fn == "setUpClass" and isinstance(p, ast.Assign)
+                      and p.targets == [n] and isinstance(p.value, ast.Call)
+                      and dotted(p.value.func) == "psycopg.connect"):
+                    site = "its connect"
+                elif (fn == "setUpClass" and isinstance(p, ast.Attribute)
+                      and p.attr == "execute" and isinstance(pp, ast.Call)
+                      and pp.func is p and len(pp.args) == 2
+                      and dotted(pp.args[0]) == "TENANT_SQL"):
+                    site = "its set_config"
+                elif (fn == "setUpClass" and isinstance(p, ast.Attribute)
+                      and p.attr == "close" and isinstance(pp, ast.Call)
+                      and dotted(pp.func) == "cls.addClassCleanup"
+                      and pp.args == [p]):
+                    site = "its close in the cleanup"
+                elif (fn == "_beat" and isinstance(p, ast.Call)
+                      and dotted(p.func) == "worker.beat"
+                      and p.args[:1] == [n]):
+                    site = "worker.beat's first argument"
+                self.assertIsNotNone(site, f"machine: the writable connection "
+                                           f"occurs outside its four places "
+                                           f"at {at}")
+                m_sites.append(site)
             if "connect" in ids:
-                self.assertIn(fn, {"setUpClass", "_mind"},
-                              f"connect: a connection is opened outside the "
-                              f"fixture and the health factory at line {at}")
-            text = ids | ({n.value} if isinstance(n, ast.Constant)
-                          and isinstance(n.value, str) else set())
-            if fn != "setUpClass":
-                self.assertFalse([t for t in text if switch.search(t)],
-                                 f"switch: a way out of read-only is written "
-                                 f"outside the fixture at line {at}")
+                host = up.get(p)
+                site = None
+                if not (isinstance(n, ast.Attribute)
+                        and dotted(n) == "psycopg.connect"
+                        and isinstance(p, ast.Call) and p.func is n):
+                    pass
+                elif (fn == "setUpClass" and isinstance(host, ast.withitem)
+                      and host.context_expr is p):
+                    site = "the fixture's with"
+                elif (fn == "setUpClass" and isinstance(host, ast.Assign)
+                      and host.value is p):
+                    site = {"cls.conn": "the reader's assignment",
+                            "cls.machine": "the machine's assignment"}.get(
+                        dotted(host.targets[0])
+                        if len(host.targets) == 1 else None)
+                elif (isinstance(host, ast.Lambda) and host.body is p
+                      and isinstance(up.get(host), ast.Call)
+                      and dotted(up[host].func) == "DbProviderHealth"
+                      and up[host].args == [host]):
+                    site = "the health factory's lambda"
+                self.assertIsNotNone(site, f"connect: a connection is opened "
+                                           f"outside its four places at {at}")
+                c_sites.append(site)
+        self.assertEqual(sorted(m_sites), sorted([
+            "its connect", "its set_config", "its close in the cleanup",
+            "worker.beat's first argument"]),
+            "machine: the writable connection does not occur exactly once at "
+            "each of its four places")
+        self.assertEqual(sorted(c_sites), sorted([
+            "the fixture's with", "the reader's assignment",
+            "the machine's assignment", "the health factory's lambda"]),
+            "connect: a connection is not opened exactly once at each of its "
+            "four places")
