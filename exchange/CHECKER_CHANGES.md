@@ -2262,3 +2262,21 @@ The apply harness printed:
 - **Ruling 64(b):** no. The census's exact equality and its 27 strings are unchanged, and no count pin moves in this entry. Entry 36's three pins are carried, and each reds alone when reverted at this head (the maker's report).
 - **Revert:** this entry's commit and `ef3bb4e89` together, newest first, and with the whole unit, never alone: the census pins the bytes the contract binds. No revert has been run.
 - **Digest:** the next digest after the landing.
+
+## 38 (provisional) · 2026-10-26 — MD-4's member session adds two session-less routes to journey 1's census, and the named replay re-binds journey 1 (maker 6660, stream C; rulings 64, 123, 144, 235 and 241)
+
+*Written by maker 6660 (Claude Opus 5.5) inside its branch `claude/c-md4-session-6660`, stacked on MD-3's head `580b8e6af`, under ruling 235. The number 38 is provisional and the hand assigns it at integration. Nothing above is edited.*
+
+- **What changed in the bound file:**
+  - `packages/spine/tests/test_journey_1_member_reports.py` (+24 −2 against `580b8e6af`), in this branch's commit `eeec1778a`: `SESSIONLESS` gains `GET /m/record` and `POST /m/logout` with a dated reason each, 27 → 29 entries by syntax tree; one dated correction line follows the code check's reason, one follows the comment above the set, and the docstring's struck count of session-less POSTs not probed for their answers moves to nine. No other line moves.
+  - `tools/stranger_sources.json` (+1 −1), in this entry's commit: journey 1's one digest moves from `141751cbef2229a918602e4c7452a53068b2116c314e5053f3eef548783bda95` to `3dc4ee72cc84286de01c6ef3ad623bb627f24ae20623ed8f4968a2a92ec8e82e`. Only that value moved: the two contracts, loaded as JSON, compare equal once it is reset, and their key order is equal.
+- **Why:** the census pins the route set exactly, and the member session adds two routes a caller reaches with no operator session (ruling 144). `check_source` (`tools/stranger.py:132-150`) refuses bound bytes whose sha256 is not the contract's.
+- **Ruling 123, by condition number:**
+  - 1 and 2: owed to this round's doors, entered by a later dated line.
+  - 3: one file, one digest (above).
+  - 4: at this branch's commit `eeec1778a`, before the re-binding, `check_source()` refused, naming journey 1's file (2026-10-26T08:43:33Z, `date -u`), and `test_stranger` answered FAILED (errors=44); at this branch's first two commits, `bad4c6e65` and `024810469`, `check_source()` returned without raising. The maker's report quotes each.
+  - 5: this entry, the revert and the digest below.
+- **The guard:** no permission guard stopped the contract's edit in this commit.
+- **Ruling 64(b):** no. The census keeps its exact equality; two strings are added; no count pin moves in this entry.
+- **Revert:** this entry's commit and `eeec1778a` together, newest first, and with the whole unit, never alone: the census pins the bytes the contract binds. No revert has been run.
+- **Digest:** the next digest after the landing.
