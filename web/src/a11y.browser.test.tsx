@@ -55,7 +55,7 @@
 // 350 ms apart; motion that returns to the same place at both samples is
 // not seen.
 //
-// NOT MEASURED ELSEWHERE: L2 reads the banner's 911 and 555-0199 from
+// ALSO UNSEEN: L2 reads the banner's 911 and 555-0199 from
 // `textContent`, so a number hidden by `font-size: 0`, colour, `clip-path`
 // or `visibility` is unseen there; each leg opens only the widths its title
 // names (320, 768, 1,440; the L4 legs 320 only); Enter's landing on
@@ -780,9 +780,10 @@ describe('L4 — the profiles at 320px (automated injection and emulation; no na
             const n = parseFloat(x) * (x.trim().endsWith('ms') ? 0.001 : 1)
             return Number.isFinite(n) ? n : Infinity }))
           const name = (el: Element) => `${el.tagName}${[...el.classList].map((c) => `.${c}`).join('')}`
-          // Motion by any means, measured: every element's box rect and
-          // computed `transform`, sampled twice 350 ms apart (a script loop
-          // that writes styles shows here though no animation exists).
+          // Motion of a box, measured: every element's box rect and computed
+          // `transform`, sampled twice 350 ms apart, so a script loop that
+          // moves a box shows here though no animation exists. A box back
+          // in the same place at both samples is not seen.
           const sample = () => els.map((el) => {
             const b = el.getBoundingClientRect()
             return `${b.left},${b.top},${b.width},${b.height} ${getComputedStyle(el).transform}`
