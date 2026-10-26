@@ -870,7 +870,7 @@ class TextedEmergencyEndsByANamedHumansOwnAttempt(unittest.TestCase):
         invisible reason, or a real person's number typed into the reason.
         (2026-10-12, J6 round 3, door 5041's A6: ~~"a card that holds a
         report that did not arrive by text"~~ — since the founder's ruling
-        246 an old web or mixed card whose page never confirmed the guidance
+        246 an old web or mixed card with no render confirmation from its page
         takes the attempt, past `UNRENDERED_MINUTES`; (b) and (d) here are
         refused because they are young, which I2 now asserts by name, and
         `NeverRenderedWebCardIsOwnedAndEnds` witnesses the old ones.)
@@ -1155,13 +1155,13 @@ class TextedEmergencyEndsByANamedHumansOwnAttempt(unittest.TestCase):
 
 
 # ═════════════════════════════════════════════════════════════════════════
-# A WEB DISTRESS CARD WHOSE PAGE NEVER CONFIRMED THE GUIDANCE — the
-# founder's ruling 246 of 2026-10-11 (`exchange/RULINGS_2026-10-11.md`), as
-# offered and selected: "After the new sweep pass finds and pages such a
-# card (N minutes, provisional under ruling 72; 2 minutes matches ruling
-# 189), ruling 126's act applies to it exactly as to a texted card". Found
-# by investigator 4955 (INV-J6): a closed tab, a crash, a queued report or an
-# old bundle leaves the card `engaged` with no episode, no page, no clock and
+# A WEB DISTRESS CARD WITH NO RENDER CONFIRMATION FROM ITS PAGE — the
+# founder's ruling 246 (`exchange/RULINGS_2026-10-11.md:49`) and the option
+# selected there: as built, the sweep's pass 1c takes and pages such a card
+# once its age passes the provisional clock (PS-106, under ruling 72; its
+# 2 minutes equal ruling 189's cadence); from then on, the act of ruling 126
+# applies as on a texted card. Investigator 4955 (INV-J6) found that a crash,
+# a shut tab, a stale bundle or a queued report leaves it `engaged`: no episode, page, clock,
 # no human. Written by maker 4956 on 2026-10-11, RED on EM-1's tip
 # `df4ffa79` before pass 1c, the widened act and the claimed owner's clock.
 #
@@ -1184,8 +1184,8 @@ _WEB_END = ["report.received", "redirect.handoff_progress", "page.sent",
 
 
 class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
-    """Ruling 246: a web distress card whose page never confirmed the
-    guidance is found and paged once it is older than the provisional clock,
+    """Ruling 246: a web distress card with no render confirmation from its
+    page is taken and paged once past PS-106's provisional minutes, and
     a named human may then record their own attempt exactly as on a texted
     card, and a claimed owner's silence escalates on ruling 189's cadence.
 
@@ -1270,8 +1270,8 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
         episode; 3 one page, for `old`; 4 a named human claims it; 5 the
         young card's attempt is refused 409, the sentence naming the moment
         it becomes eligible, nothing staged; 6 the holds read opens the act
-        on `old` (`attempt_open`) and not on `young`; 7 the named human
-        records their own attempt on `old` → `contact_attempted`; 8 the
+        on `old` (`attempt_open`) and not on `young`; 7 the seated operator
+        enters an attempt of their own on `old` → contact_attempted; 8:
         incumbent confirmation applies; 9 the beat ends the episode
         `human_confirmed`; 10 the stranger verifies the route's export GREEN:
         the human's attempt in their name, and no deflection.
@@ -1347,7 +1347,7 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
             # read, PS-106's own value, never a literal in the page.)
             from packages.spine.triage.release import UNRENDERED_MINUTES
             self.assertEqual(holds.json().get("unrendered_minutes"), UNRENDERED_MINUTES, card)
-        # 7. the named human records their own attempt
+        # 7. the seated operator enters an attempt of their own
         attempted = self._attempt(old)
         self.assertEqual(attempted.status_code, 200, attempted.text)
         self.assertEqual(self._overlay_of(old), "contact_attempted")
@@ -1380,7 +1380,7 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
         and then rendered late (the tab came back) is stranded — the episode
         never closes, the render's own advance is refused, or the late
         render re-arms an automatic ladder that the episode can no longer
-        enter; or a human's recorded attempt is accepted on a card the
+        enter; or an attempt a human recorded is accepted on a card the
         surface did render, claiming a second, invented contact.
 
         Construction: one fresh isolated campus; one web danger report,
@@ -1438,8 +1438,8 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
         self.assertEqual(gh.cutc_operations(self, card), ["discovered", "human_confirmed"])
 
     def test_a_CLAIMED_owners_silence_ESCALATES_on_the_CADENCE(self):
-        """W-J6-3 — witness (f) of the unit: ruling 189's "2 min per contact,
-        3 attempts before next rung", on a claimed manual episode.
+        """W-J6-3 — witness (f) of the unit: ruling 189 (`exchange/RULINGS_2026-09-30.md:428`)
+        sets 2 minutes a contact and 3 attempts, then the next rung; here on a claimed manual episode.
 
         Failure mode: a named human claims the emergency and then nothing
         happens — no attempt, no confirmation — and no clock notices; or the
@@ -1936,7 +1936,7 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
                          (True, False), "two attempts and no render read as the page confirming")
 
     def test_W_J6_12_neither_a_RENDER_nor_another_clocks_TASK_mutes_the_claimed_owners_clock(self):
-        """W-J6-12 — only a named human's recorded attempt restarts the two
+        """W-J6-12 — only an attempt a seated operator recorded restarts the two
         minutes, and only a `handoff_unconfirmed` task stands (door 5041's
         A1, its probes PC and PF, σC and σF).
 
@@ -2063,7 +2063,7 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
                          "a late render re-armed a clock a named human answered")
 
     def test_W_J6_15_a_SECOND_seats_attempt_resets_the_claimed_owners_clock(self):
-        """W-J6-15 — the hand's reading of ruling 189, held (door 5041's
+        """W-J6-15 — ruling 189 (`exchange/RULINGS_2026-09-30.md:428`) as the hand reads it, held (door 5041's
         round-3 A1, its probe PS, σS; `exchange/CHECKER_CHANGES.md`'s round-3
         addendum cites the reading as the hand's: "any named human's attempt
         resets the clock and counts").

@@ -170,8 +170,8 @@ export type CardHolds = {
   // by a named human's recorded attempt. Optional for the same reason.
   sms_only?: boolean
   // J6 (2026-10-11, ruling 246), always served (`holds.py`'s default is
-  // false): a named human's recorded attempt is open on this card — texted,
-  // or a web report whose page never confirmed the guidance, past the
+  // false): the attempt act is open to the seated operator on this card — texted,
+  // or a web report with no render confirmation from its page, past the
   // provisional clock. Optional for the same reason.
   attempt_open?: boolean
   // J6 round 2, always served (`holds.py`'s default is false): the page
@@ -392,8 +392,8 @@ function ReleaseAct(
 // `contact_attempted`, beside the incumbent confirmation. Both incumbent
 // sentences below are false for such a card, so the texted branch wraps them
 // and renders its own, each a draft.)
-// (2026-10-11, J6, the founder's ruling 246: a WEB card whose page never
-// confirmed the guidance takes the same attempt once past the provisional
+// (2026-10-11, J6, the founder's ruling 246: a WEB card with no render
+// confirmation from its page takes the same attempt once past the provisional
 // clock — `attemptOpen`, the read's `attempt_open`. The incumbent `engaged`
 // sentence below was false from then on and is replaced by the minimum true
 // one; at `contact_attempted` such a card was moved by a human's record, not
@@ -492,7 +492,7 @@ function OverlayRow(
           // person yet. Nothing here can confirm a handoff that has not
           // been attempted; this row will offer its act once the member
           // surface records the attempt."~~ — false since J6: past the
-          // clock a named human's recorded attempt moves it.
+          // clock the seated operator's own recorded attempt moves it.
           // (J6 round 2, door 4992's A5: the minutes are the read's,
           // PS-106's value, no longer a literal here.)
           // (J6 round 3, door 5042's A3: ~~"after ${minutes} minutes a named
@@ -729,7 +729,7 @@ function TaskRow(
     <div className="esc">
       {/* ⚑ */}
       {/* (2026-10-12, J6 round 4, door 5042's round-3 A8: for a
-          `handoff_unconfirmed` task "the clock noticed silence" is not true
+          `handoff_unconfirmed` task, a kicker saying the clock saw silence is not true
           — it opens when no handoff is confirmed on the cadence, often just
           after a human acted. DRAFT — not seated (SR-5; the design round
           words it, ruling 147); made true, not final.) */}

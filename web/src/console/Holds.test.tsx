@@ -681,7 +681,7 @@ describe('a TEXTED emergency — a named human records their own attempt', () =>
   })
 })
 
-// ── J6 · a WEB card whose page never confirmed the guidance (the founder's
+// ── J6 · a WEB card with no render confirmation from its page (the founder's
 // ruling 246; maker 4956, 2026-10-11) ───────────────────────────────────────
 //
 // Past the provisional clock the read opens a named human's own attempt on

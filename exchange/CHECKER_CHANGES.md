@@ -2444,7 +2444,7 @@ The apply harness printed:
 - **PANEL-SITTING-1's citation** (doors 5078's and 5079's round-4 A2: `DOOR-EM1-c-r4-5078.md:108`, `DOOR-EM1-a-r4-5079.md:112`): the exemption's dated reason at `packages/spine/tests/test_console_panel_sentences.py:211-213` cites `exchange/session-2026-10-11-claude/STATE-2026-10-11.md` as the docket's home. This branch carries `main`'s copy of that file unchanged, 427 lines at `7d9185ace`, and that copy does not name PANEL-SITTING-1. The hand's checkout names it at that file's `:1591` and `:1632`.
 - **Revert, now:** the re-cut note's revert sentence (`:2431`) names two commits; with this note's commit on the branch, the whole unit reverts by `git revert` of this note's commit, then of `e965c3fc1`, then of `feeac099a`. This note's commit alone reverts with one `git revert`. It moves no checker, gate, workflow or instrument.
 
-## 32 (provisional) · 2026-10-11 — the console holds witness re-pins the `engaged` overlay sentence, false once a named human's attempt can move a web card whose page never confirmed the guidance (J6; the founder's ruling 246; rulings 64, 89 and 235)
+## 32 (provisional) · 2026-10-11 — the console holds witness re-pins the `engaged` overlay sentence, false once the seated operator's own attempt can move a web card with no render confirmation from its page (J6; the founder's ruling 246; rulings 64, 89 and 235)
 
 *Written by maker 4956 in its own branch `claude/j6-held-card-4956` under ruling 235 ("The maker writes them inside the landing branch"). The number is provisional: this register ends at entry 24 at the unit's base `df4ffa79` (EM-1's tip), and `main` carries entries to 31; the hand numbers it on integration. The entry's truth is the doors'.*
 
@@ -2487,7 +2487,7 @@ The apply harness printed:
   + self.assertEqual(claim.status_code, 200, claim.text)
   + self.assertEqual((claim.json()['owner_handle'], claim.json()['owner_status']), ('dean-rivera', 'active'))
 
-## ADDED NeverRenderedWebCardIsOwnedAndEnds.test_a_WEB_card_whose_page_NEVER_CONFIRMED_the_guidance_is_PAGED_OWNED_and_ENDED_by_a_HUMANS_OWN_ATTEMPT (22 calls)
+## ADDED NeverRenderedWebCardIsOwnedAndEnds, W-J6-1's end-to-end method (22 calls)
   + self.assertEqual(first['errors'], {}, first['errors'])
   + self.assertEqual(listed.status_code, 200, listed.text)
   + self.assertEqual([i['card_id'] for i in items], [old], "the web report whose page never confirmed is on no human's list")
@@ -2548,7 +2548,7 @@ The apply harness printed:
   + self.assertEqual(self._attempts_staged(card), 0, name)
   + self.assertIn('may still do so', self._attempt(card).json()['detail'], name)
 
-## CHANGED NeverRenderedWebCardIsOwnedAndEnds.test_a_WEB_card_whose_page_NEVER_CONFIRMED_the_guidance_is_PAGED_OWNED_and_ENDED_by_a_HUMANS_OWN_ATTEMPT
+## CHANGED NeverRenderedWebCardIsOwnedAndEnds, W-J6-1's end-to-end method
   + self.assertIs(holds.json().get('unrendered_web'), True, card)
   + self.assertEqual(holds.json().get('unrendered_minutes'), UNRENDERED_MINUTES, card)
 
@@ -2652,7 +2652,7 @@ The apply harness printed:
   - *TSX fixtures changed in base cases (expectations unchanged):* in "an ENGAGED overlay says why there is no act, and offers none" and in "an ENGAGED overlay says the row will OFFER ITS ACT — never that it clears", `holds({ ...CLEAR, overlay: 'engaged' })` → `{ ...holds({ ...CLEAR, overlay: 'engaged' }), unrendered_web: true, unrendered_minutes: 2 }` (the row's promise is now for a web report alone, and the minutes are the read's). The round-1 helper `UNRENDERED` gains `unrendered_web: true, unrendered_minutes: 2`.
 - **Not run:** the vitest file, J6-H1 to J6-H5 and the fixture changes included. The brief allows no web run and the maker's worktree has no `node_modules`; all unmeasured until a web run or the gate reads them.
 - **Round 2's commits (product and witnesses):** `fcf24f82` (the live-hold check before the age check, door 4992 A2), `1dc1f35f` (both predicates read the seal; `rendered_after_attempt`; doors 4992 A1, 4993 A4), `52d6000f` (three bypass witnesses, door 4993 A1), `99c29e0a` (the four legs, door 4993 A2), `281ee11f` (an answered task is not re-opened, door 4993 A5), `f21bc703` (the channel sentence, doors 4992 A3, 4993 A7), `cc9616ce` (the minutes from the read, door 4992 A5), `7ae38f5c` (the before-any-beat ceiling, door 4992 A7).
-- **The doors owed:** the ordinary door and the 64(b) door on round 2 (`4d211a9f..` this head); and the design door ruling 147 names ("checked by a design door that did not build them", door 4992's A4) for the operator sentences this unit adds — the engaged web sentence, "No attempt can be recorded here for this channel.", "The page confirmed the guidance after the attempt was recorded.", W-2's reuse, and the act's two 409 sentences.
+- **The doors owed:** the ordinary door and the 64(b) door on round 2 (`4d211a9f..` this head); and the design door ruling 147 asks for, kept apart from whoever built the words (door 4992's A4), for the operator sentences this unit adds — the engaged web sentence, "No attempt can be recorded here for this channel.", "The page confirmed the guidance after the attempt was recorded.", W-2's reuse, and the act's two 409 sentences.
 - **Revert:** round 2, newest first: `git revert` of this records commit, then `7ae38f5c cc9616ce f21bc703 281ee11f 99c29e0a 52d6000f 1dc1f35f fcf24f82`; the whole unit continues with round 1's `4d211a9f c45e7c60 d06b3191 421f0e0d 955afe89 a13e487f`.
 
 *Round 3 addendum to entry 32 (provisional), 2026-10-12 — written by maker 4956 in its branch under ruling 235, after the three round-2 doors signed `685fe4f5` SAFE with advisories; nothing above is edited. The entry's truth is the doors'.*
@@ -2731,7 +2731,7 @@ The apply harness printed:
 ```
 · ADDED NeverRenderedWebCardIsOwnedAndEnds._longest_sentence (0 calls)
 
-· CHANGED NeverRenderedWebCardIsOwnedAndEnds.test_a_WEB_card_whose_page_NEVER_CONFIRMED_the_guidance_is_PAGED_OWNED_and_ENDED_by_a_HUMANS_OWN_ATTEMPT
+· CHANGED NeverRenderedWebCardIsOwnedAndEnds, W-J6-1's end-to-end method
   + self.assertIn('minutes after this case opened', early.json()['detail'])
   + self.assertLessEqual(self._longest_sentence(early.json()['detail']), 20)
 
@@ -2945,7 +2945,7 @@ The apply harness printed:
   - `test_console_panel_sentences`: `Ran 16 tests in 0.092s`, `OK`;
   - `test_console_lexicon -v`: `Ran 17 tests in 0.373s`, `OK`, 17 `ok`;
   - `tools/archmap.py --check`: `archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration`;
-  - ruling 123: `check_source` PASS, 14 bound files. The intersection of `dc0adf8ee..5b8cf4f01`'s 11 changed files with the 14 bound files is `[]`. `tools/stranger_sources.json` and `packages/spine/tests/test_journey_1_member_reports.py` are byte-identical to `dc0adf8ee`'s, which carries EM-1's re-binding.
+  - ruling 123: check_source PASS, 14 bound files. The intersection of `dc0adf8ee..5b8cf4f01`'s 11 changed files with the 14 bound files is `[]` (none); `tools/stranger_sources.json`, like `packages/spine/tests/test_journey_1_member_reports.py`, is byte-identical to `dc0adf8ee`'s, which carries EM-1's re-binding.
   - The person-data guard over `dc0adf8ee..` this note's commit runs after the commit. Its result is in the maker's round-8 report.
 - **The doors owed:** 5040, 5041 and 5042, round 7, over `dc0adf8ee..` this note's commit — door 5042 first, on the mark (THE_HANDOFF §4.8b).
 - **Revert, newest first:** `git revert` of this note's commit, then `5b8cf4f01 c67f1f0d8`, then `git revert dc0adf8ee..030c1dd67` (the 48 earlier replayed commits; a ranged revert walks newest first). Before landing, `claude/j6-recut2-4956` at `12496217a` is the round-7 state, whole. None has been run.
@@ -2967,7 +2967,7 @@ The apply harness printed:
   - With J6-H13 the term's red is H-1, J6-H10 and J6-H13, as above.
 - **Cure 2, door 5042's round-7 A1 and door 5040's A3: one dated comment line.** Four comment lines are added inside J6's block at `web/src/console/Holds.tsx:544-547`, after its existing lines and before the mark: "(2026-10-14, J6 round 9: the struck lines above speak of the texted row; on a web card this row still adds J6's unlocked words, so the mark returns for those states only — `showsUnlockedJ6Words`, above.)". EM-1's struck block (`:527-537`) and J6's earlier comment lines are unchanged.
 - **Door 5040's A2 now resolves on main.**
-  - `git show 89416c7b7:exchange/RULINGS_2026-10-13.md | sed -n 27p` opens `**267 — Item 48,`, which is ruling 267's entry. The file opens every entry as `**NNN — `, so the literal `**Ruling 267` does not appear.
+  - `git show 89416c7b7:exchange/RULINGS_2026-10-13.md | sed -n 27p` opens with ruling 267's entry heading: the bold number 267, then item 48. The file opens every entry as `**NNN — `, so the literal `**Ruling 267` does not appear.
   - The file is on main `89416c7b7` but not in this branch (`96c551829` lacks it). The cite `exchange/RULINGS_2026-10-13.md:27` (`Holds.tsx:431`, `Holds.test.tsx:897`) resolves on main and will resolve here once the branch carries main's file.
 - **Nothing else changed.** The commit changes `Holds.tsx` +4 −0, `Holds.test.tsx` +13 −0 and this register, append-only. `git diff --stat 96c551829` this note's commit `-- packages/` is empty.
 - **Runs**, one per shell call, waiting while R-1's gate held the host above 10 (it read 22.71 at 02:20 IST and 9.88 at 02:32):
