@@ -1512,6 +1512,12 @@ _WEAKENING = re.compile(
     # the stripped ALWAYS anchor is 112 and ENABLE RLS stays 64. On this
     # branch alone (0001-0128 and 0131) it counts 108 and the assertion is
     # red by construction, as L3 is.
+    # Re-measured 2026-10-26 (maker 6680, SR-1, 0133 provisional), with
+    # this module's `strip_comments` and `MIGRATIONS`: over main at
+    # `7d9185ace` plus 0133 (133 migrations) the stripped ALWAYS anchor is
+    # 113 (0133's insert-only trigger on spine.operator_session_revocations)
+    # and ENABLE RLS is 65 (that table); without 0133 they are 112 and 64,
+    # now history.
     # **NOT WIDENED BEYOND HIS WORDS:** bare `ALTER TABLE … ENABLE
     # TRIGGER` also downgrades an ALWAYS trigger to origin-only and is
     # the same harm; he ruled REPLICA, the corpus carries the bare form

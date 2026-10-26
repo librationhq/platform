@@ -339,8 +339,14 @@ def mint_token(operator_id: str, tenant_id: str, *, now: int | None = None) -> s
 def _verify_token(token: str) -> dict | None:
     """The signed payload, or None for anything not currently valid — a wrong
     signature, a tampered payload, a malformed token, or an expired one. None
-    is the ONLY failure signal: the caller turns every None into the one flat
-    401, so no distinction leaks to a client."""
+    is the ONLY failure signal: ~~"the caller turns every None into the one
+    flat 401, so no distinction leaks to a client."~~ — CORRECTED 2026-10-26
+    (SR-1, maker 6680): `logout` is a caller too, and it answers a None by
+    writing nothing and returning the 200, `{"signed_out": true}` and the
+    cookie deletion that a successful sign-out gets. The guard,
+    `require_operator`, raises `_UNWITNESSED`, a 401. `_read_flow` returns
+    None, and `oidc_callback` answers that with `_OIDC_REFUSED`, a 401. A None
+    carries no reason, and no caller's answer says which check failed."""
     parts = token.split(".")
     if len(parts) != 2:
         return None

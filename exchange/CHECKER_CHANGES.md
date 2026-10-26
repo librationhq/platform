@@ -2233,3 +2233,20 @@ The apply harness printed:
   - The replay contract: `tools/stranger.py`, `test_stranger.py` and `stranger_capture.py` each keep the bytes they had at `7d9185ace` (the last two sit beside the journeys), and the re-binding's one digest is the only change to its inputs.
 - Doors: owed: a precheck and two fresh full-scope doors on this head.
 - **Revert:** this unit's commits revert together and never one alone, newest first: `git revert --no-edit <this entry's commit> 80fbaab2d 219672c37 f0147438f`
+
+### 34 · docstring and re-measure note — `_verify_token`'s docstring once `logout` calls it, and the re-measure the `_WEAKENING` note lacked — 2026-10-26 (maker 6680; rulings 64 and 123)
+
+*Appended on `claude/c-sr1-revocation-6680` from `1209d373e`. Nothing above is edited.*
+
+**What this note's commit changes.** Three files, and no code line, assertion or test:
+- `packages/spine/api/session.py`: in `_verify_token`'s docstring, the clause that the caller turns every None into the one flat 401 is struck in place and followed by a dated correction. This unit made `logout` a caller of `_verify_token`, and `logout` answers a None with the 200, `{"signed_out": true}` and the cookie deletion that a successful sign-out gets, which is not a 401. The correction names each caller's answer: `logout`'s as above; the guard's, `require_operator`, `_UNWITNESSED` (a 401); and, through `_read_flow`, `oidc_callback`'s `_OIDC_REFUSED` (a 401).
+- `packages/spine/tests/test_migrations.py`: one dated entry at the end of the note above `_WEAKENING`. The ALWAYS assertion's own failure message names that note as one of three places to re-measure when the anchor moves. This unit moved the anchor to 113 and re-measured it in the other two places, not in the note, whose last entry still gave 112 and 64. The entry gives maker 6680's re-measure with the module's own `strip_comments` and `MIGRATIONS`: 113 ALWAYS and 65 ENABLE RLS over all 133 migrations, and 112 and 64 without 0133.
+- This note.
+
+**Ruling 64** (`exchange/RULINGS_2026-09-24.md:78`, its question at `:80-82`): no check moves. The change to `session.py` is a docstring and the change to `test_migrations.py` is comments: each module's `ast` is equal before and after, with docstrings blanked for `session.py`.
+
+**Journey 2's reach, measured.** Maker 6677 measured at `1209d373e` that, with `logout`'s cookie deletion removed and nothing else changed, journey 2's test stays green, while W7 in `test_session_revocation.py` (`test_logout_answers_every_cookie_alike_and_twice_is_one_row`) turns red at its `Max-Age=0` assertion, with a `KeyError` because the answer sets no cookie. Journey 2's dated sabotage list, measured at `d96e4277`, still names that sabotage among those that turned it red. At this unit's head the server-side revocation refuses the kept cookie, so journey 2's whoami after logout answers 401 either way; W7 holds that catch. This note's commit changes no code line, so that measurement holds at its head.
+
+**Still owed:** a precheck and two fresh full-scope doors on this note's head; and ruling 123's conditions 1 and 2 (`exchange/RULINGS_2026-09-30.md:15-19`), as entry 34 states them, over journey 2's bytes at `80fbaab2d`, which this note's commit does not change.
+
+- **Revert:** newest first, in one command: `git revert --no-edit <this note's commit>`, followed by the commits that entry 34's revert line above names, in that line's order.
