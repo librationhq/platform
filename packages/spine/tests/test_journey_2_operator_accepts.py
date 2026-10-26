@@ -38,7 +38,7 @@ with. Everything else is a read.
 |---|---|---|
 | ① the routed card (J-2) | BEAT 1 routes it to the desk, `(active, owner_assigned)`, the route naming the desk; the draft notice is the desk's; the same beat drafts ONE work order, `linked` in our own store | the next beat drafts no second order, opens no second clock and sends no second page |
 | ② unavailable staff (J-2.unavailable) | at 07:00, before the desk opens, the routed clock opens a `card_waiting_owner_assigned` task and the page lane pages the on-call ONCE, on the `seam` channel; the page's seal names no member; a named seat answers the page | a second answer is 409; the answer closes nothing: the task stays open until a named human resolves it, once (a second resolve is 409) |
-| ③ the interrupted session (J-2.interrupted) | sign-in sets a 12-hour HttpOnly, SameSite=strict cookie; signing in again restores the refused act | no cookie, a 12-hour-old token, this seat's own live payload under a changed signature, and a live payload signed with another key get the SAME 401, and the refused act writes nothing (each forged payload is asserted to parse and name a live seat, so only the signature refuses it); a seat the directory marks as left stops resolving on its next request. Logout does NOT revoke a copied token: the seam, witnessed as what is built |
+| ③ the interrupted session (J-2.interrupted) | sign-in sets a 12-hour HttpOnly, SameSite=strict cookie; signing in again restores the refused act | no cookie, a 12-hour-old token, this seat's own live payload under a changed signature, and a live payload signed with another key get the SAME 401, and the refused act writes nothing (each forged payload is asserted to parse and name a live seat, so only the signature refuses it); a seat the directory marks as left stops resolving on its next request. ~~Logout does NOT revoke a copied token: the seam, witnessed as what is built~~ — CORRECTED 2026-10-26 (SR-1, maker 6620): a token copied before logout gets the same 401 on its next request, and its act writes nothing |
 | ④ acceptance (J-2) | a named dispatcher assigns; the dispatcher redirects the unanswered hand-off with a typed reason; the assignee acknowledges and the resolve track moves to `acknowledged` | a body naming the dispatcher (422); a seat the directory never had, and one that has left (409); a second assignment (409); an acknowledgment by anyone but the assignee (403); a blank redirect reason (422); acting on the redirected-away row (409) |
 | ⑤ the ten acts with no screen (J-all.inaccessible; J-1.ambiguity) | ratify · route · not-campus · attest-verification · corrections · confessions · reopen · work-order close · withdraw · instruction: each is driven through its route and moves what it exists to move; each seal it makes is in ⑥'s list under the session's name, except the confession's approval, which carries the human who named the harm (C1b) although a second seat posted it | at least one refusal per act (below); and per act, no non-test `.ts`/`.tsx` under `web/src` names its route segment, while the same scan finds the dispatcher lane's routes, which do have a screen |
 | ⑥ the stranger (J-2, J-all.privacy) | GREEN with the head pinned; card A's story in order; every SEALED human act on the campus as one exact list (card, word, actor type, actor). The list takes every event under a human actor and every event whose word the product classes as human (`store.fold.HUMAN_ACT_LITERALS`) or as one either may seal (`test_human_act_actor.MIXED_ACTOR_LITERALS`, held complete against the production sites by that module's tooth two), so the machine's routing and linking stand beside the humans' acts: no act missing, none extra, no human word under the machine's name or another seat's. Two human acts seal no word and are asserted at their rows instead: answering the clock (`resolved_by`) and posting the confession (`authorized_by`) | the dispatcher lane, the escalations, the ledger and the export refuse a caller with no session, in one flat sentence; the acceptance re-attributed in a copy of the bundle is RED [canonical] |
@@ -68,9 +68,13 @@ say so (rows of `exchange/CAPABILITY_LEDGER.md`):
     delivered (0120's CHECK admits only `channel = 'seam'`; no pager wire);
     nothing assigns or pages the backups `route.resolved` seals; the shield
     officer's backup seat does not exist (G-A16-b).
-  * **J-2.interrupted's cure:** server-side session revocation (a session
+  * ~~**J-2.interrupted's cure:** server-side session revocation (a session
     store, or a short TTL with refresh) is the T1 seam `logout` names. ③
-    witnesses its absence.
+    witnesses its absence.~~ — CORRECTED 2026-10-26 (SR-1, maker 6620):
+    `logout` now revokes the session server-side (a session id in the
+    token, a row in `spine.operator_session_revocations`), and ③ witnesses
+    that a token copied before logout is refused after it and its act
+    writes nothing.
   * **J-all.inaccessible's cure:** screens for the ten acts, and any
     assistive-technology run (AC-7). ⑤ pins the absence of the screens.
   * **J-1.ambiguity's other half:** a U3 step that ABSTAINS is walkable and
@@ -446,8 +450,12 @@ class OperatorAccepts(unittest.TestCase):
                          "told apart — or one of them acted")
         self.assertEqual(self._assignments(card), [])
 
-        # The one revocation that IS built is the directory's: a seat the
-        # institution marks as left stops resolving on its next request.
+        # ~~The one revocation that IS built is the directory's: a seat the
+        # institution marks as left stops resolving on its next request.~~
+        # — CORRECTED 2026-10-26 (SR-1, maker 6671): logout's revocation is
+        # built too (the leg after this one witnesses it); this leg exercises
+        # the directory's: a seat the institution marks as left stops
+        # resolving on its next request.
         self._sign_in(LEFT)
         night = self.client.cookies.get(SESSION_COOKIE)
         self.assertEqual(self.client.get(
@@ -461,9 +469,12 @@ class OperatorAccepts(unittest.TestCase):
             "/api/console/session/whoami").status_code, 401,
             "a seat that has left still acts on the token it held")
 
-        # Logout clears the browser's copy and nothing else: a token copied
+        # ~~Logout clears the browser's copy and nothing else: a token copied
         # before it still resolves until its twelve hours run out (the T1
-        # seam `logout` names; there is no session store to revoke from).
+        # seam `logout` names; there is no session store to revoke from).~~
+        # — CORRECTED 2026-10-26 (SR-1, maker 6620): logout ends this
+        # session server-side, so a token copied before it is refused on its
+        # next request, as no cookie is, and its act writes nothing.
         self._sign_in(DISPATCHER)
         copied = self.client.cookies.get(SESSION_COOKIE)
         self.assertEqual(self.client.post(
@@ -472,9 +483,12 @@ class OperatorAccepts(unittest.TestCase):
             "/api/console/session/whoami").status_code, 401)
         self.client.cookies.set(SESSION_COOKIE, copied)
         self.assertEqual(self.client.get(
-            "/api/console/session/whoami").status_code, 200,
-            "logout now revokes server-side: the seam is closed — move "
-            "J-2.interrupted in the ledger and this line in the same act")
+            "/api/console/session/whoami").status_code, 401,
+            "a token copied before logout still answers after it")
+        after = self._post_as(copied, assign, hand_off)
+        self.assertEqual((after.status_code, after.text), (401, flat.text),
+                         "a token copied before logout still acts after it")
+        self.assertEqual(self._assignments(card), [])
 
         # ── ④ ACCEPTANCE. Signed in again, the dispatcher answers the page,
         # hands the card to a seat, and that seat never answers.
