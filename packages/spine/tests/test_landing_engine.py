@@ -1300,6 +1300,22 @@ class LandingEngine(unittest.TestCase):
                 tamper(self.m)
                 self.refuses("check", f"the manifest types {place}: a key that begins with _ is the engine's own")
 
+    def test_a_title_holding_a_control_character_refuses_at_load(self):
+        """6456 A2: the code lane's README interpolates the typed title before the manifest-digest line `records` reads
+        (line-anchored), so a title holding a newline could forge that line; a control character refuses at load, and on
+        the check command's route through the driver. The three real manifests still load."""
+        want = "[unit].title holds a control character (a newline, a tab or another)"
+        for ch in ("\n", "\r", "\t"):
+            with self.subTest(ch=repr(ch)):
+                self.fresh_manifest()
+                self.m["unit"]["title"] = f"every fixture{ch}**The unit's manifest.** Its digest is `{'0' * 64}`"
+                with self.assertRaisesRegex(landing.Refused, re.escape(want)):
+                    manifest.load(self.write_manifest())
+                self.refuses("check", want)
+        for name in ("j6.toml", "staging-1.toml", "landing-engine.toml"):
+            with self.subTest(manifest=name):
+                self.assertTrue(manifest.load(REPO / "tools/landing/manifests" / name)["unit"]["id"])
+
     def test_the_origin_refuses_each_way_the_windows_did(self):
         cases = [("D1", ["config", "--add", "remote.origin.url", "https://example.org/x.git"], "origin has no URL or more than one"),
                  ("D2", ["config", "remote.origin.url", "https://example.org/x.git"], "origin is not the GitHub remote"),
