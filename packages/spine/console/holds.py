@@ -268,14 +268,14 @@ class CardHolds(BaseModel):
     #: read the act refuses on (`triage/release.py::sms_only`); a boolean,
     #: never the number.
     sms_only: bool = False
-    #: J6 (ruling 246): a named human's recorded attempt is open on this
-    #: card — it is wholly texted, or it is a web report whose page never
-    #: confirmed the guidance and its card is past the provisional clock
+    #: J6 (ruling 246): the attempt act is open to the seated operator on this
+    #: card — it is wholly texted, or it is a web report with no render
+    #: confirmation from its page, its card past the provisional clock
     #: (`triage/release.py::web_unrendered`). The same reads the act refuses
     #: on; whether the hold is live is `overlay`'s to say.
     attempt_open: bool = False
     #: J6 round 2 (doors 4992 A1, 4993 A4): the member surface confirmed the
-    #: guidance AFTER a named human's recorded attempt — a
+    #: guidance AFTER the seated operator had recorded an attempt — a
     #: `redirect.deflection_sealed{surface: member_web}` staged after a
     #: `human_recorded` attempt. The act is then closed (`attempt_open`),
     #: and the row says the render came after the attempt.

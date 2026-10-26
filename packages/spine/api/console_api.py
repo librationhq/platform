@@ -1185,7 +1185,7 @@ def console_contact_attempted(
     person-data and is the founder's under ruling 236, so none is added).
 
     (2026-10-11, J6 — the founder's ruling 246: the same door for a web
-    report whose page never confirmed the guidance, once its card is past
+    report with no render confirmation from its page, once its card is past
     the provisional clock, `triage/release.py::UNRENDERED_MINUTES`; ~~"a
     card that is not wholly texted"~~ in the 409 list now reads a card that
     is neither wholly texted nor such a web card, and a younger such card is
