@@ -595,15 +595,19 @@ async function differing(page: Page, a: string, b: string, clip: ReturnType<type
   }, [a, b, clip] as const)
 }
 
-/** Both rules on one focus change, after the caller's Tab: the stillness
- *  control first (a page that is not still cannot have its focus change
- *  judged: a hard, named failure, never repeated until still), then the
- *  painted-property rule and the pixel rule, each soft so that both report.
- *  Neither judges whether the change is visible enough (contrast). */
+/** Both rules on one focus change, after the caller's Tab. First a clip
+ *  with no pixel inside the viewport fails by name (the link is off the
+ *  viewport, so no screenshot shows it); then the stillness control (a page
+ *  that is not still cannot have its focus change judged: a hard, named
+ *  failure, never repeated until still); then the painted-property rule and
+ *  the pixel rule, each soft so that both report. Neither judges whether
+ *  the change is visible enough (contrast). */
 async function focusJudged(page: Page, leg: string, before: Look | null, after: Look | null,
                            still: readonly [string, string]) {
   const focusedShot = await shot(page)
   const clip = before && after ? clipOf(before, after) : { x: 0, y: 0, w: 0, h: 0 }
+  expect(clip.w * clip.h, `${leg} THE LINK IS OFF THE VIEWPORT: its clip ${JSON.stringify(clip)} `
+    + 'holds no pixel inside the viewport, so no screenshot can show its focus change').toBeGreaterThan(0)
   const moved = await differing(page, still[0], still[1], clip)
   expect(moved, `${leg} THE PAGE IS NOT STILL: two unfocused screenshots ${STILL_MS} ms apart differ `
     + `in ${moved} pixels of the clip ${JSON.stringify(clip)}, so the focus change cannot be judged`).toBe(0)
