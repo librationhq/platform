@@ -999,6 +999,8 @@ def seal_assessment(conn, *, audience: Audience, criteria_version: str,
     observes a standing notice under the SAME seeds instead of guessing
     them. `None` records none — a confession, or a hand-built audience —
     and the comparison refuses such a snapshot by name.
+    2026-10-26, a dated line: not 0129; on `main` the seeds column is added by
+    migration 0133.
 
     One transaction: the snapshot row and its seal land together or
     neither does (§5.7, the idiom `route/apply.py` established).

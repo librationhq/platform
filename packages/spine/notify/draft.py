@@ -280,6 +280,7 @@ def _assess(conn, *, tenant_id: str, card_id: str, entities: list[str],
     # ── step 6: seal into impact.assessed (the only irreversible act) ──
     # The seeds ride into the row (0129) so a later look at a standing
     # notice expands from exactly these, never from a guess (RA-1).
+    # 2026-10-26, a dated line: not 0129; on `main` that migration is 0133.
     snapshot_id = seal_assessment(
         conn, audience=audience, criteria_version=criteria_version,
         registry_thresholds={

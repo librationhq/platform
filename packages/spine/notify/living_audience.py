@@ -6,9 +6,9 @@ BY IDENTITY, with the audience its approval bound; a change beyond GROUNDWORK
 The hand's plan RA-1 under its Errata 1 (§1.3) and its plan door (4774). The
 founder's rulings it rests on are on `main`, as rulings 164, 175 and 178
 of `exchange/RULINGS_2026-09-30.md`: 2026-09-30, this comparison is designed
-afresh, and a within-guard addition is recorded and nothing is sent until
-canon's addition ride exists; 2026-10-01, the guard is judged per direction on
-the approved count, and with nobody approved any addition parks.
+afresh, and an addition that stays inside the guard is logged while nothing
+goes out to it until canon can carry additions; 2026-10-01, each direction
+is held to the guard alone against |B|; at |B| = 0 every newcomer parks.
 
   * **B**, the approved audience STILL OWED: `send._signed_audience`'s
     members — the people the approval's snapshot bound, less any member whose
@@ -56,6 +56,12 @@ then D again re-parks D); the yield to a human rests on PostgreSQL's
 certain-edge only, so the day the first look expands its doubt margin (§5.5
 step 2) `acquire_candidate` must move with it or every new notice reads
 `candidate:computation-unavailable`.
+2026-10-26 (RA-1), a dated line; the words above are kept: by reading, this
+pass would not refuse on that day by itself. `acquire_candidate` asks the
+expansion for `doubt=False` and checks only that the expansion and the
+audience carry that same setting, and neither module reads the snapshot's
+doubt setting, so `acquire_candidate` must move first. The pass does refuse
+a changed criteria version, as `criteria_changed`, before reading members.
 """
 from __future__ import annotations
 
