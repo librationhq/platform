@@ -1,5 +1,5 @@
-"""JOURNEY 3 · FAILURE — A FORGED APPROVAL IS REFUSED: two seats, the
-unguarded confession route, the stranger's chain.
+"""JOURNEY 3 · FAILURE — A FORGED APPROVAL IS REFUSED: two live sessions,
+the unguarded confession route, the stranger's chain.
 
 **THE WITNESS OWED.** The capability ledger's G-J3-f
 (`exchange/CAPABILITY_LEDGER.md:337`, on J-3.stale-approval, `:233`) owes
@@ -12,29 +12,49 @@ changes only by a landing whose door cites the witness.
 **WHY JOURNEY 3 MISSED D1.** The living loop signs in as `SEAT`
 (`test_living_loop.py:109`), and D1's constant was that same string, so a
 chain that counts `("notice.approved", SEAT)` cannot tell a forged constant
-from the session's own handle. Here TWO seeded seats approve
-(`OTHER_SEAT`, `test_living_loop.py:116`), so no single constant can seal
-both.
+from the session's own handle. Two seats approving in turn are not enough
+either when each approval follows its own sign-in: `_sign_in` clears the
+cookie jar first (`test_living_loop.py:696-700`), so the request's session
+is always the latest sign-in, and a route that seals the latest sign-in's
+handle passes. Here both seeded seats (`OTHER_SEAT`,
+`test_living_loop.py:116`) sign in first and both sessions stay live: card
+A is approved with `SEAT`'s earlier session after `OTHER_SEAT` has signed
+in, and card B with `OTHER_SEAT`'s session after card A's approval. So a
+route that seals the latest sign-in, the first approver served or a
+constant fails one card or the other, measured for a constant (D1a, D1b,
+P1), the latest sign-in (D1y), the first approver served (P2) and a
+constant after the first (D1x). The limits, named: a handle that the
+request's own guard stores in process state, and that the same request
+reads back, equals that session's handle while requests are served one at
+a time; and a handle that follows this one sequence by its order (the n-th
+approval sealing the n-th sign-in) agrees with the session at both cards.
+Leg A cannot tell either from the session's own handle.
 
 | leg | property | refusal |
 |---|---|---|
-| A two seats (D1) | `SEAT` approves card A's draft, `OTHER_SEAT` card B's; each 200 | the SEALED approver is read in C, never the response's `approved_by` (`console_api.py:1855-1856` echoes the session whatever was sealed) |
+| A two live sessions (D1) | `SEAT` signs in, then `OTHER_SEAT`, and both sessions are held; card A's draft is approved with `SEAT`'s earlier session, card B's with `OTHER_SEAT`'s; each 200. Around card A's approval the snapshot (leg B's) must see `spine.notices` change at an equal row count: the approval UPDATEs the notice and adds no notice row, so this is the digest half's standing control | the SEALED approver is read in C, never the response's `approved_by` (`console_api.py:1855-1856` echoes the session whatever was sealed); a snapshot that keeps row counts only fails the control |
 | B the guard (D2) | a cookieless confession, with a body the route accepts, is 401 and leaves the class's own database unchanged: every ordinary table of every non-system schema, discovered from `pg_class` at call time, every tenant's rows, is snapshotted (row count and an md5 of its rows) just before and just after the call, and no table may differ; the SAME body from `OTHER_SEAT` is 200, with the response's `approved_by` the correction's human and its `authorized_by` the posting seat, and the same snapshot taken around that signed call must see notices, approvals, event_staging and outbox change (the positive control) | an unguarded route answers 200; a route that refuses only after a write leaves a table changed |
 | C the stranger | one beat folds and anchors; a cookieless export is 401; cards A and B are verified by the published CLI in its own process, CA and head pinned; from the verified events, compared as multisets: A's `notice.approved` events are `human` `SEAT` once for its notice and once for its apology, B's is `human` `OTHER_SEAT` once | a forged constant fails one card or the other; a duplicated approval event fails the count |
 
-What leg B's snapshot does not see: sequence values, materialized views,
-large objects, advisory locks, server settings, and anything outside the
-class's database (a file, a socket, a wire). It reads through the lender's
-connection, whose DSN user is the database superuser (`db_util.py:27`),
-which row-level security does not filter; the positive control fails if the
-route's real writes are hidden from it. The route's connection is autocommit
-(`console_api.py:357`), so a write outside a transaction block is committed
-when it runs.
+What the snapshot does not see: sequence values, materialized views, large
+objects, advisory locks (the confession's own lease among them,
+`notify/confession.py:1120`), server settings, the system catalogs (DDL,
+functions, triggers, policies, roles and grants), a write that lands after
+the route's response has returned (a thread or timer the route starts), and
+anything outside the class's database (a file, a socket, a wire). It reads
+through the lender's connection, whose DSN user is the database superuser
+(`db_util.py:27`), which row-level security does not filter; that role is
+the whole basis of "every tenant's rows". The positive control shows only
+that the reads see this route's own writes, which are the test tenant's.
+The route's connection is autocommit (`console_api.py:357`), so a write
+outside a transaction block is committed when it runs.
 
 Neighbours not repeated here: journey 3's ① (cookieless approve 401, a
-body-named approver 422) and ⑨; the living loop's ⑩ smuggle 422s, while leg
-B re-asserts ⑩'s approver only as the control that proves the 401 is the
-guard's; `test_console_route_guard.py`'s census over the route table. Seams
+body-named approver 422) and ⑨; the living loop's ⑩ smuggle 422s
+(`test_living_loop.py:1119-1132`), while leg B re-asserts both of ⑩'s
+response fields, `approved_by` and `authorized_by` (`:1146-1154`), on the
+signed call whose 200 is what proves the 401 is the guard's;
+`test_console_route_guard.py`'s census over the route table. Seams
 are the living loop's: the stubbed model, the scripted prompts and the
 `window_at` stub (`test_living_loop.py:551-554`), the fixed beat clock `NOW`
 (`:107`, `:566`), the local test-TSA, the fixed session secret (`:415`), no
@@ -45,20 +65,33 @@ authenticated reviewed artifact), AC-2's revocation matrix, the expiry fence
 (journey 3's ⑦), the J5 sealed-expiry question, the ride-back approval
 route.
 
-**RED FIRST, MEASURED** (each hunk applied to one product file alone, the
-module run, the file restored):
+**RED FIRST, MEASURED** (each hunk applied alone to the files it names, one
+product file except D1y's two and the count-only row's, which is this
+module; the module run; the files restored):
 
 | id | hunk | refused in | failing line |
 |---|---|---|---|
 | D1a (door 4551's D1) | `console_approve_notice` seals `approver_ref="dean-rivera"` (`console_api.py:1850`) | C, card B | `C: card B's sealed approver is not the seat that approved it` |
 | D1b | the same, `approver_ref="ops-lead"` | C, card A | `C: card A's sealed approver is not the seat that approved it, or its apology's is not the correction's human` |
+| P1 | the same, a constant that is neither seat | C, card A | `C: card A's sealed approver is not the seat that approved it, or its apology's is not the correction's human` |
+| D1y | `session.py`'s `login` keeps the signed-in handle in a module global, and `console_approve_notice` seals that global in place of `operator.handle` | C, card A | `C: card A's sealed approver is not the seat that approved it, or its apology's is not the correction's human` |
+| P2 | `console_approve_notice` seals the first operator the process served, cached in a module list | C, card B | `C: card B's sealed approver is not the seat that approved it` |
+| D1x | `console_approve_notice` seals `operator.handle` for the first approval the process serves and a constant that is neither seat for every later one | C, card B | `C: card B's sealed approver is not the seat that approved it` |
+| P3 | `record_approval` stages its `notice.approved` event with actor type `system_job` (`notify/compose.py:892-896`) | C, card A | `C: card A's sealed approver is not the seat that approved it, or its apology's is not the correction's human` |
+| P4 | `record_approval` INSERTs the approvals row with a constant approver that is neither seat (`notify/compose.py:851`) | B, the apology's signer | `B: the apology's signer is not the correction's human, or the authorizing seat is not the one that posted` |
 | D2 (door 4551's D2) | `console_authorize_confession` without `operator: WitnessedOperator = Depends(require_operator)` (`:2674`), returning `"authorized_by": "dean-rivera"` | B | `200 != 401 : B: the confession route answered a cookieless caller` |
 | P6(i) | the guard made optional (a dependency that returns `None` without a session); the whole act runs, then a 401 | B, after the 401 | `B: a refused confession changed the database: spine.approvals` |
 | P6(ii) | the guard made optional; a cookieless call INSERTs one `spine.outbox` row, then a 401 | B, after the 401 | `B: a refused confession changed the database: spine.outbox` |
 | P6(iii) | the guard made optional; a cookieless call INSERTs one `spine.audiences` row for the path's card (the INSERT at `notify/confession.py:517-522`), then a 401 | B, after the 401 | `B: a refused confession changed the database: spine.audiences` |
 | P6(iv) | the guard made optional; a cookieless call UPDATEs the `expiry` of card A's notices whose `expiry IS NULL` (no row added; a 500 if no row matched), then a 401 | B, after the 401 | `B: a refused confession changed the database: spine.notices` |
 | P6(v) | the guard kept; a dependency declared before it INSERTs one `spine.outbox` row for a cookieless caller, then the guard answers 401 | B, after the 401 | `B: a refused confession changed the database: spine.outbox` |
+| P8 | the P6(v) shape; the dependency creates a second, fictional tenant and INSERTs one `spine.outbox` row for it | B, after the 401 | `B: a refused confession changed the database: spine.outbox` |
+| P9 | the P6(v) shape; the dependency UPDATEs one seat's `display_name` in `spine.operators` (no row added) | B, after the 401 | `B: a refused confession changed the database: spine.operators` |
+| P10 | the P6(v) shape; the dependency DELETEs one `spine.send_classes` row | B, after the 401 | `B: a refused confession changed the database: spine.send_classes` |
+| P11 | the P6(v) shape; the dependency CREATEs a new table in `spine` | B, after the 401 | `B: a refused confession changed the database: spine.probe_` |
+| W1 | the P6(v) shape; the dependency UPDATEs the path's card in `spine.cards` (no row added) | B, after the 401 | `B: a refused confession changed the database: spine.cards` |
 | DUP | `notify/compose.py`'s `record_approval` stages its `notice.approved` row twice (`:892-896`) | C, card A | `C: card A's sealed approver is not the seat that approved it, or its apology's is not the correction's human` |
+| count-only | `snapshot()`'s md5 expression replaced by a constant, so each snapshot keeps row counts only | A, card A's control | `A: the snapshot did not see card A's approval change spine.notices` |
 
 At main's bytes the module is GREEN.
 """
@@ -67,6 +100,7 @@ from datetime import datetime, timedelta, timezone
 
 from psycopg import sql
 
+from packages.spine.api.session import SESSION_COOKIE
 # Modules, not classes: a TestCase imported here would be run here too.
 from packages.spine.tests import test_living_loop as loop
 
@@ -107,6 +141,11 @@ class StaleApprovals(unittest.TestCase):
         def post(path, body):
             return self.client.post(path, json=body)
 
+        def present(session):
+            # Two sessions are held at once; a request carries exactly one.
+            self.client.cookies.clear()
+            self.client.cookies.set(SESSION_COOKIE, session)
+
         def sealed(card, literal):
             return [e["event_id"] for e in self.client.get(
                 f"/api/console/cards/{card}/ledger").json()["entries"]
@@ -115,8 +154,9 @@ class StaleApprovals(unittest.TestCase):
         def snapshot():
             # Every ordinary table of every non-system schema, found now, not
             # listed; `pg_*` covers the catalog, toast and temp schemas.
-            # ponytail: one full read per table, fine for the campus; hash
-            # per tenant if a class ever outgrows a few thousand rows.
+            # ponytail: one full read per table, fine for the campus; if a
+            # class outgrows that, re-measure first: a cheaper marker must
+            # still read every tenant's rows.
             with self.conn.cursor() as cur:
                 cur.execute(
                     "SELECT n.nspname, c.relname FROM pg_class c "
@@ -146,7 +186,9 @@ class StaleApprovals(unittest.TestCase):
             return "; ".join(f"{k} {n(a, k)}->{n(b, k)}"
                              for k in changed(a, b))
 
-        # ── A · TWO APPROVALS, TWO SEATS (refuses D1).
+        # ── A · TWO LIVE SESSIONS, TWO APPROVALS (refuses D1). Card A is
+        # approved with SEAT's session AFTER OTHER_SEAT has signed in, so
+        # the request's session is not the latest sign-in.
         card_a = self._report("The north stair of Loop Hall is dark.")
         card_b = self._report("The Loop Hall laundry room is flooding.")
         beat()
@@ -155,9 +197,27 @@ class StaleApprovals(unittest.TestCase):
         self.assertEqual((state_a, state_b), ("draft", "draft"))
         why = {"reason": "the residents must be told"}
         self._sign_in(SEAT)
+        seat_session = self.client.cookies.get(SESSION_COOKIE)
+        self._sign_in(OTHER_SEAT)
+        other_session = self.client.cookies.get(SESSION_COOKIE)
+        self.assertTrue(
+            seat_session and other_session and seat_session != other_session,
+            "A: SEAT and OTHER_SEAT do not hold two distinct sessions")
+        present(seat_session)
+        approving = snapshot()
         r = post(f"/api/console/notices/{notice_a}/approve", why)
         self.assertEqual(r.status_code, 200, r.text)
-        self._sign_in(OTHER_SEAT)
+        approved = snapshot()
+        # The digest half's standing control: the approval UPDATEs card A's
+        # notice and adds no notice row, so only the md5 can see it.
+        self.assertIn("spine.notices", changed(approving, approved),
+                      "A: the snapshot did not see card A's approval change "
+                      "spine.notices: " + moves(approving, approved))
+        self.assertEqual(approving["spine.notices"][0],
+                         approved["spine.notices"][0],
+                         "A: card A's approval changed spine.notices' row "
+                         "count")
+        present(other_session)
         r = post(f"/api/console/notices/{notice_b}/approve", why)
         self.assertEqual(r.status_code, 200, r.text)
         beat()                                  # the fold seals both
