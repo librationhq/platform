@@ -80,8 +80,11 @@ opt-out's act (ruling 116; its GET, asked with her ids above, is refused
 flat) and, since 2026-09-30 (U-RP), the reporter's answer to the
 ride-back ask (`POST /n/{token}/{word}`), and, since 2026-10-13 (ruling
 261), the contest her receipt page files (`POST /r/{receipt}`, its answers
-pinned in `test_appeals.py`), which are not probed for what
-they return: for those ~~four~~ ~~five~~ six the pin
+pinned in `test_appeals.py`), and, since 2026-10-26, the code door's two
+POSTs (their answers pinned in `test_member_code.py`) and the member
+sign-out (`POST /m/logout`, pinned in `test_member_session.py`), which are
+not probed for what
+they return: for those ~~four~~ ~~five~~ ~~six~~ nine the pin
 sees a new or removed route, never a changed answer; ⑤ an ambiguous card is not routed on a guess —
 and only a witnessed seat may ratify it, after which the worker carries it on;
 ⑥ the deflection seal only for a card that has one, once — the handoff only
@@ -230,6 +233,8 @@ WINDOW = lambda now: "business_hours"  # noqa: E731 — the seam, as a stub
 #: webhooks, the email opt-out's act, and the reporter's answer to the
 #: ride-back ask (2026-09-30). (Corrected 2026-09-30, words only, by maker
 #: 4766 under ruling 144 — the receipt's door, MB-1.)
+#: 2026-10-26 (maker 6660, the correction): the set also holds the code
+#: door's three routes and the member session's two.
 SESSIONLESS = {
     #: 2026-09-30 (the receipt's door, MB-1; maker 4766; ruling 144): the
     #: receipt's door replaces the member's one read, one for one, so the
@@ -284,7 +289,24 @@ SESSIONLESS = {
     #: empty 404. The set grows 24 → 27.
     #: 2026-10-26 (maker 6635, the correction): the burn sentence now names
     #: the whole ceiling, and the failure clause names any failure.
+    #: 2026-10-26 (maker 6660, the correction): a fresh pass now also sets
+    #: the member session's cookie, and its page links to `GET /m/record`;
+    #: founder ruling A21's second step is MD-5's and MD-6's to build.
     "POST /m/code/verify",
+    #: 2026-10-26 (the member session, unit MD-4; maker 6660; ruling 144):
+    #: her own record. Only a member session cookie opens anything: without
+    #: one, or with one that is expired, tampered or for another campus, it
+    #: answers `member_door.refused()`'s one page. With hers it answers the
+    #: record page, whose every item is withheld at this head, or the
+    #: second-step page, and neither page's bytes name anyone; each record
+    #: page is sealed. On a campus that is not fictional, one empty 404.
+    "GET /m/record",
+    #: 2026-10-26 (the member session, unit MD-4; maker 6660; ruling 144):
+    #: the sign-out. It takes nothing and answers one page for every
+    #: caller, and it clears the member session's cookie in this browser.
+    #: On a campus that is not fictional, one empty 404. The set grows
+    #: 27 → 29.
+    "POST /m/logout",
     "POST /api/reports", "POST /api/reports/{report_id}/deflection-rendered",
     "POST /webhooks/sms/inbound", "POST /webhooks/email/events",
     "POST /api/console/session/login", "POST /api/console/session/logout",
