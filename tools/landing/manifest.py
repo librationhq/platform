@@ -129,8 +129,8 @@ def load(path, text=None) -> dict:
     if not SESSION.match(b["session"]):
         refuse(f"[basis].session is not a session URL: {b['session']!r}")
     if "signers" in b:          # ruling 279's letter: the signing door is ruling 13's checker, and the code lane two reports
-        refuse("[basis].signers is retired: the signing door is the basis's checker, and the code lane carries the "
-               "signing door's and the final maker's reports only (ruling 279)")
+        refuse("[basis].signers is retired: the signing door is the basis's checker, and the code lane holds two "
+               "reports, the final maker's and the signing door's (ruling 279)")
     for x in b.setdefault("cites", []):
         if not (isinstance(x.get("file"), str) and isinstance(x.get("line"), int) and x.get("opening") and x.get("what")):
             refuse(f"a [[basis.cites]] row needs file, line, opening and what: {x}")

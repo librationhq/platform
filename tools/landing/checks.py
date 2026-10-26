@@ -361,8 +361,8 @@ def deps(c: Ctx) -> None:
 
 
 def substance(c: Ctx) -> None:
-    """The field rule over every hand-typed field (manifest.check_fields); quotations verified against the tip's
-    files and every report the landing carries, in either lane."""
+    """The field rule over every hand-typed field (manifest.check_fields); each quotation checked against the tip's
+    files and against every report the landing takes, in either lane."""
     d, r = c.clone, c.m["records"]
     corpus = [norm(t or "") for t in show_many(d, c.tip, names(d, c.mb, c.tip))]
     reports = [x["path"] for x in r["lane"]] + [r["final_maker"]["path"]] + ([r["signing_door"]["path"]] if r.get("signing_door") else [])

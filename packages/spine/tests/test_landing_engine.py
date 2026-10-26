@@ -207,7 +207,7 @@ class Fixture:
         git(w, "checkout", self.base, "--", "exchange/CHECKER_CHANGES.md")
         git(w, "commit", "-q", "-m", "FX-1: functional unit without a register addition")
         self.noentry_tip = git(w, "rev-parse", "HEAD")
-        # main moves on: another unit lands, appending its register entry and a module (the map conflicts)
+        # then main advances: a second unit is merged, adding its own register entry and a module (so the map conflicts)
         git(w, "checkout", "-q", "main")
         put(w, "packages/spine/other.py", "OTHER = 1\n")
         s = (w / "packages/spine/shared.py").read_text()

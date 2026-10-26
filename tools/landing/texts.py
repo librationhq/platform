@@ -231,7 +231,7 @@ def lane_counts(c, lane, names_=False) -> str:
 def redaction_sentence(lane) -> str:
     hit = [r for r in lane["code"] + lane["records"] if r["subs"]]
     if not hit:
-        return "No carried record holds the account's home path."
+        return "No carried record contains the home path of the account."
     return (f"{plural(len(hit), 'carried record')} had the account's home path replaced by `<HOME>` at carry "
             f"({plural(sum(r['subs'] for r in hit), 'substitution')} in all; ruling 287, its one substitution), each "
             "saying so in a header line, its README pinning the original's sha256.")
@@ -247,7 +247,7 @@ def not_carried(c) -> str:
 #: Each named by reference, never his words reworded (ruling 241): ruling 13 by its conditions, not its sentence.
 ENGINE_GLOSS = {13: "its three conditions for a landing", 278: "the landing engine", 279: "two evidence lanes",
                 286: "the register's number generated at landing", 287: "the account's home path redacted at carry",
-                290: "records pull requests split under a threshold the CI door can read whole"}
+                290: "records pull requests each kept below a size the CI door reads in full"}
 
 
 #: The records lane's basis, in the engine's own words (root's rule of 2026-10-26: a ruling cited, never quoted).
@@ -566,7 +566,7 @@ def records_entry(c, lane, k: int) -> str:
     n, dirs = len(lane["parts"]), sorted({dest(c, r).rsplit("/", 1)[0] for r in part})
     head = f"## {c.today} — records landing: {u['title']}, the records lane, part {k} of {n} ({u['id']}, ruling 279)"
     ent = (f"\n{head}\n\n{plural(len(part), 'report')} on {u['id']}, after its code landing, in "
-           f"{listing(d + '/' for d in dirs)}, each directory with a generated README-records-{k}.md; "
+           f"{listing(d + '/' for d in dirs)}, and a generated README-records-{k}.md in each of them; "
            f"{redaction_sentence({'code': [], 'records': part})}\n\nBasis: {basis_value(c, {}, records=True)}.\n")
     guard_name(ent, "the records entry")
     return tidy(ent)

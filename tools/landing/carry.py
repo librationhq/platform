@@ -1,9 +1,9 @@
 """The evidence, in two lanes (ruling 279), with the account's home path redacted at
 carry (ruling 287) and the records lane split under the CI door's cap (ruling 290).
 
-The code lane — this commit — carries the signing door's report and the final
-maker's report, each directory with a generated README. Every other report of the
-unit lands in the records lane, in pull requests after the code PR, each part with
+The code lane, this commit, holds two reports, the final maker's and the signing
+door's, and a generated README in each of their directories. The unit's other
+reports follow in the records lane, in pull requests after the code PR, each part with
 its own generated `README-records-<k>.md`. A README row is read from the carried
 file itself: its heading, its last line, its digest; nothing in a README is typed.
 """
@@ -31,8 +31,8 @@ def account() -> str:
 
 
 def redact(text: str):
-    """The home path and the scratchpad's dash-encoded spelling of it, each replaced by `<HOME>`: ruling 287's one
-    substitution ("Record bytes change only by that one substitution, disclosed"). Nothing else is rewritten; a report
+    """The home path and its dash-encoded spelling in the name of a session's temporary directory, each replaced by
+    `<HOME>`: the single replacement ruling 287 allows, and each one disclosed. Nothing else is rewritten; a report
     holding another form the guard refuses waits, named not-carried. Returns the text and the substitution count."""
     n = 0
     for form in (home(), home().replace("/", "-")):
@@ -123,7 +123,7 @@ PLACEHOLDER = {"rel": "__SIGNING_DOOR__", "name": "__SIGNING_NAME__", "kind": "d
 
 
 def lanes(c, placeholder=False) -> dict:
-    """The code lane, ruling 279's letter: the signing door's report and the final maker's, only. The signing door is
+    """The code lane, as ruling 279 sets it: two reports, the final maker's and the signing door's. The signing door is
     the Landing-Basis's ruling-13 checker, so the commit carries what its basis rests on (rule 38). The records lane:
     every other report, in parts under the threshold (ruling 290)."""
     r = c.m["records"]
@@ -364,5 +364,5 @@ def size_line(size: int, lane: dict, files: int, code=None) -> str:
                + (", over the threshold alone" if size - moved > limit else ""))
     if files > 1:
         refuse(f"this part's diff is {fmt(size)} bytes, over the hand's {fmt(limit)}-byte threshold, with {files} files: the split failed")
-    return (head + ", over it with one file alone: ruling 290's remainder — the oracle green and two checkers that built "
-            "none of it signed, the could-not-judge recorded, never written as an approval")
+    return (head + ", over it with one file alone: ruling 290's remainder — it may merge on a green oracle once two "
+            "checkers who wrote none of it sign, with the CI door's inability to judge it recorded and never counted as an approval")

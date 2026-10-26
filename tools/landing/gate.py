@@ -44,7 +44,7 @@ def hold(c) -> None:
     # no load, CPU or headroom ceiling: the founder's ruling of 2026-10-25, not yet on main
     if oracle_running():
         refuse("another gate's oracle is running on this host (a Python interpreter on evals/run_evals.py): the gate "
-               "waits (the hand's quiet-host rule, named in ruling 288's selected option)")
+               "waits (the rule the hand keeps for a quiet host, which ruling 288 names)")
     if run(["docker", "info"]).returncode:
         refuse("Docker is not running: the oracle's databases would red the gate at minute nine (THE_HANDOFF §4.3)")
 
