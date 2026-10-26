@@ -214,9 +214,15 @@ def readme(c, rps, g: str, part=None, lane=None) -> str:
                 "rests on (rule 38); the final maker's report is in its makers directory" if doors else
                 "the final maker's report, the claim the signing door read; the signing door's report, which the "
                 "basis rests on, is in its doors directory")
+        from .texts import record_facts
+        held = record_facts(c, lane)["held"]
         body = (f"**What these files are.** {c.u['id']}: {c.u['title']}. This commit brings the code lane (ruling "
-                f"279): {role}. The unit's other "
-                f"{plural(len(lane['records']), 'report')} follow in the records lane, in "
+                f"279): {role}. "
+                + (f"Of the unit's other {plural(len(lane['records']) + len(held), 'report')}, {fmt(len(lane['records']))} "
+                   f"follow in the records lane and {fmt(len(held))} named in the landing message {'is' if len(held) == 1 else 'are'} "
+                   "not carried; the records lane comes in " if held else
+                   f"The unit's other {plural(len(lane['records']), 'report')} follow in the records lane, in ")
+                + 
                 f"{plural(len(lane['parts']), 'pull request')} after this one, each part with its own "
                 f"`README-records-<k>.md` in the directory it writes.\n\n"
                 f"**The unit's manifest.** Its digest, its signing door aside, is `{digest(c.m)}`: the dry run and the "
