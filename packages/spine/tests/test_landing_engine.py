@@ -596,8 +596,11 @@ class LandingEngine(unittest.TestCase):
                       "module's 1 call and 1 `.each` table)", msg)                     # the unit counted, named (5147 B2)
         self.assertIn("| its save header was re-cut |", (o / "README-records-1-doors.md").read_text())
         self.assertRegex((o / "README-records-1-makers.md").read_text(),       # a re-cut named elsewhere is no disclosure
-                         r"\| `M-FX1-5002-report\.md` \|[^\n]*\| — \| `[0-9a-f]{16}` \| — \|")
-        self.assertIn(" … |", (o / "README-records-1-makers.md").read_text())
+                         r"\| `M-FX1-5002-report\.md` \| maker 5002 \| first \| in the report \| — \| [0-9,]+ \| `[0-9a-f]{16}` \| — \|")
+        # E1: a long heading is no longer cut but absent; the row names the file, its verdict cell, bytes and digests
+        self.assertRegex((o / "README-records-1-makers.md").read_text(),
+                         r"\| `INV-FX1-5000\.md` \| investigator 5000 \| first \| in the report \| — \| [0-9,]+ \| `[0-9a-f]{16}` \| — \|")
+        self.assertNotIn("asked at length", (o / "README-records-1-makers.md").read_text())
         hand_door = self.root / "hand/exchange/session/DOOR-FX1-banner-5003.md"
         hand_door.write_text(hand_door.read_text().replace("Read the package.", f"Read the package.\n\nPACKAGE {pkg}"))
         with self.real_origin()[0], self.real_origin_prs():
@@ -798,6 +801,36 @@ class LandingEngine(unittest.TestCase):
         h.write_text(h.read_text().replace("Built none of the candidate.", "Built it."))
         self.m["records"]["lane"][-1]["sha256"] = landing.sha256(h.read_bytes())
         self.refuses("dry", "does not say it is an independent review that built none of the candidate")
+
+    def test_a_readme_row_copies_no_report_text(self):
+        """Root's E1 (engine round 8): a README row names the report's file, its bytes and its digests, and gives its
+        verdict as a word only where the report's last line is exactly SAFE or REFUSED; a report whose heading and last
+        line carry other words renders none of them, in any README the engine writes."""
+        x, head_mark, last_mark = "exchange/session/", "QZHEADMARKQZ", "QZLASTMARKQZ"
+        put(self.root / "hand" / x, "M-FX1-5002-report.md",
+            report(f"MAKER 5002: FX-1, {head_mark}", "Built it.", f"Tip, not pushed: {last_mark}",
+                   header="*Saved by the hand; the maker read the fixture's re-cut branch.*"))
+        self.pin_hand()                                   # the lane pin re-measured, as the reviewer test does
+        self.passes("dry")
+        readmes = {p.name: p.read_text(encoding="utf-8") for p in (self.root / "out").glob("README-*.md")}
+        self.assertEqual(sorted(readmes), ["README-doors.md", "README-makers.md", "README-records-1-doors.md",
+                                           "README-records-1-makers.md"])
+        for name, text in readmes.items():
+            self.assertNotIn(head_mark, text, name)
+            self.assertNotIn(last_mark, text, name)
+        doors, makers = readmes["README-records-1-doors.md"], readmes["README-records-1-makers.md"]
+        self.assertRegex(doors, r"\| `DOOR-FX1-a-5001\.md` \| door 5001 \| first \| REFUSED \| its save header was re-cut \|")
+        self.assertRegex(doors, r"\| `DOOR-FX1-a-r2-5001\.md` \| door 5001 \| 2 \| SAFE \| — \|")
+        self.assertRegex(makers, r"\| `M-FX1-5002-report\.md` \| maker 5002 \| first \| in the report \| — \|")
+        rows = 0
+        with mock.patch.object(carry, "home", lambda: HOME):       # each row's bytes cell is its carried file's bytes
+            for text in readmes.values():
+                for name, rest in re.findall(r"^\| `([^`_][^`]*)` \|(.*)$", text, re.M):
+                    cells = [c.strip() for c in rest.split("|")]
+                    want = len(carry.carried_bytes(carry.report(self.root / "hand", x + name)).encode("utf-8"))
+                    self.assertEqual(int(cells[4].replace(",", "")), want, name)
+                    rows += 1
+        self.assertEqual(rows, 7)
 
     def test_a_final_maker_named_as_a_review_refuses(self):
         """6342 A3: the final maker's report is a claim, filed under makers/ beside the code lane's README; a REVIEW- name
