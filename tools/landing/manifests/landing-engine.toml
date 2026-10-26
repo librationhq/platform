@@ -8,19 +8,24 @@
 # the final maker's report by its file name. Never the code door's report. `signing_door` is absent at dry and
 # named before `run`.
 #
-# The final maker: maker 6504's round-7 report (the last maker of the branch's head), which the hand saves from its
-# hand-back at the path below, in the save-header form of the other W-era reports, before its dry run; saved after
-# this manifest's commit, it is pinned at the dry run (`sha256 = "at-dry"`, admitted only with `tip = "self"`) and
-# compared at run. The lane: every other engine report in the hand's checkout (maker 5143's round-5 report, maker
-# 6470's round-5 report, precheck 6476's report and maker 6481's round-6 report among them), each sent to a records
-# pull request sized under ruling 290's threshold; three are named not-carried and wait for the founder's decision.
+# The final maker: maker 6511's round-8 report (the last maker of the branch's head), which the hand saves from its
+# hand-back at the path below before its dry run: line 1 is the save header "*Saved verbatim from the report of
+# <role> <N> on the landing engine; nothing below this line is added or removed.*", then one empty line, then the
+# report's bytes unchanged. Saved after this manifest's commit, it is pinned at the dry run (`sha256 = "at-dry"`,
+# admitted only with `tip = "self"`) and compared at run. Maker 6504's round-7 report is named below.
+# The lane: the engine reports in the hand's checkout whose bytes, as their records part's diff would hold them,
+# the ruling-241 screen finds clean: two, the Codex hand's second reversal preparation and its register preparation.
+# Every other engine report the hand holds, 33 of them, maker 6504's round-7 report among them, is named not-carried
+# with the class the screen gives it (a private working path, words the screen classes as new, or both) and waits on the
+# founder's word, beside the three held earlier: two prechecks for their person data and an incomplete bypass door.
 # A lane row pins its last line only where that line holds no private path and no commit outside this branch's
 # history; its sha256 binds every byte either way.
 #
-# Refreshed by maker 6328 (2026-10-25) against main 7d9185ace: the lane names every engine report the record holds,
-# the Codex hand's reversal reports among them, and the merge note is re-measured. `base` stays the merge base of
-# main and the tip, which checks.base requires (`git merge-base HEAD <tip>`); at main 7d9185ace it is still 35ce008d8,
-# since the branch has not merged main. Merging main into the branch is what would move it.
+# Refreshed by maker 6328 (2026-10-25) against main 7d9185ace: the lane then named every engine report the record
+# held, the Codex hand's reversal reports among them, and the merge note was re-measured; the screen above has since
+# held most of them back. `base` stays the merge base of main and the tip, which checks.base requires
+# (`git merge-base HEAD <tip>`); at main 7d9185ace it is still 35ce008d8, since the branch has not merged main.
+# Merging main into the branch is what would move it.
 
 [unit]
 id = "LANDING-ENGINE"
@@ -102,47 +107,48 @@ globs = ["exchange/session-2026-10-11-claude/*ENGINE*"]
 # 800,000-byte limit of the CI door (MAX_DIFF_BYTES), and below 761,123 bytes, the size of PR #335, which that door could
 # not judge. The same value splits the records lane (carry.lanes).
 split_bytes = 550_000
-final_maker = { path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-engine-r7-6504-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-engine-r8-6511-report.md", sha256 = "at-dry" }
 lane = [
-  {path = "exchange/session-2026-10-11-claude/INV-LANDING-ENGINE-5141.md", sha256 = "d06c4e241309f42ae9d09b8fa63e847c7bc217f8b2943c122127e3c84af2a1ec", last = "INVESTIGATION COMPLETE"},
-  {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-5143-report.md", sha256 = "694b6d079c9cf4beadd1f168cea3b9846957707f9888dd1602017b315bdfb54b", last = "Branch sha pushed: eac9fb501c8c3336143cd8f8d868ae526f735ab1"},
-  {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-5143-round2-report.md", sha256 = "86728e87978e7e8fd81bc437d126f85259e9ae0326beac2e77b59bbeec309d54", last = "Branch sha pushed: 3e564e0f347b8e59220407156645f5d6c105840b"},
-  {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-5143-round3-report.md", sha256 = "e4a1cffbc8da984762d4502f771b2e8fabab0827c1e40f07f5a0ee1f6fd87f02", last = ""},
-  {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-5143-round4-report.md", sha256 = "59dd6787e10e0c4ec2d84a7d623f5ca45b79529bb7d4bc37014c989820becbba", last = ""},
-  {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-code-5146.md", sha256 = "a0efa75045d5c062bf7f9c1d5dc9fe1718dd474b70d39c32ee7a0be6c7d5fb3d", last = "REFUSED"},
-  {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-code-r2-5146.md", sha256 = "8c64d539044f17c8e6a7a3d106524fe864f8246b32551be81137300beef829f2", last = "REFUSED"},
-  {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-code-r3-5146.md", sha256 = "de35d7895d263a14a487196c300bb8f416f20ba3c45a42bcd329cd8bab76b523", last = "REFUSED"},
-  {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-package-5147.md", sha256 = "770a15cace43c5ea8ca9abc3d88872092bd7dd64a0ef24c9f613dd3c6b3b95f7", last = "REFUSED"},
-  {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-package-r2-5147.md", sha256 = "a75138687393f65324ebd4ec3fe3326186759ecdc338e31c1da27c2563e987d3", last = "REFUSED"},
-  {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-package-r3-5147.md", sha256 = "9c4d13e8599528e0da40e8ef29aa3de30cd0555d58849abdd5baecf3bd66dcdd", last = "SAFE"},
-  {path = "exchange/session-2026-10-11-claude/INV-ENGINE-REVERSAL-5165.md", sha256 = "f892200f9e826f605b26651bef84ac7648bbff73f5b80ec5684f43457ee8ab26", last = "INVESTIGATED"},
-  {path = "exchange/session-2026-10-11-claude/M-ENGINE-REVERSAL-5166-preparation.md", sha256 = "c8bb30beaed68cf3009604f391c1a8078c2d96ccb614877e5061e57cd39fb11c", last = "PREPARED"},
   {path = "exchange/session-2026-10-11-claude/M-ENGINE-REVERSAL-5166-round2-preparation.md", sha256 = "a4fc42684c2a69f3c8696526f8a2fe9a65b2982f07a6ae40c437ac2fd65657b7", last = "PREPARED"},
-  {path = "exchange/session-2026-10-11-claude/REVIEW-ENGINE-REVERSAL-5165-static.md", sha256 = "7ae6b38da2d63aaf9f76234fe0e96fa887e0ff3044d1ee52b1919174b04838c2", last = "SAFE — STATIC PREPARATION ONLY"},
-  {path = "exchange/session-2026-10-11-claude/REVIEW-ENGINE-REVERSAL-5168-static.md", sha256 = "6231ba9fc5dd637f9ee7c4a8f346da63393189567c400e5a1f43a7e11fbc6d99", last = "Only static file inspection, standard-library parsing/hashing/diffing and targeted Git object reads occurred. No project imports, tests, project CLIs, network, Docker, resolver/window/gate, edits, refs, commits, report files or publication occurred. Runtime cost fit, green execution and both red controls remain owed after host clearance. Functional landing order remains appeals, EM1, engine."},
   {path = "exchange/session-2026-10-11-claude/M-ENGINE-REGISTER-5169-preparation.md", sha256 = "208d063b9a6314c57314e91da481a6e17769c1870d30551de6e8e5c1313c5a99", last = "PREPARED"},
-  {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-5143-round5-report.md", sha256 = "488f651a1bf9a309d8bf5b53e31132dfbabda862de59c2e0fbbb9e6bf976672b", last = "- **A stray `/tmp` file:** I wrote one there by mistake and removed it at once; disclosed."},
-  {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-cure-6328-report.md", sha256 = "1c712c328aa068e58ad6449c5f116c069e21bbd4fa05b75933da1cd74351c4cb"},
-  {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-cure-r2-6336-report.md", sha256 = "9d34bca6a2c690d83ef11a78de4ebb893df6f14e96402e5bdc418c24915512bd"},
-  {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-cure-r3-6346-report.md", sha256 = "e56d52e1be08038e02a960f70a68e8c8d756fac1bfe43bcb1f77c15cc06e9452", last = "**Nothing else was touched:** no container, no other worktree or checkout, no push, no walled path. Every `git grep` carried the three wall exclusions."},
-  {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-cure-r4-6418-report.md", sha256 = "6d92ff24f39dfe2f73479a752633acae4610d6819eaf67131c100591ed7ed8b1", last = "| every Edit/Python-written diff, grepped for `â` | `0` (five times, before each commit) |"},
-  {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-engine-r4-6439-report.md", sha256 = "bb2ddc4fd7e30cd73a5c8c7c845634a352d56b5bb2658f3f601561fcf4724794"},
-  {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-ordinary-6332.md", sha256 = "dfa9204fa144fd0c405db9e8b216a6f6359194e8ea4164f4ea95e24797f51fb4", last = "REFUSED"},
-  {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-bypass-6333.md", sha256 = "5d7a41bedffa85e877f50be80cc60a7b1995e0cd3357770a1ab1e1d78e7d54a9", last = "REFUSED"},
-  {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-ordinary-r2-6342.md", sha256 = "aaef3362a1589d15d2c78302b640ffc671fe0f5b2d064bf59a4b36a8890f78de", last = "REFUSED"},
-  {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-bypass-r2-6343.md", sha256 = "38346f828b4d8944b5f6c8211c862e842653f861d8280cb9fc6dce9654efc530", last = "REFUSED"},
-  {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-ordinary-r3-6404.md", sha256 = "1ecf932622b5c11dc233064bbee70182ffb0df4972c94800e98c765e5117c596", last = "SAFE"},
-  {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-ordinary-r4-6455.md", sha256 = "8593b2a94e7bf4d9892f76df11e00d819f4094b7bd6f35d0670fc8009fc1ef0e", last = "REFUSED"},
-  {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-bypass-r4-6456.md", sha256 = "712328ad728293f22bcdb4d36d0dcae203d19a2f17dd1087f1e4630935d62ccc", last = "SAFE"},
-  {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-precheck-r4-6450.md", sha256 = "eb491b4c587629b57d38a5bb513fb6b318e2c079a4acfc312b686b1a75dd6bd5", last = "SAFE"},
-  {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-engine-r5-6470-report.md", sha256 = "aa18c5339563d66f8d439850f88bf9452a2fb310cb047c451ceca07b891f0453"},
-  {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-precheck-r5-6476.md", sha256 = "0cd699ea99906845011daa0a18d8e180a582f7e1a925ac80f22864f703395797", last = "REFUSED"},
-  {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-engine-r6-6481-report.md", sha256 = "c7efecd6c864e2d97ac077a21211cc8351d32422f9dd8aa03b4c0b358a4ca203", last = "COMPLETE"},
 ]
 not_carried = [
   {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-precheck-r3-6401.md", why = "its bytes fail the guard on person data, which names the kind phone; it is held for a decision of the founder"},
   {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-precheck-c5c-6419.md", why = "its bytes fail the guard on person data, which names the kind phone; it is held for a decision of the founder"},
   {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-bypass-r3-6405.md", why = "an incomplete bypass door that, in its own words, found no blocking defect; it waits with the two prechecks on the founder's word"},
+  {path = "exchange/session-2026-10-11-claude/INV-LANDING-ENGINE-5141.md", why = "its bytes name a private working path and hold words the ruling-text screen classes as new, so it is held until the founder gives his word"},
+  {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-5143-report.md", why = "its bytes name a private working path and hold words the ruling-text screen classes as new, so it is held until the founder gives his word"},
+  {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-5143-round2-report.md", why = "its bytes name a private working path, so it is held until the founder gives his word"},
+  {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-5143-round3-report.md", why = "its bytes name a private working path, so it is held until the founder gives his word"},
+  {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-5143-round4-report.md", why = "its bytes name a private working path and hold words the ruling-text screen classes as new, so it is held until the founder gives his word"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-code-5146.md", why = "its bytes name a private working path and hold words the ruling-text screen classes as new, so it is held until the founder gives his word"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-code-r2-5146.md", why = "its bytes name a private working path and hold words the ruling-text screen classes as new, so it is held until the founder gives his word"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-code-r3-5146.md", why = "its bytes name a private working path, so it is held until the founder gives his word"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-package-5147.md", why = "its bytes name a private working path and hold words the ruling-text screen classes as new, so it is held until the founder gives his word"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-package-r2-5147.md", why = "its bytes name a private working path and hold words the ruling-text screen classes as new, so it is held until the founder gives his word"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-package-r3-5147.md", why = "its bytes name a private working path, so it is held until the founder gives his word"},
+  {path = "exchange/session-2026-10-11-claude/INV-ENGINE-REVERSAL-5165.md", why = "its bytes hold words the ruling-text screen classes as new, so it is held until the founder gives his word"},
+  {path = "exchange/session-2026-10-11-claude/M-ENGINE-REVERSAL-5166-preparation.md", why = "its bytes hold words the ruling-text screen classes as new, so it is held until the founder gives his word"},
+  {path = "exchange/session-2026-10-11-claude/REVIEW-ENGINE-REVERSAL-5165-static.md", why = "its bytes hold words the ruling-text screen classes as new, so it is held until the founder gives his word"},
+  {path = "exchange/session-2026-10-11-claude/REVIEW-ENGINE-REVERSAL-5168-static.md", why = "its bytes hold words the ruling-text screen classes as new, so it is held until the founder gives his word"},
+  {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-5143-round5-report.md", why = "its bytes name a private working path and hold words the ruling-text screen classes as new, so it is held until the founder gives his word"},
+  {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-cure-6328-report.md", why = "its bytes name a private working path, so it is held until the founder gives his word"},
+  {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-cure-r2-6336-report.md", why = "its bytes name a private working path, so it is held until the founder gives his word"},
+  {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-cure-r3-6346-report.md", why = "its bytes name a private working path, so it is held until the founder gives his word"},
+  {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-cure-r4-6418-report.md", why = "its bytes name a private working path and hold words the ruling-text screen classes as new, so it is held until the founder gives his word"},
+  {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-engine-r4-6439-report.md", why = "its bytes name a private working path and hold words the ruling-text screen classes as new, so it is held until the founder gives his word"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-ordinary-6332.md", why = "its bytes name a private working path and hold words the ruling-text screen classes as new, so it is held until the founder gives his word"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-bypass-6333.md", why = "its bytes name a private working path and hold words the ruling-text screen classes as new, so it is held until the founder gives his word"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-ordinary-r2-6342.md", why = "its bytes name a private working path and hold words the ruling-text screen classes as new, so it is held until the founder gives his word"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-bypass-r2-6343.md", why = "its bytes name a private working path, so it is held until the founder gives his word"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-ordinary-r3-6404.md", why = "its bytes name a private working path and hold words the ruling-text screen classes as new, so it is held until the founder gives his word"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-ordinary-r4-6455.md", why = "its bytes name a private working path and hold words the ruling-text screen classes as new, so it is held until the founder gives his word"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-bypass-r4-6456.md", why = "its bytes name a private working path, so it is held until the founder gives his word"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-precheck-r4-6450.md", why = "its bytes name a private working path, so it is held until the founder gives his word"},
+  {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-engine-r5-6470-report.md", why = "its bytes name a private working path and hold words the ruling-text screen classes as new, so it is held until the founder gives his word"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-precheck-r5-6476.md", why = "its bytes name a private working path, so it is held until the founder gives his word"},
+  {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-engine-r6-6481-report.md", why = "its bytes name a private working path and hold words the ruling-text screen classes as new, so it is held until the founder gives his word"},
+  {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-engine-r7-6504-report.md", why = "its bytes name a private working path, so it is held until the founder gives his word"},
 ]
 
 [substance]
