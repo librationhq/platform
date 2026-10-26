@@ -245,6 +245,47 @@ async function layout(page: Page, scopes: string[]) {
   }, scopes)
 }
 
+/** The banner's emergency link, as it renders: its box, its visibility, and
+ *  the computed properties a focus indicator can change. */
+async function look(page: Page) {
+  return page.evaluate(() => {
+    const a = document.querySelector('header a[href="/emergency-help"]')
+    if (!a) return null
+    const cs = getComputedStyle(a)
+    const r = a.getBoundingClientRect()
+    const h = document.querySelector('header')?.getBoundingClientRect()
+    return { forced: matchMedia('(forced-colors: active)').matches,
+      boxes: r.width > 0 && r.height > 0 && !!h && h.width > 0 && h.height > 0,
+      visible: cs.visibility === 'visible' && cs.display !== 'none',
+      focused: document.activeElement === a,
+      outline: cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0,
+      border: cs.borderStyle.split(' ').some((s) => s !== 'none')
+        && cs.borderWidth.split(' ').some((w) => parseFloat(w) > 0),
+      decoration: cs.textDecorationLine !== 'none',
+      props: { outlineStyle: cs.outlineStyle, outlineWidth: cs.outlineWidth,
+        outlineColor: cs.outlineColor, outlineOffset: cs.outlineOffset,
+        borderStyle: cs.borderStyle, borderWidth: cs.borderWidth, borderColor: cs.borderColor,
+        textDecorationLine: cs.textDecorationLine, textDecorationStyle: cs.textDecorationStyle,
+        textDecorationColor: cs.textDecorationColor,
+        textDecorationThickness: cs.textDecorationThickness,
+        backgroundColor: cs.backgroundColor, boxShadow: cs.boxShadow, color: cs.color } }
+  })
+}
+type Look = NonNullable<Awaited<ReturnType<typeof look>>>
+
+/** A focus indicator is a CHANGE of state: the properties that differ between
+ *  the unfocused and the focused link and render when focused. An outline
+ *  counts only if, focused, its style is not `none` and its width is above 0;
+ *  a border likewise; a decoration only if its line is not `none`. Structural
+ *  only: it never judges whether the change is visible enough (contrast). */
+function focusChange(before: Look, after: Look) {
+  const renders = (k: string) => k.startsWith('outline') ? after.outline
+    : k.startsWith('border') ? after.border
+      : k.startsWith('textDecoration') ? after.decoration : true
+  return (Object.keys(after.props) as (keyof Look['props'])[])
+    .filter((k) => before.props[k] !== after.props[k] && renders(k))
+}
+
 const distress = (route: string) => route === '/emergency-help' || route === STRANDED
 const everyRoute = () => [...census, STRANDED]
 
@@ -288,7 +329,8 @@ describe('L2 automated — the standing safety line on every route', () => {
   for (const route of everyRoute()) {
     for (const width of [320, 1440]) {
       it(`L2 automated: ${route} @${width}px, banner landmark, no content loss in the banner, `
-         + `first Tab stop, Enter, banner-scoped axe (${NO_BACKEND})`, async () => {
+         + 'first Tab stop, the focused link differs from the unfocused link, Enter, '
+         + `banner-scoped axe (${NO_BACKEND})`, async () => {
         const { page, done } = await open(route, width)
         try {
           await identity(page, route)
@@ -304,6 +346,7 @@ describe('L2 automated — the standing safety line on every route', () => {
           judge(await scan(page, `banner ${route} @${width}`, true), route, width, 'banner')
           expect((await layout(page, ['header'])).out,
                  `L2 banner content loss, ${route} @${width}`).toEqual([])
+          const unfocused = await look(page)
           await page.keyboard.press('Tab')
           const first = await page.evaluate(() => {
             const a = document.activeElement
@@ -312,6 +355,11 @@ describe('L2 automated — the standing safety line on every route', () => {
           })
           expect(first, 'L2 first Tab stop is the banner <a href>')
             .toEqual({ tag: 'A', href: '/emergency-help', inBanner: true })
+          const focused = await look(page)
+          const changed = unfocused && focused ? focusChange(unfocused, focused) : []
+          expect(changed.length, 'L2 the focused emergency link differs from the unfocused '
+            + `link (normal colours); properties changed: ${changed.join(', ') || 'none'}`)
+            .toBeGreaterThan(0)
           await page.keyboard.press('Enter')
           await page.waitForURL((u) => u.pathname === '/emergency-help', { timeout: 10_000 })
           await page.waitForSelector('main h1')
@@ -380,33 +428,19 @@ describe('L4 — the profiles at 320px (automated injection and emulation; no na
       } finally { await done() }
     }, T)
     it(`L4(d) forced colours, emulated; earns no ruling-308 P3/P6 credit: ${route} @320, `
-       + `structural only, NOT colour-contrast (${NO_BACKEND})`, async () => {
+       + 'the focused emergency link differs from the unfocused link, structural only, '
+       + `NOT colour-contrast (${NO_BACKEND})`, async () => {
       const { page, done } = await open(route, 320, { forcedColors: 'active' })
       try {
-        const look = () => page.evaluate(() => {
-          const a = document.querySelector('header a[href="/emergency-help"]')
-          if (!a) return null
-          const cs = getComputedStyle(a)
-          const r = a.getBoundingClientRect()
-          const h = document.querySelector('header')?.getBoundingClientRect()
-          return { forced: matchMedia('(forced-colors: active)').matches,
-            boxes: r.width > 0 && r.height > 0 && !!h && h.width > 0 && h.height > 0,
-            visible: cs.visibility === 'visible' && cs.display !== 'none',
-            focused: document.activeElement === a,
-            outline: cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0,
-            other: [cs.borderStyle, cs.borderWidth, cs.textDecorationLine,
-                    cs.backgroundColor, cs.boxShadow].join('|') }
-        })
-        const before = await look()
+        const before = await look(page)
         expect(before && { forced: before.forced, boxes: before.boxes, visible: before.visible })
           .toEqual({ forced: true, boxes: true, visible: true })
         await page.keyboard.press('Tab')
-        const after = await look()
+        const after = await look(page)
         expect(after?.focused, 'L4(d) the emergency link takes keyboard focus').toBe(true)
-        // A computable indicator: an outline, or any border, decoration,
-        // background or shadow that differs from the unfocused link.
-        expect(!!after && (after.outline || after.other !== before?.other),
-               'L4(d) the focused emergency link keeps a computable focus indicator').toBe(true)
+        const changed = before && after ? focusChange(before, after) : []
+        expect(changed.length, 'L4(d) the focused emergency link differs from the unfocused '
+          + `link; properties changed: ${changed.join(', ') || 'none'}`).toBeGreaterThan(0)
       } finally { await done() }
     }, T)
   }
