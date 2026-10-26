@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**105 modules · 531 public symbols**
+**107 modules · 540 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -150,6 +150,25 @@ The member door's one refusal and its handle+source throttle (unit
 - `def record` — Write one attempt; first delete this campus's attempts older than
 - `def refused` — The one refusal: 404, the page headers, the one body — the same bytes
 - `def throttle_key` — HMAC-SHA256 under the session secret over the domain prefix and a
+
+### `packages/spine/api/member_record.py`
+
+Her own record (unit MD-4; `ARCHITECTURE.md:1136-1142`, E10.6): what a
+
+- `def items` — Her record's items at this head (L-24).
+- `def member_logout` — —
+- `def member_record` — —
+- `def seal` — One staged `access.member_view` row (L-23), `appeal._stage`'s form.
+
+### `packages/spine/api/member_session.py`
+
+The member session (unit MD-4): the session MB-2's code door mints
+
+- `def clear_cookie` — —
+- `def mint` — A signed member session; raises on a level or factor outside the
+- `def require_member` — The verified payload, or None. Its one input is the signed cookie:
+- `def set_cookie` — —
+- `def verify` — The payload, or None for anything not currently valid: a wrong
 
 ### `packages/spine/api/oidc.py`
 
@@ -1056,7 +1075,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 ### The tests — `packages/spine/tests/`, by name only
 
-**171 files** (`*.py` directly under the directory; 162 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
+**172 files** (`*.py` directly under the directory; 163 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
 
 - `__init__.py`
 - `beat_watch_receiver.py`
@@ -1148,6 +1167,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `test_member_door.py`
 - `test_member_door_throttle.py`
 - `test_member_identity.py`
+- `test_member_session.py`
 - `test_member_surface_floor.py`
 - `test_memberships.py`
 - `test_migration_release.py`
@@ -1423,7 +1443,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 *Read by `ast` over the route decorators — `@<receiver>.<verb>("<path>")` on any function in `packages/spine/` — never by importing the app: `api/app.py` imports psycopg and FastAPI and registers its SPA catch-all only when a console build exists on disk, so an import would make this list depend on the machine. A receiver bound once at module level to `APIRouter(prefix=…)` has its literal prefix prepended; a parameter annotated `FastAPI` is an app, with none; `include_router` is read as prefix-free. The shapes the header names as listed go under *Could not read*; a shape this reader does not recognise is not seen at all (the header says which are which). Sorted by path, then method.*
 
-**69 routes** — `api/app.py::app` 14 · `api/app.py::target` (inside `mount_console`) 1 · `api/console_api.py::router` 46 · `api/member_code.py::router` 3 · `api/session.py::router` 5
+**71 routes** — `api/app.py::app` 14 · `api/app.py::target` (inside `mount_console`) 1 · `api/console_api.py::router` 46 · `api/member_code.py::router` 3 · `api/member_record.py::router` 2 · `api/session.py::router` 5
 
 | Method | Path | Router | Handler |
 |---|---|---|---|
@@ -1487,6 +1507,8 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | GET | `/m/code` | `api/member_code.py::router` | `code_form` |
 | POST | `/m/code` | `api/member_code.py::router` | `code_request` |
 | POST | `/m/code/verify` | `api/member_code.py::router` | `code_verify` |
+| POST | `/m/logout` | `api/member_record.py::router` | `member_logout` |
+| GET | `/m/record` | `api/member_record.py::router` | `member_record` |
 | GET | `/n/{token}` | `api/app.py::app` | `notice_page` |
 | POST | `/n/{token}/{word}` | `api/app.py::app` | `ride_back_answer` |
 | GET | `/r/{receipt}` | `api/app.py::app` | `report_read` |

@@ -1,12 +1,13 @@
 """The code door (unit MD-3): ruling 144's one-time code (MB-2), sent on
-the fake wire (`notify/fake_wire.py`). It opens no record: the next unit
-(MD-4) mints the session. It seals nothing: a request, a code, a send, a
-failure and a throttle write no event.
+the fake wire (`notify/fake_wire.py`). A fresh pass mints a member session
+(`member_session.py`, unit MD-4), and `member_record.py` decides what it
+opens. It seals nothing: a request, a code, a send, a failure and a
+throttle write no event.
 
 * `GET /m/code` serves the request form; `POST /m/code` calls `issue` and
   answers one acknowledgment page, which carries the verify form;
   `POST /m/code/verify` calls `verify` and answers `member_door.refused()`,
-  the fresh page or the stale page.
+  the fresh page, which sets the member session's cookie, or the stale page.
 * `issue(conn, tenant_id, handle, source, wire)` sends a code to a handle
   on file and returns None whenever it returns, whatever the handle, so its
   outward result is one; a failure raises, and the route answers
@@ -55,7 +56,7 @@ live code until it expires, so her own request sends nothing meanwhile,
 and he can burn every new code: he can keep the code door shut for her
 for as long as he keeps doing so. That is a denial, never access: his
 guesses open nothing. Her way past a held door is founder ruling A21's
-second step, which MD-4 must offer.
+second step, which MD-5 and MD-6 are to build.
 
 Settings, PROVISIONAL (ruling 72), each with its register row in
 `exchange/PROVISIONAL_SETTINGS.md`: `CODE_DIGITS` and `CODE_LIFETIME` are
@@ -292,10 +293,12 @@ ACK_MESSAGE = ("If that phone number or email address is on file, a code "
 CODE_LABEL = "Code"
 VERIFY_BUTTON = "Sign in"
 FRESH_TITLE = "Code accepted"
-FRESH_MESSAGE = "Your code was accepted. Viewing your record here is not open yet."
+FRESH_MESSAGE = "Your code was accepted, and this browser is signed in."
 STALE_TITLE = "One more step needed"
 STALE_MESSAGE = ("Your code was accepted. A second check is needed before "
                  "your record can be shown, and that step is not open yet.")
+RECORD_LINK = "See your record"
+SIGN_OUT = "Sign out"
 
 
 def _seat(text):
@@ -324,7 +327,9 @@ _FORM_PAGE = _built(FORM_TITLE, FORM_MESSAGE, _form(
 _ACK_PAGE = _built(ACK_TITLE, ACK_MESSAGE, _form(
     "/m/code/verify", (HANDLE_LABEL, "handle"), (CODE_LABEL, "code"),
     VERIFY_BUTTON))
-_FRESH_PAGE = _built(FRESH_TITLE, FRESH_MESSAGE)
+_FRESH_PAGE = _built(FRESH_TITLE, FRESH_MESSAGE, (
+    f'<p><a href="/m/record">{_seat(RECORD_LINK)}</a></p>'
+    + _form("/m/logout", SIGN_OUT)))
 _STALE_PAGE = _built(STALE_TITLE, STALE_MESSAGE)
 
 
@@ -408,12 +413,19 @@ async def code_request(request: Request) -> HTMLResponse:
                                    _source(req))
 
 
-def _verified(handle, code, source):
+def _verified(handle, code, source, secure):
+    from packages.spine.api import member_session
+
     def act(conn, tenant_id):
         got = verify(conn, tenant_id, handle, code, source)
         if got is None:
             return member_door.refused()
-        return _page(_FRESH_PAGE if got[1] else _STALE_PAGE)
+        if not got[1]:
+            return _page(_STALE_PAGE)
+        page = _page(_FRESH_PAGE)
+        member_session.set_cookie(page, member_session.mint(
+            got[0], tenant_id, "code", ["code"], False), secure=secure)
+        return page
     return _door(act)
 
 
@@ -423,4 +435,5 @@ async def code_verify(request: Request) -> HTMLResponse:
     req = request
     fields = await _fields(req)
     return await run_in_threadpool(_verified, _field(fields, "handle"),
-                                   _field(fields, "code"), _source(req))
+                                   _field(fields, "code"), _source(req),
+                                   req.url.scheme == "https")

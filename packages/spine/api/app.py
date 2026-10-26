@@ -117,6 +117,8 @@ from packages.spine.api.session import router as session_router  # noqa: E402
 app.include_router(session_router)
 from packages.spine.api.member_code import router as member_code_router  # noqa: E402
 app.include_router(member_code_router)
+from packages.spine.api.member_record import router as member_record_router  # noqa: E402
+app.include_router(member_record_router)
 
 # This route IS the member web channel — the channel is the server's own
 # fact, never the client's claim.
