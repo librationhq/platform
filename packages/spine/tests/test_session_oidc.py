@@ -620,8 +620,8 @@ class OidcCrossingTest(unittest.TestCase):
 
         **2026-10-13 (LOGIN-LOG-1): BOTH BULLETS ABOVE ARE NOW HISTORY.** The
         login reads the stored hash and checks it with `bcrypt.checkpw` in
-        Python (`session._password_matches`; `bcrypt==5.0.0` pinned under
-        rulings 259 class 6 and 270), so the password never reaches SQL. A
+        Python (`session._password_matches`; `bcrypt==5.0.0`, pinned by
+        ruling 259's class 6 with ruling 270), so no password reaches SQL. A
         plaintext at rest still FAILS CLOSED, by a new mechanism: bcrypt
         raises `ValueError` on a stored value that is not a hash and the
         login answers its flat 401 (the broken-hash leg of
