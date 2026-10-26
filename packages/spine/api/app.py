@@ -115,6 +115,8 @@ app.include_router(console_router)
 from packages.spine.api.session import router as session_router  # noqa: E402
 
 app.include_router(session_router)
+from packages.spine.api.operator_commands import router as operator_commands_router  # noqa: E402
+app.include_router(operator_commands_router)
 
 # This route IS the member web channel — the channel is the server's own
 # fact, never the client's claim.
