@@ -843,7 +843,7 @@ class DockerfileDeclaration(unittest.TestCase):
                                         "ai-code-gates.yml")
         install = re.search(r"pip install(?:[^\n]*\\\n)*[^\n]*", gates[0])
         self.assertIsNotNone(install, "the `gates` job has no `pip install`")
-        ci = self._pins(install.group(0))
+        ci = self._pins(re.split(r"(?:^|\s)#", install.group(0), maxsplit=1)[0])
         # A parser that reads nothing passes a drift check vacuously.
         self.assertTrue(declared and ci, f"read no pins: declared="
                                          f"{sorted(declared)} ci={sorted(ci)}")

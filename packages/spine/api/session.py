@@ -657,9 +657,9 @@ def login(body: LoginIn, request: Request, response: Response) -> WhoAmI:
     into its log on every login (investigator 5093, driven). Witnessed by
     `test_login_never_logs_the_password.py`. The stored hashes are untouched:
     pgcrypto's `$2a$` format is what bcrypt reads, so no row is re-hashed.
-    **One behaviour widens, benignly (door 5109's A6, 2026-10-13):** a CORRECT
-    `$2b$` hash now signs in, where pgcrypto refused it; the CHECK already
-    admitted `$2[aby]`, and no seat carries one today.
+    **One behaviour widens, benignly:** a CORRECT `$2b$` hash (door 5109's A6,
+    2026-10-13) or a CORRECT `$2y$` hash now signs in, where pgcrypto refused
+    both; the CHECK already admitted `$2[aby]`, and no seat carries one today.
 
     **ANTI-ORACLE — IN THE BODY, NOT YET THE CLOCK (the auth door's F2, named
     not silenced).** The refusal is one BYTE-IDENTICAL sentence whether the
