@@ -624,7 +624,10 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
     microseconds, `YYYY-MM-DDTHH:MM:SS.ffffff+00:00`. `_actor` stays the
     approver. On an ordinary notice both are refused, so an ordinary
     approval's payload keeps exactly `notice_id`, `approval_id` and
-    `_actor`. Each refusal is a `ValueError` raised before any write. No
+    `_actor`. Each refusal is a `ValueError` raised before any write. The
+    two lineage refusals are judged last, under the notice and card locks,
+    immediately before the approval's INSERT, so every other refusal made
+    before that write answers first with its own sentence. No
     directory field beyond the id and the handle is sealed: the chain is
     immutable.
     """
@@ -674,21 +677,6 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
         card_id, audience_idx, state, harm_correction = (
             str(row[0]), row[1], row[2], row[3])
         prior_approval_id = row[4]
-        # NA-1: THE AUTHORITY RIDES THE LINEAGE, read before any write, so
-        # no caller can approve a confession without its authorizer and no
-        # ordinary approval carries one.
-        if harm_correction and authorized_by is None:
-            raise ValueError(
-                f"notice {notice_id!r} is a harm_correction: its approval "
-                f"must seal the seat that authorized it (authorized_by) and "
-                f"the window that seat chose (expiry) — no approval is "
-                f"recorded")
-        if not harm_correction and authorized_by is not None:
-            raise ValueError(
-                f"notice {notice_id!r} is not a harm_correction: "
-                f"authorized_by and expiry seal a confession's authorizer "
-                f"and are refused on an ordinary approval — no approval is "
-                f"recorded")
         if harm_correction:
             # **THE FREEZE RIDES THE APPROVAL, NOT ONE FUNCTION (the C1b
             # cure-3 door's F2).** Canon (ARCHITECTURE.md:695-698) requires
@@ -898,6 +886,30 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
                 f"never told these people and never will — so notice "
                 f"{notice_id!r} may be withdrawn or rejected, never approved "
                 f"toward them (§5.9: a discharge is permanent)")
+        # NA-1: THE AUTHORITY RIDES THE LINEAGE, AND IT ANSWERS LAST. These
+        # two refusals are the last statements before the approval's INSERT,
+        # under the notice and card locks and after `harm_correction` was
+        # re-checked against the locked row above, so every other refusal
+        # this function makes before that write answers first with its own
+        # sentence: among them no sealed assessment, the state, the freeze
+        # and the discharged slot (W11 in
+        # packages/spine/tests/test_confession_authorizer_sealed.py;
+        # packages/spine/tests/test_console_reject.py:538-560). No caller can
+        # approve a confession without its authorizer, and no ordinary
+        # approval carries one; a refusal here rolls this transaction back,
+        # so it writes nothing.
+        if harm_correction and authorized_by is None:
+            raise ValueError(
+                f"notice {notice_id!r} is a harm_correction: its approval "
+                f"must seal the seat that authorized it (authorized_by) and "
+                f"the window that seat chose (expiry) — no approval is "
+                f"recorded")
+        if not harm_correction and authorized_by is not None:
+            raise ValueError(
+                f"notice {notice_id!r} is not a harm_correction: "
+                f"authorized_by and expiry seal a confession's authorizer "
+                f"and are refused on an ordinary approval — no approval is "
+                f"recorded")
         cur.execute(
             "INSERT INTO spine.approvals (tenant_id, card_id, approver_ref, "
             "reason, rendering_hash, artifact, snapshot_digest) "
