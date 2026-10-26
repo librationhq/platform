@@ -25,7 +25,7 @@ from packages.spine.api import console_api  # noqa: E402
 from packages.spine.api.session import require_operator  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests.test_owned_commands import (  # noqa: E402
-    CLOSED, RIVAL, TENANT, OwnedDb, _replace)
+    CLOSED, RIVAL, TENANT, OwnedDb, _replace, seed)
 from packages.spine.triage import operator_commands as oc  # noqa: E402
 
 UNAVAILABLE = {"detail": "Command unavailable."}
@@ -43,6 +43,11 @@ def tenant_env(tenant):
 
 
 class OwnedRoutes(OwnedDb):
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        seed(cls)
 
     def post(self, client, operation, body):
         return client.post(f"/api/console/commands/{operation}",

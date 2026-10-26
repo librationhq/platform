@@ -30,7 +30,7 @@ from packages.spine.api.session import (  # noqa: E402
     SESSION_COOKIE, mint_token)
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests.test_owned_commands import (  # noqa: E402
-    CLOSED, PW, TENANT, OwnedDb)
+    CLOSED, PW, TENANT, OwnedDb, seed)
 
 REPO = pathlib.Path(__file__).resolve().parents[3]
 SECRET = "owned-commands-test-secret"
@@ -96,6 +96,11 @@ class LossyProxy:
 
 
 class OwnedProcess(OwnedDb):
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        seed(cls)
 
     def serve(self, dsn=None, tenant=TENANT):
         """A uvicorn child on its own inherited socket; returns (child,
