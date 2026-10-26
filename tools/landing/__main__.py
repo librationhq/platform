@@ -7,8 +7,9 @@ run      the same pass again in a temporary clone, compared with the dry run's (
          main, the manifest or any text moved), then the real write in <clone>: the merged tree and the
          carried records staged, the banner and the log entry unstaged — one squash-ready commit.
 gate     the hold (another gate's oracle, Docker), scripts/land.sh in the foreground with its capture, CI by the raw API,
-         the ruling-13 state printed. It runs no `git merge`; land.sh commits on a branch, pushes that branch and
-         opens the pull request, and merges nothing; the hand merges the pull request.
+         the ruling-13 state printed. It runs no `git merge`; the land.sh it runs is the merged tree's own, which, as
+         main holds it, commits on a branch, pushes that branch, opens a pull request for it and merges nothing; the
+         hand merges the pull request.
 records  after the code PR merged: records-lane part K built in <clone>, its message to --out.
 """
 import argparse

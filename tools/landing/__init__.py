@@ -1,12 +1,13 @@
 """tools/landing — THE LANDING ENGINE (the founder's ruling 278 of 2026-10-14).
 
 One tool, driven by a per-unit TOML manifest (`tools/landing/manifests/<unit>.toml`),
-performs every check the eight bespoke landing windows performed, generates every
-derivable sentence of the five landing texts from the measured record, carries the
-evidence in two lanes (ruling 279) with the account's home path redacted (ruling
-287), splits records pull requests under the CI door's cap (ruling 290), and drives
-a landing to its gate. Its own code runs no `git commit`, no `git push` and no
-pull-request merge (its merge is `--no-commit`, then quit): the hand merges.
+performs every check the eight bespoke landing windows performed, generates each sentence
+of the five landing texts that its own measurements determine, carries the evidence
+in two lanes (ruling 279) with the home path of the account redacted (ruling 287), splits
+records pull requests so that each stays below the cap of the CI door (ruling 290), and
+drives a landing to its gate. Its own code runs no `git commit`, no `git push` and no
+pull-request merge (a `merge` unit's merge is `--no-commit`, then quit; a `merge-tree`
+unit's is `git merge-tree --write-tree`, then `git read-tree`): the hand merges.
 
     python3 -m tools.landing check   --manifest M --clone C --hand H
     python3 -m tools.landing dry     --manifest M --clone C --hand H --out DIR
