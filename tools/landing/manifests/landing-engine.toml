@@ -8,12 +8,12 @@
 # the final maker's report by its file name. Never the code door's report. `signing_door` is absent at dry and
 # named before `run`.
 #
-# The final maker: maker 6470's round-5 report, which the hand saves from its
+# The final maker: maker 6481's round-6 report (the last maker of the branch's head), which the hand saves from its
 # hand-back at the path below, in the save-header form of the other W-era reports, before its dry run; saved after
 # this manifest's commit, it is pinned at the dry run (`sha256 = "at-dry"`, admitted only with `tip = "self"`) and
-# compared at run. The lane: every other engine report in the hand's checkout (maker 5143's round-5 report among
-# them), each carried in the records lane under ruling 290's parts, except the three named not-carried, which wait on
-# the founder's word.
+# compared at run. The lane: every other engine report in the hand's checkout (maker 5143's round-5 report, maker
+# 6470's round-5 report and precheck 6476's report among them), each carried in the records lane under ruling 290's
+# parts, except the three named not-carried, which wait on the founder's word.
 #
 # Refreshed by maker 6328 (2026-10-25) against main 7d9185ace: the lane names every engine report the record holds,
 # the Codex hand's reversal reports among them, and the merge note is re-measured. `base` stays the merge base of
@@ -94,13 +94,13 @@ what = "the stranger-source contract, untouched here"
 door_tag = "ENGINE"
 globs = ["exchange/session-2026-10-11-claude/*ENGINE*"]
 # split_bytes, ruling 290's threshold for this unit: the smallest multiple of 50,000 at or above D + A, where D is the
-# code PR's diff that a dry run of the branch's head measures with a one-line provisional final maker (434,371 bytes,
-# measured by maker 6470 for its item 2 before its own split_bytes commit) and A = 120,000 bytes, an allowance for the
-# real final maker's and signing door's reports (the largest W-era engine report is 36,657 bytes): D + A = 554,371, so
-# 600,000. That is below the 800,000-byte limit of the CI door (MAX_DIFF_BYTES), and below 761,123 bytes, the size of
-# PR #335, which that door could not judge. The same value splits the records lane (carry.lanes).
+# code PR's diff that a dry run measures with a one-line provisional final maker (441,612 bytes at 0c2e901b8, the
+# commit before this line's) and A = 120,000 bytes, an allowance for the real final maker's and signing door's reports
+# (the largest engine report of this campaign is 48,219 bytes): D + A = 561,612, so 600,000. That is below the
+# 800,000-byte limit of the CI door (MAX_DIFF_BYTES), and below 761,123 bytes, the size of PR #335, which that door could
+# not judge. The same value splits the records lane (carry.lanes).
 split_bytes = 600_000
-final_maker = { path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-engine-r5-6470-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-engine-r6-6481-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/INV-LANDING-ENGINE-5141.md", sha256 = "d06c4e241309f42ae9d09b8fa63e847c7bc217f8b2943c122127e3c84af2a1ec", last = "INVESTIGATION COMPLETE"},
   {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-5143-report.md", sha256 = "694b6d079c9cf4beadd1f168cea3b9846957707f9888dd1602017b315bdfb54b", last = "Branch sha pushed: eac9fb501c8c3336143cd8f8d868ae526f735ab1"},
@@ -133,6 +133,8 @@ lane = [
   {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-ordinary-r4-6455.md", sha256 = "8593b2a94e7bf4d9892f76df11e00d819f4094b7bd6f35d0670fc8009fc1ef0e", last = "REFUSED"},
   {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-bypass-r4-6456.md", sha256 = "712328ad728293f22bcdb4d36d0dcae203d19a2f17dd1087f1e4630935d62ccc", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-precheck-r4-6450.md", sha256 = "eb491b4c587629b57d38a5bb513fb6b318e2c079a4acfc312b686b1a75dd6bd5", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-engine-r5-6470-report.md", sha256 = "aa18c5339563d66f8d439850f88bf9452a2fb310cb047c451ceca07b891f0453", last = "- The Linux image run (`spine-linux-5154:u2404-py31215`, container `spine-scratch-pg-6470`): run, `Ran 91 tests in 213.484s` / `OK` (Suites above); the container was `--rm` and is gone."},
+  {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-precheck-r5-6476.md", sha256 = "0cd699ea99906845011daa0a18d8e180a582f7e1a925ac80f22864f703395797", last = "REFUSED"},
 ]
 not_carried = [
   {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-precheck-r3-6401.md", why = "its bytes fail the guard on person data, which names the kind phone; it is held for a decision of the founder"},
