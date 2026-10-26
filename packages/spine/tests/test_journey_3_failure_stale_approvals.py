@@ -49,12 +49,12 @@ that the reads see this route's own writes, which are the test tenant's.
 The route's connection is autocommit (`console_api.py:357`), so a write
 outside a transaction block is committed when it runs.
 
-Neighbours not repeated here: journey 3's ① (cookieless approve 401, a
-body-named approver 422) and ⑨; the living loop's ⑩ smuggle 422s
-(`test_living_loop.py:1119-1132`), while leg B re-asserts both of ⑩'s
-response fields, `approved_by` and `authorized_by` (`:1146-1154`), on the
-signed call whose 200 is what proves the 401 is the guard's;
-`test_console_route_guard.py`'s census over the route table. Seams
+Left to the neighbours: journey 3's ① (an approve with no cookie is 401,
+an approver named in the body is 422) and ⑨; the living loop's ⑩ 422s for
+smuggled fields (`test_living_loop.py:1119-1132`), though leg B asserts
+⑩'s two response fields, `approved_by` and `authorized_by` (`:1146-1154`),
+again on its signed call, whose 200 proves the guard gives the 401; and
+the route-table census in `test_console_route_guard.py`. Seams
 are the living loop's: the stubbed model, the scripted prompts and the
 `window_at` stub (`test_living_loop.py:551-554`), the fixed beat clock `NOW`
 (`:107`, `:566`), the local test-TSA, the fixed session secret (`:415`), no
@@ -74,15 +74,15 @@ module; the module run; the files restored):
 | D1a (door 4551's D1) | `console_approve_notice` seals `approver_ref="dean-rivera"` (`console_api.py:1850`) | C, card B | `C: card B's sealed approver is not the seat that approved it` |
 | D1b | the same, `approver_ref="ops-lead"` | C, card A | `C: card A's sealed approver is not the seat that approved it, or its apology's is not the correction's human` |
 | P1 | the same, a constant that is neither seat | C, card A | `C: card A's sealed approver is not the seat that approved it, or its apology's is not the correction's human` |
-| D1y | `session.py`'s `login` keeps the signed-in handle in a module global, and `console_approve_notice` seals that global in place of `operator.handle` | C, card A | `C: card A's sealed approver is not the seat that approved it, or its apology's is not the correction's human` |
+| D1y | `api/session.py`'s `login` keeps the signed-in handle in a module global, and `console_approve_notice` seals that global in place of `operator.handle` | C, card A | `C: card A's sealed approver is not the seat that approved it, or its apology's is not the correction's human` |
 | P2 | `console_approve_notice` seals the first operator the process served, cached in a module list | C, card B | `C: card B's sealed approver is not the seat that approved it` |
 | D1x | `console_approve_notice` seals `operator.handle` for the first approval the process serves and a constant that is neither seat for every later one | C, card B | `C: card B's sealed approver is not the seat that approved it` |
 | P3 | `record_approval` stages its `notice.approved` event with actor type `system_job` (`notify/compose.py:892-896`) | C, card A | `C: card A's sealed approver is not the seat that approved it, or its apology's is not the correction's human` |
 | P4 | `record_approval` INSERTs the approvals row with a constant approver that is neither seat (`notify/compose.py:851`) | B, the apology's signer | `B: the apology's signer is not the correction's human, or the authorizing seat is not the one that posted` |
-| D2 (door 4551's D2) | `console_authorize_confession` without `operator: WitnessedOperator = Depends(require_operator)` (`:2674`), returning `"authorized_by": "dean-rivera"` | B | `200 != 401 : B: the confession route answered a cookieless caller` |
+| D2 (door 4551's D2) | `console_authorize_confession` without `operator: WitnessedOperator = Depends(require_operator)` (`console_api.py:2674`), returning `"authorized_by": "dean-rivera"` | B | `200 != 401 : B: the confession route answered a cookieless caller` |
 | P6(i) | the guard made optional (a dependency that returns `None` without a session); the whole act runs, then a 401 | B, after the 401 | `B: a refused confession changed the database: spine.approvals` |
 | P6(ii) | the guard made optional; a cookieless call INSERTs one `spine.outbox` row, then a 401 | B, after the 401 | `B: a refused confession changed the database: spine.outbox` |
-| P6(iii) | the guard made optional; a cookieless call INSERTs one `spine.audiences` row for the path's card (the INSERT at `notify/confession.py:517-522`), then a 401 | B, after the 401 | `B: a refused confession changed the database: spine.audiences` |
+| P6(iii) | the guard made optional; a caller with no cookie makes the route run the INSERT statement of `notify/confession.py:517-522`, adding one `spine.audiences` row for the card its path names, before it answers 401 | B, after the 401 | `B: a refused confession changed the database: spine.audiences` |
 | P6(iv) | the guard made optional; a cookieless call UPDATEs the `expiry` of card A's notices whose `expiry IS NULL` (no row added; a 500 if no row matched), then a 401 | B, after the 401 | `B: a refused confession changed the database: spine.notices` |
 | P6(v) | the guard kept; a dependency declared before it INSERTs one `spine.outbox` row for a cookieless caller, then the guard answers 401 | B, after the 401 | `B: a refused confession changed the database: spine.outbox` |
 | P8 | the P6(v) shape; the dependency creates a second, fictional tenant and INSERTs one `spine.outbox` row for it | B, after the 401 | `B: a refused confession changed the database: spine.outbox` |
