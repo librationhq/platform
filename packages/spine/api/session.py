@@ -123,6 +123,12 @@ authority and the witnessed-seat architecture stands unchanged."*
 nothing else.** `mint_token`, `_verify_token`, `SESSION_COOKIE`, the cookie's
 name, `require_operator`, `WitnessedOperator`, `whoami` and `logout` are
 untouched, and every acting route behind `Depends(require_operator)` with them.
+(That list is the T1 crossing's, true of that arc. SR-1 (makers 6620 and
+6671, 2026-10-26) later changed `mint_token` (a session id, `sid`, in every
+token), `_resolve_operator` and `require_operator` (a signed-out `sid` is
+refused inside the one seat read) and `logout` (it records the sign-out), so
+that a copied token stops acting once its session signs out, and
+`_verify_token` (a payload half that is not ASCII is None, not a raise).)
 **THE EDITS THAT ARE NOT NOTHING, SAID RATHER THAN GLOSSED:** `_resolve_operator`
 and `login` now build their row read from the shared `_SEAT_SELECT` +
 `_witnessed` instead of each spelling the same four columns (three doors, one
@@ -131,7 +137,10 @@ read — a mechanical dedup with no predicate moved); the session cookie's
 (`_set_session_cookie`), curing a residual this docstring already owed; and
 `_verify_token`'s signature compare goes through `oidc.ct_eq` so a non-ASCII
 cookie can no longer raise a 500 out of the guard that fronts the whole acting
-plane (the auth panel's F1). Two doors now open onto the same corridor:
+plane (the auth panel's F1). (That compare covered the signature half only:
+until SR-1, maker 6671, 2026-10-26, refused it in `_verify_token`, a cookie
+whose payload half is not ASCII still raised a 500 out of the guard, from
+`_sign`.) Two doors now open onto the same corridor:
 
     POST /session/login          → bcrypt against the directory  (T0 sandbox)
     GET  /session/oidc/callback  → an ID token from the campus IdP (T1)
@@ -203,8 +212,11 @@ router = APIRouter(prefix="/api/console", tags=["console-session"])
 SESSION_COOKIE = "spine_operator_session"
 
 #: A shift. Long enough that an operator is not re-signing-in mid-incident,
-#: short enough that a stateless token (no server-side revocation in T0 — see
-#: `logout`) cannot outlive its usefulness by much.
+#: ~~"short enough that a stateless token (no server-side revocation in T0 — see
+#: `logout`) cannot outlive its usefulness by much."~~ — CORRECTED 2026-10-26
+#: (SR-1, maker 6620): short enough that a token nobody signed out of cannot
+#: outlive its usefulness by much; a session that signs out is refused on its
+#: next request (`logout`, `_resolve_operator`).
 SESSION_TTL_SECONDS = 12 * 3600
 
 #: THE CROSSING'S OWN COOKIE — the `state` and `nonce` of ONE sign-in attempt,
@@ -268,7 +280,11 @@ def _conn():
 # ── the signing (stdlib HMAC-SHA256; no dependency) ─────────────────────────
 # A signed bearer token, not a server-side session row. The token IS the
 # proof: it carries the operator id + tenant + expiry, HMAC-signed, so the
-# guard verifies it with the secret alone and reads no session table. The
+# ~~"guard verifies it with the secret alone and reads no session table."~~ —
+# CORRECTED 2026-10-26 (SR-1, maker 6620): guard verifies its signature with
+# the secret alone, and the token also carries a session id (`sid`); inside
+# the seat read it already makes, the guard refuses a `sid` that
+# `spine.operator_session_revocations` holds (written by `logout`). The
 # directory is still the authority — the guard re-reads the operator row every
 # request (below), so a disabled seat stops acting the moment `active` flips,
 # token or no token.
@@ -313,7 +329,8 @@ def mint_token(operator_id: str, tenant_id: str, *, now: int | None = None) -> s
     refuses. Public so the login mints it and a test can drive the seam."""
     issued = int(now if now is not None else time.time())
     payload = {"op": operator_id, "tid": tenant_id,
-               "iat": issued, "exp": issued + SESSION_TTL_SECONDS}
+               "iat": issued, "exp": issued + SESSION_TTL_SECONDS,
+               "sid": str(uuid.uuid4())}
     msg = _b64e(json.dumps(payload, separators=(",", ":"),
                            sort_keys=True).encode("utf-8"))
     return f"{msg}.{_sign(msg)}"
@@ -328,6 +345,12 @@ def _verify_token(token: str) -> dict | None:
     if len(parts) != 2:
         return None
     msg, sig = parts
+    # A payload half that is not ASCII is malformed, and `_sign` would raise
+    # on it (UnicodeEncodeError, a 500 out of the guard and out of `logout`)
+    # before the compare below; so it is None here, before `_sign` (SR-1,
+    # maker 6671, 2026-10-26). The signature half stays with `oidc.ct_eq`.
+    if not msg.isascii():
+        return None
     # Constant-time — a timing side channel on the signature is a slow forge —
     # AND via `oidc.ct_eq`, which compares BYTES so a non-ASCII `sig` (an
     # attacker controls the cookie) cannot raise TypeError → 500 out of the
@@ -494,10 +517,20 @@ def _witnessed(row, tenant_id: str) -> WitnessedOperator:
                              campus=row[3])
 
 
-def _resolve_operator(operator_id: str, token_tenant: str) -> WitnessedOperator | None:
+def _resolve_operator(operator_id: str, token_tenant: str,
+                      session_id) -> WitnessedOperator | None:
     """The signed operator id → a LIVE directory row, or None. The directory is
     the authority: a valid signature over a seat that has been disabled or
-    removed resolves to None and the guard refuses."""
+    removed resolves to None and the guard refuses.
+
+    **A SIGNED-OUT SESSION IS NONE TOO (SR-1, maker 6620, 2026-10-26).** The
+    same read refuses a session whose `sid` has a row in
+    `spine.operator_session_revocations` (`logout` writes it). The check lives
+    INSIDE the one seat read, so either that read completes or psycopg raises:
+    there is no answer in which revocation went unchecked and the seat was
+    admitted. Nothing here catches `psycopg.Error`; a store that cannot be read
+    is the guard's existing loud raise (a 500 to a real caller), not a 401 and
+    never a 200."""
     # A token minted for another campus is not this seat's. The console is
     # bound to one tenant (SPINE_TENANT_ID, the T0 house posture); a token whose
     # `tid` is not it never reaches the row read. Checked BEFORE the connection
@@ -516,13 +549,31 @@ def _resolve_operator(operator_id: str, token_tenant: str) -> WitnessedOperator 
         uuid.UUID(str(operator_id))
     except (ValueError, AttributeError, TypeError):
         return None
+    # THE DEPLOY EDGE (SR-1): a token with no `sid`, or one whose `sid` is not
+    # a str in canonical form (the spelling `str(uuid.UUID(sid))` prints, the
+    # one `mint_token` writes), is refused here, before the connection, like a
+    # malformed `op`. A token minted before SR-1 carries no `sid`, so every
+    # such session ends at deploy at the cost of one re-sign-in. Without this,
+    # a missing `sid` would bind NULL, the NOT EXISTS below would never match,
+    # and the unrevocable token would be admitted; and a spelling Python's
+    # parse accepts but the uuid column refuses would raise (maker 6671,
+    # 2026-10-26: the canonical comparison).
+    if not isinstance(session_id, str):
+        return None
+    try:
+        if str(uuid.UUID(session_id)) != session_id:
+            return None
+    except ValueError:
+        return None
     with _conn() as conn, conn.cursor() as cur:
         # The tenancy discipline, honored even though this is a point lookup:
         # the guard's miss already fails closed, but an unset/mismatched GUC is
         # named loudly rather than read as "no such operator".
         assert_session_tenant(cur, tenant_id)
-        cur.execute(_SEAT_SELECT + "o.operator_id = %s",
-                    (tenant_id, operator_id))
+        cur.execute(_SEAT_SELECT + "o.operator_id = %s AND NOT EXISTS ("
+                    "SELECT 1 FROM spine.operator_session_revocations r "
+                    "WHERE r.tenant_id = o.tenant_id AND r.session_id = %s)",
+                    (tenant_id, operator_id, session_id))
         row = cur.fetchone()
     return None if row is None else _witnessed(row, tenant_id)
 
@@ -547,7 +598,8 @@ def require_operator(
     if payload is None:
         raise _UNWITNESSED
     operator = _resolve_operator(str(payload.get("op", "")),
-                                 str(payload.get("tid", "")))
+                                 str(payload.get("tid", "")),
+                                 payload.get("sid"))
     if operator is None:
         raise _UNWITNESSED
     return operator
@@ -859,11 +911,55 @@ def _redirect_uri(request: Request) -> str:
 
 
 @router.post("/session/logout")
-def logout(response: Response) -> dict:
-    """Drop the session cookie. T0 is STATELESS — the token carries its own
+def logout(
+    response: Response,
+    session: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict:
+    """End THIS session, server-side, and drop the browser's cookie.
+
+    ~~"Drop the session cookie. T0 is STATELESS — the token carries its own
     expiry and there is no server-side session store, so this clears the
     browser's copy and nothing more; a token already copied elsewhere stays
     valid until it expires. Server-side revocation (a session store, or a
-    short TTL + refresh) is the T1 seam, named here rather than implied."""
+    short TTL + refresh) is the T1 seam, named here rather than implied."~~ —
+    CORRECTED 2026-10-26 (SR-1, maker 6620): a verified token of this campus
+    whose `sid` is in canonical form gets one row in
+    `spine.operator_session_revocations` (its campus, its `sid`, its own
+    expiry; no operator id), and `_resolve_operator` finds no seat for that
+    `sid` on any later request, so a copy of the token stops acting on its next
+    request. Only this session ends; the seat's other sessions do not.
+
+    **THE ANSWER IS THE SAME FOR EVERY COOKIE THAT REACHES NO WRITE AND FOR
+    EVERY WRITE THAT SUCCEEDS,** except the date the cookie deletion's
+    `expires=` takes from the clock: absent, forged, expired, malformed (a
+    payload half that is not ASCII among them), another campus's, no `sid` in
+    canonical form, a first logout and a repeated one (`ON CONFLICT DO
+    NOTHING`: one row) all get 200, `{"signed_out": true}` and the same cookie
+    deletion (corrected by maker 6671, 2026-10-26). Whether to write is decided in memory before any connection
+    opens, so a foreign or malformed token costs nothing and cannot probe.
+
+    **A SIGN-OUT THAT CANNOT BE RECORDED NEVER CLAIMS SUCCESS.** If the
+    insert raises, the raise propagates: a loud failure, no `signed_out`, and
+    no cookie deletion, so the browser still holds the token and a retried
+    logout can complete the revocation. An operator is never told they are
+    signed out while a copy of the token that logout carried would still be
+    admitted on its next request."""
+    payload = _verify_token(session) if session else None
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    sid = payload.get("sid") if payload else None
+    if isinstance(sid, str):
+        try:
+            if str(uuid.UUID(sid)) != sid:
+                sid = None
+        except ValueError:
+            sid = None
+    if payload and payload.get("tid") == tenant_id and isinstance(sid, str):
+        with _conn() as conn, conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            cur.execute(
+                "INSERT INTO spine.operator_session_revocations "
+                "(tenant_id, session_id, expires_at) "
+                "VALUES (%s, %s, to_timestamp(%s)) ON CONFLICT DO NOTHING",
+                (tenant_id, sid, payload["exp"]))
     response.delete_cookie(SESSION_COOKIE, path="/")
     return {"signed_out": True}
