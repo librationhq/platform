@@ -2198,3 +2198,20 @@ The apply harness printed:
 **Doors owed on this re-binding:** ruling 123's two, an ordinary door's signature over journey 1's bytes at `8af2dbf8…` and a second door's written NO. Door 5063's signature at `75407260…` covers the bytes before this note, not these.
 
 **Revert:** `git revert <this note's commit>`. No revert has been run.
+
+## 32 (provisional, EM-2 re-cut) · 2026-10-26 — the named replay re-binds journey 1 to EM-2's words-only correction of its sentence on the SMS reserved words (rulings 64, 123, 127, 194, 235 and 286)
+
+*Written by the maker inside the unit's branch, under rulings 123 (`exchange/RULINGS_2026-09-30.md:15-19`), 194 (`exchange/RULINGS_2026-09-30.md:444-446`) and 235 (`exchange/RULINGS_2026-10-11.md:5`). The number in the heading is provisional; the landing generates the landed one (ruling 286, `exchange/RULINGS_2026-10-14.md:31`).*
+
+- **What moved:** one digest in `tools/stranger_sources.json`, the line for `packages/spine/tests/test_journey_1_member_reports.py`: `8af2dbf8a955eff0…` before, `5092ebe841cf9a3e…` after (16-character prefixes; the full new value is that line of the contract, and it equals `shasum -a 256` of journey 1 as this unit carries it). The other thirteen digests, `reviewed_base` and the six required ids are unchanged, field by field.
+- **Why:** this unit makes a texted reserved word place the hold and page (ruling 127, `exchange/RULINGS_2026-09-30.md:43-47`). Journey 1's docstring said such a text gets the reply's redirect and no hold, which this unit makes false. EM-2's correction strikes that clause and states the new behaviour, in words only: journey 1's AST with docstrings blanked is unchanged, and so is its count of assert calls. `tools/stranger.py`'s `check_source` pins journey 1's bytes, so the words move the contract, an instrument change (ruling 64, `exchange/RULINGS_2026-09-24.md:78`).
+- **The refusal, recorded first,** on the unit's branch commit that carries journey 1's new words with the old digest (the commit before the re-binding; a commit of the branch, not of main): `check_source(root=…)` gave `Refused: source differs from reviewed contract: packages/spine/tests/test_journey_1_member_reports.py` at 2026-10-26T05:07:39Z (`date -u`), and `test_stranger` gave `Ran 34 tests in 1.552s` and `FAILED (errors=44)`, every error that same refusal, at 05:07:49Z. With the digest moved, over planted roots holding the 14 bound files and one contract (05:08:46Z): the base's contract gives that same refusal; this unit's contract gives `PASS, bound files 14`; this unit's contract with one byte of journey 1 changed gives that same refusal.
+- **Ruling 123's five conditions, each as the requirement it is:**
+  1. An ordinary door signs journey 1's bytes by sha256 (`5092ebe841cf9a3e…`). The evidence is that signature, in the report of this unit's ordinary door.
+  2. A second door answers its one question with a written NO. The evidence is that door's report on this unit.
+  3. One digest per changed bound file: one, above.
+  4. The refusal recorded first: above.
+  5. A register entry with a revert path: this entry, and the revert below.
+- **Revert:** `git revert` of this unit's landing commit, which takes journey 1's words, its digest and this entry back together.
+- **What the landing fills:** only this entry's number, generated at the landing (ruling 286). No landing step writes a sha, a verdict or a digest into this entry.
+- **Ceiling:** the J6 re-cut (EM-1 with J6) also moves journey 1 and its digest. Whichever of the two lands second re-derives the merged journey 1, its digest, the refusal recorded first and a fresh second door.
