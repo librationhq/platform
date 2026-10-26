@@ -72,7 +72,7 @@ what = "two evidence lanes"
 file = "exchange/RULINGS_2026-10-14.md"
 line = 31
 opening = "**286 — "
-what = "the register's number generated at landing, in landing order"
+what = "the entry's number in the register, fixed when the unit is merged and in merge order"
 
 [[basis.cites]]
 file = "exchange/RULINGS_2026-10-14.md"
