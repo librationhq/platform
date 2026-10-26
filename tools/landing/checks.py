@@ -11,7 +11,7 @@ from pathlib import Path
 from . import (ANCHOR, REGISTER, SLUG, git, gitrc, last_line, names, refuse,
                run, sha256, show, show_many, show_pairs, tree_attr_at)
 from .carry import redact
-from .manifest import RULING_REF, check_fields, fields, heading_number, norm, rulings_at
+from .manifest import RULING_REF, check_fields, digest, fields, heading_number, load, norm, rulings_at
 
 MIGRATION = re.compile(r"^db/migrations/(\d{4})_[^/]+\.sql$")
 PS_ROW = re.compile(r"^\| PS-(\d+)(?![0-9])", re.M)
@@ -169,6 +169,35 @@ def base(c: Ctx) -> None:
         refuse("the predecessor's tip is not in the tip's history")
     if c.pred and not gitrc(d, "merge-base", "--is-ancestor", c.pred, "HEAD"):
         refuse("the predecessor's tip is on main itself, so the merge is a plain one: drop merge-tree")
+
+
+MANIFESTS = "tools/landing/manifests"
+
+
+def committed_manifest(c: Ctx, rel: str):
+    """A file under the committed manifests: in the tip's tree for a `tip = "self"` manifest (the unit's own tree), else
+    in main's (the clone's HEAD), since a manifest cannot name the sha of the commit that holds it. None if absent."""
+    return show(c.clone, c.tip if c.u["tip"] == "self" else "HEAD", rel)
+
+
+def bound(c: Ctx) -> None:
+    """6459 item 4(d), 6333 A1: the `--manifest` is the committed manifest of its name, digest for digest (the digest
+    drops `[records].signing_door`, named only before `run`), and a bespoke row's pinned file is the committed one
+    beside it, byte for byte. Run after `base`, so the tip's objects are present."""
+    rel = f"{MANIFESTS}/{Path(c.m['_path']).name}"
+    where = "the tip's tree" if c.u["tip"] == "self" else "main's tree"
+    text = committed_manifest(c, rel)
+    if text is None:
+        refuse(f"{rel} is not in {where}: --manifest must be a copy of the committed manifest of its name")
+    if digest(load(rel, text)) != digest(c.m):
+        refuse(f"--manifest is not {rel} as {where} holds it (they differ beyond [records].signing_door): the engine "
+               "lands only the committed manifest")
+    for f in c.m["merge"]["file"]:
+        if f["strategy"] == "bespoke":
+            rel_pin = f"{MANIFESTS}/{Path(f['pinned']).name}"
+            mine = Path(c.m["_path"]).parent / Path(f["pinned"]).name
+            if not mine.is_file() or mine.read_text(encoding="utf-8") != committed_manifest(c, rel_pin):
+                refuse(f"{f['pinned']} beside --manifest is not {rel_pin} as {where} holds it")
 
 
 def origin(c: Ctx) -> None:
@@ -366,4 +395,4 @@ def base_records(c: Ctx) -> None:
 
 
 def pre(c: Ctx) -> None:
-    inputs(c), base(c), origin(c), cites(c), deps(c), substance(c)
+    inputs(c), base(c), bound(c), origin(c), cites(c), deps(c), substance(c)

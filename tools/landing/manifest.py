@@ -61,12 +61,14 @@ def engine_keys(v, at="") -> None:
             engine_keys(x, f"{at}[{i}]")
 
 
-def load(path) -> dict:
+def load(path, text=None) -> dict:
+    """The manifest at `path`, or, given `text`, those bytes read as the manifest at `path` (the committed copy
+    `checks.bound` compares)."""
     p = Path(path)
-    if not p.is_file():
+    if text is None and not p.is_file():
         refuse(f"no such manifest: {path}")
     try:
-        m = tomllib.loads(p.read_text(encoding="utf-8"))
+        m = tomllib.loads(p.read_text(encoding="utf-8") if text is None else text)
     except tomllib.TOMLDecodeError as e:
         refuse(f"the manifest is not TOML: {e}")
     engine_keys(m)
