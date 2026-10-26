@@ -119,7 +119,7 @@ The landing engine, whose package docstring opens: "One tool, driven by a per-un
 Its commands are `check`, `dry`, `run`, `gate` and `records`, and every refusal is one line opening "REFUSE: ". Its catalogue map, tools/landing/CATALOGUE_MAP.md, traces each check of the windows' catalogue to the function and the test that implements it, or says why it is generated away. Its witnesses are one hermetic test module, packages/spine/tests/test_landing_engine.py.
 '''
 what_it_does_not_do = '''
-- it reaches no remote of its own but through `scripts/land.sh`, which the gate runs; its other network reads are the remote's head and the open pull requests;
+- it writes to no remote of its own: `scripts/land.sh`, which the gate runs, pushes the branch and opens the pull request; its own network reads are the remote's branch heads by `git ls-remote`, the open pull requests by `gh pr list`, and, in the gate, the commit at the head of that pull request by `gh pr view` and that commit's check runs by `gh api`, both read each minute for up to an hour;
 - the records command refuses until the code commit stands at the base it reads, so the records parts follow the code landing;
 - no fixture reaches an `always-anchor` row in its delta mode or a `contract` row in its rebind mode;
 - the field rule's ceiling: a single digit, a spelled number, a hex run under seven characters and the words it does not list pass, and the door reads the rest.
