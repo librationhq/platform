@@ -364,6 +364,50 @@ def probe_0131_staged_event_is_kept():
           "admitted for both")
 
 
+def probe_page_delivery_word():
+    """PG-1's re-witness of card_scope after its widening: the enumerated
+    card-free list gained exactly one word, `page.delivery_attempted`, and
+    every other arm is byte-identical to its newest statement (0127).
+
+    (i) a card-free delivery seal WITHOUT its scope key refuses at
+    card_scope; (ii) a card-free literal outside the enumerated list still
+    refuses even WITH a scope key; (iii) a card-free delivery seal WITH its
+    scope key is admitted, as the app role, in a transaction rolled back.
+    The positive here binds the seal's shape only: its ids name no rows.
+    The complete-row positive (a real fold-quarantine page, delivered over
+    a fake wire, its seal folded into spine.events with card_id NULL and
+    scope system) is `test_page_delivery.Delivery.
+    test_w12_a_CARD_FREE_seal_folds_with_scope`, run in the suite.
+    """
+    def seal(seq, literal, payload):
+        return ("INSERT INTO spine.events (tenant_id, seq, card_id, literal, "
+                "actor_type, actor_ref, payload, canonical_bytes, row_hash) "
+                f"VALUES ('{TENANT}', {seq}, NULL, '{literal}', 'system_job', "
+                f"'page_delivery.beat', '{payload}', '\\x00'::bytea, "
+                "'\\x00'::bytea);")
+    shape = ('{"page_id": "00000000-0000-4000-8000-00000000a001", '
+             '"attempt_id": "00000000-0000-4000-8000-00000000a002", '
+             '"slot": "primary", "seat_ref": "fictional-harness-seat", '
+             '"wire": "fake", "outcome": "accepted", "try_no": 1')
+    psql(seal(999911, "page.delivery_attempted", shape + "}"),
+         expect_fail=True, named="card_scope", user="postgres")
+    psql(seal(999912, "notice.approved", '{"scope": "system"}'),
+         expect_fail=True, named="card_scope", user="postgres")
+    got = psql("BEGIN; SET LOCAL ROLE spine_app; "
+               + seal(999913, "page.delivery_attempted",
+                      shape + ', "scope": "system"}')
+               + " SET CONSTRAINTS ALL IMMEDIATE; SELECT count(*) FROM "
+               f"spine.events WHERE tenant_id = '{TENANT}' AND seq = 999913;"
+               " ROLLBACK;", tenant=TENANT)
+    assert got == "1", (
+        "page.delivery_attempted: a card-free seal WITH scope was not "
+        f"admitted ({got!r})")
+    print("• PG-1: card_scope admits page.delivery_attempted card-free only "
+          "with its scope key, and still refuses a card-free literal outside "
+          "the enumerated list; the complete-row positive is W12 "
+          "(test_page_delivery).")
+
+
 def main() -> int:
     # ── the Docker protocol (Live rule 2026-07-18), every step bounded ──────
     if run("docker", "info", check=False, timeout=30).returncode != 0:
@@ -2785,6 +2829,7 @@ def main() -> int:
 
         probe_0131_staged_event_is_kept()  # before 0127's: see its docstring
         probe_0127_governed_handoff()
+        probe_page_delivery_word()  # PG-1: card_scope's newest widening
 
         print("db-apply: GREEN — migration zero applies and its laws hold on real PostgreSQL")
         return 0

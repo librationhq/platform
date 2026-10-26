@@ -1,0 +1,142 @@
+"""THE ON-CALL ROSTER ROUTE (PG-1) — a fictional campus names its pager seat.
+
+`PUT /api/console/oncall/roster` writes a new revision of the campus's
+on-call roster (`spine.oncall_roster`, insert-only: a new roster is a new
+revision, never an edit): a primary seat and its SMS endpoint, and
+optionally a backup. `GET` reads the current revision. Both are gated by
+`require_operator`; `set_by` is the witnessed operator's handle, never a
+body field. The PUT also points 0120's legacy `oncall_contacts` row at the
+primary seat, so `page.sent`'s `contact` and the delivery seal's
+`seat_ref` name one seat; no production code wrote that row before this route.
+
+FICTIONAL ONLY: a campus whose `synthetic` flag is not true is refused
+(409 `ROSTER_FICTIONAL_ONLY`), and every endpoint must be wholly a fiction
+number (`pii.ALLOWED_PHONE`); an email address is refused because this
+wire is SMS. Staff endpoints have no ruled retention class, so no real one
+may be written here.
+
+THE HONESTY CEILING: setting a roster makes `page_delivery` send to it over
+the SMS seam (fakes only in this repository, A9); an accepted send means
+the wire accepted, never that a human was told (ruling 302).
+
+The response never carries a full endpoint (its last two characters, as
+`endpoint_tail`), and no log line carries one.
+
+WHAT THIS DOES NOT DO: escalate to the backup (PG-2 reads the backup row
+this route writes); page anyone (that is `page_delivery`'s beat).
+"""
+from __future__ import annotations
+
+import os
+import re
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, ConfigDict, field_validator, model_validator
+
+from packages.spine.api.session import (
+    WitnessedOperator, _conn, require_operator)
+from packages.spine.pii import ALLOWED_PHONE
+from packages.spine.reasons import has_visible_character
+from packages.spine.tenancy import assert_session_tenant
+
+router = APIRouter(prefix="/api/console/oncall", tags=["console"])
+
+# DRAFT (A6): operator words, unseated.
+ROSTER_FICTIONAL_ONLY = ("Pager contacts can be set only on a fictional "
+                         "campus in this phase.")
+
+_REF = re.compile(r"^[!-~]{1,64}\Z")
+
+
+class RosterIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    primary_ref: str
+    primary_endpoint: str
+    backup_ref: str | None = None
+    backup_endpoint: str | None = None
+
+    @field_validator("primary_ref", "backup_ref")
+    @classmethod
+    def _ref(cls, v):
+        if v is not None and not (_REF.match(v) and has_visible_character(v)):
+            raise ValueError("a seat ref is 1-64 visible ASCII characters")
+        return v
+
+    @field_validator("primary_endpoint", "backup_endpoint")
+    @classmethod
+    def _endpoint(cls, v):
+        if v is not None and not ALLOWED_PHONE.match(v.encode()):
+            raise ValueError("an endpoint must be a fictional SMS number")
+        return v
+
+    @model_validator(mode="after")
+    def _backup(self):
+        if (self.backup_ref is None) != (self.backup_endpoint is None):
+            raise ValueError("a backup needs both a seat ref and an endpoint")
+        if self.backup_ref is not None and self.backup_ref == self.primary_ref:
+            raise ValueError("the backup seat must differ from the primary")
+        return self
+
+
+def _seat(seat_ref, endpoint):
+    return {"seat_ref": seat_ref, "endpoint_tail": endpoint[-2:]}
+
+
+def _current(cur, tenant_id: str) -> dict:
+    cur.execute(
+        "SELECT r.revision, r.slot, r.seat_ref, r.endpoint "
+        "FROM spine.oncall_roster r WHERE r.tenant_id = %s "
+        "  AND r.revision = (SELECT max(m.revision) "
+        "    FROM spine.oncall_roster m WHERE m.tenant_id = %s)",
+        (tenant_id, tenant_id))
+    rows = cur.fetchall()
+    out = {"revision": None, "primary": None, "backup": None}
+    for revision, slot, seat_ref, endpoint in rows:
+        out["revision"] = revision
+        out[slot] = _seat(seat_ref, endpoint)
+    return out
+
+
+@router.put("/roster")
+def put_roster(body: RosterIn,
+               operator: WitnessedOperator = Depends(require_operator)):
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn, conn.transaction(), conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute("SELECT synthetic FROM spine.tenants "
+                    "WHERE tenant_id = %s", (tenant_id,))
+        row = cur.fetchone()
+        if row is None or row[0] is not True:
+            raise HTTPException(409, detail={
+                "code": "ROSTER_FICTIONAL_ONLY",
+                "message": ROSTER_FICTIONAL_ONLY})
+        cur.execute("SELECT pg_advisory_xact_lock(hashtextextended("
+                    "'spine.oncall_roster|' || %s, 0))", (tenant_id,))
+        cur.execute("SELECT coalesce(max(r.revision), 0) + 1 "
+                    "FROM spine.oncall_roster r WHERE r.tenant_id = %s",
+                    (tenant_id,))
+        revision = cur.fetchone()[0]
+        seats = [("primary", body.primary_ref, body.primary_endpoint)]
+        if body.backup_ref is not None:
+            seats.append(("backup", body.backup_ref, body.backup_endpoint))
+        for slot, seat_ref, endpoint in seats:
+            cur.execute(
+                "INSERT INTO spine.oncall_roster (tenant_id, revision, slot, "
+                "seat_ref, endpoint, set_by) VALUES (%s, %s, %s, %s, %s, %s)",
+                (tenant_id, revision, slot, seat_ref, endpoint,
+                 operator.handle))
+        cur.execute(
+            "INSERT INTO spine.oncall_contacts (tenant_id, contact_ref) "
+            "VALUES (%s, %s) ON CONFLICT (tenant_id) DO UPDATE "
+            "SET contact_ref = EXCLUDED.contact_ref "
+            "WHERE oncall_contacts.tenant_id = %s",
+            (tenant_id, body.primary_ref, tenant_id))
+        return _current(cur, tenant_id)
+
+
+@router.get("/roster")
+def get_roster(operator: WitnessedOperator = Depends(require_operator)):
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn, conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        return _current(cur, tenant_id)

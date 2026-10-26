@@ -175,13 +175,16 @@ _MIN_TRIGGERS = 45
 #: meant to be: it is the line where a reviewer sees the immutable-at-rest
 #: class grow. REMOVING one is a law change and must be argued in the
 #: commit that does it.
+#: 2026-10-25 (maker 6622, PG-1): `spine.oncall_roster` joins — the on-call
+#: roster is append-only by revision, by the house refusal function.
 INSERT_ONLY_TABLES = frozenset({
     "spine.ai_model_prices", "spine.ai_model_routing", "spine.ai_runs",
     "spine.anchor_supersessions", "spine.approvals", "spine.card_merkle",
     "spine.checkpoints", "spine.derivation_rules", "spine.event_literals",
     "spine.events", "spine.graph_edges", "spine.graph_nodes",
     "spine.graph_releases", "spine.impact_snapshots",
-    "spine.notice_templates", "spine.ontology_types", "spine.pipeline_claims",
+    "spine.notice_templates", "spine.oncall_roster", "spine.ontology_types",
+    "spine.pipeline_claims",
     "spine.releases", "spine.routing_records", "spine.taxonomy_leaves",
     "spine.taxonomy_vocab", "spine.verification_map",
     "spine.verification_params",
