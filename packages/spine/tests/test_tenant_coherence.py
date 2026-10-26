@@ -282,8 +282,13 @@ class TenantCoherenceTest(unittest.TestCase):
         # Pinned exactly, like the access matrix's totals: a lawful
         # migration moves this number and says so in the same commit.
         self.assertEqual(
-            governed, 53,
-            f"the governed foreign-key count moved to {governed} (50 → 53 "
+            governed, 55,
+            f"the governed foreign-key count moved to {governed} (53 → 55 "
+            "on 2026-10-26, measured by maker 6648 (unit OC-1): the owned command "
+            "path's proof table spine.operator_commands added two composite "
+            "edges, →operators (tenant_id, operator_id) and →cards "
+            "(tenant_id, card_id); its tenant_id→tenants edge is not counted "
+            "here. Before: 50 → 53 "
             "on 2026-09-30, measured by maker 4718: 0128's ride-back ask "
             "added THREE tenancy-carrying edges, each composite (tenant_id, "
             "…) per the law — spine.ride_back_asks→cards (tenant_id, "
@@ -384,9 +389,12 @@ class TenantCoherenceTest(unittest.TestCase):
         # exactly the pre-cure list would have passed the floor added
         # to make that visible.
         self.assertEqual(
-            len(triggers), 456,
+            len(triggers), 468,
             f"the internal RI trigger count moved to {len(triggers)} "
-            "(440 → 456 on 2026-09-30, measured by maker 4718: 0128's "
+            "(456 → 468 on 2026-10-26, measured by maker 6648 (unit OC-1): "
+            "spine.operator_commands added three FKs into tenant-scoped "
+            "tables, tenant_id→tenants and the two composite edges, ×4 each. "
+            "Before: 440 → 456 on 2026-09-30, measured by maker 4718: 0128's "
             "spine.ride_back_asks added FOUR FKs, every one into a "
             "tenant-scoped table — tenant_id→tenants and the three composite "
             "edges into cards, reports and approvals that move the "

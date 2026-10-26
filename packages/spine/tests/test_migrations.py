@@ -1512,6 +1512,10 @@ _WEAKENING = re.compile(
     # the stripped ALWAYS anchor is 112 and ENABLE RLS stays 64. On this
     # branch alone (0001-0128 and 0131) it counts 108 and the assertion is
     # red by construction, as L3 is.
+    # Re-measured 2026-10-26 (maker 6648, unit OC-1, the owned command path's
+    # proof table, provisional number): the stripped ALWAYS anchor is 113
+    # (`operator_commands_insert_only` on spine.operator_commands) and
+    # ENABLE RLS is 65 (that table); 112 and 64 are history.
     # **NOT WIDENED BEYOND HIS WORDS:** bare `ALTER TABLE … ENABLE
     # TRIGGER` also downgrades an ALWAYS trigger to origin-only and is
     # the same harm; he ruled REPLICA, the corpus carries the bare form
@@ -1923,6 +1927,14 @@ class TestMigrationCorpus(unittest.TestCase):
         (based on `a2eed0dfb`) 0129 and 0130 are absent, so the count is
         108 and this assertion, like L3, is red by construction; it is green
         merged after both.
+
+        **Re-measured 2026-10-26 (maker 6648, unit OC-1, provisional
+        number):** 133 migrations carry 113 comment-stripped ALWAYS
+        occurrences and 65 ENABLE RLS. The owned command path's proof
+        table adds one literal ALWAYS statement
+        (`operator_commands_insert_only`, on the house function
+        `forbid_release_mutation`) and one RLS table,
+        `spine.operator_commands`. 112 and 64 above are history.
         """
         # THE ANCHOR NUMBERS, MEASURED — not trusted. This is what makes
         # the docstring above recomputable: it REDs the day either anchor
@@ -1951,15 +1963,19 @@ class TestMigrationCorpus(unittest.TestCase):
         # Re-measured 2026-10-13 (maker 5100, round 5, re-keyed 0131): 112 =
         # main's 107 (with HARDENER-1) + AC-10's 3 + this unit's 2, over the
         # merged corpus; ENABLE RLS stays 64.
+        # Re-measured 2026-10-26 (maker 6648, unit OC-1, the owned command path's
+        # proof table, provisional number): 113 = main's 112 plus the table's
+        # one insert-only trigger; ENABLE RLS 65 = 64 plus
+        # spine.operator_commands.
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ALWAYS\s+TRIGGER", s, re.IGNORECASE))
-                for s in stripped), 112,
+                for s in stripped), 113,
             "the ENABLE ALWAYS TRIGGER anchor moved. Re-measure it here AND "
             "in the docstring above (and in `_WEAKENING`'s note) — a count "
             "that lives only in prose is one nobody recomputes")
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ROW\s+LEVEL\s+SECURITY", s,
-                               re.IGNORECASE)) for s in stripped), 64,
+                               re.IGNORECASE)) for s in stripped), 65,
             "the ENABLE ROW LEVEL SECURITY anchor moved — same rule, same "
             "two places")
 

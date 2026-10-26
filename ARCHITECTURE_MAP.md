@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**100 modules · 516 public symbols**
+**102 modules · 537 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -145,6 +145,13 @@ THE CAMPUS IdP — the identity half of the T1 crossing, and ONLY that half.
 - `def provider` — The configured IdP, or None when this deployment has none.
 - `def required` — Has the founder DECLARED this deployment SSO-only? `SPINE_OIDC_REQUIRED`,
 - `def validate_id_token` — The provider's claim → a subject we can look a seat up by, or None.
+
+### `packages/spine/api/operator_commands.py`
+
+The owned command routes: `POST /api/console/commands/{operation}` and
+
+- `async def get_command` — This operator's stored outcome for one command id.
+- `async def post_command` — One owned command. The guard runs before the body is read.
 
 ### `packages/spine/api/receipt_door.py`
 
@@ -810,6 +817,30 @@ A fixture-owned, independently durable fictional handoff receipt store.
 - `def canonical_request` — —
 - `def initialize_fake_store` — Explicit fixture setup only, before any worker exists; never overwrite.
 
+### `packages/spine/triage/operator_commands.py`
+
+The owned command path's core. `parse`, `submit` and `outcome` serve the two
+
+- `class BindingMismatch` — 409: this command id was already used for a different request.
+- `class CommandRequest` — —
+- `class CommandUnavailable` — 404 "Command unavailable." (F1): closed readiness, an operation not
+- `class DischargeCommand` — —
+- `class HandoffCommand` — —
+- `class InvalidInput` — 422 "Invalid command input." (root ruling F2).
+- `class NotCampusCommand` — —
+- `class NotDone` — 503: the transaction did not commit; nothing changed.
+- `class NoticeResolveCommand` — —
+- `class Operation` — —
+- `class Outcome` — —
+- `class OutcomeUnknown` — 503: the connection failed while COMMIT was in flight; GET resolves.
+- `class RatifyCommand` — —
+- `class StaleResolveCommand` — —
+- `def log_cause` — Logs a failure by class and SQLSTATE only, never by row values.
+- `def outcome` — The stored outcome of this operator's command, or None.
+- `def parse` — The operation and body, validated strictly before any connection.
+- `def request_digest` — sha256 over the canonical JSON of what `op.bound` keeps (C-3).
+- `def submit` — One command, one transaction this function owns, begun and committed
+
 ### `packages/spine/triage/order.py`
 
 §5.1a(iv)'s LEP triage floor — the queue an operator works, ordered.
@@ -1017,7 +1048,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 ### The tests — `packages/spine/tests/`, by name only
 
-**168 files** (`*.py` directly under the directory; 159 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
+**171 files** (`*.py` directly under the directory; 162 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
 
 - `__init__.py`
 - `beat_watch_receiver.py`
@@ -1119,6 +1150,9 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `test_oidc_expiry.py`
 - `test_openai_adapter.py`
 - `test_overlay_release.py`
+- `test_owned_commands.py`
+- `test_owned_commands_e2e.py`
+- `test_owned_commands_http.py`
 - `test_paging.py`
 - `test_pii.py`
 - `test_pipeline.py`
@@ -1192,7 +1226,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 *Each count is `len(re.findall(REGEX, code, re.IGNORECASE))` over the file's code: the file with every `--` comment and every single-quoted literal removed by `'(?:[^']|'')*'|--[^\n]*`, left to right. The regexes: `CREATE POLICY` = `\bCREATE\s+POLICY\b`; `CREATE TRIGGER` = `\bCREATE\s+TRIGGER\b`; `CHECK (` = `\bCHECK\s*\(`; `FORCE ROW LEVEL SECURITY` = `\bFORCE\s+ROW\s+LEVEL\s+SECURITY\b`; `GRANT` = `\bGRANT\b`.*
 
-**132 migrations**
+**133 migrations**
 
 | Migration | CREATE POLICY | CREATE TRIGGER | CHECK ( | FORCE ROW LEVEL SECURITY | GRANT |
 |---|---:|---:|---:|---:|---:|
@@ -1328,7 +1362,8 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | `0130_an_ambiguous_send_reconciles_or_resends.sql` | 0 | 3 | 1 | 0 | 0 |
 | `0131_a_staged_event_is_kept.sql` | 0 | 2 | 0 | 0 | 0 |
 | `0132_the_appeal_count_has_an_index.sql` | 0 | 0 | 0 | 0 | 0 |
-| **Total** | **65** | **97** | **234** | **64** | **52** |
+| `0133_an_operator_command_acts_once.sql` | 1 | 1 | 8 | 1 | 0 |
+| **Total** | **66** | **98** | **242** | **65** | **52** |
 
 ## 3 · The state model — `packages/spine/statespec/`
 
@@ -1378,7 +1413,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 *Read by `ast` over the route decorators — `@<receiver>.<verb>("<path>")` on any function in `packages/spine/` — never by importing the app: `api/app.py` imports psycopg and FastAPI and registers its SPA catch-all only when a console build exists on disk, so an import would make this list depend on the machine. A receiver bound once at module level to `APIRouter(prefix=…)` has its literal prefix prepended; a parameter annotated `FastAPI` is an app, with none; `include_router` is read as prefix-free. The shapes the header names as listed go under *Could not read*; a shape this reader does not recognise is not seen at all (the header says which are which). Sorted by path, then method.*
 
-**66 routes** — `api/app.py::app` 14 · `api/app.py::target` (inside `mount_console`) 1 · `api/console_api.py::router` 46 · `api/session.py::router` 5
+**68 routes** — `api/app.py::app` 14 · `api/app.py::target` (inside `mount_console`) 1 · `api/console_api.py::router` 46 · `api/operator_commands.py::router` 2 · `api/session.py::router` 5
 
 | Method | Path | Router | Handler |
 |---|---|---|---|
@@ -1406,6 +1441,8 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | POST | `/api/console/cards/{card_id}/reopen` | `api/console_api.py::router` | `console_reopen_for_correction` |
 | POST | `/api/console/cards/{card_id}/ride-back` | `api/console_api.py::router` | `console_approve_ride_back` |
 | POST | `/api/console/cards/{card_id}/route` | `api/console_api.py::router` | `console_route_card_manually` |
+| GET | `/api/console/commands/{command_id}` | `api/operator_commands.py::router` | `get_command` |
+| POST | `/api/console/commands/{operation}` | `api/operator_commands.py::router` | `post_command` |
 | GET | `/api/console/dispatch` | `api/console_api.py::router` | `console_dispatch` |
 | POST | `/api/console/emergency-handoff/artifacts` | `api/console_api.py::router` | `console_handoff_ratify` |
 | GET | `/api/console/emergency-handoff/artifacts/{artifact_id}` | `api/console_api.py::router` | `console_handoff_artifact` |
