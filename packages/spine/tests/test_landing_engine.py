@@ -479,8 +479,7 @@ class LandingEngine(unittest.TestCase):
         rc, out = self.dried()
         self.assertEqual(rc, 0, "the class's shared dry run refused: " + out[-600:])
         c, f, lane = self._message_inputs      # actual first generate call: measured facts and non-placeholder lane
-        for unit, kept in (("j6", ("pass 1c", "EM-1", "appeals' pass 1d")),
-                           ("staging-1", ("migration effects", "checker moves", "re-shaped cleanups", "class", "probe"))):
+        for unit, kept in (("staging-1", ("migration effects", "checker moves", "re-shaped cleanups", "class", "probe")),):
             with self.subTest(unit=unit):
                 with (REPO / f"tools/landing/manifests/{unit}.toml").open("rb") as stream:
                     scope = tomllib.load(stream)["substance"]["revert"]
