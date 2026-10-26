@@ -37,12 +37,12 @@ send, a reach or an artifact: it records a human's statement of their own
 attempt, and nothing else.
 
 **(J6, 2026-10-11 — the founder's ruling 246: the same act, for a web card
-whose page never confirmed the guidance.)** A closed tab, a crash, a queued
+with no render confirmation from its page.)** A closed tab, a crash, a queued
 report or an old bundle leaves a web card `engaged` with no render to move
 it. Once its card is `UNRENDERED_MINUTES` old, with no contact the member
 surface staged, `record_contact_attempt` accepts it exactly as a texted
 card; younger, it refuses, because its page may still render, and says
-when it opens. §5.8's order holds: the machine never asserts the contact."""
+when it opens. §5.8's order holds: a person asserts a contact, never the code."""
 from __future__ import annotations
 
 import json
@@ -137,9 +137,9 @@ def sms_only(cur, tenant_id: str, card_id: str) -> bool:
 
 
 #: PROVISIONAL (rulings 72 and 209; `exchange/PROVISIONAL_SETTINGS.md`,
-#: PS-106, number provisional): how old a web card whose page never confirmed
-#: the guidance must be before the sweep's pass 1c takes it and a named
-#: human's recorded attempt may move it (ruling 246). 2 matches ruling 189's
+#: PS-106, number provisional): how old a web card with no render confirmation
+#: from its page must be before the sweep's pass 1c takes it and the seated
+#: operator's own attempt may move it (ruling 246). 2 matches ruling 189's
 #: "2 min per contact". Read by `web_unrendered` below, by pass 1c
 #: (`triage/handoff.py`) and, as words, by `web/src/console/Holds.tsx`.
 #: (2026-10-11, J6 round 3, door 5040's A1: ~~"and, as words, by
@@ -218,8 +218,8 @@ def record_contact_attempt(conn, *, tenant_id: str, card_id: str,
                 # ~~"a contact attempt is recorded here only for a card
                 # whose every report arrived by text, and this card holds no
                 # report, or holds one that did not"~~ — corrected
-                # 2026-10-11 (J6, ruling 246): a web card whose page never
-                # confirmed the guidance is accepted once old enough.
+                # 2026-10-11 (J6, ruling 246): a web card with no render
+                # confirmation from its page is accepted once old enough.
                 # DRAFT — not seated (SR-5; ruling 246; the design round
                 # locks it, ruling 147). ~~"and this card holds no report,
                 # or its page confirmed the guidance"~~ — corrected

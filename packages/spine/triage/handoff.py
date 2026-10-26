@@ -886,14 +886,14 @@ _SMS_ONLY_ENGAGED = (
     " WHERE h.tenant_id=c.tenant_id AND h.card_id=c.card_id)"
     " ORDER BY c.created_at,c.card_id LIMIT %s")
 #: Pass 1c (J6, 2026-10-11; the founder's ruling 246): an `engaged` card
-#: holding a `member_web` report whose page never confirmed the guidance —
+#: holding a `member_web` report with no render confirmation from its page —
 #: no `redirect.contact_attempted` staged — once its card is
 #: `UNRENDERED_MINUTES` old (PROVISIONAL, PS-106), and no episode yet. Pass
 #: 1's reason for leaving a web `engaged` card out holds only while its page
-#: may still render; past the clock (a closed tab, a crash, a queued report,
+#: may still render; past the clock (tab closed, browser crashed, report queued,
 #: an old bundle) the guard records it manual_required /
 #: no_compatible_predecessor / discovery_only, as pass 1b's, and pass 5 pages
-#: the on-call human where a contact is configured. A render that arrives
+#: whoever is on call, where a contact is configured. A render that arrives
 #: later moves the overlay and the human's confirmation still closes the
 #: episode (0127's `eh_existing_fact_mirror`); the card has lost the
 #: automatic ladder, said plainly. Mixed cards (a text and a web report)
@@ -1515,8 +1515,8 @@ def sweep(conn, *, tenant_id, fake, claimant, out=None) -> dict:
     ROWS(ep), isolated per row (`_isolated`):
 
       1. discovery (A), then 1b. SMS-only `engaged` cards as manual
-      obligations (PR-126 (4)), then 1c. web `engaged` cards whose page
-      never confirmed the guidance, past the provisional clock, as manual
+      obligations (PR-126 (4)), then 1c. web `engaged` cards with no render
+      confirmation from their page, past the provisional clock, as manual
       obligations (J6, ruling 246), then 1d. the bare `engaged` card an
       un-anchored appeal births (ruling 252); 2a. state the guard can move now — bind or
       manualize; 2b. records owed once — the missed deadline, S1; 3.

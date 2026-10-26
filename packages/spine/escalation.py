@@ -114,8 +114,8 @@ from packages.spine.tenancy import assert_session_tenant
 _CARD_WAITING_BASES = ("received", "understanding", "triage_review",
                        "routing_exception", "triaged")
 
-#: THE HANDOFF WAIT'S CADENCE, ratified (ruling 189 of 2026-09-30: Registry
-#: row 15's "2 min per contact, 3 attempts before next rung"): a claimed
+#: THE HANDOFF WAIT'S CADENCE, ratified (ruling 189 of 2026-09-30,
+#: `exchange/RULINGS_2026-09-30.md:428`; Registry row 15): a claimed
 #: owner of a manual emergency episode has two minutes from the claim, and
 #: from each of the first three human-recorded attempts after it, to act
 #: again; the fourth does not reset it (the rung is spent).
