@@ -394,19 +394,20 @@ async function restPoint(page: Page) {
   return { x: p[0], y: p[1] }
 }
 
-/** `scrollY` once it holds still: four reads 100 ms apart that agree. It
- *  waits for a measurement to settle and never repeats a check; a page still
- *  scrolling after 4 s fails by name. */
+/** `scrollY` once it holds still: after two animation frames (the input has
+ *  been handled), three reads 50 ms apart that agree. It waits for a
+ *  measurement to settle and never repeats a check; a page still scrolling
+ *  after 4 s fails by name. */
 async function settle(page: Page) {
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
   let last = NaN
   let same = 0
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 80; i++) {
     const y = await page.evaluate(() => scrollY)
     same = y === last ? same + 1 : 0
     last = y
-    if (same >= 3) return y
-    await page.waitForTimeout(100)
+    if (same >= 2) return y
+    await page.waitForTimeout(50)
   }
   throw new Error(`REACH: scrollY did not hold still within 4 s (last ${last}), so the reach cannot be measured`)
 }
