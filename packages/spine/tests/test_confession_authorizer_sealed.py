@@ -27,6 +27,11 @@ The failure modes, written before the code, each with its witness:
   W9. a body names a person, or a cookieless POST writes;
   W10. one seat posting its own correction's confession is refused, or not
       sealed as both approver and authorizer (C3-3 allows it).
+  W11. on the confession lineage, NA-1's refusal answers an approval that one
+      of main's own refusals already refuses (no sealed assessment, the
+      state, the freeze, or a refusal under the locks), so that refusal's
+      sentence is lost, given the authority or not — or the refusal writes
+      something.
 """
 import copy
 import json
@@ -42,6 +47,8 @@ from packages.spine import worker
 from packages.spine.notify.compose import compose_notice, record_approval
 from packages.spine.notify.confession import mint_correction_audience
 from packages.spine.notify.draft import assess_and_draft
+from packages.spine.notify.freeze import set_freeze
+from packages.spine.protect import discharge_audience
 from packages.spine.tests import db_util
 from packages.spine.tests import test_living_loop as loop
 from packages.spine.tests import test_third_party_verifier as tpv
@@ -344,7 +351,7 @@ class ConfessionAuthorizerSealed(unittest.TestCase):
                 "handle": B}
         later = datetime.now(timezone.utc) + timedelta(days=2)
         cases = [
-            (harm, {}, "harm_correction"),
+            (harm, {}, "must seal the seat that authorized it"),
             (ordinary, {"authorized_by": good, "expiry": later},
              "not a harm_correction"),
             (harm, {"authorized_by": {"handle": B}, "expiry": later},
@@ -369,6 +376,15 @@ class ConfessionAuthorizerSealed(unittest.TestCase):
                 self.assertIn(says, str(caught.exception))
                 self.assertEqual((self._counts(), self._state(notice)),
                                  before, "a refusal wrote something")
+        # The positive control: the same harm draft, given a well-formed
+        # authority, is approved, so the draft reaches the lineage check and
+        # the first case's refusal is NA-1's own.
+        approval_id = record_approval(
+            self.conn, tenant_id=T1, notice_id=harm, approver_ref=A,
+            reason="the harmed must be told", authorized_by=good,
+            expiry=later)
+        self.assertTrue(approval_id)
+        self.assertEqual(self._state(harm), "approved")
 
     # ── W8 ──────────────────────────────────────────────────────────────
     def test_w08_ORDINARY_APPROVALS_are_BYTE_UNCHANGED(self):
@@ -417,6 +433,96 @@ class ConfessionAuthorizerSealed(unittest.TestCase):
         self.assertEqual(
             (s["response"]["approved_by"], s["response"]["authorized_by"]),
             (A, A))
+
+    # ── W11 ─────────────────────────────────────────────────────────────
+    #: A fragment only NA-1's harm-without-authority sentence carries.
+    _NA1_SAYS = "must seal the seat that authorized it"
+    _GOOD = {"operator_id": "00000000-0000-4000-8000-0000000000b2",
+             "handle": B}
+
+    def _harm_without_assessment(self):
+        """A harm_correction draft with no sealed harm-lineage assessment.
+        No lawful act composes one (`compose_notice` refuses it), so the
+        lineage is flipped by a direct UPDATE, the fixture
+        `packages/spine/tests/test_console_reject.py:538-560` uses."""
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
+                        "(%s,'triaged') RETURNING card_id", (T1,))
+            card = str(cur.fetchone()[0])
+        notice = assess_and_draft(self.conn, tenant_id=T1, card_id=card,
+                                  entities=[loop.HALL], owner_ref=A,
+                                  now=loop.NOW)["notice_id"]
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.notices SET harm_correction = true "
+                        "WHERE tenant_id = %s AND notice_id = %s",
+                        (T1, notice))
+        return notice
+
+    def _slot_of(self, notice):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT card_id::text, audience_idx FROM "
+                        "spine.notices WHERE tenant_id = %s AND "
+                        "notice_id = %s", (T1, notice))
+            return cur.fetchone()
+
+    def _refused_by_main(self, notice, says, route=False):
+        """Without the authority and with a well-formed one, the refusal is
+        main's own sentence, never NA-1's, and nothing is written."""
+        later = datetime.now(timezone.utc) + timedelta(days=2)
+        for extra in ({}, {"authorized_by": self._GOOD, "expiry": later}):
+            before = (self._counts(), self._state(notice))
+            with self.assertRaises(ValueError) as caught:
+                record_approval(self.conn, tenant_id=T1, notice_id=notice,
+                                approver_ref=A,
+                                reason="a refused draft keeps its own reason",
+                                **extra)
+            said = str(caught.exception)
+            self.assertIn(says, said, f"given {sorted(extra)}")
+            self.assertNotIn(self._NA1_SAYS, said, f"given {sorted(extra)}")
+            self.assertEqual((self._counts(), self._state(notice)), before,
+                             "a refusal wrote something")
+        if route:
+            self._sign_in(A)
+            before = (self._counts(), self._state(notice))
+            r = self.client.post(
+                f"/api/console/notices/{notice}/approve",
+                json={"reason": "a refused draft keeps its own reason"})
+            self.assertEqual(r.status_code, 409, r.text)
+            self.assertIn(says, r.json()["detail"])
+            self.assertNotIn(self._NA1_SAYS, r.json()["detail"])
+            self.assertEqual((self._counts(), self._state(notice)), before,
+                             "the route's refusal wrote something")
+
+    def test_w11_MAINS_REFUSALS_ANSWER_FIRST_on_the_CONFESSION_LINEAGE(self):
+        """Each case is a harm_correction approval that one of main's own
+        refusals refuses; that refusal answers with its own sentence."""
+        later = datetime.now(timezone.utc) + timedelta(days=2)
+        with self.subTest(case="a: no sealed harm-lineage assessment"):
+            notice = self._harm_without_assessment()
+            self._refused_by_main(notice, "no sealed assessment", route=True)
+        with self.subTest(case="b: a state that cannot be approved"):
+            harm, _ = self._drafts()
+            record_approval(self.conn, tenant_id=T1, notice_id=harm,
+                            approver_ref=A, reason="the harmed must be told",
+                            authorized_by=self._GOOD, expiry=later)
+            self._refused_by_main(harm, "an approval MOVES a draft")
+        with self.subTest(case="c: a live campus freeze"):
+            harm, _ = self._drafts()
+            set_freeze(self.conn, actor_ref=A, frozen=True, tenant_id=T1,
+                       reason="a channel hijack is suspected")
+            try:
+                self._refused_by_main(harm, "TWO-PERSON")
+            finally:
+                set_freeze(self.conn, actor_ref=A, frozen=False,
+                           tenant_id=T1, reason="the hijack was ruled out")
+        with self.subTest(case="d1: a discharged slot, under the locks"):
+            harm, _ = self._drafts()
+            card, idx = self._slot_of(harm)
+            discharge_audience(self.conn, tenant_id=T1, card_id=card,
+                               audience_idx=idx, actor_ref=A,
+                               reason="the wing emptied before anyone was "
+                                      "told")
+            self._refused_by_main(harm, "was discharged", route=True)
 
 
 if __name__ == "__main__":
