@@ -263,6 +263,10 @@ SESSIONLESS = {
     #: per contact; a throttled handle+source sends nothing. A malformed or
     #: empty body gets the same page, never the framework's 422; on a
     #: campus that is not fictional, one empty 404.
+    #: 2026-10-26 (maker 6635, the correction): anyone who holds her handle
+    #: can make one code go to her contact per `member_code.CODE_LIFETIME`.
+    #: Any failure after the body is read answers `member_door.refused()`,
+    #: never the framework's 422 or 500.
     "POST /m/code",
     #: 2026-10-25 (the code door, MB-2, unit MD-3; maker 6614; ruling 144):
     #: the code check. It takes only a handle and a code, so it gives a
@@ -270,11 +274,16 @@ SESSIONLESS = {
     #: it answers `member_door.refused()`'s one page; with it, unless her
     #: handle+source is throttled, a DRAFT page that opens no record at
     #: this head (MD-4 mints the session). A holder of her handle can spend
-    #: a live code's `member_door.ATTEMPTS` wrong tries, so she waits up to
-    #: `member_code.CODE_LIFETIME` for a new code: a delay, not access. A
-    #: malformed or empty body, or a database error, gets the refusal,
-    #: never the framework's 422; on a campus that is not fictional, one
+    #: each live code's `member_door.ATTEMPTS` wrong tries from rotating
+    #: sources, and a burned code holds her one live code until it expires,
+    #: so he can keep this door shut for her for as long as he keeps doing
+    #: so: a denial, not access; her way past it is founder ruling A21's
+    #: second step, which MD-4 must offer. A malformed or empty body, or
+    #: any failure after the body is read, gets the refusal, never the
+    #: framework's 422 or 500; on a campus that is not fictional, one
     #: empty 404. The set grows 24 → 27.
+    #: 2026-10-26 (maker 6635, the correction): the burn sentence now names
+    #: the whole ceiling, and the failure clause names any failure.
     "POST /m/code/verify",
     "POST /api/reports", "POST /api/reports/{report_id}/deflection-rendered",
     "POST /webhooks/sms/inbound", "POST /webhooks/email/events",
