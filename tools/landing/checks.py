@@ -11,7 +11,7 @@ from pathlib import Path
 from . import (ANCHOR, REGISTER, SLUG, git, gitrc, last_line, names, refuse,
                run, sha256, show, show_many, show_pairs, tree_attr_at)
 from .carry import redact
-from .manifest import RULING_REF, check_fields, digest, fields, heading_number, load, norm, rulings_at
+from .manifest import HEADING, RULING_REF, check_fields, digest, fields, heading_number, load, norm, rulings_at
 
 MIGRATION = re.compile(r"^db/migrations/(\d{4})_[^/]+\.sql$")
 PS_ROW = re.compile(r"^\| PS-(\d+)(?![0-9])", re.M)
@@ -90,8 +90,8 @@ def inputs(c: Ctx) -> None:
         p = c.hand_file(x["path"])
         if sha256(p.read_bytes()) != x["sha256"]:
             refuse(f"{x['path']} in the hand's checkout is not the pinned bytes")
-        if redact(last_line(p.read_text(encoding="utf-8")))[0] != x["last"]:
-            refuse(f"{x['path']} does not end with its pinned last line")
+        if x.get("last") is not None and redact(last_line(p.read_text(encoding="utf-8")))[0] != x["last"]:
+            refuse(f"{x['path']} does not end with its pinned last line")      # optional, as the final maker's: sha256 binds every byte
     for x in r["not_carried"]:
         c.hand_file(x["path"])
         if not x.get("why"):
@@ -249,6 +249,9 @@ def cites(c: Ctx) -> None:
         lines = (show(c.clone, "HEAD", f) or "").split("\n")
         if len(lines) < n or not lines[n - 1].startswith(want):
             refuse(f"{f}:{n} does not open {want!r}")
+        h = HEADING.match(lines[n - 1])
+        if not h or want != h.group(0):     # the opening is the line's heading marker and nothing more (root's rule)
+            refuse(f"{f}:{n}'s opening {want!r} is not exactly its line's heading marker: a cite's words are its `what`")
         if x.get("quote") and lines[n - 1].count(x["quote"]) < 1:
             refuse(f"{f}:{n} does not carry the quoted words {x['quote']!r}")
         x["_ruling"] = heading_number(lines[n - 1])
@@ -269,8 +272,8 @@ def cites(c: Ctx) -> None:
         line = ((show(c.clone, "HEAD", f) or "").split("\n") + [""] * int(n))[int(n) - 1]
         if heading_number(line) != int(b["ruling"]):
             refuse(f"[basis].ruling is {b['ruling']}, but {b['cite']} heads ruling {heading_number(line)} (rule 36)")
-        if b["quote"] not in line:
-            refuse(f"ruling {b['ruling']}'s line does not carry {b['quote']!r} (rule 36)")
+        # ponytail: no verbatim test of the basis (root's rule of 2026-10-26): its statement is the engine's own words,
+        # read by the field rule; whether it is true of the cited line is the door's reading, never a program's
         day = re.search(r"RULINGS_(\d{4}-\d{2}-\d{2})\.md$", f)       # the date is the rulings file's, never typed apart
         if not day or day.group(1) != b["date"]:
             refuse(f"[basis].date is {b['date']}, but the basis cites {f}" + ("" if day else ", whose name carries no date"))
@@ -287,6 +290,15 @@ def cites(c: Ctx) -> None:
         headed.add(h)
     if named - headed:
         refuse(f"[basis].under names rulings {sorted(named - headed)} that no [basis].under_cites line heads (rule 36)")
+    # a decision that rests on a ruling cites its line (`cite = "<file>:<line>"`): rule 36, the line on main heads a ruling
+    for d in c.m["decisions"]:
+        if d.get("cite"):
+            f, _, n = str(d["cite"]).partition(":")
+            lines = (show(c.clone, "HEAD", f) or "").split("\n")
+            h = heading_number(lines[int(n) - 1]) if n.isdigit() and 0 < int(n) <= len(lines) else None
+            if h is None:
+                refuse(f"[[decisions]] door {d.get('door')} {d.get('id')} cites {d['cite']}, whose line on main heads no "
+                       "ruling (rule 36)")
     if cited & {64, 89} and not c.m["substance"]["checker_moves"].strip():
         refuse("the cites name ruling 64 or 89, instrument changes, so [substance].checker_moves must say what instrument moved")
 

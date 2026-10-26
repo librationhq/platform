@@ -103,6 +103,10 @@ def report(title, body, last, header="*Saved verbatim by the orchestrating hand 
     return f"{header}\n\n{title}\n\n{body}\n\n{last}\n"
 
 
+#: The fixture basis's statement, in its own words: the Landing-Basis carries it, and never the ruling line's words.
+STATEMENT = "the fixture is kept as its own ruling decides"
+
+
 class Fixture:
     """main, a unit branch FX-1 and a hand's checkout, built once per class and copied per test."""
 
@@ -267,7 +271,7 @@ class Fixture:
                 {"path": "ARCHITECTURE_MAP.md", "strategy": "regenerate-map"},
                 {"path": "packages/spine/shared.py", "strategy": "line-for-line"}]},
             "basis": {"kind": "founder", "date": "2026-10-14", "ruling": 300, "cite": "exchange/RULINGS_2026-10-14.md:15",
-                      "quote": "Land the fixture", "gloss": "the fixture lands",
+                      "statement": STATEMENT, "gloss": "the fixture lands",
                       "session": "https://claude.ai/code/session_fixture", "co_author": "Claude Fable 5.1"},
             "records": {"door_tag": "FX1", "globs": [x + "*FX1*"], "final_maker": pin(x + "M-FX1-5002-round2-report.md"),
                         "lane": [pin(x + n) for n in ("DOOR-FX1-a-5001.md", "DOOR-FX1-a-r2-5001.md",
@@ -278,7 +282,8 @@ class Fixture:
                           "what_it_does_not_do": "- it does not close the fixture's ceiling;",
                           "what_does_not_change": "No real wire.",
                           "revert": "the fold and its checker changes"},
-            "decisions": [{"door": 5001, "round": 2, "id": "A1", "disposition": "left, as named"}],
+            "decisions": [{"door": 5001, "round": 2, "id": "A1", "disposition": "left, as named",
+                           "cite": "exchange/RULINGS_2026-10-14.md:15"}],
             "basis_cites": [{"file": "exchange/RULINGS_2026-10-14.md", "line": 15, "opening": "**300 — ",
                              "what": "the fixture's own"}],
         }
@@ -583,6 +588,10 @@ class LandingEngine(unittest.TestCase):
         self.assertNotIn("fixture-account", msg + (o / "README-makers.md").read_text())
         self.assertIn("- ruling 300, the fixture's own (exchange/RULINGS_2026-10-14.md:15);", msg)      # the law, with lines
         self.assertIn("- ruling 279, two evidence lanes (exchange/RULINGS_2026-10-14.md:5);", msg)
+        basis = msg.split("Landing-Basis: ")[1].split("\n")[0]       # root's rule: a ruling cited, never its words
+        self.assertTrue(basis.startswith(f"founder 2026-10-14 · ruling 300 (exchange/RULINGS_2026-10-14.md:15): {STATEMENT} · "), basis)
+        self.assertEqual((basis.count("Land the fixture"), basis.count(STATEMENT)), (0, 1), basis)
+        self.assertIn("left, as named (ruling 300, exchange/RULINGS_2026-10-14.md:15)", msg)    # a decision's cite, generated
         self.assertIn("the witnesses it adds: 2 `def test_` in `packages/spine/tests/test_fixture_unit.py` (2 of the "
                       "module's 2) and 1 `it(` or `test(` call and 1 `.each` table in `web/src/fixture.test.tsx` (of the "
                       "module's 1 call and 1 `.each` table)", msg)                     # the unit counted, named (5147 B2)
@@ -687,10 +696,11 @@ class LandingEngine(unittest.TestCase):
                 rmsg = (o / "records-1" / "land-msg.txt").read_text()
                 self.assert_records_correction(rmsg, 1)
                 self.assertTrue(rmsg.startswith("records: every fixture is kept by the schema — FX-1, the records lane, part 1 of 1"))
-                self.assertIn('Landing-Basis: founder 2026-10-14 · ruling 279 (exchange/RULINGS_2026-10-14.md:5 — "Yes") · on '
+                self.assertIn(f"Landing-Basis: founder 2026-10-14 · ruling 279 (exchange/RULINGS_2026-10-14.md:5): {texts.RECORDS_STATEMENT} · on "
                               "ruling 13's three conditions (exchange/RULINGS_2026-09-12.md:262): the suite green, a checker that "
                               "built none of it signs at the pull request, the basis in this commit", rmsg)
                 self.assertNotRegex(rmsg.split("Landing-Basis: ")[1], r"\bdoor\b|500\d", "the records basis names no door")
+                self.assertNotRegex(rmsg.split("Landing-Basis: ")[1].split("\n")[0], r'— "|"Yes"', "no word of ruling 279's line quoted")
                 stated = int(re.search(r"its diff, measured as the CI door measures it, is ([\d,]+) bytes", rmsg).group(1).replace(",", ""))
                 self.assertEqual(stated, carry.diff_bytes(self.clone), "the records part is measured after its last write")
             git(self.clone, "reset", "-q", "--hard")
@@ -1272,7 +1282,13 @@ class LandingEngine(unittest.TestCase):
             ("C9", lambda m: m["unit"].update(base=self.fx.sealed_tip, branch="claude/none"), "is not an ancestor of main"),
             ("C12", lambda m: m["merge"].update(mechanics="merge-tree", predecessor_tip="2" * 40), "the predecessor's tip 222222222 is not in this clone"),
             ("C13", lambda m: m["merge"].update(mechanics="merge-tree", predecessor_tip=self.fx.main), "the predecessor's tip is not in the tip's history"),
-            ("F3", lambda m: m["basis"].update(quote="Land something else"), "ruling 300's line does not carry 'Land something else'"),
+            ("F3 quote", lambda m: m["basis"].update(quote="Land the fixture"),
+             "[basis].quote is retired: a founder basis names its ruling by number and file:line"),
+            ("F3 statement", lambda m: m["basis"].pop("statement"), "[basis].statement is missing"),
+            ("F3 opening", lambda m: m["basis_cites"][0].update(opening="**300 — the"),
+             "exchange/RULINGS_2026-10-14.md:15's opening '**300 — the' is not exactly its line's heading marker"),
+            ("F3 decision cite", lambda m: m["decisions"][0].update(cite="exchange/RULINGS_2026-10-14.md:2"),
+             "[[decisions]] door 5001 A1 cites exchange/RULINGS_2026-10-14.md:2, whose line on main heads no ruling (rule 36)"),
             ("G4", lambda m: m["deps"].update(register_headings_once=["## 9 · "]), "main's register holds '## 9 · ' 0 times, not once"),
             ("G6", lambda m: m["deps"].update(files_absent=["AGENTS.md"]), "main already holds AGENTS.md"),
             ("X1", lambda m: m["deps"].update(requires_import=["nosuchmodule==1.0"]), None),
@@ -1286,6 +1302,21 @@ class LandingEngine(unittest.TestCase):
                     self.refuses("check", want)
                 else:            # X1: a dry run prints, a real run refuses
                     self.assertIn("DRY: this python3 does not import nosuchmodule==1.0", self.passes("check"))
+
+    def test_a_lane_row_without_its_last_line_is_bound_by_its_sha256(self):
+        """Decision L: a lane row's `last` pin is optional, as the final maker's is; its sha256 still binds every byte, the
+        last line included, so one changed byte refuses at check."""
+        self.fresh_manifest()
+        row = self.m["records"]["lane"][0]
+        row.pop("last")
+        self.passes("check")
+        p = self.root / "hand" / row["path"]
+        b = p.read_bytes()
+        try:
+            p.write_bytes(b[:-2] + bytes([b[-2] ^ 1]) + b[-1:])
+            self.refuses("check", f"{row['path']} in the hand's checkout is not the pinned bytes")
+        finally:
+            p.write_bytes(b)
 
     def test_a_hand_typed_underscore_key_refuses_at_load(self):
         """6405 A1: the engine sets its `_` keys only after the TOML is read; a typed `[unit]._tip` replaced the typed tip
@@ -1312,7 +1343,7 @@ class LandingEngine(unittest.TestCase):
                 with self.assertRaisesRegex(landing.Refused, re.escape(want)):
                     manifest.load(self.write_manifest())
                 self.refuses("check", want)
-        for name in ("j6.toml", "staging-1.toml", "landing-engine.toml"):
+        for name in ("staging-1.toml", "landing-engine.toml"):
             with self.subTest(manifest=name):
                 self.assertTrue(manifest.load(REPO / "tools/landing/manifests" / name)["unit"]["id"])
 
@@ -1505,13 +1536,13 @@ class LandingEngine(unittest.TestCase):
     # ---- round 3: the field rule, rule 36 on every ruling, the code lane's signers, the gate's re-reads -------
     def test_the_field_rule_refuses_each_typed_channel(self):
         m = manifest.load(self.write_manifest())
-        corpus = [manifest.norm("FIXTURE-1 — EVERY FIXTURE IS KEPT, BY THE SCHEMA."), "folded", "dc0adf8ee"]
+        corpus = [manifest.norm("FIXTURE-1 — EVERY FIXTURE IS KEPT, BY THE SCHEMA."), "folded", "dc1adf8ee"]
         cases = [("[unit].title", lambda m: m["unit"].update(title="every fixture kept since the second round"), "says 'round'"),
                  ("[basis].gloss", lambda m: m["basis"].update(gloss="built on 2026/10/14"), "two or more digits"),
                  ("substance slash", lambda m: m["substance"].update(what_it_is="It drives 112/112 refusals."), "two or more digits"),
-                 ("substance sha", lambda m: m["substance"].update(what_it_is="Its tip is ef62f2a2f over the base."), "a sha's shape"),
-                 ("sha, digits apart", lambda m: m["substance"].update(what_it_is="Its tip is dc0adf8ee."), "a sha's shape"),
-                 ("sha, backticked", lambda m: m["substance"].update(what_it_is="Its tip is `dc0adf8ee`."), "a sha's shape"),
+                 ("substance sha", lambda m: m["substance"].update(what_it_is="Its tip is ef72f2a2f over the base."), "a sha's shape"),
+                 ("sha, digits apart", lambda m: m["substance"].update(what_it_is="Its tip is dc1adf8ee."), "a sha's shape"),
+                 ("sha, backticked", lambda m: m["substance"].update(what_it_is="Its tip is `dc1adf8ee`."), "a sha's shape"),
                  ("ruling_tag round", lambda m: m["unit"].update(ruling_tag="UNDER RULING 300, AFTER ROUND 7"), "says 'ROUND'"),
                  ("ruling_tag bare number", lambda m: m["unit"].update(ruling_tag="UNDER 997"), "two or more digits"),
                  ("under, a date", lambda m: m["basis"].update(under="his general delegation of 2026-10-13, rulings 300"),
@@ -1524,6 +1555,10 @@ class LandingEngine(unittest.TestCase):
                  ("substance retold", lambda m: m["substance"].update(what_it_is="A door refused it because the fold was unsafe."), "never retold"),
                  ("substance main", lambda m: m["substance"].update(what_it_is="The trunk holds it; main moved twice."), "says 'main'"),
                  ("cites what", lambda m: m["basis"]["cites"][0].update(what="ruling 300's own line, the fixture's"), "two or more digits"),
+                 ("statement digits", lambda m: m["basis"].update(statement="the fixture is kept on 2026/10/14"),
+                  "[basis].statement states a number of two or more digits"),
+                 ("statement banned word", lambda m: m["basis"].update(statement="the fixture is kept after the round"),
+                  "[basis].statement says 'round'"),
                  ("not carried", lambda m: m["records"]["not_carried"].append({"path": "x.md", "why": "it lands with the next landing"}), "may not assert a carry"),
                  ("disposition", lambda m: m["decisions"][0].update(disposition="answered: the records lane holds every report"), "may not assert a carry"),
                  ("cut descriptor", lambda m: m["substance"].update(what_it_is="It stands as the cut left it."), "a cut's descriptor"),
@@ -1538,7 +1573,7 @@ class LandingEngine(unittest.TestCase):
         ok = json.loads(json.dumps(m))
         ok["unit"].update(ruling_tag="UNDER RULING 300")
         ok["basis"].update(under="his general delegation, rulings 300")
-        ok["substance"]["what_it_is"] += ' Its tip is "dc0adf8ee", as quoted.'
+        ok["substance"]["what_it_is"] += ' Its tip is "dc1adf8ee", as quoted.'
         manifest.check_fields(ok, corpus, {300: ("f", 1)}, lambda p, n: True)
         with self.assertRaisesRegex(landing.Refused, "which is not verbatim in the tip's files or a carried report"):
             manifest.check_fields(json.loads(json.dumps(m)), [], {300: ("f", 1)}, lambda p, n: True)

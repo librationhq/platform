@@ -11,6 +11,7 @@ from pathlib import Path
 
 from . import fmt, last_line, listing, plural, refuse, sha256, show, tree_attr
 from .carry import dest, group, guard_name, readme
+from .manifest import heading_number
 
 #: The ceremony's own cites, made by every landing (rule 36 checks each on main at the base).
 TEMPLATE_CITES = (("exchange/STANDING_AUTHORITY.md", 143, "**36 · "),
@@ -249,6 +250,10 @@ ENGINE_GLOSS = {13: "its three conditions for a landing", 278: "the landing engi
                 290: "records pull requests split under a threshold the CI door can read whole"}
 
 
+#: The records lane's basis, in the engine's own words (root's rule of 2026-10-26: a ruling cited, never quoted).
+RECORDS_STATEMENT = "the code pull request takes two reports, and every other report follows in a records pull request"
+
+
 def ruling_line(c, n):
     from .facts import rulings
     at = rulings(c).get(n)
@@ -258,14 +263,11 @@ def ruling_line(c, n):
 
 
 def basis_value(c, f, records=False) -> str:
-    if records:          # the records lane's basis: ruling 279 as the lane's ground, ruling 13's generic form, no door named
-        file, line = ruling_line(c, 279)
-        sel = re.search(r'Selected: \*\*"(.+?)"\*\*', (show(c.clone, "HEAD", file) or "").split("\n")[line - 1])
-        if not sel:
-            refuse(f"{file}:{line} holds no selected option to quote for ruling 279's basis")
+    if records:          # the records lane's basis: ruling 279 by number and line, in the engine's own words; ruling 13's
+        file, line = ruling_line(c, 279)        # generic form; no door named, and no word of the ruling's line quoted
         f13, l13 = ruling_line(c, 13)
         date = re.search(r"RULINGS_(\d{4}-\d{2}-\d{2})", file).group(1)
-        return (f"founder {date} · ruling 279 ({file}:{line} — \"{sel.group(1)}\") · on ruling 13's three conditions "
+        return (f"founder {date} · ruling 279 ({file}:{line}): {RECORDS_STATEMENT} · on ruling 13's three conditions "
                 f"({f13}:{l13}): the suite green, a checker that built none of it signs at the pull request, the basis in this commit")
     b = c.m["basis"]
     sd = c.lanes_all[0]                   # the code lane's first report: the signing door's (a placeholder at dry)
@@ -275,7 +277,7 @@ def basis_value(c, f, records=False) -> str:
             "and the basis declared here")
     if b["kind"] == "unattended":
         return f"unattended · {b.get('gloss', '')} · {cond}".replace(" ·  · ", " · ")
-    s = f"founder {b['date']} · ruling {b['ruling']} ({b['cite']} — \"{b['quote']}\"" + (f": {b['gloss']}" if b.get("gloss") else "") + ")"
+    s = f"founder {b['date']} · ruling {b['ruling']} ({b['cite']}): {b['statement']}"      # the engine's words, bare
     if b.get("under"):
         shas = sorted({x.split(":")[0] for x in b.get("under_cites", [])})
         on = "; ".join(f"{x} on main at sha256 {sha256(show(c.clone, 'HEAD', x) or '')[:16]}…" for x in shas)
@@ -345,7 +347,11 @@ def advisories(c, lane) -> list:
                 refuse(f"door {d['door']}'s round-{d['round']} report holds no heading {i}")
             heads.append(" ".join(hit.group(1).split()))
         who = f"door {d['door']}'s" if isinstance(d["door"], int) else f"{d['door']}'s"
-        out.append(f"- {who} round-{d['round']} " + listing(f'"{h}"' for h in heads) + f": {d['disposition']}")
+        on = ""
+        if d.get("cite"):                # the ruling it rests on: its number generated from the cited line on main
+            f, _, n = str(d["cite"]).partition(":")
+            on = f" (ruling {heading_number(((show(c.clone, 'HEAD', f) or '').split(chr(10)) + [''] * int(n))[int(n) - 1])}, {d['cite']})"
+        out.append(f"- {who} round-{d['round']} " + listing(f'"{h}"' for h in heads) + f": {d['disposition']}{on}")
     return out
 
 

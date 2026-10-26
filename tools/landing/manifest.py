@@ -117,7 +117,10 @@ def load(path, text=None) -> dict:
     b = m.get("basis", {})
     if b.get("kind") not in ("founder", "unattended"):
         refuse("[basis].kind is neither founder nor unattended")
-    need = ("date", "ruling", "cite", "quote") if b["kind"] == "founder" else ()
+    if "quote" in b:            # root's rule of 2026-10-26 under ruling 241: a ruling is cited, never its text typed
+        refuse("[basis].quote is retired: a founder basis names its ruling by number and file:line, and says what it "
+               "decides in the engine's own words as [basis].statement, never the ruling's text (ruling 241)")
+    need = ("date", "ruling", "cite", "statement") if b["kind"] == "founder" else ()
     for k in need + ("session", "co_author"):
         if not b.get(k):
             refuse(f"[basis].{k} is missing")
@@ -198,15 +201,17 @@ RULING_NUMBERS = re.compile(r"\d+")
 
 def fields(m) -> list:
     """(name, text, a carry-claim field?, what rule 36 has read there) for every word the hand types into the manifest:
-    the unit's title, rulings and ruling tag; the basis's gloss, the delegation it lands under and its co-author; the
+    the unit's title, rulings and ruling tag; the basis's gloss, statement, delegation it lands under and co-author; the
     cites' words; the substance; the not-carried reasons; the dispositions. The unit's id, the session and the
     co-author have shapes (`load`); a decision's door and round are read from the named file's own name
-    (`texts.advisories`); the basis's date, ruling, cite and quote are checked against the cited line itself
-    (`checks.cites`); the paths and pins against the files."""
+    (`texts.advisories`); the basis's date, ruling and cite, and a decision's cite, are checked against the cited line
+    itself (`checks.cites`), and the basis's statement is read here like every typed word; the paths and pins against
+    the files."""
     u, b = m["unit"], m["basis"]
     out = [("[unit].title", u["title"], False, None), ("[unit].rulings", u["rulings"], False, RULING_NUMBERS),
            ("[unit].ruling_tag", u.get("ruling_tag", ""), False, RULING_REF),
-           ("[basis].gloss", b.get("gloss", ""), False, None), ("[basis].under", b.get("under", ""), False, RULING_REF),
+           ("[basis].gloss", b.get("gloss", ""), False, None), ("[basis].statement", b.get("statement", ""), False, None),
+           ("[basis].under", b.get("under", ""), False, RULING_REF),
            ("[basis].co_author", b.get("co_author", ""), False, None)]
     out += [(f"[[basis.cites]] {x['file']}:{x['line']} what", x["what"], False, None) for x in b["cites"]]
     out += [(f"[substance].{k}", m["substance"][k], False, None) for k in SUBSTANCE]
