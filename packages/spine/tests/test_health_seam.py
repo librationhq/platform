@@ -810,7 +810,7 @@ class DockerfileDeclaration(unittest.TestCase):
         # of, and this one nearly shipped that way.
         declared = self._pins(
             pyproject.split("dependencies = [")[1].split("\n]")[0])
-        # 4 -> 5 on 2026-10-13: `bcrypt`, rulings 259 (class 6) and 270
+        # 4 -> 5 on 2026-10-13: `bcrypt`, ruling 259's class 6 with ruling 270
         # (LOGIN-LOG-1), moved with both files in the same commit.
         self.assertEqual(len(declared), 5, f"expected 5 runtime deps: "
                                            f"{sorted(declared)}")
