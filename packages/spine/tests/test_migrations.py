@@ -1958,6 +1958,10 @@ class TestMigrationCorpus(unittest.TestCase):
         # number): ENABLE RLS 66 = MD-1's 65 plus
         # intake_meta.member_door_attempts (this regex over that file alone:
         # 1); ALWAYS stays 112.
+        # Re-measured 2026-10-25 (maker 6613, MD-3's migration, provisional
+        # number): ENABLE RLS 67 = MD-2's 66 plus
+        # intake_meta.member_door_codes (this regex over that file alone:
+        # 1); ALWAYS stays 112.
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ALWAYS\s+TRIGGER", s, re.IGNORECASE))
                 for s in stripped), 112,
@@ -1966,7 +1970,7 @@ class TestMigrationCorpus(unittest.TestCase):
             "that lives only in prose is one nobody recomputes")
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ROW\s+LEVEL\s+SECURITY", s,
-                               re.IGNORECASE)) for s in stripped), 66,
+                               re.IGNORECASE)) for s in stripped), 67,
             "the ENABLE ROW LEVEL SECURITY anchor moved — same rule, same "
             "two places")
 
