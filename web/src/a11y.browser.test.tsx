@@ -161,33 +161,87 @@ async function identity(page: Page, route: string) {
   if (route === '/emergency-help') expect(got, 'route identity').toEqual([EMERGENCY_H1])
 }
 
-/** "Clipped": a focusable control whose box is empty, leaves the viewport
- *  horizontally, or is cut by an ancestor whose overflow is not `visible`. */
+/** CONTENT LOSS, measured on each scope root and EVERY descendant (not only
+ *  focusable ones). For each element with a layout box it refuses:
+ *   (i)   content wider than its box: `scrollWidth > clientWidth + 1` where
+ *         `overflow-x` is hidden or clip (loss) or auto or scroll (two-
+ *         dimensional scrolling); where it is visible, content that leaves
+ *         the parent's padding box (overlap; the rule and its measured cause
+ *         are beside the code);
+ *   (ii)  content taller than its box, `scrollHeight > clientHeight + 1`,
+ *         unless `overflow-y` is auto or scroll;
+ *   and for each element with a non-empty box:
+ *   (iii) a box that leaves the viewport horizontally;
+ *   (iv)  a box cut by a clipping ancestor: horizontally by any ancestor whose
+ *         `overflow-x` is not `visible`, vertically by any whose `overflow-y`
+ *         is hidden or clip.
+ *  A focusable control keeps round 1's stricter rule: an empty box fails, and
+ *  so does a box cut on any side by any ancestor whose overflow is not
+ *  `visible`. ALLOWED BY DESIGN: content reachable by vertical scrolling
+ *  inside a scroll container (the reading direction). CANNOT SEE: content
+ *  hidden by `clip-path` or `clip`, a transform, `opacity`, colour or
+ *  `font-size: 0`; text cut inside an inline box (inline boxes report no
+ *  scroll size); two boxes that each fit their own box but overlap each
+ *  other; anything outside the scopes it is given. */
 async function layout(page: Page, scopes: string[]) {
   return page.evaluate((sels) => {
     const out: string[] = []
+    const examined: Record<string, number> = {}
     const de = document.documentElement
     const vw = de.clientWidth
     const F = 'a[href],button,input,textarea,select,[tabindex]'
+    const px = (n: number) => Math.round(n * 100) / 100
     for (const s of sels) {
       const sc = document.querySelector(s)
       if (!sc) { out.push(`${s}: absent`); continue }
-      if (sc.scrollWidth > sc.clientWidth) out.push(`${s}: overflows ${sc.scrollWidth}>${sc.clientWidth}`)
-      for (const el of sc.querySelectorAll(F)) {
-        const name = `${el.tagName}:${(el.textContent ?? '').trim().slice(0, 30)}`
+      examined[s] = 0
+      for (const el of [sc, ...sc.querySelectorAll('*')]) {
+        const name = `${s}: ${el.tagName.toLowerCase()}${[...el.classList].map((c) => `.${c}`).join('')}`
+          + ` "${(el.textContent ?? '').trim().slice(0, 30)}"`
+        const focusable = el.matches(F)
         const r = el.getBoundingClientRect()
-        if (r.width === 0 || r.height === 0) { out.push(`${name}: empty box`); continue }
-        if (r.left < -0.5 || r.right > vw + 0.5) out.push(`${name}: outside viewport`)
+        if (focusable && (r.width === 0 || r.height === 0)) { out.push(`${name}: empty box`); continue }
+        if (el.getClientRects().length === 0) continue // no layout box (display none or contents)
+        examined[s]++
+        const cs = getComputedStyle(el)
+        // (i). The scope root keeps round 1's exact rule (no 1 px tolerance).
+        // A box whose `overflow-x` is visible is refused only where its
+        // content leaves its PARENT's padding box: in block flow the parent's
+        // padding beside a child holds no other in-flow box, so overflow that
+        // stays inside it hides and overlaps nothing. Measured at main: under
+        // 200% at 320, `/emergency-help`'s h1 has one word 271 px wide in a
+        // 240 px box, drawn inside `main`'s 40 px right padding and the
+        // viewport. (It cannot see visible overflow into a sibling that sits
+        // beside it inside the parent's content box, as in a flex row.)
+        const p = el.parentElement
+        const pr = p?.getBoundingClientRect()
+        const wide = el === sc || cs.overflowX !== 'visible' || !p || !pr
+          ? el.scrollWidth > el.clientWidth + (el === sc ? 0 : 1)
+          : r.left + el.clientLeft + el.scrollWidth > pr.left + p.clientLeft + p.clientWidth + 1
+        if (wide) out.push(`${name}: content wider than its box, `
+          + `scrollWidth ${el.scrollWidth} > clientWidth ${el.clientWidth}, overflow-x ${cs.overflowX}`)
+        if (el.scrollHeight > el.clientHeight + 1 && cs.overflowY !== 'auto' && cs.overflowY !== 'scroll')
+          out.push(`${name}: content taller than its box, scrollHeight ${el.scrollHeight} > `
+            + `clientHeight ${el.clientHeight}, overflow-y ${cs.overflowY}`)
+        if (r.width === 0 || r.height === 0) continue
+        if (r.left < -0.5 || r.right > vw + 0.5) out.push(`${name}: leaves the viewport, `
+          + `left ${px(r.left)} right ${px(r.right)} > viewport ${vw}`)
         for (let a = el.parentElement; a && a !== de; a = a.parentElement) {
-          const cs = getComputedStyle(a)
-          if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue
+          const ac = getComputedStyle(a)
+          const anyClip = ac.overflowX !== 'visible' || ac.overflowY !== 'visible'
+          const clipX = focusable ? anyClip : ac.overflowX !== 'visible'
+          const clipY = focusable ? anyClip : ac.overflowY === 'hidden' || ac.overflowY === 'clip'
           const b = a.getBoundingClientRect()
-          if (r.left < b.left - 0.5 || r.right > b.right + 0.5 || r.top < b.top - 0.5
-              || r.bottom > b.bottom + 0.5) out.push(`${name}: clipped by ${a.tagName}.${a.className}`)
+          const cutX = r.left < b.left - 0.5 || r.right > b.right + 0.5
+          const cutY = r.top < b.top - 0.5 || r.bottom > b.bottom + 0.5
+          if ((clipX && cutX) || (clipY && cutY)) out.push(`${name}: cut by `
+            + `${a.tagName.toLowerCase()}.${a.className} (overflow ${ac.overflowX}/${ac.overflowY}), `
+            + `box ${px(r.left)},${px(r.top)},${px(r.right)},${px(r.bottom)} vs `
+            + `${px(b.left)},${px(b.top)},${px(b.right)},${px(b.bottom)}`)
         }
       }
     }
-    return { out, scrollWidth: de.scrollWidth, clientWidth: de.clientWidth }
+    return { out, examined, scrollWidth: de.scrollWidth, clientWidth: de.clientWidth }
   }, scopes)
 }
 
@@ -203,19 +257,23 @@ describe('L5 automated — the browser launches, or the witness fails by name', 
   }, 3 * T)
 })
 
+// Reflow, as this file measures it: no horizontal scroll of the document at
+// 320, and `layout()`'s content-loss refusals over `header` and `main` (no
+// clipped, truncated, overflowing or off-viewport content) at every width.
 describe('L1 automated — full-page axe, identity and reflow on the distress pages', () => {
   for (const route of ['/emergency-help', STRANDED]) {
     for (const width of [320, 768, 1440]) {
       it(`L1 automated: ${route} @${width}px, axe at document scope, best-practice `
-         + `included (${NO_BACKEND})`, async () => {
+         + `included; no content loss in header and main (${NO_BACKEND})`, async () => {
         const { page, done } = await open(route, width)
         try {
           await identity(page, route)
           judge(await scan(page, `${route} @${width}`, false), route, width, 'baseline')
+          const m = await layout(page, ['header', 'main'])
           if (width === 320) {
-            const m = await layout(page, [])
             expect(m.scrollWidth, `L1 reflow ${route} @320`).toBeLessThanOrEqual(m.clientWidth)
           }
+          expect(m.out, `L1 reflow ${route} @${width}: content loss in header or main`).toEqual([])
         } finally { await done() }
       }, T)
     }
@@ -229,8 +287,8 @@ describe('L2 automated — the standing safety line on every route', () => {
   })
   for (const route of everyRoute()) {
     for (const width of [320, 1440]) {
-      it(`L2 automated: ${route} @${width}px, banner landmark, first Tab stop, Enter, `
-         + `banner-scoped axe (${NO_BACKEND})`, async () => {
+      it(`L2 automated: ${route} @${width}px, banner landmark, no content loss in the banner, `
+         + `first Tab stop, Enter, banner-scoped axe (${NO_BACKEND})`, async () => {
         const { page, done } = await open(route, width)
         try {
           await identity(page, route)
@@ -244,6 +302,8 @@ describe('L2 automated — the standing safety line on every route', () => {
           expect(b?.text).toContain('911')
           expect(b?.text).toContain(CAMPUS_SAFETY)
           judge(await scan(page, `banner ${route} @${width}`, true), route, width, 'banner')
+          expect((await layout(page, ['header'])).out,
+                 `L2 banner content loss, ${route} @${width}`).toEqual([])
           await page.keyboard.press('Tab')
           const first = await page.evaluate(() => {
             const a = document.activeElement
@@ -280,14 +340,17 @@ describe('L4 — the profiles at 320px (automated injection and emulation; no na
   for (const route of everyRoute()) {
     const scopes = distress(route) ? ['header', 'main'] : ['header']
     for (const [leg, label, css] of profiles) {
-      it(`L4(${leg}) ${label}: ${route} @320, no overflow, no clipped control (${NO_BACKEND})`,
-         async () => {
+      it(`L4(${leg}) ${label}: ${route} @320, no content loss in ${scopes.join(' and ')}`
+         + `${distress(route) ? ', no horizontal scroll' : ''} (${NO_BACKEND})`, async () => {
         const { page, done } = await open(route, 320, undefined, css)
         try {
           await identity(page, route)
           const m = await layout(page, scopes)
-          expect(m.out, `L4(${leg}) clipped or overflowing, ${route}`).toEqual([])
-          if (distress(route)) expect(m.scrollWidth).toBeLessThanOrEqual(m.clientWidth)
+          expect(m.out, `L4(${leg}) content loss, ${route}`).toEqual([])
+          if (distress(route)) {
+            expect(m.scrollWidth, `L4(${leg}) horizontal scroll, ${route}`)
+              .toBeLessThanOrEqual(m.clientWidth)
+          }
         } finally { await done() }
       }, T)
     }
