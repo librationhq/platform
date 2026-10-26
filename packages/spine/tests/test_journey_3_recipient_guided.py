@@ -105,6 +105,16 @@ stubbed** (rows of `exchange/CAPABILITY_LEDGER.md`):
   * **A reply path and a real wire** (J-3): nothing threads a recipient's
     reply to the notice, and a running process wires no SMS or email
     provider.
+    *(Corrected 2026-10-26, RP-1: an inbound SMS's sealed provenance names
+    deliveries only if its stripped, upper-cased body is not INFO or a consent
+    word (STOP, STOPALL, UNSUBSCRIBE, CANCEL, END, QUIT, START, UNSTOP, YES),
+    which are never filed (HELP and emergency words may thread); its From is
+    byte-equal to the endpoint of a campus SMS delivery accepted under 72 hours
+    (provisional) before receipt, even one later reported failed (another
+    format, or whitespace that intake strips, misses it); and the read
+    succeeds. So Okafor's STOP, the journey's one inbound text, is neither
+    filed nor threaded. The thread marks the sender unverified; nothing reads
+    it yet to hand the text to a person; no emailed reply is read.)*
   * Walkable and not walked here: the high-need page to the on-call
     (J-2.unavailable; `paging.py`'s third arm, on the seam, which needs a
     campus window and an on-call contact this campus does not configure)
