@@ -26,19 +26,40 @@
 //
 // CONTENT LOSS. `layout()` (L1, L2, L4(a)/(b)) refuses, in the scopes each
 // leg names, content wider than its box (a visible overflow only where it
-// leaves the parent's padding box or meets a sibling's box), content taller
-// than a box that does not scroll vertically, a box that leaves the viewport
-// horizontally or lies above the document's top, and a box cut by a clipping
-// ancestor. Allowed by design: content reached by vertical scrolling (the
-// document's, or a scroll container's), and a visible overflow into the
-// parent's padding that meets no sibling. It cannot see content hidden by
-// `clip-path` or `clip`, a transform, `opacity`, colour or `font-size: 0`;
-// text cut inside an inline box; text that overflows toward its box's start
-// edge (`scrollWidth` does not count it); overlap between boxes that each fit
-// their own box, or an overflow onto an element that is not a sibling;
-// anything outside those scopes. In L1 and L2 the axe and L3 assertions are
-// soft (`expect.soft`): each still fails its test, and `layout()` still runs
-// after them, so its own refusal is reported beside theirs.
+// leaves the parent's padding box or meets an element sibling's box),
+// content taller than a box that does not scroll vertically, a box that
+// leaves the viewport horizontally or lies above the document's top, a box
+// cut by a clipping ancestor, a box in the document's flow whose bottom no
+// measured user scroll reaches (the reach is measured by a real mouse wheel
+// and a real End key, the smaller of the two), and a box fixed to the
+// viewport that leaves it. Allowed by design: content inside an element
+// scroller (whose own scrolling is not measured), and a visible overflow
+// into the parent's padding that meets no sibling. It cannot see content
+// hidden by `clip-path` or `clip`, a transform, `opacity`, colour or
+// `font-size: 0`; content removed by `display: none` or hidden by
+// `visibility: hidden`; text cut inside an inline box; text that overflows
+// toward its box's start edge (`scrollWidth` does not count it); overlap
+// between boxes that each fit their own box, an overflow onto an element
+// that is not a sibling, or one painted over a sibling text run; a reach by
+// touch, PageDown or a scrollbar; anything outside those scopes. In L1 and
+// L2 the axe and L3 assertions are soft (`expect.soft`): each still fails
+// its test, and `layout()` still runs after them, so its own refusal is
+// reported beside theirs.
+//
+// FOCUS (L2, L4(d)). Focusing the banner's link must change what some
+// property family paints (`focusChange()`) and must change at least one
+// pixel in a clip around the link, on a page shown still by two unfocused
+// screenshots that agree. Neither rule judges whether the change is visible
+// enough: contrast is not measured. MOTION (L4(c)): durations, running Web
+// Animations, and any box rect or transform that changes between two samples
+// 350 ms apart; motion that returns to the same place at both samples is
+// not seen.
+//
+// NOT MEASURED ELSEWHERE: L2 reads the banner's 911 and 555-0199 from
+// `textContent`, so a number hidden by `font-size: 0`, colour, `clip-path`
+// or `visibility` is unseen there; each leg opens only the widths its title
+// names (320, 768, 1,440; the L4 legs 320 only); Enter's landing on
+// /emergency-help is read once, not after a delay.
 import { build, preview, type PreviewServer } from 'vite'
 import { chromium, type Browser, type Page } from 'playwright-core'
 import type axeCore from 'axe-core'
@@ -214,24 +235,52 @@ async function identity(page: Page, route: string) {
  *         reaches it);
  *   (iv)  a box cut by a clipping ancestor: horizontally by any ancestor whose
  *         `overflow-x` is not `visible`, vertically by any whose `overflow-y`
- *         is hidden or clip.
- *  A focusable control keeps round 1's stricter rule: an empty box fails, and
- *  so does a box cut on any side by any ancestor whose overflow is not
- *  `visible`. ALLOWED BY DESIGN: content reachable by vertical scrolling (the
- *  document's, or a scroll container's: the reading direction), and a
- *  visible overflow into the parent's padding that meets no sibling. CANNOT
+ *         is hidden or clip;
+ *   (v)   a box in the document's flow (neither fixed to the viewport nor
+ *         inside an element scroller) whose bottom, in document coordinates,
+ *         lies below the measured reach plus the viewport's height, plus
+ *         1 px: no user scroll reaches it (`reach()` measures the reach by a
+ *         real wheel and a real End key; the vertical twin of (iii)'s top);
+ *   (vi)  a box fixed to the viewport (its own computed `position`, or an
+ *         ancestor's met before any element scroller, is `fixed`) that
+ *         leaves the viewport on any side: no scroll moves it.
+ *  An element scroller is an ancestor below the root whose `overflow-y` is
+ *  auto or scroll (`body` only where its overflow is not propagated to the
+ *  viewport, that is, where the root's overflow is not `visible`). Content
+ *  inside one keeps (i)-(iv) only; the scroller's own box is judged by (v)
+ *  and (vi). A focusable control keeps round 1's stricter rule: an empty box
+ *  fails, and so does a box cut on any side by any ancestor whose overflow is
+ *  not `visible`. ALLOWED BY DESIGN: content inside an element scroller
+ *  below that scroller's visible part (whether the scroller can be scrolled
+ *  is not measured), and a visible overflow into the parent's padding that
+ *  meets no sibling. Each (v) and (vi) refusal carries the wheel's reach, the
+ *  End key's reach and the document's `scrollHeight - innerHeight`. CANNOT
  *  SEE: content hidden by `clip-path` or `clip`, a transform, `opacity`,
- *  colour or `font-size: 0`; text cut inside an inline box (inline boxes
+ *  colour or `font-size: 0`; content removed by `display: none` (it has no
+ *  box and is skipped) or hidden by `visibility: hidden` (its box is
+ *  measured as if it were seen); text cut inside an inline box (inline boxes
  *  report no scroll size); text that overflows toward its box's start edge
  *  (`scrollWidth` does not count it); two boxes that each fit their own box
  *  but overlap each other; an overflow onto an element that is not a
- *  sibling; anything outside the scopes it is given. */
+ *  sibling, or onto a sibling TEXT RUN (only element siblings' boxes are
+ *  read); a reach by any input other than the wheel and End (touch,
+ *  PageDown, a scrollbar drag); anything outside the scopes it is given. */
 async function layout(page: Page, scopes: string[]) {
-  return page.evaluate((sels) => {
+  const reached = await reach(page)
+  return page.evaluate(([sels, rc]) => {
     const out: string[] = []
     const examined: Record<string, number> = {}
     const de = document.documentElement
     const vw = de.clientWidth
+    const vh = innerHeight
+    // The wheel user and the keyboard user must each reach the content, so
+    // the reach is the smaller of the two.
+    const far = Math.min(rc.wheel, rc.key)
+    const why = `wheel reach ${rc.wheel}, End reach ${rc.key}, scrollHeight - innerHeight ${rc.max}`
+    const rootVisible = getComputedStyle(de).overflowX === 'visible'
+      && getComputedStyle(de).overflowY === 'visible'
+    const scroller = (a: Element, ac: CSSStyleDeclaration) =>
+      (ac.overflowY === 'auto' || ac.overflowY === 'scroll') && !(a === document.body && rootVisible)
     const F = 'a[href],button,input,textarea,select,[tabindex]'
     const px = (n: number) => Math.round(n * 100) / 100
     for (const s of sels) {
@@ -286,6 +335,20 @@ async function layout(page: Page, scopes: string[]) {
           + `left ${px(r.left)} right ${px(r.right)} > viewport ${vw}`)
         if (r.top + scrollY < -0.5) out.push(`${name}: lies above the document's top, `
           + `top ${px(r.top + scrollY)}`)
+        // (v) and (vi): the first of a fixed position or an element scroller
+        // met on the way up decides; reaching the root means the flow.
+        let kind = cs.position === 'fixed' ? 'fixed' : 'flow'
+        for (let a = el.parentElement; kind === 'flow' && a && a !== de; a = a.parentElement) {
+          const ac = getComputedStyle(a)
+          if (scroller(a, ac)) kind = 'scroller'
+          else if (ac.position === 'fixed') kind = 'fixed'
+        }
+        if (kind === 'flow' && r.bottom + scrollY > far + vh + 1) out.push(`${name}: no measured `
+          + `scroll reaches it, bottom ${px(r.bottom + scrollY)} > reach ${far} + viewport ${vh} + 1 (${why})`)
+        if (kind === 'fixed' && (r.left < -0.5 || r.top < -0.5 || r.right > vw + 0.5 || r.bottom > vh + 0.5)) {
+          out.push(`${name}: fixed to the viewport and leaves it, box ${px(r.left)},${px(r.top)},`
+            + `${px(r.right)},${px(r.bottom)} vs viewport ${vw}x${vh} (${why})`)
+        }
         for (let a = el.parentElement; a && a !== de; a = a.parentElement) {
           const ac = getComputedStyle(a)
           const anyClip = ac.overflowX !== 'visible' || ac.overflowY !== 'visible'
@@ -301,12 +364,78 @@ async function layout(page: Page, scopes: string[]) {
         }
       }
     }
-    return { out, examined, scrollWidth: de.scrollWidth, clientWidth: de.clientWidth }
-  }, scopes)
+    return { out, examined, scrollWidth: de.scrollWidth, clientWidth: de.clientWidth, reach: rc }
+  }, [scopes, reached] as const)
+}
+
+/** A point for the pointer to rest on and to wheel over: over no focusable
+ *  element (so nothing judged is hovered) and inside no element scroller (so
+ *  a wheel there scrolls the viewport). None found fails by name. */
+async function restPoint(page: Page) {
+  const p = await page.evaluate(() => {
+    const de = document.documentElement
+    const vw = de.clientWidth
+    const vh = innerHeight
+    const rootVisible = getComputedStyle(de).overflowX === 'visible'
+      && getComputedStyle(de).overflowY === 'visible'
+    const ok = ([x, y]: number[]) => {
+      const e = document.elementFromPoint(x, y)
+      if (!e || e.closest('a[href],button,input,textarea,select,[tabindex]')) return false
+      for (let a: Element | null = e; a && a !== de; a = a.parentElement) {
+        const o = getComputedStyle(a).overflowY
+        if ((o === 'auto' || o === 'scroll') && !(a === document.body && rootVisible)) return false
+      }
+      return true
+    }
+    return [[1, 1], [vw - 2, vh - 2], [1, vh - 2], [vw - 2, 1], [vw / 2, vh - 2]].find(ok) ?? null
+  })
+  if (!p) throw new Error('REACH: no tried point of the viewport lies outside every focusable '
+    + 'element and element scroller, so the pointer has nowhere to rest and the wheel cannot be measured')
+  return { x: p[0], y: p[1] }
+}
+
+/** `scrollY` once it holds still: four reads 100 ms apart that agree. It
+ *  waits for a measurement to settle and never repeats a check; a page still
+ *  scrolling after 4 s fails by name. */
+async function settle(page: Page) {
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+  let last = NaN
+  let same = 0
+  for (let i = 0; i < 40; i++) {
+    const y = await page.evaluate(() => scrollY)
+    same = y === last ? same + 1 : 0
+    last = y
+    if (same >= 3) return y
+    await page.waitForTimeout(100)
+  }
+  throw new Error(`REACH: scrollY did not hold still within 4 s (last ${last}), so the reach cannot be measured`)
+}
+
+/** The viewport's vertical reach by user input, each input from `scrollY` 0:
+ *  a mouse wheel (twice the document's height) over `restPoint()`, and the
+ *  End key with focus on the document (the active element blurred). Never
+ *  Space, Enter or Tab: the product and the legs use them. Afterwards the
+ *  page is put back at `scrollY` 0, asserted, and the pointer rests on
+ *  `restPoint()`, off the banner's link. */
+async function reach(page: Page) {
+  const top = async () => { await page.evaluate(() => scrollTo(0, 0)); return settle(page) }
+  const p = await restPoint(page)
+  expect(await top(), 'REACH: the page starts the measure at scrollY 0').toBe(0)
+  await page.mouse.move(p.x, p.y)
+  await page.mouse.wheel(0, 2 * await page.evaluate(() => document.documentElement.scrollHeight))
+  const wheel = await settle(page)
+  await top()
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur?.())
+  await page.keyboard.press('End')
+  const key = await settle(page)
+  expect(await top(), 'REACH: the page is put back at scrollY 0 before the leg continues').toBe(0)
+  const max = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)
+  return { wheel, key, max }
 }
 
 /** The banner's emergency link, as it renders: its box, its visibility, and
- *  the computed properties a focus indicator can change. */
+ *  the computed values the painted-property rule reads (each border side on
+ *  its own). */
 async function look(page: Page) {
   return page.evaluate(() => {
     const a = document.querySelector('header a[href="/emergency-help"]')
@@ -314,21 +443,20 @@ async function look(page: Page) {
     const cs = getComputedStyle(a)
     const r = a.getBoundingClientRect()
     const h = document.querySelector('header')?.getBoundingClientRect()
+    const side = (s: string) => ({ style: cs.getPropertyValue(`border-${s}-style`),
+      width: cs.getPropertyValue(`border-${s}-width`), color: cs.getPropertyValue(`border-${s}-color`) })
     return { forced: matchMedia('(forced-colors: active)').matches,
       boxes: r.width > 0 && r.height > 0 && !!h && h.width > 0 && h.height > 0,
       visible: cs.visibility === 'visible' && cs.display !== 'none',
       focused: document.activeElement === a,
-      outline: cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0,
-      border: cs.borderStyle.split(' ').some((s) => s !== 'none')
-        && cs.borderWidth.split(' ').some((w) => parseFloat(w) > 0),
-      decoration: cs.textDecorationLine !== 'none',
-      props: { outlineStyle: cs.outlineStyle, outlineWidth: cs.outlineWidth,
-        outlineColor: cs.outlineColor, outlineOffset: cs.outlineOffset,
-        borderStyle: cs.borderStyle, borderWidth: cs.borderWidth, borderColor: cs.borderColor,
-        textDecorationLine: cs.textDecorationLine, textDecorationStyle: cs.textDecorationStyle,
-        textDecorationColor: cs.textDecorationColor,
-        textDecorationThickness: cs.textDecorationThickness,
-        backgroundColor: cs.backgroundColor, boxShadow: cs.boxShadow, color: cs.color } }
+      rect: { x: r.left, y: r.top, w: r.width, h: r.height },
+      view: { w: document.documentElement.clientWidth, h: innerHeight },
+      outline: { style: cs.outlineStyle, width: cs.outlineWidth, color: cs.outlineColor,
+        offset: cs.outlineOffset },
+      border: { top: side('top'), right: side('right'), bottom: side('bottom'), left: side('left') },
+      decoration: { line: cs.textDecorationLine, style: cs.textDecorationStyle,
+        color: cs.textDecorationColor, thickness: cs.textDecorationThickness },
+      boxShadow: cs.boxShadow, backgroundColor: cs.backgroundColor, color: cs.color }
   })
 }
 type Look = NonNullable<Awaited<ReturnType<typeof look>>>
@@ -342,34 +470,151 @@ const alpha = (c: string) => {
   const commas = body.split(',')
   return parseFloat(a ?? (commas.length === 4 ? commas[3] : '1'))
 }
-/** Whether a computed `box-shadow` paints: some shadow in its list has a
- *  colour with alpha above 0 and a non-zero offset, blur or spread. */
-const shadowPaints = (s: string) => s !== 'none' && s.split(/,(?![^(]*\))/).some((one) => {
-  const colour = /[a-z-]+\([^()]*\)/i.exec(one)?.[0] ?? ''
-  const lengths = one.replace(colour, '').match(/-?[0-9.]+px/g) ?? []
-  return alpha(colour) > 0 && lengths.some((l) => parseFloat(l) !== 0)
-})
+/** The shadows of a computed `box-shadow` list that paint, on a border box
+ *  of `w` by `h`. Each needs a colour with alpha above 0. An outer shadow is
+ *  drawn only outside the border box: its shape is the box moved by the
+ *  offset (x, y) and grown by the spread s, and the blur b extends it by b.
+ *  So it reaches outside the box exactly when s + b + max(|x|, |y|) > 0, and
+ *  draws anything at all only while w + 2s > 0 and h + 2s > 0. An inset
+ *  shadow is drawn inside the padding box, around the box moved and shrunk
+ *  by s, so it paints when s > 0, b > 0 or an offset is not 0. Rounded
+ *  corners are not modelled (the pixel rule still reads them). */
+const shadowsPainting = (s: string, w: number, h: number) => s === 'none' ? []
+  : s.split(/,(?![^(]*\))/).map((one) => one.trim()).filter((one) => {
+    const colour = /[a-z-]+\([^()]*\)/i.exec(one)?.[0] ?? ''
+    const [x = 0, y = 0, b = 0, sp = 0] = (one.replace(colour, '').match(/-?[0-9.]+px/g) ?? [])
+      .map(parseFloat)
+    if (!(alpha(colour) > 0)) return false
+    if (/\binset\b/.test(one)) return sp > 0 || b > 0 || x !== 0 || y !== 0
+    return w + 2 * sp > 0 && h + 2 * sp > 0 && sp + b + Math.max(Math.abs(x), Math.abs(y)) > 0
+  })
 
-/** A focus indicator is a CHANGE of state: the properties that differ between
- *  the unfocused and the focused link and paint when focused. An outline
- *  counts only if, focused, its style is not `none` and its width is above 0;
- *  a border likewise; a decoration only if its line is not `none`. A
- *  background change counts only if one of the two colours has an alpha
- *  above 0 (two transparent colours paint the same nothing); a box-shadow
- *  only if the focused shadow paints (not `none`, a colour with alpha above
- *  0, and a non-zero offset, blur or spread); a colour change only if the
- *  focused colour's alpha is above 0. Any other property never counts.
- *  Structural only: it never judges whether the change is visible enough
- *  (contrast). */
+/** What each property family PAINTS in one state; "nothing" unless it paints
+ *  there. An outline paints only with a style other than `none`, a width
+ *  above 0 and a colour whose alpha is above 0 (its offset is part of what
+ *  it paints). Each border side likewise, by its own style (not `none` or
+ *  `hidden`), width and colour. A decoration paints only with a line other
+ *  than `none` and a colour whose alpha is above 0. A box-shadow paints the
+ *  shadows `shadowsPainting()` keeps. A background, and the text colour,
+ *  paint only with an alpha above 0. */
+function painted(l: Look): Record<string, string> {
+  const o = l.outline
+  const d = l.decoration
+  const fam: Record<string, string> = {
+    outline: o.style !== 'none' && parseFloat(o.width) > 0 && alpha(o.color) > 0
+      ? `${o.style} ${o.width} ${o.color} offset ${o.offset}` : 'nothing',
+    decoration: d.line !== 'none' && alpha(d.color) > 0
+      ? `${d.line} ${d.style} ${d.color} ${d.thickness}` : 'nothing',
+    boxShadow: shadowsPainting(l.boxShadow, l.rect.w, l.rect.h).join(', ') || 'nothing',
+    backgroundColor: alpha(l.backgroundColor) > 0 ? l.backgroundColor : 'nothing',
+    color: alpha(l.color) > 0 ? l.color : 'nothing',
+  }
+  for (const [k, b] of Object.entries(l.border)) {
+    fam[`border-${k}`] = b.style !== 'none' && b.style !== 'hidden' && parseFloat(b.width) > 0
+      && alpha(b.color) > 0 ? `${b.style} ${b.width} ${b.color}` : 'nothing'
+  }
+  return fam
+}
+
+/** THE PAINTED-PROPERTY RULE. A focus indicator is a CHANGE of what paints:
+ *  the families whose painted value (`painted()`) differs between the
+ *  unfocused and the focused link. So an outline that goes from `none` to a
+ *  transparent colour changes nothing (nothing paints in either state),
+ *  while a visible always-on outline that turns transparent on focus is a
+ *  change (removing it paints). Any property outside these families never
+ *  counts. */
 function focusChange(before: Look, after: Look) {
-  const renders = (k: keyof Look['props']) => k.startsWith('outline') ? after.outline
-    : k.startsWith('border') ? after.border
-      : k.startsWith('textDecoration') ? after.decoration
-        : k === 'backgroundColor' ? alpha(before.props[k]) > 0 || alpha(after.props[k]) > 0
-          : k === 'boxShadow' ? shadowPaints(after.props[k])
-            : k === 'color' ? alpha(after.props[k]) > 0 : false
-  return (Object.keys(after.props) as (keyof Look['props'])[])
-    .filter((k) => before.props[k] !== after.props[k] && renders(k))
+  const a = painted(before)
+  const b = painted(after)
+  return Object.keys(b).filter((k) => a[k] !== b[k])
+}
+
+const STILL_MS = 300
+/** The whole viewport, as PNG bytes in base64 (the page is at `scrollY` 0). */
+const shot = async (page: Page) => (await page.screenshot()).toString('base64') as string
+
+/** THE PIXEL RULE's two unfocused screenshots, `STILL_MS` apart, taken with
+ *  the pointer resting on `restPoint()` (off the banner's link). */
+async function stillShots(page: Page) {
+  const p = await restPoint(page)
+  await page.mouse.move(p.x, p.y)
+  const first = await shot(page)
+  await page.waitForTimeout(STILL_MS)
+  return [first, await shot(page)] as const
+}
+
+/** The clip both states are compared in: the union of the link's two border
+ *  boxes, grown by a margin derived from both states' values (an outline's
+ *  width plus its offset where positive; a box-shadow's largest offset plus
+ *  its blur plus its spread where positive; 1 px more for edges that fall
+ *  between pixels), clamped to the viewport. */
+function clipOf(before: Look, after: Look) {
+  const ext = (l: Look) => Math.max(
+    l.outline.style === 'none' ? 0 : parseFloat(l.outline.width) + Math.max(0, parseFloat(l.outline.offset)),
+    ...(l.boxShadow === 'none' ? [0] : l.boxShadow.split(/,(?![^(]*\))/).map((one) => {
+      const [x = 0, y = 0, b = 0, sp = 0] = (one.replace(/[a-z-]+\([^()]*\)/i, '')
+        .match(/-?[0-9.]+px/g) ?? []).map(parseFloat)
+      return Math.max(Math.abs(x), Math.abs(y)) + b + Math.max(0, sp)
+    })))
+  const m = Math.ceil(Math.max(ext(before), ext(after))) + 1
+  const x0 = Math.max(0, Math.floor(Math.min(before.rect.x, after.rect.x) - m))
+  const y0 = Math.max(0, Math.floor(Math.min(before.rect.y, after.rect.y) - m))
+  const x1 = Math.min(after.view.w, Math.ceil(Math.max(before.rect.x + before.rect.w,
+    after.rect.x + after.rect.w) + m))
+  const y1 = Math.min(after.view.h, Math.ceil(Math.max(before.rect.y + before.rect.h,
+    after.rect.y + after.rect.h) + m))
+  return { x: x0, y: y0, w: Math.max(0, x1 - x0), h: Math.max(0, y1 - y0) }
+}
+
+/** The number of pixels that differ between two screenshots inside a clip,
+ *  decoded by an in-page canvas (no image library). A clip with no pixel
+ *  in it returns -1, which no assertion accepts. */
+async function differing(page: Page, a: string, b: string, clip: ReturnType<typeof clipOf>) {
+  if (clip.w === 0 || clip.h === 0) return -1
+  return page.evaluate(async ([pa, pb, c]) => {
+    const read = async (s: string) => {
+      const img = new Image()
+      img.src = `data:image/png;base64,${s}`
+      await img.decode()
+      const cv = document.createElement('canvas')
+      cv.width = img.naturalWidth
+      cv.height = img.naturalHeight
+      const g = cv.getContext('2d') as CanvasRenderingContext2D
+      g.drawImage(img, 0, 0)
+      const k = img.naturalWidth / document.documentElement.clientWidth // device pixels per CSS px
+      return g.getImageData(Math.round(c.x * k), Math.round(c.y * k), Math.round(c.w * k),
+        Math.round(c.h * k)).data
+    }
+    const [da, db] = [await read(pa), await read(pb)]
+    let n = 0
+    for (let i = 0; i < da.length; i += 4) {
+      if (da[i] !== db[i] || da[i + 1] !== db[i + 1] || da[i + 2] !== db[i + 2] || da[i + 3] !== db[i + 3]) n++
+    }
+    return n
+  }, [a, b, clip] as const)
+}
+
+/** Both rules on one focus change, after the caller's Tab: the stillness
+ *  control first (a page that is not still cannot have its focus change
+ *  judged: a hard, named failure, never repeated until still), then the
+ *  painted-property rule and the pixel rule, each soft so that both report.
+ *  Neither judges whether the change is visible enough (contrast). */
+async function focusJudged(page: Page, leg: string, before: Look | null, after: Look | null,
+                           still: readonly [string, string]) {
+  const focusedShot = await shot(page)
+  const clip = before && after ? clipOf(before, after) : { x: 0, y: 0, w: 0, h: 0 }
+  const moved = await differing(page, still[0], still[1], clip)
+  expect(moved, `${leg} THE PAGE IS NOT STILL: two unfocused screenshots ${STILL_MS} ms apart differ `
+    + `in ${moved} pixels of the clip ${JSON.stringify(clip)}, so the focus change cannot be judged`).toBe(0)
+  const changed = before && after ? focusChange(before, after) : []
+  const pixels = await differing(page, still[0], focusedShot, clip)
+  const said = `families whose painted value changed: ${changed.join(', ') || 'none'}; `
+    + `differing pixels in the clip ${JSON.stringify(clip)}: ${pixels}`
+  expect.soft(changed.length, `${leg} the focused emergency link differs from the unfocused link in `
+    + `what it paints (the painted-property rule); ${said}`).toBeGreaterThan(0)
+  expect.soft(pixels, `${leg} the focused emergency link differs from the unfocused link in its `
+    + `pixels (the pixel rule); ${said}`).toBeGreaterThan(0)
+  return { changed, pixels, moved, clip }
 }
 
 const distress = (route: string) => route === '/emergency-help' || route === STRANDED
@@ -388,9 +633,10 @@ describe('L5 automated — the browser launches, or the witness fails by name', 
 // 320, and `layout()`'s content-loss refusals over `header` and `main` at
 // every width (no content cut by its own box or a clipping ancestor, none
 // taller than a box that does not scroll vertically, no visible overflow
-// beyond the parent's padding box or onto a sibling, no box off the viewport
-// horizontally or above the document's top; what it cannot see is listed
-// at `layout()`).
+// beyond the parent's padding box or onto an element sibling, no box off the
+// viewport horizontally or above the document's top, none in the flow below
+// the measured scroll reach, no fixed box off the viewport; what it cannot
+// see is listed at `layout()`).
 describe('L1 automated — full-page axe, identity and reflow on the distress pages', () => {
   for (const route of ['/emergency-help', STRANDED]) {
     for (const width of [320, 768, 1440]) {
@@ -420,8 +666,8 @@ describe('L2 automated — the standing safety line on every route', () => {
   for (const route of everyRoute()) {
     for (const width of [320, 768, 1440]) {
       it(`L2 automated: ${route} @${width}px, banner landmark, no content loss in the banner `
-         + 'as layout() measures it, first Tab stop, the focused link differs from the unfocused '
-         + 'link in a property that paints, Enter starts '
+         + 'as layout() measures it, first Tab stop, focusing the link changes what a property '
+         + 'family paints and changes pixels around it on a still page, Enter starts '
          + `a router navigation and lands on /emergency-help, banner-scoped axe (${NO_BACKEND})`,
          async () => {
         const { page, done } = await open(route, width)
@@ -434,12 +680,15 @@ describe('L2 automated — the standing safety line on every route', () => {
           })
           expect(b, 'L2 banner exists').not.toBeNull()
           expect(b?.demotedBy ?? null, 'L2 banner not demoted').toBeNull()
+          // Read from `textContent`: a number hidden by `font-size: 0`,
+          // colour, `clip-path` or `visibility` still passes these two.
           expect(b?.text).toContain('911')
           expect(b?.text).toContain(CAMPUS_SAFETY)
           judge(await scan(page, `banner ${route} @${width}`, true), route, width, 'banner')
           expect((await layout(page, ['header'])).out,
                  `L2 banner content loss, ${route} @${width}`).toEqual([])
           const unfocused = await look(page)
+          const still = await stillShots(page)
           await page.keyboard.press('Tab')
           const first = await page.evaluate(() => {
             const a = document.activeElement
@@ -448,18 +697,14 @@ describe('L2 automated — the standing safety line on every route', () => {
           })
           expect(first, 'L2 first Tab stop is the banner <a href>')
             .toEqual({ tag: 'A', href: '/emergency-help', inBanner: true })
-          const focused = await look(page)
-          const changed = unfocused && focused ? focusChange(unfocused, focused) : []
-          expect(changed.length, 'L2 the focused emergency link differs from the unfocused '
-            + 'link in a property that paints (normal colours); properties changed: '
-            + `${changed.join(', ') || 'none'}`)
-            .toBeGreaterThan(0)
+          await focusJudged(page, 'L2 (normal colours)', unfocused, await look(page), still)
           // Enter must act on every route, its own target included, where the
           // URL already matches. Measured at main on /emergency-help: Enter
           // adds no history entry and keeps the router's state key, but
           // TanStack's `Link` sets `data-transitioning` on itself while the
           // router navigates (then clears it). A link whose activation is
-          // cancelled never sets it.
+          // cancelled never sets it. The landing (URL and h1) is read once,
+          // so a later navigation away is not seen.
           await page.evaluate(() => {
             const w = window as unknown as { entered?: boolean }
             const a = document.activeElement as Element
@@ -517,11 +762,12 @@ describe('L4 — the profiles at 320px (automated injection and emulation; no na
       }, T)
     }
     it(`L4(c) reduced motion, emulated (earns no P4 credit): ${route} @320, no animation or `
-       + 'transition duration above 0 and no running animation in the banner'
+       + 'transition duration above 0, no running Web Animation, and no box rect or transform '
+       + 'that changes between two samples 350 ms apart, in the banner'
        + `${distress(route) ? ' or main' : ''} (${NO_BACKEND})`, async () => {
       const { page, done } = await open(route, 320, { reducedMotion: 'reduce' })
       try {
-        const r = await page.evaluate((d) => {
+        const r = await page.evaluate(async (d) => {
           // The banner is the FIRST <header>; /console's own masthead is not it.
           const h = document.querySelector('header')
           const band = h ? [h, ...h.querySelectorAll('*')] : []
@@ -533,42 +779,56 @@ describe('L4 — the profiles at 320px (automated injection and emulation; no na
             const n = parseFloat(x) * (x.trim().endsWith('ms') ? 0.001 : 1)
             return Number.isFinite(n) ? n : Infinity }))
           const name = (el: Element) => `${el.tagName}${[...el.classList].map((c) => `.${c}`).join('')}`
+          // Motion by any means, measured: every element's box rect and
+          // computed `transform`, sampled twice 350 ms apart (a script loop
+          // that writes styles shows here though no animation exists).
+          const sample = () => els.map((el) => {
+            const b = el.getBoundingClientRect()
+            return `${b.left},${b.top},${b.width},${b.height} ${getComputedStyle(el).transform}`
+          })
+          const s0 = sample()
+          await new Promise((res) => setTimeout(res, 350))
+          const s1 = sample()
           return {
             matches: matchMedia('(prefers-reduced-motion: reduce)').matches,
+            sampled: els.length,
+            moved: els.filter((_, i) => s0[i] !== s1[i]).map(name),
             moving: els.filter((el) => { const cs = getComputedStyle(el)
               return secs(cs.animationDuration) > 0 || secs(cs.transitionDuration) > 0 })
               .map((el) => el.tagName),
-            // Script-driven motion too (Web Animations, CSS animations and
-            // transitions alike): every running animation whose target is here.
+            // Web Animations (CSS animations and transitions included):
+            // every running animation whose target is here.
             running: document.getAnimations().filter((a) => a.playState === 'running'
               && a.effect instanceof KeyframeEffect && !!a.effect.target
               && els.includes(a.effect.target)).map((a) =>
               name((a.effect as KeyframeEffect).target as Element)),
+            // The banner only: hidden content in `main` is not read here.
             hidden: band.filter((el) => {
               const cs = getComputedStyle(el)
               return cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0' })
               .map((el) => el.tagName),
           }
         }, distress(route))
-        expect(r, `L4(c) motion under reduced motion, ${route}`)
-          .toEqual({ matches: true, moving: [], running: [], hidden: [] })
+        const { sampled, ...motion } = r
+        expect(sampled, `L4(c) elements sampled, ${route}`).toBeGreaterThan(0)
+        expect(motion, `L4(c) motion under reduced motion, ${route}`)
+          .toEqual({ matches: true, moved: [], moving: [], running: [], hidden: [] })
       } finally { await done() }
     }, T)
     it(`L4(d) forced colours, emulated; earns no ruling-308 P3/P6 credit: ${route} @320, `
-       + 'the focused emergency link differs from the unfocused link in a property that paints, '
-       + `structural only, NOT colour-contrast (${NO_BACKEND})`, async () => {
+       + 'focusing the emergency link changes what a property family paints and changes pixels '
+       + 'around it on a still page; changed pixels are required, whether the change is visible '
+       + `enough is never judged (NOT colour-contrast) (${NO_BACKEND})`, async () => {
       const { page, done } = await open(route, 320, { forcedColors: 'active' })
       try {
         const before = await look(page)
         expect(before && { forced: before.forced, boxes: before.boxes, visible: before.visible })
           .toEqual({ forced: true, boxes: true, visible: true })
+        const still = await stillShots(page)
         await page.keyboard.press('Tab')
         const after = await look(page)
         expect(after?.focused, 'L4(d) the emergency link takes keyboard focus').toBe(true)
-        const changed = before && after ? focusChange(before, after) : []
-        expect(changed.length, 'L4(d) the focused emergency link differs from the unfocused '
-          + `link in a property that paints; properties changed: ${changed.join(', ') || 'none'}`)
-          .toBeGreaterThan(0)
+        await focusJudged(page, 'L4(d) (forced colours)', before, after, still)
       } finally { await done() }
     }, T)
   }
