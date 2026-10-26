@@ -1,4 +1,4 @@
-"""G-LS-2 / AC-1 · RULING 76'S ACCESSIBLE-ENTRANCE OPENER, walked as one story.
+"""G-LS-2 / AC-1 · RULING 76'S OPENER ON AN ACCESSIBLE ENTRANCE, walked as one story.
 
 **WHAT IS WALKED.** A member reports the Aspen west door opener by the web
 form; the card goes from `POST /api/reports` to
@@ -82,8 +82,8 @@ and stand-ins this file hands the product:
   writable connection the tooth cannot see (one opened by a name built at
   run time, or a session switched out of read-only by a built string) is
   refused by nothing here unless it changes an asserted outcome. A
-  re-anchor up to the export's return is refused by the checkpoint count
-  whatever its route.
+  re-anchor through any route, up to the export's return, is one that the
+  checkpoint count refuses.
 - The verification is the seat's RECORDED WEAKENING, not the reporter's word.
   A web reporter cannot be asked at these bytes: `ride_back.askable` refuses
   any report that is not a matched text (`not_an_sms_report`,
@@ -134,8 +134,8 @@ TEXT = "The Aspen west door opener will not open the door for a wheelchair."
 #: - effect_requires_instrumented_or_regulated_test: the seat checks the
 #:   opener by hand, with no instrument;
 #: - pre_service_no_person_yet: the opener is in service, with a member on it;
-#: - reporter_declined_and_no_sample_population: the reporter is never asked,
-#:   so never declines.
+#: - reporter_declined_and_no_sample_population: no one ever asks the
+#:   reporter, so the reporter never declines.
 REASON_CODE = "affected_people_unreachable"
 #: Checkpoint rows the ending beat writes for the tenant, measured at these
 #: bytes (beats 1 and 2 pass no signer, so they anchor nothing). Measured:
@@ -165,8 +165,8 @@ class EntranceOpener(unittest.TestCase):
         cls.client = TestClient(app)
         # THE TWO CONNECTIONS. The machine's is writable: the fixture's rows
         # go through it, and after the fixture only `_beat` uses it. The
-        # story's is read-only from its first statement, so the database
-        # refuses every write the story sends through it. `set_config` is
+        # story's is read-only for every statement it runs, so every write
+        # the story sends through it is one the database refuses. `set_config` is
         # not a data write, so the read-only session may set its tenant.
         cls.machine = psycopg.connect(db_util.DSN, autocommit=True)
         cls.conn = psycopg.connect(
