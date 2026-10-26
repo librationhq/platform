@@ -26,13 +26,19 @@
 //
 // CONTENT LOSS. `layout()` (L1, L2, L4(a)/(b)) refuses, in the scopes each
 // leg names, content wider than its box (a visible overflow only where it
-// leaves the parent's padding box), content taller than a box that does not
-// scroll vertically, a box off the viewport, and a box cut by a clipping
-// ancestor. Allowed by design: vertical scrolling inside a scroll container.
-// It cannot see content hidden by `clip-path` or `clip`, a transform,
-// `opacity`, colour or `font-size: 0`; text cut inside an inline box; overlap
-// between boxes that each fit their own box, or a visible overflow into a
-// sibling beside it; anything outside those scopes.
+// leaves the parent's padding box or meets a sibling's box), content taller
+// than a box that does not scroll vertically, a box that leaves the viewport
+// horizontally or lies above the document's top, and a box cut by a clipping
+// ancestor. Allowed by design: content reached by vertical scrolling (the
+// document's, or a scroll container's), and a visible overflow into the
+// parent's padding that meets no sibling. It cannot see content hidden by
+// `clip-path` or `clip`, a transform, `opacity`, colour or `font-size: 0`;
+// text cut inside an inline box; text that overflows toward its box's start
+// edge (`scrollWidth` does not count it); overlap between boxes that each fit
+// their own box, or an overflow onto an element that is not a sibling;
+// anything outside those scopes. In L1 and L2 the axe and L3 assertions are
+// soft (`expect.soft`): each still fails its test, and `layout()` still runs
+// after them, so its own refusal is reported beside theirs.
 import { build, preview, type PreviewServer } from 'vite'
 import { chromium, type Browser, type Page } from 'playwright-core'
 import type axeCore from 'axe-core'
@@ -162,18 +168,21 @@ async function scan(page: Page, where: string, banner: boolean) {
         ({ id: v.id, msg: v.nodes.map(msg).join(' | ') })),
     }
   }, banner)
-  expect(r.violations, `axe violations, ${where}`).toEqual([])
+  // Soft: a violation still fails the test, and the leg's later checks still
+  // run and report (the header's CONTENT LOSS paragraph).
+  expect.soft(r.violations, `axe violations, ${where}`).toEqual([])
   return r.incomplete
 }
 
-/** L3, applied to every scan: an unmatched incomplete fails and names itself. */
+/** L3, applied to every scan: an unmatched incomplete fails and names itself
+ *  (soft, as `scan()`'s assertion: the test still fails). */
 function judge(inc: { id: string; msg: string }[], route: string, width: number,
                profile: string) {
   const unmatched = inc.filter((i) => !INCOMPLETE_JUDGED.some((j) => j.rule === i.id
     && j.route === route && j.width === width && j.profile === profile))
     .map((i) => `L3 INCOMPLETE IS NOT A PASS: ${i.id} on ${route} @${width} `
       + `${profile} is unjudged: ${i.msg}`)
-  expect(unmatched).toEqual([])
+  expect.soft(unmatched).toEqual([])
 }
 
 const h1s = (page: Page) => page.$$eval('h1', (hs) => hs.map((h) => h.textContent ?? ''))
@@ -193,23 +202,30 @@ async function identity(page: Page, route: string) {
  *   (i)   content wider than its box: `scrollWidth > clientWidth + 1` where
  *         `overflow-x` is hidden or clip (loss) or auto or scroll (two-
  *         dimensional scrolling); where it is visible, content that leaves
- *         the parent's padding box (overlap; the rule and its measured cause
- *         are beside the code);
+ *         the parent's padding box, and content past the box's own edge
+ *         that meets the border box of any element sibling with a non-empty
+ *         box (text painted over another box; the rules and the measured
+ *         cause are beside the code);
  *   (ii)  content taller than its box, `scrollHeight > clientHeight + 1`,
  *         unless `overflow-y` is auto or scroll;
  *   and for each element with a non-empty box:
- *   (iii) a box that leaves the viewport horizontally;
+ *   (iii) a box that leaves the viewport horizontally, or whose top lies
+ *         above the document's top (`top + scrollY < -0.5`: no scrolling
+ *         reaches it);
  *   (iv)  a box cut by a clipping ancestor: horizontally by any ancestor whose
  *         `overflow-x` is not `visible`, vertically by any whose `overflow-y`
  *         is hidden or clip.
  *  A focusable control keeps round 1's stricter rule: an empty box fails, and
  *  so does a box cut on any side by any ancestor whose overflow is not
- *  `visible`. ALLOWED BY DESIGN: content reachable by vertical scrolling
- *  inside a scroll container (the reading direction). CANNOT SEE: content
- *  hidden by `clip-path` or `clip`, a transform, `opacity`, colour or
- *  `font-size: 0`; text cut inside an inline box (inline boxes report no
- *  scroll size); two boxes that each fit their own box but overlap each
- *  other; anything outside the scopes it is given. */
+ *  `visible`. ALLOWED BY DESIGN: content reachable by vertical scrolling (the
+ *  document's, or a scroll container's: the reading direction), and a
+ *  visible overflow into the parent's padding that meets no sibling. CANNOT
+ *  SEE: content hidden by `clip-path` or `clip`, a transform, `opacity`,
+ *  colour or `font-size: 0`; text cut inside an inline box (inline boxes
+ *  report no scroll size); text that overflows toward its box's start edge
+ *  (`scrollWidth` does not count it); two boxes that each fit their own box
+ *  but overlap each other; an overflow onto an element that is not a
+ *  sibling; anything outside the scopes it is given. */
 async function layout(page: Page, scopes: string[]) {
   return page.evaluate((sels) => {
     const out: string[] = []
@@ -232,27 +248,44 @@ async function layout(page: Page, scopes: string[]) {
         examined[s]++
         const cs = getComputedStyle(el)
         // (i). The scope root keeps round 1's exact rule (no 1 px tolerance).
-        // A box whose `overflow-x` is visible is refused only where its
-        // content leaves its PARENT's padding box: in block flow the parent's
-        // padding beside a child holds no other in-flow box, so overflow that
-        // stays inside it hides and overlaps nothing. Measured at main: under
-        // 200% at 320, `/emergency-help`'s h1 has one word 271 px wide in a
-        // 240 px box, drawn inside `main`'s 40 px right padding and the
-        // viewport. (It cannot see visible overflow into a sibling that sits
-        // beside it inside the parent's content box, as in a flex row.)
+        // A box whose `overflow-x` is visible is refused where its content
+        // leaves its PARENT's padding box, and where the content past its own
+        // edge meets an element sibling's border box. Overflow that stays in
+        // the parent's padding and meets no sibling hides and overlaps
+        // nothing. Measured at main: under 200% at 320, `/emergency-help`'s
+        // h1 has one word 271 px wide in a 240 px box, drawn inside `main`'s
+        // 40 px right padding and the viewport, beside no sibling. (A visible
+        // `overflow-x` computes with a visible `overflow-y`, so any vertical
+        // overflow of such a box is refused by (ii) whatever it meets.)
         const p = el.parentElement
-        const pr = p?.getBoundingClientRect()
-        const wide = el === sc || cs.overflowX !== 'visible' || !p || !pr
+        const visibleX = el !== sc && cs.overflowX === 'visible' && !!p
+        const wide = !visibleX || !p
           ? el.scrollWidth > el.clientWidth + (el === sc ? 0 : 1)
-          : r.left + el.clientLeft + el.scrollWidth > pr.left + p.clientLeft + p.clientWidth + 1
+          : r.left + el.clientLeft + el.scrollWidth
+            > p.getBoundingClientRect().left + p.clientLeft + p.clientWidth + 1
         if (wide) out.push(`${name}: content wider than its box, `
           + `scrollWidth ${el.scrollWidth} > clientWidth ${el.clientWidth}, overflow-x ${cs.overflowX}`)
+        if (visibleX && p && el.scrollWidth > el.clientWidth + 1) {
+          const x0 = r.left + el.clientLeft + el.clientWidth
+          const x1 = r.left + el.clientLeft + el.scrollWidth
+          for (const sib of p.children) {
+            if (sib === el) continue
+            const b = sib.getBoundingClientRect()
+            if (b.width === 0 || b.height === 0) continue
+            if (x0 < b.right - 0.5 && x1 > b.left + 0.5 && r.top < b.bottom - 0.5 && r.bottom > b.top + 0.5) {
+              out.push(`${name}: content overflows onto a sibling ${sib.tagName.toLowerCase()}, `
+                + `overflow ${px(x0)}-${px(x1)} meets box ${px(b.left)},${px(b.top)},${px(b.right)},${px(b.bottom)}`)
+            }
+          }
+        }
         if (el.scrollHeight > el.clientHeight + 1 && cs.overflowY !== 'auto' && cs.overflowY !== 'scroll')
           out.push(`${name}: content taller than its box, scrollHeight ${el.scrollHeight} > `
             + `clientHeight ${el.clientHeight}, overflow-y ${cs.overflowY}`)
         if (r.width === 0 || r.height === 0) continue
         if (r.left < -0.5 || r.right > vw + 0.5) out.push(`${name}: leaves the viewport, `
           + `left ${px(r.left)} right ${px(r.right)} > viewport ${vw}`)
+        if (r.top + scrollY < -0.5) out.push(`${name}: lies above the document's top, `
+          + `top ${px(r.top + scrollY)}`)
         for (let a = el.parentElement; a && a !== de; a = a.parentElement) {
           const ac = getComputedStyle(a)
           const anyClip = ac.overflowX !== 'visible' || ac.overflowY !== 'visible'
@@ -300,15 +333,41 @@ async function look(page: Page) {
 }
 type Look = NonNullable<Awaited<ReturnType<typeof look>>>
 
+/** A computed colour's alpha: the value after `/`, else a legacy fourth comma
+ *  value, else 1. Anything else is NaN, which is never above 0 (fails closed). */
+const alpha = (c: string) => {
+  const m = /^[a-z-]+\(([^()]*)\)$/i.exec(c.trim())
+  if (!m) return NaN
+  const [body, a] = m[1].split('/')
+  const commas = body.split(',')
+  return parseFloat(a ?? (commas.length === 4 ? commas[3] : '1'))
+}
+/** Whether a computed `box-shadow` paints: some shadow in its list has a
+ *  colour with alpha above 0 and a non-zero offset, blur or spread. */
+const shadowPaints = (s: string) => s !== 'none' && s.split(/,(?![^(]*\))/).some((one) => {
+  const colour = /[a-z-]+\([^()]*\)/i.exec(one)?.[0] ?? ''
+  const lengths = one.replace(colour, '').match(/-?[0-9.]+px/g) ?? []
+  return alpha(colour) > 0 && lengths.some((l) => parseFloat(l) !== 0)
+})
+
 /** A focus indicator is a CHANGE of state: the properties that differ between
- *  the unfocused and the focused link and render when focused. An outline
+ *  the unfocused and the focused link and paint when focused. An outline
  *  counts only if, focused, its style is not `none` and its width is above 0;
- *  a border likewise; a decoration only if its line is not `none`. Structural
- *  only: it never judges whether the change is visible enough (contrast). */
+ *  a border likewise; a decoration only if its line is not `none`. A
+ *  background change counts only if one of the two colours has an alpha
+ *  above 0 (two transparent colours paint the same nothing); a box-shadow
+ *  only if the focused shadow paints (not `none`, a colour with alpha above
+ *  0, and a non-zero offset, blur or spread); a colour change only if the
+ *  focused colour's alpha is above 0. Any other property never counts.
+ *  Structural only: it never judges whether the change is visible enough
+ *  (contrast). */
 function focusChange(before: Look, after: Look) {
-  const renders = (k: string) => k.startsWith('outline') ? after.outline
+  const renders = (k: keyof Look['props']) => k.startsWith('outline') ? after.outline
     : k.startsWith('border') ? after.border
-      : k.startsWith('textDecoration') ? after.decoration : true
+      : k.startsWith('textDecoration') ? after.decoration
+        : k === 'backgroundColor' ? alpha(before.props[k]) > 0 || alpha(after.props[k]) > 0
+          : k === 'boxShadow' ? shadowPaints(after.props[k])
+            : k === 'color' ? alpha(after.props[k]) > 0 : false
   return (Object.keys(after.props) as (keyof Look['props'])[])
     .filter((k) => before.props[k] !== after.props[k] && renders(k))
 }
@@ -326,13 +385,18 @@ describe('L5 automated — the browser launches, or the witness fails by name', 
 })
 
 // Reflow, as this file measures it: no horizontal scroll of the document at
-// 320, and `layout()`'s content-loss refusals over `header` and `main` (no
-// clipped, truncated, overflowing or off-viewport content) at every width.
+// 320, and `layout()`'s content-loss refusals over `header` and `main` at
+// every width (no content cut by its own box or a clipping ancestor, none
+// taller than a box that does not scroll vertically, no visible overflow
+// beyond the parent's padding box or onto a sibling, no box off the viewport
+// horizontally or above the document's top; what it cannot see is listed
+// at `layout()`).
 describe('L1 automated — full-page axe, identity and reflow on the distress pages', () => {
   for (const route of ['/emergency-help', STRANDED]) {
     for (const width of [320, 768, 1440]) {
       it(`L1 automated: ${route} @${width}px, axe at document scope, best-practice `
-         + `included; no content loss in header and main (${NO_BACKEND})`, async () => {
+         + `included; no content loss in header and main, as layout() measures it (${NO_BACKEND})`,
+         async () => {
         const { page, done } = await open(route, width)
         try {
           await identity(page, route)
@@ -355,8 +419,9 @@ describe('L2 automated — the standing safety line on every route', () => {
   })
   for (const route of everyRoute()) {
     for (const width of [320, 768, 1440]) {
-      it(`L2 automated: ${route} @${width}px, banner landmark, no content loss in the banner, `
-         + 'first Tab stop, the focused link differs from the unfocused link, Enter starts '
+      it(`L2 automated: ${route} @${width}px, banner landmark, no content loss in the banner `
+         + 'as layout() measures it, first Tab stop, the focused link differs from the unfocused '
+         + 'link in a property that paints, Enter starts '
          + `a router navigation and lands on /emergency-help, banner-scoped axe (${NO_BACKEND})`,
          async () => {
         const { page, done } = await open(route, width)
@@ -386,7 +451,8 @@ describe('L2 automated — the standing safety line on every route', () => {
           const focused = await look(page)
           const changed = unfocused && focused ? focusChange(unfocused, focused) : []
           expect(changed.length, 'L2 the focused emergency link differs from the unfocused '
-            + `link (normal colours); properties changed: ${changed.join(', ') || 'none'}`)
+            + 'link in a property that paints (normal colours); properties changed: '
+            + `${changed.join(', ') || 'none'}`)
             .toBeGreaterThan(0)
           // Enter must act on every route, its own target included, where the
           // URL already matches. Measured at main on /emergency-help: Enter
@@ -435,8 +501,9 @@ describe('L4 — the profiles at 320px (automated injection and emulation; no na
   for (const route of everyRoute()) {
     const scopes = distress(route) ? ['header', 'main'] : ['header']
     for (const [leg, label, css] of profiles) {
-      it(`L4(${leg}) ${label}: ${route} @320, no content loss in ${scopes.join(' and ')}`
-         + `${distress(route) ? ', no horizontal scroll' : ''} (${NO_BACKEND})`, async () => {
+      it(`L4(${leg}) ${label}: ${route} @320, no content loss in ${scopes.join(' and ')} as `
+         + `layout() measures it${distress(route) ? ', no horizontal scroll' : ''} (${NO_BACKEND})`,
+         async () => {
         const { page, done } = await open(route, 320, undefined, css)
         try {
           await identity(page, route)
@@ -488,8 +555,8 @@ describe('L4 — the profiles at 320px (automated injection and emulation; no na
       } finally { await done() }
     }, T)
     it(`L4(d) forced colours, emulated; earns no ruling-308 P3/P6 credit: ${route} @320, `
-       + 'the focused emergency link differs from the unfocused link, structural only, '
-       + `NOT colour-contrast (${NO_BACKEND})`, async () => {
+       + 'the focused emergency link differs from the unfocused link in a property that paints, '
+       + `structural only, NOT colour-contrast (${NO_BACKEND})`, async () => {
       const { page, done } = await open(route, 320, { forcedColors: 'active' })
       try {
         const before = await look(page)
@@ -500,7 +567,8 @@ describe('L4 — the profiles at 320px (automated injection and emulation; no na
         expect(after?.focused, 'L4(d) the emergency link takes keyboard focus').toBe(true)
         const changed = before && after ? focusChange(before, after) : []
         expect(changed.length, 'L4(d) the focused emergency link differs from the unfocused '
-          + `link; properties changed: ${changed.join(', ') || 'none'}`).toBeGreaterThan(0)
+          + `link in a property that paints; properties changed: ${changed.join(', ') || 'none'}`)
+          .toBeGreaterThan(0)
       } finally { await done() }
     }, T)
   }
