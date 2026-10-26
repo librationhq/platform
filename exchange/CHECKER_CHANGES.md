@@ -2198,3 +2198,38 @@ The apply harness printed:
 **Doors owed on this re-binding:** ruling 123's two, an ordinary door's signature over journey 1's bytes at `8af2dbf8…` and a second door's written NO. Door 5063's signature at `75407260…` covers the bytes before this note, not these.
 
 **Revert:** `git revert <this note's commit>`. No revert has been run.
+
+## 34 (provisional, SR-1) · 2026-10-26 — a signed-out operator session stays out: four count pins move by what one table adds, `INSERT_ONLY_TABLES` names that table, journey 2's copied token and its act are refused after logout, and journey 2 is re-bound (maker 6671, rebuilding the work of makers 6620, 6634 and 6646; rulings 64, 123 and 235)
+
+*Written by the maker on its own branch `claude/c-sr1-revocation-6671b` from `7d9185ace`; unlanded. The number is provisional and follows entry 33. Nothing above is edited.*
+
+- **The pins.** Maker 6620 measured each one three ways: on main `7d9185ace` (132 migrations), on the SR-1 tree (133), and for 0133 alone. Each moves by exactly 0133's share.
+  - `test_migrations.py`, the ENABLE ALWAYS TRIGGER anchor: 112 → 113. 0133 alone: 1, the insert-only trigger on `spine.operator_session_revocations`.
+  - `test_migrations.py`, the ENABLE ROW LEVEL SECURITY anchor: 64 → 65. 0133 alone: 1.
+  - `test_access_matrix.py`, surfaces: 85 → 86. 0133 alone: 1 (one table, no view).
+  - `test_tenant_coherence.py`, internal RI triggers on tables with a `tenant_id` column: 456 → 460. 0133 alone: 4, from its one foreign key to `spine.tenants`.
+  - The old values, shown red by maker 6671 on this unit's own commits. At its first commit `f0147438f`, before any pin moved, for the ALWAYS, surfaces and RI pins and for the insert-only list (`113 != 112`, `86 != 85`, `460 != 456`, the list differing by `spine.operator_session_revocations`; `Ran 19 tests in 57.851s`, `FAILED (failures=4)`). At its second commit `219672c37`, with the ENABLE RLS literal set back to 64 and not committed, for the ENABLE RLS pin, which the ALWAYS pin's failure masks at the first commit (`65 != 64`, `FAILED (failures=1)`).
+- **`INSERT_ONLY_TABLES`** in `test_schema_immutability.py` gains `spine.operator_session_revocations`, in sorted order. Behind it stands 0133's one statement-level trigger on UPDATE, DELETE and TRUNCATE, which runs `spine.forbid_release_mutation()`, the function 0005 defines.
+- **Journey 2** (bound), a strengthening, in commit `80fbaab2d`:
+  - The pin at `test_journey_2_operator_accepts.py:474-477` at `7d9185ace` expected 200 from the copied token's whoami after logout, and its message asked for its own flip once logout revoked server-side. It now expects 401, under a new message.
+  - Red first: maker 6671 ran that test at `219672c37`, whose journey bytes are main's, and it failed on that pin (`AssertionError: 401 != 200`, `Ran 1 test in 19.783s`, `FAILED (failures=1)`).
+  - The added leg: the copied token's hand-off, `self._post_as(copied, assign, hand_off)`, must answer `(401, flat.text)`, and `self._assignments(card)` stays empty.
+  - Four passages that SR-1 makes false are struck through and dated in place: the end of row ③, the J-2.interrupted cure bullet, the comment above the pin, and the comment above the directory's leg, which called the directory's revocation the one that is built (struck by maker 6671).
+- **The re-binding, in this entry's commit:** `tools/stranger_sources.json` +1 −1. Journey 2's digest moves from `d9a7c75e87c6287c6db87180834c1ffcb448ee3c184b90107fdfe4cc6c1e393f` to `a78d1834c181c7aaf53e4909b47a5278fbab1748d71f0fd3eaa6da6d2a96a9ef`, the sha256 of that file at `80fbaab2d`. `reviewed_base`, `required_ids` and the other 13 digests stay as they were.
+  - The refusal came first. At 2026-10-26T12:50:10Z (`date -u`), with `80fbaab2d` checked out and nothing else changed, `check_source()` raised `stranger_capture.Refused` and named the journey 2 file; `test_stranger` then ran 34 tests and reported 44 errors (`Ran 34 tests in 1.920s`). After the re-binding, `check_source()` returned with no refusal.
+- **Ruling 123** (`exchange/RULINGS_2026-09-30.md:15-19`), condition by condition:
+  1. Owed: a fresh ordinary review that signs journey 2's bytes at `80fbaab2d`, to be entered by a later dated line.
+  2. Owed: one more door, whose only question is ruling 123's, over the same bytes, recorded later by a dated line.
+  3. Met: the re-binding changes journey 2's digest and nothing else in that file.
+  4. Met: the refusal above, at 2026-10-26T12:50:10Z.
+  5. Met: this entry, its revert line and the digest above.
+- **Why.** SR-1 makes `POST /api/console/session/logout` end its session on the server, so journey 2's pin, which asked for this flip, flips. Each count pin turns red when what it counts changes: `ENABLE ALWAYS TRIGGER` and `ENABLE ROW LEVEL SECURITY` occurrences in the comment-stripped migrations, relations of kinds r, v, m and p outside the `pg_*` and `information_schema` schemas, and internal triggers on tables with a `tenant_id` column; the insert-only list must equal the tables whose triggers run an insert-only function, read from `pg_trigger`.
+- **Ruling 64's third-door question** (`exchange/RULINGS_2026-09-24.md:80-82`), answered for every moved check:
+  - The four count pins: before and after, each is the same `assertEqual` over the same derivation; its expected number rises by 0133's measured share, and the surface and RI pins also gain a dated clause in their failure messages. No check is removed, none is weaker or skipped, and none has a bypass.
+  - `INSERT_ONLY_TABLES`: one name added. The derived class and the list must still match, so the module now drives UPDATE, DELETE and TRUNCATE refusals on the new table. A strengthening.
+  - Journey 2: every assertion of the method at `7d9185ace` remains; one expected status moves from 200 to 401, and one pair of assertions is added. A strengthening.
+  - The surface pin's failure message: 112 of its 113 lines at `7d9185ace` stay unchanged and in place; in the last, the string literal gains a space before its closing quote and the call's closing parenthesis moves to the end of four added lines that carry the dated clause, so the old message, as composed, is a prefix of the new one.
+  - The acting-plane guard: it gains refusals and no admission. `_verify_token` returns None for a token whose payload half is not ASCII, where at `7d9185ace` it raised; `_resolve_operator` refuses a `sid` that is missing, not in canonical form, or revoked. Main's witness of the signature half, `test_session.SessionSeamTest.test_a_NON_ASCII_signature_refuses_and_does_NOT_raise`, keeps its bite: maker 6671 replaced `oidc.ct_eq` in `_verify_token` with `hmac.compare_digest`, uncommitted, and it errored with `TypeError` (`FAILED (errors=1)`), then passed on the restored file.
+  - The replay contract: `tools/stranger.py`, `test_stranger.py` and `stranger_capture.py` each keep the bytes they had at `7d9185ace` (the last two sit beside the journeys), and the re-binding's one digest is the only change to its inputs.
+- Doors: owed: a precheck and two fresh full-scope doors on this head.
+- **Revert:** this unit's commits revert together and never one alone, newest first: `git revert --no-edit <this entry's commit> 80fbaab2d 219672c37 f0147438f`
