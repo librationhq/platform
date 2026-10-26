@@ -2741,7 +2741,9 @@ def console_authorize_confession(
             notice_id = authorize_confession_send(
                 conn, tenant_id=tenant_id, card_id=str(card_id),
                 correction_event_id=str(body.correction_event_id),
-                expiry=body.expiry)
+                expiry=body.expiry,
+                authorizer={"operator_id": operator.operator_id,
+                            "handle": operator.handle})
         except ValueError as e:
             raise HTTPException(status_code=409, detail=str(e)) from None
         with conn.cursor() as cur:
@@ -2755,8 +2757,20 @@ def console_authorize_confession(
                 "WHERE n.tenant_id = %s AND n.notice_id = %s",
                 (tenant_id, notice_id))
             approved_by = cur.fetchone()[0]
+            # NA-1: the AUTHORIZER is read back from the sealed approval too,
+            # never echoed from the session; a missing seal is an error.
+            cur.execute(
+                "SELECT payload->'authorized_by'->>'handle' "
+                "FROM spine.event_staging WHERE tenant_id = %s "
+                "AND literal = 'notice.approved' "
+                "AND payload->>'notice_id' = %s", (tenant_id, notice_id))
+            sealed = cur.fetchone()
+            if sealed is None or sealed[0] is None:
+                raise RuntimeError(
+                    f"confession {notice_id!r} was approved with no sealed "
+                    f"authorizer in its notice.approved")
     return {"notice_id": notice_id, "state": "approved",
-            "approved_by": approved_by, "authorized_by": operator.handle}
+            "approved_by": approved_by, "authorized_by": sealed[0]}
 
 
 class ReopenIn(BaseModel):

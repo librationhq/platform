@@ -1,0 +1,423 @@
+"""NA-1 — THE CONFESSION'S NAMED AUTHORIZER, SEALED: the seat that posts a
+confession is sealed, by operator id and handle, with the expiry it chose,
+inside that confession's hash-chained `notice.approved`, in the approval's own
+transaction.
+
+The founder's ruling C3-3 (`design/console/DESIGN.md:935`) lets any witnessed
+seat set a confession's expiry, on the premise that the seat which set the
+window is itself sealed. These witnesses hold that premise on the documented
+flow: the route with two fictional seats (`dean-rivera` names the harm,
+`ops-lead` posts the confession; both seeded by 0092), then `worker.beat`, the
+export route, and the published verifier CLI in its own process.
+
+The failure modes, written before the code, each with its witness:
+  W1. the sealed authorizer is not the signed-in seat (a constant, or the
+      handle of one seat with the id of another);
+  W2. the approver is written into the authorizer slot;
+  W3. an approved confession exists whose `notice.approved` names no
+      authorizer (the authority staged in a later transaction that failed);
+  W4. the sealed expiry is not the window `notices.expiry` carries;
+  W5. a stranger cannot read both names, or a rewrite of the authorizer's
+      handle passes the verifier;
+  W6. the route's response echoes the session instead of the record;
+  W7. `record_approval` accepts a confession without its authority, an
+      ordinary notice with one, or a malformed authority — or a refusal
+      writes something;
+  W8. an ordinary approval's payload gains a key;
+  W9. a body names a person, or a cookieless POST writes;
+  W10. one seat posting its own correction's confession is refused, or not
+      sealed as both approver and authorizer (C3-3 allows it).
+"""
+import copy
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+
+from packages.spine import worker
+from packages.spine.notify.compose import compose_notice, record_approval
+from packages.spine.notify.confession import mint_correction_audience
+from packages.spine.notify.draft import assess_and_draft
+from packages.spine.tests import db_util
+from packages.spine.tests import test_living_loop as loop
+from packages.spine.tests import test_third_party_verifier as tpv
+from packages.spine.tests.test_proof_export import _generate_local_tsa
+
+A = loop.SEAT          # names the harm; the approver (C1b)
+B = loop.OTHER_SEAT    # posts the confession; the authorizer
+T1 = loop.T1
+
+#: Every table the confession route can write (W9's measure).
+_WRITTEN = ("notices", "approvals", "audiences", "outbox",
+            "impact_snapshots", "event_staging")
+
+
+class ConfessionAuthorizerSealed(unittest.TestCase):
+    _understanding = loop.LivingLoop._understanding
+    _beat = loop.LivingLoop._beat
+    _report = loop.LivingLoop._report
+    _notice_of = loop.LivingLoop._notice_of
+    _sign_in = loop.LivingLoop._sign_in
+    _work_orders_of = loop.LivingLoop._work_orders_of
+    _tuple_of = loop.LivingLoop._tuple_of
+    _to_the_gate = loop.LivingLoop._to_the_gate
+    _close_the_circuit = loop.LivingLoop._close_the_circuit
+    _health_outcomes = loop.LivingLoop._health_outcomes
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        loop.prepare_living_campus(cls)
+        cls.tsa = tempfile.mkdtemp(prefix="libration-na1-tsa-")
+        _generate_local_tsa(cls.tsa)
+        sign, _ = worker.assemble_signer({"SPINE_LOCAL_TSA_DIR": cls.tsa})
+        cls.sign = staticmethod(sign)
+        cls.ca_path = os.path.join(cls.tsa, "ca.crt")
+        with open(cls.ca_path, "rb") as f:
+            cls.ca = f.read()
+        cls.stories = {}
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.tsa, True)
+        cls.conn.close()
+        db_util.stop_db()
+
+    def setUp(self):
+        self._close_the_circuit()
+
+    # ── the story: every human act a route, every machine act a beat ────
+    def _signed_beat(self, wire=None):
+        out = worker.beat(self.conn, tenant_id=T1,
+                          adapter=wire or loop.FakeWire(), sign=self.sign,
+                          trusted_ca_pem=self.ca, now=loop.NOW)
+        self.assertEqual(out["errors"], {})
+
+    def _sealed(self, card, literal):
+        return [e["event_id"] for e in self.client.get(
+            f"/api/console/cards/{card}/ledger").json()["entries"]
+            if e["literal"] == literal]
+
+    def _tell(self, text, poster):
+        card, notice = self._to_the_gate(text)
+        self._signed_beat()
+        self._sign_in(A)
+        corrected = self.client.post(
+            f"/api/console/cards/{card}/corrections",
+            json={"reason": "the notice named the north stair, which was "
+                            "dark; a resident was sent down it",
+                  "corrects_event_id": self._sealed(card,
+                                                    "notice.approved")[0],
+                  "corrects_notice_id": notice,
+                  "harmed_recipients": [loop.OKAFOR]})
+        self.assertEqual(corrected.status_code, 200, corrected.text)
+        reopened = self.client.post(
+            f"/api/console/cards/{card}/reopen",
+            json={"reason": "the notice sent a resident to the dark stair"})
+        self.assertEqual(reopened.status_code, 200, reopened.text)
+        self._signed_beat()
+        [correction] = self._sealed(card, "correction.issued")
+        self._sign_in(poster)
+        expiry = datetime.now(timezone.utc) + timedelta(days=2)
+        confessed = self.client.post(
+            f"/api/console/cards/{card}/confessions",
+            json={"correction_event_id": correction,
+                  "expiry": expiry.isoformat()})
+        self.assertEqual(confessed.status_code, 200, confessed.text)
+        self._signed_beat()
+        return {"card": card, "ordinary": notice, "correction": correction,
+                "confession": confessed.json()["notice_id"],
+                "response": confessed.json(), "expiry": expiry}
+
+    def _story(self, poster=B):
+        """One card per poster, told once per class. A failed telling is
+        kept and re-raised, so every witness sees the same attempt."""
+        if poster not in self.stories:
+            try:
+                self.stories[poster] = self._tell(
+                    f"The north stair of Loop Hall is dark ({poster}).",
+                    poster)
+            except Exception as e:  # noqa: BLE001 — re-raised below
+                self.stories[poster] = e
+        told = self.stories[poster]
+        if isinstance(told, Exception):
+            raise told
+        return told
+
+    # ── reads ───────────────────────────────────────────────────────────
+    def _operator_id(self, handle):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT operator_id::text FROM spine.operators "
+                        "WHERE tenant_id = %s AND handle = %s", (T1, handle))
+            return cur.fetchone()[0]
+
+    def _folded_approval(self, notice_id):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT actor_type, actor_ref, payload "
+                        "FROM spine.events WHERE tenant_id = %s "
+                        "AND literal = 'notice.approved' "
+                        "AND payload->>'notice_id' = %s", (T1, notice_id))
+            [row] = cur.fetchall()
+            return row
+
+    def _counts(self):
+        with self.conn.cursor() as cur:
+            out = {}
+            for table in _WRITTEN:
+                cur.execute(f"SELECT count(*) FROM spine.{table} "
+                            "WHERE tenant_id = %s", (T1,))
+                out[table] = cur.fetchone()[0]
+            return out
+
+    # ── W1 ──────────────────────────────────────────────────────────────
+    def test_w01_the_SEALED_AUTHORIZER_is_the_SIGNED_IN_SEAT(self):
+        s = self._story()
+        actor_type, actor_ref, payload = self._folded_approval(
+            s["confession"])
+        self.assertEqual((actor_type, actor_ref), ("human", A),
+                         "the confession's approver is not the correction's "
+                         "own human (C1b)")
+        self.assertEqual(
+            payload.get("authorized_by"),
+            {"operator_id": self._operator_id(B), "handle": B},
+            "the sealed authorizer is not exactly the seat that posted the "
+            "confession, by its operator id and handle")
+
+    # ── W2 ──────────────────────────────────────────────────────────────
+    def test_w02_the_APPROVER_is_NOT_WRITTEN_AS_THE_AUTHORIZER(self):
+        s = self._story()
+        _, actor_ref, payload = self._folded_approval(s["confession"])
+        self.assertIn("authorized_by", payload, "no authorizer is sealed")
+        sealed = payload["authorized_by"]
+        self.assertNotEqual(sealed.get("handle"), actor_ref,
+                            "the approver's ref was sealed as the authorizer "
+                            "of a confession another seat posted")
+        self.assertNotEqual(sealed.get("operator_id"), self._operator_id(A))
+
+    # ── W3 ──────────────────────────────────────────────────────────────
+    def test_w03_NO_APPROVED_CONFESSION_EXISTS_WITHOUT_ITS_AUTHORIZER(self):
+        """The invariant is judged over whatever the act left, whether the
+        act succeeded or not: an orphan of a failed act is still a record."""
+        try:
+            self._story()
+            told = None
+        except Exception as e:  # noqa: BLE001 — asserted below
+            told = e
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT n.notice_id::text, s.payload "
+                "FROM spine.notices n LEFT JOIN spine.event_staging s "
+                "  ON s.tenant_id = n.tenant_id "
+                "  AND s.literal = 'notice.approved' "
+                "  AND s.payload->>'notice_id' = n.notice_id::text "
+                "WHERE n.tenant_id = %s AND n.harm_correction "
+                "AND n.state <> 'draft'", (T1,))
+            rows = cur.fetchall()
+        orphans = [n for n, p in rows
+                   if p is None or set(p.get("authorized_by") or ())
+                   != {"operator_id", "handle"} or "expiry" not in p]
+        self.assertEqual(orphans, [],
+                         "an approved confession carries no sealed "
+                         "authorizer and window")
+        self.assertIsNone(told, f"the story did not complete: {told!r}")
+        self.assertGreater(len(rows), 0, "the invariant judged nothing")
+
+    # ── W4 ──────────────────────────────────────────────────────────────
+    def test_w04_the_SEALED_EXPIRY_is_the_NOTICES_EXPIRY(self):
+        s = self._story()
+        _, _, payload = self._folded_approval(s["confession"])
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT expiry FROM spine.notices WHERE "
+                        "tenant_id = %s AND notice_id = %s",
+                        (T1, s["confession"]))
+            seated = cur.fetchone()[0]
+        self.assertIsNotNone(seated)
+        self.assertIn("expiry", payload)
+        self.assertEqual(datetime.fromisoformat(payload["expiry"]), seated,
+                         "the window sealed with the authorizer is not the "
+                         "window the notice carries")
+        self.assertEqual(seated, s["expiry"])
+
+    # ── W5 ──────────────────────────────────────────────────────────────
+    def _verifier(self, bundle_bytes, name, *args):
+        d = tempfile.mkdtemp(prefix="libration-na1-proof-")
+        self.addCleanup(shutil.rmtree, d, True)
+        target = os.path.join(d, name)
+        with open(target, "wb") as f:
+            f.write(bundle_bytes)
+        r = subprocess.run(
+            [sys.executable, tpv.VERIFIER, target, "--ca", self.ca_path,
+             *args], capture_output=True, text=True, timeout=600)
+        return r.returncode, r.stdout + r.stderr
+
+    def test_w05_a_STRANGER_VERIFIES_BOTH_NAMES(self):
+        s = self._story()
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT head_seq, head_hash FROM spine.chain_state "
+                        "WHERE tenant_id = %s", (T1,))
+            head_seq, head_hash = cur.fetchone()
+        head = ("--head", f"{head_seq}:{bytes(head_hash).hex()}")
+        self._sign_in(A)
+        served = self.client.get(f"/api/console/cards/{s['card']}/export")
+        self.assertEqual(served.status_code, 200, served.text[:400])
+        code, said = self._verifier(served.content, "proof.json", *head)
+        self.assertEqual(code, 0, said)
+        self.assertTrue(said.startswith("GREEN:"), said)
+        bundle = served.json()
+        [approved] = [e for e in bundle["events"]
+                      if e["literal"] == "notice.approved"
+                      and e["payload"]["notice_id"] == s["confession"]]
+        self.assertEqual((approved["actor_type"], approved["actor_ref"]),
+                         ("human", A))
+        self.assertEqual(approved["payload"].get("authorized_by"),
+                         {"operator_id": self._operator_id(B), "handle": B},
+                         "the bundle a stranger verifies does not carry the "
+                         "seat that authorized the apology")
+        forged = copy.deepcopy(bundle)
+        [e] = [e for e in forged["events"] if e["seq"] == approved["seq"]]
+        h = e["payload"]["authorized_by"]["handle"]
+        e["payload"]["authorized_by"]["handle"] = (
+            h[:-1] + ("x" if h[-1] != "x" else "y"))
+        code, said = self._verifier(json.dumps(forged).encode(),
+                                    "forged.json", *head)
+        self.assertEqual(code, 1, said)
+        self.assertTrue(said.startswith(
+            f"RED [canonical]: event seq {approved['seq']} "), said)
+        print(f"\nW5 refusal: {said.splitlines()[0]}", file=sys.stderr)
+
+    # ── W6 ──────────────────────────────────────────────────────────────
+    def test_w06_the_RESPONSE_is_READ_FROM_THE_RECORD(self):
+        s = self._story()
+        _, _, payload = self._folded_approval(s["confession"])
+        self.assertEqual(
+            s["response"]["authorized_by"],
+            (payload.get("authorized_by") or {}).get("handle"),
+            "the route's authorized_by is not the handle the record seals")
+        self.assertEqual(s["response"]["approved_by"], A)
+
+    # ── W7 ──────────────────────────────────────────────────────────────
+    def _drafts(self):
+        """A harm_correction draft and an ordinary draft on a fresh card: an
+        ordinary notice signed, the harmed sealed against it (C1a), a
+        confession composed on a fresh slot, and a second ordinary draft."""
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
+                        "(%s,'triaged') RETURNING card_id", (T1,))
+            card = str(cur.fetchone()[0])
+        first = assess_and_draft(self.conn, tenant_id=T1, card_id=card,
+                                 entities=[loop.HALL], owner_ref=A,
+                                 now=loop.NOW)["notice_id"]
+        record_approval(self.conn, tenant_id=T1, notice_id=first,
+                        approver_ref=A, reason="the hall must be told")
+        mint_correction_audience(self.conn, tenant_id=T1, card_id=card,
+                                 corrected_notice_id=first,
+                                 harmed_recipients=[loop.OKAFOR])
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT COALESCE(MAX(audience_idx), -1) + 1 FROM "
+                        "spine.audiences WHERE tenant_id = %s AND "
+                        "card_id = %s", (T1, card))
+            idx = cur.fetchone()[0]
+            cur.execute("INSERT INTO spine.audiences (tenant_id, card_id, "
+                        "audience_idx) VALUES (%s,%s,%s)", (T1, card, idx))
+        harm = compose_notice(self.conn, tenant_id=T1, card_id=card,
+                              audience_idx=idx, owner_ref=A, entities=[],
+                              urgency="urgent", safety_adjacent=True,
+                              harm_correction=True)
+        ordinary = assess_and_draft(self.conn, tenant_id=T1, card_id=card,
+                                    entities=[loop.HALL], owner_ref=A,
+                                    now=loop.NOW)["notice_id"]
+        return harm, ordinary
+
+    def _state(self, notice_id):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state FROM spine.notices WHERE "
+                        "tenant_id = %s AND notice_id = %s", (T1, notice_id))
+            return cur.fetchone()[0]
+
+    def test_w07_RECORD_APPROVAL_REFUSES_both_ways_and_WRITES_NOTHING(self):
+        harm, ordinary = self._drafts()
+        good = {"operator_id": "00000000-0000-4000-8000-0000000000b2",
+                "handle": B}
+        later = datetime.now(timezone.utc) + timedelta(days=2)
+        cases = [
+            (harm, {}, "harm_correction"),
+            (ordinary, {"authorized_by": good, "expiry": later},
+             "not a harm_correction"),
+            (harm, {"authorized_by": {"handle": B}, "expiry": later},
+             "operator_id"),
+            (harm, {"authorized_by": {**good, "display_name": "Ops"},
+                    "expiry": later}, "operator_id"),
+            (harm, {"authorized_by": {**good, "handle": "  "},
+                    "expiry": later}, "operator_id"),
+            (harm, {"authorized_by": good,
+                    "expiry": later.replace(tzinfo=None)}, "timezone"),
+            (harm, {"authorized_by": good}, "together"),
+            (harm, {"expiry": later}, "together"),
+        ]
+        for notice, extra, says in cases:
+            before = (self._counts(), self._state(notice))
+            with self.subTest(notice=notice, extra=sorted(extra)):
+                with self.assertRaises(ValueError) as caught:
+                    record_approval(self.conn, tenant_id=T1,
+                                    notice_id=notice, approver_ref=A,
+                                    reason="a refusal must sign nothing",
+                                    **extra)
+                self.assertIn(says, str(caught.exception))
+                self.assertEqual((self._counts(), self._state(notice)),
+                                 before, "a refusal wrote something")
+
+    # ── W8 ──────────────────────────────────────────────────────────────
+    def test_w08_ORDINARY_APPROVALS_are_BYTE_UNCHANGED(self):
+        s = self._story()
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT payload FROM spine.event_staging WHERE "
+                        "tenant_id = %s AND literal = 'notice.approved' "
+                        "AND payload->>'notice_id' = %s",
+                        (T1, s["ordinary"]))
+            [(payload,)] = cur.fetchall()
+        self.assertEqual(sorted(payload),
+                         ["_actor", "approval_id", "notice_id"],
+                         "the ordinary approve route's notice.approved "
+                         "gained or lost a key")
+
+    # ── W9 ──────────────────────────────────────────────────────────────
+    def test_w09_the_BODY_NAMES_NO_ONE_and_NO_SESSION_WRITES_NOTHING(self):
+        s = self._story()
+        later = (datetime.now(timezone.utc) + timedelta(days=2)).isoformat()
+        route = f"/api/console/cards/{s['card']}/confessions"
+        self._sign_in(B)
+        for smuggled in ("authorized_by", "authorizer", "approver_ref",
+                         "operator", "operator_id"):
+            before = self._counts()
+            r = self.client.post(route, json={
+                "correction_event_id": s["correction"], "expiry": later,
+                smuggled: "somebody-else"})
+            self.assertEqual(r.status_code, 422,
+                             f"a body carrying {smuggled!r} was not refused")
+            self.assertEqual(self._counts(), before)
+        self.client.cookies.clear()
+        before = self._counts()
+        r = self.client.post(route, json={
+            "correction_event_id": s["correction"], "expiry": later})
+        self.assertEqual(r.status_code, 401, r.text)
+        self.assertEqual(self._counts(), before)
+
+    # ── W10 ─────────────────────────────────────────────────────────────
+    def test_w10_ONE_SEAT_may_NAME_and_AUTHORIZE(self):
+        s = self._story(poster=A)
+        actor_type, actor_ref, payload = self._folded_approval(
+            s["confession"])
+        self.assertEqual((actor_type, actor_ref), ("human", A))
+        self.assertEqual(payload.get("authorized_by"),
+                         {"operator_id": self._operator_id(A), "handle": A})
+        self.assertEqual(
+            (s["response"]["approved_by"], s["response"]["authorized_by"]),
+            (A, A))
+
+
+if __name__ == "__main__":
+    unittest.main()

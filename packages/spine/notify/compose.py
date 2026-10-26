@@ -66,6 +66,8 @@ from __future__ import annotations
 
 import json
 from collections import Counter
+from collections.abc import Mapping
+from datetime import datetime, timezone
 
 from packages.spine.notify.freeze import _refuse_under_freeze
 from packages.spine.notify.locking import lock_notice_parent
@@ -571,7 +573,9 @@ def compose_notice(conn, *, tenant_id: str, card_id: str, audience_idx: int,
 
 
 def record_approval(conn, *, tenant_id: str, notice_id: str,
-                    approver_ref: str, reason: str) -> str:
+                    approver_ref: str, reason: str,
+                    authorized_by: Mapping[str, str] | None = None,
+                    expiry: datetime | None = None) -> str:
     """A named human's approval, and the notice's only lawful way to fly.
 
     §5.6's schema lock: the approval row carries *"the approver's
@@ -610,6 +614,19 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
     `protect.py::discharge_audience` now takes before its CAS, so the two acts
     serialize; the reopened card's correction rides its frozen slot whatever
     its status (`notice_draft_aud{i}`).
+
+    **A CONFESSION SEALS ITS AUTHORIZER AND ITS WINDOW (unit NA-1).** On a
+    `harm_correction` notice, `authorized_by` (exactly `operator_id` and
+    `handle`, the seat that posted the confession) and `expiry` (the window
+    that seat chose, timezone-aware) are required, and they ride this
+    approval's `notice.approved` payload, in this transaction. The payload's
+    `expiry` is one canonical string: UTC, ISO 8601, always with
+    microseconds, `YYYY-MM-DDTHH:MM:SS.ffffff+00:00`. `_actor` stays the
+    approver. On an ordinary notice both are refused, so an ordinary
+    approval's payload keeps exactly `notice_id`, `approval_id` and
+    `_actor`. Each refusal is a `ValueError` raised before any write. No
+    directory field beyond the id and the handle is sealed: the chain is
+    immutable.
     """
     if not has_visible_character(approver_ref):
         # §5.6 names *"the approver's identity ref (a named human in the
@@ -626,6 +643,25 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
         raise ValueError(
             "§5.6 has the approval carry a RECORDED REASON; an approval "
             "with no reason is a signature with nothing above it")
+    if (authorized_by is None) != (expiry is None):
+        raise ValueError(
+            "a confession's authority is the seat that authorized it "
+            "together with the window that seat chose: authorized_by and "
+            "expiry are given together or not at all")
+    if authorized_by is not None:
+        if set(authorized_by) != {"operator_id", "handle"} or not all(
+                isinstance(authorized_by[k], str)
+                and has_visible_character(authorized_by[k])
+                for k in ("operator_id", "handle")):
+            raise ValueError(
+                "authorized_by names the seat that authorized a confession "
+                "by exactly two non-blank fields, operator_id and handle, "
+                "and nothing else")
+        if expiry.utcoffset() is None:
+            raise ValueError(
+                "a confession's expiry must carry a timezone: a window "
+                "read in whatever timezone a session holds is not a fact "
+                "the chain may seal")
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute("SELECT card_id, audience_idx, state, harm_correction, approval_id "
@@ -638,6 +674,21 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
         card_id, audience_idx, state, harm_correction = (
             str(row[0]), row[1], row[2], row[3])
         prior_approval_id = row[4]
+        # NA-1: THE AUTHORITY RIDES THE LINEAGE, read before any write, so
+        # no caller can approve a confession without its authorizer and no
+        # ordinary approval carries one.
+        if harm_correction and authorized_by is None:
+            raise ValueError(
+                f"notice {notice_id!r} is a harm_correction: its approval "
+                f"must seal the seat that authorized it (authorized_by) and "
+                f"the window that seat chose (expiry) — no approval is "
+                f"recorded")
+        if not harm_correction and authorized_by is not None:
+            raise ValueError(
+                f"notice {notice_id!r} is not a harm_correction: "
+                f"authorized_by and expiry seal a confession's authorizer "
+                f"and are refused on an ordinary approval — no approval is "
+                f"recorded")
         if harm_correction:
             # **THE FREEZE RIDES THE APPROVAL, NOT ONE FUNCTION (the C1b
             # cure-3 door's F2).** Canon (ARCHITECTURE.md:695-698) requires
@@ -888,10 +939,18 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
         # chain, a verifier sees a PERSON, not the machine, authorized the
         # reach. §5.6's "a named human decides who a machine may reach",
         # made provable rather than asserted.
+        payload = {"notice_id": notice_id, "approval_id": approval_id,
+                   "_actor": {"type": "human", "ref": approver_ref}}
+        if harm_correction:
+            # NA-1: the seat that authorized the confession and the window
+            # it chose, sealed beside the approver, never as `_actor`.
+            payload["authorized_by"] = {
+                "operator_id": authorized_by["operator_id"],
+                "handle": authorized_by["handle"]}
+            payload["expiry"] = expiry.astimezone(timezone.utc).isoformat(
+                timespec="microseconds")
         cur.execute(
             "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
             "payload) VALUES (%s,%s,'notice.approved',%s)",
-            (tenant_id, card_id, json.dumps({
-                "notice_id": notice_id, "approval_id": approval_id,
-                "_actor": {"type": "human", "ref": approver_ref}})))
+            (tenant_id, card_id, json.dumps(payload)))
     return approval_id
