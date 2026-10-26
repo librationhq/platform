@@ -2241,3 +2241,24 @@ The apply harness printed:
 - **Doors:** owed — stream C's precheck and two fresh doors against this head, entered by a later dated line.
 - **Revert:** with this unit's migration, never alone.
 
+## 37 (provisional) · 2026-10-26 — MD-3 carried onto MD-2's head in four new commits, five lines re-worded under ruling 241, and the named replay re-binds journey 1 (maker 6647, stream C; rulings 64, 123, 144, 235 and 241)
+
+*Written by maker 6647 (Claude Opus 5.5) inside its branch `claude/c-md3-code-6647`, stacked on MD-2's head `c6d29f162`, under ruling 235. The number 37 is provisional and the hand assigns it at integration. Nothing above is edited.*
+
+- **Carried:**
+  - This branch carries MD-3's 14 paths from maker 6635's head `012bb4dd6` byte for byte, except this entry and five lines re-worded under ruling 241 (root's ruling-241 screen rule of 2026-10-26): `packages/spine/api/member_code.py:99`, `:146` and `:282`, and `packages/spine/tests/test_member_code.py:241` and `:948`. Each stays one line, and neither file gains or loses a line.
+  - Entries 37 and 38 of the earlier MD-3 branches are not carried, because they name commits this branch does not hold. This entry replaces them.
+  - Entry 36 and PS-108 to PS-111 are carried byte for byte; where they say this branch, they mean the branch their own provenance line names.
+- **What changed in the bound file:**
+  - `packages/spine/tests/test_journey_1_member_reports.py` (+37 −0 against `c6d29f162`), in this branch's commit `ef3bb4e89`: `SESSIONLESS` gains the code door's three routes with their reasons, 24 → 27 entries by syntax tree. Its bytes equal `012bb4dd6`'s.
+  - `tools/stranger_sources.json` (+1 −1), in this entry's commit: journey 1's one digest moves from `8af2dbf8a955eff0e6183926aad4319d85435b482d261e38715ca9397924364f` to `141751cbef2229a918602e4c7452a53068b2116c314e5053f3eef548783bda95`. Only that value moved: the two contracts, loaded as JSON, compare equal once it is reset, and their key order is equal.
+- **Why:** the census pins the route set exactly, and the code door adds three routes a member reaches before any session exists (ruling 144). `check_source` (`tools/stranger.py:132-150`) refuses bound bytes whose sha256 is not the contract's. On the earlier branches, door 6628 left condition 1 unsigned for the first binding and door 6629 refused that round; maker 6635's round was the cure round for both, and this branch carries its bytes for this round's doors to judge.
+- **Ruling 123, by condition number:**
+  - 1 and 2: owed to this round's doors, entered by a later dated line.
+  - 3: one file, one digest (above).
+  - 4: at this branch's commit `ef3bb4e89`, before the re-binding, `check_source()` refused, naming journey 1's file (2026-10-26T05:15:18Z, `date -u`), and `test_stranger` answered FAILED (errors=44); at this branch's first two commits, `052e41f3b` and `09b1f915c`, `check_source()` returned without raising. The maker's report quotes each.
+  - 5: this entry, the revert and the digest below.
+- **The guard:** no permission guard stopped the contract's edit in this commit.
+- **Ruling 64(b):** no. The census's exact equality and its 27 strings are unchanged, and no count pin moves in this entry. Entry 36's three pins are carried, and each reds alone when reverted at this head (the maker's report).
+- **Revert:** this entry's commit and `ef3bb4e89` together, newest first, and with the whole unit, never alone: the census pins the bytes the contract binds. No revert has been run.
+- **Digest:** the next digest after the landing.
