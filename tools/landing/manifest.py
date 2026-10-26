@@ -84,6 +84,9 @@ def load(path, text=None) -> dict:
             refuse(f"[unit].{k} is not 40 hex: {u[k]}")
     if u["title"][:1].isupper():
         refuse("[unit].title is the lower-case subject")
+    if re.search(r"[\x00-\x1f\x7f]", u["title"]):        # 6456 A2: the only typed field before the README's digest line
+        refuse("[unit].title holds a control character (a newline, a tab or another): the code lane's README "
+               "interpolates it before the manifest-digest line that records reads, so it is one line of printable text")
     if "evidence_dir" in u:          # 6404 A3: the typed route no landing honoured is gone
         refuse("[unit].evidence_dir is never typed: a code landing's evidence directory is generated (<id>-<date>), "
                "and records finds the code lane's directory on main by the final maker's report")
