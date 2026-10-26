@@ -425,11 +425,13 @@ class SmsInbound(unittest.TestCase):
 # word next to an SMS keyword (EMERGENCY HELP) is NOT held. A widening is
 # his word and its own unit.
 #
-# RED FIRST WITH NO IMPORT ERROR (door 4738's A2): what the build adds
-# (`intake.engages`, `tripwire.RESERVED_WORD_VERSION`) is reached by
-# `getattr` inside the test, so the thirteen tests above stay green.
-# The imports sit beside the section they serve. Fictional campuses,
-# contacts and 555-01xx numbers only.
+# RED FIRST WITH NO IMPORT ERROR (door 4738's A2): no import at module level
+# names anything the build adds, so the thirteen tests above stay green either
+# way. W4a, W1 and W7 reach those names only through `getattr`, so on a tree
+# without them they fail on an assertion; W-A1 reads `intake.engages`,
+# `tripwire.RESERVED_WORD_VERSION` and `tripwire.reserved_word_hit` directly,
+# so there it errors instead, once per texted row. The imports sit beside the
+# section they serve. Fictional campuses, contacts and 555-01xx numbers only.
 # ═════════════════════════════════════════════════════════════════════════
 import importlib  # noqa: E402
 
@@ -468,8 +470,8 @@ _RESERVED_WORD_CASES = (
     # HELD — every token reserved: the hand's reading of a wholly reserved body
     ("member_sms", "EMERGENCY EMERGENCY", True),
     ("member_sms", "urgent emergency", True),
-    # HELD — the fold: compatibility forms, marks of nonzero class, and
-    # other scripts' decimal digits are the word; format characters at the
+    # HELD — after the fold these count as the word: compatibility forms,
+    # nonzero-class marks, decimal digits in other scripts; format characters at the
     # word's edge do not split it
     ("member_sms", "ＳＯＳ", True),
     ("member_sms", "９１１", True),
@@ -699,8 +701,8 @@ class ReservedWordTextIsHeldAndPaged(unittest.TestCase):
         Surfaces read: the webhook's replies; the store's overlays; the
         staged `report.received` payloads; the operator console's queue and
         its list of handoffs; the pages, `page.sent` payloads and progress
-        facts; the staged literals and attempts; and the published
-        verifier's verdict on the
+        facts; the attempts and the staged literals; and how the verifier
+        we publish rules on the
         route-served export, in its own process. The verified chain is
         pinned exactly: measured at the base on three SMS-only `engaged`
         cards after one signed beat, `['report.received',
