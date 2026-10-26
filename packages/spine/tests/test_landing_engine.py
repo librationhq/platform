@@ -591,6 +591,8 @@ class LandingEngine(unittest.TestCase):
         self.assertTrue(basis.startswith(f"founder 2026-10-14 · ruling 300 (exchange/RULINGS_2026-10-14.md:15): {STATEMENT} · "), basis)
         self.assertEqual((basis.count("Land the fixture"), basis.count(STATEMENT)), (0, 1), basis)
         self.assertIn("left, as named (ruling 300, exchange/RULINGS_2026-10-14.md:15)", msg)    # a decision's cite, generated
+        self.assertIn("\nThe advisories the manifest decides, each in its door's own heading (the rest stand in the carried "
+                      "reports):\n", msg)                         # E8: the carried form, word for word, when nothing is held
         self.assertIn("the witnesses it adds: 2 `def test_` in `packages/spine/tests/test_fixture_unit.py` (2 of the "
                       "module's 2) and 1 `it(` or `test(` call and 1 `.each` table in `web/src/fixture.test.tsx` (of the "
                       "module's 1 call and 1 `.each` table)", msg)                     # the unit counted, named (5147 B2)
@@ -1166,6 +1168,63 @@ class LandingEngine(unittest.TestCase):
                         texts.advisories(c, {"code": [], "records": []})
         self.assertEqual(carry.door_of("DOOR-CI-333-libration-door.md", "the libration-door's review"), ("the CI door", None))
         self.assertEqual(carry.door_of("DOOR-AC10-b-r7-5075.md", "DOOR 5075: the second door"), ("5075", "7"))
+
+    def test_a_decision_whose_door_report_is_held_prints_no_word_of_it(self):
+        """Root's E8: a decision whose door's report is named under [records].not_carried prints its door, round, id and
+        disposition with the engine's own clause that the report is held, and no word of that report (its heading, its
+        A and B headings, its last line), in any rendered text, on the lane route and the file route alike. Each bound
+        refuses: no report of the round carried or held; a typed door or round the held file's own name does not give;
+        an id the held report never wrote; a file only the hand's checkout holds (decision F)."""
+        x = "exchange/session/"
+        held, other = x + "DOOR-FX1-a-r2-5001.md", x + "DOOR-OTHER-r2-5001.md"
+        marks = ("QZHELDHEADQZ", "QZHELDAONEQZ", "QZHELDBONEQZ", "QZHELDLASTQZ")
+        put(self.root / "hand" / x, "DOOR-FX1-a-r2-5001.md",
+            report(f"# DOOR 5001, round 2: the ordinary door on FX-1, {marks[0]}",
+                   f"## BLOCKING\n\n**B1. A held finding, {marks[2]}.**\n\n## Advisory\n\n**A1. A fixture advisory, {marks[1]}.**",
+                   f"SAFE, {marks[3]}"))
+        put(self.root / "hand" / x, "DOOR-OTHER-r2-5001.md",       # outside the globs: neither carried nor held
+            report("# DOOR 5001, round 2: a report outside the records", "## Advisory\n\n**A1. A hand-only advisory.**", "SAFE"))
+
+        def hold():
+            shutil.rmtree(self.root / "out", ignore_errors=True)
+            self.fresh_manifest()
+            self.m["records"]["lane"] = [r for r in self.m["records"]["lane"] if r["path"] != held]
+            self.m["records"]["not_carried"] = [{"path": held, "why": "held for the fixture's founder"}]
+        line = ("- door 5001's round-2 A1: left, as named (ruling 300, exchange/RULINGS_2026-10-14.md:15); its report is "
+                "held from the record (named under Not carried), so no words of it are quoted\n")
+        head = "\nThe advisories the manifest decides: 1 row names its id only, its door's report being held from the record:\n"
+        for route, typed in (("lane", {}), ("file", {"file": held})):
+            with self.subTest(route=route):
+                hold()
+                self.m["decisions"][0].update(typed)
+                self.passes("dry")
+                o = self.root / "out"
+                rendered = {p.name: p.read_text(encoding="utf-8") for p in o.iterdir() if p.suffix in (".txt", ".md")}
+                self.assertLessEqual({"land-msg.txt", "banner.txt", "banner-wrapped.txt", "log-entry.txt", "README-doors.md"},
+                                     set(rendered))
+                for name, text in rendered.items():
+                    for mk in marks:
+                        self.assertNotIn(mk, text, name)
+                msg = rendered["land-msg.txt"]
+                self.assertIn(line, msg)
+                self.assertIn(head, msg)
+                self.assertNotIn("each in its door's own heading", msg)
+                self.assertIn(f"Not carried: {held}, held for the fixture's founder.", msg)
+        for case, typed, fragment in (
+                ("no report of the round", {"round": 7}, "no report of door 5001's round 7 is carried in a lane or named "
+                                                          "under [records].not_carried: carry it, or name it there as held"),
+                ("a typed round the held file does not give", {"round": 7, "file": held},
+                 f"the decision names {held}, whose own name says door 5001's round 2, not door 5001's round 7"),
+                ("a typed door the held file does not give", {"door": 5009, "file": held},
+                 f"the decision names {held}, whose own name says door 5001's round 2, not door 5009's round 2"),
+                ("an id the held report never wrote", {"id": "A9"}, "door 5001's round-2 report holds no heading A9"),
+                ("a file only the hand holds", {"file": other},
+                 f"the decision names {other}, which is neither carried in a lane, named as not carried, nor on main: "
+                 "carry it, or name it under [records].not_carried as held")):
+            with self.subTest(case=case):
+                hold()
+                self.m["decisions"][0].update(typed)
+                self.refuses("dry", fragment)
 
     def test_the_trailers_the_unit_id_and_the_joins_have_their_shapes(self):
         cases = [("co_author", lambda m: m["basis"].update(co_author="Claude Fable 5.1, after round 7 on 2026-10-14"),

@@ -317,31 +317,56 @@ def invariants(f) -> str:
     return f"It moves {listing('no ' + w for w in no)}." if no else ""
 
 
+#: A decision whose door's report is held: the engine's own clause, printed in place of any word of that report (root's
+#: E8). It names "Not carried", a word the field rule refuses in a typed disposition, so no typed line can end with it.
+HELD = "its report is held from the record (named under Not carried), so no words of it are quoted"
+
+
 def advisories(c, lane) -> list:
-    """Each decision, its advisory headings pasted from the door's own file, never typed; a decision that names a
-    file prints the door and round that file's own name gives (`carry.door_of`), and a typed one that differs refuses."""
+    """Each decision, its advisory headings pasted from its door's report where that report is carried in a lane or
+    is on main, never typed; a decision that names a file prints the door and round that file's own name gives
+    (`carry.door_of`), and a typed one that differs refuses. A decision whose door's report is named under
+    `[records].not_carried` prints its door, round, id or ids and disposition and the engine's own clause that the report
+    is held, and no words of that report (root's E8): the held bytes are read only to test that each id heads an
+    advisory there. A decision whose report is neither carried, held nor on main refuses."""
     from .carry import door_of
+    carried = lane["code"] + lane["records"]
+    held = [x["path"] for x in c.m["records"]["not_carried"]]
+    heading_of = lambda text: next((ln.lstrip("#").strip() for ln in text.split("\n")[1:] if ln.strip()), "")
     out = []
     for d in c.m["decisions"]:
+        hold = False
         if d.get("file"):
-            text = show(c.clone, "HEAD", d["file"]) or ((c.hand / d["file"]).read_text(encoding="utf-8")
-                                                        if (c.hand / d["file"]).is_file() else None)
+            on_main = show(c.clone, "HEAD", d["file"])
+            in_hand = (c.hand / d["file"]).read_text(encoding="utf-8") if (c.hand / d["file"]).is_file() else None
+            hold = d["file"] in held                     # a held report wins over every other source (decision F)
+            text = in_hand if hold else on_main or in_hand
             if text is None:
                 refuse(f"the decision names {d['file']}, which neither main nor the hand's checkout holds")
-            heading = next((ln.lstrip("#").strip() for ln in text.split("\n")[1:] if ln.strip()), "")
-            agent, rnd = door_of(Path(d["file"]).name, heading)
+            agent, rnd = door_of(Path(d["file"]).name, heading_of(text))
             said = lambda a, r: (f"door {a}" if str(a).isdigit() else str(a)) + f"'s round {r}"
             if agent is None or (str(agent), rnd or "1") != (str(d["door"]), str(d["round"])):
                 refuse(f"the decision names {d['file']}, whose own name says "
                        + (said(agent, rnd or "1") if agent else "no door") + f", not {said(d['door'], d['round'])}")
+            if not hold and not on_main and not any(r["rel"] == d["file"] for r in carried):
+                refuse(f"the decision names {d['file']}, which is neither carried in a lane, named as not carried, nor on "
+                       "main: carry it, or name it under [records].not_carried as held")
         else:
-            rp = next((r for r in lane["code"] + lane["records"] if r["agent"] == str(d["door"])
-                       and (r["round"] or "1") == str(d["round"])), None)
-            if rp is None:
-                refuse(f"no report of door {d['door']}'s round {d['round']} in either lane: name its file in the decision")
-            text = rp["body"]
+            rp = next((r for r in carried if r["agent"] == str(d["door"]) and (r["round"] or "1") == str(d["round"])), None)
+            text = rp["body"] if rp else None
+            if rp is None:                               # the held route: found as the lane route finds a report
+                for x in held:
+                    t = (c.hand / x).read_text(encoding="utf-8")
+                    agent, rnd = door_of(Path(x).name, heading_of(t))
+                    if (str(agent), rnd or "1") == (str(d["door"]), str(d["round"])):
+                        text, hold = t, True
+                        break
+            if text is None:
+                refuse(f"no report of door {d['door']}'s round {d['round']} is carried in a lane or named under "
+                       "[records].not_carried: carry it, or name it there as held")
+        ids = re.split(r",\s*|\s+and\s+", str(d["id"]))
         heads = []
-        for i in re.split(r",\s*|\s+and\s+", str(d["id"])):
+        for i in ids:
             hit = re.search(rf"^(?:[-*]\s+)?(\*\*{re.escape(i)}\.(?:(?!\n\s*\n).)*?\*\*)", text, re.M | re.S)
             if not hit:
                 refuse(f"door {d['door']}'s round-{d['round']} report holds no heading {i}")
@@ -351,7 +376,10 @@ def advisories(c, lane) -> list:
         if d.get("cite"):                # the ruling it rests on: its number generated from the cited line on main
             f, _, n = str(d["cite"]).partition(":")
             on = f" (ruling {heading_number(((show(c.clone, 'HEAD', f) or '').split(chr(10)) + [''] * int(n))[int(n) - 1])}, {d['cite']})"
-        out.append(f"- {who} round-{d['round']} " + listing(f'"{h}"' for h in heads) + f": {d['disposition']}{on}")
+        if hold:
+            out.append(f"- {who} round-{d['round']} {listing(ids)}: {d['disposition']}{on}; {HELD}")
+        else:
+            out.append(f"- {who} round-{d['round']} " + listing(f'"{h}"' for h in heads) + f": {d['disposition']}{on}")
     return out
 
 
@@ -424,8 +452,18 @@ def message(c, f, lane, law=None) -> str:
             f"{plural(f['files'], 'branch-side path')}, these {plural(len(lane['code']) + carried_readmes(lane), 'record')}, fix_plan.md and "
             f"session/HANDOFF_LOG.md. A maker's or an investigator's report is a claim, not a check.", ""]
     if c.m["decisions"]:
-        out += ["The advisories the manifest decides, each in its door's own heading (the rest stand in the carried reports):",
-                *advisories(c, lane), ""]
+        adv = advisories(c, lane)
+        h = sum(a.endswith(HELD) for a in adv)
+        k = len(adv) - h
+        if not h:
+            head = "The advisories the manifest decides, each in its door's own heading (the rest stand in the carried reports):"
+        else:                            # root's E8: which rows quote their door's heading and which name an id only
+            head = "The advisories the manifest decides: " + "; ".join(
+                ([f"{plural(k, 'row')} {'quotes its' if k == 1 else 'quote their'} door's own heading, the rest of that "
+                  "door's advisories standing in the carried reports"] if k else [])
+                + [f"{plural(h, 'row')} {'names its id' if h == 1 else 'name their ids'} only, "
+                   f"{'its' if h == 1 else 'each'} door's report being held from the record"]) + ":"
+        out += [head, *adv, ""]
     rev = " ".join(bullets(s["revert"]))
     out += [" ".join(x for x in ("What does not change.", " ".join(bullets(s["what_does_not_change"])), invariants(f)) if x), "",
             "The full oracle's verdict is the gate capture's, not this message's.", "",
