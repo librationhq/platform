@@ -1628,6 +1628,9 @@ class LandingEngine(unittest.TestCase):
         self.assertIn(f"Door 5001, its first read, `DOOR-FX1-a-5001.md`, which opens \"DOOR 5001: the ordinary door on FX-1, first read\": REFUSED{no_b}.", banner)
         self.assertIn("quotes in its door's own words every refusal it carries that holds a `**B<n>.` heading; "
                       "`DOOR-FX1-a-5001.md` ends REFUSED with none, retold by heading and last line.", ent)
+        self.assertIn("The doors, in their reports' own words: 4 door reports carried, of the 4 door reports on this unit, "
+                      "1 ending REFUSED and 3 ending SAFE; `DOOR-FX1-a-5001.md` ends REFUSED with no `**B<n>.` heading, retold "
+                      "by heading and last line:", msg)
         for t in (msg, banner, ent):
             self.assertNotRegex(t, r"(?i)found nothing|no finding|because")
         self.assertEqual(ent.count("\n"), 6)
@@ -1644,6 +1647,28 @@ class LandingEngine(unittest.TestCase):
         self.assertIn("quotes in its door's own words every refusal it carries that holds a `**B<n>.` heading; "
                       "`DOOR-FX1-a-5001.md`, not carried, ends REFUSED and is not quoted.", ent)
         self.assertNotIn("every refusal in its door's own words.", ent)
+        # 6476 B3: the message and the banner say on their own what their doors count counts, name the held report
+        # that ends REFUSED as not quoted, and count the records lane against the unit's other reports; the entry and the
+        # code lane's README name the held report (texts.record_facts, shared by the three texts)
+        o = self.root / "out"
+        msg, banner, readme = ((o / n).read_text(encoding="utf-8") for n in ("land-msg.txt", "banner.txt", "README-doors.md"))
+        self.assertIn("The doors, in their reports' own words: 3 door reports carried, of the 4 door reports on this unit, "
+                      "3 ending SAFE; `DOOR-FX1-a-5001.md`, not carried, ends REFUSED and is not quoted:", msg)
+        self.assertIn("THE DOORS. 3 carried door reports, of the 4 door reports on this unit, read it: 3 ending SAFE; "
+                      "`DOOR-FX1-a-5001.md`, not carried, ends REFUSED and is not quoted.", banner)
+        self.assertIn("the records lane carries 4 reports of the unit's other 5 in 1 pull request after this one (ruling 279), "
+                      "and `DOOR-FX1-a-5001.md` is not carried.", banner)
+        for t in (msg, ent):
+            self.assertIn("The records lane (ruling 279) carries 4 reports, 2 door and 2 maker or investigator, of the unit's "
+                          "other 5, in 1 pull request after this one", t)
+        self.assertIn("Not carried: `DOOR-FX1-a-5001.md`, named in the landing message with the hand's reason. The landing", ent)
+        self.assertIn("Of the unit's other 5 reports, 4 follow in the records lane and 1 named in the landing message is not "
+                      "carried;", readme)
+        self.assertNotRegex(readme, r"The unit's other \d+ reports? follow")
+        for t in (msg, banner, ent):
+            self.assertNotRegex(t, r"the unit's other \d+ reports?,|the other \d+ reports? in|own words: \d+ door reports? on this unit|reports? read this unit")
+        self.assertEqual(ent.count("\n"), 6)
+        self.assertNotIn("\n", banner)
 
     def test_a_refused_report_with_B_headings_is_retold_with_them_and_the_sentence_stays(self):
         """The retelling with B headings is unchanged, and with no bare or not-carried refusal the sentence is the old one."""

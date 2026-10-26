@@ -139,13 +139,45 @@ def door_line(c, rp, where) -> str:
 NO_B = ", and it holds no `**B<n>.` heading for the engine to quote"
 
 
+def record_facts(c, lane) -> dict:
+    """What the message, the banner and the log entry count, measured once so the three cannot differ (6476 B3): the
+    door reports carried; the reports the manifest names not carried, the door reports among them (by name, the rule
+    `carry.report` classes a door by) and those whose last line is REFUSED (a held report's only byte read, and only to
+    test it); and each carried report that ends REFUSED with no B heading (retold, never refused: 6459 R6)."""
+    nc = c.m["records"]["not_carried"]
+    held = [Path(x["path"]).name for x in nc]
+    return {"doors": by_agent(r for r in lane["code"] + lane["records"] if r["kind"] == "door"), "held": held,
+            "held_doors": [n for n in held if n.startswith("DOOR-")],
+            "held_refused": [Path(x["path"]).name for x in nc if (c.hand / x["path"]).is_file()
+                             and last_line((c.hand / x["path"]).read_text(encoding="utf-8")) == "REFUSED"],
+            "bare": [r["name"] for r in lane["code"] + lane["records"] if r["last"] == "REFUSED" and not r["b"]]}
+
+
+def door_count(fx, banner=False) -> str:
+    """The doors count, saying what it counts: with nothing held and no bare refusal, the old words; otherwise the door
+    reports carried against those on the unit, each held report that ends REFUSED named as not quoted, and each carried
+    REFUSED report with no B heading named as retold."""
+    n, ds = len(fx["doors"]), fx["doors"]
+    verdicts = listing(f"{fmt(sum(r['last'] == v for r in ds))} ending {v}" for v in sorted({r["last"] for r in ds}))
+    if not fx["held"] and not fx["bare"]:
+        return f"{plural(n, 'door report')} read this unit: {verdicts}" if banner else f"{plural(n, 'door report')} on this unit, {verdicts}"
+    on = fmt(n + len(fx["held_doors"]))
+    s = (f"{plural(n, 'carried door report')}, of the {on} door reports on this unit, read it: {verdicts}" if banner
+         else f"{plural(n, 'door report')} carried, of the {on} door reports on this unit, {verdicts}")
+    h, b = fx["held_refused"], fx["bare"]
+    if h:
+        s += f"; {listing(f'`{x}`' for x in h)}, not carried, {'ends' if len(h) == 1 else 'end'} REFUSED and {'is' if len(h) == 1 else 'are'} not quoted"
+    if b:
+        s += f"; {listing(f'`{x}`' for x in b)} {'ends' if len(b) == 1 else 'end'} REFUSED with no `**B<n>.` heading, retold by heading and last line"
+    return s
+
+
 def refusal_sentence(c, lane) -> str:
     """The log entry's sentence on refusals, true of the record: every refusal the landing carries is quoted in its door's
     own words, save a carried report ending REFUSED with no B heading (retold by its heading and last line) and a
     not-carried report ending REFUSED (named, never quoted)."""
-    bare = [r["name"] for r in lane["code"] + lane["records"] if r["last"] == "REFUSED" and not r["b"]]
-    held = [Path(x["path"]).name for x in c.m["records"]["not_carried"]
-            if (c.hand / x["path"]).is_file() and last_line((c.hand / x["path"]).read_text(encoding="utf-8")) == "REFUSED"]
+    fx = record_facts(c, lane)
+    bare, held = fx["bare"], fx["held_refused"]
     s = "The landing message carries every ruling it cites with its line and every refusal in its door's own words"
     if not bare and not held:
         return s + "."
@@ -181,11 +213,15 @@ def lane_counts(c, lane, names_=False) -> str:
                 + f", {fmt(len(mk))} maker or investigator"
                 + (": " + listing(f"`{r['name']}`" for r in mk) if names_ and mk else "") + ")")
     final = next(r for r in code if r["kind"] != "door" and r["rel"] == c.m["records"]["final_maker"]["path"])
+    held = record_facts(c, lane)["held"]
     return (f"This commit carries {plural(len(code) + readmes, 'file')} under rule 38 (exchange/STANDING_AUTHORITY.md:158), "
             f"ruling 279's two reports: the signing door's, `{code[0]['name']}`, the checker the Landing-Basis rests on; "
             f"the final maker's, `{final['name']}`, the claim that door read; and a generated README.md in {c.ed}/"
-            + (f" and in {c.em}/" if readmes == 2 else "") + ". The records lane (ruling 279) carries the "
-            f"unit's other {plural(len(rec), 'report')}, {fmt(dd)} door{rv(dr)} and {fmt(dm)} maker or investigator, in "
+            + (f" and in {c.em}/" if readmes == 2 else "") + ". The records lane (ruling 279) carries "
+            + (f"{plural(len(rec), 'report')}, {fmt(dd)} door{rv(dr)} and {fmt(dm)} maker or investigator, of the unit's other "
+               f"{fmt(len(rec) + len(held))}, in " if held else
+               f"the unit's other {plural(len(rec), 'report')}, {fmt(dd)} door{rv(dr)} and {fmt(dm)} maker or investigator, in ")
+            + 
             f"{plural(len(lane['parts']), 'pull request')} after this one, each split under the hand's {fmt(lane['limit'])}-byte "
             f"threshold under ruling 290 (the CI door's cap is {fmt(lane['cap'])}): " + "; ".join(part(i, p) for i, p in enumerate(lane["parts"], 1))
             + f". Each carried file is the hand's saved bytes, read from the file of the same name at {src} in its checkout.")
@@ -362,10 +398,8 @@ def named_rulings(texts_: list, lane) -> set:
 # ---- the five texts --------------------------------------------------------------------------------
 def message(c, f, lane, law=None) -> str:
     u, s = c.u, c.m["substance"]
-    doors = by_agent(r for r in lane["code"] + lane["records"] if r["kind"] == "door")
-    verdicts = {}
-    for r in doors:
-        verdicts[r["last"]] = verdicts.get(r["last"], 0) + 1
+    fx = record_facts(c, lane)
+    doors = fx["doors"]
     out = [f"land: {u['title']} — {u['id']} (rulings {u['rulings']})", "",
            f"{u['id']} lands as a merged state. " + "\n".join(bullets(s["what_it_is"])), "",
            "What it does not do, as the code names it:", *bullets(s["what_it_does_not_do"]), ""]
@@ -378,8 +412,7 @@ def message(c, f, lane, law=None) -> str:
     out += ["", f"The numbers. {numbers_sentence(c, f)}", "",
             "The law the unit is built to, each ruling with its line, every one on main at this landing's base "
             "(rule 36, exchange/STANDING_AUTHORITY.md:143):", *(law or ["__LAW__"]), "",
-            f"The doors, in their reports' own words: {plural(len(doors), 'door report')} on this unit, "
-            + listing(f"{fmt(n)} ending {v}" for v, n in sorted(verdicts.items())) + ":",
+            f"The doors, in their reports' own words: {door_count(fx)}:",
             *[f"- {door_line(c, r, where(c, lane, r))};" for r in doors], "",
             f"The records. {lane_counts(c, lane, names_=True)} {redaction_sentence(lane)} {not_carried(c)} The commit carries the "
             f"{plural(f['files'], 'branch-side path')}, these {plural(len(lane['code']) + carried_readmes(lane), 'record')}, fix_plan.md and "
@@ -430,7 +463,8 @@ def banner_text(c, f, lane) -> str:
     the PACKAGE digest)."""
     u, s = c.u, c.m["substance"]
     tag = f"{u['id']}, {u['ruling_tag']}" if u.get("ruling_tag") else u["id"]
-    doors = by_agent(r for r in lane["code"] + lane["records"] if r["kind"] == "door")
+    fx = record_facts(c, lane)
+    doors, held = fx["doors"], fx["held"]
     refused = [r for r in doors if r["last"] == "REFUSED"]
     k = f["kinds"]
     t = [f"**⟢ {c.today} · {u['title'].upper()} ({tag}).**",
@@ -446,8 +480,7 @@ def banner_text(c, f, lane) -> str:
           + (": " + "; ".join(f"`{p}`, {f['resolved'][p]}" for p in k["resolved"]) if k["resolved"] else "") + "."]
     if s["merge_note"].strip():
         t.append(inline(s["merge_note"]))
-    t += ["THE DOORS.", f"{plural(len(doors), 'door report')} read this unit: "
-          + listing(f"{fmt(sum(r['last'] == v for r in doors))} ending {v}" for v in sorted({r['last'] for r in doors})) + "."]
+    t += ["THE DOORS.", f"{door_count(fx, banner=True)}."]
     for r in refused:
         who = f"{('Door ' + r['agent'] + ', ') if r['agent'] else ''}{('round ' + r['round']) if r['round'] else 'its first read'}, `{r['name']}`"
         if r["b"]:
@@ -456,8 +489,11 @@ def banner_text(c, f, lane) -> str:
             h = r["heading"] if len(r["heading"]) <= 240 else r["heading"][:240].rsplit(" ", 1)[0] + " …"
             t.append(f"{who}, which opens \"{h}\": REFUSED{NO_B}.")
     t += [f"The signing door's report, the basis's checker, and the final maker's are carried in "
-          f"this commit under `{c.ed}/` and `{c.em}/`; the records lane carries the other "
-          f"{plural(len(lane['records']), 'report')} in {plural(len(lane['parts']), 'pull request')} after this one (ruling 279).",
+          f"this commit under `{c.ed}/` and `{c.em}/`; the records lane carries "
+          + (f"{plural(len(lane['records']), 'report')} of the unit's other {fmt(len(lane['records']) + len(held))}" if held
+             else f"the other {plural(len(lane['records']), 'report')}")
+          + f" in {plural(len(lane['parts']), 'pull request')} after this one (ruling 279)"
+          + (f", and {listing(f'`{x}`' for x in held)} {'is' if len(held) == 1 else 'are'} not carried." if held else "."),
           "WHAT DOES NOT CHANGE.", inline(s["what_does_not_change"]), invariants(f)]
     return " ".join(x for x in t if x)
 
@@ -471,7 +507,10 @@ def entry(c, f, lane) -> str:
                f"`{c.tip[:9]}` ({plural(f['commits'], 'commit')} over `{c.base[:9]}`; {plural(f['files'], 'file')}, "
                f"+{fmt(f['ins'])} −{fmt(f['del'])} over `{c.mb[:9]}`). {inline(c.m['substance']['what_it_is'])}"
                + (f" {inline(c.m['substance']['checker_moves'])}" if c.m["substance"]["checker_moves"].strip() else ""))
-    basis = f"Basis: {basis_value(c, f)}. {lane_counts(c, lane)} {redaction_sentence(lane)} {refusal_sentence(c, lane)}"
+    held = record_facts(c, lane)["held"]
+    nc = (f"Not carried: {listing(f'`{x}`' for x in held)}, {'each ' if len(held) > 1 else ''}named in the landing message with "
+          "the hand's reason. " if held else "")
+    basis = f"Basis: {basis_value(c, f)}. {lane_counts(c, lane)} {redaction_sentence(lane)} {nc}{refusal_sentence(c, lane)}"
     return f"\n{head}\n\n{summary}\n\n{basis}\n"
 
 
