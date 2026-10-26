@@ -23,6 +23,16 @@
 // A MISSING BROWSER FAILS, BY NAME. There is no skip path in this file: a
 // skip reads as a pass. Not covered: the Stranded root-crash state (the
 // root `errorComponent`), reachable only through a product change.
+//
+// CONTENT LOSS. `layout()` (L1, L2, L4(a)/(b)) refuses, in the scopes each
+// leg names, content wider than its box (a visible overflow only where it
+// leaves the parent's padding box), content taller than a box that does not
+// scroll vertically, a box off the viewport, and a box cut by a clipping
+// ancestor. Allowed by design: vertical scrolling inside a scroll container.
+// It cannot see content hidden by `clip-path` or `clip`, a transform,
+// `opacity`, colour or `font-size: 0`; text cut inside an inline box; overlap
+// between boxes that each fit their own box, or a visible overflow into a
+// sibling beside it; anything outside those scopes.
 import { build, preview, type PreviewServer } from 'vite'
 import { chromium, type Browser, type Page } from 'playwright-core'
 import type axeCore from 'axe-core'
