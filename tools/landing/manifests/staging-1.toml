@@ -45,7 +45,7 @@ kind = "founder"
 date = "2026-10-13"
 ruling = 262
 cite = "exchange/RULINGS_2026-10-13.md:13"
-quote = "The record's reading stands; STAGING-1 lands"
+statement = "the staging guard is accepted as the record reads it, and the unit may now be merged"
 under = "his general delegation, rulings 265 and 276"
 under_cites = ["exchange/RULINGS_2026-10-13.md:21", "exchange/RULINGS_2026-10-13.md:51"]
 session = "https://claude.ai/code/session_01YU286HZGotaSPXtW4kmAR3"
@@ -54,7 +54,7 @@ co_author = "Claude Fable 5.1"
 [[basis.cites]]
 file = "exchange/RULINGS_2026-10-13.md"
 line = 13
-opening = "**262 — Item 52, the staging area.**"
+opening = "**262 — "
 what = "the staging area: permanence begins at the fold, the guard lands, and the deployment-side closure is committed"
 
 [[basis.cites]]
@@ -72,14 +72,14 @@ what = "the same delegation's landing order"
 [[basis.cites]]
 file = "exchange/RULINGS_2026-10-13.md"
 line = 7
-opening = "**259 — The ten standing authorities, granted.**"
+opening = "**259 — "
 what = "class seven, the migration number: the hand's, with the contiguity rule and a dated reason"
 
 [[basis.cites]]
 file = "exchange/RULINGS_2026-10-11.md"
 line = 13
 opening = "**Ruling 237 — "
-what = "how a §4.8b banner hold is cleared: by a fresh door, never the refusing one, over re-frozen texts"
+what = "clearing a banner hold under §4.8b: a new door reads the re-frozen texts, and the door that held it does not"
 
 [[basis.cites]]
 file = "exchange/RULINGS_2026-09-24.md"
@@ -134,15 +134,15 @@ lane = [
   {path = "exchange/session-2026-10-11-claude/DOOR-STAGING1-banner-r3-5121.md", sha256 = "f7453db093467a6e3ff8d6be33c19c30c4da06afff0ebe364d850d92f155f696", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/DOOR-STAGING1-records-5135.md", sha256 = "5462ba75e69ae96d547d88c05ac127dc1b0af31775041dcf390a4542022938dc", last = "REFUSED"},
   {path = "exchange/session-2026-10-11-claude/DOOR-STAGING1-records-5142.md", sha256 = "bc2847efcf85278172ffc075b2936b24dd4a124042c000c910ad9f3e0ae97928", last = "SAFE"},
-  {path = "exchange/session-2026-10-11-claude/INV-STAGING-1-5099.md", sha256 = "9ecbe0f0514b1501da7269984ba4b00a1fa94709247029433ee215499040d8ff", last = "- /private/tmp/claude-501/<HOME>-Work-Libration-AI-Platform--claude-worktrees-libration-phase-1-784211/aa26989d-8186-45a9-ad0a-25bf7602d819/scratchpad/5099/out/ac10_0129.sql"},
+  {path = "exchange/session-2026-10-11-claude/INV-STAGING-1-5099.md", sha256 = "9ecbe0f0514b1501da7269984ba4b00a1fa94709247029433ee215499040d8ff"},
   {path = "exchange/session-2026-10-11-claude/M-STAGING-1-5100-report.md", sha256 = "9e81ea87d900ff4517ab5444586ec414e3f218d7439a1374efa5c178ad8fd29a", last = "`claude/staging1-5100` at `f4d04d3832b16cbca1bb6734550864b4c1925d2f`, local, not pushed. Doors owed: one ordinary door and one 64(b) bypass door. Neither has run."},
   {path = "exchange/session-2026-10-11-claude/M-STAGING-1-5100-round10b-report.md", sha256 = "4f9a8b22fbbf5fbe318d529daff6213a657b75133fbc3c6673b28cabeb20b7f6", last = "Branch sha pushed: none."},
   {path = "exchange/session-2026-10-11-claude/M-STAGING-1-5100-round10c-report.md", sha256 = "7ca379fc51db6c843ad2f69957880716b81b426aa377e157faa98e77ff6ecfd5", last = "Branch sha pushed: none."},
   {path = "exchange/session-2026-10-11-claude/M-STAGING-1-5100-round2-report.md", sha256 = "82be1b0066b218ba7ba7826ffd21308d15e8cb5ff2fc44ec4f452e1bd7306c3d", last = "  - `r2-harness.txt`, `r2-pii.txt`"},
   {path = "exchange/session-2026-10-11-claude/M-STAGING-1-5100-round3-report.md", sha256 = "03ed6e63afdac1c5b6258f91d67979895aa40ca00ca5b5370833b65ccc3851d4", last = "  - the runs: `r3-*.txt`"},
-  {path = "exchange/session-2026-10-11-claude/M-STAGING-1-5100-round4-report.md", sha256 = "30f5d39e7507412cd4fca1be613e0c624145e4c8989fe3c4b75bedb95ed8b911", last = "- In the scratchpad `/private/tmp/claude-501/<HOME>-Work-Libration-AI-Platform--claude-worktrees-libration-phase-1-784211/aa26989d-8186-45a9-ad0a-25bf7602d819/scratchpad/5100/`: the D11 script and its result (`sabotage3.py`, `r4-sabotage.txt`) and the runs (`r4-*.txt`)."},
+  {path = "exchange/session-2026-10-11-claude/M-STAGING-1-5100-round4-report.md", sha256 = "30f5d39e7507412cd4fca1be613e0c624145e4c8989fe3c4b75bedb95ed8b911"},
   {path = "exchange/session-2026-10-11-claude/M-STAGING-1-5100-round5-report.md", sha256 = "9f8fd36ee23f9b3b8f56297308b1cf131eccd6a8b6c1ad29d2886675cc54e76e", last = "- **Scripts and captures**, under `<S>/5100/`: `anchor_5100.py`, `resolve_5100.py`, `r5/merge.txt`, `r5/p-*.txt`, `r5-pii.txt`."},
-  {path = "exchange/session-2026-10-11-claude/M-STAGING-1-5100-round7-report.md", sha256 = "bf61286957b85bcf24decd8504025183fd76045080b02c44da3e4175770c69d5", last = "The package is in `/private/tmp/claude-501/<HOME>-Work-Libration-AI-Platform--claude-worktrees-libration-phase-1-784211/aa26989d-8186-45a9-ad0a-25bf7602d819/scratchpad/5100/land/`."},
+  {path = "exchange/session-2026-10-11-claude/M-STAGING-1-5100-round7-report.md", sha256 = "bf61286957b85bcf24decd8504025183fd76045080b02c44da3e4175770c69d5"},
   {path = "exchange/session-2026-10-11-claude/M-STAGING-1-5100-round8-report.md", sha256 = "4951620bc7e1cf595dfa41e1ba5d3085f62be8116349cbe923719d7001c479dd", last = "Door 5121's second round reads next."},
   {path = "exchange/session-2026-10-11-claude/M-STAGING-1-5100-round9-report.md", sha256 = "99bba699bde9e380609789e443fb2b9a94ec931203ecaf39a90e4af751f863f9", last = "Door 5121's round 3 reads next."},
 ]

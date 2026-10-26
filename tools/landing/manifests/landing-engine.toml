@@ -8,12 +8,14 @@
 # the final maker's report by its file name. Never the code door's report. `signing_door` is absent at dry and
 # named before `run`.
 #
-# The final maker: maker 6481's round-6 report (the last maker of the branch's head), which the hand saves from its
+# The final maker: maker 6504's round-7 report (the last maker of the branch's head), which the hand saves from its
 # hand-back at the path below, in the save-header form of the other W-era reports, before its dry run; saved after
 # this manifest's commit, it is pinned at the dry run (`sha256 = "at-dry"`, admitted only with `tip = "self"`) and
 # compared at run. The lane: every other engine report in the hand's checkout (maker 5143's round-5 report, maker
-# 6470's round-5 report and precheck 6476's report among them), each carried in the records lane under ruling 290's
-# parts, except the three named not-carried, which wait on the founder's word.
+# 6470's round-5 report, precheck 6476's report and maker 6481's round-6 report among them), each sent to a records
+# pull request sized under ruling 290's threshold; three are named not-carried and wait for the founder's decision.
+# A lane row pins its last line only where that line holds no private path and no commit outside this branch's
+# history; its sha256 binds every byte either way.
 #
 # Refreshed by maker 6328 (2026-10-25) against main 7d9185ace: the lane names every engine report the record holds,
 # the Codex hand's reversal reports among them, and the merge note is re-measured. `base` stays the merge base of
@@ -22,7 +24,7 @@
 
 [unit]
 id = "LANDING-ENGINE"
-title = "the landing engine: one tool, a manifest per unit, every landing text generated from the measured record"
+title = "the landing engine: a single tool that reads one manifest for each unit and writes each landing text from what it measured"
 branch = "claude/landing-engine-5143"
 tip = "self"
 base = "35ce008d87b58d68e6a5d44430c3bb081102fbbe"
@@ -50,7 +52,7 @@ kind = "founder"
 date = "2026-10-14"
 ruling = 278
 cite = "exchange/RULINGS_2026-10-14.md:7"
-quote = "One repository tool driven by a per-unit manifest; every derivable sentence generated from the measured record; built by a maker, doored by two doors, landed once; every unit uses it after."
+statement = "this unit is the landing engine itself: one program that reads a manifest for each unit and writes every landing text from what it measured"
 session = "https://claude.ai/code/session_01YU286HZGotaSPXtW4kmAR3"
 co_author = "Claude Fable 5.1"
 
@@ -76,7 +78,7 @@ what = "the register's number generated at landing, in landing order"
 file = "exchange/RULINGS_2026-10-14.md"
 line = 33
 opening = "**287 — "
-what = "the account name redacted mechanically at carry"
+what = "the home path of the account replaced by a fixed token when a report is copied"
 
 [[basis.cites]]
 file = "exchange/RULINGS_2026-10-14.md"
@@ -94,13 +96,13 @@ what = "the stranger-source contract, untouched here"
 door_tag = "ENGINE"
 globs = ["exchange/session-2026-10-11-claude/*ENGINE*"]
 # split_bytes, ruling 290's threshold for this unit: the smallest multiple of 50,000 at or above D + A, where D is the
-# code PR's diff that a dry run measures with a one-line provisional final maker (441,612 bytes at 0c2e901b8, the
-# commit before this line's) and A = 120,000 bytes, an allowance for the real final maker's and signing door's reports
+# code PR's diff that a dry run measures with a one-line provisional final maker (441,612 bytes at 8b4add145, the
+# commit before this line's, whose tree a dry run measured under its pre-rebuild sha) and A = 120,000 bytes, an allowance for the real final maker's and signing door's reports
 # (the largest engine report of this campaign is 48,219 bytes): D + A = 561,612, so 600,000. That is below the
 # 800,000-byte limit of the CI door (MAX_DIFF_BYTES), and below 761,123 bytes, the size of PR #335, which that door could
 # not judge. The same value splits the records lane (carry.lanes).
 split_bytes = 600_000
-final_maker = { path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-engine-r6-6481-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-engine-r7-6504-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/INV-LANDING-ENGINE-5141.md", sha256 = "d06c4e241309f42ae9d09b8fa63e847c7bc217f8b2943c122127e3c84af2a1ec", last = "INVESTIGATION COMPLETE"},
   {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-5143-report.md", sha256 = "694b6d079c9cf4beadd1f168cea3b9846957707f9888dd1602017b315bdfb54b", last = "Branch sha pushed: eac9fb501c8c3336143cd8f8d868ae526f735ab1"},
@@ -120,11 +122,11 @@ lane = [
   {path = "exchange/session-2026-10-11-claude/REVIEW-ENGINE-REVERSAL-5168-static.md", sha256 = "6231ba9fc5dd637f9ee7c4a8f346da63393189567c400e5a1f43a7e11fbc6d99", last = "Only static file inspection, standard-library parsing/hashing/diffing and targeted Git object reads occurred. No project imports, tests, project CLIs, network, Docker, resolver/window/gate, edits, refs, commits, report files or publication occurred. Runtime cost fit, green execution and both red controls remain owed after host clearance. Functional landing order remains appeals, EM1, engine."},
   {path = "exchange/session-2026-10-11-claude/M-ENGINE-REGISTER-5169-preparation.md", sha256 = "208d063b9a6314c57314e91da481a6e17769c1870d30551de6e8e5c1313c5a99", last = "PREPARED"},
   {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-5143-round5-report.md", sha256 = "488f651a1bf9a309d8bf5b53e31132dfbabda862de59c2e0fbbb9e6bf976672b", last = "- **A stray `/tmp` file:** I wrote one there by mistake and removed it at once; disclosed."},
-  {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-cure-6328-report.md", sha256 = "1c712c328aa068e58ad6449c5f116c069e21bbd4fa05b75933da1cd74351c4cb", last = "Branch head: `f67d61c1c4d1c976dfee545198e2911ede96962f` (local; not pushed)."},
-  {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-cure-r2-6336-report.md", sha256 = "9d34bca6a2c690d83ef11a78de4ebb893df6f14e96402e5bdc418c24915512bd", last = "Branch sha (local, not pushed): 1fe269098573019fa3a2a9deeba9dbdb3895dbca"},
+  {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-cure-6328-report.md", sha256 = "1c712c328aa068e58ad6449c5f116c069e21bbd4fa05b75933da1cd74351c4cb"},
+  {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-cure-r2-6336-report.md", sha256 = "9d34bca6a2c690d83ef11a78de4ebb893df6f14e96402e5bdc418c24915512bd"},
   {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-cure-r3-6346-report.md", sha256 = "e56d52e1be08038e02a960f70a68e8c8d756fac1bfe43bcb1f77c15cc06e9452", last = "**Nothing else was touched:** no container, no other worktree or checkout, no push, no walled path. Every `git grep` carried the three wall exclusions."},
   {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-cure-r4-6418-report.md", sha256 = "6d92ff24f39dfe2f73479a752633acae4610d6819eaf67131c100591ed7ed8b1", last = "| every Edit/Python-written diff, grepped for `â` | `0` (five times, before each commit) |"},
-  {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-engine-r4-6439-report.md", sha256 = "bb2ddc4fd7e30cd73a5c8c7c845634a352d56b5bb2658f3f601561fcf4724794", last = "- `rm -rf W/6439/venv312` → `ls: …/venv312: No such file or directory`"},
+  {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-engine-r4-6439-report.md", sha256 = "bb2ddc4fd7e30cd73a5c8c7c845634a352d56b5bb2658f3f601561fcf4724794"},
   {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-ordinary-6332.md", sha256 = "dfa9204fa144fd0c405db9e8b216a6f6359194e8ea4164f4ea95e24797f51fb4", last = "REFUSED"},
   {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-bypass-6333.md", sha256 = "5d7a41bedffa85e877f50be80cc60a7b1995e0cd3357770a1ab1e1d78e7d54a9", last = "REFUSED"},
   {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-ordinary-r2-6342.md", sha256 = "aaef3362a1589d15d2c78302b640ffc671fe0f5b2d064bf59a4b36a8890f78de", last = "REFUSED"},
@@ -133,8 +135,9 @@ lane = [
   {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-ordinary-r4-6455.md", sha256 = "8593b2a94e7bf4d9892f76df11e00d819f4094b7bd6f35d0670fc8009fc1ef0e", last = "REFUSED"},
   {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-bypass-r4-6456.md", sha256 = "712328ad728293f22bcdb4d36d0dcae203d19a2f17dd1087f1e4630935d62ccc", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-precheck-r4-6450.md", sha256 = "eb491b4c587629b57d38a5bb513fb6b318e2c079a4acfc312b686b1a75dd6bd5", last = "SAFE"},
-  {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-engine-r5-6470-report.md", sha256 = "aa18c5339563d66f8d439850f88bf9452a2fb310cb047c451ceca07b891f0453", last = "- The Linux image run (`spine-linux-5154:u2404-py31215`, container `spine-scratch-pg-6470`): run, `Ran 91 tests in 213.484s` / `OK` (Suites above); the container was `--rm` and is gone."},
+  {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-engine-r5-6470-report.md", sha256 = "aa18c5339563d66f8d439850f88bf9452a2fb310cb047c451ceca07b891f0453"},
   {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-precheck-r5-6476.md", sha256 = "0cd699ea99906845011daa0a18d8e180a582f7e1a925ac80f22864f703395797", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-engine-r6-6481-report.md", sha256 = "c7efecd6c864e2d97ac077a21211cc8351d32422f9dd8aa03b4c0b358a4ca203", last = "COMPLETE"},
 ]
 not_carried = [
   {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-precheck-r3-6401.md", why = "its bytes fail the guard on person data, which names the kind phone; it is held for a decision of the founder"},
@@ -168,13 +171,15 @@ revert = "the engine's package, its test module, its manifests, its catalogue ma
 door = 5147
 round = 2
 id = "A1"
-disposition = "decided by the hand by the selected option's letter, \"the signing door's and the final maker's reports only\": the signing door is the checker the basis names, and the other doors' reports follow in the records parts"
+disposition = "decided by the hand as the ruling cited here directs: only two reports sit in the code pull request, the final maker's and the signing door's, and that door is the checker named by the basis; each other report follows in a records part"
+cite = "exchange/RULINGS_2026-10-14.md:9"
 
 [[decisions]]
 door = 5146
 round = 1
 id = "A15"
-disposition = "decided by the hand by the selected text, \"Record bytes change only by that one substitution, disclosed\": the home path alone is rewritten, and a report holding another form waits on his word"
+disposition = "decided by the hand as the ruling cited here directs: a report's bytes change only where the home path is replaced, and each replacement is disclosed; a report holding another form waits on his word"
+cite = "exchange/RULINGS_2026-10-14.md:33"
 
 [[decisions]]
 door = 5146
