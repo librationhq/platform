@@ -147,7 +147,7 @@
 # WHAT THIS CANNOT DO, said plainly so nobody reads it as more:
 #   1. It measures JSX **text nodes in source**, not the rendered DOM.
 #      Only a render is unfoolable; this suite has none, `web/`'s vitest
-#      harness has one. RETIRED 2026-10-25, "no gate ran it": CI has run it
+#      harness has one. RETIRED 2026-10-25, "it is in no gate (Q-15)": CI has run it
 #      since 2026-08-29 (ai-code-gates.yml:110-112, :120-135; refused unless
 #      green, :148, :162-172; web/package.json:10), but evals/run_evals.py's
 #      GATES has no web row. The extraction is inspected, not trusted: a floor

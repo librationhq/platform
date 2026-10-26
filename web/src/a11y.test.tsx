@@ -30,7 +30,7 @@
 //      network profile are unreachable here — proved below rather than
 //      asserted in prose.
 //
-// RETIRED 2026-10-25: the "suite outside CI" paragraph here is history. CI
+// RETIRED 2026-10-25: "AND THIS SUITE IS NOT GATED." here is history. CI
 // gates it since 2026-08-29 (wired ai-code-gates.yml:110-112; job :120-135
 // runs `npx vitest run`; refused unless green :148, :162-172); the script
 // is web/package.json:10. The local oracle's GATES (evals/run_evals.py:40)
