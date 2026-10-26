@@ -15,11 +15,11 @@
     "packages/spine/tests/stranger_capture.py": "d1fc9c4d31d0e7c44cd83ace1a497d89f47e6f3103e3a2b94f18925191a51f14",
     "packages/spine/tests/test_capability_ledger.py": "ae3e9fed63a07074aecd993f67c5ad3b84592e87a700b8fe684d1a3f5f44fe31",
     "packages/spine/tests/test_journey_1_member_reports.py": "8af2dbf8a955eff0e6183926aad4319d85435b482d261e38715ca9397924364f",
-    "packages/spine/tests/test_journey_2_operator_accepts.py": "d9a7c75e87c6287c6db87180834c1ffcb448ee3c184b90107fdfe4cc6c1e393f",
+    "packages/spine/tests/test_journey_2_operator_accepts.py": "713327076731ff04b1b9273d7f5636d8fb4277e7d0003d66e1a6847bceeffa6b",
     "packages/spine/tests/test_journey_3_recipient_guided.py": "0d02dd2609c9acc9185d8ba4a409ddfad44846664c9211720cb0ed474924f1ef",
     "packages/spine/tests/test_journey_4_maintainer_recovers.py": "58cf8c9fb3ed6ea293161a7bf85cb199cf452416bb2bd23a03fc26172c6f95d4",
     "packages/spine/tests/test_journey_5_verifier_establishes.py": "01591afc7dd4af6929c1535fca92eef0781a8c496b18ec9b4c17df0dd4ed9abb",
-    "packages/spine/tests/test_living_loop.py": "2ad86c75ef65a5f532ffae6f2048d94db50995065f0487724a2ab7e0c541c8d6",
+    "packages/spine/tests/test_living_loop.py": "791239153b23f23627b793b00d2d2c006497043a20afabc399292307ab9d0111",
     "packages/spine/tests/test_third_party_verifier.py": "823143676d9b60593d9012948f98d7e8912676b9a8b1fb76faf46a8c05ca8e4a",
     "tools/stranger.py": "e5bb2bbf80e15a9193f4da662a3b4f19de5abe3da1cf65395f581f2460cebae5",
     "verifier/verify_libration_export.py": "8efda8b728381e0602aee9b0dbe945efe72a585383ced30d453ef57af5d5f049"

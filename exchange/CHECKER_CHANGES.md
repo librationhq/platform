@@ -2198,3 +2198,33 @@ The apply harness printed:
 **Doors owed on this re-binding:** ruling 123's two, an ordinary door's signature over journey 1's bytes at `8af2dbf8…` and a second door's written NO. Door 5063's signature at `75407260…` covers the bytes before this note, not these.
 
 **Revert:** `git revert <this note's commit>`. No revert has been run.
+
+## 34 (provisional, PG-1) · 2026-10-26 — the page-delivery word, its two tables and its pins on a branch off main, with journey 2 and the living loop re-bound (rulings 64, 89, 123, 235 and 241; PR-187(1))
+
+*Written by maker 6664 inside branch `claude/c-pg1-delivery-6664`, off main `7d9185ace`, under ruling 235; unlanded. The number is provisional: main's last top-level entry is 33, and the hand gives the number at integration. Nothing above this entry is edited.*
+
+- **Carried:**
+  - This branch carries PG-1's 23 paths from the earlier PG-1 branch head `74c41371a`, byte for byte, with two exceptions: this entry, and the lines re-worded under ruling 241, which are, at this branch's head, `ARCHITECTURE.md:1076-1078`; lines 8-10, 18 and 49-51 of PG-1's migration under `db/migrations/`; `design/console/DESIGN.md:930`; `packages/spine/statespec/model.py:716-717`; `packages/spine/tests/test_migrations.py:1452-1461`; `web/src/console/lexicon.ts:252-253`; `packages/spine/page_delivery.py:14`; `packages/spine/api/oncall_roster.py:10`; and `packages/spine/tests/test_access_matrix.py:259`.
+  - The entry numbered 34 on the earlier PG-1 branches is not carried: it names commits that this branch does not hold. This entry takes its place.
+- **What changed in the instrument files against `7d9185ace`:**
+  - `packages/spine/tests/test_migrations.py` +27 −2: one `ALLOWED_WEAKENINGS` key for the version of PG-1's migration, which admits its one DROP CONSTRAINT, with the comment block above it (the hand re-keys both at integration); the ENABLE ALWAYS anchor 112 → 113 and the ENABLE RLS anchor 64 → 66.
+  - `db/apply_harness.py` +45 −0: the probe `probe_page_delivery_word()`, called in `main()` after the governed-handoff probe and before the GREEN line.
+  - `packages/spine/tests/test_access_matrix.py` +6 −2: the surface total 85 → 87.
+  - `packages/spine/tests/test_tenant_coherence.py` +14 −4: the internal RI trigger total 456 → 472, and the governed foreign-key pin 53 → 55.
+  - `packages/spine/tests/test_schema_immutability.py` +4 −1: `spine.oncall_roster` joins the census of insert-only tables.
+  - `packages/spine/tests/test_living_loop.py` +5 −1: the stop order gains `page_delivery` after `page`.
+  - `tools/stranger_sources.json` +2 −2: journey 2, `d9a7c75e87c6287c6db87180834c1ffcb448ee3c184b90107fdfe4cc6c1e393f` → `713327076731ff04b1b9273d7f5636d8fb4277e7d0003d66e1a6847bceeffa6b`; the living loop, `2ad86c75ef65a5f532ffae6f2048d94db50995065f0487724a2ab7e0c541c8d6` → `791239153b23f23627b793b00d2d2c006497043a20afabc399292307ab9d0111`. No other key moved.
+  - `design/console/DESIGN.md` +2 −2: in §11, the A20 row's derived counts (120 in the map, 94 event literals, 125 words across the six registries, 94 unmapped) and the A35 row's breakdown (85 event literals, FIVE of them reaching a real surface, with PG-1's word named in that clause).
+- **Why:**
+  - The card-scope widening: PG-1's migration restates `card_scope` whole from its newest statement (0127) and adds one token, `page.delivery_attempted`, to the card-free list, because a fold-quarantine page has no card and its delivery seal must then carry `scope`. With that token removed, the two blocks compare equal.
+  - The word's provenance, as every place in this branch records it. Provenance: the substitute founder settled this under A41, provisionally; the founder may overrule it at any time.
+  - Each pin moved by what PG-1 adds, as measured. Maker 6622 counted ENABLE ALWAYS +1 and ENABLE RLS +2 (112 and 64 over main's migrations, 113 and 66 with PG-1's), the surface total +2 (the two tables) and the RI trigger total +16 (four foreign keys, four triggers each). Maker 6630 measured the governed foreign-key pin by the test's own query (53 over main's migrations, 55 with PG-1's: `page_delivery_attempts_tenant_id_page_id_fkey` and `page_delivery_attempts_tenant_id_roster_revision_slot_fkey`) and took the A20 counts from `test_console_lexicon`'s derivation.
+  - The two bound files, under PR-187(1): the living loop's stop-order pin moves because its own failure message asks for it, and journey 2's bullet on the pager wire stopped being true at the build, so it is corrected in words alone, in a commit of its own.
+- **Ruling 123, for journey 2 and the living loop:**
+  - 1 and 2: owed; each is entered by a later dated line.
+  - 3: one digest per changed bound file, from → to, as listed above.
+  - 4: the refusals came first. `check_source()` refused `packages/spine/tests/test_living_loop.py` at commit `372352a3eb38d0e0f9aece904628ed19c0b1a50f` (2026-10-26T10:03:48Z) and `packages/spine/tests/test_journey_2_operator_accepts.py` at commit `71f43e604618c46a7552f6d5daa77c196b58baac` (2026-10-26T10:08:31Z).
+  - 5: this entry, the revert below and the digest line.
+- **Revert:** `git revert --no-edit <this entry's commit> 71f43e604618c46a7552f6d5daa77c196b58baac 055368afadbae58060aff0059e665585b0a25fd4 372352a3eb38d0e0f9aece904628ed19c0b1a50f` (newest first, all four together, never one alone).
+- **Digest:** the next digest after the landing.
+- **Rulings cited:** 64 at `exchange/RULINGS_2026-09-24.md:78` and 89 at `exchange/RULINGS_2026-09-24.md:989`, on the path an instrument edit takes to main; 123 at `exchange/RULINGS_2026-09-30.md:15`, on re-binding the replay's sources; 235 at `exchange/RULINGS_2026-10-11.md:5`, on who writes this entry; 241 at `exchange/RULINGS_2026-10-11.md:29`, on the re-worded lines; PR-187(1) at `exchange/PRESUMED_RULINGS.md:1905-1908`, on the bound-file corrections.
