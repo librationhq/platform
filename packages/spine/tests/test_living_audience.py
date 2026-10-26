@@ -1,19 +1,19 @@
 """G-A14-a (RA-1): a standing notice's LIVING audience is compared, by
 identity, with the audience its approval bound; a change beyond §7d row 6
-parks for a named human; nothing is applied and nothing is sent.
+is parked for a named person to answer; it applies and sends nothing.
 
 The witnesses of the hand's RA-1 plan (investigator 4763), its Errata 1 and
 its plan door (4774), written by a witness maker BEFORE any product byte, red
-first. The founder's rulings they rest on are recorded on the records branch
-and not yet on `main`, so they are cited here by date only: 2026-09-30, the
-comparison is planned afresh; 2026-09-30, a within-guard addition is recorded
-and nothing is sent until canon's addition ride exists; 2026-10-01, the guard
-is judged per direction on the approved count, and with nobody approved any
-addition parks.
+first. Three founder rulings underlie these witnesses, and they are kept
+on `main` as rulings 164, 175 and 178 of `exchange/RULINGS_2026-09-30.md`.
+Dated 2026-09-30: RA-1's comparison is worked out again from the start, and
+an addition inside the guard is logged while nothing goes out to it until
+canon can carry additions. Dated 2026-10-01: each direction meets the guard
+alone, against the approved count, and a count of zero parks every newcomer.
 
 FAILURE MODES, written before the code:
-  W1  a standing notice's audience changes beyond row 6 and no named human is
-      told; or a smaller change parks; or the park repeats; or something is
+  W1  the audience of a standing notice moves past row 6 with no named person
+      warned; or a smaller change parks; or the park repeats; or something is
       sent to the changed audience; or the park needs the mind.
   W2  row 6's strict boundary is computed with `>=`, rounding or floats, or
       the zero base drifts.
@@ -190,8 +190,8 @@ class Guard(unittest.TestCase):
                 (100, 6, True),
                 (20, 1, False),
                 (19, 1, True),
-                # With nobody approved, any addition parks: the founder's
-                # ruling of 2026-10-01, per direction on the approved count.
+                # Zero approved: one newcomer is already enough to park.
+                # Per direction, on that count (the founder, 2026-10-01).
                 (0, 1, True),
                 (0, 0, False)):
             with self.subTest(baseline=baseline, changed=changed):
@@ -393,7 +393,7 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
             "outrun the 250 ms yield: too slow to witness the race, which "
             "says nothing of the product")
         self.assertEqual(result.get("human", (None,))[0], 200,
-                         f"the named human's answer was refused: {result}")
+                         f"a named person's answer did not get 200: {result}")
         self.assertIn({"notice_id": notice, "error": "LockNotAvailable"},
                       result["organ"]["errors"], result)
         self.assertEqual(len(self._seals(notice)), sealed,
@@ -482,8 +482,8 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
 
 
 class LivingAudienceJourney(_Campus, unittest.TestCase):
-    """W1 — the end-to-end journey: a member's report, the worker's own
-    beats, a named human's routes, and the published verifier's verdict."""
+    """W1 — end to end: a member reports, the worker beats on its own, a
+    named person uses the routes, and the verifier we publish checks it all."""
 
     _report = loop.LivingLoop._report
     _notice_of = loop.LivingLoop._notice_of
@@ -575,8 +575,8 @@ class LivingAudienceJourney(_Campus, unittest.TestCase):
                          "an unchanged audience sealed an observation")
         self.assertEqual(self._held_parks(card), [])
 
-        # ── leg 2: one newcomer; 1 of 20 is not MORE than 1/20: recorded
-        # and nothing is sent (the founder's ruling of 2026-09-30).
+        # ── leg 2: one newcomer; 1 of 20 does not exceed 1/20, so it is
+        # logged and nothing goes out (the founder, dated 2026-09-30).
         _member(self.conn, "loop-newa", HALL, self.NEWCOMERS["loop-newa"])
         beat()
         seal = self._organ_seal(notice, 1, classification="within_guard",
