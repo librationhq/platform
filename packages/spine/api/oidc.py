@@ -48,9 +48,12 @@ above it moves.
   rotation; add one when a measurement asks for it, not before.
 * **No refresh tokens, no userinfo, no logout at the IdP.** The session this
   produces is the one `session.py` already mints and already expires (12h),
-  and a back-channel logout has nowhere to land while sessions are stateless
+  ~~"and a back-channel logout has nowhere to land while sessions are stateless
   (that residue is named in `session.py::logout` and is unchanged by this
-  arc).
+  arc)."~~ — CORRECTED 2026-10-26 (SR-1, maker 6620): and every session now
+  carries a revocable session id (`sid`) that `session.py::logout` ends
+  server-side. A logout begun at the IdP (back-channel or front-channel) is
+  still not here.
 * **No `at_hash`/`auth_time`/`acr`.** The code flow hands the ID token
   straight back over TLS from the token endpoint, which is what makes
   `at_hash` optional; the rest are policy claims nobody here has ruled on.
