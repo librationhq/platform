@@ -53,6 +53,10 @@ import unicodedata
 # A hit is not told apart by tense: a matching past disclosure takes the same
 # lane, hold, page and emergency SMS reply as a present danger. R218's
 # own-screen crisis/confidential resources, SV1, GS1b, EM2x and TW3 remain owed.
+# v1.14 — not a lexicon version: it labels the reserved-word rule at the foot
+# of this file (`RESERVED_WORD_VERSION`), sealed under its own `reserved_word`
+# key. `tripwire_hit` is unchanged, so the lexicon stays v1.7; v1.8 to v1.13
+# are skipped because an unlanded lexicon line already used them.
 TRIPWIRE_VERSION = "v1.7"
 
 # English + Spanish seed, from §5.1a's own examples. Three term classes:
@@ -374,6 +378,34 @@ _SEXUAL_VIOLENCE_STEMS = [
 # both interpreters rather than being green on one and unrun on the
 # other. `damper._script_evidence` carries the same defect and the same
 # refutation; see the block above it.
+#
+# **APPENDED 2026-09-30 (ruling 127, EM-2; door 4738's A6): THE EMERGENCY
+# LANE NOW READS THE TABLE ON THREE MORE EXPRESSIONS, NONE OF THEM IN THE
+# FOUR ABOVE.** `reserved_word_hit` (bottom of this file) runs after this
+# fold and adds (1) `[^\W_]`, the same `\w` table `\b` reads; (2)
+# `str.isdecimal` with `unicodedata.decimal`, which reads another script's
+# digits as their values; (3) `str.casefold`. It is the first branch of
+# `damper.priority_of` on a text, through `intake.engages`. Driven over the
+# whole plane on both tables (door 4738 on the prototype; maker 4759 on the
+# built function, the same counts): `c + "SOS"` is held on 15.0.0 only for
+# 5,026 code points and `"SOS" + c` for 5,030, none on 16.0.0 only; "911"
+# in 8 decimal-digit scripts is held on 16.0.0 only (named by their digit
+# zero: U+10D40, 116D0, 116DA, 11BF0, 16130, 16D70, 1CCF0, 1E5F1), which
+# CI's 3.12 cannot witness. The command is written out beside the same
+# note in `damper.py`. OPEN, not cured: the fork above stays his.
+#
+# **APPENDED 2026-10-01 (door 4784's A4): THAT NOTE IS EXACT FOR ITS TWO
+# PROBES, NOT EXHAUSTIVE, AND IT DID NOT SAY WHICH WAY EACH RUNS.** A third
+# probe — every code point c standing in for one character of each
+# reserved word, `reserved_word_hit(w[:i] + c + w[i+1:])` — holds 27 code
+# points on 16.0.0 only and none on 15.0.0 only (maker 4759, the built
+# function, python3.12 and python3.14): the 11 OUTLINED LATIN CAPITAL
+# letters the words spell with (U+1CCD8, 1CCDA, 1CCDC, 1CCE2, 1CCE3,
+# 1CCE4, 1CCE7, 1CCE8, 1CCE9, 1CCEA, 1CCEE) and the digits 1 and 9 of the 8
+# digit scripts named above. So the direction splits: beside the word
+# (`c + "SOS"`, `"SOS" + c`) CI's 3.12 holds MORE; for these stand-ins and
+# those scripts' "911" the interpreter that SHIPS (`Dockerfile`'s runtime,
+# 3.14) holds more. Still OPEN, still his.
 def _fold(text: str) -> str:
     norm = unicodedata.normalize("NFKD", text.lower().replace("’", "'"))
     return "".join(c for c in norm if not unicodedata.combining(c))
@@ -494,3 +526,43 @@ _PATTERN = re.compile(
 
 def tripwire_hit(content_text: str) -> bool:
     return _PATTERN.search(_fold(content_text)) is not None
+
+
+# RULING 127 (2026-09-30; exchange/RULINGS_2026-09-30.md:43-47), cited and
+# not quoted. In this file's words: on a text, a body made wholly of reserved
+# words, or one in which 911 or SOS is a separate word, places the hold and
+# pages; the two longer reserved words within more text belong to the
+# tripwire alone, since facilities texts use them plainly. The
+# reading built is the hand's, ~~put to him in the digest~~ to be put to
+# him in the digest (door 4784's A6, 2026-10-01: no digest carries it
+# yet): a word is a run
+# of letters and digits (the token reading kept with the ruling: edged by
+# anything that is neither, and blind to case) taken after
+# THIS lexicon's own `_fold` — so a compatibility form, a combining mark
+# of nonzero class and another script's decimal digits are the word too
+# — and a wholly reserved body is every word reserved. No emoji, and no
+# form split by dots or dashes (S.O.S., 9-1-1): those widen his words and
+# are his. The lexicon
+# above is untouched; this is a second rule beside it, and
+# ~~`intake.engages` is where the two become one answer for a text~~
+# `intake._verdicts` is the one place the two are read for a text:
+# `intake_report`'s hold and sealed verdicts read it directly, and
+# `intake.engages` (the lane, the carve-out, the quarantine's lane, the
+# SMS reply) reads it too. (Corrected 2026-10-01 by maker 4759, door
+# 4784's B1: `intake_report` had computed the pair itself.)
+RESERVED_WORD_VERSION = "v1.14"
+_RESERVED = frozenset({"emergency", "911", "urgent", "sos"})
+_ANYWHERE = frozenset({"911", "sos"})
+_TOKEN = re.compile(r"[^\W_]+")  # ~~letters and digits~~; `_` is a boundary
+# (2026-10-01, door 4784's A8: `[^\W_]` is every letter and EVERY numeric —
+# digits, and No/Nl too, such as U+0BF0 — so "letters and digits" here and
+# in the reading above is the approximation, and this pattern the rule.)
+
+
+def reserved_word_hit(content_text: str) -> bool:
+    """Every word reserved, or 911 or SOS standing apart (ruling 127)."""
+    words = ["".join(str(unicodedata.decimal(c)) for c in t)
+             if t.isdecimal() else t
+             for t in _TOKEN.findall(_fold(content_text).casefold())]
+    return bool(words) and (all(w in _RESERVED for w in words)
+                            or not _ANYWHERE.isdisjoint(words))
