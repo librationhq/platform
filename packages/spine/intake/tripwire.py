@@ -48,7 +48,7 @@ import unicodedata
 # named cuts in the GS plan/door) are observations, not a current proved bound.
 # evidence/briefs/drive_d02_claims.py remains unchanged, stale and unexecuted.
 # The selected "dragging her into" gate remains: it loses bare "dragging her"
-# and unlisted continuations; retained A3 phrases recover only their own cases.
+# plus any ending not on the list; the A3 entries kept win back just the cases they cover.
 # NEVER trade a false positive away for a false negative; gate the phrase, or keep the noise
 # A hit is not told apart by tense: a matching past disclosure takes the same
 # lane, hold, page and emergency SMS reply as a present danger. R218's
