@@ -253,6 +253,9 @@ export const LEXICON: Record<string, string | null> = {
   // settled this under A41, provisionally; the founder may overrule it at any time.
   'event:page.acknowledged': null,
   'event:page.delivery_attempted': null,
+  // PG-2's word: it seats no sentence, so `null`. Provenance: the substitute founder
+  // settled this under A41, provisionally; the founder may overrule it at any time.
+  'event:page.manual_fallback_recorded': null,
   'event:page.sent': null,
   'event:page.stale_escalated': null,
   'event:protect.obligation_discharged': null,
