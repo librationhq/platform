@@ -459,8 +459,9 @@ async function restPoint(page: Page) {
 /** `scrollY` once the scroll an input caused has ended and the page holds
  *  still. `settle(page, label, act)` counts the document's `scroll` and
  *  `scrollend` events from just before `act` (the input), waits two
- *  animation frames, then waits until a `scrollend` has come after a
- *  `scroll`, or, where no `scroll` comes within NO_SCROLL_MS of those
+ *  animation frames, then, once a `scroll` has been counted, waits until a
+ *  `scrollend` has been counted too (the two counts are compared, not their
+ *  order), or, where no `scroll` is counted within NO_SCROLL_MS of those
  *  frames (a page that cannot scroll, or one already at the target), for
  *  that bound; then it takes three reads 50 ms apart that agree. Measured
  *  in the installed Chrome, instant and smooth: `scrollend` fires once for
@@ -738,14 +739,15 @@ async function differing(page: Page, a: string, b: string, clip: ReturnType<type
 /** Both rules on one focus change, after the caller's Tab, which the caller
  *  sends through `settle()` so that any scroll it caused has ended. Every
  *  comparison is made at ONE scroll offset, the focused one, O:
- *   - the pointer is moved to a `restPoint()` at O, and the focused look and
- *     screenshot are taken there;
- *   - if O is the offset of the unfocused look and pair taken before Tab,
- *     those are the reference (the unscrolled path);
- *   - otherwise Tab scrolled the page (the scrolled path): the link's own
- *     animations are waited for (bounded), focus is removed by `blur()`,
- *     which does not scroll, the page and the link are waited for again,
- *     the offset must still be O, the unfocused look at O must paint, family
+ *   - the pointer is moved to a `restPoint()` at O; where O differs from the
+ *     offset of the first unfocused screenshot taken before Tab (Tab
+ *     scrolled the page), the link's own animations are waited for
+ *     (bounded); then the focused look and screenshot are taken at O;
+ *   - where O is that offset (the unscrolled path), the unfocused look and
+ *     pair taken before Tab are the reference;
+ *   - otherwise (the scrolled path) focus is removed by `blur()`, which
+ *     does not scroll, the page and the link are waited for again, the
+ *     offset must still be O, the unfocused look at O must paint, family
  *     by family, what the unfocused look before Tab painted (so a change
  *     focus made and blur did not undo cannot be the reference), and the
  *     unfocused pair is taken at O; focus is then given back to the link by
