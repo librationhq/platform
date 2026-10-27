@@ -8,25 +8,25 @@
 # the final maker's report by its file name. Never the code door's report. `signing_door` is absent at dry and
 # named before `run`.
 #
-# The final maker: maker 6551's round-14 report (the last maker of the branch's head), which the hand saves from its
+# The final maker: maker 6566's round-15 report (the last maker of the branch's head), which the hand saves from its
 # hand-back at the path below before its dry run: line 1 is the save header "*Saved verbatim from the report of
 # <role> <N> on the landing engine; nothing below this line is added or removed.*", then one empty line, then the
 # report's bytes unchanged. Saved after this manifest's commit, it is pinned at the dry run (`sha256 = "at-dry"`,
 # admitted only with `tip = "self"`) and compared at run.
 # The lane: the engine reports in the hand's checkout whose bytes, as their records part's diff would hold them,
-# the ruling-241 screen finds clean: twelve, the Codex hand's second reversal preparation and its register preparation,
-# the round-8 to round-13 maker reports (makers 6511, 6516, 6519, 6537, 6538 and 6539), the round-10 ordinary and bypass
-# doors' reports (6531, 6532) and the banner doors' reports on the round-10 and round-13 packages (6534, 6546), saved in
-# the header form above.
+# the ruling-241 screen finds clean: fourteen, the Codex hand's second reversal preparation and its register preparation,
+# the round-8 to round-14 maker reports (makers 6511, 6516, 6519, 6537, 6538, 6539 and 6551), the round-10 ordinary and
+# bypass doors' reports (6531, 6532) and the banner doors' reports on the round-10, round-13 and round-14 packages (6534,
+# 6546, 6557), saved in the header form above.
 # Every other engine report the hand holds, 36 of them, maker 6504's round-7 report, precheck 6524's and the two
 # disclosure doors' (6533, 6544) among them,
 # is named not-carried with the class the screen gives it (a private working path, words the screen classes as new, or
-# both) and waits on the founder's word, beside the three held earlier: two prechecks for their person data and an
-# incomplete bypass door.
+# both) and waits on the founder's word, beside the three held earlier: two prechecks for their person data and a
+# bypass door's report held beside them.
 # A lane row pins its last line only where that line holds no private path and no commit outside this branch's
 # history; its sha256 binds every byte either way.
 #
-# Refreshed by maker 6328 (2026-10-25) against main 7d9185ace: the lane then named every engine report the record
+# Refreshed by maker 6328 against main 7d9185ace: the lane then named every engine report the record
 # held, the Codex hand's reversal reports among them, and the merge note was re-measured; the screen above has since
 # held most of them back. `base` stays the merge base of main and the tip, which checks.base requires
 # (`git merge-base HEAD <tip>`); at main 7d9185ace it is still 35ce008d8, since the branch has not merged main.
@@ -39,7 +39,7 @@ branch = "claude/landing-engine-5143"
 tip = "self"
 base = "35ce008d87b58d68e6a5d44430c3bb081102fbbe"
 ruling_tag = "UNDER RULING 278"
-rulings = "278 279 286 287 290"
+rulings = "278 279 282 286 287 290 241 123 13"
 
 [deps]
 # ruling 282: nothing beyond main's register state, read at the run.
@@ -102,6 +102,24 @@ line = 15
 opening = "## 123 · "
 what = "the stranger-source contract, untouched here"
 
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 19
+opening = "**282 — "
+what = "each unit landing after its true dependencies, as its manifest declares them"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 29
+opening = "**Ruling 241 — "
+what = "a ruling cited by its number and line, its words never typed"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-12.md"
+line = 262
+opening = "## 13. "
+what = "its three conditions for a landing"
+
 [records]
 door_tag = "ENGINE"
 globs = ["exchange/session-2026-10-11-claude/*ENGINE*"]
@@ -112,7 +130,7 @@ globs = ["exchange/session-2026-10-11-claude/*ENGINE*"]
 # 800,000-byte limit of the CI door (MAX_DIFF_BYTES), and below 761,123 bytes, the size of PR #335, which that door could
 # not judge. The same value splits the records lane (carry.lanes).
 split_bytes = 550_000
-final_maker = { path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-engine-r14-6551-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-engine-r15-6566-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/M-ENGINE-REVERSAL-5166-round2-preparation.md", sha256 = "a4fc42684c2a69f3c8696526f8a2fe9a65b2982f07a6ae40c437ac2fd65657b7", last = "PREPARED"},
   {path = "exchange/session-2026-10-11-claude/M-ENGINE-REGISTER-5169-preparation.md", sha256 = "208d063b9a6314c57314e91da481a6e17769c1870d30551de6e8e5c1313c5a99", last = "PREPARED"},
@@ -126,11 +144,13 @@ lane = [
   {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-engine-r12-6538-report.md", sha256 = "a17d3c52c8f993b821059008d4230d280e5c947d97776b4305c82428d4f475e2"},
   {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-engine-r13-6539-report.md", sha256 = "14f9478e006518104bfd7c4c2d1fc50d7ebd22018099d6af929bd0f0086fc28b"},
   {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-banner-r2-6546.md", sha256 = "0b918bb4406a1427c3f6898137aa1f1489c8c16d46e27be07b77a7e564bf313a"},
+  {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-engine-r14-6551-report.md", sha256 = "fcda641d52d76b68ab245a2f7af07d18b3108524b0068eb56a7f8605c0944123"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-banner-r3-6557.md", sha256 = "fb7d3c9274f7e47054144d8408808bbd4b2476ad9612dac0f05bfe8dc743d291"},
 ]
 not_carried = [
   {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-precheck-r3-6401.md", why = "its bytes fail the guard on person data, which names the kind phone; it is held for a decision of the founder"},
   {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-precheck-c5c-6419.md", why = "its bytes fail the guard on person data, which names the kind phone; it is held for a decision of the founder"},
-  {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-bypass-r3-6405.md", why = "a bypass door's report, incomplete by its own heading, whose blocking section names no defect; it stays held beside the two person-data prechecks while the founder weighs all three"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-bypass-r3-6405.md", why = "a bypass door's report, held beside the two person-data prechecks while the founder weighs all three"},
   {path = "exchange/session-2026-10-11-claude/INV-LANDING-ENGINE-5141.md", why = "its bytes name a private working path and hold words the ruling-text screen classes as new, so it is held until the founder gives his word"},
   {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-5143-report.md", why = "its bytes name a private working path and hold words the ruling-text screen classes as new, so it is held until the founder gives his word"},
   {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-5143-round2-report.md", why = "its bytes name a private working path, so it is held until the founder gives his word"},
@@ -171,8 +191,8 @@ not_carried = [
 
 [substance]
 what_it_is = '''
-The landing engine, whose package docstring opens: "One tool, driven by a per-unit TOML manifest (`tools/landing/manifests/<unit>.toml`), performs every check the eight bespoke landing windows performed, generates each sentence of the five landing texts that its own measurements determine, carries the evidence in two lanes (ruling 279) with the home path of the account redacted (ruling 287), splits records pull requests so that each stays below the cap of the CI door (ruling 290), and drives a landing to its gate. Its own code runs no `git commit`, no `git push` and no pull-request merge (a `merge` unit's merge is `--no-commit`, then quit; a `merge-tree` unit's is `git merge-tree --write-tree`, then `git read-tree`): the hand merges."
-Its commands are `check`, `dry`, `run`, `gate` and `records`, and every refusal is one line opening "REFUSE: ". Its catalogue map, tools/landing/CATALOGUE_MAP.md, traces each check of the windows' catalogue to where the engine does it: for a check the engine performs, it names the test that tampers a fixture so that the check must refuse where one exists, and says why where none does; for a check generated away or dropped, it gives the reason. Its witnesses are one hermetic test module, packages/spine/tests/test_landing_engine.py.
+The landing engine, whose package docstring opens: "One tool, driven by a per-unit TOML manifest (`tools/landing/manifests/<unit>.toml`), performs each check of the eight bespoke landing windows except those its catalogue map marks generated away or dropped, generates each sentence of the five landing texts that its own measurements determine, carries the evidence in two lanes (ruling 279) with the home path of the account redacted (ruling 287), splits records pull requests so that each stays below the cap of the CI door (ruling 290), and drives a landing to its gate. Its own code runs no `git commit`, no `git push` and no pull-request merge (a `merge` unit's merge is `--no-commit`, then quit; a `merge-tree` unit's is `git merge-tree --write-tree`, then `git read-tree`): the hand merges."
+Its commands are `check`, `dry`, `run`, `gate` and `records`, and each refusal it makes is one line opening "REFUSE: ", while a command line that argparse cannot parse is refused by argparse's own usage message. Its catalogue map, tools/landing/CATALOGUE_MAP.md, traces each check of the windows' catalogue to where the engine does it: for a check the engine performs, it names the test that tampers a fixture so that the check must refuse where one exists, and says why where none does; for a check generated away or dropped, it gives the reason. Its witnesses are one hermetic test module, packages/spine/tests/test_landing_engine.py.
 '''
 what_it_does_not_do = '''
 - it writes to no remote of its own: `scripts/land.sh`, which the gate runs, pushes the branch and opens the pull request; its own network reads are the remote's branch heads by `git ls-remote`, the open pull requests by `gh pr list`, and, in the gate, the commit at the head of that pull request by `gh pr view` and that commit's check runs by `gh api`, both read each minute for up to an hour;
@@ -181,7 +201,7 @@ what_it_does_not_do = '''
 - the field rule's ceiling: a single digit, a spelled number, a hex run under seven characters and the words it does not list pass, and the door reads the rest.
 '''
 what_does_not_change = '''
-No product code, no migration and no checker of the suite. Every file the unit adds is under tools/landing/ (the engine's package, its manifests and its catalogue map, tools/landing/CATALOGUE_MAP.md) or is its test module, packages/spine/tests/test_landing_engine.py. It changes two files it does not add: the checker-change register, exchange/CHECKER_CHANGES.md, where it appends the engine's one entry and removes no line; and the architecture map, ARCHITECTURE_MAP.md, where the test module is listed and its directory's file count moves by one.
+No product code, no migration and no existing checker of the suite: the suite gains one test module, the unit's own, and no other test changes. Every file the unit adds is under tools/landing/ (the engine's package, its manifests and its catalogue map, tools/landing/CATALOGUE_MAP.md) or is its test module, packages/spine/tests/test_landing_engine.py. It changes two files it does not add: the checker-change register, exchange/CHECKER_CHANGES.md, where it appends the engine's one entry and removes no line; and the architecture map, ARCHITECTURE_MAP.md, where the test module is listed and its directory's file count moves by one.
 '''
 checker_moves = '''
 - none: the unit adds its own test module and moves no existing checker.

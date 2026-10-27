@@ -1,13 +1,13 @@
 """tools/landing — THE LANDING ENGINE (the founder's ruling 278 of 2026-10-14).
 
 One tool, driven by a per-unit TOML manifest (`tools/landing/manifests/<unit>.toml`),
-performs every check the eight bespoke landing windows performed, generates each sentence
-of the five landing texts that its own measurements determine, carries the evidence
-in two lanes (ruling 279) with the home path of the account redacted (ruling 287), splits
-records pull requests so that each stays below the cap of the CI door (ruling 290), and
-drives a landing to its gate. Its own code runs no `git commit`, no `git push` and no
-pull-request merge (a `merge` unit's merge is `--no-commit`, then quit; a `merge-tree`
-unit's is `git merge-tree --write-tree`, then `git read-tree`): the hand merges.
+performs each check of the eight bespoke landing windows except those its catalogue map marks
+generated away or dropped, generates each sentence of the five landing texts that its own
+measurements determine, carries the evidence in two lanes (ruling 279) with the home path of
+the account redacted (ruling 287), splits records pull requests so that each stays below the
+cap of the CI door (ruling 290), and drives a landing to its gate. Its own code runs no
+`git commit`, no `git push` and no pull-request merge (a `merge` unit's merge is `--no-commit`,
+then quit; a `merge-tree` unit's is `git merge-tree --write-tree`, then `git read-tree`): the hand merges.
 
     python3 -m tools.landing check   --manifest M --clone C --hand H
     python3 -m tools.landing dry     --manifest M --clone C --hand H --out DIR
@@ -15,10 +15,12 @@ unit's is `git merge-tree --write-tree`, then `git read-tree`): the hand merges.
     python3 -m tools.landing gate    --manifest M --clone C --hand H --out DIR
     python3 -m tools.landing records --manifest M --clone C --hand H --out DIR --part K
 
-Every refusal is one line opening `REFUSE: `; the process then exits 1 (fail
-closed). `CATALOGUE_MAP.md` traces every check of the windows' catalogue
-(`exchange/session-2026-10-11-claude/INV-LANDING-ENGINE-5141.md` §1) to the
-function and test that implements it here, or says why it is generated away.
+Every refusal the engine makes is one line opening `REFUSE: `, and the process then exits 1
+(fail closed); a command line that argparse cannot parse is refused by argparse's own usage
+message on stderr, with exit 2. `CATALOGUE_MAP.md` traces every check of the windows' catalogue
+(`exchange/session-2026-10-11-claude/INV-LANDING-ENGINE-5141.md` §1) to the function that
+performs it and the test that makes it refuse where one exists, or says why it is generated
+away or dropped.
 
 This file holds what every module shares: the refusal, the git runner, and the
 facts that are the same for every landing.

@@ -41,7 +41,7 @@ def oracle_running() -> bool:
 
 
 def hold(c) -> None:
-    # no load, CPU or headroom ceiling: the founder's ruling of 2026-10-25, not yet on main
+    # no load, CPU or headroom ceiling: the windows' load hold rested on ruling 284, which rules session pacing, not load
     if oracle_running():
         refuse("another gate's oracle is running on this host (a Python interpreter on evals/run_evals.py): the gate "
                "waits (the rule the hand keeps for a quiet host, which ruling 288 names)")

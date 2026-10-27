@@ -1300,7 +1300,7 @@ class LandingEngine(unittest.TestCase):
         return mock.patch.object(gate, "run", answer)
 
     def test_no_load_holds_the_gate(self):
-        # no load, CPU or headroom gate: the founder's ruling of 2026-10-25, not yet on main
+        # no load, CPU or headroom gate: the windows' load hold rested on ruling 284, which rules session pacing, not load
         with mock.patch.object(os, "getloadavg", lambda: (30.0, 30.0, 30.0)), self.host("/bin/zsh\n"):
             self.assertIsNone(gate.hold(None))
 
