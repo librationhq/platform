@@ -26,22 +26,29 @@
 //
 // CONTENT LOSS. `layout()` (L1, L2, L4(a)/(b)) refuses, in the scopes each
 // leg names, content wider than its box (a visible overflow only where it
-// leaves the parent's padding box or meets an element sibling's box),
-// content taller than a box that does not scroll vertically, a box that
-// leaves the viewport horizontally or lies above the document's top, a box
-// cut by a clipping ancestor, a box in the document's flow whose bottom no
-// measured user scroll reaches (the reach is measured by a real mouse wheel
-// and a real End key, the smaller of the two), and a box fixed to the
-// viewport that leaves it. Allowed by design: content inside an element
+// leaves the padding box of the nearest ancestor that is not inline, or
+// meets an element sibling's box; an inline element is judged by its line
+// fragments), content taller than a box that does not scroll vertically, a
+// box that leaves the viewport horizontally or lies above the document's
+// top, a box cut by a clipping ancestor, a box in the document's flow whose
+// bottom no measured user scroll reaches (the reach is measured by a real
+// mouse wheel and a real End key, the smaller of the two, each read once
+// its scroll has ended), and a box whose computed `position` (its own or an
+// ancestor's) is `fixed` that leaves the viewport (under a transformed,
+// filtered or `contain` ancestor such a box scrolls with the document and
+// is refused all the same: a false red). Allowed by design: content inside an element
 // scroller (whose own scrolling is not measured), and a visible overflow
-// into the parent's padding that meets no sibling. It cannot see content
+// into that ancestor's padding that meets no sibling. It cannot see content
 // hidden by `clip-path` or `clip`, a transform, `opacity`, colour or
 // `font-size: 0`; content removed by `display: none` or hidden by
 // `visibility: hidden`; text cut inside an inline box; text that overflows
 // toward its box's start edge (`scrollWidth` does not count it); overlap
 // between boxes that each fit their own box, an overflow onto an element
 // that is not a sibling, or one painted over a sibling text run; a reach by
-// touch, PageDown or a scrollbar; anything outside those scopes. In L1 and
+// touch, PageDown, the arrows, Space or a scrollbar; a reach the page takes
+// back after it is read; anything outside those scopes, including a box
+// outside them painted over content inside them (a fixed overlay appended
+// to `body` that covers the emergency numbers is not seen). In L1 and
 // L2 the axe and L3 assertions are soft (`expect.soft`): each still fails
 // its test, and `layout()` still runs after them, so its own refusal is
 // reported beside theirs.
@@ -49,11 +56,26 @@
 // FOCUS (L2, L4(d)). Focusing the banner's link must change what some
 // property family paints (`focusChange()`) and must change at least one
 // pixel in a clip around the link, on a page shown still by two unfocused
-// screenshots that agree. Neither rule judges whether the change is visible
-// enough: contrast is not measured. MOTION (L4(c)): durations, running Web
-// Animations, and any box rect or transform that changes between two samples
-// 350 ms apart; motion that returns to the same place at both samples is
-// not seen.
+// screenshots that agree, every screenshot and look of one comparison at
+// one asserted scroll offset, the focused one: where Tab scrolls the page,
+// the unfocused reference is taken again there (`focusJudged()`). Neither
+// rule judges whether the change is visible enough: contrast and the
+// changed area are not measured (an outline at alpha 0.01 counts). The clip
+// holds only the link's box grown by its outline's and box-shadow's
+// extents, and the painted-property rule reads only its families, so an
+// indicator drawn outside the clip (an underline far below the text, a
+// pseudo-element) or made only by a property outside the families
+// (`text-underline-offset`, `font-weight`, `transform`, `::before` or
+// `::after`, an ancestor's `:focus-within`) is refused: a false red. Under
+// emulated forced colours the families are read from computed colours,
+// which there do not track what Chrome paints; the pixel rule decides.
+// MOTION (L4(c)): durations, running Web Animations, and any box rect or
+// transform that changes between two samples 350 ms apart. Not seen: motion
+// back in the same place at both samples; motion that moves no box rect or
+// transform (a background position, an animated image, a canvas or video, a
+// colour or opacity change, a pseudo-element); motion that ends before the
+// first sample, which is taken after the load, the `main` wait and axe's
+// injection.
 //
 // ALSO UNSEEN: L2 reads the banner's 911 and 555-0199 from
 // `textContent`, so a number hidden by `font-size: 0`, colour, `clip-path`
@@ -223,10 +245,12 @@ async function identity(page: Page, route: string) {
  *   (i)   content wider than its box: `scrollWidth > clientWidth + 1` where
  *         `overflow-x` is hidden or clip (loss) or auto or scroll (two-
  *         dimensional scrolling); where it is visible, content that leaves
- *         the parent's padding box, and content past the box's own edge
- *         that meets the border box of any element sibling with a non-empty
- *         box (text painted over another box; the rules and the measured
- *         cause are beside the code);
+ *         the padding box of the nearest ancestor whose display is neither
+ *         `inline` nor `contents` (an inline element: a line fragment whose
+ *         right edge leaves it), and content past the box's own edge that
+ *         meets the border box of any element sibling with a non-empty box
+ *         (text painted over another box; the rules and the measured cause
+ *         are beside the code);
  *   (ii)  content taller than its box, `scrollHeight > clientHeight + 1`,
  *         unless `overflow-y` is auto or scroll;
  *   and for each element with a non-empty box:
@@ -236,14 +260,19 @@ async function identity(page: Page, route: string) {
  *   (iv)  a box cut by a clipping ancestor: horizontally by any ancestor whose
  *         `overflow-x` is not `visible`, vertically by any whose `overflow-y`
  *         is hidden or clip;
- *   (v)   a box in the document's flow (neither fixed to the viewport nor
- *         inside an element scroller) whose bottom, in document coordinates,
- *         lies below the measured reach plus the viewport's height, plus
- *         1 px: no user scroll reaches it (`reach()` measures the reach by a
- *         real wheel and a real End key; the vertical twin of (iii)'s top);
- *   (vi)  a box fixed to the viewport (its own computed `position`, or an
- *         ancestor's met before any element scroller, is `fixed`) that
- *         leaves the viewport on any side: no scroll moves it.
+ *   (v)   a box in the document's flow (neither of computed fixed position
+ *         nor inside an element scroller) whose bottom, in document
+ *         coordinates, lies below the measured reach plus the viewport's
+ *         height, plus 1 px: no user scroll reaches it (`reach()` measures
+ *         the reach by a real wheel and a real End key, each read once its
+ *         scroll has ended; the vertical twin of (iii)'s top);
+ *   (vi)  a box whose own computed `position`, or an ancestor's met before
+ *         any element scroller, is `fixed`, that leaves the viewport on any
+ *         side: fixed to the viewport, no scroll moves it. Under an ancestor
+ *         that is its containing block (a transform, a filter, `contain`) the
+ *         box scrolls with the document, a scroll may reach it, and (vi)
+ *         still refuses it: a false red, not a pass; the message says what
+ *         was read (the computed position).
  *  An element scroller is an ancestor below the root whose `overflow-y` is
  *  auto or scroll (`body` only where its overflow is not propagated to the
  *  viewport, that is, where the root's overflow is not `visible`). Content
@@ -252,8 +281,8 @@ async function identity(page: Page, route: string) {
  *  fails, and so does a box cut on any side by any ancestor whose overflow is
  *  not `visible`. ALLOWED BY DESIGN: content inside an element scroller
  *  below that scroller's visible part (whether the scroller can be scrolled
- *  is not measured), and a visible overflow into the parent's padding that
- *  meets no sibling. Each (v) and (vi) refusal carries the wheel's reach, the
+ *  is not measured), and a visible overflow into the padding box (i) compares
+ *  against that meets no sibling. Each (v) and (vi) refusal carries the wheel's reach, the
  *  End key's reach and the document's `scrollHeight - innerHeight`. CANNOT
  *  SEE: content hidden by `clip-path` or `clip`, a transform, `opacity`,
  *  colour or `font-size: 0`; content removed by `display: none` (it has no
@@ -263,8 +292,12 @@ async function identity(page: Page, route: string) {
  *  (`scrollWidth` does not count it); two boxes that each fit their own box
  *  but overlap each other; an overflow onto an element that is not a
  *  sibling, or onto a sibling TEXT RUN (only element siblings' boxes are
- *  read); a reach by any input other than the wheel and End (touch,
- *  PageDown, a scrollbar drag); anything outside the scopes it is given. */
+ *  read), or an inline fragment over a sibling's box; a reach by any input
+ *  other than the wheel and End (touch, PageDown, the arrows, Space, a
+ *  scrollbar drag); a reach the page takes back after it is read; anything
+ *  outside the scopes it is given, including a box outside them painted
+ *  over content inside them (a fixed overlay appended to `body` that covers
+ *  the emergency numbers is not seen). */
 async function layout(page: Page, scopes: string[]) {
   const reached = await reach(page)
   return page.evaluate(([sels, rc]) => {
@@ -298,23 +331,51 @@ async function layout(page: Page, scopes: string[]) {
         const cs = getComputedStyle(el)
         // (i). The scope root keeps round 1's exact rule (no 1 px tolerance).
         // A box whose `overflow-x` is visible is refused where its content
-        // leaves its PARENT's padding box, and where the content past its own
-        // edge meets an element sibling's border box. Overflow that stays in
-        // the parent's padding and meets no sibling hides and overlaps
+        // leaves the padding box of `q` (below), and where the content past
+        // its own edge meets an element sibling's border box. Overflow that
+        // stays in that padding and meets no sibling hides and overlaps
         // nothing. Measured at main: under 200% at 320, `/emergency-help`'s
         // h1 has one word 271 px wide in a 240 px box, drawn inside `main`'s
         // 40 px right padding and the viewport, beside no sibling. (A visible
         // `overflow-x` computes with a visible `overflow-y`, so any vertical
         // overflow of such a box is refused by (ii) whatever it meets.)
+        // No comparison reads an inline box's size: an inline box
+        // (computed `display: inline`) reports `clientWidth` and
+        // `scrollWidth` 0. So the padding box compared against is that of
+        // the nearest ancestor whose display is neither `inline` nor
+        // `contents` (`q`), and an inline element is judged by its own
+        // client rects (one per line fragment): a fragment whose right edge
+        // passes `q`'s padding box is refused. The allowance applies alike:
+        // inline content inside `q`'s padding is allowed. The sibling test
+        // below needs content past the element's own box, which an inline
+        // element does not have (its content IS its box), so it runs for
+        // non-inline elements only; an inline fragment over a sibling box is
+        // the overlap of boxes named under CANNOT SEE. Measured: a nowrap run
+        // inside a `<strong>` that leaves `main` at 320 is refused here and
+        // by its block container's own rule-(i) check (its `scrollWidth`
+        // counts the run), and by (iii) where it leaves the viewport.
         const p = el.parentElement
-        const visibleX = el !== sc && cs.overflowX === 'visible' && !!p
-        const wide = !visibleX || !p
-          ? el.scrollWidth > el.clientWidth + (el === sc ? 0 : 1)
-          : r.left + el.clientLeft + el.scrollWidth
-            > p.getBoundingClientRect().left + p.clientLeft + p.clientWidth + 1
-        if (wide) out.push(`${name}: content wider than its box, `
-          + `scrollWidth ${el.scrollWidth} > clientWidth ${el.clientWidth}, overflow-x ${cs.overflowX}`)
-        if (visibleX && p && el.scrollWidth > el.clientWidth + 1) {
+        let q = p
+        while (q && q !== de && ['inline', 'contents'].includes(getComputedStyle(q).display)) q = q.parentElement
+        const inline = el !== sc && cs.display === 'inline'
+        const visibleX = el !== sc && cs.overflowX === 'visible' && !!q
+        const qb = q?.getBoundingClientRect()
+        const qRight = q && qb ? qb.left + q.clientLeft + q.clientWidth : NaN
+        const qName = q ? `${q.tagName.toLowerCase()}${[...q.classList].map((c) => `.${c}`).join('')}` : ''
+        if (inline) {
+          const far = Math.max(...[...el.getClientRects()].map((f) => f.right))
+          if (far > qRight + 1) out.push(`${name}: content wider than its box: an inline fragment's `
+            + `right edge ${px(far)} > the padding-box right edge ${px(qRight)} of ${qName} + 1`)
+        } else if (!visibleX) {
+          if (el.scrollWidth > el.clientWidth + (el === sc ? 0 : 1)) out.push(`${name}: content wider `
+            + `than its box, scrollWidth ${el.scrollWidth} > clientWidth ${el.clientWidth}`
+            + `${el === sc ? '' : ' + 1'}, overflow-x ${cs.overflowX}`)
+        } else if (r.left + el.clientLeft + el.scrollWidth > qRight + 1) {
+          out.push(`${name}: content wider than its box: its content's right edge `
+            + `${px(r.left + el.clientLeft + el.scrollWidth)} > the padding-box right edge ${px(qRight)} `
+            + `of ${qName} + 1, overflow-x visible`)
+        }
+        if (!inline && visibleX && p && el.scrollWidth > el.clientWidth + 1) {
           const x0 = r.left + el.clientLeft + el.clientWidth
           const x1 = r.left + el.clientLeft + el.scrollWidth
           for (const sib of p.children) {
@@ -346,7 +407,8 @@ async function layout(page: Page, scopes: string[]) {
         if (kind === 'flow' && r.bottom + scrollY > far + vh + 1) out.push(`${name}: no measured `
           + `scroll reaches it, bottom ${px(r.bottom + scrollY)} > reach ${far} + viewport ${vh} + 1 (${why})`)
         if (kind === 'fixed' && (r.left < -0.5 || r.top < -0.5 || r.right > vw + 0.5 || r.bottom > vh + 0.5)) {
-          out.push(`${name}: fixed to the viewport and leaves it, box ${px(r.left)},${px(r.top)},`
+          out.push(`${name}: computed position fixed (its own or an ancestor's below any element `
+            + `scroller) and its box leaves the viewport, box ${px(r.left)},${px(r.top)},`
             + `${px(r.right)},${px(r.bottom)} vs viewport ${vw}x${vh} (${why})`)
         }
         for (let a = el.parentElement; a && a !== de; a = a.parentElement) {
@@ -394,12 +456,48 @@ async function restPoint(page: Page) {
   return { x: p[0], y: p[1] }
 }
 
-/** `scrollY` once it holds still: after two animation frames (the input has
- *  been handled), three reads 50 ms apart that agree. It waits for a
- *  measurement to settle and never repeats a check; a page still scrolling
- *  after 4 s fails by name. */
-async function settle(page: Page) {
+/** `scrollY` once the scroll an input caused has ended and the page holds
+ *  still. `settle(page, label, act)` counts the document's `scroll` and
+ *  `scrollend` events from just before `act` (the input), waits two
+ *  animation frames, then waits until a `scrollend` has come after a
+ *  `scroll`, or, where no `scroll` comes within NO_SCROLL_MS of those
+ *  frames (a page that cannot scroll, or one already at the target), for
+ *  that bound; then it takes three reads 50 ms apart that agree. Measured
+ *  in the installed Chrome, instant and smooth: `scrollend` fires once for
+ *  the wheel, the End key, `scrollTo` and a focus scroll, and never for an
+ *  input that moves nothing, and every such scroll had begun within the
+ *  two frames. Still not guaranteed: a scroll that begins later than the
+ *  bound is read as none, and a scroll the page itself starts after the
+ *  reads is not seen. A scroll with no `scrollend` within 4 s, or a page
+ *  that does not hold still within 4 s, fails by name. It waits for a
+ *  measurement's precondition and never repeats a check. */
+const NO_SCROLL_MS = 200
+async function settle(page: Page, label: string, act: () => Promise<unknown>) {
+  await page.evaluate(() => {
+    const w = window as unknown as { scrolls: number; ends: number; counting?: boolean }
+    if (!w.counting) {
+      w.counting = true
+      addEventListener('scroll', () => { w.scrolls++ })
+      addEventListener('scrollend', () => { w.ends++ })
+    }
+    w.scrolls = 0
+    w.ends = 0
+  })
+  await act()
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+  const t0 = Date.now()
+  for (;;) {
+    const n = await page.evaluate(() => {
+      const w = window as unknown as { scrolls: number; ends: number }
+      return { scrolls: w.scrolls, ends: w.ends }
+    })
+    if (n.scrolls > 0 ? n.ends > 0 : Date.now() - t0 >= NO_SCROLL_MS) break
+    if (Date.now() - t0 > 4000) {
+      throw new Error(`${label}: a scroll began (${n.scrolls} scroll events) and no scrollend came `
+        + 'within 4 s, so the page cannot be measured')
+    }
+    await page.waitForTimeout(25)
+  }
   let last = NaN
   let same = 0
   for (let i = 0; i < 80; i++) {
@@ -409,34 +507,37 @@ async function settle(page: Page) {
     if (same >= 2) return y
     await page.waitForTimeout(50)
   }
-  throw new Error(`REACH: scrollY did not hold still within 4 s (last ${last}), so the reach cannot be measured`)
+  throw new Error(`${label}: scrollY did not hold still within 4 s (last ${last}), so the page cannot be measured`)
 }
 
-/** The viewport's vertical reach by user input, each input from `scrollY` 0:
- *  a mouse wheel (twice the document's height) over `restPoint()`, and the
- *  End key with focus on the document (the active element blurred). Never
- *  Space, Enter or Tab: the product and the legs use them. Afterwards the
- *  page is put back at `scrollY` 0, asserted, and the pointer rests on
- *  `restPoint()`, off the banner's link. */
+/** The viewport's vertical reach by user input, each input from `scrollY` 0,
+ *  asserted before each: a mouse wheel (twice the document's height) over
+ *  `restPoint()`, and the End key with focus on the document (the active
+ *  element blurred), each read by `settle()` once its scroll has ended.
+ *  Never Space, Enter or Tab: the product and the legs use them. Afterwards
+ *  the page is put back at `scrollY` 0, asserted, and the pointer rests on
+ *  `restPoint()`, off the banner's link. NOT SEEN: a reach the page takes
+ *  back after it is read (a script that returns the page to the top later),
+ *  and any input other than the wheel and End. */
 async function reach(page: Page) {
-  const top = async () => { await page.evaluate(() => scrollTo(0, 0)); return settle(page) }
+  const top = () => settle(page, 'REACH', () => page.evaluate(() => scrollTo(0, 0)))
   const p = await restPoint(page)
   expect(await top(), 'REACH: the page starts the measure at scrollY 0').toBe(0)
   await page.mouse.move(p.x, p.y)
-  await page.mouse.wheel(0, 2 * await page.evaluate(() => document.documentElement.scrollHeight))
-  const wheel = await settle(page)
-  await top()
+  const h = await page.evaluate(() => document.documentElement.scrollHeight)
+  const wheel = await settle(page, 'REACH', () => page.mouse.wheel(0, 2 * h))
+  expect(await top(), 'REACH: the page is back at scrollY 0 before the End key').toBe(0)
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur?.())
-  await page.keyboard.press('End')
-  const key = await settle(page)
+  const key = await settle(page, 'REACH', () => page.keyboard.press('End'))
   expect(await top(), 'REACH: the page is put back at scrollY 0 before the leg continues').toBe(0)
   const max = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)
   return { wheel, key, max }
 }
 
-/** The banner's emergency link, as it renders: its box, its visibility, and
- *  the computed values the painted-property rule reads (each border side on
- *  its own). */
+/** The banner's emergency link, as it renders: its box (in the viewport's
+ *  coordinates) with the page's scroll offset when it was read, its
+ *  visibility, and the computed values the painted-property rule reads (each
+ *  border side on its own). */
 async function look(page: Page) {
   return page.evaluate(() => {
     const a = document.querySelector('header a[href="/emergency-help"]')
@@ -451,6 +552,7 @@ async function look(page: Page) {
       visible: cs.visibility === 'visible' && cs.display !== 'none',
       focused: document.activeElement === a,
       rect: { x: r.left, y: r.top, w: r.width, h: r.height },
+      scroll: { x: scrollX, y: scrollY },
       view: { w: document.documentElement.clientWidth, h: innerHeight },
       outline: { style: cs.outlineStyle, width: cs.outlineWidth, color: cs.outlineColor,
         offset: cs.outlineOffset },
@@ -490,14 +592,18 @@ const shadowsPainting = (s: string, w: number, h: number) => s === 'none' ? []
     return w + 2 * sp > 0 && h + 2 * sp > 0 && sp + b + Math.max(Math.abs(x), Math.abs(y)) > 0
   })
 
-/** What each property family PAINTS in one state; "nothing" unless it paints
- *  there. An outline paints only with a style other than `none`, a width
- *  above 0 and a colour whose alpha is above 0 (its offset is part of what
- *  it paints). Each border side likewise, by its own style (not `none` or
- *  `hidden`), width and colour. A decoration paints only with a line other
- *  than `none` and a colour whose alpha is above 0. A box-shadow paints the
- *  shadows `shadowsPainting()` keeps. A background, and the text colour,
- *  paint only with an alpha above 0. */
+/** What each property family PAINTS in one state, read from computed values;
+ *  "nothing" unless it paints there. An outline paints only with a style
+ *  other than `none`, a width above 0 and a colour whose alpha is above 0
+ *  (its offset is part of what it paints). Each border side likewise, by its
+ *  own style (not `none` or `hidden`), width and colour. A decoration paints
+ *  only with a line other than `none` and a colour whose alpha is above 0. A
+ *  box-shadow paints the shadows `shadowsPainting()` keeps. A background, and
+ *  the text colour, paint only with an alpha above 0. Under emulated forced
+ *  colours Chrome's computed colours do not track what it paints (measured:
+ *  an always-on outline whose computed colour changes on focus while no
+ *  pixel changes), so there this is the computed reading, not paint, and the
+ *  pixel rule decides. */
 function painted(l: Look): Record<string, string> {
   const o = l.outline
   const d = l.decoration
@@ -523,7 +629,9 @@ function painted(l: Look): Record<string, string> {
  *  transparent colour changes nothing (nothing paints in either state),
  *  while a visible always-on outline that turns transparent on focus is a
  *  change (removing it paints). Any property outside these families never
- *  counts. */
+ *  counts, so an indicator made only by one (`text-underline-offset`,
+ *  `font-weight`, `transform`, a `::before` or `::after`, an ancestor's
+ *  `:focus-within`) is refused: a false red, not a pass. */
 function focusChange(before: Look, after: Look) {
   const a = painted(before)
   const b = painted(after)
@@ -531,24 +639,56 @@ function focusChange(before: Look, after: Look) {
 }
 
 const STILL_MS = 300
-/** The whole viewport, as PNG bytes in base64 (the page is at `scrollY` 0). */
-const shot = async (page: Page) => (await page.screenshot()).toString('base64') as string
+type Shot = { png: string; x: number; y: number }
+const offset = (page: Page) => page.evaluate(() => ({ x: scrollX, y: scrollY }))
+/** The whole viewport, as PNG bytes in base64, with the page's scroll offset:
+ *  `scrollX` and `scrollY` are read immediately before and immediately after
+ *  the capture, and the two reads must agree (otherwise the page moved during
+ *  the screenshot: a hard, named failure). */
+async function shot(page: Page, leg: string): Promise<Shot> {
+  const a = await offset(page)
+  const png = (await page.screenshot()).toString('base64') as string
+  const b = await offset(page)
+  expect(b, `${leg} THE PAGE MOVED DURING A SCREENSHOT: offset ${a.x},${a.y} before the capture `
+    + `and ${b.x},${b.y} after it`).toEqual(a)
+  return { png, ...a }
+}
 
 /** THE PIXEL RULE's two unfocused screenshots, `STILL_MS` apart, taken with
- *  the pointer resting on `restPoint()` (off the banner's link). */
-async function stillShots(page: Page) {
+ *  the pointer resting on `restPoint()` at the current offset (off the
+ *  banner's link), each with its offset. */
+async function stillShots(page: Page, leg: string) {
   const p = await restPoint(page)
   await page.mouse.move(p.x, p.y)
-  const first = await shot(page)
+  const first = await shot(page, leg)
   await page.waitForTimeout(STILL_MS)
-  return [first, await shot(page)] as const
+  return [first, await shot(page, leg)] as const
+}
+
+/** Waits, bounded, until the banner's link has no running animation (a CSS
+ *  transition to or from its focused style included); one still running
+ *  after 4 s fails by name. */
+async function linkStill(page: Page, leg: string) {
+  const running = await page.evaluate(async () => {
+    const a = document.querySelector('header a[href="/emergency-help"]')
+    const n = () => (a ? a.getAnimations().filter((x) => x.playState === 'running').length : 0)
+    for (const t0 = performance.now(); n() > 0 && performance.now() - t0 < 4000;) {
+      await new Promise((r) => setTimeout(r, 25))
+    }
+    return n()
+  })
+  expect(running, `${leg} THE LINK IS STILL ANIMATING: ${running} animation(s) on the emergency link `
+    + 'still running after 4 s, so its state cannot be judged').toBe(0)
 }
 
 /** The clip both states are compared in: the union of the link's two border
- *  boxes, grown by a margin derived from both states' values (an outline's
- *  width plus its offset where positive; a box-shadow's largest offset plus
- *  its blur plus its spread where positive; 1 px more for edges that fall
- *  between pixels), clamped to the viewport. */
+ *  boxes, read at one scroll offset, grown by a margin derived from both
+ *  states' values (an outline's width plus its offset where positive; a
+ *  box-shadow's largest offset plus its blur plus its spread where positive;
+ *  1 px more for edges that fall between pixels), clamped to the viewport.
+ *  Nothing else is in the margin: an indicator drawn outside it (an
+ *  underline far below the text, a pseudo-element) is refused by the pixel
+ *  rule, a false red. */
 function clipOf(before: Look, after: Look) {
   const ext = (l: Look) => Math.max(
     l.outline.style === 'none' ? 0 : parseFloat(l.outline.width) + Math.max(0, parseFloat(l.outline.offset)),
@@ -595,31 +735,82 @@ async function differing(page: Page, a: string, b: string, clip: ReturnType<type
   }, [a, b, clip] as const)
 }
 
-/** Both rules on one focus change, after the caller's Tab. First a clip
- *  with no pixel inside the viewport fails by name (the link is off the
- *  viewport, so no screenshot shows it); then the stillness control (a page
- *  that is not still cannot have its focus change judged: a hard, named
- *  failure, never repeated until still); then the painted-property rule and
- *  the pixel rule, each soft so that both report. Neither judges whether
- *  the change is visible enough (contrast). */
-async function focusJudged(page: Page, leg: string, before: Look | null, after: Look | null,
-                           still: readonly [string, string]) {
-  const focusedShot = await shot(page)
-  const clip = before && after ? clipOf(before, after) : { x: 0, y: 0, w: 0, h: 0 }
+/** Both rules on one focus change, after the caller's Tab, which the caller
+ *  sends through `settle()` so that any scroll it caused has ended. Every
+ *  comparison is made at ONE scroll offset, the focused one, O:
+ *   - the pointer is moved to a `restPoint()` at O, and the focused look and
+ *     screenshot are taken there;
+ *   - if O is the offset of the unfocused look and pair taken before Tab,
+ *     those are the reference (the unscrolled path);
+ *   - otherwise Tab scrolled the page (the scrolled path): the link's own
+ *     animations are waited for (bounded), focus is removed by `blur()`,
+ *     which does not scroll, the page and the link are waited for again,
+ *     the offset must still be O, the unfocused look at O must paint, family
+ *     by family, what the unfocused look before Tab painted (so a change
+ *     focus made and blur did not undo cannot be the reference), and the
+ *     unfocused pair is taken at O; focus is then given back to the link by
+ *     `focus({ preventScroll: true })`, asserted active at O, so the caller's
+ *     next key acts on the link the rules judged.
+ *  Then, hard and by name: every offset compared is one offset; the clip
+ *  (from the unfocused and focused looks at O) holds a pixel inside the
+ *  viewport (else the link is off the viewport); the unfocused pair agrees
+ *  (the stillness control, never repeated until still). Then the
+ *  painted-property rule and the pixel rule, each soft so that both report.
+ *  Neither judges whether the change is visible enough (contrast). */
+async function focusJudged(page: Page, leg: string, before: Look | null,
+                           still: readonly [Shot, Shot]) {
+  const rest = await restPoint(page)
+  await page.mouse.move(rest.x, rest.y)
+  const o = await offset(page)
+  const scrolled = o.x !== still[0].x || o.y !== still[0].y
+  if (scrolled) await linkStill(page, leg)
+  const after = await look(page)
+  const focusedShot = await shot(page, leg)
+  let ref = still
+  let refLook = before
+  if (scrolled && before && after) {
+    await settle(page, `${leg} FOCUS`, () =>
+      page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur?.()))
+    await linkStill(page, leg)
+    const now = await offset(page)
+    expect(now, `${leg} THE PAGE MOVED WHEN FOCUS WAS REMOVED: offset ${now.x},${now.y}, focused at `
+      + `${o.x},${o.y}`).toEqual(o)
+    refLook = await look(page)
+    expect(refLook && painted(refLook), `${leg} THE REFERENCE AT THE FOCUSED OFFSET ${o.x},${o.y} DOES `
+      + 'NOT PAINT WHAT THE UNFOCUSED LINK PAINTED BEFORE TAB, so it cannot stand for the unfocused '
+      + 'link').toEqual(painted(before))
+    ref = await stillShots(page, leg)
+    const back = await page.evaluate(() => {
+      const a = document.querySelector('header a[href="/emergency-help"]') as HTMLElement | null
+      a?.focus({ preventScroll: true })
+      return { active: !!a && document.activeElement === a, x: scrollX, y: scrollY }
+    })
+    expect(back, `${leg} focus is given back to the emergency link at the offset it was judged`)
+      .toEqual({ active: true, ...o })
+  }
+  const at = (s: { x: number; y: number }) => `${s.x},${s.y}`
+  const offsets = `unfocused pair at ${at(ref[0])} and ${at(ref[1])}, focused screenshot at `
+    + `${at(focusedShot)}, looks at ${refLook ? at(refLook.scroll) : '-'} and ${after ? at(after.scroll) : '-'}`
+  const all = [ref[0], ref[1], focusedShot, ...(refLook ? [refLook.scroll] : []),
+    ...(after ? [after.scroll] : [])].map(at)
+  expect(new Set(all).size, `${leg} NOT ONE SCROLL OFFSET: ${offsets}, so no comparison is made`).toBe(1)
+  const clip = refLook && after ? clipOf(refLook, after) : { x: 0, y: 0, w: 0, h: 0 }
   expect(clip.w * clip.h, `${leg} THE LINK IS OFF THE VIEWPORT: its clip ${JSON.stringify(clip)} `
-    + 'holds no pixel inside the viewport, so no screenshot can show its focus change').toBeGreaterThan(0)
-  const moved = await differing(page, still[0], still[1], clip)
+    + `at offset ${at(o)} holds no pixel inside the viewport, so no screenshot can show its focus change`)
+    .toBeGreaterThan(0)
+  const moved = await differing(page, ref[0].png, ref[1].png, clip)
   expect(moved, `${leg} THE PAGE IS NOT STILL: two unfocused screenshots ${STILL_MS} ms apart differ `
-    + `in ${moved} pixels of the clip ${JSON.stringify(clip)}, so the focus change cannot be judged`).toBe(0)
-  const changed = before && after ? focusChange(before, after) : []
-  const pixels = await differing(page, still[0], focusedShot, clip)
+    + `in ${moved} pixels of the clip ${JSON.stringify(clip)} (${offsets}), so the focus change cannot `
+    + 'be judged').toBe(0)
+  const changed = refLook && after ? focusChange(refLook, after) : []
+  const pixels = await differing(page, ref[0].png, focusedShot.png, clip)
   const said = `families whose painted value changed: ${changed.join(', ') || 'none'}; `
-    + `differing pixels in the clip ${JSON.stringify(clip)}: ${pixels}`
+    + `differing pixels in the clip ${JSON.stringify(clip)}: ${pixels} (${offsets})`
   expect.soft(changed.length, `${leg} the focused emergency link differs from the unfocused link in `
     + `what it paints (the painted-property rule); ${said}`).toBeGreaterThan(0)
   expect.soft(pixels, `${leg} the focused emergency link differs from the unfocused link in its `
     + `pixels (the pixel rule); ${said}`).toBeGreaterThan(0)
-  return { changed, pixels, moved, clip }
+  return { path: scrolled ? 'scrolled' : 'unscrolled', offsets: all, changed, pixels, moved, clip }
 }
 
 const distress = (route: string) => route === '/emergency-help' || route === STRANDED
@@ -638,10 +829,11 @@ describe('L5 automated — the browser launches, or the witness fails by name', 
 // 320, and `layout()`'s content-loss refusals over `header` and `main` at
 // every width (no content cut by its own box or a clipping ancestor, none
 // taller than a box that does not scroll vertically, no visible overflow
-// beyond the parent's padding box or onto an element sibling, no box off the
-// viewport horizontally or above the document's top, none in the flow below
-// the measured scroll reach, no fixed box off the viewport; what it cannot
-// see is listed at `layout()`).
+// beyond the padding box of the nearest ancestor that is not inline or onto
+// an element sibling, no box off the viewport horizontally or above the
+// document's top, none in the flow below the measured scroll reach, no box
+// of computed fixed position off the viewport; what it cannot see is listed
+// at `layout()`).
 describe('L1 automated — full-page axe, identity and reflow on the distress pages', () => {
   for (const route of ['/emergency-help', STRANDED]) {
     for (const width of [320, 768, 1440]) {
@@ -672,7 +864,7 @@ describe('L2 automated — the standing safety line on every route', () => {
     for (const width of [320, 768, 1440]) {
       it(`L2 automated: ${route} @${width}px, banner landmark, no content loss in the banner `
          + 'as layout() measures it, first Tab stop, focusing the link changes what a property '
-         + 'family paints and changes pixels around it on a still page, Enter starts '
+         + 'family paints and changes pixels around it on a still page at one scroll offset, Enter starts '
          + `a router navigation and lands on /emergency-help, banner-scoped axe (${NO_BACKEND})`,
          async () => {
         const { page, done } = await open(route, width)
@@ -693,8 +885,8 @@ describe('L2 automated — the standing safety line on every route', () => {
           expect((await layout(page, ['header'])).out,
                  `L2 banner content loss, ${route} @${width}`).toEqual([])
           const unfocused = await look(page)
-          const still = await stillShots(page)
-          await page.keyboard.press('Tab')
+          const still = await stillShots(page, 'L2 (normal colours)')
+          await settle(page, 'L2 (normal colours) FOCUS', () => page.keyboard.press('Tab'))
           const first = await page.evaluate(() => {
             const a = document.activeElement
             return { tag: a?.tagName ?? null, href: a?.getAttribute('href') ?? null,
@@ -702,7 +894,7 @@ describe('L2 automated — the standing safety line on every route', () => {
           })
           expect(first, 'L2 first Tab stop is the banner <a href>')
             .toEqual({ tag: 'A', href: '/emergency-help', inBanner: true })
-          await focusJudged(page, 'L2 (normal colours)', unfocused, await look(page), still)
+          await focusJudged(page, 'L2 (normal colours)', unfocused, still)
           // Enter must act on every route, its own target included, where the
           // URL already matches. Measured at main on /emergency-help: Enter
           // adds no history entry and keeps the router's state key, but
@@ -786,8 +978,12 @@ describe('L4 — the profiles at 320px (automated injection and emulation; no na
           const name = (el: Element) => `${el.tagName}${[...el.classList].map((c) => `.${c}`).join('')}`
           // Motion of a box, measured: every element's box rect and computed
           // `transform`, sampled twice 350 ms apart, so a script loop that
-          // moves a box shows here though no animation exists. A box back
-          // in the same place at both samples is not seen.
+          // moves a box shows here though no animation exists. Not seen: a
+          // box back in the same place at both samples; motion that moves no
+          // box rect or transform (a background position, an animated image,
+          // a canvas or video, a colour or opacity change, a pseudo-element);
+          // motion that ends before the first sample, taken after the load,
+          // the `main` wait and axe's injection.
           const sample = () => els.map((el) => {
             const b = el.getBoundingClientRect()
             return `${b.left},${b.top},${b.width},${b.height} ${getComputedStyle(el).transform}`
@@ -823,18 +1019,18 @@ describe('L4 — the profiles at 320px (automated injection and emulation; no na
     }, T)
     it(`L4(d) forced colours, emulated; earns no ruling-308 P3/P6 credit: ${route} @320, `
        + 'focusing the emergency link changes what a property family paints and changes pixels '
-       + 'around it on a still page; changed pixels are required, whether the change is visible '
+       + 'around it on a still page at one scroll offset; changed pixels are required, whether the change is visible '
        + `enough is never judged (NOT colour-contrast) (${NO_BACKEND})`, async () => {
       const { page, done } = await open(route, 320, { forcedColors: 'active' })
       try {
         const before = await look(page)
         expect(before && { forced: before.forced, boxes: before.boxes, visible: before.visible })
           .toEqual({ forced: true, boxes: true, visible: true })
-        const still = await stillShots(page)
-        await page.keyboard.press('Tab')
+        const still = await stillShots(page, 'L4(d) (forced colours)')
+        await settle(page, 'L4(d) (forced colours) FOCUS', () => page.keyboard.press('Tab'))
         const after = await look(page)
         expect(after?.focused, 'L4(d) the emergency link takes keyboard focus').toBe(true)
-        await focusJudged(page, 'L4(d) (forced colours)', before, after, still)
+        await focusJudged(page, 'L4(d) (forced colours)', before, still)
       } finally { await done() }
     }, T)
   }
