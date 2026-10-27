@@ -248,15 +248,17 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
     with conn.transaction():
         with conn.cursor() as cur:
             cur.execute(
-                "UPDATE spine.delivery_projections SET state = %(to)s, "
-                "detail = COALESCE(%(detail)s, detail), "
-                "receipt_ref = COALESCE(%(ref)s, receipt_ref), "
-                "accepted_at = COALESCE(accepted_at, CASE WHEN "
-                "%(to)s = ANY(%(accept)s) THEN " + stamp + " END), "
-                "attempt_count = attempt_count + CASE WHEN "
-                "%(to)s = 'sending' THEN 1 ELSE 0 END, updated_at = " + stamp
-                + " WHERE tenant_id = %(t)s AND delivery_id = %(d)s "
-                "AND state = %(expect)s" + freeze_legs
+                # kept one literal so the tenancy census sees tenant_id in it
+                ("UPDATE spine.delivery_projections SET state = %(to)s, "
+                 "detail = COALESCE(%(detail)s, detail), "
+                 "receipt_ref = COALESCE(%(ref)s, receipt_ref), "
+                 "accepted_at = COALESCE(accepted_at, CASE WHEN "
+                 "%(to)s = ANY(%(accept)s) THEN {stamp} END), "
+                 "attempt_count = attempt_count + CASE WHEN "
+                 "%(to)s = 'sending' THEN 1 ELSE 0 END, updated_at = {stamp}"
+                 " WHERE tenant_id = %(t)s AND delivery_id = %(d)s "
+                 "AND state = %(expect)s").replace("{stamp}", stamp)
+                + freeze_legs
                 # `since`: the row's clock as the caller READ it — a move
                 # decided from a read must not land on a row that left and
                 # came back to the same state in between (B1's class; the
