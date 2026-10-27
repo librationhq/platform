@@ -89,8 +89,8 @@ DECLINED = "The note names two buildings and I cannot tell which one."
 
 
 def _declines_u3(step):
-    """The confident answer, except U3 declines in the contract's own
-    shape: the one cause a model may return."""
+    """Every step but U3 gets the confident answer. U3 declines instead, in
+    the contract's own shape, giving the one cause a model may return."""
     if step == "u3":
         return {"abstained": True, "cause": "low_confidence",
                 "detail": DECLINED}
