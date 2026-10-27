@@ -125,8 +125,8 @@
 #      of the ledger and its ids file, and that reading is the ledger's last
 #      guard. And (door 4536's A24) a CRLF checkout reads as the same ledger,
 #      never as a missing `## Counts` block.
-#  25. (ruling 283 of 2026-10-14: Phase 1's bar is "Every row GREEN or
-#      deferred by your word") a row that leaves RED by a deferral nobody
+#  25. (ruling 283 of 2026-10-14: Phase 1 is met only if each row is GREEN
+#      or the founder deferred it) a row that leaves RED by a deferral nobody
 #      recorded: `DEFERRED→<phase>` on a row `FOUNDER_DEFERRED` does not pin,
 #      to a phase other than the pin's, or with evidence that does not name
 #      the pinned record of his word (rule 12 still reads that path); a

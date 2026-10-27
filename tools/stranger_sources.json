@@ -13,7 +13,7 @@
     "packages/spine/tests/db_util.py": "1fdd84c38d3f3dd06b4dbe7dc2e88a8fea40dc52b571e25ff3851365b50c7673",
     "packages/spine/tests/local_tsa.py": "cbcedbba1bcb196a74acf5358ecf7bc3f34a17cdb1011fad6aaa3186db01b457",
     "packages/spine/tests/stranger_capture.py": "d1fc9c4d31d0e7c44cd83ace1a497d89f47e6f3103e3a2b94f18925191a51f14",
-    "packages/spine/tests/test_capability_ledger.py": "f12c609451e55b66b47d924f16e2be28647ac99624909aa1ff44bc23086ce667",
+    "packages/spine/tests/test_capability_ledger.py": "06f960d65bfd8c369577953febb55acd2796de677dbec5cb96d69c31bc850dee",
     "packages/spine/tests/test_journey_1_member_reports.py": "242f9825a3b384fc6f00c293b9fd6394153fab41b4d550e2638077dd2b512947",
     "packages/spine/tests/test_journey_2_operator_accepts.py": "d9a7c75e87c6287c6db87180834c1ffcb448ee3c184b90107fdfe4cc6c1e393f",
     "packages/spine/tests/test_journey_3_recipient_guided.py": "0d02dd2609c9acc9185d8ba4a409ddfad44846664c9211720cb0ed474924f1ef",
