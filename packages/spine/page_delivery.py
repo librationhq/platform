@@ -1,4 +1,5 @@
-"""PAGE DELIVERY (PG-1) — a page row reaches the named on-call seat.
+"""PAGE DELIVERY (PG-1, PG-2) — a page row reaches the named on-call seat,
+then the named backup, then the campus's manual path.
 
 `paging.py` records a page: a row, a `page.sent` seal and an ack clock,
 on the seam, and sends nothing. This module is the delivering half. On
@@ -8,7 +9,8 @@ that has a current on-call roster (`spine.oncall_roster`, set through
 seat over the SMS seam (`notify/sms.py`'s shape: a `wire` attribute and
 `send(*, endpoint, body, client_ref)`), and every attempt is sealed as
 `page.delivery_attempted`. A campus that is not fictional, or has no
-roster, or has no SMS seam, gets nothing and is told why in the beat.
+roster, or has no SMS seam, gets no delivery and is told why in the
+beat.
 
 THE HONESTY CEILING (ruling 302): an `accepted` outcome means the wire
 took the message, not that anyone was told. Every wire in this
@@ -48,27 +50,54 @@ missed page costs a person. The duplicate is disclosed by `try_no: 2`.
 
 WHAT IS DELIVERED: every page row of the campus with `acked_at IS NULL`
 and no try 1, any `subject_kind`, any age, once the campus has a current
-roster (the highest revision with a primary row). WINDOW-BLIND: the hour
-was decided when the page row was written (paging.py's arms, 0127's
-handoff pass), so delivery never re-asks it.
+roster (the highest revision with a primary row), goes to the primary.
+WINDOW-BLIND: the hour was decided when the page row was written
+(paging.py's arms, 0127's handoff pass), so delivery never re-asks it.
+
+WHEN NOBODY ANSWERS (PG-2, ruling 302): on each beat, before the wire
+gate, every unanswered page with a stale seal and no escalation row is
+escalated in its own transaction (`escalate_due`). The page's own
+`page.stale_escalated` seal decides whether a backup is paged (its
+`cascade`); the campus's newest roster decides who. A seal saying
+`backup`, with a backup on the newest roster, moves the page to phase
+`backup`, bound to that revision, with a deadline from the
+`oncall_backup_ack` policy row (PS-107); the backup gets one first try
+and one re-send on `unknown`, over the same crash contract, sealed with
+`slot: backup`. Any other case moves the page straight to
+`manual_required`. A backup whose deadline passes unanswered moves to
+`manual_required` too (`expire_backups`), the only UPDATE this module
+issues on that table. A page in `manual_required` is listed by
+`GET /api/console/pages/manual-required`, and a witnessed seat records
+the manual path's outcome once (`record_manual_fallback`), sealed as the
+HUMAN act `page.manual_fallback_recorded`. An acknowledgement at any
+point stops all of it: every step reads `spine.pages.acked_at`, and
+nothing here writes `spine.pages`. Without a wire nothing is sent, but
+the phases still move.
 
 WHERE PG-3 JOINS: `page_now` (a page by subject, any hour) and the reply
 clock's sweep join this module beside `deliver_due`, and the sweep runs
 inside `beat` after the gates; delivery stays subject-agnostic, so a page
 `page_now` writes rides `deliver_due` unchanged.
 
-WHAT THIS DOES NOT DO: escalate to the backup seat or record the manual
-path (PG-2); page by subject (PG-3); show delivery on the dispatch list
-(the dispatch read is another owner's); acknowledge by text or by link
-(deferred); page an assignee directly (deferred).
+WHAT THIS DOES NOT DO: page by subject (PG-3); show delivery or the
+phase on the dispatch list (the dispatch read is another owner's);
+acknowledge by text or by link (deferred); page an assignee directly
+(deferred); escalate a page sealed by the emergency-handoff pass to a
+backup (that pass seals `none_configured`, so its pages go to the manual
+path).
 
 ponytail: the first beat after a roster is set delivers every older
 unanswered page at once (a burst); cap per pass if a campus ever needs it.
 ponytail: a page answered between the intent and the send is still sent;
 the seal stays true (an attempt was made). Re-read `acked_at` before the
 send if the second buzz ever matters.
-ponytail: a refused primary waits for PG-2's deadline escalation to the
-backup; nothing here re-sends a refusal.
+ponytail: a refused primary or backup is never re-sent; the primary's
+deadline escalates to the backup, and the backup's to the manual path.
+ponytail: a beat with no wire still moves the phases but answers the
+gate's own words (`unconfigured`), so its moves are not counted there.
+ponytail: one page's database refusal in the escalation or deadline step
+is counted by its type and the step goes on; the delivery steps still
+stop their pass on one (PG-1's residue, PG-3's to cure).
 """
 from __future__ import annotations
 
@@ -79,6 +108,7 @@ from datetime import timedelta
 import psycopg
 
 from packages.spine.notify.provider import SendAmbiguous, SendRefused
+from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
 
 #: PROVISIONAL (ruling 72; exchange/PROVISIONAL_SETTINGS.md, PS-106): the
@@ -93,6 +123,19 @@ TRIES = 2
 PAGE_BODY = ("Libration page: an urgent item is waiting for you. Sign in to "
              "the console and open the dispatch list to acknowledge it "
              "(ref {page_id}). No details are sent by text.")
+# DRAFT (A6): operator words, unseated.
+BACKUP_BODY = ("Libration page: you are the named backup, and an urgent "
+               "item has gone unanswered. Sign in to the console and open "
+               "the dispatch list to acknowledge it (ref {page_id}). No "
+               "details are sent by text.")
+
+#: PROVISIONAL (ruling 72; PS-107): the backup's ack clock, a send-policy
+#: row read loudly as `paging._ack_minutes` reads the primary's.
+BACKUP_ACK = "oncall_backup_ack"
+
+
+class ManualFallbackRefused(ValueError):
+    """The page is not waiting for a manual-path record."""
 
 _ACTOR = {"type": "system_job", "ref": "page_delivery.beat"}
 
@@ -135,14 +178,197 @@ def beat(conn, *, tenant_id: str, wire, now=None) -> dict:
         return {"enclosure": "not_fictional"}
     if _roster(conn, tenant_id) is None:
         return {"unconfigured": "oncall_roster"}
+    out = _counts()
+    escalate_due(conn, tenant_id=tenant_id, out=out)
+    expire_backups(conn, tenant_id=tenant_id, out=out)
     if wire is None:
         return {"unconfigured": "adapter (the SMS seam)"}
-    return deliver_due(conn, tenant_id=tenant_id, wire=wire)
+    return deliver_due(conn, tenant_id=tenant_id, wire=wire, out=out)
 
 
-def deliver_due(conn, *, tenant_id: str, wire) -> dict:
-    """One delivery pass (steps 5, 6, then 2 to 4 for first tries)."""
-    out = {"sent": 0, "accepted": 0, "refused": 0, "unknown": 0}
+def _counts() -> dict:
+    """The beat's one fixed shape: counts only, never a ref."""
+    return {"sent": 0, "accepted": 0, "refused": 0, "unknown": 0,
+            "escalated": 0, "manual": 0, "failed": {}}
+
+
+def _failed(out, exc) -> None:
+    # By type, never the text: a database error's text can carry a row.
+    name = type(exc).__name__
+    out["failed"][name] = out["failed"].get(name, 0) + 1
+
+
+def _backup_clock(cur):
+    cur.execute(
+        "SELECT value, version FROM spine.send_policy WHERE policy_key = "
+        "%s ORDER BY version DESC LIMIT 1", (BACKUP_ACK,))
+    row = cur.fetchone()
+    if row is None:
+        # LOUD, never a quiet default: the migration seeds this row.
+        raise LookupError(
+            "send_policy carries no 'oncall_backup_ack' row: the backup's "
+            "clock is unconfigured and this step refuses to guess")
+    return row[0]["minutes"], row[1]
+
+
+def escalate_due(conn, *, tenant_id: str, out=None) -> dict:
+    """Every unanswered page with a stale seal and no escalation row moves
+    to `backup` or `manual_required`, each page in its own transaction.
+    The seal's `cascade` decides whether; the newest roster decides who."""
+    out = _counts() if out is None else out
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "SELECT p.page_id FROM spine.pages p "
+            "WHERE p.tenant_id = %s AND p.acked_at IS NULL "
+            "  AND p.stale_sealed_at IS NOT NULL "
+            "  AND NOT EXISTS (SELECT 1 FROM spine.page_deliveries d "
+            "    WHERE d.tenant_id = %s AND d.page_id = p.page_id) "
+            "ORDER BY p.stale_sealed_at, p.page_id", (tenant_id, tenant_id))
+        due = [r[0] for r in cur.fetchall()]
+    for page_id in due:
+        try:
+            with conn.transaction(), conn.cursor() as cur:
+                moved = _escalate_one(cur, tenant_id, page_id)
+        except psycopg.Error as exc:
+            _failed(out, exc)
+            continue
+        if moved is not None:
+            out[moved] += 1
+    return out
+
+
+def _escalate_one(cur, tenant_id, page_id):
+    cur.execute(
+        "SELECT s.payload->>'cascade' FROM spine.event_staging s "
+        "WHERE s.tenant_id = %s AND s.literal = 'page.stale_escalated' "
+        "  AND s.payload->>'page_id' = %s", (tenant_id, str(page_id)))
+    seals = cur.fetchall()
+    if len(seals) != 1:
+        return None  # ponytail: no single seal to read; nothing is guessed
+    cascade = seals[0][0]
+    backup = None
+    if cascade == "backup":
+        cur.execute(
+            "SELECT r.revision FROM spine.oncall_roster r "
+            "WHERE r.tenant_id = %s AND r.slot = 'backup' "
+            "  AND r.revision = (SELECT max(m.revision) "
+            "    FROM spine.oncall_roster m WHERE m.tenant_id = %s)",
+            (tenant_id, tenant_id))
+        backup = cur.fetchone()
+    if backup is not None:
+        minutes, version = _backup_clock(cur)
+        cur.execute(
+            "INSERT INTO spine.page_deliveries (tenant_id, page_id, "
+            "sealed_cascade, roster_revision, backup_slot, phase, "
+            "escalated_at, backup_deadline, ack_minutes, ack_policy_version) "
+            "SELECT p.tenant_id, p.page_id, %s, %s, 'backup', 'backup', "
+            "       now(), now() + %s::numeric * interval '1 minute', "
+            "       %s::numeric, %s "
+            "FROM spine.pages p WHERE p.tenant_id = %s AND p.page_id = %s "
+            "  AND p.acked_at IS NULL "
+            "ON CONFLICT (tenant_id, page_id) DO NOTHING RETURNING page_id",
+            (cascade, backup[0], minutes, minutes, version, tenant_id,
+             page_id))
+        return "escalated" if cur.fetchone() is not None else None
+    cur.execute(
+        "INSERT INTO spine.page_deliveries (tenant_id, page_id, "
+        "sealed_cascade, phase, escalated_at, manual_required_at) "
+        "SELECT p.tenant_id, p.page_id, %s, 'manual_required', now(), now() "
+        "FROM spine.pages p WHERE p.tenant_id = %s AND p.page_id = %s "
+        "  AND p.acked_at IS NULL "
+        "ON CONFLICT (tenant_id, page_id) DO NOTHING RETURNING page_id",
+        (cascade, tenant_id, page_id))
+    return "manual" if cur.fetchone() is not None else None
+
+
+def expire_backups(conn, *, tenant_id: str, out=None) -> dict:
+    """A backup whose deadline passed unanswered moves to
+    `manual_required`, each page in its own transaction."""
+    out = _counts() if out is None else out
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "SELECT d.page_id FROM spine.page_deliveries d "
+            "JOIN spine.pages p ON p.tenant_id = d.tenant_id "
+            "  AND p.page_id = d.page_id "
+            "WHERE d.tenant_id = %s AND p.tenant_id = %s "
+            "  AND d.phase = 'backup' AND d.backup_deadline < now() "
+            "  AND p.acked_at IS NULL "
+            "ORDER BY d.backup_deadline, d.page_id", (tenant_id, tenant_id))
+        due = [r[0] for r in cur.fetchall()]
+    for page_id in due:
+        try:
+            with conn.transaction(), conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE spine.page_deliveries d "
+                    "SET phase = 'manual_required', manual_required_at = now() "
+                    "FROM spine.pages p "
+                    "WHERE d.tenant_id = %s AND d.page_id = %s "
+                    "  AND d.phase = 'backup' AND d.backup_deadline < now() "
+                    "  AND p.tenant_id = %s AND p.page_id = d.page_id "
+                    "  AND p.acked_at IS NULL RETURNING d.page_id",
+                    (tenant_id, page_id, tenant_id))
+                moved = cur.fetchone() is not None
+        except psycopg.Error as exc:
+            _failed(out, exc)
+            continue
+        if moved:
+            out["manual"] += 1
+    return out
+
+
+def record_manual_fallback(conn, *, tenant_id: str, page_id: str,
+                           actor_ref: str, outcome: str,
+                           reached_ref: str | None = None) -> None:
+    """`page.manual_fallback_recorded`: a witnessed seat records the outcome
+    of the campus's own manual path, once, for a page in
+    `manual_required` that nobody acknowledged. A HUMAN act: the actor is
+    the caller's witnessed handle, never a body field. Raises
+    `ManualFallbackRefused` when the page is not waiting for a record."""
+    if not has_visible_character(actor_ref):
+        raise ValueError(
+            "recording the manual path needs a named human: an unnamed "
+            "record is the anonymous gravity the console refuses")
+    with conn.transaction(), conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "SELECT d.phase, p.acked_at IS NULL, p.card_id, "
+            "       EXISTS (SELECT 1 FROM spine.page_manual_fallbacks f "
+            "         WHERE f.tenant_id = %s AND f.page_id = d.page_id) "
+            "FROM spine.page_deliveries d "
+            "JOIN spine.pages p ON p.tenant_id = d.tenant_id "
+            "  AND p.page_id = d.page_id "
+            "WHERE d.tenant_id = %s AND p.tenant_id = %s AND d.page_id = %s "
+            "FOR UPDATE OF d, p", (tenant_id, tenant_id, tenant_id, page_id))
+        row = cur.fetchone()
+        if (row is None or row[0] != "manual_required" or not row[1]
+                or row[3]):
+            raise ManualFallbackRefused(
+                "this page is not waiting for a manual-path record")
+        card_id = row[2]
+        cur.execute(
+            "INSERT INTO spine.page_manual_fallbacks (tenant_id, page_id, "
+            "actor_ref, outcome, reached_ref) VALUES (%s, %s, %s, %s, %s)",
+            (tenant_id, page_id, actor_ref, outcome, reached_ref))
+        payload = {"page_id": str(page_id), "outcome": outcome}
+        if reached_ref is not None:
+            payload["reached_ref"] = reached_ref
+        payload["_actor"] = {"type": "human", "ref": actor_ref}
+        if card_id is None:
+            # card_scope's card-free arm: a fold-quarantine page.
+            payload["scope"] = "system"
+        cur.execute(
+            "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
+            "payload) VALUES (%s, %s, %s, %s)",
+            (tenant_id, card_id, "page.manual_fallback_recorded",
+             json.dumps(payload)))
+
+
+def deliver_due(conn, *, tenant_id: str, wire, out=None) -> dict:
+    """One delivery pass (steps 5, 6, the backup's first tries, then 2 to 4
+    for the primary's first tries)."""
+    out = _counts() if out is None else out
     wire_name = wire.wire
     touched: set = set()
 
@@ -188,6 +414,35 @@ def deliver_due(conn, *, tenant_id: str, wire) -> dict:
                  wire_name=wire_name, page_id=page_id, slot=slot,
                  try_no=TRIES, revision=revision, client_ref=first_attempt,
                  endpoint=endpoint)
+
+    # the backup's first try: every unanswered page in phase `backup` with
+    # no backup try 1, to the escalation's bound revision.
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT d.page_id, d.roster_revision, r.endpoint "
+            "FROM spine.page_deliveries d "
+            "JOIN spine.pages p ON p.tenant_id = d.tenant_id "
+            "  AND p.page_id = d.page_id "
+            "JOIN spine.oncall_roster r ON r.tenant_id = d.tenant_id "
+            "  AND r.revision = d.roster_revision AND r.slot = 'backup' "
+            "WHERE d.tenant_id = %s AND p.tenant_id = %s "
+            "  AND r.tenant_id = %s AND d.phase = 'backup' "
+            "  AND p.acked_at IS NULL "
+            "  AND NOT EXISTS (SELECT 1 FROM spine.page_delivery_attempts a "
+            "    WHERE a.tenant_id = %s AND a.page_id = d.page_id "
+            "      AND a.slot = 'backup' AND a.try_no = 1) "
+            "ORDER BY d.escalated_at, d.page_id",
+            (tenant_id, tenant_id, tenant_id, tenant_id))
+        backups = cur.fetchall()
+    for page_id, revision, endpoint in backups:
+        if page_id in touched:
+            continue
+        touched.add(page_id)
+        attempt_id = uuid.uuid4()
+        _attempt(conn, out, tenant_id=tenant_id, wire=wire,
+                 wire_name=wire_name, page_id=page_id, slot="backup",
+                 try_no=1, revision=revision, client_ref=attempt_id,
+                 endpoint=endpoint, attempt_id=attempt_id)
 
     # steps 2-4: a first try for every unanswered page with none.
     roster = _roster(conn, tenant_id)
@@ -237,8 +492,9 @@ def _attempt(conn, out, *, tenant_id, wire, wire_name, page_id, slot,
             if cur.fetchone() is None:
                 return  # answered, or another worker holds this try
     try:
+        body = BACKUP_BODY if slot == "backup" else PAGE_BODY
         provider_ref = wire.send(endpoint=endpoint,
-                                 body=PAGE_BODY.format(page_id=page_id),
+                                 body=body.format(page_id=page_id),
                                  client_ref=str(client_ref))
         outcome = "accepted"
     except SendRefused:

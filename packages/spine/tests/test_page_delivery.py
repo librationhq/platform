@@ -233,7 +233,8 @@ class Delivery(unittest.TestCase):
         wire = FakeWire()
         out = self._pass(wire)
         self.assertEqual(out, {"sent": 1, "accepted": 1, "refused": 0,
-                               "unknown": 0})
+                               "unknown": 0, "escalated": 0, "manual": 0,
+                               "failed": {}})
         [(attempt, try_no, state, client_ref, name, ref, cleared)] = \
             self._attempts(page)
         self.assertEqual(wire.sent, [(EP, self._body(page), attempt)])
@@ -246,7 +247,9 @@ class Delivery(unittest.TestCase):
         self._assert_sealed(attempt, page, "accepted", 1, card)
         again = FakeWire()
         self.assertEqual(self._pass(again), {"sent": 0, "accepted": 0,
-                                             "refused": 0, "unknown": 0})
+                                             "refused": 0, "unknown": 0,
+                                             "escalated": 0, "manual": 0,
+                                             "failed": {}})
         self.assertEqual(again.sent, [])
 
     # ── W2 ─────────────────────────────────────────────────────────────
@@ -254,7 +257,9 @@ class Delivery(unittest.TestCase):
         page, card, _ = _breach_page(self.conn, A)
         wire = FakeWire(refuse={EP})
         self.assertEqual(self._pass(wire), {"sent": 1, "accepted": 0,
-                                            "refused": 1, "unknown": 0})
+                                            "refused": 1, "unknown": 0,
+                                            "escalated": 0, "manual": 0,
+                                            "failed": {}})
         [(attempt, try_no, state, client_ref, _, ref, cleared)] = \
             self._attempts(page)
         self.assertEqual(wire.sent, [(EP, self._body(page), attempt)])
@@ -307,7 +312,9 @@ class Delivery(unittest.TestCase):
                         (A, first))
         quiet = FakeWire()
         self.assertEqual(self._pass(quiet), {"sent": 0, "accepted": 0,
-                                             "refused": 0, "unknown": 1})
+                                             "refused": 0, "unknown": 1,
+                                             "escalated": 0, "manual": 0,
+                                             "failed": {}})
         self.assertEqual(quiet.sent, [])
         self._assert_sealed(first, page, "unknown", 1, card)
         resend = FakeWire()
@@ -713,6 +720,638 @@ class Enclosure(unittest.TestCase):
         for text in (r.text, "\n".join(logs.output), stdout.getvalue(),
                      stderr.getvalue()):
             self.assertEqual(_carried(text), [], text)
+
+
+# ══ PG-2: nobody answers ══════════════════════════════════════════════════
+# W16-W25: at the primary's deadline the roster's named backup is paged over
+# the same fake wire; when no backup is named, or the backup's deadline
+# passes, the manual path is asked for and a witnessed seat records it.
+from datetime import timedelta  # noqa: E402
+
+from packages.spine.api.console_api import _FLAT_MISS_PAGE  # noqa: E402
+from packages.spine.api import oncall_roster  # noqa: E402
+from packages.spine.paging import acknowledge_page  # noqa: E402
+from packages.spine.statespec import model  # noqa: E402
+
+BACKUP_2, EP_BACKUP_2 = "pg2-backup-2", "+15550164"
+B_BACKUP, EP_B_BACKUP = "pg2-b-backup", "+15550165"
+PG2_ENDPOINTS = ENDPOINTS + (EP_B, EP_BACKUP_2, EP_B_BACKUP)
+ROSTER = "/api/console/oncall/roster"
+MANUAL = "/api/console/pages/manual-required"
+WITH_BACKUP = {"primary_ref": ONCALL, "primary_endpoint": EP,
+               "backup_ref": BACKUP, "backup_endpoint": EP_BACKUP}
+NO_BACKUP = {"primary_ref": ONCALL, "primary_endpoint": EP}
+WORD = "page.manual_fallback_recorded"
+QUIET = {"sent": 0, "accepted": 0, "refused": 0, "unknown": 0,
+         "escalated": 0, "manual": 0, "failed": {}}
+
+
+def _fallback(page):
+    return f"/api/console/pages/{page}/manual-fallback"
+
+
+class Escalation(unittest.TestCase):
+    """PG-2's witnesses. Every leg drives the real sweep, the real organ,
+    the real routes and the real fold; a deadline is moved into the past
+    as the database owner (the test connection), never by sleeping."""
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_TENANT_ID"] = A
+        os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
+        from fastapi.testclient import TestClient
+
+        from packages.spine.api.app import app
+        cls.client = TestClient(app)
+        cls.conn = _session(A)
+        with cls.conn.cursor() as cur:
+            _tenant(cur, B, "pg2-b", True)
+            # B's roster with a backup, written as the owner (the route
+            # serves A only).
+            for slot, seat, endpoint in (("primary", "pg2-b-oncall", EP_B),
+                                         ("backup", B_BACKUP, EP_B_BACKUP)):
+                cur.execute(
+                    "INSERT INTO spine.oncall_roster (tenant_id, revision, "
+                    "slot, seat_ref, endpoint, set_by) VALUES "
+                    "(%s, 1, %s, %s, %s, 'fixture')", (B, slot, seat, endpoint))
+            cur.execute("INSERT INTO spine.oncall_contacts (tenant_id, "
+                        "contact_ref) VALUES (%s, 'pg2-b-oncall')", (B,))
+        cls._login(SEAT)
+
+    @classmethod
+    def _login(cls, handle):
+        cls.client.cookies.clear()
+        r = cls.client.post("/api/console/session/login",
+                            json={"handle": handle, "password": PW})
+        assert r.status_code == 200, r.text
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.conn.close()
+        db_util.stop_db()
+
+    def setUp(self):
+        # Every earlier leg's open pages answered through the store's own
+        # act, so each witness sees only its own pages move.
+        for tenant in (A, B):
+            conn = _session(tenant)
+            try:
+                with conn.cursor() as cur:
+                    cur.execute("SELECT page_id::text FROM spine.pages "
+                                "WHERE tenant_id = %s AND acked_at IS NULL",
+                                (tenant,))
+                    leftovers = [p for (p,) in cur.fetchall()]
+                for page in leftovers:
+                    acknowledge_page(conn, tenant_id=tenant, page_id=page,
+                                     actor_ref="pg2-desk")
+            finally:
+                conn.close()
+
+    # ── helpers ────────────────────────────────────────────────────────
+    def _beat(self, wire, conn=None, tenant=A):
+        return page_delivery.beat(conn or self.conn, tenant_id=tenant,
+                                  wire=wire)
+
+    def _roster(self, body):
+        r = self.client.put(ROSTER, json=body)
+        self.assertEqual(r.status_code, 200, r.text)
+        return r.json()["revision"]
+
+    def _overdue(self, conn=None, tenant=A):
+        """A page from the real sweep, delivered to the primary by one
+        beat, then its deadline moved into the past as the owner and the
+        real sweep run, which seals it stale."""
+        conn = conn or self.conn
+        page, card, _ = _breach_page(conn, tenant)
+        self.assertEqual(self._beat(FakeWire(), conn, tenant)["accepted"],
+                         1)
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.pages SET ack_deadline = now() - "
+                        "interval '1 minute' WHERE tenant_id = %s "
+                        "AND page_id = %s", (tenant, page))
+        sweep_pages(conn, tenant_id=tenant, window_at=AFTER_HOURS)
+        return page, card
+
+    def _stale_cascade(self, page, tenant=A):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT payload FROM spine.event_staging "
+                        "WHERE tenant_id = %s "
+                        "AND literal = 'page.stale_escalated' "
+                        "AND payload->>'page_id' = %s", (tenant, page))
+            [(payload,)] = cur.fetchall()
+        return payload["cascade"]
+
+    def _escalation(self, page, tenant=A):
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT sealed_cascade, roster_revision, phase, escalated_at, "
+                "backup_deadline, manual_required_at, ack_minutes, "
+                "ack_policy_version FROM spine.page_deliveries "
+                "WHERE tenant_id = %s AND page_id = %s", (tenant, page))
+            return cur.fetchall()
+
+    def _tries(self, page, slot="backup"):
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT attempt_id::text, try_no, state, client_ref::text, "
+                "roster_revision FROM spine.page_delivery_attempts "
+                "WHERE tenant_id = %s AND page_id = %s AND slot = %s "
+                "ORDER BY try_no", (A, page, slot))
+            return cur.fetchall()
+
+    def _seal(self, literal, key, value):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT card_id::text, payload FROM "
+                        "spine.event_staging WHERE tenant_id = %s "
+                        "AND literal = %s AND payload->>%s = %s",
+                        (A, literal, key, value))
+            return cur.fetchall()
+
+    def _backdate_backup(self, page, tenant=A):
+        # The backup's clock moved as the owner: both stamps together, so
+        # the row's own deadline CHECK still holds.
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.page_deliveries SET escalated_at = "
+                "escalated_at - interval '2 hours', backup_deadline = "
+                "backup_deadline - interval '2 hours' WHERE tenant_id = %s "
+                "AND page_id = %s", (tenant, page))
+            self.assertEqual(cur.rowcount, 1)
+
+    def _counts(self):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT (SELECT count(*) FROM "
+                        "spine.page_manual_fallbacks), (SELECT count(*) FROM "
+                        "spine.event_staging WHERE literal = %s), "
+                        "(SELECT count(*) FROM spine.page_deliveries)",
+                        (WORD,))
+            return cur.fetchone()
+
+    def _listed(self):
+        r = self.client.get(MANUAL)
+        self.assertEqual(r.status_code, 200, r.text)
+        return [p["page_id"] for p in r.json()["pages"]]
+
+    def _manual(self, roster=NO_BACKUP):
+        """A page that reached `manual_required` with no backup named."""
+        self._roster(roster)
+        page, card = self._overdue()
+        self.assertEqual(self._beat(FakeWire())["manual"], 1)
+        return page, card
+
+    # ── W16 ────────────────────────────────────────────────────────────
+    def test_w16_the_BACKUP_is_paged_ONCE_at_the_primarys_deadline(self):
+        revision = self._roster(WITH_BACKUP)
+        page, card = self._overdue()
+        self.assertEqual(self._stale_cascade(page), "backup")
+        wire = FakeWire()
+        out = self._beat(wire)
+        [(attempt, try_no, state, client_ref, bound)] = self._tries(page)
+        self.assertEqual(wire.sent, [(EP_BACKUP, page_delivery.BACKUP_BODY
+                                      .format(page_id=page), attempt)])
+        self.assertEqual(out, {**QUIET, "sent": 1, "accepted": 1,
+                               "escalated": 1})
+        self.assertEqual((try_no, state, client_ref, bound),
+                         (1, "accepted", attempt, revision))
+        self.assertEqual(
+            self._seal("page.delivery_attempted", "attempt_id", attempt),
+            [(card, {"page_id": page, "attempt_id": attempt,
+                     "slot": "backup", "seat_ref": BACKUP, "wire": "fake",
+                     "outcome": "accepted", "try_no": 1, "_actor": ACTOR})])
+        [(cascade, row_rev, phase, at, deadline, manual_at, minutes,
+          version)] = self._escalation(page)
+        self.assertEqual((cascade, row_rev, phase, manual_at, minutes,
+                          version), ("backup", revision, "backup", None, 30,
+                                     1))
+        self.assertEqual(deadline - at, timedelta(minutes=30))
+        quiet = FakeWire()
+        self.assertEqual(self._beat(quiet), QUIET)
+        self.assertEqual(quiet.sent, [])
+        # A lost backup send: one re-send, same client_ref, a later pass.
+        lost_page, _ = self._overdue()
+        lost = FakeWire(ambiguous=True)
+        self.assertEqual(self._beat(lost)["unknown"], 1)
+        [(first, *_)] = self._tries(lost_page)
+        self.assertEqual([s[0] for s in lost.sent], [EP_BACKUP])
+        again = FakeWire(ambiguous=True)
+        self._beat(again)
+        self.assertEqual(again.sent, [(EP_BACKUP, page_delivery.BACKUP_BODY
+                                       .format(page_id=lost_page), first)])
+        for _ in range(2):
+            silent = FakeWire(ambiguous=True)
+            self._beat(silent)
+            self.assertEqual(silent.sent, [], "a third backup try was sent")
+        self.assertEqual([t[1] for t in self._tries(lost_page)], [1, 2])
+
+    def test_wz16_the_BACKUP_deadline_reads_ITS_OWN_clock_row(self):
+        # W16's deadline leg, last in its class: the backup clock moved to
+        # version 2 (45 minutes) as the owner, the primary's staying 30, so
+        # a step that read the primary's clock row is told apart. The key
+        # is send_policy's whole primary key (0067), so a new version is
+        # the same row.
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.send_policy SET value = '{\"minutes\": 45}', "
+                "version = 2 WHERE policy_key = 'oncall_backup_ack'")
+            self.assertEqual(cur.rowcount, 1)
+        self._roster(WITH_BACKUP)
+        page, _ = self._overdue()
+        self._beat(FakeWire())
+        [(_, _, phase, at, deadline, _, minutes, version)] = \
+            self._escalation(page)
+        self.assertEqual((phase, minutes, version, deadline - at),
+                         ("backup", 45, 2, timedelta(minutes=45)))
+
+    # ── W17 ────────────────────────────────────────────────────────────
+    def test_w17_with_NO_BACKUP_the_seal_says_so_and_the_MANUAL_PATH_is_asked_at_once(self):  # noqa: E501
+        self._roster(NO_BACKUP)
+        page, _ = self._overdue()
+        self.assertEqual(self._stale_cascade(page), "none_configured")
+        wire = FakeWire()
+        self.assertEqual(self._beat(wire), {**QUIET, "manual": 1})
+        self.assertEqual(wire.sent, [])
+        self.assertEqual(self._tries(page), [])
+        [(cascade, row_rev, phase, at, deadline, manual_at, minutes,
+          version)] = self._escalation(page)
+        self.assertEqual((cascade, row_rev, phase, deadline, minutes,
+                          version, manual_at),
+                         ("none_configured", None, "manual_required", None,
+                          None, None, at))
+        self.assertIn(page, self._listed())
+
+    # ── W18 ────────────────────────────────────────────────────────────
+    def test_w18_the_MANUAL_PATH_is_listed_and_RECORDED_ONCE_by_the_WITNESSED_seat(self):  # noqa: E501
+        self._roster(WITH_BACKUP)
+        page, card = self._overdue()
+        self._beat(FakeWire())
+        self._backdate_backup(page)
+        self.assertEqual(self._beat(FakeWire()), {**QUIET, "manual": 1})
+        r = self.client.get(MANUAL)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(set(r.json()), {"pages", "prompt"})
+        self.assertEqual(r.json()["prompt"],
+                         oncall_roster.MANUAL_PATH_PROMPT)
+        [item] = [p for p in r.json()["pages"] if p["page_id"] == page]
+        self.assertEqual(set(item), {"page_id", "subject_kind",
+                                     "escalated_at", "manual_required_at",
+                                     "cascade"})
+        self.assertEqual((item["subject_kind"], item["cascade"]),
+                         ("escalation_task", "backup"))
+        r = self.client.post(_fallback(page), json={"outcome": "attempted"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json(), {"page_id": page, "outcome": "attempted",
+                                    "recorded_by": SEAT})
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT actor_ref, outcome, reached_ref FROM "
+                        "spine.page_manual_fallbacks WHERE tenant_id = %s "
+                        "AND page_id = %s", (A, page))
+            self.assertEqual(cur.fetchall(), [(SEAT, "attempted", None)])
+        human = {"type": "human", "ref": SEAT}
+        self.assertEqual(self._seal(WORD, "page_id", page),
+                         [(card, {"page_id": page, "outcome": "attempted",
+                                  "_actor": human})])
+        fold_staging(self.conn, tenant_id=A)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT card_id::text, payload, actor_type, "
+                        "actor_ref FROM spine.events WHERE tenant_id = %s "
+                        "AND literal = %s AND payload->>'page_id' = %s",
+                        (A, WORD, page))
+            self.assertEqual(cur.fetchall(), [
+                (card, {"page_id": page, "outcome": "attempted"}, "human",
+                 SEAT)])
+        self.assertNotIn(page, self._listed())
+
+        # The refusals, each writing nothing.
+        backup_phase, _ = self._overdue()       # roster still has a backup
+        self._beat(FakeWire())
+        answered, _ = self._manual()
+        self.assertEqual(self.client.post(
+            f"/api/console/pages/{answered}/acknowledge",
+            json={}).status_code, 200)
+        reached, reached_card = self._manual()
+        other = _session(B)
+        self.addCleanup(other.close)
+        b_page, _, _ = _breach_page(other, B)
+        before = self._counts()
+        got = {}
+        for name, target, body in (
+                ("second", page, {"outcome": "attempted"}),
+                ("actor", reached, {"outcome": "attempted",
+                                    "actor": OTHER_SEAT}),
+                ("recorded_by", reached, {"outcome": "attempted",
+                                          "recorded_by": OTHER_SEAT}),
+                ("outcome", reached, {"outcome": "phoned"}),
+                ("reached-bare", reached, {"outcome": "reached"}),
+                ("ref-attempted", reached, {"outcome": "attempted",
+                                            "reached_ref": "desk-2026"}),
+                ("ref-endpoint", reached, {"outcome": "reached",
+                                           "reached_ref": EP}),
+                ("ref-address", reached, {"outcome": "reached",
+                                          "reached_ref":
+                                          "oncall@example.edu"}),
+                ("unknown", "00000000-0000-4000-8000-0000000006ee",
+                 {"outcome": "attempted"}),
+                ("campus-b", b_page, {"outcome": "attempted"}),
+                ("backup-phase", backup_phase, {"outcome": "attempted"}),
+                ("answered", answered, {"outcome": "attempted"})):
+            r = self.client.post(_fallback(target), json=body)
+            got[name] = (r.status_code, _carried(r.text, PG2_ENDPOINTS))
+            if name in ("unknown", "campus-b"):
+                self.assertEqual(r.json(), {"detail": _FLAT_MISS_PAGE})
+        jar = dict(self.client.cookies)
+        self.client.cookies.clear()
+        got["no-session"] = (self.client.post(
+            _fallback(reached), json={"outcome": "attempted"}).status_code,
+            [])
+        for k, v in jar.items():
+            self.client.cookies.set(k, v)
+        self.assertEqual(got, {
+            "second": (409, []), "actor": (422, []),
+            "recorded_by": (422, []), "outcome": (422, []),
+            "reached-bare": (422, []), "ref-attempted": (422, []),
+            "ref-endpoint": (422, []), "ref-address": (422, []),
+            "unknown": (404, []), "campus-b": (404, []),
+            "backup-phase": (409, []), "answered": (409, []),
+            "no-session": (401, [])})
+        self.assertEqual(self._counts(), before, "a refusal wrote a row")
+        r = self.client.post(_fallback(reached), json={
+            "outcome": "reached", "reached_ref": "desk-2026"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json(), {"page_id": reached, "outcome": "reached",
+                                    "recorded_by": SEAT,
+                                    "reached_ref": "desk-2026"})
+        self.assertEqual(self._seal(WORD, "page_id", reached),
+                         [(reached_card, {"page_id": reached,
+                                          "outcome": "reached",
+                                          "reached_ref": "desk-2026",
+                                          "_actor": human})])
+
+    # ── W19 ────────────────────────────────────────────────────────────
+    def test_w19_an_ANSWER_at_the_backup_phase_stops_EVERYTHING(self):
+        self._roster(WITH_BACKUP)
+        page, _ = self._overdue()
+        lost = FakeWire(ambiguous=True)
+        self._beat(lost)
+        self.assertEqual([s[0] for s in lost.sent], [EP_BACKUP])
+        self._login(OTHER_SEAT)
+        try:
+            r = self.client.post(f"/api/console/pages/{page}/acknowledge",
+                                 json={})
+            self.assertEqual(r.json(), {"page_id": page,
+                                        "acknowledged_by": OTHER_SEAT})
+        finally:
+            self._login(SEAT)
+        quiet = FakeWire()
+        self.assertEqual(self._beat(quiet), QUIET)
+        self.assertEqual(quiet.sent, [], "an answered backup page re-sent")
+        self._backdate_backup(page)
+        self.assertEqual(self._beat(FakeWire()), QUIET)
+        [(_, _, phase, *_)] = self._escalation(page)
+        self.assertEqual(phase, "backup")
+        self.assertNotIn(page, self._listed())
+        self.assertEqual(self.client.post(_fallback(page), json={
+            "outcome": "attempted"}).status_code, 409)
+        # By reading: the machine never writes the ack's table.
+        for module in (page_delivery, oncall_roster):
+            text = pathlib.Path(module.__file__).read_text(encoding="utf-8")
+            self.assertNotRegex(text, r"(UPDATE|INSERT INTO) spine\.pages\b")
+
+    # ── W20 ────────────────────────────────────────────────────────────
+    def test_w20_ONE_escalation_per_page(self):
+        self._roster(WITH_BACKUP)
+        page, _ = self._overdue()
+        sweep_pages(self.conn, tenant_id=A, window_at=AFTER_HOURS)
+        other = _session(A)
+        self.addCleanup(other.close)
+        wires = [FakeWire() for _ in range(4)]
+        outs = [self._beat(wires[0]), self._beat(wires[1]),
+                self._beat(wires[2], conn=other), self._beat(wires[3])]
+        self.assertEqual(len(self._escalation(page)), 1)
+        self.assertEqual([t[1] for t in self._tries(page)], [1])
+        self.assertEqual([s[0] for w in wires for s in w.sent], [EP_BACKUP])
+        self.assertEqual([o["failed"] for o in outs], [{}] * 4)
+        self.assertEqual(sum(o["escalated"] for o in outs), 1)
+
+    # ── W21 ────────────────────────────────────────────────────────────
+    def test_w21_ANOTHER_CAMPUS_backup_is_never_paged_nor_listed(self):
+        self._roster(WITH_BACKUP)
+        other = _session(B)
+        self.addCleanup(other.close)
+        b_page, _ = self._overdue(other, B)
+        b_wire = FakeWire()
+        self._beat(b_wire, other, B)               # B escalates its own
+        self.assertEqual([s[0] for s in b_wire.sent], [EP_B_BACKUP])
+        self._backdate_backup(b_page, B)
+        self.assertEqual(self._beat(FakeWire(), other, B)["manual"], 1)
+        page, _ = self._overdue()
+        wire = FakeWire()
+        self._beat(wire)
+        self.assertEqual([s[0] for s in wire.sent], [EP_BACKUP])
+        self.assertNotIn(b_page, self._listed())
+        r = self.client.post(_fallback(b_page), json={"outcome": "attempted"})
+        self.assertEqual((r.status_code, r.json()),
+                         (404, {"detail": _FLAT_MISS_PAGE}))
+        # Each store step refuses a session set to another campus.
+        due, _ = self._overdue()
+        with self.assertRaises(ValueError):
+            page_delivery.escalate_due(other, tenant_id=A)
+        self.assertEqual(self._escalation(due), [])
+        self._beat(FakeWire())
+        self._backdate_backup(due)
+        self._beat(FakeWire())
+        before = self._counts()
+        with self.assertRaises(ValueError):
+            page_delivery.record_manual_fallback(
+                other, tenant_id=A, page_id=due, actor_ref=SEAT,
+                outcome="attempted")
+        self.assertEqual(self._counts(), before)
+
+    # ── W22 ────────────────────────────────────────────────────────────
+    def test_w22_the_SEAL_decides_WHETHER_and_the_CURRENT_roster_decides_WHO(self):  # noqa: E501
+        # (a) sealed with no backup named, then a backup named: manual.
+        self._roster(NO_BACKUP)
+        page, _ = self._overdue()
+        self.assertEqual(self._stale_cascade(page), "none_configured")
+        self._roster(WITH_BACKUP)
+        wire = FakeWire()
+        self.assertEqual(self._beat(wire), {**QUIET, "manual": 1})
+        self.assertEqual(wire.sent, [])
+        self.assertEqual(self._escalation(page)[0][2], "manual_required")
+        # (b) sealed with a backup, then another backup named: the newest.
+        page, _ = self._overdue()
+        self.assertEqual(self._stale_cascade(page), "backup")
+        newest = self._roster({**WITH_BACKUP, "backup_ref": BACKUP_2,
+                               "backup_endpoint": EP_BACKUP_2})
+        wire = FakeWire()
+        self._beat(wire)
+        [(attempt, _, _, _, bound)] = self._tries(page)
+        self.assertEqual(wire.sent, [(EP_BACKUP_2, page_delivery.BACKUP_BODY
+                                      .format(page_id=page), attempt)])
+        self.assertEqual((bound, self._escalation(page)[0][1]),
+                         (newest, newest))
+        # (c) sealed with a backup, then the backup removed: manual.
+        self._roster(WITH_BACKUP)
+        page, _ = self._overdue()
+        self.assertEqual(self._stale_cascade(page), "backup")
+        self._roster(NO_BACKUP)
+        wire = FakeWire()
+        self.assertEqual(self._beat(wire), {**QUIET, "manual": 1})
+        self.assertEqual((wire.sent, self._tries(page)), ([], []))
+        self.assertEqual(self._escalation(page)[0][:3],
+                         ("backup", None, "manual_required"))
+
+    # ── W23 ────────────────────────────────────────────────────────────
+    def test_w23_the_HUMAN_WORD_is_registered_honestly_and_folds_only_with_a_NAMED_human(self):  # noqa: E501
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT namespace, note FROM spine.event_literals "
+                        "WHERE literal = %s", (WORD,))
+            [(namespace, note)] = cur.fetchall()
+        self.assertEqual(namespace, "page")
+        self.assertIn("substitute founder", note)
+        self.assertIn("A41", note)
+        self.assertNotIn("founder RATIFIED", note)
+        self.assertIn(WORD, model.CLOSED_LITERALS)
+        # A staging of the word that names no human is quarantined, not
+        # sealed: no actor at all, or a human with a blank ref (the fold's
+        # human-act law, store/fold.py; a DECLARED machine actor is sealed
+        # faithfully there by design and refused one layer up).
+        _, card = self._manual()
+        marker = "00000000-0000-4000-8000-0000000006f1"
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.staging_quarantine "
+                        "WHERE tenant_id = %s", (A,))
+            quarantined = cur.fetchone()[0]
+            for actor in ({}, {"_actor": {"type": "human", "ref": " "}}):
+                cur.execute(
+                    "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                    "literal, payload) VALUES (%s, %s, %s, %s)",
+                    (A, card, WORD, json.dumps({
+                        "page_id": marker, "outcome": "attempted",
+                        **actor})))
+        fold_staging(self.conn, tenant_id=A)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.staging_quarantine "
+                        "WHERE tenant_id = %s", (A,))
+            self.assertEqual(cur.fetchone()[0], quarantined + 2)
+            cur.execute("SELECT count(*) FROM spine.events WHERE "
+                        "tenant_id = %s AND payload->>'page_id' = %s",
+                        (A, marker))
+            self.assertEqual(cur.fetchone()[0], 0)
+        # One of those quarantines' own page (no card) records and folds
+        # system-scoped.
+        self.setUp()
+        sweep_pages(self.conn, tenant_id=A, window_at=AFTER_HOURS)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT page_id::text, card_id FROM spine.pages "
+                        "WHERE tenant_id = %s AND acked_at IS NULL "
+                        "AND subject_kind = 'fold_quarantine' "
+                        "ORDER BY sent_at, page_id", (A,))
+            [(page, nocard), (spare, _)] = cur.fetchall()
+        acknowledge_page(self.conn, tenant_id=A, page_id=spare,
+                         actor_ref="pg2-desk")
+        self.assertIsNone(nocard)
+        self._beat(FakeWire())
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.pages SET ack_deadline = now() - "
+                        "interval '1 minute' WHERE tenant_id = %s "
+                        "AND page_id = %s", (A, page))
+        sweep_pages(self.conn, tenant_id=A, window_at=AFTER_HOURS)
+        self._beat(FakeWire())
+        r = self.client.post(_fallback(page), json={"outcome": "unreachable"})
+        self.assertEqual(r.status_code, 200, r.text)
+        fold_staging(self.conn, tenant_id=A)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT card_id, payload, actor_type, actor_ref "
+                        "FROM spine.events WHERE tenant_id = %s "
+                        "AND literal = %s AND payload->>'page_id' = %s",
+                        (A, WORD, page))
+            self.assertEqual(cur.fetchall(), [
+                (None, {"page_id": page, "outcome": "unreachable",
+                        "scope": "system"}, "human", SEAT)])
+
+    # ── W24 ────────────────────────────────────────────────────────────
+    def test_w24_NO_ENDPOINT_in_any_new_RESPONSE_BODY_SEAL_ROW_or_LOG_LINE(self):  # noqa: E501
+        for endpoint in PG2_ENDPOINTS:
+            for needle in _needles(endpoint):
+                self.assertIn(needle, _carried(f"<{needle}>", [endpoint]))
+        texts = [page_delivery.BACKUP_BODY.format(page_id=A),
+                 oncall_roster.MANUAL_PATH_PROMPT]
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with self.assertLogs(level="DEBUG") as logs, \
+                contextlib.redirect_stdout(stdout), \
+                contextlib.redirect_stderr(stderr):
+            answers = [self.client.put(ROSTER, json=WITH_BACKUP)]
+            page, _ = self._overdue()
+            outs = []
+            for _ in range(2):
+                outs.append(worker.beat(self.conn, tenant_id=A,
+                                        adapter=FakeWire()))
+                worker._log_beat(outs[-1])
+                if len(outs) == 1:
+                    self._backdate_backup(page)
+            self.assertEqual(outs[-1]["page_delivery"]["manual"], 1, outs)
+            answers.append(self.client.get(MANUAL))
+            for body in ({"outcome": "reached", "reached_ref": EP_BACKUP},
+                         {"outcome": "reached", "reached_ref": EP_BACKUP_2},
+                         {"outcome": "attempted"}):
+                answers.append(self.client.post(_fallback(page), json=body))
+            self.assertEqual([r.status_code for r in answers],
+                             [200, 200, 422, 422, 200])
+            answers.append(self.client.get(MANUAL))
+        texts += [r.text for r in answers]
+        texts += [json.dumps(o, default=str) for o in outs]
+        texts += ["\n".join(logs.output), stdout.getvalue(),
+                  stderr.getvalue()]
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT payload::text FROM spine.event_staging "
+                        "WHERE tenant_id = %s AND literal IN (%s, %s, %s)",
+                        (A, WORD, "page.delivery_attempted",
+                         "page.stale_escalated"))
+            texts += [t for (t,) in cur.fetchall()]
+            for table in ("page_deliveries", "page_manual_fallbacks"):
+                cur.execute(f"SELECT t::text FROM spine.{table} t")
+                texts += [t for (t,) in cur.fetchall()]
+        for text in texts:
+            self.assertEqual(_carried(text, PG2_ENDPOINTS), [], text)
+
+    # ── W25 ────────────────────────────────────────────────────────────
+    def test_w25_one_pages_REFUSAL_does_not_stop_the_others_ESCALATION(self):
+        self._roster(WITH_BACKUP)
+        pages = [_breach_page(self.conn, A)[0] for _ in range(2)]
+        self.assertEqual(self._beat(FakeWire())["accepted"], 2)
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.pages SET ack_deadline = now() - "
+                        "interval '1 minute' WHERE tenant_id = %s "
+                        "AND page_id = ANY(%s::uuid[])", (A, pages))
+        sweep_pages(self.conn, tenant_id=A, window_at=AFTER_HOURS)
+        with self.conn.cursor() as cur:
+            # The refused page is the one the step meets first.
+            cur.execute("SELECT page_id::text FROM spine.pages "
+                        "WHERE tenant_id = %s AND page_id = ANY(%s::uuid[]) "
+                        "ORDER BY stale_sealed_at, page_id", (A, pages))
+            first, second = [p for (p,) in cur.fetchall()]
+            cur.execute(
+                "CREATE FUNCTION spine.pg2_w25_refuse() RETURNS trigger "
+                "LANGUAGE plpgsql AS $$ BEGIN IF NEW.page_id = '" + first +
+                "'::uuid THEN RAISE EXCEPTION 'W25 refuses this page'; "
+                "END IF; RETURN NEW; END $$")
+            cur.execute("CREATE TRIGGER pg2_w25 BEFORE INSERT ON "
+                        "spine.page_deliveries FOR EACH ROW EXECUTE "
+                        "FUNCTION spine.pg2_w25_refuse()")
+        try:
+            out = self._beat(FakeWire())
+        finally:
+            with self.conn.cursor() as cur:
+                cur.execute("DROP TRIGGER pg2_w25 ON spine.page_deliveries")
+                cur.execute("DROP FUNCTION spine.pg2_w25_refuse()")
+        self.assertEqual((out["escalated"], out["failed"]),
+                         (1, {"RaiseException": 1}))
+        self.assertEqual(self._escalation(first), [])
+        self.assertEqual(self._escalation(second)[0][2], "backup")
+        self.assertEqual(self._beat(FakeWire())["escalated"], 1)
+        self.assertEqual(self._escalation(first)[0][2], "backup")
 
 
 if __name__ == "__main__":

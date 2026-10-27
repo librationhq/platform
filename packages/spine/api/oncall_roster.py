@@ -28,24 +28,39 @@ the wire accepted, never that a human was told (ruling 302).
 The response never carries a full endpoint (its last two characters, as
 `endpoint_tail`), and no log line carries one.
 
-WHAT THIS DOES NOT DO: escalate to the backup (PG-2 reads the backup row
-this route writes); page anyone (that is `page_delivery`'s beat).
+WHAT THIS DOES NOT DO: page anyone (that is `page_delivery`'s beat,
+which from PG-2 also pages the backup row this route writes when nobody
+answers the primary).
+
+THE MANUAL PATH (PG-2): a second router, `/api/console/pages`. `GET
+/manual-required` lists this campus's unanswered pages in phase
+`manual_required` that have no record yet, with an operator prompt, and
+per page only its id, subject kind, two times and the stale seal's
+cascade. `POST /{page_id}/manual-fallback` records the outcome of the
+campus's own manual path once, as the witnessed seat
+(`page_delivery.record_manual_fallback`); `reached_ref`, given exactly
+when the outcome is `reached`, passes the roster's own seat-ref screen.
 """
 from __future__ import annotations
 
 import os
 import re
+import uuid
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 
+from packages.spine.api.console_api import _FLAT_MISS_PAGE
 from packages.spine.api.session import (
     WitnessedOperator, _conn, require_operator)
+from packages.spine.page_delivery import record_manual_fallback as record
 from packages.spine.pii import ALLOWED_PHONE, addresses_a_person
 from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
 
 router = APIRouter(prefix="/api/console/oncall", tags=["console"])
+pages_router = APIRouter(prefix="/api/console/pages", tags=["console"])
 
 # DRAFT (A6): operator words, unseated.
 ROSTER_FICTIONAL_ONLY = ("Pager contacts can be set only on a fictional "
@@ -170,3 +185,89 @@ def get_roster(operator: WitnessedOperator = Depends(require_operator)):
     with _conn() as conn, conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         return _current(cur, tenant_id)
+
+
+# ── PG-2: the manual path ─────────────────────────────────────────────────
+# DRAFT (A6): operator words, unseated.
+MANUAL_PATH_PROMPT = ("Nobody acknowledged these pages on either pager. Use "
+                      "your campus's manual path from its runbook now, then "
+                      "record what happened: attempted, reached or "
+                      "unreachable.")
+# DRAFT (A6): operator words, unseated.
+MANUAL_FALLBACK_NOT_WAITING = ("This page is not waiting for a manual-path "
+                               "record: it is still with a pager, already "
+                               "acknowledged, or already recorded. Nothing "
+                               "was written.")
+
+
+class ManualFallbackIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    outcome: Literal["attempted", "reached", "unreachable"]
+    reached_ref: str | None = None
+
+    @field_validator("reached_ref")
+    @classmethod
+    def _seat(cls, v):
+        # The roster's own seat-ref screen, reused, never a copy.
+        if v is not None:
+            RosterIn._ref_reaches_no_one(RosterIn._ref(v))
+        return v
+
+    @model_validator(mode="after")
+    def _reached(self):
+        if (self.outcome == "reached") != (self.reached_ref is not None):
+            raise ValueError("a reached_ref is given exactly when the "
+                             "outcome is reached")
+        return self
+
+
+@pages_router.get("/manual-required")
+def manual_required(operator: WitnessedOperator = Depends(require_operator)):
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn, conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "SELECT d.page_id::text, p.subject_kind, d.escalated_at, "
+            "       d.manual_required_at, d.sealed_cascade "
+            "FROM spine.page_deliveries d "
+            "JOIN spine.pages p ON p.tenant_id = d.tenant_id "
+            "  AND p.page_id = d.page_id "
+            "WHERE d.tenant_id = %s AND p.tenant_id = %s "
+            "  AND d.phase = 'manual_required' AND p.acked_at IS NULL "
+            "  AND NOT EXISTS (SELECT 1 FROM spine.page_manual_fallbacks f "
+            "    WHERE f.tenant_id = %s AND f.page_id = d.page_id) "
+            "ORDER BY d.manual_required_at, d.page_id",
+            (tenant_id, tenant_id, tenant_id))
+        pages = [{"page_id": page_id, "subject_kind": kind,
+                  "escalated_at": escalated.isoformat(),
+                  "manual_required_at": manual.isoformat(),
+                  "cascade": cascade}
+                 for page_id, kind, escalated, manual, cascade
+                 in cur.fetchall()]
+    return {"pages": pages, "prompt": MANUAL_PATH_PROMPT}
+
+
+@pages_router.post("/{page_id}/manual-fallback")
+def record_manual_fallback(
+        page_id: uuid.UUID, body: ManualFallbackIn,
+        operator: WitnessedOperator = Depends(require_operator)):
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            cur.execute("SELECT 1 FROM spine.pages WHERE tenant_id = %s "
+                        "AND page_id = %s", (tenant_id, str(page_id)))
+            if cur.fetchone() is None:
+                raise HTTPException(404, detail=_FLAT_MISS_PAGE)
+        try:
+            record(conn, tenant_id=tenant_id, page_id=str(page_id),
+                   actor_ref=operator.handle, outcome=body.outcome,
+                   reached_ref=body.reached_ref)
+        except ValueError:
+            raise HTTPException(409, detail=MANUAL_FALLBACK_NOT_WAITING) \
+                from None
+    out = {"page_id": str(page_id), "outcome": body.outcome,
+           "recorded_by": operator.handle}
+    if body.reached_ref is not None:
+        out["reached_ref"] = body.reached_ref
+    return out
