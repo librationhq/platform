@@ -8,16 +8,18 @@
 # the final maker's report by its file name. Never the code door's report. `signing_door` is absent at dry and
 # named before `run`.
 #
-# The final maker: maker 6539's round-13 report (the last maker of the branch's head), which the hand saves from its
+# The final maker: maker 6551's round-14 report (the last maker of the branch's head), which the hand saves from its
 # hand-back at the path below before its dry run: line 1 is the save header "*Saved verbatim from the report of
 # <role> <N> on the landing engine; nothing below this line is added or removed.*", then one empty line, then the
 # report's bytes unchanged. Saved after this manifest's commit, it is pinned at the dry run (`sha256 = "at-dry"`,
 # admitted only with `tip = "self"`) and compared at run.
 # The lane: the engine reports in the hand's checkout whose bytes, as their records part's diff would hold them,
-# the ruling-241 screen finds clean: ten, the Codex hand's second reversal preparation and its register preparation,
-# the round-8 to round-12 maker reports (makers 6511, 6516, 6519, 6537 and 6538), the round-10 ordinary and bypass
-# doors' reports (6531, 6532) and the banner door's report on the round-10 package (6534), saved in the header form above.
-# Every other engine report the hand holds, 34 of them, maker 6504's round-7 report and precheck 6524's among them,
+# the ruling-241 screen finds clean: twelve, the Codex hand's second reversal preparation and its register preparation,
+# the round-8 to round-13 maker reports (makers 6511, 6516, 6519, 6537, 6538 and 6539), the round-10 ordinary and bypass
+# doors' reports (6531, 6532) and the banner doors' reports on the round-10 and round-13 packages (6534, 6546), saved in
+# the header form above.
+# Every other engine report the hand holds, 36 of them, maker 6504's round-7 report, precheck 6524's and the two
+# disclosure doors' (6533, 6544) among them,
 # is named not-carried with the class the screen gives it (a private working path, words the screen classes as new, or
 # both) and waits on the founder's word, beside the three held earlier: two prechecks for their person data and an
 # incomplete bypass door.
@@ -110,7 +112,7 @@ globs = ["exchange/session-2026-10-11-claude/*ENGINE*"]
 # 800,000-byte limit of the CI door (MAX_DIFF_BYTES), and below 761,123 bytes, the size of PR #335, which that door could
 # not judge. The same value splits the records lane (carry.lanes).
 split_bytes = 550_000
-final_maker = { path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-engine-r13-6539-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-engine-r14-6551-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/M-ENGINE-REVERSAL-5166-round2-preparation.md", sha256 = "a4fc42684c2a69f3c8696526f8a2fe9a65b2982f07a6ae40c437ac2fd65657b7", last = "PREPARED"},
   {path = "exchange/session-2026-10-11-claude/M-ENGINE-REGISTER-5169-preparation.md", sha256 = "208d063b9a6314c57314e91da481a6e17769c1870d30551de6e8e5c1313c5a99", last = "PREPARED"},
@@ -122,6 +124,8 @@ lane = [
   {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-banner-6534.md", sha256 = "afb40c9d276fe5cbca2774e70814e80dc78bc27cd35a2c906d0cc3938dcac7c1"},
   {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-engine-r11-6537-report.md", sha256 = "7a0da4d9b2814104699daa08c63130af33fcb00c10c3e46e1544dcd40d066fed"},
   {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-engine-r12-6538-report.md", sha256 = "a17d3c52c8f993b821059008d4230d280e5c947d97776b4305c82428d4f475e2"},
+  {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-engine-r13-6539-report.md", sha256 = "14f9478e006518104bfd7c4c2d1fc50d7ebd22018099d6af929bd0f0086fc28b"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-banner-r2-6546.md", sha256 = "0b918bb4406a1427c3f6898137aa1f1489c8c16d46e27be07b77a7e564bf313a"},
 ]
 not_carried = [
   {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-precheck-r3-6401.md", why = "its bytes fail the guard on person data, which names the kind phone; it is held for a decision of the founder"},
@@ -161,6 +165,8 @@ not_carried = [
   {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-engine-r6-6481-report.md", why = "its bytes name a private working path and hold words the ruling-text screen classes as new, so it is held until the founder gives his word"},
   {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-engine-r7-6504-report.md", why = "its bytes name a private working path, so it is held until the founder gives his word"},
   {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-precheck-r10-6524.md", why = "its bytes name a private working path, so it is held until the founder gives his word"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-disclosure-6533.md", why = "its bytes name a private working path and hold words the ruling-text screen classes as new, so it is held until the founder gives his word"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-disclosure-r2-6544.md", why = "its bytes name a private working path and hold words the ruling-text screen classes as new, so it is held until the founder gives his word"},
 ]
 
 [substance]
