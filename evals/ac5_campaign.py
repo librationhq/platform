@@ -101,7 +101,8 @@ submission is admitted rather than queued by the damper; an overflowed
 submission is a failure of the run, never silently dropped.
 
 **What the floor's verdict depends on** (door 5089 A5, 2026-10-12):
-mechanism 1's RED in the committed record holds because arrivals every
+mechanism 1's RED in the 2026-10-11 record (held out of this landing; see
+`evidence/floors/ac5/README.md`) holds because arrivals every
 3.2 s (`PACE_S`) come faster than one extreme-latency pass (about 6.3 s).
 Investigator 5091 §1 (the hand's
 `exchange/session-2026-10-11-claude/floors/INV-AC5-FLOOR-1-5091.md`, not in
@@ -489,8 +490,8 @@ def grade_mode(subs: list[dict], obs: Observation,
     if slow:
         reasons.append(f"{len(slow)} over {FLOOR_S} s")
     if inverted:
-        reasons.append(f"{len(inverted)} priority card(s) behind an earlier "
-                       "ordinary one")
+        reasons.append(f"{len(inverted)} priority card(s) listed below "
+                       "an older ordinary card")
     if mismatched:
         reasons.append(f"{len(mismatched)} planned shape(s) not realized")
     return {"planned": len(subs), "measured": len(lat),
@@ -923,7 +924,7 @@ class Campaign:
                    self._actionable, 120, "mode B")
         return made
 
-    # ── the record of what happened ──
+    # ── after the run: sealed facts, counts and the record ──
     def _seal_facts(self, subs):
         ids = [s["card_id"] for s in subs if s.get("card_id")]
         rec = dict(((str(c), at) for c, at in self._q(

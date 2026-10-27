@@ -25,7 +25,7 @@ WITNESS:**
   pre-opened breaker standing in for onset) — `test_a_PREOPENED_breaker_*`;
 * a receipt that never reaches the queue goes uncounted —
   `test_a_DROPPED_receipt_*`;
-* a priority report sorted behind an earlier ordinary one goes uncounted —
+* a priority report listed below an older ordinary card goes uncounted —
   `test_a_REORDERED_queue_*`;
 * a report over 5.0 s passes because the grade reads a percentile —
   `test_a_LATE_card_*`;
@@ -45,8 +45,9 @@ leaving its own sealed cause (`realized == REALIZES[shape]`: refusal and
 5xx `transport_error`, extreme latency and the half-open probe `timeout`,
 the open breaker `breaker_open`), so a change to how the product records a
 failure's cause can red it. The floor's maximum and its zero-inversion
-clause are graded in the full campaign's record under
-`evidence/floors/ac5/`; a gate witness that reds on a product finding the
+clause are left to the full campaign, which writes its record to
+`evidence/floors/ac5/` (the 2026-10-11 record is held out of this landing);
+a gate witness that reds on a product finding the
 founder has not ruled on would block every landing, so the smoke's own
 verdict is computed, printed, and not asserted.
 
@@ -248,8 +249,8 @@ class TheSmokeCampaign(unittest.TestCase):
         # reorder may invert more than the victim, so the count is the
         # detector's own.
         self.assertGreater(len(got["inverted"]), len(clean["inverted"]))
-        self.assertIn(f"{len(got['inverted'])} priority card(s) behind an "
-                      "earlier ordinary one", got["reasons"])
+        self.assertIn(f"{len(got['inverted'])} priority card(s) listed below "
+                      "an older ordinary card", got["reasons"])
         self.assertEqual(got["verdict"], "RED")
 
     def test_a_LATE_card_reds_the_campaign_whatever_the_p95(self):
