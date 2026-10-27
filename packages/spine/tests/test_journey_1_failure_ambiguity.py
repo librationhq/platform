@@ -69,6 +69,7 @@ from datetime import timedelta
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 import psycopg  # noqa: E402
+from psycopg import sql  # noqa: E402
 
 from packages.spine import worker  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
@@ -212,6 +213,46 @@ class JourneyOneAbstention(unittest.TestCase):
                         (T1, card_id, literal))
             return [p for (p,) in cur.fetchall()]
 
+    def _store(self):
+        """A snapshot of the test database. For each base table in every
+        schema but pg_catalog and information_schema, read on the
+        connection of the fixture, it keeps the row count and an md5 of
+        the text of the rows joined in sorted order; no table is left
+        out. The database is the one store compared: a file, a log line
+        or a message to another process that a refused request might
+        produce is outside the snapshot."""
+        # ponytail: every row of every table is read and hashed, which is
+        # cheap at the size of this fixture; a per-table change log fed
+        # by triggers if the store ever grows past that.
+        found = {}
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT table_schema, table_name FROM "
+                        "information_schema.tables WHERE table_type = "
+                        "'BASE TABLE' AND table_schema NOT IN "
+                        "('pg_catalog', 'information_schema')")
+            for schema, table in cur.fetchall():
+                cur.execute(sql.SQL(
+                    "SELECT count(*), md5(coalesce(string_agg("
+                    "ROW(t.*)::text, chr(10) ORDER BY ROW(t.*)::text), "
+                    "'')) FROM {} AS t").format(
+                        sql.Identifier(schema, table)))
+                found[f"{schema}.{table}"] = cur.fetchone()
+        return found
+
+    def _moved(self, before):
+        """The names of the tables whose row count or md5 differ between
+        the snapshot taken before the act and a fresh one. It first
+        requires that snapshot to hold spine.cards and spine.event_staging
+        with a row each, so a snapshot that read no table cannot pass a
+        write."""
+        for name in ("spine.cards", "spine.event_staging"):
+            self.assertGreaterEqual(
+                before.get(name, (0, None))[0], 1,
+                f"the snapshot did not read {name} with a row in it")
+        after = self._store()
+        return sorted(name for name in before.keys() | after.keys()
+                      if before.get(name) != after.get(name))
+
     # ── THE STORY ───────────────────────────────────────────────────────
     # ponytail: one method, so the first red leg hides every leg after it;
     # split per leg, each on its own tenant, if a red ever needs the later
@@ -292,16 +333,26 @@ class JourneyOneAbstention(unittest.TestCase):
                   "urgency": "elevated", "safety_adjacent": False,
                   "reason": "the north stairwell is in the hall"}
         self.client.cookies.clear()
+        before = self._store()
         self.assertEqual(self.client.post(
             f"/api/console/cards/{card}/ratify", json=claims).status_code,
             401, "an unwitnessed caller ratified a card")
         self.assertEqual(self._staged(card, "claim.ratified"), [],
                          "a refused ratification was written")
+        # The 401 must leave the whole database as it was, not only the
+        # claim.ratified rows of the card.
+        moved = self._moved(before)
+        self.assertEqual(moved, [], f"the refused unwitnessed ratify "
+                                    f"changed these tables: {moved}")
         self._sign_in()
+        before = self._store()
         self.assertEqual(self.client.post(
             f"/api/console/cards/{card}/ratify",
             json={**claims, "actor_ref": "somebody-else"}).status_code, 422,
             "a body named the human who ratified")
+        moved = self._moved(before)
+        self.assertEqual(moved, [], f"the refused named-body ratify "
+                                    f"changed these tables: {moved}")
         ratified = self.client.post(f"/api/console/cards/{card}/ratify",
                                     json=claims)
         self.assertEqual(ratified.status_code, 200,
@@ -351,6 +402,23 @@ class JourneyOneAbstention(unittest.TestCase):
             self.assertTrue(at, f"the verified chain is missing {act} after "
                                 f"the acts before it ({acts})")
             rest = rest[at[0] + 1:]
+
+        # The whole sentence of the stub, exactly as it sends it, must be
+        # absent from every event staged for this card, under any literal:
+        # a staged row is never deleted and its payload never rewritten
+        # (migration 0131), so these rows are the record that cannot be
+        # erased. A fragment of the sentence, or the sentence in another
+        # encoding, is outside this check. The erasable home of the
+        # sentence, spine.ai_prose, is not read here: holding it there
+        # is the design of the product.
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT payload FROM spine.event_staging WHERE "
+                        "tenant_id = %s AND card_id = %s", (T1, card))
+            staged = [p for (p,) in cur.fetchall()]
+        self.assertTrue(staged, "the scan read no staged event of the card")
+        self.assertNotIn(DECLINED, json.dumps(staged),
+                         "at the end of the story, the words of the "
+                         "declination are in a staged event of the card")
 
 
 if __name__ == "__main__":
