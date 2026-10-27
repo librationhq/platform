@@ -392,7 +392,8 @@ class ManualPathAnyHour(_Journey):
         out = self._beat(sign=sign)
         self.assertEqual(out["page"]["stale_pages"], 1, out)
         self.assertEqual(out["page_delivery"],
-                         {"unconfigured": "adapter (the SMS seam)"}, out)
+                         {"unconfigured": "adapter (the SMS seam)",
+                          "escalated": 0, "manual": 1, "failed": {}}, out)
         self._sign_in()
         listed = self.client.get("/api/console/pages/manual-required")
         self.assertEqual(listed.status_code, 200, listed.text)

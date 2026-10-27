@@ -72,7 +72,9 @@ the manual path's outcome once (`record_manual_fallback`), sealed as the
 HUMAN act `page.manual_fallback_recorded`. An acknowledgement at any
 point stops all of it: every step reads `spine.pages.acked_at`, and
 nothing here writes `spine.pages`. Without a wire nothing is sent, but
-the phases still move.
+the phases still move, and the beat answers the gate's own words with
+the escalation steps' counts (`escalated`, `manual`, `failed`) beside
+them whenever those steps moved or counted a page.
 
 WHERE PG-3 JOINS: `page_now` (a page by subject, any hour) and the reply
 clock's sweep join this module beside `deliver_due`, and the sweep runs
@@ -93,11 +95,11 @@ the seal stays true (an attempt was made). Re-read `acked_at` before the
 send if the second buzz ever matters.
 ponytail: a refused primary or backup is never re-sent; the primary's
 deadline escalates to the backup, and the backup's to the manual path.
-ponytail: a beat with no wire still moves the phases but answers the
-gate's own words (`unconfigured`), so its moves are not counted there.
+Add a bounded re-send on refusal if a carrier's refusals prove passing.
 ponytail: one page's database refusal in the escalation or deadline step
 is counted by its type and the step goes on; the delivery steps still
-stop their pass on one (PG-1's residue, PG-3's to cure).
+stop their pass on one (PG-1's residue). Give them the same per-page
+isolation (PG-3's to cure).
 """
 from __future__ import annotations
 
@@ -182,7 +184,12 @@ def beat(conn, *, tenant_id: str, wire, now=None) -> dict:
     escalate_due(conn, tenant_id=tenant_id, out=out)
     expire_backups(conn, tenant_id=tenant_id, out=out)
     if wire is None:
-        return {"unconfigured": "adapter (the SMS seam)"}
+        # The gate's words alone on a quiet beat (the worker's beat log
+        # writes no line for them); its counts too when a page moved or
+        # was counted, so such a beat is never logged as quiet.
+        gate = {"unconfigured": "adapter (the SMS seam)"}
+        moved = {k: out[k] for k in ("escalated", "manual", "failed")}
+        return {**gate, **moved} if any(moved.values()) else gate
     return deliver_due(conn, tenant_id=tenant_id, wire=wire, out=out)
 
 
@@ -233,7 +240,9 @@ def escalate_due(conn, *, tenant_id: str, out=None) -> dict:
         except psycopg.Error as exc:
             _failed(out, exc)
             continue
-        if moved is not None:
+        if moved == "stale_seal_not_single":
+            out["failed"][moved] = out["failed"].get(moved, 0) + 1
+        elif moved is not None:
             out[moved] += 1
     return out
 
@@ -245,7 +254,14 @@ def _escalate_one(cur, tenant_id, page_id):
         "  AND s.payload->>'page_id' = %s", (tenant_id, str(page_id)))
     seals = cur.fetchall()
     if len(seals) != 1:
-        return None  # ponytail: no single seal to read; nothing is guessed
+        # Unreachable by construction: both writers (paging.py's sweep and
+        # triage/handoff.py's pass) set the stale stamp and stage this seal
+        # in one transaction, guarded on an unset stamp; staged rows are
+        # kept (0131); and for emergency-handoff pages the schema refuses
+        # a stamp without exactly one seal (0127). If reached, no row is
+        # written and no cascade guessed: every beat counts it, and the
+        # dispatch list still shows the page stale.
+        return "stale_seal_not_single"
     cascade = seals[0][0]
     backup = None
     if cascade == "backup":
