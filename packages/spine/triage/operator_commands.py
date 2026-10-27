@@ -13,11 +13,21 @@ ruling F1). The legacy routes serve unchanged (A5).
 
 The order inside `submit`'s transaction: READ COMMITTED, the session-tenant
 guard, the synthetic gate, the provisional timeouts, the seat row FOR SHARE,
-the advisory lock on the command id, the existing row, the subject, the
+the advisory lock on the command id (its wait bounded by `STATEMENT_TIMEOUT`,
+every other lock wait by `LOCK_TIMEOUT`), the existing row, the subject, the
 writer inside its own savepoint, the outcome row, COMMIT. A stored `refused`
 outcome is written only for an exception class the operation declares in
-`refusals`; every other failure rolls the whole transaction back and is not
-done.
+`refusals`; every other failure rolls the whole transaction back and stores
+nothing. It is `NotDone` only when the press held its command's advisory lock
+and read that no outcome is stored, so that no other press of that id could
+commit meanwhile, and its transaction then ended without committing; a
+failure before that point, or a connection lost while COMMIT is in flight, is
+`OutcomeUnknown`.
+
+`outcome` takes the shared form of the same advisory lock in a transaction of
+its own, at isolation READ COMMITTED, so a read of a command whose press is in
+flight waits for that press (bounded by `STATEMENT_TIMEOUT`) and then reads
+its row; a read that cannot finish is `OutcomeUnknown`, never None.
 """
 from __future__ import annotations
 
@@ -57,7 +67,10 @@ CONSOLE_CONFLICT = ("the current step could not complete. "
 
 #: PROVISIONAL (exchange/PROVISIONAL_SETTINGS.md, the OC-1 settings row):
 #: borrowed from 0127's emergency-handoff settings (`lock_timeout_ms` 250,
-#: `statement_timeout_ms` 2000).
+#: `statement_timeout_ms` 2000). `STATEMENT_TIMEOUT` bounds every statement,
+#: and also the wait for a command's advisory lock in `submit` and `outcome`,
+#: which lasts as long as another press of that command id; `LOCK_TIMEOUT`
+#: bounds every other lock wait.
 LOCK_TIMEOUT = "250ms"
 STATEMENT_TIMEOUT = "2000ms"
 
@@ -91,7 +104,11 @@ class InvalidInput(Exception):
 
 
 class NotDone(Exception):
-    """503: the transaction did not commit; nothing changed."""
+    """503: not done, and nothing changed; this press knows it.
+
+    Raised only when the press held its command's advisory lock, read that
+    no outcome is stored, and its transaction then ended without
+    committing."""
 
     def __init__(self, cause: BaseException):
         super().__init__(type(cause).__name__)
@@ -99,7 +116,14 @@ class NotDone(Exception):
 
 
 class OutcomeUnknown(Exception):
-    """503: the connection failed while COMMIT was in flight; GET resolves."""
+    """503: whether the command is done is unknown; GET resolves.
+
+    The press failed before it held its command and read that no outcome is
+    stored (its connection, the session-tenant guard, the gate's statement,
+    the seat row, the wait for another press of the same id, or the row
+    read), or its connection failed while COMMIT was in flight; or a read
+    could not finish. A GET reads the outcome once the press in flight
+    ends."""
 
     def __init__(self, cause: BaseException):
         super().__init__(type(cause).__name__)
@@ -291,6 +315,14 @@ def _nothing(written):
     return {}
 
 
+def _discharged(written):
+    """The audience's own status under its own key: `status` is the HTTP
+    status in every done row."""
+    return {"card_id": written["card_id"],
+            "audience_idx": written["audience_idx"],
+            "audience_status": written["status"]}
+
+
 _STORE_REFUSAL = ((ValueError, 409, _a_refusal),
                   (psycopg.errors.IntegrityError, 409, _a_refusal))
 _VALUE_REFUSAL = ((ValueError, 409, str),)
@@ -306,7 +338,7 @@ _DISPATCH: dict[str, Operation] = {op.name: op for op in (
               _task, _write_stale, _nothing, _STORE_REFUSAL),
     Operation("audience-discharge", DischargeCommand, "audience",
               _audience, _write_discharge,
-              _picked("card_id", "audience_idx", "status"), _VALUE_REFUSAL),
+              _discharged, _VALUE_REFUSAL),
     Operation("notice-resolve", NoticeResolveCommand, "notice", _notice,
               _write_notice, _picked("notice_id", "state"), _VALUE_REFUSAL),
 )}
@@ -328,7 +360,8 @@ def parse(operation: str, raw: bytes) -> CommandRequest:
     try:
         json.loads(raw, object_pairs_hook=_no_duplicates)
         body = op.model.model_validate_json(raw, strict=True)
-    except (ValueError, ValidationError) as exc:
+    except (ValueError, ValidationError, RecursionError) as exc:
+        # RecursionError: a body nested past the interpreter's bound.
         raise InvalidInput(type(exc).__name__) from exc
     return CommandRequest(operation, body)
 
@@ -349,6 +382,12 @@ def _gate(cur, tenant_id: str) -> None:
     row = cur.fetchone()
     if row is None or row[0] is not True:
         raise CommandUnavailable(UNAVAILABLE)
+
+
+def _lock_key(tenant_id: str, command_id: str) -> str:
+    """The command's advisory-lock key under `hashtext`: exclusive in
+    `submit`, shared in `outcome`."""
+    return f"operator-command:{tenant_id}:{command_id}"
 
 
 _COMMAND_ROW = ("SELECT c.command_id, c.operation, c.state, c.result, "
@@ -392,6 +431,7 @@ def submit(conn, *, tenant_id: str, operator: WitnessedOperator,
     digest = request_digest(op, request)
     command_id = str(body.command_id)
     committing = False
+    claimed = False
     try:
         with conn.cursor() as cur:
             cur.execute("BEGIN")
@@ -404,8 +444,13 @@ def submit(conn, *, tenant_id: str, operator: WitnessedOperator,
                         (tenant_id, operator.operator_id))
             if cur.fetchone() is None:
                 raise _UNWITNESSED
+            # ponytail: the same-command wait reuses STATEMENT_TIMEOUT, so a
+            # first press longer than that leaves its twin outcome unknown; a
+            # bound of its own is the upgrade if measured latency needs one.
+            cur.execute(f"SET LOCAL lock_timeout = '{STATEMENT_TIMEOUT}'")
             cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
-                        (f"operator-command:{tenant_id}:{command_id}",))
+                        (_lock_key(tenant_id, command_id),))
+            cur.execute(f"SET LOCAL lock_timeout = '{LOCK_TIMEOUT}'")
             cur.execute(_COMMAND_ROW, (tenant_id, command_id))
             existing = cur.fetchone()
             if existing is not None:
@@ -415,12 +460,14 @@ def submit(conn, *, tenant_id: str, operator: WitnessedOperator,
                     raise BindingMismatch(command_id)
                 _rollback(conn)
                 return _outcome(existing)
+            claimed = True
             card_id, target = op.resolve(cur, tenant_id, body)
             try:
                 with conn.transaction():
                     written = op.write(conn, tenant_id=tenant_id,
                                        operator=operator, request=body)
-                state, result = "done", {"status": 200, **op.result(written)}
+                # `status` last: no projection can overwrite it.
+                state, result = "done", {**op.result(written), "status": 200}
             except tuple(r[0] for r in op.refusals) as exc:
                 status, sentence = next(
                     (s, src(exc)) for cls, s, src in op.refusals
@@ -453,26 +500,48 @@ def submit(conn, *, tenant_id: str, operator: WitnessedOperator,
         if _console_conflict(exc):
             raise HTTPException(status_code=409,
                                 detail=CONSOLE_CONFLICT) from exc
-        if committing and isinstance(exc, psycopg.OperationalError) and \
-                not isinstance(exc, psycopg.errors.QueryCanceled):
-            log_cause("outcome unknown", exc)
-            raise OutcomeUnknown(exc) from exc
-        log_cause("not done", exc)
-        raise NotDone(exc) from exc
+        lost = committing and isinstance(exc, psycopg.OperationalError) \
+            and not isinstance(exc, psycopg.errors.QueryCanceled)
+        raise _failure(exc, unknown=lost or not claimed) from exc
     except Exception as exc:
         _rollback(conn)
-        log_cause("not done", exc)
-        raise NotDone(exc) from exc
+        raise _failure(exc, unknown=not claimed) from exc
+
+
+def _failure(exc: BaseException, *, unknown: bool) -> Exception:
+    if unknown:
+        log_cause("outcome unknown", exc)
+        return OutcomeUnknown(exc)
+    log_cause("not done", exc)
+    return NotDone(exc)
 
 
 # ── outcome ──────────────────────────────────────────────────────────────
 def outcome(conn, *, tenant_id: str, operator_id: str,
             command_id: str) -> Outcome | None:
-    """The stored outcome of this operator's command, or None."""
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        _gate(cur, tenant_id)
-        cur.execute(_COMMAND_ROW + " AND c.operator_id = %s",
-                    (tenant_id, command_id, operator_id))
-        row = cur.fetchone()
+    """The stored outcome of this operator's command, or None if none is.
+
+    It reads in a transaction this function owns, on an idle connection,
+    and waits for a press of the same command id in flight (the shared form
+    of its advisory lock, bounded by `STATEMENT_TIMEOUT`); a wait past that
+    bound, or any other failure, raises `OutcomeUnknown`."""
+    try:
+        with conn.cursor() as cur:
+            cur.execute("BEGIN")
+            cur.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
+            assert_session_tenant(cur, tenant_id)
+            _gate(cur, tenant_id)
+            cur.execute(f"SET LOCAL statement_timeout = '{STATEMENT_TIMEOUT}'")
+            cur.execute("SELECT pg_advisory_xact_lock_shared(hashtext(%s))",
+                        (_lock_key(tenant_id, command_id),))
+            cur.execute(_COMMAND_ROW + " AND c.operator_id = %s",
+                        (tenant_id, command_id, operator_id))
+            row = cur.fetchone()
+        conn.execute("COMMIT")
+    except CommandUnavailable:
+        _rollback(conn)
+        raise
+    except Exception as exc:
+        _rollback(conn)
+        raise _failure(exc, unknown=True) from exc
     return None if row is None else _outcome(row)

@@ -11,6 +11,13 @@ W37 and W38 are here too: a new command id on a body otherwise
 identical acts anew; and stale-resolve on a task that is absent,
 belongs to another campus or card, or has no card answers 404 with
 no row, while the legacy route resolves the cardless task.
+W40-W43 are here too: a second press of one command id waits for the
+first press and returns its outcome, or answers outcome unknown, never
+not done, and the lock bound comes back after that wait; a press that
+fails before it holds its command and reads that no outcome is stored
+answers outcome unknown; a read waits for the press in flight and then
+returns its outcome; and a done row's `result["status"]` is the HTTP
+status, which no projection overwrites.
 """
 import dataclasses
 import json
@@ -19,6 +26,7 @@ import pathlib
 import re
 import sys
 import threading
+import time
 import unittest
 import uuid
 
@@ -288,6 +296,55 @@ def _replace(name, **changes):
     def restore():
         oc._DISPATCH[name] = original
     return restore
+
+
+def _slowed_ratify(*sleeps):
+    """The race witnesses' latency injection on the real path: ratify's own
+    writer, preceded by one `pg_sleep` statement per entry, each well under
+    `oc.STATEMENT_TIMEOUT` and taking no lock. Returns a restorer."""
+    real = oc._DISPATCH["ratify"].write
+
+    def slow(conn, **kw):
+        for seconds in sleeps:
+            conn.execute("SELECT pg_sleep(%s)", (seconds,))
+        return real(conn, **kw)
+    return _replace("ratify", write=slow)
+
+
+def _in_flight(side, budget=10.0):
+    """Polls `pg_stat_activity` on `side` until another backend runs
+    `pg_sleep`: the slowed press, holding its command."""
+    deadline = time.monotonic() + budget
+    while time.monotonic() < deadline:
+        row = side.execute(
+            "SELECT pid FROM pg_stat_activity WHERE state = 'active' "
+            "AND query LIKE 'SELECT pg_sleep(%' "
+            "AND pid <> pg_backend_pid()").fetchone()
+        if row:
+            return row[0]
+        time.sleep(0.005)
+    raise AssertionError("the slowed press never reached its sleep")
+
+
+def _started(fn):
+    """Runs `fn` on its own thread; returns the thread and a dict that
+    receives `value` or `error`."""
+    box = {}
+
+    def run():
+        try:
+            box["value"] = fn()
+        except Exception as exc:  # recorded, then asserted on
+            box["error"] = exc
+    thread = threading.Thread(target=run)
+    thread.start()
+    return thread, box
+
+
+def _join(test, *threads, bound=30):
+    for thread in threads:
+        thread.join(bound)
+        test.assertFalse(thread.is_alive(), "a press outlived its bound")
 
 
 class OwnedCommands(OwnedDb):
@@ -735,6 +792,201 @@ class OwnedCommands(OwnedDb):
                         {"task_id": cardless, "reason": "legacy resolves"})
         self.assertEqual(r.status_code, 200, r.text)
         self.assertIs(resolved(cardless, TENANT), True)
+
+    def _ratify(self, conn, body):
+        return oc.submit(conn, tenant_id=TENANT,
+                         operator=self.ops["ops-avery"],
+                         request=oc.parse("ratify",
+                                          json.dumps(body).encode()))
+
+    def _read(self, conn, body):
+        return oc.outcome(conn, tenant_id=TENANT,
+                          operator_id=self.ops["ops-avery"].operator_id,
+                          command_id=body["command_id"])
+
+    def _one_seal(self, body):
+        self.assertEqual(len(self.commands(command_id=body["command_id"])), 1)
+        literals = [r[0] for r in self.staged(body["card_id"])]
+        self.assertEqual((literals.count("claim.ratified"),
+                          literals.count("claim.reratified")), (1, 0),
+                         literals)
+
+    def test_same_command_waiter_replays_or_answers_unknown_never_not_done(
+            self):
+        """W40: a second press of one command id waits for the first press
+        and replays its outcome, or answers outcome unknown; never not
+        done. (a) The first press holds its command past
+        `oc.LOCK_TIMEOUT`: the twin returns the first's outcome. (b) It
+        holds it past `oc.STATEMENT_TIMEOUT`: the twin and a read made
+        meanwhile raise `oc.OutcomeUnknown`; afterwards the read and a
+        replay return the one outcome. (c) After that wait the lock bound
+        is `oc.LOCK_TIMEOUT` again: a writer's wait on a held card fails
+        as `LockNotAvailable`, not done. One seal throughout."""
+        with self.subTest(arm="a"):
+            body = self.scenario("ratify")
+            conns = [connect() for _ in range(3)]
+            restore = _slowed_ratify(1.0)
+            try:
+                t1, first = _started(lambda: self._ratify(conns[0], body))
+                _in_flight(conns[2])
+                t2, second = _started(lambda: self._ratify(conns[1], body))
+                _join(self, t1, t2)
+            finally:
+                restore()
+                for c in conns:
+                    c.close()
+            self.assertIsInstance(first.get("value"), oc.Outcome, first)
+            self.assertEqual(second.get("value"), first["value"], second)
+            self._one_seal(body)
+        with self.subTest(arm="b"):
+            body = self.scenario("ratify")
+            conns = [connect() for _ in range(4)]
+            restore = _slowed_ratify(1.2, 1.2, 1.2)
+            try:
+                t1, first = _started(lambda: self._ratify(conns[0], body))
+                _in_flight(conns[3])
+                t2, second = _started(lambda: self._ratify(conns[1], body))
+                t3, read = _started(lambda: self._read(conns[2], body))
+                _join(self, t1, t2, t3)
+            finally:
+                restore()
+                for c in conns:
+                    c.close()
+            for box in (second, read):
+                self.assertIsInstance(box.get("error"), oc.OutcomeUnknown,
+                                      box)
+                self.assertIsInstance(
+                    box["error"].__cause__,
+                    (psycopg.errors.LockNotAvailable,
+                     psycopg.errors.QueryCanceled))
+            self.assertEqual(first.get("value").state, "done", first)
+            with connect() as c:
+                self.assertEqual(self._read(c, body), first["value"])
+            self.assertEqual(self.submit("ratify", body), first["value"])
+            self._one_seal(body)
+        with self.subTest(arm="c"):
+            body = self.scenario("ratify")
+            side = connect()
+            try:
+                side.execute("BEGIN")
+                side.execute("SELECT 1 FROM spine.cards WHERE tenant_id = %s "
+                             "AND card_id = %s FOR UPDATE",
+                             (TENANT, body["card_id"]))
+                with self.assertRaises(oc.NotDone) as caught:
+                    self.submit("ratify", body)
+            finally:
+                side.execute("ROLLBACK")
+                side.close()
+            self.assertIsInstance(caught.exception.__cause__,
+                                  psycopg.errors.LockNotAvailable)
+            self.assertEqual(self.commands(command_id=body["command_id"]), [])
+            self.assertEqual(self.staged(body["card_id"]), [])
+
+    def test_failure_before_the_command_row_is_read_is_outcome_unknown(self):
+        """W41: a press that fails before it holds its command and has read
+        that no outcome is stored cannot know that the command is not done:
+        (a) the retry of a done ratify that times out on its seat row,
+        which a side connection holds, and (b) a press the session-tenant
+        guard refuses each raise `oc.OutcomeUnknown`, never `oc.NotDone`,
+        and write nothing; after the release the retry replays."""
+        with self.subTest(arm="a"):
+            op = self.seat(f"ops-w41-{uuid.uuid4().hex[:6]}")
+            body = self.scenario("ratify")
+            done = self.submit("ratify", body, operator=op)
+            side = connect()
+            try:
+                side.execute("BEGIN")
+                side.execute("SELECT 1 FROM spine.operators WHERE "
+                             "tenant_id = %s AND operator_id = %s FOR UPDATE",
+                             (TENANT, op.operator_id))
+                with self.assertRaises(oc.OutcomeUnknown) as caught:
+                    self.submit("ratify", body, operator=op)
+            finally:
+                side.execute("ROLLBACK")
+                side.close()
+            self.assertIsInstance(caught.exception.__cause__,
+                                  psycopg.errors.LockNotAvailable)
+            self._one_seal(body)
+            self.assertEqual(self.submit("ratify", body, operator=op), done)
+            self._one_seal(body)
+        with self.subTest(arm="b"):
+            body = self.scenario("ratify")
+            with connect(RIVAL) as c:
+                with self.assertRaises(oc.OutcomeUnknown) as caught:
+                    self._ratify(c, body)
+            self.assertIsInstance(caught.exception.__cause__, ValueError)
+            self.assertEqual(self.commands(command_id=body["command_id"]), [])
+            self.assertEqual(self.staged(body["card_id"]), [])
+
+    def test_outcome_waits_for_the_press_in_flight_then_reads_it(self):
+        """W42: a read of a command id whose press is in flight waits for
+        that press and then returns its outcome, never None: on (i) a
+        connection with the server's default isolation and (ii) one whose
+        default is SERIALIZABLE (W14's method)."""
+        body = self.scenario("ratify")
+        conns = [connect() for _ in range(4)]
+        conns[2].execute("SET default_transaction_isolation = 'serializable'")
+        restore = _slowed_ratify(1.0)
+        try:
+            t1, first = _started(lambda: self._ratify(conns[0], body))
+            _in_flight(conns[3])
+            reads = {name: _started(lambda c=c: self._read(c, body))
+                     for name, c in (("default", conns[1]),
+                                     ("serializable", conns[2]))}
+            _join(self, t1, *(t for t, _ in reads.values()))
+        finally:
+            restore()
+            for c in conns:
+                c.close()
+        self.assertIsInstance(first.get("value"), oc.Outcome, first)
+        for name, (_, box) in reads.items():
+            with self.subTest(isolation=name):
+                self.assertEqual(box.get("value"), first["value"], box)
+        self._one_seal(body)
+
+    def test_done_row_result_status_is_the_http_status(self):
+        """W43: a done row's stored `result["status"]` is 200 for each of
+        the six operations, and a projection cannot overwrite it;
+        audience-discharge keeps the audience's status under
+        `audience_status`, and its POST, replay and GET bodies carry the
+        one stored `result`."""
+        for operation in sorted(oc._DISPATCH):
+            with self.subTest(operation=operation):
+                body = self.scenario(operation)
+                self.submit(operation, body)
+                (row,) = self.commands(command_id=body["command_id"])
+                self.assertEqual(row[7]["status"], 200, row[7])
+        with self.subTest(operation="audience-discharge", over="routes"):
+            body = self.scenario("audience-discharge")
+            client = self.client()
+            path = "/api/console/commands/audience-discharge"
+            answers = [client.post(path, content=json.dumps(body).encode())
+                       for _ in range(2)]
+            answers.append(client.get(
+                f"/api/console/commands/{body['command_id']}"))
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT status FROM spine.audiences WHERE "
+                            "tenant_id = %s AND card_id = %s AND "
+                            "audience_idx = %s", (TENANT, body["card_id"],
+                                                  body["audience_idx"]))
+                status = cur.fetchone()[0]
+            (row,) = self.commands(command_id=body["command_id"])
+            self.assertEqual(row[7], {"card_id": body["card_id"],
+                                      "audience_idx": body["audience_idx"],
+                                      "audience_status": status,
+                                      "status": 200})
+            for answer in answers:
+                self.assertEqual((answer.status_code,
+                                  answer.json()["result"]), (200, row[7]))
+        with self.subTest(projection="naming status"):
+            body = self.scenario("ratify")
+            restore = _replace("ratify", result=lambda written: {
+                "status": "a projection's word"})
+            try:
+                got = self.submit("ratify", body)
+            finally:
+                restore()
+            self.assertEqual(got.result["status"], 200, got.result)
 
 
 if __name__ == "__main__":

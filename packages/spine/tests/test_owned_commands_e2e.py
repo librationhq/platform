@@ -6,8 +6,9 @@ the serving backend while it waits on a lock a side connection holds, or a
 signal to the server process; a lost COMMIT acknowledgement is a stdlib TCP
 proxy (`LossyProxy`, test-side only) that forwards the COMMIT and drops the
 reply; the restore is `pg_dump` and `pg_restore` inside the worker container.
-Every arm ends by reading the database: the effect and the command row exist
-together or not at all.
+W29-W35 and W36's open-campus arm end by reading the database: the effect
+and the command row exist together or not at all. W36's closed-campus arm
+ends on its two 404 answers.
 """
 import json
 import os
