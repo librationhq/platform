@@ -13,15 +13,24 @@ the body is read; 404 "Command unavailable." or the legacy flat miss for a
 subject this tenant cannot see; 409 a stored refusal (the writer's own
 sentence, replayed), a reused command id with a different request, or the
 console's conflict words (not stored); 422 "Invalid command input." (root
-ruling F2) or the legacy whitespace belt; 503 not done only when the press
-held its command, read that no outcome is stored, and its transaction ended
-without committing; 503 outcome unknown for every other failure: the
-connection, the session tenant, the gate's statement, the seat row, the wait
-for another press of the same command id, the row read, a connection lost
-while COMMIT is in flight, and a GET that cannot finish its read (a GET waits
-for a press of that command id in flight, and never answers not done). Every
-answer this module builds carries `Cache-Control: no-store`; the session
-guard's 401 is built in `packages/spine/api/session.py` and does not.
+ruling F2) or the legacy whitespace belt. A press that held its command,
+read that no outcome is stored and then failed re-reads the command id under
+the shared form of its lock and answers what it holds: the stored outcome
+(200, or the stored refusal), or 404 or 409 as a first read of that row
+would, or 404 when the campus closed after its gate; 503 not done only when
+that re-read found no outcome stored and no press of that command id waiting
+for the lock. 503 outcome unknown for every other failure: the connection,
+the session tenant, the gate's statement, the wait for another press of the
+same command id, the seat row, the row read, a connection lost while COMMIT
+is in flight, a re-read that finds a press of that id waiting for the lock
+or cannot finish, and a GET that finds such a press or cannot finish its
+read. A GET waits for a press of that command id that holds the lock or
+asked for it first, and never answers not done; it answers 404 for this
+operator's command id only when no row is stored for this operator and no
+press of the id holds or awaits its lock at the read. A press asks for that
+lock right after its gate, so a press not yet past its gate is not seen.
+Every answer this module builds carries `Cache-Control: no-store`; the
+session guard's 401 is built in `packages/spine/api/session.py` and does not.
 """
 from __future__ import annotations
 

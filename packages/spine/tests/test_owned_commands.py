@@ -18,6 +18,14 @@ fails before it holds its command and reads that no outcome is stored
 answers outcome unknown; a read waits for the press in flight and then
 returns its outcome; and a done row's `result["status"]` is the HTTP
 status, which no projection overwrites.
+W47, W48 and W50 are here too: a press that failed after its claim
+answers what the command id holds (a twin's outcome, a mismatch, outcome
+unknown when its connection died or a press of the id still waits for the
+lock, 404 when the campus closed after its gate), never not done while a
+twin of the id is queued; a read waits for a press that holds or awaits
+its command (one on its seat row, one that asks while the read holds the
+lock) and never answers None for it; and the read takes the shared form
+of the command's lock.
 """
 import dataclasses
 import json
@@ -345,6 +353,44 @@ def _join(test, *threads, bound=30):
     for thread in threads:
         thread.join(bound)
         test.assertFalse(thread.is_alive(), "a press outlived its bound")
+
+
+#: One backend's request for a command's advisory lock, not yet granted,
+#: by mode: a press asks `ExclusiveLock`, a read `ShareLock`.
+_LOCK_ASKED = ("SELECT pid FROM pg_locks WHERE pid = %s AND "
+               "locktype = 'advisory' AND mode = %s AND NOT granted")
+#: One backend waiting on a row or a relation, not on an advisory lock.
+_ROW_WAIT = ("SELECT pid FROM pg_locks WHERE pid = %s AND "
+             "locktype <> 'advisory' AND NOT granted")
+#: One backend running `pg_sleep`.
+_SLEEPING = ("SELECT pid FROM pg_stat_activity WHERE pid = %s AND "
+             "state = 'active' AND query LIKE 'SELECT pg_sleep(%%'")
+#: One backend waiting on the seat row (`_SEAT_SELECT ... FOR SHARE OF o`).
+_SEAT_WAIT = ("SELECT pid FROM pg_stat_activity WHERE pid = %s AND "
+              "wait_event_type = 'Lock' AND query LIKE '%%FOR SHARE OF o%%'")
+
+
+def _until(side, sql, params=None, *, unless=None, budget=5.0):
+    """Polls `sql` on `side` until it returns a row, and returns that row.
+    With `unless` (a thread), returns None once that thread has ended
+    without the row seen."""
+    deadline = time.monotonic() + budget
+    while time.monotonic() < deadline:
+        row = side.execute(sql, params).fetchone()
+        if row:
+            return row
+        if unless is not None and not unless.is_alive():
+            return None
+        time.sleep(0.002)
+    raise AssertionError(f"never seen in the database: {sql} {params}")
+
+
+def _release(side):
+    """Ends `side`'s open transaction, if it has one, and closes it."""
+    if not side.closed and side.info.transaction_status != \
+            psycopg.pq.TransactionStatus.IDLE:
+        side.execute("ROLLBACK")
+    side.close()
 
 
 class OwnedCommands(OwnedDb):
@@ -987,6 +1033,244 @@ class OwnedCommands(OwnedDb):
             finally:
                 restore()
             self.assertEqual(got.result["status"], 200, got.result)
+
+    def _held(self, sql, params):
+        """A side connection inside a transaction that holds `sql`'s lock."""
+        side = connect()
+        side.execute("BEGIN")
+        side.execute(sql, params)
+        return side
+
+    def _settle(self, side, threads, conns):
+        """Releases `side`, joins every started thread, closes `conns`."""
+        _release(side)
+        for thread in threads:
+            thread.join(30)
+        for c in conns:
+            c.close()
+
+    def test_a_press_that_failed_after_its_claim_answers_what_the_command_id_holds(self):  # noqa: E501
+        """W47: a press that claimed its command and then failed answers
+        what the command id holds once no press of it holds or awaits its
+        lock, never not done while a twin of the id is queued. (a) Its
+        writer waits past `oc.LOCK_TIMEOUT` on a held card while a twin
+        waits for the command; the twin commits: the first press returns
+        the twin's outcome. (b) The twin carries another request: the
+        first press raises `oc.BindingMismatch`. (c) Its backend is
+        terminated: `oc.OutcomeUnknown`. (d) The campus closed after its
+        gate: `oc.CommandUnavailable`. (e) A third press asks for the lock
+        while the first press's re-read waits behind the second: the first
+        press raises `oc.OutcomeUnknown`. Each exception carries the press's
+        own failure as its cause; one seal throughout."""
+        card_lock = ("SELECT 1 FROM spine.cards WHERE tenant_id = %s AND "
+                     "card_id = %s FOR UPDATE")
+        for arm in ("a", "b"):
+            with self.subTest(arm=arm):
+                body = self.scenario("ratify")
+                twin = body if arm == "a" else dict(
+                    body, reason="w47 another request, one command id")
+                a, b, watch = connect(), connect(), connect()
+                pa, pb = a.info.backend_pid, b.info.backend_pid
+                side = self._held(card_lock, (TENANT, body["card_id"]))
+                threads = []
+                try:
+                    ta, first = _started(lambda: self._ratify(a, body))
+                    threads.append(ta)
+                    _until(watch, _ROW_WAIT, (pa,))
+                    tb, second = _started(lambda: self._ratify(b, twin))
+                    threads.append(tb)
+                    _until(watch, _LOCK_ASKED, (pb, "ExclusiveLock"))
+                    _until(watch, _ROW_WAIT, (pb,))
+                    side.execute("ROLLBACK")
+                    _join(self, ta, tb)
+                finally:
+                    self._settle(side, threads, (a, b, watch))
+                self.assertIsInstance(second.get("value"), oc.Outcome, second)
+                self.assertEqual(second["value"].state, "done")
+                if arm == "a":
+                    self.assertEqual(first.get("value"), second["value"],
+                                     first)
+                else:
+                    self.assertIsInstance(first.get("error"),
+                                          oc.BindingMismatch, first)
+                    self.assertIsInstance(first["error"].__cause__,
+                                          psycopg.errors.LockNotAvailable)
+                    (row,) = self.commands(command_id=body["command_id"])
+                    self.assertEqual(
+                        json.loads(row[8])["request_sha256"],
+                        oc.request_digest(oc._DISPATCH["ratify"], oc.parse(
+                            "ratify", json.dumps(twin).encode())))
+                self._one_seal(body)
+        with self.subTest(arm="c"):
+            body = self.scenario("ratify")
+            a, killer = connect(), connect()
+            pa = a.info.backend_pid
+            side = self._held(card_lock, (TENANT, body["card_id"]))
+            threads = []
+            try:
+                ta, first = _started(lambda: self._ratify(a, body))
+                threads.append(ta)
+                _until(killer, "SELECT pid FROM pg_stat_activity WHERE "
+                       "pid = %s AND wait_event_type = 'Lock'", (pa,))
+                self.assertTrue(killer.execute(
+                    "SELECT pg_terminate_backend(%s)", (pa,)).fetchone()[0])
+                _join(self, ta)
+            finally:
+                self._settle(side, threads, (a, killer))
+            self.assertIsInstance(first.get("error"), oc.OutcomeUnknown,
+                                  first)
+            self.assertIsInstance(first["error"].__cause__,
+                                  psycopg.OperationalError)
+            self.assertEqual(self.commands(command_id=body["command_id"]), [])
+            self.assertEqual(self.staged(body["card_id"]), [])
+        with self.subTest(arm="d"):
+            body = self.scenario("ratify")
+            flag = ("UPDATE spine.tenants SET synthetic = %s "
+                    "WHERE tenant_id = %s")
+
+            def closing(conn, **kw):
+                with connect() as other:
+                    other.execute(flag, (False, TENANT))
+                raise RuntimeError("w47 the campus closed after the gate")
+            restore = _replace("ratify", write=closing)
+            try:
+                with self.assertRaises(oc.CommandUnavailable) as caught:
+                    self.submit("ratify", body)
+            finally:
+                restore()
+                self.conn.execute(flag, (True, TENANT))
+            self.assertIs(self.conn.execute(
+                "SELECT synthetic FROM spine.tenants WHERE tenant_id = %s",
+                (TENANT,)).fetchone()[0], True)
+            self.assertIsInstance(caught.exception.__cause__, RuntimeError)
+            self.assertEqual(self.commands(command_id=body["command_id"]), [])
+            self.assertEqual(self.staged(body["card_id"]), [])
+        with self.subTest(arm="e"):
+            body = self.scenario("ratify")
+            real = oc._DISPATCH["ratify"].write
+            calls, counting = [], threading.Lock()
+
+            def ordered(conn, **kw):
+                with counting:
+                    calls.append(None)
+                    n = len(calls)
+                if n == 1:
+                    conn.execute("SELECT pg_sleep(0.3)")
+                    raise RuntimeError("w47 press A fails")
+                if n == 2:
+                    conn.execute("SELECT pg_sleep(1.0)")
+                    raise RuntimeError("w47 press B fails")
+                return real(conn, **kw)
+            a, b, c, watch = connect(), connect(), connect(), connect()
+            pa, pb, pc = (x.info.backend_pid for x in (a, b, c))
+            restore = _replace("ratify", write=ordered)
+            threads = []
+            side = connect()
+            try:
+                ta, first = _started(lambda: self._ratify(a, body))
+                threads.append(ta)
+                _until(watch, _SLEEPING, (pa,))
+                tb, second = _started(lambda: self._ratify(b, body))
+                threads.append(tb)
+                _until(watch, _LOCK_ASKED, (pb, "ExclusiveLock"))
+                _until(watch, _SLEEPING, (pb,))
+                _until(watch, _LOCK_ASKED, (pa, "ShareLock"), unless=ta)
+                tc, third = _started(lambda: self._ratify(c, body))
+                threads.append(tc)
+                _until(watch, _LOCK_ASKED, (pc, "ExclusiveLock"))
+                _join(self, ta, tb, tc)
+            finally:
+                restore()
+                self._settle(side, threads, (a, b, c, watch))
+            self.assertIsInstance(first.get("error"), oc.OutcomeUnknown,
+                                  first)
+            self.assertEqual(str(first["error"].__cause__),
+                             "w47 press A fails")
+            self.assertIsInstance(third.get("value"), oc.Outcome, third)
+            self.assertEqual(third["value"].state, "done")
+            self.assertEqual(second.get("value"), third["value"], second)
+            self._one_seal(body)
+
+    def test_a_read_sees_every_press_that_holds_or_awaits_its_command(self):
+        """W48: `oc.outcome` never answers None for a command id while a
+        press of it holds or awaits its lock. (a) A press waits on its seat
+        row, which a side holds: the read waits for that press and returns
+        its outcome. (b) A press asks for its lock while the read holds the
+        shared form (the read held at its row read by a side's ACCESS
+        EXCLUSIVE lock on the command table): the read raises
+        `oc.OutcomeUnknown`, and the press is done. One seal each."""
+        with self.subTest(arm="a"):
+            op = self.seat(f"ops-w48-{uuid.uuid4().hex[:6]}")
+            body = self.scenario("ratify")
+            press, reader, watch = connect(), connect(), connect()
+            pp, pr = press.info.backend_pid, reader.info.backend_pid
+            side = self._held("SELECT 1 FROM spine.operators WHERE "
+                              "tenant_id = %s AND operator_id = %s "
+                              "FOR UPDATE", (TENANT, op.operator_id))
+            request = oc.parse("ratify", json.dumps(body).encode())
+            threads = []
+            try:
+                tp, pressed = _started(lambda: oc.submit(
+                    press, tenant_id=TENANT, operator=op, request=request))
+                threads.append(tp)
+                _until(watch, _SEAT_WAIT, (pp,))
+                tr, read = _started(lambda: oc.outcome(
+                    reader, tenant_id=TENANT, operator_id=op.operator_id,
+                    command_id=body["command_id"]))
+                threads.append(tr)
+                _until(watch, _LOCK_ASKED, (pr, "ShareLock"), unless=tr)
+                side.execute("ROLLBACK")
+                _join(self, tp, tr)
+            finally:
+                self._settle(side, threads, (press, reader, watch))
+            self.assertIsInstance(pressed.get("value"), oc.Outcome, pressed)
+            self.assertEqual(read.get("value"), pressed["value"], read)
+            self._one_seal(body)
+        with self.subTest(arm="b"):
+            body = self.scenario("ratify")
+            press, reader, watch = connect(), connect(), connect()
+            pp, pr = press.info.backend_pid, reader.info.backend_pid
+            side = self._held("LOCK TABLE spine.operator_commands IN ACCESS "
+                              "EXCLUSIVE MODE", None)
+            threads = []
+            try:
+                tr, read = _started(lambda: self._read(reader, body))
+                threads.append(tr)
+                _until(watch, _ROW_WAIT, (pr,))
+                tp, pressed = _started(lambda: self._ratify(press, body))
+                threads.append(tp)
+                _until(watch, _LOCK_ASKED, (pp, "ExclusiveLock"))
+                side.execute("ROLLBACK")
+                _join(self, tr, tp)
+            finally:
+                self._settle(side, threads, (press, reader, watch))
+            self.assertIsInstance(read.get("error"), oc.OutcomeUnknown, read)
+            self.assertIsInstance(pressed.get("value"), oc.Outcome, pressed)
+            self.assertEqual(pressed["value"].state, "done")
+            with connect() as c:
+                self.assertEqual(self._read(c, body), pressed["value"])
+            self._one_seal(body)
+
+    def test_outcome_takes_the_shared_form_of_the_command_lock(self):
+        """W50: a read of a command id whose shared lock another reader
+        holds does not wait: `oc.outcome` returns None well inside
+        `oc.LOCK_TIMEOUT`, because the read takes the shared form."""
+        body = self.scenario("ratify")
+        key = f"operator-command:{TENANT}:{body['command_id']}"
+        side = self._held("SELECT pg_advisory_xact_lock_shared(hashtext(%s))",
+                          (key,))
+        try:
+            with connect() as c:
+                t0 = time.monotonic()
+                try:
+                    got = self._read(c, body)
+                except oc.OutcomeUnknown as exc:
+                    got = exc
+                took = time.monotonic() - t0
+        finally:
+            _release(side)
+        self.assertIsNone(got)
+        self.assertLess(took, 0.25)
 
 
 if __name__ == "__main__":
