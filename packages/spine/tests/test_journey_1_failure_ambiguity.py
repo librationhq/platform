@@ -263,7 +263,8 @@ class JourneyOneAbstention(unittest.TestCase):
 
     def _moved(self, before):
         """The names of the tables whose row count or md5 differ between
-        the snapshot taken before the act and a fresh one. It first
+        the snapshot taken before the act and a fresh one, and of the
+        sequences whose last value differs, as sorted _store keys. It first
         requires that snapshot to hold spine.cards and spine.event_staging
         with a row each, so a snapshot that read no table cannot pass a
         write."""
@@ -380,8 +381,8 @@ class JourneyOneAbstention(unittest.TestCase):
         # The 401 must leave every base table and every sequence as it
         # was, not only the claim.ratified rows of the card.
         moved = self._moved(before)
-        self.assertEqual(moved, [], f"the refused unwitnessed ratify "
-                                    f"changed these tables: {moved}")
+        self.assertEqual(moved, [], f"the refused unwitnessed ratify changed "
+                                    f"these tables or sequences: {moved}")
         self._sign_in()
         before = self._store()
         self.assertEqual(self.client.post(
@@ -389,8 +390,8 @@ class JourneyOneAbstention(unittest.TestCase):
             json={**claims, "actor_ref": "somebody-else"}).status_code, 422,
             "a body named the human who ratified")
         moved = self._moved(before)
-        self.assertEqual(moved, [], f"the refused named-body ratify "
-                                    f"changed these tables: {moved}")
+        self.assertEqual(moved, [], f"the refused named-body ratify changed "
+                                    f"these tables or sequences: {moved}")
         ratified = self.client.post(f"/api/console/cards/{card}/ratify",
                                     json=claims)
         self.assertEqual(ratified.status_code, 200,
@@ -449,17 +450,23 @@ class JourneyOneAbstention(unittest.TestCase):
         # the export the stranger receives is the record that leaves the
         # store: the checks after this one read both. Every scan here
         # looks for the exact whole sentence. A fragment of it, or the
-        # sentence in another encoding, is outside the scans; for the
-        # payloads this file reads, the whole-payload pins at the end are
-        # what close that gap. The store scan reads row text, where a
-        # bytea value is hex, so the chain's canonical bytes are outside
-        # it; the verifier recomputes those bytes from each exported
-        # event's columns and payload and refuses a mismatch
-        # (verifier/verify_libration_export.py:454-456), so in the
-        # verified export they carry no more than the payload does. The
-        # erasable home of the sentence, spine.ai_prose, is the one table
-        # the store scan expects to find it in: holding it there is the
-        # design of the product.
+        # sentence in another encoding, is outside the scans. The pins at
+        # the end compare these records whole, every key and value: the
+        # staged and verified payloads of claim.ratified,
+        # understand.abstained and understand.pipeline_degraded, and the
+        # output U3 sealed in spine.ai_runs. Everywhere else the scans
+        # read, in the card's other staged payloads, in the other rows and
+        # columns of every table and in the rest of the export, a
+        # fragment or another encoding is outside the scans and the pins.
+        # The store scan reads row text, where a bytea value is hex, so
+        # the chain's canonical bytes are outside it; the verifier
+        # recomputes those bytes from each exported event's columns and
+        # payload and refuses a mismatch
+        # (verifier/verify_libration_export.py:437-456), so in the
+        # verified export they carry nothing that the event's columns and
+        # payload do not. The erasable home of the sentence,
+        # spine.ai_prose, is the one table the store scan expects to find
+        # it in: holding it there is the design of the product.
         with self.conn.cursor() as cur:
             cur.execute("SELECT payload FROM spine.event_staging WHERE "
                         "tenant_id = %s AND card_id = %s", (T1, card))
@@ -563,6 +570,45 @@ class JourneyOneAbstention(unittest.TestCase):
              [(job["type"], job["ref"], verdict_of)]),
             "the conclusion was sealed with other keys or values than "
             "the product writes for this pass")
+
+        # U3's sealed output, pinned whole: the output record_step writes
+        # to spine.ai_runs for this abstention
+        # (packages/spine/understand/runs.py:609-681). The re-made
+        # declination is dumped with failure_kind None (runs.py:460-462;
+        # packages/spine/understand/contracts.py:124-148), its prose is
+        # withheld and named (runs.py:611-614), and that prose, a dict
+        # holding the stub's detail whole (it is under the 200 characters
+        # runs.py:461 keeps), is committed under the card's envelope
+        # (runs.py:642-666): dek_ref is the envelope's id, and hex the
+        # salted digest of the prose dumped with sorted keys
+        # (packages/spine/store/envelope.py:18-46; this version keeps the
+        # salt in wrapped_dek). The test reads the card's one live
+        # ai_prose envelope in spine.dek_registry and recomputes that
+        # digest from its salt in the query, as content_commitment does;
+        # the id is compared as text. The message names keys, never a
+        # value.
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT dek_id::text, encode(sha256(wrapped_dek "
+                        "|| convert_to(%s, 'UTF8')), 'hex') FROM "
+                        "spine.dek_registry WHERE tenant_id = %s AND "
+                        "card_id = %s AND data_class = 'ai_prose' AND "
+                        "shredded_at IS NULL",
+                        (json.dumps({"detail": DECLINED}, sort_keys=True),
+                         T1, card))
+            envelopes = cur.fetchall()
+        self.assertEqual(len(envelopes), 1,
+                         "the card has not exactly one live envelope for "
+                         "its prose")
+        [(dek_ref, digest)] = envelopes
+        expected = {"abstained": True, "cause": "low_confidence",
+                    "failure_kind": None, "_prose_withheld": ["detail"],
+                    "_prose_commitment": {"alg": "sha256-salted-v1",
+                                          "hex": digest,
+                                          "dek_ref": dek_ref}}
+        differing = sorted(k for k in sealed.keys() | expected.keys()
+                           if sealed.get(k) != expected.get(k))
+        self.assertTrue(sealed == expected,
+                        f"the sealed output of U3 differs in keys {differing}")
 
 
 if __name__ == "__main__":
