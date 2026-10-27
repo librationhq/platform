@@ -9,6 +9,11 @@ page row to the named primary seat of a fictional campus's on-call roster
 over the SMS seam when one is configured, fakes only in this repository,
 and seals each attempt as `page.delivery_attempted`; this module itself
 still sends nothing.)*
+*(Corrected 2026-10-27, PG-2: from PG-2 the stale seal names the backup
+when the campus's current on-call roster names one, and
+`none_configured` otherwise, and `page_delivery` then pages that backup
+or asks for the campus's manual path; this module still sends nothing,
+so the seam paragraph below stays true.)*
 
 The charter, from the ruling itself: after hours the machine does ALL
 the work and holds NONE of the authority; urgent breaches page the
@@ -88,6 +93,18 @@ def _ack_minutes(cur) -> int:
     return row[0]["minutes"]
 
 
+def _cascade(cur, tenant_id: str) -> str:
+    """What the stale seal may truthfully say: `backup` when the campus's
+    newest on-call roster revision names a backup seat, else
+    `none_configured`. A pure read on the sweep's own cursor."""
+    cur.execute(
+        "SELECT 1 FROM spine.oncall_roster r WHERE r.tenant_id = %s "
+        "  AND r.slot = 'backup' AND r.revision = (SELECT max(m.revision) "
+        "    FROM spine.oncall_roster m WHERE m.tenant_id = %s)",
+        (tenant_id, tenant_id))
+    return "backup" if cur.fetchone() is not None else "none_configured"
+
+
 def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
     """One pass of the page lane. Returns counts:
     `{"stale_pages": s, "pages_sent": n, "quarantine_pages": q,
@@ -137,11 +154,10 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
                     "subject_kind": subject_kind,
                     "subject_id": str(subject_id),
                     "ack_deadline": deadline.isoformat(),
-                    # §8.4's honesty: there is no second on-call, no
-                    # cascade, no pretended NOC. The seal SAYS so
-                    # rather than implying an escalation that does
-                    # not exist.
-                    "cascade": "none_configured",
+                    # §8.4's honesty: the seal names the backup only
+                    # when the current roster names one, and says
+                    # `none_configured` otherwise; never a pretended NOC.
+                    "cascade": _cascade(cur, tenant_id),
                     "_actor": {"type": "system_job",
                                "ref": "paging.sweep"}}
                 if card_id is None:
