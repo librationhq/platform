@@ -58,6 +58,10 @@ main (`contracts.py`: nothing produces it until a client reads a
 no ratify screen (the ledger's "there is no screen"), so the human's act is
 walked by API only. The member's status-page words are not asserted here.
 Nothing is approved or sent: the story ends at a draft no human has signed.
+For the two refused ratifies, writing nothing is measured as no change
+to a row of any base table and to the last value of any sequence; a
+change to the catalog alone, a comment on a table for example, is
+outside that measure.
 """
 import json
 import os
@@ -213,30 +217,48 @@ class JourneyOneAbstention(unittest.TestCase):
                         (T1, card_id, literal))
             return [p for (p,) in cur.fetchall()]
 
-    def _store(self):
-        """A snapshot of the test database. For each base table in every
-        schema but pg_catalog and information_schema, read on the
-        connection of the fixture, it keeps the row count and an md5 of
-        the text of the rows joined in sorted order; no table is left
-        out. The database is the one store compared: a file, a log line
-        or a message to another process that a refused request might
-        produce is outside the snapshot."""
-        # ponytail: every row of every table is read and hashed, which is
-        # cheap at the size of this fixture; a per-table change log fed
-        # by triggers if the store ever grows past that.
-        found = {}
+    def _tables(self):
+        """The base tables of every schema but pg_catalog and
+        information_schema, as (schema, table) pairs, read on the
+        connection of the fixture. The snapshot and the whole-store scan
+        both read this one list."""
         with self.conn.cursor() as cur:
             cur.execute("SELECT table_schema, table_name FROM "
                         "information_schema.tables WHERE table_type = "
                         "'BASE TABLE' AND table_schema NOT IN "
                         "('pg_catalog', 'information_schema')")
-            for schema, table in cur.fetchall():
+            return cur.fetchall()
+
+    def _store(self):
+        """A snapshot of the test database, read on the connection of the
+        fixture. For each base table of _tables it keeps the row count and
+        an md5 of the text of the rows joined in sorted order, and for
+        each sequence in every schema but pg_catalog and
+        information_schema it keeps the last value, under its name with
+        the prefix sequence and a space; no table and no sequence is left
+        out. Outside the snapshot: a change to the catalog alone (a
+        comment on a table, for example), a large object, a notification,
+        a file, a log line, a message to another process, and a write that
+        lands after the comparison."""
+        # ponytail: every row of every table is read and hashed, which is
+        # cheap at the size of this fixture; a per-table change log fed
+        # by triggers if the store ever grows past that.
+        found = {}
+        tables = self._tables()
+        with self.conn.cursor() as cur:
+            for schema, table in tables:
                 cur.execute(sql.SQL(
                     "SELECT count(*), md5(coalesce(string_agg("
                     "ROW(t.*)::text, chr(10) ORDER BY ROW(t.*)::text), "
                     "'')) FROM {} AS t").format(
                         sql.Identifier(schema, table)))
                 found[f"{schema}.{table}"] = cur.fetchone()
+            cur.execute("SELECT schemaname, sequencename, last_value "
+                        "FROM pg_sequences WHERE schemaname <> "
+                        "'pg_catalog' AND schemaname <> "
+                        "'information_schema'")
+            for schema, name, last in cur.fetchall():
+                found[f"sequence {schema}.{name}"] = last
         return found
 
     def _moved(self, before):
@@ -252,6 +274,22 @@ class JourneyOneAbstention(unittest.TestCase):
         after = self._store()
         return sorted(name for name in before.keys() | after.keys()
                       if before.get(name) != after.get(name))
+
+    def _holding(self, text):
+        """The sorted names of the base tables of _tables that have a row
+        whose row text holds text, read on the connection of the fixture.
+        A bytea value is rendered in hex in the row text, so the scan does
+        not see text inside one."""
+        found = []
+        with self.conn.cursor() as cur:
+            for schema, table in self._tables():
+                cur.execute(sql.SQL(
+                    "SELECT count(*) FROM {} AS t WHERE "
+                    "strpos(ROW(t.*)::text, %s) > 0").format(
+                        sql.Identifier(schema, table)), (text,))
+                if cur.fetchone()[0]:
+                    found.append(f"{schema}.{table}")
+        return sorted(found)
 
     # ── THE STORY ───────────────────────────────────────────────────────
     # ponytail: one method, so the first red leg hides every leg after it;
@@ -339,8 +377,8 @@ class JourneyOneAbstention(unittest.TestCase):
             401, "an unwitnessed caller ratified a card")
         self.assertEqual(self._staged(card, "claim.ratified"), [],
                          "a refused ratification was written")
-        # The 401 must leave the whole database as it was, not only the
-        # claim.ratified rows of the card.
+        # The 401 must leave every base table and every sequence as it
+        # was, not only the claim.ratified rows of the card.
         moved = self._moved(before)
         self.assertEqual(moved, [], f"the refused unwitnessed ratify "
                                     f"changed these tables: {moved}")
@@ -406,11 +444,22 @@ class JourneyOneAbstention(unittest.TestCase):
         # The whole sentence of the stub, exactly as it sends it, must be
         # absent from every event staged for this card, under any literal:
         # a staged row is never deleted and its payload never rewritten
-        # (migration 0131), so these rows are the record that cannot be
-        # erased. A fragment of the sentence, or the sentence in another
-        # encoding, is outside this check. The erasable home of the
-        # sentence, spine.ai_prose, is not read here: holding it there
-        # is the design of the product.
+        # (migration 0131), so these rows are one record that cannot be
+        # erased. The chain in spine.events cannot be erased either, and
+        # the export the stranger receives is the record that leaves the
+        # store: the checks after this one read both. Every scan here
+        # looks for the exact whole sentence. A fragment of it, or the
+        # sentence in another encoding, is outside the scans; for the
+        # payloads this file reads, the whole-payload pins at the end are
+        # what close that gap. The store scan reads row text, where a
+        # bytea value is hex, so the chain's canonical bytes are outside
+        # it; the verifier recomputes those bytes from each exported
+        # event's columns and payload and refuses a mismatch
+        # (verifier/verify_libration_export.py:454-456), so in the
+        # verified export they carry no more than the payload does. The
+        # erasable home of the sentence, spine.ai_prose, is the one table
+        # the store scan expects to find it in: holding it there is the
+        # design of the product.
         with self.conn.cursor() as cur:
             cur.execute("SELECT payload FROM spine.event_staging WHERE "
                         "tenant_id = %s AND card_id = %s", (T1, card))
@@ -419,6 +468,102 @@ class JourneyOneAbstention(unittest.TestCase):
         self.assertNotIn(DECLINED, json.dumps(staged),
                          "at the end of the story, the words of the "
                          "declination are in a staged event of the card")
+
+        # The sentence sits in exactly one table of the whole store, its
+        # shreddable home. That home is also the scan's positive control:
+        # a scan that reads no table cannot pass.
+        holding = self._holding(DECLINED)
+        self.assertEqual(holding, ["spine.ai_prose"],
+                         f"at the end of the story, the words of the "
+                         f"declination are held by these tables: "
+                         f"{holding}")
+
+        # The export the stranger receives, read once more by the same
+        # route: its events of this card are the ones verified above, and
+        # the sentence is nowhere in its text.
+        served = self.client.get(f"/api/console/cards/{card}/export")
+        self.assertEqual(served.status_code, 200,
+                         "the second read of the export was refused")
+        body = served.json()
+        self.assertEqual(sorted((e for e in body["events"]
+                                 if e["card_id"] == card),
+                                key=lambda e: e["seq"]), mine,
+                         "the second read of the export is not the one "
+                         "the stranger verified")
+        carrying = sorted(k for k, v in body.items()
+                          if DECLINED in json.dumps(v))
+        self.assertFalse(
+            DECLINED in served.text,
+            f"the declination's words are in export keys {carrying}")
+
+        # The honest ratification, pinned whole: what the seat sent is
+        # what was staged and what the verified chain holds, as the
+        # product writes it (packages/spine/triage/ratify.py:185-202);
+        # a first ratification carries no supersedes_seq (that key is
+        # written only on a later act, ratify.py:298-334).
+        sent = {"issue_class": claims["issue_class"],
+                "entities": [claims["entity_ref"]],
+                "urgency": claims["urgency"],
+                "safety_adjacent": claims["safety_adjacent"],
+                "ratification_reason": claims["reason"]}
+        self.assertEqual(
+            (self._staged(card, "claim.ratified"),
+             [(e["actor_type"], e["actor_ref"], e["payload"]) for e in mine
+              if e["literal"] == "claim.ratified"]),
+            ([{**sent, "_actor": {"type": "human", "ref": SEAT}}],
+             [("human", SEAT, sent)]),
+            "the honest ratification was sealed with other claims than "
+            "the seat sent")
+
+        # The prose-claim payloads, pinned whole: every key and value of
+        # the staged twin, and of the verified event, whose actor is in
+        # its columns. The abstentions are what record_step writes
+        # (packages/spine/understand/runs.py:691-713): ai_run_id is the
+        # text of the step's run_id, read from spine.ai_runs and compared
+        # as text; the model pair is the stub's own; model_served is None,
+        # because the stub returns a bare output and only a provider's
+        # call result carries a served id
+        # (packages/spine/understand/pipeline.py:334-342).
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT step, run_id::text FROM spine.ai_runs "
+                        "WHERE tenant_id = %s AND card_id = %s AND "
+                        "step IN ('u3', 'u5')", (T1, card))
+            run_of = dict(cur.fetchall())
+        cause_of = {"u3": "low_confidence", "u5": "not_dispatched"}
+        twin = {s: {"step": s, "ai_run_id": run_of.get(s),
+                    "model": {"id": "stub-model", "version": "v0"},
+                    "model_requested": "stub-model", "model_served": None,
+                    "cause": cause_of[s]} for s in ("u3", "u5")}
+        by_step = lambda p: str(p.get("step"))  # noqa: E731
+        self.assertEqual(
+            (sorted(self._staged(card, "understand.abstained"),
+                    key=by_step),
+             sorted([(e["actor_type"], e["actor_ref"], e["payload"])
+                     for e in mine if e["literal"] ==
+                     "understand.abstained"], key=lambda a: by_step(a[2]))),
+            ([{**twin[s], "_actor": {"type": "ai_run", "ref": run_of.get(s)}}
+              for s in ("u3", "u5")],
+             [("ai_run", run_of.get(s), twin[s]) for s in ("u3", "u5")]),
+            "the abstentions were sealed with other keys or values than "
+            "the product writes for this stub")
+        # The conclusion, as _seal_pipeline writes it
+        # (packages/spine/understand/pipeline.py:1990-2005): U3 alone
+        # degraded, U1 did not gate (the stub's U1 is campus relevant,
+        # pipeline.py:1157-1160), a person must decide, and the one
+        # cause. The keys it writes only when true (2017, 2032, 2039)
+        # are absent: no question was drafted under danger, no served id
+        # disagreed, and the pass was built.
+        verdict_of = {"steps_degraded": ["u3"], "gated_at_u1": False,
+                      "needs_operator": True, "cause": ["low_confidence"]}
+        job = {"type": "system_job", "ref": "understand.pipeline"}
+        self.assertEqual(
+            (self._staged(card, "understand.pipeline_degraded"),
+             [(e["actor_type"], e["actor_ref"], e["payload"]) for e in mine
+              if e["literal"] == "understand.pipeline_degraded"]),
+            ([{**verdict_of, "_actor": job}],
+             [(job["type"], job["ref"], verdict_of)]),
+            "the conclusion was sealed with other keys or values than "
+            "the product writes for this pass")
 
 
 if __name__ == "__main__":
