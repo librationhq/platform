@@ -48,9 +48,9 @@ process.
 
 | leg | property | refusal |
 |---|---|---|
-| ① the routed card | one beat routes the report, `(active, owner_assigned)`; that beat opens the routed clock's task (`card_waiting_owner_assigned`) and pages it: that task's own page row, read whole, is an unanswered, unsealed `escalation_task` page of the task and the card to the on-call contact on `seam`, sent inside that beat by the database's `now()`, its own ack clock 30 minutes; its staged page seal exactly the routed clock's kind, the row's `page_id` and `ack_deadline`, `escalation_task`, the task, the on-call contact, `seam` and `paging.sweep` | the ack legs read tasks by kind (`assignment_ack`) and the breach's page row and seal by subject (the ack task), and arm 1 never pages a task twice, so this task satisfies none of them; ④ answers it by its own id |
+| ① the routed card | one beat routes the report, `(active, owner_assigned)`; that beat opens the routed clock's task (`card_waiting_owner_assigned`) and pages it: that task's own page row, read whole, is an unanswered, unsealed `escalation_task` page of the task and the card to the on-call contact on `seam`, sent inside that beat by the database's `now()`, its own ack clock 30 minutes; its staged page seal exactly, as written, the routed clock's kind, the row's `page_id`, the product's own rendering of the row's `ack_deadline`, `escalation_task`, the task, the on-call contact, `seam` and `paging.sweep`; the row, the seal and the task's id held as the privacy paragraph below states | the ack legs read tasks by kind (`assignment_ack`) and the breach's page row and seal by subject (the ack task), and arm 1 never pages a task twice, so this task satisfies none of them; ④ answers it by its own id |
 | ② the one-minute hand-off | the dispatcher assigns to the seat that never answers with `ack_minutes: 1` (200, `assigned_by` the dispatcher); the row's `ack_deadline - assigned_at` is exactly one minute and its `assigned_at` lies between this process's clock read just before the assign request and just after it returns, both read before anything else reads the row; the database's `now()` is before the row's `ack_deadline` | CONTROLS: a beat at once opens no ack task (`ack_tasks == 0`) and the open clocks list none for the card; one more beat, at the first poll reading within `MARGIN` (10 s) before the deadline, opens no ack task and sends no page, and the open clocks list none: the ack clock does not fire more than 10 s before its deadline |
-| ③ the real minute | polled by the database's `now()` until `now() > ack_deadline` (bounded at 90 s from the assign), that deadline being the one minute ② asserted; then ONE beat opens ONE `assignment_ack` task (`ack_tasks == 1`) and records ONE page (`pages_sent == 1`); `stale_pending` is set; `assign.stale_escalated` is staged once, its payload exactly the first assignment, the absent seat, the kind, the task, the row's `ack_deadline` and `escalation.sweep`, and after the next beat it is folded, exactly once, its payload the staged one less `_actor`, which the fold moves to the actor columns; the ack task's own page row, read whole and asserted as ①'s is, sent inside the breach beat; its staged page seal exactly the kind, the row's `page_id` and `ack_deadline`, `escalation_task`, the task, the on-call contact, `seam` and `paging.sweep`; after the next beat the card holds exactly two sealed `page.sent` words, ①'s and this one, each its own staged seal less `_actor`, sealed under `paging.sweep`; each page row and payload this leg pins by value is equal to an expected value that names no member, while no claim is made of the other reads (the privacy paragraph below names examples) | ONCE: the next beat opens no second task and sends no second page, and exactly one `assignment_ack` task stays open |
+| ③ the real minute | polled by the database's `now()` until `now() > ack_deadline` (bounded at 90 s from the assign), that deadline being the one minute ② asserted; then ONE beat opens ONE `assignment_ack` task (`ack_tasks == 1`) and records ONE page (`pages_sent == 1`); `stale_pending` is set; `assign.stale_escalated` is staged once, its payload exactly, as written, the first assignment, the absent seat, the kind, the task, the product's own rendering of the row's `ack_deadline` and `escalation.sweep`, and after the next beat it is folded, exactly once, its payload the staged one less `_actor`, as written, which the fold moves to the actor columns; the ack task's own page row, read whole and asserted as ①'s is, sent inside the breach beat; its staged page seal exactly, as written, the kind, the row's `page_id`, the product's own rendering of the row's `ack_deadline`, `escalation_task`, the task, the on-call contact, `seam` and `paging.sweep`; after the next beat the card holds exactly two sealed `page.sent` words, ①'s and this one, each its own staged seal less `_actor`, as written, sealed under `paging.sweep`; each page row and payload this leg reads is held as the privacy paragraph below states, and nothing is claimed of the other reads it names | ONCE: the next beat opens no second task and sends no second page, and exactly one `assignment_ack` task stays open |
 | ④ the redirect and the answers | the dispatcher redirects with a typed reason (`reassigned_by` the dispatcher; rows `[(absent, reassigned), (assignee, assigned)]`); the redirect leaves the ack clock open, as built, and the routed clock open; the night desk signs in, then the assignee signs in and acknowledges (200); the night desk answers the ack clock under its own earlier session (200), and the dispatcher answers the routed clock under the desk's (200), so neither answer is given under the latest sign-in, and one comes from the night desk, which none of the card's staged words (the redirect's among them) and none of its assignment, task or page rows names before its own answer; each task's `resolved_by` is the handle of the session that answered it, the night desk's and the dispatcher's | a second answer, the assignee's under her own session, is 409 and leaves `resolved_by` as it was; one more beat opens no ack task on the redirected-away row, whose deadline has passed, and no routed task on the card the assignee acknowledged |
 
 **LEGS NOT WALKED — left out, each with its reason; none is stubbed:**
@@ -86,21 +86,27 @@ a route whose clock was set back to before the request began, which a
 deadline sealed already past would need, fails at the bound. What can
 still reach that reading is the clock case just named, or a write that
 moved the row between ②'s read and that reading: nothing in this module
-acts in between, and no beat organ writes `ack_deadline` at main.)
-The late control refuses every ack arm early by more than `MARGIN`
-(10 s), in every run. An arm early by less than about `MARGIN`, less one
+acts in between, and no beat organ writes the assignment row's
+`ack_deadline` at main.)
+The late control refuses, in every run, every ack arm that fires more
+than `MARGIN` early on the walked one-minute clock. An arm early by less
+than about `MARGIN`, less one
 poll step (about 1 s) and the late beat's wall, passes in every run;
 between the two, the verdict depends on where the poll reading falls. If
 the late beat and its clock read end past the deadline, or no poll
 reading falls within the margin, the module fails with a TIMING FAULT,
 never a pass; a product write that moved `ack_deadline` earlier would
-land there too (no beat organ writes that column at main), so the label
-names the likely cause, not a proven one.
+land there too (no beat organ writes the assignment row's `ack_deadline`
+at main), so the label names the likely cause, not a proven one.
 That residual is set by the walked one-minute clock: an arm whose
 earliness is a share of the clock passes, for example one that fires at
 88 % of it, 7.2 s early here and 3.6 minutes early on a 30-minute clock.
 Only a database-clock seam in the assign route, a product change, closes
-it.
+it. Beside it, an arm keyed on a borrowed constant equal to the walked
+length (one minute after the hand-off, say, whatever the row's own
+clock) is not refused either: a walk with one clock length cannot tell
+it from the row's own deadline, and only a second hand-off on a longer
+clock would.
 The answering session is witnessed against four wrong rules, each of
 which this walk tells apart from the session: a fixed handle, the latest
 sign-in, the task's responsible party (the current assignee for the ack
@@ -121,29 +127,56 @@ before the request began, or whose minute is short, is refused at ②.
 What remains is the two-clock seam named above: the sweep compares the
 deadline with the database's `now()`, and the skew cases are environment
 faults.
-Privacy is claimed only as far as it is pinned by value: both escalation
-page rows, read whole, each column asserted (the two timestamps by
-bounds, each `page_id` against its page's staged seal); every value of
-①'s and ③'s staged page seals and of the staged and folded ack seals;
-and both sealed `page.sent` words, each equal to its own staged seal less
-`_actor`. Each of those two rows and six payloads equals an expected
-value made of typed ids, parsed timestamps and fixture handles that name
-no member, so a member identifier written into any of them, in any
-notation, is refused by an equality (in a timestamp, by its parse; a
-row's `page_id` column is a uuid) before any screen runs; each is then
-screened for each resident's ref, SMS number and address, the reporter's
-address, and every ref and endpoint `spine.member_contacts` holds.
-Nothing is claimed of any other read this module makes: for example the
-console's ledger of the card at ③, which lawfully returns every sealed
-entry of the card to the witnessed seat, the report's own actor among
-them; ④'s read of the card's records for the night desk, matched in SQL,
-so that only a word's literal or a table's name leaves the database; and
-the console's list of open clocks and the routes' own responses.
+Privacy is claimed of eight records exactly: both escalation page rows,
+read whole; ①'s and ③'s staged page seals; the staged ack seal; the
+folded ack seal with its two actor columns; and both sealed `page.sent`
+words with theirs. Each is held three ways. Every value the walk
+determines is pinned whole by an equality. Every clock stamp and
+generated id is checked as raw text against the exact form the product
+writes: each staged `ack_deadline` is, character for character, the
+product's own rendering of its instant; each page row's `sent_at` and
+`ack_deadline` is the database's rendering at full width, with at most
+six fraction digits, before it is parsed; and each id is a canonical
+random uuid where this module first holds it. Then one scan reads every
+key and every value of each record, skipping no field, for each resident
+identifier the campus seeds (each resident's ref, SMS number and
+address, the reporter's address, and every ref and endpoint
+`spine.member_contacts` holds): each as written, in any letter case, and
+each number as its digits alone and as its last seven digits, matched
+with every separator `pii.py`'s telephone patterns admit removed, which
+covers every form `pii.py` recognises. Outside the claim, in plain words:
+an identifier hidden inside a value that already passes those checks, in
+an encoding the scan does not read (a resident's number turned into an
+id's hex digits by another base, written reversed, or spread across
+fields); and every other read this module makes: the console's ledger
+of the card at ③, which lawfully returns the report's own actor, the
+reporter's address; ④'s SQL reads for the night desk, where only a
+word's literal or a table's name leaves the database; the console's list
+of open clocks and the routes' own responses, read by key (each id taken
+from them is checked as above); and the staged rows' and sealed words'
+other columns, which are not read.
 
 **RED-FIRST — MEASURED on this module at this branch's head, over main
-`7d9185ac`'s product bytes: twenty-nine sabotages and one fixture
+`7d9185ac`'s product bytes: thirty-five sabotages and one fixture
 change, each applied to the tree for one run, the module run, and the
-files restored; all thirty RED, each at the assertion it targets:**
+files restored; all thirty-six RED, each at the assertion it targets:**
+  * R1, both escalation page seals stage an `ack_deadline` carrying a
+    resident's SMS digits, less `+`, after its six fraction digits
+    (`paging.py` `_page`; a parse drops them): RED at ①'s staged
+    page-seal equality;
+  * R1k, R1 keyed on ③'s page alone (`if extra.get("kind") ==
+    "assignment_ack":`): RED at ③'s staged page-seal equality;
+  * R1a, the ack arm stages the ack seal's `ack_deadline` the same way
+    (`escalation.py`): RED at the staged ack-seal equality;
+  * R2, each escalation page row inserted with a version-4-valid
+    `page_id` whose last group is a resident's SMS digits, zero-padded
+    (`paging.py` `_page`): RED at the scan in ①'s page-row read;
+  * R3, the ack task inserted with such an id (`escalation.py`
+    `open_task`, `assignment_ack` only): RED at the scan of the staged ack
+    seal;
+  * F1, the open-clocks list returns each task id upper-cased
+    (`escalation.py` `read_stale_tasks`): RED at the id check of ①'s
+    routed task;
   * S1, the ack arm never selects (`escalation.py`, the ack query's WHERE
     gains `AND false`): RED at ③'s `ack_tasks == 1`;
   * S2, the deadline dropped (`AND a.ack_deadline < now()` removed): RED at
@@ -154,7 +187,7 @@ files restored; all thirty RED, each at the assertion it targets:**
     `AND t.kind <> 'assignment_ack'`): RED at ③'s page assertion;
   * P1, P1g and P1h, the ack arm early by 30 s, by `MARGIN` + 5 s and by
     `MARGIN` + 1 s (`a.ack_deadline < now() + interval '30 seconds'`,
-    then `'15 seconds'`, then `'11 seconds'`): each RED at the late
+    then `'15 seconds'`, then `'11 seconds'`): each RED at ③'s late
     control;
   * P2, the ack arm 20 s late (`- interval '20 seconds'`): RED at ③'s
     `ack_tasks == 1`;
@@ -207,12 +240,14 @@ files restored; all thirty RED, each at the assertion it targets:**
     reason ends with the night desk handing the corridor on: RED at ④'s
     read of the card's records for the night desk, naming
     `assign.reassigned`.
-Every member screen follows an equality whose expected values name no
-member, over columns and keys whose other values are typed ids or parsed
-timestamps (each sealed `page.sent` through its staged seal, itself so
-pinned), so with these fixtures no hunk can turn a screen red at all; the
-screens guard against a later loosening of an equality, or a fixture
-handle that became a member identifier.
+The scan of ①'s page row is the first assertion that a resident's digits
+inside a format-valid page id reach (R2), and the scan of the staged ack
+seal the first that such digits in the ack task's id reach (R3); ③'s
+page row's scan is the first for its own page id alone. The scans of
+the two staged page seals, the folded ack seal and the sealed words are
+backstops: each of their values is a fixture, a value already scanned,
+as written, or the product's rendering of a stamp already scanned, so no
+hunk here turns one red first.
 
 **Not sabotaged, so not measured here:** the one page per subject (0120's
 unique constraint), the one open task per kind (0115's partial unique
@@ -222,12 +257,24 @@ set ahead); ②'s and the late control's
 `_open == []` (neither can fire first: a beat that opens a task also
 counts it); the page rows' key sets, their 30-minute clocks and their
 `sent_at` bounds; the count of sealed `page.sent` words; the floor of ④'s
-read for the night desk (exactly one staged `assign.reassigned`); the
-three distinct sessions; ONCE's counts and `stale_pending`; the redirect's,
-the acknowledgment's and both answers' 200s; and the member screens.
+read for the night desk (exactly one staged `assign.reassigned`), and
+its three row reads (the assignment, task and page rows; only its
+staged-words read is reached, by K3r); the three distinct sessions;
+ONCE's counts and `stale_pending`; the redirect's, the acknowledgment's
+and both answers' 200s; the backstop scans (the two staged page seals',
+the folded ack seal's and the sealed words', which no hunk reaches
+first); ③'s page row's scan; the id checks of the card, the assignment
+and the ack task (F1 is refused first at ①'s routed task); each page
+row's raw checks of `sent_at` and `ack_deadline` (the database renders a
+`timestamptz` in that form: only a column-type migration, which breaks
+`_page` before this module reads anything, or a session zone whose
+offset carries seconds could reach them); and each page row's raw check
+of `page_id` (only a page inserted with an id that is not a version-4
+uuid reaches it, a hunk not run here).
 """
 import json
 import pathlib
+import re
 import sys
 import time
 import unittest
@@ -236,6 +283,8 @@ from datetime import datetime, timedelta, timezone
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 from packages.spine.api.session import SESSION_COOKIE  # noqa: E402
+# The register's own telephone patterns, so the scan and it cannot drift.
+from packages.spine.pii import FICTIONAL_LOCAL_PHONE, PHONE  # noqa: E402
 # Modules, not classes: a TestCase imported here would be run here too.
 from packages.spine.tests import test_journey_2_operator_accepts as j2  # noqa: E402,E501
 from packages.spine.tests import test_living_loop as loop  # noqa: E402
@@ -272,10 +321,79 @@ BOUND = 90
 #: with a database-clock seam in the assign route.
 MARGIN = 10
 #: Every member identifier this campus's fixtures name: each resident's
-#: ref, SMS number and address, and the reporter's address. `_named` adds
+#: ref, SMS number and address, and the reporter's address. `_screen` adds
 #: every ref and endpoint `spine.member_contacts` holds, so a seed this
 #: list misses is screened too.
 MEMBERS = (*loop.EP, *loop.EP.values(), *loop.MAIL.values(), j2.REPORTER)
+#: A generated id as the product writes it: a version-4 uuid, rendered
+#: canonically (lower-case hex, full width) by `str()`, psycopg and
+#: `to_jsonb` alike; every id M holds comes from `gen_random_uuid()`.
+UUID4 = re.compile(
+    r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
+#: A `timestamptz` as `to_jsonb` writes it: the session's offset, the
+#: fraction's trailing zeros trimmed, no fraction on a whole second, and
+#: never more than six fraction digits, so a parse after this drops nothing.
+STAMP = re.compile(
+    r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?[+-]\d{2}:\d{2}")
+#: Every separator `pii.PHONE` and `pii.FICTIONAL_LOCAL_PHONE` admit
+#: (whitespace, `+`, `.`, `-`, parentheses): with them removed, one
+#: substring test finds a number's digits in E.164, any `+CC` grouping, the
+#: NANP prose forms, the local forms and the dialling URIs.
+SEPARATORS = re.compile(r"[\s+.\-()]")
+
+
+def needles(identifiers):
+    """Each resident identifier as (form, needle, separators removed?),
+    never printed: every identifier as written, matched in any letter case
+    (an address in any case, and the `mailto:`, `sms:` and `tel:` URIs that
+    contain one); and, for each one the register reads as a telephone
+    number, its digits alone and its last seven (the fiction's local
+    number). A ref or an address has no digits-alone form."""
+    out = []
+    for ident in sorted(set(identifiers)):
+        data = ident.encode("utf-8", "surrogatepass")  # as pii.py reads
+        phone = PHONE.search(data) or FICTIONAL_LOCAL_PHONE.search(data)
+        kind = ("a resident's number" if phone else
+                "an address" if "@" in ident else "a ref")
+        out.append((f"{kind}, as written in any case", ident.casefold(),
+                    False))
+        if phone:
+            digits = re.sub(r"\D", "", ident)
+            # No short needle: one of under seven digits would match noise.
+            assert len(digits) >= 7, "a seeded number has under seven digits"
+            out.append((f"{kind}, digits alone", digits, True))
+            out.append((f"{kind}, its last seven digits", digits[-7:], True))
+    return out
+
+
+# ponytail: a raw-text substring scan, so an identifier re-encoded inside a
+# value that already passes the pins (another base, reversed, split across
+# fields) is outside it, as the privacy paragraph says; the upgrade is a
+# decoder per encoding, which cannot converge. By chance, a random id or
+# stamp holds a seeded number's last seven digits with odds of about 2.6e-6
+# a run per number (six distinct ids x 26 seven-character windows x 16**-7
+# = 5.8e-7, plus five distinct stamps x 4 seven-digit windows x 1e-7 =
+# 2e-6), about 1e-5 a run for four numbers; such a hit is red, never green.
+def scan(record, forms, at="record"):
+    """Every (field, form) where a needle lies inside ONE field's raw text:
+    each key and each value, recursively; never the value itself, and a key
+    that matches is named by its position."""
+    def found(text):
+        low, bare = text.casefold(), SEPARATORS.sub("", text)
+        return [f for f, n, sep in forms if n in (bare if sep else low)]
+    if isinstance(record, dict):
+        hits = []
+        for i, (k, v) in enumerate(record.items()):
+            named = found(str(k))
+            here = f"{at}.<key {i}>" if named else f"{at}.{k}"
+            hits += [(f"{here} (the key)", f) for f in named]
+            hits += scan(v, forms, here)
+        return hits
+    if isinstance(record, list):
+        return [h for i, v in enumerate(record)
+                for h in scan(v, forms, f"{at}[{i}]")]
+    text = record if isinstance(record, str) else json.dumps(record)
+    return [(at, f) for f in found(text)]
 
 
 class UnavailableStaff(unittest.TestCase):
@@ -321,19 +439,31 @@ class UnavailableStaff(unittest.TestCase):
             "AND card_id = %s AND literal = %s ORDER BY staging_seq",
             card_id, literal)]
 
-    def _named(self, payload):
-        """Every member identifier the payload carries: `MEMBERS`, and
-        every ref and endpoint in `spine.member_contacts`, read now."""
-        members = {*MEMBERS, *(v for row in self._read(
+    def _screen(self, record, what):
+        """The scan of one record in the claim, run after its equalities:
+        every field, for `MEMBERS` and every ref and endpoint in
+        `spine.member_contacts`, read now, in every form `needles` makes.
+        A failure names the field and the form, never the value."""
+        seeded = {*MEMBERS, *(v for row in self._read(
             "SELECT member_ref, endpoint FROM spine.member_contacts "
             "WHERE tenant_id = %s") for v in row)}
-        text = json.dumps(payload)
-        return sorted(m for m in members if m in text)
+        self.assertEqual(scan(record, needles(seeded)), [],
+                         f"{what} carries a resident identifier (field, form)")
+
+    def _raw(self, what, value, form):
+        """A clock stamp or generated id, checked as raw text against the
+        exact form the product writes, whole, before anything parses it.
+        The typed reads (`_clock`, `DB_NOW`, the interval and `assigned_at`)
+        return typed columns, not text, so this does not apply to them."""
+        self.assertTrue(isinstance(value, str) and form.fullmatch(value),
+                        f"{what} is not raw text in the exact form written")
 
     def _page_row(self, leg, subject_id, card_id, lo, hi):
         """One escalation page row, read WHOLE (`to_jsonb`, so a column
-        added later fails the key set instead of going unread): every value
-        but `page_id`, which the caller pins against the page's staged seal, is
+        added later fails the key set instead of going unread): `page_id`,
+        `sent_at` and `ack_deadline` checked as raw text in the form the
+        database writes; every value but `page_id`, which the caller pins
+        against the page's staged seal, is
         asserted, the timestamps bounded, then the row screened. `lo` and
         `hi` are the database's `now()` read on either side of the beat
         that paged it."""
@@ -341,6 +471,9 @@ class UnavailableStaff(unittest.TestCase):
             "SELECT to_jsonb(p) FROM spine.pages p WHERE p.tenant_id = %s "
             "AND p.subject_id = %s", subject_id)
         self.assertEqual(set(row), PAGE_COLUMNS, f"{leg}: the row's columns")
+        self._raw(f"{leg}: the row's page_id", row["page_id"], UUID4)
+        for k in ("sent_at", "ack_deadline"):
+            self._raw(f"{leg}: the row's {k}", row[k], STAMP)
         self.assertEqual(
             {k: v for k, v in row.items()
              if k not in ("page_id", "sent_at", "ack_deadline")},
@@ -358,8 +491,7 @@ class UnavailableStaff(unittest.TestCase):
         self.assertTrue(lo <= sent <= hi, f"{leg}: the page was not sent "
                         f"inside the beat that paged it: {lo} <= {sent} "
                         f"<= {hi}")
-        self.assertEqual(self._named(row), [], f"{leg}: the row names a "
-                                                f"member")
+        self._screen(row, f"{leg}'s row")
         return row
 
     # ── THE MORNING NOBODY ANSWERS ──────────────────────────────────────
@@ -375,6 +507,7 @@ class UnavailableStaff(unittest.TestCase):
         # the routed clock's task and pages it (journey 2's ②).
         card = self._report("The east corridor of Loop Hall lost power and "
                             "the exit signs are dark.")
+        self._raw("the intake route's card id", card, UUID4)
         [[b1_lo]] = self._read(DB_NOW, card)
         b1 = self._beat(loop._confident)
         [[b1_hi]] = self._read(DB_NOW, card)
@@ -386,23 +519,27 @@ class UnavailableStaff(unittest.TestCase):
         routes = self._open(card, "card_waiting_owner_assigned")
         self.assertEqual(len(routes), 1, routes)
         [routed] = routes
+        self._raw("the open clocks' routed task id", routed, UUID4)
         page1 = self._page_row("①'s routed page", routed, card, b1_lo, b1_hi)
-        # ①'s staged page seal, pinned by value as ③'s is.
+        # ①'s staged page seal, pinned by value as ③'s is, every value as
+        # written: its `ack_deadline` character for character the product's
+        # own rendering (`isoformat()`) of the row's instant, whose text has
+        # passed `STAMP`, so that parse drops nothing.
         [paged1] = [p for p in self._staged(card, "page.sent")
                     if p["subject_id"] == routed]
         self.assertEqual(
-            {**paged1, "ack_deadline": datetime.fromisoformat(
-                paged1["ack_deadline"])},
+            paged1,
             {"kind": "card_waiting_owner_assigned",
              "page_id": page1["page_id"],
              "subject_kind": "escalation_task", "subject_id": routed,
              "contact": ONCALL, "channel": "seam",
-             "ack_deadline": datetime.fromisoformat(page1["ack_deadline"]),
+             "ack_deadline": datetime.fromisoformat(
+                 page1["ack_deadline"]).isoformat(),
              "_actor": {"type": "system_job", "ref": "paging.sweep"}},
             "①'s staged page seal is not exactly its page row and the "
-            "routed clock")
-        self.assertEqual(self._named(paged1), [],
-                         "①'s staged page seal names a member")
+            "routed clock, as written")
+        # A backstop: every value is pinned above to a scanned or fixture one.
+        self._screen(paged1, "①'s staged page seal")
         self.assertEqual(self._open(card, ACK), [])
 
         # ── ② THE HAND-OFF, ON THE SMALLEST CLOCK THE ROUTE TAKES.
@@ -416,6 +553,7 @@ class UnavailableStaff(unittest.TestCase):
         self.assertEqual(handed.status_code, 200, handed.text)
         self.assertEqual(handed.json()["assigned_by"], DISPATCHER)
         first = handed.json()["assignment_id"]
+        self._raw("the assign route's assignment id", first, UUID4)
         # The row's own clock, read before anything else reads it: a
         # deadline-length fault is refused here, never on the poll, and so
         # is a start the route did not stamp inside the request.
@@ -430,14 +568,18 @@ class UnavailableStaff(unittest.TestCase):
                         f"the row's assigned_at {started} is not inside the "
                         f"assign request, {asked} to {answered} on this "
                         f"process's clock: the hand-off's start was not "
-                        f"stamped when it was made")
+                        f"stamped when it was made, or the host's wall "
+                        f"clock stepped during the request (an environment "
+                        f"fault)")
         db_now, deadline, past = self._clock(first)
         self.assertFalse(past, f"the database's now() {db_now} is already "
                                f"past the route's ack_deadline {deadline}: "
-                               f"either the host and database clocks "
-                               f"disagree by more than the minute (an "
-                               f"environment fault) or the route sealed a "
-                               f"deadline already past (a product fault)")
+                               f"the host and database clocks disagree by "
+                               f"more than the minute (an environment "
+                               f"fault), or a write moved the row after "
+                               f"the read above; a route that sealed a "
+                               f"deadline already past would have failed "
+                               f"the length or the bound first")
         control = self._beat()
         self.assertEqual(control["stale"]["ack_tasks"], 0,
                          f"an ack task opened at the beat right after the "
@@ -493,35 +635,41 @@ class UnavailableStaff(unittest.TestCase):
         self.assertEqual(breach["page"]["pages_sent"], 1,
                          f"the ack breach was not paged: {breach['page']}")
         [task] = self._open(card, ACK)
+        self._raw("the open clocks' ack task id", task, UUID4)
         [[pending]] = self._read("SELECT stale_pending FROM spine.cards "
                                  "WHERE tenant_id = %s AND card_id = %s",
                                  card)
         self.assertTrue(pending)
+        # Every value as written; its `ack_deadline` character for character
+        # the product's rendering of the row's deadline, read typed by
+        # `_clock` on the class connection the sweep's beat uses.
         [seal] = self._staged(card, "assign.stale_escalated")
         self.assertEqual(
-            {**seal, "ack_deadline": datetime.fromisoformat(
-                seal["ack_deadline"])},
+            seal,
             {"assignment_id": first, "assignee": ABSENT, "kind": ACK,
-             "task_id": task, "ack_deadline": deadline,
+             "task_id": task, "ack_deadline": deadline.isoformat(),
              "_actor": {"type": "system_job", "ref": "escalation.sweep"}},
-            "the ack seal is not exactly the breach")
-        self.assertEqual(self._named(seal), [], "the ack seal names a member")
+            "the ack seal is not exactly the breach, as written")
+        self._screen(seal, "the staged ack seal")
         # The breach's page: read from the poll's last reading, which saw
         # the deadline pass, to the reading right after the breach beat.
         page = self._page_row("③'s ack page", task, card, db_now, breached_by)
+        # As ①'s: every value as written, the deadline the product's own
+        # rendering of the row's instant.
         [paged] = [p for p in self._staged(card, "page.sent")
                    if p["subject_id"] == task]
         self.assertEqual(
-            {**paged, "ack_deadline": datetime.fromisoformat(
-                paged["ack_deadline"])},
+            paged,
             {"kind": ACK, "page_id": page["page_id"],
              "subject_kind": "escalation_task", "subject_id": task,
              "contact": ONCALL, "channel": "seam",
-             "ack_deadline": datetime.fromisoformat(page["ack_deadline"]),
+             "ack_deadline": datetime.fromisoformat(
+                 page["ack_deadline"]).isoformat(),
              "_actor": {"type": "system_job", "ref": "paging.sweep"}},
-            "the staged page seal is not exactly its page row and the breach")
-        self.assertEqual(self._named(paged), [],
-                         "the staged page seal names a member")
+            "the staged page seal is not exactly its page row and the "
+            "breach, as written")
+        # A backstop: every value is pinned above to a scanned or fixture one.
+        self._screen(paged, "③'s staged page seal")
 
         # ONCE: the next beat neither re-opens nor re-pages; after it, the
         # staged word is folded, exactly once.
@@ -537,13 +685,15 @@ class UnavailableStaff(unittest.TestCase):
             "literal = 'assign.stale_escalated'", card)
         # The fold moves `_actor` to the two actor columns and seals the
         # rest of the staged payload as it was (store/fold.py:468-469, 485).
+        # As written, so it inherits the staged seal's pinned deadline.
         self.assertEqual(
             (actor_type, actor_ref, folded),
             ("system_job", "escalation.sweep",
              {k: v for k, v in seal.items() if k != "_actor"}),
             "the folded event is not the staged seal less its actor")
-        self.assertEqual(self._named(folded), [],
-                         "the folded event names a member")
+        # A backstop: each value equals a scanned or fixture one.
+        self._screen({"actor_type": actor_type, "actor_ref": actor_ref,
+                      "payload": folded}, "the folded ack seal")
         # Both pages' words, sealed: one per escalation page (①'s routed
         # task and this ack task), each its own staged seal less `_actor`.
         staged = {p["subject_id"]: p for p in self._staged(card, "page.sent")}
@@ -554,6 +704,7 @@ class UnavailableStaff(unittest.TestCase):
                          sorted([routed, task]),
                          "the card's sealed pages are not one per escalation "
                          "page")
+        # As written, so each inherits its staged seal's pinned deadline.
         for actor_type, actor_ref, word in sealed:
             self.assertEqual(
                 (actor_type, actor_ref, word),
@@ -561,8 +712,9 @@ class UnavailableStaff(unittest.TestCase):
                  {k: v for k, v in staged[word["subject_id"]].items()
                   if k != "_actor"}),
                 "a sealed page.sent is not its staged seal less its actor")
-            self.assertEqual(self._named(word), [],
-                             "a sealed page.sent names a member")
+            # A backstop: each value equals a scanned or fixture one.
+            self._screen({"actor_type": actor_type, "actor_ref": actor_ref,
+                          "payload": word}, "a sealed page.sent")
 
         # ── ④ THE REDIRECT, THE ACCEPTANCE, AND TWO ANSWERS UNDER OLDER
         # SESSIONS.
