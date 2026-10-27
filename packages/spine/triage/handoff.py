@@ -888,7 +888,7 @@ _SMS_ONLY_ENGAGED = (
 #: Pass 1c (J6, 2026-10-11; the founder's ruling 246): an `engaged` card
 #: holding a `member_web` report with no render confirmation from its page —
 #: no `redirect.contact_attempted` staged — once its card is
-#: `UNRENDERED_MINUTES` old (PROVISIONAL, PS-106), and no episode yet. Pass
+#: `UNRENDERED_MINUTES` old (PROVISIONAL, PS-108), and no episode yet. Pass
 #: 1's reason for leaving a web `engaged` card out holds only while its page
 #: may still render; past the clock (tab closed, browser crashed, report queued,
 #: an old bundle) the guard records it manual_required /

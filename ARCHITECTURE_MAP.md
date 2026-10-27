@@ -829,7 +829,7 @@ A fixture-owned, independently durable fictional handoff receipt store.
 The overlay's HUMAN release — ruling ④'s second half (M5a, THE
 
 - `def confirm_handoff` — `overlay_handoff_confirmed` — the named human's acknowledgment
-- `def record_contact_attempt` — Ruling 126's act: a NAMED human records their own attempt to reach a
+- `def record_contact_attempt` — Ruling 126's act: a NAMED human logs their own try at reaching a
 - `def sms_only` — True iff the card holds at least one report and EVERY report on it
 - `def web_unrendered` — For a card holding a `member_web` report and no contact the member
 

@@ -151,8 +151,8 @@ emergency-handoff claim** (the governed emergency handoff, 2026-09-29 —
 2026-09-30 — a named operator approves one ride-back ask, ruling 136) ·
 **appeal-answer** (ruling 252, 2026-10-11 — a witnessed seat answers an
 appeal the report door opened; its gated read, `GET /appeals`, came with
-it) · **contact-attempted** (EM-1, 2026-10-01 — a named human records their
-own attempt to reach a person who texted a danger word, ruling 126) —
+it) · **contact-attempted** (EM-1, 2026-10-01 — a named human logs their
+own try at reaching someone who had texted a danger word, ruling 126) —
 every
 `@router.post` on this router, every one behind
 `Depends(require_operator)`, and nothing else.
@@ -1026,8 +1026,8 @@ _OVERLAY_REFUSAL = (
     # contact_attempted since the same movement.
     # ~~"the member surface's confirmed deflection advances it to
     # contact_attempted"~~ — corrected 2026-10-01 (EM-1, the founder's ruling
-    # 126): a texted report has no deflection to render, and a named human's
-    # recorded attempt advances it instead.
+    # 126): a texted report has no deflection to render, so an attempt a named
+    # person logs in their own name moves it instead.
     "this card's emergency overlay is still live (engaged or "
     "contact_attempted), and a live overlay blocks every terminal state "
     "(the store's own `overlay_blocks_terminals` check). The release is "
@@ -1154,11 +1154,11 @@ def console_contact_attempted(
     """**A TEXTED EMERGENCY'S HUMAN ATTEMPT — the founder's ruling 126
     (2026-09-30; EM-1).** A person who texted a danger word has no surface
     that can render her a deflection, so the machine's half above never
-    moves her card past `engaged`. This door is a NAMED human recording
-    their own attempt to reach her — what was tried, in their words — which
+    moves her card past `engaged`. Through this door a NAMED human logs
+    a try of their own at reaching her — what was tried, in their words — which
     moves `engaged → contact_attempted` (the first time) and seals
     `redirect.contact_attempted{variant: human_recorded, by, reason}` in
-    their name (every time); the confirmation above then applies unchanged.
+    their name (every time); the confirmation above follows as before.
     It never claims a reach, a send or a machine act.
 
     Refusals: 401 at the guard; 422 for a blank or oversize reason at the

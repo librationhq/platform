@@ -561,7 +561,7 @@ describe('the ride-back ask — a holding ask is never read as calm', () => {
 const TEXTED = (overlay: string) =>
   ({ ...holds({ ...CLEAR, overlay }), sms_only: true }) as CardHolds
 
-describe('a TEXTED emergency — a named human records their own attempt', () => {
+describe('a TEXTED emergency — a named person logs an attempt of their own', () => {
   it('H-1 at ENGAGED: the attempt is the one act, and it posts the reason '
      + 'alone to its own path', async () => {
     const { container, calls } = await withActs(SEAT, [{}, 200],
@@ -749,7 +749,7 @@ describe('a WEB card whose page confirmed AFTER the recorded attempt', () => {
         rendered_after_attempt: true } as CardHolds)
     // (re-pinned 2026-10-12, J6 round 4, door 5042's round-3 A3: his
     // ratified "Shown a better door" (lexicon.ts, A35-RAT) names the
-    // render; ~~'The page confirmed the guidance after the attempt was recorded.'~~.)
+    // render; ~~the earlier pin, which said the page 'confirmed' it after the attempt~~.)
     expect(container.textContent)
       .toContain('The page showed a better door after the attempt was '
         + 'recorded.')

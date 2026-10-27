@@ -164,7 +164,7 @@ SPINE = pathlib.Path(__file__).resolve().parents[1]
 #:
 #: (2026-10-01, EM-1, the founder's ruling 126: `redirect.contact_attempted`
 #: is two-handed too — the member surface and the governed worker are
-#: machines, a named human records their own attempt — and it is NOT here.
+#: machines, a named person logs their own attempt — and it is NOT here.
 #: It sits in the refusing set on `fold.py`'s dated ground: every one of its
 #: writers DECLARES its actor, so the fold still seals a declared machine
 #: faithfully (P-5) and quarantines only an omitted or nameless human.
