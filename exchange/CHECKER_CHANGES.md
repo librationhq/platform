@@ -2213,7 +2213,7 @@ The apply harness printed:
 - **Doors:** owed — stream C's precheck and two fresh doors against this head, entered by a later dated line.
 - **Revert:** with this unit's migration, never alone.
 
-## 35 (provisional) · 2026-10-25 — MD-2's migration (intake_meta.member_door_attempts, provisional number) moves three count pins by exactly its own measured contribution: ENABLE RLS 65 → 66, surfaces 86 → 87, internal RI triggers 460 → 464 (maker 6609, stream C; rulings 64, 64(b) and 235)
+## 34a (provisional) · 2026-10-25 — MD-2's migration (intake_meta.member_door_attempts, provisional number) moves three count pins by exactly its own measured contribution: ENABLE RLS 65 → 66, surfaces 86 → 87, internal RI triggers 460 → 464 (maker 6609, stream C; rulings 64, 64(b) and 235)
 
 *Written by maker 6609 (Claude Opus 5.5) inside its branch `claude/c-md2-door-6609`, stacked on MD-1's branch at `8186355e4`, under ruling 235. The number 35 is provisional and the hand assigns it at integration. Nothing above is edited.*
 
@@ -2227,7 +2227,7 @@ The apply harness printed:
 - **Doors:** owed — stream C's precheck and two fresh doors against this head, entered by a later dated line.
 - **Revert:** with this unit's migration, never alone.
 
-## 36 (provisional) · 2026-10-25 — MD-3's migration (intake_meta.member_door_codes, provisional number) moves three count pins by exactly its own measured contribution: ENABLE RLS 66 → 67, surfaces 87 → 88, internal RI triggers 464 → 468 (maker 6613, stream C; rulings 64, 64(b) and 235)
+## 34b (provisional) · 2026-10-25 — MD-3's migration (intake_meta.member_door_codes, provisional number) moves three count pins by exactly its own measured contribution: ENABLE RLS 66 → 67, surfaces 87 → 88, internal RI triggers 464 → 468 (maker 6613, stream C; rulings 64, 64(b) and 235)
 
 *Written by maker 6613 (Claude Opus 5.5) inside its branch `claude/c-md3-code-6613`, stacked on MD-2's branch at `c6d29f162`, under ruling 235. The number 36 is provisional and the hand assigns it at integration. Nothing above is edited.*
 
@@ -2241,14 +2241,14 @@ The apply harness printed:
 - **Doors:** owed — stream C's precheck and two fresh doors against this head, entered by a later dated line.
 - **Revert:** with this unit's migration, never alone.
 
-## 37 (provisional) · 2026-10-26 — MD-3 carried onto MD-2's head in four new commits, five lines re-worded under ruling 241, and the named replay re-binds journey 1 (maker 6647, stream C; rulings 64, 123, 144, 235 and 241)
+## 34c (provisional) · 2026-10-26 — MD-3 carried onto MD-2's head in four new commits, five lines re-worded under ruling 241, and the named replay re-binds journey 1 (maker 6647, stream C; rulings 64, 123, 144, 235 and 241)
 
 *Written by maker 6647 (Claude Opus 5.5) inside its branch `claude/c-md3-code-6647`, stacked on MD-2's head `c6d29f162`, under ruling 235. The number 37 is provisional and the hand assigns it at integration. Nothing above is edited.*
 
 - **Carried:**
   - This branch carries MD-3's 14 paths from maker 6635's head `012bb4dd6` byte for byte, except this entry and five lines re-worded under ruling 241 (root's ruling-241 screen rule of 2026-10-26): `packages/spine/api/member_code.py:99`, `:146` and `:282`, and `packages/spine/tests/test_member_code.py:241` and `:948`. Each stays one line, and neither file gains or loses a line.
   - Entries 37 and 38 of the earlier MD-3 branches are not carried, because they name commits this branch does not hold. This entry replaces them.
-  - Entry 36 and PS-111 to PS-114 are carried byte for byte; where they say this branch, they mean the branch their own provenance line names.
+  - Entry 34b and PS-111 to PS-114 are carried byte for byte; where they say this branch, they mean the branch their own provenance line names.
 - **What changed in the bound file:**
   - `packages/spine/tests/test_journey_1_member_reports.py` (+37 −0 against `c6d29f162`), in this branch's commit `ef3bb4e89`: `SESSIONLESS` gains the code door's three routes with their reasons, 24 → 27 entries by syntax tree. Its bytes equal `012bb4dd6`'s.
   - `tools/stranger_sources.json` (+1 −1), in this entry's commit: journey 1's one digest moves from `8af2dbf8a955eff0e6183926aad4319d85435b482d261e38715ca9397924364f` to `141751cbef2229a918602e4c7452a53068b2116c314e5053f3eef548783bda95`. Only that value moved: the two contracts, loaded as JSON, compare equal once it is reset, and their key order is equal.
@@ -2259,11 +2259,11 @@ The apply harness printed:
   - 4: at this branch's commit `ef3bb4e89`, before the re-binding, `check_source()` refused, naming journey 1's file (2026-10-26T05:15:18Z, `date -u`), and `test_stranger` answered FAILED (errors=44); at this branch's first two commits, `052e41f3b` and `09b1f915c`, `check_source()` returned without raising. The maker's report quotes each.
   - 5: this entry, the revert and the digest below.
 - **The guard:** no permission guard stopped the contract's edit in this commit.
-- **Ruling 64(b):** no. The census's exact equality and its 27 strings are unchanged, and no count pin moves in this entry. Entry 36's three pins are carried, and each reds alone when reverted at this head (the maker's report).
+- **Ruling 64(b):** no. The census's exact equality and its 27 strings are unchanged, and no count pin moves in this entry. Entry 34b's three pins are carried, and each reds alone when reverted at this head (the maker's report).
 - **Revert:** this entry's commit and `ef3bb4e89` together, newest first, and with the whole unit, never alone: the census pins the bytes the contract binds. No revert has been run.
 - **Digest:** the next digest after the landing.
 
-## 38 (provisional) · 2026-10-26 — MD-4's member session adds two session-less routes to journey 1's census, and the named replay re-binds journey 1 (maker 6660, stream C; rulings 64, 123, 144, 235 and 241)
+## 34d (provisional) · 2026-10-26 — MD-4's member session adds two session-less routes to journey 1's census, and the named replay re-binds journey 1 (maker 6660, stream C; rulings 64, 123, 144, 235 and 241)
 
 *Written by maker 6660 (Claude Opus 5.5) inside its branch `claude/c-md4-session-6660`, stacked on MD-3's head `580b8e6af`, under ruling 235. The number 38 is provisional and the hand assigns it at integration. Nothing above is edited.*
 
@@ -2280,3 +2280,19 @@ The apply harness printed:
 - **Ruling 64(b):** no. The census keeps its exact equality; two strings are added; no count pin moves in this entry.
 - **Revert:** this entry's commit and `eeec1778a` together, newest first, and with the whole unit, never alone: the census pins the bytes the contract binds. No revert has been run.
 - **Digest:** the next digest after the landing.
+
+## 34e (provisional) · 2026-10-27 — the MD stack's register entries lettered under 34, its settings rows renumbered PS-109 to PS-116, six prose spans re-worded and four workspace paths replaced (maker 6688, stream C; rulings 235 and 241)
+
+*Written by maker 6688 (Claude Opus 5.5) inside its branch `claude/c-md-stack-r241-6688`, on MD-4's head `006c1e72a`, under ruling 235. The number 34 and its letters are provisional, and the landing engine numbers the entry it lands. This sub-entry edits lines above it, and each one is named below.*
+
+- **What moved:**
+  - The headings of entries 35, 36, 37 and 38 now read 34a, 34b, 34c and 34d (lines 2216, 2230, 2244 and 2266). Only the number token changed on each heading line; 34 (line 2202) stays.
+  - Two entry numbers that name this stack's own entry now read 34b: line 2251 and line 2262. Line 2250 names entries of earlier MD-3 branches that do not land, and line 2206 names main's entry 25; both stay as written.
+  - The stack's eight settings rows in `exchange/PROVISIONAL_SETTINGS.md` move from PS-106 to PS-113 onto PS-109 to PS-116, and all 27 mentions on the stack's added lines move by the same table: rows 210-211, 219-220, 228-229 and 237-238 (ids and in-row cross-references), `packages/spine/api/member_code.py:63`, `:65`, `:95`, `:97` and `:100`, `packages/spine/api/member_session.py:16` and `:37`, and line 2251 above. A dated section at the end of the settings file gives the table.
+  - Prose that carried a ruling's words is said in the stack's own words, every fact kept: `packages/spine/member/identity.py:143-144`, `packages/spine/tests/test_member_identity.py:124-125`, and `packages/spine/api/member_door.py:55`, `:67` and `:136-137`.
+  - Four lines that named a path in the campaign's working area name their source in words: `packages/spine/member/identity.py:16`, `packages/spine/tests/test_member_identity.py:3`, line 4 of `db/migrations/0133_a_subject_is_bound_to_a_member.sql`, and line 2212 above.
+- **Why:** the landing engine lands one register entry per landing and takes sub-entries lettered under one number; the landing train fixes the settings numbers ahead of time, so the units that land before this stack keep PS-106 to PS-108; ruling 241 keeps a ruling's words out of landed text; and landed text names no path in the campaign's private working area.
+- **What did not move:** no pin, digest, census string, contract value, setting value, route, test assertion or member word. Journey 1 and `tools/stranger_sources.json` are byte-equal to MD-4's head. Every edited source file keeps its line count, so each file:line named above holds at this head.
+- **The provenance lines above** (2204, 2218, 2232, 2246 and 2268) stand as their writers wrote them, each naming the number it was written under: read 35, 36, 37 and 38 there as 34a, 34b, 34c and 34d. Where 34c says it carries MD-3's paths, entry 34b or MD-3's settings rows byte for byte (lines 2249 and 2251), it describes its own writer's commit; among those lines this round changed only 34b's heading number, the ids and cross-references of MD-3's four settings rows, and the five PS numbers in `packages/spine/api/member_code.py`. In the settings file, the MD-3 cure section's words that no number moves speak of setting values; its rows' ids moved in this round.
+- **Doors:** owed — this round's precheck and two fresh full-scope doors against this head, entered by a later dated line.
+- **Revert:** with the whole unit, never alone: this round's three commits newest first, then the stack's sixteen. No revert has been run.
