@@ -408,6 +408,55 @@ def probe_page_delivery_word():
           "(test_page_delivery).")
 
 
+def probe_page_escalation_word():
+    """PG-2's re-witness of its two restatements: card_scope's enumerated
+    card-free list gained exactly `page.manual_fallback_recorded`, and
+    send_policy_value_is_typed gained exactly the `oncall_backup_ack` arm.
+
+    (i) a card-free manual-path record WITHOUT its scope key refuses at
+    card_scope; (ii) a card-free literal outside the enumerated list still
+    refuses even WITH a scope key; (iii) a card-free record WITH its scope
+    key is admitted, as the app role, in a transaction rolled back (its ids
+    name no rows; the complete-row positive, a real fold-quarantine page
+    recorded through the route and folded with card_id NULL and scope
+    system, is `test_page_delivery.Escalation.test_w23_...`); (iv) an
+    `oncall_backup_ack` value that is untyped, or whose minutes are not
+    positive, refuses at send_policy_value_is_typed.
+    """
+    def seal(seq, literal, payload):
+        return ("INSERT INTO spine.events (tenant_id, seq, card_id, literal, "
+                "actor_type, actor_ref, payload, canonical_bytes, row_hash) "
+                f"VALUES ('{TENANT}', {seq}, NULL, '{literal}', 'human', "
+                f"'fictional-harness-seat', '{payload}', '\\x00'::bytea, "
+                "'\\x00'::bytea);")
+    shape = ('{"page_id": "00000000-0000-4000-8000-00000000a011", '
+             '"outcome": "attempted"')
+    psql(seal(999921, "page.manual_fallback_recorded", shape + "}"),
+         expect_fail=True, named="card_scope", user="postgres")
+    psql(seal(999922, "notice.approved", '{"scope": "system"}'),
+         expect_fail=True, named="card_scope", user="postgres")
+    got = psql("BEGIN; SET LOCAL ROLE spine_app; "
+               + seal(999923, "page.manual_fallback_recorded",
+                      shape + ', "scope": "system"}')
+               + " SET CONSTRAINTS ALL IMMEDIATE; SELECT count(*) FROM "
+               f"spine.events WHERE tenant_id = '{TENANT}' AND seq = 999923;"
+               " ROLLBACK;", tenant=TENANT)
+    assert got == "1", (
+        "page.manual_fallback_recorded: a card-free record WITH scope was "
+        f"not admitted ({got!r})")
+    for value in ('{"minutes": "30"}', '{"minutes": 0}', '{"mins": 30}'):
+        psql("INSERT INTO spine.send_policy (policy_key, value, version, "
+             f"ratified_by, ratified_at) VALUES ('oncall_backup_ack', "
+             f"'{value}', 9, 'harness', '2026-10-27');",
+             expect_fail=True, named="send_policy_value_is_typed",
+             user="postgres")
+    print("• PG-2: card_scope admits page.manual_fallback_recorded card-free "
+          "only with its scope key, and still refuses a card-free literal "
+          "outside the enumerated list; send_policy_value_is_typed refuses an "
+          "untyped or non-positive oncall_backup_ack; the complete-row "
+          "positive is W23 (test_page_delivery).")
+
+
 def main() -> int:
     # ── the Docker protocol (Live rule 2026-07-18), every step bounded ──────
     if run("docker", "info", check=False, timeout=30).returncode != 0:
@@ -2830,6 +2879,7 @@ def main() -> int:
         probe_0131_staged_event_is_kept()  # before 0127's: see its docstring
         probe_0127_governed_handoff()
         probe_page_delivery_word()  # PG-1: card_scope's newest widening
+        probe_page_escalation_word()  # PG-2: card_scope and the backup clock
 
         print("db-apply: GREEN — migration zero applies and its laws hold on real PostgreSQL")
         return 0

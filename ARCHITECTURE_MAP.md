@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**102 modules · 521 public symbols**
+**102 modules · 528 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -150,9 +150,12 @@ THE CAMPUS IdP — the identity half of the T1 crossing, and ONLY that half.
 
 THE ON-CALL ROSTER ROUTE (PG-1) — a fictional campus names its pager seat.
 
+- `class ManualFallbackIn` — —
 - `class RosterIn` — —
 - `def get_roster` — —
+- `def manual_required` — —
 - `def put_roster` — —
+- `def record_manual_fallback` — —
 
 ### `packages/spine/api/receipt_door.py`
 
@@ -599,10 +602,14 @@ Independent, explicitly configured observation of recorded beat completion.
 
 ### `packages/spine/page_delivery.py`
 
-PAGE DELIVERY (PG-1) — a page row reaches the named on-call seat.
+PAGE DELIVERY (PG-1, PG-2) — a page row reaches the named on-call seat,
 
+- `class ManualFallbackRefused` — The page is not waiting for a manual-path record.
 - `def beat` — The organ: the gates, in order, then one delivery pass. Returns
-- `def deliver_due` — One delivery pass (steps 5, 6, then 2 to 4 for first tries).
+- `def deliver_due` — One delivery pass (steps 5, 6, the backup's first tries, then 2 to 4
+- `def escalate_due` — Every unanswered page with a stale seal and no escalation row moves
+- `def expire_backups` — A backup whose deadline passed unanswered moves to
+- `def record_manual_fallback` — `page.manual_fallback_recorded`: a witnessed seat records the outcome
 
 ### `packages/spine/paging.py`
 
@@ -1209,7 +1216,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 *Each count is `len(re.findall(REGEX, code, re.IGNORECASE))` over the file's code: the file with every `--` comment and every single-quoted literal removed by `'(?:[^']|'')*'|--[^\n]*`, left to right. The regexes: `CREATE POLICY` = `\bCREATE\s+POLICY\b`; `CREATE TRIGGER` = `\bCREATE\s+TRIGGER\b`; `CHECK (` = `\bCHECK\s*\(`; `FORCE ROW LEVEL SECURITY` = `\bFORCE\s+ROW\s+LEVEL\s+SECURITY\b`; `GRANT` = `\bGRANT\b`.*
 
-**133 migrations**
+**134 migrations**
 
 | Migration | CREATE POLICY | CREATE TRIGGER | CHECK ( | FORCE ROW LEVEL SECURITY | GRANT |
 |---|---:|---:|---:|---:|---:|
@@ -1346,7 +1353,8 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | `0131_a_staged_event_is_kept.sql` | 0 | 2 | 0 | 0 | 0 |
 | `0132_the_appeal_count_has_an_index.sql` | 0 | 0 | 0 | 0 | 0 |
 | `0133_a_page_reaches_the_named_seat.sql` | 2 | 1 | 15 | 2 | 0 |
-| **Total** | **67** | **98** | **249** | **66** | **52** |
+| `0134_nobody_answers_the_backup_then_the_manual_path.sql` | 2 | 1 | 17 | 2 | 0 |
+| **Total** | **69** | **99** | **266** | **68** | **52** |
 
 ## 3 · The state model — `packages/spine/statespec/`
 
@@ -1363,7 +1371,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `Protect`: `none` · `impact_assessing` · `impact_estimated` · `guiding` · `protect_complete`
 - `Resolve`: `none` · `owner_assigned` · `acknowledged` · `in_progress` · `work_done` · `verified_resolved` · `closed_unverified`
 
-### The closed literals — 94
+### The closed literals — 95
 
 - `access.` `audience_viewed` · `door_answered` · `export_generated` · `export_superseded` · `holder_registered` · `member_view`
 - `anchor.` `superseded`
@@ -1377,7 +1385,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `emergency_handoff.` `artifact_ratified` · `artifact_revoked`
 - `impact.` `assessed` · `danger_flagged` · `expanded` · `reassessed`
 - `notice.` `addition_dispatched` · `approved` · `clarify_sent` · `corrected` · `dispatched` · `drafted` · `expired` · `rejected` · `resolved` · `stale_escalated` · `updated` · `withdrawn`
-- `page.` `acknowledged` · `delivery_attempted` · `sent` · `stale_escalated`
+- `page.` `acknowledged` · `delivery_attempted` · `manual_fallback_recorded` · `sent` · `stale_escalated`
 - `protect.` `obligation_discharged`
 - `quarantine.` `readmitted`
 - `redirect.` `contact_attempted` · `deflection_sealed` · `handoff_confirmed` · `handoff_progress`
@@ -1396,7 +1404,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 *Read by `ast` over the route decorators — `@<receiver>.<verb>("<path>")` on any function in `packages/spine/` — never by importing the app: `api/app.py` imports psycopg and FastAPI and registers its SPA catch-all only when a console build exists on disk, so an import would make this list depend on the machine. A receiver bound once at module level to `APIRouter(prefix=…)` has its literal prefix prepended; a parameter annotated `FastAPI` is an app, with none; `include_router` is read as prefix-free. The shapes the header names as listed go under *Could not read*; a shape this reader does not recognise is not seen at all (the header says which are which). Sorted by path, then method.*
 
-**68 routes** — `api/app.py::app` 14 · `api/app.py::target` (inside `mount_console`) 1 · `api/console_api.py::router` 46 · `api/oncall_roster.py::router` 2 · `api/session.py::router` 5
+**70 routes** — `api/app.py::app` 14 · `api/app.py::target` (inside `mount_console`) 1 · `api/console_api.py::router` 46 · `api/oncall_roster.py::pages_router` 2 · `api/oncall_roster.py::router` 2 · `api/session.py::router` 5
 
 | Method | Path | Router | Handler |
 |---|---|---|---|
@@ -1440,7 +1448,9 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | POST | `/api/console/notices/{notice_id}/withdraw` | `api/console_api.py::router` | `console_withdraw_notice` |
 | GET | `/api/console/oncall/roster` | `api/oncall_roster.py::router` | `get_roster` |
 | PUT | `/api/console/oncall/roster` | `api/oncall_roster.py::router` | `put_roster` |
+| GET | `/api/console/pages/manual-required` | `api/oncall_roster.py::pages_router` | `manual_required` |
 | POST | `/api/console/pages/{page_id}/acknowledge` | `api/console_api.py::router` | `console_acknowledge_page` |
+| POST | `/api/console/pages/{page_id}/manual-fallback` | `api/oncall_roster.py::pages_router` | `record_manual_fallback` |
 | GET | `/api/console/quarantine` | `api/console_api.py::router` | `console_quarantine` |
 | POST | `/api/console/quarantine/{quarantine_id}/readmit` | `api/console_api.py::router` | `console_readmit_quarantined` |
 | GET | `/api/console/queue` | `api/app.py::app` | `console_queue` |
