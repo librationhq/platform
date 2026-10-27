@@ -1835,8 +1835,8 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     if send_clock is not None and send_clock.utcoffset() is None:
         raise ValueError(
             "beat: the injected send clock has no UTC offset; the send "
-            "paths read it as a campus-local clock, so it must be an "
-            "aware datetime")
+            "paths would read it as this host's local time when they convert "
+            "it to campus time, so it must be an aware datetime")
     now = now or datetime.now(timezone.utc)
     claimant = claimant or f"spine.worker:{os.getpid()}"
     out: dict = {"errors": {}}
