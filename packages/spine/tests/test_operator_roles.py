@@ -2,8 +2,8 @@
 (REG-1; the founder's ruling 259 of 2026-10-13, class 5; ruling 140 of
 2026-09-30 for the shield seats).
 
-`db/fixtures/FICTIONAL_CAMPUS_REGISTRY.md` is the registry the hand fills
-every later campus-fact fork from; migration 0133 seeds its first table into
+`db/fixtures/FICTIONAL_CAMPUS_REGISTRY.md` is the registry the hand consults
+to settle later campus-fact forks; migration 0133 seeds its first table into
 `spine.operator_roles`; `packages/spine/roles.py` reads it. Written by maker
 5103 (Claude Opus 5.5) before the table and the reader existed.
 

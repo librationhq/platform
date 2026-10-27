@@ -2,16 +2,16 @@
 -- registry of roles becomes rows.
 --
 -- WHOSE, AND UNDER WHAT. The founder's ruling 259 of 2026-10-13, class 5
--- (`exchange/RULINGS_2026-10-13.md`): "a tracked file seating the fictional
--- campus's seats and roles (shield officer and backup, approvers by zone,
--- on-call seats, the member fixtures), from which the hand fills every later
--- campus-fact fork." That file is `db/fixtures/FICTIONAL_CAMPUS_REGISTRY.md`;
+-- (`exchange/RULINGS_2026-10-13.md:7`) grants the hand a tracked file naming
+-- who holds each seat and role of the fictional campus (its shield officer,
+-- its backup, the on-call seats, an approver per zone, the fixtures' members),
+-- read for later campus-fact forks: `db/fixtures/FICTIONAL_CAMPUS_REGISTRY.md`;
 -- this migration seeds its section 1, and
 -- `packages/spine/tests/test_operator_roles.py` compares the two. The shield
--- seats are seeded under ruling 140 of 2026-09-30: "On the fictional campus
--- the hand seeds a fictional shield officer and a fictional named backup ...
--- On any real campus both seats are created by you and by no one else; the
--- build refuses to seed them outside the fictional enclosure." The roles'
+-- seats are seeded under ruling 140 of 2026-09-30: the hand seeds an invented
+-- shield officer and an invented named backup for a fictional campus; on a
+-- real campus the founder alone creates both seats, and the build will not
+-- seed either of them on a campus that is not fictional. The roles'
 -- definition is ARCHITECTURE §7.1: every acting human maps to the tenant's
 -- registry of named humans, and roles include `approver`, "scoped by
 -- zone/building where the graph says so". Written by maker 5103 (Claude Opus
@@ -72,7 +72,7 @@
 -- measured that end row and `holders` naming the seat. The enclosure fires on
 -- a write of a grant only, so the sentence "It refuses everyone, the founder
 -- included" in THE LAWS above holds for a grant written while the campus
--- reads non-synthetic, and for nothing else. 0127's `eh_synthetic` rests on
+-- reads non-synthetic, and in no other case. 0127's `eh_synthetic` rests on
 -- the same flag. The cure, a trigger on spine.tenants refusing the flip or
 -- revoking spine_app's UPDATE on that column (allowing for the two existing
 -- tests that set the fixture campus's flag to false), is a precondition for
