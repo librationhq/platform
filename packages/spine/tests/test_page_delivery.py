@@ -787,6 +787,23 @@ def _spelled(text):
                    if n in text})
 
 
+def _refuse_number(token):
+    raise AssertionError(
+        f"a number of {len(token)} characters is not exact integer text")
+
+
+def _record(text):
+    """A row or seal read with every number taken by its exact integer
+    text: `json` hands a number with a fraction or an exponent to
+    `parse_float`, and a non-finite constant to `parse_constant`, and both
+    are refused, so no digit is parsed away and no `1.0` reads as `1`."""
+    # ponytail: a JSON `true` still compares equal to `1` after this
+    # parse; an object_hook that checks each value's type is the upgrade
+    # if a row ever carries a boolean beside these integers.
+    return json.loads(text, parse_float=_refuse_number,
+                      parse_constant=_refuse_number)
+
+
 class Escalation(unittest.TestCase):
     """PG-2's witnesses. Every leg drives the real sweep, the real organ,
     the real routes and the real fold; a deadline is moved into the past
@@ -1413,7 +1430,10 @@ class Escalation(unittest.TestCase):
         # included); every other row and seal read here, from earlier
         # legs, holds each of its deterministic fields to the class's own
         # closed set of values below; every uuid and timestamp is checked
-        # as raw text against the form the product writes. (4) The scope:
+        # as raw text against the form the product writes; and every
+        # number in a row or seal read here is read by its exact integer
+        # text (`_record`), a fraction or an exponent being refused, so no
+        # digit is parsed away. (4) The scope:
         # a covert encoding inside a value that already passes (3), such
         # as digits that a random uuid happens to contain, is outside it.
         for endpoint in PG2_ENDPOINTS:
@@ -1421,6 +1441,10 @@ class Escalation(unittest.TestCase):
                 self.assertIn(needle, _carried(f"<{needle}>", [endpoint]))
             for spelling in _spellings(endpoint):
                 self.assertIn(spelling, _spelled(f"<{spelling}>"))
+        for refused in ('{"n": 1.0}', '{"n": 1E0}'):
+            with self.assertRaises(AssertionError):
+                _record(refused)
+        self.assertEqual(_record('{"n": 1}'), {"n": 1})
         texts = [page_delivery.BACKUP_BODY.format(page_id=A),
                  oncall_roster.MANUAL_PATH_PROMPT]
         wires = [FakeWire(), FakeWire(), FakeWire()]
@@ -1521,7 +1545,7 @@ class Escalation(unittest.TestCase):
 
         own = []
         for literal, text in seals:
-            record = fixed(json.loads(text))
+            record = fixed(_record(text))
             if record["page_id"] == page:
                 own.append((literal, record))
         self.assertEqual(sorted(own, key=json.dumps), sorted([
@@ -1549,7 +1573,7 @@ class Escalation(unittest.TestCase):
                     "tenant_id": A, "page_id": page, "actor_ref": SEAT,
                     "outcome": "attempted", "reached_ref": None},
                  {"action_id", "recorded_at"})):
-            records = [json.loads(t) for t in rows[table]]
+            records = [_record(t) for t in rows[table]]
             self.assertEqual({frozenset(r) for r in records},
                              {frozenset(whole) | varying}, table)
             mine = [f for f in map(fixed, records) if f["page_id"] == page]
