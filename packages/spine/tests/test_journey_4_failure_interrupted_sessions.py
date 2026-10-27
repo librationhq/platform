@@ -43,7 +43,7 @@ restart can fold and anchor B: ⑤ needs no claim about the race in ④.
 
 **WHAT THIS CANNOT DO.**
 
-  * **No model.** No provider key reaches the worker's environment and
+  * **No model.** The worker runs with no provider key in its environment and
     `main()` assembles the mind with no loopback override, so the mind
     stays unconfigured and both wires stay unconfigured. The report filed
     after the restart is therefore folded and anchored by the reconnected
