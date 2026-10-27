@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**102 modules · 531 public symbols**
+**102 modules · 532 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -527,6 +527,7 @@ G-23 slice D1 — THE SEND WORKER: authorized wire → honest per-person record.
 - `def run_send` — Drive one authorized outbox item to per-person, PER-CHANNEL
 - `def signed_words` — `rendered_body` — THE ONE LAWFUL TEXT — out of an approval's stored
 - `def stop_email_by_link` — RULING 116's ACT: may the link for `delivery_id` stop email, and —
+- `def wall_clock` — THE SEND CLOCK'S ONE SOURCE: the process wall clock, aware UTC.
 
 ### `packages/spine/notify/sms.py`
 
@@ -1042,7 +1043,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 ### The tests — `packages/spine/tests/`, by name only
 
-**178 files** (`*.py` directly under the directory; 169 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
+**179 files** (`*.py` directly under the directory; 170 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
 
 - `__init__.py`
 - `beat_watch_receiver.py`
@@ -1181,6 +1182,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `test_schema_immutability.py`
 - `test_section22_seal.py`
 - `test_send_classes.py`
+- `test_send_clock.py`
 - `test_send_deferral.py`
 - `test_send_policy.py`
 - `test_send_worker.py`
