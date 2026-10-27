@@ -239,7 +239,7 @@ class OverlayRelease(unittest.TestCase):
 # `unconfigured_contact` and no page is fabricated: door 4695's A2, added
 # 2026-09-30). Nothing is sent to the person, nothing is sealed, and the
 # card stays unclosable ~~until the founder rules (FF-8)~~ until a named
-# human records an attempt and a named human confirms — the founder's
+# person logs an attempt and a named person confirms it — the founder's
 # ruling 126 of 2026-09-30, which answered FF-8; corrected that day by EM-1's
 # witness maker (4765), whose class at this file's foot witnesses that end.
 #
@@ -612,7 +612,7 @@ class SmsDistressCardIsSeenByTheHumanOnCall(unittest.TestCase):
                          [1] * 21)
 
     def test_W_E28_the_OLDEST_texters_are_TAKEN_FIRST_when_more_than_a_batch_wait(self):
-        """W-E28 — the arm's oldest-first order (PR-140 (2); door 4695's A1;
+        """W-E28 — oldest texters go first in the arm (PR-140 item 2; door 4695's A1;
         EM-1 plan v2 §5.3). Added 2026-09-30 by witness maker 4765, green at
         birth: it witnesses incumbent bytes nothing else held.
 
@@ -647,10 +647,10 @@ class SmsDistressCardIsSeenByTheHumanOnCall(unittest.TestCase):
 
 # ═════════════════════════════════════════════════════════════════════════
 # A TEXTED EMERGENCY'S LAWFUL END — the founder's ruling 126 of 2026-09-30
-# (`exchange/RULINGS_2026-09-30.md`), as offered and selected: "A named human
-# records their own contact attempt (a call-back, say), which moves the hold
-# from engaged to contact-attempted by a human act; your existing
-# confirmation then applies unchanged."
+# (`exchange/RULINGS_2026-09-30.md:37`); the option he selected there is
+# cited by that line and not restated here. As built, and as the tests
+# below drive it: an attempt a named person logs in their own name moves
+# the hold out of `engaged`, and the existing confirmation follows.
 #
 # EM-1 plan v2 §5.1-§5.2 (investigator 4728) with its Errata 1, which governs
 # where they differ; signed by plan door 4741. Written by EM-1's witness
@@ -789,7 +789,7 @@ class TextedEmergencyEndsByANamedHumansOwnAttempt(unittest.TestCase):
                                  json=gh.CUTC_CONFIRM)
         self.assertEqual(early.status_code, 409, early.text)
         self.assertIn("the overlay is 'engaged'", early.json()["detail"])
-        # L3. a named human records their own attempt
+        # L3. a named person logs an attempt of their own
         attempted = self._attempt(sms)
         self.assertEqual(attempted.status_code, 200, attempted.text)
         # L4. the hold moved by a human act, and the read says she texted
@@ -990,8 +990,8 @@ class TextedEmergencyEndsByANamedHumansOwnAttempt(unittest.TestCase):
         self.assertEqual(self._attempts_staged(a), staged)
         # I4b, LAST. Moved here from beside I4 on 2026-09-30 by EM-1's
         # witness maker (4765), on the coordinator's word, for Errata 1 E1's
-        # PII-1 ceiling: on a base without PII-1 the person-data guard does
-        # not see `+1` and ten digits written together, so once the act is
+        # PII-1 ceiling: on a base without PII-1 the guard for person data
+        # misses `+1` and ten digits written together, so once the act is
         # built I4b is red there by that ceiling, not by a build defect.
         # Placed last, it lets the builder observe I5-I7 on r17 before PII-1
         # lands. The assertions and the run-time assembly are I4's.
@@ -1157,8 +1157,8 @@ class TextedEmergencyEndsByANamedHumansOwnAttempt(unittest.TestCase):
 # ═════════════════════════════════════════════════════════════════════════
 # A WEB DISTRESS CARD WITH NO RENDER CONFIRMATION FROM ITS PAGE — the
 # founder's ruling 246 (`exchange/RULINGS_2026-10-11.md:49`) and the option
-# selected there: as built, the sweep's pass 1c takes and pages such a card
-# once its age passes the provisional clock (PS-106, under ruling 72; its
+# he chose, cited by that line alone. In code, pass 1c takes and pages a card
+# whose age exceeds the PROVISIONAL minutes (PS-108, under ruling 72; its
 # 2 minutes equal ruling 189's cadence); from then on, the act of ruling 126
 # applies as on a texted card. Investigator 4955 (INV-J6) found that a crash,
 # a shut tab, a stale bundle or a queued report leaves it `engaged`: no episode, page, clock,
@@ -1185,7 +1185,7 @@ _WEB_END = ["report.received", "redirect.handoff_progress", "page.sent",
 
 class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
     """Ruling 246: a web distress card with no render confirmation from its
-    page is taken and paged once past PS-106's provisional minutes, and
+    page is taken and paged once past PS-108's provisional minutes, and
     a named human may then record their own attempt exactly as on a texted
     card, and a claimed owner's silence escalates on ruling 189's cadence.
 
@@ -1344,7 +1344,7 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
             # promise the attempt; a card of another channel is told none.)
             self.assertIs(holds.json().get("unrendered_web"), True, card)
             # (J6 round 2, door 4992's A5: the row's minutes come from the
-            # read, PS-106's own value, never a literal in the page.)
+            # read, PS-108's own value, never a literal in the page.)
             from packages.spine.triage.release import UNRENDERED_MINUTES
             self.assertEqual(holds.json().get("unrendered_minutes"), UNRENDERED_MINUTES, card)
         # 7. the seated operator enters an attempt of their own
@@ -1911,7 +1911,7 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
         Failure mode: the holds read takes any `redirect.*` seal after a
         recorded attempt — the human's own second attempt included — for the
         member surface's render, and the row tells the operator "The page
-        confirmed the guidance after the attempt was recorded." about a page
+        showed a better door after the attempt was recorded." about a page
         that never confirmed: false reassurance.
 
         Construction: one fresh isolated campus; one old never-rendered web

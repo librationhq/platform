@@ -264,7 +264,7 @@ class CardHolds(BaseModel):
     ride_back: list[RideBackHold] = []
     #: EM-1 (ruling 126): the card holds a report and every report on it
     #: arrived by text, so no surface can render it a deflection and its
-    #: overlay moves by a named human's recorded attempt instead. The same
+    #: overlay moves on an attempt a named person logs instead. The same
     #: read the act refuses on (`triage/release.py::sms_only`); a boolean,
     #: never the number.
     sms_only: bool = False
@@ -281,12 +281,12 @@ class CardHolds(BaseModel):
     #: and the row says the render came after the attempt.
     rendered_after_attempt: bool = False
     #: J6 round 2 (doors 4992 A3, 4993 A7): the card is not wholly texted
-    #: and is a web report whose page has not confirmed the guidance
+    #: and is a web report whose page sent no render confirmation
     #: (`web_unrendered` reads it), so its row may promise a recorded
     #: attempt after the clock; a card of any other channel, or with no
     #: report, is told no attempt can be recorded for it.
     unrendered_web: bool = False
-    #: J6 round 2 (door 4992's A5): PS-106's value, so the row's "after N
+    #: J6 round 2 (door 4992's A5): PS-108's value, so the row's "after N
     #: minutes" is read, never typed into the page.
     unrendered_minutes: int = UNRENDERED_MINUTES
 

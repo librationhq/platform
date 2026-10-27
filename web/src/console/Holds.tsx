@@ -101,10 +101,10 @@ import { hasVisibleCharacter } from './reason'
 // (2026-10-01, EM-1, ruling 126: the texted attempt's sentences are NOT on
 // that sheet. Each is marked "DRAFT — not seated" ~~in its own comment~~ in
 // a comment that names it, and goes to his weekly batch, and the row that
-// carries them shows the mark "DRAFT, not locked" once, ruling 147.)
+// carries them displays one "DRAFT, not locked" mark, ruling 147.)
 // (2026-10-12, door 4801's A4 and door 5078's A7: three comments mark the
 // eight sentences — one names W-2 and W-1, one W-3 to W-7, and one W-8.)
-// (2026-10-13, the founder's ruling 267, his weekly lock under ruling 147:
+// (2026-10-13, the founder's ruling 267, the week's lock that ruling 147 sets:
 // the eight are seated as rendered, so ~~"Each is marked 'DRAFT — not
 // seated'" … "and the row that carries them shows the mark 'DRAFT, not
 // locked' once"~~ is no longer true. The three comments now record the
@@ -167,7 +167,7 @@ export type CardHolds = {
   ride_back?: RideBackHold[]
   // EM-1 (2026-10-01, ruling 126), always served (`holds.py`'s default is
   // false): every report on the card arrived by text, so its overlay moves
-  // by a named human's recorded attempt. Optional for the same reason.
+  // when a named person logs their own attempt. Optional for the same reason.
   sms_only?: boolean
   // J6 (2026-10-11, ruling 246), always served (`holds.py`'s default is
   // false): the attempt act is open to the seated operator on this card — texted,
@@ -175,12 +175,12 @@ export type CardHolds = {
   // provisional clock. Optional for the same reason.
   attempt_open?: boolean
   // J6 round 2, always served (`holds.py`'s default is false): the page
-  // confirmed the guidance after a named human's recorded attempt.
+  // showed its guidance only after a named person logged an attempt.
   rendered_after_attempt?: boolean
   // J6 round 2, always served (default false): a web report whose page has
-  // not confirmed the guidance — the row's attempt promise is for it alone.
+  // sent no render confirmation — the row's attempt promise is for it alone.
   unrendered_web?: boolean
-  // J6 round 2, always served: PS-106's minutes (`UNRENDERED_MINUTES`).
+  // J6 round 2, always served: PS-108's minutes (`UNRENDERED_MINUTES`).
   unrendered_minutes?: number
 }
 
@@ -395,7 +395,7 @@ function ReleaseAct(
 // (2026-10-11, J6, the founder's ruling 246: a WEB card with no render
 // confirmation from its page takes the same attempt once past the provisional
 // clock — `attemptOpen`, the read's `attempt_open`. The incumbent `engaged`
-// sentence below was false from then on and is replaced by the minimum true
+// sentence below was false from then on; it gives way to the shortest true
 // one; at `contact_attempted` such a card was moved by a human's record, not
 // a render, so it reads W-2. Both are drafts the design round locks.)
 // DRAFT — not seated (SR-5; ruling 126): W-2 (hoisted 2026-10-11 by J6,
@@ -479,8 +479,8 @@ function OverlayRow(
           // it, ruling 147): the render came after a recorded attempt.
           // (2026-10-12, J6 round 4, door 5042's round-3 A3: derived from
           // his ratified "Shown a better door" (`lexicon.ts`, A35-RAT), the
-          // word the Ledger gives this very seal; ~~"The page confirmed the
-          // guidance after the attempt was recorded."~~)
+          // word the Ledger gives this very seal; ~~the old sentence said the
+          // page had confirmed it after the attempt.~~)
           ? 'The page showed a better door after the attempt was recorded.'
           : releasable && attemptOpen
           ? ATTEMPT_RECORDED
@@ -494,7 +494,7 @@ function OverlayRow(
           // surface records the attempt."~~ — false since J6: past the
           // clock the seated operator's own recorded attempt moves it.
           // (J6 round 2, door 4992's A5: the minutes are the read's,
-          // PS-106's value, no longer a literal here.)
+          // PS-108's value, no longer a literal here.)
           // (J6 round 3, door 5042's A3: ~~"after ${minutes} minutes a named
           // human may record their own attempt here"~~ — anchored to when the
           // minutes run, and followed by the web row's counterpart to the

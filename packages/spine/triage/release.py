@@ -29,9 +29,9 @@ way to `contact_attempted`, for a texted report only.)** A report that
 arrived by text has no surface that can render it a deflection, so the
 machine's half above can never fire for it (`deflection_rendered` refuses
 every non-web report). `record_contact_attempt` below is ruling 126's
-act: a NAMED human records their own attempt to reach the person — what
-was tried, in their words — which moves `engaged → contact_attempted` by a
-human act; `confirm_handoff` then applies unchanged. Each attempt is
+act: a NAMED human logs their own try at reaching the person — what
+was tried, in their words — which moves `engaged → contact_attempted` as a
+person's own step; `confirm_handoff` follows as before. Each attempt is
 sealed; only the first moves the overlay. It never claims a machine act, a
 send, a reach or an artifact: it records a human's statement of their own
 attempt, and nothing else.
@@ -137,7 +137,7 @@ def sms_only(cur, tenant_id: str, card_id: str) -> bool:
 
 
 #: PROVISIONAL (rulings 72 and 209; `exchange/PROVISIONAL_SETTINGS.md`,
-#: PS-106, number provisional): how old a web card with no render confirmation
+#: PS-108, number provisional): how old a web card with no render confirmation
 #: from its page must be before the sweep's pass 1c takes it and the seated
 #: operator's own attempt may move it (ruling 246). 2 matches ruling 189's
 #: "2 min per contact". Read by `web_unrendered` below, by pass 1c
@@ -184,7 +184,7 @@ def web_unrendered(cur, tenant_id: str, card_id: str):
 
 def record_contact_attempt(conn, *, tenant_id: str, card_id: str,
                            actor_ref: str, reason: str) -> None:
-    """Ruling 126's act: a NAMED human records their own attempt to reach a
+    """Ruling 126's act: a NAMED human logs their own try at reaching a
     person who TEXTED a danger word. The first attempt moves the overlay
     `engaged → contact_attempted`; every attempt, the first included, seals
     `redirect.contact_attempted{variant: human_recorded, by, reason}` with
@@ -266,7 +266,7 @@ def record_contact_attempt(conn, *, tenant_id: str, card_id: str,
                 # phrasing — "after this case opened", his Ledger word, as
                 # the row says; two sentences of 20 or fewer; render words
                 # from his "Shown a better door". ~~"the page has not
-                # confirmed the guidance on this web report and may still do
+                # yet shown its guidance on this web report and may still do
                 # so; … minutes after the card was created"~~)
                 raise ValueError(
                     "The page has not confirmed it showed a better door on "
