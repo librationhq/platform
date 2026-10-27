@@ -1460,6 +1460,20 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # scope is admitted. The number is provisional: the hand re-keys this
     # entry, with this block, at landing.
     "0133": ["DROP CONSTRAINT"],
+    # PG-2's TWO drops are 0120's own DROP+re-ADD discipline, each restated
+    # whole from its newest statement with every arm byte-identical (the
+    # maker's mechanical diff of each pair of blocks, with the one addition
+    # removed, prints nothing): card_scope from 0133, with exactly one
+    # token added to the card-free ENUMERATED list,
+    # 'page.manual_fallback_recorded', so a fold-quarantine page's
+    # manual-path record (cardless by nature) seals system-scoped; and
+    # send_policy_value_is_typed from 0120, with exactly one arm added in
+    # oncall_page_ack's shape, 'oncall_backup_ack', the backup's ack clock.
+    # Provenance: the substitute founder settled this under A41, provisionally;
+    # the founder may overrule it at any time. Re-witnessed live in
+    # db/apply_harness.py (`probe_page_escalation_word`). The number is
+    # provisional: the hand re-keys this entry, with this block, at landing.
+    "0134": ["DROP CONSTRAINT", "DROP CONSTRAINT"],
 }
 
 #: Non-capturing groups ONLY — `findall` returns group tuples otherwise,
@@ -1946,6 +1960,13 @@ class TestMigrationCorpus(unittest.TestCase):
         1 and 2: one ALWAYS statement naming
         the roster's insert-only trigger (`oncall_roster_insert_only`), and
         two RLS tables (`spine.oncall_roster`, `spine.page_delivery_attempts`).
+
+        **Re-measured 2026-10-27 (PG-2, provisional number):** on PG-1's
+        branch, 133 migrations carry 113 and 66; with this unit, 134
+        migrations carry 114 and 68. PG-2's migration alone gives 1 and 2:
+        one ALWAYS statement naming the manual-path record's insert-only
+        trigger (`page_manual_fallbacks_insert_only`), and two RLS tables
+        (`spine.page_deliveries`, `spine.page_manual_fallbacks`).
         """
         # THE ANCHOR NUMBERS, MEASURED — not trusted. This is what makes
         # the docstring above recomputable: it REDs the day either anchor
@@ -1976,15 +1997,17 @@ class TestMigrationCorpus(unittest.TestCase):
         # merged corpus; ENABLE RLS stays 64.
         # Re-measured 2026-10-25 (maker 6622, PG-1): 113 = 112 plus the
         # roster's insert-only trigger; ENABLE RLS 66 = 64 plus PG-1's two.
+        # Re-measured 2026-10-27 (PG-2): 114 = 113 plus the manual-path
+        # record's insert-only trigger; ENABLE RLS 68 = 66 plus PG-2's two.
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ALWAYS\s+TRIGGER", s, re.IGNORECASE))
-                for s in stripped), 113,
+                for s in stripped), 114,
             "the ENABLE ALWAYS TRIGGER anchor moved. Re-measure it here AND "
             "in the docstring above (and in `_WEAKENING`'s note) — a count "
             "that lives only in prose is one nobody recomputes")
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ROW\s+LEVEL\s+SECURITY", s,
-                               re.IGNORECASE)) for s in stripped), 66,
+                               re.IGNORECASE)) for s in stripped), 68,
             "the ENABLE ROW LEVEL SECURITY anchor moved — same rule, same "
             "two places")
 
