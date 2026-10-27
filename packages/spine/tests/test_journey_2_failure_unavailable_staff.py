@@ -265,12 +265,12 @@ and both answers' 200s; the backstop scans (the two staged page seals',
 the folded ack seal's and the sealed words', which no hunk reaches
 first); ③'s page row's scan; the id checks of the card, the assignment
 and the ack task (F1 is refused first at ①'s routed task); each page
-row's raw checks of `sent_at` and `ack_deadline` (the database renders a
-`timestamptz` in that form: only a column-type migration, which breaks
-`_page` before this module reads anything, or a session zone whose
-offset carries seconds could reach them); and each page row's raw check
-of `page_id` (only a page inserted with an id that is not a version-4
-uuid reaches it, a hunk not run here).
+row's raw checks of `sent_at` and `ack_deadline` (no hunk here makes
+the database write either stamp in another form, as a change of the
+column's type would); and each page row's raw check of `page_id` (no
+hunk here inserts a page id that is not a canonical version-4 uuid, as
+an explicit id of another version would; R2's ids are canonical
+version-4 uuids).
 """
 import json
 import pathlib
@@ -327,7 +327,7 @@ MARGIN = 10
 MEMBERS = (*loop.EP, *loop.EP.values(), *loop.MAIL.values(), j2.REPORTER)
 #: A generated id as the product writes it: a version-4 uuid, rendered
 #: canonically (lower-case hex, full width) by `str()`, psycopg and
-#: `to_jsonb` alike; every id M holds comes from `gen_random_uuid()`.
+#: `to_jsonb` alike; each id M checks comes from `gen_random_uuid()`.
 UUID4 = re.compile(
     r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
 #: A `timestamptz` as `to_jsonb` writes it: the session's offset, the
