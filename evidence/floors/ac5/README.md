@@ -35,11 +35,14 @@ time per card." At a slower pace the later cards of an onset episode would
 not queue in the same way; that pace was not measured.
 
 *Where the instrument's words come from (door 5089 A2, 2026-10-12):* the
-instrument quotes the founder lane through `exchange/FLOOR-ENUMERATIONS.md`,
-the hand's file, which lands only when the founder keeps it (the hand's
-reading of ruling 257, `exchange/RULINGS_2026-10-11.md`: "the file is marked
-the hand's until he keeps or strikes it"). So this unit lands after it; if
-he strikes it, the quoted lane words lose their basis.
+instrument's docstring cites the founder lane by way of
+`exchange/FLOOR-ENUMERATIONS.md`. That file is the hand's: on the hand's
+reading of ruling 257 it stays the hand's own until the founder adopts or
+strikes it, and only an adopted file lands. (This paragraph used to give
+`exchange/RULINGS_2026-10-11.md` for that ruling; main's copy of that file
+opens no ruling 257, and `exchange/RULINGS_2026-10-14.md:45` names the ruling
+beside this file.) So this unit lands after that file; should the founder
+strike it, the lane words the instrument cites would have no basis.
 
 *The record does not stand alone (door 5089 A1, 2026-10-12).* Five
 departures from the floor as written are disclosed in the instrument's
@@ -60,9 +63,34 @@ would miss them:
 5. **The real wire client is not exercised**: the fault double sits at the
    pipeline's `call` seam and raises the client's own exception classes.
 
-*The host was shared.* In every run of
-`ac5-full-20261011T191605.json`, five other containers were running
+*The host was shared.* In every run of the 2026-10-11 record
+(`ac5-full-20261011T191605.json`, held out of this landing; see below), five
+other containers were running
 (`other_containers_running: 5` at each run's start and end), and the load
 average rose to 27–32 by the last run's end (`[27.013672, 32.144531,
 31.291992]`). Whether the marginal overruns (5 of 36 first onset cards, 7 of
 60 half-open probe cards) are load-driven is not established.
+
+*The 2026-10-11 record is held out of this landing (maker 6529, 2026-10-27).*
+The two files of that run are not in this tree. Their grade lines (each
+run's `reasons` and each mode's `reasons`) carry, word for word, a phrase
+that also stands in a ruling's text, and ruling 241
+(`exchange/RULINGS_2026-10-11.md:29`) keeps such text out of what this
+repository publishes. A capture is never edited, so the record cannot be
+re-worded; no test reads it; and a full campaign (about 1 h 44 min, on a
+quiet pinned box) cannot be re-run inside this cure. The submissions file
+goes with the record because only the record carries its digest and the
+code, configuration and seed that produced its rows.
+
+| file | bytes | sha256 | git blob |
+|---|---|---|---|
+| `ac5-full-20261011T191605.json` | 44,927 | `b11f034cc55f64675875a44fef6eecef2846afd20148e71bcdfed6d23be2fc6d` | `f356b91619cb0686d3d7655f2e99e162e467fce8` |
+| `ac5-full-20261011T191605.submissions.jsonl` | 360,224 | `870e32f782c89082b89621488d2b2a5fa314f6a170a75c638761c3680fbfd0a9` | `fb632aefbba44bf2d9f3db724a00fd713afc69c6` |
+
+Both blobs stand unchanged at `74144a0c5` (`claude/ac5-model-down-recut-6453`)
+and at `ffa1b9009` (`claude/ac5-model-down-5025`), and in this branch's own
+history up to the commit that removes them. The tool's inversion grade line
+is re-worded in the same cure, so the next record it writes no longer
+carries that phrase; a fresh full campaign on a quiet host is a separate
+unit. The paragraphs above that describe the 2026-10-11 run describe these
+held files.
