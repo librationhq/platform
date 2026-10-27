@@ -35,14 +35,15 @@ time per card." At a slower pace the later cards of an onset episode would
 not queue in the same way; that pace was not measured.
 
 *Where the instrument's words come from (door 5089 A2, 2026-10-12):* the
-instrument's docstring cites the founder lane by way of
-`exchange/FLOOR-ENUMERATIONS.md`. That file is the hand's: on the hand's
-reading of ruling 257 it stays the hand's own until the founder adopts or
-strikes it, and only an adopted file lands. (This paragraph used to give
-`exchange/RULINGS_2026-10-11.md` for that ruling; main's copy of that file
-opens no ruling 257, and `exchange/RULINGS_2026-10-14.md:45` names the ruling
-beside this file.) So this unit lands after that file; should the founder
-strike it, the lane words the instrument cites would have no basis.
+instrument's docstring cites the founder lane through
+`exchange/FLOOR-ENUMERATIONS.md`. That file belongs to the hand and can
+land only once the founder adopts it; until he adopts or strikes it, it
+stays with the hand. This is how the hand reads ruling 257. This paragraph
+formerly pointed to `exchange/RULINGS_2026-10-11.md` for that ruling, yet
+main's copy of that file opens no ruling 257; main names the ruling beside
+this file in its record (`exchange/RULINGS_2026-10-14.md:45`). So this unit
+lands after that file; should the founder strike it, the lane words the
+instrument cites would have no basis.
 
 *The record does not stand alone (door 5089 A1, 2026-10-12).* Five
 departures from the floor as written are disclosed in the instrument's
