@@ -1,7 +1,7 @@
 -- 0133_a_subject_is_bound_to_a_member.sql — MEMBER IDENTITY FACTS (unit
 -- MD-1, stream C): the row that binds a sign-on subject to a member.
 --
--- WHOSE, AND UNDER WHAT. Investigator 6330's design (W/6330/FINAL.md §2.4,
+-- WHOSE, AND UNDER WHAT. Investigator 6330's design (its report, §2.4,
 -- the callback bullet; UNITS.json unit MD-1), built by maker 6600 (Claude
 -- Opus 5.5); none of these sentences is the founder's. The number is
 -- provisional: the landing engine re-keys it at landing.

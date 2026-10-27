@@ -13,7 +13,7 @@ decides that any fact is enough for anything:
 * `is_sensitive` classifies a record item, failing closed.
 
 D-3 (`is_sensitive`) and D-5 (`lifecycle`) are DERIVED by investigator 6330
-(W/6330/FINAL.md §2.6 and §2.7), not ruled: both are open to the checker's
+(its design report, §2.6 and §2.7), not ruled: both are open to the checker's
 and the founder's correction.
 
 The cursor is duck-typed (psycopg's shape). No third-party import, and
@@ -140,8 +140,8 @@ _RECORD_KINDS = frozenset({"notice", "delivery", "disposition"})
 
 def is_sensitive(item):
     """True unless the item is shown not to be (D-3, DERIVED; A17 —
-    "Sensitive coverage needs a second proofing step, never the code
-    alone", so an unclassifiable item fails closed).
+    sensitive coverage is never opened by a code by itself: it takes
+    another proofing step, so an unclassifiable item fails closed).
 
     * `kind == 'declared_dependency'`: True (0054:16, "a disability signal
       by implication").

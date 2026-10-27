@@ -2209,7 +2209,7 @@ The apply harness printed:
   - `packages/spine/tests/test_tenant_coherence.py`, the internal RI trigger total: 456 → 460. The test's own query gives 460 at the head and 456 after dropping the table; the internal triggers of the table's one FK (`tenant_id` → `spine.tenants`) number 4. One dated clause opens the message history.
 - **The refusals, recorded first** (at `5729f8448`, before any pin moved): `test_migrations` "AssertionError: 65 != 64 : the ENABLE ROW LEVEL SECURITY anchor moved"; `test_access_matrix` "AssertionError: 86 != 85 : the surface count moved to 86."; `test_tenant_coherence` "AssertionError: 460 != 456 : the internal RI trigger count moved to 460".
 - **Ruling 64(b)'s question** ("enumerate every check before and after; does any weaken, skip or acquire a bypass?"): no. Each assertion is the same exact-equality check before and after, over the same derivation; only the expected integer changes, and by the measured contribution of one new table. No check is removed, skipped, loosened to an inequality or given an exemption. Reverting any one pin alone at the head reds its module (the refusals above are that state).
-- **Why:** main's own laws, which a new RLS table with one FK moves by construction. The unit is investigator 6330's MD-1 (W/6330/UNITS.json); the table has no production writer and, at this unit, no reader.
+- **Why:** main's own laws, which a new RLS table with one FK moves by construction. The unit is investigator 6330's MD-1 (from its unit list); the table has no production writer and, at this unit, no reader.
 - **Doors:** owed — stream C's precheck and two fresh doors against this head, entered by a later dated line.
 - **Revert:** with this unit's migration, never alone.
 

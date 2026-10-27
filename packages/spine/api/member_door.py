@@ -52,7 +52,7 @@ ATTEMPTS = 5
 #: PROVISIONAL (ruling 72; PS-20, MD-2's pointer row).
 WINDOW = timedelta(minutes=15)
 #: PROVISIONAL (ruling 72; the MD-2 section's retention row): set by the
-#: hand, binding the fictional campus only.
+#: hand; it binds no campus but the fictional one.
 RETENTION = timedelta(days=7)
 
 #: The key's own prefix: no other MAC under the session secret (the
@@ -64,7 +64,7 @@ _MALFORMED = b"malformed\x00"
 _NORMALIZED = b"normalized\x00"
 
 # ── THE ONE REFUSAL (F04) ───────────────────────────────────────────────────
-#: DRAFT member words (SR-5), placeholders for the founder's seating.
+#: DRAFT member words (SR-5): stand-ins until the founder seats them.
 TITLE = "Sign-in not completed"
 MESSAGE = ("We could not complete this sign-in. You can try again later, "
            "or reach a person through the ways your campus lists.")
@@ -133,8 +133,8 @@ def admit(cur, tenant_id, key) -> bool:
 
     The bound holds under concurrency only inside one transaction: this
     takes a transaction-scoped advisory lock on (tenant, key) as its own
-    statement, then counts in a later statement, so under READ COMMITTED
-    the count sees every attempt committed while it waited. The caller
+    statement and only afterwards runs the count, so with READ COMMITTED
+    each attempt committed during the wait is counted. The caller
     holds that lock from `admit` to its `record`, in one transaction."""
     assert_session_tenant(cur, tenant_id)
     cur.execute(_LOCK, (f"member_door:{str(uuid.UUID(str(tenant_id)))}:"

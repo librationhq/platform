@@ -1,6 +1,6 @@
 # MD-1 · MEMBER IDENTITY FACTS. RED-FIRST (maker 6600, stream C).
 #
-# The witnesses of investigator 6330's unit MD-1 (W/6330/UNITS.json), each
+# The witnesses of investigator 6330's unit MD-1 (from its unit list), each
 # written before its code and named against a failure mode:
 #
 #   W1 lifecycle derived wrongly          (sabotage: ignore `valid_to`)
@@ -121,8 +121,8 @@ class NormalizeHandle(unittest.TestCase):
 class IsSensitive(unittest.TestCase):
     """W6: D-3 (DERIVED) fails closed — only an explicit marker that the
     audience read no declared dependency makes a record item non-sensitive
-    (A17: "Sensitive coverage needs a second proofing step, never the code
-    alone")."""
+    (A17: sensitive coverage is never opened by a code by itself; it takes
+    another proofing step)."""
 
     M = identity.AUDIENCE_READS_DECLARED
 
