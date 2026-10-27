@@ -2248,7 +2248,7 @@ The apply harness printed:
 - **Carried:**
   - This branch carries MD-3's 14 paths from maker 6635's head `012bb4dd6` byte for byte, except this entry and five lines re-worded under ruling 241 (root's ruling-241 screen rule of 2026-10-26): `packages/spine/api/member_code.py:99`, `:146` and `:282`, and `packages/spine/tests/test_member_code.py:241` and `:948`. Each stays one line, and neither file gains or loses a line.
   - Entries 37 and 38 of the earlier MD-3 branches are not carried, because they name commits this branch does not hold. This entry replaces them.
-  - Entry 36 and PS-108 to PS-111 are carried byte for byte; where they say this branch, they mean the branch their own provenance line names.
+  - Entry 36 and PS-111 to PS-114 are carried byte for byte; where they say this branch, they mean the branch their own provenance line names.
 - **What changed in the bound file:**
   - `packages/spine/tests/test_journey_1_member_reports.py` (+37 −0 against `c6d29f162`), in this branch's commit `ef3bb4e89`: `SESSIONLESS` gains the code door's three routes with their reasons, 24 → 27 entries by syntax tree. Its bytes equal `012bb4dd6`'s.
   - `tools/stranger_sources.json` (+1 −1), in this entry's commit: journey 1's one digest moves from `8af2dbf8a955eff0e6183926aad4319d85435b482d261e38715ca9397924364f` to `141751cbef2229a918602e4c7452a53068b2116c314e5053f3eef548783bda95`. Only that value moved: the two contracts, loaded as JSON, compare equal once it is reset, and their key order is equal.

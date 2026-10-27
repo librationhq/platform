@@ -60,9 +60,9 @@ second step, which MD-5 and MD-6 are to build.
 
 Settings, PROVISIONAL (ruling 72), each with its register row in
 `exchange/PROVISIONAL_SETTINGS.md`: `CODE_DIGITS` and `CODE_LIFETIME` are
-PS-20's six digits and ten minutes, now built (the MD-3 section's PS-108,
+PS-20's six digits and ten minutes, now built (the MD-3 section's PS-111,
 which also names the per-code cap `member_door.ATTEMPTS`); `FRESHNESS` is
-founder ruling A21's window (the MD-3 section's PS-109).
+founder ruling A21's window (the MD-3 section's PS-112).
 
 Nothing here logs except one line naming a failure's class.
 """
@@ -92,12 +92,12 @@ from packages.spine.notify import fake_wire
 from packages.spine.notify.provider import SendAmbiguous, SendRefused
 from packages.spine.tenancy import assert_session_tenant
 
-#: PROVISIONAL (ruling 72; PS-20, the MD-3 section's PS-108).
+#: PROVISIONAL (ruling 72; PS-20, the MD-3 section's PS-111).
 CODE_DIGITS = 6
-#: PROVISIONAL (ruling 72; PS-20, the MD-3 section's PS-108).
+#: PROVISIONAL (ruling 72; PS-20, the MD-3 section's PS-111).
 CODE_LIFETIME = timedelta(minutes=10)
 #: PROVISIONAL (ruling 72; founder ruling A21's window, the MD-3 section's
-#: PS-109): the hand chose it, and it binds no campus but the fictional one.
+#: PS-112): the hand chose it, and it binds no campus but the fictional one.
 FRESHNESS = timedelta(days=30)
 
 #: The MACs' own prefix and tags: no other MAC under the session secret

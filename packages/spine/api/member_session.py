@@ -13,7 +13,7 @@ raises. `require_operator`'s raising shape would answer the framework's
 JSON, while every member route answers `member_door.refused()`'s page,
 so the route turns None into that page.
 
-`TTL` is PROVISIONAL (ruling 72; the MD-4 section's PS-112).
+`TTL` is PROVISIONAL (ruling 72; the MD-4 section's PS-115).
 
 Sign-out clears this browser's cookie and nothing more: no server-side
 revocation exists yet, so a token copied before sign-out stays valid
@@ -34,7 +34,7 @@ from fastapi import Cookie
 
 from packages.spine.api import oidc, session
 
-#: PROVISIONAL (ruling 72; the MD-4 section's PS-112): the hand chose it,
+#: PROVISIONAL (ruling 72; the MD-4 section's PS-115): the hand chose it,
 #: and it binds no campus but the fictional one.
 TTL = timedelta(minutes=30)
 COOKIE = "spine_member_session"
