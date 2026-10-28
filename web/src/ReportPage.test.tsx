@@ -18,7 +18,7 @@ import { router } from './router'
 const RECEIPT = 'fictional-receipt-for-the-test-only-xxxxxxx'
 const HELD = 'You said this was wrong. A named human holds that.'
 // A locally typed handle: the build typechecks tests, and @types/node is not
-// a dependency. The listener only observes; vitest's own detection stays on.
+// a dependency. While a test's listener is on, vitest reports no unhandled rejection; the test asserts on what it caught.
 type RejectionListener = (reason: unknown) => void
 const proc = (globalThis as unknown as { process: {
   on(event: 'unhandledRejection', listener: RejectionListener): unknown
@@ -198,7 +198,7 @@ describe('the rendered emergency guidance confirmation', () => {
   it.each([null, ''])('withholds the new unseated words without a nonempty fictional-campus receipt: %s', async (receipt) => {
     const view = await send(() => Promise.reject(new Error('offline')), false, receipt)
     await act(async () => { await Promise.resolve() })
-    expect(view.seals()).toHaveLength(1)
+    await waitFor(() => expect(view.seals()).toHaveLength(1))
     expect(screen.getByRole('main').textContent).toContain('Call 911')
     expect(screen.queryByText(unconfirmed, { exact: false })).toBeNull()
     expect(screen.queryByRole('button', { name: retryName })).toBeNull()
@@ -211,7 +211,7 @@ describe('the rendered emergency guidance confirmation', () => {
     const old = await send(() => new Promise<Response>((done, fail) => {
       resolve = done; reject = fail
     }))
-    expect(old.seals()).toHaveLength(1)
+    await waitFor(() => expect(old.seals()).toHaveLength(1))
     old.unmount()
     vi.restoreAllMocks()
     const current = await send(() => Promise.resolve(json({ sealed: true, already_sealed: true })),
@@ -302,7 +302,7 @@ describe('the rendered emergency guidance confirmation', () => {
   // clearTimeout are faked. Testing Library drains each async query with a
   // setTimeout(0), and advances fake time itself only when a `jest` global
   // exists, so a test-local one stands in while the fake clock runs; it is
-  // removed with the fake clock, and every advance here is explicit.
+  // removed with the fake clock; until then, each failed findBy check advances the fake clock 50 ms.
   const BOUND_MS = 10_000
   const recorded = 'This guidance was recorded.'
   const recordStep = 'Redirecting you to people is a step we record, not an exit.'
@@ -349,7 +349,6 @@ describe('the rendered emergency guidance confirmation', () => {
       expect(screen.getByRole('main').textContent).not.toContain(recordStep)
       realTimeouts()
       await act(async () => { await macrotask(); await macrotask() })
-      expect(rejections).toEqual([])
       fireEvent.click(retryButton())
       await screen.findByText(recorded)
       expect(view.seals()).toHaveLength(2)
@@ -357,6 +356,7 @@ describe('the rendered emergency guidance confirmation', () => {
       expect(second).toBeInstanceOf(AbortSignal)
       expect(second).not.toBe(first)
       expect(second?.aborted).toBe(false)
+      expect(rejections).toEqual([])
     } finally {
       realTimeouts()
       proc.off('unhandledRejection', observe)
