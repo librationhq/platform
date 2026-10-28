@@ -136,8 +136,11 @@ def door_line(c, rp, where) -> str:
     return s + f" — {where}"
 
 
+#: The B headings `carry.report` quotes: a bold run that begins with B and a number, then a full stop, or a dash and
+#: words and then a full stop (the CI door's form).
+B_HEAD = "`**B<n>.` or `**B<n> — <words>.`"
 #: A carried report that ends REFUSED and holds no B heading: what the engine measured, and nothing about why.
-NO_B = ", and it holds no `**B<n>.` heading for the engine to quote"
+NO_B = f", and it holds no {B_HEAD} heading for the engine to quote"
 
 
 def record_facts(c, lane) -> dict:
@@ -175,7 +178,7 @@ def door_count(fx, banner=False) -> str:
     if h:
         s += f"; {listing(f'`{x}`' for x in h)}, not carried, {'ends' if len(h) == 1 else 'end'} REFUSED and {'is' if len(h) == 1 else 'are'} not quoted"
     if b:
-        s += f"; {listing(f'`{x}`' for x in b)} {'ends' if len(b) == 1 else 'end'} REFUSED with no `**B<n>.` heading, retold by heading and last line"
+        s += f"; {listing(f'`{x}`' for x in b)} {'ends' if len(b) == 1 else 'end'} REFUSED with no {B_HEAD} heading, retold by heading and last line"
     return s
 
 
@@ -183,8 +186,8 @@ def refusal_sentence(c, lane) -> str:
     """The log entry's sentence on the law list and the refusals, true of the record. The law list carries, each with
     its line, every ruling the engine's own words cite: `named_rulings` sets quotations and pasted headings aside, so a
     ruling named only inside a report's quoted heading is not listed, and the sentence says so. Then the refusals: when
-    no carried report ends REFUSED it says that plainly; each carried door report ending REFUSED with a `**B<n>.` heading
-    is quoted in its door's own words; a carried report ending REFUSED with no B heading is named as retold by its
+    no carried report ends REFUSED it says that plainly; each carried door report ending REFUSED with a B heading
+    (`B_HEAD`) is quoted in its door's own words; a carried report ending REFUSED with no B heading is named as retold by its
     heading and last line; a not-carried report ending REFUSED is named, never quoted."""
     fx = record_facts(c, lane)
     bare, held = fx["bare"], fx["held_refused"]
@@ -193,9 +196,9 @@ def refusal_sentence(c, lane) -> str:
     if not any(r["last"] == "REFUSED" for r in lane["code"] + lane["records"]):
         s += "; no carried report ends REFUSED"
     if any(r["last"] == "REFUSED" and r["b"] for r in fx["doors"]):
-        s += "; it quotes in its door's own words each carried door report's refusal that holds a `**B<n>.` heading"
+        s += f"; it quotes in its door's own words each carried door report's refusal that holds a {B_HEAD} heading"
     if bare:
-        s += (f"; {listing(f'`{n}`' for n in bare)} {'ends' if len(bare) == 1 else 'end'} REFUSED with no `**B<n>.` heading, "
+        s += (f"; {listing(f'`{n}`' for n in bare)} {'ends' if len(bare) == 1 else 'end'} REFUSED with no {B_HEAD} heading, "
               "retold by heading and last line")
     if held:
         s += f"; {listing(f'`{n}`' for n in held)}, not carried, {'ends' if len(held) == 1 else 'end'} REFUSED and {'is' if len(held) == 1 else 'are'} not quoted"
@@ -474,7 +477,7 @@ def message(c, f, lane, law=None) -> str:
             "otherwise "
             "(rule 36, exchange/STANDING_AUTHORITY.md:143):", *(law or ["__LAW__"]), "",
             f"The doors. {door_count(fx)}. Each carried door report, by its opening heading and its last line as it wrote "
-            "them, with any `**B<n>.` heading it holds:",
+            f"them, with any {B_HEAD} heading it holds:",
             *[f"- {door_line(c, r, where(c, lane, r))};" for r in doors], "",
             f"The records. {lane_counts(c, lane, names_=True)} {redaction_sentence(lane)} {not_carried(c)} The commit carries the "
             f"{plural(f['files'], 'branch-side path')}, these {plural(len(lane['code']) + carried_readmes(lane), 'record')}, fix_plan.md and "

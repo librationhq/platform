@@ -1420,6 +1420,24 @@ class LandingEngine(unittest.TestCase):
             self.passes("dry")
             self.assertIn("- door 5001's round-2 A1: left, as named", (self.root / "out/land-msg.txt").read_text())
 
+    def test_a_B_heading_in_the_CI_doors_form_is_quoted_with_its_ground(self):
+        """A carried refusal headed as the CI door heads one, `**B<n> — <words>.` then its ground in the same bold run, is
+        quoted in its door's own words, ground and all; a bold run that does not begin with B and a number is no B
+        heading, so its report is still retold by heading and last line."""
+        x = "exchange/session/"
+        for case, bold, quoted in (("CI form", "**B1 — BLOCKING. The fixture's ground, QZGROUNDQZ.**", True),
+                                   ("no B number", "**Blocking — the fixture's ground, QZGROUNDQZ.**", False)):
+            with self.subTest(case=case):
+                self.setUp()
+                put(self.root / "hand" / x, "DOOR-FX1-a-5001.md",
+                    report("# DOOR 5001: the ordinary door on FX-1, first read", f"## BLOCKING\n\n{bold}", "REFUSED"))
+                self.fresh_manifest()
+                self.passes("dry")
+                msg = (self.root / "out/land-msg.txt").read_text(encoding="utf-8")
+                line = next(ln for ln in msg.split("\n") if ln.startswith("- `DOOR-FX1-a-5001.md`"))
+                self.assertEqual(f'"{bold}"' in line, quoted, line)
+                self.assertEqual(texts.NO_B in line, not quoted, line)
+
     def test_the_trailers_the_unit_id_and_the_joins_have_their_shapes(self):
         cases = [("co_author", lambda m: m["basis"].update(co_author="Claude Fable 5.1, after round 7 on 2026-10-14"),
                   "[basis].co_author is not a name and a version"),
@@ -2099,15 +2117,15 @@ class LandingEngine(unittest.TestCase):
         self.passes("dry")
         o = self.root / "out"
         msg, banner, ent = ((o / n).read_text(encoding="utf-8") for n in ("land-msg.txt", "banner.txt", "log-entry.txt"))
-        no_b = ", and it holds no `**B<n>.` heading for the engine to quote"
+        no_b = ", and it holds no `**B<n>.` or `**B<n> — <words>.` heading for the engine to quote"
         self.assertIn(f"- `DOOR-FX1-a-5001.md` (door 5001, its first read), which opens \"DOOR 5001: the ordinary door on FX-1, first read\": REFUSED{no_b}"
                       " — in the records lane, part 1;", msg)
         self.assertIn(f"Door 5001, its first read, `DOOR-FX1-a-5001.md`, which opens \"DOOR 5001: the ordinary door on FX-1, first read\": REFUSED{no_b}.", banner)
         self.assertIn("(one named only inside a quotation or a pasted heading is not listed); `DOOR-FX1-a-5001.md` ends "
-                      "REFUSED with no `**B<n>.` heading, retold by heading and last line.", ent)
+                      "REFUSED with no `**B<n>.` or `**B<n> — <words>.` heading, retold by heading and last line.", ent)
         self.assertIn("The doors. 4 door reports carried, of the 4 door reports the hand saved and this manifest names as of this commit "
                       "(a report written after this commit, such as the CI door's review, is not counted); of the carried, 1 ending REFUSED and 3 ending SAFE; "
-                      "`DOOR-FX1-a-5001.md` ends REFUSED with no `**B<n>.` heading, retold by heading and last line. Each "
+                      "`DOOR-FX1-a-5001.md` ends REFUSED with no `**B<n>.` or `**B<n> — <words>.` heading, retold by heading and last line. Each "
                       "carried door report", msg)
         for t in (msg, banner, ent):
             self.assertNotRegex(t, r"(?i)found nothing|no finding|because")
@@ -2160,8 +2178,8 @@ class LandingEngine(unittest.TestCase):
         self.assertIn("`DOOR-FX1-a-5001.md`, REFUSED: \"**B1. The fixture's first finding wraps onto a second line.**\".", banner)
         self.assertIn("The landing message lists, each with its line, every ruling its own words cite (one named only "
                       "inside a quotation or a pasted heading is not listed); it quotes in its door's own words each carried "
-                      "door report's refusal that holds a `**B<n>.` heading.", ent)
-        self.assertNotIn("holds no `**B<n>.` heading", msg + banner)
+                      "door report's refusal that holds a `**B<n>.` or `**B<n> — <words>.` heading.", ent)
+        self.assertNotIn("holds no `**B<n>.` or `**B<n> — <words>.` heading", msg + banner)
 
     def test_a_ruling_the_texts_name_without_its_line_refuses(self):
         real = texts.law_list
@@ -2219,7 +2237,7 @@ class LandingEngine(unittest.TestCase):
                                     for n in ("land-msg.txt", "banner.txt", "log-entry.txt", "README-doors.md"))
         self.assertIn("The doors. 4 door reports carried, of the 4 door reports the hand saved and this manifest names as of this commit "
                       "(a report written after this commit, such as the CI door's review, is not counted); of the carried, 1 ending REFUSED and 3 ending SAFE. Each "
-                      "carried door report, by its opening heading and its last line as it wrote them, with any `**B<n>.` "
+                      "carried door report, by its opening heading and its last line as it wrote them, with any `**B<n>.` or `**B<n> — <words>.` "
                       "heading it holds:", msg)
         self.assertIn("THE DOORS. 4 carried door reports read it, of the 4 door reports the hand saved and this manifest names as of this commit "
                       "(a report written after this commit, such as the CI door's review, is not counted); of the carried, 1 ending REFUSED and 3 ending SAFE.", banner)
