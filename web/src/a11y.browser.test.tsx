@@ -60,7 +60,8 @@
 // (`focusJudged()`). Three states are taken, each a look and two
 // screenshots `STILL_MS` apart that must agree in the clip (else THE PAGE
 // IS NOT STILL), every one at one asserted scroll offset O, the focused
-// one, with the pointer resting on one viewport point: F, the focused
+// one, with the pointer resting off the link on a `restPoint()` read at O
+// (a fresh page's on the judged page's point): F, the focused
 // link, once the link's own animations have ended; A, the same page after
 // `blur()` (which does not scroll), once they have ended again; and N, a
 // state never focused at O: where Tab scrolled nothing, the look and pair
@@ -767,8 +768,9 @@ async function differing(page: Page, a: string, b: string, clip: ReturnType<type
 /** Both rules on one focus change, after the caller's Tab, which the caller
  *  sends through `settle()` so that any scroll it caused has ended. Every
  *  state is taken at ONE scroll offset, the focused one, O, with the pointer
- *  resting on one viewport point (a `restPoint()` read at O), and each is a
- *  look and a `stillShots()` pair:
+ *  resting off the link on a `restPoint()` read at O (the caller's, before
+ *  Tab, for the pair it took; the one read here for every other state, a
+ *  fresh page's included), and each is a look and a `stillShots()` pair:
  *   - F, the focused state: `linkStill()` (the link's own animations, a
  *     focus transition included, waited for, bounded), then F's look and
  *     pair;
