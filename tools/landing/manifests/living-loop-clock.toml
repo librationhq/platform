@@ -1,0 +1,165 @@
+# The manifest of LIVING-LOOP-CLOCK, for the landing engine (tools/landing, ruling 278).
+#
+# It sits in the unit's own tree, so it cannot name its own tip: `tip = "self"`, and the hand passes `--tip <sha>`,
+# the head of [unit].branch on origin, which the engine checks by ls-remote.
+#
+# The signing door: a banner door that reads the dry run's PACKAGE line, its report named
+# DOOR-LIVING-LOOP-CLOCK-banner[-rN]-NNNN.md ([records].door_tag) and naming the final maker's report by its file name.
+# `signing_door` is absent at dry and named before `run`.
+#
+# The final maker: the landing-prep maker's report, saved by the hand after this manifest's commit, so its sha256 is
+# pinned at the dry run ("at-dry", admitted only with `tip = "self"`). Every save opens with the line "*Saved verbatim
+# from the report of <role> <N> on living-loop-clock; nothing below this line is added or removed.*", then one empty
+# line, then the report's bytes unchanged.
+#
+# The lane names the unit's reports whose carried bytes the ruling-241 screen finds clean in file mode, with no
+# private reference and a passing person-data guard. Each of the two held reports spells a working-folder location
+# with a leading tilde, which the one allowed home-path replacement leaves as it is.
+
+[unit]
+id = "LIVING-LOOP-CLOCK"
+title = "the living loop's quiet beat is held at every campus minute"
+branch = "claude/living-loop-clock-prep-6563"
+tip = "self"
+base = "7d9185acef112b0da5b3123350f9de6e9428066c"
+rulings = "123 64 235 286"
+
+[deps]
+# ruling 282: nothing beyond the register's state, read at the run.
+
+[merge]
+mechanics = "merge"
+
+[[merge.file]]
+path = "exchange/CHECKER_CHANGES.md"
+strategy = "register-append"
+hunks = 1
+
+[basis]
+kind = "founder"
+date = "2026-09-30"
+ruling = 123
+cite = "exchange/RULINGS_2026-09-30.md:15"
+statement = "moving the digest the source contract keeps for a lawfully changed file counts as a change to an instrument; the hand may make that move once an ordinary door has signed the new bytes, another door has answered in writing that it binds nothing unread and weakens no check, the other conditions the ruling sets being met as well"
+session = "https://claude.ai/code/session_01RY4PqLTnTHjWqZHRphG3Lm"
+co_author = "Claude Fable 5.1"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
+line = 15
+opening = "## 123 · "
+what = "moving a digest in the named replay's source contract"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 78
+opening = "## 64 · "
+what = "instrument changes"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 5
+opening = "**Ruling 235 — "
+what = "the maker writes the register entry and the contract's new digest on the unit's branch"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 31
+opening = "**286 — "
+what = "the entry's number, generated when the unit is merged"
+
+[records]
+door_tag = "LIVING-LOOP-CLOCK"
+globs = ["exchange/session-2026-10-11-claude/*-LIVING-LOOP-CLOCK-*"]
+final_maker = { path = "exchange/session-2026-10-11-claude/M-LIVING-LOOP-CLOCK-prep-6563-report.md", sha256 = "at-dry" }
+lane = [
+  {path = "exchange/session-2026-10-11-claude/M-LIVING-LOOP-CLOCK-6510-report.md", sha256 = "c6847cae92128cfaff2bbd0643e3f91cac9d66200ac84969d257dbf5e3f5d098"},
+  {path = "exchange/session-2026-10-11-claude/M-LIVING-LOOP-CLOCK-r2-6515-report.md", sha256 = "57145c6c46b4e49a447f7b4c341321d98291888c868e8da8c02b0eeab6ea9232"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-LIVING-LOOP-CLOCK-ordinary-r2-6520.md", sha256 = "d5b91d184c6d5975ee3fb99a9c3c2154b072728315d9311420627978c0680b0f", last = "SAFE"},
+]
+not_carried = [
+  {path = "exchange/session-2026-10-11-claude/DOOR-LIVING-LOOP-CLOCK-precheck-r2-6518.md", why = "it gives three working-folder locations a leading tilde, which the one allowed replacement of the home path does not reach, so it stays out until he rules"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-LIVING-LOOP-CLOCK-bypass-r2-6521.md", why = "it writes two working-folder locations with a leading tilde, a form outside the one substitution he allowed; it waits beside the precheck for his word"},
+]
+
+[substance]
+what_it_is = '''
+A test cure for the living loop's expired-apology test. Its quiet-hours leg used to write a fixed window that cannot hold the last minute of the campus day, so the leg failed whenever it ran in that minute; it now writes a window computed around the present campus moment by one helper, `_quiet_window_covering`, and the fixture and the helper read the campus timezone from one constant, `CAMPUS_TZ`.
+A database-free witness, `QuietWindowHoldsAtEveryCampusMinute`, asks the product's own channel planner whether the helper's window holds a routine notice half a minute before midnight in daylight time and in standard time, and on both sides of the repeated autumn hour.
+The named replay binds the test module's bytes, so the stranger-source contract, tools/stranger_sources.json, moves the one digest it keeps for that module, and the checker-change register gains one entry for that move.
+'''
+what_it_does_not_do = '''
+- it changes no product code: the quiet predicate, the channel planner and the send path stay as they are, so the window's exclusive end and the send path's own wall-clock read are untouched;
+- it does not give the beat one clock for its sends, which a separate unit takes up;
+- it does not cure the like daily failure a door measured in another suite, whose window holds a single early-morning minute.
+'''
+what_does_not_change = "No assertion of the test module changes: each earlier assertion stands, byte for byte, in its own test."
+checker_moves = '''
+- the stranger-source contract moves the digest it keeps for packages/spine/tests/test_living_loop.py to the new bytes, and every other field of the contract stays as it was;
+- that test module gains one helper and one database-free test class, and its quiet-hours leg takes the helper's window; no existing assertion is edited, removed or loosened.
+'''
+merge_note = '''
+Over the engine's landing, the only file both sides change is the checker-change register, where the unit's one entry follows the other side's whole register by its append strategy. The unit adds this manifest beside the engine's and changes no file the engine adds or regenerates.
+'''
+revert = "the test module's helper, its database-free witness and the leg's window, together with the contract's digest for that module and the register entry"
+
+[[decisions]]
+door = 6520
+round = 2
+id = "A1 and A2"
+disposition = "left as worded: this landing adds only its manifest to the doored head, so the door's suggested words wait for the next change that touches those lines"
+
+[[decisions]]
+door = 6520
+round = 2
+id = "A3"
+disposition = "left as worded in the entry; whichever unit next moves the same digest still owes both doors the cited ruling names, whatever the entry says"
+cite = "exchange/RULINGS_2026-09-30.md:15"
+
+[[decisions]]
+door = 6520
+round = 2
+id = "A4"
+disposition = "left on the branch: those message lines never reach the landed history, whose message the engine writes"
+
+[[decisions]]
+door = 6520
+round = 2
+id = "A5"
+disposition = "answered by the later beat-clock design: one send clock per beat, read from the wall clock, with this leg among the witnesses that unit must keep green"
+
+[[decisions]]
+door = 6520
+round = 2
+id = "A6 and A7"
+disposition = "outside this unit, which touches neither that suite nor the product's quiet predicate; they stay with the hand"
+
+[[decisions]]
+door = 6518
+round = 2
+id = "A1"
+disposition = "answered by the ordinary door, which measured the window's margin and found it far wider than that gap"
+
+[[decisions]]
+door = 6518
+round = 2
+id = "A2 and A4"
+disposition = "noted: no text of this landing quotes a merge tree id, and a prior-text row refuses nothing under the hand's screen rule"
+
+[[decisions]]
+door = 6518
+round = 2
+id = "A3"
+disposition = "taken by the ordinary door, whose own screen matched both forms of the fictional numbers, and by the engine's person-data guard over each saved report"
+
+[[decisions]]
+door = 6521
+round = 2
+id = "A1"
+disposition = "left as worded for the next change to the test module; the cure holds whichever of the two causes the comment names"
+
+[[decisions]]
+door = 6521
+round = 2
+id = "A2 and A3"
+disposition = "noted: no deletion of that witness is proposed, and the misnamed path is the brief's, not a file of this unit"
