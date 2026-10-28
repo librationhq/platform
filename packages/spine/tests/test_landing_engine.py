@@ -2341,15 +2341,16 @@ class LandingEngine(unittest.TestCase):
         c, f, lane = self._message_inputs
         rendered = every_text(c, f, lane)
         self.assertGreaterEqual(len(rendered), 60, sorted(rendered))
-        self.assertIn(" 64 (exchange/RULINGS_2026-09-24.md:78)", rendered["cite-64/log-entry.txt"])
+        cite = "exchange/RULINGS_2026-09-24.md:78"         # the line the cite-64 render's basis cites
+        self.assertIn(f" 64 ({cite})", rendered["cite-64/log-entry.txt"])
         self.assertEqual(r241_runs(rendered, lane), [], "(text, line, length) of each run a rulings file holds")
 
     def test_the_citation_class_passes_a_cited_ruling_and_no_sentence_around_one(self):
         """The corpus screen's citation class is a whole span, never a prefix or a suffix: a ruling's number with its .md
         path and line passes, with or without "ruling" before it; a sentence of invented words that only begins with
         "ruling N", or only ends in a parenthesised path, is screened as words."""
-        for span in ("64 (exchange/RULINGS_2026-09-24.md:78):", "ruling 64 (exchange/RULINGS_2026-09-24.md:78)",
-                     "rulings 300 (RULINGS_2026-10-14.md:15-16),"):
+        at = "exchange/RULINGS_2026-09-24.md:78"
+        for span in (f"64 ({at}):", f"ruling 64 ({at})", "rulings 300 (RULINGS_2026-10-14.md:15-16),"):
             self.assertTrue(_excused(span, span.split(" (")[0] + " (exchange"), span)
         for span in ("ruling 7 lets the fixture fold its quiet flag twice", "the fixture folds twice (exchange/FOLD.md:3)",
                      "ruling 7 folds the fixture (exchange/FOLD.md:3)"):
