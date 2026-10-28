@@ -1,0 +1,285 @@
+# The manifest of STAGING-1, for the landing engine (tools/landing, ruling 278).
+# Written by maker 5143 (round 4) from STAGING-1's package; the substance paragraphs carry the S and M units of
+# the hand's texts (exchange/session-2026-10-11-claude/INV-LANDING-ENGINE-5141.md §4), each under the field rule:
+# a number of two or more digits only inside a verbatim quotation or a path:line cite. Three are dropped as relayed
+# claims the record does not measure here: the message's #29 (the maker rounds' sabotage narrative), the banner's
+# #7 and the entry's #4 "82 refusals". No signing door at dry: the fresh door quotes the PACKAGE line dry prints.
+
+[unit]
+id = "STAGING-1"
+title = "every staged event is kept by the schema, for every writer"
+branch = "claude/staging1-5100"
+tip = "fcffe81928e499c6b5470d91c9d5baca1af05ab2"
+base = "a2eed0dfb42a3416b5ef437168285d245d555c81"
+rulings = "262 265 276; 64 89 123 235"
+
+[deps]
+# ruling 282: only what the unit truly depends on. Its migration's number (0131 after main's 0130) is derived
+# from the tip and main; its register entry's number is generated (ruling 286). Nothing else.
+
+[merge]
+mechanics = "merge"
+
+[[merge.file]]
+path = "exchange/CHECKER_CHANGES.md"
+strategy = "register-append"
+hunks = 1
+
+[[merge.file]]
+path = "packages/spine/tests/test_migrations.py"
+strategy = "always-anchor"
+mode = "literal"
+hunks = 4
+joins = ["", "", "\n"]
+
+[[merge.file]]
+path = "ARCHITECTURE_MAP.md"
+strategy = "regenerate-map"
+
+[[merge.file]]
+path = "db/apply_harness.py"
+strategy = "line-for-line"
+
+[basis]
+kind = "founder"
+date = "2026-10-13"
+ruling = 262
+cite = "exchange/RULINGS_2026-10-13.md:13"
+statement = "the staging guard is accepted as the record reads it, and the unit may now be merged"
+under = "his general delegation, rulings 265 and 276"
+under_cites = ["exchange/RULINGS_2026-10-13.md:21", "exchange/RULINGS_2026-10-13.md:51"]
+session = "https://claude.ai/code/session_01YU286HZGotaSPXtW4kmAR3"
+co_author = "Claude Fable 5.1"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-13.md"
+line = 13
+opening = "**262 — "
+what = "the staging area: permanence begins at the fold, the guard lands, and the deployment-side closure is committed"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-13.md"
+line = 21
+opening = "**265 — "
+what = "his general delegation"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-13.md"
+line = 51
+opening = "**276 — "
+what = "the same delegation's landing order"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-13.md"
+line = 7
+opening = "**259 — "
+what = "class seven, the migration number: the hand's, with the contiguity rule and a dated reason"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 13
+opening = "**Ruling 237 — "
+what = "clearing a banner hold under §4.8b: a new door reads the re-frozen texts, and the door that held it does not"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 78
+opening = "## 64 · "
+what = "instrument changes"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 989
+opening = "## 89 · "
+what = "instrument changes"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
+line = 15
+opening = "## 123 · "
+what = "the stranger-source contract, untouched here"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 5
+opening = "**Ruling 235 — "
+what = "the maker writes the register entry"
+
+[[basis.cites]]
+file = "exchange/session-2026-10-11-claude/STATE-2026-10-11.md"
+line = 1332
+at = "hand"
+opening = "STAGING-1: 5102 r2 SAFE (B1 cured), 5101 r2 SAFE (A1: a third filtering reader; A2: name the docket item) → **round 4** (words) then 5101; the hand opens docket item **FOLD-ROLE-1**"
+what = "the hand's docket item carrying the basis ruling's deployment-side closure and the spine.tenants.synthetic flip guard"
+
+[records]
+door_tag = "STAGING1"
+globs = ["exchange/session-2026-10-11-claude/*STAGING*", "exchange/session-2026-10-11-claude/DOOR-CI-333-libration-door.md"]
+final_maker = {path = "exchange/session-2026-10-11-claude/M-STAGING-1-5100-round6-report.md", sha256 = "115e28311bd3d237e19a5873d855c54dd9b3c7755a360380f4357b41a8dc3fb4", last = "In `<S>/5100/`: `enclosing.py` (the AST tool that resolves each cited line to its symbol), `r6/merge.txt`, `r6/p-mig.txt` and `r6-pii.txt`."}
+lane = [
+  {path = "exchange/session-2026-10-11-claude/DOOR-CI-333-libration-door.md", sha256 = "722d9153852bf5b08fb05099a636c2ad473c7e1d058a58f7b362c5edf7cfd27c", last = "RECORDS SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-STAGING1-a-5101.md", sha256 = "556962b3eb751827c13f0d36c635dc78b4ebcac3c009ead581a088f95fe0867e", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-STAGING1-a-r2-5101.md", sha256 = "db8ed0b19185925fdc720dd7a9964ed57e2663fec4cf68de9d1dd27d0b7cb9e9", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-STAGING1-a-r3-5101.md", sha256 = "124e4020f9727136685ddc939cbaf60e1170a08aa54e8946b0ab3173835a78a1", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-STAGING1-a-r4-5101.md", sha256 = "7de934a8bea0dc25022e05dffd08750617e2369208e7d8b6f31d06dc0c83c934", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-STAGING1-a-r5-5101.md", sha256 = "861e6b3c995f8e73c2cd11d1346d7cb9c28662b3915d1915b0323bbebf43ba1c", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-STAGING1-b-5102.md", sha256 = "8db259b76262468979b51b13a97df13b66f63b150fd1f444156149c0a149ce23", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-STAGING1-b-r2-5102.md", sha256 = "c9254a1b5bc6ef183a6d6a75f7ffe46cca6ce386a0c4c0ee9aaad48f2f71faf8", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-STAGING1-b-r3-5102.md", sha256 = "b9419c1ee23417cd2b0f81c6aae3f7d6b06c668f5c58d96fbbf7014e5b571eab", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-STAGING1-b-r4-5102.md", sha256 = "73d4bbe4fa85dcebb12301a62abac255367babd6b07b06878ffa5a880370a4e0", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-STAGING1-b-r5-5102.md", sha256 = "15d43d572264e779626b28bab3d6b1fedfaa27964b556183032f8a0f6e92f08d", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-STAGING1-banner-5121.md", sha256 = "d0079647565fd56755e057085dc21d911f10aa96e397ea4ab24609f7a554afb7", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-STAGING1-banner-5140.md", sha256 = "bcf192316a63a2034b5dd325abf21e07adeea823dc6579d17b86faa36fbe6845", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-STAGING1-banner-r2-5121.md", sha256 = "b3b78e5529862e1719dab2ceb6f85122090997ace9c93e75e30c0645c32d066d", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-STAGING1-banner-r3-5121.md", sha256 = "f7453db093467a6e3ff8d6be33c19c30c4da06afff0ebe364d850d92f155f696", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-STAGING1-records-5135.md", sha256 = "5462ba75e69ae96d547d88c05ac127dc1b0af31775041dcf390a4542022938dc", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-STAGING1-records-5142.md", sha256 = "bc2847efcf85278172ffc075b2936b24dd4a124042c000c910ad9f3e0ae97928", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/INV-STAGING-1-5099.md", sha256 = "9ecbe0f0514b1501da7269984ba4b00a1fa94709247029433ee215499040d8ff"},
+  {path = "exchange/session-2026-10-11-claude/M-STAGING-1-5100-report.md", sha256 = "9e81ea87d900ff4517ab5444586ec414e3f218d7439a1374efa5c178ad8fd29a", last = "`claude/staging1-5100` at `f4d04d3832b16cbca1bb6734550864b4c1925d2f`, local, not pushed. Doors owed: one ordinary door and one 64(b) bypass door. Neither has run."},
+  {path = "exchange/session-2026-10-11-claude/M-STAGING-1-5100-round10b-report.md", sha256 = "4f9a8b22fbbf5fbe318d529daff6213a657b75133fbc3c6673b28cabeb20b7f6", last = "Branch sha pushed: none."},
+  {path = "exchange/session-2026-10-11-claude/M-STAGING-1-5100-round10c-report.md", sha256 = "7ca379fc51db6c843ad2f69957880716b81b426aa377e157faa98e77ff6ecfd5", last = "Branch sha pushed: none."},
+  {path = "exchange/session-2026-10-11-claude/M-STAGING-1-5100-round2-report.md", sha256 = "82be1b0066b218ba7ba7826ffd21308d15e8cb5ff2fc44ec4f452e1bd7306c3d", last = "  - `r2-harness.txt`, `r2-pii.txt`"},
+  {path = "exchange/session-2026-10-11-claude/M-STAGING-1-5100-round3-report.md", sha256 = "03ed6e63afdac1c5b6258f91d67979895aa40ca00ca5b5370833b65ccc3851d4", last = "  - the runs: `r3-*.txt`"},
+  {path = "exchange/session-2026-10-11-claude/M-STAGING-1-5100-round4-report.md", sha256 = "30f5d39e7507412cd4fca1be613e0c624145e4c8989fe3c4b75bedb95ed8b911"},
+  {path = "exchange/session-2026-10-11-claude/M-STAGING-1-5100-round5-report.md", sha256 = "9f8fd36ee23f9b3b8f56297308b1cf131eccd6a8b6c1ad29d2886675cc54e76e", last = "- **Scripts and captures**, under `<S>/5100/`: `anchor_5100.py`, `resolve_5100.py`, `r5/merge.txt`, `r5/p-*.txt`, `r5-pii.txt`."},
+  {path = "exchange/session-2026-10-11-claude/M-STAGING-1-5100-round7-report.md", sha256 = "bf61286957b85bcf24decd8504025183fd76045080b02c44da3e4175770c69d5"},
+  {path = "exchange/session-2026-10-11-claude/M-STAGING-1-5100-round8-report.md", sha256 = "4951620bc7e1cf595dfa41e1ba5d3085f62be8116349cbe923719d7001c479dd", last = "Door 5121's second round reads next."},
+  {path = "exchange/session-2026-10-11-claude/M-STAGING-1-5100-round9-report.md", sha256 = "99bba699bde9e380609789e443fb2b9a94ec931203ecaf39a90e4af751f863f9", last = "Door 5121's round 3 reads next."},
+]
+not_carried = [
+  { path = "exchange/session-2026-10-11-claude/M-STAGING-1-5100-round10-report.md", why = "its text holds a form the person-data guard refuses, and it waits on his word on a second substitution" },
+]
+
+[substance]
+what_it_is = '''
+Its witness, packages/spine/tests/test_staging_kept.py, opens: "STAGING-1 — EVERY STAGED EVENT IS KEPT, BY THE SCHEMA, FOR EVERY WRITER." Its migration, `db/migrations/0131_a_staged_event_is_kept.sql`, is headed "STAGING-1: EVERY STAGED EVENT IS KEPT, FOR EVERY WRITER. No staged event is rewritten, deleted or truncated; the one write a staged row admits is the fold's flip of `folded`, false to true, with every other column byte-equal."
+One function, spine.a_staged_event_is_kept(), and two ENABLE ALWAYS triggers on spine.event_staging, for spine_app and the owner alike (spine_app's DELETE and TRUNCATE die by privilege before the triggers: "so its DELETE dies by privilege, 42501, first") and on folded and unfolded rows alike, since the staged copy is the product's read model after the fold:
+- staging_rows_are_kept (BEFORE UPDATE OR DELETE, per row) admits only `folded` false to true with every other column equal, compared whole as the text of to_jsonb(row) minus `folded`, and refuses every other UPDATE, a no-op included, and every DELETE;
+- staging_never_truncated (BEFORE TRUNCATE, per statement) refuses unconditionally, so it reads no row that row security could hide.
+Its header says "Each refusal is ERRCODE 23514 with CONSTRAINT set to the refusing trigger's own name". The two names sort after the table's earlier guards ("Both sort after 0127's `eh_staging_guard` / `eh_staging_no_truncate` and AC-10's `resend_seal_immutable` / `resend_seal_no_truncate`"), so their refusals keep their own names when they fire first. Its digest is "(computed by the apply harness at apply time)". The branch alone fails test_migrations by construction.
+'''
+what_it_does_not_do = '''
+- the hide: a writer's own flip of `folded` before the fold is the fold's own write, so it is admitted and the fold then never seals that row;
+- a forged or backdated INSERT;
+- spine_app's direct INSERT into spine.events and UPDATE of chain_state, which no staging guard can see;
+- the table owner's DISABLE TRIGGER, and a superuser.
+The basis's ruling commits the deployment-side closure of the chain write and of the owner's DISABLE TRIGGER as a hardening before the first real campus; the hand's docket carries it as FOLD-ROLE-1, which adds the spine.tenants.synthetic flip guard. The hide and the forged INSERT are later work, as the migration's header names it.
+'''
+what_does_not_change = "No activation, no real wire."
+checker_moves = '''
+- seven owner-run cleanups in six test modules, which had deleted staged rows, are re-shaped with every assertion identical;
+- packages/spine/tests/test_schema_immutability.py gains a class, a_staged_event_is_kept, with its owner and replica-mode leg;
+- the apply harness, db/apply_harness.py, gains a named probe, `probe_0131_staged_event_is_kept`, and reconciles the migration's digest at apply time;
+- the migrations witness, packages/spine/tests/test_migrations.py, lists the new migration with an empty allowance and re-measures its ALWAYS anchor.
+'''
+revert = "the migration effects with their checker moves, the re-shaped cleanups, the class and the probe"
+
+[[decisions]]
+door = 5075
+round = 7
+id = "A1, A2 and A3"
+file = "evidence/doors/ac10-2026-10-13/DOOR-AC10-b-r7-5075.md"
+disposition = "taken: the anchor strategy asserts that the dropped text is exactly the base's one ALWAYS head, and checks the anchor against the count the tree's own stripper measures, with no anchor input"
+
+[[decisions]]
+door = 5101
+round = 4
+id = "A1 and A2"
+disposition = "cured by the maker at \"b170850df\""
+
+[[decisions]]
+door = 5101
+round = 4
+id = "A3"
+disposition = "a count true at \"35b4a07cf\" and not at the tip, left as written in the maker's report of that cut, which is append-only"
+
+[[decisions]]
+door = 5101
+round = 4
+id = "A4"
+disposition = "answered: the landing is the merged state"
+
+[[decisions]]
+door = 5102
+round = 4
+id = "A1"
+disposition = "answered: the landing is the merged state"
+
+[[decisions]]
+door = 5101
+round = 5
+id = "A1 and A2"
+disposition = "left as named, in an append-only record"
+
+[[decisions]]
+door = 5102
+round = 5
+id = "A1"
+disposition = "answered by landing the merged state, never the tip alone"
+
+[[decisions]]
+door = 5121
+round = 1
+id = "A1, A2, A3, A4, A5, A6, A7, A8 and A9"
+disposition = "taken by the maker"
+
+[[decisions]]
+door = 5121
+round = 2
+id = "A1, A3 and A4"
+disposition = "taken by the maker"
+
+[[decisions]]
+door = 5121
+round = 2
+id = "A2"
+disposition = "taken by the hand for the next records landing"
+
+[[decisions]]
+door = 5121
+round = 2
+id = "A5"
+disposition = "answered: the account's home path is redacted"
+
+[[decisions]]
+door = 5121
+round = 3
+id = "A1"
+disposition = "taken: the engine pins the final maker's report by name and sha"
+
+[[decisions]]
+door = 5121
+round = 3
+id = "A2"
+disposition = "a note under the append-only law"
+
+[[decisions]]
+door = 5135
+round = 1
+id = "A1, A2, A3, A4, A5, A6, A7 and A8"
+disposition = "taken by the maker; under the engine their dates, counts and descriptors are generated"
+
+[[decisions]]
+door = "the CI door"
+round = 1
+id = "R6"
+file = "exchange/session-2026-10-11-claude/DOOR-CI-333-libration-door.md"
+disposition = "the records door's A4, taken"
+
+[[decisions]]
+door = 5135
+round = 1
+id = "A9"
+disposition = "answered: the account's home path is redacted"
+
+[[decisions]]
+door = 5135
+round = 1
+id = "A10"
+disposition = "left, as named"
+
+[[decisions]]
+door = 5135
+round = 1
+id = "A11"
+disposition = "concerns a figure of its own brief, not of these texts"
