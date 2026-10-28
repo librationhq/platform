@@ -178,7 +178,7 @@ def diff_bytes(w) -> int:
 # ---- the READMEs: generated from the carried files ------------------------------------------------
 #: E1: a README row copies no report text. Its verdict cell is the report's last line only when that line is exactly
 #: one of these words; otherwise it is IN_REPORT, the engine's own phrase.
-VERDICT_WORDS, IN_REPORT = ("SAFE", "REFUSED"), "in the report"
+VERDICT_WORDS, IN_REPORT = ("SAFE", "REFUSED"), "see its last line"
 
 
 def verdict(rp) -> str:
@@ -216,14 +216,15 @@ def readme(c, rps, g: str, part=None, lane=None) -> str:
                 "rests on (rule 38); the last maker's report, the claim that door read, is in its makers directory" if doors else
                 "the last maker's report, the claim the signing door read; the signing door's report, which the "
                 "basis rests on, is in its doors directory")
-        from .texts import record_facts
+        from .texts import SAVED, record_facts
         held = record_facts(c, lane)["held"]
         body = (f"**What these files are.** {c.u['id']}: {c.u['title']}. This commit brings the code lane (ruling "
                 f"279): {role}. "
-                + (f"Of the unit's other {plural(len(lane['records']) + len(held), 'report')}, {fmt(len(lane['records']))} "
+                + (f"Of the {plural(len(lane['records']) + len(held), 'other report')} {SAVED}, {fmt(len(lane['records']))} "
                    f"follow in the records lane and {fmt(len(held))} named in the landing message {'is' if len(held) == 1 else 'are'} "
                    "not carried; the records lane comes in " if held else
-                   f"The unit's other {plural(len(lane['records']), 'report')} follow in the records lane, in ")
+                   f"The {plural(len(lane['records']), 'other report')} {SAVED} {'follows' if len(lane['records']) == 1 else 'follow'} "
+                   "in the records lane, in ")
                 + 
                 f"{plural(len(lane['parts']), 'pull request')} after this one, each part with its own "
                 f"`README-records-<k>.md` in the directory it writes.\n\n"
@@ -233,7 +234,8 @@ def readme(c, rps, g: str, part=None, lane=None) -> str:
             from .texts import inline
             body += f"**The unit's checker moves, in the hand's words.** {inline(c.m['substance']['checker_moves'])}\n\n"
     src = listing(sorted({f"`{Path(r['rel']).parent}/`" for r in rps if not r.get("placeholder")}))
-    body += (f"Each file is the hand's saved bytes, read from the file of the same name at {src} in its checkout.\n\n"
+    body += (f"Each file is the hand's saved bytes but for the redaction its header line discloses, read from the file of "
+             f"the same name at {src} in its checkout.\n\n"
              if src else "")
     rule = ("**What a reader may conclude, and what not.** A door's report is a check by an agent that wrote none "
             "of what it read; its verdict covers what its heading says it read and is never a verdict on the "
@@ -244,8 +246,9 @@ def readme(c, rps, g: str, part=None, lane=None) -> str:
             f"report's last line is exactly that word; otherwise it reads \"{IN_REPORT}\", and the file holds the report's "
             "own words.\n")
     if g == "reviewer":
-        rule += ("An independent reviewer's report is filed here because its own heading says it is an independent review "
-                 "that built none of the candidate; it is a check made outside the doors, and no landing rests on it.\n")
+        rule += ("This directory holds an independent reviewer's report because its heading calls it an independent review "
+                 "whose author wrote none of the candidate; such a review checks from outside the doors, and no landing's "
+                 "basis rests on it.\n")
     return intro + head + body + "\n".join(table(c, rps, doors)) + "\n\n" + rule
 
 

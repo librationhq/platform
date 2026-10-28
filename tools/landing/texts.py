@@ -154,17 +154,23 @@ def record_facts(c, lane) -> dict:
             "bare": [r["name"] for r in lane["code"] + lane["records"] if r["last"] == "REFUSED" and not r["b"]]}
 
 
+#: Whom every generated count of reports counts (doors 6571 A1, 6587 A1, 6588 A1): the reports the hand saved and the
+#: manifest names, carried or not, as of the landing commit. A report written after that commit (the CI door's review
+#: of the pull request, any later door) is outside every count, and the doors count says so in words.
+SAVED = "the hand saved and this manifest names as of this commit"
+LATER = "a report written after this commit, such as the CI door's review, is not counted"
+
+
 def door_count(fx, banner=False) -> str:
-    """The doors count, saying what it counts: with nothing held and no bare refusal, the old words; otherwise the door
-    reports carried against those on the unit, each held report that ends REFUSED named as not quoted, and each carried
-    REFUSED report with no B heading named as retold."""
+    """The doors count, naming its population: the door reports carried, of the door reports the hand saved and the
+    manifest names as of the landing commit (carried or not; a report written after the commit is not counted, and the
+    words say so). The verdicts count the carried reports only, and say so (6588 A2). Each held report that ends
+    REFUSED is named as not quoted, and each carried REFUSED report with no B heading as retold."""
     n, ds = len(fx["doors"]), fx["doors"]
     verdicts = listing(f"{fmt(sum(r['last'] == v for r in ds))} ending {v}" for v in sorted({r["last"] for r in ds}))
-    if not fx["held"] and not fx["bare"]:
-        return f"{plural(n, 'door report')} read this unit: {verdicts}" if banner else f"{plural(n, 'door report')} on this unit, {verdicts}"
-    on = fmt(n + len(fx["held_doors"]))
-    s = (f"{plural(n, 'carried door report')}, of the {on} door reports on this unit, read it: {verdicts}" if banner
-         else f"{plural(n, 'door report')} carried, of the {on} door reports on this unit, {verdicts}")
+    on = plural(n + len(fx["held_doors"]), "door report")
+    s = (f"{plural(n, 'carried door report')} read it, of the {on} {SAVED} ({LATER}); of the carried, {verdicts}" if banner
+         else f"{plural(n, 'door report')} carried, of the {on} {SAVED} ({LATER}); of the carried, {verdicts}")
     h, b = fx["held_refused"], fx["bare"]
     if h:
         s += f"; {listing(f'`{x}`' for x in h)}, not carried, {'ends' if len(h) == 1 else 'end'} REFUSED and {'is' if len(h) == 1 else 'are'} not quoted"
@@ -204,6 +210,9 @@ def where(c, lane, rp) -> str:
 
 
 def lane_counts(c, lane, names_=False) -> str:
+    """The two lanes counted: the files this commit carries, then the records lane's reports, door and maker or
+    investigator, counted against the other reports the hand saved and the manifest names as of the landing commit
+    (`SAVED`), and its parts with their counts (each part's files named when `names_`)."""
     code, rec = lane["code"], lane["records"]
     dd, dr = sum(group(r) == "door" for r in rec), sum(group(r) == "reviewer" for r in rec)
     dm = len(rec) - dd - dr
@@ -224,13 +233,15 @@ def lane_counts(c, lane, names_=False) -> str:
             f"ruling 279's two reports: the signing door's, `{code[0]['name']}`, the checker the Landing-Basis rests on; "
             f"the final maker's, `{final['name']}`, the claim that door read; and a generated README.md in {c.ed}/"
             + (f" and in {c.em}/" if readmes == 2 else "") + ". The records lane (ruling 279) carries "
-            + (f"{plural(len(rec), 'report')}, {fmt(dd)} door{rv(dr)} and {fmt(dm)} maker or investigator, of the unit's other "
-               f"{fmt(len(rec) + len(held))}, in " if held else
-               f"the unit's other {plural(len(rec), 'report')}, {fmt(dd)} door{rv(dr)} and {fmt(dm)} maker or investigator, in ")
+            + (f"{plural(len(rec), 'report')}, {fmt(dd)} door{rv(dr)} and {fmt(dm)} maker or investigator, of the "
+               f"{fmt(len(rec) + len(held))} other reports {SAVED}, in " if held else
+               f"the other {plural(len(rec), 'report')} {SAVED}, {fmt(dd)} door{rv(dr)} and {fmt(dm)} maker or investigator, in ")
             + 
-            f"{plural(len(lane['parts']), 'pull request')} after this one, each split under the hand's {fmt(lane['limit'])}-byte "
-            f"threshold under ruling 290 (the CI door's cap is {fmt(lane['cap'])}): " + "; ".join(part(i, p) for i, p in enumerate(lane["parts"], 1))
-            + f". Each carried file is the hand's saved bytes, read from the file of the same name at {src} in its checkout.")
+            f"{plural(len(lane['parts']), 'pull request')} after this one, each part under the hand's {fmt(lane['limit'])}-byte "
+            f"threshold under ruling 290 unless it is one file over it alone (the CI door's cap is {fmt(lane['cap'])}): "
+            + "; ".join(part(i, p) for i, p in enumerate(lane["parts"], 1))
+            + f". Each carried file is the hand's saved bytes but for the redaction its header line discloses, read from the "
+              f"file of the same name at {src} in its checkout.")
 
 
 def redaction_sentence(lane) -> str:
@@ -245,14 +256,14 @@ def redaction_sentence(lane) -> str:
 def not_carried(c) -> str:
     nc = c.m["records"]["not_carried"]
     if not nc:
-        return "Every report the hand saved for this unit is carried, in one lane or the other."
+        return f"Every report {SAVED} is carried, in one lane or the other."
     return "Not carried: " + "; ".join(f"{x['path']}, {x['why']}" for x in nc) + "."
 
 
 #: Each named by reference, never his words reworded (ruling 241): ruling 13 by its conditions, not its sentence.
 ENGINE_GLOSS = {13: "its three conditions for a landing", 278: "the landing engine", 279: "two evidence lanes",
                 286: "the register's number generated at landing", 287: "the account's home directory masked at carry",
-                290: "records pull requests each kept below a size the CI door reads in full"}
+                290: "records pull requests split by size for the CI door"}
 
 
 #: The records lane's basis, in the engine's own words (root's rule of 2026-10-26: a ruling cited, never quoted).
@@ -450,9 +461,11 @@ def message(c, f, lane, law=None) -> str:
     if s["merge_note"].strip():
         out += ["", "The merge, in the hand's words:", *bullets(s["merge_note"])]
     out += ["", f"The numbers. {numbers_sentence(c, f)}", "",
-            "The law the unit is built to, each ruling with its line, every one on main at this landing's base "
+            "The law the unit is built to, each ruling with its line, on main at this landing's base unless its row says "
+            "otherwise "
             "(rule 36, exchange/STANDING_AUTHORITY.md:143):", *(law or ["__LAW__"]), "",
-            f"The doors, in their reports' own words: {door_count(fx)}:",
+            f"The doors. {door_count(fx)}. Each carried door report, by its opening heading and its last line as it wrote "
+            "them, with any `**B<n>.` heading it holds:",
             *[f"- {door_line(c, r, where(c, lane, r))};" for r in doors], "",
             f"The records. {lane_counts(c, lane, names_=True)} {redaction_sentence(lane)} {not_carried(c)} The commit carries the "
             f"{plural(f['files'], 'branch-side path')}, these {plural(len(lane['code']) + carried_readmes(lane), 'record')}, fix_plan.md and "
@@ -462,11 +475,11 @@ def message(c, f, lane, law=None) -> str:
         h = sum(a.endswith(HELD) for a in adv)
         k = len(adv) - h
         if not h:
-            head = "The advisories the manifest decides, each in its door's own heading (the rest stand in the carried reports):"
+            head = "The advisories the manifest decides, each in its door's own heading (the rest stand in those reports):"
         else:                            # root's E8: which rows quote their door's heading and which name an id only
             head = "The advisories the manifest decides: " + "; ".join(
                 ([f"{plural(k, 'row')} {'quotes its' if k == 1 else 'quote their'} door's own heading, the rest of that "
-                  "door's advisories standing in the carried reports"] if k else [])
+                  "door's advisories standing in its report"] if k else [])
                 + [f"{plural(h, 'row')} {'names its id' if h == 1 else 'name their ids'} only, "
                    f"{'its' if h == 1 else 'each'} door's report being held from the record"]) + ":"
         out += [head, *adv, ""]
@@ -510,8 +523,11 @@ def carried_readmes(lane) -> int:
 
 
 def banner_text(c, f, lane) -> str:
-    """The banner names no carried file by name, so it is the same bytes at `dry` and at `run` (its wrap enters
-    the PACKAGE digest)."""
+    """The banner: the unit in the hand's words, the numbers, the merged state, the doors counted against the door
+    reports the hand saved and the manifest names (`door_count`), each carried refusal retold, and the two lanes
+    counted. It names a file only to retell a carried door report ending REFUSED or to say a held report is not
+    carried, never the signing door's report, so it is the same bytes at `dry` and at `run` (its wrap enters the
+    PACKAGE digest)."""
     u, s = c.u, c.m["substance"]
     tag = f"{u['id']}, {u['ruling_tag']}" if u.get("ruling_tag") else u["id"]
     fx = record_facts(c, lane)
@@ -541,8 +557,8 @@ def banner_text(c, f, lane) -> str:
             t.append(f"{who}, which opens \"{h}\": REFUSED{NO_B}.")
     t += [f"The signing door's report, the basis's checker, and the final maker's are carried in "
           f"this commit under `{c.ed}/` and `{c.em}/`; the records lane carries "
-          + (f"{plural(len(lane['records']), 'report')} of the unit's other {fmt(len(lane['records']) + len(held))}" if held
-             else f"the other {plural(len(lane['records']), 'report')}")
+          + (f"{plural(len(lane['records']), 'report')} of the {fmt(len(lane['records']) + len(held))} other reports {SAVED}"
+             if held else f"the other {plural(len(lane['records']), 'report')} {SAVED}")
           + f" in {plural(len(lane['parts']), 'pull request')} after this one (ruling 279)"
           + (f", and {listing(f'`{x}`' for x in held)} {'is' if len(held) == 1 else 'are'} not carried." if held else "."),
           "WHAT DOES NOT CHANGE.", inline(s["what_does_not_change"]), invariants(f)]

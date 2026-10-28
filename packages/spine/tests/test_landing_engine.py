@@ -728,17 +728,17 @@ class LandingEngine(unittest.TestCase):
         self.assertTrue(basis.startswith(f"founder 2026-10-14 · ruling 300 (exchange/RULINGS_2026-10-14.md:15): {STATEMENT} · "), basis)
         self.assertEqual((basis.count("Land the fixture"), basis.count(STATEMENT)), (0, 1), basis)
         self.assertIn("left, as named (ruling 300, exchange/RULINGS_2026-10-14.md:15)", msg)    # a decision's cite, generated
-        self.assertIn("\nThe advisories the manifest decides, each in its door's own heading (the rest stand in the carried "
+        self.assertIn("\nThe advisories the manifest decides, each in its door's own heading (the rest stand in those "
                       "reports):\n", msg)                         # E8: the carried form, word for word, when nothing is held
         self.assertIn("the witnesses it adds: 2 `def test_` in module `packages/spine/tests/test_fixture_unit.py` (2 of the "
                       "module's 2) and 1 `it(` or `test(` call and 1 `.each` table in module `web/src/fixture.test.tsx` (of the "
                       "module's 1 call and 1 `.each` table)", msg)                     # the unit counted, named (5147 B2)
         self.assertIn("| its save header was re-cut |", (o / "README-records-1-doors.md").read_text())
         self.assertRegex((o / "README-records-1-makers.md").read_text(),       # a re-cut named elsewhere is no disclosure
-                         r"\| `M-FX1-5002-report\.md` \| maker 5002 \| first \| in the report \| — \| [0-9,]+ \| `[0-9a-f]{16}` \| — \|")
+                         r"\| `M-FX1-5002-report\.md` \| maker 5002 \| first \| see its last line \| — \| [0-9,]+ \| `[0-9a-f]{16}` \| — \|")
         # E1: a long heading is no longer cut but absent; the row names the file, its verdict cell, bytes and digests
         self.assertRegex((o / "README-records-1-makers.md").read_text(),
-                         r"\| `INV-FX1-5000\.md` \| investigator 5000 \| first \| in the report \| — \| [0-9,]+ \| `[0-9a-f]{16}` \| — \|")
+                         r"\| `INV-FX1-5000\.md` \| investigator 5000 \| first \| see its last line \| — \| [0-9,]+ \| `[0-9a-f]{16}` \| — \|")
         self.assertNotIn("asked at length", (o / "README-records-1-makers.md").read_text())
         hand_door = self.root / "hand/exchange/session/DOOR-FX1-banner-5003.md"
         hand_door.write_text(hand_door.read_text().replace("Read the package.", f"Read the package.\n\nPACKAGE {pkg}"))
@@ -960,7 +960,7 @@ class LandingEngine(unittest.TestCase):
         doors, makers = readmes["README-records-1-doors.md"], readmes["README-records-1-makers.md"]
         self.assertRegex(doors, r"\| `DOOR-FX1-a-5001\.md` \| door 5001 \| first \| REFUSED \| its save header was re-cut \|")
         self.assertRegex(doors, r"\| `DOOR-FX1-a-r2-5001\.md` \| door 5001 \| 2 \| SAFE \| — \|")
-        self.assertRegex(makers, r"\| `M-FX1-5002-report\.md` \| maker 5002 \| first \| in the report \| — \|")
+        self.assertRegex(makers, r"\| `M-FX1-5002-report\.md` \| maker 5002 \| first \| see its last line \| — \|")
         rows = 0
         with mock.patch.object(carry, "home", lambda: HOME):       # each row's bytes cell is its carried file's bytes
             for text in readmes.values():
@@ -1891,9 +1891,10 @@ class LandingEngine(unittest.TestCase):
         self.assertIn(f"Door 5001, its first read, `DOOR-FX1-a-5001.md`, which opens \"DOOR 5001: the ordinary door on FX-1, first read\": REFUSED{no_b}.", banner)
         self.assertIn("(one named only inside a quotation or a pasted heading is not listed); `DOOR-FX1-a-5001.md` ends "
                       "REFUSED with no `**B<n>.` heading, retold by heading and last line.", ent)
-        self.assertIn("The doors, in their reports' own words: 4 door reports carried, of the 4 door reports on this unit, "
-                      "1 ending REFUSED and 3 ending SAFE; `DOOR-FX1-a-5001.md` ends REFUSED with no `**B<n>.` heading, retold "
-                      "by heading and last line:", msg)
+        self.assertIn("The doors. 4 door reports carried, of the 4 door reports the hand saved and this manifest names as of this commit "
+                      "(a report written after this commit, such as the CI door's review, is not counted); of the carried, 1 ending REFUSED and 3 ending SAFE; "
+                      "`DOOR-FX1-a-5001.md` ends REFUSED with no `**B<n>.` heading, retold by heading and last line. Each "
+                      "carried door report", msg)
         for t in (msg, banner, ent):
             self.assertNotRegex(t, r"(?i)found nothing|no finding|because")
         self.assertEqual(ent.count("\n"), 6)
@@ -1915,18 +1916,20 @@ class LandingEngine(unittest.TestCase):
         # code lane's README name the held report (texts.record_facts, shared by the three texts)
         o = self.root / "out"
         msg, banner, readme = ((o / n).read_text(encoding="utf-8") for n in ("land-msg.txt", "banner.txt", "README-doors.md"))
-        self.assertIn("The doors, in their reports' own words: 3 door reports carried, of the 4 door reports on this unit, "
-                      "3 ending SAFE; `DOOR-FX1-a-5001.md`, not carried, ends REFUSED and is not quoted:", msg)
-        self.assertIn("THE DOORS. 3 carried door reports, of the 4 door reports on this unit, read it: 3 ending SAFE; "
-                      "`DOOR-FX1-a-5001.md`, not carried, ends REFUSED and is not quoted.", banner)
-        self.assertIn("the records lane carries 4 reports of the unit's other 5 in 1 pull request after this one (ruling 279), "
-                      "and `DOOR-FX1-a-5001.md` is not carried.", banner)
+        self.assertIn("The doors. 3 door reports carried, of the 4 door reports the hand saved and this manifest names as of this commit "
+                      "(a report written after this commit, such as the CI door's review, is not counted); of the carried, 3 ending SAFE; `DOOR-FX1-a-5001.md`, "
+                      "not carried, ends REFUSED and is not quoted. Each carried door report", msg)
+        self.assertIn("THE DOORS. 3 carried door reports read it, of the 4 door reports the hand saved and this manifest names as of this commit "
+                      "(a report written after this commit, such as the CI door's review, is not counted); of the carried, 3 ending SAFE; `DOOR-FX1-a-5001.md`, "
+                      "not carried, ends REFUSED and is not quoted.", banner)
+        self.assertIn("the records lane carries 4 reports of the 5 other reports the hand saved and this manifest names as of this commit in 1 "
+                      "pull request after this one (ruling 279), and `DOOR-FX1-a-5001.md` is not carried.", banner)
         for t in (msg, ent):
-            self.assertIn("The records lane (ruling 279) carries 4 reports, 2 door and 2 maker or investigator, of the unit's "
-                          "other 5, in 1 pull request after this one", t)
+            self.assertIn("The records lane (ruling 279) carries 4 reports, 2 door and 2 maker or investigator, of the 5 other "
+                          "reports the hand saved and this manifest names as of this commit, in 1 pull request after this one", t)
         self.assertIn("Not carried: `DOOR-FX1-a-5001.md`, named in the landing message with the hand's reason. The landing", ent)
-        self.assertIn("Of the unit's other 5 reports, 4 follow in the records lane and 1 named in the landing message is not "
-                      "carried;", readme)
+        self.assertIn("Of the 5 other reports the hand saved and this manifest names as of this commit, 4 follow in the records lane and 1 "
+                      "named in the landing message is not carried;", readme)
         self.assertNotRegex(readme, r"The unit's other \d+ reports? follow")
         for t in (msg, banner, ent):
             self.assertNotRegex(t, r"the unit's other \d+ reports?,|the other \d+ reports? in|own words: \d+ door reports? on this unit|reports? read this unit")
@@ -1991,6 +1994,29 @@ class LandingEngine(unittest.TestCase):
                 joined = " ".join(write.wrap_banner("w " * k + ids).replace("> ", " ").split())
                 self.assertIn(ids, joined, (ids, k))
             self.assertTrue(opened, f"some prefix puts a number of {ids!r} at a line's start")
+
+    def test_the_counts_name_what_they_count_with_nothing_held(self):
+        """Doors 6571 A1, 6587 A1 and 6588 A1-A2 (engine follow-up, item b): with nothing held, every count of reports
+        names its population, the reports the hand saved and the manifest names as of the landing commit; the doors
+        count says a report written after the commit is not counted; the verdicts say they count the carried reports."""
+        self.passes("dry")
+        o = self.root / "out"
+        msg, banner, ent, readme = ((o / n).read_text(encoding="utf-8")
+                                    for n in ("land-msg.txt", "banner.txt", "log-entry.txt", "README-doors.md"))
+        self.assertIn("The doors. 4 door reports carried, of the 4 door reports the hand saved and this manifest names as of this commit "
+                      "(a report written after this commit, such as the CI door's review, is not counted); of the carried, 1 ending REFUSED and 3 ending SAFE. Each "
+                      "carried door report, by its opening heading and its last line as it wrote them, with any `**B<n>.` "
+                      "heading it holds:", msg)
+        self.assertIn("THE DOORS. 4 carried door reports read it, of the 4 door reports the hand saved and this manifest names as of this commit "
+                      "(a report written after this commit, such as the CI door's review, is not counted); of the carried, 1 ending REFUSED and 3 ending SAFE.", banner)
+        self.assertIn("the records lane carries the other 5 reports the hand saved and this manifest names as of this commit in 1 pull request "
+                      "after this one (ruling 279).", banner)
+        for t in (msg, ent):
+            self.assertIn("The records lane (ruling 279) carries the other 5 reports the hand saved and this manifest names as of this commit, 3 "
+                          "door and 2 maker or investigator, in 1 pull request after this one", t)
+        self.assertIn("The 5 other reports the hand saved and this manifest names as of this commit follow in the records lane", readme)
+        for t in (msg, banner, ent, readme):
+            self.assertNotRegex(t, r"door reports? on this unit|the unit's other|in their reports' own words")
 
     def test_a_ruling_named_only_in_a_quoted_heading_is_not_claimed_as_listed(self):
         """Door 6587's A2 (engine follow-up, item c): a door's heading, quoted in the message, names a ruling the law list
