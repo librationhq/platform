@@ -397,12 +397,33 @@ def every_text(c, f, lane) -> dict:
                 out[f"records-{k}/README-{g}s"] = carry.readme(c, rows, g, part=k, lane=lane)
     for n, subs in (("none", []), ("one", [1]), ("two", [1, 2])):
         out[f"redaction-{n}"] = texts.redaction_sentence({"code": [], "records": [{"subs": s} for s in subs]})
+    # The basis forms the standard fixture does not take: a founder basis citing ruling 64 by number and its line on
+    # main, as a rulings file in the tree also cites it (so the citation's run exists), landed under a delegation with
+    # its own cites; and the unattended basis. Every other citation form is in the texts above.
+    for tag, basis in (("cite-64", {"ruling": 64, "cite": "exchange/RULINGS_2026-09-24.md:78",
+                                     "under": "the fixture's standing leave",
+                                     "under_cites": ["exchange/RULINGS_2026-10-14.md:15"]}),
+                       ("unattended", {"kind": "unattended"})):
+        cc = copy.copy(c)
+        cc.m = copy.deepcopy(c.m)
+        cc.m["basis"].update(basis)
+        if tag == "cite-64":
+            cc.m["basis"]["cites"].append({"file": "exchange/RULINGS_2026-09-24.md", "line": 78, "_ruling": 64,
+                                           "what": "the fixture's second cite"})
+        with mock.patch.object(carry, "home", lambda: HOME):
+            for name, text in texts.generate(cc, f, lane).items():
+                out[f"{tag}/{name}"] = text
     return out
 
 
 #: The shapes a run of the engine's words may match a rulings file in and stay: one citation, path, hex id, session URL
-#: or code identifier (the shapes W/6509's instrument passes), or "ruling N".
+#: or code identifier, or "ruling N", or a ruling cited by its number and its parenthesised .md path and line.
 _STRIP = "()[]{}<>,.;:'\"`*"
+#: Ruling 241 (exchange/RULINGS_2026-10-11.md:29) bars the founder's words, not a pointer to them: a span that is
+#: wholly a ruling's number, with or without the word "ruling" before it, then its .md file and line in parentheses,
+#: names where a ruling sits on main and carries none of its words. The whole whitespace-bounded span must match, so
+#: a sentence that only starts with "ruling N" or only ends in a parenthesised path is still screened.
+_CITATION = re.compile(r"(?i)(rulings? )?\d+(\([a-z]\))? \((exchange/)?[\w.-]+\.md(:\d+(-\d+)?)?\)?[.,;:)]*")
 #: The trailer lines a checker on main parses word for word: evals/check_landing.py:246-248 (the session trailer by
 #: shape, the co-author trailer by its key). The Landing-Basis is parsed by its key and its prefix only
 #: (evals/check_landing.py:241, BASIS_FORMS), so that prefix is set aside and the statement after it, the engine's own
@@ -416,7 +437,7 @@ def _excused(span: str, hit: str) -> bool:
         return True
     toks = span.split(" ")
     if len(toks) > 1:
-        return bool(re.fullmatch(r"(?i)rulings? \d+[.,;:)]?", span))
+        return bool(re.fullmatch(r"(?i)rulings? \d+[.,;:)]?", span) or _CITATION.fullmatch(span))
     t = toks[0].strip(_STRIP)
     return bool("claude.ai/code/session_" in t or re.fullmatch(r"[0-9a-f]{7,64}", t)
                 or re.fullmatch(r"(exchange/)?RULINGS_[\w.-]*(\.md)?(:\d+(-\d+)?)?", t) or re.fullmatch(r"[\w./-]*:\d+(-\d+)?", t)
@@ -2100,7 +2121,19 @@ class LandingEngine(unittest.TestCase):
         c, f, lane = self._message_inputs
         rendered = every_text(c, f, lane)
         self.assertGreaterEqual(len(rendered), 60, sorted(rendered))
+        self.assertIn(" 64 (exchange/RULINGS_2026-09-24.md:78)", rendered["cite-64/log-entry.txt"])
         self.assertEqual(r241_runs(rendered, lane), [], "(text, line, length) of each run a rulings file holds")
+
+    def test_the_citation_class_passes_a_cited_ruling_and_no_sentence_around_one(self):
+        """The corpus screen's citation class is a whole span, never a prefix or a suffix: a ruling's number with its .md
+        path and line passes, with or without "ruling" before it; a sentence of invented words that only begins with
+        "ruling N", or only ends in a parenthesised path, is screened as words."""
+        for span in ("64 (exchange/RULINGS_2026-09-24.md:78):", "ruling 64 (exchange/RULINGS_2026-09-24.md:78)",
+                     "rulings 300 (RULINGS_2026-10-14.md:15-16),"):
+            self.assertTrue(_excused(span, span.split(" (")[0] + " (exchange"), span)
+        for span in ("ruling 7 lets the fixture fold its quiet flag twice", "the fixture folds twice (exchange/FOLD.md:3)",
+                     "ruling 7 folds the fixture (exchange/FOLD.md:3)"):
+            self.assertFalse(_excused(span, span), span)
 
 
 if __name__ == "__main__":
