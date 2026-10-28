@@ -334,6 +334,11 @@ def invariants(f) -> str:
     return f"It moves {listing('no ' + w for w in no)}." if no else ""
 
 
+#: A decision's id: an advisory's, a capital A or R and a number, the shape of every decision id the manifests in
+#: tools/landing/manifests/ hold at this commit. An id made of a report's words would print a held report's words; a B id would print a
+#: blocking finding under a head that calls each row an advisory. Both refuse, on every route.
+ADVISORY_ID = re.compile(r"[AR][1-9][0-9]?")
+
 #: A decision whose door's report is held: the engine's own clause, printed in place of any word of that report (root's
 #: E8). It names "Not carried", a word the field rule refuses in a typed disposition, so no typed line can end with it.
 HELD = "its report is held from the record (named under Not carried), so no words of it are quoted"
@@ -345,13 +350,18 @@ def advisories(c, lane) -> list:
     (`carry.door_of`), and a typed one that differs refuses. A decision whose door's report is named under
     `[records].not_carried` prints its door, round, id or ids and disposition and the engine's own clause that the report
     is held, and no words of that report (root's E8): the held bytes are read only to test that each id heads an
-    advisory there. A decision whose report is neither carried, held nor on main refuses."""
+    advisory there. A decision whose report is neither carried, held nor on main refuses, and so does one whose id is
+    not an advisory id (`ADVISORY_ID`), before any report is read."""
     from .carry import door_of
     carried = lane["code"] + lane["records"]
     held = [x["path"] for x in c.m["records"]["not_carried"]]
     heading_of = lambda text: next((ln.lstrip("#").strip() for ln in text.split("\n")[1:] if ln.strip()), "")
     out = []
     for d in c.m["decisions"]:
+        ids = re.split(r",\s*|\s+and\s+", str(d["id"]))
+        if not all(ADVISORY_ID.fullmatch(i) for i in ids):     # checked before any route reads a report
+            refuse(f"door {d['door']}'s round-{d['round']} decision names an id that is not an advisory id (a capital A or "
+                   "R and a number), so it is not printed")
         hold = False
         if d.get("file"):
             on_main = show(c.clone, "HEAD", d["file"])
@@ -381,7 +391,6 @@ def advisories(c, lane) -> list:
             if text is None:
                 refuse(f"no report of door {d['door']}'s round {d['round']} is carried in a lane or named under "
                        "[records].not_carried: carry it, or name it there as held")
-        ids = re.split(r",\s*|\s+and\s+", str(d["id"]))
         heads = []
         for i in ids:
             hit = re.search(rf"^(?:[-*]\s+)?(\*\*{re.escape(i)}\.(?:(?!\n\s*\n).)*?\*\*)", text, re.M | re.S)

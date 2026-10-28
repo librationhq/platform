@@ -1384,6 +1384,42 @@ class LandingEngine(unittest.TestCase):
                 self.m["decisions"][0].update(typed)
                 self.refuses("dry", fragment)
 
+    def test_a_decision_id_that_is_not_an_advisory_id_refuses_on_every_route(self):
+        """A decision's id is an advisory id, a capital A or R and a number (`texts.ADVISORY_ID`), on the held lane
+        route, the held file route and the carried route. An id made of a held report's bold-line words would print
+        them, and a B id would print a blocking finding under the advisories' head: each refuses, and its words are in
+        no output. An A id still renders."""
+        x = "exchange/session/"
+        held, mark = x + "DOOR-FX1-a-r2-5001.md", "QZBOLDWORDSQZ"
+        put(self.root / "hand" / x, "DOOR-FX1-a-r2-5001.md",
+            report("# DOOR 5001, round 2: the ordinary door on FX-1",
+                   f"## BLOCKING\n\n**B1. A held finding.**\n\n## Advisory\n\n**A1. A fixture advisory.**\n\n"
+                   f"**Bold words {mark}. Then more.**", "SAFE"))
+        for route in ("held-lane", "held-file", "carried"):
+            for typed in (f"Bold words {mark}", "B1", "A1 and B1"):
+                with self.subTest(route=route, id=typed):
+                    shutil.rmtree(self.root / "out", ignore_errors=True)
+                    self.fresh_manifest()
+                    if route != "carried":
+                        self.m["records"]["lane"] = [r for r in self.m["records"]["lane"] if r["path"] != held]
+                        self.m["records"]["not_carried"] = [{"path": held, "why": "held for the fixture's founder"}]
+                    self.m["decisions"][0].update(id=typed, **({"file": held} if route == "held-file" else {}))
+                    rc, out = self.engine("dry")
+                    self.assertEqual(rc, 1, out[-600:])
+                    self.assertIn("REFUSE: door 5001's round-2 decision names an id that is not an advisory id", out)
+                    self.assertNotIn(mark, out)
+                    o = self.root / "out"
+                    for p in (o.iterdir() if o.is_dir() else []):
+                        if p.suffix in (".txt", ".md"):
+                            self.assertNotIn(mark, p.read_text(encoding="utf-8"), p.name)
+        with self.subTest(route="held-lane", id="A1"):
+            shutil.rmtree(self.root / "out", ignore_errors=True)
+            self.fresh_manifest()
+            self.m["records"]["lane"] = [r for r in self.m["records"]["lane"] if r["path"] != held]
+            self.m["records"]["not_carried"] = [{"path": held, "why": "held for the fixture's founder"}]
+            self.passes("dry")
+            self.assertIn("- door 5001's round-2 A1: left, as named", (self.root / "out/land-msg.txt").read_text())
+
     def test_the_trailers_the_unit_id_and_the_joins_have_their_shapes(self):
         cases = [("co_author", lambda m: m["basis"].update(co_author="Claude Fable 5.1, after round 7 on 2026-10-14"),
                   "[basis].co_author is not a name and a version"),
