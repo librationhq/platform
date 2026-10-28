@@ -168,7 +168,8 @@ def door_count(fx, banner=False) -> str:
     """The doors count, naming its population: the door reports carried, of the door reports the hand saved and the
     manifest names as of the landing commit (carried or not; a report written after the commit is not counted, and the
     words say so). The verdicts count the carried reports only, and say so (6588 A2). Each held report that ends
-    REFUSED is named as not quoted, and each carried REFUSED report with no B heading as retold."""
+    REFUSED is named as not quoted, and where a door report is held the words say that no other ending of a held door
+    report is given; each carried REFUSED report with no B heading is named as retold."""
     n, ds = len(fx["doors"]), fx["doors"]
     verdicts = listing(f"{fmt(sum(r['last'] == v for r in ds))} ending {v}" for v in sorted({r["last"] for r in ds}))
     on = plural(n + len(fx["held_doors"]), "door report")
@@ -177,6 +178,8 @@ def door_count(fx, banner=False) -> str:
     h, b = fx["held_refused"], fx["bare"]
     if h:
         s += f"; {listing(f'`{x}`' for x in h)}, not carried, {'ends' if len(h) == 1 else 'end'} REFUSED and {'is' if len(h) == 1 else 'are'} not quoted"
+    if fx["held_doors"]:        # a held report's last line is read only to test it for REFUSED (`record_facts`)
+        s += "; a held door report's ending is given only where it is REFUSED, the one test made of its last line"
     if b:
         s += f"; {listing(f'`{x}`' for x in b)} {'ends' if len(b) == 1 else 'end'} REFUSED with no {B_HEAD} heading, retold by heading and last line"
     return s

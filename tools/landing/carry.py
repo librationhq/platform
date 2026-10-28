@@ -244,8 +244,9 @@ def readme(c, rps, g: str, part=None, lane=None) -> str:
     rule = ("**What a reader may conclude, and what not.** A door's report is a check by an agent that wrote none "
             "of what it read; its verdict covers what its heading says it read and is never a verdict on the "
             "landing commit, which the gate and CI judge. A maker's or an investigator's report is a claim, not a "
-            "check. Every file is the hand's saved bytes, with `<HOME>` standing for the account's home directory where a "
-            "header line says so (ruling 287, its one substitution); the "
+            "check. Every file is the hand's saved bytes, except that where its header line says so the engine wrote the "
+            "account's home directory as `<HOME>`, as many times as that line gives (ruling 287, its one substitution); "
+            "every other `<HOME>`, in a file with no such header or beyond that number, is the report's own text. The "
             "original's digest stands in the last column. A verdict cell gives SAFE or REFUSED only where the "
             f"report's last line is exactly that word; otherwise it reads \"{IN_REPORT}\", and the file holds the report's "
             "own words.\n")

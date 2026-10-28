@@ -1453,6 +1453,24 @@ class LandingEngine(unittest.TestCase):
         self.assertIn("The fold flips `folded` once. The checker moves, in the hand's words: The fixture's anchor moves with "
                       "its new trigger.", ent.split("\n")[3])
 
+    def test_a_held_safe_report_and_a_writers_home_token_are_said_plainly(self):
+        """A held door report that ends SAFE is named without its ending, and the doors count says that a held door
+        report's ending is given only where it is REFUSED. The code lane's README says that a `<HOME>` the engine did not
+        write, in a file with no header line saying so or beyond the number that line gives, is the report's own text."""
+        x = "exchange/session/DOOR-FX1-b-r2-5004.md"
+        self.m["records"]["lane"] = [r for r in self.m["records"]["lane"] if r["path"] != x]
+        self.m["records"]["not_carried"] = [{"path": x, "why": "held for the fixture's founder"}]
+        self.passes("dry")
+        o = self.root / "out"
+        msg, banner = ((o / n).read_text(encoding="utf-8") for n in ("land-msg.txt", "banner.txt"))
+        said = "a held door report's ending is given only where it is REFUSED, the one test made of its last line"
+        for t in (msg, banner):
+            self.assertIn(said, t)
+            self.assertNotIn("DOOR-FX1-b-r2-5004.md`, not carried, ends", t)
+        for g in ("doors", "makers"):
+            self.assertIn("every other `<HOME>`, in a file with no such header or beyond that number, is the report's own "
+                          "text.", " ".join((o / f"README-{g}.md").read_text(encoding="utf-8").split()))
+
     def test_the_trailers_the_unit_id_and_the_joins_have_their_shapes(self):
         cases = [("co_author", lambda m: m["basis"].update(co_author="Claude Fable 5.1, after round 7 on 2026-10-14"),
                   "[basis].co_author is not a name and a version"),
@@ -2165,10 +2183,10 @@ class LandingEngine(unittest.TestCase):
         msg, banner, readme = ((o / n).read_text(encoding="utf-8") for n in ("land-msg.txt", "banner.txt", "README-doors.md"))
         self.assertIn("The doors. 3 door reports carried, of the 4 door reports the hand saved and this manifest names as of this commit "
                       "(a report written after this commit, such as the CI door's review, is not counted); of the carried, 3 ending SAFE; `DOOR-FX1-a-5001.md`, "
-                      "not carried, ends REFUSED and is not quoted. Each carried door report", msg)
+                      "not carried, ends REFUSED and is not quoted; a held door report's ending is given only where it is REFUSED, the one test made of its last line. Each carried door report", msg)
         self.assertIn("THE DOORS. 3 carried door reports read it, of the 4 door reports the hand saved and this manifest names as of this commit "
                       "(a report written after this commit, such as the CI door's review, is not counted); of the carried, 3 ending SAFE; `DOOR-FX1-a-5001.md`, "
-                      "not carried, ends REFUSED and is not quoted.", banner)
+                      "not carried, ends REFUSED and is not quoted; a held door report's ending is given only where it is REFUSED, the one test made of its last line.", banner)
         self.assertIn("the records lane carries 4 reports of the 5 other reports the hand saved and this manifest names as of this commit in 1 "
                       "pull request after this one (ruling 279), and `DOOR-FX1-a-5001.md` is not carried.", banner)
         for t in (msg, ent):
