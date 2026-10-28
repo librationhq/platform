@@ -1425,9 +1425,12 @@ class Escalation(unittest.TestCase):
         # that scan is never empty. (2) Every spelling: each number's
         # spellings (`_spellings`) and the address are needles over every
         # text, read as raw text, and `pii.addresses_a_person` is false
-        # for every text. (3) Fields: this leg's own escalation row,
-        # manual-path record and seals are pinned whole here (key sets
-        # included); every other row and seal read here, from earlier
+        # for every text. (3) Fields: this leg's own escalation row and
+        # manual-path record are pinned whole here (key sets included);
+        # its own seals are pinned whole after `fixed` has form-checked
+        # and dropped their uuid- and stamp-class keys, so their key sets
+        # are pinned only in part here (W16 pins the backup seal's whole
+        # key set); every other row and seal read here, from earlier
         # legs, holds each of its deterministic fields to the class's own
         # closed set of values below; every uuid and timestamp is checked
         # as raw text against the form the product writes; and every
@@ -1436,6 +1439,10 @@ class Escalation(unittest.TestCase):
         # digit is parsed away. (4) The scope:
         # a covert encoding inside a value that already passes (3), such
         # as digits that a random uuid happens to contain, is outside it.
+        # So is what this leg never reads: campus B's seals (each seal
+        # read below names campus A), the folded `spine.events` copies,
+        # the export, and the 401, 404 and 409 bodies (W18 holds those
+        # bodies to PG-1's needles).
         for endpoint in PG2_ENDPOINTS:
             for needle in _needles(endpoint):
                 self.assertIn(needle, _carried(f"<{needle}>", [endpoint]))
@@ -1672,6 +1679,161 @@ class Escalation(unittest.TestCase):
             self.assertNotIn(page, self._listed())
         self.assertEqual(self._beat(None), {**GATE, "escalated": 0,
                                             "manual": 0, "failed": counted})
+
+    # ── W28-W30: the races a held human act decides ────────────────────
+    def _held(self, hold, contend):
+        """W20b's form for a human act: a second session holds an open
+        transaction in which `hold` ran the product's own act (its own
+        `conn.transaction()` is then a savepoint, so its row locks and rows
+        stay uncommitted); `contend` runs in a thread, and only once some
+        other backend waits on a lock (read as the owner from
+        `pg_stat_activity`, polled with a bound and no sleep) does the
+        holder commit. Returns what `contend` returned or raised, and how
+        many lock waiters the poll last read."""
+        holder = psycopg.connect(db_util.DSN)
+        self.addCleanup(holder.close)
+        holder.execute("SELECT set_config('app.tenant_id', %s, false)", (A,))
+        holder.commit()
+        holder.execute("SELECT 1")
+        hold(holder)
+        pid, got = holder.info.backend_pid, {}
+
+        def run():
+            try:
+                got["out"] = contend()
+            except BaseException as exc:  # reported below, never lost
+                got["exc"] = exc
+
+        thread = threading.Thread(target=run)
+        thread.start()
+        try:
+            give_up, waiting = time.monotonic() + 15, 0
+            while (not waiting and thread.is_alive()
+                   and time.monotonic() < give_up):
+                with self.conn.cursor() as cur:
+                    cur.execute("SELECT count(*) FROM pg_stat_activity "
+                                "WHERE wait_event_type = 'Lock' "
+                                "AND pid <> %s", (pid,))
+                    [(waiting,)] = cur.fetchall()
+        finally:
+            holder.commit()
+            thread.join(15)
+        self.assertFalse(thread.is_alive())
+        return got, waiting
+
+    # ── W28 ────────────────────────────────────────────────────────────
+    def test_w28_two_RECORDS_racing_on_one_page_leave_ONE_and_the_loser_gets_409(self):  # noqa: E501
+        self._roster(WITH_BACKUP)
+        page, card = self._overdue()
+        self._beat(FakeWire())
+        self._backdate_backup(page)
+        self.assertEqual(self._beat(FakeWire()), {**QUIET, "manual": 1})
+        self._login(OTHER_SEAT)
+        try:
+            got, waiting = self._held(
+                lambda holder: page_delivery.record_manual_fallback(
+                    holder, tenant_id=A, page_id=page, actor_ref=SEAT,
+                    outcome="attempted"),
+                lambda: self.client.post(_fallback(page),
+                                         json={"outcome": "attempted"}))
+        finally:
+            self._login(SEAT)
+        # Behaviour first: the loser is refused by the route, never a
+        # server error, and nothing of its own is written.
+        self.assertNotIn("exc", got, f"the route raised {got.get('exc')!r}")
+        self.assertEqual((got["out"].status_code, got["out"].json()),
+                         (409, {"detail":
+                                oncall_roster.MANUAL_FALLBACK_NOT_WAITING}))
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT actor_ref, outcome, reached_ref FROM "
+                        "spine.page_manual_fallbacks WHERE tenant_id = %s "
+                        "AND page_id = %s", (A, page))
+            self.assertEqual(cur.fetchall(), [(SEAT, "attempted", None)])
+        self.assertEqual(self._seal(WORD, "page_id", page),
+                         [(card, {"page_id": page, "outcome": "attempted",
+                                  "_actor": {"type": "human",
+                                             "ref": SEAT}})])
+        self.assertNotIn(page, self._listed())
+        self.assertTrue(waiting, "the second record never waited")
+
+    # ── W29 ────────────────────────────────────────────────────────────
+    def test_w29_an_ANSWER_racing_a_RECORD_wins_and_the_record_gets_409(self):  # noqa: E501
+        page, _ = self._manual()
+        got, waiting = self._held(
+            lambda holder: acknowledge_page(holder, tenant_id=A,
+                                            page_id=page,
+                                            actor_ref=OTHER_SEAT),
+            lambda: self.client.post(_fallback(page),
+                                     json={"outcome": "attempted"}))
+        # Behaviour first: with no row lock the record reads the page
+        # unanswered from its own snapshot, never waits, and answers 200.
+        self.assertNotIn("exc", got, f"the route raised {got.get('exc')!r}")
+        self.assertEqual((got["out"].status_code, got["out"].json()),
+                         (409, {"detail":
+                                oncall_roster.MANUAL_FALLBACK_NOT_WAITING}))
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.page_manual_fallbacks "
+                        "WHERE tenant_id = %s AND page_id = %s", (A, page))
+            self.assertEqual(cur.fetchone(), (0,))
+            cur.execute("SELECT acked_by FROM spine.pages "
+                        "WHERE tenant_id = %s AND page_id = %s", (A, page))
+            self.assertEqual(cur.fetchall(), [(OTHER_SEAT,)])
+        self.assertEqual(self._seal(WORD, "page_id", page), [])
+        self.assertNotIn(page, self._listed())
+        self.assertTrue(waiting, "the record never waited on the answer")
+
+    # ── W30 ────────────────────────────────────────────────────────────
+    def test_w30_an_ANSWER_between_a_pages_SELECTION_and_its_INTENT_sends_it_NOTHING(self):  # noqa: E501
+        # The backup's first-try selection has already read both pages
+        # unanswered when the wire's first send answers the other one, so
+        # only `_attempt`'s intent INSERT stands between it and a send.
+        self._roster(WITH_BACKUP)
+        pages = [_breach_page(self.conn, A)[0] for _ in range(2)]
+        self.assertEqual(self._beat(FakeWire())["accepted"], 2)
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.pages SET ack_deadline = now() - "
+                        "interval '1 minute' WHERE tenant_id = %s "
+                        "AND page_id = ANY(%s::uuid[])", (A, pages))
+            self.assertEqual(cur.rowcount, 2)
+        sweep_pages(self.conn, tenant_id=A, window_at=AFTER_HOURS)
+        self.assertEqual(self._beat(None), {**GATE, "escalated": 2,
+                                            "manual": 0, "failed": {}})
+        test = self
+
+        class AnsweringWire(FakeWire):
+            """On its first send, the page that send was not for is
+            answered through the console route, as another seat."""
+
+            answered = None
+
+            def send(self, *, endpoint, body, client_ref):
+                if not self.sent:
+                    [other] = [p for p in pages if p not in body]
+                    test._login(OTHER_SEAT)
+                    try:
+                        r = test.client.post(
+                            f"/api/console/pages/{other}/acknowledge",
+                            json={})
+                        self.answered = (other, r.status_code, r.json())
+                    finally:
+                        test._login(SEAT)
+                return super().send(endpoint=endpoint, body=body,
+                                    client_ref=client_ref)
+
+        wire = AnsweringWire()
+        out = self._beat(wire)
+        other = wire.answered[0]
+        [sent] = [p for p in pages if p != other]
+        [(attempt, *_)] = self._tries(sent)
+        self.assertEqual(wire.sent, [(EP_BACKUP, page_delivery.BACKUP_BODY
+                                      .format(page_id=sent), attempt)])
+        self.assertEqual(self._tries(other), [])
+        self.assertEqual(out, {**QUIET, "sent": 1, "accepted": 1})
+        self.assertEqual(wire.answered, (other, 200, {
+            "page_id": other, "acknowledged_by": OTHER_SEAT}))
+        quiet = FakeWire()
+        self.assertEqual(self._beat(quiet), QUIET)
+        self.assertEqual(quiet.sent, [])
 
 
 if __name__ == "__main__":

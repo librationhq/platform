@@ -98,7 +98,8 @@ deadline escalates to the backup, and the backup's to the manual path.
 Add a bounded re-send on refusal if a carrier's refusals prove passing.
 ponytail: one page's database refusal in the escalation or deadline step
 is counted by its type and the step goes on; the delivery steps still
-stop their pass on one (PG-1's residue). Give them the same per-page
+stop their pass on one: PG-1's steps and the backup's first try that PG-2
+added inside `deliver_due` alike. Give them all the same per-page
 isolation (PG-3's to cure).
 """
 from __future__ import annotations
@@ -341,7 +342,11 @@ def record_manual_fallback(conn, *, tenant_id: str, page_id: str,
     of the campus's own manual path, once, for a page in
     `manual_required` that nobody acknowledged. A HUMAN act: the actor is
     the caller's witnessed handle, never a body field. Raises
-    `ManualFallbackRefused` when the page is not waiting for a record."""
+    `ManualFallbackRefused`, writing nothing, when the page is not in
+    `manual_required`, is answered, or already has a record, a record
+    another seat committed while this one waited included: the row lock
+    orders a record behind an answer, and the one-record key decides a
+    second record at the insert."""
     if not has_visible_character(actor_ref):
         raise ValueError(
             "recording the manual path needs a named human: an unnamed "
@@ -349,24 +354,26 @@ def record_manual_fallback(conn, *, tenant_id: str, page_id: str,
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
-            "SELECT d.phase, p.acked_at IS NULL, p.card_id, "
-            "       EXISTS (SELECT 1 FROM spine.page_manual_fallbacks f "
-            "         WHERE f.tenant_id = %s AND f.page_id = d.page_id) "
+            "SELECT d.phase, p.acked_at IS NULL, p.card_id "
             "FROM spine.page_deliveries d "
             "JOIN spine.pages p ON p.tenant_id = d.tenant_id "
             "  AND p.page_id = d.page_id "
             "WHERE d.tenant_id = %s AND p.tenant_id = %s AND d.page_id = %s "
-            "FOR UPDATE OF d, p", (tenant_id, tenant_id, tenant_id, page_id))
+            "FOR UPDATE OF d, p", (tenant_id, tenant_id, page_id))
         row = cur.fetchone()
-        if (row is None or row[0] != "manual_required" or not row[1]
-                or row[3]):
+        if row is None or row[0] != "manual_required" or not row[1]:
             raise ManualFallbackRefused(
                 "this page is not waiting for a manual-path record")
         card_id = row[2]
         cur.execute(
             "INSERT INTO spine.page_manual_fallbacks (tenant_id, page_id, "
-            "actor_ref, outcome, reached_ref) VALUES (%s, %s, %s, %s, %s)",
+            "actor_ref, outcome, reached_ref) VALUES (%s, %s, %s, %s, %s) "
+            "ON CONFLICT ON CONSTRAINT page_manual_fallback_once DO NOTHING "
+            "RETURNING action_id",
             (tenant_id, page_id, actor_ref, outcome, reached_ref))
+        if cur.fetchone() is None:
+            raise ManualFallbackRefused(
+                "this page is not waiting for a manual-path record")
         payload = {"page_id": str(page_id), "outcome": outcome}
         if reached_ref is not None:
             payload["reached_ref"] = reached_ref
