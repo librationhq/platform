@@ -81,6 +81,7 @@ import unittest
 from packages.spine.tests import stranger_capture as capture
 from unittest import mock
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -88,6 +89,7 @@ import psycopg  # noqa: E402
 
 from packages.spine import worker  # noqa: E402
 from packages.spine.console.posture import read_send_posture  # noqa: E402
+from packages.spine.notify.cascade import plan_channels  # noqa: E402
 from packages.spine.notify.sms import SendRefused  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.understand.contracts import STEPS  # noqa: E402
@@ -128,6 +130,21 @@ EP = {WREN: "+15550151", OKAFOR: "+15550152", NADIA: "+15550153",
       TAM: "+15550154"}
 #: The second wire's addresses (ruling 71).
 MAIL = {ref: f"{ref}@example.edu" for ref in EP}
+#: The campus's own clock (Q-31). One name for both readers: the fixture
+#: writes it to `spine.tenants`, which is the zone `run_send` plans in, and
+#: the quiet-hours leg computes its window in it.
+CAMPUS_TZ = "America/Los_Angeles"
+
+
+def _quiet_window_covering(instant, tz=CAMPUS_TZ):
+    """The quiet-hours window moved to cover `instant` on the campus clock:
+    one hour before it to two hours after it, as whole `HH:MM` (the only
+    shape the schema admits) — `test_cascade_wire.py`'s covers-now idiom."""
+    local = instant.astimezone(ZoneInfo(tz))
+    # ponytail: covers a read up to about two hours after `instant`, ample
+    # for one beat; widen `end` if a caller ever waits longer.
+    return {"start": (local - timedelta(hours=1)).strftime("%H:%M"),
+            "end": (local + timedelta(hours=2)).strftime("%H:%M")}
 
 
 class _Rolled(Exception):
@@ -480,7 +497,7 @@ def prepare_living_campus(cls):
         # which could not hold a row until the campus had a clock.
         cur.execute("UPDATE spine.tenants SET timezone = %s "
                     "WHERE tenant_id = %s",
-                    ("America/Los_Angeles", T1))
+                    (CAMPUS_TZ, T1))
         # §5.5 step 4 — the resident who DECLARED that this building
         # blocks them. The most-at-risk mark is the person's own
         # statement about their own life, never our assignment.
@@ -1456,9 +1473,12 @@ class LivingLoop(unittest.TestCase):
             # The ratified quiet-hours window, moved to cover the present
             # moment — `test_cascade_wire.py`'s own fixture idiom. Rows
             # minted under it are HELD (`queued`, with a future clock).
+            # Never a fixed window: the end is exclusive, so a fixed
+            # `00:00`-`23:59` leaves campus 23:59 unheld.
             cur.execute("UPDATE spine.send_policy SET value = %s "
                         "WHERE policy_key = 'quiet_hours'",
-                        ('{"start": "00:00", "end": "23:59"}',))
+                        (json.dumps(_quiet_window_covering(
+                            datetime.now(timezone.utc))),))
         quiet = FakeWire()
         self._beat(wire=quiet)
         self.assertEqual(quiet.sent, [],
@@ -2939,6 +2959,41 @@ class LivingLoop(unittest.TestCase):
 
 def _boom(*_args, **_kwargs):
     raise RuntimeError("the sweep died")
+
+
+class QuietWindowHoldsAtEveryCampusMinute(unittest.TestCase):
+    """No database: the window the quiet-hours leg writes holds a routine
+    notice, asked of the product's own planner.
+
+    The leg writes `_quiet_window_covering(now)` and `run_send` then plans on
+    its own wall clock, a beat later. `MARGIN` stands for that gap, and it
+    stays under 30 seconds: from 30 on, 23:59:30 plus it falls on the next
+    day, which a fixed window holds, and this test could no longer tell the
+    two windows apart. The instants are the ones a fixed window gets wrong
+    or a calendar makes odd: campus 23:59:30 on a daylight-time night and
+    on a standard-time night, the minute an exclusive end leaves outside
+    `00:00`-`23:59`; and 01:30 on 2026-11-01 before and after the clocks go
+    back, the hour the campus clock shows twice."""
+
+    MARGIN = timedelta(seconds=5)
+    INSTANTS = ("2026-10-27T06:59:30+00:00", "2026-11-03T07:59:30+00:00",
+                "2026-11-01T08:30:00+00:00", "2026-11-01T09:30:00+00:00")
+
+    def test_the_window_holds_a_routine_notice_at_each_instant(self):
+        for iso in self.INSTANTS:
+            instant = datetime.fromisoformat(iso)
+            window = _quiet_window_covering(instant)
+            with self.subTest(instant=iso, window=window):
+                [plan] = plan_channels(
+                    urgency="routine", safety_adjacent=False,
+                    channels=("sms",), tenant_timezone=CAMPUS_TZ,
+                    quiet_hours=window, cascade_window_minutes=15,
+                    now=instant + self.MARGIN)
+                self.assertFalse(plan.refused, plan.reason)
+                self.assertIsNotNone(
+                    plan.deferred_until,
+                    "the window does not hold a routine notice at this "
+                    "instant, so the leg's quiet beat would send")
 
 
 if __name__ == "__main__":

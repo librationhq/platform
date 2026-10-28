@@ -16,6 +16,68 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-10-28 · THE LIVING LOOP'S QUIET BEAT IS HELD AT EVERY CAMPUS MINUTE
+> (LIVING-LOOP-CLOCK).** WHAT IT IS, IN THE UNIT'S OWN WORDS. A test cure for
+> the living loop's expired-apology test. Its quiet-hours leg used to write a
+> fixed window that cannot hold the last minute of the campus day, so the leg
+> failed whenever it ran in that minute; it now writes a window computed
+> around the present campus moment by one helper, `_quiet_window_covering`,
+> and the fixture and the helper read the campus timezone from one constant,
+> `CAMPUS_TZ`. A database-free witness, `QuietWindowHoldsAtEveryCampusMinute`,
+> asks the product's own channel planner whether the helper's window holds a
+> routine notice half a minute before midnight in daylight time and in
+> standard time, and on both sides of the repeated autumn hour. The named
+> replay binds the test module's bytes, so the stranger-source contract,
+> tools/stranger_sources.json, moves the one digest it keeps for that module,
+> and the checker-change register gains one entry for that move. WHAT IT DOES
+> NOT DO, AS THE CODE NAMES IT. It changes no product code: the quiet
+> predicate, the channel planner and the send path stay as they are, so the
+> window's exclusive end and the send path's own wall-clock read are
+> untouched; it does not give the beat one clock for its sends, which a
+> separate unit takes up; it does not cure the like daily failure a door
+> measured in another suite, whose window holds a single early-morning minute.
+> THE CHECKER MOVES. The stranger-source contract moves the digest it keeps
+> for packages/spine/tests/test_living_loop.py to the new bytes, and every
+> other field of the contract stays as it was; that test module gains one
+> helper and one database-free test class, and its quiet-hours leg takes the
+> helper's window; no existing assertion is edited, removed or loosened. THE
+> NUMBERS. The branch `claude/living-loop-clock-prep-6563` at `4eb5a151b` is 3
+> commits over `7d9185ace`: 4 files, +241 −3. The register entry the branch
+> heads "34 (provisional, living-loop-clock) · 2026-10-26" lands as entry 38,
+> the next number in main's register at this base (ruling 286), after the
+> provisional entries main reads in landing order as 32 (HARDENER-1 #327), 33
+> (AC-10 #332), 34 (STAGING-1 #334), 35 (MB-1 #336), 36 (#339) and 37
+> (LANDING-ENGINE #345); it adds no migration, so 0132 (#339) stays main's
+> last; the comment-stripped ENABLE ALWAYS anchor is 112 (main's, unmoved) and
+> the ENABLE ROW LEVEL SECURITY anchor 64, each measured over the merged
+> corpus by the tree's own stripper; of the 14 files
+> `tools/stranger_sources.json` binds, it touches
+> `packages/spine/tests/test_living_loop.py` (ruling 123);
+> `exchange/CHECKER_CHANGES.md` keeps every earlier line as written: the unit
+> only appends; the witnesses it adds: 1 `def test_` in
+> `packages/spine/tests/test_living_loop.py` (1 of the module's 21); it
+> changes the stranger-source contract; it does not change the capability
+> ledger; it moves no sealed path. A MERGED STATE. This landing is main at its
+> base merged with `claude/living-loop-clock-prep-6563` at `4eb5a151b`: 3
+> files at the tip's blob, 0 clean merges carrying both sides' patches, and 1
+> resolved file: `exchange/CHECKER_CHANGES.md`, main's file whole, then the
+> unit's 18 lines over `7d9185ace` whole, no line dropped; a generated landing
+> note numbers the entry. Over the engine's landing, the only file both sides
+> change is the checker-change register, where the unit's one entry follows
+> the other side's whole register by its append strategy. The unit adds this
+> manifest beside the engine's and changes no file the engine adds or
+> regenerates. THE DOORS. 2 carried door reports, of the 4 door reports on
+> this unit, read it: 2 ending SAFE. The signing door's report, the basis's
+> checker, and the final maker's are carried in this commit under
+> `evidence/doors/living-loop-clock-2026-10-28/` and
+> `evidence/makers/living-loop-clock-2026-10-28/`; the records lane carries 3
+> reports of the unit's other 5 in 1 pull request after this one (ruling 279),
+> and `DOOR-LIVING-LOOP-CLOCK-precheck-r2-6518.md` and
+> `DOOR-LIVING-LOOP-CLOCK-bypass-r2-6521.md` are not carried. WHAT DOES NOT
+> CHANGE. No assertion of the test module changes: each earlier assertion
+> stands, byte for byte, in its own test. It moves no sealed path, no
+> migration and no capability-ledger row.
+
 > **⟢ 2026-10-28 · THE LANDING ENGINE: A SINGLE TOOL THAT READS ONE MANIFEST
 > FOR EACH UNIT AND WRITES EACH LANDING TEXT FROM WHAT IT MEASURED
 > (LANDING-ENGINE, UNDER RULING 278).** WHAT IT IS, IN THE UNIT'S OWN WORDS.
