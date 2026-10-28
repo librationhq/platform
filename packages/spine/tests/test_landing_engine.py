@@ -1730,6 +1730,119 @@ class LandingEngine(unittest.TestCase):
         with mock.patch.object(merged, "after", stray):
             self.refuses("dry", "the staged set is not the branch-side files and the records: extra ['packages/spine/stray.py']")
 
+    # ---- each thin catalogue row's check, made to refuse by a tamper of the clone just before it (item D) ---------
+    def test_the_merged_state_compares_each_refuse_a_tamper_just_before_them(self):
+        """H10, H11, H18 and I12 (`merged.after`): the staged clone tampered just before the compares. A branch-side file
+        edited on disk only (H10) or staged too (H11); a main-side file edited on disk (H18); a carried record edited on
+        disk after it was staged (I12). Each refuses with its own row's line, and no earlier check refuses."""
+        unit = "packages/spine/unit.py"
+        cases = [("H10", lambda w, rec: put(w, unit, "TAMPERED = 1\n"), f"{unit} on disk is not the tip's blob"),
+                 ("H11", lambda w, rec: (put(w, unit, "TAMPERED = 1\n"), git(w, "add", unit)),
+                  f"{unit} in the index is not the tip's blob"),
+                 ("H18", lambda w, rec: put(w, "packages/spine/other.py", "OTHER = 2\n"),
+                  "the working tree differs from the index after staging"),
+                 ("I12", lambda w, rec: (Path(w) / rec[0]).write_text((Path(w) / rec[0]).read_text() + "tampered\n"),
+                  "the working tree differs from the index after staging")]
+        real = merged.after
+        for row, tamper, line in cases:
+            with self.subTest(row=row):
+                self.setUp()
+
+                def tampered(c, w, records, tamper=tamper):
+                    tamper(w, sorted(records))
+                    return real(c, w, records)
+                with mock.patch.object(merged, "after", tampered):
+                    self.refuses("dry", line)
+
+    def test_the_migration_anchors_each_refuse_a_tamper_just_before_them(self):
+        """H24 and H27 (`merged.migrations`): the merged test_migrations.py tampered on disk just before the reading. A
+        second ALWAYS anchor assertion (H24); L6 reading ALLOWED_WEAKENINGS without its default while the unit's new
+        migration has no key (H27)."""
+        tm = "packages/spine/tests/test_migrations.py"
+
+        def second(w):
+            s = (Path(w) / tm).read_text()
+            put(w, tm, s + "\n# " + merge.ALWAYS.search(s).group(0) + "\n")
+
+        def no_default(w):
+            put(w, tm, (Path(w) / tm).read_text().replace("ALLOWED_WEAKENINGS.get(version, [])", "ALLOWED_WEAKENINGS[version]"))
+        cases = [("H24", second, "test_migrations.py holds 2 ALWAYS anchor assertions, not one"),
+                 ("H27", no_default, "a new migration has no ALLOWED_WEAKENINGS key, and L6 no longer reads "
+                                     "ALLOWED_WEAKENINGS.get(version, [])")]
+        real = merged.migrations
+        for row, tamper, line in cases:
+            with self.subTest(row=row):
+                self.setUp()
+
+                def tampered(c, w, tamper=tamper):
+                    tamper(w)
+                    return real(c, w)
+                with mock.patch.object(merged, "migrations", tampered):
+                    self.refuses("dry", line)
+
+    def test_a_register_heading_the_tip_adds_twice_refuses(self):
+        """H21 (`merge.register_append`): a tip whose register addition carries its entry's heading twice refuses at
+        the heading count, before the entry is numbered."""
+        side = self.root / "twice"
+        git(self.root, "clone", "-q", "--template=", str(self.clone), str(side))
+        git(side, "checkout", "-q", "-b", "claude/fx1-twice", self.fx.tip)
+        r = (side / "exchange/CHECKER_CHANGES.md").read_text()
+        put(side, "exchange/CHECKER_CHANGES.md", r + "\n## 32 (provisional) · 2026-10-14 — the fixture unit's checker move\n")
+        git(side, "commit", "-q", "-am", "FX-1: the entry's heading twice")
+        tip = git(side, "rev-parse", "HEAD")
+        git(self.clone, "fetch", "-q", str(side), f"{tip}:refs/heads/claude/fx1-twice")
+        self.m["unit"].update(branch="claude/fx1-twice", tip=tip)
+        self.refuses("dry", "the unit's register headings do not stand once each in the merged register")
+
+    def test_the_basis_reading_refuses_a_message_tampered_just_before_it(self):
+        """T14 and T15 (`__main__.basis_reads`): the generated message tampered on disk just before the tree's own
+        evals/check_landing.py reads it. Its Landing-Basis key broken, so no basis reads (T14); its date moved, so the
+        basis reads but does not open as the manifest declares (T15)."""
+        cases = [("T14", ("Landing-Basis: ", "Landing-Basis-Broken: "), "check_landing.py --message reads no basis in the message"),
+                 ("T15", ("Landing-Basis: founder 2026-10-14", "Landing-Basis: founder 2026-10-13"),
+                  "the message's basis does not open as the manifest declares")]
+        real = cli.basis_reads
+        for row, (old, new), line in cases:
+            with self.subTest(row=row):
+                self.setUp()
+
+                def tampered(c, w, msg_path, records=False, old=old, new=new):
+                    p = Path(msg_path)
+                    self.assertIn(old, p.read_text())
+                    p.write_text(p.read_text().replace(old, new))
+                    return real(c, w, msg_path, records)
+                with mock.patch.object(cli, "basis_reads", tampered):
+                    self.refuses("dry", line)
+
+    def test_the_write_checks_each_refuse_a_tamper_of_the_clone_just_before_the_write(self):
+        """W2, W3, W5, W6 and W7 (`write.write`): the clone tampered just before the write. The wrapped banner holding the
+        Now anchor (W2); the log's last newline gone (W3); a line of the log edited (W5); a line of fix_plan.md removed
+        (W6); an untracked file left beside the edits (W7). Each refuses with its own row's line."""
+        log, plan = Path(landing.LOG), Path(landing.FIX_PLAN)
+        cases = [("W2", None, "the banner would not be an insertion only"),
+                 ("W3", lambda d: put(d, log, (d / log).read_text().rstrip("\n")),
+                  "the entry is not six lines appended after a blank line"),
+                 ("W5", lambda d: put(d, log, (d / log).read_text().replace("It stays.", "It moved.")),
+                  "a line was removed; discard the clone's edits"),
+                 ("W6", lambda d: put(d, plan, (d / plan).read_text().replace("# fix_plan\n", "", 1)),
+                  "a line was removed; discard the clone's edits"),
+                 ("W7", lambda d: put(d, "stray.txt", "left\n"),
+                  "the residue is not the staged files and the two edits: extra ['?? stray.txt']")]
+        real, wrap = write.write, write.wrap_banner
+        for row, tamper, line in cases:
+            with self.subTest(row=row):
+                self.setUp()
+
+                def tampered(c, d, banner, ent, pii, tamper=tamper):
+                    tamper(Path(d))
+                    return real(c, d, banner, ent, pii)
+                with contextlib.ExitStack() as stack:
+                    if tamper:
+                        stack.enter_context(mock.patch.object(write, "write", tampered))
+                    else:
+                        stack.enter_context(mock.patch.object(write, "wrap_banner", lambda t: wrap(t) + landing.NOW_ANCHOR))
+                    self.refuses("dry", line)
+
     def test_the_person_data_guard_refuses_a_receipt_shape_and_a_digest_claim(self):
         cases = [("J3", "Token " + "Zq" * 21 + "x here."), ("J4", "0" * 64 + "  some/path.md")]
         for row, line in cases:

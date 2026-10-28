@@ -8,7 +8,7 @@ Every row of the check catalogue in `exchange/session-2026-10-11-claude/INV-LAND
 
 Functions are named `module.function` under `tools/landing/`; tests by method name, without the class (`LandingEngine`). `E2E` is `test_dry_then_run_then_records_lands_the_fixture_staged_and_every_text_generated`; `inputs`, `origin`, `base` name the subTest rows of `test_the_inputs_refuse_each_way_the_windows_did`, `test_the_origin_refuses_each_way_the_windows_did` and `test_the_base_refuses_off_main_and_mid_merge`. **E2E tampers nothing, so a row whose only witness is E2E is counted unwitnessed** (door 5146's B5), and says so with `—`; E2E's gate leg and its records leg are the exceptions: the first tampers the run's message and adds a pushInsteadOf rule, the second moves and re-pins a lane row.
 
-**Counts** (rounds 4, 5 and 14, recounted by a script over the rows of the tables below: each row by its disposition column, and an implemented row's witness counted when its cell names a test that tampers a fixture, a subTest row of one, or "as <row>" for a row that does): implemented 116 · generated away 31 · dropped 1 — 148 rows. Of the 116 implemented, 77 name a tampered-fixture witness and 39 name none, each saying why; 6 of the 39 (B5, H20, I1, I2, I3, I8) are reached only by E2E, which tampers nothing, and T14 and T15 are reached by every dry run (`__main__.one_pass` calls `__main__.basis_reads`). The engine follow-up recounted these figures with a script over the rows after naming tamper witnesses for H2, H9 and I10. Round 2's headline said 82 of 117: it counted five E2E-only rows and H20, whose named tamper refuses first at H19 (door 5146's B5), and A11 has since moved to generated away. The maker's round-4 sabotage sweep ran 76 sabotages, every check rounds 3 and 4 changed and every earlier one, each against its named control after a load read: all 76 turned it red, across 44 distinct controls. Three of the id rules first stayed green, each phrase of their witness being reached by two rules; the witness was given a phrase per rule and the three were run again, red. The shared dry run is made lazily, so a sabotage that breaks it turns each test that needs it red by its own assertion, never the class's setUp (door 5146's round-2 A4). Round 5 sampled its own checks: 21 sabotages, each against its named control after a load read; 20 turned it red, and the run's own tip compare stayed green, a moved tip moving the texts' digest first (the gate's tip compare is witnessed by E2E's gate leg). Round 14 moved H2 and H9 to `—` (door 6546's B1): a sabotage that stops either check refusing left the whole module green, so neither row's named test made its check refuse.
+**Counts** (rounds 4, 5 and 14, recounted by a script over the rows of the tables below: each row by its disposition column, and an implemented row's witness counted when its cell names a test that tampers a fixture, a subTest row of one, or "as <row>" for a row that does): implemented 116 · generated away 31 · dropped 1 — 148 rows. Of the 116 implemented, 91 name a tampered-fixture witness and 25 name none, each saying why; 6 of the 25 (B5, H20, I1, I2, I3, I8) are reached only by E2E, which tampers nothing. The engine follow-up recounted these figures with a script over the rows after naming tamper witnesses for H2, H9 and I10, and then for H10, H11, H18, H21, H24, H27, I12, T14, T15, W2, W3, W5, W6 and W7: each of those fourteen rows names a test, or a subTest of one, that tampers the clone's working tree, its index, the tip's register, the merged test_migrations.py or the generated message just before its row's check, and asserts that check's own refusal; each row was measured by a sabotage that stops its check, which turned that row's test red. Round 2's headline said 82 of 117: it counted five E2E-only rows and H20, whose named tamper refuses first at H19 (door 5146's B5), and A11 has since moved to generated away. The maker's round-4 sabotage sweep ran 76 sabotages, every check rounds 3 and 4 changed and every earlier one, each against its named control after a load read: all 76 turned it red, across 44 distinct controls. Three of the id rules first stayed green, each phrase of their witness being reached by two rules; the witness was given a phrase per rule and the three were run again, red. The shared dry run is made lazily, so a sabotage that breaks it turns each test that needs it red by its own assertion, never the class's setUp (door 5146's round-2 A4). Round 5 sampled its own checks: 21 sabotages, each against its named control after a load read; 20 turned it red, and the run's own tip compare stayed green, a moved tip moving the texts' digest first (the gate's tip compare is witnessed by E2E's gate leg). Round 14 moved H2 and H9 to `—` (door 6546's B1): a sabotage that stops either check refusing left the whole module green, so neither row's named test made its check refuse.
 
 ## A. Inputs (21)
 
@@ -133,24 +133,24 @@ Functions are named `module.function` under `tools/landing/`; tests by method na
 | H7 | merge quit, no merge state | implemented | `merge.merge` | — git leaves none after `--quit`; nothing to tamper |
 | H8 | resolver's written bytes pinned | implemented | `merge.bespoke` (the pinned output sha256) | `test_a_bespoke_resolution_whose_hunks_moved_refuses` |
 | H9 | re-keyed old migration gone | implemented | `merge.migration_rekey`, then the staged set (`merged.after`) | `test_a_re_keyed_migration_left_staged_refuses` (the old file put back in the index just before the staged-set compare) |
-| H10 | branch-side file is the tip's blob on disk | implemented | `merged.after` | — exercised by every dry run |
-| H11 | branch-side file is the tip's blob in the index | implemented | `merged.after` | — exercised by every dry run |
+| H10 | branch-side file is the tip's blob on disk | implemented | `merged.after` | `test_the_merged_state_compares_each_refuse_a_tamper_just_before_them` H10 (a branch-side file edited on disk only, just before the compare) |
+| H11 | branch-side file is the tip's blob in the index | implemented | `merged.after` | `test_the_merged_state_compares_each_refuse_a_tamper_just_before_them` H11 (a branch-side file edited and staged, just before the compare) |
 | H12 | deletion policy | implemented | `merged.after` (a path deleted at the tip is absent) | — the fixture deletes nothing |
 | H13 | a both-sided clean merge carries both patches | implemented | `merged.after` (line multisets, both ways) | — exercised by the fixture's `shared.py`; no clean merge drops a line to tamper |
 | H14 | branch-side file count | generated away | computed and stated with its split (`texts.commits_sentence`) | E2E |
 | H15 | both-sides file set as expected | implemented | `merged.after` (undeclared both-sided refuses; a declared line-for-line file both sides did not change refuses) | `test_a_file_both_sides_changed_and_undeclared_refuses`; `test_a_hunk_count_or_a_declared_both_sides_file_that_is_not_refuses` |
 | H16 | no conflict marker left | implemented | `merged.after` (every branch-side text file, unless main or the tip carries the line) | — every strategy refuses its own leftover marker first |
 | H17 | contract, ledger and settings are main's | generated away | computed and stated (`texts.numbers_sentence`) | E2E |
-| H18 | contract working tree equals the index | implemented | `merged.after` (the whole working tree equals the index) | — exercised by every dry run |
+| H18 | contract working tree equals the index | implemented | `merged.after` (the whole working tree equals the index) | `test_the_merged_state_compares_each_refuse_a_tamper_just_before_them` H18 (a main-side file edited on disk, just before the compare) |
 | H19 | register base a prefix of the sides | implemented | `merge.register_append`; `manifest.load` resolves the register by no other strategy, so no row skips it (door 6333's B1), refuses a row naming it in another spelling, compared case-folded, and refuses any `[[merge.file]]` path that is not normal (`./`, `..`, a leading, doubled or trailing slash; door 6343's A4) | `test_main_rewriting_its_register_refuses_the_append`; `test_the_register_resolved_by_any_strategy_but_register_append_refuses`; `test_the_register_in_another_spelling_or_a_non_normal_merge_path_refuses` |
 | H20 | merged register is HEAD's whole then the addition | implemented | `merge.register_append` (hunk side for side, or the clean merge's bytes) | — H19's tamper refuses first (`merge.register_append`); E2E shows the composed bytes and tampers nothing |
-| H21 | named headings stand once | implemented | `merge.register_append` | — exercised by every dry run |
+| H21 | named headings stand once | implemented | `merge.register_append` | `test_a_register_heading_the_tip_adds_twice_refuses` (a tip whose register addition carries its entry's heading twice) |
 | H22 | migrations contiguous | implemented | `merged.migrations` | — `checks.deps` refuses first |
 | H23 | the last migration is the unit's | implemented | `merged.migrations` | — `checks.deps` refuses first |
-| H24 | exactly one ALWAYS assertion | implemented | `merged.migrations` | — exercised by every dry run |
+| H24 | exactly one ALWAYS assertion | implemented | `merged.migrations` | `test_the_migration_anchors_each_refuse_a_tamper_just_before_them` H24 (a second ALWAYS anchor assertion in the merged test_migrations.py) |
 | H25 | anchor literal equals the measured count | implemented | `merged.migrations` (ALWAYS and ROW LEVEL SECURITY) | `test_an_anchor_that_is_not_the_measured_count_refuses` |
 | H26 | ALLOWED_WEAKENINGS keys | implemented | `merged.migrations` (no duplicate key) | — a duplicate needs a file both sides change; the anchor test covers the module |
-| H27 | L6 reads the weakenings with a default | implemented | `merged.migrations` (a new migration without a key needs `ALLOWED_WEAKENINGS.get(version, [])`) | — exercised by the re-key test's 0004 |
+| H27 | L6 reads the weakenings with a default | implemented | `merged.migrations` (a new migration without a key needs `ALLOWED_WEAKENINGS.get(version, [])`) | `test_the_migration_anchors_each_refuse_a_tamper_just_before_them` H27 (L6 reads ALLOWED_WEAKENINGS without its default; the unit's new migration has no key) |
 | H28 | no migration staged | generated away | the staged set must equal the branch side and the records (`merged.after`), so nothing else is staged | — |
 | H29 | check_source passes | implemented | `merged.stranger` via `merged.after` | `test_check_source_refusing_the_merged_tree_refuses` |
 | H30 | router POST count | implemented | subsumed by H8: a bespoke resolution's output sha pins every decorator | as H8 |
@@ -172,7 +172,7 @@ Functions are named `module.function` under `tools/landing/`; tests by method na
 | I9 | carried record count and split | generated away | computed and stated (`texts.lane_counts`) | E2E |
 | I10 | staged set equals branch side plus records | implemented | `merged.after` | `test_a_stray_staged_path_refuses_at_the_staged_set_compare` |
 | I11 | staged added/modified split | generated away | computed and stated (`texts.commits_sentence`); the staged set is checked whole (I10) | E2E |
-| I12 | working tree equals the index after staging | implemented | `merged.after` | — exercised by every dry run |
+| I12 | working tree equals the index after staging | implemented | `merged.after` | `test_the_merged_state_compares_each_refuse_a_tamper_just_before_them` I12 (a carried record edited on disk after it was staged) |
 
 ## J. Person-data guard (6)
 
@@ -202,20 +202,20 @@ Functions are named `module.function` under `tools/landing/`; tests by method na
 | T11 | one `__BANNER_DOOR__`, its fill not already in the text | generated away | no fill: the signing door is named by the generator | — |
 | T12 | no placeholder after the fill | implemented | `write.write` | — as T5 |
 | T13 | wrap and opener rule | implemented | `write.wrap_banner`: a line never opens with a number (spelled in words) or with a marker (glued to the word before, a quotation never altered); a token longer than the wrap refuses | `test_a_banner_line_opening_with_a_digit_is_respelled_or_glued_never_left` |
-| T14 | the declared basis parses | implemented | `__main__.basis_reads` (the tree's own `evals/check_landing.py --message`) | — exercised by every dry run and E2E |
-| T15 | the basis opens as declared | implemented | `__main__.basis_reads` | — as T14 |
+| T14 | the declared basis parses | implemented | `__main__.basis_reads` (the tree's own `evals/check_landing.py --message`) | `test_the_basis_reading_refuses_a_message_tampered_just_before_it` T14 (the message's Landing-Basis key broken just before the tree's check_landing reads it) |
+| T15 | the basis opens as declared | implemented | `__main__.basis_reads` | `test_the_basis_reading_refuses_a_message_tampered_just_before_it` T15 (the message's basis date moved just before the reading) |
 
 ## W. The write (7)
 
 | row | check | disposition | where | witness |
 |---|---|---|---|---|
 | W1 | the Now anchor exactly once | implemented | `write.write` | `test_the_banner_already_present_or_two_now_anchors_or_the_entry_already_logged_refuses` |
-| W2 | the banner is an insertion only | implemented | `write.write` | — exercised by every dry run |
-| W3 | the entry is six lines after a blank | implemented | `write.write`, `write.append_entry`; `texts.generate` refuses an entry of another shape | — exercised by every dry run |
+| W2 | the banner is an insertion only | implemented | `write.write` | `test_the_write_checks_each_refuse_a_tamper_of_the_clone_just_before_the_write` W2 (the wrapped banner holding the Now anchor) |
+| W3 | the entry is six lines after a blank | implemented | `write.write`, `write.append_entry`; `texts.generate` refuses an entry of another shape | `test_the_write_checks_each_refuse_a_tamper_of_the_clone_just_before_the_write` W3 (the log's last newline gone) |
 | W4 | the entry not already in the log | implemented | `write.write` | as W1 |
-| W5 | the log appended only | implemented | `write.write` | — exercised by every dry run |
-| W6 | no line removed | implemented | `write.write` (numstat deletions of both files) | — exercised by every dry run |
-| W7 | the residue is the staged files and the two edits | implemented | `write.write` | — exercised by every dry run |
+| W5 | the log appended only | implemented | `write.write` | `test_the_write_checks_each_refuse_a_tamper_of_the_clone_just_before_the_write` W5 (a line of the log edited) |
+| W6 | no line removed | implemented | `write.write` (numstat deletions of both files) | `test_the_write_checks_each_refuse_a_tamper_of_the_clone_just_before_the_write` W6 (a line of fix_plan.md removed) |
+| W7 | the residue is the staged files and the two edits | implemented | `write.write` | `test_the_write_checks_each_refuse_a_tamper_of_the_clone_just_before_the_write` W7 (an untracked file left beside the two edits) |
 
 ## X. Anything else (1)
 
