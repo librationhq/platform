@@ -8,33 +8,37 @@
 # the final maker's report by its file name. Never the code door's report. `signing_door` is absent at dry and
 # named before `run`.
 #
-# The final maker: maker 6582's round-17 report (the last maker of the branch's head), which the hand saves from its
+# The final maker: maker 6586's round-18 report (the last maker of the branch's head), which the hand saves from its
 # hand-back at the path below before its dry run: line 1 is the save header "*Saved verbatim from the report of
 # <role> <N> on the landing engine; nothing below this line is added or removed.*", then one empty line, then the
 # report's bytes unchanged. Saved after this manifest's commit, it is pinned at the dry run (`sha256 = "at-dry"`,
 # admitted only with `tip = "self"`) and compared at run.
-# The lane: the engine reports in the hand's checkout whose bytes, as their records part's diff would hold them, the
-# ruling-241 screen finds clean: twenty-one, the Codex hand's second reversal preparation and its register preparation,
-# the round-8 to round-16 maker reports (makers 6511, 6516, 6519, 6537, 6538, 6539, 6551, 6566 and 6574), the round-10
-# ordinary and bypass doors' reports (6531, 6532), the banner doors' reports on the round-10, round-13, round-14,
-# round-15 and round-16 packages (6534, 6546, 6557, 6571, 6578), disclosure door 6569's report on the push of round 15,
-# and the CI records door's reviews of pull requests #343 and #344, saved in the header form above (the CI door's saves
-# name that door and the pull request in place of a role and a number). The two reviews do not match the glob below, so
-# each is named here.
-# Every other engine report the hand holds, 41 of them, maker 6504's round-7 report, precheck 6524's, the three
-# disclosure doors' (6533, 6544, 6556) and four investigators' (6321, 6407, 6459, 6508) among them,
-# is named not-carried with the class the screen gives it (a private working path, words the screen classes as new, or
-# both; investigator 6508's words classed new beside a refusal of the person-data guard) and waits on the founder's
-# word, beside the three held earlier: two prechecks for their person data and a bypass door's report held beside them.
-# Three reports on the unit come after this manifest's commit, so it can give none of their verdicts and pin none of
-# their bytes: the final maker's below, which it names by its path and whose digest the dry run fixes; the signing
-# door's, named before `run`; and the CI door's review of the landing's pull request, whose file no text can name.
+# The lane: 23 reports, each of whose bytes, as its records part's diff would hold them, the ruling-241
+# screen finds clean and the guard on person data passes, and whose paths into the account's home, where it has any,
+# are in the `<HOME>` token form: the Codex hand's second reversal preparation and its register preparation, the
+# round-8 to round-17 maker reports (makers 6511, 6516, 6519, 6537, 6538, 6539, 6551, 6566, 6574 and 6582), the
+# round-10 ordinary and bypass doors' reports (6531, 6532), the banner doors' reports on the round-10, round-13,
+# round-14, round-15, round-16 and round-17 packages (6534, 6546, 6557, 6571, 6578, 6585), disclosure door 6569's
+# report on the push of round 15, and the CI records door's reviews of pull requests #343 and #344. Each save opens
+# with a save line: nineteen with the header form above; the two reviews with that form, naming the CI door and the
+# pull request in place of a role and a number; and the Codex hand's two preparations with that hand's own line, which
+# names it and the time of the save. The two reviews do not match the glob below, so each is named here.
+# Each of the other 44 reports the glob below matched in the hand's checkout at this manifest's commit is named
+# not-carried and waits on the founder's word: 41, maker 6504's round-7 report, precheck 6524's, the three disclosure
+# doors' (6533, 6544, 6556) and four investigators' (6321, 6407, 6459, 6508) among them, with the reason each was held
+# for (a private working path, words the screen classed as new when it was held, or both; investigator 6508's words
+# classed new beside a refusal of the person-data guard), and the three held earlier, two prechecks for their person
+# data and a bypass door's report held beside them.
+# Reports on the unit are also written after this manifest's commit, and it can give none of their verdicts and pin
+# none of their bytes. Among them are the final maker's below, which it names by its path and whose digest the dry run
+# fixes; the signing door's, named before `run`; and each review the CI door writes of the code pull request or of a
+# records part, whose file no text can name. The counts of reports above leave all of them out.
 # A lane row pins its last line only where that line holds no private path and no commit outside this branch's
 # history; its sha256 binds every byte either way.
 #
-# Refreshed by maker 6328 against main 7d9185ace: the lane then named every engine report the record
-# held, the Codex hand's reversal reports among them, and the merge note was re-measured; the screen above has since
-# held most of them back. `base` stays the merge base of main and the tip, which checks.base requires
+# Refreshed by maker 6328 against main 7d9185ace: the lane then named seventeen engine reports, the Codex hand's
+# reversal reports among them, and the merge note was re-measured; fifteen of those seventeen are now held back, each
+# for the reason its not-carried row gives. `base` stays the merge base of main and the tip, which checks.base requires
 # (`git merge-base HEAD <tip>`); at main 7d9185ace it is still 35ce008d8, since the branch has not merged main.
 # Merging main into the branch is what would move it.
 
@@ -132,11 +136,11 @@ globs = ["exchange/session-2026-10-11-claude/*ENGINE*"]
 # split_bytes, ruling 290's threshold for this unit: the smallest multiple of 50,000 at or above D + A, where D is the
 # code PR's diff that a dry run measures with a one-line provisional final maker (418,118 bytes at 447e19e37, the
 # commit before this line's) and A = 120,000 bytes, an allowance for the real final maker's and signing door's reports
-# (the largest maker report saved so far is 56,966 bytes): D + A = 538,118, so 550,000. That is below the
-# 800,000-byte limit of the CI door (MAX_DIFF_BYTES), and below 761,123 bytes, the size of PR #335, which that door could
-# not judge. The same value splits the records lane (carry.lanes).
+# (the largest maker report saved before round 18 is maker 6481's, 56,949 bytes): D + A = 538,118, so 550,000. That is
+# below the 800,000-byte limit of the CI door (MAX_DIFF_BYTES), and below 761,123 bytes, the size of PR #335, which
+# that door could not judge. The same value splits the records lane (carry.lanes).
 split_bytes = 550_000
-final_maker = { path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-engine-r17-6582-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-engine-r18-6586-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/M-ENGINE-REVERSAL-5166-round2-preparation.md", sha256 = "a4fc42684c2a69f3c8696526f8a2fe9a65b2982f07a6ae40c437ac2fd65657b7", last = "PREPARED"},
   {path = "exchange/session-2026-10-11-claude/M-ENGINE-REGISTER-5169-preparation.md", sha256 = "208d063b9a6314c57314e91da481a6e17769c1870d30551de6e8e5c1313c5a99", last = "PREPARED"},
@@ -159,6 +163,8 @@ lane = [
   {path = "exchange/session-2026-10-11-claude/DOOR-CI-344-libration-door.md", sha256 = "487a45603b3b3e52ee5c8c4141fd3b05f3dbee1999004f8e855acdf6423e614a"},
   {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-engine-r16-6574-report.md", sha256 = "451951164f38b22032754e673b9ab6745d3bd033c0a3ff92e42cab32564f7a4f"},
   {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-banner-r5-6578.md", sha256 = "c4c054d4741f203a07e2a8d6804b35a2dfb7e32f7434fa83256efe7ca8d8a3e7"},
+  {path = "exchange/session-2026-10-11-claude/M-LANDING-ENGINE-engine-r17-6582-report.md", sha256 = "d3547c57e90f169f330b6a51ab05537e26a2bc59c6cb8ea32f64794baf72e50e"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-banner-r6-6585.md", sha256 = "9833bf7f1507a251c3c15ee0725a242ffc931d8da29141dfa3063e2a3e06d0e0"},
 ]
 not_carried = [
   {path = "exchange/session-2026-10-11-claude/DOOR-ENGINE-precheck-r3-6401.md", why = "its bytes fail the guard on person data, which names the kind phone; it is held for a decision of the founder"},
@@ -233,7 +239,7 @@ revert = "the engine's package, its test module, its manifests, its catalogue ma
 door = 5147
 round = 2
 id = "A1"
-disposition = "decided by the hand as the ruling cited here directs: only two reports sit in the code pull request, the final maker's and the signing door's, and that door is the checker named by the basis; each other report written before that pull request opens follows in a records part, except a report held back from the record, which the landing message names in its list of held reports with the reason, an exception of this record that is pending the founder and is not that ruling's direction; a review the CI door writes of that pull request, or of a records part, is written after the request opens and stays on it"
+disposition = "decided by the hand as the ruling cited here directs: only two reports sit in the code pull request, the final maker's and the signing door's, and that door is the checker named by the basis; each other report this manifest names follows in a records part, except a report held back from the record, which the landing message names in its list of held reports with the reason, an exception of this record that is pending the founder and is not that ruling's direction; a report on the unit other than those two that this manifest does not name sits in no pull request of this landing, and the engine refuses to check, dry-run or run while the hand's checkout holds such a report that its globs match; a review the CI door writes of the code pull request, or of a records part, is written after that request opens and stays on it"
 cite = "exchange/RULINGS_2026-10-14.md:9"
 
 [[decisions]]
