@@ -1,5 +1,6 @@
 """The evidence, in two lanes (ruling 279), with the account's home path redacted at
-carry (ruling 287) and the records lane split under the CI door's cap (ruling 290).
+carry (ruling 287) and the records lane split by the hand's size threshold (ruling 290):
+each part under it, unless it is one file over it alone (that ruling's remainder).
 
 The code lane, this commit, holds two reports, the final maker's and the signing
 door's, and a generated README in each of their directories. The unit's other
@@ -16,7 +17,9 @@ from . import WALLED, fmt, git, last_line, listing, plural, refuse, sha256, tree
 from .manifest import digest
 
 CAP_FILE, CAP_NAME, PREFIXES = "tools/door.py", "MAX_DIFF_BYTES", "MANIFEST_PREFIXES"
-RESERVE = 8_000        # ponytail: a fixed reserve for a part's log entry; `records` measures the real diff and refuses over the cap
+RESERVE = 8_000        # ponytail: a fixed reserve for a part's log entry; `records` measures the real diff, and `size_line`
+#                        refuses a part over the threshold unless it is one file alone (ruling 290's remainder, let through
+#                        even over the CI door's cap); a measured reserve if a part's entry ever outgrows it
 #: Ruling 290's split threshold when the manifest names none: well under the door's cap, because the door's working
 #: limit is below its cap (it could not judge PR #335 at 761,123 bytes, under its 800,000-byte MAX_DIFF_BYTES).
 SPLIT_DEFAULT = 400_000

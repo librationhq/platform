@@ -117,7 +117,7 @@ def load(path, text=None) -> dict:
     b = m.get("basis", {})
     if b.get("kind") not in ("founder", "unattended"):
         refuse("[basis].kind is neither founder nor unattended")
-    if "quote" in b:            # root's rule of 2026-10-26 under ruling 241: a ruling is cited, never its text typed
+    if "quote" in b:            # ruling 241 (exchange/RULINGS_2026-10-11.md:29): a ruling is cited, never its text typed
         refuse("[basis].quote is retired: a founder basis names its ruling by number and file:line, and says what it "
                "decides in the engine's own words as [basis].statement, never the ruling's text (ruling 241)")
     need = ("date", "ruling", "cite", "statement") if b["kind"] == "founder" else ()

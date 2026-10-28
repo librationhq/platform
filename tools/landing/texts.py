@@ -269,7 +269,7 @@ ENGINE_GLOSS = {13: "its three conditions for a landing", 278: "the landing engi
                 290: "records pull requests split by size for the CI door"}
 
 
-#: The records lane's basis, in the engine's own words (root's rule of 2026-10-26: a ruling cited, never quoted).
+#: The records lane's basis, in the engine's own words (ruling 241 (exchange/RULINGS_2026-10-11.md:29): a ruling is cited, never quoted).
 RECORDS_STATEMENT = "the code pull request takes two reports, and the other carried reports follow in records pull requests"
 
 
