@@ -92,7 +92,7 @@ def carried_bytes(rp: dict) -> str:
     """What lands: the redacted text, under a header line saying so when a substitution was made."""
     if not rp["subs"]:
         return rp["body"]
-    return (f"*Carried by the landing engine with the account's home path replaced by `<HOME>` (ruling 287), "
+    return (f"*Carried by the landing engine, the account's home directory written as `<HOME>` (ruling 287), "
             f"{plural(rp['subs'], 'time')}; the original's sha256 is `{rp['sha'][:16]}`, as this directory's README "
             f"records.*\n\n" + rp["body"])
 
@@ -213,8 +213,8 @@ def readme(c, rps, g: str, part=None, lane=None) -> str:
                 f"request is recorded at the merge, in the hand's state file; none is named here in advance.\n\n")
     else:
         role = ("the signing door's report, the Landing-Basis's checker, so the commit holds the report its basis "
-                "rests on (rule 38); the final maker's report is in its makers directory" if doors else
-                "the final maker's report, the claim the signing door read; the signing door's report, which the "
+                "rests on (rule 38); the last maker's report, the claim that door read, is in its makers directory" if doors else
+                "the last maker's report, the claim the signing door read; the signing door's report, which the "
                 "basis rests on, is in its doors directory")
         from .texts import record_facts
         held = record_facts(c, lane)["held"]
@@ -235,11 +235,11 @@ def readme(c, rps, g: str, part=None, lane=None) -> str:
     src = listing(sorted({f"`{Path(r['rel']).parent}/`" for r in rps if not r.get("placeholder")}))
     body += (f"Each file is the hand's saved bytes, read from the file of the same name at {src} in its checkout.\n\n"
              if src else "")
-    rule = ("**What a reader may conclude, and what not.** A door's report is a check, made by an agent that built "
-            "none of what it judged; its verdict covers what its heading says it read and is never a verdict on the "
+    rule = ("**What a reader may conclude, and what not.** A door's report is a check by an agent that wrote none "
+            "of what it read; its verdict covers what its heading says it read and is never a verdict on the "
             "landing commit, which the gate and CI judge. A maker's or an investigator's report is a claim, not a "
-            "check. Every file is the hand's saved bytes, the account's home path replaced by `<HOME>` where a header "
-            "line says so (ruling 287, its one substitution); the "
+            "check. Every file is the hand's saved bytes, with `<HOME>` standing for the account's home directory where a "
+            "header line says so (ruling 287, its one substitution); the "
             "original's digest stands in the last column. A verdict cell gives SAFE or REFUSED only where the "
             f"report's last line is exactly that word; otherwise it reads \"{IN_REPORT}\", and the file holds the report's "
             "own words.\n")

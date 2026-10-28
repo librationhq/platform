@@ -334,6 +334,142 @@ def toml(m) -> str:
     return "\n".join(out) + "\n"
 
 
+# ---- ruling 241 over the engine's own words (engine follow-up, item a) ----------------------------------
+def every_text(c, f, lane) -> dict:
+    """Every text the engine generates, rendered from a dry run's measured inputs (`c` is copied, never mutated): the
+    message, banner, log entry and the code lane's READMEs; each records README kind, the records entry and the records
+    message with both size lines; and the branches of door_count, refusal_sentence, lane_counts, not_carried and
+    redaction_sentence: nothing held, held, held and refused, a bare refusal, each singular and plural, banner and
+    message forms, and the advisories' head with a held row."""
+    import copy
+    out = {}
+
+    def bare_lane(names_):
+        """The lane with each named report's B headings dropped, the part lists rebuilt on the new rows (`where` reads
+        identity)."""
+        swap = {id(r): {**r, "b": []} for r in lane["code"] + lane["records"] if r["name"] in names_}
+        get = lambda r: swap.get(id(r), r)
+        return {**lane, "code": [get(r) for r in lane["code"]], "records": [get(r) for r in lane["records"]],
+                "parts": [[get(r) for r in p] for p in lane["parts"]]}
+
+    doors = [r for r in lane["code"] + lane["records"] if r["kind"] == "door"]
+    refused = [r["name"] for r in doors if r["last"] == "REFUSED"]
+    held1, held2 = ["DOOR-FX1-c-5007.md"], ["DOOR-FX1-c-5007.md", "M-FX1-5008-report.md"]
+    variants = {"none": ([], [], [], lane), "held-one": (held1, [], [], lane),
+                "held-two-refused-one": (held2, held1, [], lane), "held-refused-two": (held2 + ["DOOR-FX1-d-5009.md"],
+                                                                                   [held1[0], "DOOR-FX1-d-5009.md"], [], lane),
+                "bare-one": ([], [], refused[:1], bare_lane(refused[:1])),
+                "bare-two": ([], [], [d["name"] for d in doors[:2]], bare_lane([d["name"] for d in doors[:2]])),
+                "held-and-bare": (held1, held1, refused[:1], bare_lane(refused[:1]))}
+    adv = {"none": None, "held-one": ["held"], "held-two-refused-one": ["carried", "held"],
+           "held-refused-two": ["held", "held"]}
+    for v, (held, held_refused, bare, ln) in variants.items():
+        cc = copy.copy(c)
+        cc.m = copy.deepcopy(c.m)
+        cc.m["records"]["not_carried"] = [{"path": "exchange/session/" + n, "why": "held for the fixture's founder"} for n in held]
+        ds = by = texts.by_agent(r for r in ln["code"] + ln["records"] if r["kind"] == "door")
+        for doors_ in ([by] if v != "none" else [by, by[:1]]):
+            fx = {"doors": doors_, "held": held, "held_doors": [n for n in held if n.startswith("DOOR-")],
+                  "held_refused": held_refused, "bare": [n for n in bare]}
+            rows = []
+            for kind in adv.get(v) or []:
+                rows.append(f"- door 5001's round-2 \"**A1. A fixture advisory.**\": left, as named" if kind == "carried"
+                            else f"- door 5007's round-1 A1: left, as named; {texts.HELD}")
+            patches = [mock.patch.object(texts, "record_facts", lambda c_, l_, fx=fx: fx), mock.patch.object(carry, "home", lambda: HOME)]
+            if rows:
+                patches.append(mock.patch.object(texts, "advisories", lambda c_, l_, rows=rows: rows))
+            with contextlib.ExitStack() as stack:
+                for p in patches:
+                    stack.enter_context(p)
+                tag = f"{v}{'' if doors_ is ds else '-one-door'}"
+                for name, text in texts.generate(cc, f, ln).items():
+                    out[f"{tag}/{name}"] = text
+                out[f"{tag}/door_count-banner"] = texts.door_count(fx, banner=True)
+                out[f"{tag}/refusal_sentence"] = texts.refusal_sentence(cc, ln)
+                out[f"{tag}/not_carried"] = texts.not_carried(cc)
+    with mock.patch.object(carry, "home", lambda: HOME):
+        for k in range(1, len(lane["parts"]) + 1):
+            out[f"records-{k}/entry"] = texts.records_entry(c, lane, k)
+            for case, size in (("under", 1000), ("remainder", lane["limit"] + 1)):
+                out[f"records-{k}/message-{case}"] = texts.records_message(c, lane, k, carry.size_line(size, lane, 1))
+            for g in ("door", "reviewer", "maker"):
+                rows = [r for r in lane["parts"][k - 1] if carry.group(r) == g] or [{**lane["parts"][k - 1][0], "kind": g}]
+                out[f"records-{k}/README-{g}s"] = carry.readme(c, rows, g, part=k, lane=lane)
+    for n, subs in (("none", []), ("one", [1]), ("two", [1, 2])):
+        out[f"redaction-{n}"] = texts.redaction_sentence({"code": [], "records": [{"subs": s} for s in subs]})
+    return out
+
+
+#: The shapes a run of the engine's words may match a rulings file in and stay: one citation, path, hex id, session URL
+#: or code identifier (the shapes W/6509's instrument passes), or "ruling N".
+_STRIP = "()[]{}<>,.;:'\"`*"
+#: The trailer lines a checker on main parses word for word: evals/check_landing.py:246-248 (the session trailer by
+#: shape, the attribution trailer by name). The Landing-Basis is parsed by its key and its prefix only
+#: (evals/check_landing.py:241, BASIS_FORMS), so that prefix is set aside and the statement after it, the engine's own
+#: words, is screened.
+_PARSED_TRAILER = re.compile(r"^(?:Co-Authored-By|Claude-Session): ")
+_PARSED_BASIS = re.compile(r"^Landing-Basis: (?:founder \d{4}-\d{2}-\d{2}|unattended)")
+
+
+def _excused(span: str, hit: str) -> bool:
+    if not re.search(r"[A-Za-z0-9]", hit):       # no word at all: a markdown table's rule line (the instrument's own skip)
+        return True
+    toks = span.split(" ")
+    if len(toks) > 1:
+        return bool(re.fullmatch(r"(?i)rulings? \d+[.,;:)]?", span))
+    t = toks[0].strip(_STRIP)
+    return bool("claude.ai/code/session_" in t or re.fullmatch(r"[0-9a-f]{7,64}", t)
+                or re.fullmatch(r"(exchange/)?RULINGS_[\w.-]*(\.md)?(:\d+(-\d+)?)?", t) or re.fullmatch(r"[\w./-]*:\d+(-\d+)?", t)
+                or re.search(r"[\w.-]+/[\w./-]+", t) or re.search(r"\.(md|py|json|jsonl|sql)$", t)
+                or (" " not in hit and ("_" in toks[0] or "(" in toks[0])))
+
+
+def r241_runs(texts_: dict, lane, root=REPO, width=24) -> list:
+    """Each maximal run of the engine's own words (`texts.unquoted`, each line whitespace-normalized, the lines joined by
+    one space as W/6509's instrument joins them) that one of the tree's rulings files also holds, as (text name, line,
+    length): never the span. The corpus is `exchange/*RULINGS*` at the top level only (no walled subtree is walked). The
+    W/6319 founder files are outside the tree, so this cannot see them: the engine follow-up's render script screens
+    the same texts against them with the instrument. Memory stays small: the windows of the rendered texts form the set,
+    and each corpus file is scanned against it."""
+    rows_of, idx = {}, {}
+    for name, text in texts_.items():
+        rows = [(i, _PARSED_BASIS.sub("", " ".join(ln.split())).strip())
+                for i, ln in enumerate(texts.unquoted(text, lane).split("\n"), 1)]
+        rows = [(i, s) for i, s in rows if s and not _PARSED_TRAILER.match(s)]
+        n, starts = "", []
+        for i, s in rows:
+            starts.append((len(n) + (1 if n else 0), i))
+            n += (" " if n else "") + s
+        rows_of[name] = (n, starts)
+        for p in range(len(n) - width + 1):
+            idx.setdefault(n[p:p + width], []).append((name, p))
+    found = set()
+    for path in sorted((root / "exchange").glob("*RULINGS*")):
+        if path.is_file():
+            d = " ".join(path.read_text(encoding="utf-8").split())
+            found.update(w for w in (d[p:p + width] for p in range(len(d) - width + 1)) if w in idx)
+    cover = {}
+    for w in found:
+        for name, p in idx[w]:
+            cover.setdefault(name, set()).update(range(p, p + width))
+    out = []
+    for name, ps in sorted(cover.items()):
+        n, starts = rows_of[name]
+        ps = sorted(ps)
+        runs, a = [], ps[0]
+        for x, y in zip(ps, ps[1:] + [None]):
+            if y != x + 1:
+                runs.append((a, x + 1))
+                a = y
+        for a, b in runs:
+            hit = n[a:b].strip()
+            a2 = a + len(n[a:b]) - len(n[a:b].lstrip())
+            x0, y0 = n.rfind(" ", 0, a2) + 1, n.find(" ", a2 + len(hit))
+            if not _excused(n[x0:len(n) if y0 < 0 else y0], hit):
+                out.append((name, max(i for s, i in starts if s <= a2), b - a))
+    return out
+
+
 class LandingEngine(unittest.TestCase):
     """The engine end to end on the fixture, then one tampered fixture per refusal."""
 
@@ -443,7 +579,7 @@ class LandingEngine(unittest.TestCase):
         self.assertRegex(rev, r"reviewed reversal PR.*coupled functional, product and checker changes together")
         self.assertRegex(rev, r"Preserve.*carried reports.*README.*banner history.*session-log history")
         self.assertRegex(rev, r"dated reversal account pointing back to the original landing")
-        self.assertRegex(rev, r"scope, reason, authority and independent review")
+        self.assertRegex(rev, r"its scope, its reason, its authority and the independent review behind it")
         self.assertNotIn("git revert", rev, "a whole-commit revert would also remove historical proof")
         if entry:
             self.assertRegex(rev, r"Preserve the historical register entry 5 and its landing note")
@@ -464,9 +600,10 @@ class LandingEngine(unittest.TestCase):
         self.assertEqual(len(paragraphs), 1, "the generated records message needs an additive correction path")
         correction = paragraphs[0]
         self.assertIn(f"part {part}", correction)
-        self.assertRegex(correction, r"dated correction or supersession.*pointing back to the original records landing")
-        self.assertRegex(correction, r"Retain the original reports.*README.*session-log history")
-        self.assertRegex(correction, r"scope, reason, authority and independent review")
+        self.assertRegex(correction, r"dated correction or a superseding record.*points back to this records landing")
+        self.assertRegex(correction, r"names the reports it touches")
+        self.assertRegex(correction, r"Keep the original reports.*README.*session-log history")
+        self.assertRegex(correction, r"its scope, its reason, its authority and the independent review behind it")
         self.assertNotRegex(correction, r"git revert|takes .*out whole|nothing else")
 
     def test_a_functional_landing_without_a_register_addition_has_a_lawful_reversal(self):
@@ -580,7 +717,7 @@ class LandingEngine(unittest.TestCase):
         msg = (o / "land-msg.txt").read_text()
         self.assert_code_reversal(msg)
         self.assertIn("lands as entry 5, the next number in main's register", msg)       # ruling 286
-        self.assertIn("a checker that built none of it signed: door 5003's report, `DOOR-FX1-banner-5003.md`, SAFE, "
+        self.assertIn("a checker that wrote none of it signed, door 5003's report, `DOOR-FX1-banner-5003.md`, SAFE, "
                       "in this commit", msg)                                             # ruling 279's letter
         self.assertIn("- ruling 13, its three conditions for a landing (exchange/RULINGS_2026-09-12.md:262);", msg)
         self.assertIn('"**B1. The fixture\'s first finding wraps onto a second line.**"', msg)   # pasted across its wrap
@@ -593,8 +730,8 @@ class LandingEngine(unittest.TestCase):
         self.assertIn("left, as named (ruling 300, exchange/RULINGS_2026-10-14.md:15)", msg)    # a decision's cite, generated
         self.assertIn("\nThe advisories the manifest decides, each in its door's own heading (the rest stand in the carried "
                       "reports):\n", msg)                         # E8: the carried form, word for word, when nothing is held
-        self.assertIn("the witnesses it adds: 2 `def test_` in `packages/spine/tests/test_fixture_unit.py` (2 of the "
-                      "module's 2) and 1 `it(` or `test(` call and 1 `.each` table in `web/src/fixture.test.tsx` (of the "
+        self.assertIn("the witnesses it adds: 2 `def test_` in module `packages/spine/tests/test_fixture_unit.py` (2 of the "
+                      "module's 2) and 1 `it(` or `test(` call and 1 `.each` table in module `web/src/fixture.test.tsx` (of the "
                       "module's 1 call and 1 `.each` table)", msg)                     # the unit counted, named (5147 B2)
         self.assertIn("| its save header was re-cut |", (o / "README-records-1-doors.md").read_text())
         self.assertRegex((o / "README-records-1-makers.md").read_text(),       # a re-cut named elsewhere is no disclosure
@@ -647,7 +784,7 @@ class LandingEngine(unittest.TestCase):
         carried = (self.clone / "evidence/makers/fx-1-2026-10-14/M-FX1-5002-round2-report.md").read_text()
         self.assertIn("<HOME>/Work/x", carried)
         self.assertIn("<HOME>-Work-y", carried)
-        self.assertTrue(carried.startswith("*Carried by the landing engine with the account's home path replaced"))
+        self.assertTrue(carried.startswith("*Carried by the landing engine, the account's home directory written as `<HOME>`"))
         self.assertIn("lands as entry 5.*", (self.clone / "exchange/CHECKER_CHANGES.md").read_text())
         fp = (self.clone / "fix_plan.md").read_text()
         self.assertIn("## Now (top unchecked item = next pass's work)\n\n> **⟢ 2026-10-14 · EVERY FIXTURE IS KEPT", fp)
@@ -700,9 +837,9 @@ class LandingEngine(unittest.TestCase):
                 rmsg = (o / "records-1" / "land-msg.txt").read_text()
                 self.assert_records_correction(rmsg, 1)
                 self.assertTrue(rmsg.startswith("records: every fixture is kept by the schema — FX-1, the records lane, part 1 of 1"))
-                self.assertIn(f"Landing-Basis: founder 2026-10-14 · ruling 279 (exchange/RULINGS_2026-10-14.md:5): {texts.RECORDS_STATEMENT} · on "
-                              "ruling 13's three conditions (exchange/RULINGS_2026-09-12.md:262): the suite green, a checker that "
-                              "built none of it signs at the pull request, the basis in this commit", rmsg)
+                self.assertIn(f"Landing-Basis: founder 2026-10-14 · ruling 279 (exchange/RULINGS_2026-10-14.md:5): {texts.RECORDS_STATEMENT} · "
+                              "meeting ruling 13 (exchange/RULINGS_2026-09-12.md:262) three ways: the suite green, a checker that "
+                              "wrote none of it signs at this pull request, and this basis in the commit", rmsg)
                 self.assertNotRegex(rmsg.split("Landing-Basis: ")[1], r"\bdoor\b|500\d", "the records basis names no door")
                 self.assertNotRegex(rmsg.split("Landing-Basis: ")[1].split("\n")[0], r'— "|"Yes"', "no word of ruling 279's line quoted")
                 stated = int(re.search(r"its diff, measured as the CI door measures it, is ([\d,]+) bytes", rmsg).group(1).replace(",", ""))
@@ -1752,8 +1889,8 @@ class LandingEngine(unittest.TestCase):
         self.assertIn(f"- `DOOR-FX1-a-5001.md` (door 5001, its first read), which opens \"DOOR 5001: the ordinary door on FX-1, first read\": REFUSED{no_b}"
                       " — in the records lane, part 1;", msg)
         self.assertIn(f"Door 5001, its first read, `DOOR-FX1-a-5001.md`, which opens \"DOOR 5001: the ordinary door on FX-1, first read\": REFUSED{no_b}.", banner)
-        self.assertIn("quotes in its door's own words every refusal it carries that holds a `**B<n>.` heading; "
-                      "`DOOR-FX1-a-5001.md` ends REFUSED with none, retold by heading and last line.", ent)
+        self.assertIn("(one named only inside a quotation or a pasted heading is not listed); `DOOR-FX1-a-5001.md` ends "
+                      "REFUSED with no `**B<n>.` heading, retold by heading and last line.", ent)
         self.assertIn("The doors, in their reports' own words: 4 door reports carried, of the 4 door reports on this unit, "
                       "1 ending REFUSED and 3 ending SAFE; `DOOR-FX1-a-5001.md` ends REFUSED with no `**B<n>.` heading, retold "
                       "by heading and last line:", msg)
@@ -1770,8 +1907,8 @@ class LandingEngine(unittest.TestCase):
         self.m["records"]["not_carried"] = [{"path": x, "why": "held for the fixture's founder"}]
         self.passes("dry")
         ent = (self.root / "out/log-entry.txt").read_text(encoding="utf-8")
-        self.assertIn("quotes in its door's own words every refusal it carries that holds a `**B<n>.` heading; "
-                      "`DOOR-FX1-a-5001.md`, not carried, ends REFUSED and is not quoted.", ent)
+        self.assertIn("(one named only inside a quotation or a pasted heading is not listed); no carried report ends "
+                      "REFUSED; `DOOR-FX1-a-5001.md`, not carried, ends REFUSED and is not quoted.", ent)
         self.assertNotIn("every refusal in its door's own words.", ent)
         # 6476 B3: the message and the banner say on their own what their doors count counts, name the held report
         # that ends REFUSED as not quoted, and count the records lane against the unit's other reports; the entry and the
@@ -1804,8 +1941,9 @@ class LandingEngine(unittest.TestCase):
         self.assertIn("first read\": REFUSED, \"**B1. The fixture's first finding wraps onto a second line.**\" — in the records "
                       "lane, part 1;", msg)
         self.assertIn("`DOOR-FX1-a-5001.md`, REFUSED: \"**B1. The fixture's first finding wraps onto a second line.**\".", banner)
-        self.assertIn("The landing message carries every ruling it cites with its line and every refusal in its door's own "
-                      "words.", ent)
+        self.assertIn("The landing message lists, each with its line, every ruling its own words cite (one named only "
+                      "inside a quotation or a pasted heading is not listed); it quotes in its door's own words each carried "
+                      "door report's refusal that holds a `**B<n>.` heading.", ent)
         self.assertNotIn("holds no `**B<n>.` heading", msg + banner)
 
     def test_a_ruling_the_texts_name_without_its_line_refuses(self):
@@ -1853,6 +1991,46 @@ class LandingEngine(unittest.TestCase):
                 joined = " ".join(write.wrap_banner("w " * k + ids).replace("> ", " ").split())
                 self.assertIn(ids, joined, (ids, k))
             self.assertTrue(opened, f"some prefix puts a number of {ids!r} at a line's start")
+
+    def test_a_ruling_named_only_in_a_quoted_heading_is_not_claimed_as_listed(self):
+        """Door 6587's A2 (engine follow-up, item c): a door's heading, quoted in the message, names a ruling the law list
+        does not carry, because `named_rulings` sets quotations aside. The log entry's sentence is true of that: it claims
+        only the rulings the message's own words cite, and says a ruling named inside a quotation is not listed."""
+        p = self.root / "hand/exchange/session/DOOR-FX1-b-r2-5004.md"
+        p.write_text(p.read_text().replace("the second door on FX-1", "the second door on FX-1, under ruling 64"))
+        self.pin_hand()
+        self.passes("dry")
+        msg, ent = ((self.root / "out" / n).read_text(encoding="utf-8") for n in ("land-msg.txt", "log-entry.txt"))
+        self.assertIn("the second door on FX-1, under ruling 64\"", msg)           # the case: quoted, named
+        self.assertNotIn("- ruling 64,", msg)                                       # and not in the law list
+        self.assertNotIn("every ruling it cites with its line", ent)
+        self.assertIn("The landing message lists, each with its line, every ruling its own words cite (one named only "
+                      "inside a quotation or a pasted heading is not listed)", ent)
+
+    def test_with_no_carried_refusal_the_entry_says_so_plainly(self):
+        """Door 6588's A7 (engine follow-up, item c): when no carried report ends REFUSED, the log entry says so, and
+        claims nothing of refusals that do not exist."""
+        p = self.root / "hand/exchange/session/DOOR-FX1-a-5001.md"
+        p.write_text(report("# DOOR 5001: the ordinary door on FX-1, first read", "## BLOCKING\n\n**None.**", "SAFE"))
+        self.pin_hand()
+        self.passes("dry")
+        ent = (self.root / "out" / "log-entry.txt").read_text(encoding="utf-8")
+        self.assertIn("is not listed); no carried report ends REFUSED.", ent)
+        self.assertNotIn("every refusal", ent)
+        self.assertNotIn("REFUSED", (self.root / "out" / "land-msg.txt").read_text(encoding="utf-8").split("Reversal:")[0]
+                         .split("The doors")[1].split("The records.")[0])
+
+    def test_every_generated_text_copies_no_ruling_in_its_own_words(self):
+        """Ruling 241 over every text the engine generates (engine follow-up, item a): no run of 24 characters of the
+        engine's own words, in any branch's rendering, is also in one of the tree's rulings files, unless the run is a
+        citation, a path, a hex id, a session URL or a code identifier, or sits on a trailer a checker parses. A failure
+        names the text, the line and the run's length, never the run."""
+        rc, out = self.dried()
+        self.assertEqual(rc, 0, "the class's shared dry run refused: " + out[-600:])
+        c, f, lane = self._message_inputs
+        rendered = every_text(c, f, lane)
+        self.assertGreaterEqual(len(rendered), 60, sorted(rendered))
+        self.assertEqual(r241_runs(rendered, lane), [], "(text, line, length) of each run a rulings file holds")
 
 
 if __name__ == "__main__":

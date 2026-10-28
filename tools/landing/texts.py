@@ -26,7 +26,7 @@ DESCRIPTOR = re.compile(r"\b(?:as|after) (?:maker|door)s? \d+(?:'s)? round[- ]\d
 # ---- sentences ---------------------------------------------------------------------------------------
 def numstat_list(f) -> str:
     st = {"A": "added, ", "M": "", "D": "deleted, "}
-    return "; ".join(f"{p} ({st[s]}+{fmt(a)}{f' −{fmt(r)}' if r else ''})".replace(", )", ")") for p, s, a, r in f["numstat"])
+    return "; ".join(f"`{p}` ({st[s]}+{fmt(a)}{f' −{fmt(r)}' if r else ''})".replace(", )", ")") for p, s, a, r in f["numstat"])
 
 
 def commits_sentence(c, f) -> str:
@@ -90,7 +90,7 @@ def numbers_sentence(c, f) -> str:
     if moved:
         parts.append(f"it changes {listing(moved)}")
     if still:
-        parts.append(f"it changes neither {' nor '.join(still)}" if len(still) == 2 else f"it does not change {still[0]}")
+        parts.append(f"it leaves {' and '.join(still)} as main has them" if len(still) == 2 else f"it does not change {still[0]}")
     parts.append(f"it moves the sealed paths {listing(f['sealed_moved'])}" if f["sealed_moved"] else "it moves no sealed path")
     s = "; ".join(parts) + "."
     return s[0].upper() + s[1:]
@@ -104,12 +104,12 @@ def merge_sentence(c, f) -> list:
             f"The merge is `git merge --no-ff --no-commit {c.tip[:9]}`, then quit, so no merge state is left.")
            + " The gate's commit is one commit on main."]
     s = f"On this base {plural(len(k['tip']), 'branch-side file')} {'lands' if len(k['tip']) == 1 else 'land'} at the tip's blob"
-    s += f" ({listing(k['tip'])})" if k["tip"] else ""
+    s += f" ({listing(f'`{x}`' for x in k['tip'])})" if k["tip"] else ""
     if k["clean"]:
         s += (f"; {plural(len(k['clean']), 'file')} changed on both sides {'merges' if len(k['clean']) == 1 else 'merge'} clean, "
-              f"carrying both sides' patches line for line ({listing(k['clean'])})")
+              f"carrying both sides' patches line for line ({listing(f'`{x}`' for x in k['clean'])})")
     if k["deleted"]:
-        s += f"; {plural(len(k['deleted']), 'file')} deleted at the tip {'is' if len(k['deleted']) == 1 else 'are'} absent ({listing(k['deleted'])})"
+        s += f"; {plural(len(k['deleted']), 'file')} deleted at the tip {'is' if len(k['deleted']) == 1 else 'are'} absent ({listing(f'`{x}`' for x in k['deleted'])})"
     if k["resolved"]:
         s += (f"; {plural(len(k['resolved']), 'file')} {'is' if len(k['resolved']) == 1 else 'are'} resolved by one rule "
               "each, each asserting what it keeps and drops:")
@@ -174,18 +174,23 @@ def door_count(fx, banner=False) -> str:
 
 
 def refusal_sentence(c, lane) -> str:
-    """The log entry's sentence on refusals, true of the record: every refusal the landing carries is quoted in its door's
-    own words, save a carried report ending REFUSED with no B heading (retold by its heading and last line) and a
-    not-carried report ending REFUSED (named, never quoted)."""
+    """The log entry's sentence on the law list and the refusals, true of the record. The law list carries, each with
+    its line, every ruling the engine's own words cite: `named_rulings` sets quotations and pasted headings aside, so a
+    ruling named only inside a report's quoted heading is not listed, and the sentence says so. Then the refusals: when
+    no carried report ends REFUSED it says that plainly; each carried door report ending REFUSED with a `**B<n>.` heading
+    is quoted in its door's own words; a carried report ending REFUSED with no B heading is named as retold by its
+    heading and last line; a not-carried report ending REFUSED is named, never quoted."""
     fx = record_facts(c, lane)
     bare, held = fx["bare"], fx["held_refused"]
-    s = "The landing message carries every ruling it cites with its line and every refusal in its door's own words"
-    if not bare and not held:
-        return s + "."
-    s = ("The landing message carries every ruling it cites with its line, and quotes in its door's own words every "
-         "refusal it carries that holds a `**B<n>.` heading")
+    s = ("The landing message lists, each with its line, every ruling its own words cite (one named only inside a "
+         "quotation or a pasted heading is not listed)")
+    if not any(r["last"] == "REFUSED" for r in lane["code"] + lane["records"]):
+        s += "; no carried report ends REFUSED"
+    if any(r["last"] == "REFUSED" and r["b"] for r in fx["doors"]):
+        s += "; it quotes in its door's own words each carried door report's refusal that holds a `**B<n>.` heading"
     if bare:
-        s += f"; {listing(f'`{n}`' for n in bare)} {'ends' if len(bare) == 1 else 'end'} REFUSED with none, retold by heading and last line"
+        s += (f"; {listing(f'`{n}`' for n in bare)} {'ends' if len(bare) == 1 else 'end'} REFUSED with no `**B<n>.` heading, "
+              "retold by heading and last line")
     if held:
         s += f"; {listing(f'`{n}`' for n in held)}, not carried, {'ends' if len(held) == 1 else 'end'} REFUSED and {'is' if len(held) == 1 else 'are'} not quoted"
     return s + "."
@@ -232,7 +237,7 @@ def redaction_sentence(lane) -> str:
     hit = [r for r in lane["code"] + lane["records"] if r["subs"]]
     if not hit:
         return "No carried record contains the home path of the account."
-    return (f"{plural(len(hit), 'carried record')} had the account's home path replaced by `<HOME>` at carry "
+    return (f"{plural(len(hit), 'carried record')} had the account's home directory written as `<HOME>` at carry "
             f"({plural(sum(r['subs'] for r in hit), 'substitution')} in all; ruling 287, its one substitution), each "
             "saying so in a header line, its README pinning the original's sha256.")
 
@@ -246,12 +251,12 @@ def not_carried(c) -> str:
 
 #: Each named by reference, never his words reworded (ruling 241): ruling 13 by its conditions, not its sentence.
 ENGINE_GLOSS = {13: "its three conditions for a landing", 278: "the landing engine", 279: "two evidence lanes",
-                286: "the register's number generated at landing", 287: "the account's home path redacted at carry",
+                286: "the register's number generated at landing", 287: "the account's home directory masked at carry",
                 290: "records pull requests each kept below a size the CI door reads in full"}
 
 
 #: The records lane's basis, in the engine's own words (root's rule of 2026-10-26: a ruling cited, never quoted).
-RECORDS_STATEMENT = "the code pull request takes two reports, and every other report follows in a records pull request"
+RECORDS_STATEMENT = "the code pull request takes two reports, and the other carried reports follow in records pull requests"
 
 
 def ruling_line(c, n):
@@ -267,13 +272,14 @@ def basis_value(c, f, records=False) -> str:
         file, line = ruling_line(c, 279)        # generic form; no door named, and no word of the ruling's line quoted
         f13, l13 = ruling_line(c, 13)
         date = re.search(r"RULINGS_(\d{4}-\d{2}-\d{2})", file).group(1)
-        return (f"founder {date} · ruling 279 ({file}:{line}): {RECORDS_STATEMENT} · on ruling 13's three conditions "
-                f"({f13}:{l13}): the suite green, a checker that built none of it signs at the pull request, the basis in this commit")
+        return (f"founder {date} · ruling 279 ({file}:{line}): {RECORDS_STATEMENT} · meeting ruling 13 ({f13}:{l13}) "
+                "three ways: the suite green, a checker that wrote none of it signs at this pull request, and this basis in "
+                "the commit")
     b = c.m["basis"]
     sd = c.lanes_all[0]                   # the code lane's first report: the signing door's (a placeholder at dry)
     f13, l13 = ruling_line(c, 13)
-    cond = (f"on ruling 13's three conditions ({f13}:{l13}): the oracle's verdict in the gate's capture and in CI, "
-            f"a checker that built none of it signed: door {sd['agent']}'s report, `{sd['name']}`, SAFE, in this commit; "
+    cond = (f"meeting ruling 13 ({f13}:{l13}) three ways: the oracle's verdict in the gate's capture and in CI; "
+            f"a checker that wrote none of it signed, door {sd['agent']}'s report, `{sd['name']}`, SAFE, in this commit; "
             "and the basis declared here")
     if b["kind"] == "unattended":
         return f"unattended · {b.get('gloss', '')} · {cond}".replace(" ·  · ", " · ")
@@ -391,9 +397,9 @@ def witness_sentence(f) -> str:
 
     def one(p, n, t, tn=0, tt=0):
         if not p.endswith((".ts", ".tsx", ".js", ".jsx")):
-            return f"{fmt(n)} `def test_` in `{p}` ({fmt(n)} of the module's {fmt(t)})"
+            return f"{fmt(n)} `def test_` in module `{p}` ({fmt(n)} of the module's {fmt(t)})"
         each = f" and {plural(tn, '`.each` table')}" if tn else ""
-        return (f"{fmt(n)} `it(` or `test(` {'call' if n == 1 else 'calls'}{each} in `{p}` (of the module's "
+        return (f"{fmt(n)} `it(` or `test(` {'call' if n == 1 else 'calls'}{each} in module `{p}` (of the module's "
                 f"{plural(t, 'call')} and {plural(tt, '`.each` table')})")
     return "the witnesses it adds: " + listing(one(*x) for x in w)
 
@@ -476,7 +482,8 @@ def message(c, f, lane, law=None) -> str:
             + " Preserve the carried reports and their README records, all fix_plan.md banner history and "
               "session/HANDOFF_LOG.md session-log history. Append a dated reversal account pointing back to the original landing"
             + (" and its register entry" if f.get("entry_heading") else "")
-            + ", recording the scope, reason, authority and independent review. Correct records-only parts by dated "
+            + ", recording its scope, its reason, its authority and the independent review behind it. Correct records-only "
+              "parts by dated "
               "correction or supersession, retaining their original reports and log history.", "",
             trailers(c, f).rstrip("\n")]
     return "\n".join(out) + "\n"
@@ -554,7 +561,7 @@ def entry(c, f, lane) -> str:
     held = record_facts(c, lane)["held"]
     nc = (f"Not carried: {listing(f'`{x}`' for x in held)}, {'each ' if len(held) > 1 else ''}named in the landing message with "
           "the hand's reason. " if held else "")
-    basis = f"Basis: {basis_value(c, f)}. {lane_counts(c, lane)} {redaction_sentence(lane)} {nc}{refusal_sentence(c, lane)}"
+    basis = f"Its basis: {basis_value(c, f)}. {lane_counts(c, lane)} {redaction_sentence(lane)} {nc}{refusal_sentence(c, lane)}"
     return f"\n{head}\n\n{summary}\n\n{basis}\n"
 
 
@@ -605,7 +612,7 @@ def records_entry(c, lane, k: int) -> str:
     head = f"## {c.today} — records landing: {u['title']}, the records lane, part {k} of {n} ({u['id']}, ruling 279)"
     ent = (f"\n{head}\n\n{plural(len(part), 'report')} on {u['id']}, after its code landing, in "
            f"{listing(d + '/' for d in dirs)}, and a generated README-records-{k}.md in each of them; "
-           f"{redaction_sentence({'code': [], 'records': part})}\n\nBasis: {basis_value(c, {}, records=True)}.\n")
+           f"{redaction_sentence({'code': [], 'records': part})}\n\nIts basis: {basis_value(c, {}, records=True)}.\n")
     guard_name(ent, "the records entry")
     return tidy(ent)
 
@@ -620,15 +627,16 @@ def records_message(c, lane, k: int, capline: str) -> str:
     f279, l279 = ruling_line(c, 279)
     f290, l290 = ruling_line(c, 290)
     msg = "\n".join([f"records: {u['title']} — {u['id']}, the records lane, part {k} of {n} (rulings 279 290; rule 38)", "",
-                     f"The records lane of {u['id']} (ruling 279, {f279}:{l279}), part {k} of {n}: {plural(len(part), 'report')} the "
-                     f"orchestrating hand saved for this unit, under rule 38 (exchange/STANDING_AUTHORITY.md:158), after the "
-                     f"code landing brought the reports its basis rests on, each directory with a generated "
-                     f"README-records-{k}.md in {listing(d + '/' for d in dirs)}:", *names_, "",
+                     f"Part {k} of {n} of {u['id']}'s records lane (ruling 279, {f279}:{l279}): {plural(len(part), 'report')} "
+                     f"the hand saved for this unit, carried under rule 38 (exchange/STANDING_AUTHORITY.md:158) once the code "
+                     f"landing had brought the reports its basis rests on. Each directory written here gets its own "
+                     f"README-records-{k}.md, generated: {listing(d + '/' for d in dirs)}. The files:", *names_, "",
                      f"{redaction_sentence({'code': [], 'records': part})} Under ruling 290 ({f290}:{l290}), {capline}. "
                      "The door that reads this pull request is recorded at the merge, in the hand's state file.", "",
-                     f"Correction: Append a dated correction or supersession for part {k}, pointing back to the original records landing "
-                     "and naming the affected reports, scope, reason, authority and independent review. Retain the original reports "
-                     "and their README records and session/HANDOFF_LOG.md session-log history, including evidence that is no longer current.", "",
+                     f"Correction: to correct part {k}, append a dated correction or a superseding record that points back to this "
+                     "records landing, names the reports it touches, and records its scope, its reason, its authority and the "
+                     "independent review behind it. Keep the original reports, their README records and the session-log history "
+                     "in session/HANDOFF_LOG.md, the evidence that is no longer current included.", "",
                      trailers(c, {}, records=True).rstrip("\n")]) + "\n"
     if DESCRIPTOR.search(msg):
         refuse("the records message carries a round descriptor")
