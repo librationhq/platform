@@ -98,8 +98,10 @@ deadline escalates to the backup, and the backup's to the manual path.
 Add a bounded re-send on refusal if a carrier's refusals prove passing.
 ponytail: one page's database refusal in the escalation or deadline step
 is counted by its type and the step goes on; the delivery steps still
-stop their pass on one (PG-1's residue). Give them the same per-page
-isolation (PG-3's to cure).
+stop their pass on one. That is PG-1's residue in its own steps, and the
+same residue in the backup's first try, which PG-2 added to
+`deliver_due` beside them. Give all of them the same per-page isolation
+(PG-3's to cure).
 """
 from __future__ import annotations
 
@@ -340,8 +342,25 @@ def record_manual_fallback(conn, *, tenant_id: str, page_id: str,
     """`page.manual_fallback_recorded`: a witnessed seat records the outcome
     of the campus's own manual path, once, for a page in
     `manual_required` that nobody acknowledged. A HUMAN act: the actor is
-    the caller's witnessed handle, never a body field. Raises
-    `ManualFallbackRefused` when the page is not waiting for a record."""
+    the caller's witnessed handle, never a body field.
+
+    Every refusal writes nothing. It raises:
+    - `ValueError` when `actor_ref` has no visible character, before it
+      reads anything;
+    - the tenancy guard's `ValueError` when this session's tenant is
+      unreadable, unset, or not `tenant_id`;
+    - `ManualFallbackRefused` (a `ValueError`) when the page has no
+      escalation row, is not in `manual_required`, is answered, or already
+      has a record. The one-record key decides the last, at the INSERT,
+      so a record that committed while this call waited on the page's row
+      lock is refused here too, never let out as a key error;
+    - the database's own error, unchanged, for an argument the schema
+      refuses: an outcome outside the three, a `reached_ref` out of shape
+      or given with another outcome (or missing with `reached`), or a
+      `page_id` that is not a uuid. The route's model and path type refuse
+      each of these first;
+    - psycopg's own error when the connection or the server fails (a lost
+      connection, a cancelled statement), as for any database call."""
     if not has_visible_character(actor_ref):
         raise ValueError(
             "recording the manual path needs a named human: an unnamed "
@@ -349,24 +368,29 @@ def record_manual_fallback(conn, *, tenant_id: str, page_id: str,
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
-            "SELECT d.phase, p.acked_at IS NULL, p.card_id, "
-            "       EXISTS (SELECT 1 FROM spine.page_manual_fallbacks f "
-            "         WHERE f.tenant_id = %s AND f.page_id = d.page_id) "
+            "SELECT d.phase, p.acked_at IS NULL, p.card_id "
             "FROM spine.page_deliveries d "
             "JOIN spine.pages p ON p.tenant_id = d.tenant_id "
             "  AND p.page_id = d.page_id "
             "WHERE d.tenant_id = %s AND p.tenant_id = %s AND d.page_id = %s "
-            "FOR UPDATE OF d, p", (tenant_id, tenant_id, tenant_id, page_id))
+            "FOR UPDATE OF d, p", (tenant_id, tenant_id, page_id))
         row = cur.fetchone()
-        if (row is None or row[0] != "manual_required" or not row[1]
-                or row[3]):
+        if row is None or row[0] != "manual_required" or not row[1]:
             raise ManualFallbackRefused(
                 "this page is not waiting for a manual-path record")
         card_id = row[2]
+        # The key, not a read, decides "already recorded": this INSERT
+        # waits for a record another call has not yet committed and then
+        # sees it, which this call's earlier read never can.
         cur.execute(
             "INSERT INTO spine.page_manual_fallbacks (tenant_id, page_id, "
-            "actor_ref, outcome, reached_ref) VALUES (%s, %s, %s, %s, %s)",
+            "actor_ref, outcome, reached_ref) VALUES (%s, %s, %s, %s, %s) "
+            "ON CONFLICT ON CONSTRAINT page_manual_fallback_once DO NOTHING "
+            "RETURNING action_id",
             (tenant_id, page_id, actor_ref, outcome, reached_ref))
+        if cur.fetchone() is None:
+            raise ManualFallbackRefused(
+                "this page is not waiting for a manual-path record")
         payload = {"page_id": str(page_id), "outcome": outcome}
         if reached_ref is not None:
             payload["reached_ref"] = reached_ref
