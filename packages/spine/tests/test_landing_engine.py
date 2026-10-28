@@ -32,7 +32,7 @@ REPO = Path(__file__).resolve().parents[3]
 import sys  # noqa: E402
 sys.path.insert(0, str(REPO))
 from tools import landing  # noqa: E402
-from tools.landing import __main__ as cli, carry, checks, gate, manifest, texts, write  # noqa: E402
+from tools.landing import __main__ as cli, carry, checks, gate, manifest, merge, merged, texts, write  # noqa: E402
 
 GH = "https://github.com/librationhq/platform.git"
 HOME = "/Users/fixture-account"           # a fictional home: the redaction's subject in these tests
@@ -1664,6 +1664,50 @@ class LandingEngine(unittest.TestCase):
         m["unit"]["base"] = self.fx.base
         self.m = m
         self.refuses("check", "2026-10-12 — the predecessor's entry\" 0 times, not once")
+
+    def test_a_merge_tree_that_prints_no_tree_refuses(self):
+        """H2 (6557 A1; engine follow-up, item e): when `git merge-tree` fails and prints no tree, the engine refuses with
+        that reason. Real git fails here: the call reaches git with a merge base that names no object."""
+        m = self.m
+        m["unit"].update(id="FX-2", title="every fixture cut onto a predecessor lands", branch="claude/fx2-5006",
+                         tip=self.fx.fx2_tip)
+        m["merge"] = {"mechanics": "merge-tree", "predecessor_tip": self.fx.pred, "file": [
+            {"path": "exchange/CHECKER_CHANGES.md", "strategy": "register-append", "clean_ok": True},
+            {"path": "ARCHITECTURE_MAP.md", "strategy": "regenerate-map"}]}
+        m["substance"]["what_it_is"] = 'Its module opens: "FIXTURE-2 — CUT ONTO ITS PREDECESSOR."'
+        real = merge.run
+
+        def no_base(argv, **kw):
+            if "merge-tree" in [str(a) for a in argv]:
+                argv = [f"--merge-base={'0' * 40}" if str(a).startswith("--merge-base=") else a for a in argv]
+            return real(argv, **kw)
+        with mock.patch.object(merge, "run", no_base):
+            self.refuses("dry", "git merge-tree printed no tree")
+
+    def test_a_re_keyed_migration_left_staged_refuses(self):
+        """H9 (6557 A1; engine follow-up, item e): a re-keyed migration's old file put back in the index and on disk just
+        before the compare (as if `merge.migration_rekey` had left it) refuses at `merged.after`'s staged-set compare."""
+        self.main_moves("db/migrations/0003_main.sql", "SELECT 1;\n")
+        self.m["merge"]["file"].append({"path": "db/migrations/0003_c.sql", "strategy": "migration-rekey"})
+        real = merged.after
+
+        def left(c, w, records):
+            git(w, "checkout", c.tip, "--", "db/migrations/0003_c.sql")
+            return real(c, w, records)
+        with mock.patch.object(merged, "after", left):
+            self.refuses("dry", "the staged set is not the branch-side files and the records: extra ['db/migrations/0003_c.sql']")
+
+    def test_a_stray_staged_path_refuses_at_the_staged_set_compare(self):
+        """I10 (engine follow-up, item e): a path staged beside the branch-side files and the records (here one added to
+        the index just before the compare) refuses at `merged.after`'s staged-set compare."""
+        real = merged.after
+
+        def stray(c, w, records):
+            put(w, "packages/spine/stray.py", "STRAY = 1\n")
+            git(w, "add", "packages/spine/stray.py")
+            return real(c, w, records)
+        with mock.patch.object(merged, "after", stray):
+            self.refuses("dry", "the staged set is not the branch-side files and the records: extra ['packages/spine/stray.py']")
 
     def test_the_person_data_guard_refuses_a_receipt_shape_and_a_digest_claim(self):
         cases = [("J3", "Token " + "Zq" * 21 + "x here."), ("J4", "0" * 64 + "  some/path.md")]
