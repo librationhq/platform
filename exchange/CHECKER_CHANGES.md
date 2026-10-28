@@ -2236,3 +2236,16 @@ The apply harness printed:
 - **Digest:** the next digest after the landing.
 
 *Landing note, generated at landing (ruling 286): the unit's entry, from the heading "34 (provisional, living-loop-clock) · 2026-10-26" to this note, lands as entry 38.*
+
+## 39 (provisional, engine-followup) · 2026-10-28 — the landing engine's generated texts are in its own words, and their counts name what they count (rulings 241, 278, 279 and 286)
+
+*Entered by the maker on this unit's own branch. The heading's number is provisional: the landing generates it (ruling 286).*
+
+- **What moved:** `tools/landing/texts.py` and `tools/landing/carry.py` change the fixed words of the texts the engine generates. The records message's opening sentence and correction paragraph, the code message's reversal paragraph, both basis statements, the gloss of ruling 287, the redaction sentence, the carried-file header, the verdict cell's fallback phrase and the README lines are re-worded, so that in the fixture's renders no run of 24 characters of the engine's own words is also in one of the tree's rulings files, a run that is wholly a citation, a path, a hex id, a session URL, a code identifier or table syntax, or a trailer prefix a checker parses, aside (`exchange/RULINGS_2026-10-11.md:29`, ruling 241).
+- **The log entry's sentence:** it now says the law list carries the rulings the message's own words cite, and that one named only inside a quotation or a pasted heading is not listed; when no carried report ends REFUSED, it says so.
+- **The counts:** the doors count, the records lane's count, the banner's lane sentence, the not-carried sentence and the code lane's README now count against the reports the hand saved and the manifest names as of the landing commit; the doors count says that a report written after the commit is not counted, and that its verdicts count the carried reports.
+- **Witnesses added:** `test_every_generated_text_copies_no_ruling_in_its_own_words`, `test_a_ruling_named_only_in_a_quoted_heading_is_not_claimed_as_listed`, `test_with_no_carried_refusal_the_entry_says_so_plainly`, `test_the_counts_name_what_they_count_with_nothing_held`, and three tamper witnesses: `test_a_merge_tree_that_prints_no_tree_refuses`, `test_a_re_keyed_migration_left_staged_refuses` and `test_a_stray_staged_path_refuses_at_the_staged_set_compare`. `tools/landing/CATALOGUE_MAP.md` names the last three in its rows H2, H9 and I10.
+- **The checker moves:** only the engine's own test module moves, `packages/spine/tests/test_landing_engine.py`: the assertions on the re-worded sentences assert the new words, element for element; tests are added, and none is removed or skipped.
+- **What it does not do:** it changes no landed manifest, no landed record and no checker outside the engine's own module. Texts generated on the earlier engine differ from what this one generates, so a package dried before this lands is dried again.
+- **Revert:** a reviewed reversal PR that restores the two engine files, the catalogue map and the test module together, keeping this entry and its landing note.
+- **Left for the landing:** this entry's number alone, which the landing generates (ruling 286).
