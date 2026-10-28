@@ -7,8 +7,8 @@
 # DOOR-K1-NATIVE-REFUSAL-banner[-rN]-NNNN.md ([records].door_tag) and naming the final maker's report by its file name.
 # `signing_door` is absent at dry and named before `run`.
 #
-# The final maker: the landing-prep maker's report, saved by the hand after this manifest's commit, so its sha256 is
-# pinned at the dry run ("at-dry", admitted only with `tip = "self"`). Every save opens with the line "*Saved verbatim
+# The final maker: the report of the landing-prep maker whose commit holds this manifest as it now stands, saved by
+# the hand after that commit, so its sha256 is pinned at the dry run ("at-dry", admitted only with `tip = "self"`). Every save opens with the line "*Saved verbatim
 # from the report of <role> <N> on K1-NATIVE-REFUSAL; nothing below this line is added or removed.*", then one empty
 # line, then the report's bytes unchanged.
 #
@@ -62,7 +62,7 @@ what = "how a change to an instrument reaches the repository"
 file = "exchange/RULINGS_2026-09-12.md"
 line = 300
 opening = "## 16. "
-what = "the deterministic checker the makers ran over their branch"
+what = 'the deterministic landing checker, which "makers 6429 and 6433" ran over their branches'
 
 [[basis.cites]]
 file = "exchange/RULINGS_2026-10-11.md"
@@ -73,11 +73,13 @@ what = "the reason two docstring phrases of the pipeline were reworded"
 [records]
 door_tag = "K1-NATIVE-REFUSAL"
 globs = ["exchange/session-2026-10-11-claude/*-K1-NATIVE-REFUSAL-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-K1-NATIVE-REFUSAL-prep-6591-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-K1-NATIVE-REFUSAL-prep-r2-6599-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/M-K1-NATIVE-REFUSAL-r3-6433-report.md", sha256 = "e99ff297965539774ee3e24b833218c8e5a0eaad372ce528e38fef2d8e2ec669"},
+  {path = "exchange/session-2026-10-11-claude/M-K1-NATIVE-REFUSAL-prep-6591-report.md", sha256 = "41b9f791a4c4604be0336fdb573c863dc8abbc3fcbd41d714f6afdb0c7a3f88d"},
   {path = "exchange/session-2026-10-11-claude/DOOR-K1-NATIVE-REFUSAL-precheck-r2-6430.md", sha256 = "060e0a79768ecec2d8123877d099b97cc6608e0e29158fb63844c625c694b95c", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/DOOR-K1-NATIVE-REFUSAL-bypass-r3-6436.md", sha256 = "999b0b3238545d68a1808234978ff06ffc46c3138a17071368920b917c19a8ca", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-K1-NATIVE-REFUSAL-banner-6595.md", sha256 = "95dba68c85139f51fb4ae609fd6ae9f83f4d8d3ea4136f023f3251130ac3403a", last = "REFUSED"},
 ]
 not_carried = [
   {path = "exchange/session-2026-10-11-claude/M-K1-NATIVE-REFUSAL-6415-report.md", why = "the screen finds one stretch of its text that also stands in a rulings file, so it waits for his word"},
@@ -106,7 +108,7 @@ what_does_not_change = "Outside the one new key for the migration's view re-stat
 checker_moves = '''
 - the migration lint's table of admitted weakening shapes gains one key, for the new migration's view re-statement, under a comment naming what is re-stated and what is unchanged;
 - the database apply harness gains one live probe of the re-stated view, called once beside the older view's block;
-- the checker-change register gains the unit's one entry, byte for byte as its doors read it in draft, except its heading's number, written in the provisional form whose number the generated landing note replaces, and its heading's date, the day the entry was written into the branch.
+- the checker-change register gains the unit's one entry, byte for byte as its doors read it in draft, except its heading's number, written in the provisional form whose number the generated landing note replaces, its heading's date, the day the entry was written into the branch, and the one sentence under the heading that names them, re-worded to say that both are filled in.
 '''
 merge_note = '''
 Over the engine's landing and the living loop's, two files change on both sides: the checker-change register, where the unit's one entry follows the other side's whole register by its append strategy, and the architecture map, which merges clean and is regenerated from the merged tree by its own map tool. The new migration follows the last one in sequence, and keeps its number only while no other unit's migration has taken that number first.
@@ -201,7 +203,7 @@ disposition = "left as the door found it, the same exposure an older test alread
 door = 6431
 round = 2
 id = "A5"
-disposition = "accepted by the door as written; the entry is appended as its doors read it, and its number is generated at the merge"
+disposition = "accepted by the door as written; the entry is appended as its doors read it, except its heading's number and date and the one sentence under the heading that names them, and its number is generated at the merge"
 
 [[decisions]]
 door = 6432
@@ -285,7 +287,7 @@ disposition = "left as worded: wording only, and this prep changes no code"
 door = 6436
 round = 3
 id = "A4"
-disposition = "left as the doors read it: the entry is appended unchanged but for its number, so a narrower wording waits for a later entry"
+disposition = "left as the doors read it: the entry is appended unchanged but for its heading's number and date and the one sentence under the heading that names them, so a narrower wording waits for a later entry"
 
 [[decisions]]
 door = 6436
