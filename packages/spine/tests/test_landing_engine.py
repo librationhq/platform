@@ -690,17 +690,33 @@ class LandingEngine(unittest.TestCase):
         tools/landing/*.py: each argv given as a list literal to `run` or `subprocess.run`, or as the arguments of the
         `git` / `gitrc` helpers, whose program is `gh`, or whose git subcommand reaches a remote (`ls-remote` without
         `--get-url`, `fetch`, `pull`, `push`, a `clone` that is not `--shared`). Its words: `gh` and the literal words
-        after it up to the first flag or computed value; `git` and the subcommand."""
+        after it up to the first flag or computed value; `git` and the subcommand. A `run` or `subprocess.run` call whose
+        argv is not a list literal cannot be read, so it fails the test unless `allow` names it, by file and enclosing
+        function, with the reason its argv is read elsewhere (door 6531's A1)."""
         import ast
         remote = {"ls-remote", "fetch", "pull", "push", "clone"}
-        found = {}
+        allow = {("__init__.py", "run"): "the wrapper itself: it turns each caller's argv into strings, and every caller "
+                                         "writes its argv as a list literal, which this test reads at the caller"}
+        found, opaque, used = {}, [], set()
         for src in sorted((REPO / "tools/landing").glob("*.py")):
-            for node in ast.walk(ast.parse(src.read_text(encoding="utf-8"))):
+            tree = ast.parse(src.read_text(encoding="utf-8"))
+            inside = {}                  # each node's innermost enclosing function (ast.walk visits outer ones first)
+            for fdef in ast.walk(tree):
+                if isinstance(fdef, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    inside.update((id(n), fdef.name) for n in ast.walk(fdef))
+            for node in ast.walk(tree):
                 if not isinstance(node, ast.Call):
                     continue
                 fn = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")
                 if fn == "run" and node.args and isinstance(node.args[0], ast.List):
                     argv = node.args[0].elts
+                elif fn == "run":
+                    key = (src.name, inside.get(id(node)))
+                    if key in allow:
+                        used.add(key)
+                    else:
+                        opaque.append(f"{src.name}:{node.lineno}")
+                    continue
                 elif fn in ("git", "gitrc") and node.args:
                     argv = [ast.Constant("git"), ast.Constant("-C"), *node.args]
                 else:
@@ -721,6 +737,8 @@ class LandingEngine(unittest.TestCase):
                             and not (sub == "clone" and "--shared" in rest):
                         found.setdefault(f"git {sub}", []).append(where)
         self.assertTrue(found, "the population is empty: the reader no longer sees the engine's calls")
+        self.assertEqual(opaque, [], "run calls whose argv is not a list literal, so no network read in them can be read")
+        self.assertEqual(used, set(allow), "an allow entry that names no call any more")
         said = " ".join(tomllib.loads((REPO / "tools/landing/manifests/landing-engine.toml").read_text(encoding="utf-8"))
                         ["substance"]["what_it_does_not_do"].split())
         unnamed = sorted(f"{w} ({', '.join(found[w])})" for w in found if w not in said)
