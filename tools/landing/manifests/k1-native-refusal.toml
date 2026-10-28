@@ -1,0 +1,294 @@
+# The manifest of K1-NATIVE-REFUSAL, for the landing engine (tools/landing, ruling 278).
+#
+# It sits in the unit's own tree, so it cannot name its own tip: `tip = "self"`, and the hand passes `--tip <sha>`,
+# the head of [unit].branch on origin, which the engine checks by ls-remote.
+#
+# The signing door: a banner door that reads the dry run's PACKAGE line, its report named
+# DOOR-K1-NATIVE-REFUSAL-banner[-rN]-NNNN.md ([records].door_tag) and naming the final maker's report by its file name.
+# `signing_door` is absent at dry and named before `run`.
+#
+# The final maker: the landing-prep maker's report, saved by the hand after this manifest's commit, so its sha256 is
+# pinned at the dry run ("at-dry", admitted only with `tip = "self"`). Every save opens with the line "*Saved verbatim
+# from the report of <role> <N> on K1-NATIVE-REFUSAL; nothing below this line is added or removed.*", then one empty
+# line, then the report's bytes unchanged.
+#
+# The lane names the reports whose text the ruling-241 screen finds clean in file mode, with no private reference
+# and a passing person-data guard; the reports named under not_carried stay out, each with its own reason.
+#
+# Not this unit's: the reports of workers 5519, 5523 and 5549 read the earlier native-refusal candidate this unit was
+# cut from, and are saved in REC under that candidate's own names (INV-NATIVE-REFUSAL-CONTINUATION-5519.md,
+# M-NATIVE-REFUSAL-PRODUCER-5523.md, DOOR-NATIVE-REFUSAL-PRODUCER-5549.md), outside this manifest's glob.
+
+[unit]
+id = "K1-NATIVE-REFUSAL"
+title = "a native model refusal reaches triage priority before its pass ends"
+branch = "claude/k1-prep-6591"
+tip = "self"
+base = "7d9185acef112b0da5b3123350f9de6e9428066c"
+rulings = "64 16 241"
+
+[deps]
+# ruling 282: nothing beyond the migration sequence, which the engine reads at the run.
+
+[merge]
+mechanics = "merge"
+
+[[merge.file]]
+path = "exchange/CHECKER_CHANGES.md"
+strategy = "register-append"
+hunks = 1
+
+[[merge.file]]
+path = "ARCHITECTURE_MAP.md"
+strategy = "regenerate-map"
+clean_ok = true
+
+[basis]
+kind = "founder"
+date = "2026-09-24"
+ruling = 64
+cite = "exchange/RULINGS_2026-09-24.md:78"
+statement = "the hand may put a change to a checker or another instrument into the repository itself, provided a door of a different vantage has compared, check by check, what governed the changed bytes before and what governs them after, and found nothing weakened or bypassed, the change has its entry in the register of checker changes, it can be reverted, and the founder reads it afterwards in his digest"
+session = "https://claude.ai/code/session_01BemyGKSXVWXtkBLkSTAej5"
+co_author = "Claude Fable 5.1"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 78
+opening = "## 64 · "
+what = "how a change to an instrument reaches the repository"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-12.md"
+line = 300
+opening = "## 16. "
+what = "the deterministic checker the makers ran over their branch"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 29
+opening = "**Ruling 241 — "
+what = "the reason two docstring phrases of the pipeline were reworded"
+
+[records]
+door_tag = "K1-NATIVE-REFUSAL"
+globs = ["exchange/session-2026-10-11-claude/*-K1-NATIVE-REFUSAL-*"]
+final_maker = { path = "exchange/session-2026-10-11-claude/M-K1-NATIVE-REFUSAL-prep-6591-report.md", sha256 = "at-dry" }
+lane = [
+  {path = "exchange/session-2026-10-11-claude/M-K1-NATIVE-REFUSAL-r3-6433-report.md", sha256 = "e99ff297965539774ee3e24b833218c8e5a0eaad372ce528e38fef2d8e2ec669"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-K1-NATIVE-REFUSAL-precheck-r2-6430.md", sha256 = "060e0a79768ecec2d8123877d099b97cc6608e0e29158fb63844c625c694b95c", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-K1-NATIVE-REFUSAL-bypass-r3-6436.md", sha256 = "999b0b3238545d68a1808234978ff06ffc46c3138a17071368920b917c19a8ca", last = "SAFE"},
+]
+not_carried = [
+  {path = "exchange/session-2026-10-11-claude/M-K1-NATIVE-REFUSAL-6415-report.md", why = "the screen finds one stretch of its text that also stands in a rulings file, so it waits for his word"},
+  {path = "exchange/session-2026-10-11-claude/M-K1-NATIVE-REFUSAL-r2-6429-report.md", why = "one passage of it matches a rulings file under the screen; the hand keeps it"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-K1-NATIVE-REFUSAL-precheck-6423.md", why = "a single run of its words is shared with a rulings file, and it is held for that"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-K1-NATIVE-REFUSAL-ordinary-6424.md", why = "the person-data guard reads one of its strings as a telephone number, so it stays out"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-K1-NATIVE-REFUSAL-bypass-6425.md", why = "a passage in it is found in a rulings file by the screen, so the hand holds it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-K1-NATIVE-REFUSAL-ordinary-r2-6431.md", why = "one stretch of its prose sits in a rulings file as well; held until he rules"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-K1-NATIVE-REFUSAL-bypass-r2-6432.md", why = "it has screen matches, a home location written with a leading tilde, and a string the guard objects to"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-K1-NATIVE-REFUSAL-precheck-r3-6434.md", why = "its prose shares one run with a rulings file by the screen, and the hand keeps it for now"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-K1-NATIVE-REFUSAL-ordinary-r3-6435.md", why = "it writes working-folder locations with a leading tilde, a form the one allowed home-path replacement leaves as it is"},
+]
+
+[substance]
+what_it_is = '''
+A native refusal by the model now reaches triage while its pass is still running. The Anthropic provider reads the provider's own stop reason after the stream completes and, when that reason is a refusal, returns a typed abstention whose cause is a refusal instead of off-contract empty text; a refusal written as model text stays rejected. The understanding pipeline seals that step at once and engages the card's triage without waiting for a sibling step still on the wire.
+A new migration re-states the triage-signals view so that its refused flag also reads such a step: a staged abstention whose cause is a refusal and whose actor is the very model run it names, on one of the pipeline's steps. The migration lint admits that one view re-statement by a new key, and the database apply harness gains a live probe of the re-stated view.
+An end-to-end witness drives the production provider factory against a loopback fake that sends the documented refusal, runs the pipeline on a real database, and reads the card's triage signals from a second connection while a sibling step is held on the wire, with every budget that could resolve that sibling set beyond the reads.
+'''
+what_it_does_not_do = '''
+- it adds no observation seam to the model client, the provider or the pipeline; the composed source's seam is left out, since nothing calls it;
+- it does not bind a refusal's named model run to the table of runs: the view trusts the step's own self-consistent record, as a bypass door measured;
+- it retires no legacy path, invents no final pipeline event, and contacts no one.
+'''
+what_does_not_change = "Outside the one new key for the migration's view re-statement, the migration lint reads as before, and no existing test assertion is removed or edited; the view keeps its columns, owner, grants and report-presence condition."
+checker_moves = '''
+- the migration lint's table of admitted weakening shapes gains one key, for the new migration's view re-statement, under a comment naming what is re-stated and what is unchanged;
+- the database apply harness gains one live probe of the re-stated view, called once beside the older view's block;
+- the checker-change register gains the unit's one entry, byte for byte as its doors read it in draft, except its heading's number, written in the provisional form whose number the generated landing note replaces, and its heading's date, the day the entry was written into the branch.
+'''
+merge_note = '''
+Over the engine's landing and the living loop's, two files change on both sides: the checker-change register, where the unit's one entry follows the other side's whole register by its append strategy, and the architecture map, which merges clean and is regenerated from the merged tree by its own map tool. The new migration follows the last one in sequence, and keeps its number only while no other unit's migration has taken that number first.
+'''
+revert = "the squash commit whole; never the lint's new key alone while the migration stands, because the lint then refuses that migration"
+
+[[decisions]]
+door = 6423
+round = 1
+id = "A1"
+disposition = "answered in part by the later maker, who ran both modules named in the unit's acceptance at the doored head; the gate's full oracle judges the merged tree before any merge"
+
+[[decisions]]
+door = 6423
+round = 1
+id = "A2"
+disposition = "left to the gate: the hosted test run uses the Linux interpreter before any merge"
+
+[[decisions]]
+door = 6424
+round = 1
+id = "A1"
+disposition = "noted and left with the hand: the schedule holds by reading, and a committed witness of it is outside this branch"
+
+[[decisions]]
+door = 6424
+round = 1
+id = "A2"
+disposition = "answered by the next maker, whose witness sets every budget that could resolve the sibling beyond the reads, so that early delivery is what it reads"
+
+[[decisions]]
+door = 6424
+round = 1
+id = "A3"
+disposition = "left with the hand: this prep changes no code, so the event mapping stays as the door read it"
+
+[[decisions]]
+door = 6424
+round = 1
+id = "A4"
+disposition = "answered in part by the later maker's runs of both acceptance modules; the gate's full oracle and the hosted Linux run judge the rest before any merge"
+
+[[decisions]]
+door = 6425
+round = 1
+id = "A1 and A2"
+disposition = "left with the hand as checker changes for a later unit; this branch does not touch the triage test, and the entry's collision note says the key moves with any change of number"
+
+[[decisions]]
+door = 6425
+round = 1
+id = "A3"
+disposition = "left with the hand: the probe reads column names and grants, and the owner rests on the migration's own text"
+
+[[decisions]]
+door = 6425
+round = 1
+id = "A4, A5, A6 and A7"
+disposition = "answered by the next maker's rewrite of the draft entry and its rewording of the two docstring runs, each measured clean by its own screen"
+
+[[decisions]]
+door = 6430
+round = 2
+id = "A1 and A2"
+disposition = "noted: the precheck's own disclosures and measurements, which ask nothing of the unit"
+
+[[decisions]]
+door = 6431
+round = 2
+id = "A1"
+disposition = "answered by the next maker's docstring rewording; the pointer is gone at the doored head"
+
+[[decisions]]
+door = 6431
+round = 2
+id = "A2"
+disposition = "left as worded: a comment only, and the migration's bytes stay as the doors read them"
+
+[[decisions]]
+door = 6431
+round = 2
+id = "A3"
+disposition = "answered by the next maker's rewording of that clause in the draft entry"
+
+[[decisions]]
+door = 6431
+round = 2
+id = "A4"
+disposition = "left as the door found it, the same exposure an older test already has; this prep changes no test"
+
+[[decisions]]
+door = 6431
+round = 2
+id = "A5"
+disposition = "accepted by the door as written; the entry is appended as its doors read it, and its number is generated at the merge"
+
+[[decisions]]
+door = 6432
+round = 2
+id = "A1"
+disposition = "noted: the sabotage is still caught at the doored head, by the held sibling's wait"
+
+[[decisions]]
+door = 6432
+round = 2
+id = "A2"
+disposition = "left with the hand, beside the earlier bypass door's point on what the probe reads"
+
+[[decisions]]
+door = 6432
+round = 2
+id = "A3"
+disposition = "answered by the next maker's draft entry, whose collision note says the old key is moved, never copied"
+
+[[decisions]]
+door = 6432
+round = 2
+id = "A4"
+disposition = "noted as the door left it: moot after a squash, and the entry keeps the squash-commit form"
+
+[[decisions]]
+door = 6432
+round = 2
+id = "A5"
+disposition = "answered by the next maker's docstring rewording at those lines"
+
+[[decisions]]
+door = 6432
+round = 2
+id = "A6"
+disposition = "noted: the door's own disclosure"
+
+[[decisions]]
+door = 6434
+round = 3
+id = "A1, A2, A3, A4 and A5"
+disposition = "noted: the precheck's own disclosures and reading scope, which ask nothing of the unit"
+
+[[decisions]]
+door = 6435
+round = 3
+id = "A1"
+disposition = "left as the doors read it: the entry keeps the maker's recorded durations, and the verdicts it records stand"
+
+[[decisions]]
+door = 6435
+round = 3
+id = "A2"
+disposition = "noted: the door's own disclosure"
+
+[[decisions]]
+door = 6435
+round = 3
+id = "A3"
+disposition = "left with the hand, beside the earlier bypass door's point on the probe"
+
+[[decisions]]
+door = 6436
+round = 3
+id = "A1"
+disposition = "answered by this door's own live measurement, which found the probe's column list equal to the schema's; the wording stays as doored"
+
+[[decisions]]
+door = 6436
+round = 3
+id = "A2"
+disposition = "left with the hand as a design and checker question; the door found no weakening by this unit"
+
+[[decisions]]
+door = 6436
+round = 3
+id = "A3"
+disposition = "left as worded: wording only, and this prep changes no code"
+
+[[decisions]]
+door = 6436
+round = 3
+id = "A4"
+disposition = "left as the doors read it: the entry is appended unchanged but for its number, so a narrower wording waits for a later entry"
+
+[[decisions]]
+door = 6436
+round = 3
+id = "A5"
+disposition = "noted: the door's own disclosure"
