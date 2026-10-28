@@ -1425,17 +1425,23 @@ class Escalation(unittest.TestCase):
         # that scan is never empty. (2) Every spelling: each number's
         # spellings (`_spellings`) and the address are needles over every
         # text, read as raw text, and `pii.addresses_a_person` is false
-        # for every text. (3) Fields: this leg's own escalation row,
-        # manual-path record and seals are pinned whole here (key sets
-        # included); every other row and seal read here, from earlier
-        # legs, holds each of its deterministic fields to the class's own
-        # closed set of values below; every uuid and timestamp is checked
-        # as raw text against the form the product writes; and every
-        # number in a row or seal read here is read by its exact integer
-        # text (`_record`), a fraction or an exponent being refused, so no
-        # digit is parsed away. (4) The scope:
-        # a covert encoding inside a value that already passes (3), such
-        # as digits that a random uuid happens to contain, is outside it.
+        # for every text. (3) Fields: this leg's own escalation row and
+        # manual-path record are pinned whole here, key sets included;
+        # its own seals are pinned whole except their uuid- and
+        # stamp-class keys, which `fixed()` checks for form and then drops
+        # (W16 pins the backup seal's whole key set); every other row and
+        # seal read here, from earlier legs, holds each of its
+        # deterministic fields to the class's own closed set of values
+        # below; every uuid and timestamp is checked as raw text against
+        # the form the product writes; and every number in a row or seal
+        # read here is read by its exact integer text (`_record`), a
+        # fraction or an exponent being refused, so no digit is parsed
+        # away. (4) The scope: a covert encoding inside a value that
+        # already passes (3), such as digits that a random uuid happens to
+        # contain, is outside it. So is all this leg never reads: tenant
+        # B's seals, the copies the fold writes to `spine.events`, the
+        # export, and the refusal bodies (W18 scans the 404 and 409 bodies
+        # with PG-1's needles and reads only the 401's status).
         for endpoint in PG2_ENDPOINTS:
             for needle in _needles(endpoint):
                 self.assertIn(needle, _carried(f"<{needle}>", [endpoint]))
@@ -1672,6 +1678,178 @@ class Escalation(unittest.TestCase):
             self.assertNotIn(page, self._listed())
         self.assertEqual(self._beat(None), {**GATE, "escalated": 0,
                                             "manual": 0, "failed": counted})
+
+    # ── W28-W30: races, held open in W20b's form ───────────────────────
+    def _held(self, act, **kwargs):
+        """A second session whose transaction is already open when the
+        product's own `act` runs on it, so the act's transaction is a
+        savepoint and its row locks and rows stay uncommitted."""
+        holder = psycopg.connect(db_util.DSN)
+        self.addCleanup(holder.close)
+        holder.execute("SELECT set_config('app.tenant_id', %s, false)", (A,))
+        holder.commit()
+        holder.execute("SELECT 1")
+        act(holder, tenant_id=A, **kwargs)
+        return holder
+
+    def _contend(self, holder, post):
+        """`post` runs in a thread; the holder commits once another backend
+        waits on a lock in the record's locked read or its INSERT (read as
+        the owner from `pg_stat_activity`), or after a bounded poll. Returns
+        what the thread answered or raised, and whether the wait was seen:
+        the caller asserts behaviour first and the wait last."""
+        got, seen = {}, False
+
+        def run():
+            try:
+                got["r"] = post()
+            except BaseException as exc:  # asserted on below, never lost
+                got["exc"] = exc
+
+        thread = threading.Thread(target=run)
+        thread.start()
+        try:
+            give_up = time.monotonic() + 15
+            while not seen and time.monotonic() < give_up:
+                with self.conn.cursor() as cur:
+                    cur.execute(
+                        "SELECT count(*) FROM pg_stat_activity "
+                        "WHERE pid <> %s AND pid <> pg_backend_pid() "
+                        "  AND wait_event_type = 'Lock' "
+                        "  AND (query LIKE %s OR query LIKE %s)",
+                        (holder.info.backend_pid, "%FOR UPDATE OF d, p%",
+                         "%INSERT INTO spine.page_manual_fallbacks%"))
+                    seen = cur.fetchone()[0] > 0
+        finally:
+            holder.commit()
+            thread.join(15)
+        self.assertFalse(thread.is_alive())
+        return got, seen
+
+    def _waiting_page(self):
+        """A page in `manual_required` after its backup's deadline (W18's
+        form)."""
+        self._roster(WITH_BACKUP)
+        page, card = self._overdue()
+        self._beat(FakeWire())
+        self._backdate_backup(page)
+        self.assertEqual(self._beat(FakeWire()), {**QUIET, "manual": 1})
+        return page, card
+
+    def _records(self, page):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT actor_ref, outcome FROM "
+                        "spine.page_manual_fallbacks WHERE tenant_id = %s "
+                        "AND page_id = %s", (A, page))
+            return cur.fetchall()
+
+    # ── W28 ────────────────────────────────────────────────────────────
+    def test_w28_two_RECORDS_racing_on_one_page_leave_ONE_record_and_the_loser_gets_409(self):  # noqa: E501
+        # The first record is held uncommitted while a second, by another
+        # seat, waits on the page's row lock. When the first commits, the
+        # second's own read was taken before that record existed, so only
+        # the one-record key can tell it the page is recorded. The route
+        # maps `ManualFallbackRefused` and no other exception, so the 409
+        # here is also the act's own refusal, never a key error let out.
+        page, card = self._waiting_page()
+        holder = self._held(page_delivery.record_manual_fallback,
+                            page_id=page, actor_ref=SEAT,
+                            outcome="attempted")
+        self._login(OTHER_SEAT)
+        try:
+            got, seen = self._contend(holder, lambda: self.client.post(
+                _fallback(page), json={"outcome": "attempted"}))
+        finally:
+            self._login(SEAT)
+        self.assertIsNone(got.get("exc"), "the route let an exception out")
+        self.assertEqual(
+            (got["r"].status_code, got["r"].json()),
+            (409, {"detail": oncall_roster.MANUAL_FALLBACK_NOT_WAITING}))
+        self.assertEqual(self._records(page), [(SEAT, "attempted")])
+        self.assertEqual(self._seal(WORD, "page_id", page), [
+            (card, {"page_id": page, "outcome": "attempted",
+                    "_actor": {"type": "human", "ref": SEAT}})])
+        self.assertNotIn(page, self._listed())
+        self.assertTrue(seen, "the second record never waited on a lock")
+
+    # ── W29 ────────────────────────────────────────────────────────────
+    def test_w29_an_ANSWER_racing_a_RECORD_wins_and_the_record_is_REFUSED(self):  # noqa: E501
+        # The acknowledgement is held uncommitted while the record waits
+        # on the page's row lock; the lock is what makes the record read
+        # the page again, answered, once the acknowledgement commits.
+        page, _ = self._waiting_page()
+        holder = self._held(acknowledge_page, page_id=page,
+                            actor_ref=OTHER_SEAT)
+        got, seen = self._contend(holder, lambda: self.client.post(
+            _fallback(page), json={"outcome": "attempted"}))
+        self.assertIsNone(got.get("exc"), "the route let an exception out")
+        self.assertEqual(
+            (got["r"].status_code, got["r"].json()),
+            (409, {"detail": oncall_roster.MANUAL_FALLBACK_NOT_WAITING}))
+        self.assertEqual(self._records(page), [])
+        self.assertEqual(self._seal(WORD, "page_id", page), [])
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT acked_by FROM spine.pages WHERE "
+                        "tenant_id = %s AND page_id = %s", (A, page))
+            self.assertEqual(cur.fetchall(), [(OTHER_SEAT,)])
+        self.assertNotIn(page, self._listed())
+        self.assertTrue(seen, "the record never waited on a lock")
+
+    # ── W30 ────────────────────────────────────────────────────────────
+    def test_w30_an_ANSWER_between_a_pages_SELECTION_and_its_INTENT_sends_it_NOTHING(self):  # noqa: E501
+        # The backup's first-try selection reads both pages unanswered;
+        # the first send answers the other page through the console, so
+        # only `_attempt`'s intent INSERT stands between that page and a
+        # send. W19b's answer comes before the selection; this one after.
+        test = self
+
+        class AnsweringWire(FakeWire):
+            """Answers, during its first send, the page that send is not
+            for, as another seat, through the console route."""
+
+            answered = None
+
+            def send(self, *, endpoint, body, client_ref):
+                if not self.sent:
+                    [other] = [p for p in pages if p not in body]
+                    test._login(OTHER_SEAT)
+                    try:
+                        r = test.client.post(
+                            f"/api/console/pages/{other}/acknowledge",
+                            json={})
+                        self.answered = (other, r.status_code, r.json())
+                    finally:
+                        test._login(SEAT)
+                return super().send(endpoint=endpoint, body=body,
+                                    client_ref=client_ref)
+
+        self._roster(WITH_BACKUP)
+        pages = [_breach_page(self.conn, A)[0] for _ in range(2)]
+        self.assertEqual(self._beat(FakeWire())["accepted"], 2)
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.pages SET ack_deadline = now() - "
+                        "interval '1 minute' WHERE tenant_id = %s "
+                        "AND page_id = ANY(%s::uuid[])", (A, pages))
+        sweep_pages(self.conn, tenant_id=A, window_at=AFTER_HOURS)
+        self.assertEqual(self._beat(None), {**GATE, "escalated": 2,
+                                            "manual": 0, "failed": {}})
+        self.assertEqual([self._escalation(p)[0][2] for p in pages],
+                         ["backup", "backup"])
+        wire = AnsweringWire()
+        out = self._beat(wire)
+        [sent] = [p for p in pages if p in wire.sent[0][1]]
+        [other] = [p for p in pages if p != sent]
+        self.assertEqual(wire.answered, (other, 200, {
+            "page_id": other, "acknowledged_by": OTHER_SEAT}))
+        self.assertEqual(
+            [s[:2] for s in wire.sent],
+            [(EP_BACKUP, page_delivery.BACKUP_BODY.format(page_id=sent))],
+            "an answered page's backup was sent")
+        self.assertEqual(self._tries(other), [])
+        self.assertEqual(out, {**QUIET, "sent": 1, "accepted": 1})
+        quiet = FakeWire()
+        self.assertEqual(self._beat(quiet), QUIET)
+        self.assertEqual(quiet.sent, [])
 
 
 if __name__ == "__main__":

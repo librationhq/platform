@@ -54,7 +54,8 @@ from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 from packages.spine.api.console_api import _FLAT_MISS_PAGE
 from packages.spine.api.session import (
     WitnessedOperator, _conn, require_operator)
-from packages.spine.page_delivery import record_manual_fallback as record
+from packages.spine.page_delivery import (
+    ManualFallbackRefused, record_manual_fallback as record)
 from packages.spine.pii import ALLOWED_PHONE, addresses_a_person
 from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
@@ -263,7 +264,7 @@ def record_manual_fallback(
             record(conn, tenant_id=tenant_id, page_id=str(page_id),
                    actor_ref=operator.handle, outcome=body.outcome,
                    reached_ref=body.reached_ref)
-        except ValueError:
+        except ManualFallbackRefused:
             raise HTTPException(409, detail=MANUAL_FALLBACK_NOT_WAITING) \
                 from None
     out = {"page_id": str(page_id), "outcome": body.outcome,
