@@ -399,7 +399,7 @@ def every_text(c, f, lane) -> dict:
         out[f"redaction-{n}"] = texts.redaction_sentence({"code": [], "records": [{"subs": s} for s in subs]})
     # The basis forms the standard fixture does not take: a founder basis citing ruling 64 by number and its line on
     # main, as a rulings file in the tree also cites it (so the citation's run exists), landed under a delegation with
-    # its own cites; and the unattended basis. Every other citation form is in the texts above.
+    # its own cites; and the unattended basis, with checker moves. Every other citation form is in the texts above.
     for tag, basis in (("cite-64", {"ruling": 64, "cite": "exchange/RULINGS_2026-09-24.md:78",
                                      "under": "the fixture's standing leave",
                                      "under_cites": ["exchange/RULINGS_2026-10-14.md:15"]}),
@@ -407,6 +407,8 @@ def every_text(c, f, lane) -> dict:
         cc = copy.copy(c)
         cc.m = copy.deepcopy(c.m)
         cc.m["basis"].update(basis)
+        if tag == "unattended":         # and the checker moves' labels, in the message, the banner and the entry
+            cc.m["substance"]["checker_moves"] = "- the fixture's anchor moves with its new trigger;"
         if tag == "cite-64":
             cc.m["basis"]["cites"].append({"file": "exchange/RULINGS_2026-09-24.md", "line": 78, "_ruling": 64,
                                            "what": "the fixture's second cite"})
@@ -1437,6 +1439,19 @@ class LandingEngine(unittest.TestCase):
                 line = next(ln for ln in msg.split("\n") if ln.startswith("- `DOOR-FX1-a-5001.md`"))
                 self.assertEqual(f'"{bold}"' in line, quoted, line)
                 self.assertEqual(texts.NO_B in line, not quoted, line)
+
+    def test_the_hands_fields_are_labelled_as_the_hands_words_in_the_message_and_the_entry(self):
+        """The message's label for what the unit does not do says whose words follow, as its checker-moves label does,
+        and the log entry labels the checker moves it carries, as the banner does."""
+        self.m["substance"]["checker_moves"] = "- the fixture's anchor moves with its new trigger;"
+        self.passes("dry")
+        o = self.root / "out"
+        msg, ent = ((o / n).read_text(encoding="utf-8") for n in ("land-msg.txt", "log-entry.txt"))
+        self.assertIn("\n\nWhat it does not do, in the hand's words:\n- it does not close the fixture's ceiling;\n", msg)
+        self.assertIn("\n\nThe checker moves, in the hand's words:\n- the fixture's anchor moves with its new trigger;\n", msg)
+        self.assertNotIn("as the code names it", msg)
+        self.assertIn("The fold flips `folded` once. The checker moves, in the hand's words: The fixture's anchor moves with "
+                      "its new trigger.", ent.split("\n")[3])
 
     def test_the_trailers_the_unit_id_and_the_joins_have_their_shapes(self):
         cases = [("co_author", lambda m: m["basis"].update(co_author="Claude Fable 5.1, after round 7 on 2026-10-14"),

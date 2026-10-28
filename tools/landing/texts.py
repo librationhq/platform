@@ -465,7 +465,7 @@ def message(c, f, lane, law=None) -> str:
     doors = fx["doors"]
     out = [f"land: {u['title']} — {u['id']} (rulings {u['rulings']})", "",
            f"{u['id']} lands as a merged state. " + "\n".join(bullets(s["what_it_is"])), "",
-           "What it does not do, as the code names it:", *bullets(s["what_it_does_not_do"]), ""]
+           "What it does not do, in the hand's words:", *bullets(s["what_it_does_not_do"]), ""]
     if s["checker_moves"].strip():
         out += ["The checker moves, in the hand's words:", *bullets(s["checker_moves"]), ""]
     out += [f"What changes. {commits_sentence(c, f)} This landing's base is main at {f['head'][:9]}.", "",
@@ -585,7 +585,8 @@ def entry(c, f, lane) -> str:
     summary = (f"{u['id']} lands as a merged state: main at this landing's base merged with `{u['branch']}` at "
                f"`{c.tip[:9]}` ({plural(f['commits'], 'commit')} over `{c.base[:9]}`; {plural(f['files'], 'file')}, "
                f"+{fmt(f['ins'])} −{fmt(f['del'])} over `{c.mb[:9]}`). {inline(c.m['substance']['what_it_is'])}"
-               + (f" {inline(c.m['substance']['checker_moves'])}" if c.m["substance"]["checker_moves"].strip() else ""))
+               + (f" The checker moves, in the hand's words: {inline(c.m['substance']['checker_moves'])}"
+                  if c.m["substance"]["checker_moves"].strip() else ""))
     held = record_facts(c, lane)["held"]
     nc = (f"Not carried: {listing(f'`{x}`' for x in held)}, {'each ' if len(held) > 1 else ''}named in the landing message with "
           "the hand's reason. " if held else "")
