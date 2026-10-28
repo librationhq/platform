@@ -404,7 +404,7 @@ def every_text(c, f, lane) -> dict:
 #: or code identifier (the shapes W/6509's instrument passes), or "ruling N".
 _STRIP = "()[]{}<>,.;:'\"`*"
 #: The trailer lines a checker on main parses word for word: evals/check_landing.py:246-248 (the session trailer by
-#: shape, the attribution trailer by name). The Landing-Basis is parsed by its key and its prefix only
+#: shape, the co-author trailer by its key). The Landing-Basis is parsed by its key and its prefix only
 #: (evals/check_landing.py:241, BASIS_FORMS), so that prefix is set aside and the statement after it, the engine's own
 #: words, is screened.
 _PARSED_TRAILER = re.compile(r"^(?:Co-Authored-By|Claude-Session): ")
