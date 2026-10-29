@@ -103,6 +103,22 @@ def report(title, body, last, header="*Saved verbatim by the orchestrating hand 
     return f"{header}\n\n{title}\n\n{body}\n\n{last}\n"
 
 
+def disclosed(original: str, spans: list, role="investigator", number="5000", unit="FX-1", k=None, sha=None) -> str:
+    """A disclosed-substitution save in the save tool's form (ruling 320): each of `spans`, invented words standing in
+    for a withheld span, replaced by its marker, under the two header lines; `k` and `sha` default to the true ones."""
+    body = original
+    for sp in spans:
+        body = body.replace(sp, f"[withheld under ruling 320: {len(sp)} character{'' if len(sp) == 1 else 's'}]", 1)
+    return (f"*Saved from the report of {role} {number} on {unit}; below the next line nothing is added or removed except "
+            f"by the markers it counts.*\n*Under ruling 320, {len(spans) if k is None else k} span(s) withheld, each replaced "
+            f"by one marker naming how many characters it replaced; the original report's sha256 is "
+            f"{sha or landing.sha256(original.encode())}.*\n\n" + body)
+
+
+#: A writer's fictional report, as the save tool takes one: its heading on line 1; QZALPHA and QZBETA stand for spans.
+WRITERS = "# INVESTIGATOR 5000: the fixture's question, saved by disclosure\n\nMeasured QZALPHA once and QZBETA twice.\n\nREPORT-ONLY\n"
+
+
 def guard_spy(flag):
     """`carry.tree_pii_module` delegating to the tree's real module, whose `non_fictional_pii` also returns a fictional
     kind, "marker", for any text `flag` picks: a stand-in for a person-data shape that only a generated text holds."""
@@ -163,7 +179,8 @@ class Fixture:
             + "**300 — the fixture's own ruling.** Selected: **\"Land the fixture\"**.\n"
             + "\n**64 — instrument changes, by the fixture.** Selected: **\"Yes\"**.\n"
             + "\n**89 — instrument changes, again.** Selected: **\"Yes\"**.\n"
-            + "\n**265. The fixture's delegation, headed by its number and a period.** Selected: **\"Yes\"**.\n")
+            + "\n**265. The fixture's delegation, headed by its number and a period.** Selected: **\"Yes\"**.\n"
+            + "\n**320 — ruling 320 of the fixture.** Selected: **\"Yes\"**.\n")
         put(w, "db/migrations/0001_a.sql", "CREATE TRIGGER a; ALTER TABLE t ENABLE ALWAYS TRIGGER a;\n"
             "ALTER TABLE t ENABLE ROW LEVEL SECURITY;\n")
         put(w, "db/migrations/0002_b.sql", "-- ENABLE ALWAYS TRIGGER in a comment does not count\n"
@@ -2602,6 +2619,99 @@ class LandingEngine(unittest.TestCase):
         for tok in (at, "c0ffee2015550000c0ffee", "https://claude.ai/code/session_fixture", "record_facts"):
             self.assertTrue(_excused(tok, tok), tok)
         self.assertFalse(_excused("the-fixture-folds-its-quiet-flag", "the-fixture-folds-its-quiet-flag"))
+
+    # ---- S1 (engine follow-up 2): a disclosed-substitution save is read strictly, carried and guarded ----------------
+    def put_save(self, text, x="exchange/session/", name="INV-FX1-5000.md"):
+        """The records lane's investigator report rewritten as `text`, its lane row re-pinned to those bytes."""
+        put(self.root / "hand" / x, name, text)
+        row = next(r for r in self.m["records"]["lane"] if r["path"] == x + name)
+        row.update(sha256=landing.sha256(text.encode()), last=landing.last_line(text))
+
+    def land_code(self):
+        """dry, the banner door quoting the PACKAGE, run, and main receiving what run staged: the code landing, so that
+        `records` may follow; returns the run's manifest path in the hand."""
+        out = self.passes("dry")
+        pkg = next(ln.split()[1] for ln in out.split("\n") if ln.startswith("PACKAGE "))
+        door = self.root / "hand/exchange/session/DOOR-FX1-banner-5003.md"
+        door.write_text(door.read_text().replace("Read the package.", f"Read the package.\n\nPACKAGE {pkg}"))
+        with self.real_origin()[0], self.real_origin_prs():
+            self.assertIn("READY", self.passes("run"))
+        git(self.clone, "add", "-A")
+        git(self.clone, "commit", "-q", "-F", str(self.root / "out" / "run" / "land-msg.txt"))
+        git(self.clone, "push", "-q", str(self.root / "remote.git"), "main")
+        return self.root / "hand" / "run-manifest.toml"
+
+    def test_a_disclosed_substitution_save_is_read_by_its_header_and_carried_through_dry_and_records(self):
+        """S1 (i): a save with two markers in the records lane is recognized by its two header lines, its count and the
+        original's sha256 read, its heading taken after the header, and carried through dry and records byte for byte,
+        the markers passing the tree's guard."""
+        text = disclosed(WRITERS, ["QZALPHA", "QZBETA"])
+        self.put_save(text)
+        with mock.patch.object(texts, "generate", wraps=texts.generate) as generated:
+            run_m = self.land_code()
+        rp = next(r for r in generated.call_args_list[0].args[2]["records"] if r["name"] == "INV-FX1-5000.md")
+        self.assertEqual((rp["withheld"], rp["orig"]), (2, landing.sha256(WRITERS.encode())))
+        self.assertEqual(rp["heading"], "INVESTIGATOR 5000: the fixture's question, saved by disclosure")
+        self.assertEqual(rp["last"], "REPORT-ONLY")
+        with mock.patch.object(checks, "remote_main", lambda d: git(d, "rev-parse", "HEAD")), self.real_origin_prs():
+            self.assertIn("READY — records part 1 of 1", self.passes("records", mpath=run_m, extra=["--part", "1"]))
+        carried = (self.clone / "evidence/makers/fx-1-2026-10-14/INV-FX1-5000.md").read_text()
+        self.assertEqual(carried, text, "the save is carried as the hand saved it")
+        self.assertNotIn("QZALPHA", carried)
+
+    def test_a_save_whose_header_its_markers_or_its_bytes_disagree_refuses_naming_the_file_only(self):
+        """S1 (ii)-(v): a span NOT replaced under a header still counting it, a malformed header, a count of 0, a marker
+        in an ordinary save or outside the marker's form each refuse in one line naming the file, never its words; and
+        each refusal the guard makes today still refuses inside a save."""
+        name, good = "INV-FX1-5000.md", disclosed(WRITERS, ["QZALPHA", "QZBETA"])
+        self.put_save(good)
+        with mock.patch.object(texts, "generate", wraps=texts.generate) as generated:
+            self.passes("dry")
+        rp = next(r for r in generated.call_args_list[0].args[2]["records"] if r["name"] == name)
+        self.assertEqual(rp["withheld"], 2, "the save is recognized before its tampers are tried")
+        mark7 = "[withheld under ruling 320: 7 characters]"
+        h1, h2 = good.split("\n")[:2]
+        cases = {
+            "(ii) one span not replaced, the header still saying 2": (good.replace(mark7, "QZALPHA"), "counts 2 withheld span(s) and its bytes hold 1 marker(s)"),
+            "(ii) a third marker the header does not count": (good.replace("REPORT-ONLY", mark7 + "\n\nREPORT-ONLY"), "counts 2 withheld span(s) and its bytes hold 3 marker(s)"),
+            "(iii) line 1 naming a role no save has": (good.replace(h1, h1.replace("investigator 5000", "writer 5000")), "does not match its two lines whole"),
+            "(iii) line 2 with a short digest": (good.replace(h2, h2.replace(landing.sha256(WRITERS.encode()), "ab" * 31)), "does not match its two lines whole"),
+            "(iii) line 2 without line 1": ("\n".join(["*Saved verbatim by the hand.*"] + good.split("\n")[1:]), "does not match its two lines whole"),
+            "(iii) line 1 without line 2": (good.replace(h2 + "\n", "", 1), "does not match its two lines whole"),
+            "(iii) a count of 0": (good.replace("320, 2 span(s)", "320, 0 span(s)"), "counts 0 withheld span(s)"),
+            "(iv) a marker in an ordinary save": (report("# INVESTIGATOR 5000: the fixture's question", "Measured " + mark7 + ".", "REPORT-ONLY"),
+                                                 "a withheld-span marker under no disclosed-substitution header"),
+            "(iv) a marker whose number is 0": (good.replace(mark7, "[withheld under ruling 320: 0 characters]"), "not the marker's form"),
+            "(iv) a marker whose number is zero-led": (good.replace(mark7, "[withheld under ruling 320: 07 characters]"), "not the marker's form"),
+            "(iv) a marker carrying words": (good.replace(mark7, "[withheld under ruling 320: 7 characters, QZALPHA]"), "not the marker's form"),
+            "(iv) a marker naming another ruling": (good.replace(mark7, "[withheld under ruling 241: 7 characters]"), "not the marker's form"),
+        }
+        for case, (text, fragment) in cases.items():
+            with self.subTest(case=case):
+                self.put_save(text)
+                line = self.refuses("dry", fragment)
+                self.assertIn(name, line)
+                self.assertNotIn("QZ", line, "the refusal names the file, never its words")
+        account = Path(HOME).name                     # the fixture's account, as the engine's patched home names it
+        for case, (text, fragment, spy) in {
+                "(v) person data, through the spy": (good.replace("twice", "twice QZPERSON"), "the person-data guard returns ['marker']", lambda t: "QZPERSON" in t),
+                "(v) a receipt-shaped run": (good.replace("twice", "twice " + "Qz9" * 14 + "Q"), "receipt-shaped string(s)", None),
+                "(v) a digest-claim line": (good.replace("REPORT-ONLY", "ab" * 32 + "  x.md\n\nREPORT-ONLY"), "a line check_landing would read as a digest claim", None),
+                "(v) the account name": (good.replace("twice", f"twice {account}"), "carries the account name", None)}.items():
+            with self.subTest(case=case):
+                self.put_save(text)
+                with mock.patch.object(carry, "tree_pii_module", guard_spy(spy) if spy else carry.tree_pii_module):
+                    self.refuses("dry", fragment)
+
+    def test_a_save_carried_on_a_main_that_heads_no_ruling_320_refuses(self):
+        """S1 (vi), L1's dependency: a save's header cites ruling 320, so a main whose rulings files head none refuses
+        with the ruling-line refusal (rule 36) before anything is carried."""
+        self.put_save(disclosed(WRITERS, ["QZALPHA", "QZBETA"]))
+        rel = "exchange/RULINGS_2026-10-14.md"
+        kept = (self.clone / rel).read_text()
+        self.main_moves(rel, kept.replace("\n**320 — ruling 320 of the fixture.** Selected: **\"Yes\"**.\n", ""))
+        self.assertNotIn("**320 — ", (self.clone / rel).read_text())
+        self.refuses("dry", "the generated texts name ruling 320, which no rulings file on main heads (rule 36)")
 
 
 if __name__ == "__main__":

@@ -67,6 +67,41 @@ def door_of(name: str, heading: str) -> tuple:
     return (a.group(1) if a else None), (r.group(1) if r else None)
 
 
+#: A disclosed-substitution save (ruling 320): a writer's report, each withheld span replaced by one marker, under the
+#: two header lines the save tool writes and an empty line. Read strictly: a line that opens either form matches it
+#: whole or refuses, and the marker admits its fixed words and a number only, so no text rides inside one.
+SAVE_OPEN = ("*Saved from the report of ", "*Under ruling ")
+SAVE_HEAD = re.compile(r"\*Saved from the report of (door|maker|investigator) (\d{4}) on ([A-Za-z0-9][A-Za-z0-9 -]{0,79}); "
+                       r"below the next line nothing is added or removed except by the markers it counts\.\*")
+SAVE_COUNT = re.compile(r"\*Under ruling 320, (0|[1-9]\d*) span\(s\) withheld, each replaced by one marker naming how many "
+                        r"characters it replaced; the original report's sha256 is ([0-9a-f]{64})\.\*")
+MARKER = re.compile(r"\[withheld under ruling 320: ([1-9]\d*) characters?\]")
+MARKER_SHAPE = re.compile(r"\[\s*withheld\b", re.I)
+
+
+def saved_form(rel: str, lines: list) -> dict:
+    """The save's header fields and its marker count, or {} for a file that opens neither form; refuses, naming the file
+    only, a header not matched whole, a count of 0 or not the markers' number, and a marker under no header or not in
+    the marker's form (its number 0 or zero-led, or its noun not agreeing)."""
+    head = lines[0].startswith(SAVE_OPEN) or len(lines) > 1 and lines[1].startswith(SAVE_OPEN)
+    m1, m2 = SAVE_HEAD.fullmatch(lines[0]), len(lines) > 2 and SAVE_COUNT.fullmatch(lines[1])
+    if head and not (m1 and m2 and lines[2] == ""):
+        refuse(f"{rel} opens a disclosed-substitution save's header but does not match its two lines whole")
+    after = "\n".join(lines[3:] if head else lines)
+    shapes = len(MARKER_SHAPE.findall(after))
+    marks = [m for m in MARKER.finditer(after) if (m.group(1) == "1") == m.group(0).endswith("character]")]
+    if shapes and not head:
+        refuse(f"{rel} holds a withheld-span marker under no disclosed-substitution header (an undisclosed substitution)")
+    if shapes != len(marks):
+        refuse(f"{rel} holds a withheld-span marker that is not the marker's form")
+    if not head:
+        return {}
+    k = int(m2.group(1))
+    if not k or k != len(marks):
+        refuse(f"{rel}'s save header counts {k} withheld span(s) and its bytes hold {len(marks)} marker(s)")
+    return {"withheld": k, "orig": m2.group(2), "saved_as": m1.groups()}
+
+
 def report(hand: Path, rel: str) -> dict:
     if not (hand / rel).is_file():
         refuse(f"no such report in the hand's checkout: {rel}")
@@ -74,7 +109,8 @@ def report(hand: Path, rel: str) -> dict:
     text = raw.decode("utf-8")
     lines = text.split("\n")
     name = Path(rel).name
-    heading = next((ln.lstrip("#").strip() for ln in lines[1:] if ln.strip()), "")
+    saved = saved_form(rel, lines)
+    heading = next((ln.lstrip("#").strip() for ln in lines[3 if saved else 1:] if ln.strip()), "")
     kind = ("door" if name.startswith("DOOR-") else "reviewer" if name.startswith("REVIEW-")
             else "investigator" if name.startswith("INV-") else "maker")
     # 6332 B1: a review is classed by its name AND its own words, never the name alone
@@ -90,7 +126,7 @@ def report(hand: Path, rel: str) -> dict:
     return {"rel": rel, "name": name, "kind": kind, "agent": agent if agent != "the CI door" else None,
             "round": rnd, "heading": redact(heading)[0], "last": redact(last_line(text))[0],
             "b": [redact(b)[0] for b in bs], "recut": bool(RECUT.search(lines[0])),
-            "sha": sha256(raw), "subs": n, "body": body}
+            "sha": sha256(raw), "subs": n, "body": body, "withheld": saved.get("withheld", 0), "orig": saved.get("orig")}
 
 
 def carried_bytes(rp: dict) -> str:
@@ -124,7 +160,8 @@ def dest(c, rp) -> str:
 #: generate the texts once with it, so the two runs' texts can be compared byte for byte (catalogue T7/T8).
 PLACEHOLDER = {"rel": "__SIGNING_DOOR__", "name": "__SIGNING_NAME__", "kind": "door", "agent": "__SIGNING_AGENT__",
                "round": "__SIGNING_ROUND__", "heading": "__SIGNING_HEADING__", "last": "SAFE", "b": [],
-               "sha": "__SIGNING_SHA16__", "bytes": "__SIGNING_BYTES__", "subs": 0, "recut": False, "placeholder": True,
+               "sha": "__SIGNING_SHA16__", "bytes": "__SIGNING_BYTES__", "subs": 0, "withheld": 0, "orig": None,
+               "recut": False, "placeholder": True,
                "body": "*The signing door's report is carried here at run time.*\n\nSAFE\n"}
 
 
@@ -139,6 +176,9 @@ def lanes(c, placeholder=False) -> dict:
     for rp in code + rec:
         if WALLED.search(rp["rel"]):
             refuse(f"a walled path is never carried: {rp['rel']}")
+    if any(rp["withheld"] for rp in code + rec):
+        from .texts import ruling_line
+        ruling_line(c, 320)       # rule 36: a carried save's header cites ruling 320, so main must head it
     cap = tree_attr(c.clone, CAP_FILE, CAP_NAME)
     limit = r.get("split_bytes", SPLIT_DEFAULT)
     if not isinstance(limit, int) or not 0 < limit <= cap:
