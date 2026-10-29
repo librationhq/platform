@@ -2060,6 +2060,58 @@ class Escalation(unittest.TestCase):
         self.assertEqual(got["out"], QUIET)
         self.assertTrue(seen, "escalate_due never waited on a lock")
 
+    # ── W34: the one-try arbiter its delivery selections mask ──────────
+    # `_attempt`'s intent INSERT carries the one-try arbiter
+    # (page_delivery.py:538) on every delivery path, the backup's first try
+    # and its re-send among them. Each selection leaves out a page that
+    # already has the try it would write (the backup's first try:
+    # page_delivery.py:481-483), so in a serial run the arbiter never meets
+    # a conflicting row; a second worker's pass whose selection ran before
+    # the first pass's intent committed does (page_delivery.py:24-27).
+    # ── W34 ────────────────────────────────────────────────────────────
+    def test_w34_two_delivery_PASSES_racing_on_the_BACKUPS_first_try_page_it_ONCE_and_the_loser_is_QUIET(self):  # noqa: E501
+        # Two delivery passes on one page in `backup` with no backup try.
+        # The first holds its intent, its send and its result uncommitted,
+        # a wider window than the product's own, whose intent commits
+        # before its send (page_delivery.py:528-543). The second, on a
+        # fresh session, still selects the page, so its intent INSERT
+        # meets the held row on the one-try key and waits. Once the first
+        # commits the page is still unanswered, so only the arbiter's DO
+        # NOTHING keeps the second pass quiet: it sends nothing, raises
+        # nothing and seals nothing.
+        self._roster(WITH_BACKUP)
+        page, _ = self._overdue()
+        self.assertEqual(self._beat(None), {**GATE, "escalated": 1,
+                                            "manual": 0, "failed": {}})
+        self.assertEqual(self._escalation(page)[0][2], "backup")
+        self.assertEqual(self._tries(page), [])
+        first, second = FakeWire(), FakeWire()
+        holder, held = self._held_step(
+            lambda conn, tenant_id: page_delivery.deliver_due(
+                conn, tenant_id=tenant_id, wire=first))
+        self.assertEqual(held, {**QUIET, "sent": 1, "accepted": 1})
+        self.assertEqual(
+            [s[:2] for s in first.sent],
+            [(EP_BACKUP, page_delivery.BACKUP_BODY.format(page_id=page))])
+        got, seen = self._wait_then_commit(
+            holder, lambda conn, tenant_id: page_delivery.deliver_due(
+                conn, tenant_id=tenant_id, wire=second))
+        self.assertNotIn("exc", got)
+        self.assertEqual(got["out"], QUIET)
+        self.assertEqual(second.sent, [], "a second backup message was sent")
+        [(attempt, try_no, state, client_ref, _)] = self._tries(page)
+        self.assertEqual((try_no, state, client_ref),
+                         (1, "accepted", first.sent[0][2]))
+        seals = [s for _, s in self._seal("page.delivery_attempted",
+                                          "page_id", page)
+                 if s["slot"] == "backup"]
+        self.assertEqual(
+            [(s["attempt_id"], s["outcome"], s["try_no"]) for s in seals],
+            [(attempt, "accepted", 1)])
+        self.assertEqual(self._escalation(page)[0][2], "backup")
+        self.assertTrue(
+            seen, "the second delivery pass never waited on the one-try key")
+
 
 if __name__ == "__main__":
     unittest.main()
