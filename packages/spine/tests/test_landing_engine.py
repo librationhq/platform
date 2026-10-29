@@ -103,6 +103,21 @@ def report(title, body, last, header="*Saved verbatim by the orchestrating hand 
     return f"{header}\n\n{title}\n\n{body}\n\n{last}\n"
 
 
+def guard_spy(flag):
+    """`carry.tree_pii_module` delegating to the tree's real module, whose `non_fictional_pii` also returns a fictional
+    kind, "marker", for any text `flag` picks: a stand-in for a person-data shape that only a generated text holds."""
+    real = carry.tree_pii_module
+
+    def module(w):
+        m = real(w)
+        found = m.non_fictional_pii
+        spy = type(m)(m.__name__)
+        spy.__dict__.update(vars(m))
+        spy.non_fictional_pii = lambda t: found(t) + (["marker"] if flag(t) else [])
+        return spy
+    return module
+
+
 #: The records lane's basis statement as main's engine wrote it: it states what ruling 279 decides, the basis, and the
 #: records paragraph and the Not carried list say what a landing carried (root's engine ruling E9(c); door 7004's A1).
 MAINS_RECORDS_STATEMENT = "the code pull request takes two reports, and every other report follows in a records pull request"
@@ -887,6 +902,13 @@ class LandingEngine(unittest.TestCase):
                 typed["unit"]["evidence_dir"] = "fx-1-2026-10-14"
                 self.refuses("records", "[unit].evidence_dir is never typed: a code landing's evidence directory is generated",
                              m=typed, mpath=run_m, extra=["--part", "1"])
+            with self.subTest(case="the tree's person-data guard reads the records message before it is written"):
+                # door 7004's A2: the spy picks the records message by its head line, which no carried file, README or
+                # entry opens with, so only a guard over the message itself can refuse
+                with mock.patch.object(carry, "tree_pii_module", guard_spy(lambda t: t.startswith("records: "))):
+                    line = self.refuses("records", "the person-data guard returns ['marker'] for land-msg.txt",
+                                        mpath=run_m, extra=["--part", "1"])
+                self.assertFalse((o / "records-1" / "land-msg.txt").exists(), "nothing written before the guard")
             with self.subTest(case="the run's manifest, naming its signing door, with no copy on main (a typed tip)"):
                 out = self.passes("records", mpath=run_m, extra=["--part", "1"])
                 self.assertIn("READY — records part 1 of 1", out)
@@ -2297,6 +2319,22 @@ class LandingEngine(unittest.TestCase):
         for n in ("REVIEW-FX1-5014.md", "M-FX1-5015-report.md"):
             self.assertIn(n, said(ent, "retold by heading and last line"))
         self.assertIn("INV-FX1-5016.md", said(ent, "own words"))
+
+    def test_the_code_message_passes_the_trees_person_data_guard_before_it_is_written(self):
+        """Door 7004's A2: the code message is guarded like every other generated text. A carried door report that ends
+        SAFE holds a CI-form B heading whose words wrap after its full stop; the message quotes it joined, so the joined
+        words stand in the message and in no carried file. The spy flags only the joined form (fictional: a marker, no
+        person-data shape), and the dry refuses with the guard's line, which prints the kind and no value."""
+        p = self.root / "hand/exchange/session/DOOR-FX1-b-r2-5004.md"
+        p.write_text(p.read_text().replace("**None.**", "**B1 — BLOCKING. The fixture's QZWRAP\nMARKQZ ground.**"))
+        self.pin_hand()
+        self.assertNotIn("QZWRAP MARKQZ", p.read_text())
+        with mock.patch.object(carry, "tree_pii_module", guard_spy(lambda t: "QZWRAP MARKQZ" in t)):
+            line = self.refuses("dry", "the person-data guard returns ['marker'] for land-msg.txt")
+        self.assertNotIn("QZWRAP", line)
+        self.assertFalse((self.root / "out" / "land-msg.txt").exists(), "nothing written before the guard")
+        self.passes("dry")                                      # the real guard: the fixture's words are lawful
+        self.assertIn("QZWRAP MARKQZ ground.**", (self.root / "out" / "land-msg.txt").read_text(encoding="utf-8"))
 
     def test_the_records_basis_states_what_ruling_279_decides_in_mains_words(self):
         """Door 7004's A1, under root's engine ruling E9(c): the records Landing-Basis states the basis, what ruling 279
