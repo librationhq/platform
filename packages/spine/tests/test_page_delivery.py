@@ -1360,7 +1360,7 @@ class Escalation(unittest.TestCase):
         # sealed faithfully there, by design. For this word, the census
         # pins `page_delivery.py` as its one producing site
         # (test_human_act_actor.py:289, its fixture :440-444), which
-        # stages the witnessed seat typed `human` (page_delivery.py:373,
+        # stages the witnessed seat typed `human` (page_delivery.py:407,
         # pinned by W18); no production code reads the seal to act, and
         # the manual path's record is its row in spine.page_manual_fallbacks
         # (`actor_ref` NOT NULL), written in the same transaction.
@@ -1850,6 +1850,215 @@ class Escalation(unittest.TestCase):
         quiet = FakeWire()
         self.assertEqual(self._beat(quiet), QUIET)
         self.assertEqual(quiet.sent, [])
+
+    # ── W31-W33: write-time fences their own selections mask ──────────
+    # The escalation and deadline steps select their pages first, then
+    # write each page in its own transaction behind the same filters. Run
+    # serially, the selection already leaves out every page the write's
+    # fence would refuse, so only a second worker's step or an answer
+    # arriving between the two shows the fence. Each witness holds that
+    # order in W20b's form: a product act held uncommitted, a second act
+    # waiting on a lock, polled by its backend pid.
+    def _held_step(self, step):
+        """`_held`, keeping what the held step answered."""
+        kept = {}
+        holder = self._held(lambda conn, **kw: kept.update(
+            out=step(conn, **kw)))
+        return holder, kept["out"]
+
+    def _escalate_held(self, page):
+        """The product's `_escalate_one` on `page`, held uncommitted."""
+        def act(conn, tenant_id):
+            with conn.cursor() as cur:
+                return page_delivery._escalate_one(cur, tenant_id, page)
+        return self._held_step(act)
+
+    def _wait_then_commit(self, holder, step, between=None):
+        """`step` runs on a fresh session in a thread. Once that session's
+        backend waits on a lock, or after a 15-second poll of its pid as
+        the owner (no sleep), `between` runs and then the holder commits.
+        Returns what the thread answered or raised, and whether the wait
+        was seen: the caller asserts behaviour first and the wait last."""
+        # ponytail: `_race`'s 15-second bound; raise it if a slow host
+        # ever misses a real wait.
+        session = _session(A)
+        self.addCleanup(session.close)
+        pid, got, waited = session.info.backend_pid, {}, None
+
+        def run():
+            try:
+                got["out"] = step(session, tenant_id=A)
+            except BaseException as exc:  # asserted on below, never lost
+                got["exc"] = exc
+
+        thread = threading.Thread(target=run)
+        thread.start()
+        try:
+            give_up = time.monotonic() + 15
+            while waited != "Lock" and time.monotonic() < give_up:
+                with self.conn.cursor() as cur:
+                    cur.execute("SELECT wait_event_type FROM "
+                                "pg_stat_activity WHERE pid = %s", (pid,))
+                    [(waited,)] = cur.fetchall()
+            if between is not None:
+                between()
+        finally:
+            holder.commit()
+            thread.join(15)
+        self.assertFalse(thread.is_alive())
+        return got, waited == "Lock"
+
+    def _stamp_seen_by(self, conn, page):
+        return conn.execute(
+            "SELECT manual_required_at FROM spine.page_deliveries "
+            "WHERE tenant_id = %s AND page_id = %s", (A, page)).fetchone()[0]
+
+    def _two_stale(self, roster):
+        """Two pages from the real sweep delivered to the primary in one
+        beat, both deadlines moved into the past as the owner and one real
+        sweep run (W30's setup); returned in `escalate_due`'s selection
+        order, read from the database."""
+        self._roster(roster)
+        pages = [_breach_page(self.conn, A)[0] for _ in range(2)]
+        self.assertEqual(self._beat(FakeWire())["accepted"], 2)
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.pages SET ack_deadline = now() - "
+                        "interval '1 minute' WHERE tenant_id = %s "
+                        "AND page_id = ANY(%s::uuid[])", (A, pages))
+        sweep_pages(self.conn, tenant_id=A, window_at=AFTER_HOURS)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT page_id::text FROM spine.pages "
+                        "WHERE tenant_id = %s AND page_id = ANY(%s::uuid[]) "
+                        "  AND stale_sealed_at IS NOT NULL "
+                        "ORDER BY stale_sealed_at, page_id", (A, pages))
+            ordered = [p for (p,) in cur.fetchall()]
+        self.assertEqual(sorted(ordered), sorted(pages))
+        return ordered
+
+    def _by_backup_deadline(self, pages, due_only):
+        """`pages` in `expire_backups`'s selection order, read as the
+        owner; with `due_only`, only those whose backup deadline passed."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT page_id::text FROM spine.page_deliveries "
+                "WHERE tenant_id = %s AND page_id = ANY(%s::uuid[]) "
+                "  AND (NOT %s OR backup_deadline < now()) "
+                "ORDER BY backup_deadline, page_id", (A, pages, due_only))
+            return [p for (p,) in cur.fetchall()]
+
+    # ── W31 ────────────────────────────────────────────────────────────
+    def test_w31_two_DEADLINE_steps_racing_on_one_page_move_it_ONCE_and_keep_its_STAMP(self):  # noqa: E501
+        # Two workers' deadline steps on one page: the first holds its
+        # move uncommitted; the second, started after it, waits on a lock.
+        # Once the first commits, the page is still past its deadline and
+        # unanswered, so the second's UPDATE is refused only by its phase
+        # fence; without it the page moves again under a later stamp.
+        self._roster(WITH_BACKUP)
+        page, _ = self._overdue()
+        self._beat(FakeWire())
+        self.assertEqual([r[2] for r in self._escalation(page)], ["backup"])
+        self._backdate_backup(page)
+        holder, held = self._held_step(page_delivery.expire_backups)
+        self.assertEqual(held, {**QUIET, "manual": 1})
+        stamp = self._stamp_seen_by(holder, page)  # its own, uncommitted
+        self.assertIsNotNone(stamp)
+        got, seen = self._wait_then_commit(holder,
+                                           page_delivery.expire_backups)
+        self.assertNotIn("exc", got)
+        self.assertEqual([(r[2], r[5]) for r in self._escalation(page)],
+                         [("manual_required", stamp)],
+                         "the page was moved again")
+        self.assertEqual(self._listed().count(page), 1)
+        self.assertEqual(got["out"], QUIET)
+        self.assertTrue(seen, "the second deadline step never waited")
+
+    # ── W32 ────────────────────────────────────────────────────────────
+    def test_w32_an_ANSWER_between_the_deadline_steps_SELECTION_and_its_UPDATE_moves_NOTHING(self):  # noqa: E501
+        # The second deadline step's selection reads two pages due and
+        # unanswered; its UPDATE of the first waits on a lock while the
+        # first step holds that page's move, and meanwhile an operator
+        # answers the other. In the other's own transaction the page is
+        # in `backup` and past its deadline, so only the UPDATE's answer
+        # fence keeps that answered page out of `manual_required`.
+        pages = self._two_stale(WITH_BACKUP)
+        self.assertEqual(self._beat(None), {**GATE, "escalated": 2,
+                                            "manual": 0, "failed": {}})
+        first, other = self._by_backup_deadline(pages, due_only=False)
+        self._backdate_backup(first)
+        holder, held = self._held_step(page_delivery.expire_backups)
+        self.assertEqual(held, {**QUIET, "manual": 1})
+        stamp = self._stamp_seen_by(holder, first)
+        self.assertIsNotNone(stamp)
+        self._backdate_backup(other)
+        self.assertEqual(self._by_backup_deadline(pages, due_only=True),
+                         [first, other])
+        got, seen = self._wait_then_commit(
+            holder, page_delivery.expire_backups,
+            between=lambda: acknowledge_page(
+                self.conn, tenant_id=A, page_id=other,
+                actor_ref=OTHER_SEAT))
+        self.assertNotIn("exc", got)
+        self.assertEqual([(r[2], r[5]) for r in self._escalation(other)],
+                         [("backup", None)], "an answered page was moved")
+        self.assertNotIn(other, self._listed())
+        self.assertEqual([(r[2], r[5]) for r in self._escalation(first)],
+                         [("manual_required", stamp)],
+                         "the held page was moved again")
+        self.assertEqual(got["out"], QUIET)
+        self.assertTrue(seen, "the second deadline step never waited")
+
+    # ── W33 ────────────────────────────────────────────────────────────
+    def test_w33_an_ANSWER_between_the_escalations_SELECTION_and_its_INSERT_escalates_NOTHING(self):  # noqa: E501
+        # `escalate_due` selects two stale pages; its INSERT for the first
+        # waits on a lock while another worker holds that page's
+        # escalation INSERT uncommitted, and meanwhile an operator answers
+        # the other. In the other's own transaction nothing else refuses
+        # it, so only the INSERT's answer fence keeps that answered page
+        # from an escalation row.
+        # (a) both sealed `backup`, the backup named.
+        first, other = self._two_stale(WITH_BACKUP)
+        self.assertEqual([self._stale_cascade(p) for p in (first, other)],
+                         ["backup", "backup"])
+        holder, held = self._escalate_held(first)
+        self.assertEqual(held, "escalated")
+        got, seen = self._wait_then_commit(
+            holder, page_delivery.escalate_due,
+            between=lambda: acknowledge_page(
+                self.conn, tenant_id=A, page_id=other,
+                actor_ref=OTHER_SEAT))
+        self.assertNotIn("exc", got)
+        self.assertEqual(self._escalation(other), [],
+                         "an answered page was escalated")
+        self.assertEqual([r[2] for r in self._escalation(first)], ["backup"])
+        self.assertEqual(got["out"], QUIET)
+        wire = FakeWire()
+        self.assertEqual(self._beat(wire), {**QUIET, "sent": 1,
+                                            "accepted": 1})
+        [(attempt, *_)] = self._tries(first)
+        self.assertEqual(wire.sent, [(EP_BACKUP, page_delivery.BACKUP_BODY
+                                      .format(page_id=first), attempt)])
+        self.assertEqual(self._tries(other), [])
+        self.assertTrue(seen, "escalate_due never waited on a lock")
+        acknowledge_page(self.conn, tenant_id=A, page_id=first,
+                         actor_ref="pg2-desk")
+        # (b) both sealed `none_configured`.
+        first, other = self._two_stale(NO_BACKUP)
+        self.assertEqual([self._stale_cascade(p) for p in (first, other)],
+                         ["none_configured", "none_configured"])
+        holder, held = self._escalate_held(first)
+        self.assertEqual(held, "manual")
+        got, seen = self._wait_then_commit(
+            holder, page_delivery.escalate_due,
+            between=lambda: acknowledge_page(
+                self.conn, tenant_id=A, page_id=other,
+                actor_ref=OTHER_SEAT))
+        self.assertNotIn("exc", got)
+        self.assertEqual(self._escalation(other), [],
+                         "an answered page was escalated")
+        self.assertEqual([r[2] for r in self._escalation(first)],
+                         ["manual_required"])
+        self.assertEqual(got["out"], QUIET)
+        self.assertTrue(seen, "escalate_due never waited on a lock")
 
 
 if __name__ == "__main__":
