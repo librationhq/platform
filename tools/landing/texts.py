@@ -291,7 +291,7 @@ ENGINE_GLOSS = {13: "its three conditions for a landing", 278: "the landing engi
 
 
 #: The records lane's basis, in the engine's own words (ruling 241 (exchange/RULINGS_2026-10-11.md:29): a ruling is cited, never quoted).
-RECORDS_STATEMENT = "the code pull request takes two reports, and the other carried reports follow in records pull requests"
+RECORDS_STATEMENT = "the code pull request takes two reports, and every other report follows in a records pull request"
 
 
 def ruling_line(c, n):

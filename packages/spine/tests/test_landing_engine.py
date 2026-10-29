@@ -103,6 +103,9 @@ def report(title, body, last, header="*Saved verbatim by the orchestrating hand 
     return f"{header}\n\n{title}\n\n{body}\n\n{last}\n"
 
 
+#: The records lane's basis statement as main's engine wrote it: it states what ruling 279 decides, the basis, and the
+#: records paragraph and the Not carried list say what a landing carried (root's engine ruling E9(c); door 7004's A1).
+MAINS_RECORDS_STATEMENT = "the code pull request takes two reports, and every other report follows in a records pull request"
 #: The fixture basis's statement, in its own words: the Landing-Basis carries it, and never the ruling line's words.
 STATEMENT = "the fixture is kept as its own ruling decides"
 
@@ -895,7 +898,7 @@ class LandingEngine(unittest.TestCase):
                 rmsg = (o / "records-1" / "land-msg.txt").read_text()
                 self.assert_records_correction(rmsg, 1)
                 self.assertTrue(rmsg.startswith("records: every fixture is kept by the schema — FX-1, the records lane, part 1 of 1"))
-                self.assertIn(f"Landing-Basis: founder 2026-10-14 · ruling 279 (exchange/RULINGS_2026-10-14.md:5): {texts.RECORDS_STATEMENT} · "
+                self.assertIn(f"Landing-Basis: founder 2026-10-14 · ruling 279 (exchange/RULINGS_2026-10-14.md:5): {MAINS_RECORDS_STATEMENT} · "
                               "meeting ruling 13 (exchange/RULINGS_2026-09-12.md:262) three ways: the suite green, a checker that "
                               "wrote none of it signs at this pull request, and this basis in the commit", rmsg)
                 self.assertNotRegex(rmsg.split("Landing-Basis: ")[1], r"\bdoor\b|500\d", "the records basis names no door")
@@ -2294,6 +2297,20 @@ class LandingEngine(unittest.TestCase):
         for n in ("REVIEW-FX1-5014.md", "M-FX1-5015-report.md"):
             self.assertIn(n, said(ent, "retold by heading and last line"))
         self.assertIn("INV-FX1-5016.md", said(ent, "own words"))
+
+    def test_the_records_basis_states_what_ruling_279_decides_in_mains_words(self):
+        """Door 7004's A1, under root's engine ruling E9(c): the records Landing-Basis states the basis, what ruling 279
+        decides, in main's words, whatever the landing carried; the records paragraph and the Not carried list say what
+        was carried."""
+        rc, out = self.dried()
+        self.assertEqual(rc, 0, "the class's shared dry run refused: " + out[-600:])
+        c, f, lane = self._message_inputs
+        self.assertEqual(texts.RECORDS_STATEMENT, MAINS_RECORDS_STATEMENT)
+        for capline in ("under it", carry.size_line(lane["limit"] + 1, lane, 1)):
+            with mock.patch.object(carry, "home", lambda: HOME):
+                rmsg = texts.records_message(c, lane, 1, capline)
+            self.assertIn(f"ruling 279 (exchange/RULINGS_2026-10-14.md:5): {MAINS_RECORDS_STATEMENT} · meeting ruling 13 ",
+                          rmsg.split("Landing-Basis: ")[1])
 
     def test_a_ruling_the_texts_name_without_its_line_refuses(self):
         real = texts.law_list
