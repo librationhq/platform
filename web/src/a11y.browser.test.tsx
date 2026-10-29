@@ -61,12 +61,16 @@
 // a re-focus by a key press: each time, the change it finds must differ,
 // in the same family or at the same pixel, from the judged page's own
 // never-focused state AND from its state after focus left, at once
-// (`focusJudged()`). How O is learned: a scout, a fresh load opened with the
-// judged page's own arguments and given the leg's own inputs before Tab
-// (L2: `reach()`'s wheel and End key; L4(d): none), its pointer at rest, is
-// sent Tab; its offset is O, the offset Tab focuses the link at. The scout
-// is then closed, and none of its states is compared. The judged page is
-// then brought to O (a script scroll; none where it already rests there),
+// (`focusJudged()`). How O is learned: BEFORE the judged page is opened, a
+// scout (`scoutO()`), a fresh load opened with the judged page's own
+// arguments and given the leg's own inputs before Tab (L2: `reach()`'s
+// wheel and End key; L4(d): none), its pointer at rest, is sent Tab; its
+// offset is O, the offset Tab focuses the link at. The scout is closed on
+// every path before the judged page is opened, and none of its states is
+// compared, so no other page's load lies between the judged page's load
+// and its first Tab. The judged page is then opened and, after the leg's
+// own steps (below), brought to O (a script scroll; none where it already
+// rests there),
 // its pointer rests off the link on a `restPoint()` read at O for every
 // state after, and four states are taken, in this order, each once
 // `linkStill()` finds no running animation that can repaint the link, each
@@ -76,7 +80,23 @@
 // the link focused; A, after Shift+Tab leaves no element focused (the key
 // sequence is measured at `focusJudged()`); F2, after Tab gives the link
 // `:focus-visible` focus
-// again, at O, no other element having taken focus at any point. So each
+// again, at O, no other element having taken focus at any point.
+// WHEN AFTER LOAD THE FOCUS LEGS JUDGE. Between the judged page's load and
+// its first Tab lie, in L4(d): the forced-colours look and its check, the
+// offset read, the rest point, and N's animation wait, look and still pair;
+// in L2: route identity, the banner checks, the banner-scoped axe scan,
+// `layout()` with `reach()`, then the same. Measured once with this
+// file's code at main's product bytes (instrumented, 2026-10-29, macOS 26.6.2
+// on arm64, Apple M1 Pro, the installed Chrome 156.0.8078.73, load average
+// 20.83 before the run, one other run of this file beside it), the judged
+// page's first Tab was sent 1,016-1,161 ms after its navigation start in
+// L4(d) (4 routes) and 2,474-2,978 ms after it in L2 (12 legs). That is a
+// record, not a bound: a slower or busier host takes longer.
+// So an indicator absent after load for less time than a leg's first Tab
+// takes is not seen by that leg (under normal colours that is everything
+// L2's scans and `reach()` take), and motion that ends before N is taken is
+// not seen by the focus legs (L4(c) is the leg that judges motion; MOTION
+// names its own limit). By the four states, each
 // cause other than focus is shared with a reference: an earlier input
 // (`reach()`'s wheel or End), the load and the pointer are N's too (the
 // same page, the same load, the same point), so they cannot make F1 differ
@@ -816,17 +836,71 @@ async function differing(page: Page, a: string, refs: string[], clip: ReturnType
   }, [a, refs, clip] as const)
 }
 
+/** The scout, run and closed BEFORE the judged page is opened, so that no
+ *  other page's load lies between the judged page's load and its first Tab.
+ *  `again()` (the leg's `open()` with the judged page's own arguments) opens
+ *  a fresh context; it gets `inputs` (what the leg gives the judged page
+ *  before its Tab, as a function of a page: L2 `reach()`, L4(d) nothing);
+ *  its pointer rests on a `restPoint()`; Tab is sent through `settle()`; its
+ *  offset is O. Then `after`, if given, runs on the scout (L2: the
+ *  first-focus assertion and Enter on the first focus by Tab). The scout is
+ *  closed on every path (`finally`), and none of its states is compared.
+ *  Returns O, which `focusJudged()` takes. */
+async function scoutO(leg: string, again: () => ReturnType<typeof open>,
+                      inputs: (p: Page) => Promise<unknown>, after?: (p: Page) => Promise<unknown>) {
+  const scout = await again()
+  try {
+    await inputs(scout.page)
+    const sp = await restPoint(scout.page)
+    await scout.page.mouse.move(sp.x, sp.y)
+    await settle(scout.page, `${leg} SCOUT`, () => scout.page.keyboard.press('Tab'))
+    const o = await offset(scout.page)
+    if (after) await after(scout.page)
+    return o
+  } finally { await scout.done() }
+}
+
+/** Enter on the element that holds focus now (L2: the banner's link), and
+ *  its landing: on the scout's first focus by Tab (`label` `L2 Enter on the
+ *  first focus by Tab`, `soft`, so a page that breaks Enter there still has
+ *  every other judgment of the leg reported) and on the judged page's
+ *  re-focus F2 (`label` `L2 Enter`, hard). It watches the focused element
+ *  for `data-transitioning`, presses Enter, and requires, each within 10 s,
+ *  that the attribute was set (measured at main on /emergency-help: Enter
+ *  adds no history entry and keeps the router's state key, but TanStack's
+ *  `Link` sets `data-transitioning` on itself while the router navigates,
+ *  then clears it; a link whose activation is cancelled never sets it), then
+ *  that the URL's path is /emergency-help and the page's h1 is the emergency
+ *  page's (its own target included, where the URL already matches). The
+ *  landing is read once, so a later navigation away is not seen. */
+async function enterActs(page: Page, label: string, soft: boolean) {
+  const check = soft ? expect.soft : expect
+  await page.evaluate(() => {
+    const w = window as unknown as { entered?: boolean }
+    const a = document.activeElement as Element
+    w.entered = false
+    new MutationObserver(() => { if (a.getAttribute('data-transitioning')) w.entered = true })
+      .observe(a, { attributes: true, attributeFilter: ['data-transitioning'] })
+  })
+  await page.keyboard.press('Enter')
+  const entered = await page.waitForFunction(() =>
+    (window as unknown as { entered?: boolean }).entered === true, null, { timeout: 10_000 })
+    .then(() => true, () => false)
+  check(entered, `${label} starts a router navigation (the link is marked `
+    + 'data-transitioning)').toBe(true)
+  const landed = await page.waitForURL((u) => u.pathname === '/emergency-help', { timeout: 10_000 })
+    .then(() => page.waitForSelector('main h1', { timeout: 10_000 })).then(() => true, () => false)
+  check(landed ? await h1s(page) : `no landing within 10 s: path ${new URL(page.url()).pathname}`,
+    `${label} lands on /emergency-help`).toEqual([EMERGENCY_H1])
+  return { entered, landed }
+}
+
 /** Both rules, for the first focus and for a re-focus by a key press, each
  *  against the judged page's own never-focused state and its state after
- *  focus left at once. The caller passes `again()` (its `open()` with the
- *  judged page's own arguments), `inputs` (what it gave the judged page
- *  before this call, as a function of a page: L2 `reach()`, L4(d) nothing)
- *  and `onTab` (its own checks of the first Tab, run on the judged page
- *  right after it, before the rules). In order:
- *   - the scout: `again()` opens a fresh context, gets `inputs`, its pointer
- *     rests on a `restPoint()`, Tab is sent through `settle()`, and its
- *     offset is O; it is closed before anything else, on every path
- *     (`finally`); none of its states is compared;
+ *  focus left at once. The caller passes O (from `scoutO()`, whose scout was
+ *  closed before the judged page was opened) and `onTab` (its own checks of
+ *  the first Tab, run on the judged page right after it, before the rules).
+ *  In order:
  *   - N: the judged page, never focused, brought to O by `scrollTo` through
  *     `settle()` (no scroll where it already rests at O), its offset
  *     asserted equal to O; the pointer then rests on a `restPoint()` read
@@ -864,18 +938,9 @@ async function differing(page: Page, a: string, refs: string[], clip: ReturnType
  *  Shift+Tab, not `blur()`, and the re-focus is that Tab. */
 type State = { name: string; look: Look | null; shots: readonly [Shot, Shot] }
 const LINK = 'header a[href="/emergency-help"]'
-async function focusJudged(page: Page, leg: string, again: () => ReturnType<typeof open>,
-                           inputs: (p: Page) => Promise<unknown>, onTab: () => Promise<unknown>) {
+async function focusJudged(page: Page, leg: string, o: { x: number; y: number },
+                           onTab: () => Promise<unknown>) {
   const at = (s: { x: number; y: number }) => `${s.x},${s.y}`
-  const scout = await again()
-  let o: { x: number; y: number }
-  try {
-    await inputs(scout.page)
-    const sp = await restPoint(scout.page)
-    await scout.page.mouse.move(sp.x, sp.y)
-    await settle(scout.page, `${leg} SCOUT`, () => scout.page.keyboard.press('Tab'))
-    o = await offset(scout.page)
-  } finally { await scout.done() }
   const from = await offset(page)
   if (from.x !== o.x || from.y !== o.y) {
     await settle(page, `${leg} NEVER FOCUSED`, () =>
@@ -1027,9 +1092,28 @@ describe('L2 automated — the standing safety line on every route', () => {
          + 'as layout() measures it, first Tab stop, focusing the link changes what a property '
          + 'family paints and changes pixels around it, at the first focus by Tab and at a re-focus by a '
          + 'key press, each time against the never-focused state and the state after focus leaves at once, '
-         + 'every state still and at one scroll offset, Enter on the re-focus starts '
-         + `a router navigation and lands on /emergency-help, banner-scoped axe (${NO_BACKEND})`,
+         + 'every state still and at one scroll offset, Enter on the first focus by Tab and on the '
+         + 're-focus starts a router navigation and lands on /emergency-help, banner-scoped axe '
+         + `(${NO_BACKEND})`,
          async () => {
+        // The scout runs and is closed BEFORE this page is opened
+        // (`scoutO()`). It gets `reach()`, the input `layout()` gives this
+        // page before its Tab. Its own first focus by Tab must be the
+        // banner's link with `:focus-visible` (hard, by name), and Enter is
+        // judged there (`enterActs()`, soft): Enter acts on the first focus
+        // by Tab here and on the re-focus F2 below.
+        const o = await scoutO('L2 (normal colours)', () => open(route, width), reach, async (sp) => {
+          const first = await sp.evaluate((sel) => {
+            const e = document.activeElement
+            return { link: !!e && e === document.querySelector(sel),
+              focusVisible: !!e && e === document.querySelector(sel) && e.matches(':focus-visible'),
+              active: e ? `${e.tagName}${e.getAttribute('href') ? ` href=${e.getAttribute('href')}` : ''}` : 'none' }
+          }, LINK)
+          expect(first, `L2 THE SCOUT'S FIRST TAB DID NOT GIVE THE EMERGENCY LINK :focus-visible FOCUS, so Enter `
+            + `on the first focus by Tab cannot be judged: the active element is ${first.active}`)
+            .toEqual({ link: true, focusVisible: true, active: 'A href=/emergency-help' })
+          await enterActs(sp, 'L2 Enter on the first focus by Tab', true)
+        })
         const { page, done } = await open(route, width)
         try {
           await identity(page, route)
@@ -1047,10 +1131,15 @@ describe('L2 automated — the standing safety line on every route', () => {
           judge(await scan(page, `banner ${route} @${width}`, true), route, width, 'banner')
           expect((await layout(page, ['header'])).out,
                  `L2 banner content loss, ${route} @${width}`).toEqual([])
-          // The scout and the judged page both get `reach()` (which `layout()`
-          // just gave this page) before their Tab; the first-Tab-stop check
-          // runs on the judged page's own first Tab, before the rules.
-          await focusJudged(page, 'L2 (normal colours)', () => open(route, width), reach, async () => {
+          // The scout, closed before this page was opened, and this page both
+          // got `reach()` (which `layout()` just gave this page) before their
+          // Tab; between this page's load and its first Tab lie identity, the
+          // banner checks, the banner-scoped axe scan, `layout()` with
+          // `reach()`, then `focusJudged()`'s offset read, rest point and N
+          // (the header's WHEN AFTER LOAD paragraph: its times and its limit).
+          // The first-Tab-stop check runs on this page's own first Tab,
+          // before the rules.
+          await focusJudged(page, 'L2 (normal colours)', o, async () => {
             const first = await page.evaluate(() => {
               const a = document.activeElement
               return { tag: a?.tagName ?? null, href: a?.getAttribute('href') ?? null,
@@ -1059,32 +1148,14 @@ describe('L2 automated — the standing safety line on every route', () => {
             expect(first, 'L2 first Tab stop is the banner <a href>')
               .toEqual({ tag: 'A', href: '/emergency-help', inBanner: true })
           })
-          // Enter acts on F2's focus: the re-focus a Tab key press gave the
+          // Enter acts on the first focus by Tab (the scout's, above, soft)
+          // and here on F2's focus: the re-focus a Tab key press gave the
           // link after focus left by Shift+Tab, at the offset it was judged
-          // at, never a script's `focus()`. Enter must act on every route,
-          // its own target included, where the URL already matches.
-          // Measured at main on /emergency-help: Enter
-          // adds no history entry and keeps the router's state key, but
-          // TanStack's `Link` sets `data-transitioning` on itself while the
-          // router navigates (then clears it). A link whose activation is
-          // cancelled never sets it. The landing (URL and h1) is read once,
-          // so a later navigation away is not seen.
-          await page.evaluate(() => {
-            const w = window as unknown as { entered?: boolean }
-            const a = document.activeElement as Element
-            w.entered = false
-            new MutationObserver(() => { if (a.getAttribute('data-transitioning')) w.entered = true })
-              .observe(a, { attributes: true, attributeFilter: ['data-transitioning'] })
-          })
-          await page.keyboard.press('Enter')
-          const entered = await page.waitForFunction(() =>
-            (window as unknown as { entered?: boolean }).entered === true, null, { timeout: 10_000 })
-            .then(() => true, () => false)
-          expect(entered, 'L2 Enter starts a router navigation (the link is marked '
-            + 'data-transitioning)').toBe(true)
-          await page.waitForURL((u) => u.pathname === '/emergency-help', { timeout: 10_000 })
-          await page.waitForSelector('main h1')
-          expect(await h1s(page), 'L2 Enter lands on /emergency-help').toEqual([EMERGENCY_H1])
+          // at, never a script's `focus()`; both through `enterActs()`, here
+          // hard. Enter must act on every route, its own target included,
+          // where the URL already matches. The landing (URL and h1) is read
+          // once, so a later navigation away is not seen.
+          await enterActs(page, 'L2 Enter', false)
         } finally { await done() }
       }, T)
     }
@@ -1190,14 +1261,20 @@ describe('L4 — the profiles at 320px (automated injection and emulation; no na
        + 'never-focused state and the state after focus leaves at once, every state still and at one '
        + 'scroll offset; changed pixels are required, whether the change is visible '
        + `enough is never judged (NOT colour-contrast) (${NO_BACKEND})`, async () => {
+      // No input precedes this leg's Tab, so the scout gets none either; it
+      // runs and is closed BEFORE this page is opened (`scoutO()`).
+      const o = await scoutO('L4(d) (forced colours)', () => open(route, 320, { forcedColors: 'active' }),
+        async () => undefined)
       const { page, done } = await open(route, 320, { forcedColors: 'active' })
       try {
         const before = await look(page)
         expect(before && { forced: before.forced, boxes: before.boxes, visible: before.visible })
           .toEqual({ forced: true, boxes: true, visible: true })
-        // No input precedes this leg's Tab, so the scout gets none either.
-        await focusJudged(page, 'L4(d) (forced colours)', () => open(route, 320, { forcedColors: 'active' }),
-          async () => undefined, async () => {
+        // Between this page's load and its first Tab lie only the look
+        // above and its check, then `focusJudged()`'s offset read, rest
+        // point and N (the header's WHEN AFTER LOAD paragraph: its times and
+        // its limit).
+        await focusJudged(page, 'L4(d) (forced colours)', o, async () => {
             const after = await look(page)
             expect(after?.focused, 'L4(d) the emergency link takes keyboard focus').toBe(true)
           })
