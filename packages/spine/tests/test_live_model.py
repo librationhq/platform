@@ -952,9 +952,12 @@ class W10ForwardedArgumentsTest(_Tmp):
         key, core = _sentinel()
 
         class Failing(unittest.TestCase):
+            # runTest, not a test_* name: the loader runs it when the class
+            # has no test_* method, and test_suite_integrity rightly refuses
+            # a nested test_* def as one the ordinary suite never collects
             KEY = key
 
-            def test_fails_holding_the_sentinel(self):
+            def runTest(self):
                 held = type(self).KEY          # a local of the failing frame
                 self.fail(f"synthetic failure, {len(held)} characters held")
 
