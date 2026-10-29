@@ -2814,6 +2814,7 @@ class LandingEngine(unittest.TestCase):
             "(iv) a marker whose number is zero-led": (good.replace(mark7, "[withheld under ruling 320: 07 characters]"), "not the marker's form"),
             "(iv) a marker carrying words": (good.replace(mark7, "[withheld under ruling 320: 7 characters, QZALPHA]"), "not the marker's form"),
             "(iv) a marker naming another ruling": (good.replace(mark7, "[withheld under ruling 241: 7 characters]"), "not the marker's form"),
+            "(iv) a marker in another case and spacing": (good.replace(mark7, "[Withheld  under ruling 320 : 7 characters]"), "not the marker's form"),
         }
         for case, (text, fragment) in cases.items():
             with self.subTest(case=case):
@@ -2821,6 +2822,10 @@ class LandingEngine(unittest.TestCase):
                 line = self.refuses("dry", fragment)
                 self.assertIn(name, line)
                 self.assertNotIn("QZ", line, "the refusal names the file, never its words")
+        with self.subTest(case="the marker's form described with a letter for its count, in an ordinary save, is carried"):
+            self.put_save(report("# INVESTIGATOR 5000: the fixture's question", "The form is [withheld under ruling 320: n characters].",
+                                 "REPORT-ONLY"))
+            self.passes("dry")
         account = Path(HOME).name                     # the fixture's account, as the engine's patched home names it
         for case, (text, fragment, spy) in {
                 "(v) person data, through the spy": (good.replace("twice", "twice QZPERSON"), "the person-data guard returns ['marker']", lambda t: "QZPERSON" in t),
