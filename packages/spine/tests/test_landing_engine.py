@@ -422,6 +422,17 @@ def every_text(c, f, lane) -> dict:
                 out[f"{tag}/{name}"] = text
             out[f"{tag}/door_count-banner"] = texts.door_count(texts.record_facts(c, ln), banner=True)
             out[f"{tag}/refusal_sentence"] = texts.refusal_sentence(c, ln)
+    # door 7004's A4: the no-refusal clause, on a lane where no carried report ends REFUSED, through the real
+    # `record_facts`; and the carried-file header of a report the redaction changed
+    calm = {id(r): {**r, "last": "SAFE", "b": []} for r in lane["code"] + lane["records"] if r["last"] == "REFUSED"}
+    keep = lambda r: calm.get(id(r), r)
+    ln = {**lane, "code": [keep(r) for r in lane["code"]], "records": [keep(r) for r in lane["records"]],
+          "parts": [[keep(r) for r in p] for p in lane["parts"]]}
+    with mock.patch.object(carry, "home", lambda: HOME):
+        for name, text in texts.generate(c, f, ln).items():
+            out[f"no-refusal/{name}"] = text
+        out["no-refusal/refusal_sentence"] = texts.refusal_sentence(c, ln)
+        out["carried-header"] = carry.carried_bytes(next(r for r in lane["code"] + lane["records"] if r["subs"])).split("\n\n")[0]
     with mock.patch.object(carry, "home", lambda: HOME):
         for k in range(1, len(lane["parts"]) + 1):
             out[f"records-{k}/entry"] = texts.records_entry(c, lane, k)
@@ -484,10 +495,10 @@ def _excused(span: str, hit: str) -> bool:
 
 def r241_runs(texts_: dict, lane, root=REPO, width=24) -> list:
     """Each maximal run of the engine's own words (`texts.unquoted`, each line whitespace-normalized, the lines joined by
-    one space as W/6509's instrument joins them) that one of the tree's rulings files also holds, as (text name, line,
-    length): never the span. The corpus is `exchange/*RULINGS*` at the top level only (no walled subtree is walked). The
-    W/6319 founder files are outside the tree, so this cannot see them: the engine follow-up's render script screens
-    the same texts against them with the instrument. Memory stays small: the windows of the rendered texts form the set,
+    one space, as the instrument the hand screens with joins them) that one of the tree's rulings files also holds, as
+    (text name, line, length): never the span. The corpus is `exchange/*RULINGS*` at the top level only (no walled
+    subtree is walked). The founder's files outside the tree are beyond it, so the instrument the hand screens with
+    stays the screen of record for the same texts. Memory stays small: the windows of the rendered texts form the set,
     and each corpus file is scanned against it."""
     rows_of, idx = {}, {}
     for name, text in texts_.items():
@@ -726,12 +737,15 @@ class LandingEngine(unittest.TestCase):
         `git` / `gitrc` helpers, whose program is `gh`, or whose git subcommand reaches a remote (`ls-remote` without
         `--get-url`, `fetch`, `pull`, `push`, a `clone` that is not `--shared`). Its words: `gh` and the literal words
         after it up to the first flag or computed value; `git` and the subcommand. A `run` or `subprocess.run` call whose
-        argv is not a list literal cannot be read, so it fails the test unless `allow` names it, by file and enclosing
-        function, with the reason its argv is read elsewhere (door 6531's A1)."""
+        argv is not a list literal, or whose list's first element (the program) is not a string literal, cannot be read,
+        so it fails the test unless `allow` names it, by file and enclosing function, with the reason its argv is read
+        elsewhere (door 6531's A1; door 7004's A6)."""
         import ast
         remote = {"ls-remote", "fetch", "pull", "push", "clone"}
         allow = {("__init__.py", "run"): "the wrapper itself: it turns each caller's argv into strings, and every caller "
-                                         "writes its argv as a list literal, which this test reads at the caller"}
+                                         "writes its argv as a list literal, which this test reads at the caller",
+                 ("gate.py", "gate"): "its program is the merged tree's own scripts/land.sh, which pushes and opens the "
+                                      "pull request, as the manifest's what_it_does_not_do names it"}
         found, opaque, used = {}, [], set()
         for src in sorted((REPO / "tools/landing").glob("*.py")):
             tree = ast.parse(src.read_text(encoding="utf-8"))
@@ -743,7 +757,8 @@ class LandingEngine(unittest.TestCase):
                 if not isinstance(node, ast.Call):
                     continue
                 fn = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")
-                if fn == "run" and node.args and isinstance(node.args[0], ast.List):
+                if fn == "run" and node.args and isinstance(node.args[0], ast.List) and node.args[0].elts \
+                        and isinstance(node.args[0].elts[0], ast.Constant) and isinstance(node.args[0].elts[0].value, str):
                     argv = node.args[0].elts
                 elif fn == "run":
                     key = (src.name, inside.get(id(node)))
@@ -1457,15 +1472,21 @@ class LandingEngine(unittest.TestCase):
             report("# DOOR 5001, round 2: the ordinary door on FX-1",
                    f"## BLOCKING\n\n**B1. A held finding.**\n\n## Advisory\n\n**A1. A fixture advisory.**\n\n"
                    f"**Bold words {mark}. Then more.**", "SAFE"))
-        for route in ("held-lane", "held-file", "carried"):
+        on_main = "evidence/doors/fx-0-2026-10-01/DOOR-FX0-a-r2-5001.md"     # door 7003's A12: main's copy, the fourth route
+        for route in ("held-lane", "held-file", "carried", "main-copy"):
+            if route == "main-copy":
+                self.main_moves(on_main, report("# DOOR 5001, round 2: the ordinary door on FX-0",
+                                                f"## BLOCKING\n\n**B1. A finding on main.**\n\n## Advisory\n\n"
+                                                f"**A1. An advisory on main.**\n\n**Bold words {mark}. Then more.**", "SAFE"))
             for typed in (f"Bold words {mark}", "B1", "A1 and B1"):
                 with self.subTest(route=route, id=typed):
                     shutil.rmtree(self.root / "out", ignore_errors=True)
                     self.fresh_manifest()
-                    if route != "carried":
+                    if route in ("held-lane", "held-file"):
                         self.m["records"]["lane"] = [r for r in self.m["records"]["lane"] if r["path"] != held]
                         self.m["records"]["not_carried"] = [{"path": held, "why": "held for the fixture's founder"}]
-                    self.m["decisions"][0].update(id=typed, **({"file": held} if route == "held-file" else {}))
+                    self.m["decisions"][0].update(id=typed, **({"file": held} if route == "held-file" else
+                                                               {"file": on_main} if route == "main-copy" else {}))
                     rc, out = self.engine("dry")
                     self.assertEqual(rc, 1, out[-600:])
                     self.assertIn("REFUSE: door 5001's round-2 decision names an id that is not an advisory id", out)
@@ -1481,6 +1502,13 @@ class LandingEngine(unittest.TestCase):
             self.m["records"]["not_carried"] = [{"path": held, "why": "held for the fixture's founder"}]
             self.passes("dry")
             self.assertIn("- door 5001's round-2 A1: left, as named", (self.root / "out/land-msg.txt").read_text())
+        with self.subTest(route="main-copy", id="A1"):
+            shutil.rmtree(self.root / "out", ignore_errors=True)
+            self.fresh_manifest()
+            self.m["decisions"][0].update(id="A1", file=on_main)
+            self.passes("dry")
+            self.assertIn("- door 5001's round-2 \"**A1. An advisory on main.**\": left, as named",
+                          (self.root / "out/land-msg.txt").read_text())
 
     def test_a_B_heading_in_the_CI_doors_form_is_quoted_with_its_ground(self):
         """A carried refusal headed as the CI door heads one, `**B<n> — <words>.` then its ground in the same bold run, is
@@ -2475,7 +2503,10 @@ class LandingEngine(unittest.TestCase):
         """Ruling 241 over every text the engine generates (engine follow-up, item a): no run of 24 characters of the
         engine's own words, in any branch's rendering, is also in one of the tree's rulings files, unless the run is a
         citation, a path, a hex id, a session URL or a code identifier, or sits on a trailer a checker parses. A failure
-        names the text, the line and the run's length, never the run."""
+        names the text, the line and the run's length, never the run. What it does not check that the instrument does
+        (door 7004's A4): a quoted span of 12 to 23 characters; a quoted bold-id span (`"**A1. …**"`, which
+        `texts.unquoted` takes out); up to 23 characters beside the parsed Landing-Basis prefix; and a run across a line
+        that opens with `#`. The instrument the hand screens with at the landing ceremony stays the screen of record."""
         rc, out = self.dried()
         self.assertEqual(rc, 0, "the class's shared dry run refused: " + out[-600:])
         c, f, lane = self._message_inputs
@@ -2483,7 +2514,30 @@ class LandingEngine(unittest.TestCase):
         self.assertGreaterEqual(len(rendered), 60, sorted(rendered))
         cite = "exchange/RULINGS_2026-09-24.md:78"         # the line the cite-64 render's basis cites
         self.assertIn(f" 64 ({cite})", rendered["cite-64/log-entry.txt"])
+        self.assertIn("; no carried report ends REFUSED", rendered["no-refusal/log-entry.txt"])      # door 7004's A4
+        self.assertIn("written as `<HOME>` (ruling 287)", rendered["carried-header"])
         self.assertEqual(r241_runs(rendered, lane), [], "(text, line, length) of each run a rulings file holds")
+
+    def test_every_ruling_a_code_landings_own_words_cite_has_its_law_list_row(self):
+        """Door 7003's A3 (must (c)'s guard): every ruling number each code-landing text cites in its own words
+        (`texts.unquoted`, quotations set aside), found by this test's own pattern, never `named_rulings`, has a law-list
+        row in that landing's message. A `(rulings N M …)` list is read whole; `RULING_REF` reads its first number only."""
+        rc, out = self.dried()
+        self.assertEqual(rc, 0, "the class's shared dry run refused: " + out[-600:])
+        c, f, lane = self._message_inputs
+        rendered = every_text(c, f, lane)
+        cited = re.compile(r"(?i)\brulings? (\d+(?:(?:, and |, | and | )\d+)*)\b")
+        tags = sorted({k.split("/")[0] for k in rendered if k.endswith("/land-msg.txt")})
+        self.assertGreaterEqual(len(tags), 10, tags)
+        for tag in tags:
+            rows = {int(n) for n in re.findall(r"^- ruling (\d+),", rendered[f"{tag}/land-msg.txt"], re.M)}
+            for name in [k for k in rendered if k.startswith(tag + "/")]:
+                own = re.sub(r'"[^"\n]*"', " ", texts.unquoted(rendered[name], lane))
+                for m in cited.finditer(own):
+                    for n in map(int, re.findall(r"\d+", m.group(1))):
+                        self.assertIn(n, rows, f"{name} cites ruling {n} in its own words; the message lists no row for it")
+        self.assertIn("(rulings 300)", rendered["none/land-msg.txt"])
+        self.assertTrue(any(cited.search(texts.unquoted(t, lane)) and "290" in t for t in rendered.values()))
 
     def test_the_citation_class_passes_a_cited_ruling_and_no_sentence_around_one(self):
         """The corpus screen's citation class is a whole span, never a prefix or a suffix: a ruling's number with its .md
