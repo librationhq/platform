@@ -172,9 +172,10 @@ def record_facts(c, lane) -> dict:
 
 #: Whom every generated count of reports counts (doors 6571 A1, 6587 A1, 6588 A1): the reports the hand saved and the
 #: manifest names, carried or not, as of the landing commit. A report written after that commit (the CI door's review
-#: of the pull request, any later door) is outside every count, and the doors count says so in words.
+#: of this pull request, any later door) is outside every count, and the doors count says so in words; a CI door's
+#: review of an earlier pull request, carried, is counted like any other carried report (door 7003's A1).
 SAVED = "the hand saved and this manifest names as of this commit"
-LATER = "a report written after this commit, such as the CI door's review, is not counted"
+LATER = "a report written after this commit, such as the CI door's review of this pull request, is not counted"
 
 
 def door_count(fx, banner=False) -> str:
@@ -375,7 +376,7 @@ def advisories(c, lane) -> list:
     `[records].not_carried` prints its door, round, id or ids and disposition and the engine's own clause that the report
     is held, and no words of that report (root's E8): the held bytes are read only to test that each id heads an
     advisory there. A decision whose report is neither carried, held nor on main refuses, and so does one whose id is
-    not an advisory id (`ADVISORY_ID`), before any report is read."""
+    not an advisory id (`ADVISORY_ID`), before the decision's route reads its report."""
     from .carry import door_of
     carried = lane["code"] + lane["records"]
     held = [x["path"] for x in c.m["records"]["not_carried"]]
@@ -383,9 +384,9 @@ def advisories(c, lane) -> list:
     out = []
     for d in c.m["decisions"]:
         ids = re.split(r",\s*|\s+and\s+", str(d["id"]))
-        if not all(ADVISORY_ID.fullmatch(i) for i in ids):     # checked before any route reads a report
+        if not all(ADVISORY_ID.fullmatch(i) for i in ids):     # checked before the decision's route reads its report
             refuse(f"door {d['door']}'s round-{d['round']} decision names an id that is not an advisory id (a capital A or "
-                   "R and a number), so it is not printed")
+                   "R and a number from 1 to 99 with no leading zero), so it is not printed")
         hold = False
         if d.get("file"):
             on_main = show(c.clone, "HEAD", d["file"])
@@ -497,11 +498,12 @@ def message(c, f, lane, law=None) -> str:
             "The law the unit is built to, each ruling with its line, on main at this landing's base unless its row says "
             "otherwise "
             "(rule 36, exchange/STANDING_AUTHORITY.md:143):", *(law or ["__LAW__"]), "",
-            f"The doors. {door_count(fx)}. Each carried door report, by its opening heading and its last line as it wrote "
-            f"them, with any {B_HEAD} heading it holds:",
+            f"The doors. {door_count(fx)}. Each carried door report, by its opening heading (cut at 240 characters) and "
+            f"its last line, with any {B_HEAD} heading it holds, a home path in any of them written `<HOME>`:",
             *[f"- {door_line(c, r, where(c, lane, r))};" for r in doors], "",
             *([f"Each carried report that is not a door's and ends REFUSED, by its writer's kind, its opening heading "
-               f"and its last line, with any {B_HEAD} heading it holds:",
+               f"(cut at 240 characters) and its last line, with any {B_HEAD} heading it holds, a home path in any of "
+               "them written `<HOME>`:",
                *[f"- {door_line(c, r, where(c, lane, r))};" for r in fx["others"]], ""] if fx["others"] else []),
             f"The records. {lane_counts(c, lane, names_=True)} {redaction_sentence(lane)} {not_carried(c)} The commit carries the "
             f"{plural(f['files'], 'branch-side path')}, these {plural(len(lane['code']) + carried_readmes(lane), 'record')}, fix_plan.md and "
@@ -571,10 +573,10 @@ def banner_text(c, f, lane) -> str:
     refused = [r for r in doors if r["last"] == "REFUSED"] + fx["others"]
     k = f["kinds"]
     t = [f"**⟢ {c.today} · {u['title'].upper()} ({tag}).**",
-         "WHAT IT IS, IN THE UNIT'S OWN WORDS.", inline(s["what_it_is"]),
-         "WHAT IT DOES NOT DO, AS THE CODE NAMES IT.", inline(s["what_it_does_not_do"])]
+         "WHAT IT IS, IN THE HAND'S WORDS.", inline(s["what_it_is"]),
+         "WHAT IT DOES NOT DO, IN THE HAND'S WORDS.", inline(s["what_it_does_not_do"])]
     if s["checker_moves"].strip():
-        t += ["THE CHECKER MOVES.", inline(s["checker_moves"])]
+        t += ["THE CHECKER MOVES, IN THE HAND'S WORDS.", inline(s["checker_moves"])]
     t += ["THE NUMBERS.", f"The branch `{u['branch']}` at `{c.tip[:9]}` is {plural(f.get('own_commits', f['commits']), 'commit')} "
           f"over `{c.mb[:9]}`: {plural(f['files'], 'file')}, +{fmt(f['ins'])} −{fmt(f['del'])}.", numbers_sentence(c, f),
           "A MERGED STATE.", f"This landing is main at its base merged with `{u['branch']}` at `{c.tip[:9]}`: "

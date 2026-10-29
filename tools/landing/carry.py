@@ -1,6 +1,6 @@
 """The evidence, in two lanes (ruling 279), with the account's home path redacted at
 carry (ruling 287) and the records lane split by the hand's size threshold (ruling 290):
-each part under it, unless it is one file over it alone (that ruling's remainder).
+each part under it, unless it is one file over it alone (over the CI door's cap, that ruling's remainder).
 
 The code lane, this commit, holds two reports, the final maker's and the signing
 door's, and a generated README in each of their directories. The unit's other
@@ -18,8 +18,8 @@ from .manifest import digest
 
 CAP_FILE, CAP_NAME, PREFIXES = "tools/door.py", "MAX_DIFF_BYTES", "MANIFEST_PREFIXES"
 RESERVE = 8_000        # ponytail: a fixed reserve for a part's log entry; `records` measures the real diff, and `size_line`
-#                        refuses a part over the threshold unless it is one file alone (ruling 290's remainder, let through
-#                        even over the CI door's cap); a measured reserve if a part's entry ever outgrows it
+#                        refuses a part over the threshold unless it is one file alone (let through under the CI door's
+#                        cap or over it, where it is ruling 290's remainder); a measured reserve if a part's entry ever outgrows it
 #: Ruling 290's split threshold when the manifest names none: well under the door's cap, because the door's working
 #: limit is below its cap (it could not judge PR #335 at 761,123 bytes, under its 800,000-byte MAX_DIFF_BYTES).
 SPLIT_DEFAULT = 400_000
@@ -359,7 +359,8 @@ def records_part(c, w, lane, k: int) -> list:
 def size_line(size: int, lane: dict, files: int, code=None) -> str:
     """The PR's diff against the hand's threshold under ruling 290, the size measured by the CI door's own rule
     (`diff_bytes`) after every write the PR makes. A records part over it with more than one file is a failed split;
-    one file over it alone is ruling 290's remainder. The code PR over it refuses, naming the reports it carries and
+    one file over it alone is let through, and is ruling 290's remainder only over the CI door's cap (door 7003's A5).
+    The code PR over it refuses, naming the reports it carries and
     their bytes, and what the unit's own change weighs without them."""
     limit, cap = lane["limit"], lane["cap"]
     head = (f"its diff, measured as the CI door measures it, is {fmt(size)} bytes, against the hand's {fmt(limit)}-byte "
@@ -376,5 +377,7 @@ def size_line(size: int, lane: dict, files: int, code=None) -> str:
                + (", over the threshold alone" if size - moved > limit else ""))
     if files > 1:
         refuse(f"this part's diff is {fmt(size)} bytes, over the hand's {fmt(limit)}-byte threshold, with {files} files: the split failed")
+    if size <= cap:                       # over the hand's threshold, under the cap: not ruling 290's remainder
+        return head + ", over it with one file alone, which no split makes smaller, and within that cap"
     return (head + ", over it with one file alone: ruling 290's remainder — it may merge on a green oracle once two "
             "checkers who wrote none of it sign, with the CI door's inability to judge it recorded and never counted as an approval")

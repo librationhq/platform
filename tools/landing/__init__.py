@@ -3,8 +3,8 @@ performs each check of the eight bespoke landing windows except those its catalo
 generated away or dropped, generates each sentence of the five landing texts that its own
 measurements determine, carries the evidence in two lanes (ruling 279) with the home path of
 the account redacted (ruling 287), splits records pull requests by the hand's size threshold
-(ruling 290), each part under it unless it is one file over it alone (that ruling's remainder,
-which `carry.size_line` lets through), and drives a landing to its gate. Its own code runs no
+(ruling 290), each part under it unless it is one file over it alone, which `carry.size_line`
+lets through (over the CI door's cap, that ruling's remainder), and drives a landing to its gate. Its own code runs no
 `git commit`, no `git push` and no pull-request merge (a `merge` unit's merge is `--no-commit`,
 then quit; a `merge-tree` unit's is `git merge-tree --write-tree`, then `git read-tree`): the hand merges.
 

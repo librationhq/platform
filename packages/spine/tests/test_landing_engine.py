@@ -436,7 +436,7 @@ def every_text(c, f, lane) -> dict:
     with mock.patch.object(carry, "home", lambda: HOME):
         for k in range(1, len(lane["parts"]) + 1):
             out[f"records-{k}/entry"] = texts.records_entry(c, lane, k)
-            for case, size in (("under", 1000), ("remainder", lane["limit"] + 1)):
+            for case, size in (("under", 1000), ("one-file", lane["limit"] + 1), ("remainder", lane["cap"] + 1)):
                 out[f"records-{k}/message-{case}"] = texts.records_message(c, lane, k, carry.size_line(size, lane, 1))
             for g in ("door", "reviewer", "maker"):
                 rows = [r for r in lane["parts"][k - 1] if carry.group(r) == g] or [{**lane["parts"][k - 1][0], "kind": g}]
@@ -1489,7 +1489,8 @@ class LandingEngine(unittest.TestCase):
                                                                {"file": on_main} if route == "main-copy" else {}))
                     rc, out = self.engine("dry")
                     self.assertEqual(rc, 1, out[-600:])
-                    self.assertIn("REFUSE: door 5001's round-2 decision names an id that is not an advisory id", out)
+                    self.assertIn("REFUSE: door 5001's round-2 decision names an id that is not an advisory id (a capital A "
+                                  "or R and a number from 1 to 99 with no leading zero), so it is not printed", out)
                     self.assertNotIn(mark, out)
                     o = self.root / "out"
                     for p in (o.iterdir() if o.is_dir() else []):
@@ -1595,7 +1596,7 @@ class LandingEngine(unittest.TestCase):
             for k, part in enumerate(lane["parts"], 1):
                 # The real records generator is also used by part_bytes; inspect each part's actual message.
                 self.assert_records_correction(texts.records_message(c, lane, k, "a fixture cap measurement"), k)
-                if len(part) > 1:            # a part of one file over the threshold alone is ruling 290's remainder
+                if len(part) > 1:            # a part of one file over the threshold alone is let through
                     self.assertLessEqual(carry.part_bytes(c, part, lane, k), 11_000)
             self.m["records"]["split_bytes"] = 900_000
             c = checks.Ctx(manifest.load(self.write_manifest()), self.clone, self.root / "hand", TODAY, False)
@@ -1604,7 +1605,16 @@ class LandingEngine(unittest.TestCase):
         lane = {"limit": 9_500, "cap": 800_000}
         with self.assertRaisesRegex(landing.Refused, "over the hand's 9,500-byte threshold, with 2 files: the split failed"):
             carry.size_line(9_501, lane, 2)
-        self.assertIn("ruling 290's remainder", carry.size_line(9_501, lane, 1))
+        # door 7003's A5: one file over the threshold and under the CI door's cap is let through, and is not called
+        # ruling 290's remainder, nor said to be beyond the CI door; over the cap it is the remainder
+        under_cap, over_cap = carry.size_line(9_501, lane, 1), carry.size_line(800_001, lane, 1)
+        self.assertIn("9,501 bytes, against the hand's 9,500-byte threshold under ruling 290 (the CI door's cap is 800,000), "
+                      "over it with one file alone, which no split makes smaller, and within that cap", under_cap)
+        self.assertNotIn("remainder", under_cap)
+        self.assertNotIn("inability to judge", under_cap)
+        self.assertIn("800,001 bytes, against the hand's 9,500-byte threshold under ruling 290 (the CI door's cap is 800,000), "
+                      "over it with one file alone: ruling 290's remainder", over_cap)
+        self.assertIn("with the CI door's inability to judge it recorded and never counted as an approval", over_cap)
 
     def test_a_code_PR_over_the_threshold_refuses_naming_what_to_move(self):
         self.m["records"]["split_bytes"] = 5_000
@@ -2247,7 +2257,7 @@ class LandingEngine(unittest.TestCase):
         self.assertIn("(one named only inside a quotation or a pasted heading is not listed); `DOOR-FX1-a-5001.md` ends "
                       "REFUSED with no `**B<n>.` or `**B<n> — <words>.` heading, retold by heading and last line.", ent)
         self.assertIn("The doors. 4 door reports carried, of the 4 door reports the hand saved and this manifest names as of this commit "
-                      "(a report written after this commit, such as the CI door's review, is not counted); of the carried, 1 ending REFUSED and 3 ending SAFE; "
+                      "(a report written after this commit, such as the CI door's review of this pull request, is not counted); of the carried, 1 ending REFUSED and 3 ending SAFE; "
                       "`DOOR-FX1-a-5001.md` ends REFUSED with no `**B<n>.` or `**B<n> — <words>.` heading, retold by heading and last line. Each "
                       "carried door report", msg)
         for t in (msg, banner, ent):
@@ -2272,10 +2282,10 @@ class LandingEngine(unittest.TestCase):
         o = self.root / "out"
         msg, banner, readme = ((o / n).read_text(encoding="utf-8") for n in ("land-msg.txt", "banner.txt", "README-doors.md"))
         self.assertIn("The doors. 3 door reports carried, of the 4 door reports the hand saved and this manifest names as of this commit "
-                      "(a report written after this commit, such as the CI door's review, is not counted); of the carried, 3 ending SAFE; `DOOR-FX1-a-5001.md`, "
+                      "(a report written after this commit, such as the CI door's review of this pull request, is not counted); of the carried, 3 ending SAFE; `DOOR-FX1-a-5001.md`, "
                       "not carried, ends REFUSED and is not quoted; a held door report's ending is given only where it is REFUSED, the one test made of its last line. Each carried door report", msg)
         self.assertIn("THE DOORS. 3 carried door reports read it, of the 4 door reports the hand saved and this manifest names as of this commit "
-                      "(a report written after this commit, such as the CI door's review, is not counted); of the carried, 3 ending SAFE; `DOOR-FX1-a-5001.md`, "
+                      "(a report written after this commit, such as the CI door's review of this pull request, is not counted); of the carried, 3 ending SAFE; `DOOR-FX1-a-5001.md`, "
                       "not carried, ends REFUSED and is not quoted; a held door report's ending is given only where it is REFUSED, the one test made of its last line.", banner)
         self.assertIn("the records lane carries 4 reports of the 5 other reports the hand saved and this manifest names as of this commit in 1 "
                       "pull request after this one (ruling 279), and `DOOR-FX1-a-5001.md` is not carried.", banner)
@@ -2388,6 +2398,23 @@ class LandingEngine(unittest.TestCase):
         self.passes("dry")                                      # the real guard: the fixture's words are lawful
         self.assertIn("QZWRAP MARKQZ ground.**", (self.root / "out" / "land-msg.txt").read_text(encoding="utf-8"))
 
+    def test_each_banner_label_that_opens_the_hands_words_says_so(self):
+        """R4's class in the banner (the brief's item X): each label that opens a field the hand typed says whose words
+        follow, as the message's and the entry's labels do; the banner enters fix_plan.md, append-only history."""
+        import copy
+        rc, out = self.dried()
+        self.assertEqual(rc, 0, "the class's shared dry run refused: " + out[-600:])
+        c, f, lane = self._message_inputs
+        cc = copy.copy(c)
+        cc.m = copy.deepcopy(c.m)
+        cc.m["substance"]["checker_moves"] = "- the fixture's anchor moves with its new trigger;"
+        with mock.patch.object(carry, "home", lambda: HOME):
+            banner = texts.banner_text(cc, f, lane)
+        for label in ("WHAT IT IS, IN THE HAND'S WORDS. ", "WHAT IT DOES NOT DO, IN THE HAND'S WORDS. ",
+                      "THE CHECKER MOVES, IN THE HAND'S WORDS. "):
+            self.assertIn(label, banner)
+        self.assertNotRegex(banner, r"UNIT'S OWN WORDS|AS THE CODE NAMES IT|THE CHECKER MOVES\. ")
+
     def test_the_records_basis_states_what_ruling_279_decides_in_mains_words(self):
         """Door 7004's A1, under root's engine ruling E9(c): the records Landing-Basis states the basis, what ruling 279
         decides, in main's words, whatever the landing carried; the records paragraph and the Not carried list say what
@@ -2457,11 +2484,11 @@ class LandingEngine(unittest.TestCase):
         msg, banner, ent, readme = ((o / n).read_text(encoding="utf-8")
                                     for n in ("land-msg.txt", "banner.txt", "log-entry.txt", "README-doors.md"))
         self.assertIn("The doors. 4 door reports carried, of the 4 door reports the hand saved and this manifest names as of this commit "
-                      "(a report written after this commit, such as the CI door's review, is not counted); of the carried, 1 ending REFUSED and 3 ending SAFE. Each "
-                      "carried door report, by its opening heading and its last line as it wrote them, with any `**B<n>.` or `**B<n> — <words>.` "
-                      "heading it holds:", msg)
+                      "(a report written after this commit, such as the CI door's review of this pull request, is not counted); of the carried, 1 ending REFUSED and 3 ending SAFE. Each "
+                      "carried door report, by its opening heading (cut at 240 characters) and its last line, with any `**B<n>.` or "
+                      "`**B<n> — <words>.` heading it holds, a home path in any of them written `<HOME>`:", msg)
         self.assertIn("THE DOORS. 4 carried door reports read it, of the 4 door reports the hand saved and this manifest names as of this commit "
-                      "(a report written after this commit, such as the CI door's review, is not counted); of the carried, 1 ending REFUSED and 3 ending SAFE.", banner)
+                      "(a report written after this commit, such as the CI door's review of this pull request, is not counted); of the carried, 1 ending REFUSED and 3 ending SAFE.", banner)
         self.assertIn("the records lane carries the other 5 reports the hand saved and this manifest names as of this commit in 1 pull request "
                       "after this one (ruling 279).", banner)
         for t in (msg, ent):
