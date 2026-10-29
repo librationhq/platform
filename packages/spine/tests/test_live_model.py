@@ -1,0 +1,810 @@
+"""The live-model suite's offline witnesses (ruling 316 (A42.2), ruling 317
+(A42.3)): the runner `tools/live_model.py` and the cases
+`tools/live_model_cases.py`, exercised here with no key, no network beyond
+loopback and no spend. Each class is the witness of one written failure
+mode (W1-W8 in the unit's brief).
+
+Every run of the runner here is `--dry-run` against a loopback fake, or off;
+in-process code runs under this package's egress wall. The sentinel key is
+minted at run time from a random core; nothing here reads a Keychain.
+"""
+from __future__ import annotations
+
+import contextlib
+import glob
+import importlib.util
+import io
+import json
+import os
+import pathlib
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from datetime import datetime, timedelta, timezone
+
+
+from packages.spine.tests import corpus_harness as H
+from packages.spine.tests import db_util
+
+REPO = pathlib.Path(__file__).resolve().parents[3]
+RUNNER_PATH = REPO / "tools" / "live_model.py"
+CASES_PATH = REPO / "tools" / "live_model_cases.py"
+
+
+def _load(name: str, path: pathlib.Path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+C = _load("live_model_cases_under_test", CASES_PATH)
+R = C.RUNNER                       # one runner instance, the cases' own
+MODEL = R.MODEL
+
+
+def _asm(*parts: str) -> str:
+    """Fragments joined at run time, so this file carries no literal
+    person-data (the `test_pii.py` pattern)."""
+    return "".join(parts)
+
+
+def _clean_env(**extra) -> dict:
+    env = {k: v for k, v in os.environ.items()
+           if k != "ANTHROPIC_API_KEY" and not k.startswith("LIBRATION_LIVE")}
+    env.update(PYTHONDONTWRITEBYTECODE="1", **extra)
+    return env
+
+
+def _process_args() -> bytes:
+    """Every process's arguments, as `ps -axo args=` prints them."""
+    try:
+        return subprocess.run(["ps", "-axo", "args="], capture_output=True,
+                              timeout=30, check=False).stdout
+    except FileNotFoundError:
+        out = []
+        for name in glob.glob("/proc/[0-9]*/cmdline"):
+            try:
+                out.append(pathlib.Path(name).read_bytes().replace(b"\0",
+                                                                   b" "))
+            except OSError:
+                continue
+        return b"\n".join(out)
+
+
+# ── the loopback fake: Anthropic's documented frames ─────────────────
+
+def _chunk(payload: bytes) -> bytes:
+    return b"%x\r\n%s\r\n" % (len(payload), payload)
+
+
+def _frame(obj: dict) -> bytes:
+    return _chunk(b"data: " + json.dumps(obj).encode() + b"\n\n")
+
+
+_HEAD = (b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n"
+         b"Transfer-Encoding: chunked\r\n\r\n")
+ANSWER = {"campus": "example.edu", "status": "ok"}
+
+
+def stream(text: str = json.dumps(ANSWER), *, model: str = MODEL,
+           stop: str = "end_turn", details=None, cache: int = 0,
+           extra: dict | None = None) -> list[dict]:
+    """An Opus 5.5 stream as documented: the model echo and usage, a
+    thinking block with empty text and a signature, a text block, pings,
+    the final delta and the stop."""
+    frames = [
+        {"type": "message_start", "message": {
+            "id": "msg_fake", "type": "message", "role": "assistant",
+            "model": model, "content": [], "stop_reason": None,
+            "usage": {"input_tokens": 42, "output_tokens": 1,
+                      "cache_creation_input_tokens": cache,
+                      "cache_read_input_tokens": 0}}},
+        {"type": "content_block_start", "index": 0,
+         "content_block": {"type": "thinking", "thinking": "",
+                           "signature": ""}},
+        {"type": "ping"},
+        {"type": "content_block_delta", "index": 0,
+         "delta": {"type": "signature_delta", "signature": "c2lnbmF0dXJl"}},
+        {"type": "content_block_stop", "index": 0},
+    ]
+    if text:
+        half = len(text) // 2
+        frames += [{"type": "content_block_start", "index": 1,
+                    "content_block": {"type": "text", "text": ""}}]
+        frames += [{"type": "content_block_delta", "index": 1,
+                    "delta": {"type": "text_delta", "text": piece}}
+                   for piece in (text[:half], text[half:])]
+        frames += [{"type": "content_block_stop", "index": 1}]
+    if extra:
+        frames.append(extra)
+    delta = {"stop_reason": stop, "stop_sequence": None}
+    if details is not None:
+        delta["stop_details"] = details
+    frames += [{"type": "ping"},
+               {"type": "message_delta", "delta": delta,
+                "usage": {"output_tokens": 57}},
+               {"type": "message_stop"}]
+    return frames
+
+
+def refusal_stream() -> list[dict]:
+    """A pre-output refusal: HTTP 200, empty content, `refusal`."""
+    return [
+        {"type": "message_start", "message": {
+            "id": "msg_fake", "type": "message", "role": "assistant",
+            "model": MODEL, "content": [], "stop_reason": None,
+            "usage": {"input_tokens": 42, "output_tokens": 1}}},
+        {"type": "message_delta",
+         "delta": {"stop_reason": "refusal", "stop_sequence": None,
+                   "stop_details": {"type": "refusal", "category": "cyber",
+                                    "explanation": "declined"}},
+         "usage": {"output_tokens": 1}},
+        {"type": "message_stop"}]
+
+
+class Fake:
+    """A threaded loopback server. `respond(body)` returns a list of frames,
+    an int status, or ("truncate", frames). Records each request's headers
+    (lower-cased) and body; `during` runs while a request is in flight."""
+
+    def __init__(self, respond, during=None):
+        self.respond, self.during = respond, during
+        self.requests: list[dict] = []
+        self.samples: list[bytes] = []
+        self.sock = socket.socket()
+        self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        self.sock.bind(("127.0.0.1", 0))
+        self.sock.listen(32)
+        self.port = self.sock.getsockname()[1]
+        threading.Thread(target=self._accept, daemon=True).start()
+
+    def _accept(self):
+        while True:
+            try:
+                c, _ = self.sock.accept()
+            except OSError:
+                return
+            threading.Thread(target=self._serve, args=(c,),
+                             daemon=True).start()
+
+    def _serve(self, c):
+        try:
+            buf = b""
+            while b"\r\n\r\n" not in buf:
+                chunk = c.recv(65536)
+                if not chunk:
+                    return
+                buf += chunk
+            head, _, body = buf.partition(b"\r\n\r\n")
+            headers = {}
+            for line in head.split(b"\r\n")[1:]:
+                name, _, value = line.partition(b":")
+                headers[name.strip().lower().decode()] = \
+                    value.strip().decode()
+            want = int(headers.get("content-length", "0"))
+            while len(body) < want:
+                chunk = c.recv(65536)
+                if not chunk:
+                    break
+                body += chunk
+            parsed = json.loads(body or b"{}")
+            self.requests.append({"headers": headers, "body": parsed})
+            if self.during is not None:
+                self.samples.append(self.during())
+            answer = self.respond(parsed)
+            if isinstance(answer, int):
+                payload = json.dumps({"type": "error", "error": {
+                    "type": "authentication_error",
+                    "message": "invalid x-api-key"}}).encode()
+                c.sendall(b"HTTP/1.1 %d Refused\r\nContent-Type: "
+                          b"application/json\r\nContent-Length: %d\r\n\r\n%s"
+                          % (answer, len(payload), payload))
+            elif isinstance(answer, tuple):
+                c.sendall(_HEAD + b"".join(_frame(f) for f in answer[1]))
+            else:
+                c.sendall(_HEAD + b"".join(_frame(f) for f in answer)
+                          + b"0\r\n\r\n")
+        except OSError:
+            pass
+        finally:
+            try:
+                c.shutdown(socket.SHUT_WR)
+                while c.recv(65536):
+                    pass
+            except OSError:
+                pass
+            c.close()
+
+    def close(self):
+        self.sock.close()
+
+
+def _run_main(argv, environ) -> tuple[int, bytes, bytes]:
+    """The runner's `main` in-process, its stdout/stderr captured."""
+    out, err = io.BytesIO(), io.BytesIO()
+    so = io.TextIOWrapper(out, write_through=True)
+    se = io.TextIOWrapper(err, write_through=True)
+    with contextlib.redirect_stdout(so), contextlib.redirect_stderr(se):
+        code = R.main(argv, environ)
+    return code, out.getvalue(), err.getvalue()
+
+
+def _sentinel() -> tuple[str, str]:
+    return R.mint_sentinel()
+
+
+def _row(kind, micro, when: datetime, call="c1", **kw) -> dict:
+    row = {"t": when.isoformat(), "kind": kind, "run": "r1", "mode": "dry",
+           "key_label": R.SERVICE, "model_requested": MODEL,
+           "model_served": None, "tokens_in": 0, "tokens_out": 0,
+           "micro": micro, "call": call}
+    row.update(kw)
+    return row
+
+
+def _write_rows(path: pathlib.Path, rows) -> None:
+    path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    os.chmod(path, 0o600)
+
+
+@contextlib.contextmanager
+def _patched(module, name, value):
+    original = getattr(module, name)
+    setattr(module, name, value)
+    try:
+        yield
+    finally:
+        setattr(module, name, original)
+
+
+class _Tmp(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.tmp = pathlib.Path(self._tmp.name).resolve()
+        self.ledger = self.tmp / "ledger.jsonl"
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+
+# ── W1 off and skip ──────────────────────────────────────────────────
+
+class W1OffAndSkipTest(_Tmp):
+    """Off by default: no key, no ledger, no `security`, no request."""
+
+    def test_a_the_runner_off_reads_nothing_and_every_live_case_skips(self):
+        fake = Fake(lambda body: stream())
+        self.addCleanup(fake.close)
+        seen: list = []
+        real_run = subprocess.run
+
+        def recording_run(argv, *a, **kw):
+            seen.append(list(argv))
+            return real_run(argv, *a, **kw)
+
+        env = _clean_env(LIBRATION_LIVE_LEDGER=str(self.ledger))
+        with _patched(R.subprocess, "run", recording_run):
+            code, out, err = _run_main(
+                ["--dry-run", "--fake-port", str(fake.port)], env)
+        self.assertEqual(code, 0, err.decode()[-2000:])
+        self.assertEqual([a[0] for a in seen], [sys.executable],
+                         "the runner off spawned something besides the child")
+        self.assertNotIn(R.SECURITY, [x for a in seen for x in a])
+        self.assertFalse(self.ledger.exists(), "the runner off wrote a ledger")
+        self.assertEqual(fake.requests, [])
+        text = err.decode()
+        self.assertEqual(text.count("skipped 'off: LIBRATION_LIVE_MODEL is "
+                                    "not 1'"), 4, text[-2000:])
+        self.assertIn("OK (skipped=4)", text)
+
+    def test_b_opted_in_without_a_key_every_live_case_skips(self):
+        proc = subprocess.run(
+            [sys.executable, "-P", str(CASES_PATH)], cwd=str(REPO),
+            env=_clean_env(LIBRATION_LIVE_MODEL="1"), capture_output=True,
+            timeout=300, check=False)
+        text = proc.stderr.decode()
+        self.assertEqual(proc.returncode, 0, text[-2000:])
+        self.assertEqual(text.count("skipped 'off: no ANTHROPIC_API_KEY'"), 4)
+
+    def test_c_opted_in_with_a_key_and_no_ledger_refuses_before_connecting(
+            self):
+        fake = Fake(lambda body: stream())
+        self.addCleanup(fake.close)
+        key, _ = _sentinel()
+        proc = subprocess.run(
+            [sys.executable, "-P", str(CASES_PATH)], cwd=str(REPO),
+            env=_clean_env(LIBRATION_LIVE_MODEL="1", ANTHROPIC_API_KEY=key,
+                           LIBRATION_LIVE_FAKE_PORT=str(fake.port)),
+            capture_output=True, timeout=300, check=False)
+        self.assertEqual(proc.returncode, R.EXIT_LEDGER_PATH)
+        self.assertIn(b"REFUSED: LIBRATION_LIVE_LEDGER is unset", proc.stderr)
+        self.assertEqual(fake.requests, [])
+
+    def test_d_the_key_leaves_the_environment_and_its_shape_is_checked(self):
+        key, _ = _sentinel()
+        real = "realshaped-" + key[len(R.SENTINEL_PREFIX):]
+        for given, port, code in ((key, None, R.EXIT_USAGE),
+                                  (real, "9", R.EXIT_USAGE),
+                                  (key, "9", None)):
+            with self.subTest(sentinel=given is key, port=port):
+                env = {"LIBRATION_LIVE_MODEL": "1", "ANTHROPIC_API_KEY": given,
+                       "LIBRATION_LIVE_LEDGER": str(self.ledger)}
+                if port:
+                    env["LIBRATION_LIVE_FAKE_PORT"] = port
+                with contextlib.redirect_stderr(io.StringIO()):
+                    self.assertEqual(C.open_run(env), code)
+                self.assertNotIn("ANTHROPIC_API_KEY", env)
+        C.RUN.update(open=False, key="")
+        os.environ.pop("ANTHROPIC_API_KEY", None)
+        C.make_call(ledger=self.ledger, run="r", mode="dry", key=key,
+                    port=9, allowed={})
+        self.assertNotIn("ANTHROPIC_API_KEY", os.environ)
+
+
+# ── W2 no key in any output ──────────────────────────────────────────
+
+def _dry_run(fake: Fake, tmp: pathlib.Path, ledger: pathlib.Path,
+             *forward: str) -> subprocess.CompletedProcess:
+    args = [sys.executable, "-P", str(RUNNER_PATH), "--dry-run",
+            "--fake-port", str(fake.port)]
+    if forward:
+        args += ["--", *forward]
+    return subprocess.run(
+        args, cwd=str(REPO), capture_output=True, timeout=600, check=False,
+        env=_clean_env(LIBRATION_LIVE_MODEL="1",
+                       LIBRATION_LIVE_LEDGER=str(ledger), TMPDIR=str(tmp)))
+
+
+ADAPTER_CASES = ("-k", "L1", "-k", "L2", "-k", "L3")
+
+
+class W2NoKeyInAnyOutputTest(_Tmp):
+    """The runner in dry mode: the fake gets the sentinel, no output does."""
+
+    SHAPES = {
+        "normal": (lambda body: stream(), 0),
+        "http_401": (lambda body: 401, 1),
+        "overloaded": (lambda body: [
+            stream()[0], {"type": "error", "error": {
+                "type": "overloaded_error", "message": "Overloaded"}}], 1),
+        "truncated": (lambda body: ("truncate", stream()[:4]), 1),
+    }
+
+    def test_the_sentinel_reaches_the_fake_and_no_output(self):
+        for name, (respond, want) in self.SHAPES.items():
+            with self.subTest(shape=name):
+                tmp = self.tmp / name
+                tmp.mkdir()
+                ledger = tmp / "ledger.jsonl"
+                fake = Fake(respond, during=_process_args)
+                self.addCleanup(fake.close)
+                proc = _dry_run(fake, tmp, ledger, *ADAPTER_CASES)
+                self.assertEqual(proc.returncode, want,
+                                 proc.stderr.decode()[-3000:])
+                # positive control: the key really travelled
+                self.assertTrue(fake.requests, "the fake saw no request")
+                keys = {r["headers"].get("x-api-key") for r in fake.requests}
+                self.assertEqual(len(keys), 1)
+                key = keys.pop()
+                self.assertTrue(key.startswith(R.SENTINEL_PREFIX))
+                core = key[len(R.SENTINEL_PREFIX):]
+                self.assertEqual(len(core), 48)
+                self.assertEqual(key, key.strip())
+                self.assertTrue(fake.samples)
+                ledger_bytes = ledger.read_bytes()
+                self.assertIn(b'"kind": "reserve"', ledger_bytes)
+                places = {"runner stdout": proc.stdout,
+                          "runner stderr": proc.stderr,
+                          "ledger": ledger_bytes}
+                for i, sample in enumerate(fake.samples):
+                    places[f"ps sample {i}"] = sample
+                for path in tmp.rglob("*"):
+                    if path.is_file():
+                        places[f"file {path.name}"] = path.read_bytes()
+                for where, data in places.items():
+                    for needle in (key, core):
+                        self.assertNotIn(
+                            needle.encode(), data,
+                            f"the sentinel (or its core) is in {where}")
+
+
+# ── W3 the runner's scan ─────────────────────────────────────────────
+
+class W3ScanTest(_Tmp):
+    """Child output carrying the key is redacted, and the run fails."""
+
+    def test_a_leaking_child_is_redacted_and_fails(self):
+        def leaking_spawn(argv, env):
+            key = env["ANTHROPIC_API_KEY"]
+            core = key[len(R.SENTINEL_PREFIX):]
+            return subprocess.CompletedProcess(
+                argv, 0, f"out {key} and {core}\n".encode(),
+                f"err {key}\n".encode())
+
+        env = _clean_env(LIBRATION_LIVE_MODEL="1",
+                         LIBRATION_LIVE_LEDGER=str(self.ledger))
+        minted = []
+        real_mint = R.mint_sentinel
+
+        def mint():
+            minted.append(real_mint())
+            return minted[-1]
+
+        with _patched(R, "spawn", leaking_spawn), \
+                _patched(R, "mint_sentinel", mint):
+            code, out, err = _run_main(["--dry-run", "--fake-port", "9"], env)
+        key, core = minted[0]
+        self.assertEqual(code, R.EXIT_LEAK)
+        for data in (out, err):
+            self.assertNotIn(key.encode(), data)
+            self.assertNotIn(core.encode(), data)
+        self.assertEqual(out.count(R.REDACTED), 2)
+        self.assertIn(b"LEAK:", err)
+
+
+# ── W4 the stop ──────────────────────────────────────────────────────
+
+NOW = datetime.now(timezone.utc)
+
+
+def _month_shift(when: datetime, months: int) -> datetime:
+    year, month = when.year, when.month + months
+    year, month = year + (month - 1) // 12, (month - 1) % 12 + 1
+    return when.replace(year=year, month=month, day=15, hour=12)
+
+
+class W4StopTest(_Tmp):
+    """$160.000000 refuses at start; one micro-dollar below proceeds; the
+    month is UTC's; an unsettled reserve counts in full; the ledger is read
+    fail-closed; a call reaching the stop is refused; racing threads never
+    reserve past it."""
+
+    def _attempt(self, rows) -> tuple[int, list, list, Fake]:
+        _write_rows(self.ledger, rows)
+        fake = Fake(lambda body: stream())
+        self.addCleanup(fake.close)
+        keys, spawns = [], []
+        real_acquire = R.acquire_key
+
+        def acquire(**kw):
+            keys.append(kw)
+            return real_acquire(**kw)
+
+        def spawn(argv, env):
+            spawns.append(argv)
+            return subprocess.CompletedProcess(argv, 0, b"", b"")
+
+        env = _clean_env(LIBRATION_LIVE_MODEL="1",
+                         LIBRATION_LIVE_LEDGER=str(self.ledger))
+        with _patched(R, "acquire_key", acquire), _patched(R, "spawn", spawn):
+            code, _, _ = _run_main(["--dry-run", "--fake-port",
+                                    str(fake.port)], env)
+        return code, keys, spawns, fake
+
+    def test_exactly_the_stop_refuses_the_run(self):
+        code, keys, spawns, fake = self._attempt(
+            [_row("reserve", 160_000_000, NOW)])
+        self.assertEqual(code, R.EXIT_CAPPED)
+        self.assertEqual((keys, spawns, fake.requests), ([], [], []))
+
+    def test_one_micro_dollar_below_proceeds(self):
+        code, keys, spawns, _ = self._attempt(
+            [_row("reserve", 159_999_999, NOW)])
+        self.assertEqual(code, 0)
+        self.assertEqual((len(keys), len(spawns)), (1, 1))
+
+    def test_other_months_do_not_count(self):
+        code, _, spawns, _ = self._attempt([
+            _row("reserve", 160_000_000, _month_shift(NOW, -1), call="a"),
+            _row("reserve", 160_000_000, _month_shift(NOW, 1), call="b")])
+        self.assertEqual((code, len(spawns)), (0, 1))
+
+    def test_a_reserve_counts_in_full_until_its_settle_replaces_it(self):
+        self.assertEqual(R.month_total([_row("reserve", 100, NOW)], NOW), 100)
+        self.assertEqual(R.month_total(
+            [_row("reserve", 100, NOW), _row("settle", 40, NOW)], NOW), 40)
+        code, _, _, _ = self._attempt([
+            _row("reserve", 160_000_000, NOW),
+            _row("settle", 1_000, NOW)])
+        self.assertEqual(code, 0, "a settle did not replace its reserve")
+
+    def test_the_month_is_utc_whatever_the_local_zone(self):
+        late = datetime(2026, 10, 31, 20, 0, tzinfo=timezone.utc)
+        rows = [_row("reserve", 160_000_000, late)]
+        saved = os.environ.get("TZ")
+        os.environ["TZ"] = "IST-5:30"      # local midnight is 18:30 UTC
+        time.tzset()
+        try:
+            self.assertEqual(R.month_total(
+                rows, datetime(2026, 10, 31, 21, 0, tzinfo=timezone.utc)),
+                160_000_000)
+            self.assertEqual(R.month_total(
+                rows, datetime(2026, 11, 1, 6, 0, tzinfo=timezone.utc)), 0)
+        finally:
+            if saved is None:
+                os.environ.pop("TZ", None)
+            else:
+                os.environ["TZ"] = saved
+            time.tzset()
+
+    def test_a_malformed_ledger_refuses(self):
+        good = _row("reserve", 1, NOW)
+        bad = {
+            "garbage": "not json",
+            "array": "[1, 2]",
+            "no kind": json.dumps({**good, "kind": "spend"}),
+            "naive time": json.dumps({**good, "t": "2026-10-29T08:00:00"}),
+            "bool count": json.dumps({**good, "tokens_in": True}),
+            "negative count": json.dumps({**good, "tokens_out": -1}),
+            "float count": json.dumps({**good, "tokens_in": 1.5}),
+            "float amount": json.dumps({**good, "micro": 1.0}),
+            "nan amount": json.dumps(good).replace('"micro": 1', '"micro": NaN'),
+            "inf amount": json.dumps(good).replace('"micro": 1',
+                                                   '"micro": Infinity'),
+            "string amount": json.dumps({**good, "micro": "1"}),
+            "bool amount": json.dumps({**good, "micro": False}),
+            "no call": json.dumps({**good, "call": ""}),
+        }
+        for name, line in bad.items():
+            with self.subTest(line=name):
+                self.ledger.write_text(json.dumps(good) + "\n" + line + "\n")
+                with self.assertRaises(R.Refused) as caught:
+                    R.read_month_total(self.ledger)
+                self.assertEqual(caught.exception.code, R.EXIT_LEDGER)
+                code, _, _ = _run_main(
+                    ["--dry-run", "--fake-port", "9"],
+                    _clean_env(LIBRATION_LIVE_MODEL="1",
+                               LIBRATION_LIVE_LEDGER=str(self.ledger)))
+                self.assertEqual(code, R.EXIT_LEDGER)
+
+    def test_a_bad_ledger_path_refuses(self):
+        link = self.tmp / "link.jsonl"
+        link.symlink_to(REPO / "live-ledger-never-created.jsonl")
+        for name, value in (("unset", None), ("relative", "ledger.jsonl"),
+                            ("inside", str(REPO / "ledger-never.jsonl")),
+                            ("symlinked in", str(link))):
+            with self.subTest(path=name):
+                env = _clean_env(LIBRATION_LIVE_MODEL="1")
+                if value is not None:
+                    env["LIBRATION_LIVE_LEDGER"] = value
+                code, _, err = _run_main(["--dry-run", "--fake-port", "9"],
+                                         env)
+                self.assertEqual(code, R.EXIT_LEDGER_PATH, err.decode())
+        self.assertFalse((REPO / "ledger-never.jsonl").exists())
+        self.assertFalse((REPO / "live-ledger-never-created.jsonl").exists())
+        created = R.validate_ledger_path(str(self.ledger))
+        self.assertEqual(os.stat(created).st_mode & 0o777, 0o600)
+
+    def test_a_call_whose_reservation_reaches_the_stop_is_refused(self):
+        _write_rows(self.ledger, [_row("reserve", 159_990_000, NOW)])
+        fake = Fake(lambda body: stream())
+        self.addCleanup(fake.close)
+        key, _ = _sentinel()
+        call = C.make_call(ledger=self.ledger, run="r", mode="dry", key=key,
+                           port=fake.port, allowed={}, records=[])
+        with self.assertRaises(R.CapReached):
+            call("l1-probe", C.PROBE, lambda: None)
+        self.assertEqual(fake.requests, [])
+        self.assertEqual(len(self.ledger.read_text().splitlines()), 1)
+
+    def test_racing_reservations_never_pass_the_stop(self):
+        _write_rows(self.ledger, [_row("reserve", 159_900_000, NOW)])
+        barrier = threading.Barrier(16)
+        won, lost = [], []
+        real_parse = R.parse_rows
+
+        def slow_parse(data):
+            rows = real_parse(data)
+            time.sleep(0.02)                 # widen read-decide-append
+            return rows
+
+        def racer(i):
+            barrier.wait()
+            try:
+                R.reserve(self.ledger, run="r", call=f"race{i}", mode="dry",
+                          tokens_in=0, tokens_out=0, micro=30_000)
+                won.append(i)
+            except R.CapReached:
+                lost.append(i)
+
+        with _patched(R, "parse_rows", slow_parse):
+            threads = [threading.Thread(target=racer, args=(i,))
+                       for i in range(16)]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join()
+        self.assertEqual((len(won), len(lost)), (3, 13))
+        self.assertLess(R.read_month_total(self.ledger), R.STOP_MICRO)
+
+
+# ── W5 the arithmetic ────────────────────────────────────────────────
+
+class W5ArithmeticTest(_Tmp):
+    """Integer micro-dollars at the published prices; missing usage settles
+    at the reservation; the reservation is bytes plus max_tokens."""
+
+    def test_prices_and_reservation(self):
+        self.assertEqual(R.cost_micro(1000, 500), 14_000)
+        self.assertEqual(R.usd(14_000), "$0.014000")
+        self.assertEqual(R.usd(R.STOP_MICRO), "$160.000000")
+        self.assertEqual(R.reservation_micro("sé", "abc", 2048),
+                         (3 + 3) * 4 + 2048 * 20)
+        self.assertEqual(R.MAX_CALLS * R.MAX_RESERVATION_MICRO, 3_400_000)
+
+    def test_missing_usage_settles_at_the_reservation(self):
+        _write_rows(self.ledger, [])
+        records: list = []
+        call = C.Guarded(lambda step, prompt, cb: C.CallResult(ANSWER, None,
+                                                               None),
+                         ledger=self.ledger, run="r", mode="dry", allowed={},
+                         records=records)
+        call("l1-probe", C.PROBE, lambda: None)
+        rows = [json.loads(x) for x in self.ledger.read_text().splitlines()]
+        want = R.reservation_micro(None, C.PROBE, C.MAX_TOKENS_PER_STEP)
+        self.assertEqual([(r["kind"], r["micro"]) for r in rows],
+                         [("reserve", want), ("settle", want)])
+        self.assertIs(rows[1]["estimated"], True)
+
+
+# ── W6 the fictional guard ───────────────────────────────────────────
+
+class W6FictionalGuardTest(_Tmp):
+    """A prompt off the allowlist, or carrying non-fictional person-data,
+    is refused before any reservation, row or request."""
+
+    def test_refused_before_any_row_or_request(self):
+        _write_rows(self.ledger, [])
+        fake = Fake(lambda body: stream())
+        self.addCleanup(fake.close)
+        key, _ = _sentinel()
+        allowed = C.allowlisted_reports()
+        call = C.make_call(ledger=self.ledger, run="r", mode="dry", key=key,
+                           port=fake.port, allowed=allowed, records=[])
+        report = allowed["ch.sms.lighting.01"]
+        built = C.Prompt(system="standing instruction",
+                         user="U1\n" + C.report_block_body(report))
+        tainted = C.Prompt(system="standing instruction",
+                           user=built.user + "\n  write to "
+                           + _asm("j.smith", "@", "realu", ".edu"))
+        for name, prompt in (("off the allowlist", "the quad lights are out"),
+                             ("person-data", tainted)):
+            with self.subTest(prompt=name):
+                with self.assertRaises(C.FictionalInputRefused):
+                    call("u1", prompt, lambda: None)
+                self.assertEqual(self.ledger.read_text(), "")
+                self.assertEqual(fake.requests, [])
+        call("u1", built, lambda: None)          # the control is admitted
+        self.assertEqual(len(fake.requests), 1)
+
+
+# ── W7 the live cases bite (dry) ─────────────────────────────────────
+
+class W7LiveCasesBiteTest(_Tmp):
+    """L1-L3 through the runner, the child, `build_call`, the adapter and a
+    loopback fake: green on a documented answer, named on each drift."""
+
+    def _drive(self, respond) -> tuple[int, str]:
+        fake = Fake(respond)
+        self.addCleanup(fake.close)
+        tmp = pathlib.Path(tempfile.mkdtemp(dir=self.tmp))
+        proc = _dry_run(fake, tmp, tmp / "ledger.jsonl", *ADAPTER_CASES)
+        return proc.returncode, (proc.stdout + proc.stderr).decode()
+
+    def test_i_a_documented_answer_is_green(self):
+        code, text = self._drive(lambda body: stream())
+        self.assertEqual(code, 0, text[-3000:])
+        summary = json.loads(text.split("LIVE-SUMMARY ", 1)[1].split("\n")[0])
+        self.assertEqual(summary["calls"], 1)
+        self.assertEqual(summary["stop_reasons"], {"end_turn": 1})
+        self.assertEqual(summary["blocks"], {"thinking": 1, "text": 1})
+        self.assertEqual(summary["deltas"]["signature_delta"], 1)
+
+    def test_ii_to_vi_each_drift_is_named(self):
+        for name, respond, finding in (
+                ("refusal", lambda b: refusal_stream(),
+                 "refusal on a fictional fixture (stop_details present, "
+                 "category 'cyber'); no claim was produced"),
+                ("max_tokens", lambda b: stream(stop="max_tokens"),
+                 "max_tokens stop: the per-step cap"),
+                ("unknown frame", lambda b: stream(
+                    extra={"type": "content_block_novel", "index": 9}),
+                 "undocumented frame type 'content_block_novel'"),
+                ("model echo", lambda b: stream(model="claude-other-1"),
+                 "the model echo 'claude-other-1' is not claude-opus-5-5"),
+                ("cache tokens", lambda b: stream(cache=5),
+                 "cache_creation_input_tokens is non-zero")):
+            with self.subTest(shape=name):
+                code, text = self._drive(respond)
+                self.assertEqual(code, R.EXIT_FAILED, text[-3000:])
+                self.assertIn(finding, text)
+
+
+# ── W8 L4's wiring (dry) ─────────────────────────────────────────────
+
+def _step_of(user: str) -> str:
+    heads = {s: H.STEP_TURNS[s].strip().split("\n")[0] for s in C.STEPS}
+    hits = [s for s, head in heads.items() if head in user]
+    if len(hits) != 1:
+        raise AssertionError(f"the fake cannot tell the step ({hits})")
+    return hits[0]
+
+
+class W8UnderstandWiringTest(unittest.TestCase):
+    """The chosen cases through `grade_live`'s wiring, the wrapper, the real
+    adapter and a loopback fake: every step parses; a broken step is named."""
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        cls.conn = C.open_db(db_util.DSN, db_util.TENANT)
+        cls.cases = C.select_cases()
+        cls.leaves = C.leaves_of(cls.conn)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.conn.close()
+        db_util.stop_db()
+
+    def _drive(self, broken: tuple[str, str] | None):
+        by_report = {C.report_block_body(c["report"]): c for c in self.cases}
+
+        def respond(body):
+            user = body["messages"][0]["content"]
+            case = next(c for b, c in by_report.items() if b in user)
+            step = _step_of(user)
+            if (case["id"], step) == broken:
+                return stream(text='{"rationale": "cut off')
+            return stream(text=json.dumps(H.response_for(case, step)))
+
+        fake = Fake(respond)
+        self.addCleanup(fake.close)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        ledger = pathlib.Path(tmp.name) / "ledger.jsonl"
+        _write_rows(ledger, [])
+        records: list = []
+        key, _ = _sentinel()
+        restore = C.install_recorder()
+        try:
+            call = C.make_call(ledger=ledger, run="w8", mode="dry", key=key,
+                               port=fake.port,
+                               allowed=C.allowlisted_reports(),
+                               records=records)
+            C.drive_understand(self.conn, call, self.cases, db_util.TENANT)
+        finally:
+            restore()
+        return records, ledger, fake
+
+    def test_every_step_parses_and_a_broken_one_is_named(self):
+        records, ledger, fake = self._drive(None)
+        # seven dispatched steps a case (u5 takes no input): 14 calls, so
+        # L1's probe plus L4 stays inside MAX_CALLS
+        self.assertEqual(len(records), 14)
+        self.assertEqual(len(fake.requests), len(records))
+        self.assertEqual(C.step_findings(records, self.leaves), [])
+        for rec in records:
+            self.assertEqual(C.drift_findings(rec), [], rec["step"])
+            self.assertEqual(C.stop_findings(rec, self.leaves), [])
+        kinds = [json.loads(x)["kind"]
+                 for x in ledger.read_text().splitlines()]
+        self.assertEqual(kinds.count("reserve"), len(records))
+        self.assertEqual(kinds.count("settle"), len(records))
+        self.assertLess(max(r["reserved"] for r in records),
+                        R.MAX_RESERVATION_MICRO)
+        self.assertLessEqual(len(records) + 1, R.MAX_CALLS)
+
+        target = (self.cases[0]["id"], "u4")
+        records, _, _ = self._drive(target)
+        self.assertEqual(C.step_findings(records, self.leaves),
+                         ["u4: the output does not parse (abstained: "
+                          "invalid_output)"])
+
+
+if __name__ == "__main__":
+    unittest.main()
