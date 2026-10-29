@@ -2582,6 +2582,11 @@ class LandingEngine(unittest.TestCase):
         for span in ("ruling 7 lets the fixture fold its quiet flag twice", "the fixture folds twice (exchange/FOLD.md:3)",
                      "ruling 7 folds the fixture (exchange/FOLD.md:3)"):
             self.assertFalse(_excused(span, span), span)
+        # one token (door 7003's S9): a path, a hex id, a session URL or a code identifier passes; a hyphen-joined
+        # run of words is screened as words
+        for tok in (at, "c0ffee2015550000c0ffee", "https://claude.ai/code/session_fixture", "record_facts"):
+            self.assertTrue(_excused(tok, tok), tok)
+        self.assertFalse(_excused("the-fixture-folds-its-quiet-flag", "the-fixture-folds-its-quiet-flag"))
 
 
 if __name__ == "__main__":
