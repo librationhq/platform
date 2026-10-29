@@ -924,8 +924,23 @@ class LandingEngine(unittest.TestCase):
                     line = self.refuses("records", "the person-data guard returns ['marker'] for land-msg.txt",
                                         mpath=run_m, extra=["--part", "1"])
                 self.assertFalse((o / "records-1" / "land-msg.txt").exists(), "nothing written before the guard")
+            with self.subTest(case="the tree's guard reads the records log entry before it is written"):
+                # door 7013's A7: the spy flags the entry's own head words, which the passing case below measures in
+                # neither the records message nor any carried file or README, so only a guard over the entry refuses
+                log_before = (self.clone / "session/HANDOFF_LOG.md").read_bytes()
+                with mock.patch.object(carry, "tree_pii_module", guard_spy(lambda t: "— records landing: " in t)):
+                    line = self.refuses("records", "the person-data guard returns ['marker'] for session/HANDOFF_LOG.md",
+                                        mpath=run_m, extra=["--part", "1"])
+                self.assertNotIn("records landing", line, "the refusal prints no value of the entry")
+                self.assertEqual((self.clone / "session/HANDOFF_LOG.md").read_bytes(), log_before, "the log is unchanged")
+                self.assertFalse((o / "records-1" / "log-entry.txt").exists(), "nothing written before the guard")
             with self.subTest(case="the run's manifest, naming its signing door, with no copy on main (a typed tip)"):
                 out = self.passes("records", mpath=run_m, extra=["--part", "1"])
+                ent = (o / "records-1" / "log-entry.txt").read_text()
+                self.assertIn("— records landing: ", ent, "the entry holds the words the guard witness flags")
+                self.assertNotIn("— records landing: ", (o / "records-1" / "land-msg.txt").read_text())
+                for p in git(self.clone, "diff", "--cached", "--name-only").split("\n"):
+                    self.assertNotIn("— records landing: ", (self.clone / p).read_text(), p)
                 self.assertIn("READY — records part 1 of 1", out)
                 por = git(self.clone, "status", "--porcelain").split("\n")
                 self.assertIn("A  evidence/doors/fx-1-2026-10-14/README-records-1.md", por)
