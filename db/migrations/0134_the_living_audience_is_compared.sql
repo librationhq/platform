@@ -1,8 +1,8 @@
--- 0133 — THE LIVING AUDIENCE IS COMPARED (RA-1; ledger row G-A14-a).
+-- 0134 — THE LIVING AUDIENCE IS COMPARED (RA-1; ledger row G-A14-a).
 --
--- 2026-10-25: 0133 is main's last migration (0132) + 1 at 7d9185ace;
--- migrations are numbered in landing order, so if main takes 0133 first, a
--- maker re-keys this file on its branch.
+-- 0134 follows 0133_native_refusal_reaches_triage.sql, the last migration
+-- before it; migrations are numbered in landing order, so if main takes
+-- 0134 first, a maker re-keys this file on its branch.
 --
 -- ── WHY ──────────────────────────────────────────────────────────────────
 -- A standing (`notice_active`) notice's living audience is compared, by
@@ -61,6 +61,6 @@ COMMENT ON COLUMN spine.notices.living_delta_parked IS
     'never sealed, never exported, never logged.';
 
 INSERT INTO spine.schema_migrations (version, file_sha256)
-VALUES ('0133', '(computed by the apply harness at apply time)');
+VALUES ('0134', '(computed by the apply harness at apply time)');
 
 COMMIT;

@@ -1965,11 +1965,11 @@ def _sweep(conn, *, tenant_id: str, now: datetime) -> dict:
     unobservable, errored or enclosed — so every exact
     `{"opened", "standing", "refused"}` this organ answered before still
     reads the same. Counts and notice ids, never a person.
-    2026-10-26 (RA-1), a dated line; the words above are kept: that exact
+    2026-10-29 (RA-1), a dated line; the words above are kept: that exact
     earlier return does not recur where `living_audience` rides on every
     beat: on a tenant that is not synthetic, as `enclosed` (pinned by
     `test_living_audience.py:419-420`); on a synthetic one, for as long as
-    any notice standing from before 0133 reads `seeds_unrecorded`. No
+    any notice standing from before 0134 reads `seeds_unrecorded`. No
     product reader depends on the exact shape.
 
     **THE RETURN IS COUNTS AND NOTHING ELSE, DELIBERATELY.** Every row

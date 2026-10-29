@@ -1340,7 +1340,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | `0131_a_staged_event_is_kept.sql` | 0 | 2 | 0 | 0 | 0 |
 | `0132_the_appeal_count_has_an_index.sql` | 0 | 0 | 0 | 0 | 0 |
 | `0133_native_refusal_reaches_triage.sql` | 0 | 0 | 0 | 0 | 0 |
-| `0133_the_living_audience_is_compared.sql` | 0 | 0 | 0 | 0 | 0 |
+| `0134_the_living_audience_is_compared.sql` | 0 | 0 | 0 | 0 | 0 |
 | **Total** | **65** | **97** | **234** | **64** | **52** |
 
 ## 3 · The state model — `packages/spine/statespec/`
