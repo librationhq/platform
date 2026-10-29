@@ -662,6 +662,28 @@ class W5ArithmeticTest(_Tmp):
                          [("reserve", want), ("settle", want)])
         self.assertIs(rows[1]["estimated"], True)
 
+    def test_the_worst_case_bounds_are_enforced_not_estimated(self):
+        """The docstring's worst case (MAX_CALLS x MAX_RESERVATION_MICRO)
+        holds only if the wrapper refuses past either bound, before any
+        row."""
+        _write_rows(self.ledger, [])
+        inner = []
+        call = C.Guarded(lambda step, prompt, cb: inner.append(step) or
+                         C.CallResult(ANSWER, 1, 1),
+                         ledger=self.ledger, run="r", mode="dry",
+                         allowed={"pad": "pad"}, records=[])
+        # 39,765 bytes: 39,765 x 4 + 2048 x 20 = 200,020 micro > $0.200000
+        big = "  pad" + "a" * ((R.MAX_RESERVATION_MICRO - 2048 * 20) // 4)
+        with self.assertRaises(R.CapReached):
+            call("u1", big, lambda: None)
+        for _ in range(R.MAX_CALLS):
+            call("l1-probe", C.PROBE, lambda: None)
+        with self.assertRaises(R.CapReached):
+            call("l1-probe", C.PROBE, lambda: None)
+        self.assertEqual(len(inner), R.MAX_CALLS)
+        rows = self.ledger.read_text().splitlines()
+        self.assertEqual(len(rows), 2 * R.MAX_CALLS)
+
 
 # ── W6 the fictional guard ───────────────────────────────────────────
 

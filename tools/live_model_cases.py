@@ -486,7 +486,7 @@ class A_L1Adapter(unittest.TestCase):
         result = _call()("l1-probe", PROBE, lambda: None)
         rec = RECORDS[-1]
         # stream_call raises ProviderHTTPError at any status >= 400, so
-        # reaching here is the provider's 2xx
+        # reaching here means a status below 400 and a stream it accepted
         self.assertEqual(_frames(rec)[-1].get("type"), "message_stop")
         self.assertIsInstance(result.output, dict,
                               "the probe's answer did not parse to an object")
