@@ -369,6 +369,19 @@ def toml(m) -> str:
     return "\n".join(out) + "\n"
 
 
+def saves_lane(lane, code=(), records=(), part2=()):
+    """The dry run's lane with saves under ruling 320 (engine follow-up 2, S2): the code lane's reports given `code`'s
+    withheld counts in order, the first records part's given `records`', and, for each of `part2`'s, a copy of that
+    part's last report as a save in a second part. A count of 0 leaves a report as it is."""
+    sv = lambda r, k: {**r, "withheld": k, "orig": "ab" * 31 + f"{k:02x}"} if k else r
+    cd = [sv(r, k) for r, k in zip(lane["code"], [*code, *[0] * len(lane["code"])])]
+    p1 = [sv(r, k) for r, k in zip(lane["parts"][0], [*records, *[0] * len(lane["parts"][0])])]
+    p2 = [{**sv(lane["parts"][0][-1], k), "rel": f"exchange/session/INV-FX1-50{20 + i}.md", "name": f"INV-FX1-50{20 + i}.md",
+           "agent": f"50{20 + i}"} for i, k in enumerate(part2)]
+    parts = [p1, *lane["parts"][1:], *([p2] if p2 else [])]
+    return {**lane, "code": cd, "records": [r for p in parts for r in p], "parts": parts}
+
+
 # ---- ruling 241 over the engine's own words (engine follow-up, item a) ----------------------------------
 def every_text(c, f, lane) -> dict:
     """Every text the engine generates, rendered from a dry run's measured inputs (`c` is copied, never mutated): the
@@ -460,6 +473,27 @@ def every_text(c, f, lane) -> dict:
                 out[f"records-{k}/README-{g}s"] = carry.readme(c, rows, g, part=k, lane=lane)
     for n, subs in (("none", []), ("one", [1]), ("two", [1, 2])):
         out[f"redaction-{n}"] = texts.redaction_sentence({"code": [], "records": [{"subs": s} for s in subs]})
+    # engine follow-up 2 (S2): the substitution sentence with 0, 1 and 2 saves in the code lane, the records lane and a
+    # second part, at each of its sites; a README with a save's row; a save's header as carried, with and without
+    # ruling 287's line
+    with mock.patch.object(carry, "home", lambda: HOME):
+        for tag, kw in (("saves-code-one", {"code": [0, 2]}), ("saves-code-two", {"code": [1, 3]}),
+                        ("saves-records-one", {"records": [2]}), ("saves-records-two", {"records": [1, 3]}),
+                        ("saves-part2-one", {"part2": [1]}), ("saves-part2-two", {"records": [1], "part2": [2, 2]})):
+            ln = saves_lane(lane, **kw)
+            for name, text in texts.generate(c, f, ln).items():
+                out[f"{tag}/{name}"] = text
+            for k in range(1, len(ln["parts"]) + 1):
+                out[f"{tag}/records-{k}/entry"] = texts.records_entry(c, ln, k)
+                out[f"{tag}/records-{k}/message"] = texts.records_message(c, ln, k, carry.size_line(1000, ln, 1))
+                for g in ("door", "maker"):
+                    rows = [r for r in ln["parts"][k - 1] if carry.group(r) == g]
+                    if rows:
+                        out[f"{tag}/records-{k}/README-{g}s"] = carry.readme(c, rows, g, part=k, lane=ln)
+        base = lane["records"][-1]
+        save = disclosed(WRITERS, ["QZALPHA", "QZBETA"])
+        out["save-header"] = "\n".join(carry.carried_bytes({**base, "body": save, "subs": 0}).split("\n")[:2])
+        out["save-header-287"] = "\n".join(carry.carried_bytes({**base, "body": save, "subs": 1}).split("\n")[:4])
     # The basis forms the standard fixture does not take: a founder basis citing ruling 64 by number and its line on
     # main, as a rulings file in the tree also cites it (so the citation's run exists), landed under a delegation with
     # its own cites; and the unattended basis, with checker moves. Every other citation form is in the texts above.
@@ -2619,6 +2653,52 @@ class LandingEngine(unittest.TestCase):
         for tok in (at, "c0ffee2015550000c0ffee", "https://claude.ai/code/session_fixture", "record_facts"):
             self.assertTrue(_excused(tok, tok), tok)
         self.assertFalse(_excused("the-fixture-folds-its-quiet-flag", "the-fixture-folds-its-quiet-flag"))
+
+    # ---- S2 (engine follow-up 2): the README row and the texts count the saves -----------------------------------
+    def test_the_saves_and_their_withheld_spans_are_counted_true_at_every_site_over_every_population(self):
+        """S2: over populations of 0, 1 and 2 saves across the code lane, the records lane and two parts, the message's
+        records paragraph, the code entry, each records entry and records message count the saves and the spans withheld
+        over their own population, naming ruling 320 with its line only where there is a save; each save's README row
+        gives its count and the writer's original report's sha256 (16 hex); the law list carries ruling 320 exactly when
+        a text names it."""
+        rc, out = self.dried()
+        self.assertEqual(rc, 0, "the class's shared dry run refused: " + out[-600:])
+        c, f, lane = self._message_inputs
+        f320, l320 = texts.ruling_line(c, 320)
+        said = lambda n, k: ("No carried report is a save with withheld spans." if not n else
+                             f"{n} carried report{' is a save' if n == 1 else 's are saves'} marking withheld spans under "
+                             f"ruling 320 ({f320}:{l320}), withholding {k} span{'' if k == 1 else 's'} in all: ")
+        # (code saves, records saves in part 1, saves in part 2): (whole lane), per records part
+        for kw, whole, parts in (({}, (0, 0), [(0, 0)]), ({"code": [0, 2]}, (1, 2), [(0, 0)]), ({"code": [1, 3]}, (2, 4), [(0, 0)]),
+                                 ({"records": [2]}, (1, 2), [(1, 2)]), ({"records": [1, 3]}, (2, 4), [(2, 4)]),
+                                 ({"part2": [1]}, (1, 1), [(0, 0), (1, 1)]), ({"records": [1], "part2": [2, 2]}, (3, 5), [(1, 1), (2, 4)])):
+            with self.subTest(population=kw):
+                ln = saves_lane(lane, **kw)
+                with mock.patch.object(carry, "home", lambda: HOME):
+                    t = texts.generate(c, f, ln)
+                    recs = [(texts.records_entry(c, ln, k), texts.records_message(c, ln, k, carry.size_line(1000, ln, 1)))
+                            for k in range(1, len(ln["parts"]) + 1)]
+                for name in ("land-msg.txt", "log-entry.txt"):
+                    self.assertIn(said(*whole), t[name], name)
+                self.assertEqual(len(recs), len(parts))
+                for k, ((ent, msg), want) in enumerate(zip(recs, parts), 1):
+                    self.assertIn(said(*want), ent, f"records entry {k}")
+                    self.assertIn(said(*want), msg, f"records message {k}")
+                    self.assertEqual("ruling 320" in ent + msg, bool(want[0]), f"part {k} names ruling 320 only with a save")
+                rows = re.findall(r"^- ruling 320, .*$", t["land-msg.txt"], re.M)
+                self.assertEqual(rows, [f"- ruling 320, {texts.ENGINE_GLOSS[320]} ({f320}:{l320});"] if whole[0] else [])
+                if not whole[0]:
+                    self.assertFalse(any("ruling 320" in x for x in t.values()), "no save, no ruling 320")
+                for r in ln["code"] + ln["records"]:
+                    g = carry.group(r)
+                    part = next((k for k, p in enumerate(ln["parts"], 1) if any(r is x for x in p)), None)
+                    rd = carry.readme(c, [x for x in (ln["parts"][part - 1] if part else ln["code"]) if carry.group(x) == g
+                                          and not x.get("placeholder")] or [r], g, part=part, lane=ln)
+                    row = next(x for x in rd.split("\n") if x.startswith(f"| `{r['name']}` |"))
+                    cells = [x.strip() for x in row.strip("|").split("|")]
+                    self.assertEqual(cells[-2:], [str(r["withheld"]), f"`{r['orig'][:16]}`"] if r["withheld"] else ["—", "—"], row)
+                    self.assertEqual("ruling 320" in rd, any(x["withheld"] for x in (ln["parts"][part - 1] if part else ln["code"])
+                                                             if carry.group(x) == g), "a README names ruling 320 only with a save")
 
     # ---- S1 (engine follow-up 2): a disclosed-substitution save is read strictly, carried and guarded ----------------
     def put_save(self, text, x="exchange/session/", name="INV-FX1-5000.md"):
