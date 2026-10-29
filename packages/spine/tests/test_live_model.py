@@ -1023,6 +1023,8 @@ class W10ForwardedArgumentsTest(_Tmp):
                 self.assertEqual((spawns, keys), ([], []))
                 self.assertFalse(ledger.exists(), "a ledger was created")
                 self.assertIn(b"REFUSED", err)
+                self.assertRegex(err, rb"argument \d+",
+                                 "the refusal names no position")
                 for needle in (key, core):
                     self.assertFalse(needle.encode() in said,
                                      "the refusal echoed the argument")

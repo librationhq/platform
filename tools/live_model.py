@@ -463,9 +463,10 @@ def parse_args(argv: list[str]) -> tuple[bool, int | None, list[str]]:
         cut = argv.index("--")
         argv, forward = argv[:cut], argv[cut + 1:]
     dry, port = False, None
-    at = 0
+    at = flag_at = 0
     while at < len(argv):
         arg, at = argv[at], at + 1
+        flag_at = flag_at or at
         if arg == "--dry-run":
             dry = True
         elif arg == "--fake-port":
@@ -479,7 +480,8 @@ def parse_args(argv: list[str]) -> tuple[bool, int | None, list[str]]:
             raise Refused(EXIT_USAGE, f"argument {at} is neither --dry-run "
                           "nor --fake-port")
     if dry != (port is not None):
-        raise Refused(EXIT_USAGE, "--dry-run and --fake-port go together")
+        raise Refused(EXIT_USAGE, f"argument {flag_at}: --dry-run and "
+                      "--fake-port go together")
     for at in range(0, len(forward), 2):
         pattern = forward[at + 1] if at + 1 < len(forward) else ""
         if forward[at] != "-k":
