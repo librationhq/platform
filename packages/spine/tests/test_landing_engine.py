@@ -2423,6 +2423,13 @@ class LandingEngine(unittest.TestCase):
         for n in ("REVIEW-FX1-5014.md", "M-FX1-5015-report.md"):
             self.assertIn(n, said(ent, "retold by heading and last line"))
         self.assertIn("INV-FX1-5016.md", said(ent, "own words"))
+        # door 7013's A1 (N5): each report that is not a door's is named by its writer's kind, in the message's line and
+        # in the banner after its label for the other carried reports that end REFUSED
+        others = banner.split("THE OTHER CARRIED REPORTS THAT END REFUSED.", 1)[1]
+        for n, kind, agent in (("REVIEW-FX1-5014.md", "independent review", "5014"), ("M-FX1-5015-report.md", "maker", "5015"),
+                               ("INV-FX1-5016.md", "investigator", "5016")):
+            self.assertIn(f"`{n}` ({kind} {agent}, its first read)", msg)
+            self.assertIn(f"{kind.capitalize()} {agent}, its first read, `{n}`", others)
 
     def test_a_CI_form_B_heading_whose_words_wrap_before_its_full_stop_is_quoted_joined(self):
         """Door 7004's A3 (its case iv): a CI-form B heading whose words wrap once before its full stop is a B heading,
@@ -2432,7 +2439,10 @@ class LandingEngine(unittest.TestCase):
         kept = p.read_text()
         old = "**B1. The fixture's first finding\nwraps onto a second line.**"
         for case, body, quoted in (("wrapped once", "**B1 — a wrapped\n   ground QZWRAPQZ.**", "**B1 — a wrapped ground QZWRAPQZ.**"),
-                                   ("across a blank line", "**B1 — a split\n\nground QZBLANKQZ.**", None)):
+                                   ("across a blank line", "**B1 — a split\n\nground QZBLANKQZ.**", None),
+                                   # door 7013's A2 (N6): words that wrap twice before the full stop are no B heading
+                                   # the engine quotes today; the report is retold with `NO_B`
+                                   ("wrapped twice", "**B1 — a wrapped\n   ground, wrapped\n   again QZTWICEQZ.**", None)):
             with self.subTest(case=case):
                 p.write_text(kept.replace(old, body))
                 self.pin_hand()
@@ -2447,6 +2457,7 @@ class LandingEngine(unittest.TestCase):
                 else:
                     self.assertIn(f"REFUSED{texts.NO_B}", line)
                     self.assertNotIn("QZBLANKQZ", msg + banner)
+                    self.assertNotIn("QZTWICEQZ", msg + banner)
 
     def test_the_code_message_passes_the_trees_person_data_guard_before_it_is_written(self):
         """Door 7004's A2: the code message is guarded like every other generated text. A carried door report that ends
@@ -2584,6 +2595,16 @@ class LandingEngine(unittest.TestCase):
         self.assertNotIn("every ruling it cites with its line", ent)
         self.assertIn("The landing message lists, each with its line, every ruling its own words cite (one named only "
                       "inside a quotation or a pasted heading is not listed)", ent)
+        # door 7013's A9 (N10): a carried report that is not a door's, ends REFUSED, and opens with a heading naming a
+        # ruling no engine word cites; its heading is quoted in the message's line for such reports, and not listed
+        x, name = "exchange/session/", "M-FX1-5017-report.md"
+        put(self.root / "hand" / x, name, report("MAKER 5017: FX-1, a cut it set aside under ruling 89", "Stopped.", "REFUSED"))
+        h = self.root / "hand" / x / name
+        self.m["records"]["lane"].append({"path": x + name, "sha256": landing.sha256(h.read_bytes()), "last": "REFUSED"})
+        self.passes("dry")
+        msg = (self.root / "out" / "land-msg.txt").read_text(encoding="utf-8")
+        self.assertIn(f"`{name}` (maker 5017, its first read), which opens \"MAKER 5017: FX-1, a cut it set aside under ruling 89\"", msg)
+        self.assertNotIn("- ruling 89,", msg)
 
     def test_with_no_carried_refusal_the_entry_says_so_plainly(self):
         """Door 6588's A7 (engine follow-up, item c): when no carried report ends REFUSED, the log entry says so, and
