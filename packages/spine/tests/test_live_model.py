@@ -163,13 +163,18 @@ class Fake:
         self.sock.bind(("127.0.0.1", 0))
         self.sock.listen(32)
         self.port = self.sock.getsockname()[1]
-        threading.Thread(target=self._accept, daemon=True).start()
+        self.closing = False
+        self.accepter = threading.Thread(target=self._accept, daemon=True)
+        self.accepter.start()
 
     def _accept(self):
         while True:
             try:
                 c, _ = self.sock.accept()
             except OSError:
+                return
+            if self.closing:            # the wake from close(), or later
+                c.close()
                 return
             worker = threading.Thread(target=self._serve, args=(c,),
                                       daemon=True)
@@ -241,14 +246,28 @@ class Fake:
             c.close()
 
     def close(self):
-        # shutdown first: on Linux a bare close() leaves a thread blocked in
-        # accept() holding the listener open, the likely way a later test's
-        # request was answered by an earlier fake on the Linux 3.12 image
+        """Final: when this returns, the accept thread has ended, so this
+        fake accepts nothing more. One connection of its own wakes the
+        thread blocked in accept() (portable), which sees `closing` and
+        returns; the thread is then joined, and still alive it raises."""
+        # Measured (W11): on Linux 3.12 a bare close() leaves the thread
+        # blocked in accept() alive, and in that state W2's and W7's fakes
+        # recorded no request while their runs reported an answered call;
+        # on macOS 3.14 a bare close() ends the thread. How the request
+        # reached another listener is unproven (no new port equalled a
+        # closed listener's port in a 40-round probe).
+        if self.sock.fileno() == -1:
+            return                                  # already closed
+        self.closing = True
         try:
-            self.sock.shutdown(socket.SHUT_RDWR)
+            socket.create_connection(("127.0.0.1", self.port), 5).close()
         except OSError:
             pass
+        self.accepter.join(10)
         self.sock.close()
+        if self.accepter.is_alive():
+            raise RuntimeError(f"the fake on port {self.port} still has its "
+                               "accept thread after close()")
 
 
 def _run_main(argv, environ) -> tuple[int, bytes, bytes]:
@@ -1004,6 +1023,18 @@ class W10ForwardedArgumentsTest(_Tmp):
                 for needle in (key, core):
                     self.assertFalse(needle.encode() in said,
                                      "the refusal echoed the argument")
+
+
+# ── W11 a closed fake accepts nothing more ───────────────────────────
+
+class W11FakeCloseIsFinalTest(unittest.TestCase):
+    """When `Fake.close()` returns, the fake's accept thread has ended."""
+
+    def test_close_ends_the_accept_thread(self):
+        fake = Fake(lambda body: stream())
+        self.addCleanup(fake.close)
+        fake.close()
+        self.assertFalse(fake.accepter.is_alive())
 
 
 if __name__ == "__main__":
