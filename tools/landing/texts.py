@@ -125,8 +125,16 @@ def by_agent(rps) -> list:
     return sorted(rps, key=key)
 
 
+#: The writer's kind, as a carried report that is not a door's is named where `door_line` says "door" (7003's B1).
+WRITER = {"door": "door", "reviewer": "independent review", "investigator": "investigator", "maker": "maker"}
+
+
 def door_line(c, rp, where) -> str:
-    who = (f"door {rp['agent']}, " if rp["agent"] else "") + (f"round {rp['round']}" if rp["round"] else "its first read")
+    """A carried report by its opening heading (cut at 240 characters) and its last line, with its B headings quoted;
+    a door's names its door, any other its writer's kind (`WRITER`)."""
+    kind = WRITER.get(rp["kind"], "maker")
+    who = ((f"{kind} {rp['agent']}, " if rp["agent"] else "" if kind == "door" else f"{kind}, ")
+           + (f"round {rp['round']}" if rp["round"] else "its first read"))
     h = rp["heading"] if len(rp["heading"]) <= 240 else rp["heading"][:240].rsplit(" ", 1)[0] + " …"
     s = f"`{rp['name']}` ({who}), which opens \"{h}\": {rp['last']}"
     if rp["b"]:
@@ -145,16 +153,21 @@ NO_B = f", and it holds no {B_HEAD} heading for the engine to quote"
 
 def record_facts(c, lane) -> dict:
     """What the message, the banner and the log entry count, measured once so the three cannot differ (6476 B3): the
-    door reports carried; the reports the manifest names not carried, the door reports among them (by name, the rule
-    `carry.report` classes a door by) and those whose last line is REFUSED (a held report's only byte read, and only to
-    test it); and each carried report that ends REFUSED with no B heading (retold, never refused: 6459 R6)."""
+    door reports carried (`doors`); the reports the manifest names not carried (`held`), the door reports among them
+    (by name, the rule `carry.report` classes a door by) and those whose last line is REFUSED (a held report's only
+    byte read, and only to test it); each carried door report that ends REFUSED with no B heading (`bare`, retold in
+    the doors list and the banner, never refused: 6459 R6); and each carried report that is not a door's (an independent
+    review's, an investigator's or a maker's) and ends REFUSED (`others`, B heading or not), which the message gives its
+    own line after the doors list and the banner retells (7003's B1)."""
     nc = c.m["records"]["not_carried"]
     held = [Path(x["path"]).name for x in nc]
     return {"doors": by_agent(r for r in lane["code"] + lane["records"] if r["kind"] == "door"), "held": held,
             "held_doors": [n for n in held if n.startswith("DOOR-")],
             "held_refused": [Path(x["path"]).name for x in nc if (c.hand / x["path"]).is_file()
                              and last_line((c.hand / x["path"]).read_text(encoding="utf-8")) == "REFUSED"],
-            "bare": [r["name"] for r in lane["code"] + lane["records"] if r["last"] == "REFUSED" and not r["b"]]}
+            "bare": [r["name"] for r in lane["code"] + lane["records"] if r["kind"] == "door" and r["last"] == "REFUSED"
+                     and not r["b"]],
+            "others": [r for r in lane["code"] + lane["records"] if r["kind"] != "door" and r["last"] == "REFUSED"]}
 
 
 #: Whom every generated count of reports counts (doors 6571 A1, 6587 A1, 6588 A1): the reports the hand saved and the
@@ -167,9 +180,10 @@ LATER = "a report written after this commit, such as the CI door's review, is no
 def door_count(fx, banner=False) -> str:
     """The doors count, naming its population: the door reports carried, of the door reports the hand saved and the
     manifest names as of the landing commit (carried or not; a report written after the commit is not counted, and the
-    words say so). The verdicts count the carried reports only, and say so (6588 A2). Each held report that ends
+    words say so). The verdicts count the carried door reports only, and say so (6588 A2). Each held report that ends
     REFUSED is named as not quoted, and where a door report is held the words say that no other ending of a held door
-    report is given; each carried REFUSED report with no B heading is named as retold."""
+    report is given; each carried door report ending REFUSED with no B heading (`bare`) is named as retold, which the
+    doors list and the banner do. A carried report that is not a door's is not in this count (`others`)."""
     n, ds = len(fx["doors"]), fx["doors"]
     verdicts = listing(f"{fmt(sum(r['last'] == v for r in ds))} ending {v}" for v in sorted({r["last"] for r in ds}))
     on = plural(n + len(fx["held_doors"]), "door report")
@@ -188,18 +202,20 @@ def door_count(fx, banner=False) -> str:
 def refusal_sentence(c, lane) -> str:
     """The log entry's sentence on the law list and the refusals, true of the record. The law list carries, each with
     its line, every ruling the engine's own words cite: `named_rulings` sets quotations and pasted headings aside, so a
-    ruling named only inside a report's quoted heading is not listed, and the sentence says so. Then the refusals: when
-    no carried report ends REFUSED it says that plainly; each carried door report ending REFUSED with a B heading
-    (`B_HEAD`) is quoted in its door's own words; a carried report ending REFUSED with no B heading is named as retold by its
-    heading and last line; a not-carried report ending REFUSED is named, never quoted."""
+    ruling named only inside a report's quoted heading is not listed, and the sentence says so. Then the refusals, every
+    carried report that ends REFUSED named, of any kind, as the message tells it: when none does it says that plainly;
+    each one holding a B heading (`B_HEAD`) is named as quoted in its writer's own words; each one holding none is named
+    as retold by its heading and last line; a not-carried report ending REFUSED is named, never quoted."""
     fx = record_facts(c, lane)
-    bare, held = fx["bare"], fx["held_refused"]
+    told = [r for r in fx["doors"] if r["last"] == "REFUSED"] + fx["others"]
+    quoted, bare, held = [r["name"] for r in told if r["b"]], [r["name"] for r in told if not r["b"]], fx["held_refused"]
     s = ("The landing message lists, each with its line, every ruling its own words cite (one named only inside a "
          "quotation or a pasted heading is not listed)")
     if not any(r["last"] == "REFUSED" for r in lane["code"] + lane["records"]):
         s += "; no carried report ends REFUSED"
-    if any(r["last"] == "REFUSED" and r["b"] for r in fx["doors"]):
-        s += f"; it quotes in its door's own words each carried door report's refusal that holds a {B_HEAD} heading"
+    if quoted:
+        s += (f"; it quotes in its writer's own words each carried report's refusal that holds a {B_HEAD} heading, "
+              + listing(f"`{n}`" for n in quoted))
     if bare:
         s += (f"; {listing(f'`{n}`' for n in bare)} {'ends' if len(bare) == 1 else 'end'} REFUSED with no {B_HEAD} heading, "
               "retold by heading and last line")
@@ -223,6 +239,9 @@ def lane_counts(c, lane, names_=False) -> str:
     dd, dr = sum(group(r) == "door" for r in rec), sum(group(r) == "reviewer" for r in rec)
     dm = len(rec) - dd - dr
     rv = lambda n: f", {fmt(n)} independent review" if n else ""      # named only when the lane has one (6332 B1)
+    # the lane's kinds: an independent review counted last, after the makers, when the lane has one (6332 B1)
+    kinds = f"{fmt(dd)} door" + (f", {fmt(dm)} maker or investigator and {fmt(dr)} independent review" if dr
+                                 else f" and {fmt(dm)} maker or investigator")
     readmes = (1 if any(r["kind"] == "door" for r in code) else 0) + 1
     src = listing(sorted({f"`{Path(r['rel']).parent}/`" for r in code + rec if not r.get("placeholder")}))
 
@@ -239,9 +258,8 @@ def lane_counts(c, lane, names_=False) -> str:
             f"ruling 279's two reports: the signing door's, `{code[0]['name']}`, the checker the Landing-Basis rests on; "
             f"the final maker's, `{final['name']}`, the claim that door read; and a generated README.md in {c.ed}/"
             + (f" and in {c.em}/" if readmes == 2 else "") + ". The records lane (ruling 279) carries "
-            + (f"{plural(len(rec), 'report')}, {fmt(dd)} door{rv(dr)} and {fmt(dm)} maker or investigator, of the "
-               f"{fmt(len(rec) + len(held))} other reports {SAVED}, in " if held else
-               f"the other {plural(len(rec), 'report')} {SAVED}, {fmt(dd)} door{rv(dr)} and {fmt(dm)} maker or investigator, in ")
+            + (f"{plural(len(rec), 'report')}, {kinds}, of the {fmt(len(rec) + len(held))} other reports {SAVED}, in " if held
+               else f"the other {plural(len(rec), 'report')} {SAVED}, {kinds}, in ")
             + 
             f"{plural(len(lane['parts']), 'pull request')} after this one, each part under the hand's {fmt(lane['limit'])}-byte "
             f"threshold under ruling 290 unless it is one file over it alone (the CI door's cap is {fmt(lane['cap'])}): "
@@ -482,6 +500,9 @@ def message(c, f, lane, law=None) -> str:
             f"The doors. {door_count(fx)}. Each carried door report, by its opening heading and its last line as it wrote "
             f"them, with any {B_HEAD} heading it holds:",
             *[f"- {door_line(c, r, where(c, lane, r))};" for r in doors], "",
+            *([f"Each carried report that is not a door's and ends REFUSED, by its writer's kind, its opening heading "
+               f"and its last line, with any {B_HEAD} heading it holds:",
+               *[f"- {door_line(c, r, where(c, lane, r))};" for r in fx["others"]], ""] if fx["others"] else []),
             f"The records. {lane_counts(c, lane, names_=True)} {redaction_sentence(lane)} {not_carried(c)} The commit carries the "
             f"{plural(f['files'], 'branch-side path')}, these {plural(len(lane['code']) + carried_readmes(lane), 'record')}, fix_plan.md and "
             f"session/HANDOFF_LOG.md. A maker's or an investigator's report is a claim, not a check.", ""]
@@ -539,15 +560,15 @@ def carried_readmes(lane) -> int:
 
 def banner_text(c, f, lane) -> str:
     """The banner: the unit in the hand's words, the numbers, the merged state, the doors counted against the door
-    reports the hand saved and the manifest names (`door_count`), each carried refusal retold, and the two lanes
-    counted. It names a file only to retell a carried door report ending REFUSED or to say a held report is not
-    carried, never the signing door's report, so it is the same bytes at `dry` and at `run` (its wrap enters the
-    PACKAGE digest)."""
+    reports the hand saved and the manifest names (`door_count`), each carried report that ends REFUSED retold, a door's
+    or any other's (`others`), and the two lanes counted. It names a file only to retell a carried report ending
+    REFUSED or to say a held report is not carried, never the signing door's report, so it is the same bytes at `dry`
+    and at `run` (its wrap enters the PACKAGE digest)."""
     u, s = c.u, c.m["substance"]
     tag = f"{u['id']}, {u['ruling_tag']}" if u.get("ruling_tag") else u["id"]
     fx = record_facts(c, lane)
     doors, held = fx["doors"], fx["held"]
-    refused = [r for r in doors if r["last"] == "REFUSED"]
+    refused = [r for r in doors if r["last"] == "REFUSED"] + fx["others"]
     k = f["kinds"]
     t = [f"**⟢ {c.today} · {u['title'].upper()} ({tag}).**",
          "WHAT IT IS, IN THE UNIT'S OWN WORDS.", inline(s["what_it_is"]),
@@ -564,7 +585,11 @@ def banner_text(c, f, lane) -> str:
         t.append(inline(s["merge_note"]))
     t += ["THE DOORS.", f"{door_count(fx, banner=True)}."]
     for r in refused:
-        who = f"{('Door ' + r['agent'] + ', ') if r['agent'] else ''}{('round ' + r['round']) if r['round'] else 'its first read'}, `{r['name']}`"
+        if r is next(iter(fx["others"]), None):
+            t.append("THE OTHER CARRIED REPORTS THAT END REFUSED.")
+        kind = WRITER.get(r["kind"], "maker").capitalize()
+        who = (f"{(kind + ' ' + r['agent'] + ', ') if r['agent'] else '' if kind == 'Door' else kind + ', '}"
+               f"{('round ' + r['round']) if r['round'] else 'its first read'}, `{r['name']}`")
         if r["b"]:
             t.append(f"{who}, REFUSED: " + ", ".join(f'"{b}"' for b in r["b"]) + ".")
         else:                                     # 6459 R6: its heading and its last line, as door_line quotes them

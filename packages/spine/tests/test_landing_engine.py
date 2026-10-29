@@ -370,7 +370,7 @@ def every_text(c, f, lane) -> dict:
         ds = by = texts.by_agent(r for r in ln["code"] + ln["records"] if r["kind"] == "door")
         for doors_ in ([by] if v != "none" else [by, by[:1]]):
             fx = {"doors": doors_, "held": held, "held_doors": [n for n in held if n.startswith("DOOR-")],
-                  "held_refused": held_refused, "bare": [n for n in bare]}
+                  "held_refused": held_refused, "bare": [n for n in bare], "others": []}
             rows = []
             for kind in adv.get(v) or []:
                 rows.append(f"- door 5001's round-2 \"**A1. A fixture advisory.**\": left, as named" if kind == "carried"
@@ -387,6 +387,23 @@ def every_text(c, f, lane) -> dict:
                 out[f"{tag}/door_count-banner"] = texts.door_count(fx, banner=True)
                 out[f"{tag}/refusal_sentence"] = texts.refusal_sentence(cc, ln)
                 out[f"{tag}/not_carried"] = texts.not_carried(cc)
+    # 7003's B1, through the real `record_facts`: carried reports that are not a door's and end REFUSED, an independent
+    # review's and a maker's with no B heading and an investigator's with one in each form, beside the doors' refusal
+    base = lane["records"][-1]
+    others = [{**base, "rel": "exchange/session/" + n, "name": n, "kind": k, "agent": a, "round": None, "heading": h,
+               "last": "REFUSED", "b": b} for n, k, a, h, b in (
+        ("REVIEW-FX1-5014.md", "reviewer", "5014", "Worker5014 — independent review of FX-1. Built none of the candidate.", []),
+        ("M-FX1-5015-report.md", "maker", "5015", "MAKER 5015: FX-1, a cut it would not stand behind", []),
+        ("INV-FX1-5016.md", "investigator", "5016", "INVESTIGATOR 5016: the fixture's second question",
+         ["**B1. The fold's quiet flag, first.**", "**B2 — BLOCKING. The fold's quiet flag, again in the CI form.**"]))]
+    bl = bare_lane(refused[:1])
+    for tag, ln in (("others", {**lane, "records": lane["records"] + others, "parts": [lane["parts"][0] + others, *lane["parts"][1:]]}),
+                    ("others-bare", {**bl, "records": bl["records"] + others[:1], "parts": [bl["parts"][0] + others[:1], *bl["parts"][1:]]})):
+        with mock.patch.object(carry, "home", lambda: HOME):
+            for name, text in texts.generate(c, f, ln).items():
+                out[f"{tag}/{name}"] = text
+            out[f"{tag}/door_count-banner"] = texts.door_count(texts.record_facts(c, ln), banner=True)
+            out[f"{tag}/refusal_sentence"] = texts.refusal_sentence(c, ln)
     with mock.patch.object(carry, "home", lambda: HOME):
         for k in range(1, len(lane["parts"]) + 1):
             out[f"records-{k}/entry"] = texts.records_entry(c, lane, k)
@@ -2230,9 +2247,53 @@ class LandingEngine(unittest.TestCase):
                       "lane, part 1;", msg)
         self.assertIn("`DOOR-FX1-a-5001.md`, REFUSED: \"**B1. The fixture's first finding wraps onto a second line.**\".", banner)
         self.assertIn("The landing message lists, each with its line, every ruling its own words cite (one named only "
-                      "inside a quotation or a pasted heading is not listed); it quotes in its door's own words each carried "
-                      "door report's refusal that holds a `**B<n>.` or `**B<n> — <words>.` heading.", ent)
+                      "inside a quotation or a pasted heading is not listed); it quotes in its writer's own words each carried "
+                      "report's refusal that holds a `**B<n>.` or `**B<n> — <words>.` heading, `DOOR-FX1-a-5001.md`.", ent)
         self.assertNotIn("holds no `**B<n>.` or `**B<n> — <words>.` heading", msg + banner)
+
+    def test_every_carried_refusal_the_texts_name_is_retold_or_quoted_where_they_say_so(self):
+        """7003's B1, through the real `record_facts` (no mock): the records lane carries an independent review and a
+        maker's report, each ending REFUSED with no B heading, and an investigator's report ending REFUSED with a B
+        heading in each of `B_HEAD`'s forms. In the message, the banner and the log entry, every report a text calls
+        retold has its heading where it is retold, every report it calls quoted has its B headings there, and every
+        carried report that ends REFUSED is named. The log entry's sentence speaks of the landing message, so the
+        reports it calls retold or quoted are looked for in the message."""
+        x = "exchange/session/"
+        rows = {"REVIEW-FX1-5014.md": report("Worker5014 — independent review of FX-1. Built none of the candidate.",
+                                             "Read it.", "REFUSED"),
+                "M-FX1-5015-report.md": report("MAKER 5015: FX-1, a cut it would not stand behind", "Stopped.", "REFUSED"),
+                "INV-FX1-5016.md": report("INVESTIGATOR 5016: the fixture's second question",
+                                          "**B1. The investigator's first ground.**\n\n**B2 — BLOCKING. Its second\n"
+                                          "ground, in the CI form.**", "REFUSED")}
+        for name, text in rows.items():
+            put(self.root / "hand" / x, name, text)
+            h = self.root / "hand" / x / name
+            self.m["records"]["lane"].append({"path": x + name, "sha256": landing.sha256(h.read_bytes()),
+                                             "last": landing.last_line(h.read_text())})
+        with mock.patch.object(texts, "generate", wraps=texts.generate) as generated:
+            self.passes("dry")
+        c, f, lane = generated.call_args_list[0].args
+        o = self.root / "out"
+        msg, banner, ent = ((o / n).read_text(encoding="utf-8") for n in ("land-msg.txt", "banner.txt", "log-entry.txt"))
+        refused = {r["name"]: r for r in lane["code"] + lane["records"] if r["last"] == "REFUSED"}
+        self.assertTrue({"REVIEW-FX1-5014.md", "M-FX1-5015-report.md", "INV-FX1-5016.md"} <= set(refused), sorted(refused))
+        self.assertEqual(len(refused["INV-FX1-5016.md"]["b"]), 2)
+
+        def said(text, phrase):
+            """The names in backticks of each clause (split at "; " and ". ") that holds the phrase."""
+            return {n for cl in re.split(r"; |\. ", text) if phrase in cl for n in re.findall(r"`([^`]+\.md)`", cl)}
+        for label, text, teller in (("message", msg, msg), ("banner", banner, banner), ("log entry", ent, msg)):
+            retold, quoted = said(text, "retold by heading and last line"), said(text, "own words")
+            for n in retold:
+                self.assertTrue(refused[n]["heading"] in teller, f"{label} calls {n} retold; its heading is not there")
+            for n in quoted:
+                for b in refused[n]["b"]:
+                    self.assertTrue(b in teller, f"{label} calls {n} quoted; a B heading of it is not there")
+            for n, r in refused.items():
+                self.assertTrue(f"`{n}`" in text, f"{label} does not name the carried refusal {n}")
+        for n in ("REVIEW-FX1-5014.md", "M-FX1-5015-report.md"):
+            self.assertIn(n, said(ent, "retold by heading and last line"))
+        self.assertIn("INV-FX1-5016.md", said(ent, "own words"))
 
     def test_a_ruling_the_texts_name_without_its_line_refuses(self):
         real = texts.law_list
