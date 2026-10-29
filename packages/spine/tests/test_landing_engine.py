@@ -2408,12 +2408,18 @@ class LandingEngine(unittest.TestCase):
         cc = copy.copy(c)
         cc.m = copy.deepcopy(c.m)
         cc.m["substance"]["checker_moves"] = "- the fixture's anchor moves with its new trigger;"
+        cc.m["substance"]["merge_note"] = "- the fixture's map is regenerated after the merge;"
         with mock.patch.object(carry, "home", lambda: HOME):
             banner = texts.banner_text(cc, f, lane)
+            with mock.patch.object(texts, "invariants", lambda f_: ""):        # a unit that moves each one
+                calm = texts.banner_text(cc, f, lane)
+        self.assertTrue(texts.invariants(f), "the fixture's invariants sentence is measured")
         for label in ("WHAT IT IS, IN THE HAND'S WORDS. ", "WHAT IT DOES NOT DO, IN THE HAND'S WORDS. ",
-                      "THE CHECKER MOVES, IN THE HAND'S WORDS. "):
+                      "THE CHECKER MOVES, IN THE HAND'S WORDS. ", "THE MERGE, IN THE HAND'S WORDS. ",
+                      "WHAT DOES NOT CHANGE, IN THE HAND'S WORDS, THEN AS MEASURED. "):
             self.assertIn(label, banner)
-        self.assertNotRegex(banner, r"UNIT'S OWN WORDS|AS THE CODE NAMES IT|THE CHECKER MOVES\. ")
+        self.assertIn("WHAT DOES NOT CHANGE, IN THE HAND'S WORDS. ", calm)     # no measured sentence follows
+        self.assertNotRegex(banner, r"UNIT'S OWN WORDS|AS THE CODE NAMES IT|THE CHECKER MOVES\. |WHAT DOES NOT CHANGE\. ")
 
     def test_the_records_basis_states_what_ruling_279_decides_in_mains_words(self):
         """Door 7004's A1, under root's engine ruling E9(c): the records Landing-Basis states the basis, what ruling 279

@@ -584,7 +584,7 @@ def banner_text(c, f, lane) -> str:
           f"patches, and {plural(len(k['resolved']), 'resolved file')}"
           + (": " + "; ".join(f"`{p}`, {f['resolved'][p]}" for p in k["resolved"]) if k["resolved"] else "") + "."]
     if s["merge_note"].strip():
-        t.append(inline(s["merge_note"]))
+        t += ["THE MERGE, IN THE HAND'S WORDS.", inline(s["merge_note"])]
     t += ["THE DOORS.", f"{door_count(fx, banner=True)}."]
     for r in refused:
         if r is next(iter(fx["others"]), None):
@@ -603,7 +603,8 @@ def banner_text(c, f, lane) -> str:
              if held else f"the other {plural(len(lane['records']), 'report')} {SAVED}")
           + f" in {plural(len(lane['parts']), 'pull request')} after this one (ruling 279)"
           + (f", and {listing(f'`{x}`' for x in held)} {'is' if len(held) == 1 else 'are'} not carried." if held else "."),
-          "WHAT DOES NOT CHANGE.", inline(s["what_does_not_change"]), invariants(f)]
+          "WHAT DOES NOT CHANGE, IN THE HAND'S WORDS" + (", THEN AS MEASURED." if invariants(f) else "."),
+          inline(s["what_does_not_change"]), invariants(f)]
     return " ".join(x for x in t if x)
 
 
