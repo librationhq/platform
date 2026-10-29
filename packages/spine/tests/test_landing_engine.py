@@ -2320,6 +2320,30 @@ class LandingEngine(unittest.TestCase):
             self.assertIn(n, said(ent, "retold by heading and last line"))
         self.assertIn("INV-FX1-5016.md", said(ent, "own words"))
 
+    def test_a_CI_form_B_heading_whose_words_wrap_before_its_full_stop_is_quoted_joined(self):
+        """Door 7004's A3 (its case iv): a CI-form B heading whose words wrap once before its full stop is a B heading,
+        quoted joined in the message and the banner, so `NO_B` never says the report holds none; one split by a blank
+        line is not one, and is retold with `NO_B`."""
+        p = self.root / "hand/exchange/session/DOOR-FX1-a-5001.md"
+        kept = p.read_text()
+        old = "**B1. The fixture's first finding\nwraps onto a second line.**"
+        for case, body, quoted in (("wrapped once", "**B1 — a wrapped\n   ground QZWRAPQZ.**", "**B1 — a wrapped ground QZWRAPQZ.**"),
+                                   ("across a blank line", "**B1 — a split\n\nground QZBLANKQZ.**", None)):
+            with self.subTest(case=case):
+                p.write_text(kept.replace(old, body))
+                self.pin_hand()
+                self.passes("dry")
+                o = self.root / "out"
+                msg, banner = ((o / n).read_text(encoding="utf-8") for n in ("land-msg.txt", "banner.txt"))
+                line = next(ln for ln in msg.split("\n") if ln.startswith("- `DOOR-FX1-a-5001.md`"))
+                if quoted:
+                    self.assertIn(f'REFUSED, "{quoted}"', line)
+                    self.assertIn(f'REFUSED: "{quoted}".', banner)
+                    self.assertNotIn(texts.NO_B, line)
+                else:
+                    self.assertIn(f"REFUSED{texts.NO_B}", line)
+                    self.assertNotIn("QZBLANKQZ", msg + banner)
+
     def test_the_code_message_passes_the_trees_person_data_guard_before_it_is_written(self):
         """Door 7004's A2: the code message is guarded like every other generated text. A carried door report that ends
         SAFE holds a CI-form B heading whose words wrap after its full stop; the message quotes it joined, so the joined

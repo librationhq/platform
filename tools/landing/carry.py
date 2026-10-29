@@ -83,8 +83,9 @@ def report(hand: Path, rel: str) -> dict:
     agent, rnd = door_of(name, heading)
     body, n = redact(text)
     # a B heading is bold from `**B<n>.`, or from `**B<n> — <words>.` (the CI door's form), to its closing `**`, across
-    # a wrapped line but never across a blank one; the bold run begins with B and a number either way
-    bs = [" ".join(m.group(1).split()) for m in re.finditer(r"^(?:[-*]\s+|#{1,6}\s+)?(\*\*B\d+(?: — [^*\n]+?)?\.(?:(?!\n\s*\n).)*?\*\*)",
+    # a wrapped line but never across a blank one (the CI form's words before their full stop across one line break at
+    # most, door 7004's A3); the bold run begins with B and a number either way
+    bs = [" ".join(m.group(1).split()) for m in re.finditer(r"^(?:[-*]\s+|#{1,6}\s+)?(\*\*B\d+(?: — [^*\n]+?(?:\n[^*\n]+?)?)?\.(?:(?!\n\s*\n).)*?\*\*)",
                                                              text, re.M | re.S)]
     return {"rel": rel, "name": name, "kind": kind, "agent": agent if agent != "the CI door" else None,
             "round": rnd, "heading": redact(heading)[0], "last": redact(last_line(text))[0],
