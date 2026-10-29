@@ -565,17 +565,28 @@ class W4StopTest(_Tmp):
     def test_a_bad_ledger_path_refuses(self):
         link = self.tmp / "link.jsonl"
         link.symlink_to(REPO / "live-ledger-never-created.jsonl")
+        # a linked DIRECTORY: O_NOFOLLOW guards only the last component, so
+        # only resolving the whole path keeps the ledger out of the tree
+        (self.tmp / "tree").symlink_to(REPO / "tools")
         for name, value in (("unset", None), ("relative", "ledger.jsonl"),
                             ("inside", str(REPO / "ledger-never.jsonl")),
-                            ("symlinked in", str(link))):
+                            ("symlinked in", str(link)),
+                            ("parent symlinked in",
+                             str(self.tmp / "tree" / "ledger-never.jsonl"))):
             with self.subTest(path=name):
                 env = _clean_env(LIBRATION_LIVE_MODEL="1")
                 if value is not None:
                     env["LIBRATION_LIVE_LEDGER"] = value
-                code, _, err = _run_main(["--dry-run", "--fake-port", "9"],
-                                         env)
+                spawned = []
+                with _patched(R, "spawn", lambda argv, env: spawned.append(
+                        argv) or subprocess.CompletedProcess(argv, 0, b"",
+                                                             b"")):
+                    code, _, err = _run_main(
+                        ["--dry-run", "--fake-port", "9"], env)
                 self.assertEqual(code, R.EXIT_LEDGER_PATH, err.decode())
+                self.assertEqual(spawned, [])
         self.assertFalse((REPO / "ledger-never.jsonl").exists())
+        self.assertFalse((REPO / "tools" / "ledger-never.jsonl").exists())
         self.assertFalse((REPO / "live-ledger-never-created.jsonl").exists())
         created = R.validate_ledger_path(str(self.ledger))
         self.assertEqual(os.stat(created).st_mode & 0o777, 0o600)
