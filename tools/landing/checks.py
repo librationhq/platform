@@ -96,6 +96,15 @@ def inputs(c: Ctx) -> None:
         c.hand_file(x["path"])
         if not x.get("why"):
             refuse(f"{x['path']} is not carried and the manifest gives no reason")
+    # S3 (the bypass door's question): a held report never passes as carried. A carried file lands under its file name
+    # alone (`carry.dest`), so a row named twice, or a not-carried report sharing a carried row's file name in any
+    # directory, refuses before any text is generated (the signing door's overlap refuses below, as a fixed row's)
+    carried = [Path(x["path"]).name for x in r["lane"]] + [Path(fm["path"]).name]
+    for n in sorted({n for n in carried if carried.count(n) > 1}):
+        refuse(f"{n} is named twice among the carried rows")
+    for x in r["not_carried"]:
+        if Path(x["path"]).name in carried:
+            refuse(f"{x['path']} is named not carried and is a carried row by its file name")
     sd = r.get("signing_door")
     if sd:
         bn = Path(sd["path"]).name

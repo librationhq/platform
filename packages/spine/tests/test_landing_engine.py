@@ -2700,6 +2700,34 @@ class LandingEngine(unittest.TestCase):
                     self.assertEqual("ruling 320" in rd, any(x["withheld"] for x in (ln["parts"][part - 1] if part else ln["code"])
                                                              if carry.group(x) == g), "a README names ruling 320 only with a save")
 
+    # ---- S3 (engine follow-up 2): a held report never passes as carried -------------------------------------------
+    def test_a_report_named_not_carried_and_carried_at_once_refuses_before_any_text(self):
+        """S3, the bypass door's question: a report named under [records].not_carried that is also a lane row or the
+        final maker, by path or by its file name from another directory, and a lane row named twice, each refuse before
+        any text is generated, naming the file only, where the base carried the file while its texts called it not
+        carried; the signing door's overlap already refused (A13) and still does."""
+        x, inv = "exchange/session/", "INV-FX1-5000.md"
+        other = self.root / "hand" / "exchange/other"
+        other.mkdir(parents=True)
+        (other / inv).write_text((self.root / "hand" / x / inv).read_text())
+        held = lambda path: (lambda m: m["records"]["not_carried"].append({"path": path, "why": "held for the fixture"}))
+        for case, edit, fragment in (
+                ("a lane row, by path", held(x + inv), f"{x}{inv} is named not carried and is a carried row by its file name"),
+                ("the final maker, by path", held(self.m["records"]["final_maker"]["path"]),
+                 f"{self.m['records']['final_maker']['path']} is named not carried and is a carried row by its file name"),
+                ("a lane row, by file name from a second directory", held("exchange/other/" + inv),
+                 f"exchange/other/{inv} is named not carried and is a carried row by its file name"),
+                ("a lane row named twice", lambda m: m["records"]["lane"].append(dict(m["records"]["lane"][-1])),
+                 f"{inv} is named twice among the carried rows"),
+                ("the signing door, by path", held(self.m["records"]["signing_door"]["path"]),
+                 "DOOR-FX1-banner-5003.md is a fixed carried row, never the signing door's report")):
+            with self.subTest(case=case):
+                m = json.loads(json.dumps(self.m))
+                edit(m)
+                with mock.patch.object(texts, "generate", wraps=texts.generate) as generated:
+                    self.refuses("dry", fragment, m=m)
+                self.assertFalse(generated.called, "refused before any text is generated")
+
     # ---- S1 (engine follow-up 2): a disclosed-substitution save is read strictly, carried and guarded ----------------
     def put_save(self, text, x="exchange/session/", name="INV-FX1-5000.md"):
         """The records lane's investigator report rewritten as `text`, its lane row re-pinned to those bytes."""
