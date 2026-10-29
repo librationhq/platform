@@ -77,7 +77,9 @@ SAVE_HEAD = re.compile(r"\*Saved from the report of (door|maker|investigator) (\
 SAVE_COUNT = re.compile(r"\*Under ruling 320, (0|[1-9]\d*) span\(s\) withheld, each replaced by one marker naming how many "
                         r"characters it replaced; the original report's sha256 is ([0-9a-f]{64})\.\*")
 MARKER = re.compile(r"\[withheld under ruling 320: ([1-9]\d*) characters?\]")
-MARKER_SHAPE = re.compile(r"\[\s*withheld\b", re.I)
+#: Marker-shaped: the marker's opening words with a ruling's number and a count, in any case or spacing. The form written
+#: with a letter for the count (a report about the marker) is not one, so a report that describes the form is carried.
+MARKER_SHAPE = re.compile(r"\[\s*withheld\s+under\s+ruling\s+\d+\s*:\s*\d", re.I)
 
 
 def saved_form(rel: str, lines: list) -> dict:
