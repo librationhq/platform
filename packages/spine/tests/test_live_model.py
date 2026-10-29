@@ -156,6 +156,7 @@ class Fake:
         self.respond, self.during = respond, during
         self.requests: list[dict] = []
         self.samples: list[bytes] = []
+        self.threads: list[threading.Thread] = []
         self.sock = socket.socket()
         self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self.sock.bind(("127.0.0.1", 0))
@@ -169,8 +170,15 @@ class Fake:
                 c, _ = self.sock.accept()
             except OSError:
                 return
-            threading.Thread(target=self._serve, args=(c,),
-                             daemon=True).start()
+            worker = threading.Thread(target=self._serve, args=(c,),
+                                      daemon=True)
+            self.threads.append(worker)
+            worker.start()
+
+    def drain(self):
+        """Wait for every request's handler (and its sampler) to finish."""
+        for worker in list(self.threads):
+            worker.join(90)
 
     def _serve(self, c):
         try:
@@ -194,8 +202,14 @@ class Fake:
                 body += chunk
             parsed = json.loads(body or b"{}")
             self.requests.append({"headers": headers, "body": parsed})
+            sampler = None
             if self.during is not None:
-                self.samples.append(self.during())
+                # sampled beside the request, never in front of its first
+                # byte, so a slow `ps` cannot spend the client's 6 s
+                # first-progress budget
+                sampler = threading.Thread(
+                    target=lambda: self.samples.append(self.during()))
+                sampler.start()
             answer = self.respond(parsed)
             if isinstance(answer, int):
                 payload = json.dumps({"type": "error", "error": {
@@ -204,11 +218,16 @@ class Fake:
                 c.sendall(b"HTTP/1.1 %d Refused\r\nContent-Type: "
                           b"application/json\r\nContent-Length: %d\r\n\r\n%s"
                           % (answer, len(payload), payload))
-            elif isinstance(answer, tuple):
-                c.sendall(_HEAD + b"".join(_frame(f) for f in answer[1]))
             else:
-                c.sendall(_HEAD + b"".join(_frame(f) for f in answer)
-                          + b"0\r\n\r\n")
+                frames = answer[1] if isinstance(answer, tuple) else answer
+                c.sendall(_HEAD + _frame(frames[0]))
+                if sampler is not None:
+                    sampler.join(20)        # the stream is open: in flight
+                c.sendall(b"".join(_frame(f) for f in frames[1:])
+                          + (b"" if isinstance(answer, tuple)
+                             else b"0\r\n\r\n"))
+            if sampler is not None:
+                sampler.join(60)
         except OSError:
             pass
         finally:
@@ -384,6 +403,7 @@ class W2NoKeyInAnyOutputTest(_Tmp):
                 fake = Fake(respond, during=_process_args)
                 self.addCleanup(fake.close)
                 proc = _dry_run(fake, tmp, ledger, *ADAPTER_CASES)
+                fake.drain()
                 self.assertEqual(proc.returncode, want,
                                  proc.stderr.decode()[-3000:])
                 # positive control: the key really travelled

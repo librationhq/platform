@@ -82,6 +82,8 @@ MODEL = "claude-opus-5-5"
 PRICE_IN_MICRO = 4
 PRICE_OUT_MICRO = 20
 STOP_MICRO = 160_000_000                     # $160.000000
+# ponytail: the stop counts one ledger file; a second path starts at zero.
+# Pinning the path, or reading the workspace's own spend, is the upgrade.
 MAX_CALLS = 17
 MAX_RESERVATION_MICRO = 200_000              # $0.200000
 SENTINEL_PREFIX = "sentinel-dry-"
@@ -417,6 +419,8 @@ def spawn(argv: list[str], env: dict) -> subprocess.CompletedProcess:
 
 def scan(data: bytes, needles: list[str]) -> tuple[bytes, int]:
     """(redacted data, hit count)."""
+    # ponytail: whole-key (and dry-core) matches only; a windowed scan for
+    # fragments of a live key is the upgrade if a partial leak ever matters.
     hits = 0
     for needle in sorted((n.encode() for n in needles if n), key=len,
                          reverse=True):
