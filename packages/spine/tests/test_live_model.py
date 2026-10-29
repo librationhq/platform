@@ -407,7 +407,9 @@ class W2NoKeyInAnyOutputTest(_Tmp):
                 self.assertEqual(proc.returncode, want,
                                  proc.stderr.decode()[-3000:])
                 # positive control: the key really travelled
-                self.assertTrue(fake.requests, "the fake saw no request")
+                self.assertTrue(fake.requests, "the fake saw no request; the "
+                                "run said:\n" + (proc.stdout + proc.stderr)
+                                .decode()[-3000:])
                 keys = {r["headers"].get("x-api-key") for r in fake.requests}
                 self.assertEqual(len(keys), 1)
                 key = keys.pop()
