@@ -240,6 +240,13 @@ class Fake:
             c.close()
 
     def close(self):
+        # shutdown first: on Linux a bare close() leaves a thread blocked in
+        # accept() holding the listener open, the likely way a later test's
+        # request was answered by an earlier fake on the Linux 3.12 image
+        try:
+            self.sock.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
         self.sock.close()
 
 
