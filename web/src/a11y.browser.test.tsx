@@ -55,47 +55,67 @@
 // reported beside theirs.
 //
 // FOCUS (L2, L4(d)). Focusing the banner's link must change what some
-// property family paints (`focusChange()`) and must change at least one
-// pixel in a clip around the link, each against TWO references
-// (`focusJudged()`). Three states are taken, each a look and two
-// screenshots `STILL_MS` apart that must agree in the clip (else THE PAGE
-// IS NOT STILL), every one at one asserted scroll offset O, the focused
-// one, with the pointer resting off the link on a `restPoint()` read at O
-// (a fresh page's on the judged page's point): F, the focused
-// link, once the link's own animations have ended; A, the same page after
-// `blur()` (which does not scroll), once they have ended again; and N, a
-// state never focused at O: where Tab scrolled nothing, the look and pair
-// taken before Tab; where Tab scrolled the page, a fresh load of the same
-// route with the same profile, brought to O by a script scroll. Each rule
-// must find its change from N to F AND from A to F. So a change the page
-// makes when focus leaves is refused against N (A carries it, N does not),
-// and a change made by the Tab key, a change an earlier input left behind
-// (such as the End key `reach()` presses), or a difference between two
-// loads is refused against A (A is the judged page and shares it with F). What
-// the references refuse on an honest page: a focus change made only of a
-// style that stays after focus leaves is refused against A, by design
-// (once focus moves on, that style no longer tells which control has
-// focus); a route a fresh load cannot bring to O, or that is not still
-// there, is refused by name, a false red; motion in the clip in any of the
-// three states is refused by that state's pair, a false red where the
-// indicator itself shows (an endless focus pulse included); a page that
-// scrolls when focus leaves is refused by THE PAGE MOVED WHEN FOCUS WAS
-// REMOVED, a false red where the indicator shows. A focus animation still
-// running after `linkStill()`'s 4 s bound is refused by name, a false red;
-// an indicator a script removes after the judgment (a timer, not an
-// animation) is not seen. Any change inside the clip that F shows and
-// neither N nor A shows is credited to focus, whatever made it (a style the
-// Tab key adds and blur removes counts). Neither
-// rule judges whether the change is visible enough: contrast and the
-// changed area are not measured (an outline at alpha 0.01 counts). The clip
-// holds only the link's box grown by its outline's and box-shadow's
-// extents, and the painted-property rule reads only its families, so an
-// indicator drawn outside the clip (an underline far below the text, a
-// pseudo-element) or made only by a property outside the families
-// (`text-underline-offset`, `font-weight`, `transform`, `::before` or
-// `::after`, an ancestor's `:focus-within`) is refused: a false red. Under
-// emulated forced colours the families are read from computed colours,
-// which there do not track what Chrome paints; the pixel rule decides.
+// property family paints (`focusChange()`, the painted-property rule) and
+// must change at least one pixel in a clip around the link (the pixel
+// rule), and each rule must hold for the first focus by Tab and again for
+// a re-focus by a key press: each time, the change it finds must differ,
+// in the same family or at the same pixel, from the judged page's own
+// never-focused state AND from its state after focus left, at once
+// (`focusJudged()`). How O is learned: a scout, a fresh load opened with the
+// judged page's own arguments and given the leg's own inputs before Tab
+// (L2: `reach()`'s wheel and End key; L4(d): none), its pointer at rest, is
+// sent Tab; its offset is O, the offset Tab focuses the link at. The scout
+// is then closed, and none of its states is compared. The judged page is
+// then brought to O (a script scroll; none where it already rests there),
+// its pointer rests off the link on a `restPoint()` read at O for every
+// state after, and four states are taken, in this order, each once
+// `linkStill()` finds no running animation that can repaint the link, each
+// a look and two screenshots `STILL_MS` apart that must agree in the clip
+// (else THE PAGE IS NOT STILL), every one at O (asserted): N, the judged
+// page never focused; F1, after its own Tab, which must leave it at O with
+// the link focused; A, after Shift+Tab leaves no element focused (the key
+// sequence is measured at `focusJudged()`); F2, after Tab gives the link
+// `:focus-visible` focus
+// again, at O, no other element having taken focus at any point. So each
+// cause other than focus is shared with a reference: an earlier input
+// (`reach()`'s wheel or End), the load and the pointer are N's too (the
+// same page, the same load, the same point), so they cannot make F1 differ
+// from N; every change made when focus leaves, and a mark the Tab key sets
+// that focus leaving keeps, are A's too (Shift+Tab is a Tab key press), so
+// they cannot make F2 differ from A, and such a mark cannot make F1 differ
+// from A either. What the states refuse on an honest page: a focus
+// change made only of a style that stays after focus leaves is refused
+// against A, by design (once focus moves on, that style no longer tells
+// which control has focus); a route the judged page cannot be brought to O
+// on, or whose Tab moves it from O, or that is not still there, is refused
+// by name, a false red; a page whose Shift+Tab or keyboard re-focus moves
+// the offset, leaves an element focused or focuses another element is
+// refused by name, a false red where the indicator shows; motion in the
+// clip in any of the four states is refused by that state's pair, a false
+// red where the indicator itself shows (an endless focus pulse included);
+// an animation on the link, inside it or on an element containing it that
+// still runs after `linkStill()`'s 4 s bound (an endless pulse of the banner
+// included) is refused by name, a false red where the indicator shows.
+// What is credited to focus by design, and what is not seen: a change that
+// only the focused states show is credited, whatever made it (a style the
+// Tab key adds and focus leaving removes or overrides counts); a change a
+// script's timer makes or undoes between the states, or after them, is not
+// separated from focus (an indicator a timer removes after the states is
+// not seen); pixels that a change made when focus leaves only moves (an
+// underline's gaps under a letter-spacing) can be credited to the first
+// focus, while the re-focus, whose reference A shares that change, is not;
+// an animation on an element that neither contains the link nor lies
+// inside it is not waited for. Neither rule judges whether the change is
+// visible enough: contrast and the changed area are not measured (an
+// outline at alpha 0.01 counts). The clip holds only the link's box grown
+// by its outline's and box-shadow's extents, and the painted-property rule
+// reads only its families, so an indicator drawn outside the clip (an
+// underline far below the text, a pseudo-element) or made only by a
+// property outside the families (`text-underline-offset`, `font-weight`,
+// `transform`, `::before` or `::after`, an ancestor's `:focus-within`) is
+// refused: a false red. Under emulated forced colours the families are read
+// from computed colours, which there do not track what Chrome paints; the
+// pixel rule decides.
 // MOTION (L4(c)): durations, running Web Animations, and any box rect or
 // transform that changes between two samples 350 ms apart. Not seen: motion
 // back in the same place at both samples; motion that moves no box rect or
@@ -652,18 +672,21 @@ function painted(l: Look): Record<string, string> {
 }
 
 /** THE PAINTED-PROPERTY RULE. A focus indicator is a CHANGE of what paints:
- *  the families whose painted value (`painted()`) differs between the
- *  unfocused and the focused link. So an outline that goes from `none` to a
- *  transparent colour changes nothing (nothing paints in either state),
- *  while a visible always-on outline that turns transparent on focus is a
- *  change (removing it paints). Any property outside these families never
- *  counts, so an indicator made only by one (`text-underline-offset`,
- *  `font-weight`, `transform`, a `::before` or `::after`, an ancestor's
- *  `:focus-within`) is refused: a false red, not a pass. */
-function focusChange(before: Look, after: Look) {
-  const a = painted(before)
-  const b = painted(after)
-  return Object.keys(b).filter((k) => a[k] !== b[k])
+ *  the families whose painted value (`painted()`) in the focused look
+ *  differs from its value in EVERY reference look given. `focusJudged()`
+ *  gives two, the never-focused state and the state after focus left, so a
+ *  family is credited only where that same family differs from both. So an
+ *  outline that goes from `none` to a transparent colour changes nothing
+ *  (nothing paints in either state), while a visible always-on outline that
+ *  turns transparent on focus is a change (removing it paints). Any property
+ *  outside these families never counts, so an indicator made only by one
+ *  (`text-underline-offset`, `font-weight`, `transform`, a `::before` or
+ *  `::after`, an ancestor's `:focus-within`) is refused: a false red, not a
+ *  pass. */
+function focusChange(focused: Look, refs: Look[]) {
+  const f = painted(focused)
+  const rs = refs.map(painted)
+  return Object.keys(f).filter((k) => rs.every((r) => r[k] !== f[k]))
 }
 
 const STILL_MS = 300
@@ -683,32 +706,48 @@ async function shot(page: Page, leg: string): Promise<Shot> {
 }
 
 /** One state's two screenshots for THE PIXEL RULE, `STILL_MS` apart, each
- *  with its offset, taken with the pointer resting on `at` (by default a
- *  `restPoint()` at the current offset, off the banner's link). Every state
- *  `focusJudged()` compares is such a pair, and the pair must agree. */
-async function stillShots(page: Page, leg: string, at?: { x: number; y: number }) {
-  const p = at ?? await restPoint(page)
-  await page.mouse.move(p.x, p.y)
+ *  with its offset, taken with the pointer resting on `at` (`focusJudged()`
+ *  passes the one `restPoint()` it read at O, off the banner's link). Every
+ *  state `focusJudged()` compares is such a pair, and the pair must agree. */
+async function stillShots(page: Page, leg: string, at: { x: number; y: number }) {
+  await page.mouse.move(at.x, at.y)
   const first = await shot(page, leg)
   await page.waitForTimeout(STILL_MS)
   return [first, await shot(page, leg)] as const
 }
 
-/** Waits, bounded, until the banner's link has no running animation (a CSS
- *  transition to or from its focused style included); one still running
- *  after 4 s fails by name. `focusJudged()` calls it before each state it
- *  takes, on both paths. Returns how long it waited, in ms. */
-async function linkStill(page: Page, leg: string) {
+/** Waits, bounded, until no animation is running that can repaint the
+ *  banner's link: one whose target is the link, an element inside it, an
+ *  element that contains it (up to the root `<html>`), or a pseudo-element
+ *  of any of those (a CSS transition to or from its focused style, and an
+ *  ancestor's `:focus-within` animation, included). They are read from
+ *  `document.getAnimations()`, which lists a pseudo-element's animations
+ *  with its element as the effect's target, and filtered by that target.
+ *  An animation in its delay phase counts: its `playState` is `running`
+ *  then. Any still running after 4 s fails by name, with how many and their
+ *  targets' tag names: a false red where the indicator shows. NOT WAITED
+ *  FOR: an animation on an element that neither contains the link nor lies
+ *  inside it, and a style a script's timer changes. `focusJudged()` calls it
+ *  before each of its four states (the scout's Tab needs none). Returns how
+ *  long it waited, in ms, and how many animations were running when it
+ *  began. */
+async function linkStill(page: Page, leg: string, state: string) {
   const r = await page.evaluate(async () => {
     const a = document.querySelector('header a[href="/emergency-help"]')
-    const n = () => (a ? a.getAnimations().filter((x) => x.playState === 'running').length : 0)
+    const on = () => document.getAnimations().filter((x) => {
+      const t = x.effect instanceof KeyframeEffect ? x.effect.target : null
+      return x.playState === 'running' && !!a && !!t && (a.contains(t) || t.contains(a))
+    })
+    const began = on().length
     const t0 = performance.now()
-    while (n() > 0 && performance.now() - t0 < 4000) await new Promise((res) => setTimeout(res, 25))
-    return { running: n(), waited: Math.round(performance.now() - t0) }
+    while (on().length > 0 && performance.now() - t0 < 4000) await new Promise((res) => setTimeout(res, 25))
+    const left = on().map((x) => ((x.effect as KeyframeEffect).target as Element).tagName.toLowerCase())
+    return { began, running: left.length, on: left, waited: Math.round(performance.now() - t0) }
   })
-  expect(r.running, `${leg} THE LINK IS STILL ANIMATING: ${r.running} animation(s) on the emergency link `
-    + 'still running after 4 s, so its state cannot be judged').toBe(0)
-  return r.waited
+  expect(r.running, `${leg} THE LINK IS STILL ANIMATING: ${r.running} animation(s) that can repaint the `
+    + `emergency link (targets ${r.on.join(', ') || 'none'}: the link, an element inside it or containing it, `
+    + `or a pseudo-element of one) still running after 4 s, so the ${state} state cannot be judged`).toBe(0)
+  return { waited: r.waited, began: r.began }
 }
 
 /** The clip states are compared in: the union of the link's border boxes in
@@ -717,8 +756,9 @@ async function linkStill(page: Page, leg: string) {
  *  offset where positive; a box-shadow's largest offset plus its blur plus
  *  its spread where positive; 1 px more for edges that fall between
  *  pixels), clamped to the viewport. `focusJudged()` builds one from the
- *  two looks each rule compares, and one from all three states for their
- *  stillness pairs. Nothing else is in the margin: an indicator drawn
+ *  three looks each rule compares (N, A and the focused state), and one
+ *  from all four states for their stillness pairs. Nothing else is in the
+ *  margin: an indicator drawn
  *  outside it (an underline far below the text, a pseudo-element) is
  *  refused by the pixel rule, a false red. */
 function clipOf(...ls: Look[]) {
@@ -737,12 +777,15 @@ function clipOf(...ls: Look[]) {
   return { x: x0, y: y0, w: Math.max(0, x1 - x0), h: Math.max(0, y1 - y0) }
 }
 
-/** The number of pixels that differ between two screenshots inside a clip,
- *  decoded by an in-page canvas (no image library). A clip with no pixel
- *  in it returns -1, which no assertion accepts. */
-async function differing(page: Page, a: string, b: string, clip: ReturnType<typeof clipOf>) {
-  if (clip.w === 0 || clip.h === 0) return -1
-  return page.evaluate(async ([pa, pb, c]) => {
+/** Inside a clip, the pixels of screenshot `a` that differ from EVERY
+ *  screenshot of `refs` (`every`; with one reference, simply the pixels
+ *  that differ, as the stillness pairs use it), and the count against each
+ *  reference alone (`each`), every screenshot decoded once by an in-page
+ *  canvas (no image library). A clip with no pixel in it returns -1 for
+ *  every count, which no assertion accepts. */
+async function differing(page: Page, a: string, refs: string[], clip: ReturnType<typeof clipOf>) {
+  if (clip.w === 0 || clip.h === 0) return { every: -1, each: refs.map(() => -1) }
+  return page.evaluate(async ([pa, prs, c]) => {
     const read = async (s: string) => {
       const img = new Image()
       img.src = `data:image/png;base64,${s}`
@@ -756,118 +799,178 @@ async function differing(page: Page, a: string, b: string, clip: ReturnType<type
       return g.getImageData(Math.round(c.x * k), Math.round(c.y * k), Math.round(c.w * k),
         Math.round(c.h * k)).data
     }
-    const [da, db] = [await read(pa), await read(pb)]
-    let n = 0
+    const da = await read(pa)
+    const ds: Uint8ClampedArray[] = []
+    for (const p of prs) ds.push(await read(p))
+    const each = ds.map(() => 0)
+    let every = 0
     for (let i = 0; i < da.length; i += 4) {
-      if (da[i] !== db[i] || da[i + 1] !== db[i + 1] || da[i + 2] !== db[i + 2] || da[i + 3] !== db[i + 3]) n++
+      let all = ds.length > 0
+      ds.forEach((db, j) => {
+        if (da[i] !== db[i] || da[i + 1] !== db[i + 1] || da[i + 2] !== db[i + 2] || da[i + 3] !== db[i + 3]) each[j]++
+        else all = false
+      })
+      if (all) every++
     }
-    return n
-  }, [a, b, clip] as const)
+    return { every, each }
+  }, [a, refs, clip] as const)
 }
 
-/** Both rules on one focus change, after the caller's Tab, which the caller
- *  sends through `settle()` so that any scroll it caused has ended. Every
- *  state is taken at ONE scroll offset, the focused one, O, with the pointer
- *  resting off the link on a `restPoint()` read at O (the caller's, before
- *  Tab, for the pair it took; the one read here for every other state, a
- *  fresh page's included), and each is a look and a `stillShots()` pair:
- *   - F, the focused state: `linkStill()` (the link's own animations, a
- *     focus transition included, waited for, bounded), then F's look and
- *     pair;
- *   - A, the page's own unfocused state after focus leaves: focus removed
- *     by `blur()` through `settle()` (it does not scroll), `linkStill()`,
- *     the offset asserted still O, then A's look and pair; focus is then
- *     given back to the link by `focus({ preventScroll: true })`, asserted
- *     active at O, so the caller's next key acts on the link the rules
- *     judged;
- *   - N, a state never focused at O: where O is the offset of the pair the
- *     caller took before Tab (the unscrolled path), that pair and the look
- *     taken before Tab; otherwise (the scrolled path) a fresh load of the
- *     same route, opened by `again()` (the caller's `open()` with the
- *     judged page's own arguments), brought to O by a script scroll through
- *     `settle()`, its offset asserted equal to O, the pointer on the same
- *     point, `linkStill()`, then N's look and pair. The fresh page is
- *     closed before this returns, on every path.
- *  Then, hard and by name: the link is present in every state; every offset
- *  of every look and screenshot is one offset; the clip of all three looks
+/** Both rules, for the first focus and for a re-focus by a key press, each
+ *  against the judged page's own never-focused state and its state after
+ *  focus left at once. The caller passes `again()` (its `open()` with the
+ *  judged page's own arguments), `inputs` (what it gave the judged page
+ *  before this call, as a function of a page: L2 `reach()`, L4(d) nothing)
+ *  and `onTab` (its own checks of the first Tab, run on the judged page
+ *  right after it, before the rules). In order:
+ *   - the scout: `again()` opens a fresh context, gets `inputs`, its pointer
+ *     rests on a `restPoint()`, Tab is sent through `settle()`, and its
+ *     offset is O; it is closed before anything else, on every path
+ *     (`finally`); none of its states is compared;
+ *   - N: the judged page, never focused, brought to O by `scrollTo` through
+ *     `settle()` (no scroll where it already rests at O), its offset
+ *     asserted equal to O; the pointer then rests on a `restPoint()` read
+ *     at O, the one point every state uses;
+ *   - the judged page's Tab, through `settle()`, then `onTab`; its offset
+ *     must still be O and the banner's link must be the active element;
+ *   - F1, the first focus; then Shift+Tab through `settle()`: the offset
+ *     must still be O and no element may be focused; A, the state after
+ *     focus left; then Tab through `settle()`: the link must be the active
+ *     element, match `:focus-visible` and the offset be O; F2, the re-focus.
+ *     Each state is taken once `linkStill()` returns, as a look and a
+ *     `stillShots()` pair. A `focusin` log kept from before the judged
+ *     page's Tab must name only the link, twice: no other element took focus.
+ *  Then, hard and by name: the link is present in every state; every
+ *  offset of every look and screenshot is O; the clip of the four looks
  *  holds a pixel inside the viewport (else the link is off the viewport);
  *  each state's pair agrees in that clip (the stillness control, never
- *  repeated until still). Then each rule against each reference, N and A,
- *  in the clip of the two looks it compares, each soft so that every one
- *  reports, each message naming its reference. No rule judges whether the
- *  change is visible enough (contrast). */
+ *  repeated until still). Then, for F1 and for F2, each rule in the clip of
+ *  N's, A's and that state's looks: the painted-property rule credits only
+ *  a family whose painted value differs from N's AND from A's
+ *  (`focusChange()` with both), the pixel rule only pixels where the
+ *  focused screenshot differs from N's AND from A's (`differing()` with
+ *  both). Each is soft, so that every one reports, and each message names
+ *  the focused state, what it credits, the count against each reference
+ *  alone, and every offset. No rule judges whether the change is visible
+ *  enough (contrast, area).
+ *  The keys, measured in the installed Chrome 156.0.8078.73 at main's
+ *  product bytes, on / and /emergency-help at 320 and 1,440 (no `reach()`):
+ *  after Tab focused the link and `blur()` removed focus, Tab focused
+ *  another element (a second /emergency-help link on /, the / link on
+ *  /emergency-help) and Shift+Tab focused none; from the focused link,
+ *  Shift+Tab left no element focused (`document.activeElement` the body)
+ *  and Tab then focused the link again, `:focus-visible`, the `focusin`
+ *  log naming only the link, the offset 0,0 throughout. So focus leaves by
+ *  Shift+Tab, not `blur()`, and the re-focus is that Tab. */
 type State = { name: string; look: Look | null; shots: readonly [Shot, Shot] }
-async function focusJudged(page: Page, leg: string, before: Look | null,
-                           still: readonly [Shot, Shot], again: () => ReturnType<typeof open>) {
+const LINK = 'header a[href="/emergency-help"]'
+async function focusJudged(page: Page, leg: string, again: () => ReturnType<typeof open>,
+                           inputs: (p: Page) => Promise<unknown>, onTab: () => Promise<unknown>) {
   const at = (s: { x: number; y: number }) => `${s.x},${s.y}`
-  const rest = await restPoint(page)
-  await page.mouse.move(rest.x, rest.y)
-  const o = await offset(page)
-  const waited: Record<string, number> = {}
-  waited.focused = await linkStill(page, leg)
-  const f: State = { name: 'focused', look: await look(page), shots: await stillShots(page, leg, rest) }
-  await settle(page, `${leg} FOCUS`, () =>
-    page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur?.()))
-  waited['after-focus-left'] = await linkStill(page, leg)
-  const now = await offset(page)
-  expect(now, `${leg} THE PAGE MOVED WHEN FOCUS WAS REMOVED: offset ${at(now)}, focused at `
-    + `${at(o)}`).toEqual(o)
-  const a: State = { name: 'after-focus-left', look: await look(page), shots: await stillShots(page, leg, rest) }
-  const back = await page.evaluate(() => {
-    const el = document.querySelector('header a[href="/emergency-help"]') as HTMLElement | null
-    el?.focus({ preventScroll: true })
-    return { active: !!el && document.activeElement === el, x: scrollX, y: scrollY }
-  })
-  expect(back, `${leg} focus is given back to the emergency link at the offset it was judged`)
-    .toEqual({ active: true, ...o })
-  const scrolled = o.x !== still[0].x || o.y !== still[0].y
-  let n: State = { name: 'never-focused', look: before, shots: still }
-  if (scrolled) {
-    const fresh = await again()
-    try {
-      await settle(fresh.page, `${leg} NEVER FOCUSED`, () =>
-        fresh.page.evaluate(([x, y]) => scrollTo(x, y), [o.x, o.y] as const))
-      const got = await offset(fresh.page)
-      expect(got, `${leg} A FRESH PAGE CANNOT BE BROUGHT TO THE FOCUSED OFFSET: a fresh load of the `
-        + `route scrolled to ${at(o)} rests at ${at(got)}, so no never-focused state exists there`).toEqual(o)
-      await fresh.page.mouse.move(rest.x, rest.y)
-      waited['never-focused'] = await linkStill(fresh.page, leg)
-      n = { name: 'never-focused', look: await look(fresh.page), shots: await stillShots(fresh.page, leg, rest) }
-    } finally { await fresh.done() }
+  const scout = await again()
+  let o: { x: number; y: number }
+  try {
+    await inputs(scout.page)
+    const sp = await restPoint(scout.page)
+    await scout.page.mouse.move(sp.x, sp.y)
+    await settle(scout.page, `${leg} SCOUT`, () => scout.page.keyboard.press('Tab'))
+    o = await offset(scout.page)
+  } finally { await scout.done() }
+  const from = await offset(page)
+  if (from.x !== o.x || from.y !== o.y) {
+    await settle(page, `${leg} NEVER FOCUSED`, () =>
+      page.evaluate(([x, y]) => scrollTo(x, y), [o.x, o.y] as const))
   }
-  const states = [n, a, f]
+  const got = await offset(page)
+  expect(got, `${leg} THE PAGE CANNOT BE BROUGHT TO THE OFFSET TAB FOCUSES AT: the scout's Tab rests at `
+    + `${at(o)}, the judged page scrolled there rests at ${at(got)}, so the never-focused state cannot `
+    + 'be taken at that offset').toEqual(o)
+  const rest = await restPoint(page)
+  const waited: Record<string, { waited: number; began: number }> = {}
+  const take = async (name: string): Promise<State> => {
+    await page.mouse.move(rest.x, rest.y)
+    waited[name] = await linkStill(page, leg, name)
+    return { name, look: await look(page), shots: await stillShots(page, leg, rest) }
+  }
+  const focus = () => page.evaluate((sel) => {
+    const e = document.activeElement
+    return { link: !!e && e === document.querySelector(sel),
+      focusVisible: !!e && e === document.querySelector(sel) && e.matches(':focus-visible'),
+      none: !e || e === document.body, x: scrollX, y: scrollY }
+  }, LINK)
+  const n = await take('never-focused')
+  await page.evaluate((sel) => {
+    const w = window as unknown as { focusLog: string[] }
+    w.focusLog = []
+    addEventListener('focusin', (e) => {
+      const t = e.target as Element
+      w.focusLog.push(t === document.querySelector(sel) ? 'the emergency link'
+        : `${t.tagName}${t.getAttribute?.('href') ? ` href=${t.getAttribute('href')}` : ''}`)
+    }, true)
+  }, LINK)
+  await settle(page, `${leg} FOCUS`, () => page.keyboard.press('Tab'))
+  await onTab()
+  const tab = await focus()
+  expect(tab, `${leg} TAB MOVED THE PAGE FROM THE NEVER-FOCUSED OFFSET, or did not give the emergency link :focus-visible focus: `
+    + `never focused at ${at(o)}, after Tab at ${at(tab)}`).toEqual({ link: true, focusVisible: true,
+    none: false, ...o })
+  const f1 = await take('first-focus')
+  await settle(page, `${leg} FOCUS LEAVES`, () => page.keyboard.press('Shift+Tab'))
+  const left = await focus()
+  expect(left, `${leg} THE PAGE MOVED WHEN FOCUS WAS REMOVED, or an element kept focus: after Shift+Tab `
+    + `at ${at(left)}, focused at ${at(o)}`).toEqual({ link: false, focusVisible: false, none: true, ...o })
+  const a = await take('after-focus-left')
+  await settle(page, `${leg} RE-FOCUS`, () => page.keyboard.press('Tab'))
+  const back = await focus()
+  expect(back, `${leg} THE RE-FOCUS BY TAB DID NOT GIVE THE EMERGENCY LINK KEYBOARD FOCUS AT THE OFFSET IT `
+    + `WAS JUDGED AT: after Tab at ${at(back)}, judged at ${at(o)}`).toEqual({ link: true, focusVisible: true,
+    none: false, ...o })
+  const f2 = await take('re-focus')
+  const log = await page.evaluate(() => (window as unknown as { focusLog: string[] }).focusLog)
+  expect(log, `${leg} ANOTHER ELEMENT TOOK FOCUS between the judged page's first Tab and the re-focus `
+    + '(focusin targets, in order), so the states are not those of the link alone')
+    .toEqual(['the emergency link', 'the emergency link'])
+  const states = [n, f1, a, f2]
   expect(states.filter((s) => !s.look).map((s) => s.name),
     `${leg} THE EMERGENCY LINK IS ABSENT in the states named, so no comparison is made`).toEqual([])
   const L = (s: State) => s.look as Look
-  const offsets = states.map((s) => `${s.name} pair at ${at(s.shots[0])} and ${at(s.shots[1])}, `
-    + `look at ${at(L(s).scroll)}`).join('; ')
-  const all = states.flatMap((s) => [s.shots[0], s.shots[1], L(s).scroll]).map(at)
+  const offsets = `O ${at(o)} (judged page before its scroll ${at(from)}); ` + states.map((s) =>
+    `${s.name} pair at ${at(s.shots[0])} and ${at(s.shots[1])}, look at ${at(L(s).scroll)}`).join('; ')
+  const all = [o, ...states.flatMap((s) => [s.shots[0], s.shots[1], L(s).scroll])].map(at)
   expect(new Set(all).size, `${leg} NOT ONE SCROLL OFFSET: ${offsets}, so no comparison is made`).toBe(1)
-  const clip = clipOf(L(n), L(a), L(f))
+  const clip = clipOf(L(n), L(f1), L(a), L(f2))
   expect(clip.w * clip.h, `${leg} THE LINK IS OFF THE VIEWPORT: its clip ${JSON.stringify(clip)} `
     + `at offset ${at(o)} holds no pixel inside the viewport, so no screenshot can show its focus change`)
     .toBeGreaterThan(0)
   const moved: Record<string, number> = {}
   for (const s of states) {
-    moved[s.name] = await differing(page, s.shots[0].png, s.shots[1].png, clip)
+    moved[s.name] = (await differing(page, s.shots[0].png, [s.shots[1].png], clip)).every
     expect(moved[s.name], `${leg} THE PAGE IS NOT STILL: two ${s.name} screenshots ${STILL_MS} ms apart `
       + `differ in ${moved[s.name]} pixels of the clip ${JSON.stringify(clip)} (${offsets}), so the focus `
       + 'change cannot be judged').toBe(0)
   }
-  const against: Record<string, { changed: string[]; pixels: number; clip: typeof clip }> = {}
-  for (const r of [n, a]) {
-    const c = clipOf(L(r), L(f))
-    const changed = focusChange(L(r), L(f))
-    const pixels = await differing(page, r.shots[0].png, f.shots[0].png, c)
-    against[r.name] = { changed, pixels, clip: c }
-    const said = `families whose painted value changed: ${changed.join(', ') || 'none'}; `
-      + `differing pixels in the clip ${JSON.stringify(c)}: ${pixels} (${offsets})`
-    expect.soft(changed.length, `${leg} the focused emergency link differs from the unfocused link in `
-      + `what it paints (the painted-property rule), against the ${r.name} state; ${said}`).toBeGreaterThan(0)
-    expect.soft(pixels, `${leg} the focused emergency link differs from the unfocused link in its `
-      + `pixels (the pixel rule), against the ${r.name} state; ${said}`).toBeGreaterThan(0)
+  const credited: Record<string, { families: string[]; pixels: number; alone: Record<string, unknown> }> = {}
+  for (const [x, which] of [[f1, 'the first focus by Tab'],
+    [f2, 'the re-focus by a key press (Tab, after focus left by Shift+Tab)']] as const) {
+    const c = clipOf(L(n), L(a), L(x))
+    const families = focusChange(L(x), [L(n), L(a)])
+    const vsN = focusChange(L(x), [L(n)])
+    const vsA = focusChange(L(x), [L(a)])
+    const px = await differing(page, x.shots[0].png, [n.shots[0].png, a.shots[0].png], c)
+    credited[x.name] = { families, pixels: px.every,
+      alone: { neverFamilies: vsN, leftFamilies: vsA, neverPixels: px.each[0], leftPixels: px.each[1] } }
+    const said = `${which}, required against the never-focused state and the state after focus left at `
+      + `once; families credited (differing from both): ${families.join(', ') || 'none'} (from the `
+      + `never-focused state alone: ${vsN.join(', ') || 'none'}; from the state after focus left alone: `
+      + `${vsA.join(', ') || 'none'}); pixels credited (differing from both) in the clip ${JSON.stringify(c)}: `
+      + `${px.every} (from the never-focused state alone: ${px.each[0]}; from the state after focus left `
+      + `alone: ${px.each[1]}) (${offsets})`
+    expect.soft(families.length, `${leg} the focused emergency link differs from the unfocused link in `
+      + `what it paints (the painted-property rule), for ${said}`).toBeGreaterThan(0)
+    expect.soft(px.every, `${leg} the focused emergency link differs from the unfocused link in its `
+      + `pixels (the pixel rule), for ${said}`).toBeGreaterThan(0)
   }
-  return { path: scrolled ? 'scrolled' : 'unscrolled', offsets: all, moved, against, waited, clip }
+  return { o, from, offsets: all, moved, credited, waited, clip }
 }
 
 const distress = (route: string) => route === '/emergency-help' || route === STRANDED
@@ -922,8 +1025,9 @@ describe('L2 automated — the standing safety line on every route', () => {
     for (const width of [320, 768, 1440]) {
       it(`L2 automated: ${route} @${width}px, banner landmark, no content loss in the banner `
          + 'as layout() measures it, first Tab stop, focusing the link changes what a property '
-         + 'family paints and changes pixels around it against a never-focused state and against the '
-         + 'state after focus leaves, every state still and at one scroll offset, Enter starts '
+         + 'family paints and changes pixels around it, at the first focus by Tab and at a re-focus by a '
+         + 'key press, each time against the never-focused state and the state after focus leaves at once, '
+         + 'every state still and at one scroll offset, Enter on the re-focus starts '
          + `a router navigation and lands on /emergency-help, banner-scoped axe (${NO_BACKEND})`,
          async () => {
         const { page, done } = await open(route, width)
@@ -943,19 +1047,23 @@ describe('L2 automated — the standing safety line on every route', () => {
           judge(await scan(page, `banner ${route} @${width}`, true), route, width, 'banner')
           expect((await layout(page, ['header'])).out,
                  `L2 banner content loss, ${route} @${width}`).toEqual([])
-          const unfocused = await look(page)
-          const still = await stillShots(page, 'L2 (normal colours)')
-          await settle(page, 'L2 (normal colours) FOCUS', () => page.keyboard.press('Tab'))
-          const first = await page.evaluate(() => {
-            const a = document.activeElement
-            return { tag: a?.tagName ?? null, href: a?.getAttribute('href') ?? null,
-                     inBanner: !!a && a.closest('header') === document.querySelector('header') }
+          // The scout and the judged page both get `reach()` (which `layout()`
+          // just gave this page) before their Tab; the first-Tab-stop check
+          // runs on the judged page's own first Tab, before the rules.
+          await focusJudged(page, 'L2 (normal colours)', () => open(route, width), reach, async () => {
+            const first = await page.evaluate(() => {
+              const a = document.activeElement
+              return { tag: a?.tagName ?? null, href: a?.getAttribute('href') ?? null,
+                       inBanner: !!a && a.closest('header') === document.querySelector('header') }
+            })
+            expect(first, 'L2 first Tab stop is the banner <a href>')
+              .toEqual({ tag: 'A', href: '/emergency-help', inBanner: true })
           })
-          expect(first, 'L2 first Tab stop is the banner <a href>')
-            .toEqual({ tag: 'A', href: '/emergency-help', inBanner: true })
-          await focusJudged(page, 'L2 (normal colours)', unfocused, still, () => open(route, width))
-          // Enter must act on every route, its own target included, where the
-          // URL already matches. Measured at main on /emergency-help: Enter
+          // Enter acts on F2's focus: the re-focus a Tab key press gave the
+          // link after focus left by Shift+Tab, at the offset it was judged
+          // at, never a script's `focus()`. Enter must act on every route,
+          // its own target included, where the URL already matches.
+          // Measured at main on /emergency-help: Enter
           // adds no history entry and keeps the router's state key, but
           // TanStack's `Link` sets `data-transitioning` on itself while the
           // router navigates (then clears it). A link whose activation is
@@ -1078,20 +1186,21 @@ describe('L4 — the profiles at 320px (automated injection and emulation; no na
     }, T)
     it(`L4(d) forced colours, emulated; earns no ruling-308 P3/P6 credit: ${route} @320, `
        + 'focusing the emergency link changes what a property family paints and changes pixels '
-       + 'around it against a never-focused state and against the state after focus leaves, every '
-       + 'state still and at one scroll offset; changed pixels are required, whether the change is visible '
+       + 'around it, at the first focus by Tab and at a re-focus by a key press, each time against the '
+       + 'never-focused state and the state after focus leaves at once, every state still and at one '
+       + 'scroll offset; changed pixels are required, whether the change is visible '
        + `enough is never judged (NOT colour-contrast) (${NO_BACKEND})`, async () => {
       const { page, done } = await open(route, 320, { forcedColors: 'active' })
       try {
         const before = await look(page)
         expect(before && { forced: before.forced, boxes: before.boxes, visible: before.visible })
           .toEqual({ forced: true, boxes: true, visible: true })
-        const still = await stillShots(page, 'L4(d) (forced colours)')
-        await settle(page, 'L4(d) (forced colours) FOCUS', () => page.keyboard.press('Tab'))
-        const after = await look(page)
-        expect(after?.focused, 'L4(d) the emergency link takes keyboard focus').toBe(true)
-        await focusJudged(page, 'L4(d) (forced colours)', before, still,
-          () => open(route, 320, { forcedColors: 'active' }))
+        // No input precedes this leg's Tab, so the scout gets none either.
+        await focusJudged(page, 'L4(d) (forced colours)', () => open(route, 320, { forcedColors: 'active' }),
+          async () => undefined, async () => {
+            const after = await look(page)
+            expect(after?.focused, 'L4(d) the emergency link takes keyboard focus').toBe(true)
+          })
       } finally { await done() }
     }, T)
   }
