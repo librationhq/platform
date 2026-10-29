@@ -1,0 +1,339 @@
+# The manifest of NA-1, for the landing engine (tools/landing, ruling 278).
+#
+# It sits in the unit's own tree, so it cannot name its own tip: `tip = "self"`, and the hand passes `--tip <sha>`,
+# the head of [unit].branch on origin, which the engine checks by ls-remote.
+#
+# The signing door: a banner door that reads the dry run's PACKAGE line, its report named
+# DOOR-NA-1-banner[-rN]-NNNN.md ([records].door_tag) and naming the final maker's report by its file name.
+# `signing_door` is absent at dry and named before `run`.
+#
+# The final maker: the report of the landing-prep maker whose commit holds this manifest as it now stands, saved by
+# the hand after that commit, so its sha256 is pinned at the dry run ("at-dry", admitted only with `tip = "self"`).
+# Every save opens with the line "*Saved verbatim from the report of <role> <N> on NA-1; nothing below this line is
+# added or removed.*", then one empty line, then the report's bytes unchanged.
+#
+# The lane names the reports whose text the ruling-241 screen finds clean in file mode, with no private reference
+# and a passing person-data guard; the reports named under not_carried stay out, each with its own reason.
+#
+# The basis is unattended: the founder's ruling the unit implements is recorded in the console design record, not
+# in a rulings file, and the gloss cites its row by path and line.
+
+[unit]
+id = "NA-1"
+title = "the seat that posts a confession is sealed in its notice.approved, with the expiry it chose"
+branch = "claude/na1-prep-7001"
+tip = "self"
+base = "7d9185acef112b0da5b3123350f9de6e9428066c"
+rulings = "13 241"
+
+[deps]
+# ruling 282: nothing; the unit adds no migration and no register entry.
+
+[merge]
+mechanics = "merge"
+
+[[merge.file]]
+path = "ARCHITECTURE_MAP.md"
+strategy = "regenerate-map"
+clean_ok = true
+
+[basis]
+kind = "unattended"
+gloss = "the founder's ruling this unit implements is recorded in the console design record at design/console/DESIGN.md:935, and no rulings file holds it"
+session = "https://claude.ai/code/session_01BemyGKSXVWXtkBLkSTAej5"
+co_author = "Claude Fable 5.1"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-12.md"
+line = 262
+opening = "## 13. "
+what = "its three conditions for a landing"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 29
+opening = "**Ruling 241 — "
+what = "the reason the unit's commit messages were rebuilt over unchanged trees"
+
+[records]
+door_tag = "NA-1"
+globs = ["exchange/session-2026-10-11-claude/*-NA-1-*"]
+final_maker = { path = "exchange/session-2026-10-11-claude/M-NA-1-prep-7001-report.md", sha256 = "at-dry" }
+lane = [
+  {path = "exchange/session-2026-10-11-claude/DOOR-NA-1-ordinary-r2-6643.md", sha256 = "18c0cf98c35cb902bb19c2ba4bd539f6585e1bb770e838bd4a6e007aecc32d20", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-NA-1-ordinary-r3-6658.md", sha256 = "71ef387d7f6e1334e26a616d04f496c13552a9d404ed963f7f2282c1cd078233", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-NA-1-bypass-r3-6659.md", sha256 = "2dc4931896bc2025416026283667b11f217b607991e54f5d15eb580e7660043d", last = "SAFE"},
+]
+not_carried = [
+  {path = "exchange/session-2026-10-11-claude/INV-NA-1-design-6615-report.md", why = "the screen finds stretches of its text that also stand in a rulings file, and it waits for his word"},
+  {path = "exchange/session-2026-10-11-claude/M-NA-1-6618-report.md", why = "passages of it match a rulings file under the screen, so the hand holds it"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-NA-1-precheck-6624.md", why = "it shares runs with a rulings file under the screen and spells working-folder paths with a leading tilde"},
+  {path = "exchange/session-2026-10-11-claude/M-NA-1-r2-6633-report.md", why = "its text shares runs with a rulings file, and it names a path in the system's temporary folders"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-NA-1-precheck-r2-6637.md", why = "some runs of its prose stand in a rulings file as well; kept back until he rules"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-NA-1-bypass-r2-6644.md", why = "the screen matches part of its prose to a rulings file, so the hand keeps it back for now"},
+  {path = "exchange/session-2026-10-11-claude/M-NA-1-r3-6649-report.md", why = "it shares runs with a rulings file and writes a working-folder location with a leading tilde"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-NA-1-precheck-r3-6653.md", why = "it writes a working-folder location with a leading tilde, which the one allowed home-path replacement does not reach"},
+]
+
+[substance]
+what_it_is = '''
+A confession's approval now seals the seat that authorized it and the window that seat chose. `record_approval` takes two new keyword arguments, `authorized_by` and `expiry`: it refuses a `harm_correction` approval given without them, an ordinary approval given with them, and an approval given only one of the two. A confession's staged `notice.approved` payload holds the authorizer's operator id and handle and the expiry, while `_actor` still names the approver, so the hash chain and its export hold the authorizer's seat.
+The confession route builds the authorizer from the signed-in operator, passes it down with the expiry, and answers with the handle it reads back from the staged event. The two refusals that tie the authority to the notice's lineage run as the last statements before the approval's insert, inside the transaction that takes the notice's locks, so each earlier refusal answers a confession with its own sentence.
+Two docstrings are corrected in place, struck and dated, and a new witness module drives the confession route, the beat and the export route, then runs the verifier that strangers use as a separate program.
+'''
+what_it_does_not_do = '''
+- it checks the authority's shape, never that the pair names a live seat of the tenant: the only caller builds the pair from the signed-in session;
+- it adds no migration, no database grant, no register entry and no route;
+- it leaves the database role's direct path to an approval as it was before the unit, for every approval.
+'''
+what_does_not_change = "The refusals the approval already had keep their conditions and sentences, the confession route's request model is unchanged, and in the four existing test modules that change only call sites gain the new keyword arguments and one module constant: no line holding an assertion is removed or added there."
+merge_note = '''
+Measured against the landing engine, the living loop's test cure and the native-refusal checker change, each landing before this unit, the architecture map is the one file both sides change. Its row admits a clean merge, and either way the map is regenerated from the merged tree by the tree's own map tool. The unit adds no migration and no register entry, so it takes no number in either sequence.
+'''
+revert = "the squash commit whole, since the test modules' call sites, the confession route and the approval's seal need the new keyword arguments together"
+
+[[decisions]]
+door = 6624
+round = 1
+id = "A1"
+disposition = "answered by \"maker 6633\", who made the authority answer last, so each earlier refusal keeps its own sentence"
+
+[[decisions]]
+door = 6624
+round = 1
+id = "A2, A3 and A4"
+disposition = "noted: the precheck's own run scope, slips and definitions, which ask nothing of the unit"
+
+[[decisions]]
+door = 6637
+round = 2
+id = "A1, A2, A3, A4 and A5"
+disposition = "noted: the precheck's own disclosures and methods, which ask nothing of the unit"
+
+[[decisions]]
+door = 6643
+round = 2
+id = "A1"
+disposition = "left as built: the only caller passes well-typed values, both shapes write nothing, and a new caller owns its own mapping"
+
+[[decisions]]
+door = 6643
+round = 2
+id = "A2"
+disposition = "left unbuilt: the published verifier already refuses that rewrite by the same canonical check, so a separate witness would add little signal"
+
+[[decisions]]
+door = 6643
+round = 2
+id = "A3"
+disposition = "left with the hand for a later test-only unit; the door's probe measured that precedence, and this prep adds no test"
+
+[[decisions]]
+door = 6643
+round = 2
+id = "A4"
+disposition = "left with the hand for the units that add callers: the only caller takes the pair from the signed-in session"
+
+[[decisions]]
+door = 6643
+round = 2
+id = "A5"
+disposition = "left as the door found it: a named residual of another unit, and no route acts on the stranded seal"
+
+[[decisions]]
+door = 6643
+round = 2
+id = "A6"
+disposition = "left with the hand: reached only if the approval's own invariant breaks, and the operator sentence there waits for seating"
+
+[[decisions]]
+door = 6643
+round = 2
+id = "A7"
+disposition = "left as the door found it: unchanged by this unit, and the request model belongs to its owner"
+
+[[decisions]]
+door = 6643
+round = 2
+id = "A8"
+disposition = "left as worded: the sentence holds in its paragraph, and this prep changes no docstring"
+
+[[decisions]]
+door = 6644
+round = 2
+id = "A1"
+disposition = "left with the hand as a question about its screen; the message that held the run was rebuilt by \"maker 6649\" over the same tree"
+
+[[decisions]]
+door = 6644
+round = 2
+id = "A2"
+disposition = "left with the hand: the same database grant admits it for every approval before this unit, and this unit changes no grant"
+
+[[decisions]]
+door = 6644
+round = 2
+id = "A3"
+disposition = "left with the hand for the units that add callers; the only caller derives both values from the session and the route's checks"
+
+[[decisions]]
+door = 6644
+round = 2
+id = "A4"
+disposition = "left for seating as an operator sentence; no request input reaches it"
+
+[[decisions]]
+door = 6644
+round = 2
+id = "A5"
+disposition = "left with the hand: exact while a confession can be approved only one time, and a unit that adds a re-approval path selects by the notice's approval"
+
+[[decisions]]
+door = 6644
+round = 2
+id = "A6"
+disposition = "left with the session-revocation unit, whose ceiling it is"
+
+[[decisions]]
+door = 6644
+round = 2
+id = "A7"
+disposition = "left with the residual's own unit; no reader acts on the stranded event"
+
+[[decisions]]
+door = 6644
+round = 2
+id = "A8"
+disposition = "noted: equal before and after this unit, and not a weakening, as the door found"
+
+[[decisions]]
+door = 6644
+round = 2
+id = "A9"
+disposition = "left unbuilt: the door records it without recommending it, since the handle's tamper witness already turns the same canonical check red on this event"
+
+[[decisions]]
+door = 6653
+round = 3
+id = "A1, A2 and A3"
+disposition = "noted: the precheck's own measurements and timing, which ask nothing of the unit"
+
+[[decisions]]
+door = 6658
+round = 3
+id = "A1"
+disposition = "left with the hand for a later test-only unit; the door's probe measured that precedence, and this prep adds no test"
+
+[[decisions]]
+door = 6658
+round = 3
+id = "A2"
+disposition = "left as built: no caller at the doored head can pass either shape, and both write nothing"
+
+[[decisions]]
+door = 6658
+round = 3
+id = "A3"
+disposition = "left with the hand for the units that add callers; the only caller takes the pair from the signed-in session"
+
+[[decisions]]
+door = 6658
+round = 3
+id = "A4"
+disposition = "left for seating as an operator sentence; it is reached only if the approval's own invariant breaks"
+
+[[decisions]]
+door = 6658
+round = 3
+id = "A5"
+disposition = "left with the hand: a unit that adds a re-approval path for a confession selects by the notice's approval"
+
+[[decisions]]
+door = 6658
+round = 3
+id = "A6"
+disposition = "left as the door found it: the named residual's own unit takes it, and no route acts on the stranded seal"
+
+[[decisions]]
+door = 6658
+round = 3
+id = "A7"
+disposition = "left unbuilt: the verifier already refuses that rewrite, so a separate witness would add little signal"
+
+[[decisions]]
+door = 6658
+round = 3
+id = "A8"
+disposition = "left as written: the case still bites, and the other cases use drafts that writers produce"
+
+[[decisions]]
+door = 6658
+round = 3
+id = "A9"
+disposition = "left as worded: the sentence holds in its paragraph, and this prep changes no docstring"
+
+[[decisions]]
+door = 6658
+round = 3
+id = "A10"
+disposition = "noted: report text only, whose governing clause the door found true"
+
+[[decisions]]
+door = 6659
+round = 3
+id = "A1"
+disposition = "left with the hand: a grant every approval has had since before this unit, which this unit does not change"
+
+[[decisions]]
+door = 6659
+round = 3
+id = "A2"
+disposition = "left with the hand as a question about its screen's normalization; it touches no byte of the doored head"
+
+[[decisions]]
+door = 6659
+round = 3
+id = "A3"
+disposition = "answered by \"maker 7001\", who rebuilt that message over the same tree in fresh words, so the row the door names is gone from the branch"
+
+[[decisions]]
+door = 6659
+round = 3
+id = "A4"
+disposition = "left with the hand for the units that add callers; the only caller derives both values from the session and the route's checks"
+
+[[decisions]]
+door = 6659
+round = 3
+id = "A5"
+disposition = "left for seating as an operator sentence; no caller input reaches it"
+
+[[decisions]]
+door = 6659
+round = 3
+id = "A6"
+disposition = "left with the hand: a re-approval path for a confession would select by the notice's approval"
+
+[[decisions]]
+door = 6659
+round = 3
+id = "A7"
+disposition = "left with the hand for the test-only unit the door names; each refusal keeps its witness on an ordinary draft"
+
+[[decisions]]
+door = 6659
+round = 3
+id = "A8"
+disposition = "noted: equal before and after this unit, with a precedent already in the tree"
+
+[[decisions]]
+door = 6659
+round = 3
+id = "A9"
+disposition = "left unbuilt, as the door records: the handle's tamper witness reddens the same canonical check"
+
+[[decisions]]
+door = 6659
+round = 3
+id = "A10"
+disposition = "left as the door found it: unchanged by this unit, and the request model is its owner's"
