@@ -23,6 +23,7 @@ import sys
 import tempfile
 import threading
 import time
+import types
 import unittest
 from datetime import datetime, timedelta, timezone
 
@@ -866,6 +867,143 @@ class W8UnderstandWiringTest(unittest.TestCase):
         self.assertEqual(C.step_findings(records, self.leaves),
                          ["u4: the output does not parse (abstained: "
                           "invalid_output)"])
+
+
+# ── W10 forwarded arguments: an allowlist, and no traceback locals ───
+
+#: `unittest` parses its argv with argparse, which takes any unique prefix
+#: of a long option, and `--locals` is its only long option beginning `--l`.
+LOCALS_SPELLINGS = ("--l", "--lo", "--loc", "--loca", "--local", "--locals")
+
+
+def _shown(data: bytes, *needles: str) -> str:
+    """Output for an assertion message, with the sentinel masked."""
+    for needle in needles:
+        data = data.replace(needle.encode(), b"[SENTINEL]")
+    return data.decode(errors="replace")[-2000:]
+
+
+class W10ForwardedArgumentsTest(_Tmp):
+    """No argument turns a traceback's locals on, only `-k PATTERN` pairs
+    are forwarded, and no usage refusal echoes an argument's text."""
+
+    def test_a_the_runner_refuses_every_spelling_of_locals(self):
+        for spelling in LOCALS_SPELLINGS:
+            with self.subTest(spelling=spelling):
+                tmp = self.tmp / spelling.strip("-")
+                tmp.mkdir()
+                ledger = tmp / "ledger.jsonl"
+                fake = Fake(lambda body: 401)
+                self.addCleanup(fake.close)
+                proc = _dry_run(fake, tmp, ledger, "-k", "L1", spelling)
+                fake.drain()
+                said = proc.stdout + proc.stderr
+                self.assertEqual(
+                    proc.returncode, R.EXIT_USAGE,
+                    f"requests at the fake {len(fake.requests)}; the run "
+                    f"said:\n{_shown(said)}")
+                self.assertEqual(fake.requests, [])
+                self.assertFalse(ledger.exists(), "a ledger was created")
+                self.assertNotIn(R.SENTINEL_PREFIX.encode(), said)
+
+    def test_b_the_cases_refuse_a_spelling_of_locals_before_opening(self):
+        fake = Fake(lambda body: 401)
+        self.addCleanup(fake.close)
+        key, core = _sentinel()
+        proc = subprocess.run(
+            [sys.executable, "-P", str(CASES_PATH), "-k", "L1", "--lo"],
+            cwd=str(REPO), capture_output=True, timeout=300, check=False,
+            env=_clean_env(LIBRATION_LIVE_MODEL="1", ANTHROPIC_API_KEY=key,
+                           LIBRATION_LIVE_FAKE_PORT=str(fake.port),
+                           LIBRATION_LIVE_LEDGER=str(self.ledger)))
+        fake.drain()
+        said = proc.stdout + proc.stderr
+        self.assertEqual(
+            proc.returncode, R.EXIT_USAGE,
+            f"requests at the fake {len(fake.requests)}; sentinel "
+            f"occurrences in the output {said.count(key.encode())}; it "
+            f"said:\n{_shown(said, key, core)}")
+        self.assertEqual(fake.requests, [])
+        self.assertFalse(self.ledger.exists(), "the run was opened")
+        for needle in (key, core):
+            self.assertFalse(needle.encode() in said, "the sentinel is in "
+                             "the output")
+
+    def test_c_the_test_run_shows_no_locals_whatever_its_argv(self):
+        key, core = _sentinel()
+
+        class Failing(unittest.TestCase):
+            KEY = key
+
+            def test_fails_holding_the_sentinel(self):
+                held = type(self).KEY          # a local of the failing frame
+                self.fail(f"synthetic failure, {len(held)} characters held")
+
+        module = types.ModuleType("w10c_synthetic")
+        module.Failing = Failing
+        for spelling in LOCALS_SPELLINGS:
+            with self.subTest(spelling=spelling):
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err):
+                    result = C.run_cases(module, [spelling])
+                text = err.getvalue()
+                self.assertFalse(result.wasSuccessful())
+                self.assertIn("synthetic failure", text)   # it did run
+                self.assertIn("FAILED (failures=1)", text)
+                for needle in (key, core):
+                    self.assertFalse(needle in text,
+                                     "a traceback's locals were printed")
+
+    def test_d_the_runner_refuses_bad_usage_without_echoing_it(self):
+        key, core = _sentinel()                # the bad argument's text
+        port = ["--dry-run", "--fake-port", "9"]
+        attempts = {
+            "unknown argument": port + [key],
+            "--dry-run without --fake-port": ["--dry-run"],
+            "--fake-port without a value": ["--dry-run", "--fake-port"],
+            "--fake-port not a number": ["--dry-run", "--fake-port", key],
+            "--fake-port a non-ASCII digit": ["--dry-run", "--fake-port",
+                                              "²"],
+            "--fake-port 0": ["--dry-run", "--fake-port", "0"],
+            "--fake-port 65536": ["--dry-run", "--fake-port", "65536"],
+            "forwarded: not -k": port + ["--", key],
+            "forwarded: -k without a pattern": port + ["--", "-k"],
+            "forwarded: -k with an empty pattern": port + ["--", "-k", ""],
+            "forwarded: -k with a dash pattern": port + ["--", "-k",
+                                                         "-" + key],
+            "forwarded: a pair, then a stray": port + ["--", "-k", "L1", key],
+        }
+
+        def never():
+            raise AssertionError("the Keychain was reached")
+
+        for n, (name, argv) in enumerate(attempts.items()):
+            with self.subTest(name):
+                ledger = self.tmp / f"ledger-{n}.jsonl"
+                spawns, keys = [], []
+
+                def spawn(child, env):
+                    spawns.append(child)
+                    return subprocess.CompletedProcess(child, 0, b"", b"")
+
+                def acquire(**kw):
+                    keys.append(kw)
+                    return "k", ["k"]
+
+                env = _clean_env(LIBRATION_LIVE_MODEL="1",
+                                 LIBRATION_LIVE_LEDGER=str(ledger))
+                with _patched(R, "spawn", spawn), \
+                        _patched(R, "acquire_key", acquire), \
+                        _patched(R, "read_key", never):
+                    code, out, err = _run_main(argv, env)
+                said = out + err
+                self.assertEqual(code, R.EXIT_USAGE, _shown(said, key, core))
+                self.assertEqual((spawns, keys), ([], []))
+                self.assertFalse(ledger.exists(), "a ledger was created")
+                self.assertIn(b"REFUSED", err)
+                for needle in (key, core):
+                    self.assertFalse(needle.encode() in said,
+                                     "the refusal echoed the argument")
 
 
 if __name__ == "__main__":

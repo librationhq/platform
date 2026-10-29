@@ -7,9 +7,16 @@ Run it from the repository root:
     python3 -P tools/live_model.py --dry-run --fake-port N [-- ARGS]  # dry
     python3 -P tools/live_model.py [-- ARGS]                      # live
 
-`ARGS` after `--` go to the cases module's `unittest` (for example
-`-k L1 -k L2 -k L3` runs the adapter cases without the database); `--locals`
-is refused, because a traceback's locals can hold the adapter's headers.
+`ARGS` after `--` go to the cases module's `unittest`, and only as
+`-k PATTERN` pairs, PATTERN non-empty and not beginning with `-` (for
+example `-k L1 -k L2 -k L3` runs the adapter cases without the database).
+Anything else after `--` is refused with exit 2 before any ledger, key or
+spawn: an allowlist, because `unittest` takes any unique prefix of a long
+option (`--lo` is `--locals`), and a traceback's locals can hold the
+adapter's headers. The cases module checks the same allowlist, and runs
+its tests through a runner built with traceback locals off, so no argument
+can turn them on there either. A usage refusal names an argument's
+position (and which of this runner's flags), never its text.
 
 VARIABLES (read from this runner's own environment):
   LIBRATION_LIVE_MODEL=1   opt in. Without it the runner reads no key,
@@ -33,7 +40,8 @@ Keychain. The child's stdout and stderr are captured and scanned for the
 key before they are relayed; a hit is redacted and fails the run.
 
 EXIT CODES: 0 every case passed (or all skipped, off) · 1 a case failed or
-the child died · 2 usage · 3 ledger path refused · 4 ledger unreadable or
+the child died · 2 usage (refused before anything is read, written or
+spawned) · 3 ledger path refused · 4 ledger unreadable or
 malformed · 5 the month is at or above the stop · 6 key unavailable (no
 Keychain tool, no item, or a malformed key) · 7 the key reached the
 child's output (redacted; the run fails).
@@ -445,27 +453,44 @@ def _say(message: str) -> None:
 
 
 def parse_args(argv: list[str]) -> tuple[bool, int | None, list[str]]:
+    """(dry, port, forwarded). Own flags: exactly `--dry-run` and
+    `--fake-port N`. Forwarded (after `--`): only `-k PATTERN` pairs, an
+    allowlist. Every refusal names a position, never an argument's text,
+    since a key pasted as an argument must not be copied into the output.
+    The cases module calls this with `["--", *its argv]`."""
     forward: list[str] = []
     if "--" in argv:
         cut = argv.index("--")
         argv, forward = argv[:cut], argv[cut + 1:]
-    dry, port, rest = False, None, list(argv)
-    while rest:
-        arg = rest.pop(0)
+    dry, port = False, None
+    at = 0
+    while at < len(argv):
+        arg, at = argv[at], at + 1
         if arg == "--dry-run":
             dry = True
-        elif arg == "--fake-port" and rest:
-            value = rest.pop(0)
-            if not value.isdigit() or not 0 < int(value) < 65536:
-                raise Refused(EXIT_USAGE, "--fake-port needs a port number")
+        elif arg == "--fake-port":
+            value, at = (argv[at] if at < len(argv) else ""), at + 1
+            if not (value.isascii() and value.isdigit()
+                    and 0 < int(value) < 65536):
+                raise Refused(EXIT_USAGE, f"argument {at}: --fake-port "
+                              "needs a port number from 1 to 65535")
             port = int(value)
         else:
-            raise Refused(EXIT_USAGE, f"unknown argument {arg!r}")
+            raise Refused(EXIT_USAGE, f"argument {at} is neither --dry-run "
+                          "nor --fake-port")
     if dry != (port is not None):
         raise Refused(EXIT_USAGE, "--dry-run and --fake-port go together")
-    if "--locals" in forward:
-        raise Refused(EXIT_USAGE, "--locals is refused: a traceback's locals "
-                      "can hold the adapter's headers")
+    for at in range(0, len(forward), 2):
+        pattern = forward[at + 1] if at + 1 < len(forward) else ""
+        if forward[at] != "-k":
+            bad = at + 1
+        elif not pattern or pattern.startswith("-"):
+            bad = at + 2
+        else:
+            continue
+        raise Refused(EXIT_USAGE, f"forwarded argument {bad} is refused: "
+                      "only -k PATTERN pairs are forwarded (PATTERN "
+                      "non-empty, not beginning with -)")
     return dry, port, forward
 
 

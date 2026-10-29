@@ -618,18 +618,30 @@ def summary() -> dict:
     return out
 
 
+def run_cases(module, argv: list[str]) -> unittest.TestResult:
+    """The test run: verbosity 2, on stderr. `unittest.main` builds its own
+    runner, with the `tb_locals` its argv parsed (`--locals` or any unique
+    prefix of it), only when handed a runner class; an instance is used as
+    given. So the instance built here, with traceback locals off, keeps the
+    adapter's headers out of every traceback whatever the argv says."""
+    runner = unittest.TextTestRunner(verbosity=2, tb_locals=False)
+    return unittest.main(module=module, argv=[sys.argv[0], *argv],
+                         exit=False, testRunner=runner).result
+
+
 def main(argv: list[str]) -> int:
-    if "--locals" in argv:
-        print("live_model_cases: REFUSED: --locals", file=sys.stderr)
-        return RUNNER.EXIT_USAGE
+    try:                       # the runner's allowlist: -k PATTERN pairs only
+        RUNNER.parse_args(["--", *argv])
+    except RUNNER.Refused as exc:
+        print(f"live_model_cases: REFUSED: {exc}", file=sys.stderr,
+              flush=True)
+        return exc.code
     refused = open_run(os.environ)
     if refused is not None:
         return refused
     restore = install_recorder()
     try:
-        result = unittest.main(module=sys.modules[__name__],
-                               argv=[sys.argv[0], *argv], exit=False,
-                               verbosity=2).result
+        result = run_cases(sys.modules[__name__], argv)
     finally:
         restore()
     print("LIVE-SUMMARY " + json.dumps(summary(), sort_keys=True),
