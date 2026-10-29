@@ -2326,8 +2326,8 @@ class LandingEngine(unittest.TestCase):
                                              "Read it.", "REFUSED"),
                 "M-FX1-5015-report.md": report("MAKER 5015: FX-1, a cut it would not stand behind", "Stopped.", "REFUSED"),
                 "INV-FX1-5016.md": report("INVESTIGATOR 5016: the fixture's second question",
-                                          "**B1. The investigator's first ground.**\n\n**B2 — BLOCKING. Its second\n"
-                                          "ground, in the CI form.**", "REFUSED")}
+                                          "**B1. The fold's quiet flag, first.**\n\n**B2 — BLOCKING. The fold's quiet\n"
+                                          "flag, again in the CI form.**", "REFUSED")}
         for name, text in rows.items():
             put(self.root / "hand" / x, name, text)
             h = self.root / "hand" / x / name
@@ -2539,7 +2539,7 @@ class LandingEngine(unittest.TestCase):
         names the text, the line and the run's length, never the run. What it does not check that the instrument does
         (door 7004's A4): a quoted span of 12 to 23 characters; a quoted bold-id span (`"**A1. …**"`, which
         `texts.unquoted` takes out); up to 23 characters beside the parsed Landing-Basis prefix; and a run across a line
-        that opens with `#`. The instrument the hand screens with at the landing ceremony stays the screen of record."""
+        that opens with `#`. The instrument the hand screens with stays the screen of record when a unit lands."""
         rc, out = self.dried()
         self.assertEqual(rc, 0, "the class's shared dry run refused: " + out[-600:])
         c, f, lane = self._message_inputs
