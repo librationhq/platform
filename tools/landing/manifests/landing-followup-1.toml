@@ -51,8 +51,8 @@ date = "2026-09-24"
 ruling = 64
 cite = "exchange/RULINGS_2026-09-24.md:78"
 statement = "a change to one of the hand's instruments may reach the repository once a door that did not make it has set the checks that governed the changed bytes before beside those that govern them after and found none weakened or bypassed, with the change entered in the register of checker changes, revertible, and read afterwards by the founder in his digest"
-session = "https://claude.ai/code/session_01BemyGKSXVWXtkBLkSTAej5"
-co_author = "Claude Fable 5.1"
+session = "https://claude.ai/code/session_01RY4PqMGdXLPUnMFHHEmPek"
+co_author = "Claude Opus 5.5"
 
 [[basis.cites]]
 file = "exchange/RULINGS_2026-09-24.md"
@@ -285,7 +285,7 @@ disposition = "answered by commit \"dc4bee571\": the docstring of `test_every_ge
 door = 7004
 round = 2
 id = "A5"
-disposition = "answered by commit \"1a1f7318c\": the docstring, the comment and the register entry now say the id is checked before the decision's route reads its report"
+disposition = "answered by commits \"1a1f7318c\" (the docstring and the comment) and \"e6623b7c9\" (the register entry): each now says the id is checked before the decision's route reads its report"
 
 [[decisions]]
 door = 7004
