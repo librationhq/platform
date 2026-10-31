@@ -12,11 +12,21 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**102 modules · 531 public symbols**
+**103 modules · 536 public symbols**
 
 ### `packages/spine/__init__.py`
 
 —
+
+### `packages/spine/access.py`
+
+The one writer of access seals: E10.2's "who looked, and why".
+
+- `class Refused` — A seal that would break D8 or the schema's card rule. Raised before
+- `def seal` — Stage `route`'s one access row. `seat` is the `WitnessedOperator`
+- `def seal_page` — A member page's seal, on its own connection, FAIL-OPEN (D4): the page
+- `def stage` — Validate, then stage exactly one access row on `cur` (the house form,
+- `def subjects_of` — The served objects' ids by kind, read from a response (a model, a
 
 ### `packages/spine/api/__init__.py`
 
@@ -1042,7 +1052,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 ### The tests — `packages/spine/tests/`, by name only
 
-**180 files** (`*.py` directly under the directory; 171 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
+**181 files** (`*.py` directly under the directory; 172 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
 
 - `__init__.py`
 - `beat_watch_receiver.py`
@@ -1055,6 +1065,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `stranger_capture.py`
 - `test_ac10_crash_replay.py`
 - `test_ac1_entrance_opener.py`
+- `test_access_logging.py`
 - `test_access_matrix.py`
 - `test_adapter_sources.py`
 - `test_api.py`
