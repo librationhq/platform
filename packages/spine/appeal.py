@@ -44,12 +44,13 @@ member's appeal performs: `reopen_for_correction` is a named human's act
 and only from a terminal, and an escalation task cannot sit on a terminal
 card (0115's `stale_blocks_terminals`). So the card's tuple is untouched,
 ~~and the routed appeal row itself is the task on the named human; the seat
-reads it at `GET /api/console/appeals`.~~ — corrected 2026-10-31 (the
-appeal clock): the routed appeal row is still the task on the named human,
-read at `GET /api/console/appeals`, and it still opens no escalation task
-and moves no statespec edge; it now also runs its own two clocks from
-receipt (`appeal_clock.py`, a worker organ), which page the on-call seat and
-pass it to the roster's backup seat, and which never answer or close it.
+reads it at `GET /api/console/appeals`. should-have-been's correction is~~
+— corrected 2026-10-31 (the appeal clock): the routed appeal row is still
+the task on the named human, read at `GET /api/console/appeals`, and it
+still opens no escalation task and moves no statespec edge; it now also
+runs its own two clocks from receipt (`appeal_clock.py`, a worker organ),
+which page the on-call seat and pass it to the roster's backup seat, and
+which never answer or close it.
 should-have-been's correction is
 that human's own next act through the routes that exist (reopen,
 corrections).
