@@ -7,8 +7,8 @@ door's, and a generated README in each of their directories. The unit's other
 reports follow in the records lane, in pull requests after the code PR, each part with
 its own generated `README-records-<k>.md`. A README row is measured on the carried
 file itself: its bytes, its digests, and a verdict word only where the report's last
-line is exactly SAFE or REFUSED, and, for a save marking withheld spans (ruling 320), the count of withheld spans
-and the writer's original report's sha256 as the save's header states them. No README copies a report's words; none is typed.
+line is exactly SAFE or REFUSED; for a save marking withheld spans (ruling 320) it also gives the count of withheld
+spans and the writer's original report's sha256, read from the save's header. No README copies a report's words; none is typed.
 """
 import importlib.util
 import re
