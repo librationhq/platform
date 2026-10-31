@@ -144,7 +144,9 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # `packages/spine/pii.py`, WHENEVER CHECK 5 IS REACHED
 # `packages/spine/tests/test_fictional_register.py` through `exemptions()`,
 # which this program's own person-data line names in its output, and, when
-# check 6 finds a trail or a governed path in the range, `evals/t3_trail.py`.
+# check 6 is reached and the range's head carries `exchange/T3_TRAIL.md`,
+# `evals/t3_trail.py` (a governed path with no trail at head, and a deleted
+# trail, are refused before that load).
 # The first three are the subject of the rest of this comment. Not every run:
 # `run()` breaks the loop on a raised `CannotRun` or `Refused`, so a range that
 # raises before check 5 never loads the third module; a check that RETURNS
@@ -967,9 +969,13 @@ def blob_at(sha: str, path: str) -> bytes:
 
 def sealed_at(sha: str, tree: frozenset) -> frozenset:
     """`SEALED` as `tools/session.py` spells it at `sha`, read with `ast` and
-    never executed. Empty when that end has no `tools/session.py`; `Refused`
-    when it has one whose `SEALED` is not a literal list, since a reading this
-    check cannot make must not shrink what it governs."""
+    never executed. Empty when that end has no `tools/session.py`. A literal
+    list, tuple or set gives its members, and a literal string its single
+    characters; a literal of another kind, such as an integer, raises
+    `TypeError`, which `run()` does not catch, so `main()`'s catch-all
+    refuses (exit 1). `Refused` when `SEALED` is not a literal at all, or
+    when no `SEALED` is defined, since a reading this check cannot make must
+    not shrink what it governs."""
     if "tools/session.py" not in tree:
         return frozenset()
     try:
