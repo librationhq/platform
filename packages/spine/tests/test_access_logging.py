@@ -203,8 +203,11 @@ class AccessLogging(unittest.TestCase):
 
     # ── the census's drivers: one per person_data route ─────────────────
     def _drive(self, route):
-        """Drive `route` for real on seeded data; return (response, the
-        card the row must carry or None, subjects the row must name)."""
+        """Seed what `route` reads and return (the request, as a callable,
+        the card the row must carry or None, subjects the row must name).
+        The caller snapshots the staged rows AFTER this setup and BEFORE
+        the call, so a setup request that seals (a contest page) is never
+        counted against the route."""
         c = self.client
         if route.startswith("GET /api/console/cards/") or route in (
                 "GET /api/console/queue", "GET /r/{receipt}",
@@ -214,49 +217,49 @@ class AccessLogging(unittest.TestCase):
         if route == "GET /api/console/escalations":
             self._task()
             self._sign_in()
-            return c.get("/api/console/escalations"), None, {
+            return lambda: c.get("/api/console/escalations"), None, {
                 "member_ref": [MEMBER]}
         if route == "POST /api/console/escalations/{task_id}/resolve":
             _card, _n, task, _t = self._task()
             self._sign_in()
-            return c.post(f"/api/console/escalations/{task}/resolve",
+            return lambda: c.post(f"/api/console/escalations/{task}/resolve",
                           json={"reason": "reached by phone"}), None, {
                 "task": [task], "member_ref": [MEMBER]}
         if route == "GET /api/console/cards/{card_id}/ledger":
             self._sign_in()
-            return (c.get(f"/api/console/cards/{card}/ledger"), None,
+            return (lambda: c.get(f"/api/console/cards/{card}/ledger"), None,
                     {"card": [card]})
         if route == "GET /api/console/cards/{card_id}/ledger/as-recorded":
             self._sign_in()
             when = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
-            return (c.get(f"/api/console/cards/{card}/ledger/as-recorded",
+            return (lambda: c.get(f"/api/console/cards/{card}/ledger/as-recorded",
                           params={"recorded_before": when}), None,
                     {"card": [card]})
         if route == "GET /api/console/cards/{card_id}/late-disposition":
             self._sign_in()
-            return (c.get(f"/api/console/cards/{card}/late-disposition"),
+            return (lambda: c.get(f"/api/console/cards/{card}/late-disposition"),
                     None, {"card": [card]})
         if route == "GET /api/console/cards/{card_id}/export":
             self._anchor(card)
             self._sign_in()
-            return (c.get(f"/api/console/cards/{card}/export"), card,
+            return (lambda: c.get(f"/api/console/cards/{card}/export"), card,
                     {"card": [card]})
         if route == "GET /api/console/cards/{card_id}/evidence":
-            return (c.get(f"/api/console/cards/{card}/evidence"), None,
+            return (lambda: c.get(f"/api/console/cards/{card}/evidence"), None,
                     {"card": [card]})
         if route == "GET /api/console/queue":
-            return c.get("/api/console/queue"), None, {"card": [card]}
+            return lambda: c.get("/api/console/queue"), None, {"card": [card]}
         if route == "GET /api/console/appeals":
             rep = self._report()
             self.client.post(f"/r/{rep['receipt']}",
                              data={"why": "The fix did not hold."})
             self._sign_in()
-            return c.get("/api/console/appeals"), None, {}
+            return lambda: c.get("/api/console/appeals"), None, {}
         if route == "GET /r/{receipt}":
-            return (c.get(f"/r/{rep['receipt']}"), None,
+            return (lambda: c.get(f"/r/{rep['receipt']}"), None,
                     {"report": [rep["report_id"]]})
         if route == "POST /r/{receipt}":
-            return (c.post(f"/r/{rep['receipt']}",
+            return (lambda: c.post(f"/r/{rep['receipt']}",
                            data={"why": "The fix did not hold."}), None,
                     {"report": [rep["report_id"]]})
         raise AssertionError(f"no driver for {route}")
@@ -267,8 +270,9 @@ class AccessLogging(unittest.TestCase):
         failures = []
         for route in routes:
             literal, scope, _purpose = access._SEAL[route]
+            call, card, must = self._drive(route)
             before = self._access_ids()
-            r, card, must = self._drive(route)
+            r = call()
             if not 200 <= r.status_code < 300:
                 failures.append(f"{route}: answered {r.status_code}")
                 continue
