@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**100 modules · 518 public symbols**
+**100 modules · 519 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -615,6 +615,7 @@ The fictional register, in ONE place (D5 piece 2).
 G-22 arc step 5 — the SEALED PROOF-REPORT EXPORT (a file a skeptic runs the
 
 - `def export_card` — Read the sealed proof for `card_id`'s tenant and return a
+- `def export_card_scoped` — The CARD-SCOPED export (format version 2, the lead's D12): the
 - `def read_export` — Read an export FILE back into the bytes-bearing form `verify_export`
 - `def write_export` — Serialize an export to a FILE — sorted keys + indent so a human and a
 
