@@ -211,7 +211,7 @@ T0 ordinary registration under R209/PR293; source-authoring values only, PROVISI
 
 ## Appeal clock settings — 2026-10-31 (maker 6747, unit appeal-escalation-clock, branch `claude/c-appeal-clock-6747`; the numbers are provisional and the hand renumbers at landing)
 
-*Set under ruling 72 as amended by ruling 209 by the hand, under the campaign's decision record `STREAMS/QUESTIONS/Q-005-SUBSTITUTE-1.md` (a path outside this repository; D3, D4, D12). Each binds the fictional campus; `send_policy` is platform-wide, so per-campus values are a later schema act. Marked PROVISIONAL where each lives.*
+*Set under ruling 72 as amended by ruling 209 by the hand, under the campaign's decision record `STREAMS/QUESTIONS/Q-005-SUBSTITUTE-1.md` (a campaign path, not a file in this repository; D3, D4, D12). No value here binds a real campus; `send_policy` is platform-wide, so per-campus values are a later schema act. Marked PROVISIONAL where each lives.*
 
 | # | value | where it lives (at the commit named) | set by · date | reason / derivation | what would change it | brought? | ratified? |
 |---|---|---|---|---|---|---|---|

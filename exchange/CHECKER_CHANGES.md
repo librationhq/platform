@@ -2230,7 +2230,7 @@ The apply harness printed:
 - **Rulings cited:** 64 at `exchange/RULINGS_2026-09-24.md:78` and 89 at `exchange/RULINGS_2026-09-24.md:989`, on the path an instrument edit takes to main; 123 at `exchange/RULINGS_2026-09-30.md:15`, on re-binding the replay's sources; 235 at `exchange/RULINGS_2026-10-11.md:5`, on who writes this entry; 241 at `exchange/RULINGS_2026-10-11.md:29`, on the re-worded lines; PR-187(1) at `exchange/PRESUMED_RULINGS.md:1905-1908`, on the bound-file corrections.
 - **Appended 2026-10-26T22:24Z by maker 6678, on branch `claude/c-pg1-delivery-6678`, stacked on `693d05a44`:** this branch's fifth commit changes two files and adds this line, with nothing above it edited. The first is `packages/spine/api/oncall_roster.py`: the roster route refuses, with 422 and nothing written, a seat ref that is a way to reach a person. Its witness is `packages/spine/tests/test_page_delivery.py`. No instrument file, pin, digest, register row or migration moves. **Revert**, superseding the four-commit line above: `git revert --no-edit <this line's commit> 693d05a44ebc687c85d9457ced717ce2949a6507 71f43e604618c46a7552f6d5daa77c196b58baac 055368afadbae58060aff0059e665585b0a25fd4 372352a3eb38d0e0f9aece904628ed19c0b1a50f`, newest first, all five together, never one alone.
 
-## 35 (provisional, appeal-escalation-clock) · 2026-10-31 — the appeal clock's migration entries, its db-apply probe, the living loop's stop order and its re-bind, on a branch stacked on PG-1 (rulings 64, 123 and 241)
+## 35 (provisional, appeal-escalation-clock) · 2026-10-31 — the appeal clock's migration entries, its db-apply probe, a new organ named in the living-loop test's organ list and that file's re-bind, on a branch stacked on PG-1 (rulings 64, 123 and 241)
 
 *Written by maker 6747 inside branch `claude/c-appeal-clock-6747`, stacked on PG-1's head `824eacc89` (itself on main `7d9185ace`); unlanded. The number is provisional: the hand gives the number at integration, after entry 34. Nothing above this entry is edited.*
 
@@ -2244,9 +2244,10 @@ The apply harness printed:
   - The living loop: its end-to-end test refused the stop order (`… 'page', 'appeal_clock', 'page_delivery'] != [… 'page', 'page_delivery']`, in the run of 2026-10-31T16:32:47Z-16:39:20Z), because the beat gained one organ.
 - **Ruling 123, for the living loop:**
   - 1 and 2: owed; each is entered by a later dated line.
-  - 3: one digest for the one changed bound file, from → to, as listed above.
+  - 3: the single bound file that changed has its digest moved, from → to, as listed above.
   - 4: the refusal came first. `check_source()` refused `packages/spine/tests/test_living_loop.py` at commit `3d7d5a12bf446b1aff9ed27fab4f41794bf75454` (2026-10-31T16:39:31Z), and returned after the re-bind.
   - 5: this entry, the revert below and the digest line.
-- **Revert:** `git revert --no-edit <this entry's commit> 3d7d5a12bf446b1aff9ed27fab4f41794bf75454 da7a4db3ce686d13287b18738a355e17cc9267ff` (newest first, all three together, never one alone; the oldest also carries the migration, which leaves with its entries).
+- **Revert:** `git revert --no-edit <this entry's commit> 3d7d5a12bf446b1aff9ed27fab4f41794bf75454 da7a4db3ce686d13287b18738a355e17cc9267ff` (newest first, all three together, never one alone; the migration rides in the oldest of the three and leaves with its entries).
 - **Digest:** the next digest after the landing.
 - **Rulings cited:** 64 at `exchange/RULINGS_2026-09-24.md:78`, on the path an instrument edit takes to main; 123 at `exchange/RULINGS_2026-09-30.md:15`, on re-binding the replay's sources; 241 at `exchange/RULINGS_2026-10-11.md:29`, on the words.
+- **Re-worded in place, 2026-10-31,** by maker 6751 on `claude/c-appeal-clock-6751` (stacked on this branch's head `a77697df0`): wording only, in this entry; no instrument file, pin or digest moved.

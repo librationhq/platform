@@ -23,14 +23,16 @@ one page is the appeal's `appeal_pickup` page (subject: the appeal id, so one
 per appeal ever, `page_one_per_subject`), written to the on-call contact:
   * DANGER (the tripwire verdict sealed on `appeal.opened`, never a second
     judgment): at once, at any hour — except where the governed handoff pages
-    it. The handoff discovers exactly the bare card an un-anchored danger
-    appeal births (`triage/handoff.py`, `_APPEAL_ENGAGED`) on a fictional
-    campus, so that appeal gets no `appeal_pickup` page from here. Every other
+    it. The handoff's pass for a bare appeal card (`_APPEAL_ENGAGED` in
+    `triage/handoff.py`) finds just the card an un-anchored danger appeal is
+    given at birth when its campus is fictional, and pages it, so that appeal
+    gets no `appeal_pickup` page from here. Every other
     danger appeal (an anchored one, whose engaged card has a web report the
     handoff's passes do not discover; one on a terminal card or a card whose
     hold ran or is live; a joined one) is paged here, once. The discriminator
-    is read from records at each sweep: the campus is fictional, the appeal is
-    un-anchored, its card carries no report, and no earlier appeal rides it.
+    is read from records at each sweep: a synthetic tenant row, an appeal
+    with no anchor, a card that carries no report, and no earlier appeal on
+    that card.
   * AFTER HOURS (`window_at` says so, or the campus has no window): on the
     next sweep under the row `appeal_after_hours_pickup` = `at_once`; under
     `next_opening`, not until the window opens, then the business-hours clock
@@ -44,7 +46,7 @@ per appeal ever, `page_one_per_subject`), written to the on-call contact:
 
 **THE ANSWER CLOCK** asks whether a named human has sealed the answer
 (`appeal.answered`, the only act that stops it). At `appeal_answer_hours`
-from receipt it RE-ROUTES the appeal in one transaction under the appeal's row
+from receipt it RE-ROUTES the appeal, as one transaction that holds its row
 lock: `routed_to` becomes the roster's current backup seat (the highest
 revision with a primary, its `backup` row, counted only when that seat is an
 active seat of this campus), the step is sealed as

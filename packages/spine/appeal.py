@@ -164,8 +164,8 @@ un-anchored.
   * Not built: the SMS door (its receipt carries no id to anchor on, and a
     keyword needs new reply sentences), ~~a page or an escalation clock for
     an unanswered appeal,~~ and the departed member's non-SSO door.
-    — corrected 2026-10-31 (the appeal clock): the page and the clock are
-    built, in `appeal_clock.py`. Still not built beside those two doors: a
+    — corrected 2026-10-31 (the appeal clock): `appeal_clock.py` now pages
+    and times an unanswered appeal. Still not built beside those two doors: a
     claim ("I hold this") as a pickup act, the coalescing of ordinary pages,
     and the console's health field for the overdue count and a missing
     backup (`appeal_clock.py` names each).
