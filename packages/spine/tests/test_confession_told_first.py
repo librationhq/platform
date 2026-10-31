@@ -771,9 +771,9 @@ class ConfessionToldFirst(unittest.TestCase):
             return cur.fetchone()
 
     def _record_fixture(self):
-        """A card that reached a terminal, was REOPENED for correction by a
-        named human through the served route, and then carried a harm
-        correction whose confession has ENDED (a named human's resolve,
+        """W7's card: it rests at a terminal, a named operator opens it
+        again through the served route (§5.9's act), and it then carries a
+        harm correction whose confession has ENDED (a named human's resolve,
         `lifecycle.py`'s writer) and is NOT told first: the harmed person
         has no channel and nobody walked them. Canon's order (§5.9): the
         terminal, the reopen, the correction, the confession, its end. A
