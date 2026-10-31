@@ -1,0 +1,788 @@
+"""THE APPEAL'S TWO CLOCKS — each failure mode named before its code
+(`packages/spine/appeal_clock.py`; the campaign's decision record
+STREAMS/QUESTIONS/Q-005-SUBSTITUTE-1.md, D1-D11).
+
+**THE END-TO-END VERDICT** is `test_e2e_*`: a fictional campus whose roster is
+set through `PUT /api/console/oncall/roster`, an un-anchored appeal through
+the real report door after hours, then one real worker beat on the real
+clock over a fake wire: one pickup page, delivered and sealed. The timed
+witnesses below call the organ directly with its witness-only instant `at`,
+because 0112 makes an appeal's `created_at` immutable and no witness may
+backdate it; each names the failure mode it exists for:
+
+  P1  an unpicked appeal in business hours is paged early, late or twice
+      (minute 14: none; minute 15: one; minute 40: still one);
+  P2  after hours the appeal waits for daylight (`at_once`: the first sweep
+      pages), or `next_opening` is ignored (none after hours; none at
+      opening + 14; one at opening + 15);
+  P3  an answer does not stop the pickup clock, or a console read does;
+  P4  an acknowledged pickup page is escalated stale, or paged again;
+  P5  a danger appeal the handoff cannot page is never paged, or paged
+      twice; one the handoff pages is paged a second time by this lane;
+  P6  an appeal shape escapes the clocks (anchored, un-anchored, joined,
+      drained), a drained appeal's clock runs from the drain, or a collapse
+      resets the origin;
+  A1  an answer at 23h59m does not stop the answer clock; none at 24h01m
+      leaves the appeal with its first holder, unsealed and unpaged;
+  A2  a missing or inactive backup is routed to anyway;
+  A3  an overdue appeal is not counted, not re-paged once per period, or
+      paged every sweep; the machine answers it; an answer does not stop it;
+  A4  two workers step one appeal twice, or step an answered one;
+  L1  another campus's seat is paged, or the tenant guard is skipped;
+  L2  an appeal opens an escalation task or touches `stale_pending`;
+  L3  a page or seal carries her words or a reporter ref; the organ returns
+      a ref;
+  L4  her receipt's rendered bytes change when the clock acts;
+  L5  the holder history cannot be read from `spine.events` alone.
+
+Construction: each test mints its own fictional campus (`_campus`) with two
+seats, an on-call contact and a roster row pair, so no test's sweep reads
+another's appeals; the door-driven tests use the seeded fictional campus.
+Surfaces read: `spine.appeals`, `spine.pages`, `spine.event_staging`,
+`spine.events`, the organ's return, the console's routes and her receipt's
+page. First assertion expected to fail before the build: every timed test
+imports the organ and errors at B (ImportError); the end-to-end test fails
+by assertion (no `appeal_pickup` page; no `appeal_clock` in the beat).
+
+Every campus, seat, endpoint and identity here is fictional.
+"""
+import itertools
+import json
+import os
+import pathlib
+import sys
+import threading
+import unittest
+from datetime import datetime, timedelta, timezone
+from unittest import mock
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+
+import psycopg  # noqa: E402
+
+from packages.spine import appeal  # noqa: E402
+from packages.spine.paging import sweep_pages  # noqa: E402
+from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.test_page_delivery import FakeWire  # noqa: E402
+
+T1 = db_util.TENANT
+SEAT, ONCALL, BACKUP, PW = "dean-rivera", "ops-lead", "r-okafor", \
+    "meridian-sandbox"
+AFTER_HOURS = lambda now: "after_hours"        # noqa: E731
+BUSINESS_HOURS = lambda now: "business_hours"  # noqa: E731
+DANGER = "There is smoke and someone is trapped in the Loop Annex elevator."
+_N = itertools.count(1)
+
+
+def _prov(time=None):
+    return {"source": "member_web", "chain": "direct",
+            "time": (time or datetime.now(timezone.utc)).isoformat()}
+
+
+class AppealClock(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_TENANT_ID"] = T1
+        os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
+        from fastapi.testclient import TestClient
+
+        from packages.spine.api.app import app
+        cls.client = TestClient(app)
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        # the seeded campus's roster, through the real route (PG-1): it
+        # points the on-call contact at the primary
+        r = cls.client.post("/api/console/session/login",
+                            json={"handle": SEAT, "password": PW})
+        assert r.status_code == 200, r.text
+        r = cls.client.put("/api/console/oncall/roster",
+                           json={"primary_ref": ONCALL,
+                                 "primary_endpoint": "+15550173",
+                                 "backup_ref": BACKUP,
+                                 "backup_endpoint": "+15550174"})
+        assert r.status_code == 200, r.text
+        cls.client.cookies.clear()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.conn.close()
+        db_util.stop_db()
+
+    def setUp(self):
+        os.environ["SPINE_TENANT_ID"] = T1
+        self.client.cookies.clear()
+        from packages.spine.intake import damper
+        self.enterContext(mock.patch.dict(
+            damper.ADMISSION, {"unverified_per_window": 500}))
+
+    # ── fixtures ─────────────────────────────────────────────────────────
+    def _on(self, tenant, conn=None):
+        (conn or self.conn).execute(
+            "SELECT set_config('app.tenant_id', %s, false)", (tenant,))
+
+    def _q(self, sql, *params, tenant=T1):
+        self._on(tenant)
+        with self.conn.cursor() as cur:
+            cur.execute(sql, params)
+            return cur.fetchall()
+
+    def _campus(self, *, backup=True, backup_active=True, contact=True):
+        """A fresh fictional campus: two seats, the on-call contact on the
+        primary, and roster revision 1 (primary, and backup if asked)."""
+        n = next(_N)
+        tenant = f"00000000-0000-4000-8000-00000000c{n:03d}"
+        primary, second = f"c{n}-primary", f"c{n}-backup"
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.tenants (tenant_id, slug, "
+                        "display_name, synthetic) VALUES (%s, %s, %s, true)",
+                        (tenant, f"clock-{n}", f"Clock {n} College"))
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (tenant,))
+            cur.execute("INSERT INTO spine.operators (tenant_id, handle, "
+                        "display_name, password_hash) VALUES "
+                        "(%s, %s, 'Clock Primary', crypt(%s, gen_salt('bf'))),"
+                        " (%s, %s, 'Clock Backup', crypt(%s, gen_salt('bf')))",
+                        (tenant, primary, PW, tenant, second, PW))
+            if not backup_active:
+                cur.execute("UPDATE spine.operators SET active = false "
+                            "WHERE tenant_id = %s AND handle = %s",
+                            (tenant, second))
+            if contact:
+                cur.execute("INSERT INTO spine.oncall_contacts (tenant_id, "
+                            "contact_ref) VALUES (%s, %s)", (tenant, primary))
+            cur.execute("INSERT INTO spine.oncall_roster (tenant_id, "
+                        "revision, slot, seat_ref, endpoint, set_by) VALUES "
+                        "(%s, 1, 'primary', %s, '+15550175', 'fixture')",
+                        (tenant, primary))
+            if backup:
+                cur.execute("INSERT INTO spine.oncall_roster (tenant_id, "
+                            "revision, slot, seat_ref, endpoint, set_by) "
+                            "VALUES (%s, 1, 'backup', %s, '+15550176', "
+                            "'fixture')", (tenant, second))
+        return tenant, primary, second
+
+    def _open(self, tenant, words="Nobody told me the Clock Hall lift was "
+              "out.", by="sam@example.edu", **kw):
+        self._on(tenant)
+        kw.setdefault("provenance", _prov())
+        return appeal.open_appeal(self.conn, tenant_id=tenant, by=by,
+                                  words=words, where=kw.pop("where", "Clock "
+                                  "Hall"), when=kw.pop("when", "Monday"),
+                                  **kw)
+
+    def _origin(self, tenant, appeal_id):
+        return self._q("SELECT created_at FROM spine.appeals WHERE "
+                       "tenant_id = %s AND appeal_id = %s", tenant,
+                       appeal_id, tenant=tenant)[0][0]
+
+    def _sweep(self, tenant, at, window=BUSINESS_HOURS, now=None,
+               conn=None):
+        from packages.spine import appeal_clock
+        self._on(tenant, conn)
+        return appeal_clock.sweep(conn or self.conn, tenant_id=tenant,
+                                  window_at=window,
+                                  now=now or datetime.now(timezone.utc),
+                                  at=at)
+
+    def _sent(self, tenant, appeal_id, kind=None):
+        """Every `page.sent` this lane wrote for the appeal."""
+        rows = self._q(
+            "SELECT payload FROM spine.event_staging WHERE tenant_id = %s "
+            "AND literal = 'page.sent' AND payload->>'appeal_id' = %s "
+            "ORDER BY created_at, staging_id", tenant, appeal_id,
+            tenant=tenant)
+        return [p for (p,) in rows if kind is None
+                or p["subject_kind"] == kind]
+
+    def _routed(self, tenant, appeal_id):
+        return [p for (p,) in self._q(
+            "SELECT payload FROM spine.event_staging WHERE tenant_id = %s "
+            "AND literal = 'appeal.routed' AND payload->>'appeal_id' = %s "
+            "AND payload ? 'step' ORDER BY created_at", tenant, appeal_id,
+            tenant=tenant)]
+
+    def _untouched(self, tenant, card_id):
+        """L2: no escalation task and no stale_pending, ever."""
+        self.assertEqual(self._q(
+            "SELECT count(*) FROM spine.escalation_tasks WHERE tenant_id = "
+            "%s AND card_id = %s", tenant, card_id, tenant=tenant),
+            [(0,)], "an appeal opened an escalation task")
+        self.assertEqual(self._q(
+            "SELECT stale_pending FROM spine.cards WHERE tenant_id = %s "
+            "AND card_id = %s", tenant, card_id, tenant=tenant),
+            [(False,)], "an appeal touched stale_pending")
+
+    def _as(self, tenant, handle):
+        os.environ["SPINE_TENANT_ID"] = tenant
+        self.addCleanup(os.environ.__setitem__, "SPINE_TENANT_ID", T1)
+        self.client.cookies.clear()
+        r = self.client.post("/api/console/session/login",
+                             json={"handle": handle, "password": PW})
+        self.assertEqual(r.status_code, 200, r.text)
+
+    def _policy(self, key, value):
+        """Set a send_policy row by a new version and restore it after (the
+        table is versioned: each call bumps the version twice, disclosed)."""
+        def put(v):
+            with self.conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO spine.send_policy (policy_key, value, "
+                    "version, ratified_by, ratified_at) SELECT %s, %s, "
+                    "max(version) + 1, 'test fixture (fictional)', "
+                    "'2026-10-31' FROM spine.send_policy "
+                    "WHERE policy_key = %s", (key, json.dumps(v), key))
+        old = self._q("SELECT value FROM spine.send_policy WHERE policy_key "
+                      "= %s ORDER BY version DESC LIMIT 1", key)[0][0]
+        put(value)
+        self.addCleanup(put, old)
+
+    # ── P1 · business hours ─────────────────────────────────────────────
+    def test_p1_BUSINESS_HOURS_pages_at_minute_15_and_not_14(self):
+        t, primary, _ = self._campus()
+        a = self._open(t)["appeal_id"]
+        o = self._origin(t, a)
+        self._sweep(t, o + timedelta(minutes=14))
+        self.assertEqual(self._sent(t, a, "appeal_pickup"), [],
+                         "paged before the pickup clock ran out")
+        out = self._sweep(t, o + timedelta(minutes=15))
+        self.assertEqual(out["pickup_pages"], 1, out)
+        self._sweep(t, o + timedelta(minutes=40))
+        [page] = self._sent(t, a, "appeal_pickup")
+        self.assertEqual((page["contact"], page["class"], page["clock"]),
+                         (primary, "ordinary", "appeal_pickup"))
+
+    # ── P2 · after hours ────────────────────────────────────────────────
+    def test_p2_AFTER_HOURS_pages_on_the_first_sweep(self):
+        t, _, _ = self._campus()
+        a = self._open(t)["appeal_id"]
+        out = self._sweep(t, self._origin(t, a) + timedelta(minutes=1),
+                          window=AFTER_HOURS)
+        self.assertEqual(out["pickup_pages"], 1, out)
+        self.assertEqual(len(self._sent(t, a, "appeal_pickup")), 1)
+
+    def test_p2_NEXT_OPENING_defers_the_pickup_to_the_window(self):
+        self._policy("appeal_after_hours_pickup", {"rule": "next_opening"})
+        t, _, _ = self._campus()
+        a = self._open(t)["appeal_id"]
+        o = self._origin(t, a)
+        opening = (o + timedelta(hours=1)).replace(second=0, microsecond=0)
+
+        def window(moment):
+            return "business_hours" if moment >= opening else "after_hours"
+        self._sweep(t, o + timedelta(minutes=30), window,
+                    now=opening - timedelta(minutes=30))
+        self.assertEqual(self._sent(t, a), [], "paged after hours under "
+                         "next_opening")
+        at = opening + timedelta(minutes=14)
+        self._sweep(t, at, window, now=at)
+        self.assertEqual(self._sent(t, a), [], "paged before opening + 15")
+        at = opening + timedelta(minutes=15)
+        self._sweep(t, at, window, now=at)
+        self.assertEqual(len(self._sent(t, a, "appeal_pickup")), 1)
+
+    # ── P3 · what stops it, and what does not ───────────────────────────
+    def test_p3_an_ANSWER_stops_the_pickup_clock(self):
+        t, primary, _ = self._campus()
+        a = self._open(t)["appeal_id"]
+        self._as(t, primary)
+        r = self.client.post(f"/api/console/appeals/{a}/answer",
+                             json={"outcome": "covered",
+                                   "reason": "The notice log shows it."})
+        self.assertEqual(r.status_code, 200, r.text)
+        self._sweep(t, self._origin(t, a) + timedelta(minutes=15))
+        self.assertEqual(self._sent(t, a), [], "an answered appeal paged")
+
+    def test_p3_a_CONSOLE_READ_does_not_stop_it(self):
+        t, primary, _ = self._campus()
+        a = self._open(t)["appeal_id"]
+        self._as(t, primary)
+        r = self.client.get("/api/console/appeals")
+        self.assertIn(a, r.text)
+        self._sweep(t, self._origin(t, a) + timedelta(minutes=15))
+        self.assertEqual(len(self._sent(t, a, "appeal_pickup")), 1)
+
+    # ── P4 · an acknowledged page ───────────────────────────────────────
+    def test_p4_an_ACKNOWLEDGED_pickup_page_is_not_escalated_or_repaged(self):
+        t, primary, _ = self._campus()
+        a = self._open(t)["appeal_id"]
+        b = self._open(t, by="lee@example.edu", words="Nobody told me the "
+                       "Clock Annex doors were locked.")["appeal_id"]
+        self._sweep(t, self._origin(t, b) + timedelta(minutes=15))
+        [pa] = self._sent(t, a, "appeal_pickup")
+        [pb] = self._sent(t, b, "appeal_pickup")
+        self._as(t, primary)
+        r = self.client.post(
+            f"/api/console/pages/{pa['page_id']}/acknowledge", json={})
+        self.assertEqual(r.status_code, 200, r.text)
+        # both deadlines run out (a page row's deadline is mutable; the
+        # appeal's created_at is not, and is never touched)
+        self._q("UPDATE spine.pages SET ack_deadline = now() - interval "
+                "'1 minute' WHERE tenant_id = %s AND page_id IN (%s, %s) "
+                "RETURNING page_id", t, pa["page_id"], pb["page_id"],
+                tenant=t)
+        self._on(t)
+        sweep_pages(self.conn, tenant_id=t, window_at=AFTER_HOURS)
+        stale = {p["page_id"] for (p,) in self._q(
+            "SELECT payload FROM spine.event_staging WHERE tenant_id = %s "
+            "AND literal = 'page.stale_escalated'", t, tenant=t)}
+        self.assertEqual(stale, {pb["page_id"]},
+                         "the acknowledged page was escalated stale, or the "
+                         "unacknowledged one was not")
+        self._sweep(t, self._origin(t, b) + timedelta(minutes=50))
+        self.assertEqual(len(self._sent(t, a, "appeal_pickup")), 1)
+
+    # ── P5 · danger ─────────────────────────────────────────────────────
+    def _closed_report(self, tenant):
+        from packages.spine.intake import damper
+        self._on(tenant)
+        r = damper.submit_report(
+            self.conn, tenant_id=tenant, source_channel="member_web",
+            reporter_ref="ria@example.edu", verification_tier="unverified",
+            content_text="The Clock Hall east lights are out.",
+            provenance=_prov())
+        self.assertEqual(r["disposition"], "admitted", r)
+        card = self._q("SELECT card_id::text FROM spine.reports WHERE "
+                       "tenant_id = %s AND report_id = %s", tenant,
+                       r["report_id"], tenant=tenant)[0][0]
+        self._q("UPDATE spine.cards SET base = 'closed_not_campus' WHERE "
+                "tenant_id = %s AND card_id = %s RETURNING card_id", tenant,
+                card, tenant=tenant)
+        return r["report_id"], card
+
+    def test_p5_DANGER_on_a_TERMINAL_card_pages_at_once_at_2am_and_2pm(self):
+        for hour, window in ((2, AFTER_HOURS), (14, BUSINESS_HOURS)):
+            t, _, _ = self._campus()
+            report_id, card = self._closed_report(t)
+            a = self._open(t, words=DANGER, by=None,
+                           report_id=report_id)["appeal_id"]
+            now = datetime(2026, 10, 28, hour, 0, tzinfo=timezone.utc)
+            o = self._origin(t, a)
+            out = self._sweep(t, o + timedelta(seconds=30), window, now=now)
+            self.assertEqual(out["danger_pages"], 1, (hour, out))
+            self._sweep(t, o + timedelta(minutes=20), window, now=now)
+            [page] = self._sent(t, a, "appeal_pickup")
+            self.assertEqual(page["class"], "danger")
+            self.assertEqual(self._q(
+                "SELECT count(*) FROM spine.pages WHERE tenant_id = %s AND "
+                "card_id = %s", t, card, tenant=t), [(1,)], hour)
+            self._untouched(t, card)
+
+    def test_p5_DANGER_unanchored_is_paged_by_the_HANDOFF_and_not_again(self):
+        from packages.spine import worker
+        t, _, _ = self._campus()
+        opened = self._open(t, words=DANGER, by="kai@example.edu")
+        self._on(t)
+        out = worker.beat(self.conn, tenant_id=t, adapter=FakeWire(),
+                          window_at=AFTER_HOURS)
+        self.assertEqual(out["appeal_clock"]["danger_pages"], 0, out)
+        self.assertEqual(self._q(
+            "SELECT subject_kind FROM spine.pages WHERE tenant_id = %s AND "
+            "card_id = %s", t, opened["card_id"], tenant=t),
+            [("emergency_handoff",)],
+            "the un-anchored danger appeal was not paged exactly once")
+        self._sweep(t, self._origin(t, opened["appeal_id"])
+                    + timedelta(minutes=20), AFTER_HOURS)
+        self.assertEqual(self._sent(t, opened["appeal_id"], "appeal_pickup"),
+                         [])
+
+    def test_p5_the_SHAPES_measured_JOINED_and_LIVE_HOLD_danger(self):
+        """Measured: a second person's same-words danger appeal joined to
+        the first's card is not paged by the handoff for itself (one episode
+        per card), so this lane pages it; an anchored danger appeal on a
+        card whose hold is live (its report tripped the wire) is not
+        engaged again and not discovered (the card has a web report), so
+        this lane pages it."""
+        t, _, _ = self._campus()
+        first = self._open(t, words=DANGER, by="kai@example.edu")
+        joined = self._open(t, words=DANGER, by="noor@example.edu")
+        self.assertEqual(joined["card_id"], first["card_id"])
+        self.assertFalse(joined["collapsed"])
+        from packages.spine import worker
+        self._on(t)
+        worker.beat(self.conn, tenant_id=t, adapter=FakeWire(),
+                    window_at=AFTER_HOURS)
+        self.assertEqual(self._sent(t, first["appeal_id"], "appeal_pickup"),
+                         [])
+        [page] = self._sent(t, joined["appeal_id"], "appeal_pickup")
+        self.assertEqual(page["class"], "danger")
+        # the live hold: a report whose own words tripped the wire
+        from packages.spine.intake import damper
+        self._on(t)
+        r = damper.submit_report(
+            self.conn, tenant_id=t, source_channel="member_web",
+            reporter_ref="ria@example.edu", verification_tier="unverified",
+            content_text="Smoke is pouring out of the Clock Hall boiler "
+            "room and someone is trapped.", provenance=_prov())
+        live = self._open(t, words=DANGER, by=None,
+                          report_id=r["report_id"])
+        self._sweep(t, self._origin(t, live["appeal_id"])
+                    + timedelta(seconds=30), AFTER_HOURS)
+        self.assertEqual(len(self._sent(t, live["appeal_id"],
+                                        "appeal_pickup")), 1)
+
+    # ── P6 · every shape, from receipt ──────────────────────────────────
+    def test_p6_EVERY_SHAPE_gets_the_pickup_clock(self):
+        from packages.spine.intake import damper
+        t, _, _ = self._campus()
+        un = self._open(t)
+        joined = self._open(t, by="lee@example.edu")
+        self.assertEqual(joined["card_id"], un["card_id"])
+        self._on(t)
+        r = damper.submit_report(
+            self.conn, tenant_id=t, source_channel="member_web",
+            reporter_ref="ria@example.edu", verification_tier="unverified",
+            content_text="The Clock Hall west stairs are dark.",
+            provenance=_prov())
+        anchored = self._open(t, by=None, report_id=r["report_id"],
+                              words="I was never told about the stairs.")
+        last = max(self._origin(t, x["appeal_id"])
+                   for x in (un, joined, anchored))
+        self._sweep(t, last + timedelta(minutes=15))
+        for shape in (un, joined, anchored):
+            [page] = self._sent(t, shape["appeal_id"], "appeal_pickup")
+            self.assertEqual(page["subject_id"], shape["appeal_id"])
+
+    def test_p6_a_DRAINED_appeal_runs_from_RECEIPT_not_the_drain(self):
+        from packages.spine.intake import damper
+        t, _, _ = self._campus()
+        words = "Nobody told me the Clock Court gate was shut."
+        received = datetime.now(timezone.utc) - timedelta(minutes=20)
+        with self.conn.cursor() as cur:
+            self._on(t)
+            # the queue row as the door writes it, received 20 minutes ago
+            cur.execute(
+                "INSERT INTO spine.intake_overflow (tenant_id, payload, "
+                "priority) VALUES (%s, %s, %s)",
+                (t, json.dumps({
+                    "source_channel": "member_web",
+                    "reporter_ref": "queued@example.edu",
+                    "verification_tier": "unverified",
+                    "content_text": words, "provenance": _prov(received),
+                    "occurred_at": None,
+                    "appeal": {"where": "Clock Court", "when": "Friday",
+                               "report_id": None}}),
+                 damper.priority_of(words)))
+        self._on(t)
+        damper.drain_overflow(self.conn, tenant_id=t,
+                              source_channel="member_web")
+        [(a, created)] = self._q("SELECT appeal_id::text, created_at FROM "
+                                 "spine.appeals WHERE tenant_id = %s", t,
+                                 tenant=t)
+        self.assertGreater(created - received, timedelta(minutes=19))
+        out = self._sweep(t, None)
+        self.assertEqual(out["pickup_pages"], 1,
+                         "the drained appeal's clock ran from the drain")
+        self.assertEqual(len(self._sent(t, a, "appeal_pickup")), 1)
+
+    def test_p6_a_COLLAPSE_never_resets_the_origin(self):
+        t, _, _ = self._campus()
+        a = self._open(t)
+        again = self._open(t, words="And the Clock Hall stairs too.")
+        self.assertTrue(again["collapsed"])
+        self.assertEqual(again["appeal_id"], a["appeal_id"])
+        self._sweep(t, self._origin(t, a["appeal_id"])
+                    + timedelta(minutes=15))
+        self.assertEqual(len(self._sent(t, a["appeal_id"],
+                                        "appeal_pickup")), 1)
+        self.assertEqual(self._q("SELECT count(*) FROM spine.appeals WHERE "
+                                 "tenant_id = %s", t, tenant=t), [(1,)])
+
+    # ── A1 · the answer clock ───────────────────────────────────────────
+    def test_a1_an_ANSWER_at_23h59_stops_the_answer_clock(self):
+        t, primary, _ = self._campus()
+        a = self._open(t)["appeal_id"]
+        o = self._origin(t, a)
+        self._sweep(t, o + timedelta(hours=23, minutes=59))
+        self._on(t)
+        appeal.answer_appeal(self.conn, tenant_id=t, appeal_id=a, by=primary,
+                             outcome="covered", reason="The log shows it.")
+        for hours in (24.02, 100):
+            self._sweep(t, o + timedelta(hours=hours))
+        self.assertEqual(self._sent(t, a, "appeal_answer"), [])
+        self.assertEqual(self._routed(t, a), [])
+
+    def test_a1_none_at_24h01_REROUTES_to_the_BACKUP_sealed_and_paged(self):
+        from packages.spine import page_delivery
+        t, primary, second = self._campus()
+        a = self._open(t)["appeal_id"]
+        o = self._origin(t, a)
+        out = self._sweep(t, o + timedelta(hours=24, minutes=1))
+        self.assertEqual((out["rerouted"], out["no_backup"]), (1, 0), out)
+        self.assertEqual(self._q("SELECT routed_to FROM spine.appeals WHERE "
+                                 "tenant_id = %s AND appeal_id = %s", t, a,
+                                 tenant=t), [(second,)])
+        [seal] = self._routed(t, a)
+        self.assertEqual(
+            {k: seal[k] for k in ("appeal_id", "to", "from", "step", "clock",
+                                  "_actor")},
+            {"appeal_id": a, "to": second, "from": primary, "step": 2,
+             "clock": "appeal_answer",
+             "_actor": {"type": "system_job", "ref": "appeal_clock.sweep"}})
+        self.assertEqual(datetime.fromisoformat(seal["deadline"]),
+                         o + timedelta(hours=24))
+        [page] = self._sent(t, a, "appeal_answer")
+        self.assertEqual((page["contact"], page["step"]), (second, 2))
+        self._on(t)
+        page_delivery.beat(self.conn, tenant_id=t, wire=FakeWire())
+        [(delivered,)] = self._q(
+            "SELECT payload FROM spine.event_staging WHERE tenant_id = %s "
+            "AND literal = 'page.delivery_attempted' AND "
+            "payload->>'page_id' = %s", t, page["page_id"], tenant=t)
+        # the honest closure until the backup's delivery lands: the backup
+        # holds it and is the page's contact; the wire was the primary's
+        self.assertEqual((delivered["slot"], delivered["seat_ref"]),
+                         ("primary", primary))
+
+    # ── A2 · no backup ──────────────────────────────────────────────────
+    def test_a2_NO_BACKUP_and_an_INACTIVE_backup_keep_the_holder(self):
+        for kw in ({"backup": False}, {"backup_active": False}):
+            t, primary, _ = self._campus(**kw)
+            a = self._open(t)["appeal_id"]
+            out = self._sweep(t, self._origin(t, a)
+                              + timedelta(hours=24, minutes=1))
+            self.assertEqual((out["rerouted"], out["no_backup"]), (0, 1),
+                             (kw, out))
+            self.assertEqual(self._q(
+                "SELECT routed_to FROM spine.appeals WHERE tenant_id = %s "
+                "AND appeal_id = %s", t, a, tenant=t), [(primary,)], kw)
+            [seal] = self._routed(t, a)
+            self.assertEqual((seal["backup"], seal["to"]),
+                             ("none_configured", primary), kw)
+            [page] = self._sent(t, a, "appeal_answer")
+            self.assertEqual(page["contact"], primary, kw)
+
+    # ── A3 · overdue ────────────────────────────────────────────────────
+    def test_a3_OVERDUE_at_48h01_is_counted_listed_and_paged_per_period(self):
+        t, primary, second = self._campus()
+        old = self._open(t)["appeal_id"]
+        newer = self._open(t, by="lee@example.edu",
+                           words="Nobody told me the Clock Annex doors were "
+                           "locked.")["appeal_id"]
+        hold = self._open(t, words=DANGER, by="kai@example.edu")["appeal_id"]
+        o = self._origin(t, old)
+        out = self._sweep(t, o + timedelta(hours=48, minutes=1))
+        self.assertGreaterEqual(out["overdue"], 1, out)
+        self._as(t, primary)
+        listed = [x["appeal_id"] for x in
+                  self.client.get("/api/console/appeals").json()["appeals"]]
+        self.assertEqual(listed, [hold, old, newer],
+                         "an overdue appeal does not lead after live holds")
+
+        def periods():
+            return sorted((p.get("period"), p["contact"])
+                          for p in self._sent(t, old, "appeal_answer")
+                          if "period" in p)
+        self.assertEqual(periods(), [(2, second), (2, primary)])
+        self._sweep(t, o + timedelta(hours=71, minutes=59))
+        self.assertEqual(len(periods()), 2, "re-paged inside one period")
+        self._sweep(t, o + timedelta(hours=72, minutes=1))
+        self.assertEqual(periods(), [(2, second), (2, primary),
+                                     (3, second), (3, primary)])
+
+    def test_a3_the_MACHINE_never_ANSWERS_and_an_answer_STOPS_every_clock(
+            self):
+        t, primary, _ = self._campus()
+        a = self._open(t)["appeal_id"]
+        o = self._origin(t, a)
+        self._sweep(t, o + timedelta(hours=100))
+        self.assertEqual(self._q(
+            "SELECT count(*) FROM spine.event_staging WHERE tenant_id = %s "
+            "AND literal = 'appeal.answered' AND payload->>'appeal_id' = %s",
+            t, a, tenant=t), [(0,)])
+        self.assertNotEqual(self._q("SELECT state FROM spine.appeals WHERE "
+                                    "tenant_id = %s AND appeal_id = %s", t, a,
+                                    tenant=t)[0][0], "answered")
+        before = len(self._sent(t, a))
+        self._as(t, primary)
+        r = self.client.post(f"/api/console/appeals/{a}/answer",
+                             json={"outcome": "correctly_not_covered",
+                                   "reason": "The fault was elsewhere."})
+        self.assertEqual(r.status_code, 200, r.text)
+        self._sweep(t, o + timedelta(hours=120))
+        self.assertEqual(len(self._sent(t, a)), before,
+                         "an answered appeal was paged")
+
+    # ── A4 · the race ───────────────────────────────────────────────────
+    def test_a4_two_workers_STEP_ONCE_and_an_answer_first_PREVENTS_it(self):
+        t, primary, _ = self._campus()
+        a = self._open(t)["appeal_id"]
+        at = self._origin(t, a) + timedelta(hours=24, minutes=1)
+        conns = [psycopg.connect(db_util.DSN, autocommit=True)
+                 for _ in range(2)]
+        for c in conns:
+            self.addCleanup(c.close)
+        gate, errors = threading.Barrier(2), []
+
+        def run(c):
+            try:
+                gate.wait()
+                self._sweep(t, at, conn=c)
+            except Exception as exc:  # noqa: BLE001 — reported below
+                errors.append(exc)
+        threads = [threading.Thread(target=run, args=(c,)) for c in conns]
+        for th in threads:
+            th.start()
+        for th in threads:
+            th.join()
+        self.assertEqual(errors, [])
+        self.assertEqual(len(self._routed(t, a)), 1)
+        self.assertEqual(len([p for p in self._sent(t, a, "appeal_answer")
+                              if p.get("step") == 2]), 1)
+        b = self._open(t, by="lee@example.edu",
+                       words="Nobody told me the Clock Annex doors were "
+                       "locked.")["appeal_id"]
+        self._on(t)
+        appeal.answer_appeal(self.conn, tenant_id=t, appeal_id=b, by=primary,
+                             outcome="covered", reason="The log shows it.")
+        self._sweep(t, self._origin(t, b) + timedelta(hours=24, minutes=1))
+        self.assertEqual(self._routed(t, b), [])
+
+    # ── L1 · two campuses ───────────────────────────────────────────────
+    def test_l1_ANOTHER_CAMPUS_is_never_paged_and_the_GUARD_runs_first(self):
+        ta, pa, sa = self._campus()
+        tb, pb, sb = self._campus()
+        a = self._open(ta)["appeal_id"]
+        b = self._open(tb)["appeal_id"]
+        at = self._origin(ta, a) + timedelta(hours=48, minutes=1)
+        from packages.spine import appeal_clock
+        self._on(ta)
+        with self.assertRaises(Exception, msg="the tenant guard did not run "
+                               "before the sweep's reads"):
+            appeal_clock.sweep(self.conn, tenant_id=tb, at=at)
+        self._sweep(tb, at)
+        self.assertEqual(self._sent(ta, a), [], "B's sweep paged A")
+        self._sweep(ta, at)
+        for tenant, x, seats in ((ta, a, {pa, sa}), (tb, b, {pb, sb})):
+            contacts = {p["contact"] for p in self._sent(tenant, x)}
+            self.assertTrue(contacts, tenant)
+            self.assertLessEqual(contacts, seats,
+                                 "a page named another campus's seat")
+        rows = self._q("SELECT DISTINCT contact_ref FROM spine.pages WHERE "
+                       "tenant_id = %s", ta, tenant=ta)
+        self.assertLessEqual({r for (r,) in rows}, {pa, sa})
+
+    # ── L2, L3 · no task, content-minimal, counts only ──────────────────
+    def test_l3_PAGES_and_SEALS_are_CONTENT_MINIMAL_and_returns_COUNTS(self):
+        t, _, _ = self._campus()
+        words = "Nobody told me the Clock Hall boiler was off."
+        opened = self._open(t, words=words, by="private-ref@example.edu")
+        a = opened["appeal_id"]
+        o = self._origin(t, a)
+        outs = [self._sweep(t, o + timedelta(hours=h))
+                for h in (0.3, 24.02, 48.02)]
+        base = {"page_id", "subject_kind", "subject_id", "contact",
+                "channel", "ack_deadline", "_actor"}
+        sent = self._sent(t, a)
+        self.assertEqual(len(sent), 4, sent)
+        for p in sent:
+            extra = set(p) - base
+            self.assertIn(extra, ({"appeal_id", "clock", "step", "class"},
+                                  {"appeal_id", "clock", "period", "class"}),
+                          p)
+        blobs = json.dumps([sent, self._routed(t, a), self._q(
+            "SELECT contact_ref, subject_id::text FROM spine.pages WHERE "
+            "tenant_id = %s", t, tenant=t)])
+        for needle in (words, "Clock Hall boiler", "private-ref"):
+            self.assertNotIn(needle, blobs)
+        for out in outs:
+            for value in out.values():
+                self.assertIsInstance(value, int, out)
+        self._untouched(t, opened["card_id"])
+
+    # ── L4 · her receipt ────────────────────────────────────────────────
+    def test_l4_her_RECEIPT_bytes_do_not_change_when_the_clock_acts(self):
+        r = self.client.post("/api/reports", json={
+            "reporter_ref": "rae@example.edu",
+            "content_text": "Nobody told me the Meridian Hall lift was out.",
+            "appeal": {"where": "Meridian Hall", "when": "Tuesday"}}).json()
+        self.assertEqual(r["words"], appeal.HELD, r)
+        receipt, a = r["receipt"], r["appeal_id"]
+        page = self.client.get(f"/r/{receipt}").text
+        self.assertNotIn(receipt, page)
+        o = self._origin(T1, a)
+        for hours in (24.02, 48.02):
+            self._sweep(T1, o + timedelta(hours=hours))
+            again = self.client.get(f"/r/{receipt}").text
+            self.assertNotIn(receipt, again)
+            self.assertTrue(again == page, "her receipt's bytes moved")
+        self.assertEqual(len(self._routed(T1, a)), 1)
+
+    # ── L5 · the chain ──────────────────────────────────────────────────
+    def test_l5_the_HOLDER_HISTORY_is_read_from_the_CHAIN_alone(self):
+        from packages.spine.store.fold import fold_staging
+        t, primary, second = self._campus()
+        a = self._open(t)["appeal_id"]
+        o = self._origin(t, a)
+        self._sweep(t, o + timedelta(minutes=15))
+        self._sweep(t, o + timedelta(hours=24, minutes=1))
+        [pickup] = self._sent(t, a, "appeal_pickup")
+        self._as(t, primary)
+        self.assertEqual(self.client.post(
+            f"/api/console/pages/{pickup['page_id']}/acknowledge",
+            json={}).status_code, 200)
+        self.assertEqual(self.client.post(
+            f"/api/console/appeals/{a}/answer",
+            json={"outcome": "covered", "reason": "Checked."}).status_code,
+            200)
+        self._on(t)
+        fold_staging(self.conn, tenant_id=t)
+        chain = [(lit, p.get("to"), p.get("subject_kind"))
+                 for lit, p in self._q(
+                     "SELECT literal, payload FROM spine.events WHERE "
+                     "tenant_id = %s AND (payload->>'appeal_id' = %s OR "
+                     "payload->>'page_id' = %s) ORDER BY seq", t, a,
+                     pickup["page_id"], tenant=t)]
+        self.assertEqual(
+            [c for c in chain if c[0] != "page.sent"],
+            [("appeal.opened", None, None), ("appeal.routed", primary, None),
+             ("appeal.routed", second, None),
+             ("page.acknowledged", None, "appeal_pickup"),
+             ("appeal.answered", None, None)])
+        self.assertEqual(sorted(c[2] for c in chain if c[0] == "page.sent"),
+                         ["appeal_answer", "appeal_pickup"])
+
+    # ── the documented flow, exercised for real ─────────────────────────
+    def test_e2e_an_appeal_after_hours_is_PAGED_and_DELIVERED_by_one_beat(
+            self):
+        """One real beat on the real clock. Walks: the roster set through
+        `PUT /api/console/oncall/roster` (setUpClass), the report door's
+        appeal body, every organ of `worker.beat` in its order (the handoff
+        first, this organ after the page lane, delivery after it) over a
+        fake wire, then a second beat whose chain organ folds the seals.
+        Does not walk: a real window (the seam's after-hours answer), a
+        real wire, the answer clock (24 hours of real time)."""
+        from packages.spine import worker
+        r = self.client.post("/api/reports", json={
+            "reporter_ref": "ivy@example.edu",
+            "content_text": "Nobody told me the Meridian Annex was closed.",
+            "appeal": {"where": "Meridian Annex", "when": "today"}}).json()
+        a = r["appeal_id"]
+        wire = FakeWire()
+        self._on(T1)
+        out = worker.beat(self.conn, tenant_id=T1, adapter=wire,
+                          window_at=AFTER_HOURS)
+        self.assertEqual(out["errors"], {}, out["errors"])
+        self.assertEqual(out.get("appeal_clock", {}).get("pickup_pages"), 1,
+                         out.get("appeal_clock"))
+        [page] = self._sent(T1, a, "appeal_pickup")
+        self.assertEqual(page["contact"], ONCALL)
+        self.assertEqual(len(self._q(
+            "SELECT 1 FROM spine.event_staging WHERE tenant_id = %s AND "
+            "literal = 'page.delivery_attempted' AND payload->>'page_id' = "
+            "%s", T1, page["page_id"])), 1)
+        self.assertTrue(any(page["page_id"] in body
+                            for _, body, _ in wire.sent))
+        self._on(T1)
+        worker.beat(self.conn, tenant_id=T1, adapter=FakeWire(),
+                    window_at=AFTER_HOURS)
+        sealed = {lit for (lit,) in self._q(
+            "SELECT literal FROM spine.events WHERE tenant_id = %s AND "
+            "(payload->>'appeal_id' = %s OR payload->>'page_id' = %s)", T1, a,
+            page["page_id"])}
+        self.assertEqual(sealed, {"appeal.opened", "appeal.routed",
+                                  "page.sent", "page.delivery_attempted"})
+
+
+if __name__ == "__main__":
+    unittest.main()
