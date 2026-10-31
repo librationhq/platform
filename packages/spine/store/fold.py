@@ -196,6 +196,11 @@ HUMAN_ACT_LITERALS = frozenset({
     # machine's act and stays in the default lane.
     "appeal.opened",
     "appeal.answered",
+    # access.py (E10.2, 2026-10-31): the console export's seal. Its one
+    # writer stages the witnessed operator from `require_operator` and has
+    # no machine half, so a seal with nobody in it quarantines rather than
+    # sealing an export no person is accountable for.
+    "access.export_generated",
 })
 
 
