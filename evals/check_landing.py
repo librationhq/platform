@@ -997,8 +997,8 @@ def check_trail(base: str, head: str, paths: list[str], session,
     WHO CAN CAUSE EACH REFUSAL. Every one below is the pull request's: it
     deletes or rewrites the trail, breaks the chain, writes bytes the verifier
     rejects (undecodable bytes among them), deletes `evals/t3_trail.py` or
-    makes it fail to load (`load()` refuses), or touches a governed path with
-    no row. None is a could-not-judge, so none exits 0.
+    makes it raise an exception while it loads (`load()` refuses), or touches
+    a governed path with no row. None is a could-not-judge, so each exits 1.
 
     A BASE WITH NO TRAIL (the range that creates it) has nothing to protect:
     the head's chain must verify, and a governed path touched in that range
@@ -1007,8 +1007,13 @@ def check_trail(base: str, head: str, paths: list[str], session,
     THE CEILING, DISCLOSED: this proves a row was ADDED, not that the row
     describes the change; the doors and the records door judge that. And like
     every check here, check 6 executes whatever check_landing.py and
-    t3_trail.py the branch under test carries (`.github/workflows/door.yml`
-    names that ceiling)."""
+    t3_trail.py the branch under test carries: `.github/workflows/door.yml`
+    names that shape for check_landing.py, and t3_trail.py extends it. One
+    case of it is not a refusal at all. A verifier whose module-level code
+    raises `SystemExit(0)` or calls `os._exit(0)` ends this program inside
+    `load()`, with exit 0 and no check line printed, because `load()` catches
+    `Exception` only. `load()` runs tools/session.py and packages/spine/pii.py
+    the same way, before any check."""
     sealed = frozenset(session.SEALED) | sealed_at(base, trees[base])
     touched = sorted(p for p in paths if p in sealed or p in GOVERNED_FILES
                      or RULINGS_FILE.fullmatch(p))
