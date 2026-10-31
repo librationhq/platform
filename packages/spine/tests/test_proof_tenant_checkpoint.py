@@ -780,5 +780,54 @@ class TheDocumentedFlowsCarryACardFreeEvent(unittest.TestCase):
                                            "unverified": [stray]})
         self.assertEqual(self._base(T_STRAY, card), "resolved")
 
+    def test_W10_the_console_route_serves_a_bundle_both_verifiers_pass(self):
+        """F1 through the documented flow (round 1's item 6): the real
+        writer stages the page; the beat's `_seal` folds and signs; a
+        witnessed operator signs in through the real login seam and
+        `GET /api/console/cards/{card_id}/export` serves the bundle through
+        the TestClient and the real guard; the served bytes go to a file;
+        both verifiers verify that file. RED on 029dfb7f1 in both at
+        `coverage`; GREEN here, with the tenant `anchored:` line."""
+        from fastapi.testclient import TestClient
+        from packages.spine.api.app import app
+        _campus(self.conn, T_W10, "console-route-page")
+        card = _card_event(self.conn, T_W10, "n-w10")
+        _card_free_page(self.conn, T_W10)
+        _seal(self.conn, tenant_id=T_W10, sign=self.sign)
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.operators (tenant_id, handle, "
+                "display_name, password_hash) VALUES (%s,%s,'Registrar "
+                "Quill',crypt(%s,gen_salt('bf')))", (T_W10, SEAT, SEAT_PW))
+        for k, v in (("SPINE_DATABASE_URL", db_util.DSN),
+                     ("SPINE_TENANT_ID", T_W10),
+                     ("SPINE_SESSION_SECRET", "test-session-secret")):
+            if k in os.environ:
+                self.addCleanup(os.environ.__setitem__, k, os.environ[k])
+            else:
+                self.addCleanup(os.environ.pop, k, None)
+            os.environ[k] = v
+        client = TestClient(app)
+        r = client.get(f"/api/console/cards/{card}/export")
+        self.assertEqual(r.status_code, 401, "the guard let a cookieless "
+                         "caller through")
+        r = client.post("/api/console/session/login",
+                        json={"handle": SEAT, "password": SEAT_PW})
+        self.assertEqual(r.status_code, 200, r.text)
+        r = client.get(f"/api/console/cards/{card}/export")
+        self.assertEqual(r.status_code, 200, r.text)
+        path = os.path.join(self.workdir, "w10-served.json")
+        with open(path, "wb") as f:
+            f.write(r.content)
+        res = verify_export(read_export(path), trusted_ca_pem=self.ca)
+        rc, out = _cli(path, self.ca_path)
+        said = (f"in-process: {res.failed_layer} / {res.detail!r}; "
+                f"CLI exit {rc}: {out!r}")
+        print(f"\nW10 verdicts — {said}", file=sys.stderr)
+        self.assertTrue(res.ok, said)
+        self.assertEqual(rc, 0, said)
+        for text in (res.detail, out):
+            self.assertIn("anchored: tenant chain seq 1..", text)
+
 if __name__ == "__main__":
     unittest.main()
