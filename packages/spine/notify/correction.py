@@ -17,17 +17,22 @@ the first thing that mints it. A correction is a HUMAN's act — never
 anonymous (the same law the kill switch carries), and never a correction
 of nothing (the event it corrects must exist, on the same card, in the
 same tenant). Piece C — the confession ORDERING (block our own outward
-explanation until the harmed are reached, D-031's floored release) — is
-the next piece; this one makes the correction a real, sealed, pointing
+explanation until the harmed are reached, D-031's floored release) — ~~is
+the next piece~~; this one makes the correction a real, sealed, pointing
 event.
+
+**2026-10-31, HR-2 (rulings 194, 216).** The ordering's per-person record
+is built: `confession.py::confession_told_first`, which `correction_holds`
+below reads as its reach guard, one function for both. The unit's census
+measured no outward explanation surface at this base for it to gate, and
+D-031's floored early release is still not built (its event word awaits
+ratification).
 """
 from __future__ import annotations
 
 import json
 
-from packages.spine.notify.confession import confession_reach
-from packages.spine.notify.restore_reach import (_ENDING_MARKS,
-                                                 _OBLIGATION_ENDED)
+from packages.spine.notify.confession import confession_told_first
 from packages.spine.reasons import has_visible_character
 from packages.spine.route.apply import ActionRefused, commit_action
 from packages.spine.statespec.model import REOPENABLE, Notice
@@ -411,7 +416,12 @@ def correction_holds(conn, *, tenant_id: str,
     if not since and not holds:
         holds.append(_hold(None, None, "awaiting_confession", 0))
     for notice, correction, _seq in ended:
-        holds += _reach_holds(conn, tenant_id, notice, correction)
+        # HR-2's one law (rulings 194, 216): the guard's per-person
+        # terminal, read from the shared predicate, never a second copy
+        holding = confession_told_first(conn, tenant_id=tenant_id,
+                                        notice_id=notice)["holding"]
+        holds += [_hold(correction, notice, reason, n)
+                  for reason, n in holding.items()]
     return list(dict.fromkeys(c for _n, c in since)), holds
 
 
@@ -419,56 +429,3 @@ def _hold(correction, notice, reason, people) -> dict:
     return {"correction_event_id": correction, "notice_id": notice,
             "reason": reason, "people": people}
 
-
-def _reach_holds(conn, tenant_id, notice, correction) -> list[dict]:
-    """The confession-ordering guard's terminal, per harmed person of ONE
-    confession that ended: reached, or every last-inch task for them on
-    this notice resolved by a name. Counted per reason, never named."""
-    try:
-        harmed = confession_reach(conn, tenant_id=tenant_id,
-                                  notice_id=notice)["harmed"]
-    except ValueError:  # no approval, no snapshot: no harmed set to read
-        harmed = {}
-    if not harmed:
-        return [_hold(correction, notice, "reach_unreadable", 0)]
-    unreached = sorted(m for m, v in harmed.items()
-                       if v["outcome"] != "reached")
-    if not unreached:
-        return []
-    with conn.cursor() as cur:
-        cur.execute(
-            "SELECT member_ref, bool_or(resolved_at IS NOT NULL) "
-            "FROM spine.restore_reach_tasks WHERE tenant_id = %s "
-            "AND notice_id = %s AND member_ref = ANY(%s) GROUP BY member_ref",
-            (tenant_id, notice, unreached))
-        walked = dict(cur.fetchall())
-        # per person: withdrawn unsent at the end (`never_sent`), or every
-        # row withdrawn by their own revoked declaration (`no_last_inch`) —
-        # the two shapes `derive_unreached` never tasks
-        cur.execute(
-            "SELECT recipient_ref, "
-            "  bool_or(state = 'endpoint_suppressed' AND detail LIKE ANY(%s)), "
-            "  bool_and(state = 'endpoint_suppressed' AND detail = ANY(%s)) "
-            "FROM spine.delivery_projections WHERE tenant_id = %s "
-            "AND notice_id = %s AND recipient_ref = ANY(%s) "
-            "GROUP BY recipient_ref",
-            ([f"%{mark}%" for mark in _ENDING_MARKS],
-             list(_OBLIGATION_ENDED), tenant_id, notice, unreached))
-        rows = {m: (unsent, revoked) for m, unsent, revoked in cur.fetchall()}
-    counts: dict[str, int] = {}
-    for member in unreached:
-        if walked.get(member):
-            continue  # a named human resolved their last inch: the terminal
-        if member in walked:
-            reason = "last_inch_open"
-        elif member not in rows:
-            reason = "no_last_inch"  # no delivery row: nothing will task them
-        elif rows[member][0]:
-            reason = "never_sent"
-        elif rows[member][1]:
-            reason = "no_last_inch"  # their own revoked declaration
-        else:
-            reason = "unreached"  # a channel still live: the clock is running
-        counts[reason] = counts.get(reason, 0) + 1
-    return [_hold(correction, notice, reason, n)
-            for reason, n in sorted(counts.items())]

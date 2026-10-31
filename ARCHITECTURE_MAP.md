@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**100 modules · 516 public symbols**
+**100 modules · 517 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -412,6 +412,7 @@ harm_correction PIECE C1a — THE CONFESSION'S AUDIENCE, sealed against the
 - `def authorize_confession_send` — PIECE C1c — THE WIRING. Drive a sealed `correction.issued` all the
 - `def compose_and_approve_confession` — PIECE C1b — bind the confession's re-notify to EXACTLY its own sealed
 - `def confession_reach` — THE REACH TALLY — what actually happened, per harmed person, derived
+- `def confession_told_first` — HR-2's record — is every person this confession's sealed harmed set
 - `def mint_correction_audience` — Seal the NAMED harmed people into an `impact_snapshot`, against the
 
 ### `packages/spine/notify/correction.py`
@@ -1017,7 +1018,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 ### The tests — `packages/spine/tests/`, by name only
 
-**170 files** (`*.py` directly under the directory; 161 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
+**171 files** (`*.py` directly under the directory; 162 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
 
 - `__init__.py`
 - `beat_watch_receiver.py`
@@ -1049,6 +1050,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `test_check_record.py`
 - `test_client.py`
 - `test_confession.py`
+- `test_confession_told_first.py`
 - `test_consent_carveout.py`
 - `test_console.py`
 - `test_console_approve.py`

@@ -44,6 +44,15 @@ on §5.7's outbox rail, with the harmed set and the approver taken out of
 the event so a confession can only ever name the people a named human
 named. `confession_reach` is C1c's tally — the read that makes *"we told
 that person"* checkable per name instead of asserted.
+
+**2026-10-31, HR-2 (rulings 194, 216; ARCHITECTURE.md:1157-1172).**
+`confession_told_first` is the ordering guard's record: per harmed person
+of the sealed set, told first (reached at gateway-accepted or better, or a
+last-inch task resolved by a named human) or not, counted per reason and
+never named. `correction.py::correction_holds` reads it in place of its
+own copy, so the terminal organ, the console's holds read and HR-2 read
+one law. At this base no outward explanation surface exists for it to
+gate; D-031's floored early release is not built.
 """
 from __future__ import annotations
 
@@ -58,6 +67,8 @@ from packages.spine.criteria.people import (
 from packages.spine.notify.compose import (
     URGENCY_FLOOR, compose_notice, record_approval)
 from packages.spine.notify.freeze import _refuse_under_freeze
+from packages.spine.notify.restore_reach import (_ENDING_MARKS,
+                                                 _OBLIGATION_ENDED)
 from packages.spine.reasons import has_visible_character
 from packages.spine.route.apply import ActionRefused, commit_action
 from packages.spine.statespec.model import TERMINALS, Base, Protect
@@ -1578,6 +1589,88 @@ def confession_reach(conn, *, tenant_id: str, notice_id: str) -> dict:
             "harmed": {m: _outcome_of(c) for m, c in signed.items()},
             "unsigned_deliveries": {m: _outcome_of(c)
                                     for m, c in unsigned.items()}}
+
+
+def confession_told_first(conn, *, tenant_id: str, notice_id: str) -> dict:
+    """HR-2's record — is every person this confession's sealed harmed set
+    names TOLD FIRST? Rulings 194 and 216; ARCHITECTURE.md:1157-1172.
+
+    Returns `{"told_first": bool, "holding": {reason: people}}`, the
+    reasons sorted, `told_first` true exactly when `holding` is empty. A
+    person is told first when `confession_reach` reads them `reached` (the
+    wire's word: gateway-accepted or better; email's `dispatched` at our
+    own ESP is NOT reached), or when a last-inch task for them on this
+    notice was resolved by a named human (0095: `resolved_at` implies a
+    non-blank `resolved_by`). ANY one resolved task closes them (the
+    sweep re-opens a task for the same person after a resolve, so "every
+    task" would hold forever). A recorded attempt alone never releases.
+
+    Everyone else is counted under exactly one reason:
+      * `last_inch_open`   a task is open for them and none is resolved;
+      * `no_last_inch`     no delivery row at all, or every row withdrawn
+                           by their own revoked declaration (ruling 100's
+                           open question: held, nothing decided);
+      * `never_sent`       withdrawn unsent at the confession's end;
+      * `unreached`        a channel still live and no task yet;
+      * `reach_unreadable` (people 0) FAIL CLOSED: no such notice, not a
+                           confession, no approval, no snapshot, or an
+                           empty harmed set — an empty confession is never
+                           a complete one.
+
+    Derived on read from the INSERT-only stores (`confession_reach`'s
+    discipline), never remembered by a process. Counts only: no member
+    ref, name or endpoint leaves this function. One law: the card's return
+    (`correction.py::correction_holds`) is its production caller, and
+    through it the terminal organ and the console's holds read."""
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+    try:
+        harmed = confession_reach(conn, tenant_id=tenant_id,
+                                  notice_id=notice_id)["harmed"]
+    except ValueError:  # no notice, no approval, no snapshot: nothing signed
+        harmed = {}
+    if not harmed:
+        return {"told_first": False, "holding": {"reach_unreadable": 0}}
+    unreached = sorted(m for m, v in harmed.items()
+                       if v["outcome"] != "reached")
+    if not unreached:
+        return {"told_first": True, "holding": {}}
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT member_ref, bool_or(resolved_at IS NOT NULL) "
+            "FROM spine.restore_reach_tasks WHERE tenant_id = %s "
+            "AND notice_id = %s AND member_ref = ANY(%s) GROUP BY member_ref",
+            (tenant_id, notice_id, unreached))
+        walked = dict(cur.fetchall())
+        # per person: withdrawn unsent at the end (`never_sent`), or every
+        # row withdrawn by their own revoked declaration (`no_last_inch`) —
+        # the two shapes `derive_unreached` never tasks
+        cur.execute(
+            "SELECT recipient_ref, "
+            "  bool_or(state = 'endpoint_suppressed' AND detail LIKE ANY(%s)), "
+            "  bool_and(state = 'endpoint_suppressed' AND detail = ANY(%s)) "
+            "FROM spine.delivery_projections WHERE tenant_id = %s "
+            "AND notice_id = %s AND recipient_ref = ANY(%s) "
+            "GROUP BY recipient_ref",
+            ([f"%{mark}%" for mark in _ENDING_MARKS],
+             list(_OBLIGATION_ENDED), tenant_id, notice_id, unreached))
+        rows = {m: (unsent, revoked) for m, unsent, revoked in cur.fetchall()}
+    counts: dict[str, int] = {}
+    for member in unreached:
+        if walked.get(member):
+            continue  # a named human resolved their last inch: the terminal
+        if member in walked:
+            reason = "last_inch_open"
+        elif member not in rows:
+            reason = "no_last_inch"  # no delivery row: nothing will task them
+        elif rows[member][0]:
+            reason = "never_sent"
+        elif rows[member][1]:
+            reason = "no_last_inch"  # their own revoked declaration
+        else:
+            reason = "unreached"  # a channel still live: the clock is running
+        counts[reason] = counts.get(reason, 0) + 1
+    return {"told_first": not counts, "holding": dict(sorted(counts.items()))}
 
 
 def _outcome_of(per_channel: dict[str, str]) -> dict:
