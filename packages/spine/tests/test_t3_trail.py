@@ -171,6 +171,12 @@ class EachDefectIsRefused(unittest.TestCase):
 
     def test_undecodable_bytes_a_carriage_return_and_no_final_LF_are_refused(self):
         self.refused(REAL + b"\xff\n", "invalid UTF-8")
+        # One bad byte inside the LAST row's act, where no later link sees it:
+        # only the strict decode can refuse this one.
+        fb = [x.encode("utf-8") for x in _fields(self.rows[-1])]
+        fb[5] += b"\xff"
+        last = b"| " + b" | ".join(fb) + b" |\n"
+        self.refused(_join(self.head, self.rows[:-1]) + last, "bad byte in the last row")
         self.refused(REAL.replace(b"\n", b"\r\n", 1), "CR")
         self.refused(REAL[:-1], "no final LF")
 
