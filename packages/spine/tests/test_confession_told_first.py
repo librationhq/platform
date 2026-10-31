@@ -2,7 +2,7 @@
 own explanation of a confessed harm behind it (rulings 194 and 216;
 ARCHITECTURE.md:1157-1172, the ordering guard's first two bounds).
 
-Failure modes, written before the code:
+The ways this can go wrong, listed ahead of the build:
   F1  a person in a non-terminal shape (queued, sending, email dispatched at
       our own ESP, failed, outcome_ambiguous, suppressed, no row, never
       sent, a revoked declaration) is counted as told first;
@@ -11,8 +11,9 @@ Failure modes, written before the code:
       snapshot, no member resolves) reads as told first: the guard fails open;
   F4  a second copy of the terminal drifts from the card's return
       (`correction.py::correction_holds`): two laws for one promise;
-  F5  a public route carries the correction's reason, the corrected notice's
-      words or the confession's words while the harmed are not told first;
+  F5  a public route carries the correction's reason, the text of the
+      guidance under correction, or the confession's text, while the
+      harmed are not told first;
   F6  a public route is added that nothing has classified, so a later NP-1
       or RN-1 page ships unfenced;
   F7  the person with no reachable channel is silent: no row, no task, no
@@ -267,8 +268,7 @@ class ConfessionToldFirst(unittest.TestCase):
                              "person (F9): counts only")
 
     def _a_confession(self, people, reason="the guidance was wrong"):
-        """`people` maps each harmed ref to (sms, email); one bystander is
-        in the corrected notice's audience and outside the harmed set."""
+        """`people` maps each harmed ref to (sms, email)."""
         for ref, (sms, email) in people.items():
             self._member(ref, sms=sms, email=email)
         card, notice = self._signed_notice()
@@ -471,12 +471,12 @@ class ConfessionToldFirst(unittest.TestCase):
         "GET /api/console/cards/{card_id}/evidence": True,
         "GET /api/console/send-posture": True,
         "GET /api/console/cards/{card_id}/notices": (
-            "class R by canon's first bound: the console's case-room read "
-            "of the institution's own record (each notice's signed words "
-            "and approval). Unauthenticated at this base as a declared T0 "
-            "posture; ruling 213's QG-1 puts it behind the operator "
-            "session. It DOES carry the confession's words, so it is "
-            "reported to root, never fenced or held here"),
+            "class R (canon's bound 1): an operator-facing read of what "
+            "the campus itself recorded, every notice on the card with its "
+            "signed text and approval. It needs no session here, the T0 "
+            "posture its docstring declares; ruling 213's QG-1 gates it. "
+            "It DOES serve the confession's text, so it is a finding "
+            "for root, neither fenced nor held by this unit"),
     }
 
     def _served(self):

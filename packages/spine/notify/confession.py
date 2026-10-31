@@ -47,9 +47,9 @@ that person"* checkable per name instead of asserted.
 
 **2026-10-31, HR-2 (rulings 194, 216; ARCHITECTURE.md:1157-1172).**
 `confession_told_first` is the ordering guard's record: per harmed person
-of the sealed set, told first (reached at gateway-accepted or better, or a
-last-inch task resolved by a named human) or not, counted per reason and
-never named. `correction.py::correction_holds` reads it in place of its
+of the sealed set, told first (reached at gateway-accepted or better, or
+one of their last-inch tasks closed with a resolver on the row) or not,
+counted per reason, no person ever listed. `correction.py::correction_holds` reads it in place of its
 own copy, so the terminal organ, the console's holds read and HR-2 read
 one law. At this base no outward explanation surface exists for it to
 gate; D-031's floored early release is not built.
@@ -1599,11 +1599,11 @@ def confession_told_first(conn, *, tenant_id: str, notice_id: str) -> dict:
     reasons sorted, `told_first` true exactly when `holding` is empty. A
     person is told first when `confession_reach` reads them `reached` (the
     wire's word: gateway-accepted or better; email's `dispatched` at our
-    own ESP is NOT reached), or when a last-inch task for them on this
-    notice was resolved by a named human (0095: `resolved_at` implies a
-    non-blank `resolved_by`). ANY one resolved task closes them (the
-    sweep re-opens a task for the same person after a resolve, so "every
-    task" would hold forever). A recorded attempt alone never releases.
+    own ESP is NOT reached), or when one of their last-inch tasks on
+    this notice carries `resolved_at`, which 0095 ties to a resolver that
+    is never blank. One closed task suffices (after a close the sweep
+    opens a fresh task for that person, so demanding all of them would
+    hold forever). A recorded attempt alone never releases.
 
     Everyone else is counted under exactly one reason:
       * `last_inch_open`   a task is open for them and none is resolved;
