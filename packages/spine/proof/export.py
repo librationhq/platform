@@ -152,6 +152,97 @@ def export_card(conn, *, tenant_id: str, card_id: str) -> dict:
             "card_merkle": card_merkle, "checkpoints": checkpoints}
 
 
+def _tenant_path(row_hashes: list[bytes], m: int) -> list[list[str]]:
+    """The RFC 6962 audit path of leaf `m` in the tenant tree over
+    `row_hashes` (`anchor.tenant_root`'s shape), from the leaf up: each
+    step `[side, hex]`, `side` naming where the sibling sits. A subtree's
+    root is `tenant_root` over its slice, because RFC 6962's split makes
+    each subtree the tree over its own slice. ponytail: recomputes each
+    sibling subtree per event (O(n) per path); share the levels when a
+    card's event count makes that matter."""
+    from packages.spine.store.anchor import tenant_root
+    if len(row_hashes) == 1:
+        return []
+    k = 1
+    while k * 2 < len(row_hashes):
+        k *= 2
+    if m < k:
+        return _tenant_path(row_hashes[:k], m) + [
+            ["R", tenant_root(row_hashes[k:]).hex()]]
+    return _tenant_path(row_hashes[k:], m - k) + [
+        ["L", tenant_root(row_hashes[:k]).hex()]]
+
+
+def export_card_scoped(conn, *, tenant_id: str, card_id: str) -> dict:
+    """The CARD-SCOPED export (format version 2, the lead's D12): the
+    card's events only, never another card's nor a card-free one; the
+    card's `card_merkle` leaves and its own checkpoint rows; ONE tenant
+    checkpoint whose signed range covers the card's newest event, chosen by
+    recomputing its root from the store (never by a declared kind); and on
+    each carried event its `tenant_path`, the audit path into that
+    checkpoint's root. The verifiers place each gap by that path (their
+    scoped route) and say SCOPED in the verdict's first line.
+
+    Wired to no route (the lead's D8): `export_card` stays what the worker
+    terminal and the console route serve; a scoped export at the console
+    is E10.6's door, root's to decide.
+
+    Refuses with a ValueError, and returns nothing partial, when the card
+    has no events, when no tenant checkpoint covers its newest event yet,
+    and when a `card.merged` event links the card (ARCHITECTURE.md's
+    forever-compatibility paragraph: a merged card's export carries its
+    predecessor's leaves, which this export does not follow)."""
+    from packages.spine.store.anchor import tenant_root
+    from packages.spine.store.merkle import leaf_hash, merkle_root
+    full = export_card(conn, tenant_id=tenant_id, card_id=card_id)
+    events = full["events"]
+    card = str(card_id)
+    # ponytail: a merge is detected as a `card.merged` event whose card_id
+    # is this card or whose payload's JSON text holds its id; no production
+    # writer of that literal exists today (0002 names it, statespec models
+    # it), so this fails closed on any mention. Its ceiling: a merge
+    # recorded under another literal is not seen. Follow the merge edge
+    # when a writer lands.
+    if any(e["literal"] == "card.merged" and (
+            e["card_id"] == card or card in json.dumps(e["payload"]))
+           for e in events):
+        raise ValueError(
+            f"card {card} is linked by a card.merged event — a merged card's "
+            "export must carry its predecessor's leaves, which the "
+            "card-scoped export does not follow; use the full-chain export")
+    hashes = [_dec(e["row_hash"]) for e in events]
+    seqs = [e["seq"] for e in events]
+    newest = max(e["seq"] for e in events if e["card_id"] == card)
+    chosen = None
+    for cp in sorted(full["checkpoints"], key=lambda c: -c["seq_to"]):
+        if cp["seq_from"] != seqs[0] or cp["seq_to"] < newest:
+            continue
+        n = sum(1 for q in seqs if q <= cp["seq_to"])
+        if tenant_root(hashes[:n]) == _dec(cp["root_hash"]):
+            chosen, size = cp, n
+            break
+    if chosen is None:
+        raise ValueError(
+            f"no tenant checkpoint covers card {card}'s newest event (seq "
+            f"{newest}) yet — the card-scoped export would place its events "
+            "under no signed root; seal the chain first")
+    own = [e for e in events if e["card_id"] == card]
+    # the card's own rows: from its first seq, over its root at their head
+    mine = []
+    for cp in full["checkpoints"]:
+        leaves = [leaf_hash(_dec(e["row_hash"])) for e in own
+                  if e["seq"] <= cp["seq_to"]]
+        if (cp["seq_from"] == own[0]["seq"] and leaves
+                and merkle_root(leaves) == _dec(cp["root_hash"])):
+            mine.append(cp)
+    for e in own:
+        e["tenant_path"] = _tenant_path(hashes[:size], seqs.index(e["seq"]))
+    return {"format_version": full["format_version"], "events": own,
+            "card_merkle": [m for m in full["card_merkle"]
+                            if m["card_id"] == card],
+            "checkpoints": mine + [chosen]}
+
+
 def write_export(path, export: dict) -> None:
     """Serialize an export to a FILE — sorted keys + indent so a human and a
     diff can both read it, newline-terminated."""

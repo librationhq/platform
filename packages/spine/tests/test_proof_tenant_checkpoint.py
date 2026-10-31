@@ -22,6 +22,13 @@ THE FAILURE MODES, ENUMERATED BEFORE THE CODE (the testing doctrine):
   F9  the worker terminal holding a card at `coverage`, or the console
       route serving a bundle that fails, on a campus with a card-free
       event (W2, W10); a failing tenant row silent on a seal (W2b).
+  F10 the card-scoped export (the lead's D12) carrying another card's or a
+      card-free event, verifying with one of its own events omitted, a
+      forged or borrowed audit path, another card's or tenant's event, a
+      hole in a full-chain bundle read as the full chain, an unproven head
+      reported reached, or its version removed read as anything but v1;
+      its producer minting a bundle no tenant checkpoint covers, or one
+      for a merged card (W11-W18).
 
 Every witness runs BOTH verifiers: `proof/verify.py` in process and the
 standalone `verifier/verify_libration_export.py` as a subprocess, the way a
@@ -523,6 +530,137 @@ class TenantCheckpointRules(unittest.TestCase):
                 self.assertNotIn("anchored: tenant", res.detail)
 
 
+    # ── the card-scoped route (the lead's D12; W12-W15, W17, W18) ──────────
+    def _scoped(self, bundle, card, tenant_to=None):
+        """The card-scoped shape from a full v2 bundle, as
+        `export_card_scoped` writes it: the card's events only, each with
+        its audit path (the producer's own `_tenant_path`) into the tenant
+        tree over first..`tenant_to` (the tenant row's own range when
+        None). Every checkpoint row is kept: rows carry no event."""
+        from packages.spine.proof.export import _tenant_path
+        b = copy.deepcopy(bundle)
+        to = tenant_to or b["checkpoints"][-1]["seq_to"]
+        seqs = [e["seq"] for e in b["events"]]
+        hashes = [e["row_hash"] for e in b["events"] if e["seq"] <= to]
+        b["events"] = [e for e in b["events"] if e["card_id"] == card]
+        for e in b["events"]:
+            e["tenant_path"] = _tenant_path(hashes, seqs.index(e["seq"]))
+        b["card_merkle"] = [m for m in b["card_merkle"]
+                            if m["card_id"] == card]
+        return b
+
+    def test_W11b_a_scoped_bundle_is_GREEN_under_the_scoped_first_line(self):
+        res, out, said = self._both(self._scoped(self._campus(), CARD_A))
+        self.assertTrue(res.ok, said)
+        self.assertTrue(res.detail.startswith(
+            "SCOPED proof, as of tenant checkpoint 'tenant' (tenant chain "
+            "seq 1..5 at "), said)
+        self.assertTrue(out.startswith(
+            "GREEN (SCOPED): as of tenant checkpoint 'tenant' (tenant chain "
+            "seq 1..5 at "), said)
+        for text in (res.detail, out):
+            self.assertIn("all 2 carried events covered and verified", text)
+
+    def test_W12_one_of_the_cards_own_events_omitted_fails_at_merkle(self):
+        bad = self._scoped(self._campus(), CARD_A)
+        del bad["events"][0]  # seq 1, card A's first
+        res, out, said = self._both(bad)
+        self.assertEqual(res.failed_layer, "merkle", said)
+
+    def test_W13_a_forged_audit_path_fails(self):
+        good = self._scoped(self._campus(), CARD_A)
+        flipped = copy.deepcopy(good)
+        step = flipped["events"][1]["tenant_path"][0]
+        step[1] = ("0" if step[1][0] != "0" else "1") + step[1][1:]
+        # every path genuine, into the tree over 1..4, whose root no row
+        # of this bundle carries
+        into_other = self._scoped(self._campus(), CARD_A, tenant_to=4)
+        unsigned = copy.deepcopy(good)  # the tenant row's token, flipped
+        der = bytearray(base64.b64decode(unsigned["checkpoints"][-1]
+                                         ["tsa1_ref"]))
+        der[-1] ^= 0x01
+        unsigned["checkpoints"][-1]["tsa1_ref"] = base64.b64encode(
+            der).decode("ascii")
+        theirs = self._scoped(self._campus(tenant=TB), CARD_A)
+        borrowed = copy.deepcopy(good)  # another tenant's genuine path
+        borrowed["events"][1]["tenant_path"] = (
+            theirs["events"][1]["tenant_path"])
+        spliced = copy.deepcopy(good)  # their genuine event, path and row
+        spliced["events"][1] = theirs["events"][1]
+        spliced["checkpoints"].append(dict(theirs["checkpoints"][-1],
+                                           checkpoint_id="theirs"))
+        for name, bad in (("one sibling byte", flipped),
+                          ("into another checkpoint's root", into_other),
+                          ("its checkpoint's token fails", unsigned),
+                          ("another tenant's path", borrowed),
+                          ("another tenant's event, path and row", spliced)):
+            with self.subTest(name):
+                res, out, said = self._both(bad)
+                self.assertEqual(res.failed_layer, "chain", said)
+                self.assertFalse(out.startswith("GREEN"), said)
+
+    def test_W14_card_Bs_event_presented_as_card_As_fails(self):
+        full = self._campus()
+        b_event = copy.deepcopy(self._scoped(full, CARD_B)["events"][0])
+        b_event["card_id"] = CARD_A
+        as_is = self._scoped(full, CARD_A)
+        as_is["events"].append(copy.deepcopy(b_event))
+        res, out, said = self._both(as_is)
+        self.assertEqual(res.failed_layer, "canonical", said)
+        for keep_path, want in ((True, "chain"), (False, "merkle")):
+            with self.subTest(keep_path=keep_path):
+                rederived = self._scoped(full, CARD_A)
+                rederived["events"].append(copy.deepcopy(b_event))
+                _rederive(rederived["events"], 2)  # on its genuine prev
+                if not keep_path:  # a linked event needs no path
+                    del rederived["events"][2]["tenant_path"]
+                res, out, said = self._both(rederived)
+                self.assertEqual(res.failed_layer, want, said)
+
+    def test_W15_a_full_chain_bundle_with_a_hole_never_gets_full_chain_words(self):
+        """A full-chain v2 bundle with the page at seq 2 removed and audit
+        paths added. With the page at seq 5 still carried it fails at
+        `coverage` (the scoped route covers no card-free event); without
+        it, it verifies ONLY under the scoped first line, which says the
+        events it omits are not shown and that the signed tree is not
+        proven to be the whole chain: it never claims every event."""
+        from packages.spine.proof.export import _tenant_path
+        for rows, want in ((self.rows, "coverage"), (self.rows[:4], None)):
+            with self.subTest(head=rows[-1][0]):
+                holed = copy.deepcopy(self._campus(rows))
+                hashes = [e["row_hash"] for e in holed["events"]]
+                for i, e in enumerate(holed["events"]):
+                    e["tenant_path"] = _tenant_path(hashes, i)
+                del holed["events"][1]
+                res, out, said = self._both(holed)
+                self.assertEqual(res.failed_layer, want, said)
+                self.assertNotIn(f"all {len(rows) - 1} events covered",
+                                 res.detail + out)
+                if want is None:
+                    self.assertTrue(res.detail.startswith("SCOPED proof"),
+                                    said)
+                    self.assertTrue(out.startswith("GREEN (SCOPED)"), said)
+        without = copy.deepcopy(self._campus())
+        del without["events"][1]  # and with no paths: the chain refuses
+        res, out, said = self._both(without)
+        self.assertEqual(res.failed_layer, "chain", said)
+
+    def test_W17_a_pinned_head_on_a_scoped_bundle_is_never_reached_unproven(self):
+        full = self._campus()
+        head = {"seq": 5, "row_hash": full["events"][-1]["row_hash"]}
+        res, out, said = self._both(self._scoped(full, CARD_A), head=head)
+        self.assertEqual(res.failed_layer, "truncation", said)
+        self.assertNotIn("head pinned and reached", res.detail + out)
+
+    def test_W18_a_scoped_bundle_with_its_version_removed_fails_as_v1(self):
+        bad = self._scoped(self._campus(), CARD_A)
+        del bad["format_version"]
+        res, out, said = self._both(bad)
+        self.assertEqual(res.failed_layer, "chain", said)
+        self.assertEqual(res.detail, "event seq 3: prev_hash is not the prior "
+                         "row's row_hash (export must be genesis-rooted)",
+                         said)
+
 class CardFreeEventsOnARealCampus(unittest.TestCase):
     """The drive through the real writer, the real fold and the real
     chain organ (`worker._seal`), then a real export and both verifiers."""
@@ -641,6 +779,89 @@ class CardFreeEventsOnARealCampus(unittest.TestCase):
                                   "tenant_anchored": 1})
         self.assertEqual(rows(), (2, base + 3))  # every moving beat, one
 
+
+    def _stage(self, tenant, card, literal, note):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                        (tenant,))
+            cur.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                "literal, payload) VALUES (%s,%s,%s,%s)",
+                (tenant, card, literal, json.dumps({"notice_id": note,
+                 "_actor": {"type": "human", "ref": APPROVER}})))
+
+    def test_W11_the_card_scoped_export_carries_one_card_and_verifies(self):
+        """D12 through the real producer after a real beat: two cards and a
+        card-free page; card A's scoped bundle is GREEN under the scoped
+        first line and carries nothing of card B or the page. A later event
+        of card B folded with no signer (past the tenant checkpoint, under
+        no card checkpoint) leaves A's scoped proof GREEN, while A's
+        full-chain export fails, as before."""
+        from packages.spine.proof.export import export_card_scoped
+        tenant = "00000000-0000-4000-8000-000000762711"
+        _campus(self.conn, tenant, "card-scoped")
+        card_a = _card_event(self.conn, tenant, "n-w11-alpha")
+        card_b = _card_event(self.conn, tenant, "n-w11-bravo")
+        _card_free_page(self.conn, tenant)
+        _seal(self.conn, tenant_id=tenant, sign=self.sign)
+
+        def scoped(name):
+            path = os.path.join(self.workdir, name)
+            write_export(path, export_card_scoped(
+                self.conn, tenant_id=tenant, card_id=card_a))
+            return path
+        path = scoped("w11-a.json")
+        raw = pathlib.Path(path).read_bytes()
+        for literal in (card_b, "n-w11-bravo", "page.sent", "quarantine"):
+            self.assertNotIn(literal.encode(), raw, literal)
+        bundle = read_export(path)
+        self.assertEqual({e["card_id"] for e in bundle["events"]}, {card_a})
+        for name, p in (("before", path),):
+            res = verify_export(read_export(p), trusted_ca_pem=self.ca)
+            rc, out = _cli(p, self.ca_path)
+            said = f"in-process: {res.detail!r}; CLI exit {rc}: {out!r}"
+            print(f"\nW11 scoped {name} — {said}", file=sys.stderr)
+            self.assertTrue(res.ok, said)
+            self.assertEqual(rc, 0, said)
+            self.assertTrue(res.detail.startswith("SCOPED proof"), said)
+            self.assertTrue(out.startswith("GREEN (SCOPED)"), said)
+        self._stage(tenant, card_b, "notice.approved", "n-w11-bravo-2")
+        self.assertEqual(_seal(self.conn, tenant_id=tenant, sign=None)
+                         ["sealed"], 1)
+        after = scoped("w11-a-after.json")
+        res = verify_export(read_export(after), trusted_ca_pem=self.ca)
+        rc, out = _cli(after, self.ca_path)
+        said = f"in-process: {res.detail!r}; CLI exit {rc}: {out!r}"
+        print(f"\nW11 scoped after — {said}", file=sys.stderr)
+        self.assertTrue(res.ok, said)
+        self.assertEqual(rc, 0, said)
+        full = self._export(tenant, card_a, "w11-a-full.json")
+        res = verify_export(read_export(full), trusted_ca_pem=self.ca)
+        rc, out = _cli(full, self.ca_path)
+        said = f"in-process: {res.failed_layer} / {res.detail!r}; CLI {rc}: {out!r}"
+        print(f"\nW11 full-chain after — {said}", file=sys.stderr)
+        self.assertEqual(res.failed_layer, "merkle", said)
+        self.assertEqual(_cli_layer(rc, out), "merkle", said)
+
+    def test_W16_the_scoped_producer_refuses_in_words(self):
+        """D12(c): no partial bundle — a card no tenant checkpoint covers
+        yet, and a card a `card.merged` event links."""
+        from packages.spine.proof.export import export_card_scoped
+        tenant = "00000000-0000-4000-8000-000000762716"
+        _campus(self.conn, tenant, "card-scoped-refusals")
+        card = _card_event(self.conn, tenant, "n-w16-1")
+        _seal(self.conn, tenant_id=tenant, sign=self.sign)
+        late = _card_event(self.conn, tenant, "n-w16-2")
+        _seal(self.conn, tenant_id=tenant, sign=None)  # folded, unsigned
+        with self.assertRaisesRegex(ValueError, "no tenant checkpoint "
+                                    "covers card .* newest event"):
+            export_card_scoped(self.conn, tenant_id=tenant, card_id=late)
+        export_card_scoped(self.conn, tenant_id=tenant, card_id=card)  # ok
+        self._stage(tenant, card, "card.merged", "n-w16-merge")
+        _seal(self.conn, tenant_id=tenant, sign=self.sign)
+        with self.assertRaisesRegex(ValueError, "linked by a card.merged "
+                                    "event"):
+            export_card_scoped(self.conn, tenant_id=tenant, card_id=card)
 
 #: W2's and W10's own campuses (minted here, claimed nowhere else)
 T_W2 = "00000000-0000-4000-8000-000000762702"

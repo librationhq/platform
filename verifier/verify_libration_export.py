@@ -11,7 +11,11 @@ the order a forger would have to beat them:
   1. CANONICAL  — each event's canonical_bytes reflect its own columns
                   (json, sorted keys, tight separators, ascii).
   2. CHAIN      — row_hash = sha256(prev_row_hash ‖ canonical_bytes),
-                  linked, genesis-rooted (first prev is empty).
+                  linked, genesis-rooted (first prev is empty). —
+                  NARROWED 2026-10-31, old words kept: under format
+                  version 2 an event whose predecessor the bundle omits
+                  passes only under an audit path into a VERIFIED tenant
+                  checkpoint, and the verdict then begins GREEN (SCOPED).
   3. MERKLE     — per card: leaf = sha256(0x00 ‖ row_hash); node =
                   sha256(0x01 ‖ left ‖ right); split at the largest
                   power of two < n; the root must equal a checkpoint's.
@@ -300,6 +304,32 @@ def checkpoint_digest(root, seq_from, seq_to):
         + int(seq_to).to_bytes(8, "big")).digest()
 
 
+GAP = ("RED [chain]: event seq {seq!r} — it carries a tenant_path, and "
+       "{why} (a gap passes only under an audit path into a verified tenant "
+       "checkpoint)")
+
+
+def path_root(row_hash, path):
+    """The root an audit path reaches from row_hash's TENANT leaf
+    (sha256(0x02 ‖ row_hash)), each step ["L"|"R", 64 lowercase hex] naming
+    the side its sibling sits on, hashed with the tenant node byte (0x03);
+    None when the path cannot be read. No leaf index and no tree size is
+    read: the verdict rests on neither. MUST match proof/verify.py."""
+    if not isinstance(path, list):
+        return None
+    h = hashlib.sha256(b"\x02" + row_hash).digest()
+    for step in path:
+        if not (isinstance(step, list) and len(step) == 2
+                and step[0] in ("L", "R") and isinstance(step[1], str)
+                and len(step[1]) == 64
+                and all(c in "0123456789abcdef" for c in step[1])):
+            return None
+        sib = bytes.fromhex(step[1])
+        h = hashlib.sha256(b"\x03" + (sib + h if step[0] == "L"
+                                       else h + sib)).digest()
+    return h
+
+
 def signed_imprint(openssl, tp):
     """The SIGNED token's messageImprint as openssl renders it: whether its
     algorithm is sha256, and its bytes as lowercase hex. The TOKEN's
@@ -509,19 +539,66 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
                            "canonical bytes do not reflect the event's own columns")
     log(f"  canonical: {len(events)} events reflect their columns")
 
-    # 2 · CHAIN
-    prev = b""
+    # 2 · CHAIN — format version 2's card-scoped route (2026-10-31): an
+    # event whose predecessor the bundle does not carry passes only with a
+    # `tenant_path` reaching a verified tenant checkpoint, and every path a
+    # bundle carries must verify; a bundle carrying one never gets the
+    # full-chain verdict. Version 1 never gets the route.
+    prev, gapped = b"", []
     for e in events:
         got_prev = e["prev_hash"] if e["prev_hash"] is not None else b""
         if got_prev != prev:
-            return False, (f"RED [chain]: event seq {e['seq']!r} — prev_hash "
-                           "is not the prior row's row_hash (genesis-rooted "
-                           "linkage broken)")
-        if hashlib.sha256(prev + e["canonical_bytes"]).digest() != e["row_hash"]:
+            if not (v2 and "tenant_path" in e):
+                return False, (f"RED [chain]: event seq {e['seq']!r} — "
+                               "prev_hash is not the prior row's row_hash "
+                               "(genesis-rooted linkage broken)")
+            gapped.append(e)
+        if hashlib.sha256(got_prev + e["canonical_bytes"]).digest() != e["row_hash"]:
             return False, (f"RED [chain]: event seq {e['seq']!r} — row_hash "
                            "is not sha256(prev ‖ canonical)")
         prev = e["row_hash"]
-    log("  chain: linked and genesis-rooted")
+    scoped = None
+    pathed = [e for e in events if v2 and "tenant_path" in e]
+    if pathed:  # every gap is among them (above)
+        # the ONE tenant checkpoint every carried path reaches, its token
+        # verified by the TIMESTAMP layer's path, its range holding them
+        tenant, root = events[0]["tenant_id"], None
+        for e in pathed:
+            if e["tenant_id"] != tenant:
+                return False, GAP.format(seq=e["seq"], why="it is another "
+                                         "tenant's event than the bundle's "
+                                         "first")
+            got = path_root(e["row_hash"], e["tenant_path"])
+            if got is None:
+                return False, GAP.format(seq=e["seq"], why="its audit path "
+                                         "cannot be read")
+            if root is not None and got != root:
+                return False, GAP.format(seq=e["seq"], why="its audit path "
+                                         "reaches another root than the gap "
+                                         "before it")
+            root = got
+        for name, cp, _ in sorted((o for o in checkpoints if not o[2]
+                                   and o[1]["root_hash"] == root),
+                                  key=lambda o: o[0]):
+            if not all(type(e["seq"]) is int and cp["seq_from"] <= e["seq"]
+                       <= cp["seq_to"] for e in pathed):
+                continue
+            if verify_token(openssl, cp["_token"], checkpoint_digest(
+                    root, cp["seq_from"], cp["seq_to"]), ca_paths, log):
+                at = gen_time(openssl, cp["_token"])
+                scoped = (name, cp["seq_from"], cp["seq_to"],
+                          at.isoformat().replace("+00:00", "Z") if at
+                          else "an unreadable genTime")
+                break
+        if scoped is None:
+            return False, GAP.format(seq=pathed[0]["seq"], why="its audit "
+                                     "path reaches no checkpoint whose token "
+                                     "verifies against your CA bundle(s) "
+                                     "over a range holding it")
+        log(f"  chain: {len(gapped)} gap(s); {len(pathed)} audit path(s), "
+            "each verified")
+    else:
+        log("  chain: linked and genesis-rooted")
 
     # HEAD (D-141) — the chain proves its prefix, not its head; a pinned
     # head closes the clean-tail-drop gap. `events` is seq-sorted.
@@ -682,6 +759,16 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
     head_note = (" (head pinned and reached)" if expected_head is not None
                  else " (HEAD NOT PINNED — a deleted trailing card is "
                  "undetectable; pass --head SEQ:ROWHASH_HEX to close it)")
+    if scoped is not None:
+        name, a, b, when = scoped
+        return True, said(
+            f"GREEN (SCOPED): as of tenant checkpoint {name} (tenant chain "
+            f"seq {a}..{b} at {when}): {len(verified)} anchored card(s); all "
+            f"{len(events)} carried events covered and verified against your "
+            "CA bundle(s), each gap placed by an audit path into that "
+            "checkpoint; the events it omits are committed by its signed "
+            "root, never shown, so this proves neither their contents nor "
+            f"that the signed tree is the whole chain{head_note}")
     return True, said(f"GREEN: {len(verified)} anchored card(s); all "
                       f"{len(events)} events covered and verified against "
                       f"your CA bundle(s){head_note}")
