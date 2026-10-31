@@ -86,8 +86,8 @@ MARKER_SHAPE = re.compile(r"\[\s*withheld\s+under\s+ruling\s+\d+\s*:\s*\d", re.I
 
 def marker_shapes(text: str) -> int:
     """How many marker-shaped strings `text` holds, read after its format characters (Unicode category Cf) are removed
-    and NFKC is applied (L10), so a look-alike written with a zero-width character inside its words or with compatibility
-    forms (full-width brackets or digits) is shaped; `MARKER` still reads the raw text, so such a look-alike is never the
+    and NFKC is applied (L10), so a look-alike written with a format character (a zero-width space, say) inside its words
+    or with compatibility forms (full-width brackets or digits) is shaped; `MARKER` still reads the raw text, so such a look-alike is never the
     marker's form. The save tool calls this function from the tree, so both find shapes alike."""
     # ponytail: Cf removal and NFKC only; other confusables (letters of other scripts, invisible characters outside Cf)
     # stay ordinary text. Unicode's confusable skeletons (UTS #39) are the upgrade path if one is ever carried.
