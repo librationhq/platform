@@ -22,8 +22,8 @@ per-tenant checkpoint over the chain head to cover them — until that exists,
 such an export fails COVERAGE rather than passing a partial proof as whole.~~
 — RETIRED 2026-10-31 (proof-tenant-checkpoint): the per-tenant checkpoint
 exists (`store/anchor.py`'s `checkpoint_tenant`, signed by the worker's
-`_seal` when a card-free event is not yet under one), and the export now
-declares
+`_seal` whenever the chain's head has moved past the newest one), and the
+export now declares
 `format_version` 2, under which the verifiers cover a `card_id=NULL` event
 inside a verified tenant checkpoint's signed range. Such an event AFTER the
 newest tenant checkpoint still fails COVERAGE, as before.
