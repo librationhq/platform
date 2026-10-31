@@ -69,6 +69,10 @@ PERSON_FIELDS = {"member_ref", "recipient_ref", "reporter_ref",
 
 
 class AccessLogging(unittest.TestCase):
+    #: The census names every route it refuses; a truncated diff would
+    #: hide all but the first.
+    maxDiff = None
+
     @classmethod
     def setUpClass(cls):
         db_util.start_db()
