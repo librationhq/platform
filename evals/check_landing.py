@@ -996,9 +996,14 @@ def check_trail(base: str, head: str, paths: list[str], session,
 
     WHO CAN CAUSE EACH REFUSAL. Every one below is the pull request's: it
     deletes or rewrites the trail, breaks the chain, writes bytes the verifier
-    rejects (undecodable bytes among them), deletes `evals/t3_trail.py` or
-    makes it raise an exception while it loads (`load()` refuses), or touches
-    a governed path with no row. None is a could-not-judge, so each exits 1.
+    rejects, deletes `evals/t3_trail.py` or makes its loading raise an
+    `Exception` (`load()` refuses), or touches a governed path with no row.
+    None is a could-not-judge, so each exits 1; the ceiling below names how a
+    pull request can end this program with exit 0 instead. Under a UTF-8
+    locale, bytes that are not UTF-8 never reach this check: `run()` reads
+    the range's diff through `git()`, whose decode raises before any check
+    runs, and `main()`'s catch-all refuses with exit 1 and no check line
+    printed.
 
     A BASE WITH NO TRAIL (the range that creates it) has nothing to protect:
     the head's chain must verify, and a governed path touched in that range

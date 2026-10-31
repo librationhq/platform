@@ -1,6 +1,6 @@
 """test_t3_trail.py — the witness for `evals/t3_trail.py` over the real trail.
 
-The failure modes, written before the verifier: the trail (3_Engineering.md:2248's
+The failure modes: the trail (3_Engineering.md:2248's
 interim log, `exchange/T3_TRAIL.md`) stops being a chain when a past row is
 edited, dropped, reordered or has a row inserted above it; when a row is
 malformed; when its sequence has a gap; when a capture date runs backwards or
