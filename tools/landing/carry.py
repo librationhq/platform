@@ -69,8 +69,9 @@ def door_of(name: str, heading: str) -> tuple:
 
 
 #: A disclosed-substitution save (ruling 320): a writer's report, each withheld span replaced by one marker, under the
-#: two header lines the save tool writes and an empty line. Read strictly: a line that opens either form matches it
-#: whole or refuses, and the marker admits its fixed words and a number only, so no text rides inside one.
+#: two header lines the save tool writes and an empty line. Read strictly: a line 1 or line 2 that opens either form
+#: matches it whole or refuses, and the marker admits its fixed words and a number in ASCII digits only, so no text rides
+#: inside one.
 SAVE_OPEN = ("*Saved from the report of ", "*Under ruling ")
 SAVE_HEAD = re.compile(r"\*Saved from the report of (door|maker|investigator) (\d{4}) on ([A-Za-z0-9][A-Za-z0-9 -]{0,79}); "
                        r"below the next line nothing is added or removed except by the markers it counts\.\*")
@@ -85,7 +86,7 @@ MARKER_SHAPE = re.compile(r"\[\s*withheld\s+under\s+ruling\s+\d+\s*:\s*\d", re.I
 def saved_form(rel: str, lines: list) -> dict:
     """The save's header fields and its marker count, or {} for a file that opens neither form; refuses, naming the file
     only, a header not matched whole, a count of 0 or not the markers' number, and a marker under no header or not in
-    the marker's form (its number 0 or zero-led, or its noun not agreeing)."""
+    the marker's form (its number 0, zero-led or not in ASCII digits, or its noun not agreeing)."""
     head = lines[0].startswith(SAVE_OPEN) or len(lines) > 1 and lines[1].startswith(SAVE_OPEN)
     m1, m2 = SAVE_HEAD.fullmatch(lines[0]), len(lines) > 2 and SAVE_COUNT.fullmatch(lines[1])
     if head and not (m1 and m2 and lines[2] == ""):
@@ -240,8 +241,9 @@ def verdict(rp) -> str:
 
 
 #: A save's markers, said where a sentence says what a carried file holds and its population holds a save.
-SAVES = ("; in a save marking withheld spans, each span its header counts was replaced by a marker before the hand "
-         "saved the file")
+SAVES = ("; in a save marking withheld spans, each span its header counts was, as the header states, replaced by a "
+         "marker naming how many characters it replaced before the hand saved the file, and the engine never compares a "
+         "save with its original")
 
 
 def saves_clause(rps) -> str:
@@ -314,10 +316,12 @@ def readme(c, rps, g: str, part=None, lane=None) -> str:
     if saves_clause(rps):
         from .texts import ruling_line
         f320, l320 = ruling_line(c, 320)
-        rule += (f"A file whose first two lines are a save's header (ruling 320, {f320}:{l320}) is the hand's save of a "
-                 "writer's report, each span its header counts replaced by a marker naming how many characters it replaced; "
-                 "its row gives that count and the writer's original report's sha256 as the header states them, and by its first "
-                 "line no other byte of it differs from that report.\n")
+        rule += (f"A file whose first two lines, or whose two lines after ruling 287's header line and an empty line, are "
+                 f"a save's header (ruling 320, {f320}:{l320}) is the hand's save of a writer's report, each span its header "
+                 "counts replaced, as the header states, by a marker naming how many characters it replaced; its row gives "
+                 "that count and the writer's original report's sha256 as the header states them, and by the header's first "
+                 "line no other byte of the save differs from that report. The engine never compares a save with its "
+                 "original.\n")
     if g == "reviewer":
         rule += ("This directory holds an independent reviewer's report because its heading calls it an independent review "
                  "whose author wrote none of the candidate; such a review checks from outside the doors, and no landing's "

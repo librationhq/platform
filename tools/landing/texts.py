@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 
 from . import fmt, last_line, listing, plural, refuse, sha256, show, tree_attr
-from .carry import dest, group, guard_name, readme, saves_clause
+from .carry import MARKER, dest, group, guard_name, readme, saves_clause
 from .manifest import heading_number
 
 #: The ceremony's own cites, made by every landing (rule 36 checks each on main at the base).
@@ -288,9 +288,10 @@ def substitution_sentence(c, lane) -> str:
     f320, l320 = ruling_line(c, 320)
     return (f"{plural(len(hit), 'carried report')} {'is a save' if len(hit) == 1 else 'are saves'} marking withheld "
             f"spans under ruling 320 ({f320}:{l320}), withholding {plural(sum(r['withheld'] for r in hit), 'span')} "
-            "in all: each span replaced, before the hand saved the file, by a marker naming how many characters it "
-            "replaced, the header giving the count and the writer's original report's sha256, which its README row "
-            "repeats; a marker in a quoted heading or last line stands where a span was withheld.")
+            "in all: as each save's header states, each span was replaced, before the hand saved the file, by a marker "
+            "naming how many characters it replaced, the header giving the count and the writer's original report's "
+            "sha256, which its README row repeats; the engine never compares a save with its original, and a marker in a "
+            "quoted heading or last line stands where a span was withheld.")
 
 
 def not_carried(c) -> str:
@@ -603,6 +604,7 @@ def banner_text(c, f, lane) -> str:
     if s["merge_note"].strip():
         t += ["THE MERGE, IN THE HAND'S WORDS.", inline(s["merge_note"])]
     t += ["THE DOORS.", f"{door_count(fx, banner=True)}."]
+    quoted = []
     for r in refused:
         if r is next(iter(fx["others"]), None):
             t.append("THE OTHER CARRIED REPORTS THAT END REFUSED.")
@@ -611,9 +613,13 @@ def banner_text(c, f, lane) -> str:
                f"{('round ' + r['round']) if r['round'] else 'its first read'}, `{r['name']}`")
         if r["b"]:
             t.append(f"{who}, REFUSED: " + ", ".join(f'"{b}"' for b in r["b"]) + ".")
+            quoted += r["b"]
         else:                                     # 6459 R6: its heading and its last line, as door_line quotes them
             h = r["heading"] if len(r["heading"]) <= 240 else r["heading"][:240].rsplit(" ", 1)[0] + " …"
             t.append(f"{who}, which opens \"{h}\": REFUSED{NO_B}.")
+            quoted.append(h)
+    if any(MARKER.search(q) for q in quoted):     # E4c: the message's closing clause, once, where a quotation holds one
+        t.append("A marker in a quoted heading stands where a span was withheld.")
     t += [f"The signing door's report, the basis's checker, and the final maker's are carried in "
           f"this commit under `{c.ed}/` and `{c.em}/`; the records lane carries "
           + (f"{plural(len(lane['records']), 'report')} of the {fmt(len(lane['records']) + len(held))} other reports {SAVED}"
