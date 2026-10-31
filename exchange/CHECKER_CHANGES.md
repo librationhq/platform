@@ -2229,3 +2229,24 @@ The apply harness printed:
 - **Digest:** the next digest after the landing.
 - **Rulings cited:** 64 at `exchange/RULINGS_2026-09-24.md:78` and 89 at `exchange/RULINGS_2026-09-24.md:989`, on the path an instrument edit takes to main; 123 at `exchange/RULINGS_2026-09-30.md:15`, on re-binding the replay's sources; 235 at `exchange/RULINGS_2026-10-11.md:5`, on who writes this entry; 241 at `exchange/RULINGS_2026-10-11.md:29`, on the re-worded lines; PR-187(1) at `exchange/PRESUMED_RULINGS.md:1905-1908`, on the bound-file corrections.
 - **Appended 2026-10-26T22:24Z by maker 6678, on branch `claude/c-pg1-delivery-6678`, stacked on `693d05a44`:** this branch's fifth commit changes two files and adds this line, with nothing above it edited. The first is `packages/spine/api/oncall_roster.py`: the roster route refuses, with 422 and nothing written, a seat ref that is a way to reach a person. Its witness is `packages/spine/tests/test_page_delivery.py`. No instrument file, pin, digest, register row or migration moves. **Revert**, superseding the four-commit line above: `git revert --no-edit <this line's commit> 693d05a44ebc687c85d9457ced717ce2949a6507 71f43e604618c46a7552f6d5daa77c196b58baac 055368afadbae58060aff0059e665585b0a25fd4 372352a3eb38d0e0f9aece904628ed19c0b1a50f`, newest first, all five together, never one alone.
+
+## 35 (provisional, appeal-escalation-clock) · 2026-10-31 — the appeal clock's migration entries, its db-apply probe, the living loop's stop order and its re-bind, on a branch stacked on PG-1 (rulings 64, 123 and 241)
+
+*Written by maker 6747 inside branch `claude/c-appeal-clock-6747`, stacked on PG-1's head `824eacc89` (itself on main `7d9185ace`); unlanded. The number is provisional: the hand gives the number at integration, after entry 34. Nothing above this entry is edited.*
+
+- **What changed in the instrument files against `824eacc89`:**
+  - `packages/spine/tests/test_migrations.py` +18 −0 (commit `da7a4db3c`): one `ALLOWED_WEAKENINGS` key for the version of this unit's migration, which admits its two DROP CONSTRAINTs, with the comment block above it naming the probe; one `KNOWN_WIDENINGS` row, `("0134", "spine.pages.subject_kind", "0127", ("appeal_answer", "appeal_pickup"))`. The ENABLE ALWAYS (113) and ENABLE RLS (66) anchors do not move: the migration adds neither.
+  - `db/apply_harness.py` +45 −0 (commit `da7a4db3c`): the probe `probe_appeal_clock_kinds()`, called in `main()` after `probe_page_delivery_word()` and before the GREEN line.
+  - `packages/spine/tests/test_living_loop.py` +4 −0 (commit `3d7d5a12b`): the stop order gains `appeal_clock` between `page` and `page_delivery`, with a comment in its neighbours' form.
+  - `tools/stranger_sources.json` +1 −1 (this entry's commit): the living loop, `791239153b23f23627b793b00d2d2c006497043a20afabc399292307ab9d0111` → `b915e39f44cd8627d070df268e8b001b4d826123f106b5c923bab6f678f89b88`. No other key moved.
+- **Why:**
+  - The two restatements: the migration restates `pages_subject_kind_check` whole from 0127 and `send_policy_value_is_typed` whole from 0120; with the two added tokens and the three added arms removed, each pair compares equal (the maker's script prints EQUAL for both). The test's own failure messages asked for each entry first: L6 refused `['DROP CONSTRAINT', 'DROP CONSTRAINT'] vs []` for 0134, and the widening walk refused the set with `('0134', 'spine.pages.subject_kind', '0127', ('appeal_answer', 'appeal_pickup'))` missing.
+  - The living loop: its end-to-end test refused the stop order (`… 'page', 'appeal_clock', 'page_delivery'] != [… 'page', 'page_delivery']`, in the run of 2026-10-31T16:32:47Z-16:39:20Z), because the beat gained one organ.
+- **Ruling 123, for the living loop:**
+  - 1 and 2: owed; each is entered by a later dated line.
+  - 3: one digest for the one changed bound file, from → to, as listed above.
+  - 4: the refusal came first. `check_source()` refused `packages/spine/tests/test_living_loop.py` at commit `3d7d5a12bf446b1aff9ed27fab4f41794bf75454` (2026-10-31T16:39:31Z), and returned after the re-bind.
+  - 5: this entry, the revert below and the digest line.
+- **Revert:** `git revert --no-edit <this entry's commit> 3d7d5a12bf446b1aff9ed27fab4f41794bf75454 da7a4db3ce686d13287b18738a355e17cc9267ff` (newest first, all three together, never one alone; the oldest also carries the migration, which leaves with its entries).
+- **Digest:** the next digest after the landing.
+- **Rulings cited:** 64 at `exchange/RULINGS_2026-09-24.md:78`, on the path an instrument edit takes to main; 123 at `exchange/RULINGS_2026-09-30.md:15`, on re-binding the replay's sources; 241 at `exchange/RULINGS_2026-10-11.md:29`, on the words.
