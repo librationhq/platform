@@ -17,6 +17,8 @@ THE FAILURE MODES, ENUMERATED BEFORE THE CODE (the testing doctrine):
   F6  a card checkpoint read as a tenant checkpoint or the reverse, a
       failing token or a relabelled range covering anything (W8).
   F7  the two verifiers disagreeing on a layer (every case runs both).
+  F8  a campus whose head moved past its newest tenant checkpoint left
+      without one, or an idle beat signing one (W1c, the lead's D11).
 
 Every witness runs BOTH verifiers: `proof/verify.py` in process and the
 standalone `verifier/verify_libration_export.py` as a subprocess, the way a
@@ -568,36 +570,73 @@ class CardFreeEventsOnARealCampus(unittest.TestCase):
         self.assertTrue(res.ok, said)
         self.assertEqual(rc, 0, said)
 
-    def test_W1c_the_chain_organ_signs_a_tenant_checkpoint_only_when_owed(self):
-        """D6: owed is read from the record, as `_unanchored_cards` reads a
-        card's: a card-free event under no tenant checkpoint. None for a
-        campus without one, one on the beat that folds one, none on the
-        idle beat after, and none for a card-only beat."""
-        tenant = "00000000-0000-4000-8000-00000076250d"
-        _campus(self.conn, tenant, "tenant-cadence")
+    def test_W1c_the_chain_organ_signs_a_tenant_checkpoint_when_the_head_moved(self):
+        """D11 (the lead's, round 2): owed is read from the record, as
+        `_unanchored_cards` reads a card's: a chain head under no tenant
+        checkpoint over first seq..head. One on every beat that folds an
+        event (a card's or a card-free one), none on an idle beat, for a
+        card-only campus and for a campus with a page alike. RED at
+        beea991e9, whose rule signed only for a card-free event."""
+        for tenant, slug, page_first in (
+                ("00000000-0000-4000-8000-00000076270d", "cadence-cards", False),
+                ("00000000-0000-4000-8000-00000076270e", "cadence-page", True)):
+            with self.subTest(slug=slug):
+                self._cadence(tenant, slug, page_first)
+
+    def _cadence(self, tenant, slug, page_first):
+        _campus(self.conn, tenant, slug)
 
         def seal():
             return _seal(self.conn, tenant_id=tenant, sign=self.sign)
 
         def rows():
+            """(card rows, tenant rows): a row is the tenant's when its
+            range is first seq..head-at-signing and its root IS the tenant
+            root over that range, recomputed here."""
+            from packages.spine.store.anchor import tenant_root
             with self.conn.cursor() as cur:
-                cur.execute("SELECT count(*) FROM spine.checkpoints "
-                            "WHERE tenant_id = %s", (tenant,))
-                return cur.fetchone()[0]
-        _card_event(self.conn, tenant, "n-c1")
-        self.assertNotIn("tenant_anchored", seal())
-        self.assertEqual(rows(), 1)
+                cur.execute("SELECT seq, row_hash FROM spine.events WHERE "
+                            "tenant_id = %s ORDER BY seq", (tenant,))
+                chain = [(s, bytes(h)) for s, h in cur.fetchall()]
+                cur.execute("SELECT seq_from, seq_to, root_hash FROM "
+                            "spine.checkpoints WHERE tenant_id = %s",
+                            (tenant,))
+                cps = cur.fetchall()
+            ten = sum(1 for sf, st, r in cps if sf == chain[0][0] and
+                      bytes(r) == tenant_root([h for s, h in chain
+                                               if s <= st]))
+            return len(cps) - ten, ten
+        if page_first:  # a page alone first: the card-free beat
+            _card_free_page(self.conn, tenant)
+            self.assertEqual(seal(), {"sealed": 1, "quarantined": 0,
+                                      "anchored": 0, "anchoring": "on",
+                                      "tenant_anchored": 1})
+            self.assertEqual(rows(), (0, 1))
+            self.assertEqual(seal(), {"sealed": 0, "quarantined": 0,
+                                      "anchored": 0, "anchoring": "on"})
+            self.assertEqual(rows(), (0, 1))  # idle: nothing owed
+        base = 1 if page_first else 0
+        _card_event(self.conn, tenant, f"n-{slug}-1")
+        self.assertEqual(seal(), {"sealed": 1, "quarantined": 0,
+                                  "anchored": 1, "anchoring": "on",
+                                  "tenant_anchored": 1})
+        self.assertEqual(rows(), (1, base + 1))
+        self.assertEqual(seal(), {"sealed": 0, "quarantined": 0,
+                                  "anchored": 0, "anchoring": "on"})
+        self.assertEqual(rows(), (1, base + 1))  # idle: nothing owed
         _card_free_page(self.conn, tenant)
-        self.assertEqual(seal().get("tenant_anchored"), 1)
-        self.assertEqual(rows(), 2)
-        self.assertNotIn("tenant_anchored", seal())  # idle: nothing owed
-        _card_event(self.conn, tenant, "n-c2")
-        out = seal()
-        self.assertEqual((out["anchored"], "tenant_anchored" in out),
-                         (1, False))  # a card-only beat owes no tenant row
-        _card_free_page(self.conn, tenant)
-        self.assertEqual(seal().get("tenant_anchored"), 1)
-        self.assertEqual(rows(), 4)  # two cards, two tenant checkpoints
+        self.assertEqual(seal(), {"sealed": 1, "quarantined": 0,
+                                  "anchored": 0, "anchoring": "on",
+                                  "tenant_anchored": 1})
+        self.assertEqual(rows(), (1, base + 2))
+        self.assertEqual(seal(), {"sealed": 0, "quarantined": 0,
+                                  "anchored": 0, "anchoring": "on"})
+        self.assertEqual(rows(), (1, base + 2))  # idle: nothing owed
+        _card_event(self.conn, tenant, f"n-{slug}-2")
+        self.assertEqual(seal(), {"sealed": 1, "quarantined": 0,
+                                  "anchored": 1, "anchoring": "on",
+                                  "tenant_anchored": 1})
+        self.assertEqual(rows(), (2, base + 3))  # every moving beat, one
 
 
 if __name__ == "__main__":

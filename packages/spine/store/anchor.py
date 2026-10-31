@@ -27,7 +27,6 @@ injection), with a timeout, and its scratch files live in a
 from __future__ import annotations
 
 import base64
-import bisect
 import hashlib
 import os
 import subprocess
@@ -254,14 +253,18 @@ def checkpoint_tenant(conn, *, tenant_id: str, sign) -> str | None:
     from the chain's first seq to its head, signed through
     `checkpoint_digest` over that range (D-141), so a card-free event is
     covered by chain continuity plus this checkpoint, never by card
-    membership. Returns the new checkpoint_id, or None when nothing is owed.
+    membership, and every export of the campus names the checkpoint it is
+    verified as of (ARCHITECTURE.md, the forever-compatibility paragraph).
+    Returns the new checkpoint_id, or None when nothing is owed.
 
-    **OWED IS READ FROM THE RECORD, as `worker._unanchored_cards` reads a
-    card's:** anchor what is not yet anchored. A tenant checkpoint is owed
-    when the chain holds a `card_id IS NULL` event that no tenant checkpoint
-    covers yet, that is, when no row starts at the chain's first seq, ends
-    at or past the newest card-free event, and carries the tenant root over
-    its own range. A campus with no card-free event signs nothing more.
+    **OWED IS READ FROM THE RECORD: THE HEAD HAS MOVED PAST THE NEWEST ONE**
+    (the lead's D11, proof-tenant-checkpoint round 2), the chain-level form
+    of `worker._unanchored_cards`' rule, anchor what is not yet anchored.
+    A tenant checkpoint is owed when the chain is not empty and no row of
+    `spine.checkpoints` for the tenant starts at the chain's first seq,
+    ends at the chain's head seq, and carries the tenant root recomputed
+    over that range. So a head that has not moved owes nothing, whatever
+    kind of event it is (a card's or a card-free one).
 
     The discipline of `checkpoint_card`: the session's tenant asserted
     first; the signer INJECTED; the events are immutable, so reading and
@@ -272,35 +275,29 @@ def checkpoint_tenant(conn, *, tenant_id: str, sign) -> str | None:
     checkpoint is that its root IS the tenant root over its range, which
     the verifier re-derives.
 
-    ponytail: when a card-free event exists, reads every `row_hash` of the
-    chain once and recomputes a root per candidate row (O(n) each; the
-    candidates are rows from the first seq past the newest card-free event,
-    normally one); a stored tenant frontier (a migration, root's number)
-    makes it O(log n) when a campus's chain makes that matter. A row over
-    the root whose token does not verify still counts as written: the
-    verifier names it `unverified:` and the card-free events stay uncovered
-    (RED), never a false green."""
+    ponytail: reads every `row_hash` of the chain once per call (O(n)) and
+    recomputes the root over first..head, also on a beat whose head has not
+    moved, because only the recomputed root tells a tenant row from a card
+    row over the same range; a stored tenant frontier (a migration, root's
+    number) makes it O(log n) when a campus's chain makes that matter. A
+    row over the root whose token does not verify still counts as written:
+    nothing more is owed until the head moves again, the verifier names it
+    `unverified:` and the card-free events stay uncovered (RED), never a
+    false green."""
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
-        cur.execute("SELECT max(seq) FROM spine.events WHERE tenant_id = %s "
-                    "AND card_id IS NULL", (tenant_id,))
-        last_free = cur.fetchone()[0]
-        if last_free is None:
-            return None
         cur.execute("SELECT seq, row_hash FROM spine.events "
                     "WHERE tenant_id = %s ORDER BY seq", (tenant_id,))
         rows = cur.fetchall()
-        seqs = [seq for seq, _h in rows]
-        hashes = [bytes(h) for _seq, h in rows]
-        cur.execute("SELECT seq_to, root_hash FROM spine.checkpoints "
-                    "WHERE tenant_id = %s AND seq_from = %s "
-                    "AND seq_to >= %s", (tenant_id, seqs[0], last_free))
-        held = cur.fetchall()
-    for seq_to, root_hash in held:
-        n = bisect.bisect_right(seqs, seq_to)
-        if tenant_root(hashes[:n]) == bytes(root_hash):
-            return None  # every card-free event already lies under one
-    root, seq_from, seq_to = tenant_root(hashes), seqs[0], seqs[-1]
+        if not rows:
+            return None
+        root = tenant_root([bytes(h) for _seq, h in rows])
+        seq_from, seq_to = rows[0][0], rows[-1][0]
+        cur.execute("SELECT 1 FROM spine.checkpoints WHERE tenant_id = %s "
+                    "AND seq_from = %s AND seq_to = %s AND root_hash = %s",
+                    (tenant_id, seq_from, seq_to, root))
+        if cur.fetchone() is not None:
+            return None  # the head is already under one
     # signed OUTSIDE the transaction, as `checkpoint_card` signs
     digest = checkpoint_digest(root, seq_from, seq_to)
     token_b64 = base64.b64encode(sign(make_query(digest))).decode("ascii")

@@ -1351,18 +1351,23 @@ def _seal(conn, *, tenant_id: str, sign) -> dict:
 
     **THEN THE TENANT'S HEAD** (proof-tenant-checkpoint, 2026-10-31): after
     the cards, `checkpoint_tenant` signs one checkpoint over the whole chain
-    when a card-free event (a page over a fold quarantine, an
-    emergency-handoff artifact) is not yet under one, so that event rides
-    inside a green proof and its export names the checkpoint it is
-    verified as of (ARCHITECTURE.md, the forever-compatibility paragraph).
-    The cadence is derived as the cards' is (`_unanchored_cards`): anchor
-    what is not yet anchored, read from the record, never a number. After
-    the cards, so its head is at or past every card anchor of the beat.
-    Cost: at most ONE more signature per campus per beat, and only on a
-    beat that folded a card-free event (none on an idle beat, none ever on
-    a campus without one); the report gains `tenant_anchored: 1` only on a
-    beat that signed one. It runs under the same refusal discipline: a
-    refusal there keeps the fold and the cards in the report.
+    whenever the chain's head has moved past the newest one (the lead's
+    D11, round 2), so a card-free event (a page over a fold quarantine, an
+    emergency-handoff artifact) rides inside a green proof, and every
+    export of the campus names the checkpoint it is verified as of
+    (ARCHITECTURE.md, the forever-compatibility paragraph), a campus
+    without card-free events included. The cadence is derived as the
+    cards' is (`_unanchored_cards`): anchor what is not yet anchored, here
+    a head not yet under a tenant checkpoint, read from the record, never
+    a number. After the cards, so its head is at or past every card anchor
+    of the beat. Cost: at most ONE more signature per campus per beat that
+    moved the head, none on a beat whose head did not move (an idle beat),
+    and one O(n) read of the chain's `row_hash`es per call (the ponytail
+    on `checkpoint_tenant`). The report gains `tenant_anchored: 1` only on
+    a beat that signed one. A row whose token later fails to verify still
+    counts as written; the next beat that moves the head signs again. It
+    runs under the same refusal discipline: a refusal there keeps the fold
+    and the cards in the report.
     """
     # local, so this unit's worker hunk stays inside `_seal`
     from packages.spine.store.anchor import checkpoint_tenant
@@ -1615,8 +1620,12 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     # ponytail: every attempt exports and verifies the WHOLE tenant (one
     # openssl per card) and the gate has no per-beat bound (a bound would
     # let ten guard-blocked cards starve every younger one — organ 9's
-    # lesson); a per-tenant head checkpoint (export.py's named residual) and
-    # a skip while the chain head has not moved are the upgrades.
+    # lesson); ~~a per-tenant head checkpoint (export.py's named residual) and
+    # a skip while the chain head has not moved are the upgrades.~~ —
+    # NARROWED 2026-10-31 (proof-tenant-checkpoint round 2): the per-tenant
+    # head checkpoint exists (`anchor.checkpoint_tenant`, signed by `_seal`)
+    # and bounds none of this work; a skip while the chain head has not
+    # moved is the upgrade.
     # RULING 118 (door 4613 A3): the rail lets go of every recall first,
     # here and not in the dispatch organ, which is gated on the SMS seam — a
     # campus without one would otherwise hold its zero-audience cards on a
