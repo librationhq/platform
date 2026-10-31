@@ -2909,8 +2909,9 @@ class LandingEngine(unittest.TestCase):
     def test_a_save_carried_on_a_main_that_heads_no_ruling_320_refuses(self):
         """S1 (vi), L1's dependency: a save's header cites ruling 320, so a main whose rulings files head none refuses
         with the ruling-line refusal (rule 36) inside `carry.lanes`, before any text is generated or the code lane carried.
-        A save in the records lane is refused there twice over: by `carry.lanes`' own call and, were it gone, by its part's
-        README, which `carry.lanes` builds to size the part. A save as the code lane's final maker (a state the engine
+        In a records lane of two reports or more, as the fixture's five, a save is refused there twice over: by
+        `carry.lanes`' own call and, were it gone, by the README of the part `carry.lanes` sizes with it (a lane's first
+        report is sized only with the next). A save as the code lane's final maker (a state the engine
         admits today; whether ruling 320 reaches it is root's question) sits in no records part, so only `carry.lanes`'
         own call refuses it before `carry.code_lane`: that case is the call's witness (7018's Q5)."""
         rel = "exchange/RULINGS_2026-10-14.md"
