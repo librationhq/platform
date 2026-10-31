@@ -382,6 +382,23 @@ def saves_lane(lane, code=(), records=(), part2=()):
     return {**lane, "code": cd, "records": [r for p in parts for r in p], "parts": parts}
 
 
+def refused_maker_lane(lane, heading, b):
+    """The dry run's lane with maker 5015's report carried in records part 1, ending REFUSED with `heading` and B headings
+    `b` (engine follow-up 2, round 2, E4c: the banner quotes either)."""
+    mk = {**lane["records"][-1], "rel": "exchange/session/M-FX1-5015-report.md", "name": "M-FX1-5015-report.md",
+          "kind": "maker", "agent": "5015", "round": None, "heading": heading, "last": "REFUSED", "b": b}
+    return {**lane, "records": lane["records"] + [mk], "parts": [lane["parts"][0] + [mk], *lane["parts"][1:]]}
+
+
+#: Round 2's words (E4a, E4b), asserted literally where a population holds a save.
+SAVES_WORDS = ("; in a save marking withheld spans, each span its header counts was, as the header states, replaced by a "
+               "marker naming how many characters it replaced before the hand saved the file, and the engine never compares "
+               "a save with its original")
+README_320 = ("A file whose first two lines, or whose two lines after ruling 287's header line and an empty line, are a save's "
+              "header (ruling 320, ")
+MARKER_CLAUSE = "A marker in a quoted heading stands where a span was withheld."
+
+
 # ---- ruling 241 over the engine's own words (engine follow-up, item a) ----------------------------------
 def every_text(c, f, lane) -> dict:
     """Every text the engine generates, rendered from a dry run's measured inputs (`c` is copied, never mutated): the
@@ -494,6 +511,16 @@ def every_text(c, f, lane) -> dict:
         save = disclosed(WRITERS, ["QZALPHA", "QZBETA"])
         out["save-header"] = "\n".join(carry.carried_bytes({**base, "body": save, "subs": 0}).split("\n")[:2])
         out["save-header-287"] = "\n".join(carry.carried_bytes({**base, "body": save, "subs": 1}).split("\n")[:4])
+        # round 2: the README of a part whose save is also `<HOME>`-redacted (E4b); the banner quoting a marker in a
+        # REFUSED report's heading and in a B heading (E4c)
+        ln = saves_lane(lane, records=[2])
+        sv = next(r for r in ln["parts"][0] if r["withheld"])
+        out["saves-home/README"] = carry.readme(c, [{**r, "subs": 1} if r is sv else r for r in ln["parts"][0]
+                                                    if carry.group(r) == carry.group(sv)], carry.group(sv), part=1, lane=ln)
+        mark = "[withheld under ruling 320: 7 characters]"
+        for tag, h, b in (("banner-marker-heading", f"MAKER 5015: FX-1, a cut {mark}", []),
+                          ("banner-marker-b", "MAKER 5015: FX-1, a cut", [f"**B1. The fold's {mark} flag.**"])):
+            out[f"{tag}/banner"] = texts.banner_text(c, f, refused_maker_lane(lane, h, b))
     # The basis forms the standard fixture does not take: a founder basis citing ruling 64 by number and its line on
     # main, as a rulings file in the tree also cites it (so the citation's run exists), landed under a delegation with
     # its own cites; and the unattended basis, with checker moves. Every other citation form is in the texts above.
@@ -2688,7 +2715,11 @@ class LandingEngine(unittest.TestCase):
         f320, l320 = texts.ruling_line(c, 320)
         said = lambda n, k: ("No carried report is a save with withheld spans." if not n else
                              f"{n} carried report{' is a save' if n == 1 else 's are saves'} marking withheld spans under "
-                             f"ruling 320 ({f320}:{l320}), withholding {k} span{'' if k == 1 else 's'} in all: ")
+                             f"ruling 320 ({f320}:{l320}), withholding {k} span{'' if k == 1 else 's'} in all: as each save's "
+                             "header states, each span was replaced, before the hand saved the file, by a marker naming how "
+                             "many characters it replaced, the header giving the count and the writer's original report's "
+                             "sha256, which its README row repeats; the engine never compares a save with its original, and "
+                             "a marker in a quoted heading or last line stands where a span was withheld.")
         # (code saves, records saves in part 1, saves in part 2): (whole lane), per records part
         for kw, whole, parts in (({}, (0, 0), [(0, 0)]), ({"code": [0, 2]}, (1, 2), [(0, 0)]), ({"code": [1, 3]}, (2, 4), [(0, 0)]),
                                  ({"records": [2]}, (1, 2), [(1, 2)]), ({"records": [1, 3]}, (2, 4), [(2, 4)]),
@@ -2701,6 +2732,7 @@ class LandingEngine(unittest.TestCase):
                             for k in range(1, len(ln["parts"]) + 1)]
                 for name in ("land-msg.txt", "log-entry.txt"):
                     self.assertIn(said(*whole), t[name], name)
+                    self.assertEqual(SAVES_WORDS in t[name], bool(whole[0]), f"{name}: the saves clause, attributed (E4a)")
                 self.assertEqual(len(recs), len(parts))
                 for k, ((ent, msg), want) in enumerate(zip(recs, parts), 1):
                     self.assertIn(said(*want), ent, f"records entry {k}")
@@ -2718,8 +2750,36 @@ class LandingEngine(unittest.TestCase):
                     row = next(x for x in rd.split("\n") if x.startswith(f"| `{r['name']}` |"))
                     cells = [x.strip() for x in row.strip("|").split("|")]
                     self.assertEqual(cells[-2:], [str(r["withheld"]), f"`{r['orig'][:16]}`"] if r["withheld"] else ["—", "—"], row)
-                    self.assertEqual("ruling 320" in rd, any(x["withheld"] for x in (ln["parts"][part - 1] if part else ln["code"])
-                                                             if carry.group(x) == g), "a README names ruling 320 only with a save")
+                    has = any(x["withheld"] for x in (ln["parts"][part - 1] if part else ln["code"]) if carry.group(x) == g)
+                    self.assertEqual("ruling 320" in rd, has, "a README names ruling 320 only with a save")
+                    self.assertEqual(SAVES_WORDS in rd, has, "the README's saves clauses, attributed (E4a)")
+                    self.assertEqual(README_320 in rd, has, "the README's ruling-320 sentence (E4b)")
+        with self.subTest(population="a records save also `<HOME>`-redacted (E4b)"):
+            ln = saves_lane(lane, records=[2])
+            sv = next(r for r in ln["parts"][0] if r["withheld"])
+            rows = [{**r, "subs": 1} if r is sv else r for r in ln["parts"][0] if carry.group(r) == carry.group(sv)]
+            with mock.patch.object(carry, "home", lambda: HOME):
+                rd = carry.readme(c, rows, carry.group(sv), part=1, lane=ln)
+            self.assertIn(README_320 + f"{f320}:{l320})", rd)
+            self.assertTrue(carry.carried_bytes({**next(r for r in rows if r["withheld"]), "body": "x"}).startswith(
+                "*Carried by the landing engine"), "the save's carried file opens with ruling 287's line")
+
+    def test_the_banner_says_what_a_marker_is_exactly_when_a_quotation_it_carries_holds_one(self):
+        """E4c: the banner quotes a REFUSED report's heading or its B headings; when a quotation holds a marker it carries
+        the message's closing clause once, that a marker stands where a span was withheld, and with none it carries none."""
+        rc, out = self.dried()
+        self.assertEqual(rc, 0, "the class's shared dry run refused: " + out[-600:])
+        c, f, lane = self._message_inputs
+        mark = "[withheld under ruling 320: 7 characters]"
+        for case, h, b, want in (("a REFUSED report's heading holding a marker", f"MAKER 5015: FX-1, a cut {mark}", [], 1),
+                                 ("a B heading holding a marker", "MAKER 5015: FX-1, a cut", [f"**B1. The fold's {mark} flag.**"], 1),
+                                 ("a heading and a B heading holding none", "MAKER 5015: FX-1, a cut", ["**B1. The fold's flag.**"], 0),
+                                 ("a heading holding none, no B heading", "MAKER 5015: FX-1, a cut", [], 0)):
+            with self.subTest(case=case):
+                with mock.patch.object(carry, "home", lambda: HOME):
+                    banner = texts.banner_text(c, f, refused_maker_lane(lane, h, b))
+                self.assertIn("MAKER 5015" if not b else "The fold's", banner, "the quotation is in the banner")
+                self.assertEqual(banner.count(MARKER_CLAUSE), want, case)
 
     # ---- S3 (engine follow-up 2): a held report never passes as carried -------------------------------------------
     def test_a_report_named_not_carried_and_carried_at_once_refuses_before_any_text(self):
