@@ -589,8 +589,10 @@ _TOKEN = re.compile(r"[^\W_]+")  # ~~letters and digits~~; `_` is a boundary
 
 
 def reserved_word_hit(content_text: str) -> bool:
-    """Every word reserved, or 911 or SOS standing apart (ruling 127); or
-    every word HELP (v1.15)."""
+    """Every word reserved, every word HELP, or 911 or SOS standing apart.
+
+    The first and the last are ruling 127's; the middle one is the v1.15
+    clause."""
     words = ["".join(str(unicodedata.decimal(c)) for c in t)
              if t.isdecimal() else t
              for t in _TOKEN.findall(_fold(content_text).casefold())]
