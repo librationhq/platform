@@ -1460,6 +1460,20 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # scope is admitted. The number is provisional: the hand re-keys this
     # entry, with this block, at landing.
     "0133": ["DROP CONSTRAINT"],
+    # The appeal clock's TWO drops are 0120's own DROP+re-ADD discipline,
+    # each CHECK restated whole from its newest statement: pages_subject_kind_
+    # check from 0127 with exactly two tokens added ('appeal_pickup',
+    # 'appeal_answer'), and send_policy_value_is_typed from 0120 with every
+    # arm byte-identical and three shapes added (inbound_text_pickup_minutes,
+    # appeal_after_hours_pickup, appeal_answer_hours); the maker's mechanical
+    # diff of each pair, with the added tokens and arms removed, prints EQUAL.
+    # Nothing narrows: an unknown kind and a mistyped value still refuse.
+    # Re-witnessed live in db/apply_harness.py (`probe_appeal_clock_kinds`):
+    # an unknown page kind refuses at pages_subject_kind_check, one page row
+    # of each new kind is admitted, a mistyped value of each new key refuses
+    # at send_policy_value_is_typed, and the three seeds read back. The number
+    # is provisional: the hand re-keys this entry, with this block, at landing.
+    "0134": ["DROP CONSTRAINT", "DROP CONSTRAINT"],
 }
 
 #: Non-capturing groups ONLY — `findall` returns group tuples otherwise,
@@ -1605,6 +1619,10 @@ _TABLE_OF = re.compile(
 #: ceremony the founder's C5-10 ruling asked for.
 KNOWN_WIDENINGS = {
     ("0127", "spine.pages.subject_kind", "0121", ("emergency_handoff",)),
+    # the appeal clock: its two page subjects, each landing with its writer
+    # (appeal_clock.py), restated whole from 0127.
+    ("0134", "spine.pages.subject_kind", "0127",
+     ("appeal_answer", "appeal_pickup")),
 
     ("0031", "spine.releases.kind", "0005", ("graph",)),
     ("0070", "spine.delivery_projections.state", "0006",

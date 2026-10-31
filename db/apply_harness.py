@@ -408,6 +408,50 @@ def probe_page_delivery_word():
           "(test_page_delivery).")
 
 
+def probe_appeal_clock_kinds():
+    """The appeal clock's re-witness after 0134 restated two CHECKs whole:
+    (i) a page row of an unknown kind still refuses at
+    pages_subject_kind_check; (ii) one page row of each new kind,
+    `appeal_pickup` and `appeal_answer`, is admitted as the app role, in a
+    transaction rolled back; (iii) a mistyped value of each new send_policy
+    key refuses at send_policy_value_is_typed; (iv) the three seeds read back
+    their values. The positive binds the row's shape only: its ids name no
+    appeal. The complete-row positives are `test_appeal_clock`, run in the
+    suite.
+    """
+    def page(kind, n):
+        return ("INSERT INTO spine.pages (tenant_id, subject_kind, subject_id, "
+                "contact_ref, channel, ack_deadline) VALUES "
+                f"('{TENANT}', '{kind}', '00000000-0000-4000-8000-00000000c1{n:02d}', "
+                "'fictional-harness-seat', 'seam', now());")
+    psql(page("appeal_shred", 1), expect_fail=True,
+         named="pages_subject_kind_check", user="postgres")
+    got = psql("BEGIN; SET LOCAL ROLE spine_app; " + page("appeal_pickup", 2)
+               + page("appeal_answer", 3) + " SELECT count(*) FROM spine.pages "
+               f"WHERE tenant_id = '{TENANT}' AND subject_kind IN "
+               "('appeal_pickup', 'appeal_answer'); ROLLBACK;", tenant=TENANT)
+    assert got == "2", f"the appeal page kinds were not admitted ({got!r})"
+    for key, bad in (("inbound_text_pickup_minutes", '{"minutes": 0}'),
+                     ("appeal_answer_hours", '{"hours": "24"}'),
+                     ("appeal_after_hours_pickup", '{"rule": "later"}')):
+        psql("INSERT INTO spine.send_policy (policy_key, value, version, "
+             f"ratified_by, ratified_at) VALUES ('{key}', '{bad}', 99, "
+             "'harness probe (fictional)', '2026-10-31');",
+             expect_fail=True, named="send_policy_value_is_typed")
+    seeds = psql("SELECT string_agg(policy_key || '=' || value::text, ' ' "
+                 "ORDER BY policy_key) FROM spine.send_policy WHERE policy_key "
+                 "IN ('inbound_text_pickup_minutes', 'appeal_after_hours_pickup',"
+                 " 'appeal_answer_hours')")
+    assert seeds == ('appeal_after_hours_pickup={"rule": "at_once"} '
+                     'appeal_answer_hours={"hours": 24} '
+                     'inbound_text_pickup_minutes={"minutes": 15}'), seeds
+    print("• appeal clock: pages_subject_kind_check admits appeal_pickup and "
+          "appeal_answer and still refuses an unknown kind; "
+          "send_policy_value_is_typed refuses a mistyped value of each of the "
+          "three new keys; the three seeds read back 15 minutes, at_once and "
+          "24 hours.")
+
+
 def main() -> int:
     # ── the Docker protocol (Live rule 2026-07-18), every step bounded ──────
     if run("docker", "info", check=False, timeout=30).returncode != 0:
@@ -2830,6 +2874,7 @@ def main() -> int:
         probe_0131_staged_event_is_kept()  # before 0127's: see its docstring
         probe_0127_governed_handoff()
         probe_page_delivery_word()  # PG-1: card_scope's newest widening
+        probe_appeal_clock_kinds()  # 0134: the two restated CHECKs
 
         print("db-apply: GREEN — migration zero applies and its laws hold on real PostgreSQL")
         return 0
