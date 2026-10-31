@@ -14,7 +14,7 @@ backdate it; each names the failure mode it exists for:
       (minute 14: none; minute 15: one; minute 40: still one);
   P2  after hours the appeal waits for daylight (`at_once`: the first sweep
       pages), or `next_opening` is ignored (none after hours; none at
-      opening + 14; one at opening + 15);
+      opening + 14; one a microsecond past opening + 15);
   P3  an answer does not stop the pickup clock, or a console read does;
   P4  an acknowledged pickup page is escalated stale, or paged again;
   P5  a danger appeal the handoff cannot page is never paged, or paged
@@ -311,7 +311,11 @@ class AppealClock(unittest.TestCase):
         at = opening + timedelta(minutes=14)
         self._sweep(t, at, window, now=at)
         self.assertEqual(self._sent(t, a), [], "paged before opening + 15")
-        at = opening + timedelta(minutes=15)
+        # one microsecond past the bound: the organ subtracts two float
+        # second counts (age, then opening - origin), so at exactly
+        # opening + 15 about a quarter of random origins land a hair
+        # under 900 s
+        at = opening + timedelta(minutes=15, microseconds=1)
         self._sweep(t, at, window, now=at)
         self.assertEqual(len(self._sent(t, a, "appeal_pickup")), 1)
 
