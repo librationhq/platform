@@ -4,8 +4,9 @@
 The trail is the interim log 3_Engineering.md:2248 defines (every on-cliff
 action, with date, actor, cliff class and action; for a founder ratification,
 the cited loop-record hash or the explicit null), kept in this repository
-because rulings 68 and 82 (exchange/RULINGS_2026-09-24.md:293-296 and :785)
-left the vault copy with no agent writer. Standard library only; 3.12.
+because the vault copy has had no agent writer since
+exchange/RULINGS_2026-09-24.md:293-296 (ruling 68) and :785 (ruling 82).
+Standard library only; 3.12.
 
   python3 evals/t3_trail.py [FILE]   # default: exchange/T3_TRAIL.md
 
@@ -14,8 +15,8 @@ left the vault copy with no agent writer. Standard library only; 3.12.
   exit 1  prints the first defect found
 
 `verify(data)` is the whole check. This program's own `main()` calls it, and
-so does check 6 of `evals/check_landing.py`, which loads this file by path from
-the checkout under test. It refuses, by raising `TrailError`:
+so does the landing checker's check 6 (`evals/check_landing.py`), which loads
+this file by path from the checkout under test. It refuses, by raising `TrailError`:
   * bytes that are not UTF-8, a carriage return, or no final line feed;
   * a header without exactly one `SEPARATOR` line;
   * a malformed row (wrong field count, an empty field, a `|` inside a field,
@@ -28,7 +29,7 @@ the checkout under test. It refuses, by raising `TrailError`:
 
 WHAT THE CHAIN CANNOT SEE, said here so no reader infers it: a rewrite of the
 LAST row breaks no link, and neither does a rewrite of the header, which is
-not chained. Check 6 of `evals/check_landing.py` holds both: the trail's bytes
+not chained. The landing checker's check 6 holds both: the trail's bytes
 at the base must be a byte-exact prefix of its bytes at the head. And no
 program here can tell whether a row is TRUE of its act; the doors judge that.
 """

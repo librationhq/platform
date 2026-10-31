@@ -1,8 +1,8 @@
 # T3_TRAIL — the T3 trail
 
-This file is the T3 trail: the interim log 3_Engineering.md:2248 requires for each on-cliff action, giving its date, actor, cliff class and action. It is kept in this repository because, after rulings 68 and 82 (exchange/RULINGS_2026-09-24.md:293-296 and :785), the vault copy has no agent writer. The founder's act of 2026-10-31 that chose this home is recorded as row 20.
+This file is the T3 trail: the interim log 3_Engineering.md:2248 requires for each on-cliff action, giving its date, actor, cliff class and action. It is kept in this repository because the vault copy has had no agent writer since exchange/RULINGS_2026-09-24.md:293-296 (ruling 68) and :785 (ruling 82). The founder's act of 2026-10-31 that chose this home is recorded as row 20.
 
-**Who writes it.** The accountable hand, through the landing ceremony: a row reaches main only inside a landed change. A maker may draft a row on its branch; the landing is what writes it.
+**Who writes it.** The hand accountable for the campaign writes each row, and only by landing it: a row reaches main inside a landed change and in no other way. A maker may draft a row on its branch; landing it is the write.
 
 **It only grows, and each row is chained to the one before.** Once on main, a row never changes and never moves. Each row carries the SHA-256 of the previous row. Check 6 of evals/check_landing.py refuses a range that changes the bytes this file had at its base (an edited, dropped, reordered or inserted row, or a header edit), deletes this file, breaks the chain, or touches a governed path without adding a row. evals/t3_trail.py is the verifier.
 
@@ -19,7 +19,7 @@ This file is the T3 trail: the interim log 3_Engineering.md:2248 requires for ea
 - record: on a founder row, the cited loop-record hash (64 hex) or the explicit null, written null. On a self-approval, chain: followed by its convergence chain, items separated by semicolons. Otherwise n/a.
 - prev: the SHA-256 of the previous row's canonical bytes.
 
-**W/ paths.** A citation that begins W/ names the campaign's private record directory outside this repository. It is a locator only: cited by path, never reproduced here, and it confers no authority in this repository.
+**W/ paths.** A citation that begins W/ points into the campaign's own records, kept apart from the repository. It is a locator only: cited by path, never reproduced here, and it confers no authority in this repository.
 
 **Recomputing the chain with standard tools.** For the row on file line L (any row after row 1), its prev is the output of
 
@@ -42,13 +42,13 @@ This file is the T3 trail: the interim log 3_Engineering.md:2248 requires for ea
 | 11 | 2026-10-29 | 2026-10-31 | the founder | 6 | A42.2: product tests against a live model permitted, under guardrails | W/6319/FOUNDER-DIRECTIVE-A42-UNBLOCK-AND-DELEGATE.md:13 | null | 8bec02fa2f1daaa9f72e04388ccf48291c0a9cddfefe1274dbb898bb66e336b1 |
 | 12 | 2026-10-29 | 2026-10-31 | the founder | 6 | A42.3: a monthly spending cap on each key | W/6319/FOUNDER-DIRECTIVE-A42-UNBLOCK-AND-DELEGATE.md:14 | null | e7bd33f12eedb5b521bb530d26ad7898b83334a3d0f4dab72e3fd932a90b5094 |
 | 13 | 2026-10-29 | 2026-10-31 | the founder | 6 | A42.10(a): root may fix a sealed comment once a measurement shows it false | W/6319/FOUNDER-DIRECTIVE-A42-UNBLOCK-AND-DELEGATE.md:23 | null | d182aad51a0828af41ede7360c5ab60a417521263ef4850c99c09b74eeee6ebf |
-| 14 | 2026-10-29 | 2026-10-31 | the founder | 6 | A42.10(b): a substitute decision stands as final unless he objects within the window | W/6319/FOUNDER-DIRECTIVE-A42-UNBLOCK-AND-DELEGATE.md:24 | null | fac84be83f004543e494a2829e7801b99da7cdc3aa5fda65d891f74299a1e1b6 |
-| 15 | 2026-10-29 | 2026-10-31 | the founder | 6 | A42.10(c): root may rebase, re-cut and order landings without asking | W/6319/FOUNDER-DIRECTIVE-A42-UNBLOCK-AND-DELEGATE.md:25 | null | bff24025e0de7af16eaa8906a4c64109e843d751b5e24a77c4abefec6e3e1d05 |
-| 16 | 2026-10-29 | 2026-10-31 | the founder | 6 | A42.10(d): root may schedule or postpone North Star follow-up work | W/6319/FOUNDER-DIRECTIVE-A42-UNBLOCK-AND-DELEGATE.md:26 | null | 85057418964ce4ff2c857c569def0e2d1c2dd0f3bc537a40650921bcafca9525 |
-| 17 | 2026-10-31 | 2026-10-31 | the founder | 6 | A43.3: the founder chose to make A41 lawful on main | W/6319/FOUNDER-RULINGS-A43-2026-10-31.md:15 | null | 3ea578e29221b73d4e55ff2eda33d8e5dc46da0e498db442b240fee2bb35f991 |
-| 18 | 2026-10-31 | 2026-10-31 | the founder | 6 | A43.6: re-seal batch 1 named, which creates a standing re-seal class | W/6319/FOUNDER-RULINGS-A43-2026-10-31.md:23 | null | c1bd869040341be883bd8ffb7dd4903a6b486a941de9e2143f8e9e7477874512 |
-| 19 | 2026-10-31 | 2026-10-31 | the founder | 6 | A43.18: root may update the founder's checkout from main and prune its worktree manifest | W/6319/FOUNDER-RULINGS-A43-2026-10-31.md:53 | null | b6c149e8365daba9d81da5363c7a7492b1a2d38add7a9ca72fa8bb7f16e160b4 |
-| 20 | 2026-10-31 | 2026-10-31 | the founder | 8 | A43.21: the trail's writer and home named, an enforced chained ledger in this repository | W/6319/FOUNDER-RULINGS-A43-2026-10-31.md:70 | null | 55844bfdc6d9e178aab295d86bdfbb8fbf6c21f3dae3ee8104d8745f436fad5d |
-| 21 | 2026-10-31 | 2026-10-31 | the founder | 6 | A43.22: a keeper's line to be added to A41 before it lands | W/6319/FOUNDER-RULINGS-A43-2026-10-31.md:79 | null | c17ab9c3c4f3d8783ebc42ec776fd460ca7f92bda90c1535913eb5f2dd3446d1 |
-| 22 | 2026-10-31 | 2026-10-31 | the founder | 8 | A43.23: the standing re-seal class to be reconciled by amending E8.12 and check_pins | W/6319/FOUNDER-RULINGS-A43-2026-10-31.md:81 | null | 2054801d0731c0c188e5c52db277936045a6cdb0951266b4c63f161fdd9bc8d6 |
-| 23 | 2026-10-31 | 2026-10-31 | the founder | 6 | credential set; class and reach: a subscription OAuth token for the CI door, repository secret CLAUDE_CODE_OAUTH_TOKEN, reaches model requests only | W/STREAMS/DECISIONS.md, entry stamped 2026-10-31 18:57 IST | null | 0c8a658a2fc138618446869f5c0f09548f849dd273d56f34758d49a23e16ba85 |
+| 14 | 2026-10-29 | 2026-10-31 | the founder | 6 | A42.10(b): a decision of the substitute founder binds once his objection period lapses | W/6319/FOUNDER-DIRECTIVE-A42-UNBLOCK-AND-DELEGATE.md:24 | null | fac84be83f004543e494a2829e7801b99da7cdc3aa5fda65d891f74299a1e1b6 |
+| 15 | 2026-10-29 | 2026-10-31 | the founder | 6 | A42.10(c): root may rebase, re-cut and order landings without asking | W/6319/FOUNDER-DIRECTIVE-A42-UNBLOCK-AND-DELEGATE.md:25 | null | 0b9673aedd0fcf4f1c9022cfe736a4ef69ef1d99c608975dcb06596d914583c8 |
+| 16 | 2026-10-29 | 2026-10-31 | the founder | 6 | A42.10(d): root may schedule or postpone North Star follow-up work | W/6319/FOUNDER-DIRECTIVE-A42-UNBLOCK-AND-DELEGATE.md:26 | null | 622b200dfb39f9898c4f6c64dc2e41a13561521eff273592bfc4b82c7f690842 |
+| 17 | 2026-10-31 | 2026-10-31 | the founder | 6 | A43.3: the founder chose to make A41 lawful on main | W/6319/FOUNDER-RULINGS-A43-2026-10-31.md:15 | null | 1af39cc415d343031e1cc8e76dc4b589acfcd1c66364ad0080db79afe49cfc8c |
+| 18 | 2026-10-31 | 2026-10-31 | the founder | 6 | A43.6: re-seal batch 1 named, and with it a class of re-seals that stands | W/6319/FOUNDER-RULINGS-A43-2026-10-31.md:23 | null | 76eaf3c45519d219c085d7e85609f95f1c9d7fb1564015c1a9c648315434ba3c |
+| 19 | 2026-10-31 | 2026-10-31 | the founder | 6 | A43.18: root may update the founder's checkout from main and prune its worktree manifest | W/6319/FOUNDER-RULINGS-A43-2026-10-31.md:53 | null | 103376b78cae7338593d29678d05678c87a6b98efff71199906c20be185587a1 |
+| 20 | 2026-10-31 | 2026-10-31 | the founder | 8 | A43.21: who writes the trail and where it lives decided: an enforced chained ledger in this repository | W/6319/FOUNDER-RULINGS-A43-2026-10-31.md:70 | null | d14ba7aa62cf2917eb124540c4cd32dfd61ec8ce8e72441d18fca0284b89e748 |
+| 21 | 2026-10-31 | 2026-10-31 | the founder | 6 | A43.22: a keeper's line to be added to A41 before it lands | W/6319/FOUNDER-RULINGS-A43-2026-10-31.md:79 | null | dd8f41bf826e89dee671308a2f7f6ac70e33a43f258beeeac8502824aba731ad |
+| 22 | 2026-10-31 | 2026-10-31 | the founder | 8 | A43.23: that class of re-seals to be reconciled through an amendment to E8.12 and to check_pins | W/6319/FOUNDER-RULINGS-A43-2026-10-31.md:81 | null | a500991d9c649fee914e07810d55adb7b2eae6e655b8b4aab2fb545d899a1969 |
+| 23 | 2026-10-31 | 2026-10-31 | the founder | 6 | credential set; class and reach: a subscription OAuth token for the CI door, repository secret CLAUDE_CODE_OAUTH_TOKEN, reaches model requests only | W/STREAMS/DECISIONS.md, entry stamped 2026-10-31 18:57 IST | null | 942e94cc9016797ae9b1dc0368fc23c5012c6df5d6a794e8378038308d638b51 |
