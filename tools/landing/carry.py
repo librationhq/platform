@@ -120,6 +120,10 @@ def report(hand: Path, rel: str) -> dict:
     if kind == "reviewer" and not (re.search(r"\bindependent\b", heading, re.I) and re.search(r"\bbuilt none\b", heading, re.I)):
         refuse(f"{rel} is named REVIEW- but its heading does not say it is an independent review that built none of the candidate")
     agent, rnd = door_of(name, heading)
+    # E1 (L6): a save's header names the writer the engine files it by: its role the kind its name gives (REC's saves
+    # name door, maker and investigator for those kinds), its number the agent; the CI door's row names no agent
+    if saved and (saved["saved_as"][0] != kind or saved["saved_as"][1] != agent):
+        refuse(f"{rel}'s save header names a writer other than the one its file name and heading give")
     body, n = redact(text)
     # a B heading is bold from `**B<n>.`, or from `**B<n> — <words>.` (the CI door's form), to its closing `**`, across
     # a wrapped line but never across a blank one (the CI form's words before their full stop across one line break at
@@ -129,7 +133,8 @@ def report(hand: Path, rel: str) -> dict:
     return {"rel": rel, "name": name, "kind": kind, "agent": agent if agent != "the CI door" else None,
             "round": rnd, "heading": redact(heading)[0], "last": redact(last_line(text))[0],
             "b": [redact(b)[0] for b in bs], "recut": bool(RECUT.search(lines[0])),
-            "sha": sha256(raw), "subs": n, "body": body, "withheld": saved.get("withheld", 0), "orig": saved.get("orig")}
+            "sha": sha256(raw), "subs": n, "body": body, "withheld": saved.get("withheld", 0), "orig": saved.get("orig"),
+            "saved_as": saved.get("saved_as")}
 
 
 def carried_bytes(rp: dict) -> str:

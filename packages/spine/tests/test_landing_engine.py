@@ -2853,5 +2853,30 @@ class LandingEngine(unittest.TestCase):
         self.refuses("dry", "the generated texts name ruling 320, which no rulings file on main heads (rule 36)")
 
 
+    # ---- E1 (engine follow-up 2, round 2): a save's header names the writer its row is filed by --------------------
+    def test_a_save_whose_header_names_another_writer_than_its_row_refuses_naming_the_file_only(self):
+        """E1 (L6): a save's header must name the writer the engine files it by, its role the kind the file name gives and
+        its number the agent its heading or name gives (7018's case: door 5014 over the maker 5015 row; a role-only and a
+        number-only mismatch), refusing in one line naming the file only; the header naming the row's own writer carries."""
+        x, mk = "exchange/session/", "M-FX1-5015-report.md"
+        m5015 = "# MAKER 5015: FX-1, a cut it would not stand behind\n\nMeasured QZALPHA once.\n\nREPORT-ONLY\n"
+        put(self.root / "hand" / x, mk, m5015)
+        self.m["records"]["lane"].append({"path": x + mk, "sha256": "", "last": ""})
+        good_inv, good_mk = disclosed(WRITERS, ["QZALPHA"]), disclosed(m5015, ["QZALPHA"], role="maker", number="5015")
+        for case, (inv, mtext, bad) in {
+                "7018's case: door 5014 over the maker 5015 row": (good_inv, disclosed(m5015, ["QZALPHA"], role="door", number="5014"), mk),
+                "the role only: door 5000 over the investigator 5000 row": (disclosed(WRITERS, ["QZALPHA"], role="door"), good_mk, "INV-FX1-5000.md"),
+                "the number only: investigator 5001 over the investigator 5000 row": (disclosed(WRITERS, ["QZALPHA"], number="5001"), good_mk, "INV-FX1-5000.md")}.items():
+            with self.subTest(case=case):
+                self.put_save(inv)
+                self.put_save(mtext, name=mk)
+                line = self.refuses("dry", f"{x}{bad}'s save header names a writer other than the one its file name and heading give")
+                self.assertNotIn("QZ", line, "the refusal names the file, never its words")
+        with self.subTest(case="each header naming its row's own writer is carried"):
+            self.put_save(good_inv)
+            self.put_save(good_mk, name=mk)
+            self.passes("dry")
+
+
 if __name__ == "__main__":
     unittest.main()
