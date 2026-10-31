@@ -791,9 +791,9 @@ class ConfessionToldFirst(unittest.TestCase):
             cur.execute("UPDATE spine.cards SET base='reopened_for_correction',"
                         " prior_terminal='resolved' WHERE tenant_id=%s AND "
                         "card_id=%s", (T, card))
-            cur.execute("INSERT INTO spine.event_staging (tenant_id, card_id, "
-                        "literal, payload) VALUES (%s,%s,'card.reopened',%s)",
-                        (T, card, json.dumps({
+            cur.execute("INSERT INTO spine.event_staging (card_id, literal, "
+                        "tenant_id, payload) VALUES (%s,'card.reopened',%s,%s)",
+                        (card, T, json.dumps({
                             "prior_terminal": "resolved",
                             "reason": "harm found after the card closed",
                             "_actor": {"type": "human", "ref": NAMED}})))
@@ -872,9 +872,9 @@ class ConfessionToldFirst(unittest.TestCase):
         """L1, measured on the real road (ruling 131; 0130): a confession
         leg the transport loses reads `unknown` and has no task inside the
         reconcile window; past it, the reconcile resends once, the resend
-        is lost too, the row is a closed channel, and the sweep opens the
-        person's last inch under `outcome_unknown`. The guard holds until a
-        named human resolves it."""
+        is lost too, the row is a closed channel, and the sweep tasks the
+        person under the word `outcome_unknown`. Only a named resolve
+        releases the guard."""
         (u,) = self._people("lost")
         lost = _phone(6)
         _card, _notice, _event, cnotice = self._a_confession(
