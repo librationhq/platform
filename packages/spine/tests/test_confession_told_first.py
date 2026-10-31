@@ -764,44 +764,78 @@ class ConfessionToldFirst(unittest.TestCase):
     #: publishes for it (`test_console_holds.py` signs in the same way)
     SEAT = {"handle": NAMED, "password": "meridian-sandbox"}
 
+    def _tuple(self, card):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT base, resolve, protect FROM spine.cards "
+                        "WHERE tenant_id=%s AND card_id=%s", (T, card))
+            return cur.fetchone()
+
     def _record_fixture(self):
-        """A card whose harm correction's confession has ENDED (a named
-        human's resolve, `lifecycle.py`'s writer) and is NOT told first:
-        the harmed person has no channel and nobody walked them. A
+        """A card that reached a terminal, was REOPENED for correction by a
+        named human through the served route, and then carried a harm
+        correction whose confession has ENDED (a named human's resolve,
+        `lifecycle.py`'s writer) and is NOT told first: the harmed person
+        has no channel and nobody walked them. Canon's order (§5.9): the
+        terminal, the reopen, the correction, the confession, its end. A
         witnessed operator is signed in. Returns (card, the corrected
         notice, the confession notice, the correction's reason marker)."""
         marker = f"hr2-record-{uuid.uuid4().hex}"
         (harmed,) = self._people("record")
         self._member(harmed)
-        card, notice = self._signed_notice()
+        with self.conn.cursor() as cur:
+            # SEATED, the first of two written rows: the card's first row,
+            # INSERTed as every card in this module is (`_signed_notice`),
+            # but at the tuple routing leaves a card in (`test_lifecycle.py`'s
+            # ROUTED) rather than `triaged`, so its protect track starts and
+            # the real writers below complete it
+            cur.execute("INSERT INTO spine.cards (tenant_id, base, resolve, "
+                        "protect) VALUES (%s,'active','owner_assigned',"
+                        "'impact_assessing') RETURNING card_id::text", (T,))
+            card = cur.fetchone()[0]
+        card, notice = self._signed_notice(card=card)
+        # the protect track, driven: the guidance flies and a named human
+        # ends it, so `lifecycle.py::complete_protect` completes the track
+        self._fly_ordinary(notice, Wire(), Mail())
+        resolve_notice(self.conn, tenant_id=T, notice_id=notice,
+                       actor_ref=NAMED, reason="the outage is over")
+        self.assertEqual(self._tuple(card)[2], "protect_complete",
+                         self._tuple(card))
+        with self.conn.cursor() as cur:
+            # SEATED, the second written row: the terminal base, written with
+            # the resolve track together (0003's I3), as `test_lifecycle.py`'s
+            # `_leave_active` writes it. The terminal organ's writer
+            # (`worker.py::_terminal`, `resolve_pending_proof`) needs the
+            # resolve track at `verified_resolved`, which only the
+            # attestation (`verification.py`, `resolve_verified`) commits,
+            # from `work_done` on a card carrying a ratified leaf; that road
+            # is not walked for this card.
+            cur.execute("UPDATE spine.cards SET base='resolved', "
+                        "resolve='verified_resolved' WHERE tenant_id=%s AND "
+                        "card_id=%s", (T, card))
+        self.client.cookies.clear()
+        self.addCleanup(self.client.cookies.clear)
+        r = self.client.post("/api/console/session/login", json=self.SEAT)
+        self.assertEqual(r.status_code, 200, "the witnessed seat was refused")
+        # the reopen is the real act (§5.9), served: the session's witnessed
+        # operator is the name `card.reopened` seals
+        r = self.client.post(f"/api/console/cards/{card}/reopen", json={
+            "reason": "the guidance sent residents to the wrong floor"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual((r.json()["base"], r.json()["prior_terminal"],
+                          r.json()["reopened_by"]),
+                         ("reopened_for_correction", "resolved", NAMED))
         event = self._corrected(card, notice, [harmed],
                                 f"the floor range was wrong ({marker})")
         cnotice = self._confess(card, event)
         self._fly(cnotice, Wire())
         resolve_notice(self.conn, tenant_id=T, notice_id=cnotice,
                        actor_ref=NAMED, reason="the confession's window ended")
-        with self.conn.cursor() as cur:
-            # SEATED, the two hand-written facts: the card's base and its
-            # `card.reopened` seal, as `test_terminal_organ` seats a
-            # reopened card. The holds read lists correction holds for that
-            # base alone (`console/holds.py:310-312`), and `correction_holds`
-            # reads no confession before a sealed reopen. Walking this card
-            # to a terminal and reopening it on the real path is not done
-            # here (a disclosed weaker spot).
-            cur.execute("UPDATE spine.cards SET base='reopened_for_correction',"
-                        " prior_terminal='resolved' WHERE tenant_id=%s AND "
-                        "card_id=%s", (T, card))
-            cur.execute("INSERT INTO spine.event_staging (card_id, literal, "
-                        "tenant_id, payload) VALUES (%s,'card.reopened',%s,%s)",
-                        (card, T, json.dumps({
-                            "prior_terminal": "resolved",
-                            "reason": "harm found after the card closed",
-                            "_actor": {"type": "human", "ref": NAMED}})))
         fold_staging(self.conn, tenant_id=T)
-        self.client.cookies.clear()
-        self.addCleanup(self.client.cookies.clear)
-        r = self.client.post("/api/console/session/login", json=self.SEAT)
-        self.assertEqual(r.status_code, 200, "the witnessed seat was refused")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT actor_type, actor_ref FROM spine.events "
+                        "WHERE tenant_id=%s AND card_id=%s AND "
+                        "literal='card.reopened'", (T, card))
+            self.assertEqual(cur.fetchall(), [("human", NAMED)])
         return card, notice, cnotice, marker
 
     def _words(self, notice):
