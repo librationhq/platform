@@ -1,0 +1,573 @@
+"""A CAMPUS'S CARD-FREE EVENTS INSIDE A GREEN PROOF — the per-tenant
+checkpoint over the chain head (proof-tenant-checkpoint, export format v2).
+
+THE FAILURE MODES, ENUMERATED BEFORE THE CODE (the testing doctrine):
+  F1  a campus holding one card-free event of a kind main writes (a page
+      over a fold quarantine, `paging.py`'s arm 2) cannot verify ANY card
+      export: layer (e) refuses the event, and the terminal holds every
+      card at `coverage` (W1, driven red on 029dfb7f1).
+  F2  an export format that ever shipped stops verifying, or changes its
+      verdict, when the format gains a version (W3, W4).
+  F3  a downgrade: a v2 bundle with its version removed, changed or unknown
+      read under rules that bless more than they should (W5).
+  F4  a forged card-free event — moved, re-tenanted, altered, spliced from
+      another campus — rides under a genuine tenant checkpoint (W6).
+  F5  a card-free event dropped, or one after the newest tenant checkpoint,
+      presented as covered (W7).
+  F6  a card checkpoint read as a tenant checkpoint or the reverse, a
+      failing token or a relabelled range covering anything (W8).
+  F7  the two verifiers disagreeing on a layer (every case runs both).
+
+Every witness runs BOTH verifiers: `proof/verify.py` in process and the
+standalone `verifier/verify_libration_export.py` as a subprocess, the way a
+stranger runs it. Fictional campuses only.
+"""
+import base64
+import copy
+import hashlib
+import json
+import os
+import pathlib
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+
+import psycopg  # noqa: E402
+
+from packages.spine.paging import sweep_pages  # noqa: E402
+from packages.spine.proof.export import (  # noqa: E402
+    export_card, read_export, write_export)
+from packages.spine.proof.verify import verify_export  # noqa: E402
+from packages.spine.store.anchor import (  # noqa: E402
+    checkpoint_card, local_tsa_signer)
+from packages.spine.store.fold import fold_staging  # noqa: E402
+from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.worker import _seal  # noqa: E402
+
+ROOT = pathlib.Path(__file__).resolve().parents[3]
+VERIFIER = str(ROOT / "verifier" / "verify_libration_export.py")
+GOLDEN = pathlib.Path(__file__).resolve().parent / "golden"
+
+# minted HERE, claimed nowhere else (the tenant-squatting door)
+T1 = "00000000-0000-4000-8000-00000076250a"
+T_FIX = "00000000-0000-4000-8000-00000076250f"
+APPROVER = "dean-rivera"
+ONCALL = "night-warden-imani"
+AFTER_HOURS = lambda now: "after_hours"  # noqa: E731 — the window seam
+
+
+def _long_lived_tsa(d, days, name="Proof Fixture TSA"):
+    """A test authority whose certificates live `days` days — the repo's
+    recipe (`local_tsa.py`, one-day, bound and unedited) with a longer
+    life, for a fixture that must verify long after the day it was signed
+    (`openssl ts -verify` checks validity when it runs)."""
+    def run(*args):
+        subprocess.run(["openssl", *args], check=True, capture_output=True,
+                       cwd=d, timeout=30)
+    run("req", "-x509", "-newkey", "rsa:2048", "-keyout", "ca.key",
+        "-out", "ca.crt", "-days", str(days), "-nodes", "-subj",
+        f"/CN={name} CA")
+    run("req", "-newkey", "rsa:2048", "-keyout", "tsa.key",
+        "-out", "tsa.csr", "-nodes", "-subj", f"/CN={name}")
+    with open(os.path.join(d, "ext.cnf"), "w") as f:
+        f.write("[ext]\nextendedKeyUsage=critical,timeStamping\n")
+    run("x509", "-req", "-in", "tsa.csr", "-CA", "ca.crt", "-CAkey", "ca.key",
+        "-CAcreateserial", "-out", "tsa.crt", "-days", str(days),
+        "-extfile", "ext.cnf", "-extensions", "ext")
+    with open(os.path.join(d, "tsa.cnf"), "w") as f:
+        f.write("[tsa]\nserial=./serial\ncrypto_device=builtin\n"
+                "signer_cert=./tsa.crt\ncerts=./ca.crt\nsigner_key=./tsa.key\n"
+                "signer_digest=sha256\ndefault_policy=1.2.3.4.1\n"
+                "digests=sha256\naccuracy=secs:1\nclock_precision_digits=0\n"
+                "ordering=yes\ntsa_name=yes\ness_cert_id_chain=no\n")
+    with open(os.path.join(d, "serial"), "w") as f:
+        f.write("01\n")
+
+
+def _campus(conn, tenant, slug):
+    with conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO spine.tenants (tenant_id, slug, display_name, "
+            "synthetic) VALUES (%s,%s,%s,true) ON CONFLICT DO NOTHING",
+            (tenant, slug, f"{slug.title()} College"))
+        cur.execute("SELECT set_config('app.tenant_id',%s,false)", (tenant,))
+        cur.execute(
+            "INSERT INTO spine.oncall_contacts (tenant_id, contact_ref) "
+            "VALUES (%s,%s) ON CONFLICT DO NOTHING", (tenant, ONCALL))
+
+
+def _card_event(conn, tenant, note="n-1"):
+    """A fresh card with one staged human act (folded by the caller)."""
+    with conn.cursor() as cur:
+        cur.execute("SELECT set_config('app.tenant_id',%s,false)", (tenant,))
+        cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
+                    "(%s,'triaged') RETURNING card_id", (tenant,))
+        card = str(cur.fetchone()[0])
+        cur.execute(
+            "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
+            "payload) VALUES (%s,%s,'notice.approved',%s)",
+            (tenant, card, json.dumps({"notice_id": note, "_actor": {
+                "type": "human", "ref": APPROVER}})))
+    return card
+
+
+def _card_free_page(conn, tenant):
+    """The REAL writer of a card-free event: `sweep_pages`'s arm 2 pages the
+    on-call over a fold-quarantined row with no card and `scope` `system`
+    (`paging.py`, the quarantine branch). The quarantine row is the
+    fixture; the page and its staged `page.sent` are the product's."""
+    with conn.cursor() as cur:
+        cur.execute("SELECT set_config('app.tenant_id',%s,false)", (tenant,))
+        cur.execute(
+            "INSERT INTO spine.staging_quarantine (tenant_id, staging_row, "
+            "reason) VALUES (%s, %s, 'witness: a seal the fold refused')",
+            (tenant, json.dumps({"literal": "claim.ratified"})))
+    out = sweep_pages(conn, tenant_id=tenant, window_at=AFTER_HOURS)
+    assert out["quarantine_pages"] == 1, out
+
+
+def _cli(path, ca_path, *extra):
+    r = subprocess.run([sys.executable, VERIFIER, str(path), "--ca",
+                        str(ca_path), *extra],
+                       capture_output=True, text=True, timeout=300)
+    return r.returncode, r.stdout
+
+
+def _freeze_v1_fixture(out_dir):
+    """How the frozen v1 fixture was made (D5) — run ONCE against
+    029dfb7f1's unchanged producer (`export_card` writes no version there),
+    on worker 7625's database. ponytail: its authority's certificates
+    expire 3650 days after 2026-10-31 (2036-10-28); regenerate by running
+    this function in a worktree at 029dfb7f1, committing the two files it
+    writes, and updating V1_FIXTURE_SHA256 — a v1 bundle can only be
+    written by a v1 producer. The authority's keys die with `d`."""
+    db_util.start_db()
+    conn = psycopg.connect(db_util.DSN, autocommit=True)
+    d = tempfile.mkdtemp(prefix="libration-v1-fixture-")
+    try:
+        _long_lived_tsa(d, 3650)
+        _campus(conn, T_FIX, "proof-v1-fixture")
+        cards = [_card_event(conn, T_FIX, f"n-v1-{i}") for i in range(2)]
+        fold_staging(conn, tenant_id=T_FIX)
+        sign = local_tsa_signer(d)
+        for card in cards:
+            checkpoint_card(conn, tenant_id=T_FIX, card_id=card, sign=sign)
+        write_export(os.path.join(out_dir, "proof_export_v1.json"),
+                     export_card(conn, tenant_id=T_FIX, card_id=cards[0]))
+        shutil.copy(os.path.join(d, "ca.crt"),
+                    os.path.join(out_dir, "proof_export_v1_ca.pem"))
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+        conn.close()
+
+
+#: the frozen v1 fixture's sha256, as 029dfb7f1's producer wrote it (D5)
+V1_FIXTURE_SHA256 = (
+    "8b910d2db207ad1d11699d7d4cdee1d5126eae2da395b6b9f91ee4853a127247")
+TA = "00000000-0000-4000-8000-00000076250b"
+TB = "00000000-0000-4000-8000-00000076250c"
+CARD_A = "00000000-0000-4000-8000-0000007625a1"
+CARD_B = "00000000-0000-4000-8000-0000007625b1"
+CARD_C = "00000000-0000-4000-8000-0000007625c1"
+#: 029dfb7f1's verdict words for a v1 bundle (W4), measured there
+M_COVERAGE = ("event seq {seq} (card None) is covered by no verified "
+              "checkpoint — it cannot ride inside a green proof")
+M_COVERAGE_CLI = "RED [coverage]: event seq {seq} rides under no verified checkpoint"
+M_NOTHING = ("no checkpoint verified — the export anchors nothing, so it "
+             "proves nothing")
+M_NOTHING_CLI = "RED [coverage]: no checkpoint verified — this proves nothing"
+UNKNOWN = ("the bundle declares a format_version this verifier does not "
+           "know (it reads version 2, and a bundle that declares none as "
+           "version 1) — it is not read as any other version")
+
+
+def _canon(env):
+    return json.dumps(env, sort_keys=True, separators=(",", ":"),
+                      ensure_ascii=True).encode()
+
+
+def _chain(tenant, rows, prev=None):
+    """Events as the fold writes them, from (seq, card_id) rows: a
+    card-free row is a system page, as `paging.py` stages one."""
+    events = []
+    for seq, card in rows:
+        payload = ({"notice_id": f"n-{seq}"} if card else
+                   {"page_id": f"p-{seq}", "scope": "system"})
+        lit = "notice.approved" if card else "page.sent"
+        canon = _canon({"tenant_id": tenant, "seq": seq, "card_id": card,
+                        "literal": lit, "actor": {"type": "system_job",
+                                                  "ref": "paging.sweep"},
+                        "payload": payload})
+        rh = hashlib.sha256((prev or b"") + canon).digest()
+        events.append({"event_id": f"e-{tenant[-4:]}-{seq}", "tenant_id": tenant,
+                       "seq": seq, "card_id": card, "literal": lit,
+                       "actor_type": "system_job", "actor_ref": "paging.sweep",
+                       "payload": payload, "canonical_bytes": canon,
+                       "prev_hash": prev, "row_hash": rh})
+        prev = rh
+    return events
+
+
+def _rederive(events, start):
+    """A forger's re-derivation: canonical bytes and the chain recomputed
+    from position `start` on (nothing in them is keyed)."""
+    prev = events[start - 1]["row_hash"] if start else None
+    for e in events[start:]:
+        e["canonical_bytes"] = _canon({
+            "tenant_id": e["tenant_id"], "seq": e["seq"],
+            "card_id": e["card_id"], "literal": e["literal"],
+            "actor": {"type": e["actor_type"], "ref": e["actor_ref"]},
+            "payload": e["payload"]})
+        e["prev_hash"] = prev
+        e["row_hash"] = hashlib.sha256((prev or b"") +
+                                       e["canonical_bytes"]).digest()
+        prev = e["row_hash"]
+    return events
+
+
+def _signed(sign, root, seq_from, seq_to, name):
+    from packages.spine.store.anchor import checkpoint_digest, make_query
+    token = sign(make_query(checkpoint_digest(root, seq_from, seq_to)))
+    return {"checkpoint_id": name, "root_hash": root,
+            "tsa1_ref": base64.b64encode(token).decode("ascii"),
+            "seq_from": seq_from, "seq_to": seq_to}
+
+
+def _bundle(sign, events, *, tenant_to="head", version=2):
+    """What the producer writes: every card's leaves and checkpoint, and
+    (unless `tenant_to` is None) one tenant checkpoint over seq first..
+    `tenant_to` (the head by default), by `anchor.tenant_root`."""
+    from packages.spine.store.merkle import leaf_hash, merkle_root
+    cards, cps, leaves = {}, [], []
+    for e in events:
+        if e["card_id"]:
+            cards.setdefault(e["card_id"], []).append(e)
+    for i, (card, evs) in enumerate(sorted(cards.items())):
+        ls = [leaf_hash(e["row_hash"]) for e in evs]
+        leaves += [{"card_id": card, "event_id": e["event_id"],
+                    "leaf_hash": lf} for e, lf in zip(evs, ls)]
+        cps.append(_signed(sign, merkle_root(ls), evs[0]["seq"],
+                           evs[-1]["seq"], f"card-{i}"))
+    if tenant_to is not None:
+        from packages.spine.store.anchor import tenant_root
+        to = events[-1]["seq"] if tenant_to == "head" else tenant_to
+        cps.append(_signed(sign, tenant_root(
+            [e["row_hash"] for e in events if e["seq"] <= to]),
+            events[0]["seq"], to, "tenant"))
+    out = {"events": events, "card_merkle": leaves, "checkpoints": cps}
+    if version is not None:
+        out["format_version"] = version
+    return out
+
+
+def _to_file(bundle, path):
+    """The bundle as `write_export` writes it: bytes as base64 text."""
+    b = copy.deepcopy(bundle)
+    for e in b["events"]:
+        for k in ("canonical_bytes", "prev_hash", "row_hash"):
+            if e[k] is not None:
+                e[k] = base64.b64encode(e[k]).decode("ascii")
+    for m in b["card_merkle"]:
+        m["leaf_hash"] = base64.b64encode(m["leaf_hash"]).decode("ascii")
+    for c in b["checkpoints"]:
+        c["root_hash"] = base64.b64encode(c["root_hash"]).decode("ascii")
+    write_export(path, b)
+
+
+def _cli_layer(rc, out):
+    first = out.partition("\n")[0]
+    if first.startswith("GREEN"):
+        return None
+    if first.startswith("UNUSABLE"):
+        return "unusable"
+    return first.split("[", 1)[1].split("]", 1)[0]
+
+
+class TenantCheckpointRules(unittest.TestCase):
+    """DB-free: bundles shaped as the producer writes them, every case run
+    through BOTH verifiers, whose layers must agree (D7)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.d = tempfile.mkdtemp(prefix="libration-ptc-rules-")
+        _long_lived_tsa(cls.d, 2, name="Rules TSA")
+        cls.ca_path = os.path.join(cls.d, "ca.crt")
+        with open(cls.ca_path, "rb") as f:
+            cls.ca = f.read()
+        cls.sign = staticmethod(local_tsa_signer(cls.d))
+        # campus A: card A at 1 and 3, a card-free page at 2, card B at 4,
+        # a card-free page at 5 (the head)
+        cls.rows = [(1, CARD_A), (2, None), (3, CARD_A), (4, CARD_B),
+                    (5, None)]
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.d, ignore_errors=True)
+
+    def _both(self, bundle, *extra, head=None, file=None):
+        path = file or os.path.join(self.d, f"b-{self.id()[-40:]}.json")
+        if file is None:
+            _to_file(bundle, path)
+        res = verify_export(read_export(path), trusted_ca_pem=self.ca,
+                            expected_head=head)
+        if head is not None:
+            extra = ("--head", f"{head['seq']}:{head['row_hash'].hex()}")
+        rc, out = _cli(path, self.ca_path, *extra)
+        said = f"in-process {res.failed_layer}: {res.detail!r}; CLI {rc}: {out!r}"
+        self.assertEqual(res.failed_layer, _cli_layer(rc, out), said)
+        self.assertEqual(rc, {None: 0, "unusable": 2}.get(res.failed_layer, 1),
+                         said)
+        return res, out, said
+
+    def _campus(self, rows=None, tenant=TA, **kw):
+        return _bundle(self.sign, _chain(tenant, rows or self.rows), **kw)
+
+    def test_W1b_a_v2_bundle_with_card_free_events_is_GREEN_and_names_its_as_of(self):
+        res, out, said = self._both(self._campus())
+        self.assertTrue(res.ok, said)
+        for text in (res.detail, out):
+            self.assertIn("anchored: tenant chain seq 1..5 at ", text)
+            self.assertIn("(checkpoint 'tenant')", text)
+
+    def test_W3_the_frozen_v1_fixture_verifies_GREEN_from_its_bytes(self):
+        path = GOLDEN / "proof_export_v1.json"
+        self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(),
+                         V1_FIXTURE_SHA256)
+        res = verify_export(read_export(path), trusted_ca_pem=(
+            GOLDEN / "proof_export_v1_ca.pem").read_bytes())
+        rc, out = _cli(path, GOLDEN / "proof_export_v1_ca.pem")
+        self.assertTrue(res.ok, res.detail)
+        self.assertEqual(rc, 0, out)
+        self.assertTrue(res.detail.startswith(
+            "2 anchored card(s); all 2 events covered and verified"))
+        self.assertTrue(out.startswith("GREEN: 2 anchored card(s); all 2 "
+                                       "events covered and verified"))
+
+    def test_W4a_a_v1_card_free_event_without_a_tenant_checkpoint_keeps_M_verdict(self):
+        res, out, said = self._both(self._campus(tenant_to=None, version=None))
+        self.assertEqual(res.detail.partition("\n")[0],
+                         M_COVERAGE.format(seq=2), said)
+        self.assertEqual(out.partition("\n")[0],
+                         M_COVERAGE_CLI.format(seq=2), said)
+
+    def test_W4b_a_v1_bundle_anchoring_nothing_keeps_M_verdict(self):
+        events = _chain(TA, [(1, None)])
+        bundle = {"events": events, "card_merkle": [], "checkpoints": [
+            _signed(self.sign, hashlib.sha256(b"no card").digest(), 1, 1,
+                    "stray")]}
+        res, out, said = self._both(bundle)
+        self.assertEqual((res.failed_layer, res.detail),
+                         ("coverage", M_NOTHING), said)
+        self.assertEqual(out, M_NOTHING_CLI + "\n", said)
+
+    def test_W5a_a_v2_bundle_with_its_version_removed_is_judged_as_v1(self):
+        bundle = self._campus()
+        del bundle["format_version"]
+        res, out, said = self._both(bundle)
+        self.assertEqual(res.detail.partition("\n")[0],
+                         M_COVERAGE.format(seq=2), said)
+        self.assertEqual(out.partition("\n")[0],
+                         M_COVERAGE_CLI.format(seq=2), said)
+
+    def test_W5b_an_unknown_version_is_UNUSABLE_in_the_same_words(self):
+        for v in (1, 3, "2", 2.0, True, None, [2]):
+            with self.subTest(version=v):
+                bundle = self._campus()
+                bundle["format_version"] = v
+                res, out, said = self._both(bundle)
+                self.assertEqual((res.failed_layer, res.detail),
+                                 ("unusable", UNKNOWN), said)
+                self.assertEqual(out, f"UNUSABLE: {UNKNOWN}\n", said)
+
+    # ── W6: forged card-free events ──
+    def test_W6a_a_card_free_event_moved_to_a_wrong_position_fails(self):
+        moved = self._campus()
+        e = moved["events"][4]
+        e["seq"] = 6  # the head page relabelled one seq on, re-derived
+        _rederive(moved["events"], 4)
+        res, out, said = self._both(moved)
+        self.assertEqual(res.failed_layer, "coverage", said)
+        self.assertNotIn("anchored: tenant", res.detail)
+        # and moved inside the chain: the card after it breaks first
+        inside = self._campus()
+        evs = inside["events"]
+        evs.insert(3, evs.pop(1))
+        for i, ev in enumerate(evs, 1):
+            ev["seq"] = i
+        _rederive(evs, 1)
+        res, out, said = self._both(inside)
+        self.assertEqual(res.failed_layer, "merkle", said)
+
+    def test_W6b_a_card_free_event_given_another_tenants_id_fails(self):
+        for rederived in (False, True):
+            with self.subTest(rederived=rederived):
+                forged = self._campus()
+                forged["events"][4]["tenant_id"] = TB
+                if rederived:
+                    _rederive(forged["events"], 4)
+                res, out, said = self._both(forged)
+                self.assertEqual(res.failed_layer,
+                                 "coverage" if rederived else "canonical",
+                                 said)
+
+    def test_W6c_one_payload_byte_altered_fails(self):
+        for rederived in (False, True):
+            with self.subTest(rederived=rederived):
+                forged = self._campus()
+                forged["events"][4]["payload"]["page_id"] = "p-6"
+                if rederived:
+                    _rederive(forged["events"], 4)
+                res, out, said = self._both(forged)
+                self.assertEqual(res.failed_layer,
+                                 "coverage" if rederived else "canonical",
+                                 said)
+
+    def test_W6d_another_tenants_genuine_event_and_checkpoint_spliced_in(self):
+        other = self._campus([(1, CARD_C), (2, None)], tenant=TB)
+        forged = self._campus()
+        forged["events"][4] = copy.deepcopy(other["events"][1])
+        forged["events"][4]["seq"] = 5
+        forged["checkpoints"].append(copy.deepcopy(other["checkpoints"][-1]))
+        res, out, said = self._both(forged)
+        self.assertEqual(res.failed_layer, "canonical", said)
+        # its bytes kept whole (seq 2 as signed): the chain refuses it
+        spliced = self._campus()
+        spliced["events"].append(copy.deepcopy(other["events"][1]))
+        spliced["events"][-1]["seq"] = 6
+        spliced["events"][-1]["canonical_bytes"] = _canon({
+            "tenant_id": TB, "seq": 6, "card_id": None,
+            "literal": "page.sent", "actor": {"type": "system_job",
+                                              "ref": "paging.sweep"},
+            "payload": other["events"][1]["payload"]})
+        spliced["checkpoints"].append(copy.deepcopy(other["checkpoints"][-1]))
+        res, out, said = self._both(spliced)
+        self.assertEqual(res.failed_layer, "chain", said)
+
+    # ── W7: dropped events, and the tail after the as-of checkpoint ──
+    def test_W7a_a_card_free_event_dropped_from_inside_the_range_fails(self):
+        dropped = self._campus()
+        del dropped["events"][1]
+        res, out, said = self._both(dropped)
+        self.assertEqual(res.failed_layer, "chain", said)
+
+    def test_W7b_a_card_free_event_AFTER_the_tenant_checkpoint_is_uncovered(self):
+        late = self._campus(tenant_to=4)
+        res, out, said = self._both(late)
+        self.assertEqual(res.failed_layer, "coverage", said)
+        self.assertTrue(out.startswith(M_COVERAGE_CLI.format(seq=5)), said)
+        for text in (res.detail, out):
+            self.assertIn("anchored: tenant chain seq 1..4 at ", text)
+
+    def test_W7c_a_dropped_tail_names_its_as_of_and_fails_when_pinned(self):
+        rows = self.rows[:4] + [(5, CARD_C)]  # a whole trailing card
+        full = self._campus(rows, tenant_to=4)
+        head = {"seq": 5, "row_hash": full["events"][-1]["row_hash"]}
+        res, out, said = self._both(full, head=head)
+        self.assertTrue(res.ok, said)
+        cut = copy.deepcopy(full)
+        del cut["events"][-1]
+        res, out, said = self._both(cut)
+        self.assertTrue(res.ok, said)  # unpinned: a clean tail drop, as at M
+        for text in (res.detail, out):
+            self.assertIn("anchored: tenant chain seq 1..4 at ", text)
+            self.assertIn("HEAD NOT PINNED", text)
+        res, out, said = self._both(cut, head=head)
+        self.assertEqual(res.failed_layer, "truncation", said)
+
+    # ── W8: checkpoint confusion, a failing token, a relabelled range ──
+    def test_W8a_card_and_tenant_roots_never_coincide_one_event_tenant(self):
+        from packages.spine.store.anchor import tenant_root
+        from packages.spine.store.merkle import leaf_hash
+        h = _chain(TA, [(1, CARD_A)])[0]["row_hash"]
+        self.assertNotEqual(tenant_root([h]), leaf_hash(h))
+        # the tenant checkpoint presented as the card's: the card is unanchored
+        one = self._campus([(1, CARD_A)])
+        del one["checkpoints"][0]
+        res, out, said = self._both(one)
+        self.assertEqual(res.failed_layer, "merkle", said)
+
+    def test_W8b_a_card_checkpoint_presented_as_a_tenant_checkpoint_covers_nothing(self):
+        two = self._campus([(1, CARD_A), (2, None)], tenant_to=None)
+        card_cp = copy.deepcopy(two["checkpoints"][0])
+        card_cp["checkpoint_id"] = "posing"
+        two["checkpoints"].append(card_cp)
+        res, out, said = self._both(two)
+        self.assertEqual(res.failed_layer, "coverage", said)
+        self.assertNotIn("tenant chain", res.detail)
+
+    def test_W8c_a_tenant_checkpoint_whose_token_fails_covers_nothing(self):
+        bad = self._campus()
+        bad["checkpoints"][-1]["tsa1_ref"] = bad["checkpoints"][0]["tsa1_ref"]
+        res, out, said = self._both(bad)
+        self.assertEqual(res.failed_layer, "coverage", said)
+        for text in (res.detail, out):
+            self.assertIn("unverified: checkpoint 'tenant' [timestamp] over "
+                          "the tenant chain through seq 5", text)
+
+    def test_W8d_a_relabelled_range_covers_nothing(self):
+        for seq_to in (4, 6):
+            with self.subTest(seq_to=seq_to):
+                bad = self._campus()
+                bad["checkpoints"][-1]["seq_to"] = seq_to
+                res, out, said = self._both(bad)
+                self.assertEqual(res.failed_layer, "coverage", said)
+                self.assertNotIn("anchored: tenant", res.detail)
+
+
+class CardFreeEventsOnARealCampus(unittest.TestCase):
+    """The drive through the real writer, the real fold and the real
+    chain organ (`worker._seal`), then a real export and both verifiers."""
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        cls.tsa_dir = tempfile.mkdtemp(prefix="libration-ptc-tsa-")
+        _long_lived_tsa(cls.tsa_dir, 2)
+        cls.ca_path = os.path.join(cls.tsa_dir, "ca.crt")
+        with open(cls.ca_path, "rb") as f:
+            cls.ca = f.read()
+        cls.sign = staticmethod(local_tsa_signer(cls.tsa_dir))
+        cls.workdir = tempfile.mkdtemp(prefix="libration-ptc-")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.conn.close()
+        shutil.rmtree(cls.tsa_dir, ignore_errors=True)
+        shutil.rmtree(cls.workdir, ignore_errors=True)
+
+    def _export(self, tenant, card, name):
+        path = os.path.join(self.workdir, name)
+        write_export(path, export_card(self.conn, tenant_id=tenant,
+                                       card_id=card))
+        return path
+
+    def test_W1_a_card_free_page_rides_inside_a_GREEN_proof(self):
+        """F1. RED on 029dfb7f1 (both verifiers refuse at `coverage`, naming
+        the page's seq); GREEN once `_seal` writes the tenant checkpoint."""
+        _campus(self.conn, T1, "tenant-checkpoint")
+        card = _card_event(self.conn, T1)
+        _card_free_page(self.conn, T1)
+        out = _seal(self.conn, tenant_id=T1, sign=self.sign)
+        self.assertEqual(out["sealed"], 2, out)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT seq FROM spine.events WHERE tenant_id = %s "
+                        "AND card_id IS NULL AND literal = 'page.sent'",
+                        (T1,))
+            [(page_seq,)] = cur.fetchall()
+        path = self._export(T1, card, "w1.json")
+        res = verify_export(read_export(path), trusted_ca_pem=self.ca)
+        rc, line = _cli(path, self.ca_path)
+        said = (f"page seq {page_seq}; in-process: {res.failed_layer} / "
+                f"{res.detail!r}; CLI exit {rc}: {line!r}")
+        print(f"\nW1 verdicts — {said}", file=sys.stderr)
+        self.assertTrue(res.ok, said)
+        self.assertEqual(rc, 0, said)
+
+
+if __name__ == "__main__":
+    unittest.main()
