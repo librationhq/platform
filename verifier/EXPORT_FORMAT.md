@@ -41,7 +41,10 @@ verdict is rendered.
 
 ## The file
 
-One JSON document (UTF-8). Three top-level keys, each an array:
+One JSON document (UTF-8). ~~Three top-level keys, each an array:~~ —
+NARROWED 2026-10-31, old words kept: three top-level keys, each an array, in
+format version 1; version 2 adds a fourth, `format_version`, an integer (the
+section dated 2026-10-31 at the end):
 
 ```
 {
@@ -51,7 +54,9 @@ One JSON document (UTF-8). Three top-level keys, each an array:
 }
 ```
 
-Unknown extra keys are ignored by the verifier — a bundle may carry, say, a
+~~Unknown extra keys are ignored by the verifier~~ — NARROWED 2026-10-31,
+old words kept: other extra keys are ignored by the verifier; `format_version`
+is not (the section dated 2026-10-31) — a bundle may carry, say, a
 claimed CA certificate for a human to read, but nothing the verifier trusts
 travels in the file (the CA bundle and the chain head are pinned out of
 band, by the person running the check).
@@ -201,9 +206,13 @@ signed stamp holding the digest pass where `openssl ts -verify` refused.)
 Every event's `card_id` must belong to a card that verified through all the
 layers above, and at least one card must verify. An event carrying
 `card_id = null` (a system event outside any card) has no anchor in this
-format and therefore **fails COVERAGE**: Libration's exporter names this as
-a residual on its side, and the verifier's law is that such an export fails
-honestly rather than passing a partial proof as a whole one.
+format and therefore **fails COVERAGE**: ~~Libration's exporter names this as
+a residual on its side, and~~ the verifier's law is that such an export fails
+honestly rather than passing a partial proof as a whole one. — NARROWED
+2026-10-31, old words kept (the struck clause was retired with the residual
+it named): this paragraph is format version 1's rule, unchanged; under
+version 2 a `card_id = null` event inside a verified tenant checkpoint's
+signed range is covered (the section dated 2026-10-31).
 
 ## The head — deliberately not in the file
 
@@ -591,3 +600,62 @@ A human-recorded contact (`variant: human_recorded`, the founder's ruling 126)
 carries a card, a human actor, `by` and `reason`, no schema and no artifact
 reference; it records a named human's statement of their own attempt, never a
 delivery.
+
+## Added 2026-10-31 — format version 2: the tenant checkpoint, and the version itself
+
+Appended, not rewritten: every section above stands as measured on its own
+date; this one says where a version 2 bundle reads differently.
+
+**The version.** Every bundle shipped before 2026-10-31 declares no
+`format_version`: that is **version 1**, and the verifier gives it exactly
+the verdict it gave before (the same layer, the same words, the same exit
+code), so a proof handed out in year one still verifies, and still fails,
+as it did. Libration's producer now writes `"format_version": 2`, a JSON
+integer. A bundle that declares anything else (`1`, `3`, `"2"`, `2.0`,
+`true`, `null`) is **UNUSABLE** (exit 2) in these words, and is never read
+as version 1: `UNUSABLE: the bundle declares a format_version this verifier
+does not know (it reads version 2, and a bundle that declares none as
+version 1) — it is not read as any other version`. A version 2 bundle with
+the key removed is judged as version 1, which is stricter: its card-free
+events fail COVERAGE. A verifier older than this section ignores the key
+and judges a version 2 bundle as version 1, with the same strictness.
+
+**The tenant checkpoint.** Version 2 adds no new array and no new field to
+a row. A tenant checkpoint is one more `checkpoints[]` row, and no field
+says so: the verifier recognises it from its bytes. A row is the bundle's
+tenant checkpoint when (1) it is well formed by the rules above, (2) its
+`seq_from` is the `seq` of the chain's first event, (3) its `root_hash`
+equals the **tenant root** recomputed from the bundle's own events whose
+integer `seq` is at most the row's `seq_to`, and (4) its token verifies
+over `sha256(root_hash ‖ seq_from as 8 bytes big-endian ‖ seq_to as 8
+bytes big-endian)` against your CA bundle, by the same two paths and the
+same sha256 rule as a card's checkpoint.
+
+The tenant root is the card tree's shape with its own domain bytes: leaf =
+`sha256(0x02 ‖ row_hash)`, node = `sha256(0x03 ‖ left ‖ right)`, split at
+the largest power of two strictly below n, over the events in `seq` order.
+Leaf i is the i-th event by seq, so a gap in `seq` leaves no empty leaf,
+and each event's `seq` is bound inside its own `row_hash`. Because a card's
+leaves and nodes begin 0x00 and 0x01, a card root is never a tenant root nor
+the reverse (a one-event chain included, where both ranges are the same).
+
+Of the rows that meet (1) and (2), the one with the highest `seq_to` is
+read first, then lower ones only if it fails. The first that meets all four
+covers every `card_id = null` event whose `seq` lies in its range, and the
+verdict names it on its own line, the **as-of checkpoint**:
+`anchored: tenant chain seq A..B at GENTIME (checkpoint K)`. A row that
+meets (1) to (3) but whose token fails is named `unverified: checkpoint K
+[timestamp] over the tenant chain through seq B`, and covers nothing. A row
+whose root is not the recomputed tenant root (a card's checkpoint, a
+relabelled range, a forged event inside the range) is not a tenant
+checkpoint of this bundle and covers nothing.
+
+**What is unchanged.** Every card still needs its own verified checkpoint
+(MERKLE, TIMESTAMP); an event that carries a `card_id` is covered only by its
+card. A card-free event AFTER the as-of checkpoint's `seq_to`, or in a bundle
+whose tenant checkpoint does not verify, still **fails COVERAGE**. A
+version 2 bundle anchored only by a tenant checkpoint is not "anchoring
+nothing": the floor's words are for a bundle in which no card and no tenant
+checkpoint verified. The head is still not in the file: the as-of line says
+how far the signed tenant chain runs, and a trailing card dropped after it
+is still caught only by `--head`.

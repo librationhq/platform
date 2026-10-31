@@ -42,8 +42,13 @@ the order a forger would have to beat them:
                   path trusts YOUR bundle alone: openssl's default
                   certificate directory, which `cms -verify` adds beside
                   `-CAfile`, is switched off (P-2c).
-  5. COVERAGE   — every event lies under a verified card; at least one
-                  card verified. Nothing rides unanchored.
+  5. COVERAGE   — ~~every event lies under a verified card; at least one
+                  card verified.~~ — WIDENED 2026-10-31 for format version
+                  2 only (proof-tenant-checkpoint): every event lies under
+                  a verified card, or is card-free (`card_id` null) and
+                  lies inside the signed range of a VERIFIED tenant
+                  checkpoint; at least one card or tenant checkpoint
+                  verified. Nothing rides unanchored.
   6. HEAD       — genesis-rooting (layer 2) binds the chain's START, not
                   its END: a whole TRAILING card can be deleted and the
                   remainder still reads as the complete record. Pass
@@ -52,6 +57,24 @@ the order a forger would have to beat them:
                   that does not reach it. Without it the verdict passes but
                   says HEAD NOT PINNED — never claiming a completeness a
                   self-contained bundle cannot prove.
+
+FORMAT VERSION 2 AND THE TENANT CHECKPOINT (2026-10-31, the
+forever-compatibility law): a bundle that declares no `format_version` is
+version 1 (every bundle shipped before that date) and gets exactly the
+verdict it got before: a card-free event is never covered. One that
+declares the integer 2 may carry a TENANT checkpoint: a `checkpoints[]` row
+whose `seq_from` is the chain's first seq and whose `root_hash` is the
+tenant root THIS tool recomputes over the bundle's events from that seq to
+the row's `seq_to` (leaf sha256(0x02 ‖ row_hash), node sha256(0x03 ‖ left ‖
+right), the MERKLE layer's split; never equal to a card's 0x00/0x01 tree),
+with a token that verifies over that root's checkpoint digest by the
+TIMESTAMP layer's path. It covers the card-free events in its range. The
+row's kind is never declared, only re-derived. The qualifying row with the
+highest `seq_to` is read first; the one that verifies is the verdict's
+as-of line, `anchored: tenant chain seq A..B at GENTIME (checkpoint K)`;
+one that fails is `unverified: checkpoint K [timestamp] over the tenant
+chain through seq B`. Any other declared version is UNUSABLE (exit 2),
+never read as version 1.
 
 NOT A LAYER, AND SAID SO RATHER THAN LEFT TO BE DISCOVERED: `payload` is
 OPAQUE here. Layer 1 BINDS it — change one byte inside it and CANONICAL
@@ -138,6 +161,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 TIMEOUT = 30
+
+#: the newest export format this tool reads; none declared is version 1
+FORMAT_VERSION = 2
+UNKNOWN_VERSION = (
+    "UNUSABLE: the bundle declares a format_version this verifier does not "
+    "know (it reads version 2, and a bundle that declares none as version "
+    "1) — it is not read as any other version")
 
 
 def b64(s):
@@ -241,6 +271,23 @@ def merkle_root(leaves):
     while k * 2 < n:
         k *= 2
     return node(merkle_root(leaves[:k]), merkle_root(leaves[k:]))
+
+
+def tenant_root(row_hashes):
+    """The tenant checkpoint's root (format version 2): the MERKLE layer's
+    split over the chain's row_hashes in seq order, with the tenant's own
+    domain bytes (leaf 0x02, node 0x03), so no card root is ever one.
+    MUST match store/anchor.py.tenant_root byte-for-byte."""
+    def tree(leaves):
+        n = len(leaves)
+        if n == 1:
+            return leaves[0]
+        k = 1
+        while k * 2 < n:
+            k *= 2
+        return hashlib.sha256(b"\x03" + tree(leaves[:k])
+                              + tree(leaves[k:])).digest()
+    return tree([hashlib.sha256(b"\x02" + h).digest() for h in row_hashes])
 
 
 def checkpoint_digest(root, seq_from, seq_to):
@@ -383,6 +430,12 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
         export = json.loads(Path(path).read_text(encoding="utf-8"))
         if too_deep(export):  # before any layer reads it (door 4624's A1)
             return None, TOO_DEEP
+        # the version (2026-10-31): none is version 1, judged as before; 2
+        # widens COVERAGE by the tenant checkpoint; anything else is unread
+        v2 = isinstance(export, dict) and "format_version" in export
+        if v2 and not (type(export["format_version"]) is int
+                       and export["format_version"] == FORMAT_VERSION):
+            return None, UNKNOWN_VERSION
         events = sorted(export["events"], key=lambda e: e["seq"])
         for e in events:
             e["canonical_bytes"] = b64(e["canonical_bytes"])
@@ -584,10 +637,45 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
         verified.add(card_id)
     log(f"  merkle+timestamp: {len(verified)} card(s) anchored")
 
-    # 5 · COVERAGE
-    if not verified:
+    # the TENANT checkpoint (version 2 only; the header says how): the
+    # qualifying row with the highest seq_to first, its root recomputed from
+    # this bundle's own events, its token by the TIMESTAMP layer's path
+    first, tenant_to = events[0]["seq"], None
+    if v2 and type(first) is int:
+        roots = {}
+        for name, cp, _ in sorted(
+                (o for o in checkpoints
+                 if not o[2] and o[1]["seq_from"] == first),
+                key=lambda o: (-o[1]["seq_to"], o[0])):
+            to = cp["seq_to"]
+            if to not in roots:
+                inside = [e["row_hash"] for e in events
+                          if type(e["seq"]) is int and e["seq"] <= to]
+                roots[to] = tenant_root(inside) if inside else None
+            if roots[to] is None or roots[to] != cp["root_hash"]:
+                continue  # not a tenant checkpoint over this bundle's chain
+            if verify_token(openssl, cp["_token"],
+                            checkpoint_digest(roots[to], first, to),
+                            ca_paths, log):
+                at = gen_time(openssl, cp["_token"])
+                when = (at.isoformat().replace("+00:00", "Z") if at
+                        else "an unreadable genTime")
+                lines.append(f"anchored: tenant chain seq {first}..{to} at "
+                             f"{when} (checkpoint {name})")
+                tenant_to = to
+                break
+            lines.append(f"unverified: checkpoint {name} [timestamp] over "
+                         f"the tenant chain through seq {to}")
+        log(f"  tenant: {'through seq ' + str(tenant_to) if tenant_to is not None else 'no tenant checkpoint verified'}")
+
+    # 5 · COVERAGE — a card-free event is also covered inside the verified
+    # tenant checkpoint's range (version 2); nothing else is new
+    if not verified and tenant_to is None:
         return False, "RED [coverage]: no checkpoint verified — this proves nothing"
     for e in events:
+        if e["card_id"] is None and tenant_to is not None and type(
+                e["seq"]) is int and e["seq"] <= tenant_to:
+            continue
         if e["card_id"] not in verified:
             return False, said(f"RED [coverage]: event seq {e['seq']!r} rides "
                                "under no verified checkpoint")

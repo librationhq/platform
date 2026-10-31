@@ -1348,7 +1348,24 @@ def _seal(conn, *, tenant_id: str, sign) -> dict:
     is `sign`'s own when the refusal is a plain `ValueError` (worded here,
     fixed); otherwise it is the class alone, as at the boot: never
     openssl's argv (the authority's directory), never a driver's DETAIL.
+
+    **THEN THE TENANT'S HEAD** (proof-tenant-checkpoint, 2026-10-31): after
+    the cards, `checkpoint_tenant` signs one checkpoint over the whole chain
+    when a card-free event (a page over a fold quarantine, an
+    emergency-handoff artifact) is not yet under one, so that event rides
+    inside a green proof and its export names the checkpoint it is
+    verified as of (ARCHITECTURE.md, the forever-compatibility paragraph).
+    The cadence is derived as the cards' is (`_unanchored_cards`): anchor
+    what is not yet anchored, read from the record, never a number. After
+    the cards, so its head is at or past every card anchor of the beat.
+    Cost: at most ONE more signature per campus per beat, and only on a
+    beat that folded a card-free event (none on an idle beat, none ever on
+    a campus without one); the report gains `tenant_anchored: 1` only on a
+    beat that signed one. It runs under the same refusal discipline: a
+    refusal there keeps the fold and the cards in the report.
     """
+    # local, so this unit's worker hunk stays inside `_seal`
+    from packages.spine.store.anchor import checkpoint_tenant
     report = {**fold_staging(conn, tenant_id=tenant_id), "anchored": 0,
               "anchoring": "on" if sign is not None else "unconfigured"}
     if sign is None:
@@ -1362,6 +1379,8 @@ def _seal(conn, *, tenant_id: str, sign) -> dict:
             checkpoint_card(conn, tenant_id=tenant_id, card_id=card_id,
                             sign=sign)
             report["anchored"] += 1
+        if checkpoint_tenant(conn, tenant_id=tenant_id, sign=sign):
+            report["tenant_anchored"] = 1
     except Exception as exc:  # noqa: BLE001 — what moved is still reported
         raise _Partial(report, f"ValueError: {exc}" if type(exc) is ValueError
                        else type(exc).__name__) from exc
