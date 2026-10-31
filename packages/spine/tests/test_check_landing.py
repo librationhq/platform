@@ -1461,12 +1461,17 @@ class AnInProcessLoadLeavesTheEnvironmentAsItFoundIt(unittest.TestCase):
 
 
 class TheTrailCheck(unittest.TestCase):
-    """Check 6, written from its failure modes before the check: a governed
-    change lands with no trail row; a row that exists at the base is edited,
-    dropped, reordered or has a row inserted above it; the trail is truncated
-    or deleted; an appended row breaks the chain; a governed file is moved out
-    of its path; `SEALED` is shrunk in the same range that edits the path it
-    dropped; and each failure the pull request can cause exits 1, never 0.
+    """Check 6's failure modes: a governed change lands with no trail row; a
+    row that exists at the base is edited, dropped, reordered or has a row
+    inserted above it; the trail is truncated or deleted; an appended row
+    breaks the chain; a governed file is moved out of its path; and `SEALED`
+    is shrunk in the same range that edits the path it dropped. Each refusal
+    the pull request can cause exits 1, within the ceiling that check 6's
+    docstring discloses and no test here asserts. One route in that ceiling
+    ends the checker with status 0 instead: a module that `load()` executes,
+    the verifier among them, whose module-level code raises `SystemExit(0)`
+    or calls `os._exit(0)` ends it inside `load()`, with no check line
+    printed.
 
     One bench per test; each further range is a detached commit on the same
     base, checked out before the run, because the checker loads its modules
