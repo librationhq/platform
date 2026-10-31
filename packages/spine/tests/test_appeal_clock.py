@@ -222,18 +222,19 @@ class AppealClock(unittest.TestCase):
         self.assertEqual(r.status_code, 200, r.text)
 
     def _policy(self, key, value):
-        """Set a send_policy row by a new version and restore it after (the
-        table is versioned: each call bumps the version twice, disclosed)."""
+        """Set a send_policy row and restore it after. `policy_key` is the
+        table's primary key, so the row is updated in place
+        (`test_campus_window`'s idiom); each call bumps its version twice,
+        disclosed."""
         def put(v):
             with self.conn.cursor() as cur:
                 cur.execute(
-                    "INSERT INTO spine.send_policy (policy_key, value, "
-                    "version, ratified_by, ratified_at) SELECT %s, %s, "
-                    "max(version) + 1, 'test fixture (fictional)', "
-                    "'2026-10-31' FROM spine.send_policy "
-                    "WHERE policy_key = %s", (key, json.dumps(v), key))
+                    "UPDATE spine.send_policy SET value = %s, "
+                    "version = version + 1 WHERE policy_key = %s "
+                    "RETURNING version", (json.dumps(v), key))
+                self.assertEqual(cur.rowcount, 1)
         old = self._q("SELECT value FROM spine.send_policy WHERE policy_key "
-                      "= %s ORDER BY version DESC LIMIT 1", key)[0][0]
+                      "= %s", key)[0][0]
         put(value)
         self.addCleanup(put, old)
 
