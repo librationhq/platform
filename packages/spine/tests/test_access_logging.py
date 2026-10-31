@@ -494,8 +494,11 @@ class AccessLogging(unittest.TestCase):
         with self.assertLogs(level="DEBUG") as logs:
             logging.getLogger("packages.spine.access").debug("drive")
             self.assertEqual(self._census_failures(sorted(access._SEAL)), [])
+        # Every seal staged in the drive, the drivers' own setup seals
+        # included (the appeals driver files a contest from her page); the
+        # exact one-per-route count is the census's, asserted above.
         rows = self._new_access(before)
-        self.assertEqual(len(rows), len(access._SEAL))
+        self.assertGreaterEqual(len(rows), len(access._SEAL))
         for _sid, literal, _card, payload in rows:
             text = json.dumps(payload)
             self.assertNotIn(WORDS, text, literal)
