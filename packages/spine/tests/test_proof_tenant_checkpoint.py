@@ -19,6 +19,9 @@ THE FAILURE MODES, ENUMERATED BEFORE THE CODE (the testing doctrine):
   F7  the two verifiers disagreeing on a layer (every case runs both).
   F8  a campus whose head moved past its newest tenant checkpoint left
       without one, or an idle beat signing one (W1c, the lead's D11).
+  F9  the worker terminal holding a card at `coverage`, or the console
+      route serving a bundle that fails, on a campus with a card-free
+      event (W2, W10); a failing tenant row silent on a seal (W2b).
 
 Every witness runs BOTH verifiers: `proof/verify.py` in process and the
 standalone `verifier/verify_libration_export.py` as a subprocess, the way a
@@ -638,6 +641,144 @@ class CardFreeEventsOnARealCampus(unittest.TestCase):
                                   "tenant_anchored": 1})
         self.assertEqual(rows(), (2, base + 3))  # every moving beat, one
 
+
+#: W2's and W10's own campuses (minted here, claimed nowhere else)
+T_W2 = "00000000-0000-4000-8000-000000762702"
+T_STRAY = "00000000-0000-4000-8000-000000762703"
+T_W10 = "00000000-0000-4000-8000-000000762710"
+#: W10's witnessed seat: a fictional handle, and migration 0092's sandbox
+#: password, documented there in the open (`test_console_ledger.py`'s PW)
+SEAT, SEAT_PW = "registrar-quill", "meridian-sandbox"
+
+
+def _gate_card(conn, tenant):
+    """One card AT THE TERMINAL'S GATE (verified resolved, protection
+    complete), carrying one staged event for the beat to fold and anchor:
+    `test_terminal_organ.py`'s `_card`, re-stated for this module."""
+    with conn.cursor() as cur:
+        cur.execute("SELECT set_config('app.tenant_id',%s,false)", (tenant,))
+        cur.execute(
+            "INSERT INTO spine.cards (tenant_id, base, resolve, protect, "
+            "overlay) VALUES (%s,'active','verified_resolved',"
+            "'protect_complete','none') RETURNING card_id::text", (tenant,))
+        card = cur.fetchone()[0]
+        cur.execute(
+            "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
+            "payload) VALUES (%s,%s,'understand.pipeline_completed',%s)",
+            (tenant, card, '{"degraded": false, "_actor": '
+             '{"type": "ai_run", "ref": "understand.pipeline"}}'))
+    return card
+
+
+class TheDocumentedFlowsCarryACardFreeEvent(unittest.TestCase):
+    """W2 (the worker terminal) and W10 (the console route), each through
+    the real seams on a campus holding one card-free page by the real
+    writer. Both RED on 029dfb7f1 at `coverage`; GREEN at this head."""
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        cls.tsa_dir = tempfile.mkdtemp(prefix="libration-ptc-flow-tsa-")
+        _long_lived_tsa(cls.tsa_dir, 2, name="Flow TSA")
+        cls.ca_path = os.path.join(cls.tsa_dir, "ca.crt")
+        with open(cls.ca_path, "rb") as f:
+            cls.ca = f.read()
+        cls.sign = staticmethod(local_tsa_signer(cls.tsa_dir))
+        cls.workdir = tempfile.mkdtemp(prefix="libration-ptc-flow-")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.conn.close()
+        shutil.rmtree(cls.tsa_dir, ignore_errors=True)
+        shutil.rmtree(cls.workdir, ignore_errors=True)
+
+    def _base(self, tenant, card):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT base FROM spine.cards WHERE tenant_id = %s "
+                        "AND card_id = %s", (tenant, card))
+            return cur.fetchone()[0]
+
+    def test_W2_the_terminal_SEALS_a_card_on_a_campus_with_a_page(self):
+        """F1 through the worker terminal (organ 10): one card at the
+        pending-proof gate and one card-free page by the real writer, then
+        `worker.beat` with a test TSA signer and the pinned CA. RED on
+        029dfb7f1 (the card held at `coverage`); GREEN here: the terminal
+        resolves it and the seal names a checkpoint over the card's own
+        root."""
+        from packages.spine import worker
+        from packages.spine.store.merkle import leaf_hash, merkle_root
+        _campus(self.conn, T_W2, "terminal-page")
+        card = _gate_card(self.conn, T_W2)
+        _card_free_page(self.conn, T_W2)
+        out = worker.beat(self.conn, tenant_id=T_W2, sign=self.sign)
+        self.assertEqual(out["errors"], {}, out)
+        out = worker.beat(self.conn, tenant_id=T_W2, sign=self.sign,
+                          trusted_ca_pem=self.ca)
+        said = f"terminal: {out.get('terminal')!r}; errors: {out['errors']!r}"
+        print(f"\nW2 terminal — {said}", file=sys.stderr)
+        self.assertEqual(out["errors"], {}, said)
+        self.assertEqual(out["terminal"], {"resolved": 1, "returned": 0,
+                                           "held": []}, said)
+        self.assertEqual(self._base(T_W2, card), "resolved")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT payload->>'checkpoint_id' FROM "
+                        "spine.event_staging WHERE tenant_id = %s AND "
+                        "literal = 'card.proof_finalized'", (T_W2,))
+            [(named,)] = cur.fetchall()
+            cur.execute("SELECT root_hash, seq_to FROM spine.checkpoints "
+                        "WHERE tenant_id = %s AND checkpoint_id = %s",
+                        (T_W2, named))
+            [(root, seq_to)] = cur.fetchall()
+            cur.execute("SELECT row_hash FROM spine.events WHERE tenant_id "
+                        "= %s AND card_id = %s AND seq <= %s ORDER BY seq",
+                        (T_W2, card, seq_to))
+            own = merkle_root([leaf_hash(bytes(h)) for (h,) in
+                               cur.fetchall()])
+        self.assertEqual(bytes(root), own,
+                         "the seal names a checkpoint not over the card's "
+                         "own root")
+
+    def test_W2b_a_tenant_row_that_fails_is_never_SILENT_on_a_seal(self):
+        """Door 4481 A2's law (`worker._terminal`: a stray row is never
+        silent), for the tenant chain: on a GREEN that seals a card, an
+        `unverified:` line over the tenant chain (a newer tenant row whose
+        token fails, an older one covering every card-free event) is
+        reported under `unverified`, as a card's is."""
+        from packages.spine import worker
+        _campus(self.conn, T_STRAY, "terminal-stray")
+        card = _gate_card(self.conn, T_STRAY)
+        _card_free_page(self.conn, T_STRAY)
+        worker.beat(self.conn, tenant_id=T_STRAY, sign=self.sign)
+        _card_event(self.conn, T_STRAY, "n-stray")  # the head moves on
+        out = worker.beat(self.conn, tenant_id=T_STRAY, sign=self.sign)
+        self.assertEqual(out["errors"], {}, out)
+        with self.conn.transaction(), self.conn.cursor() as cur:
+            cur.execute("SELECT checkpoint_id::text, seq_to, tsa1_ref FROM "
+                        "spine.checkpoints WHERE tenant_id = %s AND seq_from "
+                        "= (SELECT min(seq) FROM spine.events WHERE "
+                        "tenant_id = %s) ORDER BY seq_to DESC, issued_at "
+                        "DESC LIMIT 1", (T_STRAY, T_STRAY))
+            newest, seq_to, token = cur.fetchone()
+            der = bytearray(base64.b64decode(token))
+            der[-1] ^= 0x01  # the signature's last byte, flipped at rest
+            cur.execute("ALTER TABLE spine.checkpoints "
+                        "DISABLE TRIGGER checkpoints_insert_only")
+            cur.execute("UPDATE spine.checkpoints SET tsa1_ref = %s "
+                        "WHERE tenant_id = %s AND checkpoint_id = %s",
+                        (base64.b64encode(der).decode("ascii"), T_STRAY,
+                         newest))
+            cur.execute("ALTER TABLE spine.checkpoints "
+                        "ENABLE ALWAYS TRIGGER checkpoints_insert_only")
+        out = worker.beat(self.conn, tenant_id=T_STRAY, sign=self.sign,
+                          trusted_ca_pem=self.ca)
+        stray = (f"unverified: checkpoint {newest} [timestamp] over the "
+                 f"tenant chain through seq {seq_to}")
+        self.assertEqual(out["errors"], {}, out)
+        self.assertEqual(out["terminal"], {"resolved": 1, "returned": 0,
+                                           "held": [],
+                                           "unverified": [stray]})
+        self.assertEqual(self._base(T_STRAY, card), "resolved")
 
 if __name__ == "__main__":
     unittest.main()

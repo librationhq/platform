@@ -1753,9 +1753,13 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     out = {"resolved": resolved, "returned": returned, "held": held,
            **({"closed": closed} if closed else {}),
            **({"recalled": recalled} if recalled else {})}
+    # and one over the TENANT chain whenever the beat moves a card: every
+    # seal's proof rests on that chain (proof-tenant-checkpoint round 2,
+    # door 4481 A2's law; W2b), so a failing tenant row is never silent
     unverified = [ln for ln in lines if verdict.ok
                   and ln.startswith("unverified:")
-                  and any(c in ln for c, *_ in moves)]
+                  and (any(c in ln for c, *_ in moves)
+                       or (moves and " over the tenant chain " in ln))]
     if unverified:
         out["unverified"] = unverified
     # the seals just staged, folded and anchored
