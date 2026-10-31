@@ -6,13 +6,13 @@ edited, dropped, reordered or has a row inserted above it; when a row is
 malformed; when its sequence has a gap; when a capture date runs backwards or
 precedes its act; when a founder row carries neither a loop-record hash nor the
 explicit null; when its bytes are not UTF-8; and when a row takes the shape
-check 4 of `evals/check_landing.py` reads as a digest claim.
+the landing checker's check 4 reads as a digest claim.
 
 This module runs in the oracle, which checks out at default depth and cannot
 see the base, so it judges the chain of the file in the tree it runs in, and
 nothing relative to a base. The base-relative rule (the base's bytes a prefix
-of the head's) is check 6 of `evals/check_landing.py`, witnessed in
-`test_check_landing.py`. No database; no git.
+of the head's) belongs to the landing checker's check 6, and its witnesses are
+the class TheTrailCheck. No database; no git.
 """
 from __future__ import annotations
 

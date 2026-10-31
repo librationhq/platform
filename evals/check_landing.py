@@ -13,10 +13,10 @@ Those five are the first five checks below, in that order. A sixth follows
 them: the T3 trail check, which holds `exchange/T3_TRAIL.md` (the interim log of
 3_Engineering.md:2248, kept in this repository) append-only and chained, and
 refuses a governed change that brings no trail row. It is not one of ruling
-16's five; it came in as a checker change under rulings 64 and 89, with its
-register entry in `exchange/CHECKER_CHANGES.md`. Beside the six this file
-carries one more entry point, `--message FILE`, which reads a declaration out of
-a commit message; it is not a check of the range.
+16's five. It arrived the way rulings 64 and 89 make every checker change
+arrive, logged in the checker register and read by two doors. Beside the six
+this file carries one more entry point, `--message FILE`, which reads a
+declaration out of a commit message; it is not a check of the range.
 A judgment a script cannot make belongs to `tools/door.py`, which is a reader
 whose findings are evidence. Its verdict is not an APPROVE a merge waits for —
 ruling 12 of 2026-09-12 set `required_approving_review_count` to 0. What a
@@ -938,9 +938,9 @@ TRAIL = "exchange/T3_TRAIL.md"
 TRAIL_VERIFIER = "evals/t3_trail.py"
 
 #: THE GOVERNED PATHS: a range touching one must add a trail row. The sealed
-#: part is not here; it is `SEALED`, read from `tools/session.py` at the head
-#: and at the base and joined, so a pull request that drops a path from
-#: `SEALED` still has that path governed in its own range.
+#: part is not listed here. It is SEALED as tools/session.py defines it, read
+#: at both ends of the range and joined, so a range cannot ungovern a sealed
+#: path by deleting it from that list in the same range.
 GOVERNED_FILES = frozenset({"exchange/STANDING_AUTHORITY.md",
                             "exchange/PRESUMED_RULINGS.md",
                             "1_Vision.md", "3_Engineering.md"})
@@ -1006,8 +1006,9 @@ def check_trail(base: str, head: str, paths: list[str], session,
 
     THE CEILING, DISCLOSED: this proves a row was ADDED, not that the row
     describes the change; the doors and the records door judge that. And like
-    every check here it runs the pull request's own copy of this file and of
-    the verifier (`.github/workflows/door.yml` names that ceiling)."""
+    every check here, check 6 executes whatever check_landing.py and
+    t3_trail.py the branch under test carries (`.github/workflows/door.yml`
+    names that ceiling)."""
     sealed = frozenset(session.SEALED) | sealed_at(base, trees[base])
     touched = sorted(p for p in paths if p in sealed or p in GOVERNED_FILES
                      or RULINGS_FILE.fullmatch(p))

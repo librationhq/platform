@@ -283,8 +283,8 @@ def _trail(n: int) -> str:
 
 
 def _with_row(b: "_Bench") -> None:
-    """Give a range its trail row: the verifier and a one-row trail, in the
-    same commit as the governed change (the base of these benches has none)."""
+    """Give a range its trail row: copy the verifier in and write a one-row
+    trail beside the governed edit (these benches start with no trail)."""
     shutil.copy(REPO / T3V, b.repo / T3V)
     b.write(TRAIL, _trail(1))
 
