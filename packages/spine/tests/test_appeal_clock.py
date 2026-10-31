@@ -422,6 +422,37 @@ class AppealClock(unittest.TestCase):
         self.assertEqual(len(self._sent(t, live["appeal_id"],
                                         "appeal_pickup")), 1)
 
+    def test_p5_the_SHAPES_measured_an_ANCHORED_appeal_that_ENGAGED(self):
+        """Measured: an anchored danger appeal on a live card (overlay
+        `none`, base not terminal) engages that card, but the card carries
+        a web report and is `engaged`, which no pass of the governed handoff
+        discovers (pass 1 takes `contact_attempted`, pass 1b SMS-only cards,
+        pass 1d bare appeal cards). After a full beat the card has exactly
+        one page, and it is this lane's danger pickup page."""
+        from packages.spine import worker
+        from packages.spine.intake import damper
+        t, _, _ = self._campus()
+        self._on(t)
+        r = damper.submit_report(
+            self.conn, tenant_id=t, source_channel="member_web",
+            reporter_ref="ria@example.edu", verification_tier="unverified",
+            content_text="The Clock Hall north lights are out.",
+            provenance=_prov())
+        engaged = self._open(t, words=DANGER, by=None,
+                             report_id=r["report_id"])
+        self.assertEqual(self._q(
+            "SELECT overlay FROM spine.cards WHERE tenant_id = %s AND "
+            "card_id = %s", t, engaged["card_id"], tenant=t), [("engaged",)])
+        self._on(t)
+        worker.beat(self.conn, tenant_id=t, adapter=FakeWire(),
+                    window_at=AFTER_HOURS)
+        self.assertEqual(self._q(
+            "SELECT subject_kind FROM spine.pages WHERE tenant_id = %s AND "
+            "card_id = %s", t, engaged["card_id"], tenant=t),
+            [("appeal_pickup",)])
+        [page] = self._sent(t, engaged["appeal_id"], "appeal_pickup")
+        self.assertEqual(page["class"], "danger")
+
     # ── P6 · every shape, from receipt ──────────────────────────────────
     def test_p6_EVERY_SHAPE_gets_the_pickup_clock(self):
         from packages.spine.intake import damper
