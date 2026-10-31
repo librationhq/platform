@@ -172,9 +172,21 @@ class AppealClock(unittest.TestCase):
                                   **kw)
 
     def _origin(self, tenant, appeal_id):
-        return self._q("SELECT created_at FROM spine.appeals WHERE "
-                       "tenant_id = %s AND appeal_id = %s", tenant,
-                       appeal_id, tenant=tenant)[0][0]
+        """The clock's origin as D1 defines it, read from the records: the
+        earlier of the appeal's `created_at` and the `provenance.time` on
+        its own staged `appeal.opened`. `_prov` stamps that time from this
+        process's clock, not the database's, so a witness placed against
+        `created_at` alone sits off the organ's origin by their skew."""
+        [(created,)] = self._q("SELECT created_at FROM spine.appeals WHERE "
+                               "tenant_id = %s AND appeal_id = %s", tenant,
+                               appeal_id, tenant=tenant)
+        stamps = [datetime.fromisoformat(p["provenance"]["time"])
+                  for (p,) in self._q(
+                      "SELECT payload FROM spine.event_staging WHERE "
+                      "tenant_id = %s AND literal = 'appeal.opened' AND "
+                      "payload->>'appeal_id' = %s", tenant, appeal_id,
+                      tenant=tenant) if "provenance" in p]
+        return min([created, *stamps])
 
     def _sweep(self, tenant, at, window=BUSINESS_HOURS, now=None,
                conn=None):
