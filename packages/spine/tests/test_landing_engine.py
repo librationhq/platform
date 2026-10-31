@@ -2815,6 +2815,11 @@ class LandingEngine(unittest.TestCase):
             "(iv) a marker carrying words": (good.replace(mark7, "[withheld under ruling 320: 7 characters, QZALPHA]"), "not the marker's form"),
             "(iv) a marker naming another ruling": (good.replace(mark7, "[withheld under ruling 241: 7 characters]"), "not the marker's form"),
             "(iv) a marker in another case and spacing": (good.replace(mark7, "[Withheld  under ruling 320 : 7 characters]"), "not the marker's form"),
+            # E2 (L7): the count is ASCII digits only; a non-ASCII decimal digit is marker-shaped and not the form
+            "(iv) a marker whose count is an ASCII digit then a non-ASCII decimal digit": (
+                good.replace(mark7, "[withheld under ruling 320: 7\u0667 characters]"), "not the marker's form"),
+            "(iv) a marker whose count is a non-ASCII decimal digit alone": (
+                good.replace(mark7, "[withheld under ruling 320: \u0667 characters]"), "not the marker's form"),
         }
         for case, (text, fragment) in cases.items():
             with self.subTest(case=case):
