@@ -17,7 +17,9 @@ rule a reader must apply to interpret the record, living only in the
 producer's source where no reader of a bundle would ever meet it. Nothing
 below is a promise the verifier does not check **except what that section
 says it does not check, in its own first paragraph.** The exception
-added 2026-09-26 is the last section, *Reading a completion*, which does
+added 2026-09-26 is ~~the last section~~ the section *Reading a completion*
+(no longer the last since the format version 2 section was appended after
+it; corrected 2026-10-31), which does
 the same for one more `payload` field and says so in its own first
 paragraph. — ADDED 2026-09-26 (door 4624's A5): one more, a type the
 `events[]` table states and the verifier does not check, `seq`'s; the
