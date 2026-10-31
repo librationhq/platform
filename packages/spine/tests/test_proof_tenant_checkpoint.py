@@ -568,6 +568,37 @@ class CardFreeEventsOnARealCampus(unittest.TestCase):
         self.assertTrue(res.ok, said)
         self.assertEqual(rc, 0, said)
 
+    def test_W1c_the_chain_organ_signs_a_tenant_checkpoint_only_when_owed(self):
+        """D6: owed is read from the record, as `_unanchored_cards` reads a
+        card's: a card-free event under no tenant checkpoint. None for a
+        campus without one, one on the beat that folds one, none on the
+        idle beat after, and none for a card-only beat."""
+        tenant = "00000000-0000-4000-8000-00000076250d"
+        _campus(self.conn, tenant, "tenant-cadence")
+
+        def seal():
+            return _seal(self.conn, tenant_id=tenant, sign=self.sign)
+
+        def rows():
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT count(*) FROM spine.checkpoints "
+                            "WHERE tenant_id = %s", (tenant,))
+                return cur.fetchone()[0]
+        _card_event(self.conn, tenant, "n-c1")
+        self.assertNotIn("tenant_anchored", seal())
+        self.assertEqual(rows(), 1)
+        _card_free_page(self.conn, tenant)
+        self.assertEqual(seal().get("tenant_anchored"), 1)
+        self.assertEqual(rows(), 2)
+        self.assertNotIn("tenant_anchored", seal())  # idle: nothing owed
+        _card_event(self.conn, tenant, "n-c2")
+        out = seal()
+        self.assertEqual((out["anchored"], "tenant_anchored" in out),
+                         (1, False))  # a card-only beat owes no tenant row
+        _card_free_page(self.conn, tenant)
+        self.assertEqual(seal().get("tenant_anchored"), 1)
+        self.assertEqual(rows(), 4)  # two cards, two tenant checkpoints
+
 
 if __name__ == "__main__":
     unittest.main()

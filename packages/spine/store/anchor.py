@@ -27,6 +27,7 @@ injection), with a timeout, and its scratch files live in a
 from __future__ import annotations
 
 import base64
+import bisect
 import hashlib
 import os
 import subprocess
@@ -206,6 +207,104 @@ def checkpoint_card(conn, *, tenant_id: str, card_id: str, sign) -> str:
                 "INSERT INTO spine.card_merkle (tenant_id, card_id, event_id, "
                 "leaf_hash) VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING",
                 (tenant_id, card_id, event_id, leaf))
+        cur.execute(
+            "INSERT INTO spine.checkpoints (tenant_id, seq_from, seq_to, "
+            "root_hash, tsa1_ref) VALUES (%s,%s,%s,%s,%s) "
+            "RETURNING checkpoint_id",
+            (tenant_id, seq_from, seq_to, root, token_b64))
+        return str(cur.fetchone()[0])
+
+
+#: The TENANT tree's domain bytes (proof-tenant-checkpoint, 2026-10-31). A
+#: card's leaves and nodes are 0x00 and 0x01 (RFC 6962, `merkle.py`); the
+#: tenant's are 0x02 and 0x03, so a card root is never a tenant root nor
+#: the reverse, a one-event tenant included: `sha256(0x02 ‖ h)` equals
+#: `sha256(0x00 ‖ h)` only by a sha256 collision.
+TENANT_LEAF, TENANT_NODE = b"\x02", b"\x03"
+
+
+def tenant_root(row_hashes: list[bytes]) -> bytes:
+    """The tenant checkpoint's root: RFC 6962's tree shape (split at the
+    largest power of two strictly below n) over the tenant chain's
+    `row_hash`es IN SEQ ORDER, leaf `sha256(0x02 ‖ row_hash)`, node
+    `sha256(0x03 ‖ left ‖ right)`. Leaf i is the i-th event by seq, so a
+    gap in seq leaves no empty leaf; each event's seq is bound inside its
+    own row_hash (`canonical_bytes` carries it). A tenant-wide tree, not
+    the head's row_hash alone, so a later card-scoped export can prove one
+    event's place by an inclusion path (export format v2's residual)."""
+    if not row_hashes:
+        raise ValueError("a tenant root over no events is not a checkpoint")
+
+    def tree(leaves):
+        n = len(leaves)
+        if n == 1:
+            return leaves[0]
+        k = 1
+        while k * 2 < n:
+            k *= 2
+        return hashlib.sha256(TENANT_NODE + tree(leaves[:k])
+                              + tree(leaves[k:])).digest()
+    return tree([hashlib.sha256(TENANT_LEAF + h).digest()
+                 for h in row_hashes])
+
+
+def checkpoint_tenant(conn, *, tenant_id: str, sign) -> str | None:
+    """Checkpoint AND anchor the tenant's chain head in one immutable row of
+    `spine.checkpoints` WHEN ONE IS OWED: `tenant_root` over every event
+    from the chain's first seq to its head, signed through
+    `checkpoint_digest` over that range (D-141), so a card-free event is
+    covered by chain continuity plus this checkpoint, never by card
+    membership. Returns the new checkpoint_id, or None when nothing is owed.
+
+    **OWED IS READ FROM THE RECORD, as `worker._unanchored_cards` reads a
+    card's:** anchor what is not yet anchored. A tenant checkpoint is owed
+    when the chain holds a `card_id IS NULL` event that no tenant checkpoint
+    covers yet, that is, when no row starts at the chain's first seq, ends
+    at or past the newest card-free event, and carries the tenant root over
+    its own range. A campus with no card-free event signs nothing more.
+
+    The discipline of `checkpoint_card`: the session's tenant asserted
+    first; the signer INJECTED; the events are immutable, so reading and
+    signing BEFORE the write cannot race; the one INSERT is its own
+    transaction. No leaves are stored: the verifier recomputes the root
+    from the bundle's own events. No kind is stored either (0002's table
+    has no such column, and none is needed): what makes a row a tenant
+    checkpoint is that its root IS the tenant root over its range, which
+    the verifier re-derives.
+
+    ponytail: when a card-free event exists, reads every `row_hash` of the
+    chain once and recomputes a root per candidate row (O(n) each; the
+    candidates are rows from the first seq past the newest card-free event,
+    normally one); a stored tenant frontier (a migration, root's number)
+    makes it O(log n) when a campus's chain makes that matter. A row over
+    the root whose token does not verify still counts as written: the
+    verifier names it `unverified:` and the card-free events stay uncovered
+    (RED), never a false green."""
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute("SELECT max(seq) FROM spine.events WHERE tenant_id = %s "
+                    "AND card_id IS NULL", (tenant_id,))
+        last_free = cur.fetchone()[0]
+        if last_free is None:
+            return None
+        cur.execute("SELECT seq, row_hash FROM spine.events "
+                    "WHERE tenant_id = %s ORDER BY seq", (tenant_id,))
+        rows = cur.fetchall()
+        seqs = [seq for seq, _h in rows]
+        hashes = [bytes(h) for _seq, h in rows]
+        cur.execute("SELECT seq_to, root_hash FROM spine.checkpoints "
+                    "WHERE tenant_id = %s AND seq_from = %s "
+                    "AND seq_to >= %s", (tenant_id, seqs[0], last_free))
+        held = cur.fetchall()
+    for seq_to, root_hash in held:
+        n = bisect.bisect_right(seqs, seq_to)
+        if tenant_root(hashes[:n]) == bytes(root_hash):
+            return None  # every card-free event already lies under one
+    root, seq_from, seq_to = tenant_root(hashes), seqs[0], seqs[-1]
+    # signed OUTSIDE the transaction, as `checkpoint_card` signs
+    digest = checkpoint_digest(root, seq_from, seq_to)
+    token_b64 = base64.b64encode(sign(make_query(digest))).decode("ascii")
+    with conn.transaction(), conn.cursor() as cur:
         cur.execute(
             "INSERT INTO spine.checkpoints (tenant_id, seq_from, seq_to, "
             "root_hash, tsa1_ref) VALUES (%s,%s,%s,%s,%s) "

@@ -16,10 +16,26 @@ D-141's checkpoint-digest (`seq_to` is signed) plus an out-of-band pinned
 head the verifier checks — a skeptic pins the head exactly as they pin the
 CA. Deleting a whole TRAILING card leaves a validly genesis-rooted prefix
 that the chain alone cannot tell from the complete record (the reckoning's
-BLOCKER); it is caught only when the true head is pinned. **NOT DONE (named
+BLOCKER); it is caught only when the true head is pinned. ~~**NOT DONE (named
 residual):** a tenant carrying `card_id=NULL` system events would need a
 per-tenant checkpoint over the chain head to cover them — until that exists,
-such an export fails COVERAGE rather than passing a partial proof as whole.
+such an export fails COVERAGE rather than passing a partial proof as whole.~~
+— RETIRED 2026-10-31 (proof-tenant-checkpoint): the per-tenant checkpoint
+exists (`store/anchor.py`'s `checkpoint_tenant`, signed by the worker's
+`_seal` when a card-free event is not yet under one), and the export now
+declares
+`format_version` 2, under which the verifiers cover a `card_id=NULL` event
+inside a verified tenant checkpoint's signed range. Such an event AFTER the
+newest tenant checkpoint still fails COVERAGE, as before.
+
+**THE FORMAT VERSION (2026-10-31; the forever-compatibility law,
+ARCHITECTURE.md).** Every bundle shipped before this declared none: that is
+version 1, and both verifiers still give it exactly the verdict they gave
+it (a `card_id=NULL` event is never covered under version 1). This
+producer writes `"format_version": 2`; nothing else in the bundle changes
+shape (the tenant checkpoint is one more row of `checkpoints`, recognised
+by the verifier from its recomputed root, never by a declared kind). A
+version a verifier does not know is refused `unusable`, never read as 1.
 
 `export_card` refuses only the TOTAL-ABSENCE case (no checkpoint at all in the
 tenant — the export would anchor nothing). Rejecting an unanchored card is the
@@ -49,7 +65,7 @@ from __future__ import annotations
 import base64
 import json
 
-from packages.spine.proof.verify import MAX_DEPTH
+from packages.spine.proof.verify import FORMAT_VERSION, MAX_DEPTH
 from packages.spine.tenancy import assert_session_tenant
 
 # The bytea columns per row-kind — the ONLY fields that need base64 transit.
@@ -132,8 +148,8 @@ def export_card(conn, *, tenant_id: str, card_id: str) -> dict:
         raise ValueError(
             f"tenant {tenant_id} has no checkpoint — the export would anchor "
             "nothing; refusing to mint a proof that proves nothing")
-    return {"events": events, "card_merkle": card_merkle,
-            "checkpoints": checkpoints}
+    return {"format_version": FORMAT_VERSION, "events": events,
+            "card_merkle": card_merkle, "checkpoints": checkpoints}
 
 
 def write_export(path, export: dict) -> None:
