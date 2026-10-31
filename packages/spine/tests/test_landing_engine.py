@@ -2811,9 +2811,10 @@ class LandingEngine(unittest.TestCase):
 
     # ---- S1 (engine follow-up 2): a disclosed-substitution save is read strictly, carried and guarded ----------------
     def put_save(self, text, x="exchange/session/", name="INV-FX1-5000.md"):
-        """The records lane's investigator report rewritten as `text`, its lane row re-pinned to those bytes."""
+        """The records lane's investigator report (or the report `name` gives, the final maker's included) rewritten as
+        `text`, its manifest row re-pinned to those bytes."""
         put(self.root / "hand" / x, name, text)
-        row = next(r for r in self.m["records"]["lane"] if r["path"] == x + name)
+        row = next(r for r in self.m["records"]["lane"] + [self.m["records"]["final_maker"]] if r["path"] == x + name)
         row.update(sha256=landing.sha256(text.encode()), last=landing.last_line(text))
 
     def land_code(self):
@@ -2907,16 +2908,30 @@ class LandingEngine(unittest.TestCase):
 
     def test_a_save_carried_on_a_main_that_heads_no_ruling_320_refuses(self):
         """S1 (vi), L1's dependency: a save's header cites ruling 320, so a main whose rulings files head none refuses
-        with the ruling-line refusal (rule 36) before anything is carried."""
-        self.put_save(disclosed(WRITERS, ["QZALPHA", "QZBETA"]))
+        with the ruling-line refusal (rule 36) inside `carry.lanes`, before any text is generated or the code lane carried.
+        A save in the records lane is refused there twice over: by `carry.lanes`' own call and, were it gone, by its part's
+        README, which `carry.lanes` builds to size the part. A save as the code lane's final maker (a state the engine
+        admits today; whether ruling 320 reaches it is root's question) sits in no records part, so only `carry.lanes`'
+        own call refuses it before `carry.code_lane`: that case is the call's witness (7018's Q5)."""
         rel = "exchange/RULINGS_2026-10-14.md"
         kept = (self.clone / rel).read_text()
         self.main_moves(rel, kept.replace("\n**320 — ruling 320 of the fixture.** Selected: **\"Yes\"**.\n", ""))
         self.assertNotIn("**320 — ", (self.clone / rel).read_text())
-        with mock.patch.object(texts, "generate", wraps=texts.generate) as generated, \
-                mock.patch.object(carry, "code_lane", wraps=carry.code_lane) as carried:
-            self.refuses("dry", "the generated texts name ruling 320, which no rulings file on main heads (rule 36)")
-        self.assertFalse(generated.called or carried.called, "carry.lanes refuses before any text or carry (7018's Q5)")
+        x, fm = "exchange/session/", "M-FX1-5002-round2-report.md"
+        inv, final = ((self.root / "hand" / x / n).read_text() for n in ("INV-FX1-5000.md", fm))
+        maker = "# MAKER 5002, FX-1, round 2: the final cut\n\nMeasured QZALPHA once.\n\nTip, not pushed: def\n"
+        for case, (inv_text, final_text) in {
+                "a save in the records lane": (disclosed(WRITERS, ["QZALPHA", "QZBETA"]), final),
+                "a save as the code lane's final maker, its header naming maker 5002":
+                    (inv, disclosed(maker, ["QZALPHA"], role="maker", number="5002"))}.items():
+            with self.subTest(case=case):
+                self.put_save(inv_text)
+                self.put_save(final_text, name=fm)
+                with mock.patch.object(texts, "generate", wraps=texts.generate) as generated, \
+                        mock.patch.object(carry, "code_lane", wraps=carry.code_lane) as carried:
+                    self.refuses("dry", "the generated texts name ruling 320, which no rulings file on main heads (rule 36)")
+                self.assertFalse(generated.called or carried.called,
+                                 "carry.lanes refuses before any text is generated or the code lane carried (7018's Q5)")
 
     def test_a_records_entry_the_guard_refuses_is_never_written_to_the_log(self):
         """E3 (7018's Q13): `write.append_entry` runs the tree's guard over the entry before its write, so an entry the
