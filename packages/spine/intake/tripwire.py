@@ -568,7 +568,7 @@ def tripwire_hit(content_text: str) -> bool:
 #
 # APPENDED 2026-10-31 — ONE CLAUSE MORE, LABEL v1.15: on a text, a body
 # that has at least one word and whose every word is `help`, under the same
-# reading of a word, is held and paged too ("HELP", " help ", "Help!",
+# reading of a word, is likewise held and paged ("HELP", " help ", "Help!",
 # "HELP HELP", a fullwidth HELP, "help_"). It is a third disjunct of the one
 # rule, so `intake._verdicts`, the hold, the sealed verdict, every lane and
 # the reply follow from it unchanged. HELP is NOT among the words

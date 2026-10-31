@@ -1149,9 +1149,9 @@ class ReservedWordTextIsHeldAndPaged(unittest.TestCase):
         not redirected); (W-A3) `"hit": held` sealed in place of `rw` — red
         at "There is smoke in the fictional stairwell", the one tripwire row.
 
-        APPENDED 2026-10-31 (the bare-HELP clause): the bare "STOP", "START"
-        and "INFO" rows are left out here as the empty text is — the route
-        answers them before intake, so they file no card; the keywords
+        APPENDED 2026-10-31 (the bare-HELP clause): the bare "STOP",
+        "START" and "INFO" rows are left out here as the empty text is — the
+        route answers them before intake, so they file no card; the keywords
         witness in `SmsInbound` reads their answers. Still green at the
         clause's tip by construction, and green before it too, since it
         compares the route with `engages`, not with the rows (W4a and W8
@@ -1258,7 +1258,7 @@ class ReservedWordTextIsHeldAndPaged(unittest.TestCase):
 
         Construction: one fresh isolated campus
         (`gh.handoff_isolated_store_fixture`); its on-call row written only
-        if the campus has none, as W7 writes it; the local test authority;
+        if the campus has none, as W7 writes it; the test's local authority;
         four texts through `POST /webhooks/sms/inbound`, each from a
         555-01xx number no other test uses — "HELP" and " help " (the
         keyword), "Help!" (not the keyword: `strip().upper()` keeps the
@@ -1303,8 +1303,8 @@ class ReservedWordTextIsHeldAndPaged(unittest.TestCase):
         cards = [card_of(words) for _number, words in texts]
         # 1. the hold: a bare HELP is held, a question with HELP in it is not
         self.assertEqual(self._overlay_of(cards[0]), "engaged",
-                         "a texted bare HELP was answered by a machine and "
-                         "held by nobody")
+                         "a texted bare HELP got only an automated reply "
+                         "and no human hold")
         self.assertNotIn(None, cards, "FIXTURE: a text was not admitted")
         self.assertEqual([self._overlay_of(card) for card in cards],
                          ["engaged", "engaged", "engaged", "none"])
