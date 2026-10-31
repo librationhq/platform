@@ -1585,7 +1585,7 @@ class TheTrailCheck(unittest.TestCase):
         r = b.check(base, self.head(b, base, {"1_Vision.md": "x\n"}, basis=self.FOUNDER))
         self.refused(r, self.NO, "there is no exchange/T3_TRAIL.md at head")
 
-    def test_W12_every_failure_the_pull_request_can_cause_exits_1(self):
+    def test_W12_each_refusal_the_pull_request_can_cause_exits_1(self):
         b, base = self.bench(2)
         cases = {
             "malformed row": {TRAIL: _trail(2) + "| 3 | not a row |\n"},
