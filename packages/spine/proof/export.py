@@ -198,11 +198,11 @@ def export_card_scoped(conn, *, tenant_id: str, card_id: str) -> dict:
     events = full["events"]
     card = str(card_id)
     # ponytail: a merge is detected as a `card.merged` event whose card_id
-    # is this card or whose payload's JSON text holds its id; no production
-    # writer of that literal exists today (0002 names it, statespec models
-    # it), so this fails closed on any mention. Its ceiling: a merge
-    # recorded under another literal is not seen. Follow the merge edge
-    # when a writer lands.
+    # is this card, or whose payload, read as JSON text, carries the card's
+    # id. Nothing in production stages that literal at present (0002 lists
+    # it and the statespec models it), so any mention refuses. Its ceiling:
+    # a merge recorded under another literal is not seen. Follow the merge
+    # edge when a writer lands.
     if any(e["literal"] == "card.merged" and (
             e["card_id"] == card or card in json.dumps(e["payload"]))
            for e in events):
