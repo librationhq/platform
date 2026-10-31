@@ -646,9 +646,9 @@ checkpoint of this bundle and covers nothing.
 **What is unchanged.** Every card still needs its own verified checkpoint
 (MERKLE, TIMESTAMP); an event that carries a `card_id` is covered only by its
 card. A card-free event AFTER the as-of checkpoint's `seq_to`, or in a bundle
-whose tenant checkpoint does not verify, still **fails COVERAGE**. A
-version 2 bundle anchored only by a tenant checkpoint is not "anchoring
-nothing": the floor's words are for a bundle in which no card and no tenant
-checkpoint verified. The head is still not in the file: the as-of line says
+whose tenant checkpoint does not verify, still **fails COVERAGE**. In
+version 2 the anchors-nothing refusal fires only when neither a card
+checkpoint nor a tenant checkpoint verifies. The head is still not in the
+file: the as-of line says
 how far the signed tenant chain runs, and a trailing card dropped after it
 is still caught only by `--head`.
