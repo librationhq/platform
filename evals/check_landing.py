@@ -9,9 +9,14 @@ claims matches the file it names, the person-data guard clean. Free, instant,
 deterministic, and it works when your subscription does not. The AI read stays
 advisory for the judgment a script cannot make."*
 
-Those five are the five checks below, in that order. Beside them this file
+Those five are the first five checks below, in that order. A sixth follows
+them: the T3 trail check, which holds `exchange/T3_TRAIL.md` (the interim log of
+3_Engineering.md:2248, kept in this repository) append-only and chained, and
+refuses a governed change that brings no trail row. It is not one of ruling
+16's five; it came in as a checker change under rulings 64 and 89, with its
+register entry in `exchange/CHECKER_CHANGES.md`. Beside the six this file
 carries one more entry point, `--message FILE`, which reads a declaration out of
-a commit message; it is not one of ruling 16's five.
+a commit message; it is not a check of the range.
 A judgment a script cannot make belongs to `tools/door.py`, which is a reader
 whose findings are evidence. Its verdict is not an APPROVE a merge waits for —
 ruling 12 of 2026-09-12 set `required_approving_review_count` to 0. What a
@@ -123,6 +128,7 @@ make true of its own commits.
 from __future__ import annotations
 
 import argparse
+import ast
 import datetime
 import hashlib
 import importlib.util
@@ -134,10 +140,12 @@ import sys
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # THIS PROGRAM DOES NOT WRITE INTO THE TREE IT IS MEASURING. `load()` imports
-# THREE repository modules by path, not two — `tools/session.py`,
-# `packages/spine/pii.py` and, WHENEVER CHECK 5 IS REACHED,
+# up to FOUR repository modules by path — `tools/session.py`,
+# `packages/spine/pii.py`, WHENEVER CHECK 5 IS REACHED
 # `packages/spine/tests/test_fictional_register.py` through `exemptions()`,
-# which this program's own person-data line names in its output. Not every run:
+# which this program's own person-data line names in its output, and, when
+# check 6 finds a trail or a governed path in the range, `evals/t3_trail.py`.
+# The first three are the subject of the rest of this comment. Not every run:
 # `run()` breaks the loop on a raised `CannotRun` or `Refused`, so a range that
 # raises before check 5 never loads the third module; a check that RETURNS
 # `(False, …)` does not stop it. The third module is not inert:
@@ -319,14 +327,14 @@ def pr_path(value: str, source: str, tracked: frozenset) -> str:
 
 def git(*args: str) -> str:
     """A GIT THAT DOES NOT ANSWER IS THE ENVIRONMENT, AND THAT HOLDS ONLY BECAUSE
-    EVERY ARGUMENT REACHING HERE WAS ALREADY DECIDED. Thirteen call sites,
+    EVERY ARGUMENT REACHING HERE WAS ALREADY DECIDED. Fourteen call sites,
     enumerated with `grep -n`, in two populations. NINE pass a sha that came
     from the command line, from git's own `rev-list`, or the pinned
     `BASIS_EPOCH_COMMIT`, which no diff can author. The tenth is `trailers()`'s
     `git interpret-trailers --parse`, which passes NO sha at all: its input is
     the pull request's own commit message, on stdin. It is a direct
     `subprocess.run` that checks its own exit status and raises `Refused`, which
-    is precisely why it is not routed through this function. Thirteen is the set
+    is precisely why it is not routed through this function. Fourteen is the set
     reachable from `run()`, which is what this docstring reasons about;
     `read_message`'s own call carries its classification at its own site.
     Three pass a PATH back to git as a PATHSPEC or a rev-spec: `check_append_only`
@@ -335,7 +343,11 @@ def git(*args: str) -> str:
     (filtered through `ls-tree` at head). The first two are run through
     `pr_path()` before they are used, apart from `ALWAYS_APPEND_ONLY`'s two
     paths; the third is a member of `tracked` by construction and its own
-    failure already raises `Refused`.
+    failure already raises `Refused`. The fourteenth is `blob_at()`'s
+    `git cat-file blob <sha>:<path>`, a direct `subprocess.run` like the
+    tenth: its sha is the command line's and its path is one of two constants
+    this file names (`TRAIL`, `tools/session.py`), asked only when `ls-tree`
+    at that sha lists it, and its failure raises `Refused`.
 
     `GIT_LITERAL_PATHSPECS` ALONE DOES NOT MAKE THIS RAISE ENVIRONMENT-ONLY.
     That switch closes pathspec MAGIC; it does not close repository CONTAINMENT.
@@ -918,9 +930,130 @@ def check_person_data(base: str, head: str, paths: list[str], pii,
     return False, out
 
 
+# ── 6 · the T3 trail only grows, stays chained, and moves with its acts ──────
+
+#: The T3 trail (3_Engineering.md:2248's interim log, kept here since rulings
+#: 68 and 82 left the vault copy without an agent writer) and its verifier.
+TRAIL = "exchange/T3_TRAIL.md"
+TRAIL_VERIFIER = "evals/t3_trail.py"
+
+#: THE GOVERNED PATHS: a range touching one must add a trail row. The sealed
+#: part is not here; it is `SEALED`, read from `tools/session.py` at the head
+#: and at the base and joined, so a pull request that drops a path from
+#: `SEALED` still has that path governed in its own range.
+GOVERNED_FILES = frozenset({"exchange/STANDING_AUTHORITY.md",
+                            "exchange/PRESUMED_RULINGS.md",
+                            "1_Vision.md", "3_Engineering.md"})
+
+#: `exchange/RULINGS_<anything>.md` at the top of `exchange/` only. A regular
+#: expression and not `fnmatch`, whose `*` crosses `/`.
+RULINGS_FILE = re.compile(r"exchange/RULINGS_[^/]*\.md")
+
+
+def blob_at(sha: str, path: str) -> bytes:
+    """The bytes of `path` at `sha`, asked only for a path `ls-tree` lists there.
+
+    A listed path with no blob is a submodule (gitlink), which a pull request
+    can put in place of the trail; so a failure here is `Refused`, the same
+    disposition `check_digests` gives a gitlink."""
+    p = subprocess.run(["git", "-C", REPO, "cat-file", "blob", "%s:%s" % (sha, path)],
+                       capture_output=True)
+    if p.returncode != 0:
+        raise Refused("%s is listed at %s but has NO READABLE BLOB there (a "
+                      "submodule has none), so this checker cannot read it."
+                      % (path, sha[:12]))
+    return p.stdout
+
+
+def sealed_at(sha: str, tree: frozenset) -> frozenset:
+    """`SEALED` as `tools/session.py` spells it at `sha`, read with `ast` and
+    never executed. Empty when that end has no `tools/session.py`; `Refused`
+    when it has one whose `SEALED` is not a literal list, since a reading this
+    check cannot make must not shrink what it governs."""
+    if "tools/session.py" not in tree:
+        return frozenset()
+    try:
+        for node in ast.parse(blob_at(sha, "tools/session.py")).body:
+            if isinstance(node, ast.Assign) and any(
+                    isinstance(t, ast.Name) and t.id == "SEALED" for t in node.targets):
+                return frozenset(ast.literal_eval(node.value))
+    except (SyntaxError, ValueError) as exc:
+        raise Refused("tools/session.py at %s: SEALED could not be read as a "
+                      "literal (%s)" % (sha[:12], type(exc).__name__))
+    raise Refused("tools/session.py at %s defines no SEALED this check can read"
+                  % sha[:12])
+
+
+def check_trail(base: str, head: str, paths: list[str], session,
+                trees: dict) -> tuple[bool, list[str]]:
+    """THE TRAIL AT THE BASE IS A BYTE-EXACT PREFIX OF THE TRAIL AT THE HEAD,
+    THE CHAIN VERIFIES AT THE HEAD, AND A GOVERNED CHANGE ADDS A ROW.
+
+    The prefix test is the whole of the append-only rule for this file, and it
+    is stronger than check 2's zero deletions: a row inserted mid-file and an
+    edit of the last row (which breaks no chain link) both fail it. So the
+    trail is not in `ALWAYS_APPEND_ONLY`; one refusal per defect is enough.
+
+    WHO CAN CAUSE EACH REFUSAL. Every one below is the pull request's: it
+    deletes or rewrites the trail, breaks the chain, writes bytes the verifier
+    rejects (undecodable bytes among them), deletes `evals/t3_trail.py` or
+    makes it fail to load (`load()` refuses), or touches a governed path with
+    no row. None is a could-not-judge, so none exits 0.
+
+    A BASE WITH NO TRAIL (the range that creates it) has nothing to protect:
+    the head's chain must verify, and a governed path touched in that range
+    still needs at least one row.
+
+    THE CEILING, DISCLOSED: this proves a row was ADDED, not that the row
+    describes the change; the doors and the records door judge that. And like
+    every check here it runs the pull request's own copy of this file and of
+    the verifier (`.github/workflows/door.yml` names that ceiling)."""
+    sealed = frozenset(session.SEALED) | sealed_at(base, trees[base])
+    touched = sorted(p for p in paths if p in sealed or p in GOVERNED_FILES
+                     or RULINGS_FILE.fullmatch(p))
+    at_base, at_head = TRAIL in trees[base], TRAIL in trees[head]
+    if not (touched or at_base or at_head):
+        return True, ["• T3 trail: ✓ no governed path touched, and %s exists at "
+                      "neither end, so there is nothing to hold" % TRAIL]
+    listed = ["  · governed, touched: %s" % p for p in touched]
+    if at_base and not at_head:
+        return False, ["• T3 trail: ✗ REFUSED — %s exists at base and this range "
+                       "DELETES it; the trail only grows" % TRAIL] + listed
+    if not at_head:
+        return False, ["• T3 trail: ✗ REFUSED — %d governed path(s) touched and "
+                       "there is no %s at head to carry the row"
+                       % (len(touched), TRAIL)] + listed
+    verifier = load(TRAIL_VERIFIER, "_landing_t3_trail")
+    old = blob_at(base, TRAIL) if at_base else b""
+    new = blob_at(head, TRAIL)
+    if not new.startswith(old):
+        return False, ["• T3 trail: ✗ REFUSED — %s at base (%d bytes) is not a "
+                       "byte-exact prefix of it at head (%d bytes): a row or the "
+                       "header that exists at base was changed, dropped, moved or "
+                       "had something inserted before it" % (TRAIL, len(old), len(new))
+                       ] + listed
+    counts = []
+    for end, data in (("head", new), ("base", old)):
+        try:
+            counts.append(verifier.verify(data) if data else 0)
+        except Exception as exc:                              # noqa: BLE001
+            return False, ["• T3 trail: ✗ REFUSED — the chain does not verify at "
+                           "%s: %s: %s" % (end, type(exc).__name__, exc)] + listed
+    at_h, at_b = counts
+    if touched and not at_h > at_b:
+        return False, ["• T3 trail: ✗ REFUSED — %d governed path(s) touched, and "
+                       "the trail holds %d row(s) at base and %d at head: a "
+                       "governed change brings its trail row in the same range"
+                       % (len(touched), at_b, at_h)] + \
+                      ["  ✗ governed, touched: %s" % p for p in touched]
+    return True, ["• T3 trail: ✓ chain verifies over %d row(s) at head (%d at "
+                  "base, its bytes kept as a prefix); %d governed path(s) touched"
+                  % (at_h, at_b, len(touched))] + listed
+
+
 def read_commits(base: str, head: str) -> list[dict]:
     """Every commit in the range, with its trailers, read ONCE.
-    Three of the five checks ask about the same messages."""
+    Three of the six checks ask about the same messages."""
     out = []
     for sha in git("rev-list", "%s..%s" % (base, head)).splitlines():
         if not sha:
@@ -958,7 +1091,7 @@ def run(base: str, head: str) -> int:
             % (base[:12], head[:12]))
     if not git("rev-list", "%s..%s" % (base, head)).strip():
         raise Refused(
-            "the range %s..%s is EMPTY. A checker that reports five clean "
+            "the range %s..%s is EMPTY. A checker that reports six clean "
             "checks over no commits is asserting nothing." % (base[:12], head[:12]))
     session = load("tools/session.py", "_landing_session")
     pii = load("packages/spine/pii.py", "_landing_pii")
@@ -1026,9 +1159,11 @@ def run(base: str, head: str) -> int:
     # THE TREE AT BOTH ENDS, SO A PATH THIS LANDING ADDS AND A PATH IT DELETES
     # BOTH RESOLVE. `pr_path()` below is membership in this set; everything the
     # pull request writes that becomes a git argument is checked against it.
-    tracked = frozenset(
-        p for end in (base, head)
-        for p in git("ls-tree", "-r", "--name-only", "-z", end).split("\0") if p)
+    # Kept per end as well, because check 6 asks which end holds the trail.
+    trees = {end: frozenset(
+        p for p in git("ls-tree", "-r", "--name-only", "-z", end).split("\0") if p)
+        for end in (base, head)}
+    tracked = trees[base] | trees[head]
 
     # NOT VALIDATED HERE — `check_append_only` does it, so a bad declaration is
     # a refusal line beside check 1's finding rather than an exception that
@@ -1056,6 +1191,7 @@ def run(base: str, head: str) -> int:
         lambda: check_trailers(commits),
         lambda: check_digests(diff, head),
         lambda: check_person_data(base, head, paths, pii, *exemptions()),
+        lambda: check_trail(base, head, paths, session, trees),
     )
     results, stopped = [], None
     for fn in checks:
@@ -1081,7 +1217,7 @@ def run(base: str, head: str) -> int:
         print("\ncheck_landing: ✗ REFUSED — check(s) %s"
               % ", ".join(str(i) for i in refused))
         return 1
-    print("\ncheck_landing: ✓ all five checks clean")
+    print("\ncheck_landing: ✓ all six checks clean")
     return 0
 
 
@@ -1195,7 +1331,7 @@ def main(argv=None) -> int:
         print("  Only the environment can cause this; no pull request can. Ruling")
         print("  28 of 2026-09-13 — a checker that CANNOT judge is recorded and")
         print("  does not block. THIS IS NOT AN APPROVAL and may never be written")
-        print("  as one: not all five checks ran. What clears the landing is")
+        print("  as one: not all six checks ran. What clears the landing is")
         print("  the oracle green and two checkers that built none of it signing.")
         return 0
     except Exception as exc:                                  # noqa: BLE001
