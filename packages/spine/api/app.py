@@ -32,7 +32,7 @@ from pydantic import (BaseModel, ConfigDict, Field, ValidationError,
                       field_validator, model_validator)
 from starlette.concurrency import run_in_threadpool
 
-from packages.spine import appeal, ride_back
+from packages.spine import access, appeal, ride_back
 from packages.spine.api import receipt_door, session
 from packages.spine.console.queue import (
     EvidenceRow, QueuePage, read_evidence, read_queue)
@@ -576,7 +576,10 @@ def report_read(receipt: str) -> HTMLResponse:
     connection opens; a signed one over no report here, or on a campus that
     is not fictional, gets the same bytes after asking. A database that
     cannot answer gets the outage page, and its log line names neither the
-    receipt nor the report. It writes nothing. Out of the OpenAPI document:
+    receipt nor the report. ~~"It writes nothing."~~ RETIRED 2026-10-31,
+    old words kept: a rendered status or appeal page now stages one
+    card-free `access.member_view` (E10.2, `access.py`), fail-open, so the
+    page is never withheld for its seal. Out of the OpenAPI document:
     a person's page, not the typed API, and its parameter can never 422.
     The words and what the page never shows: `api/receipt_door.py`."""
     tenant_id = os.environ["SPINE_TENANT_ID"]
@@ -606,10 +609,14 @@ def report_read(receipt: str) -> HTMLResponse:
     if report_id is None:
         if said is None:
             return refused
+        access.seal_page("GET /r/{receipt}", tenant_id=tenant_id,
+                         subjects={"appeal": [appeal_id]})
         return HTMLResponse(receipt_door.render_appeal(said),
                             headers=dict(_PAGE_HEADERS))
     if st is None:
         return refused
+    access.seal_page("GET /r/{receipt}", tenant_id=tenant_id,
+                     subjects={"report": [report_id]})
     return HTMLResponse(receipt_door.render(st), headers=dict(_PAGE_HEADERS))
 
 
@@ -705,6 +712,9 @@ def _contest_from_page(receipt: str, why: str) -> HTMLResponse:
                     "receipt door: the seal failed (%s) on card %s",
                     type(exc).__name__, st.card_id)
         return HTMLResponse(page, headers=dict(_PAGE_HEADERS))
+    if body is not None:
+        access.seal_page("POST /r/{receipt}", tenant_id=tenant_id,
+                         subjects={"report": [report_id]})
     return HTMLResponse(receipt_door.render(st),
                         status_code=200 if body is not None else 422,
                         headers=dict(_PAGE_HEADERS))
@@ -734,7 +744,14 @@ def console_queue() -> QueuePage:
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
-        return read_queue(conn, tenant_id=tenant_id)
+        served = read_queue(conn, tenant_id=tenant_id)
+        # E10.2: sealed after `read_queue`'s own transaction has ended (its
+        # reduced role cannot write staging), before the page leaves. No
+        # seat is proven on this open read, so the actor is the scope (D7).
+        with conn.cursor() as cur:
+            access.seal(cur, "GET /api/console/queue", tenant_id=tenant_id,
+                        seat=None, served=served)
+        return served
 
 
 @app.get("/api/console/cards/{card_id}/evidence",
@@ -762,8 +779,13 @@ def console_card_evidence(card_id: uuid.UUID) -> list[EvidenceRow]:
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
-        return read_evidence(conn, tenant_id=tenant_id,
-                             card_id=str(card_id))
+        served = read_evidence(conn, tenant_id=tenant_id,
+                               card_id=str(card_id))
+        with conn.cursor() as cur:
+            access.seal(cur, "GET /api/console/cards/{card_id}/evidence",
+                        tenant_id=tenant_id, seat=None,
+                        subjects={"card": [str(card_id)]})
+        return served
 
 
 @app.post("/api/reports", response_model=ReportOut, responses={
