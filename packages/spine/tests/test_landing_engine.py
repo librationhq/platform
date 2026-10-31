@@ -2944,11 +2944,12 @@ class LandingEngine(unittest.TestCase):
         with the ruling-line refusal (rule 36) inside `carry.lanes`, before any text is generated or the code lane carried.
         In a records lane of two reports or more, as the fixture's five, a save is refused there twice over: by
         `carry.lanes`' own call and, were it gone, by the README of the part `carry.lanes` sizes with it (a lane's first
-        report is sized only with the next). Two cases sit in no part `carry.lanes` sizes with a second report, so only
+        report is sized only with the next). Two cases this test holds sit in no part `carry.lanes` sizes with a second report, so only
         `carry.lanes`' own call refuses them before `carry.code_lane`: a save as the code lane's final maker (a state the
         engine admits today; whether ruling 320 reaches it is root's question), and a records lane whose only report is a
         save, the lane's other rows named not carried, each with its reason. Those two cases are the call's witnesses
-        (7018's Q5; door 7041's case (c))."""
+        (7018's Q5; door 7041's case (c)). A save as the signing door's report, read only at `run`, sits in no records part
+        either; this test does not hold it."""
         rel = "exchange/RULINGS_2026-10-14.md"
         kept = (self.clone / rel).read_text()
         self.main_moves(rel, kept.replace("\n**320 — ruling 320 of the fixture.** Selected: **\"Yes\"**.\n", ""))
