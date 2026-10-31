@@ -2808,6 +2808,9 @@ class LandingEngine(unittest.TestCase):
             "(iii) line 2 without line 1": ("\n".join(["*Saved verbatim by the hand.*"] + good.split("\n")[1:]), "does not match its two lines whole"),
             "(iii) line 1 without line 2": (good.replace(h2 + "\n", "", 1), "does not match its two lines whole"),
             "(iii) a count of 0": (good.replace("320, 2 span(s)", "320, 0 span(s)"), "counts 0 withheld span(s)"),
+            "(iii) no empty line 3": (good.replace(h2 + "\n\n", h2 + "\n", 1), "does not match its two lines whole"),
+            "(iv) the singular noun with a count above 1": (good.replace(mark7, "[withheld under ruling 320: 7 character]"), "not the marker's form"),
+            "(iv) the plural noun with a count of 1": (good.replace(mark7, "[withheld under ruling 320: 1 characters]"), "not the marker's form"),
             "(iv) a marker in an ordinary save": (report("# INVESTIGATOR 5000: the fixture's question", "Measured " + mark7 + ".", "REPORT-ONLY"),
                                                  "a withheld-span marker under no disclosed-substitution header"),
             "(iv) a marker whose number is 0": (good.replace(mark7, "[withheld under ruling 320: 0 characters]"), "not the marker's form"),
@@ -2850,8 +2853,22 @@ class LandingEngine(unittest.TestCase):
         kept = (self.clone / rel).read_text()
         self.main_moves(rel, kept.replace("\n**320 — ruling 320 of the fixture.** Selected: **\"Yes\"**.\n", ""))
         self.assertNotIn("**320 — ", (self.clone / rel).read_text())
-        self.refuses("dry", "the generated texts name ruling 320, which no rulings file on main heads (rule 36)")
+        with mock.patch.object(texts, "generate", wraps=texts.generate) as generated, \
+                mock.patch.object(carry, "code_lane", wraps=carry.code_lane) as carried:
+            self.refuses("dry", "the generated texts name ruling 320, which no rulings file on main heads (rule 36)")
+        self.assertFalse(generated.called or carried.called, "carry.lanes refuses before any text or carry (7018's Q5)")
 
+    def test_a_records_entry_the_guard_refuses_is_never_written_to_the_log(self):
+        """E3 (7018's Q13): `write.append_entry` runs the tree's guard over the entry before its write, so an entry the
+        guard refuses leaves session/HANDOFF_LOG.md byte for byte as it was."""
+        log = self.clone / "session/HANDOFF_LOG.md"
+        before = log.read_bytes()
+        ent = "\n## QZENTRY a fictional records entry\n\nline two\nline three\nline four\nline five"
+        with mock.patch.object(carry, "tree_pii_module", guard_spy(lambda t: "QZENTRY" in t)):
+            with self.assertRaises(landing.Refused) as r:
+                write.append_entry(None, self.clone, ent)
+        self.assertIn("the person-data guard returns ['marker']", str(r.exception))
+        self.assertEqual(log.read_bytes(), before, "nothing appended when the guard refuses")
 
     # ---- E1 (engine follow-up 2, round 2): a save's header names the writer its row is filed by --------------------
     def test_a_save_whose_header_names_another_writer_than_its_row_refuses_naming_the_file_only(self):
