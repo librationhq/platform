@@ -99,9 +99,12 @@ class Abstained(BaseModel):
     about a report's content. `transport_error` is the wire's failure
     and carries no such inference.
 
-    Nothing produces `refusal` today: it needs a client that can read a
-    `stop_reason`, and until that lands the honest state is that this
-    system CANNOT detect a safety refusal — stated, not papered over.
+    The Anthropic provider converts its trusted native `stop_reason` of
+    `refusal` to this typed result only after transport completes. A row
+    sealed by a provider that did not read that reason records the same
+    wire as `invalid_output`, because its empty text is off contract. A
+    model's refusal JSON remains rejected; this asserts no new refusal
+    semantics for other protocols.
 
     **`spend_ceiling` IS A BUDGET, NOT A WIRE FACT.** Every cause above is
     about a step that was attempted, or the provider's health, or the
