@@ -21,6 +21,11 @@ The ways this can go wrong, listed ahead of the build:
   F8  the guard holds the harmed person's OWN confession (the send path
       consults it), which canon's first bound forbids;
   F9  a refusal or a result names a person.
+  F10 the guard holds the institution's own record (the card's notices,
+      holds or export read under a witnessed seat), which canon's first
+      bound forbids;
+  F11 an ambiguous harmed person is never carried to a named human: the
+      reconcile window, the one resend and the sweep leave them untasked.
 
 Every person, endpoint and word here is fictional (example.edu,
 212-555-01xx). Markers are built at run time.
@@ -28,6 +33,8 @@ Every person, endpoint and word here is fictional (example.edu,
 import json
 import os
 import re
+import shutil
+import tempfile
 import unittest
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -40,17 +47,20 @@ from packages.spine.notify import confession as confession_mod
 from packages.spine.notify.compose import record_approval
 from packages.spine.notify.confession import (
     authorize_confession_send, confession_reach, confession_told_first)
-from packages.spine.notify.correction import issue_correction
+from packages.spine.notify.correction import correction_holds, issue_correction
 from packages.spine.notify.draft import assess_and_draft
 from packages.spine.notify.lifecycle import resolve_notice
 from packages.spine.notify.restore_reach import (
     open_restore_reach_tasks, resolve_restore_reach_task)
 from packages.spine.notify.send import (
-    email_stop_token, run_send, signed_words)
+    RECONCILIATION_WINDOW, email_stop_token, reconcile_ambiguous,
+    release_deferred, run_send, signed_words)
 from packages.spine.notify.sms import SendAmbiguous, SendRefused
 from packages.spine.notify.token import issue_token
+from packages.spine.store.anchor import checkpoint_card, local_tsa_signer
 from packages.spine.store.fold import fold_staging
 from packages.spine.tests import db_util
+from packages.spine.tests.local_tsa import _generate_local_tsa
 
 T = db_util.TENANT
 #: past, so 0051's belief trigger accepts the membership rows
@@ -93,6 +103,59 @@ class Mail:
     def send(self, *, endpoint, subject, body, client_ref):
         self.sent.append(endpoint)
         return f"SES-{client_ref[:8]}"
+
+
+def _route_table(app):
+    """`(VERB path, gated)` for every route `app` SERVES: an included
+    router answers through its resolved candidates (prefix and include
+    dependencies applied), a mount through its own routes. W3 and W10
+    walk the table through this one function."""
+    from packages.spine.api.session import require_operator
+    rows = []
+
+    def take(route, mount):
+        if hasattr(route, "effective_candidates"):
+            for kid in (list(route.effective_candidates())
+                        + list(route.effective_low_priority_routes())):
+                take(kid, mount)
+            return
+        path = mount + (getattr(route, "path", "") or "")
+        dep = getattr(route, "dependant", None)
+        if dep is None and getattr(route, "routes", None) is not None:
+            for kid in route.routes:
+                take(kid, path)
+            return
+        gated, stack = False, [dep] if dep is not None else []
+        while stack:
+            d = stack.pop()
+            gated = gated or d.call is require_operator
+            stack.extend(d.dependencies)
+        verbs = (set(getattr(route, "methods", None) or ())
+                 - {"HEAD", "OPTIONS"}) or {"WS"}
+        rows.extend((f"{v} {path}", gated) for v in sorted(verbs))
+
+    for route in app.routes:
+        take(route, "")
+    return rows
+
+
+def _unclassified(public, known):
+    """F6's rule, the one copy W3 and W10 both call: every public route
+    that the table `known` does not classify by name."""
+    return sorted(set(public) - set(known))
+
+
+def _strings(value):
+    """Every string inside a decoded JSON value, so a witness matches
+    words without depending on how the response escaped them."""
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for v in value.values():
+            yield from _strings(v)
+    elif isinstance(value, list):
+        for v in value:
+            yield from _strings(v)
 
 
 class ConfessionToldFirst(unittest.TestCase):
@@ -275,6 +338,46 @@ class ConfessionToldFirst(unittest.TestCase):
         event = self._corrected(card, notice, sorted(people), reason)
         return card, notice, event, self._confess(card, event)
 
+    def _task_reasons(self, notice, roles):
+        """`{role: reason}` for every OPEN last-inch task on `notice`;
+        `roles` maps each ref to a label, so no ref reaches a message."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT member_ref, reason FROM "
+                        "spine.restore_reach_tasks WHERE tenant_id=%s AND "
+                        "notice_id=%s AND resolved_at IS NULL", (T, notice))
+            return {roles[m]: r for m, r in cur.fetchall()}
+
+    def _legs(self, notice):
+        """`[(delivery_id, channel, state, attempt_count)]` on `notice`."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT delivery_id::text, channel, state, "
+                        "attempt_count FROM spine.delivery_projections "
+                        "WHERE tenant_id=%s AND notice_id=%s "
+                        "ORDER BY channel", (T, notice))
+            return cur.fetchall()
+
+    def _staged(self, literal, key, value):
+        """The payloads of `literal` staged with `payload->>key = value`."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT payload FROM spine.event_staging WHERE "
+                        "tenant_id=%s AND literal=%s AND payload->>%s=%s",
+                        (T, literal, key, value))
+            return [p for (p,) in cur.fetchall()]
+
+    def _past_the_window(self, notice, wire):
+        """The ambiguous road (ruling 131; 0130): the reconcile, at the
+        rows' latest clock plus the product's own window, resends once,
+        and the beat's release drives that resend through `wire`."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT max(updated_at) FROM "
+                        "spine.delivery_projections WHERE tenant_id=%s AND "
+                        "notice_id=%s", (T, notice))
+            since = cur.fetchone()[0]
+        counts = reconcile_ambiguous(self.conn, tenant_id=T, adapter=wire,
+                                     now=since + RECONCILIATION_WINDOW)
+        release_deferred(self.conn, tenant_id=T, adapter=wire)
+        return counts
+
     # ── W1 · the predicate, shape by shape, on the real send path ──────
     def test_w1_not_told_first_until_EVERY_harmed_person_is_reached_or_walked(
             self):
@@ -303,6 +406,13 @@ class ConfessionToldFirst(unittest.TestCase):
         # the machine's half: the sweep tasks everyone it can
         open_restore_reach_tasks(self.conn, tenant_id=T, notice_id=cnotice)
         tasks = self._open_tasks(cnotice)
+        # which reason each tasked person carries, measured: inside the
+        # reconcile window the ambiguous person has no task yet
+        roles = {a: "reached", n: "noend", s: "stop", f: "fail", u: "lost"}
+        self.assertEqual(self._task_reasons(cnotice, roles),
+                         {"noend": "endpoint_suppressed",
+                          "stop": "endpoint_suppressed",
+                          "fail": "channel_failed"})
         swept = self._told(cnotice)
         self.assertFalse(swept["told_first"])
         self.assertEqual(swept["holding"].get("last_inch_open"), len(tasks))
@@ -325,6 +435,24 @@ class ConfessionToldFirst(unittest.TestCase):
         self.assertEqual(after["told_first"], untasked == 0, after)
         self.assertEqual(sum(after["holding"].values()), untasked, after)
         self._names_nobody(after, people)
+        # exactly: the one untasked person is the ambiguous one, still live
+        self.assertEqual(after, {"told_first": False,
+                                 "holding": {"unreached": 1}})
+        # the ladder's last rung: past the window and the one resend, the
+        # ambiguous person is a closed channel and the sweep tasks them
+        self._past_the_window(cnotice, wire)
+        open_restore_reach_tasks(self.conn, tenant_id=T, notice_id=cnotice)
+        self.assertEqual(self._task_reasons(cnotice, roles),
+                         {"lost": "outcome_unknown"})
+        last = self._told(cnotice)
+        self.assertEqual(last, {"told_first": False,
+                                "holding": {"last_inch_open": 1}})
+        self._names_nobody(last, people)
+        for task in self._open_tasks(cnotice):
+            self._resolve(task)
+        done = self._told(cnotice)
+        self.assertEqual(done, {"told_first": True, "holding": {}})
+        self._names_nobody(done, people)
         self.__class__.measured_w1 = (outcomes, swept, len(tasks), after)
 
     def test_w1_email_DISPATCHED_at_our_own_ESP_is_not_told(self):
@@ -479,38 +607,6 @@ class ConfessionToldFirst(unittest.TestCase):
             "for root, neither fenced nor held by this unit"),
     }
 
-    def _served(self):
-        """`(VERB path, gated)` for every route the app SERVES: an included
-        router answers through its resolved candidates (prefix and include
-        dependencies applied), a mount through its own routes."""
-        from packages.spine.api.session import require_operator
-        rows = []
-
-        def take(route, mount):
-            if hasattr(route, "effective_candidates"):
-                for kid in (list(route.effective_candidates())
-                            + list(route.effective_low_priority_routes())):
-                    take(kid, mount)
-                return
-            path = mount + (getattr(route, "path", "") or "")
-            dep = getattr(route, "dependant", None)
-            if dep is None and getattr(route, "routes", None) is not None:
-                for kid in route.routes:
-                    take(kid, path)
-                return
-            gated, stack = False, [dep] if dep is not None else []
-            while stack:
-                d = stack.pop()
-                gated = gated or d.call is require_operator
-                stack.extend(d.dependencies)
-            verbs = (set(getattr(route, "methods", None) or ())
-                     - {"HEAD", "OPTIONS"}) or {"WS"}
-            rows.extend((f"{v} {path}", gated) for v in sorted(verbs))
-
-        for route in self.app.routes:
-            take(route, "")
-        return rows
-
     def _fence_fixture(self):
         """A card intake holds, its guidance corrected for harm, the
         confession flown and NOT told first (the harmed person has no
@@ -586,7 +682,7 @@ class ConfessionToldFirst(unittest.TestCase):
     def test_w3_no_public_route_carries_the_explanation_before_told_first(
             self):
         caps, secrets = self._fence_fixture()
-        public = [k for k, gated in self._served() if not gated]
+        public = [k for k, gated in _route_table(self.app) if not gated]
         self.assertTrue(public)
         leaks, driven = [], []
         for key in public:
@@ -604,7 +700,7 @@ class ConfessionToldFirst(unittest.TestCase):
         self.assertEqual(leaks, [], "a public route carried the "
                          "explanation of a confessed harm before the "
                          "harmed were told first (F5)")
-        unknown = sorted(set(public) - set(self.PUBLIC))
+        unknown = _unclassified(public, self.PUBLIC)
         self.assertEqual(unknown, [], "a public route nothing has "
                          "classified (F6): drive it here or name why not")
         self.assertEqual(sorted(set(self.PUBLIC) - set(public)), [],
@@ -662,6 +758,212 @@ class ConfessionToldFirst(unittest.TestCase):
         self.assertEqual(out["accepted"], 1)
         self.assertEqual(self._told(cnotice),
                          {"told_first": True, "holding": {}})
+
+    # ── W7 · never held: the institution's record ───────────────────────
+    #: the campus's fictional seat and the sandbox password migration 0092
+    #: publishes for it (`test_console_holds.py` signs in the same way)
+    SEAT = {"handle": NAMED, "password": "meridian-sandbox"}
+
+    def _record_fixture(self):
+        """A card whose harm correction's confession has ENDED (a named
+        human's resolve, `lifecycle.py`'s writer) and is NOT told first:
+        the harmed person has no channel and nobody walked them. A
+        witnessed operator is signed in. Returns (card, the corrected
+        notice, the confession notice, the correction's reason marker)."""
+        marker = f"hr2-record-{uuid.uuid4().hex}"
+        (harmed,) = self._people("record")
+        self._member(harmed)
+        card, notice = self._signed_notice()
+        event = self._corrected(card, notice, [harmed],
+                                f"the floor range was wrong ({marker})")
+        cnotice = self._confess(card, event)
+        self._fly(cnotice, Wire())
+        resolve_notice(self.conn, tenant_id=T, notice_id=cnotice,
+                       actor_ref=NAMED, reason="the confession's window ended")
+        with self.conn.cursor() as cur:
+            # SEATED, the two hand-written facts: the card's base and its
+            # `card.reopened` seal, as `test_terminal_organ` seats a
+            # reopened card. The holds read lists correction holds for that
+            # base alone (`console/holds.py:310-312`), and `correction_holds`
+            # reads no confession before a sealed reopen. Walking this card
+            # to a terminal and reopening it on the real path is not done
+            # here (a disclosed weaker spot).
+            cur.execute("UPDATE spine.cards SET base='reopened_for_correction',"
+                        " prior_terminal='resolved' WHERE tenant_id=%s AND "
+                        "card_id=%s", (T, card))
+            cur.execute("INSERT INTO spine.event_staging (tenant_id, card_id, "
+                        "literal, payload) VALUES (%s,%s,'card.reopened',%s)",
+                        (T, card, json.dumps({
+                            "prior_terminal": "resolved",
+                            "reason": "harm found after the card closed",
+                            "_actor": {"type": "human", "ref": NAMED}})))
+        fold_staging(self.conn, tenant_id=T)
+        self.client.cookies.clear()
+        self.addCleanup(self.client.cookies.clear)
+        r = self.client.post("/api/console/session/login", json=self.SEAT)
+        self.assertEqual(r.status_code, 200, "the witnessed seat was refused")
+        return card, notice, cnotice, marker
+
+    def _words(self, notice):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT a.artifact FROM spine.notices x JOIN "
+                        "spine.approvals a ON a.tenant_id=x.tenant_id AND "
+                        "a.approval_id=x.approval_id WHERE x.tenant_id=%s "
+                        "AND x.notice_id=%s", (T, notice))
+            words = signed_words(cur.fetchone()[0])
+        self.assertTrue(words, "a notice carries no signed words")
+        return words
+
+    def test_w7_a_the_NOTICES_read_serves_the_confession_while_not_told(self):
+        card, notice, cnotice, _marker = self._record_fixture()
+        self.assertFalse(self._told(cnotice)["told_first"])
+        r = self.client.get(f"/api/console/cards/{card}/notices")
+        self.assertEqual(r.status_code, 200)
+        served = list(_strings(r.json()))
+        for n in (cnotice, notice):
+            self.assertIn(n, served, "a notice is missing from the read")
+            words = self._words(n)
+            self.assertTrue(any(words in s for s in served),
+                            "the read held back a notice's signed text")
+
+    def test_w7_b_the_HOLDS_read_is_the_one_law_with_the_records_counts(self):
+        card, _notice, cnotice, _marker = self._record_fixture()
+        state = self._told(cnotice)
+        self.assertFalse(state["told_first"])
+        r = self.client.get(f"/api/console/cards/{card}/holds")
+        self.assertEqual(r.status_code, 200)
+        keys = ("correction_event_id", "notice_id", "reason", "people")
+        served = [tuple(str(h[k]) for k in keys)
+                  for h in r.json()["correction_holds"]]
+        law = [tuple(str(h[k]) for k in keys) for h in correction_holds(
+            self.conn, tenant_id=T, card_id=card)[1]]
+        self.assertEqual(served, law, "the holds read is not the one law")
+        mine = {reason: int(people) for _c, n, reason, people in served
+                if n == cnotice}
+        self.assertTrue(mine, "the confession's holds were not served")
+        self.assertEqual(mine, state["holding"])
+
+    def test_w7_c_the_EXPORT_carries_the_correction_and_the_confession(self):
+        card, _notice, cnotice, marker = self._record_fixture()
+        self.assertFalse(self._told(cnotice)["told_first"])
+        tsa = tempfile.mkdtemp(prefix="hr2-told-first-tsa-")
+        self.addCleanup(shutil.rmtree, tsa, True)
+        _generate_local_tsa(tsa)
+        checkpoint_card(self.conn, tenant_id=T, card_id=card,
+                        sign=local_tsa_signer(tsa))
+        r = self.client.get(f"/api/console/cards/{card}/export")
+        self.assertEqual(r.status_code, 200)
+        mine = [e for e in r.json()["events"] if e["card_id"] == card]
+        issued = [e for e in mine if e["literal"] == "correction.issued"
+                  and marker in str((e["payload"] or {}).get("reason"))]
+        self.assertEqual(len(issued), 1, "the export held the correction")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT event_id::text FROM spine.events WHERE "
+                        "tenant_id=%s AND card_id=%s AND "
+                        "payload->>'notice_id'=%s", (T, card, cnotice))
+            sealed = {e for (e,) in cur.fetchall()}
+        self.assertTrue(sealed, "the confession sealed nothing")
+        self.assertLessEqual(sealed, {e["event_id"] for e in mine},
+                             "the export held a confession seal")
+
+    # ── W9 · the ambiguous harmed person, carried to a named human ──────
+    def test_w9_an_AMBIGUOUS_harmed_person_is_walked_past_the_window_by_a_NAME(
+            self):
+        """L1, measured on the real road (ruling 131; 0130): a confession
+        leg the transport loses reads `unknown` and has no task inside the
+        reconcile window; past it, the reconcile resends once, the resend
+        is lost too, the row is a closed channel, and the sweep opens the
+        person's last inch under `outcome_unknown`. The guard holds until a
+        named human resolves it."""
+        (u,) = self._people("lost")
+        lost = _phone(6)
+        _card, _notice, _event, cnotice = self._a_confession(
+            {u: (lost, None)})
+        wire = Wire(lose={lost})
+        self._fly(cnotice, wire)
+        self.assertEqual(wire.sent, [])
+        self.assertEqual(confession_reach(
+            self.conn, tenant_id=T,
+            notice_id=cnotice)["harmed"][u]["outcome"], "unknown")
+        # inside the window: the reconcile still owns the row
+        self.assertEqual(open_restore_reach_tasks(
+            self.conn, tenant_id=T, notice_id=cnotice), [])
+        self.assertEqual(self._open_tasks(cnotice), [])
+        held = self._told(cnotice)
+        self.assertEqual(held, {"told_first": False,
+                                "holding": {"unreached": 1}})
+        self._names_nobody(held, [u])
+        # past the window: one resend, and the resend is lost as well
+        counts = self._past_the_window(cnotice, wire)
+        self.assertEqual(counts["resent"], 1, counts)
+        ((delivery, channel, state, attempts),) = self._legs(cnotice)
+        self.assertEqual((channel, state, attempts),
+                         ("sms", "outcome_ambiguous", 2))
+        self.assertEqual(len(self._staged(
+            "delivery.resent_on_ambiguity", "delivery_id", delivery)), 1)
+        self.assertEqual(wire.sent, [])
+        exhausted = self._told(cnotice)
+        self.assertEqual(exhausted, {"told_first": False,
+                                     "holding": {"unreached": 1}})
+        self._names_nobody(exhausted, [u])
+        # the sweep: a closed channel, a named human's task, its own word
+        swept = open_restore_reach_tasks(self.conn, tenant_id=T,
+                                         notice_id=cnotice)
+        self.assertEqual([(t["reason"], t["opened"]) for t in swept],
+                         [("outcome_unknown", True)])
+        (task,) = self._open_tasks(cnotice)
+        self.assertEqual([p["reason"] for p in self._staged(
+            "restore_reach.opened", "task_id", task)], ["outcome_unknown"])
+        tasked = self._told(cnotice)
+        self.assertEqual(tasked, {"told_first": False,
+                                  "holding": {"last_inch_open": 1}})
+        self._names_nobody(tasked, [u])
+        # an ANONYMOUS resolve is refused, and moves nothing (0095)
+        with self.assertRaises(ValueError):
+            resolve_restore_reach_task(
+                self.conn, tenant_id=T, task_id=task, resolver_ref="  ",
+                reason="walked")
+        self.assertEqual(self._told(cnotice), tasked)
+        self._resolve(task)
+        told = self._told(cnotice)
+        self.assertEqual(told, {"told_first": True, "holding": {}})
+        self._names_nobody(told, [u])
+
+
+class TheFenceRuleAlone(unittest.TestCase):
+    """W10 (no database): F6's unknown-route rule on its own. A public
+    route that carries nothing on the day it is added (an NP-1 page, say)
+    gives the leak check nothing to find, so this rule alone catches it."""
+
+    def test_w10_the_rule_names_an_UNCLASSIFIED_public_route_and_only_it(
+            self):
+        from fastapi import Depends, FastAPI
+
+        from packages.spine.api.app import app as served_app
+        from packages.spine.api.session import require_operator
+        known = ConfessionToldFirst.PUBLIC
+        app = FastAPI()
+
+        @app.get("/hr2-planted-page")
+        def planted():
+            return {}
+
+        @app.get("/hr2-planted-gated")
+        def planted_gated(operator=Depends(require_operator)):
+            return {}
+
+        table = _route_table(app)
+        self.assertIn(("GET /hr2-planted-page", False), table)
+        self.assertIn(("GET /hr2-planted-gated", True), table)
+        public = [k for k, gated in table if not gated]
+        self.assertEqual(_unclassified(public, known),
+                         ["GET /hr2-planted-page"],
+                         "the unknown-route rule missed an unclassified "
+                         "public route (F6)")
+        # the served app, through the same walk and the same rule
+        served = [k for k, gated in _route_table(served_app) if not gated]
+        self.assertTrue(served)
+        self.assertEqual(_unclassified(served, known), [])
 
 
 if __name__ == "__main__":
