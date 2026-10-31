@@ -21,8 +21,9 @@
 # The lane names the reports whose text the ruling-241 screen finds clean in file mode, with no private reference
 # and a passing person-data guard; the reports named under not_carried stay out, each with its own reason. The final
 # maker's report and the signing door's report are named where the engine names them, never here. A signing door that
-# refused an earlier package of this unit (door 7030, on package 39681fdf9188e867) is a report on the unit like any
-# other and is named in the lane, as K1's manifest names its refused banner door 6595.
+# judged an earlier package of this unit (door 7030 refused package 39681fdf9188e867; door 7033 signed package
+# a576a04c330d2174, which the date's turn then stood down) is a report on the unit like any other and is named in the
+# lane, as K1's manifest names its refused banner door 6595.
 #
 # The prep that wrote this file added this one file to the unit's branch and changed nothing else in the tree.
 
@@ -110,6 +111,7 @@ lane = [
   {path = "exchange/session-2026-10-11-claude/DOOR-LANDING-FOLLOWUP-1-ordinary-r3-7013.md", sha256 = "79102ac9d0acdf58ad2dfab87aa1f59e05b26fd4782cd39ba68bdf8bd89d14a5", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/DOOR-LANDING-FOLLOWUP-1-bypass-r3-7014.md", sha256 = "210558bf77a308c2458f9fddb57fc49574dbb239e40786af7e12cde234f2e6d7", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/DOOR-LANDING-FOLLOWUP-1-banner-7030.md", sha256 = "bbcbd304e1bd3c50d3804b739d1375fdf72f9264d88ca66a4a22e3ab0ac281bb", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-LANDING-FOLLOWUP-1-banner-r3-7033.md", sha256 = "fefcb7c257eb41cceb5946973f023737ff56614dae0cc2e2d57041079c027e56", last = "SAFE"},
 ]
 not_carried = [
   {path = "exchange/session-2026-10-11-claude/DOOR-LANDING-FOLLOWUP-1-precheck-r2-7002.md", why = "it writes working folders as leading-tilde paths, a form the engine's home-path token never replaces, so the hand keeps it back"},
