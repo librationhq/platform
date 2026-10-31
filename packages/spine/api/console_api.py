@@ -214,7 +214,7 @@ import psycopg
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from packages.spine import ride_back
+from packages.spine import access, ride_back
 from packages.spine.appeal import answer_appeal, open_appeals
 from packages.spine.api.session import (WitnessedOperator, require_operator,
                                         storable_text)
@@ -705,7 +705,11 @@ def console_escalations(
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
-        return read_escalations(conn, tenant_id=tenant_id)
+        served = read_escalations(conn, tenant_id=tenant_id)
+        with conn.cursor() as cur:
+            access.seal(cur, "GET /api/console/escalations",
+                        tenant_id=tenant_id, seat=operator, served=served)
+        return served
 
 
 # ── THE DEAD-LETTER GETS A READER (C4-3) ────────────────────────────────────
@@ -945,10 +949,14 @@ def console_card_ledger(
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
         try:
-            return read_ledger(conn, tenant_id=tenant_id,
-                               card_id=str(card_id))
+            served = read_ledger(conn, tenant_id=tenant_id,
+                                 card_id=str(card_id))
         except LookupError:
             raise HTTPException(status_code=404, detail=_FLAT_MISS) from None
+        with conn.cursor() as cur:
+            access.seal(cur, "GET /api/console/cards/{card_id}/ledger",
+                        tenant_id=tenant_id, seat=operator, served=served)
+        return served
 
 
 @router.get("/cards/{card_id}/ledger/as-recorded", response_model=AsRecordedLedger)
@@ -974,10 +982,14 @@ def console_card_ledger_as_recorded(
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
         try:
-            return read_ledger_as_recorded(conn, tenant_id=tenant_id,
-                                           card_id=card_id, recorded_before=cutoff)
+            served = read_ledger_as_recorded(conn, tenant_id=tenant_id,
+                                             card_id=card_id, recorded_before=cutoff)
         except LookupError:
             raise HTTPException(status_code=404, detail=_FLAT_MISS) from None
+        with conn.cursor() as cur:
+            access.seal(cur, "GET /api/console/cards/{card_id}/ledger/as-recorded",
+                        tenant_id=tenant_id, seat=operator, served=served)
+        return served
 
 
 @router.get("/cards/{card_id}/notices", response_model=CardNotices)
@@ -1498,10 +1510,15 @@ def console_late_disposition(
     """Gated historical facts only; no preparation or terminal authorization."""
     with _conn() as conn:
         try:
-            return read_disposition_facts(
+            served = read_disposition_facts(
                 conn, tenant_id=os.environ["SPINE_TENANT_ID"], card_id=str(card_id))
         except LookupError:
             raise HTTPException(status_code=404, detail=_FLAT_MISS) from None
+        with conn.cursor() as cur:
+            access.seal(cur, "GET /api/console/cards/{card_id}/late-disposition",
+                        tenant_id=os.environ["SPINE_TENANT_ID"], seat=operator,
+                        served=served)
+        return served
 
 
 @router.get("/cards/{card_id}/holds", response_model=CardHolds)
@@ -1652,8 +1669,12 @@ def console_card_export(
     names nobody — the same one-signal contract (absent / expired / forged
     indistinguishable). (The guard's own third leg resolves the seat against
     `spine.operators`; see F-07's narrowing on `console_escalations`.) It is
-    still a READ and takes no act: `operator` is bound for the gate alone and
-    nothing here records it. The bytes served to a witnessed seat are byte-for-
+    still a READ and takes no act. ~~"`operator` is bound for the gate alone
+    and nothing here records it."~~ RETIRED 2026-10-31, old words kept: the
+    seat is now recorded, in the one `access.export_generated` row this
+    route stages before it returns (E10.2, `access.py`), with the tenant,
+    the bundle's event count and its as-of checkpoint. The bytes served to a
+    witnessed seat are byte-for-
     byte the bytes `write_export` writes; the gate changed WHO may ask, never
     WHAT is answered.
 
@@ -1692,7 +1713,8 @@ def console_card_export(
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                         (tenant_id,))
         try:
-            return export_card(conn, tenant_id=tenant_id, card_id=str(card_id))
+            bundle = export_card(conn, tenant_id=tenant_id,
+                                 card_id=str(card_id))
         except ValueError:
             # BOTH of `export_card`'s refusals land here as one answer, and
             # the flattening is the point. It raises "card has no events"
@@ -1702,6 +1724,22 @@ def console_card_export(
             # different words for two different card ids is an enumeration
             # oracle built out of an honest error message.
             raise HTTPException(status_code=404, detail=_FLAT_MISS) from None
+        # E10.2: the export is itself an event. Sealed after the bundle is
+        # read and before it leaves; a failed seal raises and nothing is
+        # served (`access.py`, D4). Outside the `try`, so the flat 404's
+        # handler can never swallow a seal's failure.
+        with conn.cursor() as cur:
+            access.seal(cur, "GET /api/console/cards/{card_id}/export",
+                        tenant_id=tenant_id, seat=operator,
+                        card_id=str(card_id),
+                        subjects={"card": sorted({
+                            e["card_id"] for e in bundle["events"]
+                            if e["card_id"] is not None})},
+                        extra={"tenant": tenant_id,
+                               "events": len(bundle["events"]),
+                               "as_of": bundle["checkpoints"][-1][
+                                   "checkpoint_id"]})
+        return bundle
 
 
 # ── THE FIRST ACTING ROUTE — withdraw-from-approved (safety fork #1) ─────────
@@ -2310,7 +2348,7 @@ def console_resolve_escalation(
                    "the queue on somebody's word alone")
     with _conn() as conn:
         try:
-            return resolve_restore_reach_task(
+            served = resolve_restore_reach_task(
                 conn, tenant_id=tenant_id, task_id=str(task_id),
                 resolver_ref=operator.handle, reason=body.reason)
         except LookupError:
@@ -2325,6 +2363,11 @@ def console_resolve_escalation(
             # own sentence — which names the OPERATOR who closed it and the
             # time, and never the person.
             raise HTTPException(status_code=409, detail=str(e)) from None
+        # The answer names the person (`member_ref`), so it is a read too.
+        with conn.cursor() as cur:
+            access.seal(cur, "POST /api/console/escalations/{task_id}/resolve",
+                        tenant_id=tenant_id, seat=operator, served=served)
+        return served
 
 
 # ── THE GRAVEST CONTROL IN THE PRODUCT — the freeze switch (R2 · §5.8) ───────
@@ -2943,7 +2986,11 @@ def console_appeals(
     Gated, as every console read is since ruling 213."""
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
-        return {"appeals": open_appeals(conn, tenant_id=tenant_id)}
+        served = {"appeals": open_appeals(conn, tenant_id=tenant_id)}
+        with conn.cursor() as cur:
+            access.seal(cur, "GET /api/console/appeals", tenant_id=tenant_id,
+                        seat=operator, served=served)
+        return served
 
 
 @router.post("/appeals/{appeal_id}/answer")
