@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**102 modules · 521 public symbols**
+**103 modules · 523 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -195,6 +195,13 @@ THE APPEAL — "this is wrong", said through the door she reported through
 - `def open_appeals` — The seat's read: every unanswered appeal on this campus, with what
 - `def receipt` — The words her receipt's page shows of a contest (`receipt_door.status`,
 - `def submit_appeal` — The web door's discipline for an appeal (door 5050's B1): it is a
+
+### `packages/spine/appeal_clock.py`
+
+THE APPEAL'S TWO CLOCKS — an unanswered appeal is never left unbounded.
+
+- `def answer_subject` — The `appeal_answer` page's subject id for one seat in one period.
+- `def sweep` — One pass of both clocks. Returns counts only.
 
 ### `packages/spine/assign/__init__.py`
 
@@ -1032,7 +1039,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 ### The tests — `packages/spine/tests/`, by name only
 
-**170 files** (`*.py` directly under the directory; 161 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
+**171 files** (`*.py` directly under the directory; 162 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
 
 - `__init__.py`
 - `beat_watch_receiver.py`
@@ -1047,6 +1054,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `test_access_matrix.py`
 - `test_adapter_sources.py`
 - `test_api.py`
+- `test_appeal_clock.py`
 - `test_appeal_permanence.py`
 - `test_appeals.py`
 - `test_archmap.py`
@@ -1209,7 +1217,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 *Each count is `len(re.findall(REGEX, code, re.IGNORECASE))` over the file's code: the file with every `--` comment and every single-quoted literal removed by `'(?:[^']|'')*'|--[^\n]*`, left to right. The regexes: `CREATE POLICY` = `\bCREATE\s+POLICY\b`; `CREATE TRIGGER` = `\bCREATE\s+TRIGGER\b`; `CHECK (` = `\bCHECK\s*\(`; `FORCE ROW LEVEL SECURITY` = `\bFORCE\s+ROW\s+LEVEL\s+SECURITY\b`; `GRANT` = `\bGRANT\b`.*
 
-**133 migrations**
+**134 migrations**
 
 | Migration | CREATE POLICY | CREATE TRIGGER | CHECK ( | FORCE ROW LEVEL SECURITY | GRANT |
 |---|---:|---:|---:|---:|---:|
@@ -1346,7 +1354,8 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | `0131_a_staged_event_is_kept.sql` | 0 | 2 | 0 | 0 | 0 |
 | `0132_the_appeal_count_has_an_index.sql` | 0 | 0 | 0 | 0 | 0 |
 | `0133_a_page_reaches_the_named_seat.sql` | 2 | 1 | 15 | 2 | 0 |
-| **Total** | **67** | **98** | **249** | **66** | **52** |
+| `0134_the_appeal_runs_two_clocks.sql` | 0 | 0 | 2 | 0 | 0 |
+| **Total** | **67** | **98** | **251** | **66** | **52** |
 
 ## 3 · The state model — `packages/spine/statespec/`
 
@@ -1477,7 +1486,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 *The `organ(name, fn, seam, seam_name)` calls in `beat()`, in the order the beat runs them (the order is the law, so it is kept, not sorted). An organ whose seam argument is `None` reports `unconfigured` and drives nothing; the last column is the seam in `beat`'s own words.*
 
-**12 organs**
+**13 organs**
 
 | # | Organ | Runs | Seam | The seam, as `beat` names it |
 |---|---|---|---|---|
@@ -1492,7 +1501,8 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | 9 | `workorder` | `_draft_work_orders` | — | — |
 | 10 | `stale` | `sweep_stale` | — | — |
 | 11 | `page` | `sweep_pages` | `window_at` | calendar_window (the page fires after hours) |
-| 12 | `page_delivery` | `page_delivery.beat` | — | — |
+| 12 | `appeal_clock` | `appeal_clock.sweep` | — | — |
+| 13 | `page_delivery` | `page_delivery.beat` | — | — |
 
 ## 6 · The wires and seams — in their own words
 
