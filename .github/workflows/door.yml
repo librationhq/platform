@@ -141,11 +141,14 @@ concurrency:
 
 jobs:
   # RULING 16's HALF. No secrets and no model. The checker's own imports are
-  # stdlib and it shells out only to `git`; it also exec_module()s THREE
-  # repository modules, not two — `tools/session.py`, `packages/spine/pii.py`
-  # and, whenever check 5 is reached, `packages/spine/tests/
+  # stdlib and it shells out only to `git`; it also exec_module()s up to FOUR
+  # repository modules — `tools/session.py`, `packages/spine/pii.py`,
+  # whenever check 5 is reached `packages/spine/tests/
   # test_fictional_register.py`, which imports `unittest` and the person-data
-  # guard again at module level.
+  # guard again at module level, and, when check 6 is reached and the range's
+  # head carries `exchange/T3_TRAIL.md`, the trail's verifier
+  # `evals/t3_trail.py`; a governed path with no trail at head, and a deleted
+  # trail, are refused before that load.
   # Their module-level code is the tree's, so
   # "no network" is asserted of this program and not proved of everything it
   # loads. Nothing here carries a credential to use one with —
