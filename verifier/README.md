@@ -102,7 +102,11 @@ leaf, and the line names the field (door 4624's A6).
 2. **chain** — every event's hash is sha256(previous hash ‖ its bytes),
    linked back to genesis. Editing, reordering, or deleting any past event
    **inside the record** breaks this — but this binds the chain's START,
-   not its END (see layer 6).
+   not its END (see layer 6). — NARROWED 2026-10-31, old words kept: under
+   format version 2 an event whose predecessor the file omits passes only
+   under an audit path into a tenant checkpoint whose token verifies, and
+   the verdict then begins `GREEN (SCOPED)` and says what it does not
+   prove (`EXPORT_FORMAT.md`, the card-scoped section).
 3. **merkle** — each card's events roll up (leaf = sha256(0x00‖hash),
    node = sha256(0x01‖left‖right)) to a root that must equal a
    checkpoint's.
@@ -132,7 +136,8 @@ leaf, and the line names the field (door 4624's A6).
    words kept (they remain version 1's rule): every event sits under a
    verified card, or is card-free and lies inside the signed range of a
    verified tenant checkpoint; at least one card or tenant checkpoint
-   verified (`EXPORT_FORMAT.md`, the section dated 2026-10-31). Nothing
+   verified (`EXPORT_FORMAT.md`, the format version 2 section dated
+   2026-10-31). Nothing
    rides unanchored.
 6. **head** (only with `--head`) — genesis-rooting proves the chain's
    START, not its END: deleting a whole TRAILING card leaves a validly
