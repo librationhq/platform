@@ -617,7 +617,7 @@ def banner_text(c, f, lane) -> str:
         else:                                     # 6459 R6: its heading and its last line, as door_line quotes them
             h = r["heading"] if len(r["heading"]) <= 240 else r["heading"][:240].rsplit(" ", 1)[0] + " …"
             t.append(f"{who}, which opens \"{h}\": REFUSED{NO_B}.")
-            quoted.append(h)
+            quoted.append(r["heading"])           # G3: decided over the uncut heading, so a cut inside a marker keeps the clause
     if any(MARKER.search(q) for q in quoted):     # E4c: the message's closing clause, once, where a quotation holds one
         t.append("A marker in a quoted heading stands where a span was withheld.")
     t += [f"The signing door's report, the basis's checker, and the final maker's are carried in "
