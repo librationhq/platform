@@ -19,17 +19,22 @@ backdate it; each names the failure mode it exists for:
   P4  an acknowledged pickup page is escalated stale, or paged again;
   P5  a danger appeal the handoff cannot page is never paged, or paged
       twice; one the handoff pages is paged a second time by this lane;
+      three more shapes (a live hold, a hold a named seat released, a
+      campus that is not fictional) are each driven through a full beat;
   P6  an appeal shape escapes the clocks (anchored, un-anchored, joined,
       drained), a drained appeal's clock runs from the drain, or a collapse
       resets the origin;
   A1  an answer at 23h59m does not stop the answer clock; none at 24h01m
       leaves the appeal with its first holder, unsealed and unpaged;
-  A2  a missing or inactive backup is routed to anyway;
+  A2  a missing or inactive backup is routed to anyway; an appeal no seat
+      held at receipt is not routed to the backup at step 2, or her
+      receipt says a named human holds it before one does;
   A3  an overdue appeal is not counted, not re-paged once per period, or
       paged every sweep; the machine answers it; an answer does not stop it;
   A4  two workers step one appeal twice, or step an answered one;
   L1  another campus's seat is paged, or the tenant guard is skipped;
-  L2  an appeal opens an escalation task or touches `stale_pending`;
+  L2  an appeal opens an escalation task or touches `stale_pending`
+      (checked once each test is done, for every appeal it opened);
   L3  a page or seal carries her words or a reporter ref; the organ returns
       a ref;
   L4  her receipt's rendered bytes change when the clock acts;
@@ -37,12 +42,15 @@ backdate it; each names the failure mode it exists for:
 
 Construction: each test mints its own fictional campus (`_campus`) with two
 seats, an on-call contact and a roster row pair, so no test's sweep reads
-another's appeals; the door-driven tests use the seeded fictional campus.
+another's appeals; the door-driven tests use the seeded fictional campus,
+or point the API at a minted one (`SPINE_TENANT_ID`).
 Surfaces read: `spine.appeals`, `spine.pages`, `spine.event_staging`,
 `spine.events`, the organ's return, the console's routes and her receipt's
 page. First assertion expected to fail before the build: every timed test
 imports the organ and errors at B (ImportError); the end-to-end test fails
-by assertion (no `appeal_pickup` page; no `appeal_clock` in the beat).
+by assertion (no `appeal_pickup` page; no `appeal_clock` in the beat);
+the three shapes driven through a full beat are expected to error on the
+beat's missing `appeal_clock` entry (not run before the build this round).
 
 Every campus, seat, endpoint and identity here is fictional.
 """
@@ -166,10 +174,23 @@ class AppealClock(unittest.TestCase):
               "out.", by="sam@example.edu", **kw):
         self._on(tenant)
         kw.setdefault("provenance", _prov())
-        return appeal.open_appeal(self.conn, tenant_id=tenant, by=by,
-                                  words=words, where=kw.pop("where", "Clock "
-                                  "Hall"), when=kw.pop("when", "Monday"),
-                                  **kw)
+        opened = appeal.open_appeal(self.conn, tenant_id=tenant, by=by,
+                                    words=words, where=kw.pop("where",
+                                    "Clock Hall"), when=kw.pop("when",
+                                    "Monday"), **kw)
+        self._law(tenant, opened["appeal_id"])
+        return opened
+
+    def _law(self, tenant, appeal_id):
+        """L2 in every scenario: called for each appeal a test opens (by
+        `_open`, and by the door-driven and drained paths), it registers
+        `_untouched` on that appeal's card, checked once the test is done."""
+        def check():
+            [(card,)] = self._q("SELECT card_id FROM spine.appeals WHERE "
+                                "tenant_id = %s AND appeal_id = %s", tenant,
+                                appeal_id, tenant=tenant)
+            self._untouched(tenant, card)
+        self.addCleanup(check)
 
     def _origin(self, tenant, appeal_id):
         """The clock's origin as D1 defines it, read from the records: the
@@ -465,6 +486,130 @@ class AppealClock(unittest.TestCase):
         [page] = self._sent(t, engaged["appeal_id"], "appeal_pickup")
         self.assertEqual(page["class"], "danger")
 
+    # ── P5 · the danger shapes, each through a full beat ────────────────
+    def _beat(self, tenant):
+        from packages.spine import worker
+        self._on(tenant)
+        return worker.beat(self.conn, tenant_id=tenant, adapter=FakeWire(),
+                           window_at=AFTER_HOURS)
+
+    def _pages_on(self, tenant, card_id, appeal_id):
+        """Every page on the card, counted by subject kind, and the count
+        of `appeal_pickup` pages whose subject is the appeal."""
+        kinds = dict(self._q(
+            "SELECT subject_kind, count(*) FROM spine.pages WHERE tenant_id "
+            "= %s AND card_id = %s GROUP BY subject_kind", tenant, card_id,
+            tenant=tenant))
+        [(own,)] = self._q(
+            "SELECT count(*) FROM spine.pages WHERE tenant_id = %s AND "
+            "subject_kind = 'appeal_pickup' AND subject_id = %s", tenant,
+            appeal_id, tenant=tenant)
+        return kinds, own
+
+    def _danger_report(self, tenant):
+        from packages.spine.intake import damper
+        self._on(tenant)
+        r = damper.submit_report(
+            self.conn, tenant_id=tenant, source_channel="member_web",
+            reporter_ref="ria@example.edu", verification_tier="unverified",
+            content_text="Smoke is pouring out of the Clock Hall boiler "
+            "room and someone is trapped.", provenance=_prov())
+        self.assertEqual(r["disposition"], "admitted", r)
+        [(card,)] = self._q("SELECT card_id::text FROM spine.reports WHERE "
+                            "tenant_id = %s AND report_id = %s", tenant,
+                            r["report_id"], tenant=tenant)
+        return r["report_id"], card
+
+    def _overlay(self, tenant, card_id):
+        [(overlay,)] = self._q("SELECT overlay FROM spine.cards WHERE "
+                               "tenant_id = %s AND card_id = %s", tenant,
+                               card_id, tenant=tenant)
+        return overlay
+
+    def test_p5_a_LIVE_HOLD_danger_appeal_is_paged_once_through_a_BEAT(self):
+        """Failure mode: an anchored danger appeal on a card whose own
+        report tripped the wire (the hold is live, so nothing engages
+        again) is paged by neither lane, or by both. Construction: a
+        danger report on a fresh fictional campus, the appeal anchored on
+        it, then one full beat (the handoff first). Surfaces: the beat's
+        return and errors, the card's pages by kind. Expected to fail
+        before the build on the beat's missing `appeal_clock` entry."""
+        t, _, _ = self._campus()
+        report_id, card = self._danger_report(t)
+        self.assertEqual(self._overlay(t, card), "engaged")
+        live = self._open(t, words=DANGER, by=None, report_id=report_id)
+        self.assertEqual(live["card_id"], card)
+        out = self._beat(t)
+        self.assertEqual(out["errors"], {}, out["errors"])
+        self.assertEqual(out["appeal_clock"]["danger_pages"], 1,
+                         out["appeal_clock"])
+        self.assertEqual(self._pages_on(t, card, live["appeal_id"]),
+                         ({"appeal_pickup": 1}, 1))
+        [page] = self._sent(t, live["appeal_id"], "appeal_pickup")
+        self.assertEqual(page["class"], "danger")
+
+    def test_p5_a_danger_appeal_after_the_HOLD_RAN_is_paged_once(self):
+        """Failure mode: an anchored danger appeal on a card whose hold a
+        named seat already released is paged by neither lane, or by both.
+        Construction: a danger report; its deflection rendered through
+        the real route (`engaged` to `contact_attempted`); a named seat's
+        `release.confirm_handoff` (to `handoff_confirmed`); then the
+        appeal anchored on that report and one full beat. Surfaces: the
+        beat's return and errors, the card's pages by kind. Expected to
+        fail before the build on the beat's missing `appeal_clock`
+        entry."""
+        from packages.spine.triage.release import confirm_handoff
+        t, primary, _ = self._campus()
+        report_id, card = self._danger_report(t)
+        os.environ["SPINE_TENANT_ID"] = t
+        self.addCleanup(os.environ.__setitem__, "SPINE_TENANT_ID", T1)
+        r = self.client.post(f"/api/reports/{report_id}/deflection-rendered")
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self._overlay(t, card), "contact_attempted")
+        self._on(t)
+        confirm_handoff(self.conn, tenant_id=t, card_id=card,
+                        actor_ref=primary, reason="Handed to the campus "
+                        "police line by phone.")
+        self.assertEqual(self._overlay(t, card), "handoff_confirmed")
+        ran = self._open(t, words=DANGER, by=None, report_id=report_id)
+        self.assertEqual(ran["card_id"], card)
+        out = self._beat(t)
+        self.assertEqual(out["errors"], {}, out["errors"])
+        self.assertEqual(out["appeal_clock"]["danger_pages"], 1,
+                         out["appeal_clock"])
+        self.assertEqual(self._pages_on(t, card, ran["appeal_id"]),
+                         ({"appeal_pickup": 1}, 1))
+        [page] = self._sent(t, ran["appeal_id"], "appeal_pickup")
+        self.assertEqual(page["class"], "danger")
+
+    def test_p5_an_UNANCHORED_danger_appeal_off_the_FICTIONAL_campus(self):
+        """Failure mode: an un-anchored danger appeal on a campus that is
+        not fictional, where the handoff refuses to run, is left to the
+        handoff and never paged. Construction: a fresh campus with its
+        `synthetic` flag set false for the test and restored after
+        (`test_appeals`' idiom), the appeal, then one full beat. Surfaces:
+        the beat's errors (exactly the handoff's refusal, nothing from this
+        organ), its return, the card's pages by kind. Expected to fail
+        before the build on the beat's missing `appeal_clock` entry."""
+        t, _, _ = self._campus()
+        self._q("UPDATE spine.tenants SET synthetic = false WHERE "
+                "tenant_id = %s RETURNING tenant_id", t, tenant=t)
+        self.addCleanup(self._q, "UPDATE spine.tenants SET synthetic = true "
+                        "WHERE tenant_id = %s RETURNING tenant_id", t,
+                        tenant=t)
+        opened = self._open(t, words=DANGER, by="kai@example.edu")
+        out = self._beat(t)
+        self.assertEqual(out["errors"], {
+            "emergency_handoff": "HandoffRefused: This handoff unit serves "
+                                 "the fictional enclosure only."})
+        self.assertEqual(out["appeal_clock"]["danger_pages"], 1,
+                         out["appeal_clock"])
+        self.assertEqual(self._pages_on(t, opened["card_id"],
+                                        opened["appeal_id"]),
+                         ({"appeal_pickup": 1}, 1))
+        [page] = self._sent(t, opened["appeal_id"], "appeal_pickup")
+        self.assertEqual(page["class"], "danger")
+
     # ── P6 · every shape, from receipt ──────────────────────────────────
     def test_p6_EVERY_SHAPE_gets_the_pickup_clock(self):
         from packages.spine.intake import damper
@@ -513,6 +658,7 @@ class AppealClock(unittest.TestCase):
         [(a, created)] = self._q("SELECT appeal_id::text, created_at FROM "
                                  "spine.appeals WHERE tenant_id = %s", t,
                                  tenant=t)
+        self._law(t, a)
         self.assertGreater(created - received, timedelta(minutes=19))
         out = self._sweep(t, None)
         self.assertEqual(out["pickup_pages"], 1,
@@ -595,6 +741,68 @@ class AppealClock(unittest.TestCase):
                              ("none_configured", primary), kw)
             [page] = self._sent(t, a, "appeal_answer")
             self.assertEqual(page["contact"], primary, kw)
+
+    def test_a2_an_appeal_NO_SEAT_HELD_is_routed_to_the_BACKUP_at_step_2(
+            self):
+        """Failure mode: an appeal no seat held at receipt is never routed
+        at step 2, or her receipt says a named human holds it while none
+        does. Construction: a fresh fictional campus with no on-call
+        contact, so the real report door opens the appeal unrouted; then
+        the contact row as `_campus` writes it, and a sweep at 24h01m.
+        Surfaces: the appeal row, the operators table, `appeal.receipt`
+        and her receipt's page through the door, the step seal and the
+        page. The sentences are the module's own `HELD` and `UNHELD`, so
+        no word she reads is new. Expected to fail before the build on
+        the organ's import."""
+        t, primary, second = self._campus(contact=False)
+        os.environ["SPINE_TENANT_ID"] = t
+        self.addCleanup(os.environ.__setitem__, "SPINE_TENANT_ID", T1)
+        r = self.client.post("/api/reports", json={
+            "reporter_ref": "una@example.edu",
+            "content_text": "Nobody told me the Clock Hall lift was out.",
+            "appeal": {"where": "Clock Hall", "when": "Tuesday"}}).json()
+        self.assertEqual(r["words"], appeal.UNHELD, r)
+        receipt, a = r["receipt"], r["appeal_id"]
+        self._law(t, a)
+
+        def row():
+            return self._q("SELECT state, routed_to FROM spine.appeals "
+                           "WHERE tenant_id = %s AND appeal_id = %s", t, a,
+                           tenant=t)
+
+        def said():
+            self._on(t)
+            with self.conn.cursor() as cur:
+                return appeal.receipt(cur, tenant_id=t, appeal_id=a)
+        self.assertEqual(row(), [("opened", None)])
+        self.assertEqual(said(), appeal.UNHELD)
+        page = self.client.get(f"/r/{receipt}").text
+        self.assertIn(appeal.UNHELD, page)
+        self.assertNotIn(appeal.HELD, page)
+        self._q("INSERT INTO spine.oncall_contacts (tenant_id, contact_ref) "
+                "VALUES (%s, %s) RETURNING tenant_id", t, primary, tenant=t)
+        self.assertEqual(said(), appeal.UNHELD, "held before step 2")
+        o = self._origin(t, a)
+        out = self._sweep(t, o + timedelta(hours=24, minutes=1))
+        self.assertEqual((out["rerouted"], out["no_backup"]), (1, 0), out)
+        self.assertEqual(row(), [("routed", second)])
+        # HELD's truth condition: the holder is an active seat here
+        self.assertEqual(self._q(
+            "SELECT count(*) FROM spine.operators WHERE tenant_id = %s AND "
+            "handle = %s AND active", t, second, tenant=t), [(1,)])
+        self.assertEqual(said(), appeal.HELD)
+        self.assertIn(appeal.HELD, self.client.get(f"/r/{receipt}").text)
+        [seal] = self._routed(t, a)
+        self.assertEqual(
+            {k: seal[k] for k in ("appeal_id", "to", "from", "step", "clock",
+                                  "_actor")},
+            {"appeal_id": a, "to": second, "from": None, "step": 2,
+             "clock": "appeal_answer",
+             "_actor": {"type": "system_job", "ref": "appeal_clock.sweep"}})
+        self.assertEqual(datetime.fromisoformat(seal["deadline"]),
+                         o + timedelta(hours=24))
+        [page] = self._sent(t, a, "appeal_answer")
+        self.assertEqual((page["contact"], page["step"]), (second, 2))
 
     # ── A3 · overdue ────────────────────────────────────────────────────
     def test_a3_OVERDUE_at_48h01_is_counted_listed_and_paged_per_period(self):
@@ -742,6 +950,7 @@ class AppealClock(unittest.TestCase):
             "appeal": {"where": "Meridian Hall", "when": "Tuesday"}}).json()
         self.assertEqual(r["words"], appeal.HELD, r)
         receipt, a = r["receipt"], r["appeal_id"]
+        self._law(T1, a)
         page = self.client.get(f"/r/{receipt}").text
         self.assertNotIn(receipt, page)
         o = self._origin(T1, a)
@@ -802,6 +1011,7 @@ class AppealClock(unittest.TestCase):
             "content_text": "Nobody told me the Meridian Annex was closed.",
             "appeal": {"where": "Meridian Annex", "when": "today"}}).json()
         a = r["appeal_id"]
+        self._law(T1, a)
         wire = FakeWire()
         self._on(T1)
         out = worker.beat(self.conn, tenant_id=T1, adapter=wire,
