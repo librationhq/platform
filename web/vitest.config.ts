@@ -13,6 +13,9 @@ import react from '@vitejs/plugin-react'
 // names. Those legs need a real browser and are recorded as owed, with
 // a tripwire that fails the day this environment can measure layout.
 export default defineConfig({
+  envDir: false,
+  cacheDir: '.cache/vitest',
+  css: { postcss: { plugins: [] } },
   plugins: [react()],
   test: {
     environment: 'jsdom',
