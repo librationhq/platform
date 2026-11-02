@@ -1715,3 +1715,9 @@ Basis: founder 2026-09-24 · ruling 64 (exchange/RULINGS_2026-09-24.md:78): a ch
 8 reports on LANDING-FOLLOWUP-1, after its code landing, in evidence/doors/landing-followup-1-2026-11-03/ and evidence/makers/landing-followup-1-2026-11-03/, and a generated README-records-1.md in each of them; No carried record contains the home path of the account.
 
 Its basis: founder 2026-10-14 · ruling 279 (exchange/RULINGS_2026-10-14.md:9): the code pull request takes two reports, and every other report follows in a records pull request · meeting ruling 13 (exchange/RULINGS_2026-09-12.md:262) three ways: the suite green, a checker that wrote none of it signs at this pull request, and this basis in the commit.
+
+## 2026-11-03 — records landing: the landing engine's generated texts are in its own words, their counts name what they count, and every commit message it writes passes the person-data guard, the records lane, part 2 of 2 (LANDING-FOLLOWUP-1, ruling 279)
+
+2 reports on LANDING-FOLLOWUP-1, after its code landing, in evidence/doors/landing-followup-1-2026-11-03/, and a generated README-records-2.md in each of them; No carried record contains the home path of the account.
+
+Its basis: founder 2026-10-14 · ruling 279 (exchange/RULINGS_2026-10-14.md:9): the code pull request takes two reports, and every other report follows in a records pull request · meeting ruling 13 (exchange/RULINGS_2026-09-12.md:262) three ways: the suite green, a checker that wrote none of it signs at this pull request, and this basis in the commit.
