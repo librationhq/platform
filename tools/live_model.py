@@ -23,8 +23,10 @@ VARIABLES (read from this runner's own environment):
                            needs no ledger, writes nothing, and runs the
                            cases module, whose live cases all skip.
   LIBRATION_LIVE_LEDGER    the cost ledger: an absolute path that resolves
-                           (symlinks followed) outside this repository; it
-                           is created 0600 if absent. Dry-run rows count
+                           (symlinks followed) outside this repository, to
+                           a regular file; it is created 0600 if absent.
+                           Anything else (/dev/null, a FIFO) is refused
+                           with exit 3, never waited on. Dry-run rows count
                            toward the month like live ones.
   SPINE_TEST_WORKER        the database worker id the understand case
                            (L4) uses through `db_util` (Docker required).
@@ -157,13 +159,17 @@ def validate_ledger_path(raw: str | None, repo: Path = REPO) -> Path:
     if resolved == home or home in resolved.parents:
         raise Refused(EXIT_LEDGER_PATH,
                       "LIBRATION_LIVE_LEDGER resolves inside the repository")
+    # O_NONBLOCK: a FIFO with no reader fails to open (ENXIO) instead of
+    # blocking the run; the fstat below stays the one refusal of every
+    # other non-regular file (/dev/null, a device, a FIFO with a reader)
     try:
         try:
             fd = os.open(resolved, os.O_WRONLY | os.O_CREAT | os.O_EXCL
-                         | os.O_APPEND | os.O_NOFOLLOW, 0o600)
+                         | os.O_APPEND | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
             os.fchmod(fd, 0o600)
         except FileExistsError:
-            fd = os.open(resolved, os.O_WRONLY | os.O_APPEND | os.O_NOFOLLOW)
+            fd = os.open(resolved, os.O_WRONLY | os.O_APPEND | os.O_NOFOLLOW
+                         | os.O_NONBLOCK)
         try:
             mode = os.fstat(fd).st_mode
         finally:

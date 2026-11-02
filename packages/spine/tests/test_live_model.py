@@ -640,6 +640,46 @@ class W4StopTest(_Tmp):
         created = R.validate_ledger_path(str(self.ledger))
         self.assertEqual(os.stat(created).st_mode & 0o777, 0o600)
 
+    def test_a_non_regular_ledger_is_refused_and_a_fifo_never_blocks(self):
+        """`/dev/null` and a FIFO with no reader each refuse the run with
+        exit 3 before any key or spawn, the FIFO at once rather than after
+        a wait; a regular file is accepted by both opens (new, existing).
+        The run is bounded: a blocked open fails red, never hangs."""
+        fifo = self.tmp / "fifo.jsonl"
+        os.mkfifo(fifo)
+        for name, value in (("/dev/null", os.devnull), ("FIFO", str(fifo))):
+            with self.subTest(ledger=name):
+                said, spawns, keys, ended = [], [], [], {}
+                env = _clean_env(LIBRATION_LIVE_MODEL="1",
+                                 LIBRATION_LIVE_LEDGER=value)
+
+                def run(env=env):
+                    ended["code"] = R.main(["--dry-run", "--fake-port", "9"],
+                                           env)
+
+                with _patched(R, "_say", said.append), \
+                        _patched(R, "spawn", lambda argv, env: spawns.append(
+                            argv) or subprocess.CompletedProcess(argv, 0, b"",
+                                                                 b"")), \
+                        _patched(R, "acquire_key", lambda **kw: keys.append(
+                            kw) or ("k", ["k"])):
+                    worker = threading.Thread(target=run, daemon=True)
+                    worker.start()
+                    worker.join(10)
+                    blocked = worker.is_alive()
+                    if blocked:          # free the open so the thread ends
+                        reader = os.open(value, os.O_RDONLY | os.O_NONBLOCK)
+                        worker.join(10)
+                        os.close(reader)
+                self.assertFalse(blocked, f"the run still sat in the {name} "
+                                 "ledger's open after 10 s")
+                self.assertEqual(ended.get("code"), R.EXIT_LEDGER_PATH,
+                                 "\n".join(said))
+                self.assertEqual((spawns, keys), ([], []))
+        for _ in ("created", "existing"):
+            self.assertEqual(R.validate_ledger_path(str(self.ledger)),
+                             self.ledger)
+
     def test_a_call_whose_reservation_reaches_the_stop_is_refused(self):
         _write_rows(self.ledger, [_row("reserve", 159_990_000, NOW)])
         fake = Fake(lambda body: stream())
