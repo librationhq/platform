@@ -37,7 +37,10 @@ it('W-SH: index.html, parsed with scripting disabled, serves a main landmark wit
   expect(said).toContain('DRAFT — not seated')
 })
 
-it('W-RW done: the receipt says only that the report is on the record under its reference', async () => {
+// Re-cut on the web cure: the doored receipt wording is left out (it is
+// FD-3's, and MB-1's receipt link already answers success), so this asserts
+// the admitted banner the base renders, and that it still promises nothing.
+it('W-RW done: the receipt says only that the report is on the record, and shows no reference', async () => {
   const f = closedFetch({ posts: [admitted()] })
   try {
     const view = await at('/')
@@ -45,12 +48,12 @@ it('W-RW done: the receipt says only that the report is on the record under its 
     const status = view.container.querySelector('#report-status')!
     await waitFor(() => expect(status.textContent).toContain('Received.'), { timeout: 2000 })
     const said = norm(status.textContent)
-    expect.soft(said).toContain(`Your report is on the record under reference ${CARD.slice(0, 8)}. Keep this reference for your records.`)
+    expect.soft(said).toContain('Received. Your report is on the record.')
+    expect.soft(said).not.toContain(CARD.slice(0, 8))
     // W-18: no route or channel accepts the 8-character reference, so the
     // receipt may not promise a use for it.
     expect.soft(said).not.toMatch(/use it if you ask|ask about this report/i)
     expect.soft(said).not.toMatch(/named person|owns what happens next/i)
-    expect.soft(said).toContain('DRAFT — not seated')
   } finally { await dispose(f) }
 })
 

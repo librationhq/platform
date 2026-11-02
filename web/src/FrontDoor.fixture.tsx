@@ -58,7 +58,8 @@ export function closedFetch(options: { posture?: Reply; posts?: Reply[]; console
       catch { unexpected.push(`${entry.sequence}: report body mismatch`) }
       reply = posts.shift()
     } else if (entry.method === 'POST' && entry.path === `/api/reports/${REPORT}/deflection-rendered` && (options.posts?.some((p) => typeof p === 'object' && p !== null && 'emergency_redirect' in p && p.emergency_redirect === true && 'report_id' in p && p.report_id === REPORT))) {
-      reply = {}
+      // DeflectionSealOut's shape (packages/spine/api/app.py near :563)
+      reply = { sealed: true, already_sealed: false }
     } else {
       unexpected.push(`${entry.sequence}: ${entry.method} ${entry.path}`)
       const rejected = deferred(); rejected.reject(new Error('FD1 unexpected request')); reply = rejected
