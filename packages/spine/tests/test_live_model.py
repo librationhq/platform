@@ -900,7 +900,8 @@ class W6FictionalGuardTest(_Tmp):
 
 class W7LiveCasesBiteTest(_Tmp):
     """L1-L3 through the runner, the child, `build_call`, the adapter and a
-    loopback fake: green on a documented answer, named on each drift."""
+    loopback fake: green on a documented answer, named on each drift; and
+    L2's and L3's remaining findings named in process."""
 
     def _drive(self, respond) -> tuple[int, str]:
         fake = Fake(respond)
@@ -936,6 +937,53 @@ class W7LiveCasesBiteTest(_Tmp):
                 code, text = self._drive(respond)
                 self.assertEqual(code, R.EXIT_FAILED, text[-3000:])
                 self.assertIn(finding, text)
+
+    def test_vii_each_other_finding_is_named_in_process(self):
+        """L2's and L3's findings the shapes above do not reach, each over
+        a record built as `Guarded` and the recorder build one (the body
+        sent, the raw event strings, the error name), in process."""
+        expected = C.expected_body(None, C.PROBE)
+
+        def record(frames, body=None, error=None) -> dict:
+            return {"step": "l1-probe", "call": "c", "error": error,
+                    "body": dict(expected) if body is None else body,
+                    "events": [json.dumps(f) for f in frames],
+                    "output": None, "finished": True, "expected": expected,
+                    "reserved": 0}
+
+        clean = record(stream())
+        self.assertEqual((C.drift_findings(clean), C.stop_findings(clean)),
+                         ([], []))
+        untyped = stream()
+        untyped[0]["message"]["usage"]["input_tokens"] = "42"
+        thought = stream(text="the plan: ok", extra={
+            "type": "content_block_delta", "index": 0,
+            "delta": {"type": "thinking_delta", "thinking": "the plan"}})
+        for name, rec, check, finding in (
+                ("body differs", record(stream(), body={**expected,
+                                                        "temperature": 0}),
+                 C.drift_findings, "the request body differs"),
+                ("not accepted", record(stream(),
+                                        error="ProviderHTTPError 401"),
+                 C.drift_findings,
+                 "the request was not accepted (ProviderHTTPError 401)"),
+                ("undocumented delta", record(stream(extra={
+                    "type": "content_block_delta", "index": 1,
+                    "delta": {"type": "novel_delta"}})),
+                 C.drift_findings, "undocumented delta type 'novel_delta'"),
+                ("thinking in the text", record(thought), C.drift_findings,
+                 "the assembled text carries thinking content"),
+                ("non-integer usage", record(untyped), C.drift_findings,
+                 "usage.input_tokens is not an integer"),
+                ("undocumented stop reason", record(stream(stop="novel")),
+                 C.stop_findings, "stop_reason 'novel' is not a documented"),
+                ("stop_details without a refusal", record(stream(
+                    details={"type": "other"})), C.stop_findings,
+                 "stop_details present with stop_reason 'end_turn'")):
+            with self.subTest(finding=name):
+                found = check(rec)
+                self.assertTrue(any(finding in f for f in found),
+                                f"not named; found: {found}")
 
 
 # ── W8 L4's wiring (dry) ─────────────────────────────────────────────
