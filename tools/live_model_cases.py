@@ -546,8 +546,11 @@ class D_L3Drift(unittest.TestCase):
 
 def open_run(environ) -> int | None:
     """Read the gate (C1, C2). Returns an exit code to refuse with, or None.
-    The key leaves `os.environ` here and returns only around `build_call`."""
-    key = environ.pop("ANTHROPIC_API_KEY", "").strip()
+    The key leaves `os.environ` here and returns only around `build_call`.
+    A key that is present goes through the runner's `check_key` before the
+    ledger path, the month or any connection, so this entry accepts exactly
+    the keys the runner accepts (exit 6 otherwise, naming no part of it)."""
+    key = environ.pop("ANTHROPIC_API_KEY", "")
     if environ.get("LIBRATION_LIVE_MODEL") != "1":
         RUN.update(open=False, reason="off: LIBRATION_LIVE_MODEL is not 1")
         return None
@@ -555,6 +558,7 @@ def open_run(environ) -> int | None:
         RUN.update(open=False, reason="off: no ANTHROPIC_API_KEY")
         return None
     try:
+        RUNNER.check_key(key)
         ledger = RUNNER.validate_ledger_path(
             environ.get("LIBRATION_LIVE_LEDGER"))
         port_text = environ.get("LIBRATION_LIVE_FAKE_PORT")

@@ -1086,5 +1086,87 @@ class W11FakeCloseIsFinalTest(unittest.TestCase):
         self.assertFalse(fake.accepter.is_alive())
 
 
+# ── W12 the key's shape, checked at both entries ─────────────────────
+
+def _malformed(key: str) -> dict[str, str]:
+    """Each shape the runner's `check_key` refuses, around a run-time
+    sentinel: an interior line break, whitespace, a control character, a
+    non-ASCII letter."""
+    return {name: key + mark + "tail" for name, mark in (
+        ("interior LF", "\n"), ("interior CR", "\r"), ("space", " "),
+        ("tab", "\t"), ("control", "\x7f"), ("non-ASCII", "é"))}
+
+
+class W12KeyShapeTest(_Tmp):
+    """A key outside printable ASCII is refused with exit 6 at both entries
+    by the runner's one check, before the ledger or any connection, and no
+    refusal names any part of it."""
+
+    def _names_none(self, text: str, key: str, core: str, where: str):
+        for part in (key, core, core[:12], core[-12:]):
+            if part in text:
+                self.fail(f"{where} names part of the key")
+
+    def test_a_each_malformed_shape_is_refused_in_process(self):
+        key, core = _sentinel()
+        self.addCleanup(C.RUN.update, open=False, key="")
+        for n, (name, bad) in enumerate(_malformed(key).items()):
+            with self.subTest(shape=name):
+                ledger = self.tmp / f"ledger-{n}.jsonl"
+                env = {"LIBRATION_LIVE_MODEL": "1", "ANTHROPIC_API_KEY": bad,
+                       "LIBRATION_LIVE_LEDGER": str(ledger),
+                       "LIBRATION_LIVE_FAKE_PORT": "9"}
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err):
+                    code = C.open_run(env)
+                said = err.getvalue()
+                self.assertEqual(code, R.EXIT_KEY,
+                                 _shown(said.encode(), key, core))
+                if "ANTHROPIC_API_KEY" in env:
+                    self.fail("open_run left the key in the dict it was given")
+                self.assertFalse(ledger.exists(),
+                                 "the ledger was created before the key check")
+                self._names_none(said, key, core, "the cases' refusal")
+                with self.assertRaises(R.Refused) as caught:
+                    R.postprocess_key((bad + "\n").encode())
+                self.assertEqual(caught.exception.code, R.EXIT_KEY)
+                self._names_none(str(caught.exception), key, core,
+                                 "postprocess_key's refusal")
+        self.assertEqual(R.postprocess_key((key + "\n").encode()), key)
+
+    def test_b_the_cases_run_directly_refuse_a_key_with_a_line_break(self):
+        """As a process, the output being the property: no request, no
+        ledger, the sentinel nowhere; a well-formed key reaches the fake."""
+        key, core = _sentinel()
+        for n, (name, given, want) in enumerate((
+                ("interior LF", key + "\ntail", R.EXIT_KEY),
+                ("interior CR", key + "\rtail", R.EXIT_KEY),
+                ("well-formed", key, 0))):
+            with self.subTest(shape=name):
+                fake = Fake(lambda body: stream())
+                self.addCleanup(fake.close)
+                ledger = self.tmp / f"ledger-{n}.jsonl"
+                proc = subprocess.run(
+                    [sys.executable, "-P", str(CASES_PATH), "-k", "L1"],
+                    cwd=str(REPO), capture_output=True, timeout=300,
+                    check=False,
+                    env=_clean_env(LIBRATION_LIVE_MODEL="1",
+                                   ANTHROPIC_API_KEY=given,
+                                   LIBRATION_LIVE_FAKE_PORT=str(fake.port),
+                                   LIBRATION_LIVE_LEDGER=str(ledger)))
+                fake.drain()
+                said = proc.stdout + proc.stderr
+                self.assertEqual(
+                    proc.returncode, want,
+                    f"requests at the fake {len(fake.requests)}; it "
+                    f"said:\n{_shown(said, key, core)}")
+                self.assertEqual(len(fake.requests), 0 if want else 1)
+                self.assertEqual(ledger.exists(), not want)
+                for needle in (key, core):
+                    if needle.encode() in said:
+                        self.fail("the sentinel (or its core) is in the "
+                                  "output")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -43,8 +43,10 @@ EXIT CODES: 0 every case passed (or all skipped, off) · 1 a case failed or
 the child died · 2 usage (refused before anything is read, written or
 spawned) · 3 ledger path refused · 4 ledger unreadable or
 malformed · 5 the month is at or above the stop · 6 key unavailable (no
-Keychain tool, no item, or a malformed key) · 7 the key reached the
-child's output (redacted; the run fails).
+Keychain tool, no item) or malformed (empty, or a character outside
+printable ASCII; `check_key`, which the cases module run directly applies
+too, with the same code) · 7 the key reached the child's output
+(redacted; the run fails).
 
 THE STOP: a run is refused at start when the current UTC calendar month's
 ledger total is at or above $160.00 (80% of the $200 cap, ruling 317
@@ -363,19 +365,30 @@ def record_run(ledger: Path, kind: str, *, run: str, mode: str,
 
 # ── the key ──────────────────────────────────────────────────────────
 
+def check_key(key: str) -> str:
+    """The key's one shape check, used at both entries (`postprocess_key`
+    here, `open_run` in the cases module): non-empty, and every character
+    printable ASCII other than the space (U+0021 to U+007E). No such key
+    can trip http.client's header checks, which raise an error carrying the
+    whole value on an interior CR or LF and naming the character on one
+    latin-1 cannot encode. The refusal names no part of the key."""
+    if not key or not all("!" <= c <= "~" for c in key):
+        raise Refused(EXIT_KEY, "the key is empty or carries a character "
+                      "outside printable ASCII (a space, a control "
+                      "character or a non-ASCII one)")
+    return key
+
+
 def postprocess_key(raw: bytes) -> str:
     """What `security -w` prints, as a key: one trailing newline stripped,
-    and anything else that is not a plain token refused (never printed)."""
+    then `check_key` (nothing printed)."""
     try:
         text = raw.decode("utf-8")
     except UnicodeDecodeError:
         raise Refused(EXIT_KEY, "the key is not UTF-8") from None
     if text.endswith("\n"):
         text = text[:-1]
-    if not text or not text.isprintable() or any(c.isspace() for c in text):
-        raise Refused(EXIT_KEY, "the key is empty or carries whitespace or "
-                      "control characters")
-    return text
+    return check_key(text)
 
 
 def read_key(security: str = SECURITY) -> str:
