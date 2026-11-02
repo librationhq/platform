@@ -14,9 +14,13 @@
 # measured by the FD-1 planner and by door 4803).
 #
 # THE CLOCK. The planner drove these at a 2-second window, sleeping each
-# window out, on a host where one submission took a few milliseconds. On
+# window out, on a host where ~~one submission took a few milliseconds~~
+# (corrected 2026-11-02: the parts of the planner's records I read give
+# no per-submission time; `damper.py`'s lock note measured a queued
+# submission at about 7 ms). On
 # the host these were written on (2026-11-02, load average near 80) one
-# admitted submission took 90-550 ms, so twenty did not fit in a 2-second
+# admitted submission took ~~90-550 ms~~ 124-549 ms (corrected 2026-11-02:
+# the 90 ms was a queued one), so twenty did not fit in a 2-second
 # window and nothing queued at all (measured; maker 6765's FINAL.md).
 # So the test ADVANCES the clock instead of sleeping it: the admission
 # window and the age bound are both WINDOW (600 s, the bound's own value;
