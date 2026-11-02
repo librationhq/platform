@@ -32,7 +32,7 @@ REPO = Path(__file__).resolve().parents[3]
 import sys  # noqa: E402
 sys.path.insert(0, str(REPO))
 from tools import landing  # noqa: E402
-from tools.landing import __main__ as cli, carry, checks, gate, manifest, texts, write  # noqa: E402
+from tools.landing import __main__ as cli, carry, checks, gate, manifest, merge, merged, texts, write  # noqa: E402
 
 GH = "https://github.com/librationhq/platform.git"
 HOME = "/Users/fixture-account"           # a fictional home: the redaction's subject in these tests
@@ -103,6 +103,24 @@ def report(title, body, last, header="*Saved verbatim by the orchestrating hand 
     return f"{header}\n\n{title}\n\n{body}\n\n{last}\n"
 
 
+def guard_spy(flag):
+    """`carry.tree_pii_module` delegating to the tree's real module, whose `non_fictional_pii` also returns a fictional
+    kind, "marker", for any text `flag` picks: a stand-in for a person-data shape that only a generated text holds."""
+    real = carry.tree_pii_module
+
+    def module(w):
+        m = real(w)
+        found = m.non_fictional_pii
+        spy = type(m)(m.__name__)
+        spy.__dict__.update(vars(m))
+        spy.non_fictional_pii = lambda t: found(t) + (["marker"] if flag(t) else [])
+        return spy
+    return module
+
+
+#: The records lane's basis statement as main's engine wrote it: it states what ruling 279 decides, the basis, and the
+#: records paragraph and the Not carried list say what a landing carried (root's engine ruling E9(c); door 7004's A1).
+MAINS_RECORDS_STATEMENT = "the code pull request takes two reports, and every other report follows in a records pull request"
 #: The fixture basis's statement, in its own words: the Landing-Basis carries it, and never the ruling line's words.
 STATEMENT = "the fixture is kept as its own ruling decides"
 
@@ -334,6 +352,193 @@ def toml(m) -> str:
     return "\n".join(out) + "\n"
 
 
+# ---- ruling 241 over the engine's own words (engine follow-up, item a) ----------------------------------
+def every_text(c, f, lane) -> dict:
+    """Every text the engine generates, rendered from a dry run's measured inputs (`c` is copied, never mutated): the
+    message, banner, log entry and the code lane's READMEs; each records README kind, the records entry and the records
+    message with both size lines; and the branches of door_count, refusal_sentence, lane_counts, not_carried and
+    redaction_sentence: nothing held, held, held and refused, a bare refusal, each singular and plural, banner and
+    message forms, and the advisories' head with a held row."""
+    import copy
+    out = {}
+
+    def bare_lane(names_):
+        """The lane with each named report's B headings dropped, the part lists rebuilt on the new rows (`where` reads
+        identity)."""
+        swap = {id(r): {**r, "b": []} for r in lane["code"] + lane["records"] if r["name"] in names_}
+        get = lambda r: swap.get(id(r), r)
+        return {**lane, "code": [get(r) for r in lane["code"]], "records": [get(r) for r in lane["records"]],
+                "parts": [[get(r) for r in p] for p in lane["parts"]]}
+
+    doors = [r for r in lane["code"] + lane["records"] if r["kind"] == "door"]
+    refused = [r["name"] for r in doors if r["last"] == "REFUSED"]
+    held1, held2 = ["DOOR-FX1-c-5007.md"], ["DOOR-FX1-c-5007.md", "M-FX1-5008-report.md"]
+    variants = {"none": ([], [], [], lane), "held-one": (held1, [], [], lane),
+                "held-two-refused-one": (held2, held1, [], lane), "held-refused-two": (held2 + ["DOOR-FX1-d-5009.md"],
+                                                                                   [held1[0], "DOOR-FX1-d-5009.md"], [], lane),
+                "bare-one": ([], [], refused[:1], bare_lane(refused[:1])),
+                "bare-two": ([], [], [d["name"] for d in doors[:2]], bare_lane([d["name"] for d in doors[:2]])),
+                "held-and-bare": (held1, held1, refused[:1], bare_lane(refused[:1]))}
+    adv = {"none": None, "held-one": ["held"], "held-two-refused-one": ["carried", "held"],
+           "held-refused-two": ["held", "held"]}
+    for v, (held, held_refused, bare, ln) in variants.items():
+        cc = copy.copy(c)
+        cc.m = copy.deepcopy(c.m)
+        cc.m["records"]["not_carried"] = [{"path": "exchange/session/" + n, "why": "held for the fixture's founder"} for n in held]
+        ds = by = texts.by_agent(r for r in ln["code"] + ln["records"] if r["kind"] == "door")
+        for doors_ in ([by] if v != "none" else [by, by[:1]]):
+            fx = {"doors": doors_, "held": held, "held_doors": [n for n in held if n.startswith("DOOR-")],
+                  "held_refused": held_refused, "bare": [n for n in bare], "others": []}
+            rows = []
+            for kind in adv.get(v) or []:
+                rows.append(f"- door 5001's round-2 \"**A1. A fixture advisory.**\": left, as named" if kind == "carried"
+                            else f"- door 5007's round-1 A1: left, as named; {texts.HELD}")
+            patches = [mock.patch.object(texts, "record_facts", lambda c_, l_, fx=fx: fx), mock.patch.object(carry, "home", lambda: HOME)]
+            if rows:
+                patches.append(mock.patch.object(texts, "advisories", lambda c_, l_, rows=rows: rows))
+            with contextlib.ExitStack() as stack:
+                for p in patches:
+                    stack.enter_context(p)
+                tag = f"{v}{'' if doors_ is ds else '-one-door'}"
+                for name, text in texts.generate(cc, f, ln).items():
+                    out[f"{tag}/{name}"] = text
+                out[f"{tag}/door_count-banner"] = texts.door_count(fx, banner=True)
+                out[f"{tag}/refusal_sentence"] = texts.refusal_sentence(cc, ln)
+                out[f"{tag}/not_carried"] = texts.not_carried(cc)
+    # 7003's B1, through the real `record_facts`: carried reports that are not a door's and end REFUSED, an independent
+    # review's and a maker's with no B heading and an investigator's with one in each form, beside the doors' refusal
+    base = lane["records"][-1]
+    others = [{**base, "rel": "exchange/session/" + n, "name": n, "kind": k, "agent": a, "round": None, "heading": h,
+               "last": "REFUSED", "b": b} for n, k, a, h, b in (
+        ("REVIEW-FX1-5014.md", "reviewer", "5014", "Worker5014 — independent review of FX-1. Built none of the candidate.", []),
+        ("M-FX1-5015-report.md", "maker", "5015", "MAKER 5015: FX-1, a cut it would not stand behind", []),
+        ("INV-FX1-5016.md", "investigator", "5016", "INVESTIGATOR 5016: the fixture's second question",
+         ["**B1. The fold's quiet flag, first.**", "**B2 — BLOCKING. The fold's quiet flag, again in the CI form.**"]))]
+    bl = bare_lane(refused[:1])
+    for tag, ln in (("others", {**lane, "records": lane["records"] + others, "parts": [lane["parts"][0] + others, *lane["parts"][1:]]}),
+                    ("others-bare", {**bl, "records": bl["records"] + others[:1], "parts": [bl["parts"][0] + others[:1], *bl["parts"][1:]]})):
+        with mock.patch.object(carry, "home", lambda: HOME):
+            for name, text in texts.generate(c, f, ln).items():
+                out[f"{tag}/{name}"] = text
+            out[f"{tag}/door_count-banner"] = texts.door_count(texts.record_facts(c, ln), banner=True)
+            out[f"{tag}/refusal_sentence"] = texts.refusal_sentence(c, ln)
+    # door 7004's A4: the no-refusal clause, on a lane where no carried report ends REFUSED, through the real
+    # `record_facts`; and the carried-file header of a report the redaction changed
+    calm = {id(r): {**r, "last": "SAFE", "b": []} for r in lane["code"] + lane["records"] if r["last"] == "REFUSED"}
+    keep = lambda r: calm.get(id(r), r)
+    ln = {**lane, "code": [keep(r) for r in lane["code"]], "records": [keep(r) for r in lane["records"]],
+          "parts": [[keep(r) for r in p] for p in lane["parts"]]}
+    with mock.patch.object(carry, "home", lambda: HOME):
+        for name, text in texts.generate(c, f, ln).items():
+            out[f"no-refusal/{name}"] = text
+        out["no-refusal/refusal_sentence"] = texts.refusal_sentence(c, ln)
+        out["carried-header"] = carry.carried_bytes(next(r for r in lane["code"] + lane["records"] if r["subs"])).split("\n\n")[0]
+    with mock.patch.object(carry, "home", lambda: HOME):
+        for k in range(1, len(lane["parts"]) + 1):
+            out[f"records-{k}/entry"] = texts.records_entry(c, lane, k)
+            for case, size in (("under", 1000), ("one-file", lane["limit"] + 1), ("remainder", lane["cap"] + 1)):
+                out[f"records-{k}/message-{case}"] = texts.records_message(c, lane, k, carry.size_line(size, lane, 1))
+            for g in ("door", "reviewer", "maker"):
+                rows = [r for r in lane["parts"][k - 1] if carry.group(r) == g] or [{**lane["parts"][k - 1][0], "kind": g}]
+                out[f"records-{k}/README-{g}s"] = carry.readme(c, rows, g, part=k, lane=lane)
+    for n, subs in (("none", []), ("one", [1]), ("two", [1, 2])):
+        out[f"redaction-{n}"] = texts.redaction_sentence({"code": [], "records": [{"subs": s} for s in subs]})
+    # The basis forms the standard fixture does not take: a founder basis citing ruling 64 by number and its line on
+    # main, as a rulings file in the tree also cites it (so the citation's run exists), landed under a delegation with
+    # its own cites; and the unattended basis, with checker moves. Every other citation form is in the texts above.
+    for tag, basis in (("cite-64", {"ruling": 64, "cite": "exchange/RULINGS_2026-09-24.md:78",
+                                     "under": "the fixture's standing leave",
+                                     "under_cites": ["exchange/RULINGS_2026-10-14.md:15"]}),
+                       ("unattended", {"kind": "unattended"})):
+        cc = copy.copy(c)
+        cc.m = copy.deepcopy(c.m)
+        cc.m["basis"].update(basis)
+        if tag == "unattended":         # and the checker moves' labels, in the message, the banner and the entry
+            cc.m["substance"]["checker_moves"] = "- the fixture's anchor moves with its new trigger;"
+        if tag == "cite-64":
+            cc.m["basis"]["cites"].append({"file": "exchange/RULINGS_2026-09-24.md", "line": 78, "_ruling": 64,
+                                           "what": "the fixture's second cite"})
+        with mock.patch.object(carry, "home", lambda: HOME):
+            for name, text in texts.generate(cc, f, lane).items():
+                out[f"{tag}/{name}"] = text
+    return out
+
+
+#: The shapes a run of the engine's words may match a rulings file in and stay: one citation, path, hex id, session URL
+#: or code identifier, or "ruling N", or a ruling cited by its number and its parenthesised .md path and line.
+_STRIP = "()[]{}<>,.;:'\"`*"
+#: Ruling 241 (exchange/RULINGS_2026-10-11.md:29) bars the founder's words, not a pointer to them: a span that is
+#: wholly a ruling's number, with or without the word "ruling" before it, then its .md file and line in parentheses,
+#: names where a ruling sits on main and carries none of its words. The whole whitespace-bounded span must match, so
+#: a sentence that only starts with "ruling N" or only ends in a parenthesised path is still screened.
+_CITATION = re.compile(r"(?i)(rulings? )?\d+(\([a-z]\))? \((exchange/)?[\w.-]+\.md(:\d+(-\d+)?)?\)?[.,;:)]*")
+#: The trailer lines a checker on main parses word for word: evals/check_landing.py:246-248 (the session trailer by
+#: shape, the co-author trailer by its key). The Landing-Basis is parsed by its key and its prefix only
+#: (evals/check_landing.py:241, BASIS_FORMS), so that prefix is set aside and the statement after it, the engine's own
+#: words, is screened.
+_PARSED_TRAILER = re.compile(r"^(?:Co-Authored-By|Claude-Session): ")
+_PARSED_BASIS = re.compile(r"^Landing-Basis: (?:founder \d{4}-\d{2}-\d{2}|unattended)")
+
+
+def _excused(span: str, hit: str) -> bool:
+    if not re.search(r"[A-Za-z0-9]", hit):       # no word at all: a markdown table's rule line (the instrument's own skip)
+        return True
+    toks = span.split(" ")
+    if len(toks) > 1:
+        return bool(re.fullmatch(r"(?i)rulings? \d+[.,;:)]?", span) or _CITATION.fullmatch(span))
+    t = toks[0].strip(_STRIP)
+    return bool("claude.ai/code/session_" in t or re.fullmatch(r"[0-9a-f]{7,64}", t)
+                or re.fullmatch(r"(exchange/)?RULINGS_[\w.-]*(\.md)?(:\d+(-\d+)?)?", t) or re.fullmatch(r"[\w./-]*:\d+(-\d+)?", t)
+                or re.search(r"[\w.-]+/[\w./-]+", t) or re.search(r"\.(md|py|json|jsonl|sql)$", t)
+                or (" " not in hit and ("_" in toks[0] or "(" in toks[0])))
+
+
+def r241_runs(texts_: dict, lane, root=REPO, width=24) -> list:
+    """Each maximal run of the engine's own words (`texts.unquoted`, each line whitespace-normalized, the lines joined by
+    one space, as the instrument the hand screens with joins them) that one of the tree's rulings files also holds, as
+    (text name, line, length): never the span. The corpus is `exchange/*RULINGS*` at the top level only (no walled
+    subtree is walked). The founder's files outside the tree are beyond it, so the instrument the hand screens with
+    stays the screen of record for the same texts. Memory stays small: the windows of the rendered texts form the set,
+    and each corpus file is scanned against it."""
+    rows_of, idx = {}, {}
+    for name, text in texts_.items():
+        rows = [(i, _PARSED_BASIS.sub("", " ".join(ln.split())).strip())
+                for i, ln in enumerate(texts.unquoted(text, lane).split("\n"), 1)]
+        rows = [(i, s) for i, s in rows if s and not _PARSED_TRAILER.match(s)]
+        n, starts = "", []
+        for i, s in rows:
+            starts.append((len(n) + (1 if n else 0), i))
+            n += (" " if n else "") + s
+        rows_of[name] = (n, starts)
+        for p in range(len(n) - width + 1):
+            idx.setdefault(n[p:p + width], []).append((name, p))
+    found = set()
+    for path in sorted((root / "exchange").glob("*RULINGS*")):
+        if path.is_file():
+            d = " ".join(path.read_text(encoding="utf-8").split())
+            found.update(w for w in (d[p:p + width] for p in range(len(d) - width + 1)) if w in idx)
+    cover = {}
+    for w in found:
+        for name, p in idx[w]:
+            cover.setdefault(name, set()).update(range(p, p + width))
+    out = []
+    for name, ps in sorted(cover.items()):
+        n, starts = rows_of[name]
+        ps = sorted(ps)
+        runs, a = [], ps[0]
+        for x, y in zip(ps, ps[1:] + [None]):
+            if y != x + 1:
+                runs.append((a, x + 1))
+                a = y
+        for a, b in runs:
+            hit = n[a:b].strip()
+            a2 = a + len(n[a:b]) - len(n[a:b].lstrip())
+            x0, y0 = n.rfind(" ", 0, a2) + 1, n.find(" ", a2 + len(hit))
+            if not _excused(n[x0:len(n) if y0 < 0 else y0], hit):
+                out.append((name, max(i for s, i in starts if s <= a2), b - a))
+    return out
+
+
 class LandingEngine(unittest.TestCase):
     """The engine end to end on the fixture, then one tampered fixture per refusal."""
 
@@ -443,7 +648,7 @@ class LandingEngine(unittest.TestCase):
         self.assertRegex(rev, r"reviewed reversal PR.*coupled functional, product and checker changes together")
         self.assertRegex(rev, r"Preserve.*carried reports.*README.*banner history.*session-log history")
         self.assertRegex(rev, r"dated reversal account pointing back to the original landing")
-        self.assertRegex(rev, r"scope, reason, authority and independent review")
+        self.assertRegex(rev, r"its scope, its reason, its authority and the independent review behind it")
         self.assertNotIn("git revert", rev, "a whole-commit revert would also remove historical proof")
         if entry:
             self.assertRegex(rev, r"Preserve the historical register entry 5 and its landing note")
@@ -464,9 +669,10 @@ class LandingEngine(unittest.TestCase):
         self.assertEqual(len(paragraphs), 1, "the generated records message needs an additive correction path")
         correction = paragraphs[0]
         self.assertIn(f"part {part}", correction)
-        self.assertRegex(correction, r"dated correction or supersession.*pointing back to the original records landing")
-        self.assertRegex(correction, r"Retain the original reports.*README.*session-log history")
-        self.assertRegex(correction, r"scope, reason, authority and independent review")
+        self.assertRegex(correction, r"dated correction or a superseding record.*points back to this records landing")
+        self.assertRegex(correction, r"names the reports it touches")
+        self.assertRegex(correction, r"Keep the original reports.*README.*session-log history")
+        self.assertRegex(correction, r"its scope, its reason, its authority and the independent review behind it")
         self.assertNotRegex(correction, r"git revert|takes .*out whole|nothing else")
 
     def test_a_functional_landing_without_a_register_addition_has_a_lawful_reversal(self):
@@ -530,17 +736,37 @@ class LandingEngine(unittest.TestCase):
         tools/landing/*.py: each argv given as a list literal to `run` or `subprocess.run`, or as the arguments of the
         `git` / `gitrc` helpers, whose program is `gh`, or whose git subcommand reaches a remote (`ls-remote` without
         `--get-url`, `fetch`, `pull`, `push`, a `clone` that is not `--shared`). Its words: `gh` and the literal words
-        after it up to the first flag or computed value; `git` and the subcommand."""
+        after it up to the first flag or computed value; `git` and the subcommand. A `run` or `subprocess.run` call whose
+        argv is not a list literal, or whose list's first element (the program) is not a string literal, cannot be read,
+        so it fails the test unless `allow` names it, by file and enclosing function, with the reason its argv is read
+        elsewhere (door 6531's A1; door 7004's A6)."""
         import ast
         remote = {"ls-remote", "fetch", "pull", "push", "clone"}
-        found = {}
+        allow = {("__init__.py", "run"): "the wrapper itself: it turns each caller's argv into strings, and every caller "
+                                         "writes its argv as a list literal, which this test reads at the caller",
+                 ("gate.py", "gate"): "its program is the merged tree's own scripts/land.sh, which pushes and opens the "
+                                      "pull request, as the manifest's what_it_does_not_do names it"}
+        found, opaque, used = {}, [], set()
         for src in sorted((REPO / "tools/landing").glob("*.py")):
-            for node in ast.walk(ast.parse(src.read_text(encoding="utf-8"))):
+            tree = ast.parse(src.read_text(encoding="utf-8"))
+            inside = {}                  # each node's innermost enclosing function (ast.walk visits outer ones first)
+            for fdef in ast.walk(tree):
+                if isinstance(fdef, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    inside.update((id(n), fdef.name) for n in ast.walk(fdef))
+            for node in ast.walk(tree):
                 if not isinstance(node, ast.Call):
                     continue
                 fn = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")
-                if fn == "run" and node.args and isinstance(node.args[0], ast.List):
+                if fn == "run" and node.args and isinstance(node.args[0], ast.List) and node.args[0].elts \
+                        and isinstance(node.args[0].elts[0], ast.Constant) and isinstance(node.args[0].elts[0].value, str):
                     argv = node.args[0].elts
+                elif fn == "run":
+                    key = (src.name, inside.get(id(node)))
+                    if key in allow:
+                        used.add(key)
+                    else:
+                        opaque.append(f"{src.name}:{node.lineno}")
+                    continue
                 elif fn in ("git", "gitrc") and node.args:
                     argv = [ast.Constant("git"), ast.Constant("-C"), *node.args]
                 else:
@@ -561,6 +787,8 @@ class LandingEngine(unittest.TestCase):
                             and not (sub == "clone" and "--shared" in rest):
                         found.setdefault(f"git {sub}", []).append(where)
         self.assertTrue(found, "the population is empty: the reader no longer sees the engine's calls")
+        self.assertEqual(opaque, [], "run calls whose argv is not a list literal, so no network read in them can be read")
+        self.assertEqual(used, set(allow), "an allow entry that names no call any more")
         said = " ".join(tomllib.loads((REPO / "tools/landing/manifests/landing-engine.toml").read_text(encoding="utf-8"))
                         ["substance"]["what_it_does_not_do"].split())
         unnamed = sorted(f"{w} ({', '.join(found[w])})" for w in found if w not in said)
@@ -580,7 +808,7 @@ class LandingEngine(unittest.TestCase):
         msg = (o / "land-msg.txt").read_text()
         self.assert_code_reversal(msg)
         self.assertIn("lands as entry 5, the next number in main's register", msg)       # ruling 286
-        self.assertIn("a checker that built none of it signed: door 5003's report, `DOOR-FX1-banner-5003.md`, SAFE, "
+        self.assertIn("a checker that wrote none of it signed, door 5003's report, `DOOR-FX1-banner-5003.md`, SAFE, "
                       "in this commit", msg)                                             # ruling 279's letter
         self.assertIn("- ruling 13, its three conditions for a landing (exchange/RULINGS_2026-09-12.md:262);", msg)
         self.assertIn('"**B1. The fixture\'s first finding wraps onto a second line.**"', msg)   # pasted across its wrap
@@ -591,17 +819,17 @@ class LandingEngine(unittest.TestCase):
         self.assertTrue(basis.startswith(f"founder 2026-10-14 · ruling 300 (exchange/RULINGS_2026-10-14.md:15): {STATEMENT} · "), basis)
         self.assertEqual((basis.count("Land the fixture"), basis.count(STATEMENT)), (0, 1), basis)
         self.assertIn("left, as named (ruling 300, exchange/RULINGS_2026-10-14.md:15)", msg)    # a decision's cite, generated
-        self.assertIn("\nThe advisories the manifest decides, each in its door's own heading (the rest stand in the carried "
+        self.assertIn("\nThe advisories the manifest decides, each in its door's own heading (the rest stand in those "
                       "reports):\n", msg)                         # E8: the carried form, word for word, when nothing is held
-        self.assertIn("the witnesses it adds: 2 `def test_` in `packages/spine/tests/test_fixture_unit.py` (2 of the "
-                      "module's 2) and 1 `it(` or `test(` call and 1 `.each` table in `web/src/fixture.test.tsx` (of the "
+        self.assertIn("the witnesses it adds: 2 `def test_` in module `packages/spine/tests/test_fixture_unit.py` (2 of the "
+                      "module's 2) and 1 `it(` or `test(` call and 1 `.each` table in module `web/src/fixture.test.tsx` (of the "
                       "module's 1 call and 1 `.each` table)", msg)                     # the unit counted, named (5147 B2)
         self.assertIn("| its save header was re-cut |", (o / "README-records-1-doors.md").read_text())
         self.assertRegex((o / "README-records-1-makers.md").read_text(),       # a re-cut named elsewhere is no disclosure
-                         r"\| `M-FX1-5002-report\.md` \| maker 5002 \| first \| in the report \| — \| [0-9,]+ \| `[0-9a-f]{16}` \| — \|")
+                         r"\| `M-FX1-5002-report\.md` \| maker 5002 \| first \| see its last line \| — \| [0-9,]+ \| `[0-9a-f]{16}` \| — \|")
         # E1: a long heading is no longer cut but absent; the row names the file, its verdict cell, bytes and digests
         self.assertRegex((o / "README-records-1-makers.md").read_text(),
-                         r"\| `INV-FX1-5000\.md` \| investigator 5000 \| first \| in the report \| — \| [0-9,]+ \| `[0-9a-f]{16}` \| — \|")
+                         r"\| `INV-FX1-5000\.md` \| investigator 5000 \| first \| see its last line \| — \| [0-9,]+ \| `[0-9a-f]{16}` \| — \|")
         self.assertNotIn("asked at length", (o / "README-records-1-makers.md").read_text())
         hand_door = self.root / "hand/exchange/session/DOOR-FX1-banner-5003.md"
         hand_door.write_text(hand_door.read_text().replace("Read the package.", f"Read the package.\n\nPACKAGE {pkg}"))
@@ -647,7 +875,7 @@ class LandingEngine(unittest.TestCase):
         carried = (self.clone / "evidence/makers/fx-1-2026-10-14/M-FX1-5002-round2-report.md").read_text()
         self.assertIn("<HOME>/Work/x", carried)
         self.assertIn("<HOME>-Work-y", carried)
-        self.assertTrue(carried.startswith("*Carried by the landing engine with the account's home path replaced"))
+        self.assertTrue(carried.startswith("*Carried by the landing engine, the account's home directory written as `<HOME>`"))
         self.assertIn("lands as entry 5.*", (self.clone / "exchange/CHECKER_CHANGES.md").read_text())
         fp = (self.clone / "fix_plan.md").read_text()
         self.assertIn("## Now (top unchecked item = next pass's work)\n\n> **⟢ 2026-10-14 · EVERY FIXTURE IS KEPT", fp)
@@ -689,6 +917,13 @@ class LandingEngine(unittest.TestCase):
                 typed["unit"]["evidence_dir"] = "fx-1-2026-10-14"
                 self.refuses("records", "[unit].evidence_dir is never typed: a code landing's evidence directory is generated",
                              m=typed, mpath=run_m, extra=["--part", "1"])
+            with self.subTest(case="the tree's person-data guard reads the records message before it is written"):
+                # door 7004's A2: the spy picks the records message by its head line, which no carried file, README or
+                # entry opens with, so only a guard over the message itself can refuse
+                with mock.patch.object(carry, "tree_pii_module", guard_spy(lambda t: t.startswith("records: "))):
+                    line = self.refuses("records", "the person-data guard returns ['marker'] for land-msg.txt",
+                                        mpath=run_m, extra=["--part", "1"])
+                self.assertFalse((o / "records-1" / "land-msg.txt").exists(), "nothing written before the guard")
             with self.subTest(case="the run's manifest, naming its signing door, with no copy on main (a typed tip)"):
                 out = self.passes("records", mpath=run_m, extra=["--part", "1"])
                 self.assertIn("READY — records part 1 of 1", out)
@@ -700,9 +935,9 @@ class LandingEngine(unittest.TestCase):
                 rmsg = (o / "records-1" / "land-msg.txt").read_text()
                 self.assert_records_correction(rmsg, 1)
                 self.assertTrue(rmsg.startswith("records: every fixture is kept by the schema — FX-1, the records lane, part 1 of 1"))
-                self.assertIn(f"Landing-Basis: founder 2026-10-14 · ruling 279 (exchange/RULINGS_2026-10-14.md:5): {texts.RECORDS_STATEMENT} · on "
-                              "ruling 13's three conditions (exchange/RULINGS_2026-09-12.md:262): the suite green, a checker that "
-                              "built none of it signs at the pull request, the basis in this commit", rmsg)
+                self.assertIn(f"Landing-Basis: founder 2026-10-14 · ruling 279 (exchange/RULINGS_2026-10-14.md:5): {MAINS_RECORDS_STATEMENT} · "
+                              "meeting ruling 13 (exchange/RULINGS_2026-09-12.md:262) three ways: the suite green, a checker that "
+                              "wrote none of it signs at this pull request, and this basis in the commit", rmsg)
                 self.assertNotRegex(rmsg.split("Landing-Basis: ")[1], r"\bdoor\b|500\d", "the records basis names no door")
                 self.assertNotRegex(rmsg.split("Landing-Basis: ")[1].split("\n")[0], r'— "|"Yes"', "no word of ruling 279's line quoted")
                 stated = int(re.search(r"its diff, measured as the CI door measures it, is ([\d,]+) bytes", rmsg).group(1).replace(",", ""))
@@ -823,7 +1058,7 @@ class LandingEngine(unittest.TestCase):
         doors, makers = readmes["README-records-1-doors.md"], readmes["README-records-1-makers.md"]
         self.assertRegex(doors, r"\| `DOOR-FX1-a-5001\.md` \| door 5001 \| first \| REFUSED \| its save header was re-cut \|")
         self.assertRegex(doors, r"\| `DOOR-FX1-a-r2-5001\.md` \| door 5001 \| 2 \| SAFE \| — \|")
-        self.assertRegex(makers, r"\| `M-FX1-5002-report\.md` \| maker 5002 \| first \| in the report \| — \|")
+        self.assertRegex(makers, r"\| `M-FX1-5002-report\.md` \| maker 5002 \| first \| see its last line \| — \|")
         rows = 0
         with mock.patch.object(carry, "home", lambda: HOME):       # each row's bytes cell is its carried file's bytes
             for text in readmes.values():
@@ -1226,6 +1461,105 @@ class LandingEngine(unittest.TestCase):
                 self.m["decisions"][0].update(typed)
                 self.refuses("dry", fragment)
 
+    def test_a_decision_id_that_is_not_an_advisory_id_refuses_on_every_route(self):
+        """A decision's id is an advisory id, a capital A or R and a number (`texts.ADVISORY_ID`), on the held lane
+        route, the held file route and the carried route. An id made of a held report's bold-line words would print
+        them, and a B id would print a blocking finding under the advisories' head: each refuses, and its words are in
+        no output. An A id still renders."""
+        x = "exchange/session/"
+        held, mark = x + "DOOR-FX1-a-r2-5001.md", "QZBOLDWORDSQZ"
+        put(self.root / "hand" / x, "DOOR-FX1-a-r2-5001.md",
+            report("# DOOR 5001, round 2: the ordinary door on FX-1",
+                   f"## BLOCKING\n\n**B1. A held finding.**\n\n## Advisory\n\n**A1. A fixture advisory.**\n\n"
+                   f"**Bold words {mark}. Then more.**", "SAFE"))
+        on_main = "evidence/doors/fx-0-2026-10-01/DOOR-FX0-a-r2-5001.md"     # door 7003's A12: main's copy, the fourth route
+        for route in ("held-lane", "held-file", "carried", "main-copy"):
+            if route == "main-copy":
+                self.main_moves(on_main, report("# DOOR 5001, round 2: the ordinary door on FX-0",
+                                                f"## BLOCKING\n\n**B1. A finding on main.**\n\n## Advisory\n\n"
+                                                f"**A1. An advisory on main.**\n\n**Bold words {mark}. Then more.**", "SAFE"))
+            for typed in (f"Bold words {mark}", "B1", "A1 and B1"):
+                with self.subTest(route=route, id=typed):
+                    shutil.rmtree(self.root / "out", ignore_errors=True)
+                    self.fresh_manifest()
+                    if route in ("held-lane", "held-file"):
+                        self.m["records"]["lane"] = [r for r in self.m["records"]["lane"] if r["path"] != held]
+                        self.m["records"]["not_carried"] = [{"path": held, "why": "held for the fixture's founder"}]
+                    self.m["decisions"][0].update(id=typed, **({"file": held} if route == "held-file" else
+                                                               {"file": on_main} if route == "main-copy" else {}))
+                    rc, out = self.engine("dry")
+                    self.assertEqual(rc, 1, out[-600:])
+                    self.assertIn("REFUSE: door 5001's round-2 decision names an id that is not an advisory id (a capital A "
+                                  "or R and a number from 1 to 99 with no leading zero), so it is not printed", out)
+                    self.assertNotIn(mark, out)
+                    o = self.root / "out"
+                    for p in (o.iterdir() if o.is_dir() else []):
+                        if p.suffix in (".txt", ".md"):
+                            self.assertNotIn(mark, p.read_text(encoding="utf-8"), p.name)
+        with self.subTest(route="held-lane", id="A1"):
+            shutil.rmtree(self.root / "out", ignore_errors=True)
+            self.fresh_manifest()
+            self.m["records"]["lane"] = [r for r in self.m["records"]["lane"] if r["path"] != held]
+            self.m["records"]["not_carried"] = [{"path": held, "why": "held for the fixture's founder"}]
+            self.passes("dry")
+            self.assertIn("- door 5001's round-2 A1: left, as named", (self.root / "out/land-msg.txt").read_text())
+        with self.subTest(route="main-copy", id="A1"):
+            shutil.rmtree(self.root / "out", ignore_errors=True)
+            self.fresh_manifest()
+            self.m["decisions"][0].update(id="A1", file=on_main)
+            self.passes("dry")
+            self.assertIn("- door 5001's round-2 \"**A1. An advisory on main.**\": left, as named",
+                          (self.root / "out/land-msg.txt").read_text())
+
+    def test_a_B_heading_in_the_CI_doors_form_is_quoted_with_its_ground(self):
+        """A carried refusal headed as the CI door heads one, `**B<n> — <words>.` then its ground in the same bold run, is
+        quoted in its door's own words, ground and all; a bold run that does not begin with B and a number is no B
+        heading, so its report is still retold by heading and last line."""
+        x = "exchange/session/"
+        for case, bold, quoted in (("CI form", "**B1 — BLOCKING. The fixture's ground, QZGROUNDQZ.**", True),
+                                   ("no B number", "**Blocking — the fixture's ground, QZGROUNDQZ.**", False)):
+            with self.subTest(case=case):
+                self.setUp()
+                put(self.root / "hand" / x, "DOOR-FX1-a-5001.md",
+                    report("# DOOR 5001: the ordinary door on FX-1, first read", f"## BLOCKING\n\n{bold}", "REFUSED"))
+                self.fresh_manifest()
+                self.passes("dry")
+                msg = (self.root / "out/land-msg.txt").read_text(encoding="utf-8")
+                line = next(ln for ln in msg.split("\n") if ln.startswith("- `DOOR-FX1-a-5001.md`"))
+                self.assertEqual(f'"{bold}"' in line, quoted, line)
+                self.assertEqual(texts.NO_B in line, not quoted, line)
+
+    def test_the_hands_fields_are_labelled_as_the_hands_words_in_the_message_and_the_entry(self):
+        """The message's label for what the unit does not do says whose words follow, as its checker-moves label does,
+        and the log entry labels the checker moves it carries, as the banner does."""
+        self.m["substance"]["checker_moves"] = "- the fixture's anchor moves with its new trigger;"
+        self.passes("dry")
+        o = self.root / "out"
+        msg, ent = ((o / n).read_text(encoding="utf-8") for n in ("land-msg.txt", "log-entry.txt"))
+        self.assertIn("\n\nWhat it does not do, in the hand's words:\n- it does not close the fixture's ceiling;\n", msg)
+        self.assertIn("\n\nThe checker moves, in the hand's words:\n- the fixture's anchor moves with its new trigger;\n", msg)
+        self.assertNotIn("as the code names it", msg)
+        self.assertIn("The fold flips `folded` once. The checker moves, in the hand's words: The fixture's anchor moves with "
+                      "its new trigger.", ent.split("\n")[3])
+
+    def test_a_held_safe_report_and_a_writers_home_token_are_said_plainly(self):
+        """A held door report that ends SAFE is named without its ending, and the doors count says that a held door
+        report's ending is given only where it is REFUSED. The code lane's README says that a `<HOME>` the engine did not
+        write, in a file with no header line saying so or beyond the number that line gives, is the report's own text."""
+        x = "exchange/session/DOOR-FX1-b-r2-5004.md"
+        self.m["records"]["lane"] = [r for r in self.m["records"]["lane"] if r["path"] != x]
+        self.m["records"]["not_carried"] = [{"path": x, "why": "held for the fixture's founder"}]
+        self.passes("dry")
+        o = self.root / "out"
+        msg, banner = ((o / n).read_text(encoding="utf-8") for n in ("land-msg.txt", "banner.txt"))
+        said = "a held door report's ending is given only where it is REFUSED, the one test made of its last line"
+        for t in (msg, banner):
+            self.assertIn(said, t)
+            self.assertNotIn("DOOR-FX1-b-r2-5004.md`, not carried, ends", t)
+        for g in ("doors", "makers"):
+            self.assertIn("every other `<HOME>`, in a file with no such header or beyond that number, is the report's own "
+                          "text.", " ".join((o / f"README-{g}.md").read_text(encoding="utf-8").split()))
+
     def test_the_trailers_the_unit_id_and_the_joins_have_their_shapes(self):
         cases = [("co_author", lambda m: m["basis"].update(co_author="Claude Fable 5.1, after round 7 on 2026-10-14"),
                   "[basis].co_author is not a name and a version"),
@@ -1262,7 +1596,7 @@ class LandingEngine(unittest.TestCase):
             for k, part in enumerate(lane["parts"], 1):
                 # The real records generator is also used by part_bytes; inspect each part's actual message.
                 self.assert_records_correction(texts.records_message(c, lane, k, "a fixture cap measurement"), k)
-                if len(part) > 1:            # a part of one file over the threshold alone is ruling 290's remainder
+                if len(part) > 1:            # a part of one file over the threshold alone is let through
                     self.assertLessEqual(carry.part_bytes(c, part, lane, k), 11_000)
             self.m["records"]["split_bytes"] = 900_000
             c = checks.Ctx(manifest.load(self.write_manifest()), self.clone, self.root / "hand", TODAY, False)
@@ -1271,7 +1605,16 @@ class LandingEngine(unittest.TestCase):
         lane = {"limit": 9_500, "cap": 800_000}
         with self.assertRaisesRegex(landing.Refused, "over the hand's 9,500-byte threshold, with 2 files: the split failed"):
             carry.size_line(9_501, lane, 2)
-        self.assertIn("ruling 290's remainder", carry.size_line(9_501, lane, 1))
+        # door 7003's A5: one file over the threshold and under the CI door's cap is let through, and is not called
+        # ruling 290's remainder, nor said to be beyond the CI door; over the cap it is the remainder
+        under_cap, over_cap = carry.size_line(9_501, lane, 1), carry.size_line(800_001, lane, 1)
+        self.assertIn("9,501 bytes, against the hand's 9,500-byte threshold under ruling 290 (the CI door's cap is 800,000), "
+                      "over it with one file alone, which no split makes smaller, and within that cap", under_cap)
+        self.assertNotIn("remainder", under_cap)
+        self.assertNotIn("inability to judge", under_cap)
+        self.assertIn("800,001 bytes, against the hand's 9,500-byte threshold under ruling 290 (the CI door's cap is 800,000), "
+                      "over it with one file alone: ruling 290's remainder", over_cap)
+        self.assertIn("with the CI door's inability to judge it recorded and never counted as an approval", over_cap)
 
     def test_a_code_PR_over_the_threshold_refuses_naming_what_to_move(self):
         self.m["records"]["split_bytes"] = 5_000
@@ -1305,8 +1648,9 @@ class LandingEngine(unittest.TestCase):
             self.assertIsNone(gate.hold(None))
 
     def test_another_gates_oracle_is_seen_by_its_python_executable(self):
-        """A Python interpreter running `evals/run_evals.py` holds the gate; a process that only names the path (a
-        shell, `pgrep -f`, `awk`, an editor) does not; an unreadable process table refuses."""
+        """A Python interpreter running `evals/run_evals.py` holds the gate, one whose basename only contains `python`
+        (`ipython3`, `bpython`, `micropython`, `cpython3`) included; a process that only names the path (a shell,
+        `pgrep -f`, `awk`, an editor) does not; an unreadable process table refuses."""
         t = tempfile.TemporaryDirectory()
         self.addCleanup(t.cleanup)
         venv = Path(t.name) / "venv dir/bin/python3"           # a `--copies` venv stub at a whitespace path (6456 A1)
@@ -1318,7 +1662,8 @@ class LandingEngine(unittest.TestCase):
                  "python3.12 -I /tmp/x/evals/run_evals.py",
                  f"{venv} evals/run_evals.py",                                    # its own path holds whitespace
                  "python3.13t evals/run_evals.py", "python3.7m evals/run_evals.py",   # free-threaded, ABI-suffixed
-                 "python3.12-dbg evals/run_evals.py", "pypy3 evals/run_evals.py"]
+                 "python3.12-dbg evals/run_evals.py", "pypy3 evals/run_evals.py",
+                 *(f"{name} evals/run_evals.py" for name in ("ipython3", "bpython", "micropython", "cpython3"))]
         admits = ["/bin/zsh -c ps -axo args= | awk '/evals/run_evals.py/' | wc -l",   # each names the literal path, so
                   "pgrep -f evals/run_evals.py",                                     # each bites without the
                   "awk /evals/run_evals.py/",                                        # executable test (6455 A5)
@@ -1527,6 +1872,163 @@ class LandingEngine(unittest.TestCase):
         m["unit"]["base"] = self.fx.base
         self.m = m
         self.refuses("check", "2026-10-12 — the predecessor's entry\" 0 times, not once")
+
+    def test_a_merge_tree_that_prints_no_tree_refuses(self):
+        """H2 (6557 A1; engine follow-up, item e): when `git merge-tree` fails and prints no tree, the engine refuses with
+        that reason. Real git fails here: the call reaches git with a merge base that names no object."""
+        m = self.m
+        m["unit"].update(id="FX-2", title="every fixture cut onto a predecessor lands", branch="claude/fx2-5006",
+                         tip=self.fx.fx2_tip)
+        m["merge"] = {"mechanics": "merge-tree", "predecessor_tip": self.fx.pred, "file": [
+            {"path": "exchange/CHECKER_CHANGES.md", "strategy": "register-append", "clean_ok": True},
+            {"path": "ARCHITECTURE_MAP.md", "strategy": "regenerate-map"}]}
+        m["substance"]["what_it_is"] = 'Its module opens: "FIXTURE-2 — CUT ONTO ITS PREDECESSOR."'
+        real = merge.run
+
+        def no_base(argv, **kw):
+            if "merge-tree" in [str(a) for a in argv]:
+                argv = [f"--merge-base={'0' * 40}" if str(a).startswith("--merge-base=") else a for a in argv]
+            return real(argv, **kw)
+        with mock.patch.object(merge, "run", no_base):
+            self.refuses("dry", "git merge-tree printed no tree")
+
+    def test_a_re_keyed_migration_left_staged_refuses(self):
+        """H9 (6557 A1; engine follow-up, item e): a re-keyed migration's old file put back in the index and on disk just
+        before the compare (as if `merge.migration_rekey` had left it) refuses at `merged.after`'s staged-set compare."""
+        self.main_moves("db/migrations/0003_main.sql", "SELECT 1;\n")
+        self.m["merge"]["file"].append({"path": "db/migrations/0003_c.sql", "strategy": "migration-rekey"})
+        real = merged.after
+
+        def left(c, w, records):
+            git(w, "checkout", c.tip, "--", "db/migrations/0003_c.sql")
+            return real(c, w, records)
+        with mock.patch.object(merged, "after", left):
+            self.refuses("dry", "the staged set is not the branch-side files and the records: extra ['db/migrations/0003_c.sql']")
+
+    def test_a_stray_staged_path_refuses_at_the_staged_set_compare(self):
+        """I10 (engine follow-up, item e): a path staged beside the branch-side files and the records (here one added to
+        the index just before the compare) refuses at `merged.after`'s staged-set compare."""
+        real = merged.after
+
+        def stray(c, w, records):
+            put(w, "packages/spine/stray.py", "STRAY = 1\n")
+            git(w, "add", "packages/spine/stray.py")
+            return real(c, w, records)
+        with mock.patch.object(merged, "after", stray):
+            self.refuses("dry", "the staged set is not the branch-side files and the records: extra ['packages/spine/stray.py']")
+
+    # ---- each thin catalogue row's check, made to refuse by a tamper of the clone just before it (item D) ---------
+    def test_the_merged_state_compares_each_refuse_a_tamper_just_before_them(self):
+        """H10, H11, H18 and I12 (`merged.after`): the staged clone tampered just before the compares. A branch-side file
+        edited on disk only (H10) or staged too (H11); a main-side file edited on disk (H18); a carried record edited on
+        disk after it was staged (I12). Each refuses with its own row's line, and no earlier check refuses."""
+        unit = "packages/spine/unit.py"
+        cases = [("H10", lambda w, rec: put(w, unit, "TAMPERED = 1\n"), f"{unit} on disk is not the tip's blob"),
+                 ("H11", lambda w, rec: (put(w, unit, "TAMPERED = 1\n"), git(w, "add", unit)),
+                  f"{unit} in the index is not the tip's blob"),
+                 ("H18", lambda w, rec: put(w, "packages/spine/other.py", "OTHER = 2\n"),
+                  "the working tree differs from the index after staging"),
+                 ("I12", lambda w, rec: (Path(w) / rec[0]).write_text((Path(w) / rec[0]).read_text() + "tampered\n"),
+                  "the working tree differs from the index after staging")]
+        real = merged.after
+        for row, tamper, line in cases:
+            with self.subTest(row=row):
+                self.setUp()
+
+                def tampered(c, w, records, tamper=tamper):
+                    tamper(w, sorted(records))
+                    return real(c, w, records)
+                with mock.patch.object(merged, "after", tampered):
+                    self.refuses("dry", line)
+
+    def test_the_migration_anchors_each_refuse_a_tamper_just_before_them(self):
+        """H24 and H27 (`merged.migrations`): the merged test_migrations.py tampered on disk just before the reading. A
+        second ALWAYS anchor assertion (H24); L6 reading ALLOWED_WEAKENINGS without its default while the unit's new
+        migration has no key (H27)."""
+        tm = "packages/spine/tests/test_migrations.py"
+
+        def second(w):
+            s = (Path(w) / tm).read_text()
+            put(w, tm, s + "\n# " + merge.ALWAYS.search(s).group(0) + "\n")
+
+        def no_default(w):
+            put(w, tm, (Path(w) / tm).read_text().replace("ALLOWED_WEAKENINGS.get(version, [])", "ALLOWED_WEAKENINGS[version]"))
+        cases = [("H24", second, "test_migrations.py holds 2 ALWAYS anchor assertions, not one"),
+                 ("H27", no_default, "a new migration has no ALLOWED_WEAKENINGS key, and L6 no longer reads "
+                                     "ALLOWED_WEAKENINGS.get(version, [])")]
+        real = merged.migrations
+        for row, tamper, line in cases:
+            with self.subTest(row=row):
+                self.setUp()
+
+                def tampered(c, w, tamper=tamper):
+                    tamper(w)
+                    return real(c, w)
+                with mock.patch.object(merged, "migrations", tampered):
+                    self.refuses("dry", line)
+
+    def test_a_register_heading_the_tip_adds_twice_refuses(self):
+        """H21 (`merge.register_append`): a tip whose register addition carries its entry's heading twice refuses at
+        the heading count, before the entry is numbered."""
+        side = self.root / "twice"
+        git(self.root, "clone", "-q", "--template=", str(self.clone), str(side))
+        git(side, "checkout", "-q", "-b", "claude/fx1-twice", self.fx.tip)
+        r = (side / "exchange/CHECKER_CHANGES.md").read_text()
+        put(side, "exchange/CHECKER_CHANGES.md", r + "\n## 32 (provisional) · 2026-10-14 — the fixture unit's checker move\n")
+        git(side, "commit", "-q", "-am", "FX-1: the entry's heading twice")
+        tip = git(side, "rev-parse", "HEAD")
+        git(self.clone, "fetch", "-q", str(side), f"{tip}:refs/heads/claude/fx1-twice")
+        self.m["unit"].update(branch="claude/fx1-twice", tip=tip)
+        self.refuses("dry", "the unit's register headings do not stand once each in the merged register")
+
+    def test_the_basis_reading_refuses_a_message_tampered_just_before_it(self):
+        """T14 and T15 (`__main__.basis_reads`): the generated message tampered on disk just before the tree's own
+        evals/check_landing.py reads it. Its Landing-Basis key broken, so no basis reads (T14); its date moved, so the
+        basis reads but does not open as the manifest declares (T15)."""
+        cases = [("T14", ("Landing-Basis: ", "Landing-Basis-Broken: "), "check_landing.py --message reads no basis in the message"),
+                 ("T15", ("Landing-Basis: founder 2026-10-14", "Landing-Basis: founder 2026-10-13"),
+                  "the message's basis does not open as the manifest declares")]
+        real = cli.basis_reads
+        for row, (old, new), line in cases:
+            with self.subTest(row=row):
+                self.setUp()
+
+                def tampered(c, w, msg_path, records=False, old=old, new=new):
+                    p = Path(msg_path)
+                    self.assertIn(old, p.read_text())
+                    p.write_text(p.read_text().replace(old, new))
+                    return real(c, w, msg_path, records)
+                with mock.patch.object(cli, "basis_reads", tampered):
+                    self.refuses("dry", line)
+
+    def test_the_write_checks_each_refuse_a_tamper_of_the_clone_just_before_the_write(self):
+        """W2, W3, W5, W6 and W7 (`write.write`): the clone tampered just before the write. The wrapped banner holding the
+        Now anchor (W2); the log's last newline gone (W3); a line of the log edited (W5); a line of fix_plan.md removed
+        (W6); an untracked file left beside the edits (W7). Each refuses with its own row's line."""
+        log, plan = Path(landing.LOG), Path(landing.FIX_PLAN)
+        cases = [("W2", None, "the banner would not be an insertion only"),
+                 ("W3", lambda d: put(d, log, (d / log).read_text().rstrip("\n")),
+                  "the entry is not six lines appended after a blank line"),
+                 ("W5", lambda d: put(d, log, (d / log).read_text().replace("It stays.", "It moved.")),
+                  "a line was removed; discard the clone's edits"),
+                 ("W6", lambda d: put(d, plan, (d / plan).read_text().replace("# fix_plan\n", "", 1)),
+                  "a line was removed; discard the clone's edits"),
+                 ("W7", lambda d: put(d, "stray.txt", "left\n"),
+                  "the residue is not the staged files and the two edits: extra ['?? stray.txt']")]
+        real, wrap = write.write, write.wrap_banner
+        for row, tamper, line in cases:
+            with self.subTest(row=row):
+                self.setUp()
+
+                def tampered(c, d, banner, ent, pii, tamper=tamper):
+                    tamper(Path(d))
+                    return real(c, d, banner, ent, pii)
+                with contextlib.ExitStack() as stack:
+                    if tamper:
+                        stack.enter_context(mock.patch.object(write, "write", tampered))
+                    else:
+                        stack.enter_context(mock.patch.object(write, "wrap_banner", lambda t: wrap(t) + landing.NOW_ANCHOR))
+                    self.refuses("dry", line)
 
     def test_the_person_data_guard_refuses_a_receipt_shape_and_a_digest_claim(self):
         cases = [("J3", "Token " + "Zq" * 21 + "x here."), ("J4", "0" * 64 + "  some/path.md")]
@@ -1748,15 +2250,16 @@ class LandingEngine(unittest.TestCase):
         self.passes("dry")
         o = self.root / "out"
         msg, banner, ent = ((o / n).read_text(encoding="utf-8") for n in ("land-msg.txt", "banner.txt", "log-entry.txt"))
-        no_b = ", and it holds no `**B<n>.` heading for the engine to quote"
+        no_b = ", and it holds no `**B<n>.` or `**B<n> — <words>.` heading for the engine to quote"
         self.assertIn(f"- `DOOR-FX1-a-5001.md` (door 5001, its first read), which opens \"DOOR 5001: the ordinary door on FX-1, first read\": REFUSED{no_b}"
                       " — in the records lane, part 1;", msg)
         self.assertIn(f"Door 5001, its first read, `DOOR-FX1-a-5001.md`, which opens \"DOOR 5001: the ordinary door on FX-1, first read\": REFUSED{no_b}.", banner)
-        self.assertIn("quotes in its door's own words every refusal it carries that holds a `**B<n>.` heading; "
-                      "`DOOR-FX1-a-5001.md` ends REFUSED with none, retold by heading and last line.", ent)
-        self.assertIn("The doors, in their reports' own words: 4 door reports carried, of the 4 door reports on this unit, "
-                      "1 ending REFUSED and 3 ending SAFE; `DOOR-FX1-a-5001.md` ends REFUSED with no `**B<n>.` heading, retold "
-                      "by heading and last line:", msg)
+        self.assertIn("(one named only inside a quotation or a pasted heading is not listed); `DOOR-FX1-a-5001.md` ends "
+                      "REFUSED with no `**B<n>.` or `**B<n> — <words>.` heading, retold by heading and last line.", ent)
+        self.assertIn("The doors. 4 door reports carried, of the 4 door reports the hand saved and this manifest names as of this commit "
+                      "(a report written after this commit, such as the CI door's review of this pull request, is not counted); of the carried, 1 ending REFUSED and 3 ending SAFE; "
+                      "`DOOR-FX1-a-5001.md` ends REFUSED with no `**B<n>.` or `**B<n> — <words>.` heading, retold by heading and last line. Each "
+                      "carried door report", msg)
         for t in (msg, banner, ent):
             self.assertNotRegex(t, r"(?i)found nothing|no finding|because")
         self.assertEqual(ent.count("\n"), 6)
@@ -1770,26 +2273,28 @@ class LandingEngine(unittest.TestCase):
         self.m["records"]["not_carried"] = [{"path": x, "why": "held for the fixture's founder"}]
         self.passes("dry")
         ent = (self.root / "out/log-entry.txt").read_text(encoding="utf-8")
-        self.assertIn("quotes in its door's own words every refusal it carries that holds a `**B<n>.` heading; "
-                      "`DOOR-FX1-a-5001.md`, not carried, ends REFUSED and is not quoted.", ent)
+        self.assertIn("(one named only inside a quotation or a pasted heading is not listed); no carried report ends "
+                      "REFUSED; `DOOR-FX1-a-5001.md`, not carried, ends REFUSED and is not quoted.", ent)
         self.assertNotIn("every refusal in its door's own words.", ent)
         # 6476 B3: the message and the banner say on their own what their doors count counts, name the held report
         # that ends REFUSED as not quoted, and count the records lane against the unit's other reports; the entry and the
         # code lane's README name the held report (texts.record_facts, shared by the three texts)
         o = self.root / "out"
         msg, banner, readme = ((o / n).read_text(encoding="utf-8") for n in ("land-msg.txt", "banner.txt", "README-doors.md"))
-        self.assertIn("The doors, in their reports' own words: 3 door reports carried, of the 4 door reports on this unit, "
-                      "3 ending SAFE; `DOOR-FX1-a-5001.md`, not carried, ends REFUSED and is not quoted:", msg)
-        self.assertIn("THE DOORS. 3 carried door reports, of the 4 door reports on this unit, read it: 3 ending SAFE; "
-                      "`DOOR-FX1-a-5001.md`, not carried, ends REFUSED and is not quoted.", banner)
-        self.assertIn("the records lane carries 4 reports of the unit's other 5 in 1 pull request after this one (ruling 279), "
-                      "and `DOOR-FX1-a-5001.md` is not carried.", banner)
+        self.assertIn("The doors. 3 door reports carried, of the 4 door reports the hand saved and this manifest names as of this commit "
+                      "(a report written after this commit, such as the CI door's review of this pull request, is not counted); of the carried, 3 ending SAFE; `DOOR-FX1-a-5001.md`, "
+                      "not carried, ends REFUSED and is not quoted; a held door report's ending is given only where it is REFUSED, the one test made of its last line. Each carried door report", msg)
+        self.assertIn("THE DOORS. 3 carried door reports read it, of the 4 door reports the hand saved and this manifest names as of this commit "
+                      "(a report written after this commit, such as the CI door's review of this pull request, is not counted); of the carried, 3 ending SAFE; `DOOR-FX1-a-5001.md`, "
+                      "not carried, ends REFUSED and is not quoted; a held door report's ending is given only where it is REFUSED, the one test made of its last line.", banner)
+        self.assertIn("the records lane carries 4 reports of the 5 other reports the hand saved and this manifest names as of this commit in 1 "
+                      "pull request after this one (ruling 279), and `DOOR-FX1-a-5001.md` is not carried.", banner)
         for t in (msg, ent):
-            self.assertIn("The records lane (ruling 279) carries 4 reports, 2 door and 2 maker or investigator, of the unit's "
-                          "other 5, in 1 pull request after this one", t)
+            self.assertIn("The records lane (ruling 279) carries 4 reports, 2 door and 2 maker or investigator, of the 5 other "
+                          "reports the hand saved and this manifest names as of this commit, in 1 pull request after this one", t)
         self.assertIn("Not carried: `DOOR-FX1-a-5001.md`, named in the landing message with the hand's reason. The landing", ent)
-        self.assertIn("Of the unit's other 5 reports, 4 follow in the records lane and 1 named in the landing message is not "
-                      "carried;", readme)
+        self.assertIn("Of the 5 other reports the hand saved and this manifest names as of this commit, 4 follow in the records lane and 1 "
+                      "named in the landing message is not carried;", readme)
         self.assertNotRegex(readme, r"The unit's other \d+ reports? follow")
         for t in (msg, banner, ent):
             self.assertNotRegex(t, r"the unit's other \d+ reports?,|the other \d+ reports? in|own words: \d+ door reports? on this unit|reports? read this unit")
@@ -1804,9 +2309,131 @@ class LandingEngine(unittest.TestCase):
         self.assertIn("first read\": REFUSED, \"**B1. The fixture's first finding wraps onto a second line.**\" — in the records "
                       "lane, part 1;", msg)
         self.assertIn("`DOOR-FX1-a-5001.md`, REFUSED: \"**B1. The fixture's first finding wraps onto a second line.**\".", banner)
-        self.assertIn("The landing message carries every ruling it cites with its line and every refusal in its door's own "
-                      "words.", ent)
-        self.assertNotIn("holds no `**B<n>.` heading", msg + banner)
+        self.assertIn("The landing message lists, each with its line, every ruling its own words cite (one named only "
+                      "inside a quotation or a pasted heading is not listed); it quotes in its writer's own words each carried "
+                      "report's refusal that holds a `**B<n>.` or `**B<n> — <words>.` heading, `DOOR-FX1-a-5001.md`.", ent)
+        self.assertNotIn("holds no `**B<n>.` or `**B<n> — <words>.` heading", msg + banner)
+
+    def test_every_carried_refusal_the_texts_name_is_retold_or_quoted_where_they_say_so(self):
+        """7003's B1, through the real `record_facts` (no mock): the records lane carries an independent review and a
+        maker's report, each ending REFUSED with no B heading, and an investigator's report ending REFUSED with a B
+        heading in each of `B_HEAD`'s forms. In the message, the banner and the log entry, every report a text calls
+        retold has its heading where it is retold, every report it calls quoted has its B headings there, and every
+        carried report that ends REFUSED is named. The log entry's sentence speaks of the landing message, so the
+        reports it calls retold or quoted are looked for in the message."""
+        x = "exchange/session/"
+        rows = {"REVIEW-FX1-5014.md": report("Worker5014 — independent review of FX-1. Built none of the candidate.",
+                                             "Read it.", "REFUSED"),
+                "M-FX1-5015-report.md": report("MAKER 5015: FX-1, a cut it would not stand behind", "Stopped.", "REFUSED"),
+                "INV-FX1-5016.md": report("INVESTIGATOR 5016: the fixture's second question",
+                                          "**B1. The fold's quiet flag, first.**\n\n**B2 — BLOCKING. The fold's quiet\n"
+                                          "flag, again in the CI form.**", "REFUSED")}
+        for name, text in rows.items():
+            put(self.root / "hand" / x, name, text)
+            h = self.root / "hand" / x / name
+            self.m["records"]["lane"].append({"path": x + name, "sha256": landing.sha256(h.read_bytes()),
+                                             "last": landing.last_line(h.read_text())})
+        with mock.patch.object(texts, "generate", wraps=texts.generate) as generated:
+            self.passes("dry")
+        c, f, lane = generated.call_args_list[0].args
+        o = self.root / "out"
+        msg, banner, ent = ((o / n).read_text(encoding="utf-8") for n in ("land-msg.txt", "banner.txt", "log-entry.txt"))
+        refused = {r["name"]: r for r in lane["code"] + lane["records"] if r["last"] == "REFUSED"}
+        self.assertTrue({"REVIEW-FX1-5014.md", "M-FX1-5015-report.md", "INV-FX1-5016.md"} <= set(refused), sorted(refused))
+        self.assertEqual(len(refused["INV-FX1-5016.md"]["b"]), 2)
+
+        def said(text, phrase):
+            """The names in backticks of each clause (split at "; " and ". ") that holds the phrase."""
+            return {n for cl in re.split(r"; |\. ", text) if phrase in cl for n in re.findall(r"`([^`]+\.md)`", cl)}
+        for label, text, teller in (("message", msg, msg), ("banner", banner, banner), ("log entry", ent, msg)):
+            retold, quoted = said(text, "retold by heading and last line"), said(text, "own words")
+            for n in retold:
+                self.assertTrue(refused[n]["heading"] in teller, f"{label} calls {n} retold; its heading is not there")
+            for n in quoted:
+                for b in refused[n]["b"]:
+                    self.assertTrue(b in teller, f"{label} calls {n} quoted; a B heading of it is not there")
+            for n, r in refused.items():
+                self.assertTrue(f"`{n}`" in text, f"{label} does not name the carried refusal {n}")
+        for n in ("REVIEW-FX1-5014.md", "M-FX1-5015-report.md"):
+            self.assertIn(n, said(ent, "retold by heading and last line"))
+        self.assertIn("INV-FX1-5016.md", said(ent, "own words"))
+
+    def test_a_CI_form_B_heading_whose_words_wrap_before_its_full_stop_is_quoted_joined(self):
+        """Door 7004's A3 (its case iv): a CI-form B heading whose words wrap once before its full stop is a B heading,
+        quoted joined in the message and the banner, so `NO_B` never says the report holds none; one split by a blank
+        line is not one, and is retold with `NO_B`."""
+        p = self.root / "hand/exchange/session/DOOR-FX1-a-5001.md"
+        kept = p.read_text()
+        old = "**B1. The fixture's first finding\nwraps onto a second line.**"
+        for case, body, quoted in (("wrapped once", "**B1 — a wrapped\n   ground QZWRAPQZ.**", "**B1 — a wrapped ground QZWRAPQZ.**"),
+                                   ("across a blank line", "**B1 — a split\n\nground QZBLANKQZ.**", None)):
+            with self.subTest(case=case):
+                p.write_text(kept.replace(old, body))
+                self.pin_hand()
+                self.passes("dry")
+                o = self.root / "out"
+                msg, banner = ((o / n).read_text(encoding="utf-8") for n in ("land-msg.txt", "banner.txt"))
+                line = next(ln for ln in msg.split("\n") if ln.startswith("- `DOOR-FX1-a-5001.md`"))
+                if quoted:
+                    self.assertIn(f'REFUSED, "{quoted}"', line)
+                    self.assertIn(f'REFUSED: "{quoted}".', banner)
+                    self.assertNotIn(texts.NO_B, line)
+                else:
+                    self.assertIn(f"REFUSED{texts.NO_B}", line)
+                    self.assertNotIn("QZBLANKQZ", msg + banner)
+
+    def test_the_code_message_passes_the_trees_person_data_guard_before_it_is_written(self):
+        """Door 7004's A2: the code message is guarded like every other generated text. A carried door report that ends
+        SAFE holds a CI-form B heading whose words wrap after its full stop; the message quotes it joined, so the joined
+        words stand in the message and in no carried file. The spy flags only the joined form (fictional: a marker, no
+        person-data shape), and the dry refuses with the guard's line, which prints the kind and no value."""
+        p = self.root / "hand/exchange/session/DOOR-FX1-b-r2-5004.md"
+        p.write_text(p.read_text().replace("**None.**", "**B1 — BLOCKING. The fixture's QZWRAP\nMARKQZ ground.**"))
+        self.pin_hand()
+        self.assertNotIn("QZWRAP MARKQZ", p.read_text())
+        with mock.patch.object(carry, "tree_pii_module", guard_spy(lambda t: "QZWRAP MARKQZ" in t)):
+            line = self.refuses("dry", "the person-data guard returns ['marker'] for land-msg.txt")
+        self.assertNotIn("QZWRAP", line)
+        self.assertFalse((self.root / "out" / "land-msg.txt").exists(), "nothing written before the guard")
+        self.passes("dry")                                      # the real guard: the fixture's words are lawful
+        self.assertIn("QZWRAP MARKQZ ground.**", (self.root / "out" / "land-msg.txt").read_text(encoding="utf-8"))
+
+    def test_each_banner_label_that_opens_the_hands_words_says_so(self):
+        """R4's class in the banner (the brief's item X): each label that opens a field the hand typed says whose words
+        follow, as the message's and the entry's labels do; the banner enters fix_plan.md, append-only history."""
+        import copy
+        rc, out = self.dried()
+        self.assertEqual(rc, 0, "the class's shared dry run refused: " + out[-600:])
+        c, f, lane = self._message_inputs
+        cc = copy.copy(c)
+        cc.m = copy.deepcopy(c.m)
+        cc.m["substance"]["checker_moves"] = "- the fixture's anchor moves with its new trigger;"
+        cc.m["substance"]["merge_note"] = "- the fixture's map is regenerated after the merge;"
+        with mock.patch.object(carry, "home", lambda: HOME):
+            banner = texts.banner_text(cc, f, lane)
+            with mock.patch.object(texts, "invariants", lambda f_: ""):        # a unit that moves each one
+                calm = texts.banner_text(cc, f, lane)
+        self.assertTrue(texts.invariants(f), "the fixture's invariants sentence is measured")
+        for label in ("WHAT IT IS, IN THE HAND'S WORDS. ", "WHAT IT DOES NOT DO, IN THE HAND'S WORDS. ",
+                      "THE CHECKER MOVES, IN THE HAND'S WORDS. ", "THE MERGE, IN THE HAND'S WORDS. ",
+                      "WHAT DOES NOT CHANGE, IN THE HAND'S WORDS, THEN AS MEASURED. "):
+            self.assertIn(label, banner)
+        self.assertIn("WHAT DOES NOT CHANGE, IN THE HAND'S WORDS. ", calm)     # no measured sentence follows
+        self.assertNotRegex(banner, r"UNIT'S OWN WORDS|AS THE CODE NAMES IT|THE CHECKER MOVES\. |WHAT DOES NOT CHANGE\. ")
+
+    def test_the_records_basis_states_what_ruling_279_decides_in_mains_words(self):
+        """Door 7004's A1, under root's engine ruling E9(c): the records Landing-Basis states the basis, what ruling 279
+        decides, in main's words, whatever the landing carried; the records paragraph and the Not carried list say what
+        was carried."""
+        rc, out = self.dried()
+        self.assertEqual(rc, 0, "the class's shared dry run refused: " + out[-600:])
+        c, f, lane = self._message_inputs
+        self.assertEqual(texts.RECORDS_STATEMENT, MAINS_RECORDS_STATEMENT)
+        for capline in ("under it", carry.size_line(lane["limit"] + 1, lane, 1)):
+            with mock.patch.object(carry, "home", lambda: HOME):
+                rmsg = texts.records_message(c, lane, 1, capline)
+            self.assertIn(f"ruling 279 (exchange/RULINGS_2026-10-14.md:5): {MAINS_RECORDS_STATEMENT} · meeting ruling 13 ",
+                          rmsg.split("Landing-Basis: ")[1])
 
     def test_a_ruling_the_texts_name_without_its_line_refuses(self):
         real = texts.law_list
@@ -1853,6 +2480,113 @@ class LandingEngine(unittest.TestCase):
                 joined = " ".join(write.wrap_banner("w " * k + ids).replace("> ", " ").split())
                 self.assertIn(ids, joined, (ids, k))
             self.assertTrue(opened, f"some prefix puts a number of {ids!r} at a line's start")
+
+    def test_the_counts_name_what_they_count_with_nothing_held(self):
+        """Doors 6571 A1, 6587 A1 and 6588 A1-A2 (engine follow-up, item b): with nothing held, every count of reports
+        names its population, the reports the hand saved and the manifest names as of the landing commit; the doors
+        count says a report written after the commit is not counted; the verdicts say they count the carried reports."""
+        self.passes("dry")
+        o = self.root / "out"
+        msg, banner, ent, readme = ((o / n).read_text(encoding="utf-8")
+                                    for n in ("land-msg.txt", "banner.txt", "log-entry.txt", "README-doors.md"))
+        self.assertIn("The doors. 4 door reports carried, of the 4 door reports the hand saved and this manifest names as of this commit "
+                      "(a report written after this commit, such as the CI door's review of this pull request, is not counted); of the carried, 1 ending REFUSED and 3 ending SAFE. Each "
+                      "carried door report, by its opening heading (cut at 240 characters) and its last line, with any `**B<n>.` or "
+                      "`**B<n> — <words>.` heading it holds, a home path in any of them written `<HOME>`:", msg)
+        self.assertIn("THE DOORS. 4 carried door reports read it, of the 4 door reports the hand saved and this manifest names as of this commit "
+                      "(a report written after this commit, such as the CI door's review of this pull request, is not counted); of the carried, 1 ending REFUSED and 3 ending SAFE.", banner)
+        self.assertIn("the records lane carries the other 5 reports the hand saved and this manifest names as of this commit in 1 pull request "
+                      "after this one (ruling 279).", banner)
+        for t in (msg, ent):
+            self.assertIn("The records lane (ruling 279) carries the other 5 reports the hand saved and this manifest names as of this commit, 3 "
+                          "door and 2 maker or investigator, in 1 pull request after this one", t)
+        self.assertIn("The 5 other reports the hand saved and this manifest names as of this commit follow in the records lane", readme)
+        for t in (msg, banner, ent, readme):
+            self.assertNotRegex(t, r"door reports? on this unit|the unit's other|in their reports' own words")
+
+    def test_a_ruling_named_only_in_a_quoted_heading_is_not_claimed_as_listed(self):
+        """Door 6587's A2 (engine follow-up, item c): a door's heading, quoted in the message, names a ruling the law list
+        does not carry, because `named_rulings` sets quotations aside. The log entry's sentence is true of that: it claims
+        only the rulings the message's own words cite, and says a ruling named inside a quotation is not listed."""
+        p = self.root / "hand/exchange/session/DOOR-FX1-b-r2-5004.md"
+        p.write_text(p.read_text().replace("the second door on FX-1", "the second door on FX-1, under ruling 64"))
+        self.pin_hand()
+        self.passes("dry")
+        msg, ent = ((self.root / "out" / n).read_text(encoding="utf-8") for n in ("land-msg.txt", "log-entry.txt"))
+        self.assertIn("the second door on FX-1, under ruling 64\"", msg)           # the case: quoted, named
+        self.assertNotIn("- ruling 64,", msg)                                       # and not in the law list
+        self.assertNotIn("every ruling it cites with its line", ent)
+        self.assertIn("The landing message lists, each with its line, every ruling its own words cite (one named only "
+                      "inside a quotation or a pasted heading is not listed)", ent)
+
+    def test_with_no_carried_refusal_the_entry_says_so_plainly(self):
+        """Door 6588's A7 (engine follow-up, item c): when no carried report ends REFUSED, the log entry says so, and
+        claims nothing of refusals that do not exist."""
+        p = self.root / "hand/exchange/session/DOOR-FX1-a-5001.md"
+        p.write_text(report("# DOOR 5001: the ordinary door on FX-1, first read", "## BLOCKING\n\n**None.**", "SAFE"))
+        self.pin_hand()
+        self.passes("dry")
+        ent = (self.root / "out" / "log-entry.txt").read_text(encoding="utf-8")
+        self.assertIn("is not listed); no carried report ends REFUSED.", ent)
+        self.assertNotIn("every refusal", ent)
+        self.assertNotIn("REFUSED", (self.root / "out" / "land-msg.txt").read_text(encoding="utf-8").split("Reversal:")[0]
+                         .split("The doors")[1].split("The records.")[0])
+
+    def test_every_generated_text_copies_no_ruling_in_its_own_words(self):
+        """Ruling 241 over every text the engine generates (engine follow-up, item a): no run of 24 characters of the
+        engine's own words, in any branch's rendering, is also in one of the tree's rulings files, unless the run is a
+        citation, a path, a hex id, a session URL or a code identifier, or sits on a trailer a checker parses. A failure
+        names the text, the line and the run's length, never the run. What it does not check that the instrument does
+        (door 7004's A4): a quoted span of 12 to 23 characters; a quoted bold-id span (`"**A1. …**"`, which
+        `texts.unquoted` takes out); up to 23 characters beside the parsed Landing-Basis prefix; and a run across a line
+        that opens with `#`. The instrument the hand screens with stays the screen of record when a unit lands."""
+        rc, out = self.dried()
+        self.assertEqual(rc, 0, "the class's shared dry run refused: " + out[-600:])
+        c, f, lane = self._message_inputs
+        rendered = every_text(c, f, lane)
+        self.assertGreaterEqual(len(rendered), 60, sorted(rendered))
+        cite = "exchange/RULINGS_2026-09-24.md:78"         # the line the cite-64 render's basis cites
+        self.assertIn(f" 64 ({cite})", rendered["cite-64/log-entry.txt"])
+        self.assertIn("; no carried report ends REFUSED", rendered["no-refusal/log-entry.txt"])      # door 7004's A4
+        self.assertIn("written as `<HOME>` (ruling 287)", rendered["carried-header"])
+        self.assertEqual(r241_runs(rendered, lane), [], "(text, line, length) of each run a rulings file holds")
+
+    def test_every_ruling_a_code_landings_own_words_cite_has_its_law_list_row(self):
+        """Door 7003's A3 (must (c)'s guard): every ruling number each code-landing text cites in its own words
+        (`texts.unquoted`, quotations set aside), found by this test's own pattern, never `named_rulings`, has a law-list
+        row in that landing's message. A `(rulings N M …)` list is read whole; `RULING_REF` reads its first number only."""
+        rc, out = self.dried()
+        self.assertEqual(rc, 0, "the class's shared dry run refused: " + out[-600:])
+        c, f, lane = self._message_inputs
+        rendered = every_text(c, f, lane)
+        cited = re.compile(r"(?i)\brulings? (\d+(?:(?:, and |, | and | )\d+)*)\b")
+        tags = sorted({k.split("/")[0] for k in rendered if k.endswith("/land-msg.txt")})
+        self.assertGreaterEqual(len(tags), 10, tags)
+        for tag in tags:
+            rows = {int(n) for n in re.findall(r"^- ruling (\d+),", rendered[f"{tag}/land-msg.txt"], re.M)}
+            for name in [k for k in rendered if k.startswith(tag + "/")]:
+                own = re.sub(r'"[^"\n]*"', " ", texts.unquoted(rendered[name], lane))
+                for m in cited.finditer(own):
+                    for n in map(int, re.findall(r"\d+", m.group(1))):
+                        self.assertIn(n, rows, f"{name} cites ruling {n} in its own words; the message lists no row for it")
+        self.assertIn("(rulings 300)", rendered["none/land-msg.txt"])
+        self.assertTrue(any(cited.search(texts.unquoted(t, lane)) and "290" in t for t in rendered.values()))
+
+    def test_the_citation_class_passes_a_cited_ruling_and_no_sentence_around_one(self):
+        """The corpus screen's citation class is a whole span, never a prefix or a suffix: a ruling's number with its .md
+        path and line passes, with or without "ruling" before it; a sentence of invented words that only begins with
+        "ruling N", or only ends in a parenthesised path, is screened as words."""
+        at = "exchange/RULINGS_2026-09-24.md:78"
+        for span in (f"64 ({at}):", f"ruling 64 ({at})", "rulings 300 (RULINGS_2026-10-14.md:15-16),"):
+            self.assertTrue(_excused(span, span.split(" (")[0] + " (exchange"), span)
+        for span in ("ruling 7 lets the fixture fold its quiet flag twice", "the fixture folds twice (exchange/FOLD.md:3)",
+                     "ruling 7 folds the fixture (exchange/FOLD.md:3)"):
+            self.assertFalse(_excused(span, span), span)
+        # one token (door 7003's S9): a path, a hex id, a session URL or a code identifier passes; a hyphen-joined
+        # run of words is screened as words
+        for tok in (at, "c0ffee2015550000c0ffee", "https://claude.ai/code/session_fixture", "record_facts"):
+            self.assertTrue(_excused(tok, tok), tok)
+        self.assertFalse(_excused("the-fixture-folds-its-quiet-flag", "the-fixture-folds-its-quiet-flag"))
 
 
 if __name__ == "__main__":

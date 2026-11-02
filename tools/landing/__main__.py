@@ -84,6 +84,9 @@ def one_pass(c, w, out: Path) -> dict:
     ph["banner-wrapped.txt"] = info["wrapped"]          # the wrapped bytes enter the PACKAGE digest
     size = carry.diff_bytes(w)
     capline = carry.size_line(size, lane, 1, code=lane["code"])     # the code PR: over the threshold refuses
+    # door 7004's A2: the message is guarded as every carried file is, the attribution address set aside, before it is
+    # written; joining a wrapped heading can make a shape the guard never saw in the carried file
+    carry.guard(c, w, [], {"land-msg.txt": real["land-msg.txt"]})
     out.mkdir(parents=True, exist_ok=True)
     (out / "land-msg.txt").write_text(real["land-msg.txt"], encoding="utf-8")
     basis_reads(c, w, out / "land-msg.txt")
@@ -210,6 +213,7 @@ def records(c, k: int) -> int:
             size = carry.diff_bytes(ww)
             capline = carry.size_line(size, lane, len(lane["parts"][k - 1]))
             t = {"log-entry.txt": ent, "land-msg.txt": texts.records_message(c, lane, k, capline)}
+            carry.guard(c, ww, [], {"land-msg.txt": t["land-msg.txt"]})      # door 7004's A2, as `one_pass` guards
             out.mkdir(parents=True, exist_ok=True)
             for name, v in t.items():
                 (out / name).write_text(v, encoding="utf-8")
