@@ -54,11 +54,16 @@ Prices: claude-opus-5-5 at $4.00 per million input tokens and $20.00 per
 million output tokens, every input token at the uncached rate
 (`packages/spine/understand/router.py:139-145`).
 
-WORST-CASE SPEND OF ONE RUN: at most `MAX_CALLS` = 17 calls (L1: one
-probe; L4: two cases times at most eight steps), each refused above
-`MAX_RESERVATION_MICRO` = $0.200000, so at most 17 x $0.200000 = $3.400000
-notional. Both bounds are enforced by the cases module's call wrapper,
-not estimated.
+WORST-CASE SPEND OF ONE RUN: at most `MAX_CALLS` = 17 calls, each
+refused above `MAX_RESERVATION_MICRO` = $0.200000, so at most 17 x
+$0.200000 = $3.400000 notional. Both bounds are enforced per run id by
+`reserve` below, under the ledger's lock, before any row is appended: it
+refuses a reservation above the per-call bound, and any reservation for a
+run id that already has 17 reserve rows in the ledger, for every call
+wrapper and every process that writes under that run id, from either
+entry (this runner's child, or the cases module run directly). The cases
+need fewer: L1 makes one call and L4 two cases times seven dispatched
+steps (`u5` takes no input), 15 in all.
 
 Ruling 10 stands everywhere else: nothing in the worker, the API, the
 ordinary suite or CI imports or spawns this file as a live call.
@@ -309,10 +314,24 @@ def read_month_total(ledger: Path) -> int:
 
 def reserve(ledger: Path, *, run: str, call: str, mode: str,
             tokens_in: int, tokens_out: int, micro: int) -> int:
-    """Append a reserve row unless the month would reach the stop; returns
-    the month total after. Raises `CapReached` and writes nothing else."""
+    """Append a reserve row unless a bound refuses it; returns the month
+    total after. Every bound is checked here, under the ledger's lock and
+    before anything is appended, and a refusal (`CapReached`) writes
+    nothing: a reservation above `MAX_RESERVATION_MICRO`; a reservation for
+    a run id that already has `MAX_CALLS` reserve rows anywhere in the
+    ledger (every month counts, whichever wrapper or process wrote them);
+    a reservation that would take the month to the stop."""
     with _Locked(ledger) as book:
-        total = month_total(book.rows(), now_utc())
+        rows = book.rows()
+        if micro > MAX_RESERVATION_MICRO:
+            raise CapReached(
+                f"a reservation of {usd(micro)} exceeds the per-call bound "
+                f"{usd(MAX_RESERVATION_MICRO)}")
+        made = sum(1 for row in rows
+                   if row["kind"] == "reserve" and row["run"] == run)
+        if made >= MAX_CALLS:
+            raise CapReached(f"this run has made its {MAX_CALLS} calls")
+        total = month_total(rows, now_utc())
         if total + micro >= STOP_MICRO:
             raise CapReached(
                 f"this call's reservation ({usd(micro)}) would take the "

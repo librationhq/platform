@@ -219,8 +219,6 @@ class Guarded:
         self.inner, self.ledger, self.run, self.mode = inner, ledger, run, mode
         self.allowed, self.max_tokens = allowed, max_tokens
         self.records = RECORDS if records is None else records
-        self.calls = 0
-        self._lock = threading.Lock()
 
     def __call__(self, step, prompt, on_progress):
         system, user = turns(prompt)
@@ -229,16 +227,9 @@ class Guarded:
             raise FictionalInputRefused(why)
         tokens_in = RUNNER.reservation_tokens(system, user)
         micro = RUNNER.cost_micro(tokens_in, self.max_tokens)
-        if micro > RUNNER.MAX_RESERVATION_MICRO:
-            raise RUNNER.CapReached(
-                f"a reservation of {RUNNER.usd(micro)} exceeds the per-call "
-                f"bound {RUNNER.usd(RUNNER.MAX_RESERVATION_MICRO)}")
-        with self._lock:
-            if self.calls >= RUNNER.MAX_CALLS:
-                raise RUNNER.CapReached(
-                    f"this run has made its {RUNNER.MAX_CALLS} calls")
-            self.calls += 1
         call = uuid.uuid4().hex
+        # the per-call and per-run bounds are `reserve`'s, per run id under
+        # the ledger's lock; this wrapper keeps no count of its own
         RUNNER.reserve(self.ledger, run=self.run, call=call, mode=self.mode,
                        tokens_in=tokens_in, tokens_out=self.max_tokens,
                        micro=micro)

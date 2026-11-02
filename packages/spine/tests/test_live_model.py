@@ -687,7 +687,9 @@ class W4StopTest(_Tmp):
 
 class W5ArithmeticTest(_Tmp):
     """Integer micro-dollars at the published prices; missing usage settles
-    at the reservation; the reservation is bytes plus max_tokens."""
+    at the reservation; the reservation is bytes plus max_tokens; a run's
+    two bounds are held by `reserve`, per run id, however many wrappers
+    write under it."""
 
     def test_prices_and_reservation(self):
         self.assertEqual(R.cost_micro(1000, 500), 14_000)
@@ -711,27 +713,69 @@ class W5ArithmeticTest(_Tmp):
                          [("reserve", want), ("settle", want)])
         self.assertIs(rows[1]["estimated"], True)
 
-    def test_the_worst_case_bounds_are_enforced_not_estimated(self):
-        """The docstring's worst case (MAX_CALLS x MAX_RESERVATION_MICRO)
-        holds only if the wrapper refuses past either bound, before any
-        row."""
+    def test_the_run_bounds_hold_per_run_id_across_wrappers(self):
+        """The manual's worst case (MAX_CALLS x MAX_RESERVATION_MICRO per
+        run id) holds only if `reserve` refuses past either bound, before
+        any row, however many wrappers write under one run id: L1 and L4
+        each build their own."""
         _write_rows(self.ledger, [])
         inner = []
-        call = C.Guarded(lambda step, prompt, cb: inner.append(step) or
-                         C.CallResult(ANSWER, 1, 1),
-                         ledger=self.ledger, run="r", mode="dry",
-                         allowed={"pad": "pad"}, records=[])
+        first, second = (
+            C.Guarded(lambda step, prompt, cb: inner.append(step) or
+                      C.CallResult(ANSWER, 1, 1),
+                      ledger=self.ledger, run="r", mode="dry",
+                      allowed={"pad": "pad"}, records=[])
+            for _ in range(2))
         # 39,765 bytes: 39,765 x 4 + 2048 x 20 = 200,020 micro > $0.200000
         big = "  pad" + "a" * ((R.MAX_RESERVATION_MICRO - 2048 * 20) // 4)
         with self.assertRaises(R.CapReached):
-            call("u1", big, lambda: None)
-        for _ in range(R.MAX_CALLS):
-            call("l1-probe", C.PROBE, lambda: None)
+            first("u1", big, lambda: None)
+        self.assertEqual(self.ledger.read_text(), "")
+        admitted = 0
+        for n in range(R.MAX_CALLS + 1):        # the wrappers take turns
+            try:
+                (first, second)[n % 2]("l1-probe", C.PROBE, lambda: None)
+            except R.CapReached:
+                break
+            admitted += 1
+        self.assertEqual(admitted, R.MAX_CALLS,
+                         "calls admitted under one run id by two wrappers")
         with self.assertRaises(R.CapReached):
-            call("l1-probe", C.PROBE, lambda: None)
+            first("l1-probe", C.PROBE, lambda: None)
         self.assertEqual(len(inner), R.MAX_CALLS)
         rows = self.ledger.read_text().splitlines()
         self.assertEqual(len(rows), 2 * R.MAX_CALLS)
+
+    def test_a_run_at_its_bound_is_refused_and_another_run_admitted(self):
+        """The count is the ledger's reserve rows for the run id, in every
+        month; a refusal writes nothing; another run id is unaffected."""
+        rows = [_row("reserve", 1, NOW, call=f"a{i}", run="A")
+                for i in range(R.MAX_CALLS - 1)]
+        rows.append(_row("reserve", 1, _month_shift(NOW, -1), call="a-old",
+                         run="A"))
+        _write_rows(self.ledger, rows)
+        before = self.ledger.read_text()
+        with self.assertRaises(R.CapReached):
+            R.reserve(self.ledger, run="A", call="a-next", mode="dry",
+                      tokens_in=0, tokens_out=0, micro=1)
+        self.assertEqual(self.ledger.read_text(), before,
+                         "a refused reservation wrote a row")
+        R.reserve(self.ledger, run="B", call="b1", mode="dry", tokens_in=0,
+                  tokens_out=0, micro=1)
+        self.assertEqual(len(self.ledger.read_text().splitlines()),
+                         R.MAX_CALLS + 1)
+
+    def test_the_per_call_bound_is_refused_in_reserve(self):
+        _write_rows(self.ledger, [])
+        with self.assertRaises(R.CapReached):
+            R.reserve(self.ledger, run="r", call="over", mode="dry",
+                      tokens_in=0, tokens_out=0,
+                      micro=R.MAX_RESERVATION_MICRO + 1)
+        self.assertEqual(self.ledger.read_text(), "",
+                         "a refused reservation wrote a row")
+        R.reserve(self.ledger, run="r", call="at", mode="dry", tokens_in=0,
+                  tokens_out=0, micro=R.MAX_RESERVATION_MICRO)
+        self.assertEqual(len(self.ledger.read_text().splitlines()), 1)
 
 
 # ── W6 the fictional guard ───────────────────────────────────────────
