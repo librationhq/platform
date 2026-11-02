@@ -87,7 +87,7 @@
 
 [unit]
 id = "EM-1-J6"
-title = "a texted distress card ends by a named human's own recorded attempt, and a web card whose page never confirmed its render is owned until it ends"
+title = "a texted distress card ends only under a named operator's record of the attempt to reach its sender, and a web report whose page never showed that it rendered keeps an owner until the card ends"
 branch = "claude/em1-j6-prep-7023"
 tip = "self"
 base = "7d9185acef112b0da5b3123350f9de6e9428066c"
@@ -129,8 +129,8 @@ date = "2026-09-30"
 ruling = 126
 cite = "exchange/RULINGS_2026-09-30.md:37"
 statement = "a card raised by a text holding a danger word may close once a specific operator logs, under that operator's name, the steps taken to try to reach the sender; the existing confirm step then runs unchanged"
-session = "https://claude.ai/code/session_01BemyGKSXVWXtkBLkSTAej5"
-co_author = "Claude Fable 5.1"
+session = "https://claude.ai/code/session_01RY4PqMGdXLPUnMFHHEmPek"
+co_author = "Claude Opus 5.5"
 
 [[basis.cites]]
 file = "exchange/RULINGS_2026-09-30.md"
