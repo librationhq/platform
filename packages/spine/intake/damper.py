@@ -132,11 +132,14 @@ BURST = {
 # registered provisionally as PS-16 (exchange/PROVISIONAL_SETTINGS.md:28),
 # whose name this is. It must stay ABOVE `BURST["window_seconds"]` (60):
 # a row the burst throttle defers is unclaimable for that long, so with
-# the bound above it the row turns claimable first and overdue later, and
+# the bound above it the row turns claimable first and overdue later~~, and
 # for the difference it waits behind the claimable rows as the deferral
 # intends. At a bound of 60 or less it would be overdue the moment it is
-# claimable and take the next overdue turn at once; re-read this before
-# lowering the bound (door 4803).
+# claimable and take the next overdue turn at once~~ — corrected
+# 2026-11-02: once claimable it competes in the law's order like any
+# fresh row until it is overdue, and at a bound of 60 or less it could be
+# overdue the moment it is claimable and be the overdue statement's next
+# row at once; re-read this before lowering the bound (door 4803).
 CLAIM_AGE_BOUND_SECONDS = 600
 
 _PUNCT_EDGE = re.compile(r"^\W+|\W+$", re.UNICODE)
