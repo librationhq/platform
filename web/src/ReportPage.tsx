@@ -33,9 +33,9 @@ type Result = {
 
 // The contest's reply: the server's own words ~~and DRAFT mark~~, shown as
 // sent, and its §5.8 verdict (doors 5063 and 5064, B2: it was dropped).
-// Round 5b: MB-1's receipt link carries the page's one "DRAFT, not locked"
-// (ruling 147; MB-1's W1 refuses it doubled), so the contest's words carry
-// ruling 69's "DRAFT — not seated" instead, as the link's sentence does.
+// The page carries ruling 147's page mark once, in its standing header
+// (MB-1's W1 refuses it doubled), so the contest's words carry ruling 69's
+// sentence mark instead, as the receipt link's sentence does.
 type Contest = {
   words: string | null
   mark: string | null
@@ -338,15 +338,14 @@ export function ReportPage() {
 }
 
 // MB-1 (ruling 144): her receipt's link to that one report's status. The
-// sentence is the hand's draft (ruling 69); the page mark is ruling 147's,
-// until the founder's member design round.
+// sentence is the hand's draft (ruling 69) and carries its mark; the page's
+// ruling-147 mark is the standing header's, so the link draws none.
 function ReceiptLink({ receipt }: { receipt: string }) {
   return (
     <p>
       Keep this link to see what happens to your report. We cannot give it
       to you again. <small>DRAFT — not seated</small>{' '}
-      <a href={`/r/${receipt}`}>Your report&apos;s status</a>{' '}
-      <small>DRAFT, not locked</small>
+      <a href={`/r/${receipt}`}>Your report&apos;s status</a>
     </p>
   )
 }
