@@ -14,8 +14,10 @@
 # DOOR-EM-1-J6-banner[-rN]-NNNN.md ([records].door_tag) and naming the final maker's report by its file name.
 # `signing_door` is absent at dry and named before `run`.
 #
-# The final maker: the report of the landing-prep maker whose commit holds this manifest as it now stands, saved by
-# the hand after that commit, so its sha256 is pinned at the dry run ("at-dry", admitted only with `tip = "self"`).
+# The final maker: the report of landing-prep maker 7023, whose commit added this manifest, saved by the hand after
+# that commit, so its sha256 is pinned at the dry run ("at-dry", admitted only with `tip = "self"`). The hand's commit
+# that followed it and cure maker 7062's commit after that each changed only this manifest, and the final maker stays
+# 7023's report.
 # Every save opens with the line "*Saved verbatim from the report of <role> <N> on EM-1-J6; nothing below this line
 # is added or removed.*", then one empty line, then the report's bytes unchanged.
 #
@@ -25,12 +27,12 @@
 #
 # The lane names the reports whose text the ruling-241 screen finds clean in file mode, with no private reference
 # and a passing person-data guard; the reports named under not_carried stay out, each with its own reason. Two door
-# reports are held for another reason: their clocks ran out before they read the unit, so each judged nothing, and
+# reports are held for another reason: their clocks ran out before either finished its review, so each judged nothing, and
 # the hand's rule for such a check treats it as one that returned nothing. Fresh doors of the same two vantages then
 # read the same head.
 #
-# The basis is the founder's ruling that EM-1 implements, as every EM-1 commit's own trailer declared it; J6's
-# ruling extends the same act to the web card and is cited beside it.
+# The basis is the founder's ruling that EM-1 implements, as the basis line of the unit's own register entry 32a, on
+# the human-act census, declares it; J6's ruling extends the same act to the web card and is cited beside it.
 #
 # The settings row: the unit registers its web card's clock as PS-108. The settings file runs to PS-105 before
 # this unit, and the plan keeps PS-106 and PS-107 for two units that follow it, so the engine's contiguity sentence
@@ -208,7 +210,7 @@ what = "the weekly lock that seated the console sentences of the texted card"
 file = "exchange/RULINGS_2026-09-30.md"
 line = 154
 opening = "## 144 · "
-what = "named beside the founder's EM-1 ruling in each EM-1 commit's own trailer"
+what = "named beside the founder's EM-1 ruling in the basis line of the unit's own register entry on the human-act census"
 
 [[basis.cites]]
 file = "exchange/RULINGS_2026-10-11.md"
@@ -258,12 +260,13 @@ globs = ["exchange/session-2026-10-11-claude/*-EM-1-J6-*"]
 # split_bytes, ruling 290's threshold for this unit (exchange/RULINGS_2026-10-14.md:43): the smallest multiple of
 # 50,000 bytes at or above D + A. D is the code PR's diff. The engine's own measure of it (carry.diff_bytes, the CI
 # door's rule: paths under evidence/captures/ left out, and the unit has none) over the merged tree, before the
-# landing writes its texts and reports, is 402,876 bytes with the engine's follow-up merged first and 402,840 bytes
-# without it, both measured with this manifest as it stands; 30,000 bytes are added for what the landing itself writes
-# besides the two reports (the fix-plan banner, the log entry and the two READMEs), which only a dry run measures, so
-# D is taken as 432,876 bytes. A, 170,603 bytes, allows for the code PR's two reports as saved: 56,365 for the largest
-# banner door report in REC (DOOR-ENGINE-banner-r7-6587.md) and 114,238 for the largest maker report on this unit
-# (worker 6491's). D + A = 603,479 bytes, so 650,000: under 761,123 bytes, the size of PR #335, which the CI door
+# landing writes its texts and reports, was 402,876 bytes with the engine's follow-up merged first and 402,840 bytes
+# without it, both measured by maker 7023 on 2026-10-31 with this manifest as that maker's commit wrote it; 30,000
+# bytes are added for what the landing itself writes besides the two reports (the fix-plan banner, the log entry and
+# the two READMEs), which only a dry run measures, so D is taken as 432,876 bytes. A, 170,603 bytes, allows for the
+# code PR's two reports as saved: 56,365 for the largest banner door report in REC when that maker measured
+# (DOOR-ENGINE-banner-r7-6587.md) and 114,238 for the largest maker report on this unit then (worker 6491's).
+# D + A = 603,479 bytes, so 650,000: under 761,123 bytes, the size of PR #335, which the CI door
 # could not judge, and under that door's 800,000-byte cap. The unit is landed whole rather than split: J6's commits
 # are built on EM-1's rebuilt commits, and the landing plan and the charter's third amendment merge the two as one
 # change, so one threshold under ruling 290 (exchange/RULINGS_2026-10-14.md:43) serves both. The same value splits
@@ -290,7 +293,7 @@ not_carried = [
   {path = "exchange/session-2026-10-11-claude/M-EM-1-J6-j6-6452-report.md", why = "the screen finds runs of its prose in a rulings file, and the hand keeps it for now"},
   {path = "exchange/session-2026-10-11-claude/DOOR-EM-1-J6-j6-precheck-6467.md", why = "its text shares runs with the founder's rulings under the screen, so it stays out"},
   {path = "exchange/session-2026-10-11-claude/M-EM-1-J6-j6-r2-6474-report.md", why = "stretches of its prose also stand in a rulings file; it waits for his word"},
-  {path = "exchange/session-2026-10-11-claude/DOOR-EM-1-J6-j6-ordinary-r2-6487.md", why = "a run of its prose sits in a rulings file, and the person-data guard reads one string in it as a receipt that names nothing in the code"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-EM-1-J6-j6-ordinary-r2-6487.md", why = "a run of its prose sits in a rulings file, and, run over the code without this unit, the person-data guard reads one string in it as a receipt that names nothing in that code"},
   {path = "exchange/session-2026-10-11-claude/DOOR-EM-1-J6-j6-bypass-r2-6488.md", why = "one stretch of its words matches the founder's rulings under the screen"},
   {path = "exchange/session-2026-10-11-claude/M-EM-1-J6-j6-r3-6491-report.md", why = "runs of its text stand in the founder's rulings as well, so the hand holds it back"},
   {path = "exchange/session-2026-10-11-claude/DOOR-EM-1-J6-j6-precheck-r3-6494.md", why = "it shares runs with the founder's rulings, writes two home locations with a leading tilde, and holds a line the landing checker would read as a digest claim"},
