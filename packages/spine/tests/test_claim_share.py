@@ -1,6 +1,6 @@
 # FD-1's D-04 — the overflow claim's share under a flood. RED-FIRST.
 #
-# Rulings 196 and 212 (exchange/RULINGS_2026-09-30.md:452-454 and :498)
+# Rulings 196 and 212, exchange/RULINGS_2026-09-30.md:452-454 and :498,
 # put the queue's age bound in FD-1 and chose its rule: the claims of one
 # tenant × channel take turns, and on one turn of every two the claim
 # goes to the claimable overdue row that has waited most; on the other it
