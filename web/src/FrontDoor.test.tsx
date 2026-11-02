@@ -165,7 +165,7 @@ it('FD-C departed submission aborts locally and late response cannot replace hel
     const post = f.entries.find((e) => e.path === '/api/reports')!
     await act(async () => { await router.navigate({ to: '/emergency-help' }) })
     const main = screen.getByRole('main'), before = main.innerHTML
-    const back = within(main).getByRole('link'); back.focus()
+    const back = within(main).getByRole('link', { name: /back to reporting/i }); back.focus()
     expect.soft(post.signal, 'submission owns a client AbortController').not.toBeNull()
     expect.soft(post.signal?.aborted).toBe(true)
     expect.soft(post.events).toContain('abort')
