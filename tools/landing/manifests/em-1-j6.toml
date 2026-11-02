@@ -4,8 +4,8 @@
 # recorded attempt, and J6, built on EM-1, the same act for a web card whose page never confirmed its render. They
 # merge as one change. The engine's id admits capitals, digits and hyphens only, so the plus sign becomes a hyphen:
 # `EM-1-J6`. The tag and the glob use the same form. The glob opens and closes on a hyphen and fnmatch reads it
-# with case, so it picks up only the saves written for this unit: the older names that hold `-EM1-` in REC (their reports are named in the last
-# comment of this header) do not match it, and none of this unit's names matches another manifest's glob.
+# with case, so it picks up only the saves written for this unit: the older names that hold `-EM1-` in REC (the last comment of this
+# header describes their record) do not match it, and none of this unit's names matches another manifest's glob.
 #
 # It sits in the unit's own tree, so it cannot name its own tip: `tip = "self"`, and the hand passes `--tip <sha>`,
 # the head of [unit].branch on origin, which the engine checks by ls-remote.
@@ -16,7 +16,7 @@
 #
 # The final maker: the report of landing-prep maker 7023, whose commit added this manifest, saved by the hand after
 # that commit, so its sha256 is pinned at the dry run ("at-dry", admitted only with `tip = "self"`). The hand's commit
-# that followed it and cure maker 7062's commit after that each changed only this manifest, and the final maker stays
+# that followed it and cure maker 7062's commits after that each changed only this manifest, and the final maker stays
 # 7023's report.
 # Every save opens with the line "*Saved verbatim from the report of <role> <N> on EM-1-J6; nothing below this line
 # is added or removed.*", then one empty line, then the report's bytes unchanged.
@@ -40,52 +40,23 @@
 # note says what the file holds after this merge.
 #
 # Not this unit's records: the earlier record of EM-1 and of J6, written before the stack was rebuilt onto its
-# present base, read or built older candidates. Nothing typed below counts it. Saved in REC under its own names,
-# outside this manifest's glob, it holds the reports of EM-1's earlier workers 5067, 5072, 5077, 5078, 5079, 5117,
-# 5122, 5167, 5190, 5192, 5193, 5196, 5199, 5211, 5219, 5220, 5221, 5233, 5237, 5239, 5240, 5246, 5250, 5252, 5382,
-# 5384, 5385, 5388, 5392 and 5393, and of J6's earlier workers 4956, 5040, 5041, 5042, 5129 and 5133, with five
-# files named by no worker. The thirteen files of EM-1's 2026-10-01 folders, by workers 4728, 4741, 4765, 4788, 4801
-# and 4802, which an earlier commit of this branch removed from the tree, stand in the branch's history only:
-# evidence/doors/em1-texted-end-2026-10-01/ (BYPASS-4802.md, DOOR-4801.md, PLAN-DOOR-4741.md,
-# PLAN-DOOR-4741-v2-recheck.md, PLAN-DOOR-4741-errata-1-recheck.md, README.md) and
-# evidence/makers/em1-texted-end-2026-10-01/ (MAKER-4765.md, MAKER-4765-commit-B.md, MAKER-4788.md, PLAN-INV-4728.md,
-# PLAN-INV-4728-v2.md, PLAN-INV-4728-v2-errata-1.md, README.md). The unit's register also names earlier workers
-# 4695, 4721, 4976, 4992 and 4993; no EM1 or J6 file name in REC carries their numbers. By REC name:
-# In REC's journeys folder: DOOR-EM1-a-5079.md, DOOR-EM1-a-r2-5079.md, DOOR-EM1-a-r3-5079.md, DOOR-EM1-a-r4-5079.md,
-# DOOR-EM1-a-r5-5079.md, DOOR-EM1-AMENDMENT-5250.md, DOOR-EM1-b-5077.md, DOOR-EM1-b-r2-5077.md, DOOR-EM1-b-r3-5077.md,
-# DOOR-EM1-b-r4-5077.md, DOOR-EM1-b-r5-5077.md, DOOR-EM1-banner-5122.md, DOOR-EM1-banner-5199.md,
-# DOOR-EM1-banner-5211.md, DOOR-EM1-banner-r2-5122.md, DOOR-EM1-banner-r2-5211.md, DOOR-EM1-bypass-5193.md,
-# DOOR-EM1-bypass-r2-5193.md, DOOR-EM1-c-r3-5078.md, DOOR-EM1-c-r4-5078.md, DOOR-EM1-CARRY-5237.md,
-# DOOR-EM1-CARRY-5239.md, DOOR-EM1-CARRY-BYPASS-5240.md, DOOR-EM1-CONTROL-RENEWAL-r4-5220.md,
-# DOOR-EM1-CONTROL-RENEWAL-r4-5221.md, DOOR-EM1-CONTROL-RENEWAL-r5-5220.md, DOOR-EM1-CONTROL-RENEWAL-r5-5221.md,
-# DOOR-EM1-design-5078.md, DOOR-EM1-design-r2-5078.md, DOOR-EM1-ordinary-5192.md, DOOR-EM1-ordinary-r2-5192.md,
-# DOOR-EM1-PORTABLE-BYPASS-5221.md, DOOR-EM1-PORTABLE-CONTROLS-r2-5220.md, DOOR-EM1-PORTABLE-CONTROLS-r2-5221.md,
-# DOOR-EM1-PORTABLE-CONTROLS-r3-5220.md, DOOR-EM1-PORTABLE-CONTROLS-r3-5221.md, DOOR-EM1-PORTABLE-ORDINARY-5220.md,
-# DOOR-J6-a-ordinary.md, DOOR-J6-a-r10-5040.md, DOOR-J6-a-r2-5040.md, DOOR-J6-a-r3-5040.md, DOOR-J6-a-r4-5040.md,
-# DOOR-J6-a-r5-5040.md, DOOR-J6-a-r6-5040.md, DOOR-J6-a-r7-5040.md, DOOR-J6-a-r7-read-5040.md, DOOR-J6-a-r8-5040.md,
-# DOOR-J6-a-r9-5040.md, DOOR-J6-b-64b.md, DOOR-J6-b-r10-5041.md, DOOR-J6-b-r2-5041.md, DOOR-J6-b-r3-5041.md,
-# DOOR-J6-b-r4-5041.md, DOOR-J6-b-r5-5041.md, DOOR-J6-b-r6-5041.md, DOOR-J6-b-r7-5041.md, DOOR-J6-b-r8-5041.md,
-# DOOR-J6-b-r9-5041.md, DOOR-J6-banner-5129.md, DOOR-J6-banner-5133.md, DOOR-J6-banner-r2-5129.md,
-# DOOR-J6-banner-r2-5133.md, DOOR-J6-banner-r3-5133.md, DOOR-J6-banner-r4-5133.md, DOOR-J6-c-design-5042.md,
-# DOOR-J6-c-r10-5042.md, DOOR-J6-c-r3-5042.md, DOOR-J6-c-r4-5042.md, DOOR-J6-c-r5-5042.md, DOOR-J6-c-r6-5042.md,
-# DOOR-J6-c-r7-5042.md, DOOR-J6-c-r8-5042.md, DOOR-J6-c-r9-5042.md, INV-EM1-PINS-5167.md, INV-EM1-STATUS-5067.md,
-# INV-J6-held-cards.md, M-EM1-5072-round3-report.md, M-EM1-5072-round4-report.md, M-EM1-5072-round5-report.md,
-# M-EM1-5072-round6-report.md, M-EM1-5072-round7-report.md, M-EM1-5072-round8-report.md, M-EM1-COMPOSITION-5190.md,
-# M-EM1-COMPOSITION-r2-5190.md, M-EM1-CONTROL-RENEWAL-r3-5219.md, M-EM1-CONTROL-RENEWAL-r4-5219.md,
-# M-EM1-EXACT-CARRY-5233.md, M-EM1-EXACT-CARRY-r2-5233.md, M-EM1-EXACT-CARRY-r3-5233.md, M-EM1-HELPER-r3-5190.md,
-# M-EM1-LAND-5117-report.md, M-EM1-ORDINARY-CURE-5252.md, M-EM1-PACKAGE-5196.md, M-EM1-PACKAGE-r2-5196.md,
-# M-EM1-PORTABLE-CONTROLS-r2-5219.md, M-EM1-PORTABLE-HELPER-5219-artifact.md, M-EM1-PORTABLE-HELPER-5219.md,
-# M-EM1-PORTABLE-PACKAGE-r5-5196.md, M-EM1-RECUT-5072-report.md, M-EM1-RECUT-5072-round2-report.md,
-# M-EM1-SUCCESSOR-5246.md, M-EM1-WEB-CURE-PACKAGE-r3-5196.md, M-EM1-WEB-CURE-PACKAGE-r4-5196.md,
-# M-J6-4956-round10-report.md, M-J6-4956-round11-report.md, M-J6-4956-round12-report.md, M-J6-4956-round13-report.md,
-# M-J6-4956-round13-runs-report.md, M-J6-4956-round14-report.md, M-J6-4956-round15-report.md,
-# M-J6-4956-round16-report.md, M-J6-4956-round17-report.md, M-J6-4956-round18-report.md, M-J6-4956-round19-report.md,
-# M-J6-4956-round2-report.md, M-J6-4956-round3-report.md, M-J6-4956-round4-report.md, M-J6-4956-round5-report.md,
-# M-J6-4956-round6-report.md, M-J6-4956-round7-report.md, M-J6-4956-round8-report.md, M-J6-4956-round9-report.md,
-# M-J6-held-card-report.md, QUAL-EM1-PORTABILITY-CONTROLS-ROOT.md. At REC's top level:
-# DOOR-EM1-SUPPLEMENTAL-BYPASS-5393.md, DOOR-EM1-SUPPLEMENTAL-ORDINARY-5392.md, M-EM1-SUPPLEMENTAL-TESTS-5388.md,
-# M-EM1-TWO-CONVERSIONS-5382.md, M-EM1-TWO-CONVERSIONS-BYPASS-5385.md, M-EM1-TWO-CONVERSIONS-ORDINARY-5384.md,
-# ROOT-EM1-TWO-CONVERSIONS-SOURCE-5382.json.
+# present base, read or built older candidates. Nothing typed below counts it. This comment describes it in the
+# hand's form for an earlier record, as the hand amended that form for landings under this engine (its record of
+# 2026-11-03 03:57 IST): by its counts, its kinds, its locations and the name patterns by which each file can be
+# found, never by a file's name. Saved in REC under its own names, outside this manifest's glob, it holds the
+# reports of EM-1's earlier workers 5067, 5072, 5077, 5078, 5079, 5117, 5122, 5167, 5190, 5192, 5193, 5196, 5199,
+# 5211, 5219, 5220, 5221, 5233, 5237, 5239, 5240, 5246, 5250, 5252, 5382, 5384, 5385, 5388, 5392 and 5393, and of
+# J6's earlier workers 4956, 5040, 5041, 5042, 5129 and 5133, with five files named by no worker. In REC they are
+# 131 files, each found by a name that holds `-EM1-` (74 files) or `-J6-` (57 files) and not `-EM-1-J6-`: 124 in
+# REC's journeys folder and 7 at its top level, all seven of those holding `-EM1-`. By the prefix of their names, 75
+# are door files (DOOR-), 51 maker files (M-), 3 investigation files (INV-), one a qualification file (QUAL-) and
+# one a root file in JSON (ROOT-). The thirteen files of EM-1's 2026-10-01 folders, by workers 4728, 4741, 4765,
+# 4788, 4801 and 4802, which an earlier commit of this branch removed from the tree, stand in the branch's history
+# only: six in evidence/doors/em1-texted-end-2026-10-01/ (named BYPASS-, DOOR- and, three times, PLAN-DOOR-, and a
+# README) and seven in evidence/makers/em1-texted-end-2026-10-01/ (named MAKER- and PLAN-INV-, three each, and a
+# README). The unit's register also names earlier workers 4695, 4721, 4976, 4992 and 4993; no EM1 or J6 file name in
+# REC carries their numbers. The reports the landing texts count, as saved by the hand and named by this manifest,
+# are those in its records table below: the lane, the not_carried rows, the final maker and the signing door.
 
 [unit]
 id = "EM-1-J6"
@@ -293,7 +264,7 @@ not_carried = [
   {path = "exchange/session-2026-10-11-claude/M-EM-1-J6-j6-6452-report.md", why = "the screen finds runs of its prose in a rulings file, and the hand keeps it for now"},
   {path = "exchange/session-2026-10-11-claude/DOOR-EM-1-J6-j6-precheck-6467.md", why = "its text shares runs with the founder's rulings under the screen, so it stays out"},
   {path = "exchange/session-2026-10-11-claude/M-EM-1-J6-j6-r2-6474-report.md", why = "stretches of its prose also stand in a rulings file; it waits for his word"},
-  {path = "exchange/session-2026-10-11-claude/DOOR-EM-1-J6-j6-ordinary-r2-6487.md", why = "a run of its prose sits in a rulings file, and, run over the code without this unit, the person-data guard reads one string in it as a receipt that names nothing in that code"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-EM-1-J6-j6-ordinary-r2-6487.md", why = "a run of its prose sits in a rulings file, and over the code without this unit the tree's person-data guard reads one string in it as a receipt that names nothing in that code"},
   {path = "exchange/session-2026-10-11-claude/DOOR-EM-1-J6-j6-bypass-r2-6488.md", why = "one stretch of its words matches the founder's rulings under the screen"},
   {path = "exchange/session-2026-10-11-claude/M-EM-1-J6-j6-r3-6491-report.md", why = "runs of its text stand in the founder's rulings as well, so the hand holds it back"},
   {path = "exchange/session-2026-10-11-claude/DOOR-EM-1-J6-j6-precheck-r3-6494.md", why = "it shares runs with the founder's rulings, writes two home locations with a leading tilde, and holds a line the landing checker would read as a digest claim"},
