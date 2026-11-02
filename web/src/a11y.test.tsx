@@ -595,12 +595,23 @@ describe('§5.1a leg (iv) — intake guidance on load', () => {
 // opens nothing. W1b: the deflection, which takes only `reportId` and
 // `queued`, gains the prop `receipt` (door 4740's A7) and carries the same
 // link at its foot.
+// FD-1 re-cut, round 2: the standing header now carries the page's one mark,
+// so the receipt link draws none. Each of the four tests counts exactly one
+// mark on the page, in its banner (the header), and none inside <main>,
+// which holds #report-status and the deflection.
 describe("MB-1 — the web receipt opens her report's status", () => {
   const CARD = 'card-5e1f-fictional'
   const REPORT = 'report-7a2b-fictional'
   const STATUS = "Your report's status"
-  const marks = () =>
-    (document.body.textContent ?? '').split('DRAFT, not locked').length - 1
+  const count = (el: Element | null) =>
+    (el?.textContent ?? '').split('DRAFT, not locked').length - 1
+  const marks = () => count(document.body)
+  // One page mark, the header's: in the banner, never inside <main>.
+  function markIsTheHeaders() {
+    expect(marks()).toBe(1)
+    expect(count(screen.getByRole('banner'))).toBe(1)
+    expect(count(screen.getByRole('main'))).toBe(0)
+  }
 
   async function send(result: Record<string, unknown>) {
     const read = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) =>
@@ -631,19 +642,21 @@ describe("MB-1 — the web receipt opens her report's status", () => {
     expect(link!.getAttribute('href')).toBe('/r/RCPT')
     expect(status.contains(link)).toBe(true)
     expect(status.textContent).toContain('DRAFT — not seated')
-    expect(marks()).toBe(1)
+    markIsTheHeaders()
+    expect(count(status)).toBe(0)
     expect(status.textContent).not.toContain('you can ask about this report')
     showsNoId()
   })
 
-  it('W1: a report with no receipt gets no link and no mark', async () => {
+  it('W1: a report with no receipt gets no link, and the page keeps its one mark', async () => {
     const { container } = await send({ disposition: 'admitted', card_id: CARD,
       report_id: REPORT, emergency_redirect: false, receipt: null })
     const status = container.querySelector('#report-status')!
     await waitFor(() => expect(status.textContent).toContain('Received'))
     expect(status.textContent).not.toContain('you can ask about this report')
     expect(screen.queryByRole('link', { name: STATUS })).toBeNull()
-    expect(marks()).toBe(0)
+    markIsTheHeaders()
+    expect(count(status)).toBe(0)
     showsNoId()
   })
 
@@ -655,20 +668,20 @@ describe("MB-1 — the web receipt opens her report's status", () => {
     const link = screen.queryByRole('link', { name: STATUS })
     expect(link).not.toBeNull()
     expect(link!.getAttribute('href')).toBe('/r/RCPT')
-    expect(marks()).toBe(1)
+    markIsTheHeaders()
     showsNoId()
     // The heading alone does not witness the passive render effect.
     await waitFor(() => expect(read.mock.calls.filter(([input]) =>
       input === `/api/reports/${REPORT}/deflection-rendered`)).toHaveLength(1))
   })
 
-  it('W1b: a queued deflection has no receipt, so no link and no mark', async () => {
+  it('W1b: a queued deflection has no receipt, so no link, and the page keeps its one mark', async () => {
     const { read } = await send({ disposition: 'queued', card_id: null, report_id: null,
       emergency_redirect: true, receipt: null })
     await waitFor(() => expect(screen.getByRole('heading', { level: 1 })
       .textContent).toContain('call 911'))
     expect(screen.queryByRole('link', { name: STATUS })).toBeNull()
-    expect(marks()).toBe(0)
+    markIsTheHeaders()
     await act(async () => { await Promise.resolve() })
     expect(read.mock.calls.filter(([input]) =>
       String(input).endsWith('/deflection-rendered'))).toHaveLength(0)
@@ -678,13 +691,14 @@ describe("MB-1 — the web receipt opens her report's status", () => {
 // W-TEL · every emergency number a member can read on a web surface is a
 // tap-to-call link (FD-1 re-cut, its spec's item (a)). Written before the
 // anchors and run red on the web cure's base first. Failure modes: a 911 or
-// 555-01xx number shown as plain text (eight such rows were bare before this
-// change: EmergencyHelp, and the report page's sending, queued and deflection
-// words); an anchor whose tel: number is not the number it shows; a number
-// deleted instead of linked. It walks the rendered DOM, never the source: the
-// served index.html parsed as a document, the router's member routes (/,
-// /emergency-help, an unknown path, the error component) and every state the
-// report page renders. /console and web/src/console/** are the operator's,
+// 555-01xx number shown as plain text (the doored front-door head, 92198a659,
+// left eight such rows bare: EmergencyHelp, and the report page's sending,
+// queued and deflection words); an anchor whose tel: number is not the number
+// it shows; a number deleted instead of linked. It walks the DOM, never a
+// source grep: the served index.html parsed as a document, the routes
+// /emergency-help and an unknown path, the router's error component, and the
+// fourteen report-page states listed in SURFACES, each driven at /.
+// /console and web/src/console/** are the operator's,
 // not a member surface, and are not walked. The replies below are the shapes
 // the base server produces: ReportOut (packages/spine/api/app.py, the
 // admitted return near :816, the queued return near :794, the appeal's near
@@ -874,6 +888,37 @@ describe('W-TEL — every emergency number on a web member surface is a tel: lin
   for (const [surface, drive] of Object.entries(SURFACES)) {
     it(`W-TEL ${surface}`, async () => {
       expect(wtelRows(surface, await drive())).toEqual([])
+    })
+  }
+})
+
+// W-MARK · every surface W-TEL walks carries ruling 147's page mark exactly
+// once: the standing header's (FD-1 re-cut, round 2).
+// Run red on round 1's head first, where every surface showing her receipt
+// link counted two.
+// Failure modes: a second page mark beside the header's (the receipt link's,
+// or any other); the header's mark deleted or moved out of the header. It
+// counts the mark in the surface's text nodes outside script and style, as
+// W-TEL reads numbers, and how many of those sit inside a <header>.
+// ponytail: jsdom has no layout, so a mark hidden on screen still counts
+// here; the browser count of the served page is the upgrade.
+function pageMarks(root: ParentNode) {
+  const doc = root instanceof Document ? root : document
+  const walk = doc.createTreeWalker(root instanceof Document ? root.body : root as Node, NodeFilter.SHOW_TEXT)
+  const marks = { total: 0, inHeader: 0 }
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    if (n.parentElement?.closest('script,style')) continue
+    const found = (n.nodeValue ?? '').split('DRAFT, not locked').length - 1
+    marks.total += found
+    if (n.parentElement?.closest('header')) marks.inHeader += found
+  }
+  return marks
+}
+
+describe('W-MARK — every web member surface carries its page mark once', () => {
+  for (const [surface, drive] of Object.entries(SURFACES)) {
+    it(`W-MARK ${surface}`, async () => {
+      expect(pageMarks(await drive())).toEqual({ total: 1, inHeader: 1 })
     })
   }
 })
