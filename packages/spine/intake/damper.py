@@ -23,10 +23,23 @@
 #    language candidates first" (W5-P2) — because §5.1's LEP triage
 #    floor is POST-intake, so without this an unverified LEP report
 #    starves at the intake layer beneath the very floor built for it.
+#    **APPENDED 2026-11-02 (FD-1's D-04; rulings 196 and 212):** that
+#    order now decides one claim in two of each tenant × channel while a
+#    row older than `CLAIM_AGE_BOUND_SECONDS` is claimable; the other
+#    claim takes the oldest such row (`_CLAIM_TURN`, beside `_CLAIM_SQL`).
+#    The protected lanes still come first on every law turn, and an
+#    ordinary report queued behind a flood of them is no longer starved.
 #
 # NO NEW STATE: the window count is DERIVED from the store's own recent
 # history (reports + still-queued overflow). A counter table would be a
 # second source of truth that could disagree with the record.
+# **APPENDED 2026-11-02 (FD-1's D-04; rulings 196 and 212):** one piece
+# of state now sits beside this rule: `_CLAIM_TURN`, which of the two
+# claim statements a tenant × channel uses next. It lives in this
+# process's memory and nowhere else, it chooses an ORDER and never counts
+# anything the record holds, so it has nothing to disagree with the
+# record about. What that costs (per process, gone on restart, unshared)
+# is written beside it, with its cure (FD-1b, a migration).
 #
 # SCOPE, DECLARED HONESTLY — the law has FIVE legs, and one of them is
 # NOT closed here:
@@ -92,6 +105,10 @@ ADMISSION = {
 # because the repo already learned this lesson one migration over —
 # 0003's CHECK lists are pinned to the statespec enums with the comment
 # "hand-verified once is free to drift silently; this is not."
+# **APPENDED 2026-11-02 (FD-1's D-04):** ~~three places~~ four: the lane
+# heads of `_CLAIM_OVERDUE_SQL` carry the same array, one probe per lane.
+# A head whose literal drifts from 0010's index expression loses that
+# index and its plan grows a Sort, which `test_claim_share`'s W4 refuses.
 
 # Registry seeds for the CONTENT-KEYED throttle (§5.0 step 4's first
 # clause) — founder-ratifiable, named so his number replaces a constant
@@ -106,6 +123,21 @@ BURST = {
     # key lives exactly as long as the burst continues and no longer.
     "window_seconds": 60,
 }
+
+# 2026-11-02 — PROVISIONAL (FD-1's D-04; rulings 196 and 212,
+# exchange/RULINGS_2026-09-30.md:452-454 and :498). A queued row older
+# than this is OVERDUE, and the oldest claimable overdue row takes the
+# claim's alternate turn (`_CLAIM_TURN`, beside `_CLAIM_SQL`). The value
+# is Registry row 14's ten-minute queue-age seed (GROUNDWORK.md:791),
+# registered provisionally as PS-16 (exchange/PROVISIONAL_SETTINGS.md:28),
+# whose name this is. It must stay ABOVE `BURST["window_seconds"]` (60):
+# a row the burst throttle defers is unclaimable for that long, so with
+# the bound above it the row turns claimable first and overdue later, and
+# for the difference it waits behind the claimable rows as the deferral
+# intends. At a bound of 60 or less it would be overdue the moment it is
+# claimable and take the next overdue turn at once; re-read this before
+# lowering the bound (door 4803).
+CLAIM_AGE_BOUND_SECONDS = 600
 
 _PUNCT_EDGE = re.compile(r"^\W+|\W+$", re.UNICODE)
 _SPACE = re.compile(r"\s+")
@@ -521,6 +553,9 @@ def _validate(*, source_channel: str, verification_tier: str,
 # strings. Change one and the plan test moves with it by construction.
 # (The third, `_APPEAL_COUNT_SQL`, joined with the appeal — ruling 252;
 # door 5064's A9 — and is served by 0132's `appeals_by_clock`.)
+# (**APPENDED 2026-11-02, FD-1's D-04:** a fourth, `_CLAIM_OVERDUE_SQL`,
+# runs inside the claim on every overdue turn; `test_claim_share`'s W4
+# EXPLAINs that exact string at flood scale.)
 _ADMISSION_COUNT_SQL = (
     "SELECT count(*) FROM spine.reports "
     "WHERE tenant_id = %s AND source_channel = %s "
@@ -563,6 +598,160 @@ _CLAIM_SQL = (
     "ORDER BY array_position("
     "ARRAY['tripwire_lexicon','lep_low_confidence','normal']::text[], "
     "priority), enqueued_at LIMIT 1 FOR UPDATE SKIP LOCKED")
+
+# 2026-11-02 — THE OVERDUE CLAIM (FD-1's D-04; rulings 196 and 212,
+# exchange/RULINGS_2026-09-30.md:452-454 and :498). Under a flood of fresh
+# emergency-worded reports `_CLAIM_SQL` serves a flood row on every claim,
+# so an ordinary report queued behind the flood was never claimed (0 of 12
+# windows, measured by the FD-1 planner and by door 4803). This statement
+# takes, among the claimable rows older than `CLAIM_AGE_BOUND_SECONDS`, the
+# one queued earliest; `_claim` below gives it one claim in two.
+#
+# Its population is `_CLAIM_SQL`'s and no other: the same tenant and
+# channel, the same claimable predicate (a burst-deferred row is never
+# taken before its `not_before`), nothing more, so both arms judge one
+# set of rows (K2a re-cuts both together). The age is read on the
+# DATABASE's clock, `now()`, as the admission window is.
+#
+# LANE HEADS, for the plan (the FD-1 planner's form). One ORDER BY
+# enqueued_at over the channel either sorts the channel's queue or walks
+# `intake_overflow_age` through every other channel's overdue rows (the
+# planner measured 364 buffers for that against 11 for this). So each lane
+# 0004's CHECK admits gets its own head, an index probe on 0010's
+# `intake_overflow_claim_by_channel` whose array literal must match that
+# index's expression, and the oldest of the three heads is taken. A lane
+# without a head would never be served on this turn (W1 refuses that).
+# The outer select locks the single id it chose, SKIP LOCKED: a candidate
+# another drainer holds yields no row, and that claim takes the law's
+# order instead.
+#
+# ONE implicitly concatenated literal (door 4803's A6), every FROM of a
+# table with its own tenant predicate, so `test_tenancy_guard` reads it
+# whole and `test_claim_share`'s W4 EXPLAINs exactly what runs.
+_CLAIM_OVERDUE_SQL = (
+    "SELECT overflow_id, payload, priority, enqueued_at "
+    "FROM spine.intake_overflow "
+    "WHERE tenant_id = %(tenant)s AND overflow_id = ("
+    "SELECT head.overflow_id FROM ("
+    "(SELECT overflow_id, enqueued_at FROM spine.intake_overflow "
+    "WHERE tenant_id = %(tenant)s AND source_channel = %(channel)s "
+    "AND array_position("
+    "ARRAY['tripwire_lexicon','lep_low_confidence','normal']::text[], "
+    "priority) = 1 "
+    "AND (not_before IS NULL OR not_before <= now()) "
+    "AND enqueued_at < now() - make_interval(secs => %(bound)s) "
+    "ORDER BY enqueued_at LIMIT 1) "
+    "UNION ALL "
+    "(SELECT overflow_id, enqueued_at FROM spine.intake_overflow "
+    "WHERE tenant_id = %(tenant)s AND source_channel = %(channel)s "
+    "AND array_position("
+    "ARRAY['tripwire_lexicon','lep_low_confidence','normal']::text[], "
+    "priority) = 2 "
+    "AND (not_before IS NULL OR not_before <= now()) "
+    "AND enqueued_at < now() - make_interval(secs => %(bound)s) "
+    "ORDER BY enqueued_at LIMIT 1) "
+    "UNION ALL "
+    "(SELECT overflow_id, enqueued_at FROM spine.intake_overflow "
+    "WHERE tenant_id = %(tenant)s AND source_channel = %(channel)s "
+    "AND array_position("
+    "ARRAY['tripwire_lexicon','lep_low_confidence','normal']::text[], "
+    "priority) = 3 "
+    "AND (not_before IS NULL OR not_before <= now()) "
+    "AND enqueued_at < now() - make_interval(secs => %(bound)s) "
+    "ORDER BY enqueued_at LIMIT 1)"
+    ") head ORDER BY head.enqueued_at LIMIT 1) "
+    "FOR UPDATE SKIP LOCKED")
+
+# 2026-11-02 — THE TURN, and every limit it has (FD-1's D-04; ruling 212,
+# exchange/RULINGS_2026-09-30.md:498). For each tenant × channel: the
+# statement the last claim of THIS PROCESS took ("overdue" or "law").
+# `_claim` reads it. After an overdue claim the next claim takes the law's
+# order; after a law claim, and whenever this process holds no entry, the
+# next claim tries `_CLAIM_OVERDUE_SQL` first and takes the law's order if
+# no claimable row is overdue. So while overdue rows exist the two arms
+# strictly alternate, an emergency-worded row waits at most one claim of
+# this process longer than it would without the turn, and an empty entry
+# can only favour the row queued earliest.
+#
+# WHEN IT IS WRITTEN (`_drain_locked`): only once a row was really claimed
+# — after the row's own transaction block closed without error, or after
+# its dead-letter committed. An empty queue, a SKIP LOCKED miss on both
+# statements and a WORLD error that re-raises leave the entry as it was.
+# When the caller holds an outer transaction (`submit_report` and
+# `drain_tick` do) that block is a savepoint; if the outer transaction
+# later rolls back, the row is queued again and the turn has moved once,
+# so the next claim takes the other statement — a turn repeated, never a
+# lane starved.
+#
+# KEYED PER TENANT × CHANNEL, never per process, per call or per thread.
+# One entry for the whole process lets a channel whose claims always find
+# an overdue row take every overdue turn, leaving another channel only law
+# turns whenever claims interleave across channels (W5). An entry local to
+# one `_drain_locked` call never moves under `drain_tick`, which claims a
+# single row per call (`worker.py`, `drain_overflow(limit=1)`): door
+# 4803's B1 showed that loop-index form fails for exactly this (W1).
+#
+# NO LOCK OF ITS OWN. Every product claim of one tenant × channel already
+# runs under that channel's advisory key (`submit_report` waits for it with
+# `pg_advisory_xact_lock`; `worker.drain_tick` tries it with
+# `pg_try_advisory_xact_lock`), so one entry is read and written under
+# that key. A direct caller that skips the key (a test calling
+# `drain_overflow` from two threads) can at worst take the same statement
+# twice in a row; it cannot starve a lane, since every claim reads the
+# entry afresh.
+#
+# THE BOUND, derived. Let R be the oldest claimable overdue row of a
+# tenant × channel. Every claim that does not take R ran on a law turn,
+# and a process's next claim after a law turn runs on an overdue turn and
+# takes R. So one process passes R with at most one claim, and K processes
+# serialised by the channel's key pass it with at most K claims in all (one
+# law turn each) before R is claimed: the (K + 1)th claim of the channel
+# takes it at the latest. Claims still happen only while the window has
+# headroom (20 a window at the real constants), so R is claimed within
+# the window it became the oldest overdue row in or the next, for any
+# K < 20. A law-turn claim that dead-letters a poison row is one of the K;
+# a row older than R that was deferred and turns claimable goes first
+# (oldest first). Witnessed by `test_claim_share`: W1 and W2's window and
+# FIFO assertions (K = 3), W5's second-claim assertion (one process).
+#
+# ITS LIMITS — what this memory is not:
+#   · PER PROCESS: each process alternates its own claims only; the share
+#     holds per process, and across processes the bound is the K above.
+#   · LOST ON RESTART: a restarted process holds no entry, so its first
+#     claim of each tenant × channel tries the overdue statement.
+#   · UNSHARED: no process sees another's entry, and the database records
+#     none of them.
+#   · THE DEGENERATE PROCESS: one that makes a single claim and then
+#     restarts begins every claim with no entry, so it serves overdue rows
+#     first every time, and an emergency-worded row then waits behind every
+#     overdue row queued before it. No product runner does that:
+#     `intake/worker.py`'s `run_forever` and the API's workers are
+#     long-lived processes.
+#   · THE CURE: a durable turn per tenant × channel kept in the database —
+#     FD-1b, a migration, owed before Phase 1 is claimed (ruling 212). It
+#     removes every limit above.
+# ponytail: one entry per tenant × channel this process has claimed for,
+# never evicted — a handful per campus; FD-1b replaces the dict.
+_CLAIM_TURN: dict = {}
+
+
+def _turn_key(tenant_id, source_channel) -> tuple:
+    return (str(tenant_id), source_channel)
+
+
+def _claim(cur, tenant_id: str, source_channel: str):
+    """One claim for `_drain_locked`: (the row or None, the statement that
+    took it). The caller writes that statement to `_CLAIM_TURN`, and only
+    once the row's fate is known."""
+    if _CLAIM_TURN.get(_turn_key(tenant_id, source_channel)) != "overdue":
+        cur.execute(_CLAIM_OVERDUE_SQL, {
+            "tenant": tenant_id, "channel": source_channel,
+            "bound": CLAIM_AGE_BOUND_SECONDS})
+        row = cur.fetchone()
+        if row is not None:
+            return row, "overdue"
+    cur.execute(_CLAIM_SQL, (tenant_id, source_channel))
+    return cur.fetchone(), "law"
 
 
 # The backlog read, BOUNDED (door P2-1). The first version of this
@@ -882,6 +1071,9 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
         # OFF THE FAST PATH AND INTO THE QUEUE: visibly queued, drained
         # in the law's order, never lost. That protects the fast path,
         # and therefore the safety desk, from a same-content burst.
+        # (2026-11-02, FD-1's D-04: drained by the claim's turns — the
+        # law's order on one claim in two while an overdue row is
+        # claimable; `_CLAIM_TURN`.)
         #
         # The OTHER half of "collapsed" — many reports becoming ONE desk
         # item carrying a corroboration count — needs §5.2's card merge,
@@ -1014,6 +1206,11 @@ def drain_overflow(conn, *, tenant_id: str, source_channel: str,
     Report and its sealed event exist, THEY are the record — leaving the
     payload behind would keep the reporter's words and contact in a
     table no crypto-shred touches.
+
+    APPENDED 2026-11-02 (FD-1's D-04): "in the law's own order" now holds
+    on one claim in two while a row older than `CLAIM_AGE_BOUND_SECONDS`
+    is claimable; the other claim takes the oldest such row. See
+    `_CLAIM_TURN`.
     """
     return _drain_locked(conn, tenant_id=tenant_id,
                          source_channel=source_channel, limit=limit)
@@ -1027,9 +1224,9 @@ def _drain_locked(conn, *, tenant_id: str, source_channel: str,
         try:
             with conn.transaction():
                 with conn.cursor() as cur:
-                    cur.execute(_CLAIM_SQL,
-                                (tenant_id, source_channel))
-                    row = cur.fetchone()
+                    # 2026-11-02 (FD-1's D-04): the turn picks the
+                    # statement — see `_CLAIM_TURN`.
+                    row, arm = _claim(cur, tenant_id, source_channel)
                 if row is None:
                     claimed["empty"] = True
                 else:
@@ -1117,9 +1314,13 @@ def _drain_locked(conn, *, tenant_id: str, source_channel: str,
                         "DELETE FROM spine.intake_overflow WHERE "
                         "tenant_id = %s AND overflow_id = %s",
                         (tenant_id, claimed["id"]))
+            # the dead-letter committed: this claim used its turn
+            _CLAIM_TURN[_turn_key(tenant_id, source_channel)] = arm
             continue
         if claimed.get("empty"):
             break
+        # the row landed and its block closed: this claim used its turn
+        _CLAIM_TURN[_turn_key(tenant_id, source_channel)] = arm
     return drained
 
 

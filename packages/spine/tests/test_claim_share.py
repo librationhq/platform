@@ -45,6 +45,7 @@ import tempfile
 import time
 import unittest
 from contextlib import ExitStack
+from datetime import timedelta
 from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
@@ -240,14 +241,18 @@ class ClaimShareTest(unittest.TestCase):
                                "WHERE tenant_id = %s AND overflow_id = %s",
                                T, out["overflow_id"])[0][0]
 
-                def watch(done):
+                def watch(done, w):
                     # polls faster than one claim: rows older than N can
                     # only leave, so this reads them at N's landing or
-                    # within a claim of it
+                    # within a claim of it. `_advance` has moved every row,
+                    # N's included, w windows back; N's own enqueued_at is
+                    # now n_at - w * WINDOW, and that is the line between
+                    # the rows queued before it and after it.
                     end = time.monotonic() + STALL
                     while True:
                         if self._landed(N_TEXT):
-                            return self._older_claimable(n_at)
+                            return self._older_claimable(
+                                n_at - timedelta(seconds=WINDOW * w))
                         if done():
                             return None
                         self.assertLess(time.monotonic(), end,
@@ -262,12 +267,12 @@ class ClaimShareTest(unittest.TestCase):
                 for w in range(1, WINDOWS + 1):
                     self._advance()
                     if mode == "beat":
-                        older = watch(window_used)
+                        older = watch(window_used, w)
                     else:
                         (run / f"go-{w}").touch()
                         older = watch(lambda: all(
                             (run / f"ack-{w}-{i}").exists()
-                            for i in range(K)))
+                            for i in range(K)), w)
                     if older is not None:
                         first = w
                         break
