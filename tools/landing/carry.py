@@ -1,5 +1,6 @@
 """The evidence, in two lanes (ruling 279), with the account's home path redacted at
-carry (ruling 287) and the records lane split under the CI door's cap (ruling 290).
+carry (ruling 287) and the records lane split by the hand's size threshold (ruling 290):
+each part under it, unless it is one file over it alone (over the CI door's cap, that ruling's remainder).
 
 The code lane, this commit, holds two reports, the final maker's and the signing
 door's, and a generated README in each of their directories. The unit's other
@@ -16,7 +17,9 @@ from . import WALLED, fmt, git, last_line, listing, plural, refuse, sha256, tree
 from .manifest import digest
 
 CAP_FILE, CAP_NAME, PREFIXES = "tools/door.py", "MAX_DIFF_BYTES", "MANIFEST_PREFIXES"
-RESERVE = 8_000        # ponytail: a fixed reserve for a part's log entry; `records` measures the real diff and refuses over the cap
+RESERVE = 8_000        # ponytail: a fixed reserve for a part's log entry; `records` measures the real diff, and `size_line`
+#                        refuses a part over the threshold unless it is one file alone (let through under the CI door's
+#                        cap or over it, where it is ruling 290's remainder); a measured reserve if a part's entry ever outgrows it
 #: Ruling 290's split threshold when the manifest names none: well under the door's cap, because the door's working
 #: limit is below its cap (it could not judge PR #335 at 761,123 bytes, under its 800,000-byte MAX_DIFF_BYTES).
 SPLIT_DEFAULT = 400_000
@@ -79,8 +82,10 @@ def report(hand: Path, rel: str) -> dict:
         refuse(f"{rel} is named REVIEW- but its heading does not say it is an independent review that built none of the candidate")
     agent, rnd = door_of(name, heading)
     body, n = redact(text)
-    # a B heading is bold from `**B<n>.` to its closing `**`, across a wrapped line but never across a blank one
-    bs = [" ".join(m.group(1).split()) for m in re.finditer(r"^(?:[-*]\s+|#{1,6}\s+)?(\*\*B\d+\.(?:(?!\n\s*\n).)*?\*\*)",
+    # a B heading is bold from `**B<n>.`, or from `**B<n> — <words>.` (the CI door's form), to its closing `**`, across
+    # a wrapped line but never across a blank one (the CI form's words before their full stop across one line break at
+    # most, door 7004's A3); the bold run begins with B and a number either way
+    bs = [" ".join(m.group(1).split()) for m in re.finditer(r"^(?:[-*]\s+|#{1,6}\s+)?(\*\*B\d+(?: — [^*\n]+?(?:\n[^*\n]+?)?)?\.(?:(?!\n\s*\n).)*?\*\*)",
                                                              text, re.M | re.S)]
     return {"rel": rel, "name": name, "kind": kind, "agent": agent if agent != "the CI door" else None,
             "round": rnd, "heading": redact(heading)[0], "last": redact(last_line(text))[0],
@@ -92,7 +97,7 @@ def carried_bytes(rp: dict) -> str:
     """What lands: the redacted text, under a header line saying so when a substitution was made."""
     if not rp["subs"]:
         return rp["body"]
-    return (f"*Carried by the landing engine with the account's home path replaced by `<HOME>` (ruling 287), "
+    return (f"*Carried by the landing engine, the account's home directory written as `<HOME>` (ruling 287), "
             f"{plural(rp['subs'], 'time')}; the original's sha256 is `{rp['sha'][:16]}`, as this directory's README "
             f"records.*\n\n" + rp["body"])
 
@@ -178,7 +183,7 @@ def diff_bytes(w) -> int:
 # ---- the READMEs: generated from the carried files ------------------------------------------------
 #: E1: a README row copies no report text. Its verdict cell is the report's last line only when that line is exactly
 #: one of these words; otherwise it is IN_REPORT, the engine's own phrase.
-VERDICT_WORDS, IN_REPORT = ("SAFE", "REFUSED"), "in the report"
+VERDICT_WORDS, IN_REPORT = ("SAFE", "REFUSED"), "see its last line"
 
 
 def verdict(rp) -> str:
@@ -213,17 +218,18 @@ def readme(c, rps, g: str, part=None, lane=None) -> str:
                 f"request is recorded at the merge, in the hand's state file; none is named here in advance.\n\n")
     else:
         role = ("the signing door's report, the Landing-Basis's checker, so the commit holds the report its basis "
-                "rests on (rule 38); the final maker's report is in its makers directory" if doors else
-                "the final maker's report, the claim the signing door read; the signing door's report, which the "
+                "rests on (rule 38); the last maker's report, the claim that door read, is in its makers directory" if doors else
+                "the last maker's report, the claim the signing door read; the signing door's report, which the "
                 "basis rests on, is in its doors directory")
-        from .texts import record_facts
+        from .texts import SAVED, record_facts
         held = record_facts(c, lane)["held"]
         body = (f"**What these files are.** {c.u['id']}: {c.u['title']}. This commit brings the code lane (ruling "
                 f"279): {role}. "
-                + (f"Of the unit's other {plural(len(lane['records']) + len(held), 'report')}, {fmt(len(lane['records']))} "
+                + (f"Of the {plural(len(lane['records']) + len(held), 'other report')} {SAVED}, {fmt(len(lane['records']))} "
                    f"follow in the records lane and {fmt(len(held))} named in the landing message {'is' if len(held) == 1 else 'are'} "
                    "not carried; the records lane comes in " if held else
-                   f"The unit's other {plural(len(lane['records']), 'report')} follow in the records lane, in ")
+                   f"The {plural(len(lane['records']), 'other report')} {SAVED} {'follows' if len(lane['records']) == 1 else 'follow'} "
+                   "in the records lane, in ")
                 + 
                 f"{plural(len(lane['parts']), 'pull request')} after this one, each part with its own "
                 f"`README-records-<k>.md` in the directory it writes.\n\n"
@@ -233,19 +239,22 @@ def readme(c, rps, g: str, part=None, lane=None) -> str:
             from .texts import inline
             body += f"**The unit's checker moves, in the hand's words.** {inline(c.m['substance']['checker_moves'])}\n\n"
     src = listing(sorted({f"`{Path(r['rel']).parent}/`" for r in rps if not r.get("placeholder")}))
-    body += (f"Each file is the hand's saved bytes, read from the file of the same name at {src} in its checkout.\n\n"
+    body += (f"Each file is the hand's saved bytes but for the redaction its header line discloses, read from the file of "
+             f"the same name at {src} in its checkout.\n\n"
              if src else "")
-    rule = ("**What a reader may conclude, and what not.** A door's report is a check, made by an agent that built "
-            "none of what it judged; its verdict covers what its heading says it read and is never a verdict on the "
+    rule = ("**What a reader may conclude, and what not.** A door's report is a check by an agent that wrote none "
+            "of what it read; its verdict covers what its heading says it read and is never a verdict on the "
             "landing commit, which the gate and CI judge. A maker's or an investigator's report is a claim, not a "
-            "check. Every file is the hand's saved bytes, the account's home path replaced by `<HOME>` where a header "
-            "line says so (ruling 287, its one substitution); the "
+            "check. Every file is the hand's saved bytes, except that where its header line says so the engine wrote the "
+            "account's home directory as `<HOME>`, as many times as that line gives (ruling 287, its one substitution); "
+            "every other `<HOME>`, in a file with no such header or beyond that number, is the report's own text. The "
             "original's digest stands in the last column. A verdict cell gives SAFE or REFUSED only where the "
             f"report's last line is exactly that word; otherwise it reads \"{IN_REPORT}\", and the file holds the report's "
             "own words.\n")
     if g == "reviewer":
-        rule += ("An independent reviewer's report is filed here because its own heading says it is an independent review "
-                 "that built none of the candidate; it is a check made outside the doors, and no landing rests on it.\n")
+        rule += ("This directory holds an independent reviewer's report because its heading calls it an independent review "
+                 "whose author wrote none of the candidate; such a review checks from outside the doors, and no landing's "
+                 "basis rests on it.\n")
     return intro + head + body + "\n".join(table(c, rps, doors)) + "\n\n" + rule
 
 
@@ -350,7 +359,8 @@ def records_part(c, w, lane, k: int) -> list:
 def size_line(size: int, lane: dict, files: int, code=None) -> str:
     """The PR's diff against the hand's threshold under ruling 290, the size measured by the CI door's own rule
     (`diff_bytes`) after every write the PR makes. A records part over it with more than one file is a failed split;
-    one file over it alone is ruling 290's remainder. The code PR over it refuses, naming the reports it carries and
+    one file over it alone is let through, and is ruling 290's remainder only over the CI door's cap (door 7003's A5).
+    The code PR over it refuses, naming the reports it carries and
     their bytes, and what the unit's own change weighs without them."""
     limit, cap = lane["limit"], lane["cap"]
     head = (f"its diff, measured as the CI door measures it, is {fmt(size)} bytes, against the hand's {fmt(limit)}-byte "
@@ -367,5 +377,7 @@ def size_line(size: int, lane: dict, files: int, code=None) -> str:
                + (", over the threshold alone" if size - moved > limit else ""))
     if files > 1:
         refuse(f"this part's diff is {fmt(size)} bytes, over the hand's {fmt(limit)}-byte threshold, with {files} files: the split failed")
+    if size <= cap:                       # over the hand's threshold, under the cap: not ruling 290's remainder
+        return head + ", over it with one file alone, which no split makes smaller, and within that cap"
     return (head + ", over it with one file alone: ruling 290's remainder — it may merge on a green oracle once two "
             "checkers who wrote none of it sign, with the CI door's inability to judge it recorded and never counted as an approval")

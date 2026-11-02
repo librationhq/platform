@@ -250,7 +250,7 @@ def cites(c: Ctx) -> None:
         if len(lines) < n or not lines[n - 1].startswith(want):
             refuse(f"{f}:{n} does not open {want!r}")
         h = HEADING.match(lines[n - 1])
-        if not h or want != h.group(0):     # the opening is the line's heading marker and nothing more (root's rule)
+        if not h or want != h.group(0):     # the opening is the line's heading marker and nothing more: ruling 241 (exchange/RULINGS_2026-10-11.md:29)
             refuse(f"{f}:{n}'s opening {want!r} is not exactly its line's heading marker: a cite's words are its `what`")
         if x.get("quote") and lines[n - 1].count(x["quote"]) < 1:
             refuse(f"{f}:{n} does not carry the quoted words {x['quote']!r}")
@@ -272,7 +272,7 @@ def cites(c: Ctx) -> None:
         line = ((show(c.clone, "HEAD", f) or "").split("\n") + [""] * int(n))[int(n) - 1]
         if heading_number(line) != int(b["ruling"]):
             refuse(f"[basis].ruling is {b['ruling']}, but {b['cite']} heads ruling {heading_number(line)} (rule 36)")
-        # ponytail: no verbatim test of the basis (root's rule of 2026-10-26): its statement is the engine's own words,
+        # ponytail: no verbatim test of the basis (ruling 241 (exchange/RULINGS_2026-10-11.md:29)): its statement is the engine's own words,
         # read by the field rule; whether it is true of the cited line is the door's reading, never a program's
         day = re.search(r"RULINGS_(\d{4}-\d{2}-\d{2})\.md$", f)       # the date is the rulings file's, never typed apart
         if not day or day.group(1) != b["date"]:

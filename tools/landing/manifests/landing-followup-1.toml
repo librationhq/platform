@@ -1,0 +1,395 @@
+# The manifest of LANDING-FOLLOWUP-1, the landing engine's follow-up, for the landing engine (tools/landing, ruling 278).
+#
+# It sits in the unit's own tree, so it cannot name its own tip: `tip = "self"`, and the hand passes `--tip <sha>`,
+# the head of [unit].branch on origin, which the engine checks by ls-remote.
+#
+# The name. The id, the door tag and the glob hold no capitalised form of the engine's own name, because the landed
+# manifest of the landing engine globs every name in the session folder that holds it, and its records parts run the
+# input check, which refuses a file that glob matches and that manifest leaves unnamed. The glob is bounded by dashes
+# and ends in the tag's own numeral, so it matches none of the engine's saved names, and a follow-up tagged with
+# another numeral falls outside it.
+#
+# The signing door: a banner door that reads the dry run's PACKAGE line, its report named
+# DOOR-LANDING-FOLLOWUP-1-banner[-rN]-NNNN.md ([records].door_tag) and naming the final maker's report by its file
+# name. `signing_door` is absent at dry and named before `run`.
+#
+# The final maker: the report of the landing-prep maker whose commit adds this manifest, saved by the hand after that
+# commit, so its sha256 is pinned at the dry run ("at-dry", admitted only with `tip = "self"`). Every save opens with
+# the line "*Saved verbatim from the report of <role> <N> on LANDING-FOLLOWUP-1; nothing below this line is added or
+# removed.*", then one empty line, then the report's bytes unchanged.
+#
+# The lane names the reports whose text the ruling-241 screen finds clean in file mode, with no private reference
+# and a passing person-data guard; the reports named under not_carried stay out, each with its own reason. The final
+# maker's report and the signing door's report are named where the engine names them, never here. A signing door that
+# judged an earlier package of this unit (door 7030 refused package 39681fdf9188e867; door 7033 signed package
+# a576a04c330d2174 and door 7038 signed package 024f14c16ab48aeb, each of which a turn of the date then stood down) is
+# a report on the unit like any other and is named in the lane, as K1's manifest names its refused banner door 6595.
+#
+# The prep that wrote this file added this one file to the unit's branch and changed nothing else in the tree.
+
+[unit]
+id = "LANDING-FOLLOWUP-1"
+title = "the landing engine's generated texts are in its own words, their counts name what they count, and every commit message it writes passes the person-data guard"
+branch = "claude/engine-followup-prep-7021"
+tip = "self"
+base = "964299d78c11338a511fc40f236834f342b7ef0b"
+rulings = "64 278 279 286 287 290 241"
+
+[deps]
+# ruling 282: nothing beyond what the engine reads at the run; the unit adds no migration, no settings row and moves
+# no sealed path.
+
+[merge]
+mechanics = "merge"
+
+[[merge.file]]
+path = "exchange/CHECKER_CHANGES.md"
+strategy = "register-append"
+hunks = 1
+
+[basis]
+kind = "founder"
+date = "2026-09-24"
+ruling = 64
+cite = "exchange/RULINGS_2026-09-24.md:78"
+statement = "a change to one of the hand's instruments may reach the repository once a door that did not make it has set the checks that governed the changed bytes before beside those that govern them after and found none weakened or bypassed, with the change entered in the register of checker changes, revertible, and read afterwards by the founder in his digest"
+session = "https://claude.ai/code/session_01RY4PqMGdXLPUnMFHHEmPek"
+co_author = "Claude Opus 5.5"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 78
+opening = "## 64 · "
+what = "how a change to an instrument reaches the repository, the question the unit's bypass doors were set"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 7
+opening = "**278 — "
+what = "the landing engine itself, whose own landing rested on it, and which this unit changes"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 9
+opening = "**279 — "
+what = "the two evidence lanes, whose basis statement the records texts keep"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 31
+opening = "**286 — "
+what = "the register entry's number, generated when the unit is merged"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 33
+opening = "**287 — "
+what = "the fixed token for the account's home path, whose gloss the texts re-word"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 43
+opening = "**290 — "
+what = "the threshold and the remainder of a records part, which the size line names"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 29
+opening = "**Ruling 241 — "
+what = "the reason the engine's fixed words were re-worded, and the citation form its comments now use"
+
+[records]
+door_tag = "LANDING-FOLLOWUP-1"
+globs = ["exchange/session-2026-10-11-claude/*-LANDING-FOLLOWUP-1-*"]
+final_maker = { path = "exchange/session-2026-10-11-claude/M-LANDING-FOLLOWUP-1-prep-7021-report.md", sha256 = "at-dry" }
+lane = [
+  {path = "exchange/session-2026-10-11-claude/M-LANDING-FOLLOWUP-1-6593-report.md", sha256 = "655e7cbf3e0cfccaf10bdfee1134581d6cf2071c13794183c75a8f5cbf639ece"},
+  {path = "exchange/session-2026-10-11-claude/M-LANDING-FOLLOWUP-1-r2-6596-report.md", sha256 = "89c0263b82f6aa420a9a78e228240bc1f8c47087068995b663b207231f737105"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-LANDING-FOLLOWUP-1-ordinary-r2-7003.md", sha256 = "472320d37a7aa4d930d66ed8f5efc1cb63c17781cba050f14a7a07f1d182d96a", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-LANDING-FOLLOWUP-1-bypass-r2-7004.md", sha256 = "2539e35ccd3d9ead635017f2fcbc0faf9f79ef94f280612e156e6dc623529701", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/M-LANDING-FOLLOWUP-1-r3-7008-report.md", sha256 = "27dbee95d3b4a739f35f2026fc076093d161bc8fc5651d4912faf8b6f9f4adba"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-LANDING-FOLLOWUP-1-ordinary-r3-7013.md", sha256 = "79102ac9d0acdf58ad2dfab87aa1f59e05b26fd4782cd39ba68bdf8bd89d14a5", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-LANDING-FOLLOWUP-1-bypass-r3-7014.md", sha256 = "210558bf77a308c2458f9fddb57fc49574dbb239e40786af7e12cde234f2e6d7", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-LANDING-FOLLOWUP-1-banner-7030.md", sha256 = "bbcbd304e1bd3c50d3804b739d1375fdf72f9264d88ca66a4a22e3ab0ac281bb", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-LANDING-FOLLOWUP-1-banner-r3-7033.md", sha256 = "fefcb7c257eb41cceb5946973f023737ff56614dae0cc2e2d57041079c027e56", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-LANDING-FOLLOWUP-1-banner-r4-7038.md", sha256 = "742867c2b51228943de9353786d0ee148c6990aff979b23c6ac16940510370fd", last = "SAFE"},
+]
+not_carried = [
+  {path = "exchange/session-2026-10-11-claude/DOOR-LANDING-FOLLOWUP-1-precheck-r2-7002.md", why = "it writes working folders as leading-tilde paths, a form the engine's home-path token never replaces, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-LANDING-FOLLOWUP-1-precheck-r3-7012.md", why = "its text gives working folders as leading-tilde paths, outside the one home-path substitution the engine makes, and it stays out for that"},
+]
+
+[substance]
+what_it_is = '''
+The landing engine's generated texts change their fixed words. The records message's opening and its correction paragraph, the code message's reversal paragraph, the code basis statement, the gloss of the home-path token, the redaction sentence, the header over a copied report, the verdict cell's fallback and the README lines are re-worded into the engine's own words, and a corpus witness renders the templates through the engine's own measure and screens them. The records lane's basis statement keeps the words it had.
+The counts of reports say what they count: the reports the hand saved and the manifest names as of the landing commit, a report written after that commit, such as the CI door's review of the pull request, being left out and said to be. The log entry says that its law list holds the rulings the message's own words cite, and a ruling named only inside a quoted heading is not listed.
+A copied report that ends REFUSED is retold by its heading and last line, or quoted by its blocking headings, whatever its writer's kind: one that is not a door's has its own line after the doors list and its own block in the banner. A blocking heading in the CI door's form is quoted too, its words before their full stop crossing one line break at most.
+A decision's id must be an advisory id, a capital A or R and a number with no leading zero, on every route, checked before the decision's route reads its report. The code message and each records message pass the tree's person-data guard before they are written. The gate sees an oracle run by an interpreter whose basename contains python. One records file over the hand's threshold is let through, and under the CI door's cap it is not called the remainder. The message's label for what a unit does not do, the log entry's label for the checker moves, and the banner's labels for what the unit is, what it does not do, its checker moves, its merge note and what does not change say that the hand's words follow.
+New tamper witnesses make refusals fire that the engine's catalogue listed without one, and the catalogue names them.
+'''
+what_it_does_not_do = '''
+- it changes no landed manifest, no landed record, and no checker outside the engine and its own test module;
+- it does not run the tree's person-data guard over the records log entry, which is still written with the at-sign and account-name checks only;
+- it quotes no word of a held report, and texts generated by the earlier engine differ from what this one generates, so a package dried before this unit is merged is dried again.
+'''
+what_does_not_change = "The manifest's schema and field rule, the merge strategies and the pre-merge checks read as before; the comments in the engine that cited a rule the repository does not hold now cite a recorded ruling by its file and line, and no existing test assertion is removed or skipped."
+checker_moves = '''
+- only the engine's own test module moves, packages/spine/tests/test_landing_engine.py: the assertions on the re-worded sentences assert the new words, element for element, and tests are added;
+- the checker-change register gains the unit's one entry, appended after the other side's whole register, with its heading's number in the provisional form that the generated landing note numbers.
+'''
+merge_note = '''
+Since the merge base, the other side holds the native-refusal checker change. One file changes on both sides: the checker-change register, where the unit's one entry follows the other side's whole register by its append strategy and the generated landing note gives its number. The architecture map changes on the other side only and merges clean, and the merged tree's map is byte-equal to its own regeneration.
+'''
+revert = "a reviewed reversal that restores the engine's files under tools/landing/, the catalogue map and the engine's test module together, and keeps the register entry with its landing note"
+
+[[decisions]]
+door = 7002
+round = 2
+id = "A1 and A2"
+disposition = "put to the ordinary and bypass doors that read the same head; the precheck judged neither"
+
+[[decisions]]
+door = 7002
+round = 2
+id = "A3"
+disposition = "answered by the guard's own code: the refusal line prints what the tree's guard returns, a sorted list of kinds that its docstring calls value-free, never a matched string"
+
+[[decisions]]
+door = 7002
+round = 2
+id = "A4"
+disposition = "put to the doors that read the same head, beside the makers' own lists of what each left unchanged by design"
+
+[[decisions]]
+door = 7002
+round = 2
+id = "A5"
+disposition = "answered by the later maker, whose sabotages each ran the whole module"
+
+[[decisions]]
+door = 7002
+round = 2
+id = "A6"
+disposition = "answered by the bypass doors, each of which put that question to the head it read"
+
+[[decisions]]
+door = 7002
+round = 2
+id = "A7"
+disposition = "noted: the entry's number is generated when the unit is merged"
+
+[[decisions]]
+door = 7002
+round = 2
+id = "A8, A9, A10, A11, A13 and A14"
+disposition = "noted: the precheck's own measurements, which ask nothing of the unit"
+
+[[decisions]]
+door = 7002
+round = 2
+id = "A12"
+disposition = "noted: a wording question the precheck put to the doors that read the same head"
+
+[[decisions]]
+door = 7003
+round = 2
+id = "A1"
+disposition = "answered by commit \"1a1f7318c\": the count names the CI door's review of this pull request, and `test_the_counts_name_what_they_count_with_nothing_held` asserts the new words"
+
+[[decisions]]
+door = 7003
+round = 2
+id = "A2"
+disposition = "accepted by the door as written: the basis prefix a checker parses and the table rule lines stay"
+
+[[decisions]]
+door = 7003
+round = 2
+id = "A3"
+disposition = "answered by commit \"dc4bee571\", whose witness `test_every_ruling_a_code_landings_own_words_cite_has_its_law_list_row` counts each ruling the message's own words cite"
+
+[[decisions]]
+door = 7003
+round = 2
+id = "A4"
+disposition = "answered by commit \"1a1f7318c\": the doors label gives the heading's cut and the home-path form, and `test_the_counts_name_what_they_count_with_nothing_held` asserts it"
+
+[[decisions]]
+door = 7003
+round = 2
+id = "A5"
+disposition = "answered by commit \"1a1f7318c\": under the CI door's cap the size line no longer calls one file the remainder, and `test_an_oversized_records_lane_splits_under_the_threshold_and_a_failed_split_refuses` asserts both sides of the cap"
+
+[[decisions]]
+door = 7003
+round = 2
+id = "A6"
+disposition = "answered by commit \"1a1f7318c\": the refusal names the number's range and its leading zero, and `test_a_decision_id_that_is_not_an_advisory_id_refuses_on_every_route` asserts the new words"
+
+[[decisions]]
+door = 7003
+round = 2
+id = "A7"
+disposition = "answered by the catalogue map's edits in commits \"1a1f7318c\" and \"4438415d7\", a document no test reads"
+
+[[decisions]]
+door = 7003
+round = 2
+id = "A8"
+disposition = "answered by commit \"dc4bee571\": that docstring now names no campaign location"
+
+[[decisions]]
+door = 7003
+round = 2
+id = "A9"
+disposition = "left open with the owner of the person-data module and the fictional register, as the later maker records; this unit does not change that module"
+
+[[decisions]]
+door = 7003
+round = 2
+id = "A10"
+disposition = "not done: the later maker did not attempt it, and its report says a true cure also changes the process listing that every stubbed line of the gate test reads"
+
+[[decisions]]
+door = 7003
+round = 2
+id = "A11"
+disposition = "left with the hand, who keeps the native-refusal unit's manifest up to date, as the later maker records"
+
+[[decisions]]
+door = 7003
+round = 2
+id = "A12"
+disposition = "answered by commit \"dc4bee571\": `test_a_decision_id_that_is_not_an_advisory_id_refuses_on_every_route` gains that route"
+
+[[decisions]]
+door = 7004
+round = 2
+id = "A1"
+disposition = "answered by commit \"2d981a843\": the records statement holds its earlier words again, and `test_the_records_basis_states_what_ruling_279_decides_in_mains_words` asserts them"
+
+[[decisions]]
+door = 7004
+round = 2
+id = "A2"
+disposition = "answered by commit \"da81f42bf\": each generated commit message passes the tree's guard before it is written, witnessed by `test_the_code_message_passes_the_trees_person_data_guard_before_it_is_written`"
+
+[[decisions]]
+door = 7004
+round = 2
+id = "A3"
+disposition = "answered by commit \"50599b10a\", witnessed by `test_a_CI_form_B_heading_whose_words_wrap_before_its_full_stop_is_quoted_joined`"
+
+[[decisions]]
+door = 7004
+round = 2
+id = "A4"
+disposition = "answered by commit \"dc4bee571\": the docstring of `test_every_generated_text_copies_no_ruling_in_its_own_words` names the shapes it does not check and says the instrument stays the screen of record"
+
+[[decisions]]
+door = 7004
+round = 2
+id = "A5"
+disposition = "answered by commits \"1a1f7318c\" (the docstring and the comment) and \"e6623b7c9\" (the register entry): each now says the id is checked before the decision's route reads its report"
+
+[[decisions]]
+door = 7004
+round = 2
+id = "A6"
+disposition = "answered by commit \"dc4bee571\": `test_every_network_read_the_engine_makes_is_named_in_its_manifest` treats a computed program as unread unless a named entry admits it"
+
+[[decisions]]
+door = 7004
+round = 2
+id = "A7"
+disposition = "left as the door found it: no check reads a disposition's words, and the later maker records that binding them needs a rule"
+
+[[decisions]]
+door = 7012
+round = 3
+id = "A1, A2 and A3"
+disposition = "put to the ordinary and bypass doors that read the same head; neither wrote a blocking finding"
+
+[[decisions]]
+door = 7012
+round = 3
+id = "A4, A5, A6, A7, A8, A9, A10 and A11"
+disposition = "noted: the precheck's own measurements, which ask nothing of the unit"
+
+[[decisions]]
+door = 7013
+round = 3
+id = "A1, A2 and A9"
+disposition = "routed by the hand to the engine's next follow-up: each is a missing witness on code the door found right today, and none blocks"
+
+[[decisions]]
+door = 7013
+round = 3
+id = "A3"
+disposition = "left as worded at this head: the door measured each clause true and wrote it as an advisory"
+
+[[decisions]]
+door = 7013
+round = 3
+id = "A4"
+disposition = "left as worded at this head: wording only, as the door wrote it"
+
+[[decisions]]
+door = 7013
+round = 3
+id = "A5"
+disposition = "left as this head has it: it fails toward retelling, and whether a real CI door wraps those words at all is not established, as the door wrote"
+
+[[decisions]]
+door = 7013
+round = 3
+id = "A6"
+disposition = "left as this head has it: no manifest names a file outside the four prefixes, as the door measured, so it is not reachable today"
+
+[[decisions]]
+door = 7013
+round = 3
+id = "A7"
+disposition = "routed by the hand to the engine's next follow-up, first among the items routed there: a narrower guard on code the door found right today, and it does not block"
+
+[[decisions]]
+door = 7013
+round = 3
+id = "A8"
+disposition = "noted: the door itself calls it no finding under the hand's ruling on the records statement"
+
+[[decisions]]
+door = 7014
+round = 3
+id = "A1"
+disposition = "left as this head has it: it fails closed and gains no bypass, as the door measured, and the hand can name such a report as held"
+
+[[decisions]]
+door = 7014
+round = 3
+id = "A2"
+disposition = "left as this head has it: the line still ends with the report's own last line under its label, and the log entry names the report, as the door measured"
+
+[[decisions]]
+door = 7014
+round = 3
+id = "A3"
+disposition = "left as this head has it: each entry of that list admits exactly one call today, as the door measured"
+
+[[decisions]]
+door = 7014
+round = 3
+id = "A4"
+disposition = "noted: the instrument stays the screen of record, as the witness's docstring says, and the door screened clean the one literal no fixture branch renders"
+
+[[decisions]]
+door = 7014
+round = 3
+id = "A5"
+disposition = "routed by the hand to the engine's next follow-up with the ordinary door's A7, which names the same function, the same lines and the same cure"
+
+[[decisions]]
+door = 7014
+round = 3
+id = "A6"
+disposition = "left as worded at this head, as the ordinary door's A3: the words are true, and only their place can mislead, as the door wrote"
