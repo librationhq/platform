@@ -12,24 +12,31 @@
 #
 # The signing door: a banner door that reads the dry run's PACKAGE line, its report named
 # DOOR-EM-1-J6-banner[-rN]-NNNN.md ([records].door_tag) and naming the final maker's report by its file name.
-# `signing_door` is absent at dry and named before `run`.
+# `signing_door` is absent at dry and named before `run`. A banner door whose report ends REFUSED signs nothing:
+# door 7059's report, on an earlier package of this manifest, is named in the lane like the other door reports.
 #
-# The final maker: the report of landing-prep maker 7023, whose commit added this manifest, saved by the hand after
-# that commit, so its sha256 is pinned at the dry run ("at-dry", admitted only with `tip = "self"`). The hand's commit
-# that followed it and cure maker 7062's commits after that each changed only this manifest, and the final maker stays
-# 7023's report.
+# The final maker: the report of landing-prep maker 7063, whose commit adds this manifest's placement as it now
+# stands (door 7059's report and makers 7023's and 7062's reports named in the lane, a [[decisions]] row for each of
+# that door's advisories, and this report as the final maker) and re-words the sentences that placement made false.
+# It is saved by the hand after that commit, so its sha256 is pinned at the dry run ("at-dry", admitted only with
+# `tip = "self"`). The earlier prep commits each changed only this manifest: maker 7023's added it, the hand's
+# followed it, and cure maker 7062's two came after.
 # Every save opens with the line "*Saved verbatim from the report of <role> <N> on EM-1-J6; nothing below this line
 # is added or removed.*", then one empty line, then the report's bytes unchanged.
 #
 # The save names: the tag, then the layer the report built or judged (`em1` for EM-1's rebuild onto its present
-# base, `j6` for J6's rebuild onto EM-1's, `cure` for the two cure rounds over the whole stack under ruling 241),
-# then the vantage, then `-rN-` for a later round of that layer, then the worker. So a round number is a layer's own.
+# base, `j6` for J6's rebuild onto EM-1's, `cure` for the two cure rounds over the whole stack under ruling 241,
+# `prep` for the landing prep's commits on this manifest, and `banner` for a banner door's reading of a dry run's
+# package, in the signing door's name form above), then the vantage, then `-rN-` for a later round of that layer,
+# then the worker. So a round number is a layer's own.
 #
 # The lane names the reports whose text the ruling-241 screen finds clean in file mode, with no private reference
 # and a passing person-data guard; the reports named under not_carried stay out, each with its own reason. Two door
 # reports are held for another reason: their clocks ran out before either finished its review, so each judged nothing, and
 # the hand's rule for such a check treats it as one that returned nothing. Fresh doors of the same two vantages then
 # read the same head.
+# A third door report is held for a reason of its own: it writes one path in the system's temporary folder, outside
+# every folder the hand's rule on private references names, and the hand keeps it back for now.
 #
 # The basis is the founder's ruling that EM-1 implements, as the basis line of the unit's own register entry 32a, on
 # the human-act census, declares it; J6's ruling extends the same act to the web card and is cited beside it.
@@ -243,7 +250,7 @@ globs = ["exchange/session-2026-10-11-claude/*-EM-1-J6-*"]
 # change, so one threshold under ruling 290 (exchange/RULINGS_2026-10-14.md:43) serves both. The same value splits
 # the records lane (carry.lanes).
 split_bytes = 650_000
-final_maker = { path = "exchange/session-2026-10-11-claude/M-EM-1-J6-prep-7023-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-EM-1-J6-prep-r3-7063-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/M-EM-1-J6-em1-6340-report.md", sha256 = "caf61b2aa7c9e84c7164ca02dd1f667eb3d0da2f2c2acb21695341cb36d3663e"},
   {path = "exchange/session-2026-10-11-claude/DOOR-EM-1-J6-em1-bypass-r2-6442.md", sha256 = "ff152be7c97b3cc632e8b1a2e58d4aae63c0542b5a274d515728b7ef6eb68cbd", last = "SAFE"},
@@ -253,6 +260,9 @@ lane = [
   {path = "exchange/session-2026-10-11-claude/M-EM-1-J6-cure-r2-6572-report.md", sha256 = "13256e9885a311663f86d1a1da85b15d1ebab939ec193e070a5dc445f3dddb6c"},
   {path = "exchange/session-2026-10-11-claude/DOOR-EM-1-J6-cure-ordinary-r2-6583.md", sha256 = "f0d360d5d3b69f0581ea56297717276262e986b404ec781d59c522389e0e0c71", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/DOOR-EM-1-J6-cure-bypass-r2-6584.md", sha256 = "7ff6fad6fc10f4695187c73bb55b437a76062f1b1668e262f6aa0547ef1c6c45", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/M-EM-1-J6-prep-7023-report.md", sha256 = "bea52fae71e3412f44ae357105264d7f8e047c5c5cdbc3c0ba12e0d74b22c3f1"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-EM-1-J6-banner-7059.md", sha256 = "08c71bbbd074b79f3e96bcae81ee7dc51d51e779271b29914d2e06d4fde018e0", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/M-EM-1-J6-prep-r2-7062-report.md", sha256 = "57edb4f40a18205c5c8aa9629da52c7155d0deea65e8765ec0f11035592ecd15"},
 ]
 not_carried = [
   {path = "exchange/session-2026-10-11-claude/DOOR-EM-1-J6-em1-ordinary-6344.md", why = "the screen finds runs of its prose that also stand in the founder's rulings, so the hand keeps it back"},
@@ -270,7 +280,7 @@ not_carried = [
   {path = "exchange/session-2026-10-11-claude/DOOR-EM-1-J6-j6-precheck-r3-6494.md", why = "it shares runs with the founder's rulings, writes two home locations with a leading tilde, and holds a line the landing checker would read as a digest claim"},
   {path = "exchange/session-2026-10-11-claude/DOOR-EM-1-J6-j6-ordinary-r3-6498.md", why = "the screen matches runs of its prose to a rulings file; held until he rules"},
   {path = "exchange/session-2026-10-11-claude/DOOR-EM-1-J6-j6-bypass-r3-6499.md", why = "its prose shares runs with the founder's rulings under the screen"},
-  {path = "exchange/session-2026-10-11-claude/DOOR-EM-1-J6-cure-precheck-r2-6575.md", why = "it writes one path in the system's temporary folder, a private location"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-EM-1-J6-cure-precheck-r2-6575.md", why = "it writes one path in the system's temporary folder, outside every folder the hand's rule on private references names, and the hand keeps it back for now"},
   {path = "exchange/session-2026-10-11-claude/DOOR-EM-1-J6-cure-ordinary-r2-6580.md", why = "its clock ran out before it read the unit's bytes: it judged nothing and names no defect, so the hand's rule treats it as a check that returned nothing"},
   {path = "exchange/session-2026-10-11-claude/DOOR-EM-1-J6-cure-bypass-r2-6581.md", why = "its clock ran out with its review unfinished: it judged nothing and names no defect, so the hand's rule treats it as a check that returned nothing"},
 ]
@@ -725,3 +735,93 @@ door = 6584
 round = 2
 id = "A5"
 disposition = "left with the hand: a witness of the sweep's pass on a campus with no on-call contact, owed by a later unit"
+
+[[decisions]]
+door = 7059
+round = 1
+id = "A1"
+disposition = "noted: the door found the title true as a summary, the body giving the clock and the owner in full"
+
+[[decisions]]
+door = 7059
+round = 1
+id = "A2"
+disposition = "routed by the hand to the next landing of records, as a dated note correcting the basis line of the register's entry"
+
+[[decisions]]
+door = 7059
+round = 1
+id = "A3"
+disposition = "answered by commits \"b716065f0\" and \"ac84fe8ec\": the held report's reason now says the guard reads that string over the code without this unit"
+
+[[decisions]]
+door = 7059
+round = 1
+id = "A4"
+disposition = "routed by the hand: the report stays held, and its reason now says that its one path lies outside every folder the hand's rule on private references names"
+
+[[decisions]]
+door = 7059
+round = 1
+id = "A5"
+disposition = "answered by commit \"b716065f0\": the header now says the two clocks ran out before either door finished its review"
+
+[[decisions]]
+door = 7059
+round = 1
+id = "A6"
+disposition = "noted: the blob's content is a matter for the hand's account of what was pushed; this manifest gives those folders' files by folder, count, worker and name prefix alone"
+
+[[decisions]]
+door = 7059
+round = 1
+id = "A7"
+disposition = "left as worded: the phrase is the engine's own, and the door found both counts true by the engine's definition"
+
+[[decisions]]
+door = 7059
+round = 1
+id = "A8"
+disposition = "noted: the engine has no field for a cure, as the door says"
+
+[[decisions]]
+door = 7059
+round = 1
+id = "A9"
+disposition = "noted: the verdict cell is the engine's rule for a last line that is no verdict word"
+
+[[decisions]]
+door = 7059
+round = 1
+id = "A10"
+disposition = "noted: the door read the code at diff level and ran no test, as it says"
+
+[[decisions]]
+door = 7059
+round = 1
+id = "A11"
+disposition = "left as the door classed it: a report across several units, outside this unit's population, which the earlier record's name patterns do not reach"
+
+[[decisions]]
+door = 7059
+round = 1
+id = "A12"
+disposition = "noted: a correction of a brief's wording, which changes no check"
+
+[[decisions]]
+door = 7059
+round = 1
+id = "A13"
+disposition = "noted: a tool the hand keeps, whose extra rows the door classed itself"
+
+[[decisions]]
+door = 7059
+round = 1
+id = "A14"
+disposition = "noted: the bridge's disclosure belongs in the pull request's body, as the door says"
+
+[[decisions]]
+door = 7059
+round = 1
+id = "A15"
+disposition = "noted: this manifest's records table names the door's report, never as the signing door"
