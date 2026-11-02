@@ -98,9 +98,9 @@
 # `dist/index.html` whose body module script is replaced by a hashed module
 # script and a stylesheet link in `<head>`. It still runs after the header
 # because a module script runs once parsing ends, not because of where it sits.
-# `web/vite.config.ts` is not pinned, and only the mode rule below reads it: a
-# `transformIndexHtml` plugin or a `build.rollupOptions.input` could change the
-# served page without touching `index.html` (door 4919, A1, A2).
+# `web/vite.config.ts` is not pinned, and the mode rule below reads it; what
+# its plugins and inputs make of the page is read from the build itself (the
+# 2026-11-02 section below).
 # The teeth at (1) below are byte searches that hold a re-pin to the
 # page's shape; they parse nothing, and say nothing more of a page that
 # passes them. Both pins compare bytes, so both are newline-sensitive: a
@@ -121,7 +121,7 @@
 # relative import (door 4918, ND), which needs a tracked file there (`git
 # ls-files web/dist web/.cache` prints nothing at 8f45b8306), or a symlinked
 # folder under `web/`, which `os.walk` does not follow (door 4918, SL).
-# Outside both pins: nothing in the gate reads `dist/index.html`, runs the
+# Outside both pins and the built read below: nothing in the gate runs the
 # page's own scripts, loads a linked stylesheet or measures layout. The web
 # suite (FD-PF, FD-PM, FD-PE, W-SH) reaches the mounted app through
 # `import('./main')`, and the head's inline cascade, in jsdom; jsdom has no
@@ -131,10 +131,31 @@
 # The opening paragraph's "`web/` is outside every gate"
 # describes the gate as it stood then; the web suite is gated now (the
 # two corrections dated 2026-10-11 below).
+#
+# ── AND THE FLOOR READS THE BUILT PAGE, 2026-11-02 (FD-1 re-cut) ─────
+# The page a member is served is vite's build of `index.html`, and a
+# `transformIndexHtml` plugin or a `build.rollupOptions.input` in
+# `web/vite.config.ts` could change it without touching the pinned file
+# (door 4919, A1, A2). So one test builds the page with the repository's
+# locked toolchain (`web/node_modules/vite`, installed by `npm ci`; CI's
+# oracle job installs Node 22 and runs `npm ci` in `web/`) into a fresh
+# temporary directory, never `web/dist`, and reads the built `index.html`:
+# the standing header must come before `<div id="root"`, hold `tel:911` and
+# `tel:555-0199`, and be byte-equal to the source's header, and the built
+# root block must be byte-equal to the source's. No toolchain, or a failed
+# build, fails that test; it never skips. The opening section's "It is a
+# SOURCE scan" predates this test and is left as written.
+# ponytail: the built read compares the header and the root block only; a
+# plugin that changes the built `<head>`, adds a script, or adds markup
+# outside those two blocks passes it. The upgrade is a real-browser run of
+# the built page inside the gate.
 import hashlib
 import os
 import pathlib
 import re
+import shutil
+import subprocess
+import tempfile
 import unittest
 
 WEB = pathlib.Path(__file__).resolve().parents[3] / "web" / "src"
@@ -275,6 +296,21 @@ _STATEMENT_ENDS = (r"[ \t]*;?[ \t]*$"
                    r"(?!\s*(?:[^\s\w$]|(?:in|instanceof|as|satisfies)\b))")
 
 
+def _served_blocks(page: bytes, after_root: bytes):
+    """The standing header, `<header id="standing-safety">` through its
+    first `</header>`, and the root block, `<div id="root"` through the last
+    `</div>` before `after_root` (the source's module script, or the built
+    page's `</body>`), with each block's offset. A block that is not found
+    is `(-1, b"")`."""
+    h = page.find(b'<header id="standing-safety">')
+    e = page.find(b"</header>", h) if h != -1 else -1
+    r = page.find(b'<div id="root"')
+    stop = page.find(after_root, r) if r != -1 else -1
+    close = page.rfind(b"</div>", r, stop) if stop != -1 else -1
+    return ((h, page[h:e + len(b"</header>")]) if e != -1 else (-1, b""),
+            (r, page[r:close + len(b"</div>")]) if close != -1 else (-1, b""))
+
+
 def _root_component(src: str) -> str:
     """The root route's `component` value, and nothing else. `\\bcomponent`
     cannot match inside `notFoundComponent`/`errorComponent` — the
@@ -330,6 +366,8 @@ class MemberSurfaceFloorTest(unittest.TestCase):
                         "the standing header does not close before the root")
         self.assertIn(b'href="tel:911"', raw[i:j],
                       "the standing header carries no tel:911 link")
+        self.assertIn(b'href="tel:555-0199"', raw[i:j],
+                      "the standing header carries no tel:555-0199 link")
         # (3) THE FRAME'S ONE GUARD IS "A LINE IS ALREADY PRESENT".
         line = _strip_comments((WEB / "SafetyLine.tsx").read_text())
         self.assertRegex(
@@ -428,6 +466,51 @@ class MemberSurfaceFloorTest(unittest.TestCase):
             hashlib.sha256((WEB / "main.tsx").read_bytes()).hexdigest(),
             _MAIN_SHA256, "main.tsx changed; it wires the standing line's "
             "presence and its every edit is a ruling-64 change")
+
+    def test_the_BUILT_page_serves_the_reviewed_header_before_the_root(self):
+        """What a member is served is the build, not `index.html` (the
+        module header's 2026-11-02 section). Built here with the locked
+        toolchain into a fresh temporary directory; two runs at once do not
+        share an output, and `web/` gains no file."""
+        node = shutil.which("node")
+        vite = WEB.parent / "node_modules" / "vite" / "bin" / "vite.js"
+        self.assertIsNotNone(
+            node, "no `node` on PATH, so the served page cannot be built "
+            "and read; CI's oracle job installs Node 22")
+        self.assertTrue(
+            vite.is_file(), f"{vite} is missing: run `npm ci` in web/ "
+            "first, as CI's oracle job does")
+        with tempfile.TemporaryDirectory(prefix="floor-build-") as out:
+            try:
+                run = subprocess.run(
+                    [node, os.fspath(vite), "build", os.fspath(WEB.parent),
+                     "--outDir", out, "--emptyOutDir", "--logLevel", "warn"],
+                    capture_output=True, text=True, timeout=600)
+            except subprocess.TimeoutExpired:
+                self.fail("the page's build did not finish within 600 s")
+            self.assertEqual(
+                run.returncode, 0, "the page's build failed, so the served "
+                f"page is unknown:\n{run.stdout[-1500:]}\n{run.stderr[-1500:]}")
+            built = pathlib.Path(out, "index.html").read_bytes()
+        (h, header), (r, root) = _served_blocks(built, b"</body>")
+        self.assertEqual(
+            built.count(b'id="standing-safety"'), 1,
+            "the built page has no standing header (or two)")
+        self.assertNotEqual(h, -1, "the built page's standing header is "
+                                   "not a closed `<header>`")
+        self.assertNotEqual(r, -1, 'the built page has no <div id="root"> '
+                                   "block")
+        self.assertLess(h, r, "the built page's standing header does not "
+                              "come before the root")
+        for link in (b'href="tel:911"', b'href="tel:555-0199"'):
+            self.assertIn(link, header, "the built page's standing header "
+                                        f"carries no {link.decode()} link")
+        (_, src_header), (_, src_root) = _served_blocks(INDEX.read_bytes(),
+                                                        b"<script")
+        self.assertEqual(header, src_header,
+                         "the build changed the standing header")
+        self.assertEqual(root, src_root,
+                         "the build changed the root block's served help")
 
     def test_the_safety_line_component_exists_and_carries_911(self):
         f = WEB / "SafetyLine.tsx"
