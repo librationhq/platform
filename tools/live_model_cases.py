@@ -1,9 +1,14 @@
 """The live-model cases: the platform's AI path against the real Anthropic
 API, on fictional data, under the runner's ledger (ruling 316 (A42.2),
-ruling 317 (A42.3)). Run by `tools/live_model.py`'s child, never directly
-by the ordinary suite: this file is not named `test*.py`, lives outside the
-tests package, and its live cases skip unless `LIBRATION_LIVE_MODEL=1` and
-`ANTHROPIC_API_KEY` is set.
+ruling 317 (A42.3)). The documented door is `tools/live_model.py`: its
+child runs this file, and it scans the child's output for the key. Run
+directly, this file checks the key with the runner's `check_key` (exit 6
+on a malformed one) and keeps the month stop and both call bounds (the
+runner's `reserve`), but nothing scans its output for the key: a named
+residual. The ordinary suite runs it directly only off, without a key, or
+with a dry sentinel against a loopback fake. This file is not named
+`test*.py`, lives outside the tests package, and its live cases skip
+unless `LIBRATION_LIVE_MODEL=1` and `ANTHROPIC_API_KEY` is set.
 
 **OUTSIDE THE TESTS PACKAGE ON PURPOSE** (`evals/tranche/run_tranche.py`'s
 pattern): `corpus_harness.py` and `db_util.py` are loaded by file path, so

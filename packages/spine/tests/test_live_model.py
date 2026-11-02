@@ -1,8 +1,14 @@
 """The live-model suite's offline witnesses (ruling 316 (A42.2), ruling 317
 (A42.3)): the runner `tools/live_model.py` and the cases
 `tools/live_model_cases.py`, exercised here with no key, no network beyond
-loopback and no spend. Each class is the witness of one written failure
-mode (W1-W8 in the unit's brief).
+loopback and no spend. Each class is the witness of written failure modes
+(the unit's briefs): W1 off and skip, W2 no key in any output, W3 the
+runner's scan on either stream, W4 the stop and the ledger path, W5 the
+arithmetic and a run's two bounds, W6 the fictional guard, W7 the live
+cases bite, W8 L4's wiring (a database class), W10 forwarded arguments,
+W11 a closed fake accepts nothing more, W12 the key's shape at both
+entries. W9 is no class: it is a run of discovery (this module collected,
+nothing from the cases file) and of the suite's law modules.
 
 Every run of the runner here is `--dry-run` against a loopback fake, or off;
 in-process code runs under this package's egress wall. The sentinel key is
@@ -17,6 +23,7 @@ import io
 import json
 import os
 import pathlib
+import re
 import socket
 import subprocess
 import sys
@@ -384,12 +391,16 @@ class W1OffAndSkipTest(_Tmp):
                     env["LIBRATION_LIVE_FAKE_PORT"] = port
                 with contextlib.redirect_stderr(io.StringIO()):
                     self.assertEqual(C.open_run(env), code)
-                self.assertNotIn("ANTHROPIC_API_KEY", env)
+                # fixed messages: a failure here prints no dict, no
+                # environment and no key
+                if "ANTHROPIC_API_KEY" in env:
+                    self.fail("open_run left the key in the dict it was given")
         C.RUN.update(open=False, key="")
         os.environ.pop("ANTHROPIC_API_KEY", None)
         C.make_call(ledger=self.ledger, run="r", mode="dry", key=key,
                     port=9, allowed={})
-        self.assertNotIn("ANTHROPIC_API_KEY", os.environ)
+        if "ANTHROPIC_API_KEY" in os.environ:
+            self.fail("make_call left the key in this process's environment")
 
 
 # ── W2 no key in any output ──────────────────────────────────────────
@@ -457,43 +468,65 @@ class W2NoKeyInAnyOutputTest(_Tmp):
                         places[f"file {path.name}"] = path.read_bytes()
                 for where, data in places.items():
                     for needle in (key, core):
-                        self.assertNotIn(
-                            needle.encode(), data,
+                        self.assertFalse(
+                            needle.encode() in data,
                             f"the sentinel (or its core) is in {where}")
 
 
 # ── W3 the runner's scan ─────────────────────────────────────────────
 
 class W3ScanTest(_Tmp):
-    """Child output carrying the key is redacted, and the run fails."""
+    """Child output carrying the key is redacted and fails the run (exit 7,
+    the `LEAK:` line, `leaked: true` in `run_end`), whether the key is on
+    both streams, on stdout alone or on stderr alone."""
 
     def test_a_leaking_child_is_redacted_and_fails(self):
-        def leaking_spawn(argv, env):
-            key = env["ANTHROPIC_API_KEY"]
-            core = key[len(R.SENTINEL_PREFIX):]
-            return subprocess.CompletedProcess(
-                argv, 0, f"out {key} and {core}\n".encode(),
-                f"err {key}\n".encode())
+        for where in ("both", "stdout", "stderr"):
+            with self.subTest(stream=where):
+                ledger = self.tmp / f"ledger-{where}.jsonl"
 
-        env = _clean_env(LIBRATION_LIVE_MODEL="1",
-                         LIBRATION_LIVE_LEDGER=str(self.ledger))
-        minted = []
-        real_mint = R.mint_sentinel
+                def leaking_spawn(argv, env, where=where):
+                    key = env["ANTHROPIC_API_KEY"]
+                    core = key[len(R.SENTINEL_PREFIX):]
+                    out = (f"out {key} and {core}\n" if where != "stderr"
+                           else "out clean\n")
+                    err = (f"err {key}\n" if where != "stdout"
+                           else "err clean\n")
+                    return subprocess.CompletedProcess(argv, 0, out.encode(),
+                                                       err.encode())
 
-        def mint():
-            minted.append(real_mint())
-            return minted[-1]
+                env = _clean_env(LIBRATION_LIVE_MODEL="1",
+                                 LIBRATION_LIVE_LEDGER=str(ledger))
+                minted = []
+                real_mint = R.mint_sentinel
 
-        with _patched(R, "spawn", leaking_spawn), \
-                _patched(R, "mint_sentinel", mint):
-            code, out, err = _run_main(["--dry-run", "--fake-port", "9"], env)
-        key, core = minted[0]
-        self.assertEqual(code, R.EXIT_LEAK)
-        for data in (out, err):
-            self.assertNotIn(key.encode(), data)
-            self.assertNotIn(core.encode(), data)
-        self.assertEqual(out.count(R.REDACTED), 2)
-        self.assertIn(b"LEAK:", err)
+                def mint():
+                    minted.append(real_mint())
+                    return minted[-1]
+
+                with _patched(R, "spawn", leaking_spawn), \
+                        _patched(R, "mint_sentinel", mint):
+                    code, out, err = _run_main(
+                        ["--dry-run", "--fake-port", "9"], env)
+                key, core = minted[0]
+                self.assertEqual(code, R.EXIT_LEAK)
+                for name, data in (("stdout", out), ("stderr", err)):
+                    for needle in (key, core):
+                        if needle.encode() in data:
+                            self.fail(f"the sentinel (or its core) is in the "
+                                      f"relayed {name}")
+                carried = {"both": (out, err), "stdout": (out,),
+                           "stderr": (err,)}[where]
+                for data in carried:
+                    self.assertTrue(R.REDACTED in data,
+                                    "the carrying stream holds no redaction")
+                if where == "both":
+                    self.assertEqual(out.count(R.REDACTED), 2)
+                self.assertTrue(b"LEAK:" in err, "no LEAK: line on stderr")
+                rows = [json.loads(line)
+                        for line in ledger.read_text().splitlines()]
+                self.assertEqual([row["leaked"] for row in rows
+                                  if row["kind"] == "run_end"], [True])
 
 
 # ── W4 the stop ──────────────────────────────────────────────────────
@@ -753,6 +786,20 @@ class W5ArithmeticTest(_Tmp):
                          [("reserve", want), ("settle", want)])
         self.assertIs(rows[1]["estimated"], True)
 
+    def test_a_negative_reported_count_settles_at_the_reservation(self):
+        _write_rows(self.ledger, [])
+        call = C.Guarded(lambda step, prompt, cb: C.CallResult(ANSWER, -5,
+                                                               57),
+                         ledger=self.ledger, run="r", mode="dry", allowed={},
+                         records=[])
+        call("l1-probe", C.PROBE, lambda: None)
+        rows = [json.loads(x) for x in self.ledger.read_text().splitlines()]
+        want = R.reservation_micro(None, C.PROBE, C.MAX_TOKENS_PER_STEP)
+        self.assertEqual([(r["kind"], r["micro"]) for r in rows],
+                         [("reserve", want), ("settle", want)])
+        self.assertIs(rows[1]["estimated"], True)
+        self.assertEqual(R.read_month_total(self.ledger), want)
+
     def test_the_run_bounds_hold_per_run_id_across_wrappers(self):
         """The manual's worst case (MAX_CALLS x MAX_RESERVATION_MICRO per
         run id) holds only if `reserve` refuses past either bound, before
@@ -1007,7 +1054,8 @@ class W10ForwardedArgumentsTest(_Tmp):
                     f"said:\n{_shown(said)}")
                 self.assertEqual(fake.requests, [])
                 self.assertFalse(ledger.exists(), "a ledger was created")
-                self.assertNotIn(R.SENTINEL_PREFIX.encode(), said)
+                self.assertFalse(R.SENTINEL_PREFIX.encode() in said,
+                                 "the sentinel is in the output")
 
     def test_b_the_cases_refuse_a_spelling_of_locals_before_opening(self):
         fake = Fake(lambda body: 401)
@@ -1106,9 +1154,10 @@ class W10ForwardedArgumentsTest(_Tmp):
                 self.assertEqual(code, R.EXIT_USAGE, _shown(said, key, core))
                 self.assertEqual((spawns, keys), ([], []))
                 self.assertFalse(ledger.exists(), "a ledger was created")
-                self.assertIn(b"REFUSED", err)
-                self.assertRegex(err, rb"argument \d+",
-                                 "the refusal names no position")
+                self.assertTrue(b"REFUSED" in err, _shown(err, key, core))
+                self.assertTrue(re.search(rb"argument \d+", err),
+                                "the refusal names no position: "
+                                + _shown(err, key, core))
                 for needle in (key, core):
                     self.assertFalse(needle.encode() in said,
                                      "the refusal echoed the argument")
