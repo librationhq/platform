@@ -102,6 +102,7 @@ const CONSOLE_READS: Record<string, unknown> = {
   '/api/console/escalations': { escalations: [] },
   '/api/console/quarantine': { quarantined: [] },
   '/api/console/dispatch': { pages: [], assignments: [] },
+  '/api/console/emergency-handoffs': { items: [], next_cursor: null },
 }
 
 function mockConsoleReads() {

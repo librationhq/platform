@@ -5,6 +5,7 @@ import './console-shell.css'
 import { CaseRoom } from './CaseRoom'
 import { Dispatch } from './Dispatch'
 import { Escalations } from './Escalations'
+import { Handoffs } from './Handoffs'
 import { Holds } from './Holds'
 import { LateDisposition } from './LateDisposition'
 import { Ledger } from './Ledger'
@@ -817,6 +818,15 @@ export function ConsoleShell() {
               from this prop. (This read is itself gated (R3), so a signed-out
               browser meets the amber admission rather than a row; the prop
               still travels because the seat can go while the page is open.) */}
+          {/* THE HANDOFF LANE stands above the last inch (ruling 147, derived;
+              the placement is flagged for his lock, not ruled here). A handoff
+              with no owner is a person in an emergency nobody has taken, and
+              C5-8's order puts the waiting person first. Seat-scoped, gated,
+              and a label only: the owner the server records comes from the
+              signed cookie. */}
+          <SessionRead session={seat}>
+            <Handoffs seat={seat.at === 'in' ? seat.who : null} />
+          </SessionRead>
           <SessionRead session={seat}>
             <Escalations seat={seat.at === 'in' ? seat.who : null} />
           </SessionRead>

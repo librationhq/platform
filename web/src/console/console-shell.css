@@ -596,6 +596,7 @@ main.console {
 .console .quarantine,
 .console .storm,
 .console .dispatch,
+.console .handoffs,
 .console .holds { max-width: 760px; margin-bottom: 16px; }
 
 /* §7.1 — THE BEST STATE. No one unreached is a calm sentence, near-dark,
@@ -646,6 +647,22 @@ main.console {
    the whole of its CSS, and every atom it renders is the shared ceremony
    above, so a second dialect of the hold is impossible by construction. */
 .console .holds .esccard { margin-bottom: 10px; }
+.console .handoffs .esccard { margin-bottom: 10px; }
+/* THE OPERATOR SCREENS' CONTROLS (ruling 147: derived, "DRAFT, not locked").
+   Three layout properties and no face of their own: the drawn `.quiet` as a
+   link (the `.signin a.fill` precedent) and the 44px target the Ledger's new
+   controls took. A source fact; jsdom cannot measure it. */
+.console .handoffs a.quiet {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+.console .handoffs .quiet,
+.console .handoffs .reasonin,
+.console .handoffs .signhold {
+  box-sizing: border-box;
+  min-height: 44px;
+}
 .console .escrefused b { font-weight: 600; }
 
 /* the standing card + its machine-voice heading (§5.5 rail-card idiom). */

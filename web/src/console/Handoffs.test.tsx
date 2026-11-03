@@ -418,7 +418,7 @@ describe('T2 — the claim is the one idempotent act, and the screen uses it', (
     fireEvent.click([...container.querySelectorAll('button.quiet')].find(
       (b) => b.textContent === 'Read the list again')!)
     await waitFor(() => expect(container.querySelector('.esccard')).toBeTruthy())
-    fireEvent.click(opener(container))
+    expect(opener(container).getAttribute('aria-expanded')).toBe('true')
     expect(reasonOf(container).readOnly).toBe(true)
     expect(reasonOf(container).value).toBe('first and only words')
     await holdUntilPost(container, calls, 2)
