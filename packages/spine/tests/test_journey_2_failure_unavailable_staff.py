@@ -684,7 +684,7 @@ class UnavailableStaff(unittest.TestCase):
             "tenant_id = %s AND card_id = %s AND "
             "literal = 'assign.stale_escalated'", card)
         # The fold moves `_actor` to the two actor columns and seals the
-        # rest of the staged payload as it was (store/fold.py:468-469, 485).
+        # rest of the staged payload as it was (store/fold.py, fold_staging).
         # As written, so it inherits the staged seal's pinned deadline.
         self.assertEqual(
             (actor_type, actor_ref, folded),
