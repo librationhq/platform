@@ -18,7 +18,6 @@ const CARD = '22222222-2222-4222-8222-222222222222'
 const EVENT = '77777777-7777-4777-8777-777777777777'
 const EVENT2 = '88888888-8888-4888-8888-888888888888'
 const LEDGER = `/api/console/cards/${CARD}/ledger`
-const NOTICES = `/api/console/cards/${CARD}/notices`
 const CONFESS = `/api/console/cards/${CARD}/confessions`
 const LOCAL = '2030-01-02T03:04'
 
@@ -106,8 +105,16 @@ describe('when a card appears', () => {
     const pending = () => new Promise<Response>(() => {})
     const calls = wire({ ledgers: [pending], noticed: [pending] })
     const { container } = render(<main className="console"><Confessions cardId={CARD} seat={SEAT} /></main>)
-    await waitFor(() => expect(calls.length).toBe(2))
+    await waitFor(() => expect(calls.length).toBe(1))
     expect(container.querySelector('section')).toBeNull()
+  })
+
+  it('PR-34 — the open notices read is asked only when a correction stands', async () => {
+    const calls = wire({ ledgers: [() => json(ledger([entry({ literal: 'report.received' })]))] })
+    render(<main className="console"><Confessions cardId={CARD} seat={SEAT} /></main>)
+    await waitFor(() => expect(calls.length).toBe(1))
+    await act(async () => { await new Promise((r) => setTimeout(r, HOLD_MS + 120)) })
+    expect(calls.length).toBe(1)
   })
 
   it('a correction naming a notice, and no notice carrying it, gets a card', async () => {
@@ -123,8 +130,8 @@ describe('when a card appears', () => {
   ] as Array<[string, Parameters<typeof wire>[0]]>)('§7.1 — %s renders nothing', async (_n, w) => {
     const calls = wire(w)
     const { container } = render(<main className="console"><Confessions cardId={CARD} seat={SEAT} /></main>)
-    await waitFor(() => expect(calls.length).toBe(2))
-    await act(async () => { await new Promise((r) => setTimeout(r, HOLD_MS / 9)) })
+    await waitFor(() => expect(ledgerReads(calls).length).toBe(1))
+    await act(async () => { await new Promise((r) => setTimeout(r, HOLD_MS + 120)) })
     expect(container.querySelector('section')).toBeNull()
     expect(container.textContent).toBe('')
   })

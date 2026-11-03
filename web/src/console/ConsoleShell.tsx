@@ -4,6 +4,7 @@ import './console-tokens.css'
 import './console-shell.css'
 import { Appeals } from './Appeals'
 import { CaseRoom } from './CaseRoom'
+import { Confessions } from './Confessions'
 import { Dispatch } from './Dispatch'
 import { Escalations } from './Escalations'
 import { Handoffs } from './Handoffs'
@@ -921,6 +922,14 @@ export function ConsoleShell() {
               seat={seat.at === 'in' ? seat.who : null}
             />
           )}
+          {/* THE CONFESSION CARD stands directly after the case-room (ruling
+              147, derived; §5.6: gravity folds down). Card-scoped and gated
+              through the ledger read, so it follows the seat like the other
+              gated reads (PR-34). It lives outside `CaseRoom.tsx`, a ruled
+              surface, and it is nothing at all when no act applies (§7.1). */}
+          {card && <SessionRead session={seat} cardId={card}>
+            <Confessions cardId={card} seat={seat.at === 'in' ? seat.who : null} />
+          </SessionRead>}
           {/* THE SEAT TRAVELS INTO THE LEDGER SINCE C2-3, and for a reason
               one over from the case-room's: the export takes NO name (asking
               is free), but since 2026-08-13 the route behind it carries
