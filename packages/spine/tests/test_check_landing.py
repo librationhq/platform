@@ -1738,10 +1738,11 @@ class TheTrailCheck(unittest.TestCase):
         kind and keeps the list under another name, with no other edit. Check 6
         refuses, naming the kind and the head's sha; that refusal comes before
         the comparison of the executed list with the first plain assignment,
-        whose line is never printed."""
+        whose line is never printed. The dict is keyed by 0 because
+        tools/session.py reads `SEALED[0]` at module level."""
         b, base = self.bench(2)
         src = (b.repo / "tools/session.py").read_text(encoding="utf-8")
-        kinds = {"str": '"AGENTS.md"', "dict": '{"AGENTS.md": 1}', "bytes": 'b"AGENTS.md"'}
+        kinds = {"str": '"AGENTS.md"', "dict": '{0: "AGENTS.md"}', "bytes": 'b"AGENTS.md"'}
         for kind, literal in kinds.items():
             with self.subTest(kind=kind):
                 head = self.head(b, base, {"tools/session.py": src.replace(
