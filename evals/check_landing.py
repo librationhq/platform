@@ -1039,8 +1039,8 @@ def check_trail(base: str, head: str, paths: list[str], session,
     its paths, the head's `SEALED` as Python executes it (the list check 1
     enforces) must list the same paths as the head's first plain
     `SEALED = …` assignment, which `sealed_at` reads without executing the
-    file; if they differ, check 6 refuses before anything else it does, with a
-    row or without one. So a later binding, an augmented assignment, a call
+    file; if they differ, check 6 refuses before it reads the trail or loads
+    its verifier, with a row or without one. So a later binding, an augmented assignment, a call
     that changes the list or a data file the module reads, whenever it makes
     the paths differ, is refused. The sealed
     part of the governed set is then that executed list joined with the
@@ -1103,6 +1103,9 @@ def check_trail(base: str, head: str, paths: list[str], session,
     sees other paths than this comparison does; that is this ceiling too."""
     try:
         executed = frozenset(session.SEALED)
+        sealed = frozenset(session.SEALED) | sealed_at(base, trees[base])
+    except Refused:
+        raise
     except Exception as exc:                                  # noqa: BLE001
         return False, ["• T3 trail: ✗ REFUSED — tools/session.py at %s: SEALED as "
                        "Python executes it could not be read as a set of paths "
@@ -1118,7 +1121,6 @@ def check_trail(base: str, head: str, paths: list[str], session,
                        "base by the first plain assignment, so the two must agree: "
                        "change SEALED only through that assignment"
                        % (head[:12], len(executed - written), len(written - executed))]
-    sealed = frozenset(session.SEALED) | sealed_at(base, trees[base])
     touched = sorted(p for p in paths if p in sealed or p in GOVERNED_FILES
                      or RULINGS_FILE.fullmatch(p))
     # ponytail: the base is read by its first plain assignment alone. That is
