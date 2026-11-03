@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } fr
 
 import './console-tokens.css'
 import './console-shell.css'
+import { Appeals } from './Appeals'
 import { CaseRoom } from './CaseRoom'
 import { Dispatch } from './Dispatch'
 import { Escalations } from './Escalations'
@@ -900,6 +901,13 @@ export function ConsoleShell() {
               the signed cookie, never from this prop. */}
           <SessionRead session={seat}>
             <Dispatch seat={seat.at === 'in' ? seat.who : null} />
+          </SessionRead>
+          {/* THE APPEAL LANE stands below the dispatcher lane (ruling 147,
+              derived; the placement is flagged for his lock, not ruled here).
+              Seat-scoped, gated, and a label only: `answered_by` comes from
+              the signed cookie. */}
+          <SessionRead session={seat}>
+            <Appeals seat={seat.at === 'in' ? seat.who : null} />
           </SessionRead>
           {seat.at === 'out' && <SignIn onSignedIn={refresh} />}
           {/* THE SEAT TRAVELS INTO THE CASE-ROOM, because the act there names

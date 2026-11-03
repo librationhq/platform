@@ -597,6 +597,7 @@ main.console {
 .console .storm,
 .console .dispatch,
 .console .handoffs,
+.console .appeals,
 .console .holds { max-width: 760px; margin-bottom: 16px; }
 
 /* §7.1 — THE BEST STATE. No one unreached is a calm sentence, near-dark,
@@ -648,11 +649,13 @@ main.console {
    above, so a second dialect of the hold is impossible by construction. */
 .console .holds .esccard { margin-bottom: 10px; }
 .console .handoffs .esccard { margin-bottom: 10px; }
+.console .appeals .esccard { margin-bottom: 10px; }
 /* THE OPERATOR SCREENS' CONTROLS (ruling 147: derived, "DRAFT, not locked").
    Three layout properties and no face of their own: the drawn `.quiet` as a
    link (the `.signin a.fill` precedent) and the 44px target the Ledger's new
    controls took. A source fact; jsdom cannot measure it. */
 .console .handoffs a.quiet,
+.console .appeals a.quiet,
 .console .storm .escact a.quiet {
   display: inline-flex;
   align-items: center;
@@ -663,7 +666,10 @@ main.console {
 .console .handoffs .signhold,
 .console .storm .escact .quiet,
 .console .storm .escact .reasonin,
-.console .storm .escact .signhold {
+.console .storm .escact .signhold,
+.console .appeals .quiet,
+.console .appeals .reasonin,
+.console .appeals .signhold {
   box-sizing: border-box;
   min-height: 44px;
 }

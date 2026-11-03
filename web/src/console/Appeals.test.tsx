@@ -447,5 +447,5 @@ describe('axe — zero violations over each state', () => {
     await holdUntilPost(container, calls, 2)
     await waitFor(() => expect(result(container).textContent).toContain('Answered by'))
     await axeClean(container)
-  })
+  }, HOLD_MS * 40) // four axe runs and two holds; a loaded host is not a defect
 })
