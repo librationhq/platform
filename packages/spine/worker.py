@@ -1932,6 +1932,14 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
           lambda: sweep_pages(conn, tenant_id=tenant_id,
                               window_at=window_at, now=now),
           window_at, "calendar_window (the page fires after hours)")
+    # ── the appeal's two clocks ── AFTER the page lane and BEFORE page
+    # delivery, so a page this organ writes is delivered on this beat. No
+    # seam gate: a campus with no window is after hours, the protective
+    # direction, and the organ reports a missing on-call contact itself.
+    from packages.spine import appeal_clock  # ponytail: local; the import block is a hot file
+    organ("appeal_clock",
+          lambda: appeal_clock.sweep(conn, tenant_id=tenant_id,
+                                     window_at=window_at, now=now))
     # ── organ 11: page delivery (PG-1) ── AFTER the page lane, so a page
     # organ 8 wrote on this beat is delivered on this beat. No seam gate at
     # the organ: `page_delivery.beat` reports the missing SMS seam itself, so

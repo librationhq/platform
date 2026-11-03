@@ -1322,6 +1322,10 @@ class LivingLoop(unittest.TestCase):
              # organ 8 (2026-08-28): the page lane — it only READS what
              # organ 7 left, and it honours a stop like every sibling.
              "page",
+             # the appeal clock (2026-10-31): after the page lane, before
+             # page delivery, so a page it writes is delivered on the same
+             # beat; it honours a stop like every sibling.
+             "appeal_clock",
              # organ 11 (2026-10-25): page delivery — after the page lane,
              # because it delivers what organ 8 wrote; it honours a stop
              # like every sibling.

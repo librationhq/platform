@@ -3171,3 +3171,24 @@ The apply harness printed:
 - **Revert:** `git revert --no-edit <this entry's commit>`, after the appeal clock's entry's own revert line has run, since that unit stands on this one.
 - **Digest:** the next digest after the landing.
 - **Rulings cited:** 64 at `exchange/RULINGS_2026-09-24.md:78` and 89 at `exchange/RULINGS_2026-09-24.md:989`, on the path an instrument edit takes to main; 123 at `exchange/RULINGS_2026-09-30.md:15`, on re-binding the replay's sources; 235 at `exchange/RULINGS_2026-10-11.md:5`, on who writes this entry; 241 at `exchange/RULINGS_2026-10-11.md:29`, on the words; PR-187(1) at `exchange/PRESUMED_RULINGS.md:1905-1908`, on the bound-file corrections.
+
+## 43 (provisional, appeal-escalation-clock) · 2026-11-03 — the appeal clock's migration entries, its db-apply probe, a new organ named in the living-loop test's organ list and that file's re-bind, on the branch that carries PG-1 beneath it (rulings 64, 123 and 241)
+
+*Written by maker 6785 inside branch `claude/c-appeal-clock-6785`, on PG-1's carried commit `09069ef7d` (itself on main); unlanded. This entry's commit carries the range `824eacc89..5fd8fd214` from the head of `claude/c-appeal-clock-6759`, squashed. The number is provisional: the hand gives the number at integration, after entry 42. Nothing above this entry is edited.*
+
+- **What changed in the instrument files against `09069ef7d`:**
+  - `packages/spine/tests/test_migrations.py` +18 −0: one `ALLOWED_WEAKENINGS` key for the version of this unit's migration, which admits its two DROP CONSTRAINTs, with the comment block above it naming the probe; one `KNOWN_WIDENINGS` row, `("0135", "spine.pages.subject_kind", "0127", ("appeal_answer", "appeal_pickup"))`. The ENABLE ALWAYS (113) and ENABLE RLS (66) anchors do not move: the migration adds neither.
+  - `db/apply_harness.py` +45 −0: the probe `probe_appeal_clock_kinds()`, called in `main()` after `probe_page_delivery_word()` and before the GREEN line.
+  - `packages/spine/tests/test_living_loop.py` +4 −0: the stop order gains `appeal_clock` between `page` and `page_delivery`, with a comment in its neighbours' form.
+  - `tools/stranger_sources.json` +1 −1: the living loop, `47b70b29aa3ca390ab11b3a7842b9b422bd259dd71f26b532546782940bffef4` → `2898d60c92eed6867169b13216adb1e46f14697ede3ba84f7a9a27d9e9d2148e`. No other key moved.
+- **Why:**
+  - The two restatements: the migration restates `pages_subject_kind_check` whole from 0127 and `send_policy_value_is_typed` whole from 0120; with the two added tokens and the three added arms removed, each pair compares equal (the maker's script prints EQUAL for both). `ALLOWED_WEAKENINGS` and the widening walk each require their entry.
+  - The living loop: the beat gained one organ, so its end-to-end test's stop order gains its name.
+- **Ruling 123, for the living loop:**
+  - 1 and 2: owed; each is entered by a later dated line.
+  - 3: the single bound file that changed has its digest moved, from → to, as listed above.
+  - 4: the refusal came first, on this tree before the re-bind; see the line this branch's last commit adds below.
+  - 5: this entry, the revert line and the digest line.
+- **Revert:** the line this branch's last commit adds below names the whole unit, newest first.
+- **Digest:** the next digest after the landing.
+- **Rulings cited:** 64 at `exchange/RULINGS_2026-09-24.md:78`, on the path an instrument edit takes to main; 123 at `exchange/RULINGS_2026-09-30.md:15`, on re-binding the replay's sources; 241 at `exchange/RULINGS_2026-10-11.md:29`, on the words.

@@ -43,8 +43,15 @@ named human holds it and does not name the seat (ruling 215's interim,
 member's appeal performs: `reopen_for_correction` is a named human's act
 and only from a terminal, and an escalation task cannot sit on a terminal
 card (0115's `stale_blocks_terminals`). So the card's tuple is untouched,
-and the routed appeal row itself is the task on the named human; the seat
-reads it at `GET /api/console/appeals`. should-have-been's correction is
+~~and the routed appeal row itself is the task on the named human; the seat
+reads it at `GET /api/console/appeals`. should-have-been's correction is~~
+— corrected 2026-10-31 (the appeal clock): the routed appeal row is still
+the task on the named human, read at `GET /api/console/appeals`, and it
+still opens no escalation task and moves no statespec edge; it now also
+runs its own two clocks from receipt (`appeal_clock.py`, a worker organ),
+which page the on-call seat and pass it to the roster's backup seat, and
+which never answer or close it.
+should-have-been's correction is
 that human's own next act through the routes that exist (reopen,
 corrections).
 
@@ -156,8 +163,13 @@ un-anchored.
     contested only by the un-anchored standing question (~~0129's header;~~
     door 5050's A9). Said here, beside the anchor it narrows.
   * Not built: the SMS door (its receipt carries no id to anchor on, and a
-    keyword needs new reply sentences), a page or an escalation clock for
-    an unanswered appeal, and the departed member's non-SSO door.
+    keyword needs new reply sentences), ~~a page or an escalation clock for
+    an unanswered appeal,~~ and the departed member's non-SSO door.
+    — corrected 2026-10-31 (the appeal clock): `appeal_clock.py` now pages
+    and times an unanswered appeal. Still not built beside those two doors: a
+    claim ("I hold this") as a pickup act, the coalescing of ordinary pages,
+    and the console's health field for the overdue count and a missing
+    backup (`appeal_clock.py` names each).
 """
 from __future__ import annotations
 
