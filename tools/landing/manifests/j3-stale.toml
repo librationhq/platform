@@ -4,7 +4,7 @@
 # three's forged approvals. The id says `J3-STALE` rather than `J3` because REC's journeys folder already holds an older
 # record under names that hold `J3` (the last comment of this header describes it). The tag and the glob use the same
 # form. The glob opens and closes on a hyphen and fnmatch reads it with case, so it picks up only the saves written for
-# this unit, and none of this unit's names matches the glob of another manifest this prep could read.
+# this unit.
 #
 # It sits in the unit's own tree, so it cannot name its own tip: `tip = "self"`, and the hand passes `--tip <sha>`,
 # the head of [unit].branch on origin, which the engine checks by ls-remote.
@@ -13,20 +13,23 @@
 # DOOR-J3-STALE-banner[-rN]-NNNN.md ([records].door_tag) and naming the final maker's report by its file name.
 # `signing_door` is absent at dry and named before `run`.
 #
-# The final maker: the report of the landing-prep maker whose one commit adds this manifest and regenerates the
-# architecture map by tools/archmap.py. That commit changes nothing else in the tree. It is saved by the hand after that
-# commit, so its sha256 is pinned at the dry run ("at-dry", admitted only with `tip = "self"`).
+# The landing preps: the first prep's one commit adds this manifest and regenerates the architecture map by
+# tools/archmap.py, and changes nothing else in the tree. The second prep's one commit changes this manifest alone, so
+# that no sentence the hand typed here depends on which units land first; the first prep's report stands in the lane.
+# The final maker: the second prep's report. It is saved by the hand after that commit, so its sha256 is pinned at the
+# dry run ("at-dry", admitted only with `tip = "self"`).
 # Every save opens with the line "*Saved verbatim from the report of <role> <N> on J3-STALE; nothing below this line is
 # added or removed.*", then one empty line, then the report's bytes unchanged.
 #
 # The save names: the tag, then the layer the report built or judged (`witness` for the module's build at its first head
 # and the two reviews of that head, `review` for the cures that followed, `prep` for this landing's prep, and `banner`
 # for a banner door's reading of a dry run's package, in the signing door's name form above), then the vantage, then
-# `-rN-` for a later review of that layer, then the worker. N is the number the report's own heading gives. A door's save
-# opens with DOOR- and a maker's with M-. A precheck is saved as a door.
+# `-rN-` for a later review or prep of that layer, then the worker. N is the number the report's own heading gives. A
+# door's save opens with DOOR- and a maker's with M-. A precheck is saved as a door.
 #
-# The lane names the reports whose carried bytes the ruling-241 screen finds clean in file mode, with no private
-# reference and a passing person-data guard. The reports named under not_carried stay out, each with its own reason; a
+# The lane names the reports whose carried bytes the ruling-241 screen, read at the unit's base, finds clean in file
+# mode, with no private reference and a passing person-data guard. The reports named under not_carried stay out, each
+# with its own reason; a
 # report is kept back for what its bytes hold, never for its verdict. One lane report, an ordinary door's, names a system
 # folder in a sentence about how it searched its own captures. That sentence holds no path into it, and the hand's rule
 # on private references leaves such a generic mention alone.
@@ -44,8 +47,9 @@
 # Not this unit's records: REC's journeys folder holds an older record of a different change under the same short name,
 # a tripwire-lexicon unit whose reports judged other heads and not this module. Nothing typed below counts it. This
 # comment describes it in the hand's form for an earlier record: by its counts, its kinds, its location and the name
-# pattern by which each file can be found, never by a file's name. It is 16 files in REC's journeys folder, each found
-# by a name that holds `J3` and not `-J3-STALE-`: 8 door files (DOOR-) and 8 maker files (M-). This unit has no earlier
+# pattern by which each file can be found, never by a file's name. As this unit's first prep read REC's journeys
+# folder, it held 16 such files, each found by a name that holds `J3` and not `-J3-STALE-`: 8 door files (DOOR-) and 8
+# maker files (M-). This unit has no earlier
 # record of its own: its first commit was built on its present base. The reports the landing texts count, as saved by
 # the hand and named by this manifest, are those in its records table below: the lane, the not_carried rows, the final
 # maker and the signing door.
@@ -53,7 +57,7 @@
 [unit]
 id = "J3-STALE"
 title = "a new end-to-end test refuses journey three's forged approvals: each of two live sessions seals its own seat, and a confession with no session is refused and leaves the ordinary tables as they were"
-branch = "claude/j3s-prep-7118"
+branch = "claude/j3s-prep-7131"
 tip = "self"
 base = "7d9185acef112b0da5b3123350f9de6e9428066c"
 rulings = "64 241"
@@ -93,32 +97,33 @@ what = "the reason two sentences of the module's docstring were re-worded"
 [records]
 door_tag = "J3-STALE"
 globs = ["exchange/session-2026-10-11-claude/*-J3-STALE-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-J3-STALE-prep-7118-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-J3-STALE-prep-r2-7131-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/DOOR-J3-STALE-witness-bypass-6813.md", sha256 = "e60ffae8a749bf03b750ebfe4dd5ab3f24adb9f7f93ea01a8b2d39bdc2f4f83a", last = "REFUSED"},
   {path = "exchange/session-2026-10-11-claude/DOOR-J3-STALE-review-ordinary-r4-6903.md", sha256 = "afe6470845a47f9da2b6fa7e64f21fa8d36acb6820a40e0fb97341ecdf7ce8cf", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/M-J3-STALE-prep-7118-report.md", sha256 = "5e78a7164447239f98b221442a9638c75f6a9c83870c9e5fd9eeeddc3d31e27b"},
 ]
 not_carried = [
-  {path = "exchange/session-2026-10-11-claude/M-J3-STALE-witness-6803-report.md", why = "two runs of its prose also stand in records of the founder's rulings under the screen, so the hand keeps it back for now"},
-  {path = "exchange/session-2026-10-11-claude/DOOR-J3-STALE-witness-precheck-6811.md", why = "one stretch of its words is also in his rulings by the screen's measure, and it waits for his word"},
-  {path = "exchange/session-2026-10-11-claude/DOOR-J3-STALE-witness-ordinary-6812.md", why = "the person-data guard reads a phone shape in it, and the screen finds one run in his rulings; either alone would hold it"},
-  {path = "exchange/session-2026-10-11-claude/DOOR-J3-STALE-witness-precheck-r2-6835.md", why = "the screen matches three of its passages to his rulings, and it gives a working folder a leading tilde"},
+  {path = "exchange/session-2026-10-11-claude/M-J3-STALE-witness-6803-report.md", why = "two runs of its prose also stand in his rulings under the screen, read at the unit's base, so the hand keeps it back for now"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J3-STALE-witness-precheck-6811.md", why = "one stretch of its words is also in his rulings by the screen's measure, read at the unit's base, and it waits for his word"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J3-STALE-witness-ordinary-6812.md", why = "the guard for person data reads a phone shape in it, and the screen, read at the unit's base, finds one run in his rulings; either alone would hold it"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J3-STALE-witness-precheck-r2-6835.md", why = "the screen, read at the unit's base, matches three of its passages to his rulings, and it gives a working folder a leading tilde"},
   {path = "exchange/session-2026-10-11-claude/DOOR-J3-STALE-witness-ordinary-r2-6842.md", why = "it writes one working-folder location with a leading tilde, a form outside the one substitution he allowed"},
   {path = "exchange/session-2026-10-11-claude/DOOR-J3-STALE-witness-bypass-r2-6843.md", why = "its opening names a working folder with a leading tilde, which the one allowed replacement of the home path does not reach"},
-  {path = "exchange/session-2026-10-11-claude/M-J3-STALE-review-r2-6850-report.md", why = "three runs of its text match his rulings under the screen, and a tilde path to a working folder stands in it as well"},
-  {path = "exchange/session-2026-10-11-claude/DOOR-J3-STALE-review-precheck-r2-6861.md", why = "the screen finds four passages in his rulings, and one line spells a working folder by tilde; it stays out until he rules"},
+  {path = "exchange/session-2026-10-11-claude/M-J3-STALE-review-r2-6850-report.md", why = "three runs of its text match his rulings under the screen, read at the unit's base, and a tilde path to a working folder stands in it as well"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J3-STALE-review-precheck-r2-6861.md", why = "the screen, read at the unit's base, finds four passages in his rulings, and one line spells a working folder by tilde; it stays out until he rules"},
   {path = "exchange/session-2026-10-11-claude/DOOR-J3-STALE-review-ordinary-r2-6868.md", why = "two of its lines spell working-folder locations by tilde, and the hand's rule on private references holds it for that alone"},
-  {path = "exchange/session-2026-10-11-claude/DOOR-J3-STALE-review-bypass-r2-6869.md", why = "many runs of its text stand in his rulings as the screen reads them, and its opening holds a tilde path too"},
-  {path = "exchange/session-2026-10-11-claude/M-J3-STALE-review-r3-6877-report.md", why = "the guard finds the account's name in its bytes, the screen finds runs in his rulings, and two lines hold tilde paths"},
-  {path = "exchange/session-2026-10-11-claude/DOOR-J3-STALE-review-precheck-r3-6887.md", why = "two of its passages share runs with his rulings files under the screen, so it is held with the others of that review"},
-  {path = "exchange/session-2026-10-11-claude/M-J3-STALE-review-r4-6891-report.md", why = "two phrases of it match his rulings as well, by the same screen, and the hand holds it beside the module's other makers"},
-  {path = "exchange/session-2026-10-11-claude/DOOR-J3-STALE-review-precheck-r4-6896.md", why = "a pair of its runs is in his rulings by that screen, so it stays with its review's other reports for now"},
-  {path = "exchange/session-2026-10-11-claude/DOOR-J3-STALE-review-bypass-r4-6904.md", why = "a pair of its phrases reads as his rulings' under the screen, and its opening spells the door's folder by tilde; it waits with the rest for his word"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J3-STALE-review-bypass-r2-6869.md", why = "many runs of its text stand in his rulings as the screen, read at the unit's base, shows them, and its opening holds a tilde path too"},
+  {path = "exchange/session-2026-10-11-claude/M-J3-STALE-review-r3-6877-report.md", why = "the guard finds the account's name in its bytes, the screen, read at the unit's base, finds runs in his rulings, and two lines hold tilde paths"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J3-STALE-review-precheck-r3-6887.md", why = "two of its passages share runs with his rulings files under the screen, read at the unit's base, so it is held with the others of that review"},
+  {path = "exchange/session-2026-10-11-claude/M-J3-STALE-review-r4-6891-report.md", why = "two phrases of it match his rulings as well, by the same screen, read at the unit's base, and the hand holds it beside the module's other makers"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J3-STALE-review-precheck-r4-6896.md", why = "a pair of its runs is in his rulings by that screen, read at the unit's base, so it stays with its review's other reports for now"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J3-STALE-review-bypass-r4-6904.md", why = "a pair of its phrases reads as his rulings' under the screen, read at the unit's base, and its opening spells the door's folder by tilde; it waits with the rest for his word"},
 ]
 
 [substance]
 what_it_is = '''
-A new test module, `packages/spine/tests/test_journey_3_failure_stale_approvals.py`, is the witness owed under G-J3-f in the capability ledger: measured on the unit's base, it goes red under both sabotages an earlier door made of journey three, D1, where the approve route seals a fixed name as approver, and D2, where the confession route loses its session guard. It borrows the living loop's campus, sign-in, stub model and local authority, and calls no organ after that fixture: people act through routes alone, and the machine through beats alone.
+A new test module, `packages/spine/tests/test_journey_3_failure_stale_approvals.py`, is the witness that row G-J3-f of the capability ledger owed at this unit's base: measured there, it goes red under both sabotages an earlier door made of journey three, D1, where the approve route seals a fixed name as approver, and D2, where the confession route loses its session guard. It borrows the living loop's campus, sign-in, stub model and local authority, and calls no organ after that fixture: people act through routes alone, and the machine through beats alone.
 Leg A signs two seeded seats in and holds both sessions. It approves one card's draft with the earlier session after the other seat has signed in, and a second card's draft with the later session. Around the first approval a snapshot must see `spine.notices` change at an equal row count, so a snapshot that kept row counts alone would fail.
 Leg B sends a cookieless confession with a body the route accepts. The route must refuse it as unauthorized, and no table may differ between a snapshot just before and just after the call, each snapshot reading a row count and an md5 of the rows of every ordinary table of every non-system schema. The same body from the other seat must succeed, name the correction's human as approver and the posting seat as authorizer in its response, and change notices, approvals, staging and the outbox under the same snapshot.
 Leg C has one beat fold and anchor, checks that a cookieless export is refused as unauthorized, and has the published verifier, in its own process with the certificate authority and the head pinned, verify both cards. From the verified events it compares each card's sealed approvers against the seat that acted, as sorted lists, so a duplicated event fails.
@@ -126,7 +131,7 @@ The unit also gives `ARCHITECTURE_MAP.md` the module's row, as `tools/archmap.py
 '''
 what_it_does_not_do = '''
 - it changes no product code, migration, setting, contract digest or register entry, and edits no existing test;
-- it keeps the capability ledger as written, whose row G-J3-f goes on saying this witness is owed: moving that row is a separate change;
+- it does not edit the capability ledger, so this landing moves no word of its row G-J3-f, which at the unit's base says this witness is owed: moving that row is a separate change;
 - it cannot tell two shapes from the session's own handle, as its docstring says: a handle the request's own guard stores in process state and the same request reads back while requests are served one at a time, and a handle that follows this one sequence by its order, the n-th approval sealing the n-th sign-in;
 - its snapshots do not see sequence values, materialized views, large objects, advisory locks, server settings, the system catalogs, a write that arrives after the route's response, or anything outside the class's database;
 - it reads the confession's authorizing seat from the route's response alone, and asserts nothing about a durable record of that seat;
@@ -139,7 +144,7 @@ checker_moves = '''
 None: no existing test, gate, checker or contract digest moves. The unit adds one witness, and the map gains that witness's row. Its bypass doors were charged to say in writing whether a check weakens; the one that read the doored head said none does, and found no bypass its brief classes as blocking.
 '''
 merge_note = '''
-The map is resolved by one rule whichever units land ahead of this one: the engine takes the other side's map and regenerates it by the merged tree's own tool, which keeps the module's row with the other side's rows. The engine prints what the merge finds on the base it reads. The gate's shards are dealt from the test modules on disk, so this module joins a shard and other modules may move between shards.
+The map is resolved by one rule, which holds whichever units land ahead of this one and whichever way the file merges, clean or through a conflict: the engine takes the other side's map and regenerates it by the merged tree's own tool, which keeps the module's row with the other side's rows, and it refuses a regenerated map that has lost a row the tip added. This paragraph says nothing of what the other side has changed. The engine's own lines, generated at each dry, say how many files stand at the tip's blob and which file the row resolves. The gate's shards are dealt from the test modules on disk, so this module joins a shard and other modules may move between shards.
 '''
 revert = "the new test module and its row in the architecture map, with this manifest"
 
@@ -153,7 +158,7 @@ disposition = "noted: the engine writes that declaration in the landing's own co
 door = 6811
 round = 1
 id = "A2"
-disposition = "taken: this prep's commit regenerates the map by its tool, and the merge row regenerates it again on the merged tree"
+disposition = "taken: the first prep's commit regenerates the map by its tool, and the merge row regenerates it again on the merged tree"
 
 [[decisions]]
 door = 6811
@@ -165,7 +170,7 @@ disposition = "noted: each discloses how that door ran its steps, and it gives n
 door = 6811
 round = 1
 id = "A4"
-disposition = "left with the hand: the citation stands in the capability ledger's row, which this unit does not edit"
+disposition = "left with the hand: the citation that door read is in a row of the capability ledger, which this unit does not edit"
 
 [[decisions]]
 door = 6812
@@ -195,7 +200,7 @@ disposition = "left with the hand: the same ledger row, which this unit does not
 door = 6812
 round = 1
 id = "A5"
-disposition = "taken: this prep's commit regenerates the map by its tool"
+disposition = "taken: the first prep's commit regenerates the map by its tool"
 
 [[decisions]]
 door = 6813
@@ -225,7 +230,7 @@ disposition = "noted: each discloses how that door ran its steps, and it says no
 door = 6835
 round = 2
 id = "A2"
-disposition = "noted: the engine writes the declaration in the landing's own commit, and this prep's commit regenerates the map"
+disposition = "noted: the engine writes the declaration in the landing's own commit, and the first prep's commit regenerates the map"
 
 [[decisions]]
 door = 6842
@@ -297,7 +302,7 @@ disposition = "noted: each discloses how that door ran its steps, and it says no
 door = 6861
 round = 2
 id = "A1"
-disposition = "noted: the class it names is a test fixture's secret tracked in the tree's own test file, which is for the hand's reading of its wall on secrets"
+disposition = "noted: the class it names is a test fixture's secret, which that door read as tracked in the tree's own test file; that is for the hand's reading of its wall on secrets"
 
 [[decisions]]
 door = 6868
@@ -423,7 +428,7 @@ disposition = "left as worded: the limit stands in the docstring and in this lan
 door = 6903
 round = 4
 id = "A2, A3 and A4"
-disposition = "left as worded for the next change to the module, which this prep does not touch: that door finds no false claim in them"
+disposition = "left as worded for the next change to the module, which neither prep touches: that door finds no false claim in them"
 
 [[decisions]]
 door = 6903
@@ -435,7 +440,7 @@ disposition = "left as worded: that door reads the sentence as no full list, and
 door = 6903
 round = 4
 id = "A6"
-disposition = "noted: a prior-text row refuses nothing, the engine writes the declaration, and this prep's commit regenerates the map"
+disposition = "noted: a prior-text row refuses nothing, the engine writes the declaration, and the first prep's commit regenerates the map"
 
 [[decisions]]
 door = 6904
