@@ -2255,3 +2255,14 @@ The apply harness printed:
 - **Digest:** the next digest after the landing.
 
 *Landing note, generated at landing (ruling 286): the unit's entry, from the heading "39 (provisional; the landing note numbers it) · 2026-10-29" to this note, lands as entry 39.*
+
+## 42 (provisional) · 2026-11-04 — §4.6's merge conditions read the CI door's inability to judge under ruling 28 (rulings 64, 89, 286 and 330)
+
+*Entered by the maker on this unit's own branch. §4.6 is an acceptance rule, so ruling 64 asks this entry. The heading's number is provisional: the landing generates the landed number, under ruling 286 (`exchange/RULINGS_2026-10-14.md:31`).*
+
+- **What changed:** text only, in `exchange/THE_HANDOFF.md`, with a pointer to it from the entry for ruling 330 in the authority file: one dated sentence at the end of §4.5 and one dated amendment at the end of §4.6, every earlier byte of both sections kept. A marked could-not-judge from the CI door, whose printed reason is on the amendment's list, no longer holds a merge while the conditions of ruling 28 hold; every other marked `COMMENT` stays a refusal, and a refusal the door has posted stands until a later run of the door judges and approves.
+- **No instrument moves:** no program, workflow, gate or test changes in this unit, so the door and its workflow, the checker on each pull request and the landing engine stay as they were.
+- **Why:** ruling 330 (`exchange/RULINGS_2026-10-31.md`), which applies ruling 28 to the CI door. The amendment's list of reasons is how the orchestrator reads that ruling until he confirms or replaces that reading at a sitting.
+- **Doors:** two, each fresh and with no hand in the change: an ordinary door, and a bypass door under ruling 64(b). Their reports go with the landing.
+- **Revert:** `git revert` of this unit's landing commit, which takes back the entries in the authority file, both insertions and this entry in one step.
+- **Digest:** the next digest after the landing.
