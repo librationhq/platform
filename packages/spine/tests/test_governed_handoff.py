@@ -2838,11 +2838,13 @@ class GovernedHandoffCutBExportTransport(unittest.TestCase):
             _generate_local_tsa(directory)
             checkpoint_card(self.conn,tenant_id=db_util.TENANT,card_id=card,sign=local_tsa_signer(directory))
             original=export_card(self.conn,tenant_id=db_util.TENANT,card_id=card)
-            self.assertEqual(set(original),{'events','card_merkle','checkpoints'})
+            self.assertEqual(set(original),{'format_version','events','card_merkle','checkpoints'})
+            self.assertEqual((type(original['format_version']),original['format_version']),(int,2))
             self.assertTrue(original['checkpoints'])
             clean=folder/'handoff.json';write_export(clean,original)
             decoded=read_export(clean)
             self.assertEqual(set(decoded),set(original))
+            self.assertEqual((type(decoded['format_version']),decoded['format_version']),(int,2))
             by_seq={e['seq']:e for e in decoded['events']}
             def assert_canonical(event):
                 envelope={'tenant_id':event['tenant_id'],'seq':event['seq'],'card_id':event['card_id'],
