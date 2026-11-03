@@ -3168,3 +3168,4 @@ The apply harness printed:
   - Journey 2's tuples: the union grows by two segments, both must-be-drawn, and two move from must-not to must-be. Before and after it is one `assertEqual` over one set.
 - Doors: owed: a precheck, a design door under ruling 147, and two fresh full-scope doors on this head.
 - **Revert:** this unit's commits revert together and never one alone, newest first: `git revert --no-edit <this entry's commit> 12b852a04 d4f2e1ebb 46adfb61d 979d2bb5b f84942025 0ca9ed148 1c2805f87 5d756e6b2 b67995a86 edf90f5ca`
+- **After this entry:** the commit that gives the three lanes their grid row, and its witness `6f3a482fd`, moved no instrument and revert first, newest first, before the line above.
