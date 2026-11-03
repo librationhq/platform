@@ -1,0 +1,257 @@
+# The manifest of J4-INTERRUPTED, for the landing engine (tools/landing, ruling 278).
+#
+# The unit is the plan's J4: journey four's arm for an interrupted session, the capability ledger's G-J4-d walked across
+# the route, the worker process and the command-line verifier. The engine's id admits capitals, digits and hyphens, so
+# the id spells the work item's name out. The tag and the glob use the same form. The glob opens and closes on a hyphen
+# and fnmatch reads it with case, so it picks up only the saves written for this unit: no save named for another unit
+# matches it, and none of this unit's names matches another manifest's glob.
+#
+# It sits in the unit's own tree, so it cannot name its own tip: `tip = "self"`, and the hand passes `--tip <sha>`,
+# the head of [unit].branch on origin, which the engine checks by ls-remote.
+#
+# The signing door: a banner door that reads the dry run's PACKAGE line, its report named
+# DOOR-J4-INTERRUPTED-banner[-rN]-NNNN.md ([records].door_tag) and naming the final maker's report by its file name.
+# `signing_door` is absent at dry and named before `run`.
+#
+# The final maker: the report of the landing-prep maker whose one commit adds this manifest. It is saved by the hand
+# after that commit, so its sha256 is pinned at the dry run ("at-dry", admitted only with `tip = "self"`). That commit
+# changes nothing but this file: the unit's own commits, and the map they regenerated, are as the fresh doors read them.
+#
+# Every save opens with the line "*Saved verbatim from the report of <role> <N> on J4-INTERRUPTED; nothing below this line is
+# added or removed.*", then one empty line, then the report's bytes unchanged.
+#
+# The save names: the tag, then for a door its vantage, then `-rN-`, then the worker. A door's save opens with DOOR-
+# and a maker's with M-. N counts the heads of this one module in the order they were built, the first head having no
+# `-rN-`, so two reports that read one head carry one N. The words "round" inside the reports' own headings follow the
+# names of the work items and do not always agree with N.
+#
+# The lane names the reports whose text the ruling-241 screen finds clean in file mode, with no private reference and
+# a passing person-data guard; the reports named under not_carried stay out, each with its own reason, under the
+# hand's screen rule. A report kept back is kept back for what its bytes hold, never for its verdict.
+#
+# Workers that were registered on this unit and wrote no report are in no row below: three prechecks of the doored head
+# that returned nothing and were retired.
+#
+# The basis is `unattended`: the hand acting alone, a green oracle, a checker that built none of it signed, and the
+# declaration. See [basis].gloss for why no founder basis is typed.
+#
+# Not this unit's records: REC's journeys folder holds other reports whose names hold `-J4-`, written before this module
+# existed, about an earlier change on another branch. They are eleven files, five door files (DOOR-) and six maker
+# files (M-), and this manifest's glob matches none of them. When this prep measured it, beyond those eleven and this
+# unit's own saves, no file in REC had a name that holds `J4`.
+# The reports the landing texts count, as saved by the hand and named by this manifest, are those in its records table
+# below: the lane, the not_carried rows, the final maker and the signing door.
+
+
+[unit]
+id = "J4-INTERRUPTED"
+title = "a standing worker whose database restarts under it takes a report filed after the restart to a GREEN export"
+branch = "claude/j4-prep-7119"
+tip = "self"
+base = "7d9185acef112b0da5b3123350f9de6e9428066c"
+rulings = "64 241"
+
+[deps]
+# ruling 282: nothing beyond what the engine reads at the run; the unit adds no migration, no settings row and no
+# register entry, and moves no sealed path.
+
+[merge]
+mechanics = "merge"
+
+[[merge.file]]
+path = "ARCHITECTURE_MAP.md"
+strategy = "regenerate-map"
+clean_ok = true
+
+[basis]
+kind = "unattended"
+gloss = "the founder's directives this witness was built under are lettered rulings kept in his own campaign record, while the engine admits a founder basis only from a numbered ruling's heading in a rulings file"
+session = "https://claude.ai/code/session_01RY4PqMGdXLPUnMFHHEmPek"
+co_author = "Claude Opus 5.5"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 78
+opening = "## 64 · "
+what = "the written answer the unit's bypass doors gave, on a witness that moves no checker"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 29
+opening = "**Ruling 241 — "
+what = "the screen the doored head's maker answered in one docstring line, and that head's precheck ran over the module and its commit messages"
+
+[records]
+door_tag = "J4-INTERRUPTED"
+globs = ["exchange/session-2026-10-11-claude/*-J4-INTERRUPTED-*"]
+final_maker = { path = "exchange/session-2026-10-11-claude/M-J4-INTERRUPTED-prep-7119-report.md", sha256 = "at-dry" }
+lane = [
+  {path = "exchange/session-2026-10-11-claude/M-J4-INTERRUPTED-r3-6943-report.md", sha256 = "298bca4bd983108899ce702724aded40783a177d0f9924f46ee6eccf7de78eeb"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J4-INTERRUPTED-ordinary-r3-6977.md", sha256 = "592d22e44faa30a3cb7c18db27eed8352a372a3b6e3fe5bf9e061975b006b6da", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J4-INTERRUPTED-bypass-r3-6978.md", sha256 = "5c6ff7a957d54408c2dea77d32f6bc201e4debc3078dfe9ccf00bc3c4eb95caa", last = "SAFE"},
+]
+not_carried = [
+  {path = "exchange/session-2026-10-11-claude/M-J4-INTERRUPTED-6805-report.md", why = "the ruling-text screen classes three runs in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J4-INTERRUPTED-precheck-6817.md", why = "the ruling-text screen classes one run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J4-INTERRUPTED-ordinary-6818.md", why = "its text gives working folders as leading-tilde paths, outside the one home-path substitution the engine makes, and it stays out for that"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J4-INTERRUPTED-bypass-6819.md", why = "the person-data guard refuses a line of its own for a long decimal reading that has a telephone number's shape, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/M-J4-INTERRUPTED-r2-6824-report.md", why = "the ruling-text screen classes one run in its bytes as new, and the person-data guard refuses lines of its own for long decimal readings that have a telephone number's shape, so the hand keeps it back on both counts"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J4-INTERRUPTED-precheck-r2-6829.md", why = "the ruling-text screen classes one run in its bytes as new, it writes working folders as leading-tilde paths, and the person-data guard refuses lines of its own for long decimal readings that have a telephone number's shape, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J4-INTERRUPTED-ordinary-r2-6830.md", why = "its text gives working folders as leading-tilde paths, and the person-data guard refuses lines of its own for long decimal readings that have a telephone number's shape, so the hand keeps it back on both counts"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J4-INTERRUPTED-bypass-r2-6831.md", why = "the ruling-text screen classes three runs in its bytes as new, and the person-data guard refuses a line of its own for a long decimal reading that has a telephone number's shape, so the hand keeps it back on both counts"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J4-INTERRUPTED-precheck-r3-6970.md", why = "its text gives working folders as leading-tilde paths, and lines of its own have the shape the guard refuses as a digest claim, a digest and a file name with two spaces between, so the hand keeps it back on both counts"},
+]
+
+[substance]
+what_it_is = '''
+One new test module walks a database restart under a standing worker. One real worker process, started by its production entry, beats on the test class's own campus, and a report filed through the route is folded and anchored by that process. The class's own Postgres container is then restarted, and a second report is filed through the route. The same process reconnects, which the operator reads as the health route's last beat, and it folds and anchors the second report. With the worker gone, the route's export of that card is GREEN in the published command-line verifier's own process, with the certificate authority and the chain's head pinned, and that export's events hold both reports' received events.
+The architecture map gains the module's row and its count, and this manifest comes with them.
+'''
+what_it_does_not_do = '''
+- it changes no product code, no migration, no setting, no existing test and no gate's code: it adds a witness of what the product already does; adding a module does move some others between the hosted test shards, and this prep measures none of their walls;
+- no model reads either report: the worker runs with no provider key in its environment and its mind stays unconfigured, and a model outage under a beat is another leg of journey four;
+- it does not decide whether the second report is filed while the worker holds its dead connection or while it sleeps in its backoff;
+- it does not walk later beats: the module shows that the worker's beats after the reconnect fold and anchor the second report, and not that later beats keep doing so;
+- it does not walk a half-open socket the database driver has not noticed, or a database that is down at the worker's boot;
+- the routes are crossed through a test client in the test's own process, so no long-lived connection of a real API process crosses the restart;
+- nothing here holds the reconnect delay to a number: the module's bound moves with the worker's own backoff constant;
+- it moves no capability-ledger row and admits nothing to the testing doctrine's end-to-end set.
+'''
+what_does_not_change = "This unit edits neither the worker nor any route nor the published verifier, and no capability-ledger row; any later move of a row has its own door."
+checker_moves = "none: the unit adds one witness module, the map's row for it and its count, and this manifest, changes no existing test, gate or checker, and adds no register entry."
+merge_note = '''
+Since this unit's base, other units have been merged. The only file both sides change is the architecture map, where the two sides differ over the count of test files. The map is regenerated by the merged tree's own tool, which keeps the unit's row and counts the files as they stand; the row also admits a clean merge, should the two sides ever agree. The module and this manifest are new and take the tip's blob. The unit adds no register entry, so the register is not merged.
+'''
+revert = "a reviewed reversal that removes the one test module and this manifest and regenerates the map"
+
+[[decisions]]
+door = 6817
+round = 1
+id = "A1, A2, A3, A4, A5 and A6"
+disposition = "noted: that precheck's own measurement or context at an earlier head of the module; it asks nothing of this prep"
+
+[[decisions]]
+door = 6818
+round = 1
+id = "A1, A2, A3, A4 and A5"
+disposition = "read at an earlier head of the module, which a later commit changed; the fresh full-scope doors of the doored head read the module after that, and this row claims no cure of its own"
+
+[[decisions]]
+door = 6818
+round = 1
+id = "A6"
+disposition = "left with the hand: this unit changes no ledger row, and that passage is a later act with its own door"
+
+[[decisions]]
+door = 6819
+round = 1
+id = "A1"
+disposition = "left with the hand: the pin that door names as its cure belongs in another test module, which this unit does not change"
+
+[[decisions]]
+door = 6819
+round = 1
+id = "A2"
+disposition = "left with the hand: the hosted shards of this landing's own pull request measure it, and this prep measures none of their walls"
+
+[[decisions]]
+door = 6819
+round = 1
+id = "A3, A4 and A5"
+disposition = "read at an earlier head of the module, which a later commit changed; the fresh full-scope doors of the doored head read the module after that, and this row claims no cure of its own"
+
+[[decisions]]
+door = 6829
+round = 2
+id = "A1 and A2"
+disposition = "noted: that precheck's own measurement or context at an earlier head of the module; it asks nothing of this prep"
+
+[[decisions]]
+door = 6830
+round = 2
+id = "A1, A2 and A3"
+disposition = "read at an earlier head of the module, which a later commit changed; the fresh full-scope doors of the doored head read the module after that, and this row claims no cure of its own"
+
+[[decisions]]
+door = 6831
+round = 2
+id = "A1"
+disposition = "left with the hand: the pin that door names as its cure belongs in another test module, which this unit does not change"
+
+[[decisions]]
+door = 6831
+round = 2
+id = "A2"
+disposition = "left with the hand: the hosted shards of this landing's own pull request measure it, and this prep measures none of their walls"
+
+[[decisions]]
+door = 6831
+round = 2
+id = "A3, A4 and A5"
+disposition = "read at an earlier head of the module, which a later commit changed; the fresh full-scope doors of the doored head read the module after that, and this row claims no cure of its own"
+
+[[decisions]]
+door = 6970
+round = 3
+id = "A1, A2 and A4"
+disposition = "noted: that precheck's own measurement or context at the doored head; it asks nothing of this prep"
+
+[[decisions]]
+door = 6970
+round = 3
+id = "A3"
+disposition = "left with the hand: a re-run that precheck names for another unit's merge; this prep changes no byte of the module"
+
+[[decisions]]
+door = 6977
+round = 3
+id = "A1"
+disposition = "noted: that door finds no sentence false, and the module's last leg is what checks the leaves"
+
+[[decisions]]
+door = 6977
+round = 3
+id = "A2"
+disposition = "left with the hand: that door finds the assertion correct and its message a diagnosis; this prep changes no byte of the module"
+
+[[decisions]]
+door = 6977
+round = 3
+id = "A3"
+disposition = "left with the hand: that door finds the fact holds; this prep changes no byte of the module"
+
+[[decisions]]
+door = 6977
+round = 3
+id = "A4"
+disposition = "left with the hand: that door finds the state true and its stated cause loose; this prep changes no byte of the module"
+
+[[decisions]]
+door = 6977
+round = 3
+id = "A5"
+disposition = "noted: that door reopens nothing it lists there, and the advisories it lists have their own rows here"
+
+[[decisions]]
+door = 6978
+round = 3
+id = "A1"
+disposition = "left with the hand: that door finds no sentence false and calls the further pin not required; this prep changes no byte of the module"
+
+[[decisions]]
+door = 6978
+round = 3
+id = "A2"
+disposition = "left with the hand: the module's docstring names this limit and this manifest states it; this prep changes no byte of the module"
+
+[[decisions]]
+door = 6978
+round = 3
+id = "A3"
+disposition = "noted: that door finds the guarantee holds because the last leg always runs after that read"
+
+[[decisions]]
+door = 6978
+round = 3
+id = "A4"
+disposition = "noted: git-ignored files in that door's own working tree, which it discloses; it asks nothing of this prep"
