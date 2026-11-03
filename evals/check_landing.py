@@ -1071,13 +1071,25 @@ def check_trail(base: str, head: str, paths: list[str], session,
     `verify()` ends this program when check 6 calls `verify()`, because
     `SystemExit` passes this function's `except Exception`, `run()` and
     `main()`, again with exit 0 and no check line printed."""
+    executed, written = frozenset(session.SEALED), sealed_at(head, trees[head])
+    if executed != written:
+        return False, ["• T3 trail: ✗ REFUSED — tools/session.py at %s: SEALED as "
+                       "Python executes it and its first plain `SEALED = …` "
+                       "assignment list different paths (%d only in the executed "
+                       "list, %d only in the assignment). Check 1 enforces the "
+                       "executed list, while check 6 reads the first plain "
+                       "assignment and the landing engine a first literal, so they "
+                       "must agree: change SEALED only through that assignment"
+                       % (head[:12], len(executed - written), len(written - executed))]
     sealed = frozenset(session.SEALED) | sealed_at(base, trees[base])
     touched = sorted(p for p in paths if p in sealed or p in GOVERNED_FILES
                      or RULINGS_FILE.fullmatch(p))
-    # ponytail: SEALED's first plain assignment at each end, never the value
-    # Python binds, so a later rebinding is unseen (measured: a path sealed
-    # only through one comes and goes with no row). Upgrade: have sealed_at
-    # refuse a tools/session.py that binds SEALED more than once.
+    # ponytail: the base is read by its first plain assignment alone. That is
+    # check 1's list there only for a base that passed the comparison above as
+    # a head; a base older than this check that sealed a path other than
+    # through that assignment does not govern that path here. Upgrade, if such
+    # a base is ever judged again: execute the base's tools/session.py from its
+    # blob in a subprocess and join that list too.
     if "tools/session.py" in paths:
         was, now = sealed_at(base, trees[base]), sealed_at(head, trees[head])
         if was != now:

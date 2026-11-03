@@ -1679,6 +1679,75 @@ class TheTrailCheck(unittest.TestCase):
             self.assertEqual(0, r.returncode, r.stdout + r.stderr)
             self.assertIn("0 governed path(s) touched", r.stdout)
 
+    def test_W18_a_SEALED_changed_other_than_by_its_first_plain_list_is_refused(self):
+        """Each range's head changes `SEALED` other than through its first plain
+        assignment, with no row: a later binding, an augmented assignment,
+        `.remove(...)`, `.append(...)`, `.extend(...)` from a data file, and a
+        range that touches only the data file a hook base reads. Check 6
+        refuses each, naming the counts each way. The control: the hook base,
+        its data file empty, passes check 6 (W17 holds a first-plain-list
+        change with a row)."""
+        b, base = self.bench(2)
+        src = (b.repo / "tools/session.py").read_text(encoding="utf-8")
+        end = src.index("\n]\n", src.index("SEALED = [\n")) + 3
+
+        def after(stmt: str) -> str:
+            return src[:end] + stmt + src[end:]
+
+        here = 'os.path.join(os.path.dirname(os.path.abspath(__file__)), "%s")'
+        hook_base = self.head(b, base, {"tools/unsealed.txt": "", "tools/session.py": after(
+            "for _p in open(%s, encoding=\"utf-8\").read().split():\n"
+            "    SEALED.remove(_p)\n" % (here % "unsealed.txt"))})
+        with self.subTest("control: the hook base, its data file empty"):
+            r = b.check(base, hook_base)
+            self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+            self.assertIn(self.OK + " chain verifies over 2 row(s) at head (2 at base, its "
+                          "bytes kept as a prefix); 0 governed path(s) touched", r.stdout)
+        cases = {
+            "a later binding": (base, 1, 0, {
+                "tools/session.py": after('SEALED = SEALED + ["code.py"]\n')}),
+            "an augmented assignment": (base, 1, 0, {
+                "tools/session.py": after('SEALED += ["code.py"]\n')}),
+            ".remove(...)": (base, 0, 1, {
+                "tools/session.py": after('SEALED.remove("AGENTS.md")\n')}),
+            ".append(...)": (base, 1, 0, {
+                "tools/session.py": after('SEALED.append("code.py")\n')}),
+            ".extend(...) from a data file": (base, 1, 0, {
+                "tools/sealed_extra.txt": "code.py\n", "tools/session.py": after(
+                    "SEALED.extend(open(%s, encoding=\"utf-8\").read().split())\n"
+                    % (here % "sealed_extra.txt"))}),
+            "the data file alone, on the hook base": (hook_base, 0, 1, {
+                "tools/unsealed.txt": "AGENTS.md\n"}),
+        }
+        for name, (start, executed_only, written_only, edits) in cases.items():
+            with self.subTest(name):
+                head = self.head(b, start, edits)
+                r = b.check(start, head)
+                self.refused(r, "%s — tools/session.py at %s: SEALED as Python executes "
+                             "it and its first plain `SEALED = …` assignment list "
+                             "different paths (%d only in the executed list, %d only "
+                             "in the assignment)" % (self.NO, head[:12], executed_only,
+                                                     written_only),
+                             "check_landing: ✗ REFUSED — check(s) 6")
+
+    def test_W16h_a_head_SEALED_check_6_cannot_read_is_refused_naming_its_kind(self):
+        """W16's head end: the head binds `SEALED` first to a literal of another
+        kind and keeps the list under another name, with no other edit. Check 6
+        refuses, naming the kind and the head's sha; that refusal comes before
+        the comparison of the executed list with the first plain assignment,
+        whose line is never printed."""
+        b, base = self.bench(2)
+        src = (b.repo / "tools/session.py").read_text(encoding="utf-8")
+        kinds = {"str": '"AGENTS.md"', "dict": '{"AGENTS.md": 1}', "bytes": 'b"AGENTS.md"'}
+        for kind, literal in kinds.items():
+            with self.subTest(kind=kind):
+                head = self.head(b, base, {"tools/session.py": src.replace(
+                    "SEALED = [\n", "SEALED = %s\n_SEALED_KEPT = [\n" % literal, 1)})
+                r = b.check(base, head)
+                self.refused(r, "tools/session.py at %s: SEALED is a literal %s, not a "
+                             "list, tuple or set of strings" % (head[:12], kind))
+                self.assertNotIn("SEALED as Python executes it", r.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
