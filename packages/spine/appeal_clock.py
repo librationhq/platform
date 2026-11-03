@@ -47,8 +47,8 @@ per appeal ever, `page_one_per_subject`), written to the on-call contact:
     appeal. The answer clock below does not wait.
     ponytail: the read restates the report mixes passes 1b and 1c nominate;
     `test_o10*` go red if a pass moves. A shared predicate if
-    `triage/handoff.py` is ever opened to this unit. It leaves out pass 1c's render-seal term: the
-    render route refuses a card at overlay `none`, and it moves an engaged card
+    `triage/handoff.py` is ever opened to this unit. It leaves out pass 1c's
+    render-seal term: the render route refuses a card at overlay `none`, and it moves an engaged card
     to `contact_attempted` in the seal's transaction, so this shape never sits
     `engaged` with a seal. It also leaves out pass 1c's age: a young card is
     the handoff's wait, not this lane's.
@@ -196,7 +196,9 @@ def sweep(conn, *, tenant_id: str, window_at=None, now=None, at=None) -> dict:
             "  LEAST(a.created_at, "
             "        (o.payload->'provenance'->>'time')::timestamptz), "
             "  COALESCE((o.payload->'tripwire'->>'hit')::boolean, false), "
-            # the handoff's own danger shapes: see THE PICKUP CLOCK above
+            # the handoff's own danger shapes: see THE PICKUP CLOCK above.
+            # The second arm needs no anchor term: an un-anchored first appeal
+            # is the first arm's, and a joined one has the first's sealed hit.
             "  t.synthetic AND (("
             "  a.concerns ? 'uncovered_claim' "
             "  AND NOT EXISTS (SELECT 1 FROM spine.reports r "
@@ -205,8 +207,7 @@ def sweep(conn, *, tenant_id: str, window_at=None, now=None, at=None) -> dict:
             "    WHERE b.tenant_id = a.tenant_id AND b.card_id = a.card_id "
             "    AND b.created_at < a.created_at) "
             "  ) OR ("
-            "  a.concerns ? 'report_id' "
-            "  AND NOT EXISTS (SELECT 1 FROM spine.event_staging s "
+            "  NOT EXISTS (SELECT 1 FROM spine.event_staging s "
             "    WHERE s.tenant_id = a.tenant_id AND s.card_id = a.card_id "
             "    AND s.literal = 'report.received' "
             "    AND (s.payload->'tripwire'->>'hit')::boolean) "
