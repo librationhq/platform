@@ -4,7 +4,7 @@
 # step of understanding abstains. The id says `J1-AMBIGUITY` rather than `J1` because REC's journeys folder
 # already holds an older record under names that hold `-J1-` (the last comment of this header describes it). The tag
 # and the glob use the same form. The glob opens and closes on a hyphen and fnmatch reads it with case, so it picks up
-# only the saves written for this unit, and none of this unit's names matches another manifest's glob.
+# only saves written for this unit.
 #
 # It sits in the unit's own tree, so it cannot name its own tip: `tip = "self"`, and the hand passes `--tip <sha>`,
 # the head of [unit].branch on origin, which the engine checks by ls-remote.
@@ -13,13 +13,15 @@
 # DOOR-J1-AMBIGUITY-banner[-rN]-NNNN.md ([records].door_tag) and naming the final maker's report by its file name.
 # `signing_door` is absent at dry and named before `run`.
 #
-# The final maker: the report of the landing-prep maker whose commit adds this manifest. It is saved by the hand after
-# that commit, so its sha256 is pinned at the dry run ("at-dry", admitted only with `tip = "self"`). That commit adds
-# this one file and changes nothing else in the tree.
+# The final maker: the report of the landing-prep maker whose commit is this branch's head. It is saved by the hand
+# after that commit, so its sha256 is pinned at the dry run ("at-dry", admitted only with `tip = "self"`). The first
+# prep's commit adds this one file and the second prep's changes only this file; the first prep's report stands in the
+# lane. The final maker's save takes the short name the hand gave it, `M-J1-prep-r2-7129-report.md`: it stands in REC's
+# top folder, is none of the older record's files, falls outside the glob, and the row below names it by its path.
 # Every save opens with the line "*Saved verbatim from the report of <role> <N> on J1-AMBIGUITY; nothing below this
 # line is added or removed.*", then one empty line, then the report's bytes unchanged.
 #
-# The save names: the tag, then the layer the report built or judged (`witness` for the module's build and the round
+# The save names, the final maker's apart: the tag, then the layer the report built or judged (`witness` for the module's build and the round
 # that proved its landing form, `cure` for the three cure rounds that followed the ruling-241 screen, `prep` for this
 # landing's prep, and `banner` for a banner door's reading of a dry run's package, in the signing door's name form
 # above), then the vantage, then `-rN-` for a later round of that layer, then the worker. So a round number is a
@@ -52,7 +54,7 @@
 [unit]
 id = "J1-AMBIGUITY"
 title = "a new end-to-end test walks journey one's failure path where the model declines a report: the card waits for a named human, and a stranger verifies the export"
-branch = "claude/j1-prep-7116"
+branch = "claude/j1-prep-7129"
 tip = "self"
 base = "7d9185acef112b0da5b3123350f9de6e9428066c"
 rulings = "99 241"
@@ -64,8 +66,9 @@ rulings = "99 241"
 [merge]
 mechanics = "merge"
 
-# The map: both sides move the counted heading line of the tests folder, so git conflicts there; the engine takes the
-# other side's map and regenerates it by the merged tree's own tools/archmap.py, which keeps the module's row.
+# The map has its own row, with no clean_ok: a map that merges clean refuses, and so does a conflict in any other file.
+# A conflicted map: the engine takes the other side's map and regenerates it by the merged tree's own tools/archmap.py,
+# and refuses if the module's row does not stand in the result.
 [[merge.file]]
 path = "ARCHITECTURE_MAP.md"
 strategy = "regenerate-map"
@@ -94,7 +97,7 @@ what = "the reason one docstring of the module was re-worded"
 [records]
 door_tag = "J1-AMBIGUITY"
 globs = ["exchange/session-2026-10-11-claude/*-J1-AMBIGUITY-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-J1-AMBIGUITY-prep-7116-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-J1-prep-r2-7129-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/M-J1-AMBIGUITY-witness-r2-6822-report.md", sha256 = "c0fdf227b38998b62c7afe0e58848c5e0f86f30964eb08ae5c73efe8307eafc7"},
   {path = "exchange/session-2026-10-11-claude/M-J1-AMBIGUITY-cure-6944-report.md", sha256 = "8220a4c956437ea430ede9fba768e5eadc2f7ff0ae7d54ae24cc3d32419fcad7"},
@@ -110,6 +113,7 @@ lane = [
   {path = "exchange/session-2026-10-11-claude/DOOR-J1-AMBIGUITY-cure-precheck-r3-6988.md", sha256 = "97211a39d4907561f75794cb16cb321aea0211308fa434ed87ae02b26be953bc", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/DOOR-J1-AMBIGUITY-cure-ordinary-r3-6990.md", sha256 = "2ae0d6aa54f89f563020efba35480e3e329845b34e0afdc58ab1f351380c6c23", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/DOOR-J1-AMBIGUITY-cure-bypass-r3-6991.md", sha256 = "fe01471ba5772fca5bc695e5603bc5d6527584805e4c93edf97414864923dd72", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/M-J1-AMBIGUITY-prep-7116-report.md", sha256 = "945d10546fb554b5fc428541392b6ab099a49826d42b126f1d218285aa1a65fb"},
 ]
 not_carried = [
   {path = "exchange/session-2026-10-11-claude/M-J1-AMBIGUITY-witness-6806-report.md", why = "the screen finds one run of its prose in a record of the founder's rulings, so the hand keeps it back for now"},
@@ -121,21 +125,21 @@ not_carried = [
 
 [substance]
 what_it_is = '''
-A new test module, `packages/spine/tests/test_journey_1_failure_ambiguity.py`, walks one story, after a fixture seeds its campus, through the product's own routes and the real worker beat, on a stub model. A member reports by web. The stub declines step U3 with the one cause a model may return, and the card parks in `triage_review` with nothing routed or drafted. A signed-in seat sees it on the queue. A ratify with no session is refused and a body naming the human is refused, and around each of those two refusals the test compares the base tables and sequences outside the system catalogs, before and after. The witnessed seat's ratify moves the card, the next beat routes it and drafts a notice, and the published verifier, in its own process with the certificate authority and the head pinned, verifies the route's export.
+A new test module, `packages/spine/tests/test_journey_1_failure_ambiguity.py`, walks one story, after a fixture seeds its campus, through the routes the product serves and the real worker beat, on a stub model. A member reports by web. The stub declines step U3 with the cause `low_confidence`, and the card parks in `triage_review` with nothing routed or drafted. A signed-in seat sees it on the queue. A ratify with no session is refused and a body naming the human is refused, and around each of those two refusals the test compares the base tables and sequences outside the system catalogs, before and after. The witnessed seat's ratify moves the card, the next beat routes it and drafts a notice, and the verifier as published, in its own process with the certificate authority and the head pinned, verifies the route's export.
 From that verified export the test reads, in order, the report, the machine's declination, the seat's `claim.ratified`, the route and the draft. It pins whole the staged and the verified payloads of the ratification, the declination and the conclusion, and the output U3 sealed. It scans for the stub's exact sentence, which must be absent from the card's staged events and from the export, and, among those base tables, stand only in `spine.ai_prose`, its erasable home.
 The unit also gives `ARCHITECTURE_MAP.md` the module's row, as `tools/archmap.py` writes it, and adds this manifest.
 '''
 what_it_does_not_do = '''
 - it changes no product code, migration, setting, contract digest or register entry, and edits no existing test;
-- it keeps the ledger of capabilities as written, whose row on this path still says this half is unwalked: correcting that row is a separate change;
+- it edits no line of the ledger of capabilities, so a row there that calls this half unwalked is not corrected by this landing: correcting one is a separate change;
 - it measures no real model: the mind is a stub, so no provider's rate of declining is read, and the only declination walked is `low_confidence`;
-- it walks the human's act by API only, since no ratify screen exists, and it ends at a draft no human has signed, so nothing is approved or sent;
+- it walks the human's act by API only, never through a screen, and it ends at a draft no human has signed, so nothing is approved or sent;
 - its two comparisons do not see such things as a change to the catalog alone, a large object, a notification, or a write that lands after the comparison;
 - it holds the route and the draft by count and order, not by their content, and its scans look for the exact whole sentence, so a fragment or another encoding is outside them.
 '''
 what_does_not_change = "No route, organ, table or existing test changes: the product behaves as it did before this landing."
 merge_note = '''
-Since the unit's base, the only file both sides change is the architecture map. Each side moves its counted heading line for the tests folder, so git conflicts on that line, and the map's regeneration by the merged tree's own tool keeps the module's row with the other side's rows. The gate's shards are dealt from the test modules on disk in a fixed order, so this module joins a shard and other modules may move between shards.
+The architecture map has its own row, a map regeneration: the result is the other side's map, regenerated by the merged tree's own tool, and a row the unit added that does not stand in the result refuses. A map that merges clean refuses, and so does a conflict in any other file. The gate's shards are dealt from the test modules on disk in a fixed order, so this module joins a shard and other modules may move between shards. This paragraph says nothing of what the other side has changed. The engine's own lines, generated at each dry, say how many files stand at the tip's blob and which file the row resolves.
 '''
 revert = "the new test module and its row in the architecture map, with this manifest"
 
@@ -287,7 +291,7 @@ disposition = "left with the hand: the door places that ceiling with the seam th
 door = 6956
 round = 1
 id = "A5"
-disposition = "noted: each of the modules named sets its own environment, so the door's conclusion holds"
+disposition = "noted: the door read each of the modules named as setting its own environment, and its conclusion rests on that reading"
 
 [[decisions]]
 door = 6972
