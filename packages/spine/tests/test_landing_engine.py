@@ -3068,7 +3068,7 @@ class LandingEngine(unittest.TestCase):
             self.put_save(good_mk, name=mk)
             self.passes("dry")
 
-    # ---- A26: the narrowed local step --------------------------------------------------------------------------------
+    # ---- A26: selection, seam and capture ------------------------------------------------------------------------------------
     def a26_repo(self, files: dict) -> Path:
         """A throwaway repository: base commit from `files`, returned with its HEAD as the base."""
         d = Path(tempfile.mkdtemp(dir=self.tmp)) / "sel"
