@@ -3194,6 +3194,30 @@ class LandingEngine(unittest.TestCase):
             with self.assertRaisesRegex(landing.Refused, "the guard test_pii is not a test module"):
                 self.a26_select(d, {"packages/spine/tests/test_pii.py": None})
 
+    def test_a26_a_changed_test_module_seeds_the_reach_like_any_module(self):
+        """B1 of door 7104: a changed test module was only "the changed test module", so a test importing it (directly, or
+        through a helper that is not a test module) narrowed past its red. A changed test module now seeds the import
+        reach exactly as a changed non-test module does; a test that reaches neither is still left out."""
+        helper = "import unittest\n\n\ndef helper():\n    return 1\n"
+        shapes = {
+            "door 7104's testimport: a test imports a helper from another test module":
+                {"packages/spine/tests/test_user.py": "import unittest\nfrom packages.spine.tests.test_helper import helper\n"},
+            "a test module imported by a module that is not a test module":
+                {"packages/spine/tests/shared.py": "from packages.spine.tests.test_helper import helper\n",
+                 "packages/spine/tests/test_user.py": "import unittest\nfrom packages.spine.tests import shared\n"}}
+        for case, files in shapes.items():
+            with self.subTest(case=case):
+                d = self.a26_repo({"packages/spine/tests/test_helper.py": helper,
+                                   "packages/spine/tests/test_none.py": "import unittest\n", **files})
+                rec = self.a26_select(d, {"packages/spine/tests/test_helper.py": helper.replace("return 1", "return 2")})
+                mods = dict(rec["modules"])
+                self.assertEqual(rec["route"], "narrowed", rec["widen"])
+                self.assertEqual(mods.get("packages.spine.tests.test_helper"), "changed test module")
+                self.assertTrue(mods.get("packages.spine.tests.test_user", "").startswith("imports packages/spine/tests/test_user.py"),
+                                mods.get("packages.spine.tests.test_user"))
+                self.assertTrue(mods["packages.spine.tests.test_user"].endswith("-> packages/spine/tests/test_helper.py"))
+                self.assertNotIn("packages.spine.tests.test_none", mods)
+
     def test_a26_the_seam_patterns_are_held_equal_and_the_capture_reading_refuses_its_own_negation(self):
         land_sh = (REPO / "scripts/land.sh").read_text(encoding="utf-8")
         self.assertIn("grep -Evc '" + selection.ENTRY.pattern + "'", land_sh)
