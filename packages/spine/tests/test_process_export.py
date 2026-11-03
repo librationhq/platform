@@ -54,6 +54,11 @@ class ProcessExport(unittest.TestCase):
         # Register removal before start_db can acquire its container/volume.
         self.addCleanup(self._stop_db)
         with mock.patch.object(db_util, "_run", self._db_command):
+            # Its OWN container, so the loopback binding below is this
+            # fixture's: a container another class left standing for reuse
+            # (db_util's per-worker template, 2026-11-03) publishes on every
+            # interface and is removed first, as start_db() used to.
+            db_util.remove_container()
             db_util.start_db()
         bound = self._db_command(
             "docker", "inspect", "--format", "{{json .HostConfig.PortBindings}}",
@@ -86,7 +91,7 @@ class ProcessExport(unittest.TestCase):
 
     def _stop_db(self):
         with mock.patch.object(db_util, "_run", self._db_command):
-            db_util.stop_db()
+            db_util.remove_container()
         gone = self._db_command("docker", "inspect", db_util.CONTAINER)
         self.assertNotEqual(gone.returncode, 0, "owned database still exists")
         self.assertIn("no such", gone.stderr.decode().lower())

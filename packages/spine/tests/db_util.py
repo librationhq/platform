@@ -2,8 +2,24 @@
 # duplicated minimally on purpose — the harness stays the gate, tests stay
 # tests; drift between them is caught by both running migration zero).
 # Deps (psycopg) are REQUIRED: absence FAILS the suite, never skips (D-081.4).
+#
+# **ONE CONTAINER PER WORKER, ONE TEMPLATE PER MIGRATION SET, ONE CLONE PER
+# CLASS (suite-speed, maker 7108, 2026-11-03).** `start_db()` used to remove
+# and re-create the container and apply every migration, one `docker exec`
+# at a time — about a minute per class, and fixture time dominated the
+# suite. It now builds that exact database ONCE per worker (the old
+# protocol, unchanged: `_fresh_container()`), freezes it as a template named
+# by a digest of the migration files' bytes, and gives every later class
+# `postgres` re-created FROM that template after every client connection
+# is terminated. What the class sees is what the old protocol left; what
+# lives outside a database (roles, settings, tablespaces, other databases)
+# is fingerprinted when the template is built and compared before every
+# clone, and ANY difference rebuilds the container from nothing, exactly as
+# before. Witnesses: `test_db_template.py`.
+import hashlib
 import os
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -30,6 +46,19 @@ MIGRATIONS = sorted((REPO / "db" / "migrations").glob("[0-9]*.sql"))
 
 TENANT = "00000000-0000-4000-8000-000000000001"  # Meridian Ridge (0001 seed)
 
+# `-c max_connections=150`: AC-10's founder leg runs 100 CONCURRENT
+# create races on one correlation key, each on its own connection —
+# the default 100 cap (minus reserved slots) would make the witness
+# flake on connect instead of measuring the lease.
+SERVER_ARGS = ("-c", "max_connections=150")
+
+#: The label that says "this protocol made this container, with this image
+#: and these server arguments, for this worker". A container without it (an
+#: older db_util's, `test_migration_release`'s own fixture, anything else
+#: under the name) is never reused: it is removed and rebuilt.
+LABEL = "libration.spine-test-db"
+_ADMIN_DSN = DSN.rsplit("/", 1)[0] + "/template1"
+
 
 def _run(*args: str, stdin: bytes | None = None, timeout: int = 120):
     return subprocess.run(args, input=stdin, capture_output=True,
@@ -46,20 +75,152 @@ def _run(*args: str, stdin: bytes | None = None, timeout: int = 120):
 #: none of them reachable by any container. `-v` removes the volume with
 #: the container it belonged to, which is the whole fix: nothing else in
 #: this file wanted that data to survive, and nothing anywhere reads it.
+#: The template lives inside the container's own anonymous volume, so it
+#: needs no volume of its own and goes with the container: no named volume
+#: exists for `-v` to miss.
 _RM = ("docker", "rm", "-f", "-v")
 
 
-def start_db() -> None:
+def _label() -> str:
+    args = repr((WORKER, IMAGE, SERVER_ARGS)).encode()
+    return f"{WORKER}:{hashlib.sha256(args).hexdigest()[:16]}"
+
+
+def _digest() -> str:
+    """The migration set's identity: every file's name and bytes, in apply
+    order. Read at CALL time, so a test that patches `MIGRATIONS` (a
+    historical subset, an appended plant) gets its own template."""
+    h = hashlib.sha256(_label().encode())
+    for mig in MIGRATIONS:
+        data = Path(mig).read_bytes()
+        h.update(b"\0" + Path(mig).name.encode() + b"\0")
+        h.update(len(data).to_bytes(8, "big") + data)
+    return h.hexdigest()
+
+
+def _template(digest: str) -> str:
+    return "spine_tmpl_" + digest[:40]
+
+
+#: **EVERYTHING A CLONE DOES NOT RESET.** A database copy carries its own
+#: schema, data, sequences and per-database grants; it cannot carry or reset
+#: what PostgreSQL keeps cluster-wide. This is that list, rendered to one
+#: digest: roles and their attributes and passwords, memberships, role and
+#: global settings, every setting not from a client or session (ALTER
+#: SYSTEM shows in `pg_file_settings` before a reload and in `pg_settings`
+#: after), tablespaces, every database but the class's own `postgres` (which
+#: the clone replaces), replication slots and origins, subscriptions,
+#: prepared transactions, shared comments and security labels, the user
+#: objects of `template1` (the admin session's own database, and the default
+#: template of any CREATE DATABASE a test runs), and the file names at the
+#: top of the data directory and in /tmp.
+#:
+#: **WHAT IT DOES NOT SEE, AND THE OLD FIXTURE DESTROYED** (the per-class
+#: `docker rm -f -v` reset all of it; a clone keeps it): the container's
+#: filesystem beyond those two listings; the built-in objects of `template1`
+#: and anything in `template0`; the cluster's statistics counters, and its
+#: transaction-id and OID counters, which only advance; anything a class's
+#: own leaked thread or child process does after the clone (the old fixture
+#: shared that one: a leaked client reconnected to the next container too).
+#: Measured on 2026-11-03 at fe53f429b: no test module writes or reads the
+#: server's filesystem (`pg_read_file`, `pg_ls_dir`, `lo_import`/`lo_export`,
+#: `COPY` to or from a server path or program, psql's `\!`) except
+#: `test_migration_release`, which runs on a container of its own.
+_CLUSTER = """
+SELECT md5(coalesce(string_agg(x, E'\\n' ORDER BY x), '')) FROM (
+ SELECT 'role ' || row(rolname, rolsuper, rolinherit, rolcreaterole,
+        rolcreatedb, rolcanlogin, rolreplication, rolbypassrls,
+        rolconnlimit, rolpassword, rolvaliduntil)::text FROM pg_authid
+ UNION ALL SELECT 'member ' || row(r.rolname, m.rolname, a.admin_option,
+        a.inherit_option, a.set_option, g.rolname)::text
+   FROM pg_auth_members a JOIN pg_authid r ON r.oid = a.roleid
+   JOIN pg_authid m ON m.oid = a.member JOIN pg_authid g ON g.oid = a.grantor
+ UNION ALL SELECT 'rolesetting ' || row(d.datname, r.rolname, s.setconfig)::text
+   FROM pg_db_role_setting s LEFT JOIN pg_database d ON d.oid = s.setdatabase
+   LEFT JOIN pg_authid r ON r.oid = s.setrole
+  WHERE d.datname IS DISTINCT FROM 'postgres'
+ UNION ALL SELECT 'setting ' || row(name, setting, source, pending_restart)::text
+   FROM pg_settings WHERE source NOT IN ('default', 'client', 'session')
+ UNION ALL SELECT 'file ' || row(name, setting, applied, error)::text
+   FROM pg_file_settings
+ UNION ALL SELECT 'tablespace ' || row(spcname, pg_get_userbyid(spcowner),
+        spcacl, spcoptions)::text FROM pg_tablespace
+ UNION ALL SELECT 'database ' || row(datname, pg_get_userbyid(datdba),
+        encoding, datcollate, datctype, datistemplate, datallowconn,
+        datconnlimit, datacl)::text FROM pg_database
+  WHERE datname <> 'postgres'
+ UNION ALL SELECT 'slot ' || slot_name FROM pg_replication_slots
+ UNION ALL SELECT 'origin ' || roname FROM pg_replication_origin
+ UNION ALL SELECT 'subscription ' || subname FROM pg_subscription
+ UNION ALL SELECT 'prepared ' || gid FROM pg_prepared_xacts
+ UNION ALL SELECT 'comment ' || row(c.classoid::regclass, r.rolname, d.datname,
+        t.spcname, c.description)::text FROM pg_shdescription c
+   LEFT JOIN pg_authid r ON c.classoid = 'pg_authid'::regclass AND r.oid = c.objoid
+   LEFT JOIN pg_database d ON c.classoid = 'pg_database'::regclass
+        AND d.oid = c.objoid
+   LEFT JOIN pg_tablespace t ON c.classoid = 'pg_tablespace'::regclass
+        AND t.oid = c.objoid
+  WHERE d.datname IS NULL
+     OR (d.datname <> 'postgres' AND d.datname NOT LIKE 'spine\\_tmpl\\_%')
+ UNION ALL SELECT 'seclabel ' || row(classoid::regclass, objoid, provider,
+        label)::text FROM pg_shseclabel
+ UNION ALL SELECT 'template1 ' || row(
+        (SELECT count(*) FROM pg_class WHERE oid >= 16384),
+        (SELECT count(*) FROM pg_proc WHERE oid >= 16384),
+        (SELECT count(*) FROM pg_namespace WHERE oid >= 16384),
+        (SELECT count(*) FROM pg_extension WHERE oid >= 16384),
+        (SELECT count(*) FROM pg_largeobject_metadata),
+        (SELECT count(*) FROM pg_default_acl),
+        (SELECT count(*) FROM pg_event_trigger))::text
+  WHERE current_database() = 'template1'
+ UNION ALL SELECT 'file-in-pgdata ' || f FROM pg_ls_dir('.') f
+ UNION ALL SELECT 'file-in-tmp ' || f FROM pg_ls_dir('/tmp') f
+) cluster(x)
+"""
+
+#: Who called `start_db()` last in this process — named in the rebuild
+#: notice, so a class that changes cluster-level state is named by the run.
+_last_caller = "an earlier process"
+
+
+def _admin():
+    import psycopg
+    return psycopg.connect(_ADMIN_DSN, autocommit=True, connect_timeout=10)
+
+
+def _end_connections(conn) -> None:
+    """No connection, lock, listener or session survives into the next
+    class: every other client backend in the cluster is terminated and
+    waited for (5 s each), then the class database is dropped by force."""
+    conn.execute(
+        "SELECT pg_terminate_backend(pid, 5000) FROM pg_stat_activity "
+        "WHERE pid <> pg_backend_pid() AND backend_type = 'client backend'")
+    conn.execute("DROP DATABASE IF EXISTS postgres WITH (FORCE)")
+
+
+def _clone(conn, template: str, comment: str | None) -> None:
+    _end_connections(conn)
+    conn.execute(f'CREATE DATABASE postgres TEMPLATE "{template}"')
+    if comment is not None:  # initdb's own words on `postgres`, carried over
+        _comment(conn, "postgres", comment)
+
+
+def _comment(conn, database: str, text: str) -> None:
+    from psycopg import sql
+    conn.execute(sql.SQL("COMMENT ON DATABASE {} IS {}").format(
+        sql.Identifier(database), sql.Literal(text)))
+
+
+def _fresh_container() -> None:
+    """The pre-template protocol, unchanged: a new container, readiness, and
+    every migration applied to `postgres` one `docker exec psql` at a time."""
     _run(*_RM, CONTAINER)
     # timeout 600: a cold CI runner's first image pull rides this call
     # (the pass-1 door's F6).
-    # `-c max_connections=150`: AC-10's founder leg runs 100 CONCURRENT
-    # create races on one correlation key, each on its own connection —
-    # the default 100 cap (minus reserved slots) would make the witness
-    # flake on connect instead of measuring the lease.
     r = _run("docker", "run", "-d", "--name", CONTAINER,
+             "--label", f"{LABEL}={_label()}",
              "-e", "POSTGRES_PASSWORD=test", "-p", f"{PORT}:5432", IMAGE,
-             "-c", "max_connections=150",
+             *SERVER_ARGS,
              timeout=600)
     if r.returncode != 0:
         raise RuntimeError(f"container start failed: {r.stderr.decode()}")
@@ -73,10 +234,118 @@ def start_db() -> None:
     time.sleep(2)
     for mig in MIGRATIONS:
         r = _run("docker", "exec", "-i", CONTAINER, "psql", "-U", "postgres",
-                 "-v", "ON_ERROR_STOP=1", "-q", stdin=mig.read_bytes())
+                 "-v", "ON_ERROR_STOP=1", "-q", stdin=Path(mig).read_bytes())
         if r.returncode != 0:
-            raise RuntimeError(f"{mig.name} failed: {r.stderr.decode()}")
+            raise RuntimeError(f"{Path(mig).name} failed: {r.stderr.decode()}")
+
+
+def _build(digest: str) -> None:
+    _fresh_container()
+    _freeze(digest)
+
+
+def _freeze(digest: str) -> None:
+    """Freeze the freshly migrated `postgres` as the template: renamed (so
+    the one built by the old protocol is never itself handed out), closed to
+    connections, and described by the digest, the cluster's fingerprint
+    taken now, and `postgres`'s own description (initdb writes one, and a
+    database made by CREATE DATABASE has none)."""
+    import psycopg
+    template = _template(digest)
+    with _admin() as conn:
+        comment = conn.execute(
+            "SELECT shobj_description(oid, 'pg_database') FROM pg_database "
+            "WHERE datname = 'postgres'").fetchone()[0]
+        for attempt in range(5):
+            try:
+                _end_connections_on_postgres(conn)
+                conn.execute(f'ALTER DATABASE postgres RENAME TO "{template}"')
+                break
+            except psycopg.errors.ObjectInUse:
+                if attempt == 4:
+                    raise
+                time.sleep(1)
+        conn.execute(f'ALTER DATABASE "{template}" '
+                     "WITH IS_TEMPLATE true ALLOW_CONNECTIONS false")
+        fingerprint = conn.execute(_CLUSTER).fetchone()[0]
+        _comment(conn, template, f"{digest} {fingerprint} {comment or ''}")
+        _clone(conn, template, comment)
+
+
+def _end_connections_on_postgres(conn) -> None:
+    conn.execute(
+        "SELECT pg_terminate_backend(pid, 5000) FROM pg_stat_activity "
+        "WHERE pid <> pg_backend_pid() AND datname = 'postgres'")
+
+
+def _reuse(digest: str) -> str | None:
+    """Clone if the standing container and its template are provably this
+    protocol's, for these migrations, over an unchanged cluster. Returns
+    None on success, else the reason the container must be rebuilt."""
+    import psycopg
+    seen = _run("docker", "inspect", "--format",
+                '{{.State.Running}} {{index .Config.Labels "' + LABEL + '"}}',
+                CONTAINER)
+    if seen.returncode != 0:
+        return "no container"
+    if seen.stdout.decode().split() != ["true", _label()]:
+        return "the container is not running or is not this protocol's"
+    template = _template(digest)
+    try:
+        conn = _admin()
+    except psycopg.OperationalError:
+        # ponytail: a server still recovering (a test's `docker restart`)
+        # is rebuilt rather than waited for; add a bounded wait if it shows.
+        return "the server does not answer"
+    with conn:
+        row = conn.execute(
+            "SELECT shobj_description(oid, 'pg_database') FROM pg_database "
+            "WHERE datname = %s AND datistemplate AND NOT datallowconn",
+            (template,)).fetchone()
+        if row is None:
+            return "no template for these migration files"
+        parts = (row[0] or "").split(" ", 2)
+        made_for, fingerprint, comment = parts + [""] * (3 - len(parts))
+        if made_for != digest:
+            return "the template's description does not carry this digest"
+        if fingerprint != conn.execute(_CLUSTER).fetchone()[0]:
+            return f"cluster-level state changed after {_last_caller}"
+        _clone(conn, template, comment or None)
+    return None
+
+
+def start_db() -> None:
+    """Give the calling class a fresh `postgres`, exactly as the full
+    migration run leaves it, on this worker's container."""
+    global _last_caller
+    caller = sys._getframe(1)
+    digest = _digest()
+    why = _reuse(digest)
+    if why is not None:
+        if why != "no container":
+            print(f"db_util: worker {WORKER}: {why}; rebuilding {CONTAINER}",
+                  file=sys.stderr, flush=True)
+        _build(digest)
+    _last_caller = (f"{caller.f_globals.get('__name__')}:"
+                    f"{caller.f_code.co_qualname}")
 
 
 def stop_db() -> None:
+    """End the class's database: every client connection terminated and
+    `postgres` dropped, so nothing the class made can be read again. The
+    container and its template stay for the next `start_db()`; the shard
+    runner's sweep (or `remove_container()`) removes them with `-v`."""
+    import psycopg
+    try:
+        with _admin() as conn:
+            _end_connections(conn)
+    except psycopg.Error:
+        pass  # no server answering: nothing of the class survives anyway
+
+
+def remove_container() -> None:
+    """Remove this worker's container and its volume — what `stop_db()` did
+    before the template: for a fixture that needs the NAME itself free
+    (`test_migration_release`) or its own fresh container
+    (`test_process_export`)."""
     _run(*_RM, CONTAINER)

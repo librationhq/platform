@@ -22,7 +22,7 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
-from packages.spine.tests.db_util import IMAGE, CONTAINER, stop_db  # noqa: E402
+from packages.spine.tests.db_util import IMAGE, CONTAINER, remove_container  # noqa: E402
 
 PLACEHOLDER = '(computed by the apply harness at apply time)'
 FIXTURE = f"""BEGIN;
@@ -111,7 +111,10 @@ class MigrationReleaseTests(unittest.TestCase):
         # Modules run sequentially within a worker. Reset its prior fixture
         # using the same ownership protocol as every start_db() caller. The
         # sealed shard sweep can then remove this fixture after forced death.
-        stop_db()
+        # `remove_container()`, not `stop_db()`: since the per-worker template
+        # (db_util, 2026-11-03) `stop_db()` ends a class's database and keeps
+        # the container; this fixture needs the container NAME itself free.
+        remove_container()
         cls.temp = tempfile.TemporaryDirectory(prefix='spine-release-test-')
         cls.addClassCleanup(cls.temp.cleanup)
         cls.scratch = Path(cls.temp.name)
