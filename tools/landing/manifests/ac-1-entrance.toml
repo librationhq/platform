@@ -2,10 +2,10 @@
 #
 # The unit is the queue's AC-1: one new witness module, walking the accessible-entrance opener from a member's web
 # report to resolved. The id says `AC-1-ENTRANCE` rather than `AC-1` because the module walks one story of that
-# floor and does not measure the floor: the ledger's row for the floor names the entrance opener with the reporter's
-# ride-back, and this walk ends by a seat's recorded weakening instead. The tag and the glob use the same form. The glob
-# opens and closes on a hyphen and fnmatch reads it with case, so it picks up only the saves written for this unit, and
-# none of this unit's names matches another manifest's glob.
+# floor and does not measure the floor: at the commit this unit was built on, the ledger's row for the floor names the
+# entrance opener with the reporter's ride-back, and this walk ends by a seat's recorded weakening instead. The tag and
+# the glob use the same form. The glob opens and closes on a hyphen and fnmatch reads it with case, so it matches only a
+# name holding the tag between two hyphens. The final maker's save is named by its own row and stands outside the glob.
 #
 # It sits in the unit's own tree, so it cannot name its own tip: `tip = "self"`, and the hand passes `--tip <sha>`,
 # the head of [unit].branch on origin, which the engine checks by ls-remote.
@@ -14,20 +14,22 @@
 # DOOR-AC-1-ENTRANCE-banner[-rN]-NNNN.md ([records].door_tag) and naming the final maker's report by its file name.
 # `signing_door` is absent at dry and named before `run`.
 #
-# The final maker: the report of the landing-prep maker whose commit adds this manifest. It is saved by the hand after
-# that commit, so its sha256 is pinned at the dry run ("at-dry", admitted only with `tip = "self"`). That commit adds
-# this one file and rebuilds the architecture map with its generating tool, since the doored head never updated that
-# map and the tool's check fails there; it changes nothing else in the tree. The doors judged the module, not that
-# rebuild, which moves one counted line and adds the module's row.
+# The final maker: the report of the last landing-prep maker, whose commit changes only this manifest. It is saved by
+# the hand after that commit, so its sha256 is pinned at the dry run ("at-dry", admitted only with `tip = "self"`). The
+# earlier prep's commit adds this file and rebuilds the architecture map with its generating tool, since the doored head
+# never updated that map and the tool's check fails there; neither prep changes anything else in the tree. The doors
+# judged the module, not that rebuild, which moves one counted line and adds the module's row.
 # Every save opens with the line "*Saved verbatim from the report of <role> <N> on AC-1-ENTRANCE; nothing below this
 # line is added or removed.*", then one empty line, then the report's bytes unchanged.
 #
-# The save names: the tag, then the vantage (a precheck is saved as a door), then `-rN-` for a later round of the
-# module's review, then the worker. A door's save opens with DOOR- and a maker's with M-. The second round's two doors
+# The save names, the final maker's apart: the tag, then the vantage (a precheck is saved as a door), then `-rN-` for a
+# later round of the module's review, then the worker. A door's save opens with DOOR- and a maker's with M-. The final
+# maker's save is `M-AC-1-prep-r2-` and the worker, its `-r2-` being the prep's second round. The second round's two doors
 # wrote no report, so that round's only door report is its precheck's.
 #
-# The lane names the reports whose carried bytes the ruling-241 screen finds no new run in, in file mode, with no private
-# reference and a passing person-data guard. The reports named under not_carried stay out, each with its own reason.
+# The lane names the reports whose carried bytes the ruling-241 screen found no new run in when the prep measured them,
+# in file mode, with no private reference and a passing person-data guard. The reports named under not_carried stay out,
+# each with its own reason, and a count in a reason is what the screen printed at that measure.
 # The short form those reasons name is a path that opens with a tilde.
 #
 # The basis: the founder's choice of which story walks the skeleton, the story this module walks. That ruling names no
@@ -41,7 +43,7 @@
 # Registered, with no report to place: two doors on the second round's head. One began and wrote no report before the
 # session limit stopped it, and the other never began; the head then went to a cure, and later doors judged the module.
 #
-# Not this unit's records: REC holds one investigator's report, in its top folder, found by a name that holds `-AC1-`.
+# Not this unit's records: when the earlier prep read REC, it held one investigator's report, in its top folder, found by a name that holds `-AC1-`.
 # It is an earlier worker's report on the floors, saved before this module was built, and it judged no head of it. This unit has no earlier record of
 # its own: its first commit was built on its present base. The reports the landing texts count, as saved by the hand and
 # named by this manifest, are those in its records table below: the lane, the not_carried rows, the final maker and
@@ -50,7 +52,7 @@
 [unit]
 id = "AC-1-ENTRANCE"
 title = "a new end-to-end test takes the opener on an accessible entrance from a web report to the resolved state through routes and worker beats, with a console close and a seat's recorded weakening, and the published verifier judges its export"
-branch = "claude/ac1-prep-7120"
+branch = "claude/ac1-prep-7133"
 tip = "self"
 base = "7d9185acef112b0da5b3123350f9de6e9428066c"
 rulings = "76 137 241"
@@ -62,8 +64,10 @@ rulings = "76 137 241"
 [merge]
 mechanics = "merge"
 
-# The map: both sides move the counted heading line of the tests folder, so git conflicts there; the engine takes the
-# other side's map and regenerates it by the merged tree's own tools/archmap.py, which keeps the module's row.
+# The map, as a rule of this row and not as a report of any base: the row has no `clean_ok`, so the merge must conflict in
+# this file and in no other, or the engine refuses; the result is what the merged tree's own tools/archmap.py writes, and
+# the engine refuses it if the module's row is missing. Which files the other side changed, and how the file conflicts,
+# are the dry's to measure.
 [[merge.file]]
 path = "ARCHITECTURE_MAP.md"
 strategy = "regenerate-map"
@@ -98,10 +102,11 @@ what = "the reason the module's docstring and comments were re-worded"
 [records]
 door_tag = "AC-1-ENTRANCE"
 globs = ["exchange/session-2026-10-11-claude/*-AC-1-ENTRANCE-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-AC-1-ENTRANCE-prep-7120-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-AC-1-prep-r2-7133-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/M-AC-1-ENTRANCE-r3-6886-report.md", sha256 = "9e130d3a0fa515194e0c12ca6ac77f5bf54fdb579962b096bbd9a774f23bbdc8"},
   {path = "exchange/session-2026-10-11-claude/DOOR-AC-1-ENTRANCE-ordinary-r4-6915.md", sha256 = "3a83f6a43f71e4d583d18af0916bf02ae44b9e1b9ffc13cc2cfe8e7f65f93dcc", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/M-AC-1-ENTRANCE-prep-7120-report.md", sha256 = "fa43ca964f72dd1ce71459aa371d44085027009427bf705ddc0e64764cf4254f"},
 ]
 not_carried = [
   {path = "exchange/session-2026-10-11-claude/M-AC-1-ENTRANCE-6839-report.md", why = "the screen finds two runs of its prose in records of his rulings, so the hand keeps it back for now"},
@@ -111,7 +116,7 @@ not_carried = [
   {path = "exchange/session-2026-10-11-claude/M-AC-1-ENTRANCE-r2-6862-report.md", why = "one run of its prose sits in a record of rulings under the screen, and the hand is keeping it back"},
   {path = "exchange/session-2026-10-11-claude/DOOR-AC-1-ENTRANCE-precheck-r2-6876.md", why = "several runs of its text match records of rulings under the screen, and four of its lines name folders on the hand's machine in that short form"},
   {path = "exchange/session-2026-10-11-claude/DOOR-AC-1-ENTRANCE-precheck-r3-6892.md", why = "one run of its text matches a record of rulings under the screen, and six of its lines name folders on the hand's machine in that short form"},
-  {path = "exchange/session-2026-10-11-claude/DOOR-AC-1-ENTRANCE-ordinary-r3-6897.md", why = "the screen passes it, but three of its lines name folders on the hand's machine in that short form, so the hand's rule on private references holds it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-AC-1-ENTRANCE-ordinary-r3-6897.md", why = "the screen passed it when the prep measured it, but three of its lines name folders on the hand's machine in that short form, so the hand's rule on private references holds it back"},
   {path = "exchange/session-2026-10-11-claude/DOOR-AC-1-ENTRANCE-bypass-r3-6898.md", why = "one run of its text matches a record of rulings under the screen, and one of its lines names a folder on the hand's machine in that short form"},
   {path = "exchange/session-2026-10-11-claude/M-AC-1-ENTRANCE-r4-6905-report.md", why = "one run of its prose also stands in a rulings file under the screen, and it stays out until he rules"},
   {path = "exchange/session-2026-10-11-claude/DOOR-AC-1-ENTRANCE-precheck-r4-6908.md", why = "two stretches of its words match records of rulings under the screen, so the hand keeps it back"},
@@ -126,7 +131,7 @@ The unit also gives `ARCHITECTURE_MAP.md` the module's row and moves its counted
 '''
 what_it_does_not_do = '''
 - it changes no product code, migration, setting, contract digest or register entry, and edits no existing test;
-- it keeps the ledger of capabilities as written, whose row for this story still reads red with no witness: correcting it is a separate change, and the row for the floor rightly goes on saying that the story with the ride-back is unwalked;
+- it edits no line of the ledger of capabilities: at the commit this unit was built on, that ledger's row for this story reads red with no witness and its row for the floor says the story with the ride-back is unwalked, and correcting either is a separate change;
 - it does not walk the reporter's ride-back: a web reporter cannot be asked at these bytes, so the verification is a named seat's attestation under a typed override reason, and the floor's scenarios and repeated runs are not this file;
 - it measures no real model or wire: the mind is a stub, the pipeline skips one step of understanding before any dispatch, nothing reaches a person, the authority is the local test one, the beats and the routes run on different clocks, and the story holds one audience member;
 - the role belt reaches only the story's reader and the health factory's connection: the reader holds no write on the tables of the four schemas the catalog check reads, yet can still make a temporary table or a large object, and the health factory can still write `spine.provider_health`;
@@ -135,7 +140,7 @@ what_it_does_not_do = '''
 '''
 what_does_not_change = "No route, organ, table, setting or existing test changes: the product behaves as it did before this landing."
 merge_note = '''
-Since the unit's base, the only file both sides change is the architecture map. Each side moves its counted heading line for the tests folder, so git conflicts on that line, and the map's regeneration by the merged tree's own tool keeps the module's row with the other side's rows. The gate's shards are dealt from the test modules on disk in a fixed order, so this module joins a shard and other modules may move between shards.
+The architecture map has its own row, a map regeneration. The row requires a conflict in that file and admits one in no other, so a merge of any other shape refuses. Its result is what the merged tree's own `tools/archmap.py` writes, and the engine refuses that result if a row the unit added to the map is missing from it, or if it has lost a line of the conflict, a count or a row's re-counted number apart. This paragraph says nothing of what the other side has changed. The engine's own lines, generated at each dry, say how many files stand at the tip's blob and which file the row resolves. The gate's shards deal the test modules on disk, so this module joins one of them and other modules may move between them.
 '''
 revert = "the new test module, and its row and counted line in the architecture map, with this manifest"
 
@@ -239,7 +244,7 @@ disposition = "noted: a listing that door calls never blocking, and a trailer th
 door = 6892
 round = 3
 id = "A3"
-disposition = "answered by this prep, whose commit regenerates the map"
+disposition = "answered by the earlier landing prep, whose commit regenerates the map"
 
 [[decisions]]
 door = 6892
@@ -281,7 +286,7 @@ disposition = "answered in part by a later cure, which confines the tooth by pos
 door = 6897
 round = 3
 id = "A7"
-disposition = "noted: items that door set aside; this prep's regeneration answers the one about the map, and that door found no gate on line length"
+disposition = "noted: items that door set aside; the earlier landing prep's regeneration answers the one about the map, and that door found no gate on line length"
 
 [[decisions]]
 door = 6898
@@ -323,7 +328,7 @@ disposition = "noted: wall times and one frame in a maker's table; no measured o
 door = 6915
 round = 4
 id = "A1"
-disposition = "left with the hand: the door offers one clause as an option, this prep adds no byte to the module, and what this unit does not do says so here"
+disposition = "left with the hand: the door offers one clause as an option, neither landing prep adds a byte to the module, and what this unit does not do says so here"
 
 [[decisions]]
 door = 6915
@@ -341,7 +346,7 @@ disposition = "noted: the door calls none of them blocking"
 door = 6915
 round = 4
 id = "A4"
-disposition = "noted: items that door set aside; this prep's regeneration answers the one about the map"
+disposition = "noted: items that door set aside; the earlier landing prep's regeneration answers the one about the map"
 
 [[decisions]]
 door = 6916
