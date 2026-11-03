@@ -214,7 +214,156 @@ UNRULED_SURFACES: dict[str, str] = {
         "land with the session's records). Until his word the surface "
         "stays here, and the eight seated sentences are named and "
         "unchecked by the teeth: an exemption is not a cite.)",
+    "Handoffs.tsx":
+        "an operator screen derived under ruling 147 on 2026-11-03, marked "
+        "DRAFT, not locked, and waiting on his lock. Exact scanned strings are "
+        "bounded by HANDOFFS_PENDING below; no founder wording authority is claimed",
+    "Triage.tsx":
+        "an operator screen derived under ruling 147 on 2026-11-03, marked "
+        "DRAFT, not locked, and waiting on his lock. Exact scanned strings are "
+        "bounded by TRIAGE_PENDING below; no founder wording authority is claimed",
+    "Appeals.tsx":
+        "an operator screen derived under ruling 147 on 2026-11-03, marked "
+        "DRAFT, not locked, and waiting on his lock. Exact scanned strings are "
+        "bounded by APPEALS_PENDING below; no founder wording authority is claimed",
+    "Confessions.tsx":
+        "an operator screen derived under ruling 147 on 2026-11-03, marked "
+        "DRAFT, not locked, and waiting on his lock. Exact scanned strings are "
+        "bounded by CONFESSIONS_PENDING below; no founder wording authority is claimed",
 }
+
+
+# 2026-11-03, operator-screens-1 (ruling 147; PRESUMED_RULINGS item (5), exact dockets):
+# each tuple below is generated from its built file by `human_strings`, never
+# typed. A docket supplies no authority. Each entry's class is the unit's words
+# table: DELEGATED field labels, instructions, true limits and accessibility
+# text; RESERVED sentences render with `DRAFT — not seated`; `Open the case-room`
+# is his (L336, L344), the lead of the unsigned line his (L280), and `The hold is
+# the weight.` his (L306).
+HANDOFFS_PENDING: tuple[str, ...] = (
+    'Why you are taking this, in your words',
+    "Your name becomes this handoff's owner. It does not reach the person or confirm the handoff.",
+    'DRAFT — not seated',
+    "{' '} The hold is the weight.",
+    '{held.seen ? \'The list shows no owner yet. Holding again repeats this claim; closing this form starts a new one.\' : "This claim\'s outcome is not known, so its reason stays as typed. Holding again repeats this claim."}',
+    'recovery_pending',
+    'owner',
+    "{ep.owner_handle ? `${ep.owner_handle} · ` : ''}{ep.owner_status}",
+    'The owner on record is disabled; a claim here takes over.',
+    'DRAFT — not seated',
+    'first due',
+    '· next due',
+    '· first deadline missed',
+    "{' · page '}",
+    'Open the case-room',
+    'Asking is free; acting signs your name. Sign in to claim this handoff.',
+    'Claim this handoff',
+    'export function Handoffs({ seat = null }: { seat?: Seat | null } = {})',
+    '(null) const [refused, setRefused] = useState',
+    '(null) const [moreRefused, setMoreRefused] = useState',
+    '(null) const [acted, setActed] = useState(0) const [committed, setCommitted] = useState(false) const [said, setSaid] = useState',
+    '(null) const [held, setHeld] = useState',
+    '({}) const saidRef = useRef',
+    'DRAFT, not locked',
+    ') if (refused !== null || page === null)',
+    'the emergency handoffs could not be read',
+    'Read the list again',
+    'if (page.items.length === 0 && page.next_cursor === null)',
+    'no emergency handoffs open',
+    'return (',
+    'more handoffs wait past this page',
+    'Read the next page',
+    'the read did not arrive',
+    'no operator is signed in — an emergency handoff answers',
+    'the read answered with no record',
+    'Emergency handoffs',
+    'Emergency handoffs',
+    'Emergency handoffs',
+)
+TRIAGE_PENDING: tuple[str, ...] = (
+    'what the mind proposed could not be read',
+    "The mind's evidence for {mind.withheld.join(' and ')} is withheld from this seat.",
+    'DRAFT — not seated',
+    'No proposal from the mind is on record. Type what you judge.',
+    'Issue class',
+    'The one place it is about, by its ref',
+    'Urgency',
+    'choose',
+    'Safety-adjacent',
+    'choose',
+    'yes',
+    'Yes lets its notice reach people who opted out of routine notices.',
+    'DRAFT — not seated',
+    'Why these claims are right, in your words',
+    'A named person owns these claims.',
+    'DRAFT — not seated',
+    "{' '} The hold is the weight.",
+    'a later ratification supersedes this one, and the record says so',
+    "routing is the worker's beat, not this act",
+    'an unknown class or place ends in',
+    'routing_exception',
+    ', whose act has no screen yet',
+    'DRAFT, not locked',
+    'Open the case-room',
+    "{lawful && session.at === 'out' && (",
+    'Asking is free; acting signs your name. Sign in to act on this card.',
+    "{lawful && session.at === 'in' && (",
+    'Ratify this card',
+    'the read did not arrive',
+    'the read answered with no record',
+)
+APPEALS_PENDING: tuple[str, ...] = (
+    'Outcome',
+    'choose',
+    'The retention policy it expired under',
+    'Why this is the answer, in your words',
+    "The person who asked reads this outcome's own sentence. Your typed reason stays on the record.",
+    'DRAFT — not seated',
+    "{' '} The hold is the weight.",
+    "{a.overlay !== 'none' &&",
+    '· overlay:',
+    'held by',
+    ": 'held by no one'}",
+    'waiting',
+    'Open the case-room',
+    'Asking is free; acting signs your name. Sign in to answer this appeal.',
+    'Answer this appeal',
+    '(null) const [refused, setRefused] = useState',
+    '(null) const [acted, setActed] = useState(0) const [committed, setCommitted] = useState(false) const [said, setSaid] = useState',
+    '(null) const saidRef = useRef',
+    'DRAFT, not locked',
+    ') if (refused !== null || appeals === null)',
+    'the appeals could not be read',
+    'if (appeals.length === 0)',
+    'no appeals waiting',
+    'return (',
+    'the read did not arrive',
+    'no operator is signed in — an appeal answers only to a witnessed seat',
+    'the read answered with no record',
+    'Appeals waiting for an answer',
+    'Appeals waiting for an answer',
+    'Appeals waiting for an answer',
+)
+CONFESSIONS_PENDING: tuple[str, ...] = (
+    'When this apology stops being in effect',
+    'Authorizes the apology to the people it named. A live STOP is not passed; that person becomes a last-inch task.',
+    'DRAFT — not seated',
+    "{' '} The hold is the weight.",
+    'an authorization through the fence, never a delivery',
+    'DRAFT, not locked',
+    "this card's corrections could not be read",
+    'a correction waiting for its apology',
+    'named by',
+    'Its words, the people it names and its notice are withheld from this seat.',
+    'DRAFT — not seated',
+    'Asking is free; acting signs your name. Sign in to authorize this confession.',
+    'the read did not arrive',
+    'no operator is signed in — a confession answers only to a witnessed seat',
+    'the read answered with no record',
+    'the read answered with no record',
+    'Corrections waiting for their confession',
+)
+# operator-screens-1 dockets end.
 
 
 # 2026-09-28 PR-35: this pending queue entry is not ratification. Unlike
@@ -1326,6 +1475,38 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
             tuple(human_strings(source("LateDisposition.tsx"))),
             "LateDisposition pending wording changed. Review and update its "
             "explicit docket; pending words are never founder-ratified words")
+
+    def test_pending_Handoffs_words_match_the_exact_docket(self):
+        """Pending words stay bounded; this supplies no ratification cite."""
+        self.assertEqual(
+            HANDOFFS_PENDING,
+            tuple(human_strings(source("Handoffs.tsx"))),
+            "Handoffs pending wording changed. Review and update its explicit "
+            "docket; pending words are never founder-ratified words")
+
+    def test_pending_Triage_words_match_the_exact_docket(self):
+        """Pending words stay bounded; this supplies no ratification cite."""
+        self.assertEqual(
+            TRIAGE_PENDING,
+            tuple(human_strings(source("Triage.tsx"))),
+            "Triage pending wording changed. Review and update its explicit "
+            "docket; pending words are never founder-ratified words")
+
+    def test_pending_Appeals_words_match_the_exact_docket(self):
+        """Pending words stay bounded; this supplies no ratification cite."""
+        self.assertEqual(
+            APPEALS_PENDING,
+            tuple(human_strings(source("Appeals.tsx"))),
+            "Appeals pending wording changed. Review and update its explicit "
+            "docket; pending words are never founder-ratified words")
+
+    def test_pending_Confessions_words_match_the_exact_docket(self):
+        """Pending words stay bounded; this supplies no ratification cite."""
+        self.assertEqual(
+            CONFESSIONS_PENDING,
+            tuple(human_strings(source("Confessions.tsx"))),
+            "Confessions pending wording changed. Review and update its explicit "
+            "docket; pending words are never founder-ratified words")
 
     def test_the_SCAN_would_SEE_a_sentence_nobody_ratified(self):
         """**THE SABOTAGE, STANDING.** A guard whose scan is subtly wrong

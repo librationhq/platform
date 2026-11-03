@@ -704,17 +704,20 @@ function ThisSeat({ seat }: { seat: WhoAmI | null }) {
 
 // **WHICH CARD THE LEDGER READS, AND WHY IT COMES FROM THE URL.**
 //
-// Phase 2 builds a READ SURFACE and no way to pick a card, because every
+// ~~Phase 2 builds a READ SURFACE and no way to pick a card, because every
 // control that would pick one is undrawn: the candidate's route into the
 // record is the case-room's door (L344's `Open the case-room`), and the
 // queue read that would populate a list (`GET /api/console/queue`, §10,
-// BUILT) is still unwired. Inventing a picker — a dropdown, a card list, a
+// BUILT) is still unwired.~~ — CORRECTED 2026-11-03 (operator-screens-1,
+// ruling 147): the queue is wired, and each queue row now carries that door.
+// Inventing a picker — a dropdown, a card list, a
 // search box — would be inventing structure on a surface DESIGN.md's own
 // preamble calls SEALED.
 //
 // A query parameter invents no control at all. It is a URL an operator is
-// handed, it survives a reload, and it disappears the day the case-room door
-// exists. When it is absent, §7.1 applies exactly: nothing to show is
+// handed, it survives a reload, and ~~it disappears the day the case-room door
+// exists~~ the door uses it, so both stand until he rules §11-A23 (his lock).
+// When it is absent, §7.1 applies exactly: nothing to show is
 // nothing shown — no empty-state card, no "select a card" prompt.
 //
 // Read off `window.location` rather than the router's search, deliberately:
@@ -794,7 +797,8 @@ export function ConsoleShell() {
               together for one card — no picker invented, the A23 precedent
               held. How an operator MOVES between the case-room (Screen 3) and
               the ledger (Screen 4) is the case-room's "Open the case-room"
-              door (L344), which needs the act surfaces — phase 3. */}
+              door (L344), ~~which needs the act surfaces — phase 3~~ on the
+              queue rows and the two new lanes since 2026-11-03 (ruling 147). */}
           {/* THE LOGIN SEAM lands in the content column exactly where a card's
               case-room would, and disappears the moment whoami answers with an
               operator. It is the room's one offer when no one is at the seat —
@@ -880,9 +884,12 @@ export function ConsoleShell() {
               read that would say so is fetched one mount down, never up
               here. Named, not smuggled: until that arc lands, a real
               storm renders in calm order. Like the siblings it is
-              a READ and stands whether or not anyone is signed in; its
+              a READ and stands whether or not anyone is signed in; ~~its
               rows offer no acts (the act ceremonies are their own arc,
-              in the escalations grammar, with the seat's name). */}
+              in the escalations grammar, with the seat's name)~~ its rows
+              carry ratify since 2026-11-03 (`Triage.tsx`, ruling 147), and
+              it takes the whole seat state, unwrapped and unkeyed, so sign-in
+              re-reads nothing here (PR-34). */}
           <Storm session={seat} />
           {/* THE DISPATCHER LANE stands FOURTH (founder ruling 2026-08-29,
               "one lane, both organs"): the pages the lane sent and the

@@ -1181,6 +1181,14 @@ _GUARDED_THROW = re.compile(
 _GUARDED_TERNARY = re.compile(
     r"typeof\s+(\w+)\.detail\s*===\s*'string'\s*\?\s*\1\.detail\s*:\s*"
     r"('[^'\n]*')")
+#: The governed handoff's refusals (`_handoff_http`) answer `detail: {code,
+#: message}`, an OBJECT. So one more shape, of equal strength: the typeof test on
+#: `detail.message` itself, a `null` otherwise, and the throw of that binding and
+#: nothing else, directly beneath it. A non-string still never reaches the screen.
+_GUARDED_MESSAGE = re.compile(
+    r"const\s+(\w+)\s*=\s*typeof\s+(\w+)\?\.detail\?\.message\s*===\s*'string'\s*"
+    r"\?\s*\2\.detail\.message\s*:\s*null\s*"
+    r"if\s*\(\s*\1\s*\)\s*throw\s+new\s+Error\(\s*\1\s*\)")
 #: The one type that may name the field: `unknown`, which forces the typeof.
 _UNKNOWN_TYPE = re.compile(r"\{\s*detail\?:\s*unknown\s*\}")
 _DETAIL = re.compile(r"\bdetail\b")
@@ -1198,6 +1206,8 @@ def _raw_detail_reads(text: str) -> tuple[list[int], list[str]]:
             covered.update(range(*m.span()))
             sites.append(text[m.start(2) + 1:m.end(2) - 1])
     for m in _UNKNOWN_TYPE.finditer(code):
+        covered.update(range(*m.span()))
+    for m in _GUARDED_MESSAGE.finditer(code):
         covered.update(range(*m.span()))
     lines = sorted({code.count("\n", 0, m.start()) + 1
                     for m in _DETAIL.finditer(code)
@@ -1231,6 +1241,13 @@ class NoReaderRendersARawDetail(unittest.TestCase):
     #: `(file, fallback)` for every guarded reader, measured at `bd48f85c`.
     #: Adding a row here is the second half of adding a reader.
     READER_SITES = sorted([
+        ("console/Appeals.tsx", "the act was refused (${r.status})"),
+        ("console/Appeals.tsx", "the read failed (${r.status})"),
+        ("console/Confessions.tsx", "the act was refused (${r.status})"),
+        ("console/Confessions.tsx", "the read failed (${r.status})"),
+        ("console/Handoffs.tsx", "${fallback} (${r.status})"),
+        ("console/Triage.tsx", "the act was refused (${r.status})"),
+        ("console/Triage.tsx", "the read failed (${r.status})"),
         ("console/CaseRoom.tsx", "the approval was refused (${r.status})"),
         ("console/CaseRoom.tsx", "the refusal was refused (${r.status})"),
         ("console/CaseRoom.tsx", "the read failed (${r.status})"),
@@ -1269,6 +1286,27 @@ class NoReaderRendersARawDetail(unittest.TestCase):
             "throw new Error(`${body.detail}`)\n")[0], [1])
         self.assertEqual(_raw_detail_reads(
             "throw new Error(body['detail'] || 'x')\n")[0], [1])
+
+    def test_the_OBJECT_refusal_shape_is_held_at_equal_strength(self):
+        """`detail.message` passes only as the typeof line and its own throw.
+        Each planted shape below would put a non-string on a screen, or read
+        the object with no test at all, and each is refused by line."""
+        rule = ("const spoken = typeof parsed?.detail?.message === 'string' ? "
+                "parsed.detail.message : null\n"
+                "if (spoken) throw new Error(spoken)\n")
+        self.assertEqual(_raw_detail_reads(rule), ([], []))
+        self.assertEqual(_raw_detail_reads(
+            "throw new Error(parsed?.detail?.message || 'x')\n")[0], [1])
+        self.assertEqual(_raw_detail_reads(
+            rule.replace("'string'", "'object'"))[0], [1])
+        self.assertEqual(_raw_detail_reads(
+            rule.replace(" : null", " : parsed.detail"))[0], [1])
+        self.assertEqual(_raw_detail_reads(
+            "const spoken = typeof parsed?.detail?.message === 'string' ? "
+            "parsed.detail : null\nif (spoken) throw new Error(spoken)\n")[0], [1])
+        self.assertEqual(_raw_detail_reads(
+            "const spoken = typeof parsed?.detail?.message === 'string' ? "
+            "parsed.detail.message : null\nthrow new Error(parsed.detail)\n")[0], [1, 2])
 
     def test_every_detail_a_page_can_render_passed_the_typeof_rule(self):
         console = [p for p in self.SOURCES

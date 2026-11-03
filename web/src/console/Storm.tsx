@@ -23,10 +23,14 @@ import { TriageActs, type Session } from './Triage'
  *  brief itself (DESIGN.md L116: `--fs-act`, max 720px) given the rule
  *  the drawing already specified.
  *
- *  READ-ONLY, deliberately: the acts a row invites (ratify, not-campus,
+ *  ~~READ-ONLY, deliberately: the acts a row invites (ratify, not-campus,
  *  handoff) have their API doors; their SURFACES are the act
  *  ceremonies' own arc. Drawing the queue and drawing the acts are
- *  different rights.
+ *  different rights.~~ — CORRECTED 2026-11-03 (operator-screens-1, ruling
+ *  147): a row now carries the region in `Triage.tsx`, ratify and the
+ *  case-room door. Its other acts have their API doors and no surface yet.
+ *  This file gains no human string for it; the words live there, and the
+ *  result reaches the region below through `announce`.
  *
  *  LOADING IS NOTHING (§7.2, DON'T 10 — the siblings' own law;
  *  ~~an explicit loading state is DESIGN.md A5b's open flag, HIS call,

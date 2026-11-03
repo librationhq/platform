@@ -72,8 +72,9 @@ CONSOLE_DIR = REPO / "web" / "src" / "console"
 #: too — which is exactly the reformat, caught loudly instead of silently
 #: shrinking the subject.
 ACT_PANELS = frozenset({
-    "CaseRoom.tsx", "ConsoleShell.tsx", "Dispatch.tsx",
-    "Escalations.tsx", "Holds.tsx", "Quarantine.tsx",
+    "Appeals.tsx", "CaseRoom.tsx", "ConsoleShell.tsx", "Dispatch.tsx",
+    "Escalations.tsx", "Handoffs.tsx", "Holds.tsx", "Quarantine.tsx",
+    "Triage.tsx",
 })
 
 #: THE HOUSE'S OWN MARKER for a panel that collects an operator's typed
