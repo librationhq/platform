@@ -146,7 +146,8 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # which this program's own person-data line names in its output, and, when
 # check 6 is reached and the range's head carries `exchange/T3_TRAIL.md`,
 # `evals/t3_trail.py` (a governed path with no trail at head, a deleted
-# trail, and a `SEALED` that `sealed_at` refuses, are refused before that
+# trail, a `SEALED` that `sealed_at` refuses, and a head whose executed
+# `SEALED` and its first plain assignment differ, are refused before that
 # load).
 # The first three are the subject of the rest of this comment. Not every run:
 # `run()` breaks the loop on a raised `CannotRun` or `Refused`, so a range that
@@ -942,10 +943,15 @@ TRAIL = "exchange/T3_TRAIL.md"
 TRAIL_VERIFIER = "evals/t3_trail.py"
 
 #: THE GOVERNED PATHS: a range touching one must add a trail row. The sealed
-#: part is not listed here. It is SEALED as tools/session.py defines it, read
-#: at both ends of the range and joined, so a range cannot ungovern a sealed
-#: path by deleting it from that list in the same range. And a range whose
-#: tools/session.py lists different SEALED paths at its two ends, as
+#: part is not listed here. It is the head's `session.SEALED` as Python
+#: executes it (check 1's list), joined with the base's first plain
+#: `SEALED = …` assignment as `sealed_at` reads it. Check 6 refuses a head
+#: whose executed list and its own first plain assignment differ, so for a
+#: base that itself passed this check as a head, the base's reading is the
+#: list check 1 enforced there, and a range cannot ungovern a path that list
+#: seals by deleting it in the same range. A base that did not (one older
+#: than this check) is read by its first plain assignment alone. And a range
+#: whose tools/session.py lists different SEALED paths at its two ends, as
 #: `sealed_at` reads them (the first plain `SEALED = …` assignment), touches
 #: the governed set by that change alone, so the landing that adds a path to
 #: that list or removes one carries a row too.
@@ -981,7 +987,8 @@ def sealed_at(sha: str, tree: frozenset) -> frozenset:
     `SEALED` (`SEALED = …`). A later rebinding, an annotated assignment and
     an augmented one are not read, so Python's value of `SEALED` can differ
     from this reading; a file whose only binding is one of those has no
-    `SEALED` this check can read.
+    `SEALED` this check can read. Check 6 refuses a head where Python's value
+    and this reading list different paths (`check_trail`).
 
     WHAT IT GIVES. A literal list, tuple or set whose every member is a
     string gives those members (an empty one gives none). Every other
@@ -1028,24 +1035,37 @@ def check_trail(base: str, head: str, paths: list[str], session,
     edit of the last row (which breaks no chain link) both fail it. So the
     trail is not in `ALWAYS_APPEND_ONLY`; one refusal per defect is enough.
 
-    WHICH PATHS ARE SEALED IS ITSELF GOVERNED. When the range touches
-    tools/session.py, `SEALED` is read at both ends by `sealed_at`, never by
-    executing the file. If the two readings list different paths, the range
-    touches the governed set, listed as tools/session.py with the count of
-    paths removed and added, so adding a path to that list and removing one
-    each need a row. A range that does not touch tools/session.py reads no
-    extra blob. Both readings are the first plain assignment only: a later
-    rebinding of `SEALED` changes neither, so a path sealed only through one
-    can be sealed and freed again with no row, and one freed only through one
-    stays governed through the base's reading.
+    WHICH PATHS ARE SEALED IS ITSELF GOVERNED. First, on every range whatever
+    its paths, the head's `SEALED` as Python executes it (the list check 1
+    enforces) must list the same paths as the head's first plain
+    `SEALED = …` assignment, which `sealed_at` reads without executing the
+    file; if they differ, check 6 refuses before anything else, so a later
+    binding, an augmented assignment, a call that changes the list or a data
+    file the module reads cannot change the sealed set unseen. The sealed
+    part of the governed set is then that executed list joined with the
+    base's first plain assignment. When the range touches tools/session.py,
+    the first plain assignments at its two ends are compared too: if they
+    list different paths, the range touches the governed set, listed as
+    tools/session.py with the count of paths removed and added, so adding a
+    path to that list and removing one each need a row. For a base that
+    itself passed this check as a head, its first plain assignment is the
+    list check 1 enforced there, so a range cannot ungovern a path that list
+    seals by deleting it in the same range. A base that did not (one older
+    than this check) is still read by its first plain assignment alone, and
+    a path it sealed other than through that assignment is not governed by
+    it.
 
     WHO CAN CAUSE EACH REFUSAL. Every one below is the pull request's: it
     deletes or rewrites the trail, breaks the chain, writes bytes the verifier
     rejects, deletes `evals/t3_trail.py` or makes its loading raise an
     `Exception` (`load()` refuses), edits tools/session.py so that its
     `SEALED` is not a literal list, tuple or set of strings (`sealed_at`
-    refuses), or touches a governed path, or changes which paths `SEALED`'s
-    first plain assignment lists, with no row.
+    refuses), makes the head's executed `SEALED` and its first plain
+    assignment list different paths (through tools/session.py or a file it
+    reads; one whose executed list depends on the run's environment is
+    refused on every run where the two differ), or touches a governed path,
+    or changes which paths `SEALED`'s first plain assignment lists, with no
+    row.
     None is a could-not-judge, so each exits 1; the ceiling below names how a
     pull request can end this program with exit 0 instead. Under a UTF-8
     locale, bytes that are not UTF-8 never reach this check: `run()` reads
@@ -1067,10 +1087,12 @@ def check_trail(base: str, head: str, paths: list[str], session,
     `load()`, with exit 0 and no check line printed, because `load()` catches
     `Exception` only. `load()` runs tools/session.py and packages/spine/pii.py
     the same way, before any check. A second route lies in verifier code
-    that runs later: `raise SystemExit(0)` as the first statement of
-    `verify()` ends this program when check 6 calls `verify()`, because
-    `SystemExit` passes this function's `except Exception`, `run()` and
-    `main()`, again with exit 0 and no check line printed."""
+    that runs later: `raise SystemExit(0)` or `os._exit(0)` as the first
+    statement of `verify()` ends this program when check 6 calls `verify()`,
+    again with exit 0 and no check line printed. `SystemExit` passes this
+    function's `except Exception`, `run()` and `main()`; `os._exit(0)` ends
+    the process at once without flushing, so when the output goes to a pipe
+    not even the range's header line appears."""
     executed, written = frozenset(session.SEALED), sealed_at(head, trees[head])
     if executed != written:
         return False, ["• T3 trail: ✗ REFUSED — tools/session.py at %s: SEALED as "

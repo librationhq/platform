@@ -148,7 +148,8 @@ jobs:
   # guard again at module level, and, when check 6 is reached and the range's
   # head carries `exchange/T3_TRAIL.md`, the trail's verifier
   # `evals/t3_trail.py`; a governed path with no trail at head, a deleted
-  # trail, and a `SEALED` that `sealed_at` refuses, are refused before
+  # trail, a `SEALED` that `sealed_at` refuses, and a head whose executed
+  # `SEALED` and its first plain assignment differ, are refused before
   # that load.
   # Their module-level code is the tree's, so
   # "no network" is asserted of this program and not proved of everything it
