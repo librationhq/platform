@@ -970,25 +970,47 @@ def blob_at(sha: str, path: str) -> bytes:
 
 def sealed_at(sha: str, tree: frozenset) -> frozenset:
     """`SEALED` as `tools/session.py` spells it at `sha`, read with `ast` and
-    never executed. Empty when that end has no `tools/session.py`. A literal
-    list, tuple or set gives its members, and a literal string its single
-    characters; a literal of another kind, such as an integer, raises
-    `TypeError`, which `run()` does not catch, so `main()`'s catch-all
-    refuses (exit 1). `Refused` when `SEALED` is not a literal at all, or
-    when no `SEALED` is defined, since a reading this check cannot make must
-    not shrink what it governs."""
+    never executed. Empty when that end has no `tools/session.py`.
+
+    WHAT IS READ is the file's first top-level plain assignment to the name
+    `SEALED` (`SEALED = …`). A later rebinding, an annotated assignment and
+    an augmented one are not read, so Python's value of `SEALED` can differ
+    from this reading; a file whose only binding is one of those has no
+    `SEALED` this check can read.
+
+    WHAT IT GIVES. A literal list, tuple or set whose every member is a
+    string gives those members (an empty one gives none). Every other
+    reading is `Refused`, and the refusal names the kind it found: a literal
+    of any other kind (a string, a dict, bytes, an integer, `None`, a float);
+    a list, tuple or set holding a member that is not a string (a nested
+    list, a number); a literal that cannot be built (`TypeError`, such as a
+    set holding a list); a value that is not a literal (`ValueError`) or a
+    file that does not parse (`SyntaxError`); and a file that binds no
+    `SEALED` as above. So no reading of `SEALED` can shrink what check 6
+    governs."""
     if "tools/session.py" not in tree:
         return frozenset()
     try:
         for node in ast.parse(blob_at(sha, "tools/session.py")).body:
             if isinstance(node, ast.Assign) and any(
                     isinstance(t, ast.Name) and t.id == "SEALED" for t in node.targets):
-                return frozenset(ast.literal_eval(node.value))
-    except (SyntaxError, ValueError) as exc:
+                value = ast.literal_eval(node.value)
+                break
+        else:
+            raise Refused("tools/session.py at %s defines no SEALED this check "
+                          "can read" % sha[:12])
+    except (SyntaxError, ValueError, TypeError) as exc:
         raise Refused("tools/session.py at %s: SEALED could not be read as a "
                       "literal (%s)" % (sha[:12], type(exc).__name__))
-    raise Refused("tools/session.py at %s defines no SEALED this check can read"
-                  % sha[:12])
+    kind = type(value).__name__
+    if isinstance(value, (list, tuple, set)):
+        others = sorted({type(m).__name__ for m in value if not isinstance(m, str)})
+        if not others:
+            return frozenset(value)
+        kind += " holding " + ", ".join(others)
+    raise Refused("tools/session.py at %s: SEALED is a literal %s, not a list, "
+                  "tuple or set of strings, so check 6 cannot read the sealed "
+                  "set from it" % (sha[:12], kind))
 
 
 def check_trail(base: str, head: str, paths: list[str], session,
