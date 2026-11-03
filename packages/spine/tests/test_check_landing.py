@@ -1465,15 +1465,18 @@ class TheTrailCheck(unittest.TestCase):
     row that exists at the base is edited, dropped, reordered or has a row
     inserted above it; the trail is truncated or deleted; an appended row
     breaks the chain; a governed file is moved out of its path; `SEALED` is
-    shrunk in the same range that edits the path it dropped; and `SEALED` is
+    shrunk in the same range that edits the path it dropped; `SEALED` is
     bound, where check 6 reads it, to anything but a literal list, tuple or
-    set of strings. Each refusal
+    set of strings; and a range changes which paths `SEALED` lists with no
+    row. Each refusal
     the pull request can cause exits 1, within the ceiling that check 6's
-    docstring discloses and no test here asserts. One route in that ceiling
-    ends the checker with status 0 instead: a module that `load()` executes,
-    the verifier among them, whose module-level code raises `SystemExit(0)`
-    or calls `os._exit(0)` ends it inside `load()`, with no check line
-    printed.
+    docstring discloses and no test here asserts. Two routes in that ceiling
+    end the checker with status 0 instead, with no check line printed: a
+    module that `load()` executes, the verifier among them, whose
+    module-level code raises `SystemExit(0)` or calls `os._exit(0)` ends it
+    inside `load()`; and `raise SystemExit(0)` as the first statement of the
+    verifier's `verify()` ends it when check 6 calls `verify()`, passing
+    check 6's `except Exception`, `run()` and `main()`.
 
     One bench per test; each further range, and each further base, is a
     detached commit, checked out before the run, because the checker loads
@@ -1648,6 +1651,33 @@ class TheTrailCheck(unittest.TestCase):
                                             basis=self.FOUNDER))
                 self.refused(r, "tools/session.py at %s: SEALED is a literal %s, not a "
                              "list, tuple or set of strings" % (base[:12], kind))
+
+    def test_W17_changing_which_paths_SEALED_lists_needs_a_row(self):
+        """Removing a path from `SEALED` with no row is refused, and so is adding
+        one; each passes check 6 with a row; an edit of tools/session.py that
+        keeps the membership touches nothing governed."""
+        b, base = self.bench(2)
+        src = (b.repo / "tools/session.py").read_text(encoding="utf-8")
+        cases = {"remove": (src.replace('    "AGENTS.md",\n', "", 1), "1 removed, 0 added"),
+                 "add": (src.replace("SEALED = [\n", 'SEALED = [\n    "code.py",\n', 1),
+                         "0 removed, 1 added")}
+        for name, (text, counts) in cases.items():
+            self.assertNotEqual(src, text)
+            line = "governed, touched: tools/session.py (SEALED: %s)" % counts
+            with self.subTest(name, row=False):
+                r = b.check(base, self.head(b, base, {"tools/session.py": text}))
+                self.refused(r, self.NO, "✗ " + line)
+            with self.subTest(name, row=True):
+                r = b.check(base, self.head(b, base, {"tools/session.py": text,
+                                                      TRAIL: _trail(3)}))
+                self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+                self.assertIn(self.OK + " chain verifies over 3 row(s) at head (2 at base",
+                              r.stdout)
+                self.assertIn("· " + line, r.stdout)
+        with self.subTest("same membership"):
+            r = b.check(base, self.head(b, base, {"tools/session.py": src + "# a comment\n"}))
+            self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+            self.assertIn("0 governed path(s) touched", r.stdout)
 
 
 if __name__ == "__main__":
