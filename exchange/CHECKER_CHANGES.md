@@ -3143,3 +3143,31 @@ The apply harness printed:
 - This note moves no checker, gate, workflow or instrument, and no setting's value.
 
 *Landing note, generated at landing (ruling 286): the unit's entry, from the heading "32a (provisional) · 2026-10-12" to this note, lands as entry 41.*
+
+## 42 (provisional, PG-1) · 2026-11-03 — the page-delivery word, its two tables and its pins, squashed onto main beneath the appeal clock, with journey 2 and the living loop re-bound (rulings 64, 89, 123, 235 and 241; PR-187(1))
+
+*Written by maker 6785 inside branch `claude/c-appeal-clock-6785`, off main `50c98fca5`, under ruling 235; unlanded. This commit is PG-1's reviewed head `824eacc89` squashed onto main: its behaviour is PG-1's and it is not a cure of PG-1. PG-1's own branch, its doors and its entry numbered 34 on that branch stay where they are, and which ref PG-1 lands from is the hand's call. The number is provisional: main's last landed entry is 41, and the hand gives the number at integration. Nothing above this entry is edited.*
+
+- **Re-keyed by this carry, and nothing else:** PG-1's migration is `db/migrations/0134_a_page_reaches_the_named_seat.sql` here (0133 is K1's on main), with its header and self-record; its `ALLOWED_WEAKENINGS` key is `"0134"`, beside main's `"0133"`, which is byte-identical; its register row is PS-117, with the two comments in `packages/spine/page_delivery.py` that name it.
+- **What changed in the instrument files against `50c98fca5`:**
+  - `packages/spine/tests/test_migrations.py` +27 −2: one `ALLOWED_WEAKENINGS` key for the version of PG-1's migration, which admits its one DROP CONSTRAINT, with the comment block above it; the ENABLE ALWAYS anchor 112 → 113 and the ENABLE RLS anchor 64 → 66.
+  - `db/apply_harness.py` +45 −0: the probe `probe_page_delivery_word()`, called in `main()` after the governed-handoff probe and before the GREEN line.
+  - `packages/spine/tests/test_access_matrix.py` +6 −2: the surface total 85 → 87.
+  - `packages/spine/tests/test_tenant_coherence.py` +14 −4: the internal RI trigger total 456 → 472, and the governed foreign-key pin 53 → 55.
+  - `packages/spine/tests/test_schema_immutability.py` +4 −1: `spine.oncall_roster` joins the census of insert-only tables.
+  - `packages/spine/tests/test_living_loop.py` +5 −1: the stop order gains `page_delivery` after `page`.
+  - `tools/stranger_sources.json` +2 −2: journey 2, `d9a7c75e87c6287c6db87180834c1ffcb448ee3c184b90107fdfe4cc6c1e393f` → `713327076731ff04b1b9273d7f5636d8fb4277e7d0003d66e1a6847bceeffa6b`; the living loop, `8c7f38e6f43d5f871a072d03e4fce41f7de7a0626c70a299b4d32755629f8f77` → `47b70b29aa3ca390ab11b3a7842b9b422bd259dd71f26b532546782940bffef4`. No other key moved.
+  - `design/console/DESIGN.md` +2 −2: in §11, the A20 row's derived counts and the A35 row's breakdown, with PG-1's word named in that clause.
+- **Why:**
+  - The card-scope widening: PG-1's migration restates `card_scope` whole from its newest statement (0127) and adds one token, `page.delivery_attempted`, to the card-free list, because a fold-quarantine page has no card and its delivery seal must then carry `scope`. With that token removed, the two blocks compare equal.
+  - The word's provenance, as every place in this branch records it. Provenance: the substitute founder settled this under A41, provisionally; the founder may overrule it at any time.
+  - Each pin moved by what PG-1 adds, as PG-1's makers measured it; the re-cut adds no table, trigger or word to what they measured.
+  - The two bound files, under PR-187(1): the living loop's stop-order pin moves because its own failure message asks for it, and journey 2's bullet on the pager wire stopped being true at the build, so it is corrected in words alone.
+- **Ruling 123, for journey 2 and the living loop:**
+  - 1 and 2: owed; each is entered by a later dated line.
+  - 3: one digest per changed bound file, from → to, as listed above; journey 1's digest is main's, untouched.
+  - 4: the refusal came first. On this re-cut, before the re-bind, `check_source()` refused `packages/spine/tests/test_journey_2_operator_accepts.py` in the merged tree (2026-11-03T16:01:21Z); PG-1's earlier refusals are recorded in its entry on its own branch.
+  - 5: this entry, the revert below and the digest line.
+- **Revert:** `git revert --no-edit <this entry's commit>`, after the appeal clock's entry's own revert line has run, since that unit stands on this one.
+- **Digest:** the next digest after the landing.
+- **Rulings cited:** 64 at `exchange/RULINGS_2026-09-24.md:78` and 89 at `exchange/RULINGS_2026-09-24.md:989`, on the path an instrument edit takes to main; 123 at `exchange/RULINGS_2026-09-30.md:15`, on re-binding the replay's sources; 235 at `exchange/RULINGS_2026-10-11.md:5`, on who writes this entry; 241 at `exchange/RULINGS_2026-10-11.md:29`, on the words; PR-187(1) at `exchange/PRESUMED_RULINGS.md:1905-1908`, on the bound-file corrections.
