@@ -3,8 +3,9 @@
 # The unit is the plan's J4: journey four's arm for an interrupted session, the capability ledger's G-J4-d walked across
 # the route, the worker process and the command-line verifier. The engine's id admits capitals, digits and hyphens, so
 # the id spells the work item's name out. The tag and the glob use the same form. The glob opens and closes on a hyphen
-# and fnmatch reads it with case, so it picks up only the saves written for this unit: no save named for another unit
-# matches it, and none of this unit's names matches another manifest's glob.
+# and fnmatch reads it with case, so it picks up only names that hold the tag between hyphens. `check` reads the hand's
+# folder at each dry: a name the glob matches stands in the records table below, or it refuses. The final maker's save
+# is named by its own row, and the glob need not match it.
 #
 # It sits in the unit's own tree, so it cannot name its own tip: `tip = "self"`, and the hand passes `--tip <sha>`,
 # the head of [unit].branch on origin, which the engine checks by ls-remote.
@@ -13,9 +14,11 @@
 # DOOR-J4-INTERRUPTED-banner[-rN]-NNNN.md ([records].door_tag) and naming the final maker's report by its file name.
 # `signing_door` is absent at dry and named before `run`.
 #
-# The final maker: the report of the landing-prep maker whose one commit adds this manifest. It is saved by the hand
-# after that commit, so its sha256 is pinned at the dry run ("at-dry", admitted only with `tip = "self"`). That commit
-# changes nothing but this file: the unit's own commits, and the map they regenerated, are as the fresh doors read them.
+# The final maker: the report of the landing-prep maker whose commit last changes this manifest. It is saved by the hand
+# after that commit, so its sha256 is pinned at the dry run ("at-dry", admitted only with `tip = "self"`). Two prep
+# commits sit over the doored head: one adds this file and one re-words it. Each changes nothing but this file: the
+# unit's own commits, and the map they regenerated, are as the fresh doors read them. The earlier prep's report is a
+# row of the lane.
 #
 # Every save opens with the line "*Saved verbatim from the report of <role> <N> on J4-INTERRUPTED; nothing below this line is
 # added or removed.*", then one empty line, then the report's bytes unchanged.
@@ -24,6 +27,8 @@
 # and a maker's with M-. N counts the heads of this one module in the order they were built, the first head having no
 # `-rN-`, so two reports that read one head carry one N. The words "round" inside the reports' own headings follow the
 # names of the work items and do not always agree with N.
+# The two prep makers' saves differ: `prep` stands where a vantage would, and the first has no `-rN-`. In the second,
+# M-J4-prep-r2-7132-report.md, J4 stands for the tag and N counts the preps, not the module's heads.
 #
 # The lane names the reports whose text the ruling-241 screen finds clean in file mode, with no private reference and
 # a passing person-data guard; the reports named under not_carried stay out, each with its own reason, under the
@@ -37,8 +42,7 @@
 #
 # Not this unit's records: REC's journeys folder holds other reports whose names hold `-J4-`, written before this module
 # existed, about an earlier change on another branch. They are eleven files, five door files (DOOR-) and six maker
-# files (M-), and this manifest's glob matches none of them. When this prep measured it, beyond those eleven and this
-# unit's own saves, no file in REC had a name that holds `J4`.
+# files (M-), and this manifest's glob matches none of them.
 # The reports the landing texts count, as saved by the hand and named by this manifest, are those in its records table
 # below: the lane, the not_carried rows, the final maker and the signing door.
 
@@ -46,7 +50,7 @@
 [unit]
 id = "J4-INTERRUPTED"
 title = "a standing worker whose database restarts under it takes a report filed after the restart to a GREEN export"
-branch = "claude/j4-prep-7119"
+branch = "claude/j4-prep-7132"
 tip = "self"
 base = "7d9185acef112b0da5b3123350f9de6e9428066c"
 rulings = "64 241"
@@ -84,11 +88,12 @@ what = "the screen the doored head's maker answered in one docstring line, and t
 [records]
 door_tag = "J4-INTERRUPTED"
 globs = ["exchange/session-2026-10-11-claude/*-J4-INTERRUPTED-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-J4-INTERRUPTED-prep-7119-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-J4-prep-r2-7132-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/M-J4-INTERRUPTED-r3-6943-report.md", sha256 = "298bca4bd983108899ce702724aded40783a177d0f9924f46ee6eccf7de78eeb"},
   {path = "exchange/session-2026-10-11-claude/DOOR-J4-INTERRUPTED-ordinary-r3-6977.md", sha256 = "592d22e44faa30a3cb7c18db27eed8352a372a3b6e3fe5bf9e061975b006b6da", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/DOOR-J4-INTERRUPTED-bypass-r3-6978.md", sha256 = "5c6ff7a957d54408c2dea77d32f6bc201e4debc3078dfe9ccf00bc3c4eb95caa", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/M-J4-INTERRUPTED-prep-7119-report.md", sha256 = "0030ef4991b57da41625aaeec935295279e158a583e27c5380af9aee98e2384c"},
 ]
 not_carried = [
   {path = "exchange/session-2026-10-11-claude/M-J4-INTERRUPTED-6805-report.md", why = "the ruling-text screen classes three runs in its bytes as new, so the hand keeps it back"},
@@ -120,7 +125,7 @@ what_it_does_not_do = '''
 what_does_not_change = "This unit edits neither the worker nor any route nor the published verifier, and no capability-ledger row; any later move of a row has its own door."
 checker_moves = "none: the unit adds one witness module, the map's row for it and its count, and this manifest, changes no existing test, gate or checker, and adds no register entry."
 merge_note = '''
-Since this unit's base, other units have been merged. The only file both sides change is the architecture map, where the two sides differ over the count of test files. The map is regenerated by the merged tree's own tool, which keeps the unit's row and counts the files as they stand; the row also admits a clean merge, should the two sides ever agree. The module and this manifest are new and take the tip's blob. The unit adds no register entry, so the register is not merged.
+This paragraph says nothing of what the other side has changed. The engine's own lines, generated at each dry, say how many files stand at the tip's blob and which file the row resolves. The architecture map has its own row, which holds whichever way the file merges, clean or through a conflict: the map is regenerated by the merged tree's own tool, which keeps the unit's row and counts the files as they stand, and the row refuses a regenerated map that drops a row the unit added. A conflict in any other file refuses. The module and this manifest are paths the unit adds, and they take the tip's blob. The unit adds no register entry and changes no line of the register.
 '''
 revert = "a reviewed reversal that removes the one test module and this manifest and regenerates the map"
 
