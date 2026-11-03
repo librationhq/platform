@@ -1464,8 +1464,10 @@ class TheTrailCheck(unittest.TestCase):
     """Check 6's failure modes: a governed change lands with no trail row; a
     row that exists at the base is edited, dropped, reordered or has a row
     inserted above it; the trail is truncated or deleted; an appended row
-    breaks the chain; a governed file is moved out of its path; and `SEALED`
-    is shrunk in the same range that edits the path it dropped. Each refusal
+    breaks the chain; a governed file is moved out of its path; `SEALED` is
+    shrunk in the same range that edits the path it dropped; and `SEALED` is
+    bound, where check 6 reads it, to anything but a literal list, tuple or
+    set of strings. Each refusal
     the pull request can cause exits 1, within the ceiling that check 6's
     docstring discloses and no test here asserts. One route in that ceiling
     ends the checker with status 0 instead: a module that `load()` executes,
@@ -1473,9 +1475,9 @@ class TheTrailCheck(unittest.TestCase):
     or calls `os._exit(0)` ends it inside `load()`, with no check line
     printed.
 
-    One bench per test; each further range is a detached commit on the same
-    base, checked out before the run, because the checker loads its modules
-    from the working tree."""
+    One bench per test; each further range, and each further base, is a
+    detached commit, checked out before the run, because the checker loads
+    its modules from the working tree."""
 
     OK, NO = "• T3 trail: ✓", "• T3 trail: ✗ REFUSED"
     FOUNDER = "founder 2026-10-31 · a fictional fixture basis"
@@ -1625,6 +1627,27 @@ class TheTrailCheck(unittest.TestCase):
                                               "AGENTS.md": "moved\n"}, basis=self.FOUNDER))
         self.refused(r, self.NO, "✗ governed, touched: AGENTS.md")
         self.assertIn("none of the 11 sealed paths touched", r.stdout)
+
+    def test_W16_a_SEALED_check_6_cannot_read_is_refused_naming_its_kind(self):
+        """The base binds `SEALED` first to a literal of another kind; the head
+        restores the list and edits AGENTS.md with no row. Check 6 refuses,
+        naming the kind, so no reading shrinks the governed set (a dict gave
+        its keys and bytes gave integers before, with no refusal)."""
+        b, root = self.bench(2)
+        src = (b.repo / "tools/session.py").read_text(encoding="utf-8")
+        kinds = {"str": '"AGENTS.md"', "dict": '{"AGENTS.md": 1}', "bytes": 'b"AGENTS.md"',
+                 "int": "5", "list holding list": '[["AGENTS.md"]]'}
+        for kind, literal in kinds.items():
+            with self.subTest(kind=kind):
+                b.git("checkout", "-q", "--detach", root)
+                b.write("tools/session.py", src.replace(
+                    "SEALED = [\n", "SEALED = %s\n_SEALED_KEPT = [\n" % literal, 1))
+                base = b.commit("bind SEALED to a literal %s first\n" % kind, date=PRE)
+                r = b.check(base, self.head(b, base, {"tools/session.py": src,
+                                                      "AGENTS.md": "edited\n"},
+                                            basis=self.FOUNDER))
+                self.refused(r, "tools/session.py at %s: SEALED is a literal %s, not a "
+                             "list, tuple or set of strings" % (base[:12], kind))
 
 
 if __name__ == "__main__":
