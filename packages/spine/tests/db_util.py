@@ -338,8 +338,8 @@ def start_db() -> None:
             print(f"db_util: worker {WORKER}: {why}; rebuilding {CONTAINER}",
                   file=sys.stderr, flush=True)
         _build(digest)
-    _last_caller = (f"{caller.f_globals.get('__name__')}:"
-                    f"{caller.f_code.co_qualname}")
+    module = caller.f_globals.get("__name__")
+    _last_caller = f"{module}:{caller.f_code.co_qualname}"
 
 
 def stop_db() -> None:

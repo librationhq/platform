@@ -241,7 +241,7 @@ class TemplateDatabase(unittest.TestCase):
                      ["SELECT pg_drop_replication_slot('witness_f')"]),
             "origin": (["SELECT pg_replication_origin_create('witness_f')"],
                        ["SELECT pg_replication_origin_drop('witness_f')"]),
-            "subscription": (
+            "a subscription, seen as its origin": (
                 ["CREATE SUBSCRIPTION witness_f CONNECTION 'dbname=witness_f' "
                  "PUBLICATION witness_f WITH (connect = false, enabled = false, "
                  "create_slot = false, slot_name = NONE)"],
