@@ -1,0 +1,480 @@
+# The manifest of LANDING-FOLLOWUP-2, the landing engine's second follow-up, for the landing engine (tools/landing,
+# ruling 278).
+#
+# It sits in the unit's own tree, so it cannot name its own tip: `tip = "self"`, and the hand passes `--tip <sha>`,
+# the head of [unit].branch on origin, which the engine checks by ls-remote.
+#
+# The branch. The unit was built on the first follow-up's own head, which then merged as a single squashed commit,
+# so the unit's original commits did not descend from that landing. The prep that wrote this file re-made
+# each of the unit's commits, in order and one for one, on this manifest's base: each keeps its original's author and
+# message (the two attribution lines appended to each message that did not already end with them) and its original's
+# blob at each path it changed. The one exception is the register of checker changes: there the new file is the
+# base's file, whole, then the unit's addition, byte for byte. Every other path is its parent's. It then added this file in one further commit
+# and changed nothing else in the tree.
+#
+# The name. The id, the door tag and the glob hold no capitalised form of the engine's own name, because the landed
+# manifest of the landing engine globs every name in the session folder that holds it, and its records parts run the
+# input check, which refuses a file that glob matches and that manifest leaves unnamed. The glob is bounded by dashes
+# and ends in the tag's own numeral, so it matches none of the engine's saved names and none of the first follow-up's.
+#
+# The signing door: a banner door that reads the dry run's PACKAGE line; its report is named
+# DOOR-LANDING-FOLLOWUP-2-banner[-rN]-NNNN.md ([records].door_tag) and gives the file name of the prep maker's
+# report it read. `signing_door` is absent at dry and named before `run`.
+#
+# The final maker: the report of the landing-prep maker whose commit adds this manifest, saved by the hand after that
+# commit, so its sha256 is pinned at the dry run ("at-dry", admitted only with `tip = "self"`). Every save opens with
+# the line "*Saved verbatim from the report of <role> <N> on LANDING-FOLLOWUP-2; nothing below this line is added or
+# removed.*", then one empty line, then the report's bytes unchanged. None of them is a disclosed-substitution save:
+# each holds its report whole.
+#
+# The lane names the reports whose text the ruling-241 screen finds clean in file mode, with no private reference
+# and a passing person-data guard; a report listed under not_carried is held back, and its row says why. The final
+# maker's report and the signing door's report are named where the engine names them, never here.
+
+[unit]
+id = "LANDING-FOLLOWUP-2"
+title = "the landing engine reads a save that marks withheld spans by its header and checks that header against its row, guards the records log entry before writing it, and refuses a held report that shares a copied row's file name"
+branch = "claude/efu2-prep-7078"
+tip = "self"
+base = "39432d8cf3698e2c5c53c455cf8a6389da70b460"
+rulings = "64 278 279 286 287"
+
+[deps]
+# ruling 282: nothing beyond what the engine reads at the run; the unit adds no migration, no settings row and moves
+# no sealed path.
+
+[merge]
+mechanics = "merge"
+
+[[merge.file]]
+path = "exchange/CHECKER_CHANGES.md"
+strategy = "register-append"
+clean_ok = true
+
+[basis]
+kind = "founder"
+date = "2026-09-24"
+ruling = 64
+cite = "exchange/RULINGS_2026-09-24.md:78"
+statement = "the hand may alter one of its own instruments once a door other than the alteration's maker has set the old checks on those bytes beside the new ones and found no check weakened and none bypassed; the register of checker changes records the alteration, it can be undone, and the founder later sees it among what he reviews"
+session = "https://claude.ai/code/session_01RY4PqMGdXLPUnMFHHEmPek"
+co_author = "Claude Opus 5.5"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 78
+opening = "## 64 · "
+what = "how a change to an instrument reaches the repository, the question the unit's bypass doors were set"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 7
+opening = "**278 — "
+what = "the landing engine itself, which this unit changes"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 9
+opening = "**279 — "
+what = "the two evidence lanes, whose records log entry the engine now guards before writing it"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 31
+opening = "**286 — "
+what = "the register entry's number, generated when the unit is merged"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 33
+opening = "**287 — "
+what = "the one token that stands for the account's home folder in a copied report, whose header line a save may follow"
+
+[records]
+door_tag = "LANDING-FOLLOWUP-2"
+globs = ["exchange/session-2026-10-11-claude/*-LANDING-FOLLOWUP-2-*"]
+final_maker = { path = "exchange/session-2026-10-11-claude/M-LANDING-FOLLOWUP-2-prep-7078-report.md", sha256 = "at-dry" }
+lane = [
+  {path = "exchange/session-2026-10-11-claude/M-LANDING-FOLLOWUP-2-7015-report.md", sha256 = "77df4b94f47b5c0b5b775ed5de126e345a2f63ab6862ec717ef00c4df7bdeaec"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-LANDING-FOLLOWUP-2-ordinary-7018.md", sha256 = "db9452a9eab1705217acb18406deec64fca37ca303f56102483c12034c19ad93", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-LANDING-FOLLOWUP-2-bypass-7019.md", sha256 = "100627f2cad228bb9f1d75767f07964358c440e3b26a756d67affd04d604a870", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/M-LANDING-FOLLOWUP-2-r2-7022-report.md", sha256 = "0d17ff9a4c71dcf9f0b1e3689a7fffaacfe7cd138d05c9075cefe633aee94ec4"},
+  {path = "exchange/session-2026-10-11-claude/M-LANDING-FOLLOWUP-2-r2-7029-report.md", sha256 = "655334108d210d90af588468e46d296399d1be2e0b9ed59c41c8772f0d61c350"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-LANDING-FOLLOWUP-2-ordinary-r2-7041.md", sha256 = "531637d698b7f5081d89c87fed8b249ede7cd36fc94dded6fd03b306887d6507", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-LANDING-FOLLOWUP-2-bypass-r2-7042.md", sha256 = "bb89a3fad71d92a723daf9d40465d00453480e05189d2d060afbf3c51ae350de", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/M-LANDING-FOLLOWUP-2-r3-7050-report.md", sha256 = "f15ab5d45118f3e2de95e4e533939148fa4961f03c82c3a9d99eb6d2e5b043de"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-LANDING-FOLLOWUP-2-ordinary-r3-7068.md", sha256 = "04863b57047ae3290b7e3032e63163ca8c75dcdaa5919fd62d248db5cd51169e", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-LANDING-FOLLOWUP-2-bypass-r3-7069.md", sha256 = "0b07bba34ee07f097e314c26c0bf3355e27fdcc0a18d5e7a3fb9b7e24ebdcabb", last = "SAFE"},
+]
+not_carried = [
+  {path = "exchange/session-2026-10-11-claude/DOOR-LANDING-FOLLOWUP-2-precheck-7016.md", why = "it writes working folders as leading-tilde paths, a form the engine's home-path token never replaces, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-LANDING-FOLLOWUP-2-precheck-r2-7035.md", why = "its text gives working folders as leading-tilde paths, outside the one home-path substitution the engine makes, and it stays out for that"},
+  {path = "exchange/session-2026-10-11-claude/M-LANDING-FOLLOWUP-2-r3-7045-report.md", why = "the screen finds two runs of its text in a rulings record and in no landed text, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-LANDING-FOLLOWUP-2-precheck-r3-7058.md", why = "it names working folders by leading-tilde paths, which the engine's one home-path substitution leaves as they are, so the hand keeps it back"},
+]
+
+[substance]
+what_it_is = '''
+The records log entry passes the tree's guard, the attribution address set aside, before it is appended to the log; a hit refuses with a kind, never a value, and the log is left as it was.
+The engine reads a save that marks withheld spans, the form a separate save tool writes, by its two header lines and an empty third line. It compares the header's writer, its role and its number, with the kind and the agent the file's name and heading give, and refuses a save filed under another writer, naming the file only. It keeps the header's count of withheld spans and the digest of the writer's original report. A header not matched whole, a count that is not the number of markers, a marker under no header and a marker outside its fixed form, its count in ASCII digits only, each refuse, naming the file only. Marker shapes are counted after the text's format characters are removed and NFKC is applied, so a look-alike written with a format character inside its words or with compatibility forms refuses too.
+Where a save stands among the reports, its README row gives its count and its writer's digest as its header states them, and the README's head and its sentence on saves say so; the substitution sentence stands beside the redaction sentence at each of its sites over the same population, says what each save's header states, and says that the engine never compares a save with its original; and the banner says once what a marker is when a heading it quotes holds one, decided before the heading's cut.
+The input check refuses, before any text is generated and naming the file only, a copied row named twice and a held report that shares a copied row's file name.
+New witnesses make each of these refusals and sentences fire, and the catalogue map names them.
+'''
+what_it_does_not_do = '''
+- it writes no save, since the save tool is kept out of the repository, and the engine does not check a save against the report it was made from;
+- its look-alike check removes format characters and applies NFKC only, so other confusables stay ordinary text, and that fold follows the running interpreter's Unicode tables;
+- it changes no landed manifest, no landed record, no checker outside the engine and its own test module, and not the tree's person-data pattern;
+- texts generated by the earlier engine differ from what this one generates, so a package dried before this unit is merged is dried again.
+'''
+what_does_not_change = "The manifest's schema and field rule, the merge strategies and the pre-merge checks other than the input check read as before, and no existing test method is removed or skipped."
+checker_moves = '''
+- of the checkers, only the engine's test module changes, packages/spine/tests/test_landing_engine.py, where tests are added and made stronger and no test is dropped or skipped;
+- the register of checker changes takes this unit's single entry at its end, after every earlier line, and its heading holds a provisional number that the landing note will replace with the real one.
+'''
+merge_note = '''
+Each of the unit's commits was made again, one for one, on the merge base, as the manifest's header comment says; the base is therefore the other side's newest commit, and no file is changed by both sides. The register of checker changes merges without a conflict, and its row admits that: the result is the other side's register, whole, with the unit's added lines after it, unchanged, and the landing note numbers the entry.
+'''
+revert = "a reviewed reversal that restores the engine's files under tools/landing/, the catalogue map and the engine's test module together, and keeps the register entry with its landing note"
+
+[[decisions]]
+door = 7016
+round = 1
+id = "A1, A2, A3, A4 and A5"
+disposition = "left for the two doors that reviewed this same head to judge; the precheck judged none of them"
+
+[[decisions]]
+door = 7016
+round = 1
+id = "A6"
+disposition = "noted: a compiled file in the maker's own folder outside the repository, whose bytes the precheck found unchanged after its runs"
+
+[[decisions]]
+door = 7016
+round = 1
+id = "A7, A8, A11 and A12"
+disposition = "noted: the precheck's own measurements, which ask nothing of the unit"
+
+[[decisions]]
+door = 7016
+round = 1
+id = "A9"
+disposition = "noted: the entry's number is generated when the unit is merged"
+
+[[decisions]]
+door = 7016
+round = 1
+id = "A10"
+disposition = "left for the two doors that reviewed this same head, as the precheck listed it for them"
+
+[[decisions]]
+door = 7018
+round = 1
+id = "A1"
+disposition = "answered by the later maker's change that compares a save's header with its row: a header naming another role or number refuses, naming the file only, witnessed by `test_a_save_whose_header_names_another_writer_than_its_row_refuses_naming_the_file_only`"
+
+[[decisions]]
+door = 7018
+round = 1
+id = "A2"
+disposition = "answered by the later maker's change: the README's sentence on saves also describes a save whose header follows the home-path line, and `test_the_saves_and_their_withheld_spans_are_counted_true_at_every_site_over_every_population` asserts it over a save that is also redacted"
+
+[[decisions]]
+door = 7018
+round = 1
+id = "A3"
+disposition = "answered by the later makers' witnesses for the four checks, test only, each red under its own sabotage as their reports record; the witness of the last check was re-made so that it singles out the call it names"
+
+[[decisions]]
+door = 7018
+round = 1
+id = "A4"
+disposition = "answered by the later maker's change: a marker's count admits ASCII digits only, witnessed in `test_a_save_whose_header_its_markers_or_its_bytes_disagree_refuses_naming_the_file_only`"
+
+[[decisions]]
+door = 7018
+round = 1
+id = "A5"
+disposition = "left with the hand to choose between a refusal and a linking text, as the later makers record; the engine does refuse a save whose header names another writer than its row"
+
+[[decisions]]
+door = 7018
+round = 1
+id = "A6 and A10"
+disposition = "are about the hand's save tool, kept apart from the repository and from this unit's diff"
+
+[[decisions]]
+door = 7018
+round = 1
+id = "A7"
+disposition = "answered by the later maker's re-wording of the four sentences the door named, in the engine's docstrings and the map"
+
+[[decisions]]
+door = 7018
+round = 1
+id = "A8"
+disposition = "answered by the later maker's change: the substitution sentence and the README give the count, the digest and each marker's naming as each save's header states them, and say that the engine never compares a save with its original"
+
+[[decisions]]
+door = 7018
+round = 1
+id = "A9"
+disposition = "answered by the later maker's change: the banner says once what a marker is when a quotation it prints holds one, witnessed by `test_the_banner_says_what_a_marker_is_exactly_when_a_quotation_it_carries_holds_one`"
+
+[[decisions]]
+door = 7018
+round = 1
+id = "A11"
+disposition = "noted: facts the door set down for the hand, which ask nothing of the code"
+
+[[decisions]]
+door = 7019
+round = 1
+id = "A1"
+disposition = "left with the hand: its standing procedure that saves come only from the save tool, as the later makers record"
+
+[[decisions]]
+door = 7019
+round = 1
+id = "A2"
+disposition = "left with the hand to choose between a refusal and a linking text, as for the ordinary door's matching advisory"
+
+[[decisions]]
+door = 7019
+round = 1
+id = "A3"
+disposition = "answered by the later maker's change: the substitution sentence and the README attribute each marker's naming to the save's header and say that the engine never compares a save with its original, and the entry says that the marker's fixed words hold no shape the guard refuses"
+
+[[decisions]]
+door = 7019
+round = 1
+id = "A4"
+disposition = "is about the hand's save tool, kept apart from the repository and from this unit's diff"
+
+[[decisions]]
+door = 7019
+round = 1
+id = "A5"
+disposition = "answered by the later maker's change: the banner says once what a marker is when a quotation it prints holds one, witnessed by `test_the_banner_says_what_a_marker_is_exactly_when_a_quotation_it_carries_holds_one`"
+
+[[decisions]]
+door = 7019
+round = 1
+id = "A6"
+disposition = "answered by the later maker's change that compares a save's header with its row, witnessed by `test_a_save_whose_header_names_another_writer_than_its_row_refuses_naming_the_file_only`"
+
+[[decisions]]
+door = 7019
+round = 1
+id = "A7"
+disposition = "left with the hand as a scope question, as the later makers record; a witness exercises the final maker's save as the engine admits it at this head"
+
+[[decisions]]
+door = 7019
+round = 1
+id = "A8"
+disposition = "answered by the later maker's change to the map's row for saves, which says where the span-level refusal lives"
+
+[[decisions]]
+door = 7019
+round = 1
+id = "A9"
+disposition = "answered in part by the later maker's change: a marker's count admits ASCII digits only; a count of any length is still read"
+
+[[decisions]]
+door = 7035
+round = 2
+id = "A1, A2, A4, A5, A6, A7 and A8"
+disposition = "left for the two doors that reviewed this same head to judge; the precheck judged none of them"
+
+[[decisions]]
+door = 7035
+round = 2
+id = "A3"
+disposition = "noted: the session lines in the branch's commit trailers are branch history, and the landing message's attribution comes from this manifest"
+
+[[decisions]]
+door = 7035
+round = 2
+id = "A9 and A10"
+disposition = "noted: facts the precheck set down for the hand, which ask nothing of the unit"
+
+[[decisions]]
+door = 7041
+round = 2
+id = "A1"
+disposition = "answered by the later maker's change: a README whose rows hold a save says in its head that a save's last two cells are read from its header, asserted by `test_the_saves_and_their_withheld_spans_are_counted_true_at_every_site_over_every_population`"
+
+[[decisions]]
+door = 7041
+round = 2
+id = "A2"
+disposition = "answered by the later maker's change: the banner decides its marker clause over each heading before its cut, witnessed by a case of `test_the_banner_says_what_a_marker_is_exactly_when_a_quotation_it_carries_holds_one`; the message's own clause stands in its substitution sentence wherever its population holds a save"
+
+[[decisions]]
+door = 7041
+round = 2
+id = "A3, A4 and A10"
+disposition = "are about the hand's save tool, kept apart from the repository and from this unit's diff; the later maker changed that tool for each"
+
+[[decisions]]
+door = 7041
+round = 2
+id = "A5"
+disposition = "is about the hand's save tool, kept apart from the repository: its later version takes a file name and refuses at its read-back a report that names no writer, and whether those reports are ever saved is the hand's"
+
+[[decisions]]
+door = 7041
+round = 2
+id = "A6"
+disposition = "answered by the later maker's change: marker shapes are counted after format characters are removed and NFKC is applied, by `marker_shapes`, witnessed by look-alike cases of `test_a_save_whose_header_its_markers_or_its_bytes_disagree_refuses_naming_the_file_only`"
+
+[[decisions]]
+door = 7041
+round = 2
+id = "A7"
+disposition = "noted: facts the door set down for the hand on a trial of the save tool, which ask nothing of the code"
+
+[[decisions]]
+door = 7041
+round = 2
+id = "A8"
+disposition = "answered by the later maker's change: the README's sentence on saves gives the count and the writer's digest as the header states them and restates what the header's first line states"
+
+[[decisions]]
+door = 7041
+round = 2
+id = "A9"
+disposition = "left with the hand, as the later makers record: changing the home-path header line would change every package dried again"
+
+[[decisions]]
+door = 7041
+round = 2
+id = "A11"
+disposition = "is about the hand's save tool, kept apart from the repository: it fails safe, writing nothing, as the later makers record"
+
+[[decisions]]
+door = 7042
+round = 2
+id = "A1, A5 and A9"
+disposition = "are about the hand's save tool, kept apart from the repository and from this unit's diff; the later maker changed that tool for each"
+
+[[decisions]]
+door = 7042
+round = 2
+id = "A2"
+disposition = "answered by the later maker's change: the banner decides its marker clause over each heading before its cut, witnessed by a case of `test_the_banner_says_what_a_marker_is_exactly_when_a_quotation_it_carries_holds_one`"
+
+[[decisions]]
+door = 7042
+round = 2
+id = "A3"
+disposition = "answered by the later maker's change: `test_a_save_carried_on_a_main_that_heads_no_ruling_320_refuses` holds a records part whose only report is a save, and the entry and the map name both cases that only that call refuses that early"
+
+[[decisions]]
+door = 7042
+round = 2
+id = "A4"
+disposition = "left with the hand as a scope question, as the later makers record"
+
+[[decisions]]
+door = 7042
+round = 2
+id = "A6"
+disposition = "left with the hand to choose between a refusal and a linking text, as the later makers record"
+
+[[decisions]]
+door = 7042
+round = 2
+id = "A7"
+disposition = "noted: facts the door set down for the hand; the later version of the hand's save tool refuses such a save at its read-back before anything is written"
+
+[[decisions]]
+door = 7042
+round = 2
+id = "A8"
+disposition = "answered by the later maker's change: marker shapes are counted after format characters are removed and NFKC is applied, by `marker_shapes`, witnessed by look-alike cases of `test_a_save_whose_header_its_markers_or_its_bytes_disagree_refuses_naming_the_file_only`"
+
+[[decisions]]
+door = 7058
+round = 3
+id = "A1 and A7"
+disposition = "left for the two doors that reviewed this same head to judge; the precheck judged neither"
+
+[[decisions]]
+door = 7058
+round = 3
+id = "A2 and A6"
+disposition = "noted: the precheck's own measurements, which ask nothing of the unit"
+
+[[decisions]]
+door = 7058
+round = 3
+id = "A3"
+disposition = "noted: the session lines in the branch's commit trailers are branch history, and the landing message's attribution comes from this manifest"
+
+[[decisions]]
+door = 7058
+round = 3
+id = "A4"
+disposition = "noted: the screen of a maker's own report, a question for the hand's records, never for the unit's code"
+
+[[decisions]]
+door = 7058
+round = 3
+id = "A5"
+disposition = "noted: the base moved after the precheck read the unit; the prep re-made the unit's commits on the newer base with every touched path's blob unchanged, as the manifest's header comment says"
+
+[[decisions]]
+door = 7068
+round = 3
+id = "A1, A2 and A3"
+disposition = "left as worded at this head: the door wrote each as an advisory, and the prep changes no line of the entry or of the engine"
+
+[[decisions]]
+door = 7068
+round = 3
+id = "A4, A5, A6 and A7"
+disposition = "are about the hand's save tool, kept apart from the repository and from this unit's diff"
+
+[[decisions]]
+door = 7068
+round = 3
+id = "A8"
+disposition = "left as this head has it: no row or text claims those witnesses, as the door wrote, and no later change adds the cases it proposes"
+
+[[decisions]]
+door = 7068
+round = 3
+id = "A9"
+disposition = "left as worded at this head: the entry states the case exactly, as the door wrote"
+
+[[decisions]]
+door = 7068
+round = 3
+id = "A10"
+disposition = "noted: the ceiling that the code's own comment and the entry name, as the door measured"
+
+[[decisions]]
+door = 7069
+round = 3
+id = "A1, A3 and A5"
+disposition = "are about the hand's save tool, kept apart from the repository and from this unit's diff"
+
+[[decisions]]
+door = 7069
+round = 3
+id = "A2"
+disposition = "left as this head has it: the door measured the fold on both interpreters and wrote it as an advisory"
+
+[[decisions]]
+door = 7069
+round = 3
+id = "A4"
+disposition = "left as this head has it, as the door wrote it"
+
+[[decisions]]
+door = 7069
+round = 3
+id = "A6"
+disposition = "left with the hand to choose between a refusal and a linking text, as for the bypass door's matching advisory before it"
