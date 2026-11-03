@@ -3143,3 +3143,28 @@ The apply harness printed:
 - This note moves no checker, gate, workflow or instrument, and no setting's value.
 
 *Landing note, generated at landing (ruling 286): the unit's entry, from the heading "32a (provisional) · 2026-10-12" to this note, lands as entry 41.*
+
+## 42 (provisional, operator-screens-1) · 2026-11-03 — four operator screens land on the console, so three checker lists subject their files, the typeof rule learns one more shape, journey 2's scan is told which acts have a screen, and journey 2 is re-bound (maker 6789; rulings 64, 123 and 147)
+
+*Written by the maker on its own branch `claude/c-operator-screens-1-6789` from `50c98fca5`; unlanded. The number is provisional and the landing numbers it (ruling 286). Nothing above is edited.*
+
+- **`ACT_PANELS`** in `test_console_design.py` gains `Appeals.tsx`, `Handoffs.tsx` and `Triage.tsx`, because each collects a typed reason. It subjects more files to the arming and clock guards; both completeness directions stand. `Confessions.tsx` posts no reason, so the derivation does not ask for it and it is not listed.
+- **`UNRULED_SURFACES`** in `test_console_panel_sentences.py` gains all four, each reason naming its docket. New tuples `HANDOFFS_PENDING`, `TRIAGE_PENDING`, `APPEALS_PENDING` and `CONFESSIONS_PENDING`, generated from the built files by `human_strings`, each held by its own equality test, the `LATE_DISPOSITION_PENDING` shape. A docket supplies no authority. The exemption from tooth 4 is widened by four files; each is bounded by exact strings. No tooth-4 edit and no pin move (the plan's D12, its second option).
+- **`READER_SITES`** in `test_console_lexicon.py` gains seven rows, measured by the tooth: Appeals 2, Confessions 2, Handoffs 1, Triage 2.
+- **The typeof rule** gains one shape, `_GUARDED_MESSAGE`, because `_handoff_http` answers `detail: {code, message}`, an object: the typeof test on `detail.message`, a `null` otherwise, and the throw of that binding directly beneath it. `test_the_OBJECT_refusal_shape_is_held_at_equal_strength` plants the shapes that would reach a screen unguarded; each is refused by line. The default deny over every other touch of `detail` is unchanged.
+- **Journey 2** (bound), in commit `d4f2e1ebb`: `ratify` and `confessions` move from `NO_SCREEN` to `WITH_SCREEN`; `claim` and `answer` join `WITH_SCREEN`, so a screen that loses its call goes red. The scan's `assertEqual` and its regex are unchanged. The `NO_SCREEN` and `WITH_SCREEN` comments, the assertion's message, the docstring's first paragraph, the ⑤ row and section title, the cure line and the scan's comment are rewritten without a count, because the screens made them false. No other line of that file changes. This moves no ledger row, and the message no longer tells a reader to.
+- **The re-binding, in this entry's commit:** `tools/stranger_sources.json` +1 −1. Journey 2's digest moves from `d9a7c75e87c6287c6db87180834c1ffcb448ee3c184b90107fdfe4cc6c1e393f` to `325b7bade972873fcc3f0bdd1f75ec45fe5d146994c74fa60f6caadc03d1eafb`, the sha256 of that file at `d4f2e1ebb` and at `12b852a04`. `reviewed_base`, `required_ids` and the other 13 digests stay as they were.
+  - The refusal came first. At 2026-11-03T19:00:04Z (`date -u`), with `12b852a04` checked out and nothing else changed, `check_source()` on the macOS 3.14 and 3.12 interpreters each raised `Refused` and named the journey 2 file.
+- **Ruling 123** (`exchange/RULINGS_2026-09-30.md:15-19`), condition by condition:
+  1. Owed: an ordinary door over journey 2's bytes at `d4f2e1ebb`, entered by a later dated line.
+  2. Owed: a second door whose only question is that ruling's, recorded later by a dated line.
+  3. Met: only journey 2's digest moves.
+  4. Met: the refusal above.
+  5. Met: this entry, its revert line and the digest above.
+- **Ruling 64's third-door question**, answered by the maker for each moved check, for a door to judge:
+  - `ACT_PANELS` and `READER_SITES`: the same assertions over more subjects. None removed or weakened.
+  - `UNRULED_SURFACES`: a real widening of the exemption, each new entry bounded by an equality test over its exact strings.
+  - The typeof rule: one more admitted shape, with the planted reads as its witness. A non-string still cannot reach a screen through it.
+  - Journey 2's tuples: the union grows by two segments, both must-be-drawn, and two move from must-not to must-be. Before and after it is one `assertEqual` over one set.
+- Doors: owed: a precheck, a design door under ruling 147, and two fresh full-scope doors on this head.
+- **Revert:** this unit's commits revert together and never one alone, newest first: `git revert --no-edit <this entry's commit> 12b852a04 d4f2e1ebb 46adfb61d 979d2bb5b f84942025 0ca9ed148 1c2805f87 5d756e6b2 b67995a86 edf90f5ca`
