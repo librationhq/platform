@@ -2112,6 +2112,246 @@ class Escalation(unittest.TestCase):
         self.assertTrue(
             seen, "the second delivery pass never waited on the one-try key")
 
+    # ── W35: the one-try arbiter with the conflicting try in each state ──
+    # W34's holder keeps its result uncommitted, so the conflicting try is
+    # already `accepted` when the losing pass's arbiter decides. The
+    # product's own intent commits before its send
+    # (page_delivery.py:528-543), so a losing pass can decide against a try
+    # still `submitting`, and the arbiter (page_delivery.py:538) could be
+    # changed on the conflicting row's state, slot or try. W35a-f hold one
+    # point each: the state on the backup's try 1 (a, b, c; W34 holds
+    # `accepted`) and `submitting` on the backup's try 2 (d) and on the
+    # primary's two tries (e, f). Each holder keeps its intent uncommitted
+    # until the second pass's wait is seen, so the arbiter decides against
+    # the row as committed: in a crash leg `submitting`, the state the
+    # product's window leaves at that point. No leg holds a second INSERT
+    # that arrives after the commit without waiting; by reading that is the
+    # same decision on the same committed row, and it is not measured.
+    # ponytail: one column at a time; a change keyed on two at once
+    # (`state = 'unknown' AND slot = 'primary'`) is not witnessed. The full
+    # 16-point table (state by slot by try) is the upgrade.
+    def _backup_due(self):
+        """A page the wireless beat escalated, with no backup try yet."""
+        self._roster(WITH_BACKUP)
+        page, _ = self._overdue()
+        self.assertEqual(self._beat(None), {**GATE, "escalated": 1,
+                                            "manual": 0, "failed": {}})
+        self.assertEqual(self._tries(page), [])
+        return page
+
+    def _lose_the_one_try(self, page, slot, try_no, wire, held, state):
+        """`wire`'s pass holds `try_no` of `slot` uncommitted, answering
+        `held` (None if its wire crashes) and leaving the row in `state`;
+        a second pass meets that row on the one-try key and stays quiet."""
+        before = [(1, "unknown")] if try_no == 2 else []
+        tried = self._tries(page, slot)
+        self.assertEqual([t[1:3] for t in tried], before)
+
+        def first(conn, tenant_id):
+            if not wire.crash:
+                return page_delivery.deliver_due(conn, tenant_id=tenant_id,
+                                                 wire=wire)
+            with self.assertRaises(Crash):
+                page_delivery.deliver_due(conn, tenant_id=tenant_id,
+                                          wire=wire)
+
+        holder, answer = self._held_step(first)
+        self.assertEqual(answer, held)
+        endpoint, body = ((EP_BACKUP, page_delivery.BACKUP_BODY)
+                          if slot == "backup"
+                          else (EP, page_delivery.PAGE_BODY))
+        self.assertEqual([s[:2] for s in wire.sent],
+                         [(endpoint, body.format(page_id=page))])
+        second = FakeWire()
+        got, seen = self._wait_then_commit(
+            holder, lambda conn, tenant_id: page_delivery.deliver_due(
+                conn, tenant_id=tenant_id, wire=second))
+        try:
+            self.assertNotIn("exc", got)
+            self.assertEqual(got["out"], QUIET, "the losing pass sent to "
+                             f"{[s[0] for s in second.sent]}")
+            self.assertEqual(second.sent, [],
+                             "a second message was sent for this try")
+            rows = self._tries(page, slot)
+            expected = before + [(try_no, state)]
+            self.assertEqual([r[1:3] for r in rows], expected)
+            self.assertEqual(rows[-1][3], wire.sent[0][2])
+            self.assertEqual(wire.sent[0][2],
+                             tried[0][0] if tried else rows[-1][0])
+            self.assertEqual(
+                sorted((s["try_no"], s["outcome"]) for _, s in self._seal(
+                    "page.delivery_attempted", "page_id", page)
+                    if s["slot"] == slot),
+                [e for e in expected if e[1] != "submitting"])
+            if slot == "backup":
+                self.assertEqual(self._escalation(page)[0][2], "backup")
+            self.assertTrue(
+                seen, "the second delivery pass never waited on a lock")
+        finally:
+            if state == "submitting":
+                self._first_worker_settles(page, slot, try_no)
+
+    def _first_worker_settles(self, page, slot, try_no):
+        # The first worker's own result, arriving late. Left `submitting`,
+        # a later test's step 5 would declare this try past its lease
+        # (page_delivery.py:428-430, whose selection names no page) and
+        # break that test's exact count at a time set by the host's speed.
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT attempt_id::text, lease_token "
+                        "FROM spine.page_delivery_attempts WHERE "
+                        "tenant_id = %s AND page_id = %s AND slot = %s "
+                        "AND try_no = %s", (A, page, slot, try_no))
+            [(attempt, token)] = cur.fetchall()
+        self.assertIsNotNone(page_delivery._settle(
+            self.conn, tenant_id=A, attempt_id=attempt, lease_token=token,
+            outcome="accepted", provider_ref=f"SM-{attempt[:8]}"),
+            "the losing pass took the first worker's lease")
+
+    def test_w35a_a_LOSING_pass_is_QUIET_while_the_BACKUPS_first_try_is_IN_FLIGHT(self):  # noqa: E501
+        self._lose_the_one_try(self._backup_due(), "backup", 1,
+                               FakeWire(crash=True), None, "submitting")
+
+    def test_w35b_a_LOSING_pass_is_QUIET_when_the_BACKUPS_first_try_went_UNKNOWN(self):  # noqa: E501
+        self._lose_the_one_try(self._backup_due(), "backup", 1,
+                               FakeWire(ambiguous=True),
+                               {**QUIET, "sent": 1, "unknown": 1}, "unknown")
+
+    def test_w35c_a_LOSING_pass_is_QUIET_when_the_BACKUPS_first_try_was_REFUSED(self):  # noqa: E501
+        self._lose_the_one_try(self._backup_due(), "backup", 1,
+                               FakeWire(refuse={EP_BACKUP}),
+                               {**QUIET, "sent": 1, "refused": 1}, "refused")
+
+    def test_w35d_a_LOSING_pass_is_QUIET_while_the_BACKUPS_try_2_is_IN_FLIGHT(self):  # noqa: E501
+        page = self._backup_due()
+        self.assertEqual(self._beat(FakeWire(ambiguous=True))["unknown"], 1)
+        self._lose_the_one_try(page, "backup", 2, FakeWire(crash=True), None,
+                               "submitting")
+
+    def test_w35e_a_LOSING_pass_is_QUIET_while_the_PRIMARYS_first_try_is_IN_FLIGHT(self):  # noqa: E501
+        self._roster(WITH_BACKUP)
+        page, _, _ = _breach_page(self.conn, A)
+        self._lose_the_one_try(page, "primary", 1, FakeWire(crash=True), None,
+                               "submitting")
+
+    def test_w35f_a_LOSING_pass_is_QUIET_while_the_PRIMARYS_try_2_is_IN_FLIGHT(self):  # noqa: E501
+        self._roster(WITH_BACKUP)
+        page, _, _ = _breach_page(self.conn, A)
+        self.assertEqual(self._beat(FakeWire(ambiguous=True))["unknown"], 1)
+        self._lose_the_one_try(page, "primary", 2, FakeWire(crash=True), None,
+                               "submitting")
+
+    # ── W36: a primary try left undecided, across the backup's phase ────
+    # The re-send step's selection and `touched` decide when a page whose
+    # primary try went `unknown` reaches the backup's first try
+    # (page_delivery.py:454-456, :460-462, :488-490). W36a and W36b drive
+    # one through the product's own beats: one send per page per pass, the
+    # primary's try 2 before the backup's try 1, the backup paged once.
+    # W36c and W36d hold two selection filters on a page that beats without
+    # a wire moved (page_delivery.py:479, :506-508): a serial order, not the
+    # race at the intent, which reads no phase (:530-541).
+    def _swept_past_the_deadline(self, page):
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.pages SET ack_deadline = now() - "
+                        "interval '1 minute' WHERE tenant_id = %s "
+                        "AND page_id = %s", (A, page))
+        sweep_pages(self.conn, tenant_id=A, window_at=AFTER_HOURS)
+        self.assertEqual(self._stale_cascade(page), "backup")
+
+    def _one_pass(self, answer, sends, why):
+        """One beat: what it sent by endpoint and body, then its answer.
+        Returns each send's `client_ref`."""
+        wire = FakeWire()
+        out = self._beat(wire)
+        self.assertEqual([s[:2] for s in wire.sent], sends, why)
+        self.assertEqual(out, answer)
+        return [s[2] for s in wire.sent]
+
+    def _try_2_then_the_backup(self, page, first, moved):
+        """The primary's try 2 alone, then the backup's try 1 alone, then
+        quiet, with the rows and the seals that say so."""
+        self.assertEqual(self._one_pass(
+            {**QUIET, **moved, "sent": 1, "accepted": 1},
+            [(EP, page_delivery.PAGE_BODY.format(page_id=page))],
+            "one send per page per pass: the primary's try 2 goes alone"),
+            [first])
+        self.assertEqual(self._tries(page), [])
+        self.assertEqual(self._escalation(page)[0][2], "backup")
+        sent = self._one_pass(
+            {**QUIET, "sent": 1, "accepted": 1},
+            [(EP_BACKUP, page_delivery.BACKUP_BODY.format(page_id=page))],
+            "the backup was never paged for this page")
+        [(backup, *_)] = self._tries(page)
+        self.assertEqual(sent, [backup])
+        self._one_pass(QUIET, [], "a quiet beat sent")
+        self.assertEqual([t[1:3] for t in self._tries(page, "primary")],
+                         [(1, "unknown"), (2, "accepted")])
+        self.assertEqual([t[1:3] for t in self._tries(page)],
+                         [(1, "accepted")])
+        self.assertEqual(
+            sorted((s["slot"], s["try_no"], s["outcome"]) for _, s in
+                   self._seal("page.delivery_attempted", "page_id", page)),
+            [("backup", 1, "accepted"), ("primary", 1, "unknown"),
+             ("primary", 2, "accepted")])
+
+    def test_w36a_a_primary_send_left_UNKNOWN_reaches_the_BACKUP_one_send_per_PASS(self):  # noqa: E501
+        self._roster(WITH_BACKUP)
+        page, _, _ = _breach_page(self.conn, A)
+        lost = FakeWire(ambiguous=True)
+        self.assertEqual(self._beat(lost), {**QUIET, "sent": 1, "unknown": 1})
+        self.assertEqual([s[0] for s in lost.sent], [EP])
+        [(first, *_)] = self._tries(page, "primary")
+        self._swept_past_the_deadline(page)
+        self._try_2_then_the_backup(page, first, {"escalated": 1})
+        self._one_pass(QUIET, [], "a quiet beat sent")
+        self._backdate_backup(page)
+        self._one_pass({**QUIET, "manual": 1}, [],
+                       "the backup's deadline sent a message")
+        self.assertEqual(self._escalation(page)[0][2], "manual_required")
+        self.assertIn(page, self._listed())
+
+    def test_w36b_a_primary_send_that_CRASHED_reaches_the_BACKUP_one_send_per_PASS(self):  # noqa: E501
+        self._roster(WITH_BACKUP)
+        page, _, _ = _breach_page(self.conn, A)
+        dying = FakeWire(crash=True)
+        with self.assertRaises(Crash):
+            self._beat(dying)
+        self.assertEqual([s[0] for s in dying.sent], [EP])
+        [(first, _, state, *_)] = self._tries(page, "primary")
+        self.assertEqual(state, "submitting")
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.page_delivery_attempts SET "
+                        "lease_until = now() - interval '1 second' "
+                        "WHERE tenant_id = %s AND attempt_id = %s",
+                        (A, first))
+        self._swept_past_the_deadline(page)
+        self._one_pass({**QUIET, "escalated": 1, "unknown": 1}, [],
+                       "one send per page per pass: a page goes unsent in "
+                       "the pass that declared its try")
+        self._try_2_then_the_backup(page, first, {})
+
+    def test_w36c_a_page_WIRELESS_beats_moved_to_MANUAL_never_pages_the_BACKUP(self):  # noqa: E501
+        page = self._backup_due()
+        self._backdate_backup(page)
+        self.assertEqual(self._beat(None), {**GATE, "escalated": 0,
+                                            "manual": 1, "failed": {}})
+        self._one_pass(QUIET, [],
+                       "the backup was paged after manual_required")
+        self.assertEqual(self._tries(page), [])
+
+    def test_w36d_a_page_whose_FIRST_try_went_to_the_BACKUP_never_pages_the_PRIMARY(self):  # noqa: E501
+        self._roster(WITH_BACKUP)
+        page, _, _ = _breach_page(self.conn, A)
+        self._swept_past_the_deadline(page)
+        self.assertEqual(self._beat(None), {**GATE, "escalated": 1,
+                                            "manual": 0, "failed": {}})
+        self._one_pass(
+            {**QUIET, "sent": 1, "accepted": 1},
+            [(EP_BACKUP, page_delivery.BACKUP_BODY.format(page_id=page))],
+            "the backup's first try goes alone")
+        self._one_pass(QUIET, [],
+                       "the primary was paged after the backup's first try")
+        self.assertEqual(self._tries(page, "primary"), [])
+
 
 if __name__ == "__main__":
     unittest.main()
