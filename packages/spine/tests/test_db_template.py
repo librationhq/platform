@@ -316,13 +316,14 @@ class TemplateDatabase(unittest.TestCase):
         self.assertEqual(self._connect().execute("SELECT 1").fetchone()[0], 1)
         db_util.remove_container()
         self.assertEqual(_container_id(), "", "remove_container left it")
-        foreign = subprocess.run(
-            ["docker", "run", "-d", "--name", db_util.CONTAINER,
-             "-e", "POSTGRES_PASSWORD=test", "-p", f"{db_util.PORT}:5432",
-             db_util.IMAGE], capture_output=True, text=True, timeout=120)
-        self.assertEqual(foreign.returncode, 0, foreign.stderr)
+        # A server holding the RIGHT template under a container this protocol
+        # did not label: only the label refuses it, so it is the leg that
+        # bites (a label-less container with no template fails on the template).
+        with mock.patch.object(db_util, "LABEL", "libration.someone-else"):
+            db_util.start_db()
+        foreign = _container_id()
         db_util.start_db()
-        self.assertNotEqual(_container_id(), foreign.stdout.strip(),
+        self.assertNotEqual(_container_id(), foreign,
                             "a container without the label was reused")
         self.assertEqual(self._connect().execute(
             "SHOW max_connections").fetchone()[0], "150")

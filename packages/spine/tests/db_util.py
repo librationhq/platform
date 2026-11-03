@@ -109,8 +109,9 @@ def _template(digest: str) -> str:
 #: global settings, every setting not from a client or session (ALTER
 #: SYSTEM shows in `pg_file_settings` before a reload and in `pg_settings`
 #: after), tablespaces, every database but the class's own `postgres` (which
-#: the clone replaces), replication slots and origins, subscriptions,
-#: prepared transactions, shared comments and security labels, the user
+#: the clone replaces), replication slots and origins (a subscription shows
+#: as its origin, measured), prepared transactions, shared comments and
+#: security labels, the user
 #: objects of `template1` (the admin session's own database, and the default
 #: template of any CREATE DATABASE a test runs), and the file names at the
 #: top of the data directory and in /tmp.
@@ -163,7 +164,6 @@ SELECT md5(coalesce(string_agg(x, E'\\n' ORDER BY x), '')) FROM (
   WHERE datname <> 'postgres'
  UNION ALL SELECT 'slot ' || slot_name FROM pg_replication_slots
  UNION ALL SELECT 'origin ' || roname FROM pg_replication_origin
- UNION ALL SELECT 'subscription ' || subname FROM pg_subscription
  UNION ALL SELECT 'prepared ' || gid FROM pg_prepared_xacts
  UNION ALL SELECT 'comment ' || row(c.classoid::regclass, r.rolname, d.datname,
         t.spcname, c.description)::text FROM pg_shdescription c
