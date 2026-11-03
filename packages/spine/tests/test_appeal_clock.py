@@ -63,6 +63,7 @@ import threading
 import unittest
 from datetime import datetime, timedelta, timezone
 from unittest import mock
+from urllib.parse import urlencode
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -79,6 +80,8 @@ SEAT, ONCALL, BACKUP, PW = "dean-rivera", "ops-lead", "r-okafor", \
 AFTER_HOURS = lambda now: "after_hours"        # noqa: E731
 BUSINESS_HOURS = lambda now: "business_hours"  # noqa: E731
 DANGER = "There is smoke and someone is trapped in the Loop Annex elevator."
+DANGER_TOO = "Fire on the Clock Hall stairs and a person cannot get out."
+QUIET = "The Clock Hall north lights are out."
 _N = itertools.count(1)
 
 
@@ -613,6 +616,398 @@ class AppealClock(unittest.TestCase):
                          ({"appeal_pickup": 1}, 1))
         [page] = self._sent(t, opened["appeal_id"], "appeal_pickup")
         self.assertEqual(page["class"], "danger")
+
+    # ── P5 · one page per danger appeal, across every render ordering ───
+    # Every witness below asserts the law after EVERY beat (`_beat_law`). The
+    # reports, appeals and renders go through the real doors; only the card's
+    # birth is moved, to the clock pass 1c reads (`_age_card`, the idiom of
+    # `test_overlay_release`), since `created_at` on a card is not 0112's.
+    def _door_report(self, tenant, words=QUIET):
+        """A web report through the JSON door, on this campus: (report id,
+        card id, her receipt)."""
+        os.environ["SPINE_TENANT_ID"] = tenant
+        self.addCleanup(os.environ.__setitem__, "SPINE_TENANT_ID", T1)
+        self.client.cookies.clear()
+        r = self.client.post("/api/reports", json={"content_text": words})
+        self.assertEqual(r.status_code, 200, r.text)
+        d = r.json()
+        self.assertEqual(d["disposition"], "admitted", d)
+        return d["report_id"], d["card_id"], d["receipt"]
+
+    def _door_appeal(self, tenant, receipt, words=DANGER):
+        """A contest through the JSON door, proved by her receipt."""
+        r = self.client.post("/api/reports", json={
+            "content_text": words, "appeal": {"receipt": receipt}})
+        self.assertEqual(r.status_code, 200, r.text)
+        d = r.json()
+        self.assertEqual(d["disposition"], "appealed", d)
+        self._law(tenant, d["appeal_id"])
+        return d["appeal_id"]
+
+    def _render(self, report_id):
+        r = self.client.post(f"/api/reports/{report_id}/deflection-rendered")
+        self.assertEqual(r.status_code, 200, r.text)
+
+    def _age_card(self, tenant, card):
+        """Past pass 1c's clock: the card's birth, moved lawfully."""
+        from packages.spine.triage.release import UNRENDERED_MINUTES
+        self._q("UPDATE spine.cards SET created_at = now() - make_interval("
+                "mins => %s) WHERE tenant_id = %s AND card_id = %s RETURNING "
+                "card_id", UNRENDERED_MINUTES + 1, tenant, card,
+                tenant=tenant)
+
+    def _assert_young(self, tenant, card):
+        """A slow host fails here loudly; it never greens by timing."""
+        from packages.spine.triage.release import UNRENDERED_MINUTES
+        [(young,)] = self._q(
+            "SELECT clock_timestamp() - created_at < make_interval(mins => "
+            "%s) FROM spine.cards WHERE tenant_id = %s AND card_id = %s",
+            UNRENDERED_MINUTES, tenant, card, tenant=tenant)
+        self.assertTrue(young, "the card aged past pass 1c's clock mid-test")
+
+    def _beat_law(self, tenant, card, appeal_id, *, window=AFTER_HOURS,
+                  episode_is_hers=True):
+        """One full beat, then the law: no organ erred, and this danger
+        appeal has at most one page. `episode_is_hers` says the card's
+        `emergency_handoff` page is this appeal's (its own engagement put
+        the card in discovery); where another hit did, only her own
+        `appeal_pickup` counts. Returns (the beat, pages by kind)."""
+        from packages.spine import worker
+        self._on(tenant)
+        out = worker.beat(self.conn, tenant_id=tenant, adapter=FakeWire(),
+                          window_at=window)
+        self.assertEqual(out["errors"], {}, out["errors"])
+        kinds, own = self._pages_on(tenant, card, appeal_id)
+        count = own + (kinds.get("emergency_handoff", 0)
+                       if episode_is_hers else 0)
+        self.assertLessEqual(count, 1, (
+            "a danger appeal was paged more than once", kinds, own))
+        return out, kinds
+
+    def test_o1_OLD_card_RENDER_then_beats_is_ONE_page_by_the_handoff(self):
+        """Failure mode: an anchored danger appeal whose deflection rendered
+        is paged by both lanes. Construction: a quiet web report on an aged
+        card, the contest and the render through the JSON door, two beats.
+        Surfaces: every beat's errors, the card's pages by kind. Expected
+        to fail against the organ of round 3 on two pages at beat 2."""
+        t, _, _ = self._campus()
+        rid, card, receipt = self._door_report(t)
+        self._age_card(t, card)
+        a = self._door_appeal(t, receipt)
+        self.assertEqual(self._overlay(t, card), "engaged")
+        self._render(rid)
+        self.assertEqual(self._overlay(t, card), "contact_attempted")
+        for _ in range(2):
+            self._beat_law(t, card, a)
+        self.assertEqual(self._pages_on(t, card, a),
+                         ({"emergency_handoff": 1}, 0))
+
+    def test_o2_OLD_card_BEAT_then_render_is_ONE_page_by_pass_1c(self):
+        """Failure mode: a beat falls between her contest and her render,
+        and the two lanes both page. Construction: as O1, the render after
+        the first beat, which pass 1c takes (it reads the report's card
+        age). Surfaces: the first beat's discovery count, every beat's
+        errors, the card's pages by kind. Expected to fail against the
+        organ of round 3 at the first beat that shows both."""
+        t, _, _ = self._campus()
+        rid, card, receipt = self._door_report(t)
+        self._age_card(t, card)
+        a = self._door_appeal(t, receipt)
+        out, _ = self._beat_law(t, card, a)
+        self.assertEqual(out["emergency_handoff"]["discovered"], 1)
+        self._render(rid)
+        for _ in range(2):
+            self._beat_law(t, card, a)
+        self.assertEqual(self._pages_on(t, card, a),
+                         ({"emergency_handoff": 1}, 0))
+
+    def test_o3_OLD_card_NEVER_rendered_is_ONE_page_at_every_hour(self):
+        """Failure mode: a page that never renders leaves the danger appeal
+        with no page, or two; or the hour of day changes which. Construction:
+        the O1 card with no render, once with a business-hours window and
+        once after hours. Surfaces: every beat's errors, the card's pages by
+        kind. Expected to fail against the organ of round 3 on two pages."""
+        for window in (BUSINESS_HOURS, AFTER_HOURS):
+            t, _, _ = self._campus()
+            _, card, receipt = self._door_report(t)
+            self._age_card(t, card)
+            a = self._door_appeal(t, receipt)
+            for _ in range(3):
+                self._beat_law(t, card, a, window=window)
+            self.assertEqual(self._pages_on(t, card, a),
+                             ({"emergency_handoff": 1}, 0))
+
+    def test_o4_YOUNG_card_NEVER_rendered_WAITS_then_ONE_page(self):
+        """Failure mode: the young never-rendered card is paged early by
+        this lane (and then again by the handoff), or never. Construction: a
+        young card, the contest, one beat with no page of either kind (the
+        handoff's own wait for her page, disclosed in the organ's docstring),
+        then the card aged and two beats. Surfaces: the young guard at each
+        young step, every beat's errors, pages by kind. Expected to fail
+        against the organ of round 3 on a pickup page while young."""
+        t, _, _ = self._campus()
+        _, card, receipt = self._door_report(t)
+        a = self._door_appeal(t, receipt)
+        self._assert_young(t, card)
+        _, kinds = self._beat_law(t, card, a)
+        self._assert_young(t, card)
+        self.assertEqual(kinds, {}, "paged while her page may still render")
+        self._age_card(t, card)
+        for _ in range(2):
+            self._beat_law(t, card, a)
+        self.assertEqual(self._pages_on(t, card, a),
+                         ({"emergency_handoff": 1}, 0))
+
+    def test_o5_YOUNG_card_BEAT_then_RENDER_is_ONE_page_by_pass_1(self):
+        """Failure mode: her render arrives after a beat that left the young
+        card alone, and both lanes page. Construction: a young card, the
+        contest, a beat (no page), the render, two beats. Surfaces: the young
+        guard at each young step, each beat's
+        errors, the discovery count, pages by kind. Expected to fail against
+        the organ of round 3 on a pickup page at the first beat."""
+        t, _, _ = self._campus()
+        rid, card, receipt = self._door_report(t)
+        a = self._door_appeal(t, receipt)
+        self._assert_young(t, card)
+        _, kinds = self._beat_law(t, card, a)
+        self.assertEqual(kinds, {})
+        self._render(rid)
+        self._assert_young(t, card)
+        out, _ = self._beat_law(t, card, a)
+        self.assertEqual(out["emergency_handoff"]["discovered"], 1)
+        self._beat_law(t, card, a)
+        self.assertEqual(self._pages_on(t, card, a),
+                         ({"emergency_handoff": 1}, 0))
+
+    def test_o6_the_RECEIPT_DOORS_contest_is_ONE_page_across_beats(self):
+        """Failure mode: the contest from her link (which seals the render in
+        its own request) is paged by both lanes. Construction: the real route
+        `POST /r/{receipt}`, form-encoded, on an aged card, then three beats.
+        Surfaces: the route's status, the overlay it leaves, every beat's
+        errors, pages by kind. Expected to fail against the organ of round 3
+        on two pages."""
+        t, _, _ = self._campus()
+        _, card, receipt = self._door_report(t)
+        self._age_card(t, card)
+        r = self.client.post(
+            f"/r/{receipt}", content=urlencode({"why": DANGER}),
+            headers={"content-type": "application/x-www-form-urlencoded"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self._overlay(t, card), "contact_attempted")
+        [(a,)] = self._q("SELECT appeal_id::text FROM spine.appeals WHERE "
+                         "tenant_id = %s AND card_id = %s", t, card, tenant=t)
+        self._law(t, a)
+        for _ in range(3):
+            self._beat_law(t, card, a)
+        self.assertEqual(self._pages_on(t, card, a),
+                         ({"emergency_handoff": 1}, 0))
+
+    def test_o7_a_NAMED_SEAT_ends_the_hold_first_and_this_lane_pages(self):
+        """Failure mode: a named seat's confirmation ends the hold before the
+        handoff paged, so the handoff never will, and a deferral that reads
+        only the appeal's shape leaves her danger appeal with no page. That
+        act names the card, not the appeal, so it is not pickup. Construction:
+        two legs on aged cards, each through the real render route and
+        `release.confirm_handoff`: the confirmation before any beat; and
+        after the beat that discovered the card and before the one that
+        would page it. Surfaces: every beat's errors, pages by kind, the
+        page's class. Green against the organ of round 3, which pages every
+        anchored appeal; its red is the row that drops the hold's liveness."""
+        from packages.spine.triage.release import confirm_handoff
+        for beat_first in (False, True):
+            t, primary, _ = self._campus()
+            rid, card, receipt = self._door_report(t)
+            self._age_card(t, card)
+            a = self._door_appeal(t, receipt)
+            self._render(rid)
+            if beat_first:
+                out, kinds = self._beat_law(t, card, a)
+                self.assertEqual(kinds, {}, "the handoff paged early: this "
+                                 "leg no longer reaches the shape it names")
+                self.assertEqual(out["emergency_handoff"]["discovered"], 1)
+            self._on(t)
+            confirm_handoff(self.conn, tenant_id=t, card_id=card,
+                            actor_ref=primary, reason="Handed to the campus "
+                            "police line by phone.")
+            for _ in range(2):
+                self._beat_law(t, card, a)
+            self.assertEqual(self._pages_on(t, card, a),
+                             ({"appeal_pickup": 1}, 1))
+            [page] = self._sent(t, a, "appeal_pickup")
+            self.assertEqual(page["class"], "danger")
+
+    def test_o8_a_seat_confirms_AFTER_the_handoff_paged_no_second_page(self):
+        """Failure mode: the hold ends after the handoff paged, and this lane
+        takes the ended hold as an unpaged appeal. Construction: O1's card
+        through its page, then a named seat's confirmation and a beat.
+        Surfaces: every beat's errors, the overlay, pages by kind. Expected
+        to fail against the organ of round 3 on two pages."""
+        from packages.spine.triage.release import confirm_handoff
+        t, primary, _ = self._campus()
+        rid, card, receipt = self._door_report(t)
+        self._age_card(t, card)
+        a = self._door_appeal(t, receipt)
+        self._render(rid)
+        for _ in range(2):
+            self._beat_law(t, card, a)
+        self._on(t)
+        confirm_handoff(self.conn, tenant_id=t, card_id=card,
+                        actor_ref=primary, reason="Handed to the campus "
+                        "police line by phone.")
+        self.assertEqual(self._overlay(t, card), "handoff_confirmed")
+        self._beat_law(t, card, a)
+        self.assertEqual(self._pages_on(t, card, a),
+                         ({"emergency_handoff": 1}, 0))
+
+    def test_o9_a_HIT_that_is_NOT_her_own_keeps_her_page_in_this_lane(self):
+        """Failure mode: the handoff's page for another hit on the card is
+        taken for this appeal's. Construction: two legs through the JSON door
+        on aged cards. A report whose own words tripped the wire, then a
+        danger appeal: the episode is the report's, so this lane pages the
+        appeal. O1's card, then a second danger appeal in other words (a hit
+        steps the identity collapse aside): it engaged nothing, so this lane
+        pages it, and the first still has none of this lane's. Surfaces:
+        every beat's errors, pages by kind, each appeal's own pickup count.
+        Expected to fail against the organ of round 3 on the second leg's
+        first appeal (a pickup page beside the episode's)."""
+        t, _, _ = self._campus()
+        _, card, receipt = self._door_report(
+            t, "Smoke is pouring out of the Clock Hall boiler room and "
+            "someone is trapped.")
+        self._age_card(t, card)
+        self.assertEqual(self._overlay(t, card), "engaged")
+        a = self._door_appeal(t, receipt)
+        for _ in range(2):
+            self._beat_law(t, card, a, episode_is_hers=False)
+        self.assertEqual(self._pages_on(t, card, a),
+                         ({"appeal_pickup": 1, "emergency_handoff": 1}, 1))
+        t, _, _ = self._campus()
+        rid, card, receipt = self._door_report(t)
+        self._age_card(t, card)
+        first = self._door_appeal(t, receipt)
+        self._render(rid)
+        for _ in range(2):
+            self._beat_law(t, card, first)
+        second = self._door_appeal(t, receipt, DANGER_TOO)
+        self.assertNotEqual(second, first)
+        for _ in range(2):
+            self._beat_law(t, card, second, episode_is_hers=False)
+        self.assertEqual(self._pages_on(t, card, second),
+                         ({"appeal_pickup": 1, "emergency_handoff": 1}, 1))
+        self.assertEqual(self._sent(t, first, "appeal_pickup"), [])
+
+    def test_o10_a_card_NO_PASS_nominates_stays_this_lanes(self):
+        """Failure mode: an anchored danger appeal engages a card whose report
+        no pass can take (neither `member_web` nor all `member_sms`, passes 1b
+        and 1c), so a deferral leaves it with no page. Construction: a report
+        in each other channel 0004's CHECK names, written by the damper, and
+        the appeal opened by the organ the door calls. No product route
+        reaches this today, measured: `receipt_door.token`'s only callers are
+        the web report's reply and the un-anchored appeal's, so no other
+        channel's report has a receipt; the read keeps the lane all the same,
+        for the channel that gains one. Surfaces: every beat's errors, pages
+        by kind. Green against the organ of round 3, which pages every
+        anchored appeal; its red is the row that drops the channel term."""
+        from packages.spine.intake import damper
+        for channel, tier in (("operator_console", "operator"),
+                              ("coordinator_relay", "coordinator_relay"),
+                              ("campus_email", "email_domain_verified"),
+                              ("outage_page", "unverified"),
+                              ("perception_self_report", "unverified")):
+            t, _, _ = self._campus()
+            self._on(t)
+            r = damper.submit_report(
+                self.conn, tenant_id=t, source_channel=channel,
+                reporter_ref="ria@example.edu", verification_tier=tier,
+                content_text=QUIET, provenance=_prov())
+            self.assertEqual(r["disposition"], "admitted", r)
+            opened = self._open(t, words=DANGER, by=None,
+                                report_id=r["report_id"])
+            card = opened["card_id"]
+            self.assertEqual(self._overlay(t, card), "engaged", channel)
+            self._age_card(t, card)
+            for _ in range(2):
+                self._beat_law(t, card, opened["appeal_id"])
+            self.assertEqual(self._pages_on(t, card, opened["appeal_id"]),
+                             ({"appeal_pickup": 1}, 1), channel)
+
+    def test_o10b_an_ALL_TEXT_card_is_the_handoffs_by_pass_1b(self):
+        """Failure mode: an anchored danger appeal engages a wholly texted
+        card, which pass 1b takes at any age, and both lanes page.
+        Construction: a `member_sms` report written by the damper, the appeal
+        opened by the organ the door calls (a text gets no receipt today, so
+        no door reaches this; the read keeps it right for the day one does).
+        Surfaces: every beat's errors, pages by kind. Expected to fail against
+        the organ of round 3 on two pages."""
+        from packages.spine.intake import damper
+        t, _, _ = self._campus()
+        self._on(t)
+        r = damper.submit_report(
+            self.conn, tenant_id=t, source_channel="member_sms",
+            reporter_ref="ria@example.edu", verification_tier="unverified",
+            content_text=QUIET, provenance=_prov())
+        self.assertEqual(r["disposition"], "admitted", r)
+        opened = self._open(t, words=DANGER, by=None,
+                            report_id=r["report_id"])
+        card = opened["card_id"]
+        for _ in range(3):
+            self._beat_law(t, card, opened["appeal_id"])
+        self.assertEqual(self._pages_on(t, card, opened["appeal_id"]),
+                         ({"emergency_handoff": 1}, 0))
+
+    def test_o11_the_ANSWER_clock_runs_on_a_DEFERRED_danger_appeal(self):
+        """Failure mode: handing the danger page to the handoff also takes the
+        appeal off the answer clock. Construction: O3's card through its page,
+        then the organ at origin + 24h01m and + 48h01m. Surfaces: the organ's
+        counts, the step's seal, the pages by kind, the appeal's holder.
+        Expected to fail against the organ of round 3 on its pickup page."""
+        t, _, second = self._campus()
+        _, card, receipt = self._door_report(t)
+        self._age_card(t, card)
+        a = self._door_appeal(t, receipt)
+        for _ in range(2):
+            self._beat_law(t, card, a)
+        o = self._origin(t, a)
+        out = self._sweep(t, o + timedelta(hours=24, minutes=1))
+        self.assertEqual((out["rerouted"], out["danger_pages"]), (1, 0), out)
+        [seal] = self._routed(t, a)
+        self.assertEqual((seal["step"], seal["to"]), (2, second))
+        out = self._sweep(t, o + timedelta(hours=48, minutes=1))
+        self.assertEqual((out["overdue"], out["danger_pages"]), (1, 0), out)
+        self.assertEqual(len(self._sent(t, a, "appeal_answer")), 3)
+        self.assertEqual(self._pages_on(t, card, a),
+                         ({"appeal_answer": 3, "emergency_handoff": 1}, 0))
+
+    def test_o12_a_QUEUED_anchored_danger_appeal_drained_is_ONE_page(self):
+        """Failure mode: an anchored alarm past the web door's cap waits in
+        the queue with no render (`submit_appeal`, the receipt door's `queued`
+        skips it), then opens at the drain and is paged by both lanes or
+        neither. Construction: the JSON door with the cap at zero (the reply
+        says queued), the cap back, the real drain, the card aged, beats.
+        Surfaces: the door's disposition, the overlay at the drain, every
+        beat's errors, pages by kind. Expected to fail against the organ of
+        round 3 on two pages."""
+        from packages.spine.intake import damper
+        t, _, _ = self._campus()
+        _, card, receipt = self._door_report(t)
+        with mock.patch.dict(damper.ADMISSION, {"unverified_per_window": 0}):
+            r = self.client.post("/api/reports", json={
+                "content_text": DANGER, "appeal": {"receipt": receipt}})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["disposition"], "queued", r.text)
+        self.assertEqual(self._overlay(t, card), "none")
+        self._on(t)
+        damper.drain_overflow(self.conn, tenant_id=t,
+                              source_channel="member_web")
+        self.assertEqual(self._overlay(t, card), "engaged")
+        [(a,)] = self._q("SELECT appeal_id::text FROM spine.appeals WHERE "
+                         "tenant_id = %s AND card_id = %s", t, card, tenant=t)
+        self._law(t, a)
+        self._age_card(t, card)
+        for _ in range(3):
+            self._beat_law(t, card, a)
+        self.assertEqual(self._pages_on(t, card, a),
+                         ({"emergency_handoff": 1}, 0))
 
     # ── P6 · every shape, from receipt ──────────────────────────────────
     def test_p6_EVERY_SHAPE_gets_the_pickup_clock(self):
