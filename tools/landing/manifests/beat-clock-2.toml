@@ -1,0 +1,207 @@
+# The manifest of BEAT-CLOCK-2, for the landing engine (tools/landing, ruling 278).
+#
+# The id is the hand's name for the decision the unit builds: a first decision, one clock taken from the beat's domain
+# `now`, was replaced while no code yet existed by a second that keeps a send clock apart from that `now`. The tag
+# and the glob use the same form; the glob opens and closes on a hyphen, reads only the session folder's top level, and
+# matches no saved name of an earlier unit, and none of this unit's names matches another manifest's glob.
+#
+# It sits in the unit's own tree, so it cannot name its own tip: `tip = "self"`, and the hand passes `--tip <sha>`,
+# the head of [unit].branch on origin, which the engine checks by ls-remote.
+#
+# The signing door: a banner door that reads the dry run's PACKAGE line, its report named
+# DOOR-BEAT-CLOCK-2-banner[-rN]-NNNN.md ([records].door_tag) and naming the final maker's report by its file name.
+# `signing_door` is absent at dry and named before `run`.
+#
+# The final maker: the report of the landing-prep maker whose commit adds this manifest, saved by the hand after that
+# commit, so its sha256 is pinned at the dry run ("at-dry", admitted only with `tip = "self"`). Every save opens with
+# the line "*Saved verbatim from the report of <role> <N> on BEAT-CLOCK-2; nothing below this line is added or
+# removed.*", then one empty line, then the report's bytes unchanged.
+#
+# The save names: the tag, then the vantage for a door, then `-rN-` for a maker's later build step, then the worker. The
+# makers' later steps kept one head: the second made the unit's last commit, and those after it re-measured that head
+# without changing it. A door's save opens with DOOR- and a maker's with M-.
+#
+# The reports named under not_carried are every report the doors and makers wrote before this prep, so the lane is
+# empty: each of them writes a working folder by a leading-tilde path, or a path under the system's private folder,
+# which the hand's rule on private references holds, and the one home-path replacement the engine makes leaves as it
+# is. One of them also holds a run the ruling-241 screen finds. Each stays in the hand's session folder under its name.
+#
+# No earlier record: the hand's first lead on this work stopped before registering any unit, and no report judged the
+# unit on an older base. The hand's decision that this unit builds is in its own decisions record, not a rulings file.
+#
+# This prep adds this one file and changes nothing else in the tree: no code, no test, no map (the map is byte-equal to
+# its regeneration at this commit), no register line and no settings row.
+
+[unit]
+id = "BEAT-CLOCK-2"
+title = "the worker's beat reads one send clock, and its send paths compare and stamp with that instant, not with a clock of their own"
+branch = "claude/bc2-prep-7115"
+tip = "self"
+base = "7d9185acef112b0da5b3123350f9de6e9428066c"
+rulings = "123 241"
+
+[deps]
+# ruling 282: the unit adds no migration, register entry or settings row, and moves no sealed path, so it depends on
+# nothing beyond its merge base.
+
+[merge]
+mechanics = "merge"
+
+# The map: each side adds rows and moves the same count lines, so git conflicts in it over the tree this prep measured;
+# the row also admits a clean merge, and the engine's regeneration and its check run either way.
+[[merge.file]]
+path = "ARCHITECTURE_MAP.md"
+strategy = "regenerate-map"
+clean_ok = true
+
+# The basis: no numbered founder ruling orders this unit. The hand decided it in its own decisions record, to cure the
+# cause a bypass door found in a journey witness, and the engine admits a founder basis only from a numbered ruling's
+# heading in a rulings file. So the true form is `unattended`, the engine's form for a basis with no such heading.
+[basis]
+kind = "unattended"
+gloss = "no numbered ruling of the founder orders this unit: the hand decided it in its own decisions record, under the founder's lettered autonomy directives kept in his own campaign record, and the engine admits a founder basis only from a numbered ruling's heading in a rulings file"
+session = "https://claude.ai/code/session_01RY4PqMGdXLPUnMFHHEmPek"
+co_author = "Claude Opus 5.5"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
+line = 15
+opening = "## 123 · "
+what = "the replay contract's binding, which the unit's makers and doors read to find that none of its bound files moved"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 29
+opening = "**Ruling 241 — "
+what = "the reason the unit's added lines and messages were screened against the rulings' text"
+
+[records]
+door_tag = "BEAT-CLOCK-2"
+globs = ["exchange/session-2026-10-11-claude/*-BEAT-CLOCK-2-*"]
+final_maker = { path = "exchange/session-2026-10-11-claude/M-BEAT-CLOCK-2-prep-7115-report.md", sha256 = "at-dry" }
+lane = []
+not_carried = [
+  {path = "exchange/session-2026-10-11-claude/M-BEAT-CLOCK-2-6689-report.md", why = "it writes its working folders by a leading-tilde path, a private reference, so the hand keeps it"},
+  {path = "exchange/session-2026-10-11-claude/M-BEAT-CLOCK-2-r2-6694-report.md", why = "it writes working folders by a leading-tilde path and one location under the system's private folder, both private references"},
+  {path = "exchange/session-2026-10-11-claude/M-BEAT-CLOCK-2-r3-6700-report.md", why = "the screen finds one run of its words in a rulings file, and it writes working folders by a leading-tilde path"},
+  {path = "exchange/session-2026-10-11-claude/M-BEAT-CLOCK-2-r4-6707-report.md", why = "working folders appear in it under a leading tilde, which the hand's rule holds as a private reference"},
+  {path = "exchange/session-2026-10-11-claude/M-BEAT-CLOCK-2-r5-6711-report.md", why = "several of its lines name working folders under a leading tilde, so it stays with the hand"},
+  {path = "exchange/session-2026-10-11-claude/M-BEAT-CLOCK-2-r6-6718-report.md", why = "its notation and two later lines name working folders under a leading tilde, so it stays with the hand"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-BEAT-CLOCK-2-precheck-6722.md", why = "two of its lines name its own working clones under a leading tilde, which the hand's rule holds"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-BEAT-CLOCK-2-ordinary-6725.md", why = "two of its lines name its own working clone under a leading tilde, which the hand's rule holds"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-BEAT-CLOCK-2-bypass-6726.md", why = "one of its lines names its own working clone under a leading tilde, which the hand's rule holds"},
+]
+
+[substance]
+what_it_is = '''
+The worker's beat now reads the wall clock once, inside its dispatch organ, and hands that one instant as a send clock to `run_send`, `resume_send`, `release_deferred`, `mark_ambiguous` and `reconcile_ambiguous`. Each comparison and stamp those functions make takes it, as a Python value or a bound SQL parameter, where they read clocks of their own before. A test may inject the send clock as its own beat parameter, so a delivery window can be walked beat by beat. It is never derived from the beat's domain `now`, so a fixture date cannot date a send or decide its quiet hours, and the beat refuses an injected clock with no UTC offset before any organ runs.
+The instant is the organ's start, so each stamp, and each decision taken on it, can be early by the organ's elapsed time; a comment beside the read names that ceiling. The columns they stamp are read elsewhere against other clocks, and those readers move by that time plus any offset between this host's clock and theirs.
+A new test module holds the witnesses: an invariant over the walked functions that refuses the clock spellings it lists and any walked call that drops the send clock; a beat-by-beat walk of the reconciliation window; legs for the plan, the mint, the release, the sweep and the resume; one wall-clock read per beat; a fixture date that never dates a send; and the refusal of a clock with no offset.
+'''
+what_it_does_not_do = '''
+- it does not reach past those functions: the notice fence, the chain's record clock under a seal, the delivery-receipt webhook, the lifecycle sweeper and the beat's own mark read the clocks they read before;
+- it gives production no way to inject a clock and seats no provider: the worker's entry point passes neither a send clock nor an adapter, as a bypass door measured, so the dispatch organ reports itself unconfigured there;
+- its invariant does not see every clock: a clock spelled outside its list, reached through an aliased import, or placed outside its walk passes it, as the same door measured;
+- it adds no member-facing word.
+'''
+what_does_not_change = "Beyond the clock a statement reads, the touched statements keep their predicates, compare-and-swap legs, locks and order, as the precheck measured, except that the two inserts that mint a delivery row now write their two clock columns; a state move given no send clock, the webhook's case, keeps the database clock; no existing test module changes."
+merge_note = '''
+Earlier landings since the unit's base changed the architecture map, as the unit does: each side adds rows and moves its count lines. It is regenerated from the merged tree by its own map tool, and the rows the unit added stay. No other path the unit changes has moved on the other side since that base, which the engine measures.
+'''
+revert = "the squash commit whole, the map regenerated with it: the witness module calls the beat with a keyword only this change gives it, and its invariant reads the paths this change rewrites"
+
+[[decisions]]
+door = 6722
+round = 1
+id = "A1"
+disposition = "answered by this manifest's map row: the engine regenerates the map from the merged tree, then refuses a map that is not byte-equal to regeneration"
+
+[[decisions]]
+door = 6722
+round = 1
+id = "A2"
+disposition = "noted: the precheck's own account of whose runs stand behind the suite's figures, which asks nothing of the unit"
+
+[[decisions]]
+door = 6722
+round = 1
+id = "A3"
+disposition = "noted: the precheck's own disclosure of the order it ran its checks in"
+
+[[decisions]]
+door = 6722
+round = 1
+id = "A4"
+disposition = "noted: a narrower pattern in a tool the precheck reused, whose missing parts it ran separately"
+
+[[decisions]]
+door = 6725
+round = 1
+id = "A1"
+disposition = "left with the hand for the next unit that edits the witness module: this prep changes no test"
+
+[[decisions]]
+door = 6725
+round = 1
+id = "A2"
+disposition = "left with the hand beside the bypass door's point on the invariant's list: the door found no such spelling in these bytes, and this prep changes no test"
+
+[[decisions]]
+door = 6725
+round = 1
+id = "A3"
+disposition = "answered in this manifest's words, which say the invariant refuses the spellings it lists"
+
+[[decisions]]
+door = 6725
+round = 1
+id = "A4"
+disposition = "stated in this manifest's own paragraph on the organ's start, which says each decision as well as each stamp; the size with a real provider is not established"
+
+[[decisions]]
+door = 6725
+round = 1
+id = "A5"
+disposition = "left with the hand: the door could not establish whether a second worker host per campus is a supported deployment"
+
+[[decisions]]
+door = 6725
+round = 1
+id = "A6"
+disposition = "left with the hand for the stream that owns that file: a past-tense sentence, true as history, which this prep does not edit"
+
+[[decisions]]
+door = 6725
+round = 1
+id = "A7"
+disposition = "noted: the door recorded it for whoever next reads that column as monotone, and every reader it found tolerates it"
+
+[[decisions]]
+door = 6726
+round = 1
+id = "A1"
+disposition = "left with the hand as a design choice the door gives to root: the door judged none of these forms realistic and none new against the base"
+
+[[decisions]]
+door = 6726
+round = 1
+id = "A2"
+disposition = "left with the hand for later units that add helpers beside the dispatch organ: this prep changes no test"
+
+[[decisions]]
+door = 6726
+round = 1
+id = "A3"
+disposition = "left with the hand for the unit that seats a provider: the door derived the concurrent case and did not measure it, and this manifest's paragraph names the host's offset"
+
+[[decisions]]
+door = 6726
+round = 1
+id = "A4"
+disposition = "noted: the door's own disclosure of how one of its probes was built"
+
+[[decisions]]
+door = 6726
+round = 1
+id = "A5"
+disposition = "left with the hand for the witness work that drives this window and for root's choice on the invariant's list"
