@@ -126,6 +126,18 @@ def _template(digest: str) -> str:
 #: server's filesystem (`pg_read_file`, `pg_ls_dir`, `lo_import`/`lo_export`,
 #: `COPY` to or from a server path or program, psql's `\!`) except
 #: `test_migration_release`, which runs on a container of its own.
+#: ponytail: those listings stand in for the whole filesystem; a `docker diff`
+#: baseline in the fingerprint is the upgrade, the day a test writes files.
+#:
+#: **A TEMPLATE AGES.** A clone's seeded rows carry the time the template was
+#: built, not the class's start, and the seeded `spine.operators` rows carry
+#: that build's random ids, where the old fixture minted both per class.
+#: Measured at fe53f429b, two builds 30 s apart: the data dumps differ only in
+#: `spine.schema_migrations`, `spine.send_policy`, `spine.tenants` and
+#: `spine.operators`. No `created_at`/`updated_at`/`applied_at` read of those
+#: tables' seeded rows was found in `packages/` (a grep, not a proof).
+#: ponytail: no cap on a template's age, and a container left standing can be
+#: days old; rebuild past N minutes if such a read ever appears.
 _CLUSTER = """
 SELECT md5(coalesce(string_agg(x, E'\\n' ORDER BY x), '')) FROM (
  SELECT 'role ' || row(rolname, rolsuper, rolinherit, rolcreaterole,
