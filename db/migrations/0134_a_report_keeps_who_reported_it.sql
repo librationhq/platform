@@ -8,8 +8,8 @@
 --
 -- WHY THIS AGREES WITH THE TABLE BEING MUTABLE: 0006:181-188 decided reports
 -- mutable with the moving columns named, and it names `shield_level`. It does
--- not name this one, and no production statement writes it after intake.
--- Every other column moves as it did.
+-- not name this one. Nothing in production writes this column after intake,
+-- and every other column moves as it did.
 --
 -- ITS LIMITS. It stops the runtime role, and it stops the no-DDL replica-mode
 -- path a superuser has. It does not stop a role holding DDL on the table,
