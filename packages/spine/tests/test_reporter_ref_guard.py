@@ -74,7 +74,7 @@ class ReporterRefIsNotRewritten(unittest.TestCase):
             self._app(), tenant_id=T, source_channel="member_web",
             reporter_ref=reporter, verification_tier="unverified",
             content_text="A fictional leak in a fictional lab.",
-            provenance={"fixture": "reporter_ref_guard"},
+            provenance={"source": "member_web", "chain": "direct"},
             intake_priority="normal")
 
     def _row(self, report, column="reporter_ref"):
