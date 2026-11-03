@@ -1464,19 +1464,22 @@ class TheTrailCheck(unittest.TestCase):
     """Check 6's failure modes: a governed change lands with no trail row; a
     row that exists at the base is edited, dropped, reordered or has a row
     inserted above it; the trail is truncated or deleted; an appended row
-    breaks the chain; a governed file is moved out of its path; `SEALED` is
-    shrunk in the same range that edits the path it dropped; `SEALED` is
-    bound, where check 6 reads it, to anything but a literal list, tuple or
-    set of strings; and a range changes which paths `SEALED`'s first plain
-    assignment lists with no row. Each refusal
+    breaks the chain; a governed file is moved out of its path; `SEALED`'s
+    first plain assignment is shrunk in the same range that edits the path it
+    dropped; `SEALED` is bound, where check 6 reads it, to anything but a
+    literal list, tuple or set of strings; a range changes which paths
+    `SEALED`'s first plain assignment lists with no row; and the head's
+    `SEALED` as Python executes it lists other paths than its first plain
+    assignment. Each refusal
     the pull request can cause exits 1, within the ceiling that check 6's
     docstring discloses and no test here asserts. Two routes in that ceiling
     end the checker with status 0 instead, with no check line printed: a
     module that `load()` executes, the verifier among them, whose
     module-level code raises `SystemExit(0)` or calls `os._exit(0)` ends it
-    inside `load()`; and `raise SystemExit(0)` as the first statement of the
-    verifier's `verify()` ends it when check 6 calls `verify()`, passing
-    check 6's `except Exception`, `run()` and `main()`.
+    inside `load()`; and `raise SystemExit(0)` or `os._exit(0)` as the first
+    statement of the verifier's `verify()` ends it when check 6 calls
+    `verify()`, the first passing check 6's `except Exception`, `run()` and
+    `main()`, the second ending the process at once.
 
     One bench per test; each further range, and each further base, is a
     detached commit, checked out before the run, because the checker loads
@@ -1621,7 +1624,7 @@ class TheTrailCheck(unittest.TestCase):
         r = b.check(base, self.head(b, base, {"code.py": "x = 2\n"}, basis=self.FOUNDER))
         self.refused(r, self.NO, "· governed, touched: code.py")
 
-    def test_W15_shrinking_SEALED_in_the_same_range_does_not_ungovern_the_path(self):
+    def test_W15_shrinking_SEALEDs_first_plain_list_in_the_same_range_does_not_ungovern_the_path(self):
         b, base = self.bench(2)
         src = (b.repo / "tools/session.py").read_text(encoding="utf-8")
         shrunk = src.replace('    "AGENTS.md",\n    "Dockerfile",', '    "Dockerfile",', 1)
