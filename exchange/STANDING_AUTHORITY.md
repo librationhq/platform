@@ -342,3 +342,92 @@ by him in the session; not a new default; the merge and the vault acts on his wo
 repository at a time), 69–86, 90, 92 and 93 — readings of the floors, the plan, the clocks,
 the words, the offices and the §22 seal, not of this file — and 91, the mind at the top and
 the hands below, which he gave in his own words.
+
+## THE 2026-10-31 ENTRIES AGAINST THIS FILE
+
+Given in session on 2026-10-31, his answers coming by way of the question tool, and set down
+in the record of that day (`exchange/RULINGS_2026-10-31.md`, rulings 326–350), where each
+selection he made is quoted word for word and ruling 328 carries the option he selected
+whole, as ruling 66 asks. The entries below say what each changes in THIS file and nothing
+else; the record is there.
+
+**328 · THE SUBSTITUTE FOUNDER — RULED 2026-10-31; narrows 20.** His selection in session,
+under ruling 66, of “Enact A41 as written (Recommended)”: his directive of 2026-10-26 on
+full autonomy is enacted as a standing amendment. The clause of 20 barring the hand from
+ruling a fork is narrowed: a fork decided for him by a substitute founder, convened and
+acting under the directive as this entry states it, is lawful, and it may be cited. The
+directive's conditions, in this file's words:
+
+- He is asked only when three things all hold: the choice is a genuine fork; it weighs on
+  the people served, on what is promised, or on what would be hard to reverse; and the
+  vision and his rulings leave it unanswered.
+- The question goes by a route that does not stop the work (a notification, and an entry in
+  the decision record) and carries the evidence, the recommendation the North Star points
+  to, the real alternatives and what each would mean for a real person; everything not
+  hanging on the answer goes on being built.
+- A real timer of ten minutes is set, and an answer from him inside it stands.
+- If he has not answered, a substitute founder is convened: a separate agent, on whichever
+  model is most capable and at the deepest reasoning it offers, and which has not yet
+  adopted, as its answer, the way the asker framed the question. It is briefed with the
+  vision, the laws, all of his rulings, the whole evidence and what is at stake. It
+  considers the decision from all the sides that count: a frightened person in need of help,
+  a person who might go unwarned, the restraint owed to the platform's own power, the laws,
+  privacy, dignity and safety, and a horizon of a hundred years. It then decides as he
+  would, choosing the ambitious course that the vision asks for, never a timid or a reckless
+  one.
+- A heavy decision gets two substitutes, reasoning apart; where they differ, the more
+  protective of their paths is followed and the difference is stated.
+- Its reasoning is written out in full.
+- Its decision is acted on at once, recorded as a decision a substitute founder made on his
+  behalf, and he is told of it in the next digest.
+- If he later answers otherwise, his word replaces it: what can be unwound is unwound, the
+  rest is corrected openly, in a record that is only ever appended to; the first decision is
+  never treated as though it did not happen. Decisions made by substitutes are built,
+  wherever possible, so that they reverse cleanly.
+
+The directive's own sentence about the stop rule is not carried. The Card's stop rule
+(`3_Engineering.md:67`) binds every substitute as it binds the hand; it is cited here, not
+restated.
+
+Under ruling 329, which narrows 324(b) (`exchange/RULINGS_2026-10-29.md:97`) for changes to
+a promise, a change a substitute makes to what was promised to a person becomes final after
+seven days of his silence only if it enlarges a protection and takes nothing from any
+promise already given; a change that cuts a promise back, or withdraws one, follows the most
+protective course and waits until he gives his word himself.
+
+Ruling 347 adds to the directive, as enacted here, the line he selected as written:
+
+“(1) Accepting a written path that continues a stopped move is a keeper's act, never a substitute's; (2) a substitute's decision on a high-stakes (on-cliff) matter is a proposal under E16.2, or is reserved; (3) A41 cites the stop rule rather than paraphrasing it.”
+
+E16.2 is `3_Engineering.md:557`. Whatever a substitute decides on an on-cliff matter is
+therefore only a proposal under it, or the matter is reserved, and what the line keeps for a
+keeper is never a substitute's to do.
+
+The matters no one decides in his absence are these seven, in the directive's own words:
+
+- “amending the covenant”;
+- “authorizing real use, a real campus or real people's data”;
+- “spending money or touching any real account”;
+- “publishing anything outside the repository's own ceremony”;
+- “deleting or rewriting history”;
+- “re-sealing canon, which is a founder act by our own law”;
+- “seating the words a member reads”.
+
+The only carve-outs from them are the ones rulings 315 to 317 and 324(a) made
+(`exchange/RULINGS_2026-10-29.md:105-107`). A substitute decides nothing on this list; for
+each of these matters the most protective stance open to reversal holds, and the work goes
+on around it.
+
+Ruling 20 otherwise stands as written, and nothing here lets a substitute act on any other
+clause of the never-ask line.
+
+**330 · THE CI DOOR UNDER 28 — RULED 2026-10-31; narrows 89 for the CI door.** Ruling 28
+governs the CI door. Where that door could not judge, the merge is not held up while 28's
+conditions are met; once it has judged, a refusal from it blocks. The entry for 89 above,
+which made the CI door advisory, no longer reaches that door's verdicts; 28 itself is
+unchanged, and the handoff's §4.6 is amended to match.
+
+**Also RULED that day, recorded there and not entered here:** 326, 327, 329 (above only as
+it bears on 328), 331–346 and 348–350. The class of standing re-seals created by ruling 331
+is not entered here: it is never used until his hand enacts the amendment of E8.12 and
+`evals/check_pins.py` that ruling 348 records.

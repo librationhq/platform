@@ -1197,6 +1197,10 @@ the door (libration-door)
 If `success-condition (the oracle)` is not among them and green, nothing else
 matters.
 
+Amended 2026-10-31 (`exchange/RULINGS_2026-10-31.md` ruling 330): the door's
+own run is read as the amendment at the end of §4.6 says whenever the door was
+unable to judge.
+
 ### 4.6 The merge conditions, in this order
 
 All three, re-read at merge time, never from memory:
@@ -1226,6 +1230,34 @@ git pull --ff-only
 
 **Never `--admin`. Never `--auto`.** A door verdict of "SAFE with a defect" is
 not a landing: cure the defect and re-door.
+
+Amended 2026-10-31 (`exchange/RULINGS_2026-10-31.md` ruling 330): if the CI
+door is unable to judge, because its credential has lapsed, its usage limit
+has been reached or an input it needs is missing, that outcome is entered as
+could-not-judge, and the merge is not held by it, under the conditions of
+ruling 28 (`exchange/STANDING_AUTHORITY.md:68`), which require a green oracle
+and signatures from two or more checkers that built no part of the change. At
+merge time, the marks the door leaves are the only evidence of a
+could-not-judge. The door exits 2, its could-not-judge exit
+(`tools/door.py:157`), a usage cap included
+(`.github/workflows/door.yml:115-119`); the workflow posts its review as a
+`COMMENT` whose first line names that exit (`.github/workflows/door.yml:330`
+and `:341`), with the reason in the report's could-not-judge section
+(`tools/door.py:666`) whenever the report could be written; and the door's job
+fails on its could-not-judge line (`.github/workflows/door.yml:355`). A
+`COMMENT`, or a red run of the door, without those marks stays a refusal, and
+nobody may treat a could-not-judge as an approval, in writing or in reading.
+Two readings above change, and only for the door's own run and review. In
+condition 2, the door's own run may read other than `completed|success` when
+it carries those marks; every other run must still read `completed|success`.
+In condition 3, a marked could-not-judge `COMMENT` as the door's most recent
+review does not block, and neither does a merge state other than `CLEAN` whose
+only cause is that run. The rest of this section is unchanged: condition 1;
+every review present by the App; a review by a human account, a
+`REQUEST_CHANGES`, or a `COMMENT` without the marks, read as a refusal; the
+order; the re-read at merge time; and the bar on `--admin` and on `--auto`.
+The door is run again once it can judge, and a door that reaches a verdict and
+refuses blocks every time.
 
 ### 4.7 What a records door checks
 
