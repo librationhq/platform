@@ -16,7 +16,7 @@
 
 ## Heavy rows, replicated before they weigh
 
-- **The rule, as the script that builds this table applies it.** A module is heavy when its first reading weighs at least one-tenth of the per-shard mean at the matrix's width of six, that is 60 × w ≥ Σw. Over the 161 first readings Σw = 11,693,450 ms, so the line is 11,693,450 ÷ 60 = 194,890.8 ms, and 6 modules are heavy: `test_ac10_crash_replay`, `test_governed_handoff_races`, `test_governed_handoff`, `test_landing_engine`, `test_verification`, `test_notice_templates`.
+- **The rule, as the script that builds this table applies it.** A module is heavy when its first reading weighs at least one-tenth of the per-shard mean at the matrix's width of six, that is 60 × w ≥ Σw. Over the 161 first readings Σw = 11,693,450 ms, so the line is 11,693,450 ÷ 60 = 194,890.8 ms, and 6 modules are heavy; the table below names each one.
 - **The test.** Each heavy module got a second reading (R2) by the same command at the same tree; its first reading is R1. It reproduces when |R2 − R1| ≤ 0.25 × R1, and then its weight stays R1 and its row is unchanged. Otherwise a third reading (R3) was taken the same way, and its weight is the median of R1, R2 and R3. The rule is symmetric: a reading above R1 is judged exactly as one below. It was chosen by weight alone and fixed before any new reading was taken; host load is never a criterion, and a red reading never weighs. It was set after an earlier run of the heaviest module, by a different command, came out far from that module's row; the symmetric form is its guard against choosing the answer.
 - **Every other row** (155 modules) weighs as first read, byte for byte.
 
@@ -199,7 +199,7 @@ Every reading in this table exited 0 with an `OK` verdict, started under the 12-
 
 **A prior measurement, shown and not weighed.** An earlier round measured the module(s) below. The row does not weigh in the table: its run started above the 12-process ceiling, and its last minutes overlapped a landing-gate window. Those are procedural grounds; no row is ever dropped for its load.
 
-- `test_ac10_crash_replay`: 3747209 ms, 17 tests, OK, exit 0, from 2026-10-31T18:37:59+00:00 to 2026-10-31T19:40:26+00:00, load 150.3 before and 149.1 after, 13 test processes at its start (this table: 479038 ms in the table).
+- `test_ac10_crash_replay`: 3,747,209 ms, 17 tests, OK, exit 0, from 2026-10-31T18:37:59+00:00 to 2026-10-31T19:40:26+00:00, load 150.3 before and 149.1 after, 13 test processes at its start (this table: 479038 ms in the table).
 
 Total: 10621.947 s over 161 modules.
 
@@ -207,8 +207,8 @@ Total: 10621.947 s over 161 modules.
 
 Each CI shard job runs the whole oracle, so its "Run the oracle" step is the suite slice plus the oracle's other rows. The fit takes that as step_k = a + b × W_k, where W_k is the measured weight (seconds) of base shard k: the base tree's own `partition(discover(), 6)`, which both runs below used (their two head commits have one tree). Least squares over the six shards of each run. Step seconds are `completed_at - started_at` of the step, read with GET from the jobs API. The command that resolves each run:
 
-- run 41209347672 (the push run on main, head `029dfb7f175f6b45dd6539b794fff385b06fb052`): `gh api repos/librationhq/platform/actions/runs/41209347672/jobs`.
-- run 40796293969 (pull request #347's run, head `48cb64c5688eb6d60a0de50eeeb10b53f0485646`): `gh api repos/librationhq/platform/actions/runs/40796293969/jobs`.
+- run 41209347672 (the push run on main, head `029dfb7f175f6b45dd6539b794fff385b06fb052`): read with `gh api` on the path `repos/{owner}/{repo}/actions/runs/{run_id}/jobs`, where owner and repo are this repository and run_id is the run named here.
+- run 40796293969 (pull request #347's run, head `48cb64c5688eb6d60a0de50eeeb10b53f0485646`): read with `gh api` on the path `repos/{owner}/{repo}/actions/runs/{run_id}/jobs`, where owner and repo are this repository and run_id is the run named here.
 
 Base partition sha256 (canonical json): `7eb91a62df5a70d6b192bd4c8bb371c5dd915c1ae03ebc5d0ee199656e702f16`. New partition sha256: `1b4d72c095ee33fbdf98f8bf4760be5536147a47449fa65554100b290348a2ad`.
 
