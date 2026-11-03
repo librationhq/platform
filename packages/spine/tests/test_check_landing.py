@@ -784,7 +784,8 @@ class CannotJudgeIsNotRefused(unittest.TestCase):
 
     The question every case here asks is the same one: CAN THE PULL REQUEST
     UNDER TEST CAUSE THIS CONDITION? Only the environment can — exit 0 and the
-    record. The pull request can — exit 1, because a checker that exits 0 when
+    record, within the ceiling check 6's docstring states. The pull request
+    can — exit 1, because a checker that exits 0 when
     the pull request deletes its definitions file is not recording an inability,
     it is a bypass. The pair is asserted here so it stays
     visible in one place.
@@ -1470,7 +1471,9 @@ class TheTrailCheck(unittest.TestCase):
     literal list, tuple or set of strings; a range changes which paths
     `SEALED`'s first plain assignment lists with no row; the head's
     `SEALED` as Python executes it lists other paths than its first plain
-    assignment; and iterating that executed `SEALED` raises in check 6. Each
+    assignment; iterating that executed `SEALED` raises in check 6; and a
+    pull request's own `.gitmodules` stops the checker's `git diff` or hides a
+    gitlink from it. Each
     refusal
     the pull request can cause exits 1, within the ceiling that check 6's
     docstring discloses and no test here asserts. Routes in that ceiling
@@ -1481,7 +1484,8 @@ class TheTrailCheck(unittest.TestCase):
     statement of the verifier's `verify()` ends it when check 6 calls
     `verify()`, the first passing check 6's `except Exception`, `run()` and
     `main()`, the second ending the process at once; and an object left in
-    `SEALED` whose iteration raises `SystemExit(0)` in check 6.
+    `SEALED` whose iteration raises `SystemExit(0)` in check 6. Others in it
+    end the run as a could-not-judge with status 0.
 
     One bench per test; each further range, and each further base, is a
     detached commit, checked out before the run, because the checker loads
