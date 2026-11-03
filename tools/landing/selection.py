@@ -6,10 +6,12 @@ environment or the network), and it fails closed: whatever it cannot place exact
 naming the path and the class.
 
     python3 -m tools.landing select --clone C --base B --tip T      prints a selection (B..T, both read from C's store)
-    python3 -m tools.landing.selection run <seam-file>                the runner land.sh's seam calls (LAND_SELECTION)
+    python3 -m tools.landing.selection run -                          the runner land.sh's seam calls (the seam on stdin)
 
 The seam file is data: a header binding it to the tree land.sh verifies, then one `module <name>` or `check <row>` per
-line. land.sh validates every line against `ENTRY` before it calls the runner, and the runner validates again.
+line. The gate passes the sha256 of the bytes it wrote (`LAND_SELECTION_SHA256`); land.sh reads the file once, before its
+web legs run any of the unit's code, refuses bytes that are not the gate's, validates every line against `ENTRY`, and
+feeds the runner that in-memory copy on its stdin (`run -`); the runner validates again.
 """
 import ast
 import json
@@ -51,10 +53,13 @@ HEADER = "a26-selection 1"
 MACHINERY = ("tools/landing/", "evals/", "scripts/")
 #: Reach no import names. A test module, or a helper of the tests' own directory in its closure, that carries one is
 #: always selected: a dynamic import, exec/eval/compile, runpy, or a string that names Python source or runs it (a
-#: `.py` path or pattern, `-m`, a Python `-c`, git's `ls-files`). Reading a file is not a class by itself: a changed path that is
-#: not Python already widens, and the engine's own writes are read by the guard set, which always runs.
+#: `.py` path or pattern, `-m`, a Python `-c`, git's `ls-files`). Reading a file is not a class by itself: every changed
+#: path that is not Python widens, `web/` included (a Python suite reads `web/`: doors 7095 and 7096, B2), and the engine's
+#: own writes are read by the guard set, which always runs.
 # ponytail: shapes, not resolved reach: a test naming any `.py` runs on every narrowed landing, and a Python path built
 # with no `.py` string anywhere in the module (a name joined to a computed suffix) is not seen; exact edges if it bites.
+# The shapes are read in the tests' own directory only, so a product module's dynamic import is not seen (latent today,
+# doors 7095 A5 and 7096 A2): read them over the whole closure if a product loader appears.
 NAMED = {"exec": "exec-eval", "eval": "exec-eval", "compile": "exec-eval", "__import__": "dynamic-import",
          "import_module": "dynamic-import"}
 ATTR = {"import_module": "dynamic-import", "spec_from_file_location": "dynamic-import", "exec_module": "dynamic-import",
@@ -71,7 +76,7 @@ def _diff(repo, base, tree) -> list:
         head = out[i].split()
         st = head[4][0]
         n = 2 if st in "RC" else 1
-        recs.append((st, out[i + 1:i + 1 + n], head[:2]))
+        recs.append((st, out[i + 1:i + 1 + n], [m.lstrip(":") for m in head[:2]]))   # raw's first mode carries a colon
         i += 1 + n
     return recs
 
@@ -220,8 +225,12 @@ def guard_checks(repo, tree) -> list:
 def compute(repo, base, tree, exempt=frozenset()) -> dict:
     """The selection of tree against base. `exempt`: the paths the engine itself wrote in this pass that the unit's own
     diff does not touch (`exempt_paths`); they neither select nor widen, because the guard set always runs."""
-    widen, web, changed_tests, changed_py, skipped = [], [], set(), set(), []
+    widen, changed_tests, changed_py, skipped = [], set(), set(), []
     files = _files(repo, tree)
+    third = third_party(repo, tree)
+    #: a module named like a stdlib or third-party top-level name, under a root an import resolves from, shadows that name
+    #: for the runner and for every module it starts (door 7096's A1), so it widens
+    shadow = set(sys.stdlib_module_names) | third
     population = sorted(p for p in files if p.startswith(TESTS) and "/" not in p[len(TESTS):]
                         and fnmatch(p[len(TESTS):], "test*.py"))
     if any(p.startswith(TESTS) and p.endswith("/__init__.py") and p.count("/") > TESTS.count("/") for p in files):
@@ -237,8 +246,9 @@ def compute(repo, base, tree, exempt=frozenset()) -> dict:
             if p in exempt:
                 skipped.append(p)
             elif not p.endswith(".py"):
-                (web.append(p) if p.startswith("web/") else widen.append(("non-python" if not p.startswith("db/migrations/")
-                                                                          else "migration", p)))
+                widen.append(("non-python" if not p.startswith("db/migrations/") else "migration", p))
+            elif any(p.startswith(r) and p[len(r):].split("/")[0].removesuffix(".py") in shadow for r in ROOTS):
+                widen.append(("shadows-a-top-level-name", p))
             elif p.endswith("/__init__.py") or p == "__init__.py":
                 widen.append(("package-init", p))
             elif p == "db/apply_harness.py":
@@ -249,7 +259,7 @@ def compute(repo, base, tree, exempt=frozenset()) -> dict:
                 changed_tests.add(p)
             else:
                 changed_py.add(p)
-    g = Graph(repo, base, tree, third_party(repo, tree))
+    g = Graph(repo, base, tree, third)
     picked, reached = {}, set()
     for t in population:
         ch = g.chains(t)
@@ -276,8 +286,7 @@ def compute(repo, base, tree, exempt=frozenset()) -> dict:
         picked[f"{PKG}.{name}"] = "guard: " + ("A26's named guard suites" if name in GUARD_MODULES
                                                 else "reads a path the engine writes itself")
     rec = {"a26": 1, "route": "widened" if widen else "narrowed", "widen": sorted(set(widen)),
-           "modules": sorted(picked.items()), "checks": guard_checks(repo, tree), "web": sorted(web),
-           "population": len(population)}
+           "modules": sorted(picked.items()), "checks": guard_checks(repo, tree), "population": len(population)}
     rec["_skipped"] = sorted(skipped)
     return rec
 
@@ -297,7 +306,6 @@ def lines(rec) -> list:
     out += [f"  widen {c}: {p}" for c, p in rec["widen"]]
     out += [f"  module {m}  <- {why}" for m, why in rec["modules"]]
     out += [f"  check {n}  <- {why}" for n, why in rec["checks"]]
-    out += [f"  web {p}  <- land.sh's own web legs, which every run keeps" for p in rec["web"]]
     out += [f"  exempt {p}  <- written by the engine in this pass" for p in rec.get("_skipped", [])]
     return out
 
@@ -329,9 +337,10 @@ def seam(rec, base, tree) -> str:
 
 
 def runner(path) -> int:
-    """Run a seam file's entries in the current tree, one process at a time; GREEN only if every entry ran and passed."""
+    """Run a seam's entries in the current tree, one process at a time; GREEN only if every entry ran and passed. `-` reads
+    the seam on stdin, as land.sh feeds it the copy it read before its web legs."""
     import importlib.util
-    text = open(path, encoding="utf-8").read().split("\n")
+    text = (sys.stdin.read() if path == "-" else open(path, encoding="utf-8").read()).split("\n")
     entries = [x for x in text[3:] if x]
     if text[:1] != [HEADER] or not entries or any(not ENTRY.match(x) for x in entries):
         print("A26-SELECTION: RED")
@@ -369,5 +378,5 @@ def runner(path) -> int:
 
 if __name__ == "__main__":
     if sys.argv[1:2] != ["run"] or len(sys.argv) != 3:
-        sys.exit("usage: python3 -m tools.landing.selection run <seam-file>")
+        sys.exit("usage: python3 -m tools.landing.selection run <seam-file | - for stdin>")
     sys.exit(runner(sys.argv[2]))

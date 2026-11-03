@@ -507,21 +507,31 @@ fi
 # record, and the local step may run the landing engine's saved selection (the
 # test modules the changed paths reach, and the guard set) in place of the full
 # oracle. This seam replaces ONE line below — `python3 evals/run_evals.py` —
-# and nothing else: the binding, the order, the web legs, the fetch, the push
+# and reads its own input once, before the web legs; nothing else moves: the
+# binding, the order of this file's steps, the web legs, the fetch, the push
 # and the pull request are this file's own, as without it. LAND_VERIFY, its
 # words and its guard are untouched; with LAND_VERIFY set this seam is never
 # read.
 #
-# Its input is DATA, never shell: the path of a file the engine wrote at a
-# fixed place under this repository's own `.git/` (which git never stages).
-# The file binds itself to HEAD and to the index tree verified here, and every
-# entry must match one of two patterns (a test module of the suite, or an
-# oracle row by name; tools/landing/selection.py holds the same patterns, and
-# a witness holds the two equal). It FAILS CLOSED: a missing or misplaced file,
-# a header that does not bind this HEAD and this tree, any entry outside the
-# patterns, an empty selection, or a run under CI each print why and run the
-# full oracle, unchanged.
+# Its input is DATA, never shell: a file at a fixed place under this
+# repository's own `.git/` (which git never stages), and the sha256 of the
+# bytes the engine's gate wrote there, passed in LAND_SELECTION_SHA256 (this
+# process's environment, which no code run below can change). The seam reads
+# the file ONCE, before the web legs run any of the unit's code, refuses unless
+# the bytes read are the ones the gate wrote, and keeps them in memory: the
+# runner is fed that copy on its stdin, never the file. After the web legs the
+# file is hashed again, and a file that moved stops this run RED, nothing
+# committed. The selection binds itself to HEAD and to the index tree verified
+# here, and every entry must match one of two patterns (a test module of the
+# suite, or an oracle row by name; tools/landing/selection.py holds the same
+# patterns, and a witness holds the two equal). It FAILS CLOSED: a missing,
+# misplaced or symlinked file, bytes that are not the gate's, a header that
+# does not bind this HEAD and this tree, any entry outside the patterns, an
+# empty selection, or a run under CI each print why and run the full oracle,
+# unchanged.
 A26_USED=""
+A26_SEL=""
+a26_sha() { python3 -I -c 'import hashlib, sys; print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest())'; }
 a26_seam() {
   local f="$LAND_SELECTION" want tree="$1" bad
   want="$(git rev-parse --absolute-git-dir)/landing-selection.txt"
@@ -529,15 +539,20 @@ a26_seam() {
     say "   A26 seam REFUSED — a CI run never takes the seam; the full oracle runs"; return 1; fi
   if [ "$f" != "$want" ]; then
     say "   A26 seam REFUSED — LAND_SELECTION is not $want; the full oracle runs"; return 1; fi
-  if [ ! -f "$f" ] || [ -L "$f" ]; then
+  if [ -L "$f" ]; then
+    say "   A26 seam REFUSED — $f is a symlink, not the file the gate wrote; the full oracle runs"; return 1; fi
+  if [ ! -f "$f" ]; then
     say "   A26 seam REFUSED — no selection file at $f; the full oracle runs"; return 1; fi
-  if [ "$(sed -n 1p "$f")" != "a26-selection 1" ] \
-     || [ "$(sed -n 2p "$f")" != "base $(git rev-parse HEAD)" ] \
-     || [ "$(sed -n 3p "$f")" != "tree $tree" ]; then
+  A26_SEL="$(cat "$f")"
+  if [ "$(printf '%s\n' "$A26_SEL" | a26_sha)" != "${LAND_SELECTION_SHA256:-}" ]; then
+    say "   A26 seam REFUSED — the file's sha256 is not LAND_SELECTION_SHA256, the gate's; the full oracle runs"; return 1; fi
+  if [ "$(printf '%s\n' "$A26_SEL" | sed -n 1p)" != "a26-selection 1" ] \
+     || [ "$(printf '%s\n' "$A26_SEL" | sed -n 2p)" != "base $(git rev-parse HEAD)" ] \
+     || [ "$(printf '%s\n' "$A26_SEL" | sed -n 3p)" != "tree $tree" ]; then
     say "   A26 seam REFUSED — the selection does not bind this HEAD and this index tree; the full oracle runs"; return 1; fi
-  if [ "$(sed -n '4,$p' "$f" | grep -c .)" = 0 ]; then
+  if [ "$(printf '%s\n' "$A26_SEL" | sed -n '4,$p' | grep -c .)" = 0 ]; then
     say "   A26 seam REFUSED — the selection is empty; the full oracle runs"; return 1; fi
-  bad="$(sed -n '4,$p' "$f" | LC_ALL=C grep -Evc '^(module packages\.spine\.tests\.test[a-z0-9_]*|check [a-z0-9-]+)$' || true)"
+  bad="$(printf '%s\n' "$A26_SEL" | sed -n '4,$p' | LC_ALL=C grep -Evc '^(module packages\.spine\.tests\.test[a-z0-9_]*|check [a-z0-9-]+)$' || true)"
   if [ "$bad" != 0 ]; then
     say "   A26 seam REFUSED — $bad selection line(s) outside the two entry patterns; the full oracle runs"; return 1; fi
   return 0
@@ -554,6 +569,9 @@ if [ -n "${LAND_VERIFY:-}" ]; then
   printf '!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n\n'
   sh -c "$LAND_VERIFY" || die "land: ✗ RED — verification failed. Nothing committed."
 else
+  # 4a's seam is read HERE, before the web legs below run any of the unit's
+  # code, so that code can neither choose nor shrink what the seam runs.
+  if [ -n "${LAND_SELECTION:-}" ] && a26_seam "$TREE_BEFORE"; then A26_USED=1; fi
   # A FRESH CLONE COULD NOT GATE AT ALL UNTIL THIS LINE EXISTED. Measured on a
   # clone of this repository with no `web/node_modules`: `npm --prefix web test`
   # exits 127, `sh: vitest: command not found`, and the gate died before the
@@ -577,11 +595,14 @@ else
   npm --prefix web run build || die "land: ✗ RED — web build failed. Nothing committed."
   # 4a's seam: the one line it replaces is the next `python3 evals/run_evals.py`,
   # kept byte-identical (and so at the `else` indent below).
-  if [ -n "${LAND_SELECTION:-}" ] && a26_seam "$TREE_BEFORE"; then
-    A26_USED=1
-    say "-- 4a · A26 SEAM: the local step runs the engine's saved selection ($(sed -n '4,$p' "$LAND_SELECTION" | grep -c .) entries), NOT the full oracle."
+  if [ -n "$A26_USED" ]; then
+    [ "$(a26_sha 2>/dev/null < "$LAND_SELECTION")" = "$LAND_SELECTION_SHA256" ] || die \
+"land: ✗ RED — THE A26 SELECTION FILE MOVED WHILE THE WEB LEGS RAN THE UNIT'S CODE.
+     The seam read it before them and holds the gate's copy; a file that changed
+     since is code tampering with its own gate. Nothing committed."
+    say "-- 4a · A26 SEAM: the local step runs the engine's saved selection (sha256 $LAND_SELECTION_SHA256, $(printf '%s\n' "$A26_SEL" | sed -n '4,$p' | grep -c .) entries), NOT the full oracle."
     say "   CI's full run on the pull request is the gate of record (the founder's ruling A26)."
-    python3 -m tools.landing.selection run "$LAND_SELECTION" || die "land: ✗ RED — the A26 selection failed. Nothing committed."
+    printf '%s\n' "$A26_SEL" | python3 -m tools.landing.selection run - || die "land: ✗ RED — the A26 selection failed. Nothing committed."
   else
   python3 evals/run_evals.py  || die "land: ✗ RED — the oracle failed. Nothing committed."
   fi

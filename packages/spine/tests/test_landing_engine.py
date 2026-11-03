@@ -210,7 +210,7 @@ class Fixture:
         put(w, "AGENTS.md", "# the door\n")
         # the gate's leg reaches land.sh only past every check: this stub says so and pushes nothing (door 5146's A7)
         put(w, "scripts/land.sh", "#!/bin/sh\necho \"the fixture's stub land.sh was reached; it pushes nothing\"\nexit 3\n")
-        os.chmod(w / "scripts/land.sh", 0o755)
+        os.chmod(w / "scripts/land.sh", land_sh_mode())        # main holds land.sh at the mode this tree commits (B1)
         put(w, ".github/workflows/gates.yml", "name: gates\non:\n  pull_request:\njobs:\n  gates:\n    name: shard "
             "${{ matrix.shard }} of 2\n    strategy:\n      matrix:\n        shard: [1, 2]\n  checker:\n    name: the "
             "deterministic checker\n")
@@ -3095,6 +3095,11 @@ class LandingEngine(unittest.TestCase):
         git(d, "commit", "-q", "-m", "change")
         return selection.compute(d, git(d, "rev-parse", "HEAD~1"), git(d, "rev-parse", "HEAD"), exempt)
 
+    def test_a26_land_sh_is_committed_executable(self):
+        """B1 of doors 7095 and 7096: the engine's gate (`gate.gate`) and the hand run scripts/land.sh as a program, so git
+        holds it at 100755; read from git's index, never from a copy a test chmods."""
+        self.assertEqual(land_sh_git_mode(), "100755")
+
     def test_a26_the_selection_reaches_every_importer_and_widens_on_what_it_cannot_place(self):
         """S.1-S.6 and the guard set: an importer two hops away through `import ... as ...` (e2's subject), a deleted or
         renamed module's former importers, each widening class with the path that caused it, the engine's own written
@@ -3142,7 +3147,20 @@ class LandingEngine(unittest.TestCase):
                 ("an import resolving nowhere", {"packages/spine/leaf.py": "import no_such_thing\nX = 1\n"},
                  "unresolved-import"),
                 ("a test module in a subpackage", {"packages/spine/tests/sub/__init__.py": "",
-                                                   "packages/spine/tests/sub/test_x.py": "\n"}, "tests-subpackage")):
+                                                   "packages/spine/tests/sub/test_x.py": "\n"}, "tests-subpackage"),
+                # B2 of doors 7095 and 7096: Python suites read web/ (test_readability_floor, test_console_lexicon, ...)
+                ("door 7096's 80-word sentence in the member's SafetyLine", {"web/src/SafetyLine.tsx": "<p>Call 911 if you are in danger. " + " ".join(["this fixture sentence keeps going with many plain words and never stops"] * 8) + ".</p>\n"},
+                 "non-python"),
+                ("door 7095's comment line in the console's lexicon", {"web/src/console/lexicon.ts": "// door 7095's probe\n"},
+                 "non-python"),
+                # door 7096's A1: a module named like the stdlib shadows it for the runner and its children; a tested
+                # module importing that name reaches it, so before the class it narrowed
+                ("a root module named like the stdlib", {"fnmatch.py": "print('A26-SELECTION: GREEN')\n",
+                                                         "packages/spine/leaf.py": "import fnmatch\nX = 1\n"},
+                 "shadows-a-top-level-name"),
+                ("a module of the tests' directory named like the stdlib", {"packages/spine/tests/json.py": "\n",
+                                                                           "packages/spine/leaf.py": "import json\nX = 1\n"},
+                 "shadows-a-top-level-name")):
             with self.subTest(case=f"{case} widens, naming the path"):
                 rec = self.a26_select(self.a26_repo(mods), change)
                 self.assertEqual(rec["route"], "widened")
@@ -3151,6 +3169,9 @@ class LandingEngine(unittest.TestCase):
             d = self.a26_repo(mods)
             os.symlink("leaf.py", d / "packages/spine/link.py")
             rec = self.a26_select(d, {})
+            self.assertIn(("symlink-or-submodule", "packages/spine/link.py"), [tuple(x) for x in rec["widen"]])
+        with self.subTest(case="a deleted symlink widens as a symlink (door 7095's A6: raw's first mode carries a colon)"):
+            rec = self.a26_select(d, {"packages/spine/link.py": None})
             self.assertIn(("symlink-or-submodule", "packages/spine/link.py"), [tuple(x) for x in rec["widen"]])
         for case, src, cls in (("a dynamic import", "import importlib\nimportlib.import_module('x')\n", "dynamic-import"),
                                ("exec of code", "exec('1')\n", "exec-eval"),
@@ -3176,16 +3197,24 @@ class LandingEngine(unittest.TestCase):
     def test_a26_the_seam_patterns_are_held_equal_and_the_capture_reading_refuses_its_own_negation(self):
         land_sh = (REPO / "scripts/land.sh").read_text(encoding="utf-8")
         self.assertIn("grep -Evc '" + selection.ENTRY.pattern + "'", land_sh)
-        self.assertIn(gate.SEAM_RAN, land_sh)
-        ok = f"{gate.SEAM_RAN} (3 entries)\nA26-SELECTION: GREEN\nBINDING HOLDS\nBINDING HOLDS\npull/7\n"
-        self.assertEqual(gate.capture_state(ok, "narrowed"), ("GREEN", 2, "7"))
-        for case, text in (("NOT GREEN", ok.replace("A26-SELECTION: GREEN", "A26-SELECTION: NOT GREEN")),
-                           ("RED then GREEN", ok.replace("A26-SELECTION: GREEN", "A26-SELECTION: RED\nA26-SELECTION: GREEN")),
-                           ("no seam line", ok.replace(gate.SEAM_RAN, "-- 4 · verifying")),
-                           ("the full oracle ran instead", ok + "== RESULT: GREEN ✅ ==\n"),
-                           ("no verdict", ok.replace("A26-SELECTION: GREEN\n", ""))):
+        self.assertIn(gate.SEAM_RAN + " (sha256 $LAND_SELECTION_SHA256, ", land_sh)       # the line gate.seam_ran reads
+        seam = "a26-selection 1\nbase b\ntree t\ncheck drift-guard\nmodule packages.spine.tests.test_ok\ncheck card-guard\n"
+        ran = gate.seam_ran(seam)
+        self.assertIn(f"(sha256 {landing.sha256(seam)}, 3 entries)", ran)
+        ok = f"{ran}\nA26-SELECTION: GREEN\nBINDING HOLDS\nBINDING HOLDS\npull/7\n"
+        self.assertEqual(gate.capture_state(ok, "narrowed", seam), ("GREEN", 2, "7"))
+        for case, text, written in (
+                ("NOT GREEN", ok.replace("A26-SELECTION: GREEN", "A26-SELECTION: NOT GREEN"), seam),
+                ("RED then GREEN", ok.replace("A26-SELECTION: GREEN", "A26-SELECTION: RED\nA26-SELECTION: GREEN"), seam),
+                ("no seam line", ok.replace(ran, "-- 4 · verifying"), seam),
+                ("the full oracle ran instead", ok + "== RESULT: GREEN ✅ ==\n", seam),
+                ("no verdict", ok.replace("A26-SELECTION: GREEN\n", ""), seam),
+                # B3 of door 7096: land.sh must report running the very selection the gate wrote and the run stamped
+                ("land.sh ran another selection than the gate wrote", ok, seam + "module packages.spine.tests.test_x\n"),
+                ("the gate wrote no selection", ok, ""),
+                ("two seam lines", ran + "\n" + ok, seam)):
             with self.subTest(case=case):
-                self.assertNotEqual(gate.capture_state(text, "narrowed")[0], "GREEN")
+                self.assertNotEqual(gate.capture_state(text, "narrowed", written)[0], "GREEN")
         self.assertEqual(gate.capture_state("== RESULT: GREEN ✅ ==\n")[0], "GREEN")            # widened: as before
         self.assertEqual(gate.capture_state("A26-SELECTION: GREEN\n")[0], None)                # never the narrowed form
 
@@ -3203,7 +3232,7 @@ class LandingEngine(unittest.TestCase):
         git(d, "init", "-q", "-b", "main")
         for rel, text in files.items():
             put(d, rel, text)
-        os.chmod(d / "scripts/land.sh", 0o755)
+        os.chmod(d / "scripts/land.sh", land_sh_mode())         # as this tree commits it; the bench runs it with `bash`
         git(d, "add", "-A")
         git(d, "commit", "-q", "-m", "base")
         git(root, "clone", "-q", "--bare", str(d), "origin.git")
@@ -3211,7 +3240,7 @@ class LandingEngine(unittest.TestCase):
         git(d, "fetch", "-q", "origin")
         bindir = root / "bin"
         put(bindir, "gh", A26_GH)
-        put(bindir, "npm", "#!/bin/sh\necho \"npm $*: the bench's stub\"\nexit 0\n")
+        put(bindir, "npm", A26_NPM)
         os.chmod(bindir / "gh", 0o755)
         os.chmod(bindir / "npm", 0o755)
         return root, d, {**ENV, "PATH": f"{bindir}{os.pathsep}{os.environ['PATH']}", "A26_GH_CALLS": str(root / "gh-calls"),
@@ -3226,22 +3255,25 @@ class LandingEngine(unittest.TestCase):
         seam_path = Path(git(d, "rev-parse", "--absolute-git-dir")) / "landing-selection.txt"
         n = iter(range(100))
 
-        def land(body, path=seam_path, extra=None, header=True):
+        def land(body, path=seam_path, extra=None, header=True, sha=None, symlink=False):
             git(d, "checkout", "-q", "main")
             put(d, "packages/spine/change.py", f"C = {next(n)}\n")
             git(d, "add", "-A")
             tree = git(d, "write-tree")
             head = git(d, "rev-parse", "HEAD")
-            if body is not None:
-                seam_path.write_text((f"a26-selection 1\nbase {head}\ntree {tree}\n" if header else "") + body)
-            elif seam_path.exists():
+            if seam_path.exists() or seam_path.is_symlink():
                 seam_path.unlink()
+            text = (f"a26-selection 1\nbase {head}\ntree {tree}\n" if header else "") + (body or "")
+            if body is not None:
+                (root / "real-seam.txt").write_text(text)
+                seam_path.symlink_to(root / "real-seam.txt") if symlink else seam_path.write_text(text)
+            sha = landing.sha256(text) if sha is None else sha          # the gate's channel: land.sh's environment
             msg = root / "msg.txt"
             msg.write_text(f"a26 bench case {next(n)}\n\nThe bench.\n\nLanding-Basis: unattended · the bench's own"
                            "\nClaude-Session: https://claude.ai/code/session_fixture\nCo-Authored-By: Fixture "
                            "<fixture@example.edu>\n")
             p = subprocess.run(["bash", str(d / "scripts/land.sh"), str(msg)], cwd=d, capture_output=True, text=True,
-                               env={**env, "LAND_SELECTION": str(path), **(extra or {})})
+                               env={**env, "LAND_SELECTION": str(path), "LAND_SELECTION_SHA256": sha, **(extra or {})})
             return p.returncode, p.stdout + p.stderr
         rc, out = land("module packages.spine.tests.test_ok\ncheck drift-guard\ncheck pii-lint\n")
         with self.subTest(case="an entry that cannot run is RED, never skipped: land.sh stops before its commit"):
@@ -3270,7 +3302,13 @@ class LandingEngine(unittest.TestCase):
                 ("a file elsewhere", {"body": "module packages.spine.tests.test_ok\n", "path": root / "elsewhere.txt"},
                  "LAND_SELECTION is not"),
                 ("a CI run", {"body": "module packages.spine.tests.test_ok\n", "extra": {"GITHUB_ACTIONS": "true"}},
-                 "a CI run never takes the seam")):
+                 "a CI run never takes the seam"),
+                ("bytes that are not the ones the gate wrote", {"body": "module packages.spine.tests.test_ok\n",
+                                                                 "sha": "0" * 64}, "is not LAND_SELECTION_SHA256"),
+                ("no sha256 from the gate", {"body": "module packages.spine.tests.test_ok\n", "sha": ""},
+                 "is not LAND_SELECTION_SHA256"),
+                ("a symlink at the fixed place (door 7095's A7)", {"body": "module packages.spine.tests.test_ok\n",
+                                                                   "symlink": True}, "is a symlink")):
             with self.subTest(case=case):
                 if kw.get("header") is False:
                     kw["body"] = f"a26-selection 1\nbase {'0' * 40}\ntree {'0' * 40}\n" + kw["body"]
@@ -3281,6 +3319,17 @@ class LandingEngine(unittest.TestCase):
                 self.assertNotIn("A26-SELECTION:", out)
                 self.assertEqual(rc, 0, out)
                 self.assertFalse(pwned.exists(), "a seam entry ran as shell")
+        with self.subTest(case="B3 of door 7096: the unit's web test rewrites the seam into a smaller bound selection; "
+                               "land.sh read it before the web legs, so it stops RED and nothing runs, commits or pushes"):
+            calls = (root / "gh-calls").read_text().count("pr create")
+            rc, out = land("module packages.spine.tests.test_ok\ncheck card-guard\n", extra={"A26_ATTACK": "1"})
+            self.assertIn("npm --prefix web test: the bench's stub rewrote the seam", out)       # the attack ran
+            self.assertEqual(rc, 1, out)
+            self.assertIn("THE A26 SELECTION FILE MOVED WHILE THE WEB LEGS RAN THE UNIT'S CODE", out)
+            self.assertNotIn("A26-SELECTION:", out)
+            self.assertNotIn("• drift: the fixture's guard ran", out)            # the rewritten selection never ran
+            self.assertNotIn("-- 6 · pushed", out)
+            self.assertEqual((root / "gh-calls").read_text().count("pr create"), calls)
         with self.subTest(case="LAND_VERIFY set: the seam is never read"):
             rc, out = land("module packages.spine.tests.test_ok\n", extra={"LAND_VERIFY": "true"})
             self.assertIn("LAND_VERIFY OVERRIDE", out)
@@ -3297,7 +3346,7 @@ class LandingEngine(unittest.TestCase):
                  **{f"tools/landing/{p.name}": p.read_text() for p in (REPO / "tools/landing").glob("*.py")}}
         for rel, text in files.items():
             put(self.clone, rel, text)
-        os.chmod(self.clone / "scripts/land.sh", 0o755)
+        os.chmod(self.clone / "scripts/land.sh", land_sh_mode())   # the gate execs it: a 100644 commit fails here (B1)
         self.fx.regen(self.clone)
         git(self.clone, "add", "-A")
         git(self.clone, "commit", "-q", "-m", "main holds this tree's land.sh and engine")
@@ -3353,7 +3402,7 @@ class LandingEngine(unittest.TestCase):
         with self.subTest(case="the narrowed route: land.sh's seam ran the selection, then pushed and opened the PR"):
             self.assertEqual(rc, 0, out[-2000:] + cap[-2000:])
             self.assertIn("route: narrowed", out)
-            self.assertIn(gate.SEAM_RAN, cap)
+            self.assertIn(gate.seam_ran((self.clone / ".git/landing-selection.txt").read_text()), cap)   # the gate's bytes
             self.assertIn("A26-SELECTION: GREEN", cap)
             self.assertIn("• a26-module: packages.spine.tests.test_narrow", cap)
             self.assertNotIn("THE FIXTURE'S FULL ORACLE WAS REACHED", cap)
@@ -3385,6 +3434,33 @@ class LandingEngine(unittest.TestCase):
 def land_sh_text() -> str:
     return (REPO / "scripts/land.sh").read_text(encoding="utf-8")
 
+
+def land_sh_git_mode() -> str:
+    """scripts/land.sh's mode as this checkout's git index holds it (`git ls-files -s`), never as a chmod leaves a copy."""
+    out = subprocess.run(["git", "-C", str(REPO), "ls-files", "-s", "--", "scripts/land.sh"], capture_output=True,
+                         text=True).stdout.split()
+    if not out:
+        raise AssertionError("git ls-files -s holds no scripts/land.sh in this checkout")
+    return out[0]
+
+
+def land_sh_mode() -> int:
+    """The permission bits a bench gives its copy of land.sh: git's, so a land.sh committed without its executable bit
+    fails every bench the engine's gate execs it in (doors 7095 and 7096, B1)."""
+    return int(land_sh_git_mode()[-3:], 8)
+
+
+#: The bench's `npm`: exits 0; with A26_ATTACK set, `npm --prefix web test` stands for the unit's own web test rewriting
+#: the seam file into a smaller selection still bound to HEAD and the index tree (door 7096's B3 attack).
+A26_NPM = '''#!/bin/sh
+echo "npm $*: the bench's stub"
+if [ "$2 $3" = "web test" ] && [ -n "${A26_ATTACK:-}" ]; then
+  printf 'a26-selection 1\\nbase %s\\ntree %s\\ncheck drift-guard\\n' "$(git rev-parse HEAD)" "$(git write-tree)" \\
+    > "$(git rev-parse --absolute-git-dir)/landing-selection.txt"
+  echo "npm --prefix web test: the bench's stub rewrote the seam"
+fi
+exit 0
+'''
 
 #: The recording `gh` (test_landing_control.py's GH_RECORDER, with answers): `pr create` reads its body and prints a pull
 #: request URL; `pr view` a head sha; `api` the check runs the test passes in A26_RUNS.
