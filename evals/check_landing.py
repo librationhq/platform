@@ -1039,9 +1039,10 @@ def check_trail(base: str, head: str, paths: list[str], session,
     its paths, the head's `SEALED` as Python executes it (the list check 1
     enforces) must list the same paths as the head's first plain
     `SEALED = …` assignment, which `sealed_at` reads without executing the
-    file; if they differ, check 6 refuses before anything else, so a later
-    binding, an augmented assignment, a call that changes the list or a data
-    file the module reads cannot change the sealed set unseen. The sealed
+    file; if they differ, check 6 refuses before anything else it does, with a
+    row or without one. So a later binding, an augmented assignment, a call
+    that changes the list or a data file the module reads, whenever it makes
+    the paths differ, is refused. The sealed
     part of the governed set is then that executed list joined with the
     base's first plain assignment. When the range touches tools/session.py,
     the first plain assignments at its two ends are compared too: if they
@@ -1049,11 +1050,11 @@ def check_trail(base: str, head: str, paths: list[str], session,
     tools/session.py with the count of paths removed and added, so adding a
     path to that list and removing one each need a row. For a base that
     itself passed this check as a head, its first plain assignment is the
-    list check 1 enforced there, so a range cannot ungovern a path that list
-    seals by deleting it in the same range. A base that did not (one older
-    than this check) is still read by its first plain assignment alone, and
-    a path it sealed other than through that assignment is not governed by
-    it.
+    list check 1 enforced on the run that passed it, so a range cannot
+    ungovern a path that list seals by deleting it in the same range. A base
+    that did not (one older than this check) is still read by its first plain
+    assignment alone, and a path it sealed other than through that assignment
+    is not governed by it.
 
     WHO CAN CAUSE EACH REFUSAL. Every one below is the pull request's: it
     deletes or rewrites the trail, breaks the chain, writes bytes the verifier
@@ -1063,7 +1064,9 @@ def check_trail(base: str, head: str, paths: list[str], session,
     refuses), makes the head's executed `SEALED` and its first plain
     assignment list different paths (through tools/session.py or a file it
     reads; one whose executed list depends on the run's environment is
-    refused on every run where the two differ), or touches a governed path,
+    refused on every run where the two differ, and passes this comparison on
+    a run where they agree), leaves in `SEALED` an object whose iteration
+    raises an `Exception` here, or touches a governed path,
     or changes which paths `SEALED`'s first plain assignment lists, with no
     row.
     None is a could-not-judge, so each exits 1; the ceiling below names how a
@@ -1091,27 +1094,42 @@ def check_trail(base: str, head: str, paths: list[str], session,
     statement of `verify()` ends this program when check 6 calls `verify()`,
     again with exit 0 and no check line printed. `SystemExit` passes this
     function's `except Exception`, `run()` and `main()`; `os._exit(0)` ends
-    the process at once without flushing, so when the output goes to a pipe
-    not even the range's header line appears."""
-    executed, written = frozenset(session.SEALED), sealed_at(head, trees[head])
+    the process at once without flushing, so with the output on a pipe or in
+    a file not even the range's header line appears, while under `-u` or on a
+    terminal that one line does. A third route lies in what tools/session.py
+    leaves in `SEALED`, whose iteration runs when a check reads it: raising
+    `SystemExit(0)` there, in check 6 as measured, ends this program the same
+    way. An object can also answer each reader differently, so that check 1
+    sees other paths than this comparison does; that is this ceiling too."""
+    try:
+        executed = frozenset(session.SEALED)
+    except Exception as exc:                                  # noqa: BLE001
+        return False, ["• T3 trail: ✗ REFUSED — tools/session.py at %s: SEALED as "
+                       "Python executes it could not be read as a set of paths "
+                       "(%s), so it cannot be compared with its first plain "
+                       "`SEALED = …` assignment" % (head[:12], type(exc).__name__)]
+    written = sealed_at(head, trees[head])
     if executed != written:
         return False, ["• T3 trail: ✗ REFUSED — tools/session.py at %s: SEALED as "
                        "Python executes it and its first plain `SEALED = …` "
                        "assignment list different paths (%d only in the executed "
                        "list, %d only in the assignment). Check 1 enforces the "
-                       "executed list, while check 6 reads the first plain "
-                       "assignment and the landing engine a first literal, so they "
-                       "must agree: change SEALED only through that assignment"
+                       "executed list, and a later range reads this head as its "
+                       "base by the first plain assignment, so the two must agree: "
+                       "change SEALED only through that assignment"
                        % (head[:12], len(executed - written), len(written - executed))]
     sealed = frozenset(session.SEALED) | sealed_at(base, trees[base])
     touched = sorted(p for p in paths if p in sealed or p in GOVERNED_FILES
                      or RULINGS_FILE.fullmatch(p))
     # ponytail: the base is read by its first plain assignment alone. That is
-    # check 1's list there only for a base that passed the comparison above as
-    # a head; a base older than this check that sealed a path other than
-    # through that assignment does not govern that path here. Upgrade, if such
-    # a base is ever judged again: execute the base's tools/session.py from its
-    # blob in a subprocess and join that list too.
+    # check 1's list there wherever the two agree, as they did on any run where
+    # that base passed the comparison above as a head; a base older than this
+    # check that sealed a path other than through that assignment does not
+    # govern that path here. The comparison sees only the paths `SEALED` yields
+    # when iterated, not an object that answers each reader differently, which
+    # is the ceiling below. Upgrade, if such a base is ever judged again:
+    # execute the base's tools/session.py from its blob in a subprocess and
+    # join that list too.
     if "tools/session.py" in paths:
         was, now = sealed_at(base, trees[base]), sealed_at(head, trees[head])
         if was != now:

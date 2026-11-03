@@ -1468,18 +1468,20 @@ class TheTrailCheck(unittest.TestCase):
     first plain assignment is shrunk in the same range that edits the path it
     dropped; `SEALED` is bound, where check 6 reads it, to anything but a
     literal list, tuple or set of strings; a range changes which paths
-    `SEALED`'s first plain assignment lists with no row; and the head's
+    `SEALED`'s first plain assignment lists with no row; the head's
     `SEALED` as Python executes it lists other paths than its first plain
-    assignment. Each refusal
+    assignment; and iterating that executed `SEALED` raises in check 6. Each
+    refusal
     the pull request can cause exits 1, within the ceiling that check 6's
-    docstring discloses and no test here asserts. Two routes in that ceiling
+    docstring discloses and no test here asserts. Routes in that ceiling
     end the checker with status 0 instead, with no check line printed: a
     module that `load()` executes, the verifier among them, whose
     module-level code raises `SystemExit(0)` or calls `os._exit(0)` ends it
     inside `load()`; and `raise SystemExit(0)` or `os._exit(0)` as the first
     statement of the verifier's `verify()` ends it when check 6 calls
     `verify()`, the first passing check 6's `except Exception`, `run()` and
-    `main()`, the second ending the process at once.
+    `main()`, the second ending the process at once; and an object left in
+    `SEALED` whose iteration raises `SystemExit(0)` in check 6.
 
     One bench per test; each further range, and each further base, is a
     detached commit, checked out before the run, because the checker loads
@@ -1687,9 +1689,9 @@ class TheTrailCheck(unittest.TestCase):
         assignment, with no row: a later binding, an augmented assignment,
         `.remove(...)`, `.append(...)`, `.extend(...)` from a data file, and a
         range that touches only the data file a hook base reads. Check 6
-        refuses each, naming the counts each way. The control: the hook base,
-        its data file empty, passes check 6 (W17 holds a first-plain-list
-        change with a row)."""
+        refuses each, naming the counts each way. The controls: the hook base,
+        its data file empty, passes check 6, and so does a change to the first
+        plain list itself with a row."""
         b, base = self.bench(2)
         src = (b.repo / "tools/session.py").read_text(encoding="utf-8")
         end = src.index("\n]\n", src.index("SEALED = [\n")) + 3
@@ -1706,6 +1708,11 @@ class TheTrailCheck(unittest.TestCase):
             self.assertEqual(0, r.returncode, r.stdout + r.stderr)
             self.assertIn(self.OK + " chain verifies over 2 row(s) at head (2 at base, its "
                           "bytes kept as a prefix); 0 governed path(s) touched", r.stdout)
+        with self.subTest("control: the first plain list changed, with a row"):
+            r = b.check(base, self.head(b, base, {
+                "tools/session.py": src.replace('    "AGENTS.md",\n', "", 1), TRAIL: _trail(3)}))
+            self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+            self.assertIn(self.OK + " chain verifies over 3 row(s) at head (2 at base", r.stdout)
         cases = {
             "a later binding": (base, 1, 0, {
                 "tools/session.py": after('SEALED = SEALED + ["code.py"]\n')}),
@@ -1751,6 +1758,30 @@ class TheTrailCheck(unittest.TestCase):
                 self.refused(r, "tools/session.py at %s: SEALED is a literal %s, not a "
                              "list, tuple or set of strings" % (head[:12], kind))
                 self.assertNotIn("SEALED as Python executes it", r.stdout)
+
+    def test_W19_a_SEALED_whose_iteration_raises_in_check_6_is_refused_and_is_no_could_not_judge(self):
+        """The failure site the comparison adds: `frozenset(session.SEALED)` runs
+        an iteration a pull request wrote. An `Exception` it raises there, the
+        checker's own `CannotRun` included, is check 6's refusal with exit 1,
+        never a could-not-judge and never the catch-all."""
+        b, base = self.bench(2)
+        src = (b.repo / "tools/session.py").read_text(encoding="utf-8")
+        hook = ("class _Raises(list):\n"
+                "    def __iter__(self):\n"
+                "        import sys\n"
+                '        if sys._getframe(1).f_code.co_name == "check_trail":\n'
+                "            raise %s\n"
+                "        return super().__iter__()\n"
+                "SEALED = _Raises(SEALED)\n")
+        kinds = {"TypeError": 'TypeError("a fictional fixture")',
+                 "CannotRun": 'sys.modules["__main__"].CannotRun("a fictional fixture")'}
+        for name, raised in kinds.items():
+            with self.subTest(name):
+                head = self.head(b, base, {"tools/session.py": src + hook % raised})
+                self.refused(b.check(base, head),
+                             "%s — tools/session.py at %s: SEALED as Python executes it could "
+                             "not be read as a set of paths (%s)" % (self.NO, head[:12], name),
+                             "check_landing: ✗ REFUSED — check(s) 6")
 
 
 if __name__ == "__main__":
