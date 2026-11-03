@@ -1430,12 +1430,12 @@ class ThePullRequestCannotTellGitWhatToSay(unittest.TestCase):
         """A tripwire on the source: `--text` on the two `git diff` calls that
         feed checks 4 and 5, and `ATTRIBUTE_FILE` defined."""
         text = CHECKER.read_text(encoding="utf-8")
-        self.assertIn('git("diff", "--no-renames", "--text", base, head, "--", path)', text)
-        self.assertIn('git("diff", "--no-renames", "--text", base, head)', text)
+        self.assertIn('git("diff", "--no-renames", "--ignore-submodules=none", "--text", base, head, "--", path)', text)
+        self.assertIn('git("diff", "--no-renames", "--ignore-submodules=none", "--text", base, head)', text)
         self.assertIn('ATTRIBUTE_FILE = ".gitattributes"', text)
         # NOT on the --numstat diff: that check's binary branch is a deliberate
         # safe refusal.
-        self.assertIn('git("diff", "--no-renames", "--numstat", base, head, "--", path)', text)
+        self.assertIn('git("diff", "--no-renames", "--ignore-submodules=none", "--numstat", base, head, "--", path)', text)
 
 
 
