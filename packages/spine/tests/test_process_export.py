@@ -55,9 +55,9 @@ class ProcessExport(unittest.TestCase):
         self.addCleanup(self._stop_db)
         with mock.patch.object(db_util, "_run", self._db_command):
             # Its OWN container, so the loopback binding below is this
-            # fixture's: a container another class left standing for reuse
-            # (db_util's per-worker template, 2026-11-03) publishes on every
-            # interface and is removed first, as start_db() used to.
+            # fixture's: a container an earlier class of this process left
+            # standing for reuse (db_util's template, 2026-11-03) publishes on
+            # every interface and is removed first, as start_db() used to.
             db_util.remove_container()
             db_util.start_db()
         bound = self._db_command(

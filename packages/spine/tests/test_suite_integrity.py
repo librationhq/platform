@@ -302,12 +302,12 @@ class SuiteIntegrityTest(unittest.TestCase):
         harmless collisions and buy nothing — a guard firing on a
         non-hazard is as dishonest as one that cannot fire.
 
-        (Dated 2026-11-03, suite-speed, maker 7108: the sentence above
-        about `docker rm -f -v` describes `start_db()` before that date.
-        It now terminates every client connection, drops `postgres` and
-        re-creates it from the worker's migrated template, so the database
-        is still destroyed between classes. Cluster-wide state is
-        fingerprinted and rebuilds the container when it differs; what the
+        (Dated 2026-11-03, suite-speed, makers 7108 and 7140: the sentence
+        above about `docker rm -f -v` describes `start_db()` before that date.
+        Within a process it now terminates every client connection, drops
+        `postgres` and re-creates it from the process's migrated template, so
+        the database is still destroyed between classes. Cluster-wide state
+        is fingerprinted and rebuilds the container when it differs; what the
         fingerprint does not see is named in `db_util.py`.)
 
         This guards the invariant the endpoints are harmless BECAUSE of,

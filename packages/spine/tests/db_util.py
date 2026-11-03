@@ -3,19 +3,31 @@
 # tests; drift between them is caught by both running migration zero).
 # Deps (psycopg) are REQUIRED: absence FAILS the suite, never skips (D-081.4).
 #
-# **ONE CONTAINER PER WORKER, ONE TEMPLATE PER MIGRATION SET, ONE CLONE PER
-# CLASS (suite-speed, maker 7108, 2026-11-03).** `start_db()` used to remove
-# and re-create the container and apply every migration, one `docker exec`
-# at a time — about a minute per class, and fixture time dominated the
-# suite. It now builds that exact database ONCE per worker (the old
-# protocol, unchanged: `_fresh_container()`), freezes it as a template named
-# by a digest of the migration files' bytes, and gives every later class
+# **ONE CONTAINER PER PROCESS, ONE TEMPLATE PER MIGRATION SET, ONE CLONE PER
+# CLASS (suite-speed, makers 7108 and 7140, 2026-11-03).** `start_db()` used to
+# remove and re-create the container and apply every migration, one `docker
+# exec` at a time — about a minute per class, and fixture time dominated the
+# suite. It now builds that exact database once per process (the old
+# protocol: `_fresh_container()`), freezes it as a template named by a digest
+# of the migration files' bytes, and gives every later class of that process
 # `postgres` re-created FROM that template after every client connection
 # is terminated. What the class sees is what the old protocol left; what
 # lives outside a database (roles, settings, tablespaces, other databases)
 # is fingerprinted when the template is built and compared before every
 # clone, and ANY difference rebuilds the container from nothing, exactly as
 # before. Witnesses: `test_db_template.py`.
+#
+# **THE CONTAINER DOES NOT OUTLIVE THE PROCESS THAT STARTED IT.** An exit hook,
+# registered at the process's first start, removes the container it started,
+# by id, in that process only, so a worker id per unit does not leave a
+# container and a volume per unit. Nothing is reused across processes: a
+# process's first `start_db()` removes whatever stands under the name and
+# builds. The hook does not run on SIGKILL, on Python's default SIGTERM or
+# after `os._exit`, and no signal handler is taken here, because tests install
+# their own. What such a death leaves stands until the shard runner's sweep or
+# the next `start_db()` under that worker id removes it by name; under a worker
+# id no runner owns and nothing runs again, nothing does.
+import atexit
 import hashlib
 import os
 import subprocess
@@ -52,11 +64,6 @@ TENANT = "00000000-0000-4000-8000-000000000001"  # Meridian Ridge (0001 seed)
 # flake on connect instead of measuring the lease.
 SERVER_ARGS = ("-c", "max_connections=150")
 
-#: The label that says "this protocol made this container, with this image
-#: and these server arguments, for this worker". A container without it (an
-#: older db_util's, `test_migration_release`'s own fixture, anything else
-#: under the name) is never reused: it is removed and rebuilt.
-LABEL = "libration.spine-test-db"
 _ADMIN_DSN = DSN.rsplit("/", 1)[0] + "/template1"
 
 
@@ -77,20 +84,16 @@ def _run(*args: str, stdin: bytes | None = None, timeout: int = 120):
 #: this file wanted that data to survive, and nothing anywhere reads it.
 #: The template lives inside the container's own anonymous volume, so it
 #: needs no volume of its own and goes with the container: no named volume
-#: exists for `-v` to miss.
+#: exists for `-v` to miss. `remove_container()` uses this by name, and the
+#: exit hook by the id this process started.
 _RM = ("docker", "rm", "-f", "-v")
-
-
-def _label() -> str:
-    args = repr((WORKER, IMAGE, SERVER_ARGS)).encode()
-    return f"{WORKER}:{hashlib.sha256(args).hexdigest()[:16]}"
 
 
 def _digest() -> str:
     """The migration set's identity: every file's name and bytes, in apply
     order. Read at CALL time, so a test that patches `MIGRATIONS` (a
     historical subset, an appended plant) gets its own template."""
-    h = hashlib.sha256(_label().encode())
+    h = hashlib.sha256()
     for mig in MIGRATIONS:
         data = Path(mig).read_bytes()
         h.update(b"\0" + Path(mig).name.encode() + b"\0")
@@ -130,15 +133,16 @@ def _template(digest: str) -> str:
 #: ponytail: those listings stand in for the whole filesystem; a `docker diff`
 #: baseline in the fingerprint is the upgrade, the day a test writes files.
 #:
-#: **A TEMPLATE AGES.** A clone's seeded rows carry the time the template was
-#: built, not the class's start, and the seeded `spine.operators` rows carry
-#: that build's random ids, where the old fixture minted both per class.
-#: Measured at fe53f429b, two builds 30 s apart: the data dumps differ only in
-#: `spine.schema_migrations`, `spine.send_policy`, `spine.tenants` and
-#: `spine.operators`. No `created_at`/`updated_at`/`applied_at` read of those
-#: tables' seeded rows was found in `packages/` (a grep, not a proof).
-#: ponytail: no cap on a template's age, and a container left standing can be
-#: days old; rebuild past N minutes if such a read ever appears.
+#: **A TEMPLATE AGES, FOR ONE PROCESS AT MOST.** A clone's seeded rows carry the
+#: time the template was built, not the class's start, and the seeded
+#: `spine.operators` rows carry that build's random ids, where the old fixture
+#: minted both per class. Measured at fe53f429b, two builds 30 s apart: the data
+#: dumps differ only in `spine.schema_migrations`, `spine.send_policy`,
+#: `spine.tenants` and `spine.operators`. No `created_at`/`updated_at`/
+#: `applied_at` read of those tables' seeded rows was found in `packages/` (a
+#: grep, not a proof).
+#: ponytail: no cap on a template's age inside a process; a shard's length is
+#: the bound. Rebuild past N minutes if such a read ever appears.
 _CLUSTER = """
 SELECT md5(coalesce(string_agg(x, E'\\n' ORDER BY x), '')) FROM (
  SELECT 'role ' || row(rolname, rolsuper, rolinherit, rolcreaterole,
@@ -172,8 +176,7 @@ SELECT md5(coalesce(string_agg(x, E'\\n' ORDER BY x), '')) FROM (
         AND d.oid = c.objoid
    LEFT JOIN pg_tablespace t ON c.classoid = 'pg_tablespace'::regclass
         AND t.oid = c.objoid
-  WHERE d.datname IS NULL
-     OR (d.datname <> 'postgres' AND d.datname NOT LIKE 'spine\\_tmpl\\_%')
+  WHERE d.datname IS DISTINCT FROM 'postgres'
  UNION ALL SELECT 'seclabel ' || row(classoid::regclass, objoid, provider,
         label)::text FROM pg_shseclabel
  UNION ALL SELECT 'template1 ' || row(
@@ -192,7 +195,16 @@ SELECT md5(coalesce(string_agg(x, E'\\n' ORDER BY x), '')) FROM (
 
 #: Who called `start_db()` last in this process — named in the rebuild
 #: notice, so a class that changes cluster-level state is named by the run.
-_last_caller = "an earlier process"
+_last_caller: str | None = None
+#: What this process started: the id `docker run` printed, and the pid that ran
+#: it. A forked child inherits both and the hook, so the pid is what keeps its
+#: end from removing its parent's container, and None is what registers the
+#: hook only once.
+_started_id: str | None = None
+_started_pid: int | None = None
+#: The template: (digest, the cluster's fingerprint when it was frozen,
+#: `postgres`'s own description). None until this container's `_freeze` ends.
+_frozen: tuple[str, str, str | None] | None = None
 
 
 def _admin():
@@ -214,28 +226,45 @@ def _clone(conn, template: str, comment: str | None) -> None:
     _end_connections(conn)
     conn.execute(f'CREATE DATABASE postgres TEMPLATE "{template}"')
     if comment is not None:  # initdb's own words on `postgres`, carried over
-        _comment(conn, "postgres", comment)
+        from psycopg import sql
+        conn.execute(sql.SQL("COMMENT ON DATABASE postgres IS {}").format(
+            sql.Literal(comment)))
 
 
-def _comment(conn, database: str, text: str) -> None:
-    from psycopg import sql
-    conn.execute(sql.SQL("COMMENT ON DATABASE {} IS {}").format(
-        sql.Identifier(database), sql.Literal(text)))
+def _remove_started() -> None:
+    """The exit hook: remove what this process started, by id, because under
+    the name there may be a fixture's own container it did not start. A failed
+    removal is a leak, so it is said; it never moves the exit status."""
+    if _started_pid != os.getpid():
+        return
+    try:
+        r = _run(*_RM, _started_id)
+        failed = r.stderr.decode(errors="replace") if r.returncode else None
+    except Exception as e:  # a timeout; docker gone from PATH
+        failed = repr(e)
+    if failed is not None:
+        print(f"db_util: worker {WORKER}: container {_started_id} not removed "
+              f"at exit: {failed}", file=sys.stderr, flush=True)
 
 
 def _fresh_container() -> None:
-    """The pre-template protocol, unchanged: a new container, readiness, and
-    every migration applied to `postgres` one `docker exec psql` at a time."""
+    """The pre-template protocol: a new container, readiness, and every
+    migration applied to `postgres` one `docker exec psql` at a time. The new
+    container is recorded before anything can fail, so the hook owns it."""
+    global _started_id, _started_pid, _frozen
+    _frozen = None
     _run(*_RM, CONTAINER)
     # timeout 600: a cold CI runner's first image pull rides this call
     # (the pass-1 door's F6).
     r = _run("docker", "run", "-d", "--name", CONTAINER,
-             "--label", f"{LABEL}={_label()}",
              "-e", "POSTGRES_PASSWORD=test", "-p", f"{PORT}:5432", IMAGE,
              *SERVER_ARGS,
              timeout=600)
     if r.returncode != 0:
         raise RuntimeError(f"container start failed: {r.stderr.decode()}")
+    if _started_pid is None:
+        atexit.register(_remove_started)
+    _started_id, _started_pid = r.stdout.decode().strip(), os.getpid()
     for _ in range(60):
         if _run("docker", "exec", CONTAINER, "pg_isready", "-U",
                 "postgres").returncode == 0:
@@ -258,10 +287,11 @@ def _build(digest: str) -> None:
 
 def _freeze(digest: str) -> None:
     """Freeze the freshly migrated `postgres` as the template: renamed (so
-    the one built by the old protocol is never itself handed out), closed to
-    connections, and described by the digest, the cluster's fingerprint
+    the one built by the old protocol is never itself handed out) and closed
+    to connections. `_frozen` keeps the digest, the cluster's fingerprint
     taken now, and `postgres`'s own description (initdb writes one, and a
     database made by CREATE DATABASE has none)."""
+    global _frozen
     import psycopg
     template = _template(digest)
     with _admin() as conn:
@@ -280,8 +310,8 @@ def _freeze(digest: str) -> None:
         conn.execute(f'ALTER DATABASE "{template}" '
                      "WITH IS_TEMPLATE true ALLOW_CONNECTIONS false")
         fingerprint = conn.execute(_CLUSTER).fetchone()[0]
-        _comment(conn, template, f"{digest} {fingerprint} {comment or ''}")
         _clone(conn, template, comment)
+    _frozen = (digest, fingerprint, comment)
 
 
 def _end_connections_on_postgres(conn) -> None:
@@ -291,18 +321,19 @@ def _end_connections_on_postgres(conn) -> None:
 
 
 def _reuse(digest: str) -> str | None:
-    """Clone if the standing container and its template are provably this
-    protocol's, for these migrations, over an unchanged cluster. Returns
+    """Clone if the name's running container is the one this process started,
+    its template is for these migrations, and the cluster is unchanged (the
+    fingerprint's `database` term sees a template dropped or altered). Returns
     None on success, else the reason the container must be rebuilt."""
     import psycopg
-    seen = _run("docker", "inspect", "--format",
-                '{{.State.Running}} {{index .Config.Labels "' + LABEL + '"}}',
+    if _started_pid != os.getpid():
+        return "this process has started no container"
+    seen = _run("docker", "inspect", "--format", "{{.Id}} {{.State.Running}}",
                 CONTAINER)
-    if seen.returncode != 0:
-        return "no container"
-    if seen.stdout.decode().split() != ["true", _label()]:
-        return "the container is not running or is not this protocol's"
-    template = _template(digest)
+    if seen.stdout.decode().split() != [_started_id, "true"]:
+        return "the name's container is not the running one this process started"
+    if _frozen is None or _frozen[0] != digest:
+        return "no template for these migration files"
     try:
         conn = _admin()
     except psycopg.OperationalError:
@@ -310,43 +341,37 @@ def _reuse(digest: str) -> str | None:
         # is rebuilt rather than waited for; add a bounded wait if it shows.
         return "the server does not answer"
     with conn:
-        row = conn.execute(
-            "SELECT shobj_description(oid, 'pg_database') FROM pg_database "
-            "WHERE datname = %s AND datistemplate AND NOT datallowconn",
-            (template,)).fetchone()
-        if row is None:
-            return "no template for these migration files"
-        parts = (row[0] or "").split(" ", 2)
-        made_for, fingerprint, comment = parts + [""] * (3 - len(parts))
-        if made_for != digest:
-            return "the template's description does not carry this digest"
-        if fingerprint != conn.execute(_CLUSTER).fetchone()[0]:
-            return f"cluster-level state changed after {_last_caller}"
-        _clone(conn, template, comment or None)
+        if _frozen[1] != conn.execute(_CLUSTER).fetchone()[0]:
+            return "cluster-level state changed"
+        _clone(conn, _template(digest), _frozen[2])
     return None
 
 
 def start_db() -> None:
     """Give the calling class a fresh `postgres`, exactly as the full
-    migration run leaves it, on this worker's container."""
+    migration run leaves it, on the container this process started. A
+    process's first build is silent; every later one names its reason, the
+    class before it and the class it is for."""
     global _last_caller
     caller = sys._getframe(1)
+    module = caller.f_globals.get("__name__")
+    name = f"{module}:{caller.f_code.co_qualname}"
     digest = _digest()
     why = _reuse(digest)
     if why is not None:
-        if why != "no container":
-            print(f"db_util: worker {WORKER}: {why}; rebuilding {CONTAINER}",
+        if _last_caller is not None:
+            print(f"db_util: worker {WORKER}: {why}, after {_last_caller}; "
+                  f"rebuilding {CONTAINER} for {name}",
                   file=sys.stderr, flush=True)
         _build(digest)
-    module = caller.f_globals.get("__name__")
-    _last_caller = f"{module}:{caller.f_code.co_qualname}"
+    _last_caller = name
 
 
 def stop_db() -> None:
     """End the class's database: every client connection terminated and
     `postgres` dropped, so nothing the class made can be read again. The
-    container and its template stay for the next `start_db()`; the shard
-    runner's sweep (or `remove_container()`) removes them with `-v`."""
+    container and its template stay for this process's next `start_db()`; the
+    exit hook removes them with `-v` when the process ends."""
     import psycopg
     try:
         with _admin() as conn:
@@ -356,8 +381,9 @@ def stop_db() -> None:
 
 
 def remove_container() -> None:
-    """Remove this worker's container and its volume — what `stop_db()` did
-    before the template: for a fixture that needs the NAME itself free
-    (`test_migration_release`) or its own fresh container
-    (`test_process_export`)."""
+    """Remove whatever stands under this worker's name, and its volume — what
+    `stop_db()` did before the template: for a fixture that needs the NAME
+    itself free (`test_migration_release`) or its own fresh container
+    (`test_process_export`). The recorded id then names nothing, so the next
+    `start_db()` rebuilds and the hook's removal finds nothing to remove."""
     _run(*_RM, CONTAINER)
