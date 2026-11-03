@@ -10,8 +10,9 @@ Standard library only; 3.12.
 
   python3 evals/t3_trail.py [FILE]   # default: exchange/T3_TRAIL.md
 
-  exit 0  prints the row count and the last row's SHA-256 (the anchor line
-          the founder copies at a weekly sitting)
+  exit 0  prints one line: the row count and the last row's SHA-256. The
+          design the founder adopted takes that line as the anchor he
+          records at each weekly sitting, once he seats §18's text for it
   exit 1  prints the first defect found
 
 `verify(data)` is the whole check. This program's own `main()` calls it, and
