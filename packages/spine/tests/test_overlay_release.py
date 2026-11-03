@@ -1198,7 +1198,7 @@ _WEB_END = ["report.received", "redirect.handoff_progress", "page.sent",
 # and message). No two bodies act at once; only their waits overlap. Each test
 # then raises its OWN body's failure, so a red names its scenario.
 #
-# Failure modes, written before the code, and what holds each:
+# How this could go wrong, each named first, and what holds it:
 #  1. a test reports green though its body never ran or never ended: every
 #     outcome starts as an error, and only a body that returns having passed
 #     at least one of its waits clears it (each of the eight has one or more);
