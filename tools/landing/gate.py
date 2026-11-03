@@ -9,7 +9,7 @@ A26 (the founder's ruling; root's reading in its record): before land.sh runs, t
 (`selection.compute`) over the clone's HEAD and the run's stamped tree, and refuses unless it is byte for byte the one
 `run` stamped (and so the one the signing door read in the package). A narrowed selection is written to
 `.git/landing-selection.txt` and handed to land.sh through its one A26 seam (`LAND_SELECTION`), which replaces the full
-oracle's line alone; land.sh still binds, commits, pushes and opens the pull request itself. A widened selection runs
+oracle's line alone; land.sh itself still binds, commits, pushes and opens its PR. A widened selection runs
 land.sh exactly as before, with `LAND_SELECTION` removed from its environment. The capture reading accepts, for each
 route, only that route's own success form; the merge reading after the pull request opens (CI on its head, every check
 run derived from the workflows `completed|success`, the signing door SAFE, the basis read) is unchanged, and a narrowed
@@ -104,6 +104,8 @@ def check_run_names(repo) -> list:
     return sorted(out)
 
 
+ROUTE_SAYS = {"narrowed": "land.sh's A26 seam runs the selection in place of the full oracle; CI's full run is the gate of record",
+              "widened": "land.sh runs the full oracle, unchanged"}
 #: land.sh's line when its A26 seam ran the selection (scripts/land.sh, step 4a).
 SEAM_RAN = "-- 4a · A26 SEAM: the local step runs the engine's saved selection"
 
@@ -190,9 +192,7 @@ def gate(c, message: Path, capture: Path, digest: str, today: str, poll=60, time
         seam = Path(gd.stdout.strip()) / "landing-selection.txt"
         seam.write_text(selection.seam(rec, c.head, st["tree"]), encoding="utf-8")
         env["LAND_SELECTION"] = str(seam)
-    print(f"  route: {rec['route']} — " + ("land.sh's A26 seam runs the selection in place of the full oracle; CI's full "
-                                           "run on the pull request is the gate of record" if rec["route"] == "narrowed"
-                                           else "land.sh runs the full oracle, unchanged"))
+    print(f"  route: {rec['route']} — {ROUTE_SAYS[rec['route']]}")
     land_sh = c.clone / "scripts/land.sh"
     print(f"  land.sh: the merged tree's own scripts/land.sh (sha256 {sha256(land_sh.read_bytes())[:16]}), as the windows "
           f"ran it; the basis read by main's own check_landing.py: {b.stdout.strip()[:120]}")

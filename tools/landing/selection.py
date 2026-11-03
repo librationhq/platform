@@ -32,8 +32,8 @@ ROOTS = ("", TESTS, "evals/", "tools/")
 #: their distributions install under another name. Anything else outside the tree and the stdlib is unresolved.
 ALIASES = {"psycopg": ("psycopg", "psycopg_binary"), "fastapi": ("fastapi", "starlette", "pydantic"),
            "uvicorn": ("uvicorn",), "procrastinate": ("procrastinate",), "httpx": ("httpx",)}
-#: The guard set, by name (A26's reading): fictional register and pii, the tenancy guard (with its coherence twin),
-#: suite integrity, archmap and stranger; then the suites measured to read the paths the engine writes itself
+#: The guard set, by name, as A26's reading lists it: test_fictional_register, test_pii, test_tenancy_guard (with
+#: test_tenant_coherence), test_suite_integrity, test_archmap, test_stranger*; then the suites measured to read the paths the engine writes itself
 #: (fix_plan.md, session/HANDOFF_LOG.md, the carried evidence and READMEs) — FINAL.md gives the measurement.
 GUARD_MODULES = ("test_fictional_register", "test_pii", "test_tenancy_guard", "test_tenant_coherence",
                  "test_suite_integrity", "test_archmap", "test_stranger", "test_stranger_ceremony",
@@ -254,7 +254,7 @@ def compute(repo, base, tree, exempt=frozenset()) -> dict:
         if t in changed_tests:
             picked[mod] = "changed test module"
         elif hit:
-            picked[mod] = "imports: " + " -> ".join(ch[hit[0]])
+            picked[mod] = "imports " + " -> ".join(ch[hit[0]])
         else:
             cls = sorted(set().union(*(g.classes.get(f, set()) for f in ch if f == t or f.startswith(TESTS))))
             if cls:
@@ -278,7 +278,7 @@ def compute(repo, base, tree, exempt=frozenset()) -> dict:
 
 
 def dumps(rec) -> str:
-    """The saved record: every key but the exempted paths (dry carries the signing door's placeholder in their place)."""
+    """The saved record: every key but the exempted paths (at dry, a placeholder stands for the signing door's report)."""
     return json.dumps({k: v for k, v in rec.items() if not k.startswith("_")}, indent=1, sort_keys=True) + "\n"
 
 
@@ -316,10 +316,11 @@ def exempt_paths(c, w) -> set:
 def seam(rec, base, tree) -> str:
     """The file land.sh's seam reads: the header binding it to HEAD and the index tree, then the entries."""
     body = [f"check {n}" for n, _ in rec["checks"]] + [f"module {m}" for m, _ in rec["modules"]]
+    text = "\n".join([HEADER, f"base {base}", f"tree {tree}", *body]) + "\n"
     bad = [x for x in body if not ENTRY.match(x)]
     if bad:
         refuse(f"a selection entry is not of the seam's form: {bad[0]!r}")
-    return "\n".join([HEADER, f"base {base}", f"tree {tree}", *body]) + "\n"
+    return text
 
 
 def runner(path) -> int:

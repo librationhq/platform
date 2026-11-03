@@ -3112,7 +3112,7 @@ class LandingEngine(unittest.TestCase):
             rec = self.a26_select(self.a26_repo(mods), {"packages/spine/leaf.py": "X = 2\n"})
             self.assertEqual(rec["route"], "narrowed", rec["widen"])
             self.assertEqual(mods_of(rec).get("packages.spine.tests.test_far"),
-                             "imports: packages/spine/tests/test_far.py -> packages/spine/mid.py -> packages/spine/leaf.py")
+                             "imports packages/spine/tests/test_far.py -> packages/spine/mid.py -> packages/spine/leaf.py")
             self.assertNotIn("packages.spine.tests.test_none", mods_of(rec))
             for name in selection.GUARD_MODULES + selection.READS_ENGINE_PATHS:       # e1: every guard, every time
                 self.assertTrue(mods_of(rec).get(f"packages.spine.tests.{name}", "").startswith("guard: "), name)
@@ -3188,7 +3188,7 @@ class LandingEngine(unittest.TestCase):
         self.assertEqual(gate.capture_state("A26-SELECTION: GREEN\n")[0], None)                # never the narrowed form
 
     def a26_bench(self):
-        """A throwaway repository with land.sh as this tree holds it, a local bare origin, and `gh`/`npm` stubs on PATH:
+        """A scratch repo holding land.sh as this tree holds it, a local bare origin, and `gh`/`npm` stubs on PATH:
         the recording `gh` (as test_landing_control.py's GH_RECORDER) answers `pr create` with a pull request URL."""
         root = Path(tempfile.mkdtemp(dir=self.tmp))
         d = root / "repo"
@@ -3235,7 +3235,7 @@ class LandingEngine(unittest.TestCase):
             elif seam_path.exists():
                 seam_path.unlink()
             msg = root / "msg.txt"
-            msg.write_text(f"a26 bench case {next(n)}\n\nThe bench.\n\nLanding-Basis: unattended · ruling 19 of 2026-09-13"
+            msg.write_text(f"a26 bench case {next(n)}\n\nThe bench.\n\nLanding-Basis: unattended · the bench's own"
                            "\nClaude-Session: https://claude.ai/code/session_fixture\nCo-Authored-By: Fixture "
                            "<fixture@example.edu>\n")
             p = subprocess.run(["bash", str(d / "scripts/land.sh"), str(msg)], cwd=d, capture_output=True, text=True,
@@ -3287,7 +3287,7 @@ class LandingEngine(unittest.TestCase):
     def test_a26_a_real_engine_landing_takes_the_narrowed_route_pushes_and_opens_the_pull_request(self):
         """The bridge's witness: `dry`, `run` and `gate` over a unit that changes one Python module, on a main whose
         scripts/land.sh and tools/landing are this tree's, take the narrowed route; land.sh itself binds, commits, pushes to
-        the local bare origin and opens the pull request (the `gh` stub records it); the merge reading then needs every
+        the local bare origin and opens its PR (the `gh` stub records it); the merge reading then needs every
         derived check run green (e3: one `completed|failure` refuses). A changed selection between `run` and `gate`
         refuses. checks.origin is stubbed in the gate leg (its refusals have their own witnesses above) so that the url
         rewrite to the bare origin can stand for land.sh's real fetch and push."""
@@ -3307,7 +3307,7 @@ class LandingEngine(unittest.TestCase):
         self.assertEqual(rc, 0, out[-1500:])
         self.assertIn("A26 selection", out)
         self.assertIn(": narrowed,", out)
-        self.assertIn("module packages.spine.tests.test_narrow  <- imports: packages/spine/tests/test_narrow.py -> "
+        self.assertIn("module packages.spine.tests.test_narrow  <- imports packages/spine/tests/test_narrow.py -> "
                       "packages/spine/narrow_mid.py -> packages/spine/narrow.py", out)
         o = self.root / "out"
         self.assertIn("Under the founder's ruling A26 the gate's local step runs a narrowed selection",
@@ -3331,7 +3331,9 @@ class LandingEngine(unittest.TestCase):
                **{k: v for k, v in ENV.items() if k.startswith("GIT_")}}
 
         def gating(check="success"):
-            with mock.patch.dict(os.environ, {**env, "A26_CHECK": check}), self.host("/bin/zsh\n"), \
+            names = gate.check_run_names(self.clone)          # the fixture workflow's runs, the first one's conclusion `check`
+            runs = "\n".join(f"{x}|completed|{check if k == 0 else 'success'}" for k, x in enumerate(names))
+            with mock.patch.dict(os.environ, {**env, "A26_RUNS": runs}), self.host("/bin/zsh\n"), \
                     mock.patch.object(checks, "origin", lambda c: None):
                 return self.engine("gate")
         st_path = o / "run/RUN-STAMP.json"
@@ -3375,7 +3377,7 @@ class LandingEngine(unittest.TestCase):
         with self.subTest(case="e3: one derived check run completed|failure refuses the merge reading"):
             self.assertIn("check run: shard 1 of 2 — completed|failure", out)
             self.assertIn("RULING 13 — suite: NOT GREEN", out)
-            self.assertIn("REFUSE: ruling 13's three conditions do not all read as held", out)
+            self.assertRegex(out, r"REFUSE: ruling 13.s three conditions do not all read as held")
 
 
 def land_sh_text() -> str:
@@ -3383,14 +3385,13 @@ def land_sh_text() -> str:
 
 
 #: The recording `gh` (test_landing_control.py's GH_RECORDER, with answers): `pr create` reads its body and prints a pull
-#: request URL; `pr view` a head sha; `api` the fixture workflow's three check runs, the first one's conclusion from
-#: A26_CHECK.
+#: request URL; `pr view` a head sha; `api` the check runs the test passes in A26_RUNS.
 A26_GH = '''#!/bin/sh
 printf '%s\\n' "$*" >> "$A26_GH_CALLS"
 case "$1 $2" in
   "pr create") cat > /dev/null; echo "https://github.com/librationhq/platform/pull/7" ;;
   "pr view") echo 0123456789abcdef0123456789abcdef01234567 ;;
-  "api "*) printf 'shard 1 of 2|completed|%s\\nshard 2 of 2|completed|success\\nthe deterministic checker|completed|success\\n' "${A26_CHECK:-success}" ;;
+  "api "*) printf '%s\\n' "$A26_RUNS" ;;
 esac
 exit 0
 '''

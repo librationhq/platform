@@ -505,7 +505,7 @@ fi
 # ── 4a · A26's SEAM — LAND_SELECTION, one disclosed input, added 2026-11-03 ─────
 # The founder's ruling A26: CI's full run on the pull request is the gate of
 # record, and the local step may run the landing engine's saved selection (the
-# changed and importing test modules plus the guard set) in place of the full
+# test modules the changed paths reach, and the guard set) in place of the full
 # oracle. This seam replaces ONE line below — `python3 evals/run_evals.py` —
 # and nothing else: the binding, the order, the web legs, the fetch, the push
 # and the pull request are this file's own, as without it. LAND_VERIFY, its

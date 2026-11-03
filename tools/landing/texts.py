@@ -99,8 +99,8 @@ def numbers_sentence(c, f) -> str:
 def sel_digest(sel) -> str:
     """A26's selection named with its counts, each saying what it counts (operator words, A6)."""
     from .selection import digest
-    return (f"selection {digest(sel)}: {plural(len(sel['modules']), 'test module')} of the suite's {fmt(sel['population'])}, "
-            f"{plural(len(sel['checks']), 'oracle row')}")
+    mods, rows = plural(len(sel["modules"]), "test module"), plural(len(sel["checks"]), "oracle row")
+    return f"selection {digest(sel)}: {mods} of the suite's {fmt(sel['population'])}, {rows}"
 
 
 def local_step(c) -> str:
@@ -348,9 +348,9 @@ def basis_value(c, f, records=False) -> str:
     sd = c.lanes_all[0]                   # the code lane's first report: the signing door's (a placeholder at dry)
     f13, l13 = ruling_line(c, 13)
     sel = c.facts.get("selection") or {}
-    verdict = (f"the full oracle's verdict in CI's run on the pull request, the gate's capture holding A26's narrowed "
-               f"local selection ({sel_digest(sel)})" if sel.get("route") == "narrowed" else
-               "the oracle's verdict in the gate's capture and in CI")
+    verdict = "the oracle's verdict in the gate's capture and in CI"
+    if sel.get("route") == "narrowed":
+        verdict = f"the full oracle's verdict in CI's run on the pull request, the gate's capture holding A26's {sel_digest(sel)}"
     cond = (f"meeting ruling 13 ({f13}:{l13}) three ways: {verdict}; "
             f"a checker that wrote none of it signed, door {sd['agent']}'s report, `{sd['name']}`, SAFE, in this commit; "
             "and the basis declared here")
