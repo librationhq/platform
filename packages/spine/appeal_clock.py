@@ -48,10 +48,10 @@ per appeal ever, `page_one_per_subject`), written to the on-call contact:
     ponytail: the read restates the report mixes passes 1b and 1c nominate;
     `test_o10*` go red if a pass moves. A shared predicate if
     `triage/handoff.py` is ever opened to this unit. It leaves out pass 1c's
-    render-seal term: the render route refuses a card at overlay `none`, and it moves an engaged card
-    to `contact_attempted` in the seal's transaction, so this shape never sits
-    `engaged` with a seal. It also leaves out pass 1c's age: a young card is
-    the handoff's wait, not this lane's.
+    render-seal term: the render route refuses a card at overlay `none`, and
+    it moves an engaged card to `contact_attempted` in the seal's transaction,
+    so this shape never sits `engaged` with a seal. It also leaves out pass
+    1c's age: a young card is the handoff's wait, not this lane's.
   * AFTER HOURS (`window_at` says so, or the campus has no window): on the
     next sweep under the row `appeal_after_hours_pickup` = `at_once`; under
     `next_opening`, not until the window opens, then the business-hours clock
@@ -197,12 +197,12 @@ def sweep(conn, *, tenant_id: str, window_at=None, now=None, at=None) -> dict:
             "        (o.payload->'provenance'->>'time')::timestamptz), "
             "  COALESCE((o.payload->'tripwire'->>'hit')::boolean, false), "
             # the handoff's own danger shapes: see THE PICKUP CLOCK above.
-            # The second arm needs no anchor term: an un-anchored first appeal
-            # is the first arm's, and a joined one has the first's sealed hit.
+            # The first arm needs no report term: an un-anchored appeal's card
+            # never holds a report. The second needs no anchor term: an
+            # un-anchored first appeal is the first arm's, and a joined one
+            # has the first's sealed hit.
             "  t.synthetic AND (("
             "  a.concerns ? 'uncovered_claim' "
-            "  AND NOT EXISTS (SELECT 1 FROM spine.reports r "
-            "    WHERE r.tenant_id = a.tenant_id AND r.card_id = a.card_id) "
             "  AND NOT EXISTS (SELECT 1 FROM spine.appeals b "
             "    WHERE b.tenant_id = a.tenant_id AND b.card_id = a.card_id "
             "    AND b.created_at < a.created_at) "

@@ -332,6 +332,27 @@ class AppealClock(unittest.TestCase):
         self._sweep(t, at, window, now=at)
         self.assertEqual(len(self._sent(t, a, "appeal_pickup")), 1)
 
+    def test_p2_NEXT_OPENING_an_appeal_after_the_OPENING_keeps_its_clock(self):
+        """Failure mode: under `next_opening`, an appeal opened after the
+        window opened has its clock counted from the opening, so it pages
+        early. Construction: a window open since an hour before her appeal,
+        the organ at her origin + 14 and + 15 minutes. Surfaces: her pickup
+        pages. Red under the `opening > origin` term removed."""
+        self._policy("appeal_after_hours_pickup", {"rule": "next_opening"})
+        t, _, _ = self._campus()
+        a = self._open(t)["appeal_id"]
+        o = self._origin(t, a)
+        opening = (o - timedelta(hours=1)).replace(second=0, microsecond=0)
+
+        def window(moment):
+            return "business_hours" if moment >= opening else "after_hours"
+        at = o + timedelta(minutes=14)
+        self._sweep(t, at, window, now=at)
+        self.assertEqual(self._sent(t, a), [], "paged before her own 15")
+        at = o + timedelta(minutes=15)
+        self._sweep(t, at, window, now=at)
+        self.assertEqual(len(self._sent(t, a, "appeal_pickup")), 1)
+
     # ── P3 · what stops it, and what does not ───────────────────────────
     def test_p3_an_ANSWER_stops_the_pickup_clock(self):
         t, primary, _ = self._campus()
@@ -958,8 +979,10 @@ class AppealClock(unittest.TestCase):
         Construction: a `member_sms` report written by the damper, the appeal
         opened by the organ the door calls (a text gets no receipt today, so
         no door reaches this; the read keeps it right for the day one does).
-        Surfaces: every beat's errors, pages by kind. Expected to fail against
-        the organ of round 3 on two pages."""
+        The organ swept alone first, since in a beat the handoff pages it
+        before this organ reads. Surfaces: the lone sweep's pages, every
+        beat's errors, pages by kind. Expected to fail against the organ of
+        round 3 on two pages."""
         from packages.spine.intake import damper
         t, _, _ = self._campus()
         self._on(t)
@@ -971,6 +994,10 @@ class AppealClock(unittest.TestCase):
         opened = self._open(t, words=DANGER, by=None,
                             report_id=r["report_id"])
         card = opened["card_id"]
+        self._sweep(t, self._origin(t, opened["appeal_id"])
+                    + timedelta(seconds=30), AFTER_HOURS)
+        self.assertEqual(self._sent(t, opened["appeal_id"], "appeal_pickup"),
+                         [], "this lane paged a card pass 1b takes")
         for _ in range(3):
             self._beat_law(t, card, opened["appeal_id"])
         self.assertEqual(self._pages_on(t, card, opened["appeal_id"]),
@@ -1486,6 +1513,22 @@ class AppealClock(unittest.TestCase):
         rows = self._q("SELECT DISTINCT contact_ref FROM spine.pages WHERE "
                        "tenant_id = %s", ta, tenant=ta)
         self.assertLessEqual({r for (r,) in rows}, {pa, sa})
+
+    def test_l1_a_campus_with_NO_CONTACT_says_so_and_pages_no_one(self):
+        """Failure mode: a campus with no on-call contact raises inside the
+        sweep, or pages a seat it invented. Construction: a fresh campus with
+        no contact row, its appeal, the organ at origin + 24h01m. Surfaces:
+        the organ's return, the appeal's pages and seals. Red under the
+        early return removed. Neither clock runs on such a campus, and the
+        return says so every beat: the limit is the design's, not this
+        test's."""
+        t, _, _ = self._campus(contact=False)
+        a = self._open(t)["appeal_id"]
+        out = self._sweep(t, self._origin(t, a) + timedelta(hours=24,
+                                                            minutes=1))
+        self.assertEqual(out["unconfigured"], "oncall_contact", out)
+        self.assertEqual(self._sent(t, a), [])
+        self.assertEqual(self._routed(t, a), [])
 
     # ── L2, L3 · no task, content-minimal, counts only ──────────────────
     def test_l3_PAGES_and_SEALS_are_CONTENT_MINIMAL_and_returns_COUNTS(self):
