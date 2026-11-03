@@ -2,8 +2,9 @@
 #
 # The unit is the plan's J2: journey two's arm for unavailable staff, the capability ledger's row of that name. The
 # engine's id admits capitals, digits and hyphens, so the id spells the row out. The tag and the glob use the same form.
-# The glob opens and closes on a hyphen and fnmatch reads it with case, so it picks up only the saves written for this
-# unit: no save named for another unit matches it, and none of this unit's names matches another manifest's glob.
+# The glob opens and closes on a hyphen and fnmatch reads it with case, so it picks up only names that hold the tag between
+# hyphens. When the landing prep measured it, no save named for another unit matched it, and none of this unit's names
+# matched another manifest's glob.
 #
 # It sits in the unit's own tree, so it cannot name its own tip: `tip = "self"`, and the hand passes `--tip <sha>`,
 # the head of [unit].branch on origin, which the engine checks by ls-remote.
@@ -12,9 +13,12 @@
 # DOOR-J2-UNAVAILABLE-banner[-rN]-NNNN.md ([records].door_tag) and naming the final maker's report by its file name.
 # `signing_door` is absent at dry and named before `run`.
 #
-# The final maker: the report of the landing-prep maker whose one commit adds this manifest. It is saved by the hand
-# after that commit, so its sha256 is pinned at the dry run ("at-dry", admitted only with `tip = "self"`). That commit
-# changes nothing but this file: the unit's own commits, and the map they regenerated, are as the fresh doors read them.
+# The final maker: the report of the second landing-prep maker, whose last commit re-words this manifest. It is saved by
+# the hand after that commit, so its sha256 is pinned at the dry run ("at-dry", admitted only with `tip = "self"`). The
+# first prep's one commit added this file. The second prep's two commits change one comment line of the module, the
+# fold's citation, and this file. The unit's own commits, and the map they regenerated, are as the fresh doors read them,
+# and the module's syntax tree at this tip is the one they read. In the rows below "this prep" is the landing prep,
+# both its makers.
 #
 # Every save opens with the line "*Saved verbatim from the report of <role> <N> on J2-UNAVAILABLE; nothing below this line is
 # added or removed.*", then one empty line, then the report's bytes unchanged.
@@ -22,11 +26,14 @@
 # The save names: the tag, then for a door its vantage, then `-rN-`, then the worker. A door's save opens with DOOR-
 # and a maker's with M-. N counts the heads of this one module in the order they were built, the first head having no
 # `-rN-`, so two reports that read one head carry one N. The words "round" inside the reports' own headings follow the
-# names of the work items and do not always agree with N.
+# names of the work items and do not always agree with N. The final maker's save is the one exception: its name holds
+# J2 and not the tag, and its N counts the landing preps. Its row names it, so the glob need not match it, and does not.
 #
-# The lane names the reports whose text the ruling-241 screen finds clean in file mode, with no private reference and
-# a passing person-data guard; the reports named under not_carried stay out, each with its own reason, under the
-# hand's screen rule. A report kept back is kept back for what its bytes hold, never for its verdict.
+# The lane names the reports whose text the ruling-241 screen, read against this unit's base, finds clean in file mode,
+# with no private reference, and the guard passed at the landing prep. A screen read against a later tree can class
+# fewer runs as new, since text can land in between, so the counts in the rows below are of the base's reading. The
+# reports named under not_carried stay out, each with its own reason, under the hand's screen rule. A report kept back
+# is kept back for what its bytes hold, never for its verdict.
 #
 # Workers that were registered on this unit and wrote no report are in no row below: one maker that a host failure
 # stopped, whose partial commits stand on a branch of its own, one door that a session limit stopped, and three
@@ -37,8 +44,8 @@
 #
 # Not this unit's records: REC's journeys folder holds other reports on journey two, written before this module
 # existed, about a different change. They are ten files whose names hold `-J2-`, five door files (DOOR-) and five maker
-# files (M-), and this manifest's glob matches none of them. When this prep measured it, beyond those ten and this
-# unit's own saves, no file in REC had a name that holds `J2`.
+# files (M-), and this manifest's glob matches none of them. When the landing prep measured it, beyond those ten and
+# this unit's own saves, no file in REC had a name that holds `J2`.
 # The reports the landing texts count, as saved by the hand and named by this manifest, are those in its records table
 # below: the lane, the not_carried rows, the final maker and the signing door.
 
@@ -46,7 +53,7 @@
 [unit]
 id = "J2-UNAVAILABLE"
 title = "a rehearsal walks a hand-off nobody acknowledges past its own ack clock in real time, through the page, the redirect and the named answers"
-branch = "claude/j2-prep-7117"
+branch = "claude/j2-prep-7130"
 tip = "self"
 base = "7d9185acef112b0da5b3123350f9de6e9428066c"
 rulings = "64 241"
@@ -84,32 +91,33 @@ what = "the screen the unit's later makers and prechecks ran over the module and
 [records]
 door_tag = "J2-UNAVAILABLE"
 globs = ["exchange/session-2026-10-11-claude/*-J2-UNAVAILABLE-*"]
-final_maker = { path = "exchange/session-2026-10-11-claude/M-J2-UNAVAILABLE-prep-7117-report.md", sha256 = "at-dry" }
+final_maker = { path = "exchange/session-2026-10-11-claude/M-J2-prep-r2-7130-report.md", sha256 = "at-dry" }
 lane = [
   {path = "exchange/session-2026-10-11-claude/DOOR-J2-UNAVAILABLE-ordinary-r2-6857.md", sha256 = "2a26daed90df34e94665fb2c641fa36dff08b1f8da844ac14445d58a3f601cd8", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/M-J2-UNAVAILABLE-r4-6888-report.md", sha256 = "9ff0375f3459d4364bda4efe81373e3ac7ab7ba3df24cd1479512a000e3b3c61"},
   {path = "exchange/session-2026-10-11-claude/DOOR-J2-UNAVAILABLE-precheck-r6-6971.md", sha256 = "4336feaea4da911dc3b2f2e4082b206dd4716198d99827e77fcd106cba8aa9ba", last = "SAFE"},
   {path = "exchange/session-2026-10-11-claude/DOOR-J2-UNAVAILABLE-bypass-r6-6981.md", sha256 = "1ee48901daa71eae18c741bf928bd3da5cfdcdaefb0f10f41644ba8b4f623b51", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/M-J2-UNAVAILABLE-prep-7117-report.md", sha256 = "518f923a6328eb3ea213ce8c2831df00911171cf7dec4f110e35973bcbecbc3b"},
 ]
 not_carried = [
-  {path = "exchange/session-2026-10-11-claude/M-J2-UNAVAILABLE-6807-report.md", why = "the ruling-text screen classes two runs in its bytes as new, so the hand keeps it back"},
-  {path = "exchange/session-2026-10-11-claude/M-J2-UNAVAILABLE-r2-6836-report.md", why = "the ruling-text screen classes three runs in its bytes as new, so the hand keeps it back"},
-  {path = "exchange/session-2026-10-11-claude/DOOR-J2-UNAVAILABLE-precheck-r2-6848.md", why = "the ruling-text screen classes one run in its bytes as new, so the hand keeps it back"},
-  {path = "exchange/session-2026-10-11-claude/DOOR-J2-UNAVAILABLE-bypass-r2-6858.md", why = "the ruling-text screen classes one run in its bytes as new, so the hand keeps it back"},
-  {path = "exchange/session-2026-10-11-claude/M-J2-UNAVAILABLE-r3-6859-report.md", why = "the ruling-text screen classes two runs in its bytes as new, so the hand keeps it back"},
-  {path = "exchange/session-2026-10-11-claude/DOOR-J2-UNAVAILABLE-precheck-r3-6874.md", why = "the ruling-text screen classes five runs in its bytes as new, and it writes a working folder as a leading-tilde path, so the hand keeps it back on both counts"},
+  {path = "exchange/session-2026-10-11-claude/M-J2-UNAVAILABLE-6807-report.md", why = "read against this unit's base, the ruling-text screen classes two runs in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/M-J2-UNAVAILABLE-r2-6836-report.md", why = "read against this unit's base, the ruling-text screen classes three runs in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J2-UNAVAILABLE-precheck-r2-6848.md", why = "read against this unit's base, the ruling-text screen classes one run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J2-UNAVAILABLE-bypass-r2-6858.md", why = "read against this unit's base, the ruling-text screen classes one run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/M-J2-UNAVAILABLE-r3-6859-report.md", why = "read against this unit's base, the ruling-text screen classes two runs in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J2-UNAVAILABLE-precheck-r3-6874.md", why = "read against this unit's base, the ruling-text screen classes five runs in its bytes as new, and it writes a working folder as a leading-tilde path, so the hand keeps it back on both counts"},
   {path = "exchange/session-2026-10-11-claude/DOOR-J2-UNAVAILABLE-ordinary-r3-6878.md", why = "its text gives working folders as leading-tilde paths, outside the one home-path substitution the engine makes, and it stays out for that"},
-  {path = "exchange/session-2026-10-11-claude/DOOR-J2-UNAVAILABLE-bypass-r3-6879.md", why = "the ruling-text screen classes four runs in its bytes as new, so the hand keeps it back"},
-  {path = "exchange/session-2026-10-11-claude/DOOR-J2-UNAVAILABLE-precheck-r4-6895.md", why = "the ruling-text screen classes three runs in its bytes as new, and it writes working folders as leading-tilde paths, so the hand keeps it back on both counts"},
-  {path = "exchange/session-2026-10-11-claude/DOOR-J2-UNAVAILABLE-precheck-r4-6910.md", why = "the ruling-text screen classes one run in its bytes as new, it writes working folders as leading-tilde paths, and lines of its own have the shape the guard refuses as a digest claim, so the hand keeps it back"},
-  {path = "exchange/session-2026-10-11-claude/DOOR-J2-UNAVAILABLE-ordinary-r4-6917.md", why = "the ruling-text screen classes two runs in its bytes as new, and it writes working folders as leading-tilde paths, so the hand keeps it back on both counts"},
-  {path = "exchange/session-2026-10-11-claude/DOOR-J2-UNAVAILABLE-bypass-r4-6918.md", why = "the ruling-text screen classes one run in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J2-UNAVAILABLE-bypass-r3-6879.md", why = "read against this unit's base, the ruling-text screen classes four runs in its bytes as new, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J2-UNAVAILABLE-precheck-r4-6895.md", why = "read against this unit's base, the ruling-text screen classes three runs in its bytes as new, and it writes working folders as leading-tilde paths, so the hand keeps it back on both counts"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J2-UNAVAILABLE-precheck-r4-6910.md", why = "read against this unit's base, the ruling-text screen classes one run in its bytes as new, it writes working folders as leading-tilde paths, and lines of its own had the shape the guard refused as a digest claim at this unit's landing prep, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J2-UNAVAILABLE-ordinary-r4-6917.md", why = "read against this unit's base, the ruling-text screen classes two runs in its bytes as new, and it writes working folders as leading-tilde paths, so the hand keeps it back on both counts"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J2-UNAVAILABLE-bypass-r4-6918.md", why = "read against this unit's base, the ruling-text screen classes one run in its bytes as new, so the hand keeps it back"},
   {path = "exchange/session-2026-10-11-claude/M-J2-UNAVAILABLE-r5-6922-report.md", why = "it writes one path in the system's temporary folder, and the hand keeps it back for now"},
-  {path = "exchange/session-2026-10-11-claude/DOOR-J2-UNAVAILABLE-precheck-r5-6930.md", why = "the ruling-text screen classes one run in its bytes as new, it writes working folders as leading-tilde paths, and lines of its own have the shape the guard refuses as a digest claim, so the hand keeps it back"},
-  {path = "exchange/session-2026-10-11-claude/DOOR-J2-UNAVAILABLE-ordinary-r5-6931.md", why = "the ruling-text screen classes three runs in its bytes as new, and it writes working folders as leading-tilde paths, so the hand keeps it back; a session limit had also stopped it before it closed its review"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J2-UNAVAILABLE-precheck-r5-6930.md", why = "read against this unit's base, the ruling-text screen classes one run in its bytes as new, it writes working folders as leading-tilde paths, and lines of its own had the shape the guard refused as a digest claim at this unit's landing prep, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-J2-UNAVAILABLE-ordinary-r5-6931.md", why = "read against this unit's base, the ruling-text screen classes three runs in its bytes as new, and it writes working folders as leading-tilde paths, so the hand keeps it back; a session limit had also stopped it before it closed its review"},
   {path = "exchange/session-2026-10-11-claude/DOOR-J2-UNAVAILABLE-ordinary-r5-6941.md", why = "its text gives working folders as leading-tilde paths, outside the one home-path substitution the engine makes, and it stays out for that"},
   {path = "exchange/session-2026-10-11-claude/DOOR-J2-UNAVAILABLE-bypass-r5-6942.md", why = "its text gives working folders as leading-tilde paths, outside the one home-path substitution the engine makes, and it stays out for that"},
-  {path = "exchange/session-2026-10-11-claude/M-J2-UNAVAILABLE-r6-6947-report.md", why = "lines of its own have the shape the guard refuses as a digest claim, a digest and a file name with two spaces between, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/M-J2-UNAVAILABLE-r6-6947-report.md", why = "lines of its own had the shape the guard refused as a digest claim at this unit's landing prep, a digest and a file name with two spaces between, so the hand keeps it back"},
   {path = "exchange/session-2026-10-11-claude/DOOR-J2-UNAVAILABLE-ordinary-r6-6980.md", why = "its text gives working folders as leading-tilde paths, outside the one home-path substitution the engine makes, and it stays out for that"},
 ]
 
@@ -117,6 +125,8 @@ not_carried = [
 what_it_is = '''
 One new test module rehearses, through the real routes and the worker's beat, the arm that journey two's own rehearsal leaves out: a hand-off nobody acknowledges. A report is routed to a desk, a named dispatcher hands it to a seat on the smallest clock the assign route takes, and nobody answers. The module waits on the database's own clock until the assignment's deadline has passed; the next beat opens one ack task, the page lane's count shows one page, and that task's own page row is read whole. The dispatcher then redirects the hand-off with a reason, the named human who takes it acknowledges, a night desk answers the ack clock and the dispatcher answers the routed clock, each under a session older than the latest sign-in, and each answer's record names the session that gave it.
 The module also holds eight records of that walk, the two escalation page rows and six staged or folded payloads, by exact values, by raw-text forms and by one scan for the resident identifiers its fixtures and the member-contacts table name; its docstring says what stays outside that claim. The architecture map gains the module's row and its count, and this manifest comes with them.
+The fresh doors read the module at the head they signed; a landing prep then changed one comment line in it, the fold's citation, from line numbers to the file and its function, and the module's syntax tree is equal to the one they read.
+The module's red-first list was measured over the base's product bytes and stays true as that. The landing prep ran the whole list again, its thirty-five sabotages and its one fixture change, each for one run, over this unit merged into a tree later than the base, which this prep's report names: all thirty-six went red, each at the same line of the module as when it was first measured. That measure holds of that tree, and it says nothing of a later one.
 '''
 what_it_does_not_do = '''
 - it changes no product code, no migration, no setting, no existing test and no gate: it adds a witness of what the product already does;
@@ -125,10 +135,10 @@ what_it_does_not_do = '''
 - it does not refuse every early arm: an ack arm early by less than about its margin on the walked clock passes, and so does an arm keyed on a borrowed constant equal to the walked length, as the docstring says; only a database-clock seam in the assign route, or a second hand-off on a longer clock, would close them;
 - its answers are given one at a time, so a route that took the answering handle from state shared across the process is not refused either.
 '''
-what_does_not_change = "Journey two's own rehearsal keeps its words and its walk, and the capability ledger's row stays as it is; moving that row is a later act with its own door."
+what_does_not_change = "This unit changes neither journey two's own rehearsal, its words or its walk, nor its row in the ledger of capabilities; moving that row is an act of its own, with its own door."
 checker_moves = "none: the unit adds one witness module, the map's row for it and this manifest, changes no existing test, gate or checker, and adds no register entry."
 merge_note = '''
-Since this unit's base, other units have been merged. The only file both sides change is the architecture map, where the two sides differ over the count of test files. The map is regenerated by the merged tree's own tool, which keeps the unit's row and counts the files as they stand; the row also admits a clean merge, should the two sides ever agree. The module and this manifest are new and take the tip's blob. The unit adds no register entry, so the register is not merged.
+The architecture map has its own row, a regeneration, which holds whichever way the file merges, clean or through a conflict: the result is what the merged tree's own tool generates, with every row the unit added kept, and a merge that would lose such a row, or a line of a conflict that is neither a count nor a re-counted row, refuses. The module and this manifest are files the unit adds. The unit changes no line of the register of checker changes, so the manifest has no row for that file. This paragraph says nothing of what the other side has changed. The engine's own lines, generated at each dry, say how many files stand at the tip's blob and which file the row resolves.
 '''
 revert = "a reviewed reversal that removes the one test module and this manifest and regenerates the map"
 
@@ -292,7 +302,7 @@ disposition = "read at an earlier head of the module, which later makers changed
 door = 6942
 round = 5
 id = "A4"
-disposition = "left with the hand: a later database-clock seam in the assign route must move the module's bound in the same change, as that door says; this prep changes no byte of the module"
+disposition = "left with the hand: a later database-clock seam in the assign route must move the module's bound in the same change, as that door says; this prep's one change to the module is the fold citation's comment, which does not reach this"
 
 [[decisions]]
 door = 6971
@@ -376,13 +386,13 @@ disposition = "noted: that list stands as the maker wrote it, and this prep clos
 door = 6980
 round = 6
 id = "A1"
-disposition = "left with the hand: a red on correct bytes only where the session's zone is one Python cannot name, which that door says neither the hosted test run nor a default host reaches; this prep changes no byte of the module"
+disposition = "left with the hand: a red on correct bytes only where the session's zone is one Python cannot name, which that door says neither the hosted test run nor a default host reaches; this prep's one change to the module is the fold citation's comment, which does not reach this"
 
 [[decisions]]
 door = 6980
 round = 6
 id = "A2, A3, A6 and A7"
-disposition = "left with the hand: sentences a later change may tighten; that door finds no new product defect behind them, and this prep changes no byte of the module"
+disposition = "left with the hand: sentences a later change may tighten; that door finds no new product defect behind them, and this prep's one change to the module is the fold citation's comment, which does not reach this"
 
 [[decisions]]
 door = 6980
@@ -394,31 +404,31 @@ disposition = "noted: that door calls the first context only and the second not 
 door = 6981
 round = 6
 id = "A1"
-disposition = "left with the hand: the module's general clause already puts an encoding the scan does not read outside its claim, and this prep changes no byte of the module"
+disposition = "left with the hand: the module's general clause already puts an encoding the scan does not read outside its claim, and this prep's one change to the module is the fold citation's comment, which does not reach this"
 
 [[decisions]]
 door = 6981
 round = 6
 id = "A2"
-disposition = "left with the hand: that sentence states more than the scan reads, while that door measures that no field of the eight records can hold those forms past the pins; this prep changes no byte of the module"
+disposition = "left with the hand: that sentence states more than the scan reads, while that door measures that no field of the eight records can hold those forms past the pins; this prep's one change to the module is the fold citation's comment, which does not reach this"
 
 [[decisions]]
 door = 6981
 round = 6
 id = "A3"
-disposition = "left with the hand: that door says this takes two changes, one of them to the register, so it is no bypass today; this prep changes no byte of the module"
+disposition = "left with the hand: that door says this takes two changes, one of them to the register, so it is no bypass today; this prep's one change to the module is the fold citation's comment, which does not reach this"
 
 [[decisions]]
 door = 6981
 round = 6
 id = "A4"
-disposition = "left with the hand: the module's words bound that arm, and the second hand-off that would refuse it is not in this unit; this prep changes no byte of the module"
+disposition = "left with the hand: the module's words bound that arm, and the second hand-off that would refuse it is not in this unit; this prep's one change to the module is the fold citation's comment, which does not reach this"
 
 [[decisions]]
 door = 6981
 round = 6
 id = "A5"
-disposition = "left with the hand, with the other reading that door names for the hand: this prep reads the claim as that door does, eight records exactly, and this prep changes no byte of the module"
+disposition = "left with the hand, with the other reading that door names for the hand: this prep reads the claim as that door does, eight records exactly, and this prep's one change to the module is the fold citation's comment, which does not reach this"
 
 [[decisions]]
 door = 6981
