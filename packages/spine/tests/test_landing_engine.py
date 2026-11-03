@@ -198,9 +198,9 @@ class Fixture:
         for name in selection.GUARD_MODULES[1:] + selection.READS_ENGINE_PATHS:
             put(w, f"packages/spine/tests/{name}.py", GUARD_STUB)
         put(w, "evals/run_evals.py", RUN_EVALS)
-        put(w, "packages/spine/narrow.py", "N = 1\n")
-        put(w, "packages/spine/narrow_mid.py", "from packages.spine import narrow as n\n\nM = n.N\n")
-        put(w, "packages/spine/tests/test_narrow.py", "import unittest\n\nimport packages.spine.narrow_mid as mid\n\n\n"
+        put(w, "packages/spine/fxnarrow/narrow.py", "N = 1\n")
+        put(w, "packages/spine/fxnarrow/narrow_mid.py", "from packages.spine.fxnarrow import narrow as n\n\nM = n.N\n")
+        put(w, "packages/spine/tests/test_narrow.py", "import unittest\n\nimport packages.spine.fxnarrow.narrow_mid as mid\n\n\n"
             "class T(unittest.TestCase):\n    def test_reaches(self):\n        self.assertGreater(mid.M, 0)\n")
         put(w, "tools/session.py", 'SEALED = [\n    "AGENTS.md",\n    "evals/check_pins.py",\n]\n')
         put(w, "tools/door.py", 'MAX_DIFF_BYTES = 800_000\nMANIFEST_PREFIXES = ("evidence/captures/",)\n')
@@ -292,7 +292,7 @@ class Fixture:
         self.noentry_tip = git(w, "rev-parse", "HEAD")
         # A26: a unit that changes one Python module and nothing else, so its selection narrows
         git(w, "checkout", "-q", "-b", "claude/fx1-narrow", self.base)
-        put(w, "packages/spine/narrow.py", '"""FIXTURE-1 — EVERY FIXTURE IS KEPT, BY THE SCHEMA."""\n\nN = 2\n')
+        put(w, "packages/spine/fxnarrow/narrow.py", '"""FIXTURE-1 — EVERY FIXTURE IS KEPT, BY THE SCHEMA."""\n\nN = 2\n')
         git(w, "commit", "-q", "-am", "FX-1: the narrow unit\n\nCo-Authored-By: Claude Opus 5.5 <landing-bot@example.org>")
         self.narrow_tip = git(w, "rev-parse", "HEAD")
         # then main advances: a second unit is merged, adding its own register entry and a module (so the map conflicts)
@@ -3308,7 +3308,7 @@ class LandingEngine(unittest.TestCase):
         self.assertIn("A26 selection", out)
         self.assertIn(": narrowed,", out)
         self.assertIn("module packages.spine.tests.test_narrow  <- imports packages/spine/tests/test_narrow.py -> "
-                      "packages/spine/narrow_mid.py -> packages/spine/narrow.py", out)
+                      "packages/spine/fxnarrow/narrow_mid.py -> packages/spine/fxnarrow/narrow.py", out)
         o = self.root / "out"
         self.assertIn("Under the founder's ruling A26 the gate's local step runs a narrowed selection",
                       (o / "land-msg.txt").read_text())
