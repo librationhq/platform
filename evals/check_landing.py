@@ -52,7 +52,8 @@ CAUSE THIS?
   * ONLY THE ENVIRONMENT CAN — a `git()` call does not answer, the base sha was
     never fetched into this checkout. The checker cannot judge. Exit 0, with the
     record printed in the check's own output and a `::warning` line under
-    Actions. Not an approval; the text says so.
+    Actions. Not an approval; the text says so. `check_trail`'s ceiling states
+    where a pull request can reach this all the same.
   * THE PULL REQUEST CAN — it deleted or broke `tools/session.py`, so the
     definitions cannot be read; it added a submodule and then claimed a digest
     of it; its own head is unreachable from its own base. That is not an
@@ -100,7 +101,7 @@ trusted alone:
   3. `git()`'s CLASSIFICATION IS CONDITIONAL AND SAYS SO. A git failure is
      the environment ONLY because every argument reaching it is a sha from the
      command line or `rev-list`, one of `ALWAYS_APPEND_ONLY`'s two paths, or a
-     path `pr_path()` passed.
+     path `pr_path()` passed, and within `check_trail`'s ceiling.
 
 THE SINGLE DEFINITION, NEVER A SECOND COPY. The sealed set and the never-open
 patterns are read from `tools/session.py`'s `SEALED`, `NEVER_OPEN` and
@@ -270,7 +271,8 @@ DIGEST_CLAIM = re.compile(r"^\+([0-9a-f]{64})  (\S+)$")
 class CannotRun(Exception):
     """THE ENVIRONMENT stopped the checker — `git` did not answer, or the base
     sha is not in this checkout. Nothing a pull request contains can cause it,
-    so this checker CANNOT JUDGE: recorded, exit 0, never an approval.
+    within the ceiling `check_trail` states, so this checker CANNOT JUDGE:
+    recorded, exit 0, never an approval.
 
     THAT SENTENCE IS A CONCLUSION, NOT AN ASSUMPTION. It holds only while
     `pr_path()` stands between every pull-request-authored path and git:
@@ -362,7 +364,8 @@ def git(*args: str) -> str:
     ARGUMENTS ARE NOT ALL GIT READS. It also reads files of the working tree,
     the pull request's own, and `.gitmodules` was one that could fail a
     `git diff`; `run()` says why every `git diff` here carries the flag that
-    stops that read.
+    stops that read. It reads the range's objects too, and `check_trail`'s
+    ceiling states what it does on ones it cannot read.
     """
     p = subprocess.run(["git", "-C", REPO, *args], capture_output=True, text=True)
     if p.returncode != 0:
@@ -953,9 +956,10 @@ TRAIL_VERIFIER = "evals/t3_trail.py"
 #: `SEALED = …` assignment as `sealed_at` reads it. Check 6 refuses a head
 #: whose executed list and its own first plain assignment differ, so for a
 #: base that itself passed this check as a head, the base's reading is the
-#: list check 1 enforced there, and a range cannot ungovern a path that list
-#: seals by deleting it in the same range. A base that did not (one older
-#: than this check) is read by its first plain assignment alone. And a range
+#: list check 1 enforced there, within the ceiling `check_trail` states, and a
+#: range cannot ungovern a path that list seals by deleting it in the same
+#: range. A base that did not is read by its first plain assignment alone.
+#: And a range
 #: whose tools/session.py lists different SEALED paths at its two ends, as
 #: `sealed_at` reads them (the first plain `SEALED = …` assignment), touches
 #: the governed set by that change alone, so the landing that adds a path to
@@ -1055,9 +1059,9 @@ def check_trail(base: str, head: str, paths: list[str], session,
     tools/session.py with the count of paths removed and added, so adding a
     path to that list and removing one each need a row. For a base that
     itself passed this check as a head, its first plain assignment is the
-    list check 1 enforced on the run that passed it, so a range cannot
-    ungovern a path that list seals by deleting it in the same range. A base
-    that did not (one older than this check) is still read by its first plain
+    list check 1 enforced on the run that passed it, within the ceiling below,
+    so a range cannot ungovern a path that list seals by deleting it in the
+    same range. A base that did not is still read by its first plain
     assignment alone, and a path it sealed other than through that assignment
     is not governed by it.
 
@@ -1074,8 +1078,9 @@ def check_trail(base: str, head: str, paths: list[str], session,
     raises an `Exception` here, or touches a governed path,
     or changes which paths `SEALED`'s first plain assignment lists, with no
     row.
-    None is a could-not-judge, so each exits 1; the ceiling below names how a
-    pull request can end this program with exit 0 instead. Under a UTF-8
+    None is a could-not-judge, so each exits 1; the ceiling below names the
+    routes measured by which a pull request can end this program with exit 0
+    instead, and that is not a closed list. Under a UTF-8
     locale, bytes that are not UTF-8 never reach this check: `run()` reads
     the range's diff through `git()`, whose decode raises before any check
     runs, and `main()`'s catch-all refuses with exit 1 and no check line
@@ -1104,8 +1109,17 @@ def check_trail(base: str, head: str, paths: list[str], session,
     terminal that one line does. A third route lies in what tools/session.py
     leaves in `SEALED`, whose iteration runs when a check reads it: raising
     `SystemExit(0)` there, in check 6 as measured, ends this program the same
-    way. An object can also answer each reader differently, so that check 1
-    sees other paths than this comparison does; that is this ceiling too."""
+    way. Any code a loaded module runs in this process, at load or when a
+    check calls it, can end it the same way too, or can raise `CannotRun`,
+    which turns the run into a could-not-judge with exit 0. An object can also
+    answer each reader differently, so that check 1 sees other paths than this
+    comparison does; that is this ceiling too. And a head whose objects git
+    cannot read is a could-not-judge with exit 0 as well: a tree deeper than
+    `core.maxTreeDepth`, a corrupt tree, a tree naming a missing blob and a
+    corrupt commit at the head each did that on the local git, run from the
+    base's tree, because `git checkout` of each such head failed first. Whether
+    GitHub's receive and actions/checkout let one reach this program is not
+    measured."""
     try:
         executed = frozenset(session.SEALED)
         sealed = frozenset(session.SEALED) | sealed_at(base, trees[base])
@@ -1466,7 +1480,7 @@ def main(argv=None) -> int:
         if os.environ.get("GITHUB_ACTIONS"):
             print("::warning title=check_landing COULD NOT JUDGE::%s" % exc)
         print("\ncheck_landing: ⚠ COULD NOT JUDGE — %s" % exc)
-        print("  Only the environment can cause this; no pull request can. Ruling")
+        print("  This checker takes this for the environment's doing; code a pull request's own modules run can raise it too (check 6's ceiling). Ruling")
         print("  28 of 2026-09-13 — a checker that CANNOT judge is recorded and")
         print("  does not block. THIS IS NOT AN APPROVAL and may never be written")
         print("  as one: not all six checks ran. What clears the landing is")
