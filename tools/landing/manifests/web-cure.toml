@@ -1,0 +1,686 @@
+# The manifest of WEB-CURE, for the landing engine (tools/landing, ruling 278).
+#
+# The unit is the report page's web cure: the page confirms the render of its emergency guidance with the server,
+# catches every failure of that confirmation, bounds each attempt, and says the guidance was recorded only once the
+# server confirms it. The plan and the queue call it the web cure, so its id, its tag and its glob are `WEB-CURE`.
+# The glob opens and closes on a hyphen, fnmatch reads it with case, and it reads only REC's top level, so it picks up
+# only the saves written for this unit: the older files of the earlier record (the last comment of this header) sit
+# in a folder below that level.
+#
+# It sits in the unit's own tree, so it cannot name its own tip: `tip = "self"`, and the hand passes `--tip <sha>`,
+# the head of [unit].branch on origin, which the engine checks by ls-remote.
+#
+# The signing door: a banner door that reads the dry run's PACKAGE line, its report named
+# DOOR-WEB-CURE-banner[-rN]-NNNN.md ([records].door_tag) and naming, by its file name, the report of the final maker.
+# `signing_door` is absent at dry and named before `run`. A banner door whose report ends REFUSED signs nothing:
+# door 7134's report, on an earlier package of this manifest, is named in the lane like the other door reports.
+#
+# The final maker: the report of landing-prep maker 7138, whose one commit over the unit's doored head adds this
+# manifest in its final form and changes no other path; it is the branch's only prep commit. Prep makers 7085 and 7126
+# wrote earlier forms of this manifest on branches of their own, which this branch does not hold. The report is saved
+# by the hand after that commit, so its sha256 is pinned at the dry run ("at-dry", admitted only with
+# `tip = "self"`). Every save opens with the line "*Saved verbatim from the report of <role> <N> on WEB-CURE; nothing
+# below this line is added or removed.*", then one empty line, then the report's bytes unchanged.
+#
+# The save names: the tag, then the layer the report built or judged (`seal` for the unit's build onto its present
+# base, in two rounds: the second made the first's two commits again over identical trees and added the seal's bound;
+# `cure` for the cure rounds over that build under ruling 241; `prep` for the landing prep's work on this manifest;
+# and `banner` for a banner door's reading of a dry run's package, in the signing door's name form above), then the
+# vantage, then `-rN-` for a later round of that layer, then the worker. So a round number is a layer's own. In the
+# cure layer, the maker of round three ran out of time and made no commit, and the maker of round four finished that
+# work on the same branch: round three's report is that unfinished maker's own.
+#
+# The lane names the reports whose text the ruling-241 screen finds clean in file mode, with no private reference
+# and a person-data guard that passes; every report named under not_carried stays out, each with its own reason.
+# The reports of prep makers 7085 and 7126 and of banner door 7134 stand last in the lane, in that order. Each speaks of
+# its own branch, its own placements and its own counts, which are history here: the tables below and the engine's
+# counts say what this landing holds.
+#
+# The basis: the founder's ruling that set this cure's place among the protections is a lettered ruling kept in his
+# own campaign record, and the engine admits a founder basis only from a numbered ruling's heading in a rulings file,
+# so the basis is unattended and its gloss says where his ruling is kept.
+#
+# The settings row: the unit registers its seal's wait as PS-107, the number its own row bears. [deps] types no
+# settings_contiguous, since that key states which rows the settings file holds at a landing's base, and this manifest
+# states nothing about that file's other rows. The engine's merge line says, at each dry, how the row resolved.
+#
+# Not this unit's records: the earlier record of this cure, written before it was built onto its present base, read
+# or built an older candidate, a patch reviewed on its own. Nothing typed below counts it. This comment describes it
+# in the hand's form for an earlier record, as the hand amended that form for landings under this engine (its record
+# of 2026-11-03 03:57 IST): by its counts, its kinds, its locations and the name patterns by which each file can be
+# found, never by a file's name. It is saved in REC's journeys folder, below the top level this manifest's glob
+# reads, under its own names: 13 files, by workers 5196, 5204, 5206, 5207, 5208 and 5209. Twelve are found by a name
+# that holds `-WEB-CURE-` (7 files), `-WEB-INTEGRATION-` (2), `-WEB-HELPER-` (2) or `-WEB-REJECTION-` (1); by the
+# prefix of their names, 9 of those twelve are door files (DOOR-) and 3 maker files (M-), and the two by worker 5196
+# also hold `-EM1-`. The thirteenth, an incident file (INCIDENT-), is found by the name pattern `-5204.md`. The unit's
+# register entry also names worker 5199, whose report first refused on the failure this unit cures; its two files in
+# the same folder, a door file and an incident file, are found by the name pattern `-5199.md`. The reports the
+# landing texts count, as saved by the hand and named by this manifest, are those in its records table below: the
+# lane, the not_carried rows, the final maker and the signing door.
+
+[unit]
+id = "WEB-CURE"
+title = "the report page says its guidance was recorded only when the server confirms the render, and a confirmation that fails or outlasts its bound ends in failure words and a retry"
+branch = "claude/webcure-prep-7138"
+tip = "self"
+base = "7d9185acef112b0da5b3123350f9de6e9428066c"
+rulings = "64 89 72 235 286 147 201 259 209 189 241"
+
+[deps]
+# ruling 282: the migration sequence is untouched (the unit adds no migration), and no settings_contiguous is typed,
+# for the reason the header gives.
+
+[merge]
+mechanics = "merge"
+
+[[merge.file]]
+path = "exchange/CHECKER_CHANGES.md"
+strategy = "register-append"
+hunks = 1
+
+# The settings file: the row has the engine assert that file append-only at the merge (with no row, a conflict there
+# refuses and a clean merge has no such assertion). `clean_ok` admits both shapes, a clean merge and one conflict hunk,
+# so the row reads the same whichever other units that append to that file merge before this one.
+[[merge.file]]
+path = "exchange/PROVISIONAL_SETTINGS.md"
+strategy = "register-append"
+clean_ok = true
+
+[basis]
+kind = "unattended"
+gloss = "the founder's ruling that orders this cure among the protections is a lettered ruling kept in his own campaign record, while the engine admits a founder basis only from a numbered ruling's heading in a rulings file"
+session = "https://claude.ai/code/session_01RY4PqMGdXLPUnMFHHEmPek"
+co_author = "Claude Opus 5.5"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 78
+opening = "## 64 · "
+what = "instrument changes, the two test files the unit changes among them"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 989
+opening = "## 89 · "
+what = "instrument changes, with their bypass door"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 425
+opening = "## 72 · "
+what = "provisional settings, the form the seal's wait takes"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 5
+opening = "**Ruling 235 — "
+what = "the maker writes the register entry on the unit's branch"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 31
+opening = "**286 — "
+what = "the entry's number in the register, generated when the unit is merged"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
+line = 174
+opening = "## 147 · "
+what = "member words, named by the register entry beside the report page's new sentences"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
+line = 470
+opening = "**Ruling 201 — "
+what = "a ruling on member words that the unit's register text names beside the page's new sentences, each shown only where the admission returned a receipt"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-13.md"
+line = 7
+opening = "**259 — "
+what = "the standing authorities, under which the hand set the seal's wait"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
+line = 490
+opening = "**Ruling 209 — "
+what = "provisional numbers registered with their reasons, for the fictional campus alone"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
+line = 428
+opening = "**Ruling 189 — "
+what = "the ratified contact interval that the settings row sets beside the seal's wait"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 29
+opening = "**Ruling 241 — "
+what = "the reason lines of the unit's prose and messages were re-worded"
+
+[records]
+door_tag = "WEB-CURE"
+globs = ["exchange/session-2026-10-11-claude/*-WEB-CURE-*"]
+final_maker = { path = "exchange/session-2026-10-11-claude/M-WEB-CURE-prep-r3-7138-report.md", sha256 = "at-dry" }
+lane = [
+  {path = "exchange/session-2026-10-11-claude/M-WEB-CURE-seal-r2-6471-report.md", sha256 = "8c56d4cf5073faf8c1acb4d91f556a4a1a6261c9babf25fbd79dab270a04c1d3"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-WEB-CURE-cure-bypass-6548.md", sha256 = "99772f1187a59dfded7ab0fe60273702cc5cf59f25ae6d6caee707c4772d2895", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-WEB-CURE-cure-ordinary-6567.md", sha256 = "1b6a49f65297e69dafb504135813678428539b6a93914de6c5861b88cebd31f1", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/M-WEB-CURE-cure-r2-6570-report.md", sha256 = "71f6c09b60dc193c7289335a927de87df4ca78ada21d8ccaf582476c299b058f"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-WEB-CURE-cure-bypass-r2-6577.md", sha256 = "8661f4d8e3b33fd77e80c788f4377258101ae3fbb08d8d3b6a2edb4b2c7c7d76", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/M-WEB-CURE-cure-r3-6579-report.md", sha256 = "d215985c4cbb027f3b23a610761b6e86e92712329916ce3469903f461aa8961b"},
+  {path = "exchange/session-2026-10-11-claude/M-WEB-CURE-cure-r4-6592-report.md", sha256 = "75d967538c741edf0faf6ff1ce20600a0f54d1b35c04816b7df9f14e4c5e07d7"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-WEB-CURE-cure-ordinary-r4-6597.md", sha256 = "966fbb53aae5ad73c644129a2e6b125e19ffbd6b5173270c5dcaadc21c2d090b", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-WEB-CURE-cure-bypass-r4-6598.md", sha256 = "6028b0d3d7723573382b5b25fb2be011fd2e6360b8f5169af654130e917f92b7", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/M-WEB-CURE-prep-7085-report.md", sha256 = "efc0a9049b2c9fdc890c1e3c7c9e216be7a89096bf0560b0be5446f90b4e80ad"},
+  {path = "exchange/session-2026-10-11-claude/M-WEB-CURE-prep-r2-7126-report.md", sha256 = "6f892ff2ece00bb98ecb781a617e8039daea1884c0c75598ebe41b20d9dcbe18"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-WEB-CURE-banner-7134.md", sha256 = "102ea218db9193acfa2f281a5a39fb96f7b9ef56d73cc4a0a10bf432a352fee0", last = "REFUSED"},
+]
+not_carried = [
+  {path = "exchange/session-2026-10-11-claude/M-WEB-CURE-seal-6447-report.md", why = "it writes a path in the session's scratch folder, a private working folder, so the hand keeps it back for now"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-WEB-CURE-seal-precheck-6457.md", why = "the screen finds runs of its text in the presumed rulings and in the founder's own record, and it writes a home location with a leading tilde, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-WEB-CURE-seal-precheck-r2-6475.md", why = "the screen finds runs of its text in a rulings file and in the founder's own record, and it writes a path in the session's scratch folder, so the hand holds it"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-WEB-CURE-seal-ordinary-r2-6478.md", why = "runs of its prose also stand in the presumed rulings under the screen, so it waits for his word"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-WEB-CURE-seal-bypass-r2-6479.md", why = "runs of its prose stand in the presumed rulings and in the founder's own record under the screen, so the hand holds it"},
+  {path = "exchange/session-2026-10-11-claude/M-WEB-CURE-cure-6526-report.md", why = "it writes locations in the campaign's private working folders with a leading tilde, and one run of its prose stands in a rulings file newer than the report under the screen, so the hand keeps it back for now"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-WEB-CURE-cure-precheck-6540.md", why = "it writes locations in the campaign's private working folders with a leading tilde, so the hand holds it for now"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-WEB-CURE-cure-precheck-r2-6573.md", why = "it writes locations in the campaign's private working folders with a leading tilde, so it is held for now"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-WEB-CURE-cure-precheck-r4-6594.md", why = "it writes locations in the campaign's private working folders with a leading tilde, so the hand keeps it out for now"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-WEB-CURE-cure-ordinary-r2-6576.md", why = "one run of its prose stands in a rulings file newer than the report under the screen, so the hand holds it for now"},
+]
+
+[substance]
+what_it_is = '''
+When a member's report shows the emergency guidance, the report page now confirms that render with the server and handles every way the confirmation can fail. At this unit's base the page sent the confirmation and never looked at the answer, so a failed request escaped as an unhandled rejection, and one such escape turned a full web test run red, and the page said the redirect was a recorded step whatever had happened.
+The page now treats a rejected request, an answer that is not a success, a body it cannot read and an acknowledgment that does not confirm the seal as one failed state, and nothing escapes. The sentence that calls the redirect a recorded step shows only once a seal is confirmed. Where the admission returned a receipt, which it does for the fictional campus, a status region says that the guidance was recorded, or, on failure, that it could not be confirmed, with a retry button, each under a mark that the words are a draft. Each attempt, the first or a retry, waits at most a provisional bound, `SEAL_WAIT_MS = 10000` registered as `PS-107` under `exchange/PROVISIONAL_SETTINGS.md`, for its headers and its body; when the bound elapses the attempt is aborted and ends in the same failed state.
+The page's witness file gains end-to-end witnesses of the contained failure, of repeated failed retries, of an acknowledgment that does not confirm, and of the bound, and two of its counts of the seal's post now wait for the post they count; the accessibility census's teardown and its admitted case follow the change, and the register of checker changes gains the unit's entry.
+'''
+what_it_does_not_do = '''
+- the server is untouched: the seal's route, its single transaction and the answer it gives are the same as before;
+- it adds no automatic retry, so only the member's press of the retry button sends the confirmation again, and it does not abort an attempt when the page goes away, so leaving the page cannot guarantee the seal;
+- it gives an admission without a receipt no new words, and it adds no migration and no setting other than the seal's wait.
+'''
+what_does_not_change = "The emergency guidance on the report page shows whatever the confirmation does, as before, and the server's seal route and the database schema are unchanged."
+checker_moves = '''
+- `web/src/ReportPage.test.tsx` gains a witness that a failing seal reaches no unhandled rejection and claims no record, witnesses of repeated failed retries and of an acknowledgment that does not confirm, and the bound's witnesses (a seal that never answers, headers without a body, a retry's own bound, no live bound after a settled attempt, no abort at unmount); its helper hands each request's options to the seal's stub, one expectation now expects the request to carry an abort signal, and two of its counts of the seal's post wait for the post they count;
+- `web/src/a11y.test.tsx` cleans up before it restores its stubs; its stub answers the seal with a confirming acknowledgment, its admitted case waits for its one seal call, and its queued case checks that no seal is posted;
+- the register of checker changes gains this unit's entry, whose number the engine writes when the unit is merged.
+'''
+merge_note = '''
+The register merges by its append strategy: the other side's register whole, then this unit's entry after it, with no line dropped, and a generated landing note numbers the entry. The settings file's row has the engine prove at the merge that the file was only appended to, the other side's file whole and then this unit's section after it, whether git merges that file clean or leaves the one conflict hunk the row resolves. This unit adds one row there, `PS-107`, and this note says nothing of the other rows that file holds. The engine's own lines, generated at each dry, state what the merge met at its base: the files at the tip's blob, the files resolved and the entry's number.
+'''
+revert = "the squash commit whole; the branch's own commit ids named by the entry and by the settings row are not in the history after a squash"
+
+[[decisions]]
+door = 6457
+round = 1
+id = "A1, A2, A3, A4 and A5"
+disposition = "noted: the precheck's own measurements, disclosures and points left to the doors or the hand, none asking a change of the unit's bytes"
+
+[[decisions]]
+door = 6475
+round = 2
+id = "A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11 and A12"
+disposition = "noted: the precheck's own measurements, disclosures and points left to the doors or the hand, none asking a change of the unit's bytes"
+
+[[decisions]]
+door = 6475
+round = 2
+id = "A13"
+disposition = "answered by this manifest: it types no contiguity key for the settings file, and its merge note names the one row this unit adds there and no other number of that file"
+
+[[decisions]]
+door = 6478
+round = 2
+id = "A1"
+disposition = "left as the doors read it: the behaviour holds, and the receipt condition that the three sentences leave out stands in the entry"
+
+[[decisions]]
+door = 6478
+round = 2
+id = "A2"
+disposition = "left with the hand: the named commits stay reachable only while a pushed branch holds them, and keeping that branch is the hand's act, outside this tree"
+
+[[decisions]]
+door = 6478
+round = 2
+id = "A3"
+disposition = "left with the hand: each case stays inside the decided shape, and none makes the page worse than before this unit, by the door's reading"
+
+[[decisions]]
+door = 6478
+round = 2
+id = "A4"
+disposition = "left as the doors read it: not a defect, since the guidance shows whatever the timer does, and no dated line discloses it yet"
+
+[[decisions]]
+door = 6478
+round = 2
+id = "A5"
+disposition = "left as the doors read it: the entry stands as doored, with no dated line added for these points"
+
+[[decisions]]
+door = 6478
+round = 2
+id = "A6"
+disposition = "answered by this manifest: it types no contiguity key for the settings file, and its merge note names the one row this unit adds there and no other number of that file"
+
+[[decisions]]
+door = 6478
+round = 2
+id = "A7"
+disposition = "noted: the same characters already stand in the server's code, so the screen classes the span as prior text"
+
+[[decisions]]
+door = 6478
+round = 2
+id = "A8"
+disposition = "left with the hand: a scan of the failed state would close it, and this unit adds none"
+
+[[decisions]]
+door = 6479
+round = 2
+id = "A1"
+disposition = "noted: by the doors' reading no reachable behaviour at the heads they read depends on the two guards, so no row can fail on them"
+
+[[decisions]]
+door = 6479
+round = 2
+id = "A2"
+disposition = "noted: the bound rests on the platform failing an aborted request, which the doors measured in the runtimes they had; the hardening offered stays the hand's choice"
+
+[[decisions]]
+door = 6479
+round = 2
+id = "A3"
+disposition = "answered by this manifest: it types no contiguity key for the settings file, and its merge note names the one row this unit adds there and no other number of that file"
+
+[[decisions]]
+door = 6479
+round = 2
+id = "A4"
+disposition = "left as the doors read it: the register's revert bullet stands as doored, and the landing message's own revert names the squash commit whole"
+
+[[decisions]]
+door = 6479
+round = 2
+id = "A5"
+disposition = "noted: the door found the coverage equal overall"
+
+[[decisions]]
+door = 6479
+round = 2
+id = "A6"
+disposition = "noted: the decided design, with no automatic retry, as the door read it"
+
+[[decisions]]
+door = 6479
+round = 2
+id = "A7"
+disposition = "left as the doors read it: no gate depends on that measurement"
+
+[[decisions]]
+door = 6540
+round = 1
+id = "A1, A2, A4, A5, A6 and A7"
+disposition = "noted: the precheck's own measurements, disclosures and points left to the doors or the hand, none asking a change of the unit's bytes"
+
+[[decisions]]
+door = 6540
+round = 1
+id = "A3"
+disposition = "left with the hand: the named commits stay reachable only while a pushed branch holds them, and keeping that branch is the hand's act, outside this tree"
+
+[[decisions]]
+door = 6548
+round = 1
+id = "A1"
+disposition = "answered by a later commit on the branch: the row's check on what its listener caught now follows the retry, and the test comment says that the listener sets vitest's own report aside"
+
+[[decisions]]
+door = 6548
+round = 1
+id = "A2"
+disposition = "answered by a later commit on the branch: the entry's opening note now states no count of the branch's commits"
+
+[[decisions]]
+door = 6548
+round = 1
+id = "A3"
+disposition = "noted: by the doors' reading no reachable behaviour at the heads they read depends on the two guards, so no row can fail on them"
+
+[[decisions]]
+door = 6548
+round = 1
+id = "A4"
+disposition = "noted: the bound rests on the platform failing an aborted request, which the doors measured in the runtimes they had; the hardening offered stays the hand's choice"
+
+[[decisions]]
+door = 6548
+round = 1
+id = "A5"
+disposition = "noted: two conservative outcomes of the design, not weakened checks, as the door found"
+
+[[decisions]]
+door = 6548
+round = 1
+id = "A6"
+disposition = "answered in part by this manifest, which types no contiguity key for the settings file; the retirement row is left as the doors read it, failing closed"
+
+[[decisions]]
+door = 6567
+round = 1
+id = "A1"
+disposition = "left with the hand: the named commits stay reachable only while a pushed branch holds them, and keeping that branch is the hand's act, outside this tree"
+
+[[decisions]]
+door = 6567
+round = 1
+id = "A2"
+disposition = "left as the doors read it: the behaviour holds, and the receipt condition that the three sentences leave out stands in the entry"
+
+[[decisions]]
+door = 6567
+round = 1
+id = "A3"
+disposition = "answered by a later commit on the branch: the comment now says that each failed check advances the fake clock"
+
+[[decisions]]
+door = 6567
+round = 1
+id = "A4"
+disposition = "left as the doors read it: not a defect, since the guidance shows whatever the timer does, and no dated line discloses it yet"
+
+[[decisions]]
+door = 6567
+round = 1
+id = "A5"
+disposition = "left as the doors read it: the heading is verbatim in the source report the doors name, and no dated line names that source yet"
+
+[[decisions]]
+door = 6567
+round = 1
+id = "A6"
+disposition = "noted: the door's list of earlier advisories it left, each of which a row here decides"
+
+[[decisions]]
+door = 6573
+round = 2
+id = "A1"
+disposition = "noted: this check did not establish the cause; the doors that then read the same head found a count made before the post it counts, and a later commit on the branch makes such counts wait"
+
+[[decisions]]
+door = 6573
+round = 2
+id = "A2, A3, A5, A6, A7, A8, A9, A10 and A11"
+disposition = "noted: the precheck's own measurements, disclosures and points left to the doors or the hand, none asking a change of the unit's bytes"
+
+[[decisions]]
+door = 6573
+round = 2
+id = "A4"
+disposition = "left with the hand: the named commits stay reachable only while a pushed branch holds them, and keeping that branch is the hand's act, outside this tree"
+
+[[decisions]]
+door = 6576
+round = 2
+id = "A1"
+disposition = "left as the doors read it: no settings renumbering commit is made, so the entry's clause on later commits stays true of the branch"
+
+[[decisions]]
+door = 6576
+round = 2
+id = "A2"
+disposition = "left with the hand: the named commits stay reachable only while a pushed branch holds them, and keeping that branch is the hand's act, outside this tree"
+
+[[decisions]]
+door = 6576
+round = 2
+id = "A3"
+disposition = "left as the doors read it: correct by reading for that case, with no witness that would fail"
+
+[[decisions]]
+door = 6576
+round = 2
+id = "A4"
+disposition = "left as the doors read it: not a defect, since the guidance shows whatever the timer does, and no dated line discloses it yet"
+
+[[decisions]]
+door = 6576
+round = 2
+id = "A5"
+disposition = "left as the doors read it: the behaviour holds, and the receipt condition that the three sentences leave out stands in the entry"
+
+[[decisions]]
+door = 6576
+round = 2
+id = "A6"
+disposition = "answered in part by a later commit on the branch: the receipt rows' count now waits for the post it counts; the count by path alone is left as the doors read it"
+
+[[decisions]]
+door = 6576
+round = 2
+id = "A7"
+disposition = "left as the doors read it: the heading is verbatim in the source report the doors name, and no dated line names that source yet"
+
+[[decisions]]
+door = 6576
+round = 2
+id = "A8"
+disposition = "left as the doors read it: the register's revert bullet stands as doored, and the landing message's own revert names the squash commit whole"
+
+[[decisions]]
+door = 6576
+round = 2
+id = "A9"
+disposition = "answered by a later commit on the branch: the comment on vitest's report is re-worded, and the row's check on what its listener caught now follows the retry"
+
+[[decisions]]
+door = 6576
+round = 2
+id = "A10"
+disposition = "noted: the door's list of earlier advisories it left, each of which a row here decides"
+
+[[decisions]]
+door = 6577
+round = 2
+id = "A1"
+disposition = "answered by a later commit on the branch: the row's check on what its listener caught now follows the retry, and the test comment says that the listener sets vitest's own report aside"
+
+[[decisions]]
+door = 6577
+round = 2
+id = "A2"
+disposition = "noted: by the doors' reading no reachable behaviour at the heads they read depends on the two guards, so no row can fail on them"
+
+[[decisions]]
+door = 6577
+round = 2
+id = "A3"
+disposition = "left as the doors read it: the accessibility file's count goes red on that sabotage, so the property is witnessed, and the row's title claims more than its own assertion"
+
+[[decisions]]
+door = 6577
+round = 2
+id = "A4"
+disposition = "noted: witness gaps against a reply the server cannot send, by the doors' reading"
+
+[[decisions]]
+door = 6577
+round = 2
+id = "A5"
+disposition = "noted: the bound rests on the platform failing an aborted request, which the doors measured in the runtimes they had; the hardening offered stays the hand's choice"
+
+[[decisions]]
+door = 6577
+round = 2
+id = "A6"
+disposition = "noted: the door's list of earlier advisories it left, each of which a row here decides"
+
+[[decisions]]
+door = 6577
+round = 2
+id = "A7"
+disposition = "left with the hand: the landing runs the engine as it stands at its slot, where its check and dry are run again"
+
+[[decisions]]
+door = 6594
+round = 4
+id = "A1, A2, A3, A4, A6, A7, A8, A9, A10 and A11"
+disposition = "noted: the precheck's own measurements, disclosures and points left to the doors or the hand, none asking a change of the unit's bytes"
+
+[[decisions]]
+door = 6594
+round = 4
+id = "A5"
+disposition = "left with the hand: the named commits stay reachable only while a pushed branch holds them, and keeping that branch is the hand's act, outside this tree"
+
+[[decisions]]
+door = 6597
+round = 4
+id = "A1"
+disposition = "left as the doors read it: the behaviour holds, and the receipt condition that the three sentences leave out stands in the entry"
+
+[[decisions]]
+door = 6597
+round = 4
+id = "A2"
+disposition = "left as the door read it: true in substance and loose in letter, so the words stay as doored"
+
+[[decisions]]
+door = 6597
+round = 4
+id = "A3"
+disposition = "left as the doors read it: the accessibility file's count goes red on that sabotage, so the property is witnessed, and the row's title claims more than its own assertion"
+
+[[decisions]]
+door = 6597
+round = 4
+id = "A4"
+disposition = "left as the doors read it: the heading is verbatim in the source report the doors name, and no dated line names that source yet"
+
+[[decisions]]
+door = 6597
+round = 4
+id = "A5"
+disposition = "noted: by the doors' reading no reachable behaviour at the heads they read depends on the two guards, so no row can fail on them"
+
+[[decisions]]
+door = 6597
+round = 4
+id = "A6"
+disposition = "left as the doors read it: not a defect, since the guidance shows whatever the timer does, and no dated line discloses it yet"
+
+[[decisions]]
+door = 6597
+round = 4
+id = "A7"
+disposition = "left with the hand: the named commits stay reachable only while a pushed branch holds them, and keeping that branch is the hand's act, outside this tree"
+
+[[decisions]]
+door = 6597
+round = 4
+id = "A8"
+disposition = "left as the doors read it: no settings renumbering commit is made, so the entry's clause on later commits stays true of the branch"
+
+[[decisions]]
+door = 6598
+round = 4
+id = "A1"
+disposition = "noted: by the doors' reading no reachable behaviour at the heads they read depends on the two guards, so no row can fail on them"
+
+[[decisions]]
+door = 6598
+round = 4
+id = "A2"
+disposition = "noted: witness gaps against a reply the server cannot send, by the doors' reading"
+
+[[decisions]]
+door = 6598
+round = 4
+id = "A3"
+disposition = "noted: the bound rests on the platform failing an aborted request, which the doors measured in the runtimes they had; the hardening offered stays the hand's choice"
+
+[[decisions]]
+door = 6598
+round = 4
+id = "A4"
+disposition = "left as the doors read it: not a defect, since the guidance shows whatever the timer does, and no dated line discloses it yet"
+
+[[decisions]]
+door = 6598
+round = 4
+id = "A5"
+disposition = "left as the doors read it: no settings renumbering commit is made, so the entry's clause on later commits stays true of the branch"
+
+[[decisions]]
+door = 6598
+round = 4
+id = "A6"
+disposition = "left with the hand: the named commits stay reachable only while a pushed branch holds them, and keeping that branch is the hand's act, outside this tree"
+
+[[decisions]]
+door = 6598
+round = 4
+id = "A7"
+disposition = "left as the doors read it: by the door's reading the product has no path that makes a stray post"
+
+[[decisions]]
+door = 6598
+round = 4
+id = "A8"
+disposition = "noted: the door's own disclosure of its slips"
+
+[[decisions]]
+door = 7134
+round = 1
+id = "A1"
+disposition = "noted: the two messages belong to commits under the doored head, which this branch keeps, so they stand; neither reaches the landing commit, whose message is the engine's own, and the shipped copy of the screen lists neither, as the door says"
+
+[[decisions]]
+door = 7134
+round = 1
+id = "A2"
+disposition = "left with the hand: the cites stand in doored lines of the entry and of the settings row, no engine check reads them, and a re-read of them at each dry is the hand's act, outside this tree"
+
+[[decisions]]
+door = 7134
+round = 1
+id = "A3"
+disposition = "answered by this manifest: the basis's gloss no longer types that label, and says only that the ruling is lettered and kept in his own campaign record"
+
+[[decisions]]
+door = 7134
+round = 1
+id = "A4"
+disposition = "left with the hand: the mark stands on the page as doored, this message only describes it, and changing the page's words is a later unit's act"
+
+[[decisions]]
+door = 7134
+round = 1
+id = "A5"
+disposition = "noted: the hand's protective placement, which the texts disclose: that report is held and not quoted, and the defect on its line stands quoted from the door that ended REFUSED on the same line"
+
+[[decisions]]
+door = 7134
+round = 1
+id = "A6"
+disposition = "noted: the two headings come from the doors' reports as written, so no typed word here can change them; that notation names neither the account nor its home folder, and a reader cannot follow it, as the door says"
+
+[[decisions]]
+door = 7134
+round = 1
+id = "A7"
+disposition = "answered by this row: an earlier prep report speaks of its own branch, its own placements and its own counts, which are history; the records table and the engine's generated counts say what this landing holds"
+
+[[decisions]]
+door = 7134
+round = 1
+id = "A8"
+disposition = "left with the hand: if the hand uses its bridge at this landing, the bridge's disclosure belongs in the pull request's body, the place the door names"
+
+[[decisions]]
+door = 7134
+round = 1
+id = "A9"
+disposition = "left with the hand: the named commits stay reachable only while a pushed branch holds them, and keeping that branch is the hand's act, outside this tree"
