@@ -13,6 +13,7 @@ import axe from 'axe-core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { HOLD_MS, Handoffs, type Seat } from './Handoffs'
+import shell from './console-shell.css?raw'
 
 const SEAT: Seat = { handle: 'dean-rivera', display_name: 'Dean Rivera' }
 const EP = '11111111-1111-4111-8111-111111111111'
@@ -606,6 +607,18 @@ describe('the screen reader', () => {
       expect(document.activeElement).toBe(region)
       unmount()
       vi.restoreAllMocks()
+    }
+  })
+})
+
+describe('the room keeps its sections where they stood', () => {
+  it('each new lane spans the grid row, so a locked screen does not change column', () => {
+    // `.room` is a two-column grid placed by source order. A real browser showed
+    // a new first child pushing the queue into the 288px column. jsdom has no
+    // layout, so the source rule is what this file can hold; the screenshots
+    // hold the rest.
+    for (const lane of ['handoffs', 'appeals', 'confessions']) {
+      expect(shell).toMatch(new RegExp(`\\.console \\.${lane}[^{]*\\{[^}]*grid-column: 1 / -1`))
     }
   })
 })
