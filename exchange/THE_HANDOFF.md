@@ -1251,9 +1251,9 @@ nobody may treat a could-not-judge as an approval, in writing or in reading.
 Two readings above change, and only for the door's own run and review, and
 only where the reason printed in that section, re-read at merge time, is one
 of those listed here. This list is how the orchestrator reads ruling 330 until
-he confirms or replaces that reading at a sitting; it puts to each reason the
-one question put by `evals/check_landing.py:38-57` to ruling 28, whether the
-change under review could itself have caused it:
+the founder confirms or replaces that reading at a sitting; it puts to each
+reason the one question put by `evals/check_landing.py:38-57` to ruling 28,
+whether the change under review could itself have caused it:
 
 - a sha not in the checkout (`tools/door.py:302`), which only the environment
   can cause;
@@ -1262,8 +1262,8 @@ change under review could itself have caused it:
   harness answer of the wrong shape (`tools/door.py:558`,
   `tools/door.py:561`, `tools/door.py:563`, `tools/door.py:570`), or another
   model family served (`tools/door.py:610`);
-- his own grants: a diff over the cap (`tools/door.py:380`), under ruling 155
-  (`exchange/RULINGS_2026-09-30.md:252`) and ruling 290
+- the founder's own grants: a diff over the cap (`tools/door.py:380`), under
+  ruling 155 (`exchange/RULINGS_2026-09-30.md:252`) and ruling 290
   (`exchange/RULINGS_2026-10-14.md:43`), where ruling 155's limit that the
   signers read every landed byte holds; and the hard timeout
   (`tools/door.py:539`), under ruling 195
@@ -1273,15 +1273,16 @@ change under review could itself have caused it:
   touch `exchange/THE_HANDOFF.md`.
 
 Every other marked `COMMENT` stays a refusal until a later run of the door
-judges and approves, or he rules. That covers a reason naming the reply's last
-line (`tools/door.py:707`): the door reached the model, so the amendment has
-no hold here, and that goes too for any report that also carries the door's
-own report section (`tools/door.py:696`), whatever reason it prints. It covers
-a failed git call (`tools/door.py:196`, `tools/door.py:207`), which a pull
-request can cause; an unforeseen exception (`tools/door.py:702`,
-`tools/door.py:703`); the last wall (`tools/door.py:718`); a run that printed
-no reason (`.github/workflows/door.yml:338-340`); and any reason at all where
-the pull request changes `tools/door.py` or `.github/workflows/door.yml`
+judges and approves, or the founder rules. That covers a reason naming the
+reply's last line (`tools/door.py:707`): the door reached the model, so the
+amendment has no hold here, and that goes too for any report that also carries
+the door's own report section (`tools/door.py:696`), whatever reason it
+prints. It covers a failed git call (`tools/door.py:196`,
+`tools/door.py:207`), which a pull request can cause; an unforeseen exception
+(`tools/door.py:702`, `tools/door.py:703`); the last wall
+(`tools/door.py:718`); a run that printed no reason
+(`.github/workflows/door.yml:338-340`); and any reason at all where the pull
+request changes `tools/door.py` or `.github/workflows/door.yml`
 (`.github/workflows/door.yml:71-86`).
 
 Where the reason is on that list, in condition 2 the door's own run may read
