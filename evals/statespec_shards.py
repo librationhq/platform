@@ -152,8 +152,197 @@ GLOB = "test*.py"
 #: File size is also only a proxy for cost; the honest weight would be each
 #: module's `start_db()` count, which is left for the founder to rule on
 #: rather than swapped in silently.
-HEAVY = ("test_pipeline", "test_workorder", "test_console", "test_damper",
-         "test_confession")
+#:
+#: **AMENDED 2026-11-03 — THE WEIGHT IS NOW MEASURED, AND IT LIVES HERE.** The
+#: two paragraphs above were true when written, and the list they describe
+#: stood until this date. Their "never a cleverer order" did not survive
+#: measurement: on one CI run of the tree this amendment started from, the
+#: six "Run the oracle" steps took from under 9 minutes to over 25, because
+#: the round-robin deal put modules of very different cost side by side
+#: (the run and its steps are in the record named below). Each module's
+#: weight is now its measured wall time in whole milliseconds, one module
+#: per process, in the literal table below. The measurement, its per-test
+#: outcomes and its CI calibration are committed beside it, so the numbers
+#: travel with their artifact as Q13 of exchange/RULINGS_2026-09-02.md:29
+#: requires, in evals/records/statespec-shard-weights-2026-11-03.md.
+#: The table lives INSIDE this sealed file on purpose: a weights file beside
+#: it would let an unsealed change move CI's partition, the second scheme
+#: `main()`'s index comment refuses. Nothing here reads a file or the
+#: environment for a weight.
+#:
+#: A module the table lacks (new, or renamed since the measurement) weighs
+#: DEFAULT_WEIGHT_MS, the table's upper median; a table name the suite no
+#: longer has is simply never asked for, so renaming an ordinary module needs
+#: no re-seal. HEAVY is now the five heaviest names of the table, derived
+#: rather than typed, so the lost-HEAVY refusal in `main()` still guards the
+#: modules whose loss would most unbalance a shard. What that refusal's own
+#: comment names as missing stays missing: a NEW slow module gets the default
+#: weight until the table is re-measured and re-sealed.
+WEIGHTS_MS: dict[str, int] = {
+    "test_ac10_crash_replay": 479038,
+    "test_access_matrix": 49589,
+    "test_adapter_sources": 297,
+    "test_api": 106767,
+    "test_appeal_permanence": 43287,
+    "test_appeals": 79645,
+    "test_archmap": 12589,
+    "test_assignment": 35477,
+    "test_assignment_words": 32092,
+    "test_audience_delta": 1105,
+    "test_beat_watch": 95954,
+    "test_campus_window": 34042,
+    "test_capability_ledger": 3975,
+    "test_cascade": 150,
+    "test_cascade_cancel": 37802,
+    "test_cascade_wire": 38374,
+    "test_channel_suppressions": 112516,
+    "test_check_landing": 76528,
+    "test_check_record": 436,
+    "test_client": 7037,
+    "test_confession": 46626,
+    "test_consent_carveout": 33918,
+    "test_console": 38111,
+    "test_console_approve": 37782,
+    "test_console_design": 620,
+    "test_console_dispatch": 45674,
+    "test_console_escalations": 43142,
+    "test_console_freeze": 38938,
+    "test_console_holds": 45581,
+    "test_console_instruction": 37204,
+    "test_console_ledger": 40267,
+    "test_console_lexicon": 1131,
+    "test_console_notices": 39339,
+    "test_console_panel_sentences": 381,
+    "test_console_posture": 47009,
+    "test_console_quarantine": 45994,
+    "test_console_reject": 37994,
+    "test_console_route_guard": 1010,
+    "test_console_text_boundary": 38916,
+    "test_corpus": 66812,
+    "test_correction": 36624,
+    "test_criteria_declared": 37532,
+    "test_criteria_dedupe": 197,
+    "test_criteria_expand": 68958,
+    "test_criteria_people": 35647,
+    "test_criteria_seal": 37017,
+    "test_crucible_boot": 105547,
+    "test_damper": 43226,
+    "test_deflection_channel": 36265,
+    "test_delivery_receipt_matrix": 72535,
+    "test_disposition_preflight": 33172,
+    "test_door_files": 195,
+    "test_door_verdict": 35154,
+    "test_drain_worker": 38212,
+    "test_epoch_hold": 76794,
+    "test_fictional_register": 21719,
+    "test_freeze": 30447,
+    "test_full_loop_rehearsal": 37958,
+    "test_gate_shards": 6408,
+    "test_governed_handoff": 1354338,
+    "test_governed_handoff_races": 841780,
+    "test_graph_release": 45099,
+    "test_hardener_names_its_catalogs": 48596,
+    "test_health_seam": 53983,
+    "test_human_act_actor": 57003,
+    "test_intake": 58297,
+    "test_intake_interstitial": 56829,
+    "test_journey_1_member_reports": 69493,
+    "test_journey_2_operator_accepts": 69727,
+    "test_journey_3_recipient_guided": 76255,
+    "test_journey_4_maintainer_recovers": 86671,
+    "test_journey_5_verifier_establishes": 69036,
+    "test_landing_control": 143185,
+    "test_landing_engine": 436515,
+    "test_ledger_as_recorded": 51287,
+    "test_lifecycle": 76105,
+    "test_living_candidate": 61677,
+    "test_living_loop": 82999,
+    "test_member_door": 41841,
+    "test_member_surface_floor": 176,
+    "test_memberships": 31877,
+    "test_migration_release": 67968,
+    "test_migrations": 1417,
+    "test_model_routing": 69197,
+    "test_native_refusal_reaches_triage": 37163,
+    "test_notice_page": 81836,
+    "test_notice_templates": 361113,
+    "test_notify_compose": 90825,
+    "test_notify_dispatch": 40845,
+    "test_notify_token": 42307,
+    "test_oidc_expiry": 2780,
+    "test_openai_adapter": 416,
+    "test_overlay_release": 77563,
+    "test_paging": 36056,
+    "test_pii": 25517,
+    "test_pipeline": 69919,
+    "test_policy_floors": 21028,
+    "test_process_export": 20351,
+    "test_prompts": 36334,
+    "test_proof_chain": 17573,
+    "test_proof_export": 18709,
+    "test_proof_merkle": 22517,
+    "test_proof_verify": 23752,
+    "test_provider": 38006,
+    "test_provider_health": 36274,
+    "test_q34_q35": 17160,
+    "test_readability_floor": 129,
+    "test_reason_visible": 38228,
+    "test_reassess": 18511,
+    "test_reassess_identity": 18478,
+    "test_reassess_identity_visible": 237,
+    "test_reassess_rides_order": 18878,
+    "test_replay": 17656,
+    "test_restore_reach": 33464,
+    "test_revoked_during_hold": 18721,
+    "test_rls_probe": 22562,
+    "test_route": 51590,
+    "test_route_properties": 19699,
+    "test_runs_domain_separation": 196,
+    "test_schema_immutability": 19901,
+    "test_section22_seal": 450,
+    "test_send_classes": 17578,
+    "test_send_deferral": 17539,
+    "test_send_policy": 33605,
+    "test_send_worker": 62628,
+    "test_session": 60377,
+    "test_session_oidc": 133705,
+    "test_session_tool": 159069,
+    "test_sms_help": 67469,
+    "test_sms_inbound": 72115,
+    "test_spend": 52573,
+    "test_staging_kept": 55920,
+    "test_stale_clock": 59310,
+    "test_statespec": 12408,
+    "test_stop_during_hold": 63836,
+    "test_store_hold_api": 58485,
+    "test_store_hold_upgrade": 59745,
+    "test_store_terminal_holds": 52567,
+    "test_stranger": 13068,
+    "test_stranger_ceremony": 184790,
+    "test_stranger_namespace": 371,
+    "test_suite_integrity": 149587,
+    "test_taxonomy": 58500,
+    "test_tenancy_guard": 61601,
+    "test_tenant_coherence": 60890,
+    "test_terminal_organ": 81985,
+    "test_third_party_verifier": 126113,
+    "test_tranche_stop_law": 729,
+    "test_triage": 23699,
+    "test_triage_exits": 21739,
+    "test_tsa_charter": 8021,
+    "test_understand": 23313,
+    "test_verification": 444805,
+    "test_walk_front": 20756,
+    "test_walk_join": 22234,
+    "test_walked_reach": 31011,
+    "test_walking_skeleton": 25810,
+    "test_worker_seams": 120804,
+    "test_workorder": 28509,
+    "test_writer_order": 20045,
+    "test_your_number_never_reaches_the_mind": 19787,
+}
+DEFAULT_WEIGHT_MS = sorted(WEIGHTS_MS.values())[len(WEIGHTS_MS) // 2]
+HEAVY = tuple(sorted(WEIGHTS_MS, key=lambda m: (-WEIGHTS_MS[m], m))[:5])
 
 _RAN = re.compile(r"^Ran (\d+) tests? in ", re.M)
 
@@ -272,14 +461,33 @@ def partition(modules: list[str], n: int) -> list[list[str]]:
     Deterministic on purpose — the same tree must produce the same shards on
     every run and on every machine, or a flake becomes unreproducible and a
     green run stops meaning the same thing twice.
+
+    **AMENDED 2026-11-03 — HEAVIEST FIRST, TO THE LIGHTEST SHARD.** The first
+    sentence above describes the rule until this date. Now every module is
+    taken heaviest first by `weight()`, name as the tie-break, and each goes
+    to the shard carrying the least weight so far, the lowest index on a tie
+    (the longest-processing-time rule). Integers only, and the order is a
+    function of the module SET alone, so the split stays deterministic and
+    independent of input order. Its bound, which `test_gate_shards.py` holds
+    against the committed table: with the weights sorted heaviest first, no
+    shard carries more than, for some module j, the weight of every module
+    before j divided by n, plus j's own weight. When the fullest shard took
+    its last module j it was the lightest of the n shards, so it then held at
+    most the n-th part of everything placed before j.
     """
-    heavy = sorted((m for m in HEAVY if m in modules),
-                   key=lambda m: (-(TESTS / f"{m}.py").stat().st_size, m))
-    rest = sorted(set(modules) - set(heavy))
     shards: list[list[str]] = [[] for _ in range(n)]
-    for i, module in enumerate(heavy + rest):
-        shards[i % n].append(module)
+    loads = [0] * n
+    for module in sorted(set(modules), key=lambda m: (-weight(m), m)):
+        k = min(range(n), key=lambda i: (loads[i], i))
+        shards[k].append(module)
+        loads[k] += weight(module)
     return shards
+
+
+def weight(module: str) -> int:
+    """A module's partition weight: its measured milliseconds from
+    WEIGHTS_MS, or DEFAULT_WEIGHT_MS for a module the table lacks."""
+    return WEIGHTS_MS.get(module, DEFAULT_WEIGHT_MS)
 
 
 def check_complete(modules: list[str], shards: list[list[str]]) -> list[str]:

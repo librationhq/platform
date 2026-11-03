@@ -37,6 +37,8 @@ THE NINE CASES, and where each lives:
       waived in place                         an unwaived placeholder is RED
   T9  §18's Registry row vs the seal       -> RED when the constitution and its
       it registers                            enforcement root disagree
+  T10 a workflow's Python or Node vs the   -> RED when CI sets up a version the
+      image's (added 2026-11-03)              Dockerfile's FROM tags do not ship
 
 **T6 IS NOT ABSENT — IT LIVES IN THE REPOSITORY THAT OWNS ITS SUBJECT.** Its
 subject is the vault master's §22 and the vault's refresh proposer, and neither
@@ -559,6 +561,50 @@ class Section22Seal(unittest.TestCase):
                     "row invites any reader to recompute the number without "
                     "asking us — a stale prefix makes that invitation a lie."
                     % (printed[path], path, manifest[path]))
+
+    def test_T10_every_workflow_interpreter_is_the_image_s(self) -> None:
+        """CI's interpreters must be production's, not a second choice.
+
+        ADDED 2026-11-03. Q9 (`exchange/RULINGS_2026-09-02.md:21`) aligned CI
+        to 3.14 and the alignment sat unlanded while the image shipped 3.14:
+        the gate of record judged one interpreter and production ran another,
+        and nothing measured the gap. Each python-version and node-version
+        key under .github/workflows/ must equal the version tag on the
+        Dockerfile's FROM python:<v>-slim and FROM node:<v>-slim lines. The
+        tag is read before any @sha256: digest, so pinning the base images
+        by digest keeps this witness reading the same version.
+        """
+        docker = (ROOT / "Dockerfile").read_text(encoding="utf-8")
+        want = {}
+        for image in ("python", "node"):
+            pattern = (r'^FROM\s+(?:--\S+\s+)*%s:([0-9][0-9.]*)-slim'
+                       r'(?:@sha256:[0-9a-f]{64})?(?:\s|$)')
+            tags = re.findall(pattern % image, docker, re.M)
+            self.assertEqual(len(tags), 1,
+                             "the Dockerfile must name ONE %s:<v>-slim base; "
+                             "found %r" % (image, tags))
+            want[image] = tags[0]
+        seen = []
+        flows = sorted((ROOT / ".github" / "workflows").glob("*.y*ml"))
+        for flow in flows:
+            text = flow.read_text(encoding="utf-8")
+            # \x22 and \x27 are the two quote characters a YAML value may wear.
+            for m in re.finditer(
+                    r'^\s*(python|node)-version:\s*[\x22\x27]?([^\x22\x27\s#]+)',
+                    text, re.M):
+                got = m.group(2)
+                seen.append((flow.name, m.group(1)))
+                with self.subTest(workflow=flow.name, kind=m.group(1),
+                                  line=text.count("\n", 0, m.start()) + 1):
+                    self.assertEqual(
+                        got, want[m.group(1)],
+                        "%s sets up %s %s; the image ships %s. The gate of "
+                        "record must judge production's interpreter."
+                        % (flow.name, m.group(1), got, want[m.group(1)]))
+        self.assertEqual(sorted({kind for _f, kind in seen}),
+                         ["node", "python"],
+                         "found no python-version or node-version at all, so "
+                         "this witness would pass by reading nothing")
 
 
 if __name__ == "__main__":

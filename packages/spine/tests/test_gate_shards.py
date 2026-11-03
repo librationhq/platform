@@ -43,6 +43,18 @@
 # NOBODY (fix_plan): deleting any one passed green. Each now has a
 # standing witness — the guard removed → the witness RED.
 #
+# AMENDED 2026-11-03, when the partition began reading measured weights:
+# FOUR more methods, NINETEEN in all.
+#  12. weights that are not the committed measurement → the partition is
+#      balanced against numbers nobody can check (Q13)
+#  13. a partition that ignores its weights → one shard carries the slow
+#      modules again; held to the bound of dealing heaviest first to the
+#      lightest shard, against the committed table
+#  14. a module the table lacks → it must weigh the documented default,
+#      never zero and never a refusal
+#  15. a table name the suite no longer has → ignored, never refused, so
+#      renaming an ordinary module needs no re-seal
+#
 # SHARD-SAFE BY CONSTRUCTION: nothing here builds a database, binds a
 # port, or writes outside a private `mkdtemp`. The subprocesses it spawns
 # run against a SCRATCH package tree, never the real suite, so this
@@ -53,8 +65,10 @@
 # container" must not be able to destroy a live container. The two
 # witnesses that send real signals spawn a child that self-caps and wait
 # on it with a timeout, so a cancel witness cannot itself hang.
+import json
 import os
 import pathlib
+import re
 import shutil
 import signal
 import subprocess
@@ -70,6 +84,8 @@ sys.path.insert(0, str(REPO / "evals"))
 import statespec_shards  # noqa: E402
 
 RUNNER = REPO / "evals" / "statespec_shards.py"
+#: The measurement the runner's WEIGHTS_MS was written from (Q13).
+RECORD = REPO / "evals" / "records" / "statespec-shard-weights-2026-11-03.md"
 
 #: A scratch module whose one test's verdict we control. `{verdict}` is
 #: filled with a passing or a failing body — the SAME harness, the same
@@ -323,6 +339,100 @@ class PartitionTest(unittest.TestCase):
                          "two known-heavy modules share a worker, so one "
                          "waits behind the other and the shard ceiling is "
                          "higher than it needs to be")
+
+
+def _record_weights() -> dict:
+    """The weights as the committed record prints them: its ONE fenced json
+    block. Read here, never by the runner, so a runner whose table drifts
+    from its measurement is caught by something outside the runner."""
+    blocks = re.findall(r"^```json\n(.*?)^```$",
+                        RECORD.read_text(encoding="utf-8"), re.M | re.S)
+    assert len(blocks) == 1, f"{RECORD.name} must hold ONE json block"
+    return json.loads(blocks[0])["weights_ms"]
+
+
+class WeightedPartitionTest(unittest.TestCase):
+    """**THE PARTITION READS MEASURED WEIGHTS, AND EACH WAY THAT CAN LIE IS
+    DRIVEN** (modes 12-15 above). The balance witness measures shards with
+    the RECORD's numbers, not the runner's, so flattening the runner's
+    weights cannot make it measure its own fixture."""
+
+    def test_the_weights_ARE_the_committed_measurement(self):
+        table = _record_weights()
+        self.assertEqual(
+            statespec_shards.WEIGHTS_MS, table,
+            "the runner's WEIGHTS_MS is not the committed measurement, so CI "
+            "is balanced against numbers no artifact carries")
+        self.assertEqual(list(statespec_shards.WEIGHTS_MS),
+                         sorted(statespec_shards.WEIGHTS_MS),
+                         "the table is written sorted by module name")
+        self.assertTrue(all(type(v) is int and v > 0 for v in table.values()),
+                        "every weight is a positive whole number of ms")
+
+    def test_no_shard_exceeds_the_list_scheduling_BOUND(self):
+        """Heaviest first, each module to the lightest shard: then, with the
+        weights sorted heaviest first, the fullest shard carries at most
+        max over j of (the weight of every module before j) / n + w_j. When
+        it took its last module j it was the lightest of n shards, so it held
+        at most the n-th part of everything placed before j. The bound is
+        derived from the rule, not tuned, and is never looser than the ideal
+        share plus (n-1)/n of the heaviest module. Integers: n × load is
+        compared with max over j of (prefix + n × w_j)."""
+        table = _record_weights()
+        values = sorted(table.values())
+        default = values[len(values) // 2]
+        modules = statespec_shards.discover()
+        w = {m: table.get(m, default) for m in modules}
+        for n in range(2, 7):
+            with self.subTest(shards=n):
+                bound = prefix = 0
+                for v in sorted(w.values(), reverse=True):
+                    bound = max(bound, prefix + n * v)
+                    prefix += v
+                loads = [sum(w[m] for m in shard)
+                         for shard in statespec_shards.partition(modules, n)]
+                self.assertLessEqual(
+                    n * max(loads), bound,
+                    f"at {n} shards the fullest carries {max(loads)} ms; "
+                    f"{n} × that is {n * max(loads)} against the bound "
+                    f"{bound}. The partition is not dealing heaviest first "
+                    "to the lightest shard")
+
+    def test_a_module_the_table_LACKS_weighs_the_DEFAULT(self):
+        values = sorted(statespec_shards.WEIGHTS_MS.values())
+        self.assertEqual(statespec_shards.DEFAULT_WEIGHT_MS,
+                         values[len(values) // 2],
+                         "the default is documented as the upper median")
+        ghost = "test_zz_a_module_measured_after_the_table"
+        self.assertNotIn(ghost, statespec_shards.WEIGHTS_MS)
+        self.assertEqual(statespec_shards.weight(ghost),
+                         statespec_shards.DEFAULT_WEIGHT_MS)
+        modules = statespec_shards.discover() + [ghost]
+        shards = statespec_shards.partition(modules, 6)
+        self.assertEqual(statespec_shards.check_complete(modules, shards), [])
+
+    def test_a_STALE_table_name_is_IGNORED_never_refused(self):
+        heavy = set(statespec_shards.HEAVY)
+        stale = next(m for m in sorted(statespec_shards.WEIGHTS_MS)
+                     if m not in heavy)
+        modules = [m for m in statespec_shards.discover() if m != stale]
+        shards = statespec_shards.partition(modules, 6)
+        self.assertEqual(statespec_shards.check_complete(modules, shards), [])
+        self.assertNotIn(stale, [m for shard in shards for m in shard])
+
+        # End to end: a real-gate copy whose suite is HEAVY plus one scratch
+        # module, so every other table name is stale, must run and pass.
+        root = _scratch(its_own_repo=True)
+        present = {p.stem for p in
+                   (root / "packages" / "spine" / "tests").glob("test*.py")}
+        self.assertTrue(set(statespec_shards.WEIGHTS_MS) - present,
+                        "the drive needs at least one stale table name")
+        bin_dir, _log = _decoy_docker(root)
+        ran = _run(root, runner=root / "evals" / RUNNER.name,
+                   PATH=str(bin_dir), SPINE_SHARD_LOCK=str(root / "lock"))
+        self.assertEqual(ran.returncode, 0,
+                         "a real gate refused or failed over table names the "
+                         f"suite no longer has:\n{ran.stdout}\n{ran.stderr}")
 
 
 class RunnerVerdictTest(unittest.TestCase):

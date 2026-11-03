@@ -83,10 +83,10 @@ CANONICAL = [
 # breaks the pair — which is the point: a pin that drifts from its subject is
 # exactly as bad as a subject that drifts from its pin.
 CANON_SECTION22_MANIFEST = (
-    "694d3454a53a1b88cf241ab4ff6d1b6ccfe7f05fa55b0fe5e535c9e04257054f  .github/workflows/ai-code-gates.yml\n"
+    "250ac9d9c5824facac29a073858be47d3bb854f47cb70fc51d91b2ebf8e20a5b  .github/workflows/ai-code-gates.yml\n"
     "9abdd5c78c2ed3c922f1e0ae25139e879c4ea0cbacdfc8fa626c0530ee86f9ac  .gitignore\n"
     "adb83571c3c7697d698f13c92eac6509acb750e383b12cc97d51ee69907d5d69  evals/run_evals.py\n"
-    "581bd90c2f29225025e832c6612473fafcabf1fb7e5a25d59890d5078a7b2a89  evals/statespec_shards.py\n"
+    "a2a066a1ef1f0b93faba8ae39f8cbcec31021c99135a247fce66027c8c20816f  evals/statespec_shards.py\n"
     "b80673ab1211c49c8b40583b134cecc18afc91f36d64655454880721b93a2fb8  loop.sh\n"
 )
 # THE SEAL'S OWN HISTORY, WHOLE, BECAUSE A NUMBER THAT MOVED TWICE AND SHOWS ONE
@@ -159,9 +159,37 @@ CANON_SECTION22_MANIFEST = (
 #              exchange/wording-enactment-2026-09-14/section22-preparation/.
 #              ← IN FORCE. This is the value `CANON_SECTION22_SHA256` carries
 #              below and the one CI enforces; every entry above it is history.
+#   295bc4ae286977e9b92f2465f5173cb1b2669894686122aba4f644e9011a9df5
+#              RE-SEALED 2026-11-03, on his selection by name of 2026-10-31
+#              [A43.6 RULING NUMBER PENDING], in ruling 274's form
+#              (exchange/RULINGS_2026-10-13.md:43), executed by the hand.
+#              TWO blocks move, and neither is meaningful alone.
+#              `.github/workflows/ai-code-gates.yml`
+#              694d3454a53a1b88cf241ab4ff6d1b6ccfe7f05fa55b0fe5e535c9e04257054f ->
+#              250ac9d9c5824facac29a073858be47d3bb854f47cb70fc51d91b2ebf8e20a5b:
+#              the shards' Python 3.12 -> 3.14, and the shards' and the
+#              console job's Node 22 -> 26, the versions the image ships
+#              (Q9, exchange/RULINGS_2026-09-02.md:21); no other line of the
+#              workflow moves. `evals/statespec_shards.py`
+#              581bd90c2f29225025e832c6612473fafcabf1fb7e5a25d59890d5078a7b2a89 ->
+#              a2a066a1ef1f0b93faba8ae39f8cbcec31021c99135a247fce66027c8c20816f:
+#              the partition now deals each module, heaviest first by its
+#              measured weight, to the lightest shard, from a literal table
+#              in the file whose measurement is committed at
+#              evals/records/statespec-shard-weights-2026-11-03.md, and HEAVY
+#              is now that table's five heaviest names. The matrix width and
+#              every refusal of the runner are unchanged; which modules share
+#              a shard's process changes. The other three blocks and the
+#              Card are unchanged. The entry above whose value is
+#              ae2e290f6285936c215d80fd7a9776483fe1b54111515f4d8ee3e0d3ff653f9a
+#              and its "← IN FORCE" describe the state before this act and
+#              stand unedited; this entry supersedes it, and that full value
+#              stays whole in the tree on the line above.
+#              ← IN FORCE. This is the value `CANON_SECTION22_SHA256` carries
+#              below and the one CI enforces; every entry above it is history.
 # A §22 change re-seals by his hand, in the same act, or it is a fork.
 
-CANON_SECTION22_SHA256 = "ae2e290f6285936c215d80fd7a9776483fe1b54111515f4d8ee3e0d3ff653f9a"
+CANON_SECTION22_SHA256 = "295bc4ae286977e9b92f2465f5173cb1b2669894686122aba4f644e9011a9df5"
 
 # The canon is read from a FIXED path. No environment override exists anywhere
 # in the oracle any more — `CANON_FILE` removed at all three sites: the two

@@ -1350,7 +1350,7 @@ jobs:
       # Interpreter for the oracle executable itself.
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: "3.14"
 
       - name: Install toolchain
         run: |
@@ -1366,7 +1366,7 @@ jobs:
       # Missing Node/TypeScript refuses; no skip or second copy definition.
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: "26"
           cache: npm
           cache-dependency-path: web/package-lock.json
       - name: Install the console syntax toolchain for the oracle
@@ -1424,7 +1424,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: "26"
           cache: npm
           cache-dependency-path: web/package-lock.json
       - name: Install the console's dependencies
@@ -1667,8 +1667,197 @@ GLOB = "test*.py"
 #: File size is also only a proxy for cost; the honest weight would be each
 #: module's `start_db()` count, which is left for the founder to rule on
 #: rather than swapped in silently.
-HEAVY = ("test_pipeline", "test_workorder", "test_console", "test_damper",
-         "test_confession")
+#:
+#: **AMENDED 2026-11-03 — THE WEIGHT IS NOW MEASURED, AND IT LIVES HERE.** The
+#: two paragraphs above were true when written, and the list they describe
+#: stood until this date. Their "never a cleverer order" did not survive
+#: measurement: on one CI run of the tree this amendment started from, the
+#: six "Run the oracle" steps took from under 9 minutes to over 25, because
+#: the round-robin deal put modules of very different cost side by side
+#: (the run and its steps are in the record named below). Each module's
+#: weight is now its measured wall time in whole milliseconds, one module
+#: per process, in the literal table below. The measurement, its per-test
+#: outcomes and its CI calibration are committed beside it, so the numbers
+#: travel with their artifact as Q13 of exchange/RULINGS_2026-09-02.md:29
+#: requires, in evals/records/statespec-shard-weights-2026-11-03.md.
+#: The table lives INSIDE this sealed file on purpose: a weights file beside
+#: it would let an unsealed change move CI's partition, the second scheme
+#: `main()`'s index comment refuses. Nothing here reads a file or the
+#: environment for a weight.
+#:
+#: A module the table lacks (new, or renamed since the measurement) weighs
+#: DEFAULT_WEIGHT_MS, the table's upper median; a table name the suite no
+#: longer has is simply never asked for, so renaming an ordinary module needs
+#: no re-seal. HEAVY is now the five heaviest names of the table, derived
+#: rather than typed, so the lost-HEAVY refusal in `main()` still guards the
+#: modules whose loss would most unbalance a shard. What that refusal's own
+#: comment names as missing stays missing: a NEW slow module gets the default
+#: weight until the table is re-measured and re-sealed.
+WEIGHTS_MS: dict[str, int] = {
+    "test_ac10_crash_replay": 479038,
+    "test_access_matrix": 49589,
+    "test_adapter_sources": 297,
+    "test_api": 106767,
+    "test_appeal_permanence": 43287,
+    "test_appeals": 79645,
+    "test_archmap": 12589,
+    "test_assignment": 35477,
+    "test_assignment_words": 32092,
+    "test_audience_delta": 1105,
+    "test_beat_watch": 95954,
+    "test_campus_window": 34042,
+    "test_capability_ledger": 3975,
+    "test_cascade": 150,
+    "test_cascade_cancel": 37802,
+    "test_cascade_wire": 38374,
+    "test_channel_suppressions": 112516,
+    "test_check_landing": 76528,
+    "test_check_record": 436,
+    "test_client": 7037,
+    "test_confession": 46626,
+    "test_consent_carveout": 33918,
+    "test_console": 38111,
+    "test_console_approve": 37782,
+    "test_console_design": 620,
+    "test_console_dispatch": 45674,
+    "test_console_escalations": 43142,
+    "test_console_freeze": 38938,
+    "test_console_holds": 45581,
+    "test_console_instruction": 37204,
+    "test_console_ledger": 40267,
+    "test_console_lexicon": 1131,
+    "test_console_notices": 39339,
+    "test_console_panel_sentences": 381,
+    "test_console_posture": 47009,
+    "test_console_quarantine": 45994,
+    "test_console_reject": 37994,
+    "test_console_route_guard": 1010,
+    "test_console_text_boundary": 38916,
+    "test_corpus": 66812,
+    "test_correction": 36624,
+    "test_criteria_declared": 37532,
+    "test_criteria_dedupe": 197,
+    "test_criteria_expand": 68958,
+    "test_criteria_people": 35647,
+    "test_criteria_seal": 37017,
+    "test_crucible_boot": 105547,
+    "test_damper": 43226,
+    "test_deflection_channel": 36265,
+    "test_delivery_receipt_matrix": 72535,
+    "test_disposition_preflight": 33172,
+    "test_door_files": 195,
+    "test_door_verdict": 35154,
+    "test_drain_worker": 38212,
+    "test_epoch_hold": 76794,
+    "test_fictional_register": 21719,
+    "test_freeze": 30447,
+    "test_full_loop_rehearsal": 37958,
+    "test_gate_shards": 6408,
+    "test_governed_handoff": 1354338,
+    "test_governed_handoff_races": 841780,
+    "test_graph_release": 45099,
+    "test_hardener_names_its_catalogs": 48596,
+    "test_health_seam": 53983,
+    "test_human_act_actor": 57003,
+    "test_intake": 58297,
+    "test_intake_interstitial": 56829,
+    "test_journey_1_member_reports": 69493,
+    "test_journey_2_operator_accepts": 69727,
+    "test_journey_3_recipient_guided": 76255,
+    "test_journey_4_maintainer_recovers": 86671,
+    "test_journey_5_verifier_establishes": 69036,
+    "test_landing_control": 143185,
+    "test_landing_engine": 436515,
+    "test_ledger_as_recorded": 51287,
+    "test_lifecycle": 76105,
+    "test_living_candidate": 61677,
+    "test_living_loop": 82999,
+    "test_member_door": 41841,
+    "test_member_surface_floor": 176,
+    "test_memberships": 31877,
+    "test_migration_release": 67968,
+    "test_migrations": 1417,
+    "test_model_routing": 69197,
+    "test_native_refusal_reaches_triage": 37163,
+    "test_notice_page": 81836,
+    "test_notice_templates": 361113,
+    "test_notify_compose": 90825,
+    "test_notify_dispatch": 40845,
+    "test_notify_token": 42307,
+    "test_oidc_expiry": 2780,
+    "test_openai_adapter": 416,
+    "test_overlay_release": 77563,
+    "test_paging": 36056,
+    "test_pii": 25517,
+    "test_pipeline": 69919,
+    "test_policy_floors": 21028,
+    "test_process_export": 20351,
+    "test_prompts": 36334,
+    "test_proof_chain": 17573,
+    "test_proof_export": 18709,
+    "test_proof_merkle": 22517,
+    "test_proof_verify": 23752,
+    "test_provider": 38006,
+    "test_provider_health": 36274,
+    "test_q34_q35": 17160,
+    "test_readability_floor": 129,
+    "test_reason_visible": 38228,
+    "test_reassess": 18511,
+    "test_reassess_identity": 18478,
+    "test_reassess_identity_visible": 237,
+    "test_reassess_rides_order": 18878,
+    "test_replay": 17656,
+    "test_restore_reach": 33464,
+    "test_revoked_during_hold": 18721,
+    "test_rls_probe": 22562,
+    "test_route": 51590,
+    "test_route_properties": 19699,
+    "test_runs_domain_separation": 196,
+    "test_schema_immutability": 19901,
+    "test_section22_seal": 450,
+    "test_send_classes": 17578,
+    "test_send_deferral": 17539,
+    "test_send_policy": 33605,
+    "test_send_worker": 62628,
+    "test_session": 60377,
+    "test_session_oidc": 133705,
+    "test_session_tool": 159069,
+    "test_sms_help": 67469,
+    "test_sms_inbound": 72115,
+    "test_spend": 52573,
+    "test_staging_kept": 55920,
+    "test_stale_clock": 59310,
+    "test_statespec": 12408,
+    "test_stop_during_hold": 63836,
+    "test_store_hold_api": 58485,
+    "test_store_hold_upgrade": 59745,
+    "test_store_terminal_holds": 52567,
+    "test_stranger": 13068,
+    "test_stranger_ceremony": 184790,
+    "test_stranger_namespace": 371,
+    "test_suite_integrity": 149587,
+    "test_taxonomy": 58500,
+    "test_tenancy_guard": 61601,
+    "test_tenant_coherence": 60890,
+    "test_terminal_organ": 81985,
+    "test_third_party_verifier": 126113,
+    "test_tranche_stop_law": 729,
+    "test_triage": 23699,
+    "test_triage_exits": 21739,
+    "test_tsa_charter": 8021,
+    "test_understand": 23313,
+    "test_verification": 444805,
+    "test_walk_front": 20756,
+    "test_walk_join": 22234,
+    "test_walked_reach": 31011,
+    "test_walking_skeleton": 25810,
+    "test_worker_seams": 120804,
+    "test_workorder": 28509,
+    "test_writer_order": 20045,
+    "test_your_number_never_reaches_the_mind": 19787,
+}
+DEFAULT_WEIGHT_MS = sorted(WEIGHTS_MS.values())[len(WEIGHTS_MS) // 2]
+HEAVY = tuple(sorted(WEIGHTS_MS, key=lambda m: (-WEIGHTS_MS[m], m))[:5])
 
 _RAN = re.compile(r"^Ran (\d+) tests? in ", re.M)
 
@@ -1787,14 +1976,33 @@ def partition(modules: list[str], n: int) -> list[list[str]]:
     Deterministic on purpose — the same tree must produce the same shards on
     every run and on every machine, or a flake becomes unreproducible and a
     green run stops meaning the same thing twice.
+
+    **AMENDED 2026-11-03 — HEAVIEST FIRST, TO THE LIGHTEST SHARD.** The first
+    sentence above describes the rule until this date. Now every module is
+    taken heaviest first by `weight()`, name as the tie-break, and each goes
+    to the shard carrying the least weight so far, the lowest index on a tie
+    (the longest-processing-time rule). Integers only, and the order is a
+    function of the module SET alone, so the split stays deterministic and
+    independent of input order. Its bound, which `test_gate_shards.py` holds
+    against the committed table: with the weights sorted heaviest first, no
+    shard carries more than, for some module j, the weight of every module
+    before j divided by n, plus j's own weight. When the fullest shard took
+    its last module j it was the lightest of the n shards, so it then held at
+    most the n-th part of everything placed before j.
     """
-    heavy = sorted((m for m in HEAVY if m in modules),
-                   key=lambda m: (-(TESTS / f"{m}.py").stat().st_size, m))
-    rest = sorted(set(modules) - set(heavy))
     shards: list[list[str]] = [[] for _ in range(n)]
-    for i, module in enumerate(heavy + rest):
-        shards[i % n].append(module)
+    loads = [0] * n
+    for module in sorted(set(modules), key=lambda m: (-weight(m), m)):
+        k = min(range(n), key=lambda i: (loads[i], i))
+        shards[k].append(module)
+        loads[k] += weight(module)
     return shards
+
+
+def weight(module: str) -> int:
+    """A module's partition weight: its measured milliseconds from
+    WEIGHTS_MS, or DEFAULT_WEIGHT_MS for a module the table lacks."""
+    return WEIGHTS_MS.get(module, DEFAULT_WEIGHT_MS)
 
 
 def check_complete(modules: list[str], shards: list[list[str]]) -> list[str]:
@@ -2188,7 +2396,11 @@ Extend by precedent; ambiguous cases resolve as judgment (E2.4 — when unsure, 
 
 > - **§22 executable manifest — SEALED BY THE FOUNDER'S HAND** (kept, because it is true of every seal in the chain below up to and including `a9a1127f…`; **for the 2026-08-29 re-seal at the end of that chain the precise words are HIS RULING, THIS HAND'S KEYSTROKES** — the machine typed these sealed bytes under his written 2026-08-29 exemption for the mechanics, an instrument seated in a session separate from the one that used it at `evals/records/door-the-road-walk-2026-08-29.md`)**, repo-keyed (v1.21, 2026-08-19; `1_Truth/decisions/2026-08-19-resolution-FO-1-the-oracle-anchor.md` orders 1–3, as amended and completed by `…-amendment-1-the-four-rulings-the-seal-act-needed.md`, and RE-SEALED the same day under `…-amendment-2-the-gate-runs-its-shards-in-parallel.md`):** repo **`librationhq/platform`** — canonical-manifest sha256 **`631793abf38f88f809a96cf55d41ed17223f27aab97f1dbc1f8f2445a7e3c983`**, mirrored in that repo's enforcement root `evals/check_pins.py` as `CANON_SECTION22_SHA256` and verified on every run against §22's *content* (fixed path, drift-guard extraction, per-block diff printed on mismatch, non-zero exit). **The seal's own history, whole, because a number that moved and shows one value is the record this act exists to refuse:** SEALED 2026-08-19 at `fc30223b…` (the set as it stood at tip `f4a7001`) → re-sealed in that act at `e89d9400…`, **which never became law — an independent door REFUSED the act on four findings** → RE-SEALED at `e95023b3…` after the founder's four rulings → RE-SEALED at `a9a1127f…` under amendment 2 (vault `780d9bf`), his ruling *matrix the shards as parallel CI jobs*, recorded before the workflow was touched: CI had collapsed the suite to ONE shard and returned `spine-statespec: ✗ TIMEOUT` against the ruled 1800s cap, and raising the cap was weighed and refused because it preserves the very serial/parallel divergence that hid a partition-dependent defect for the length of the campaign. **Two blocks move together and neither is meaningful alone** — the workflow gains a six-way matrix plus one aggregating context, and `statespec_shards.py` gains the `SPINE_SHARD_INDEX` knob that matrix drives, so CI runs a slice of *this runner's own partition* rather than a second scheme. → **RE-SEALED 2026-08-29 at the value above** — THE BATCHED §22 CEREMONY (`sheets/CEREMONY_DIFFS.md`). **HIS RULING, THIS HAND'S KEYSTROKES**, said plainly because the difference between an exemption and a forgery is whether the record admits it: he ruled the ceremony (**D-123 ruling 6**, re-affirmed with the §22 re-seal risk seen) and the web job (**the Ninth Council's ruling 2**); the keystrokes on these sealed bytes were the machine's, under his written 2026-08-29 exemption for the mechanics — an instrument that lived only inside the change it authorized until he confirmed it in a separate session and ruled *“Yes — seat it, then cure”*, **seated at `evals/records/door-the-road-walk-2026-08-29.md`**; that seating repairs the authority and does not repair the ordering, which stands as the record. **THREE blocks move.** `evals/run_evals.py` — the `policy-floors` GATE_CHECK **wired in place and its waiver entry RETIRED**, because the waiver had gone FALSIFIED: it claimed the floors had only “partial, scattered coverage” while a real test ran against real Postgres, and a retire-form left as a dict *value* would have kept the label waived, since the runner filters waived labels out of execution — the row would have printed its own retirement while never running. `.github/workflows/ai-code-gates.yml` — the console's 226 witnesses across 9 files wired into CI as a `web-tests` job for the first time, and `success-condition` taught to REFUSE their red, skipped, and cancelled alike, because a job added to `needs:` whose result no step reads is a decorative gate. `.gitignore` — `.env`/`*.env`, the funded key's protection promoted out of one machine-local exclude. **AND THIS ROW WAS FOUND LAGGING BY THE AUDIT OF THAT SAME WALK** (`evals/records/door-the-road-walk-2026-08-29.md`, DOOR 1 — THE SEAL, finding F-S1, FATAL): the ceremony moved the enforcement root to the value above and left this row printing `a9a1127f…` beside three superseded block hashes, so for the length of that walk the registry showed one value while the seal it registers showed another — **precisely the thing this row's own opening sentence exists to refuse, committed by the act that wrote it**, and witnessed by nothing: `test_section22_seal.py` never compares this row to the constants, so the drift would have survived a green CI run indefinitely. Cured here by EXTENSION, never by erasure — every word above stands, for the reason it was right. **PRECISELY, BECAUSE THIS ROW OF ALL ROWS OWES PRECISION (disclosed 2026-08-29 by the cure's own door):** ~~three words were substituted IN PLACE rather than appended, and no fact was lost by any of them — `**RE-SEALED at the value above**` became `RE-SEALED at `a9a1127f…``, and `The blocks **it** seals` became `The blocks **the value above** seals`. Both were forced: "the value above" had pointed at `a9a1127f…` and now points at `631793ab…`, so leaving those five words untouched would have minted a NEW falsehood inside the very chain this cure exists to make true. A phrase whose referent moves is not a fact that can be preserved by leaving it alone. The substitutions are named here rather than left for a reader to find, because "every word above stands" said without this clause would itself be the kind of unqualified self-claim this row exists to refuse.~~ — **DATED CORRECTION 2026-08-29 (the micro-door on that cure pass, findings F1 · F6 · F7 · F8): the struck disclosure was INCOMPLETE, and its central claim was FALSE.** Struck rather than rewritten, on this row's own law. A word-level diff of this row against `git show HEAD:3_Engineering.md`, re-run by this hand before a word of the replacement was written, returns **SIX** in-place substitution sites; the struck clause named TWO, mis-quoted one of those two, and counted wrong twice. **THE COMPLETE OLD-SIDE ENUMERATION.** **(1) THE HEADLINE DIGEST — unnamed by the struck clause, and the reason "no fact was lost" was false.** The prior seal **`a9a1127ff7ffd8ff1919db49a369ccbbc9e33af531cca32796a00a24e0d09ef1`** was replaced in place by the value in force above. The substitution was FORCED — a Registry row printing a superseded seal as current IS the F-S1 defect, and `test_section22_seal.py`'s T9 now holds this row to exactly one full-length digest in the canonical-manifest sha256 position (the restored prior seal, printed whole in this disclosure, is a second full-length token the row lawfully carries outside that position, and T9 stays green) — but a fact WAS lost by it: afterwards `grep -rI` for that 64-character string over the whole working tree returned ZERO files, where at HEAD it stood in TWO (this file and `evals/check_pins.py`). The value survived only as the truncated `a9a1127f…`, and in full only in git history — recoverable, but no longer *in the tree*, which is not what "whole" means in this row's own opening sentence. **It is printed here in full for exactly that reason, and the loss is thereby closed rather than merely admitted.** **(2) `**RE-SEALED at the value above**` → `RE-SEALED at` `a9a1127f…` — three words, and the bold pair around them.** FORCED, argued on its own merits: "the value above" is a pointer, the value above moved, and left untouched those three words would have made the 2026-08-19 amendment-2 entry claim to have sealed the 2026-08-29 number. A phrase whose referent moves is not a fact that can be preserved by leaving it alone. **(3) `The blocks it seals` → `The blocks the value above seals` — one word.** **NOT forced. A CHOICE, and conceded here as one.** `it` had become AMBIGUOUS once the chain grew, never FALSE — a reader could resolve `it` to this row's subject and be right. Disambiguation was worth the word; it was not compelled, and the struck clause's *"Both were forced"* argued site (2) alone and then extended its verdict here without argument. **The quotation of this site was wrong as well:** NEITHER side was ever bold. HEAD reads `The blocks it seals`; this row reads `The blocks the value above seals`; the struck clause minted `**it**` and `**the value above**` inside its own quotation marks — a disclosure block altering the eight bytes it quotes, which is the very species it was written to disclose. **(4) (5) (6) THE THREE BLOCK PREFIXES — substituted in place, and not named as substitutions.** `0e85cf39…` → `8212386c…` for `.github/workflows/ai-code-gates.yml`; `37934f7c…` → `9abdd5c7…` for `.gitignore`; `7b8fb475…` → `adb83571…` for `evals/run_evals.py`. FORCED — the list's stated purpose is that any reader can recompute the number, and a stale prefix makes that invitation a lie. Mitigated at the time, since the parenthetical that closes the five-block list BELOW re-prints the old trio; but the HASH↔PATH PAIRING was lost, and it is restored on this line. Deliberately NOT in the machine `prefix…  path` form: T9 reads that form as the list IN FORCE, and a second one in the same row would let a superseded list stand behind the live one — the bypass the same door drove and this hand closed. **THE ARITHMETIC, which did not close.** The struck clause said *"three words"* and then *"those five words"* of the same two sites. English words substituted out: `the value above` (three) + `it` (one) = **FOUR**. Hash tokens substituted out: **FOUR** — one 64-character digest and three 8-character prefixes. Substitution sites: **SIX**. **TWO further in-place changes, no word lost, named for completeness rather than left for a reader to find:** the bold run that at HEAD ran unbroken through `repo-keyed (…):**` now closes at `HAND**`, with the kept-clause parenthetical outside it; and the sentence-final period after the five-block list moved to the far side of the appended parenthetical. Every other difference between this row and its HEAD form is an APPEND. **That is the whole diff — counting one further change of the period-move's species, admitted 2026-08-29 by the cure rounds' final door: the colon after `without asking us` moved to the far side of the inserted `re-derived for this cure…banner` clause — and it is now the whole disclosure** — because "every word above stands" and "no fact was lost", said without this enumeration behind them, are exactly the unqualified self-claims this row exists to refuse. The blocks the value above seals, printed so any reader can recompute the number without asking us — re-derived for this cure by importing the repo's own `section22_manifest()` from `evals/check_pins.py` and hashing its output, not copied from any banner: `8212386c…  .github/workflows/ai-code-gates.yml` · `9abdd5c7…  .gitignore` · `adb83571…  evals/run_evals.py` · `581bd90c…  evals/statespec_shards.py` · `b80673ab…  loop.sh` (the last two unmoved by this ceremony; the first three were `0e85cf39…` · `37934f7c…` · `7b8fb475…` under `a9a1127f…`). **What it buys, at its true size: the motion becomes VISIBLE and REVIEWABLE, not impossible** — a second file and a diffable hash change, semantic by definition under E17.1 v1.18, therefore a reviewed act with an arc. The door drove the stronger claim and returned green; the honest smaller one stands. **NOT mirrored in `verify-pins.sh`:** the vault master holds only templates, so there is nothing here for that guard to hash; what it guards instead is that a template is never proposed over a traveler's live gate (`test-refresh-proposal.sh`). **Three repos are UNSEALED** — Demo, Website, Design System each carry their own §22 and no row here; each is a repo where §22 is unpinned until its own seal lands. **Mirrored to the master 2026-08-20 (v1.23) — the traveler is the authority for its own seal; the master's row had lagged one re-seal (e95023b3 → a9a1127f), found by the v1.22 traveler-refresh (PR #5's door).** **OWED — THE MASTER LAGS AGAIN, 2026-08-29.** Read read-only this day: the master's own §18 Registry row — the single line of `~/Work/Libration Docs/1_Truth/3_Engineering.md` that opens `- **§22 executable manifest — SEALED BY THE FOUNDER'S HAND` (~~`…/3_Engineering.md:1347`~~ — **CITE CONVERTED TO AN ANCHOR 2026-08-29, F10**: a line number minted into a file that this same sentence declares must MOVE resolves today and rots the instant the re-mirror it calls OWED is discharged; the row is named instead, and the name survives the move) — is still BYTE-IDENTICAL to this row as it stood *before* this cure — it prints `a9a1127f…` with the three superseded block hashes, and carries none of the 2026-08-29 chain link, the exemption clause, or this note. **Measured lag: ONE re-seal** (`a9a1127f…` → `631793ab…`), plus the whole history and attribution added here. Said exactly, because the number is the point: the road-walk audit record called this lag TWO; measured against the chain it is ONE — `a9a1127f…` → `631793ab…` is a single step, and at HEAD `evals/check_pins.py` and this row agreed at `a9a1127f…`, so the walk opened exactly one step of drift. Recorded as MEASURED, not as received, on the same principle that made this row's lag a finding. Re-mirror is OWED and undischarged; the traveler remains the authority for its own seal, so the master is the copy that is wrong. **This is the third §18-row lag the record carries** (e95023b3→a9a1127f at PR #5's door, d59c532e→677d83ce on the machinery pin, and now this one) — the pattern, not the incident, is what the next act should close.
 
-- **§22 executable manifest — SEALED BY THE FOUNDER'S HAND, RE-SEALED 2026-09-24 in his own enacting commit (act 10; ruling 93, `exchange/RULINGS_2026-09-24.md`; by the hand under ruling 98, his words adopted).** Repo **`librationhq/platform`**: canonical-manifest sha256 **`ae2e290f6285936c215d80fd7a9776483fe1b54111515f4d8ee3e0d3ff653f9a`**, mirrored in that repo's enforcement root `evals/check_pins.py` as `CANON_SECTION22_SHA256` and verified on every run against §22's *content*. It supersedes `631793ab…`, the seal the row preserved above records. **One block moves:** `.github/workflows/ai-code-gates.yml`, `8212386c316d8bd0be02624f3ffcf73579427ef9e9a42a3e90a760a7863cb906` → `694d3454a53a1b88cf241ab4ff6d1b6ccfe7f05fa55b0fe5e535c9e04257054f`. The six oracle shards (the `gates` job) gain the locked Node 22 toolchain the `web-tests` job already uses (`actions/setup-node@v4`; `npm ci` in `web/`), so the D10 copy guard's TypeScript extractor, which lands after this commit (rulings 70 and 92), runs inside the oracle. No oracle selection, threshold, waiver, role or guard logic changes. The other four blocks and the Card are unchanged. The blocks this seal covers, printed so any reader can recompute it without asking us, derived by the repository's own `section22_manifest()` and not chosen: `694d3454…  .github/workflows/ai-code-gates.yml` · `9abdd5c7…  .gitignore` · `adb83571…  evals/run_evals.py` · `581bd90c…  evals/statespec_shards.py` · `b80673ab…  loop.sh`. The bytes were prepared 2026-09-14 (`exchange/wording-enactment-2026-09-14/section22-preparation/README.md`) and read by two doors of bounded scope: `independent-review-one.md` (APPROVE: technical and record fidelity; enactment not reviewed) and `independent-review-two.md` (SAFE: bounded mechanical proposal review). **OWED, by his hand after the merge:** the vault master's §18 row mirrored from this one and the master's template block, then a run of the vault's pin ceremony (`verify-pins.sh`). This row does not state the master's current state.
+**Re-sealed 2026-11-03 on the founder's selection by name of 2026-10-31, [A43.6 RULING NUMBER PENDING], in ruling 274's form (`exchange/RULINGS_2026-10-13.md:43`), executed by the accountable hand.** The blockquote below preserves the registry row in force from 2026-09-24 until this re-seal, verbatim apart from its Markdown quote prefix; its dated authority and vault observations are historical claims, not newly verified events. The 2026-09-24 paragraph above, which names the unquoted row after its own blockquote as the row in force, describes the state before this act and stands unedited. The unquoted row after the blockquote below is the row in force.
+
+> - **§22 executable manifest — SEALED BY THE FOUNDER'S HAND, RE-SEALED 2026-09-24 in his own enacting commit (act 10; ruling 93, `exchange/RULINGS_2026-09-24.md`; by the hand under ruling 98, his words adopted).** Repo **`librationhq/platform`**: canonical-manifest sha256 **`ae2e290f6285936c215d80fd7a9776483fe1b54111515f4d8ee3e0d3ff653f9a`**, mirrored in that repo's enforcement root `evals/check_pins.py` as `CANON_SECTION22_SHA256` and verified on every run against §22's *content*. It supersedes `631793ab…`, the seal the row preserved above records. **One block moves:** `.github/workflows/ai-code-gates.yml`, `8212386c316d8bd0be02624f3ffcf73579427ef9e9a42a3e90a760a7863cb906` → `694d3454a53a1b88cf241ab4ff6d1b6ccfe7f05fa55b0fe5e535c9e04257054f`. The six oracle shards (the `gates` job) gain the locked Node 22 toolchain the `web-tests` job already uses (`actions/setup-node@v4`; `npm ci` in `web/`), so the D10 copy guard's TypeScript extractor, which lands after this commit (rulings 70 and 92), runs inside the oracle. No oracle selection, threshold, waiver, role or guard logic changes. The other four blocks and the Card are unchanged. The blocks this seal covers, printed so any reader can recompute it without asking us, derived by the repository's own `section22_manifest()` and not chosen: `694d3454…  .github/workflows/ai-code-gates.yml` · `9abdd5c7…  .gitignore` · `adb83571…  evals/run_evals.py` · `581bd90c…  evals/statespec_shards.py` · `b80673ab…  loop.sh`. The bytes were prepared 2026-09-14 (`exchange/wording-enactment-2026-09-14/section22-preparation/README.md`) and read by two doors of bounded scope: `independent-review-one.md` (APPROVE: technical and record fidelity; enactment not reviewed) and `independent-review-two.md` (SAFE: bounded mechanical proposal review). **OWED, by his hand after the merge:** the vault master's §18 row mirrored from this one and the master's template block, then a run of the vault's pin ceremony (`verify-pins.sh`). This row does not state the master's current state.
+
+- **§22 executable manifest — SEALED BY THE FOUNDER'S HAND, RE-SEALED 2026-11-03 on his selection by name of 2026-10-31 ([A43.6 RULING NUMBER PENDING]; in the form ruling 274 set at exchange/RULINGS_2026-10-13.md:43), executed by the accountable hand.** Repo **`librationhq/platform`**: canonical-manifest sha256 **`295bc4ae286977e9b92f2465f5173cb1b2669894686122aba4f644e9011a9df5`**, mirrored in that repo's enforcement root `evals/check_pins.py` as `CANON_SECTION22_SHA256` and verified on every run against §22's *content*. It supersedes the 2026-09-24 seal `ae2e290f6285936c215d80fd7a9776483fe1b54111515f4d8ee3e0d3ff653f9a`, which the row preserved above records. **Two blocks move:** `.github/workflows/ai-code-gates.yml`, `694d3454a53a1b88cf241ab4ff6d1b6ccfe7f05fa55b0fe5e535c9e04257054f` → `250ac9d9c5824facac29a073858be47d3bb854f47cb70fc51d91b2ebf8e20a5b`: the shards' Python 3.12 → 3.14, and the shards' and the console job's Node 22 → 26, the versions the image ships (Q9, `exchange/RULINGS_2026-09-02.md:21`); and `evals/statespec_shards.py`, `581bd90c2f29225025e832c6612473fafcabf1fb7e5a25d59890d5078a7b2a89` → `a2a066a1ef1f0b93faba8ae39f8cbcec31021c99135a247fce66027c8c20816f`: the partition deals each module, heaviest first by its measured weight, to the lightest shard, from a literal table inside the file whose measurement is committed at `evals/records/statespec-shard-weights-2026-11-03.md` (Q13, `exchange/RULINGS_2026-09-02.md:29`), and HEAVY is that table's five heaviest names. The matrix width, the workflow's other lines, `success-condition`, `ai-review` and every refusal of the runner are unchanged; which modules share a shard's process changes. The other three blocks and the Card are unchanged. The blocks this seal covers, printed so any reader can recompute it without asking us, derived by the repository's own `section22_manifest()` and not chosen: `250ac9d9…  .github/workflows/ai-code-gates.yml` · `9abdd5c7…  .gitignore` · `adb83571…  evals/run_evals.py` · `a2a066a1…  evals/statespec_shards.py` · `b80673ab…  loop.sh`; the three unmoved blocks' digests whole: `9abdd5c78c2ed3c922f1e0ae25139e879c4ea0cbacdfc8fa626c0530ee86f9ac` (`.gitignore`), `adb83571c3c7697d698f13c92eac6509acb750e383b12cc97d51ee69907d5d69` (`evals/run_evals.py`), `b80673ab1211c49c8b40583b134cecc18afc91f36d64655454880721b93a2fb8` (`loop.sh`). **OWED, by his hand:** the vault master's §18 row mirrored from this one, and a run of the vault's pin ceremony, at his weekly sitting. This row does not state the vault's state.
 - **Execution mode (founder ruling 2026-07-08; tripwired v1.18; TRIPWIRE FIRED — STANDING RUNS SEATED 2026-07-31):** E16.2's execution tripwire fired at the first §19 campaign (THE BUILD — the founder's written charter in session 2026-07-31; transcribed whole to platform D-077 in this same act, which this row deliberately precedes so the seat lands at-or-before the campaign's opening; contract `CAMPAIGN_CONTRACT.md`, sha256 `bb8b514901b12a4bd33cb5002df6d4a863f2bac134f42d28ec63f7c7f095c0b9` at the D-077 seating — Amendment 1 (v1.20) re-seated it to `f508e55a…`, platform D-078; provenance annotated at the v1.20 arc close per its review's F-1): **standing scheduled runs for BOTH offices, effective 2026-07-31** — first office (Witness-Agent): the E16.5 cadence values above run STANDING (weekly consolidation · monthly deep, first Mon — next 2026-08-03, carrying C5's memorialization + witness P0-1's mechanical-rule half · triggers · campaign-milestone consolidations per E19.8); second office (Witness-Codex): inaugural = the governance foreign exam (≤2026-08-07), then monthly foreign audit (third Mon — first standing 2026-08-17), cross-attesting the first office's chain head every run per its charter. Runs are launched by the campaign's accountable hand, each office fresh on its own charter; the founder may still trigger any run at will; a missed cadence is reported by the witness and owned by the founder. The trigger did not pass unvested.
 
 ### The Initiation (every fresh context)

@@ -83,9 +83,9 @@ locked set in the real gate rather than trusting whatever is on disk — it is t
 `LAND_VERIFY` branch, so a run with `LAND_VERIFY` set installs nothing. You need **node** and **npm** on PATH for it.
 
 `db-apply` drives real PostgreSQL over Docker; a daemon-down machine reads an
-honest RED from `evals/run_evals.py`. CI installs Python 3.12
-(`.github/workflows/ai-code-gates.yml`); `land.sh` prints the one it actually
-ran — **not the same oracle**.
+honest RED from `evals/run_evals.py`. CI installs Python 3.14
+(`.github/workflows/ai-code-gates.yml`), the interpreter the image ships;
+`land.sh` prints the one it actually ran — **not the same oracle**.
 
 **A landing must also declare its basis**, or the gate refuses before it starts:
 the message's last paragraph carries `Landing-Basis: founder <YYYY-MM-DD> · …`
