@@ -9,8 +9,8 @@ import { hasVisibleCharacter } from './reason'
 //
 // DERIVED, NOT DRAWN (ruling 147; C5-8's standard): the Escalations grammar and
 // the house hold (§7.5), the mark first in each row's region, a strike rebuilds
-// it. The native `<select>` and `<datalist>` are controls his drawing lacks, so
-// they go to his lock as controls, flagged rather than avoided.
+// it. The native `<select>` and `<datalist>` are absent from his drawing, so
+// they go to his lock, flagged rather than avoided.
 //
 // NOTHING IS PRE-SELECTED. `safety_adjacent` overrides a member's routine
 // opt-out, so a default would un-reach a person (`RatifyIn`). The hold does not
@@ -293,7 +293,7 @@ function RatifyFace(
           <b>A named person owns these claims.</b>
           {' '}<span className="exportnote">DRAFT — not seated</span>{' '}
           The hold is the weight.
-          <span className="wmeta">a later ratification supersedes this one, and the record says so</span>
+          <span className="wmeta">another ratification would supersede this one, on the record</span>
           <span className="wmeta">routing is the worker's beat, not this act</span>
           <span className="wmeta">
             an unknown class or place ends in <span className="mono">routing_exception</span>, whose act has no screen yet

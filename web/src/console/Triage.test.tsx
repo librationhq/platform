@@ -338,7 +338,7 @@ describe('T5 — the act and its result', () => {
     const { container } = await mounted()
     await open(container, calls)
     const text = container.textContent!
-    expect(text).toContain('a later ratification supersedes this one, and the record says so')
+    expect(text).toContain('another ratification would supersede this one, on the record')
     expect(text).toContain("routing is the worker's beat, not this act")
     expect(text).toContain('an unknown class or place ends in routing_exception, whose act has no screen yet')
     const leads = [

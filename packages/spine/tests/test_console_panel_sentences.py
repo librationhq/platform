@@ -298,7 +298,7 @@ TRIAGE_PENDING: tuple[str, ...] = (
     'A named person owns these claims.',
     'DRAFT — not seated',
     "{' '} The hold is the weight.",
-    'a later ratification supersedes this one, and the record says so',
+    'another ratification would supersede this one, on the record',
     "routing is the worker's beat, not this act",
     'an unknown class or place ends in',
     'routing_exception',
