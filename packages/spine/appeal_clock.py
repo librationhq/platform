@@ -22,17 +22,36 @@ hosts' skew; one clock for both if that skew ever matters.
 one page is the appeal's `appeal_pickup` page (subject: the appeal id, so one
 per appeal ever, `page_one_per_subject`), written to the on-call contact:
   * DANGER (the tripwire verdict sealed on `appeal.opened`, never a second
-    judgment): at once, at any hour — except where the governed handoff pages
-    it. The handoff's pass for a bare appeal card (`_APPEAL_ENGAGED` in
-    `triage/handoff.py`) finds just the card an un-anchored danger appeal is
-    given at birth when its campus is fictional, and pages it, so that appeal
-    gets no `appeal_pickup` page from here. Every other
-    danger appeal (an anchored one, whose engaged card has a web report the
-    handoff's passes do not discover; one on a terminal card or a card whose
-    hold ran or is live; a joined one) is paged here, once. The discriminator
-    is read from records at each sweep: a synthetic tenant row, an appeal
-    with no anchor, a card that carries no report, and no earlier appeal on
-    that card.
+    judgment): one page, from one lane, at any hour. On a fictional campus
+    the governed handoff (`triage/handoff.py`) owns two shapes, and they get
+    no `appeal_pickup` page from here. One is an un-anchored first appeal on
+    the bare card it is born with (pass 1d). The other is an anchored appeal
+    whose own engagement put its report's card in discovery: no report on the
+    card and no earlier appeal on it sealed a hit, and the handoff can still
+    page the card or has. It can while the card is `contact_attempted` (pass
+    1), or `engaged` with a web report (pass 1c) or wholly texted (pass 1b);
+    it has when an episode on the card has its `page_id`.
+    This lane pages every other danger appeal at once, once: one on a terminal
+    card, which its hit could not engage; one on a card whose hold ran or is
+    live from an earlier hit; a joined one; one on a campus that is not
+    fictional; one engaging a card no pass nominates (the other report
+    channels; no door reaches this today, since no such report has a receipt);
+    and one whose hold a named seat ended before the handoff paged, since that
+    act names the card and not the appeal, so it is not pickup. All of this is
+    read from records at each sweep, in the one read, with no write.
+    The wait this costs a deferred danger page, measured through both doors:
+    her render, then pass 1 and pass 5, is two beats; a never-rendered card
+    older than `UNRENDERED_MINUTES` (`triage/release.py`, 2 minutes,
+    provisional) is paged on the next beat, and a younger one waits for that
+    age, which is the age of the card her report was born with, not of her
+    appeal. The answer clock below does not wait.
+    ponytail: the read restates the report mixes passes 1b and 1c nominate;
+    `test_o10*` go red if a pass moves. A shared predicate if
+    `triage/handoff.py` is ever opened to this unit. It leaves out pass 1c's render-seal term: the
+    render route refuses a card at overlay `none`, and it moves an engaged card
+    to `contact_attempted` in the seal's transaction, so this shape never sits
+    `engaged` with a seal. It also leaves out pass 1c's age: a young card is
+    the handoff's wait, not this lane's.
   * AFTER HOURS (`window_at` says so, or the campus has no window): on the
     next sweep under the row `appeal_after_hours_pickup` = `at_once`; under
     `next_opening`, not until the window opens, then the business-hours clock
@@ -177,18 +196,48 @@ def sweep(conn, *, tenant_id: str, window_at=None, now=None, at=None) -> dict:
             "  LEAST(a.created_at, "
             "        (o.payload->'provenance'->>'time')::timestamptz), "
             "  COALESCE((o.payload->'tripwire'->>'hit')::boolean, false), "
-            "  t.synthetic AND a.concerns ? 'uncovered_claim' "
+            # the handoff's own danger shapes: see THE PICKUP CLOCK above
+            "  t.synthetic AND (("
+            "  a.concerns ? 'uncovered_claim' "
             "  AND NOT EXISTS (SELECT 1 FROM spine.reports r "
             "    WHERE r.tenant_id = a.tenant_id AND r.card_id = a.card_id) "
             "  AND NOT EXISTS (SELECT 1 FROM spine.appeals b "
             "    WHERE b.tenant_id = a.tenant_id AND b.card_id = a.card_id "
-            "    AND b.created_at < a.created_at), "
+            "    AND b.created_at < a.created_at) "
+            "  ) OR ("
+            "  a.concerns ? 'report_id' "
+            "  AND NOT EXISTS (SELECT 1 FROM spine.event_staging s "
+            "    WHERE s.tenant_id = a.tenant_id AND s.card_id = a.card_id "
+            "    AND s.literal = 'report.received' "
+            "    AND (s.payload->'tripwire'->>'hit')::boolean) "
+            "  AND NOT EXISTS (SELECT 1 FROM spine.appeals b "
+            "    JOIN spine.event_staging s ON s.tenant_id = b.tenant_id "
+            "      AND s.card_id = b.card_id AND s.literal = 'appeal.opened' "
+            "      AND s.payload->>'appeal_id' = b.appeal_id::text "
+            "    WHERE b.tenant_id = a.tenant_id AND b.card_id = a.card_id "
+            "    AND b.created_at < a.created_at "
+            "    AND (s.payload->'tripwire'->>'hit')::boolean) "
+            "  AND (c.overlay = 'contact_attempted' "
+            "    OR (c.overlay = 'engaged' AND ("
+            "      EXISTS (SELECT 1 FROM spine.reports r "
+            "        WHERE r.tenant_id = a.tenant_id "
+            "        AND r.card_id = a.card_id "
+            "        AND r.source_channel = 'member_web') "
+            "      OR NOT EXISTS (SELECT 1 FROM spine.reports r "
+            "        WHERE r.tenant_id = a.tenant_id "
+            "        AND r.card_id = a.card_id "
+            "        AND r.source_channel <> 'member_sms'))) "
+            "    OR EXISTS (SELECT 1 FROM spine.emergency_handoffs h "
+            "      WHERE h.tenant_id = a.tenant_id AND h.card_id = a.card_id "
+            "      AND h.page_id IS NOT NULL)))), "
             "  EXISTS (SELECT 1 FROM spine.pages p "
             "    WHERE p.tenant_id = a.tenant_id "
             "    AND p.subject_kind = 'appeal_pickup' "
             "    AND p.subject_id = a.appeal_id) "
             "FROM spine.appeals a "
             "JOIN spine.tenants t ON t.tenant_id = a.tenant_id "
+            "LEFT JOIN spine.cards c ON c.tenant_id = a.tenant_id "
+            "  AND c.card_id = a.card_id "
             "LEFT JOIN spine.event_staging o ON o.tenant_id = a.tenant_id "
             "  AND o.card_id = a.card_id AND o.literal = 'appeal.opened' "
             "  AND o.payload->>'appeal_id' = a.appeal_id::text "

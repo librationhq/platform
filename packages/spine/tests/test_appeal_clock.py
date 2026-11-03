@@ -21,6 +21,11 @@ backdate it; each names the failure mode it exists for:
       twice; one the handoff pages is paged a second time by this lane;
       three more shapes (a live hold, a hold a named seat released, a
       campus that is not fictional) are each driven through a full beat;
+  O1-O12  one danger appeal has more than one page after any beat, or none at
+      the end, in some ordering of her render, the beats and a named seat's
+      act, or a shape the handoff cannot take is left to it; each runs the
+      real doors and real beats (a card's birth is the one thing moved), and
+      its docstring says which door, or that no door reaches the shape;
   P6  an appeal shape escapes the clocks (anchored, un-anchored, joined,
       drained), a drained appeal's clock runs from the drain, or a collapse
       resets the origin;
@@ -431,9 +436,9 @@ class AppealClock(unittest.TestCase):
         """Measured: a second person's same-words danger appeal joined to
         the first's card is not paged by the handoff for itself (one episode
         per card), so this lane pages it; an anchored danger appeal on a
-        card whose hold is live (its report tripped the wire) is not
-        engaged again and not discovered (the card has a web report), so
-        this lane pages it."""
+        card whose hold is live (its report tripped the wire) engages nothing,
+        and any episode on that card is the report's, so this lane pages
+        it."""
         t, _, _ = self._campus()
         first = self._open(t, words=DANGER, by="kai@example.edu")
         joined = self._open(t, words=DANGER, by="noor@example.edu")
@@ -464,11 +469,11 @@ class AppealClock(unittest.TestCase):
 
     def test_p5_the_SHAPES_measured_an_ANCHORED_appeal_that_ENGAGED(self):
         """Measured: an anchored danger appeal on a live card (overlay
-        `none`, base not terminal) engages that card, but the card carries
-        a web report and is `engaged`, which no pass of the governed handoff
-        discovers (pass 1 takes `contact_attempted`, pass 1b SMS-only cards,
-        pass 1d bare appeal cards). After a full beat the card has exactly
-        one page, and it is this lane's danger pickup page."""
+        `none`, base not terminal) engages that card, and the card carries a
+        web report and is `engaged`, which pass 1c takes once the card is past
+        its clock, so the card is the handoff's. After a full beat on the
+        young card no page of either kind is written; past the clock, one
+        page, and it is the handoff's."""
         from packages.spine import worker
         from packages.spine.intake import damper
         t, _, _ = self._campus()
@@ -483,15 +488,24 @@ class AppealClock(unittest.TestCase):
         self.assertEqual(self._q(
             "SELECT overlay FROM spine.cards WHERE tenant_id = %s AND "
             "card_id = %s", t, engaged["card_id"], tenant=t), [("engaged",)])
+        self._assert_young(t, engaged["card_id"])
+        self._on(t)
+        worker.beat(self.conn, tenant_id=t, adapter=FakeWire(),
+                    window_at=AFTER_HOURS)
+        self._assert_young(t, engaged["card_id"])
+        self.assertEqual(self._q(
+            "SELECT subject_kind FROM spine.pages WHERE tenant_id = %s AND "
+            "card_id = %s", t, engaged["card_id"], tenant=t), [])
+        self._age_card(t, engaged["card_id"])
         self._on(t)
         worker.beat(self.conn, tenant_id=t, adapter=FakeWire(),
                     window_at=AFTER_HOURS)
         self.assertEqual(self._q(
             "SELECT subject_kind FROM spine.pages WHERE tenant_id = %s AND "
             "card_id = %s", t, engaged["card_id"], tenant=t),
-            [("appeal_pickup",)])
-        [page] = self._sent(t, engaged["appeal_id"], "appeal_pickup")
-        self.assertEqual(page["class"], "danger")
+            [("emergency_handoff",)])
+        self.assertEqual(self._sent(t, engaged["appeal_id"], "appeal_pickup"),
+                         [])
 
     # ── P5 · the danger shapes, each through a full beat ────────────────
     def _beat(self, tenant):
@@ -811,8 +825,10 @@ class AppealClock(unittest.TestCase):
         `release.confirm_handoff`: the confirmation before any beat; and
         after the beat that discovered the card and before the one that
         would page it. Surfaces: every beat's errors, pages by kind, the
-        page's class. Green against the organ of round 3, which pages every
-        anchored appeal; its red is the row that drops the hold's liveness."""
+        page's class. Against the organ of round 3 the first leg is green (it
+        paged every anchored appeal) and the second fails on a pickup page at
+        its first beat; the first leg's red is the row that drops the hold's
+        liveness."""
         from packages.spine.triage.release import confirm_handoff
         for beat_first in (False, True):
             t, primary, _ = self._campus()
