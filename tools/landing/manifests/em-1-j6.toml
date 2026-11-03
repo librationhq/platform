@@ -1,0 +1,827 @@
+# The manifest of EM-1-J6, for the landing engine (tools/landing, ruling 278).
+#
+# The unit is the stack its plan names EM-1+J6: EM-1, a texted distress card's lawful end by a named human's own
+# recorded attempt, and J6, built on EM-1, the same act for a web card whose page never confirmed its render. They
+# merge as one change. The engine's id admits capitals, digits and hyphens only, so the plus sign becomes a hyphen:
+# `EM-1-J6`. The tag and the glob use the same form. The glob opens and closes on a hyphen and fnmatch reads it
+# with case, so it picks up only the saves written for this unit: the older names that hold `-EM1-` in REC (the last comment of this
+# header describes their record) do not match it, and none of this unit's names matches another manifest's glob.
+#
+# It sits in the unit's own tree, so it cannot name its own tip: `tip = "self"`, and the hand passes `--tip <sha>`,
+# the head of [unit].branch on origin, which the engine checks by ls-remote.
+#
+# The signing door: a banner door that reads the dry run's PACKAGE line, its report named
+# DOOR-EM-1-J6-banner[-rN]-NNNN.md ([records].door_tag) and naming the final maker's report by its file name.
+# `signing_door` is absent at dry and named before `run`. A banner door whose report ends REFUSED signs nothing:
+# door 7059's report, on an earlier package of this manifest, is named in the lane like the other door reports.
+#
+# The final maker: the report of landing-prep maker 7063, whose commit adds this manifest's placement as it now
+# stands (door 7059's report and makers 7023's and 7062's reports named in the lane, a [[decisions]] row for each of
+# that door's advisories, and this report as the final maker) and re-words the sentences that placement made false.
+# It is saved by the hand after that commit, so its sha256 is pinned at the dry run ("at-dry", admitted only with
+# `tip = "self"`). The earlier prep commits each changed only this manifest: maker 7023's added it, the hand's
+# followed it, and cure maker 7062's two came after.
+# Every save opens with the line "*Saved verbatim from the report of <role> <N> on EM-1-J6; nothing below this line
+# is added or removed.*", then one empty line, then the report's bytes unchanged.
+#
+# The save names: the tag, then the layer the report built or judged (`em1` for EM-1's rebuild onto its present
+# base, `j6` for J6's rebuild onto EM-1's, `cure` for the two cure rounds over the whole stack under ruling 241,
+# `prep` for the landing prep's commits on this manifest, and `banner` for a banner door's reading of a dry run's
+# package, in the signing door's name form above), then the vantage, then `-rN-` for a later round of that layer,
+# then the worker. So a round number is a layer's own.
+#
+# The lane names the reports whose text the ruling-241 screen finds clean in file mode, with no private reference
+# and a passing person-data guard; the reports named under not_carried stay out, each with its own reason. Two door
+# reports are held for another reason: their clocks ran out before either finished its review, so each judged nothing, and
+# the hand's rule for such a check treats it as one that returned nothing. Fresh doors of the same two vantages then
+# read the same head.
+# A third door report is held for a reason of its own: it writes one path in the system's temporary folder, outside
+# every folder the hand's rule on private references names, and the hand keeps it back for now.
+#
+# The basis is the founder's ruling that EM-1 implements, as the basis line of the unit's own register entry 32a, on
+# the human-act census, declares it; J6's ruling extends the same act to the web card and is cited beside it.
+#
+# The settings row: the unit registers its web card's clock as PS-108. The settings file runs to PS-105 before
+# this unit, and the plan keeps PS-106 and PS-107 for two units that follow it, so the engine's contiguity sentence
+# ("the unit's next number is free") would not be true of this row: [deps] types no settings_contiguous, and the merge
+# note says what the file holds after this merge.
+#
+# Not this unit's records: the earlier record of EM-1 and of J6, written before the stack was rebuilt onto its
+# present base, read or built older candidates. Nothing typed below counts it. This comment describes it in the
+# hand's form for an earlier record, as the hand amended that form for landings under this engine (its record of
+# 2026-11-03 03:57 IST): by its counts, its kinds, its locations and the name patterns by which each file can be
+# found, never by a file's name. Saved in REC under its own names, outside this manifest's glob, it holds the
+# reports of EM-1's earlier workers 5067, 5072, 5077, 5078, 5079, 5117, 5122, 5167, 5190, 5192, 5193, 5196, 5199,
+# 5211, 5219, 5220, 5221, 5233, 5237, 5239, 5240, 5246, 5250, 5252, 5382, 5384, 5385, 5388, 5392 and 5393, and of
+# J6's earlier workers 4956, 5040, 5041, 5042, 5129 and 5133, with five files named by no worker. In REC they are
+# 131 files, each found by a name that holds `-EM1-` (74 files) or `-J6-` (57 files) and not `-EM-1-J6-`: 124 in
+# REC's journeys folder and 7 at its top level, all seven of those holding `-EM1-`. By the prefix of their names, 75
+# are door files (DOOR-), 51 maker files (M-), 3 investigation files (INV-), one a qualification file (QUAL-) and
+# one a root file in JSON (ROOT-). The thirteen files of EM-1's 2026-10-01 folders, by workers 4728, 4741, 4765,
+# 4788, 4801 and 4802, which an earlier commit of this branch removed from the tree, stand in the branch's history
+# only: six in evidence/doors/em1-texted-end-2026-10-01/ (named BYPASS-, DOOR- and, three times, PLAN-DOOR-, and a
+# README) and seven in evidence/makers/em1-texted-end-2026-10-01/ (named MAKER- and PLAN-INV-, three each, and a
+# README). The unit's register also names earlier workers 4695, 4721, 4976, 4992 and 4993; no EM1 or J6 file name in
+# REC carries their numbers. The reports the landing texts count, as saved by the hand and named by this manifest,
+# are those in its records table below: the lane, the not_carried rows, the final maker and the signing door.
+
+[unit]
+id = "EM-1-J6"
+title = "a texted distress card ends only under a named operator's record of the attempt to reach its sender, and a web report whose page never showed that it rendered keeps an owner until the card ends"
+branch = "claude/em1-j6-prep-7023"
+tip = "self"
+base = "7d9185acef112b0da5b3123350f9de6e9428066c"
+rulings = "126 246 64 89 123 235 241 72 209 189 147 267 144 236 252 259 279 286 287 292"
+
+[deps]
+# ruling 282: the migration sequence is untouched (the unit adds no migration), and no settings_contiguous is typed,
+# for the reason the header gives.
+
+[merge]
+mechanics = "merge"
+
+[[merge.file]]
+path = "exchange/CHECKER_CHANGES.md"
+strategy = "register-append"
+hunks = 1
+
+[[merge.file]]
+path = "exchange/PROVISIONAL_SETTINGS.md"
+strategy = "register-append"
+clean_ok = true
+
+[[merge.file]]
+path = "tools/stranger_sources.json"
+strategy = "contract"
+mode = "clean"
+clean_ok = true
+
+# The map: git merges it clean over the tree before the engine's follow-up and over the follow-up merged first, and
+# on both the merged map is byte-equal to the regeneration by the merged tree's own tools/archmap.py, with both
+# sides' changes in it line for line; so the row declares that clean merge, and a conflict there would refuse.
+[[merge.file]]
+path = "ARCHITECTURE_MAP.md"
+strategy = "line-for-line"
+
+[basis]
+kind = "founder"
+date = "2026-09-30"
+ruling = 126
+cite = "exchange/RULINGS_2026-09-30.md:37"
+statement = "a card raised by a text holding a danger word may close once a specific operator logs, under that operator's name, the steps taken to try to reach the sender; the existing confirm step then runs unchanged"
+session = "https://claude.ai/code/session_01RY4PqMGdXLPUnMFHHEmPek"
+co_author = "Claude Opus 5.5"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
+line = 37
+opening = "## 126 · "
+what = "how a card raised by a text may reach its end"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 49
+opening = "**Ruling 246 — "
+what = "the same human act for a web card whose page never confirmed its render"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 78
+opening = "## 64 · "
+what = "instrument changes"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 989
+opening = "## 89 · "
+what = "instrument changes, with their bypass door"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
+line = 15
+opening = "## 123 · "
+what = "moving journey one's digest in the stranger-source contract"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 5
+opening = "**Ruling 235 — "
+what = "the maker writes the register entries and the contract's new digest on the unit's branch"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 29
+opening = "**Ruling 241 — "
+what = "the reason lines of the stack's prose and messages were re-worded"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-24.md"
+line = 425
+opening = "## 72 · "
+what = "provisional settings, the form the web card's clock takes"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
+line = 490
+opening = "**Ruling 209 — "
+what = "provisional numbers registered with their reasons"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
+line = 428
+opening = "**Ruling 189 — "
+what = "the timing of the governed handoff, which the web card's minutes and an owner's cadence follow"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
+line = 174
+opening = "## 147 · "
+what = "operator screens and their weekly lock"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-13.md"
+line = 27
+opening = "**267 — "
+what = "the weekly lock that seated the console sentences of the texted card"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-09-30.md"
+line = 154
+opening = "## 144 · "
+what = "named beside the founder's EM-1 ruling in the basis line of the unit's own register entry on the human-act census"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 9
+opening = "**Ruling 236 — "
+what = "a fork during the build is routed, not halted; a person-data name guard is his"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 73
+opening = "**Ruling 252 — "
+what = "the appeals path, whose route the console's route count includes"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-13.md"
+line = 7
+opening = "**259 — "
+what = "the standing authorities, under which the web card's setting was renumbered"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 9
+opening = "**279 — "
+what = "two evidence lanes"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 31
+opening = "**286 — "
+what = "the entry's number in the register, generated when the unit is merged"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 33
+opening = "**287 — "
+what = "the home path of the account replaced by a fixed token when a report is copied"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 47
+opening = "**292 — "
+what = "a backup branch already pushed with matched text, removed once the unit is merged"
+
+[records]
+door_tag = "EM-1-J6"
+globs = ["exchange/session-2026-10-11-claude/*-EM-1-J6-*"]
+# split_bytes, ruling 290's threshold for this unit (exchange/RULINGS_2026-10-14.md:43): the smallest multiple of
+# 50,000 bytes at or above D + A. D is the code PR's diff. The engine's own measure of it (carry.diff_bytes, the CI
+# door's rule: paths under evidence/captures/ left out, and the unit has none) over the merged tree, before the
+# landing writes its texts and reports, was 402,876 bytes with the engine's follow-up merged first and 402,840 bytes
+# without it, both measured by maker 7023 on 2026-10-31 with this manifest as that maker's commit wrote it; 30,000
+# bytes are added for what the landing itself writes besides the two reports (the fix-plan banner, the log entry and
+# the two READMEs), which only a dry run measures, so D is taken as 432,876 bytes. A, 170,603 bytes, allows for the
+# code PR's two reports as saved: 56,365 for the largest banner door report in REC when that maker measured
+# (DOOR-ENGINE-banner-r7-6587.md) and 114,238 for the largest maker report on this unit then (worker 6491's).
+# D + A = 603,479 bytes, so 650,000: under 761,123 bytes, the size of PR #335, which the CI door
+# could not judge, and under that door's 800,000-byte cap. The unit is landed whole rather than split: J6's commits
+# are built on EM-1's rebuilt commits, and the landing plan and the charter's third amendment merge the two as one
+# change, so one threshold under ruling 290 (exchange/RULINGS_2026-10-14.md:43) serves both. The same value splits
+# the records lane (carry.lanes).
+split_bytes = 650_000
+final_maker = { path = "exchange/session-2026-10-11-claude/M-EM-1-J6-prep-r3-7063-report.md", sha256 = "at-dry" }
+lane = [
+  {path = "exchange/session-2026-10-11-claude/M-EM-1-J6-em1-6340-report.md", sha256 = "caf61b2aa7c9e84c7164ca02dd1f667eb3d0da2f2c2acb21695341cb36d3663e"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-EM-1-J6-em1-bypass-r2-6442.md", sha256 = "ff152be7c97b3cc632e8b1a2e58d4aae63c0542b5a274d515728b7ef6eb68cbd", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-EM-1-J6-j6-precheck-r2-6480.md", sha256 = "7403eaa7030a9f412881ed8c09eb4e5a96fba62afeab462dac4d02feebef4aa0", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/M-EM-1-J6-cure-6527-report.md", sha256 = "b57e8ccd6eb01c113d28e9d11c5f193cf313611f5bf3439648ca4f5fffa01d55"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-EM-1-J6-cure-precheck-6568.md", sha256 = "0f788bc71d372219917e9aa131ba48914c305c53274eb0bf909e930c0bc74fb7", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/M-EM-1-J6-cure-r2-6572-report.md", sha256 = "13256e9885a311663f86d1a1da85b15d1ebab939ec193e070a5dc445f3dddb6c"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-EM-1-J6-cure-ordinary-r2-6583.md", sha256 = "f0d360d5d3b69f0581ea56297717276262e986b404ec781d59c522389e0e0c71", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-EM-1-J6-cure-bypass-r2-6584.md", sha256 = "7ff6fad6fc10f4695187c73bb55b437a76062f1b1668e262f6aa0547ef1c6c45", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/M-EM-1-J6-prep-7023-report.md", sha256 = "bea52fae71e3412f44ae357105264d7f8e047c5c5cdbc3c0ba12e0d74b22c3f1"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-EM-1-J6-banner-7059.md", sha256 = "08c71bbbd074b79f3e96bcae81ee7dc51d51e779271b29914d2e06d4fde018e0", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/M-EM-1-J6-prep-r2-7062-report.md", sha256 = "57edb4f40a18205c5c8aa9629da52c7155d0deea65e8765ec0f11035592ecd15"},
+]
+not_carried = [
+  {path = "exchange/session-2026-10-11-claude/DOOR-EM-1-J6-em1-ordinary-6344.md", why = "the screen finds runs of its prose that also stand in the founder's rulings, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-EM-1-J6-em1-bypass-6345.md", why = "one run of its text matches a rulings file under the screen; it waits for his word"},
+  {path = "exchange/session-2026-10-11-claude/M-EM-1-J6-em1-r2-6400-report.md", why = "its prose shares runs with the founder's rulings, and it writes a path in the system's temporary folders"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-EM-1-J6-em1-precheck-r2-6408.md", why = "the screen matches some of its text to the founder's rulings, and the person-data guard reads one of its strings as a telephone number"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-EM-1-J6-em1-precheck-r2-6437.md", why = "runs of its words stand in a rulings file as well, so it is held until he rules"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-EM-1-J6-em1-ordinary-r2-6441.md", why = "passages of it match the founder's rulings under the screen; the hand holds it"},
+  {path = "exchange/session-2026-10-11-claude/M-EM-1-J6-j6-6452-report.md", why = "the screen finds runs of its prose in a rulings file, and the hand keeps it for now"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-EM-1-J6-j6-precheck-6467.md", why = "its text shares runs with the founder's rulings under the screen, so it stays out"},
+  {path = "exchange/session-2026-10-11-claude/M-EM-1-J6-j6-r2-6474-report.md", why = "stretches of its prose also stand in a rulings file; it waits for his word"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-EM-1-J6-j6-ordinary-r2-6487.md", why = "a run of its prose sits in a rulings file, and over the code without this unit the tree's person-data guard reads one string in it as a receipt that names nothing in that code"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-EM-1-J6-j6-bypass-r2-6488.md", why = "one stretch of its words matches the founder's rulings under the screen"},
+  {path = "exchange/session-2026-10-11-claude/M-EM-1-J6-j6-r3-6491-report.md", why = "runs of its text stand in the founder's rulings as well, so the hand holds it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-EM-1-J6-j6-precheck-r3-6494.md", why = "it shares runs with the founder's rulings, writes two home locations with a leading tilde, and holds a line the landing checker would read as a digest claim"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-EM-1-J6-j6-ordinary-r3-6498.md", why = "the screen matches runs of its prose to a rulings file; held until he rules"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-EM-1-J6-j6-bypass-r3-6499.md", why = "its prose shares runs with the founder's rulings under the screen"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-EM-1-J6-cure-precheck-r2-6575.md", why = "it writes one path in the system's temporary folder, outside every folder the hand's rule on private references names, and the hand keeps it back for now"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-EM-1-J6-cure-ordinary-r2-6580.md", why = "its clock ran out before it read the unit's bytes: it judged nothing and names no defect, so the hand's rule treats it as a check that returned nothing"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-EM-1-J6-cure-bypass-r2-6581.md", why = "its clock ran out with its review unfinished: it judged nothing and names no defect, so the hand's rule treats it as a check that returned nothing"},
+]
+
+[substance]
+what_it_is = '''
+A card raised by a text holding a danger word can now reach its end. When every report on an `engaged` card arrived by text, an operator logs under their own name, through a new console route, the steps they took to try to reach the sender, described in their words. The act seals each such entry, and the first one changes the card's overlay state from `engaged` to `contact_attempted`; the confirm step already in place then closes the card as before. The act records a person's statement of their own attempt, and never a send, a reach or a render by the machine.
+A web card raised in distress, when the browser never reported back that it showed the card's guidance, now has an owner and an end. After a provisional two minutes, registered as `PS-108` in `exchange/PROVISIONAL_SETTINGS.md`, a new pass of the governed handoff's sweep picks such a card up, a bounded number per beat, as a manual obligation and alerts the campus's on-call contact where one is set; the operator's logged attempt then works on that card exactly as on a texted one, while a card under two minutes old is turned away with the time it becomes eligible. When a named human has claimed such an obligation and lets the cadence pass with no further attempt, an escalation task opens.
+The console's holds page lets the seated operator record the attempt and shows the clock's value, which the holds read serves. The human-act census, the console panel sentences' witness, journey one's witness of member reports and its digest in the stranger-source contract, the published export format's notes and the checker-change register follow the change, and the overlay release witness module gains end-to-end witnesses of both acts.
+'''
+what_it_does_not_do = '''
+- it lets no machine claim a contact: the attempt is always a named human's own recorded statement;
+- it adds no migration and no setting other than the web card's clock;
+- it leaves the act as wide as its doors measured on a card mixing texted and web reports, adds no witness for the tenant predicates of its two new reads, and changes neither the ledger row saying an SMS card cannot end nor the export format's section title for a logged attempt, each left as its doors raised it.
+'''
+what_does_not_change = "The order of the hold is unchanged, from engaged through a recorded contact attempt to a confirmed handoff, and so is the confirmation step itself; the database schema is unchanged."
+checker_moves = '''
+- the human-act census in `packages/spine/tests/test_human_act_actor.py` admits the one new sealed human act, the recorded contact attempt, beside the confirmation;
+- journey one's witness of member reports gains the distress bullet, and the stranger-source contract re-binds that file to its new digest;
+- the SMS distress witness's leg that asserted no send now asserts a positive control on the same campus;
+- the console holds witness re-pins its sentence for an `engaged` card, which the operator's own attempt can now move;
+- the console panel sentences' witness keeps the holds page exempt, with a longer reason naming the sentences the founder seated;
+- the checker-change register gains the unit's four entries under one provisional number, with dated notes that record the stack's rebuild and its cures; the engine numbers the entry at the merge.
+'''
+merge_note = '''
+Over the landing engine's own landing, the living loop's clock cure and the native-refusal checker change, and over the engine's follow-up where it is merged first, three files change on both sides: the checker-change register, where the unit's entries follow the other side's whole register by its append strategy, with one conflict hunk; the architecture map, which git merges clean with both sides' changes line for line, equal to what the merged tree's own map tool regenerates; and the stranger-source contract, which merges clean key by key, since the other side moved only the living loop's digest and this unit only journey one's. The settings file changes on this side alone, and its append row has the engine assert that file append-only at the merge. After this merge the settings file holds `PS-108` while the two numbers before it stay free, held by the plan for two units that come after this one, until those units are merged.
+'''
+revert = "the squash commit whole; the branch's own commit ids that the register's revert lines name are not in the history after a squash"
+
+[[decisions]]
+door = 6344
+round = 1
+id = "A1 and A2"
+disposition = "answered by the next maker's dated register lines, which name the doors that read these journey bytes on an older base and restate the doored note's corrections as true of this base"
+
+[[decisions]]
+door = 6344
+round = 1
+id = "A3"
+disposition = "left as the doors read it: the entry's number is generated at the merge, so the provisional labels stay as written"
+
+[[decisions]]
+door = 6344
+round = 1
+id = "A4"
+disposition = "left with the hand: the report page's cure is a separate unit, outside this stack's files"
+
+[[decisions]]
+door = 6344
+round = 1
+id = "A5"
+disposition = "noted: the door found the docstring's words true of this tree"
+
+[[decisions]]
+door = 6345
+round = 1
+id = "A1"
+disposition = "answered by the next maker's dated register lines, which name the doors that read these journey bytes on an older base"
+
+[[decisions]]
+door = 6345
+round = 1
+id = "A2"
+disposition = "left with the hand: a queue record outside this tree"
+
+[[decisions]]
+door = 6345
+round = 1
+id = "A3"
+disposition = "left with the hand: the report page's cure is a separate unit, outside this stack's files"
+
+[[decisions]]
+door = 6345
+round = 1
+id = "A4"
+disposition = "noted as the door found it: the exemption stood before this unit, which lengthens only its reason"
+
+[[decisions]]
+door = 6345
+round = 1
+id = "A5"
+disposition = "left as the doors read it: the entry's number is generated at the merge, so the provisional labels stay as written"
+
+[[decisions]]
+door = 6345
+round = 1
+id = "A6"
+disposition = "noted: a ceiling the route's own docstring discloses; a name guard is the founder's to decide"
+
+[[decisions]]
+door = 6345
+round = 1
+id = "A7"
+disposition = "noted: the door's own disclosure of its slips"
+
+[[decisions]]
+door = 6408
+round = 2
+id = "A1, A2 and A3"
+disposition = "noted: the precheck's own disclosures and measurements, which ask nothing of the unit's bytes"
+
+[[decisions]]
+door = 6437
+round = 2
+id = "A1, A2 and A3"
+disposition = "noted: the precheck's own disclosures and measurements, which ask nothing of the unit's bytes"
+
+[[decisions]]
+door = 6441
+round = 2
+id = "A1"
+disposition = "left with the hand: keeping the named branches reachable is the hand's, and the entry's words stay as its doors read them"
+
+[[decisions]]
+door = 6441
+round = 2
+id = "A2"
+disposition = "left with the hand: the act the cited ruling leaves owed falls after the merge, outside this tree"
+
+[[decisions]]
+door = 6441
+round = 2
+id = "A3"
+disposition = "left as the doors read it: the landing message's own revert names the squash commit whole"
+
+[[decisions]]
+door = 6441
+round = 2
+id = "A4"
+disposition = "left as the doors read it: the line names the checkout it read"
+
+[[decisions]]
+door = 6441
+round = 2
+id = "A5"
+disposition = "noted: reported for the hand, not against the commit"
+
+[[decisions]]
+door = 6442
+round = 2
+id = "A1"
+disposition = "left with the hand: a checker question for a later unit; the door found no weakening here"
+
+[[decisions]]
+door = 6442
+round = 2
+id = "A2"
+disposition = "left with the hand: the act the cited ruling leaves owed falls after the merge, outside this tree"
+
+[[decisions]]
+door = 6442
+round = 2
+id = "A3"
+disposition = "left with the hand: the door found the same convention at every comparand, and the landing message's revert names the squash commit whole"
+
+[[decisions]]
+door = 6442
+round = 2
+id = "A4"
+disposition = "noted: a correction of a brief's wording, which changes no check"
+
+[[decisions]]
+door = 6442
+round = 2
+id = "A5"
+disposition = "left as the doors read it: the text says where those reports are kept"
+
+[[decisions]]
+door = 6442
+round = 2
+id = "A6"
+disposition = "noted: the door measured the identity as already present in the history, and no value is printed"
+
+[[decisions]]
+door = 6442
+round = 2
+id = "A7"
+disposition = "noted: the line only attributes the id to the report that holds it"
+
+[[decisions]]
+door = 6467
+round = 1
+id = "A1, A2 and A3"
+disposition = "noted: the precheck's instrument note, its items gathered for the hand and its count reading, none of which asks a change of the unit's bytes"
+
+[[decisions]]
+door = 6480
+round = 2
+id = "A1, A2 and A3"
+disposition = "noted: notes on the precheck's own instruments, which ask nothing of the unit's bytes"
+
+[[decisions]]
+door = 6487
+round = 2
+id = "A1"
+disposition = "left as the door found it: a sentence of a branch message, which the merge's own message replaces"
+
+[[decisions]]
+door = 6487
+round = 2
+id = "A2"
+disposition = "answered in part by a later maker's addendum, which says the ids resolve in no public ref; keeping the branches is the hand's"
+
+[[decisions]]
+door = 6487
+round = 2
+id = "A3"
+disposition = "left as the doors read it: the landing message's own revert names the squash commit whole"
+
+[[decisions]]
+door = 6487
+round = 2
+id = "A4"
+disposition = "left as worded: the plan merges the stack whole, and that line stays as its doors read it"
+
+[[decisions]]
+door = 6487
+round = 2
+id = "A5"
+disposition = "left as worded: the engine decides where each report goes, by this manifest's records table"
+
+[[decisions]]
+door = 6487
+round = 2
+id = "A6"
+disposition = "left with the hand: a design bound, which a later ordinary door measured against the beat"
+
+[[decisions]]
+door = 6488
+round = 2
+id = "A1"
+disposition = "left with the hand: a design question about a card holding both texted and web reports, which later bypass doors raised again"
+
+[[decisions]]
+door = 6488
+round = 2
+id = "A2"
+disposition = "left with the hand: a witness of the escalation arm's tenant predicate, owed by a later unit"
+
+[[decisions]]
+door = 6488
+round = 2
+id = "A3"
+disposition = "left with the hand: the hosted test run measures the shard's time before any merge"
+
+[[decisions]]
+door = 6488
+round = 2
+id = "A4"
+disposition = "left with the hand: a dated line in the export format, owed by a later unit"
+
+[[decisions]]
+door = 6488
+round = 2
+id = "A5"
+disposition = "noted: the act's rule that every call seals, bounded as the later bypass door measured"
+
+[[decisions]]
+door = 6488
+round = 2
+id = "A6"
+disposition = "left as the door found it: a sentence of a branch message, which the merge's own message replaces"
+
+[[decisions]]
+door = 6488
+round = 2
+id = "A7"
+disposition = "answered by this manifest's two append rows, under which the engine asserts the register and the settings file append-only at the merge"
+
+[[decisions]]
+door = 6494
+round = 3
+id = "A1, A2, A3 and A4"
+disposition = "noted: the precheck's own disclosures and measurements, which ask nothing of the unit's bytes"
+
+[[decisions]]
+door = 6498
+round = 3
+id = "A1"
+disposition = "noted for the hand: a reading the mechanical screen cannot make, which the door gave as advice"
+
+[[decisions]]
+door = 6498
+round = 3
+id = "A2"
+disposition = "left as worded: the label resolves to one definition, and a later ordinary door left it too"
+
+[[decisions]]
+door = 6498
+round = 3
+id = "A3"
+disposition = "left as the door found it: a sentence of a branch message, which the merge's own message replaces"
+
+[[decisions]]
+door = 6498
+round = 3
+id = "A4"
+disposition = "left with the hand: keeping the named branches reachable is the hand's, and the addendum says how they resolve"
+
+[[decisions]]
+door = 6498
+round = 3
+id = "A5"
+disposition = "noted: the door's own measurement of the bound against the beat"
+
+[[decisions]]
+door = 6498
+round = 3
+id = "A6"
+disposition = "left with the hand: a docstring this stack does not touch, for a later unit"
+
+[[decisions]]
+door = 6499
+round = 3
+id = "A1"
+disposition = "left with the hand: a design question about a card holding both texted and web reports"
+
+[[decisions]]
+door = 6499
+round = 3
+id = "A2"
+disposition = "left with the hand: witnesses of the two new tenant predicates, owed by a later unit"
+
+[[decisions]]
+door = 6499
+round = 3
+id = "A3"
+disposition = "left with the hand: the hosted test run measures the shard's time before any merge"
+
+[[decisions]]
+door = 6499
+round = 3
+id = "A4"
+disposition = "noted: the act's rule that every call seals, bounded at three as the door measured"
+
+[[decisions]]
+door = 6499
+round = 3
+id = "A5"
+disposition = "left with the hand: a witness of the sweep's pass on a campus with no on-call contact, owed by a later unit"
+
+[[decisions]]
+door = 6499
+round = 3
+id = "A6"
+disposition = "left as the door found it: a sentence of a branch message, which the merge's own message replaces"
+
+[[decisions]]
+door = 6568
+round = 1
+id = "A1, A2, A3, A4 and A5"
+disposition = "answered by the next precheck, which measured each again at the next head"
+
+[[decisions]]
+door = 6575
+round = 2
+id = "A1, A2, A3 and A4"
+disposition = "noted: the precheck's own disclosures and measurements, which ask nothing of the unit's bytes"
+
+[[decisions]]
+door = 6580
+round = 2
+id = "A1"
+disposition = "noted: its clock was spent before it began, so it judged nothing"
+
+[[decisions]]
+door = 6581
+round = 2
+id = "A1"
+disposition = "answered by the fresh doors of the same two vantages, which read the same head after it"
+
+[[decisions]]
+door = 6581
+round = 2
+id = "A2"
+disposition = "noted: a correction of a brief's figure, which changes no check"
+
+[[decisions]]
+door = 6583
+round = 2
+id = "A1"
+disposition = "left with the hand: a witness question about the privacy claim, for a later unit"
+
+[[decisions]]
+door = 6583
+round = 2
+id = "A2"
+disposition = "left as the door found it: clauses of branch messages, which the merge's own message replaces"
+
+[[decisions]]
+door = 6583
+round = 2
+id = "A3"
+disposition = "left as worded: the dated note discloses that the quotation is no longer word for word"
+
+[[decisions]]
+door = 6583
+round = 2
+id = "A4"
+disposition = "left with the hand: the ids resolve once the hand pushes the branches it keeps"
+
+[[decisions]]
+door = 6583
+round = 2
+id = "A5"
+disposition = "left as the doors read it: the text says where those reports are kept"
+
+[[decisions]]
+door = 6583
+round = 2
+id = "A6 and A7"
+disposition = "noted: dated history and the register's attribution convention, as the door read them"
+
+[[decisions]]
+door = 6583
+round = 2
+id = "A8 and A9"
+disposition = "left as worded: each is a wording a comment-only change could tighten in a later unit"
+
+[[decisions]]
+door = 6583
+round = 2
+id = "A10 and A11"
+disposition = "left with the hand: dated corrections appended to the capability ledger and the export format, owed when the stack is merged and beyond this prep"
+
+[[decisions]]
+door = 6584
+round = 2
+id = "A1"
+disposition = "left with the hand: a design question about a card holding both texted and web reports"
+
+[[decisions]]
+door = 6584
+round = 2
+id = "A2"
+disposition = "left with the hand: witnesses of the two new tenant predicates, owed by a later unit"
+
+[[decisions]]
+door = 6584
+round = 2
+id = "A3"
+disposition = "left with the hand: the hosted test run measures the shard's time before any merge"
+
+[[decisions]]
+door = 6584
+round = 2
+id = "A4"
+disposition = "noted: the act's rule that every call seals, bounded at three as the door measured"
+
+[[decisions]]
+door = 6584
+round = 2
+id = "A5"
+disposition = "left with the hand: a witness of the sweep's pass on a campus with no on-call contact, owed by a later unit"
+
+[[decisions]]
+door = 7059
+round = 1
+id = "A1"
+disposition = "noted: the door found the title true as a summary, the body giving the clock and the owner in full"
+
+[[decisions]]
+door = 7059
+round = 1
+id = "A2"
+disposition = "routed by the hand to the next landing of records, as a dated note correcting the basis line of the register's entry"
+
+[[decisions]]
+door = 7059
+round = 1
+id = "A3"
+disposition = "answered by commits \"b716065f0\" and \"ac84fe8ec\": the held report's reason now says the guard reads that string over the code without this unit"
+
+[[decisions]]
+door = 7059
+round = 1
+id = "A4"
+disposition = "routed by the hand: the report stays held, and its reason now says that its one path lies outside every folder the hand's rule on private references names"
+
+[[decisions]]
+door = 7059
+round = 1
+id = "A5"
+disposition = "answered by commit \"b716065f0\": the header now says the two clocks ran out before either door finished its review"
+
+[[decisions]]
+door = 7059
+round = 1
+id = "A6"
+disposition = "noted: the blob's content is a matter for the hand's account of what was pushed; this manifest gives those folders' files by folder, count, worker and name prefix alone"
+
+[[decisions]]
+door = 7059
+round = 1
+id = "A7"
+disposition = "left as worded: the phrase is the engine's own, and the door found both counts true by the engine's definition"
+
+[[decisions]]
+door = 7059
+round = 1
+id = "A8"
+disposition = "noted: the engine has no field for a cure, as the door says"
+
+[[decisions]]
+door = 7059
+round = 1
+id = "A9"
+disposition = "noted: the verdict cell is the engine's rule for a last line that is no verdict word"
+
+[[decisions]]
+door = 7059
+round = 1
+id = "A10"
+disposition = "noted: the door read the code at diff level and ran no test, as it says"
+
+[[decisions]]
+door = 7059
+round = 1
+id = "A11"
+disposition = "left as the door classed it: a report across several units, outside this unit's population, which the earlier record's name patterns do not reach"
+
+[[decisions]]
+door = 7059
+round = 1
+id = "A12"
+disposition = "noted: a correction of a brief's wording, which changes no check"
+
+[[decisions]]
+door = 7059
+round = 1
+id = "A13"
+disposition = "noted: a tool the hand keeps, whose extra rows the door classed itself"
+
+[[decisions]]
+door = 7059
+round = 1
+id = "A14"
+disposition = "noted: the bridge's disclosure belongs in the pull request's body, as the door says"
+
+[[decisions]]
+door = 7059
+round = 1
+id = "A15"
+disposition = "noted: this manifest's records table names the door's report, never as the signing door"

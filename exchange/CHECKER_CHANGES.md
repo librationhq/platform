@@ -2279,3 +2279,867 @@ The apply harness printed:
 - **Left for the landing:** this entry's number alone, which the landing generates (ruling 286).
 
 *Landing note, generated at landing (ruling 286): the unit's entry, from the heading "39 (provisional, engine-followup) · 2026-10-29" to this note, lands as entry 40.*
+
+*Note, 2026-10-12, before entries 32a, 32b and 32c (provisional): written by maker 5072 in its own branch `claude/em1-recut-5072` under the founder's ruling 235 ("The maker writes them inside the landing branch"). The numbers are provisional: `main` (`a2eed0dfb`) ends at entry 31 and its DL1 note, J6's branch carries its own provisional entry 32, and the hand numbers all of them at landing. The unit is EM-1 (a texted emergency ends by a named human's own recorded attempt, then the confirmation; the founder's ruling 126, `exchange/RULINGS_2026-09-30.md:37`), built on 2026-10-01 over r17 `d3c31be4c` and re-cut here onto `main` by `git cherry-pick -x` of its seven own commits; each re-cut commit names its old sha in its last line. On this branch: A `34d02bc51` (old `b86fa69cc`), `a2e69f464` (old `d91918ece`), B `cd6212c58` (old `bb9a99dfe`), C `9f2c936d0` (old `cbc4e6f4d`), E `7948eeae4` (old `727674bb8`), D `8f286dad4` (old `78bda7d2d`), F `e0dd37b80` (old `df4ffa791`), then the re-binding `cb3d32905` and the evidence carry `5b50b66f7`. Eleven of EM-1's twelve files are byte-equal at the old tip `df4ffa791` and at `e0dd37b80` (`git diff --quiet` exit 0); `ARCHITECTURE_MAP.md` differs because `main`'s map differs, and `tools/archmap.py --check` is byte-equal at the head. Every door quoted below read the OLD bytes on the old base; their reports are carried in this branch at `evidence/doors/em1-texted-end-2026-10-01/`. **No door has read this re-cut.** Owed over the re-cut head, none run: an ordinary door; a ruling-64(b)/123 door; and the ruling-147 design door over `web/src/console/Holds.tsx`'s texted branch (W-1 to W-8), which no door has ever read (door 4801: "No design door has judged `Holds.tsx`'s texted branch.", `DOOR-4801.md:138`). The entries' truth is the doors'.*
+
+## 32a (provisional) · 2026-10-12 — the human-act census answers EM-1's seating: `triage/release.py` seals two human acts, `_HUMAN_ACT_PAYLOADS` 24 → 25 (EM-1's commit C; rulings 64, 89 and 235; the founder's ruling 126)
+
+- **What changed:** `packages/spine/tests/test_human_act_actor.py` (+24 −1), one commit, C `9f2c936d0` (old `cbc4e6f4d`, builder 4788). Blob `c12853b57c7d` on `main` → `a87c8105cf14` at this head, the same blob as at the old tip `df4ffa791`.
+  - The count, before (`main`): `"triage/release.py": (1, ("redirect.handoff_confirmed",)),`
+  - The count, after: `"triage/release.py": (2, ("redirect.handoff_confirmed",` / `"redirect.contact_attempted")),`, with the old line kept struck in a dated comment above it.
+  - `_HUMAN_ACT_PAYLOADS` gains one key, `"redirect.contact_attempted": {"variant": "human_recorded", "by": "dean-rivera", "reason": "Fictional call-back to the texter; no answer."}`.
+  - A dated `#:` note sits above `MIXED_ACTOR_LITERALS`; the set itself is unchanged.
+- **Old → new, counted by syntax tree here** (maker 5072's `census_ast.py`, over git objects at `a2eed0dfb`, at B `cd6212c58`, at C `9f2c936d0` and at this head):
+  - `HUMAN_ACTOR_SITES`: 18 → 18 keys; its `triage/release.py` value `(1, ('redirect.handoff_confirmed',))` → `(2, ('redirect.handoff_confirmed', 'redirect.contact_attempted'))`.
+  - `_HUMAN_ACT_PAYLOADS`: 24 → 25 keys.
+  - `MIXED_ACTOR_LITERALS`: unchanged, 5 members, `delivery.endpoint_suppressed`, `notice.expired`, `route.resolved`, `workorder.closed`, `workorder.linked`, on `main` and at this head.
+  - Test methods (a `def` whose name begins `test`, anywhere in the module): 10 → 10. Assertion calls (an `ast.Call` whose function, a `Name` or an `Attribute`, is named `assert…` or `fail…`, found by `ast.walk` over the module): 44 → 44. Door 4802 counted "43 `assert*` calls at both ends" by its own definition, which its report does not spell out.
+  - The product set this forces, `packages/spine/store/fold.py`'s `HUMAN_ACT_LITERALS`: 24 → 25 members, at B (`cd6212c58`, product), the one added `redirect.contact_attempted`.
+- **Why:** B seats `redirect.contact_attempted` in `fold.HUMAN_ACT_LITERALS`, a strengthening (an actor-less or nameless attempt now quarantines), and gives `triage/release.py` its second human-act writer, `record_contact_attempt`. Tooth one drives every member of that set, so it needs the payload; tooth two pins each module's count of `"human"` mentions exactly, so it needs the 2.
+- **Basis:** the founder's ruling 126, with rulings 144 and 147, as every EM-1 commit's own `Landing-Basis` trailer declares it; rulings 64 and 89 for an instrument change; ruling 235 for this entry's author.
+- **The doors, on the old bytes** (the same blob, `a87c8105cf14`, at `df4ffa79`):
+  - *Bypass:* door 4802 ("I did not make any part of this branch, and I spawned no agents."), on `df4ffa79` over `d91918ec`: "**The answer to ruling 64's question for C: NO.**" (`BYPASS-4802.md:77`); "No check is removed, skipped or loosened. No exclusion, `continue` or excusal is added." (`:53`); "**The MIXED set is unchanged.**" (`:37`); blocking findings "**None.**" (`:161-162`); last lines "SAFE" / "NO" — `evidence/doors/em1-texted-end-2026-10-01/BYPASS-4802.md`.
+  - *Ordinary:* door 4801, on the same tip: "The census (C). I ran it (10 OK) and read its diff; it is the bypass door's under ruling 64." (`DOOR-4801.md:228`); blocking findings "**None.**" (`:262-263`); SAFE — `evidence/doors/em1-texted-end-2026-10-01/DOOR-4801.md`.
+  - *On this re-cut:* none. Owed: an ordinary door and a ruling-64(b) door over this head (the note above).
+- **Both revert directions, as door 4802 drove them on the old base** (not re-driven here):
+  - C reverted alone (the old census over the built product): "`Ran 10 tests in 17.762s` / `FAILED (failures=1, errors=1)`. Both teeth are red." (`BYPASS-4802.md:56`).
+  - B reverted alone (this census over the product without the seating): "`Ran 10 tests in 19.929s` / `FAILED (failures=1)`. The count fires first." (`:57`).
+  - Both together, the built product with this census: "`Ran 10 tests in 19.056s` / `OK`" (`:58`). At this head: see the module run in maker 5072's report.
+- **Disclosed ceilings** (door 4802's A1, "None was introduced by C.", `BYPASS-4802.md:165-168`):
+  - "The seating's only census tooth is the hand-listed tuple entry. With it removed and the literal unseated, the census stays `OK` (σ a3 + iv)."
+  - "No end-to-end test can refuse an unseating, because every writer declares its actor. I established this by reading, not by a run."
+  - "A second literal sealed from an existing "human" mention is invisible to tooth two, at the tip and at the base (σ e, e-base: `OK` both)." and that pinning each module's staged literals from source would need an instrument unit of its own.
+  - Builder 4788's draft: "the sweep's own ceilings are unchanged. SQL producers are hand-listed, and the census reads string constants only." (`evidence/makers/em1-texted-end-2026-10-01/MAKER-4788.md:225`).
+- **Revert:** with B, never alone, newest first: `git revert 9f2c936d0 cd6212c58` (with the rest of the unit above them first). Either one reverted alone reds the census (the two directions above). No reversal has been run.
+- **Digest:** the next digest after the landing.
+
+## 32b (provisional) · 2026-10-12 — the named replay re-binds journey 1 to EM-1's corrected words, on `main`'s bytes (EM-1's commit E and its re-binding; rulings 64, 89, 123 and 235)
+
+- **What changed:** two commits.
+  - E `7948eeae4` (old `727674bb8`, builder 4788): `packages/spine/tests/test_journey_1_member_reports.py` (+21 −10), words only — the module docstring's "J-1.distress, the missing half" bullet, its false clauses struck in the file's `~~…~~` idiom and dated 2026-10-01 beside their corrections. Blob `5c3353cafba5` on `main` → `b80b8cd57a1b` here, the same blob as at `df4ffa791`. `git diff a2eed0dfb HEAD -- <journey 1>` equals `git diff d3c31be4c df4ffa791 -- <journey 1>` apart from the `index` line (`diff` exit 0): on this base E's hunk is exactly the hunk its doors read.
+  - The re-binding `cb3d32905` (maker 5072): `tools/stranger_sources.json` (+1 −1), journey 1's digest only.
+- **Old → new:** `"packages/spine/tests/test_journey_1_member_reports.py": "65c7ab56d8c6ad366f6eeae3b5251f36aafa3f26684996eb72f0b0303713c51d"` → `"packages/spine/tests/test_journey_1_member_reports.py": "c3284e34e4405d06e98701c2e05bb7c777dca72264ff696a9fa5b25bf2e25105"`. `65c7ab56…` is the file's sha256 on `main`; `c3284e34…` is its sha256 at this head (`shasum -a 256`), equal to the value builder 4788 claimed and doors 4801 and 4802 measured at `727674bb` and at `df4ffa79`.
+- **Checked, field by field, old contract against new** (maker 5072): top-level keys equal; `reviewed_base` (`ac26388c…`) equal; the six `required_ids` equal; the fourteen names under `files`, in order, equal; the only differing digest is journey 1's. Over `a2eed0dfb..HEAD` the only files changed among the contract and its fourteen bound files are the contract and journey 1 (`git diff --stat`). `main`'s contract and all fourteen bound files are byte-equal to the old base `d3c31be4c`'s (`git diff --quiet d3c31be4c a2eed0dfb -- <contract> <14 files>` exit 0), so this re-binding starts from the very contract door 4802 tested its planted re-binding against.
+- **Why:** E corrects a sentence of a bound file that EM-1 makes false (the "SMS: dead end" clause: an attempt that a named person logs now moves a texted card past `engaged`), and `tools/stranger.py::check_source` refuses any replay over a bound file whose bytes differ from the contract.
+- **The refusal and the hold, verbatim** (`tools/stranger.py::check_source`, this worktree's module, maker 5072):
+  - before the edit, at `e0dd37b80`, 2026-10-12 01:28:30 IST: `REFUSED (Refused): source differs from reviewed contract: packages/spine/tests/test_journey_1_member_reports.py`
+  - after it, 01:28:48 IST: `PASS: 14 files, required_ids 6 reviewed_base ac26388c`
+- **Ruling 123 — its five conditions, each with its evidence:**
+  1. **The changed file signed by an ordinary door: met on the old base for these exact bytes; owed on this one.** Door 4801: "**I sign the bytes of `packages/spine/tests/test_journey_1_member_reports.py` at `727674bb` by sha256: `c3284e34e4405d06e98701c2e05bb7c777dca72264ff696a9fa5b25bf2e25105`.**" (`DOOR-4801.md:152`), and "My signature covers `c3284e34…` only." (`:161`). This head's file has that sha256, and its diff from `main` is E's hunk exactly (above). Door 4802's A2 names the cure: "an ordinary door signs the re-cut file's sha256 at the landing head (or shows `git diff <landing base> <landing head> -- journey1` equals E's hunk)" (`BYPASS-4802.md:171`). Maker 5072 has shown the second; a maker's showing is not a door's. Owed: an ordinary door over this head.
+  2. **A second door, charged only with "does this bind unreviewed bytes or weaken the instrument?", answering NO in writing: met on the old base, on a planted root; owed on this commit.** Door 4802: "**Ruling 123's question, in one line:** NO. E binds nothing (the contract is untouched). A one-digest re-binding to `c3284e34…` on this base binds exactly the bytes compared above, and the instrument stays as strict. **This answer covers those bytes only.**" (`BYPASS-4802.md:137`), and of its planted root: "A contract with only journey 1's digest moved to `c3284e34…`, over the tip's files: `PASS: 14 files, required_ids 6`." (`:133`). Its Could-not-verify: "The hand's re-binding commit does not exist." (`:179`). `cb3d32905` is that commit. Owed: a ruling-123 door answering on `cb3d32905` at this head.
+  3. **One digest per changed bound file:** one, journey 1's (the field-by-field check above).
+  4. **The refusal recorded first:** the REFUSED line above, at 01:28:30, before the edit; the PASS at 01:28:48, after it; both in `cb3d32905`'s own body. On the old base the same refusal is in E's body and in doors 4801 (`DOOR-4801.md:156`) and 4802 (`BYPASS-4802.md:132`). A door re-running the refusal at this head is owed with condition 2.
+  5. **A register entry, a revert path and the digest:** this entry; the revert and the digest below.
+- **Disclosed:**
+  - **The digest is valid on this base only.** Door 4802 measured E's hunk laid over EM-2's build tip at sha256 `d36c4f9a02e9f5ad…`, "not `c3284e34…`" (`BYPASS-4802.md:137`). A unit that changes journey 1 before or after this one (EM-2's, QG-1r's, the appeals unit's) moves the file again and owes its own re-binding under ruling 123.
+  - **E's last sentence, "Re-bound under ruling 123.", is true only with `cb3d32905` beside it** (door 4802's A3, `:172-175`; door 4801's A5, `DOOR-4801.md:281-283`). E must never land without it.
+  - **Door 4704's standing ceilings, as entry 23 carries them:** `reviewed_base` is read by no code by key, yet the whole contract is carried into every replay's provenance and `source_id`, so after this re-binding it names the base of the contract's original review while journey 1 was judged later; and review alone protects the contract — its file appears in no seal, no pin and no gate — so ruling 123's two doors are the whole defence.
+  - **Not run here:** `packages.spine.tests.test_stranger`, the module that replays over the contract; maker 5072's brief did not list it. On the old base, without the re-binding, it read `Ran 34 tests` / `FAILED (errors=44)`, all 44 this refusal (door 4802, `:135`).
+- **Revert:** `cb3d32905` reverts WITH or AFTER E, never before it: `git revert cb3d32905 7948eeae4` (newest first, after every later commit of the unit is reverted). `cb3d32905` reverted alone leaves `check_source` refusing journey 1 at the head; E reverted alone leaves the contract binding bytes that are no longer there. No reversal has been run.
+- **Digest:** the next digest after the landing.
+
+## 32c (provisional) · 2026-10-12 — the SMS distress witness's leg 12 trades its no-send assertion for a positive control on the same campus (EM-1's commit A; door 4695's A4; rulings 64, 89 and 235; TESTING_DOCTRINE §6; on the precedent of entries 24, 29 and 32)
+
+- **What changed:** `packages/spine/tests/test_overlay_release.py`, inside `SmsDistressCardIsSeenByTheHumanOnCall.test_A_PERSON_WHO_TEXTS_A_DANGER_WORD_is_PAGED_and_OWNED_and_the_RECORD_says_she_CANNOT_yet_be_CLOSED`, leg 12 ("a second campus: authority ratified, the fake in the seam — no send"). Commit A `34d02bc51` (old `b86fa69cc`, witness maker 4765), which also adds W-E1, W-I1 and W-E28 and changes words; the assertion change is leg 12 only.
+- **Struck, verbatim** (`main`'s `test_overlay_release.py:459`; one assertion):
+  1. `self.assertEqual(gh.cutc_store(path, other), ([], {}))`
+
+  It is kept in place as a comment at this head's `:476`: `# ~~self.assertEqual(gh.cutc_store(path, other), ([], {}))~~ (A4)`.
+- **Added in its place, verbatim** (this head's `:474-475`, `:478-479`, `:480`; three assertions):
+  1. `self.assertEqual([(a["status"], a["outcome"]) for a in control],` / `[("observed", "accepted")], "the positive control did not send")`
+  2. `self.assertEqual([r["request"]["attempt_id"] for r in receipts],` / `[a["attempt_id"] for a in control])`
+  3. `self.assertEqual(calls, {"accepted": 1})`
+
+  With them, three fixture lines: `_, web_there = gh.cutc_card(self)` (before the text, a web card rendered on that same campus), `control = gh.cutc_attempts(self, web_there)` and `receipts, calls = gh.cutc_store(path, other)`. Kept unchanged beside them: `self.assertEqual(gh.cutc_attempts(self, other_sms), [])`, the text's own no-attempt assertion.
+- **Counted by syntax tree** (maker 5072's `overlay_ast.py`, `main` against this head; a test method is a `def` directly in a module-level class or the module whose name begins `test`, a helper any other such `def`; assertion calls as in 32a, inside test methods only): 11 → 14 test methods, 10 → 13 helpers, 69 → 137 assertion calls. Of `main`'s methods, exactly two differ: this one (1 assertion removed, 3 added) and `test_ONLY_an_engaged_card_whose_EVERY_report_is_SMS_is_TAKEN` (W2: its docstring only, 0 assertions removed or added). No `main` method is removed. Every other removed line in the file is a comment or docstring line (`git diff a2eed0dfb HEAD`: 8 removed lines, 7 of them words).
+- **Why:** door 4695's A4, "**A4. W1 leg 12's no-send has no positive control on its own campus.**" (`main:evidence/doors/sms-distress-2026-09-30/DOOR-4695.md:290`) — the old assertion "runs on a campus with no eligible card, so by itself it cannot tell "SMS never sends" from "nothing sends"" (`:291`); "If the hand wants the witness to carry that proof, one rendered web card on leg 12's campus would do it." (`:293`). EM-1's plan proposed it (`evidence/makers/em1-texted-end-2026-10-01/PLAN-INV-4728.md:579`, `PLAN-INV-4728-v2.md:355`); maker 4765: "The struck `([], {})` also asserted that there were no calls, and this keeps that strength." (`MAKER-4765.md:189`).
+- **Strength, as the doors read it:** the old assertion said the store holds no receipt and no call; the new ones say it holds exactly the control's one receipt and exactly one accepted call. A send for the text would add a second receipt and make the calls `{"accepted": 2}`.
+- **The doors** (on the old bytes; the file's blob `64c133b2a529` at `df4ffa79` and at this head):
+  - *Ordinary:* **no ordinary door's report addresses it.** Door 4801's report names neither leg 12 nor `cutc_store` (`grep -n -i -E 'leg 12|cutc'` over `DOOR-4801.md`: no hit; its one "positive control" is its own probe, `:276`).
+  - *Bypass:* door 4802, outside its charge: "**A4. Outside my charge, read in passing.** The witness commit's replacement of `test_overlay_release`'s `assertEqual(gh.cutc_store(path, other), ([], {}))` is not a weakening. The new assertions are exact: receipts equal the web control's attempt ids, and `calls == {"accepted": 1}`. Any send for the texted card still reds. The ordinary door owns it." (`BYPASS-4802.md:176`).
+  - *From J6's vantage, not EM-1's:* door 5041 (ruling-64(b) door on J6 round 2, `df4ffa791`-based): "**My judgment on that replacement: not loosened.**" and "A send of the SMS card would make two receipts, or `{'accepted': 2}`, and red. `gh.cutc_attempts(self, other_sms) == []` is kept." — in the orchestrating hand's checkout at `exchange/session-2026-10-11-claude/journeys/DOOR-J6-b-r2-5041.md:46-48`, untracked there, not carried here.
+  - *Owed over this head:* an ordinary door, which owns this replacement, and the ruling-64(b) door.
+- **Revert:** with the unit, newest first. The leg-12 change is one hunk of commit A, so `git revert 34d02bc51` restores the struck assertion and removes the web control together, and also removes W-E1, W-I1 and W-E28, leaving EM-1's product without its witnesses: never alone. The other direction — `main`'s assertion restored while the web control stays — is not measured by any hand on record. No reversal has been run.
+- **Digest:** the next digest after the landing.
+
+*Round 2 note to entries 32a, 32b and 32c (provisional), 2026-10-12 — written by maker 5072 in its branch `claude/em1-recut-5072` under ruling 235, after three doors each signed SAFE on `50385f18f` with advisories the hand adopted. Nothing above is edited. The entries' truth is the doors'. The three reports are saved verbatim in the orchestrating hand's checkout under `exchange/session-2026-10-11-claude/journeys/`, untracked there and not carried here:*
+- *`DOOR-EM1-b-5077.md`, the ruling-64(b)/123 door: blocking findings "**None.**" (`:159`), last lines "NO" / "SAFE" (`:188-189`);*
+- *`DOOR-EM1-design-5078.md`, the ruling-147 design door over `Holds.tsx`'s texted branch: "**No EM-1 sentence is unmarked.**" (`:40`), blocking findings "**None.**" (`:142`), "SAFE" (`:194`);*
+- *`DOOR-EM1-a-5079.md`, the ordinary door: blocking findings "**None.**" (`:188`), "SAFE" (`:224`).*
+
+- **32b, ruling 123 on this base.**
+  - *Condition 2* is answered by door 5077: "**I am that second door on this re-cut.** I was charged with "does this bind unreviewed bytes or weaken the instrument?", and I answer NO below." (`DOOR-EM1-b-5077.md:96`).
+  - *Condition 4* is re-run at this head by door 5077: "On a planted root of the tip's 14 bound files with **main's** contract: `REFUSED (Refused): source differs from reviewed contract: packages/spine/tests/test_journey_1_member_reports.py`, rc=1." (`:82`).
+  - *Condition 1* is not signed in those words by any door on this base. Door 5077 says it "is the ordinary door's to give" (`:95`). Ordinary door 5079 records "Its A5 is cured on this tip. The contract holds `c3284e34…`, the export's `shasum -a 256` of journey 1 prints the same, and `test_stranger` is 34 OK." (`DOOR-EM1-a-5079.md:148`) and runs journey 1 green, but it does not write that it signs the file's bytes. This is named for the hand. Round 2 does not change journey 1 or the contract.
+- **32c, appended: the reverse direction is now measured, by door 5079, on `50385f18f`** (`DOOR-EM1-a-5079.md:128-129`). This supersedes 32c's "is not measured by any hand on record" from this note on; that line is not edited.
+  - "**Main's assertion restored beside the web control** (inserted after the struck comment at `:476`, with the replacements left in place): **FAIL**. `test_overlay_release.py", line 477` / `AssertionError: Tuples differ: ([{'accepted_at_fake': …}], {…: 1}) != ([], {})`, `Ran 1 test in 22.153s` `FAILED (failures=1)`."
+  - "**Main's own shape on the re-cut's product** (`_, web_there = gh.cutc_card(self)` removed, and the three replacements swapped back for main's one assertion): **PASS**, `Ran 1 test in 20.153s` / `OK`."
+  - Its reading: "**The replacement is the precise form, not a weakening.**" (`:131`). That is the ordinary door's judgment 32c said was owed.
+- **32c's ceiling, in door 5077's words, and its cure.** "A defect that sends a texted card only when no other eligible card shares its beat would pass the new leg 12." (`DOOR-EM1-b-5077.md:167`).
+  - Round 2 (`4c9edc7c9`) runs the text ALONE first — one beat on the ratified campus with the fake in the seam — and asserts the fake's store empty before the web control is added.
+  - Measured by maker 5072 with scratch edits of `triage/handoff.py`'s pass 1b, each restored:
+    - a texted card that always sends reds the new leg at `line 474`: `Tuples differ: ([], {'accepted': 1}) != ([], {})`;
+    - a texted card that sends only when no card on the campus is at `contact_attempted` (the ceiling's defect) reds the new leg at the same line, while the pre-round-2 leg stays GREEN under it (`Ran 1 test in 22.182s` / `OK`).
+  - The lone beat closes the ceiling.
+- **Every assertion round 2 changed or added in a checker file, verbatim.** "Before" is `50385f18f`. No assertion was changed or removed: every item below is an addition.
+  - `web/src/console/Holds.test.tsx`, H-1 (`e125285c3`), added:
+    1. `expect([...container.querySelectorAll('.escmeta')].map((el) => el.textContent)).toContain('This person reported by text. This panel shows no number for them, and nothing on this console can call or text them. If you try to reach them by your campus\'s own means, record here what you tried and what happened. Then the handoff can be confirmed.')`
+    2. `expect([...container.querySelectorAll('.wmeta')].map((el) => el.textContent)).toContain('your record of what was tried — never a claim that anyone was reached. The emergency hold stays until a named human confirms the handoff')`
+
+    Each string is quoted here joined; the file writes it as a `+` concatenation of literals.
+  - `web/src/console/Holds.test.tsx`, H-2 (`cd233dfbb`), added:
+    1. `expect(queryAllByText('DRAFT, not locked')).toHaveLength(1)`
+    2. `expect(container.textContent).toContain('A named human recorded an attempt to reach this person.')`
+
+    The one changed line, `const { container } =` → `const { container, queryAllByText } =`, is not an assertion.
+  - `packages/spine/tests/test_overlay_release.py`, W1 leg 12 (`4c9edc7c9`), added before the web control:
+    1. `self.assertEqual((gh.cutc_episode(self, other_sms) or {}).get("phase"), "manual_required", "FIXTURE: the lone beat did not take the text")`
+    2. `self.assertEqual(gh.cutc_store(path, other), ([], {}), "the text sent when it was alone on the campus")`
+
+    `_, web_there = gh.cutc_card(self)` moves after them, and a second `gh.cutc_beat(self, fake, "fictional-sms-w1")` follows it. The text's episode, `cutc_attempts(self, other_sms) == []` and the control's three assertions are unchanged.
+  - W-I1 (`00164e167`), added after I4 while the hold is live: `refuses("I4b-live", "".join(("+1", "212", "555", "4242")))` — `refuses`' own three assertions (422; the number not in the response text; (a)'s staged count unchanged). The after-I7 I4b is kept.
+  - Two new methods, added coverage: W-L1, the card lock (`12aa1bebd`), and W-B1, the act's own belts (`a435fa7a9`).
+  - **Counted** by 32c's definition, at `50385f18f` against this head: test methods 14 → 16, helpers 13 → 13, assertion calls in test methods 137 → 151. `refuses` is a nested helper, so I4b-live adds no direct call. Of the round-1 methods two differ: W1 (0 removed, 2 added) and W-I1 (0 removed, 0 direct added). None is removed.
+  - In `Holds.test.tsx`, counting lines matching `^\s*it\(` and occurrences of `expect(`: `it` 27 → 27, `expect(` 80 → 84.
+- **Words changed in product files, not checkers:**
+  - W-1's third sentence and W-7 in `web/src/console/Holds.tsx` (`e125285c3`; door 5078's A1, A3);
+  - the attempt route's ceiling sentence on names in `packages/spine/api/console_api.py` (`2abc977d1`; door 5078's A6);
+  - `Holds.tsx`'s header comment (`4af6affa8`; door 4801's A4, door 5078's A7).
+- **The partition, re-derived at this head** with `evals/statespec_shards.py`'s own `discover`, `partition(mods, 6)` and `check_complete`:
+  - 154 modules, widths `[26, 26, 26, 26, 25, 25]`, `check_complete` `[]`;
+  - `test_journey_1_member_reports` in shard 1, `test_human_act_actor` and `test_console` in 4, `test_overlay_release` in 5.
+  - The same over `main`'s `packages/spine/tests` exported from `a2eed0dfb`: 154, the same widths, `[]`, and the six shard lists equal (`diff` exit 0).
+  - EM-1 adds no test module (`git diff --diff-filter=A --name-only a2eed0dfb..HEAD -- packages/spine/tests`: 0 lines).
+- **Advisories not taken in round 2, and whose they are:**
+  - door 5077's A1 and A3 and door 5079's A1: the landing message's, which the hand writes;
+  - door 5078's A4: the DRAFT mark's face, TERM-1's door's question;
+  - door 5078's A7: screenshots for the weekly lock, the hand's;
+  - door 5078's A8: one report per card, a note;
+  - door 4801's A3, A6 and A7, which door 5079's A5 found standing: the attempt before any beat is still unwitnessed; `sms_only`'s twin is still unpinned and its ponytail names no upgrade path; W-9 still names no case.
+- **Revert, round 2 only, newest first:** `git revert` of this note's commit, `a435fa7a9`, `12aa1bebd`, `00164e167`, `4c9edc7c9`, `4af6affa8`, `2abc977d1`, `cd233dfbb`, `e125285c3`. Each is independent of the others except that `e125285c3`'s strings and H-1's two assertions revert together. No reversal has been run.
+
+*Round 3 note to entries 32a, 32b and 32c (provisional), 2026-10-13 — written by maker 5072 in its branch `claude/em1-recut-5072` under ruling 235, on `a947eb415`, after the three doors' round-2 reports, each SAFE: `DOOR-EM1-a-r2-5079.md` ("SAFE", `:151`), `DOOR-EM1-b-r2-5077.md` ("RULING 123 … **NO.**", `:124-125`; "SAFE", `:154`) and `DOOR-EM1-design-r2-5078.md` ("SAFE", `:168`). All three sit in the orchestrating hand's checkout under `exchange/session-2026-10-11-claude/journeys/`. Nothing above is edited. The entries' truth is the doors'.*
+
+- **The basis: the founder's ruling 267** (`exchange/RULINGS_2026-10-13.md:27`, in the hand's checkout and not yet on `main`). Ruling 147 gives him a lock each week, and this is one. Its operative clause is the basis of this landing; that clause, like the rest of the option he selected, is cited by reference to that line under ruling 241 and not quoted. That file counts the eleven as W-1 to W-8 of EM-1 (as rendered, in the renders-5096 folder) plus three lines of TERM-1. *(Re-worded in place in round 5, 2026-10-13, under ruling 241: see the round-5 note.)*
+- **Every mark removed, before → after** (`21754d229`, `web/src/console/Holds.tsx`):
+  - the rendered mark `{smsOnly && (<p className="exportnote">DRAFT, not locked</p>)}` → removed, kept struck in a dated comment where it stood, with its old ponytail ("it goes when he locks or strikes the row") struck beside it. At this tip the texted row adds only W-1 to W-8, so no state of it still carries an unlocked sentence, and the mark is not kept conditionally;
+  - the three comments `DRAFT — not seated (SR-5; ruling 126)` for W-2/W-1, W-3 to W-7 and W-8 → struck, and now read "seated by his ruling 267 (2026-10-13), the mark off at this landing";
+  - the header's "Each is marked 'DRAFT — not seated'" and "shows the mark 'DRAFT, not locked' once" → kept, with a dated correction line striking them.
+- **The rest of the grep.** Over `packages`, `web`, `verifier`, `tools` and `evals` at `a947eb415`, no other `DRAFT`, "not seated" or "not locked" names W-1 to W-8:
+  - the `DRAFT_MARK` constants of `ride_back.py` and `test_verification.py` belong to the ride-back page;
+  - `Ledger.tsx`'s mark belongs to the cutoff form;
+  - `holds.py`'s "a notice is a DRAFT" is the notice state.
+  - Each is untouched.
+  - In this register, 32c's round-2 note quotes the old H-2 assertion. That stays, as the record of round 2.
+- **Every assertion this round changed, verbatim** (`web/src/console/Holds.test.tsx`). There were 2 presence pins on the texted row and there are 0 now; each old line is kept struck in place:
+  - H-1, before: `expect(container.textContent!.split('DRAFT, not locked').length - 1).toBe(1)`. After: the same expression `.toBe(0)`.
+  - H-2, before: `expect(queryAllByText('DRAFT, not locked')).toHaveLength(1)`. After: `expect(queryAllByText('DRAFT, not locked')).toHaveLength(0)` and, added, `expect(container.textContent).not.toContain('DRAFT, not locked')`.
+  - No Python witness pins this row's mark: the DRAFT_MARK constant that test_verification.py defines belongs to the page for ride-backs.
+- **The red, first**, with the test change alone over the marked row:
+  - `× … H-1 at ENGAGED …` / `AssertionError: expected 1 to be +0 // Object.is equality` at `Holds.test.tsx:556:8`;
+  - `× … H-2 at CONTACT_ATTEMPTED …` / `AssertionError: expected [ <p class="exportnote"></p> ] to have a length of +0 but got 1` at `:597:49`;
+  - `Tests  2 failed | 31 passed (33)`.
+  - Green after the change: `Tests  33 passed (33)`. `tsc --noEmit -p web`: exit 0, no output.
+- **Ruling 147's frames: the same words, minus the mark.**
+  - Maker 5096's own capture script (`em1.capture.tsx`, in the hand's scratchpad) was appended to a temporary copy of this branch's `Holds.test.tsx`, removed afterwards, and rendered the three EM-1 states.
+  - Each `section.holds` outerHTML equals 5096's capture at `a947eb415` with `<p class="exportnote">DRAFT, not locked</p>` deleted, byte for byte: engaged-with-seat, engaged-no-seat and contact-attempted-with-seat, all `True`; the props are equal.
+  - So nothing else a person reads changes. Each sentence is listed with its first line in `Holds.tsx` and `wc -w` of the rendered string:
+    - W-1 `:410`, 47;
+    - W-2 `:407`, 25;
+    - W-3 `:452`, 18;
+    - W-4 `:454`, 5;
+    - W-5 `:455`, 9 as rendered with the fixture's seat;
+    - W-6 `:456`, 7;
+    - W-7 `:460`, 25;
+    - W-8 `:469`, 14 as rendered.
+- **Ruling 123:** journey 1 and `tools/stranger_sources.json` are untouched this round. Condition 1 of 32b is now met on this base: "**I sign journey 1's bytes at `c3284e34e4405d06e98701c2e05bb7c777dca72264ff696a9fa5b25bf2e25105` on this base**" (`DOOR-EM1-a-r2-5079.md:103`).
+- **Named for the hand, not changed.** `test_console_panel_sentences.py`'s `UNRULED_SURFACES["Holds.tsx"]` reason reads "No sentence sitting has happened since it existed". His weekly lock has since seated eight of the file's sentences. The rest are unruled, so the file stays in that dict; the reason's words are the hand's to date.
+- **Doors owed over this round, none run:** ordinary door 5079 (round 3), the ruling-64(b)/123 door 5077 (round 3) and the ruling-147 design door 5078 (round 3).
+- **Revert, round 3 only, newest first:** `git revert` of this note's commit, then `21754d229`. Reverting `21754d229` puts the mark and both presence pins back together. No reversal has been run.
+
+*Round 4 note to entries 32a, 32b and 32c (provisional), 2026-10-13 — written by maker 5072 in its branch `claude/em1-recut-5072` under ruling 235, on `4464fef93`. Nothing above is edited. The entries' truth is the doors'.*
+
+- **What changed** (`3cfcd001e`, `packages/spine/tests/test_console_panel_sentences.py`, +11 −1). `UNRULED_SURFACES["Holds.tsx"]`, the reason string of the one exemption that names this surface, gains one dated sentence. No word is removed: the old last literal `"existed",` only loses its comma so that the concatenation continues.
+  - **Before:** "THE LAST MILE arc 1, ruled in council 2026-08-29 and landed 2026-08-30 — today. No sentence sitting has happened since it existed"
+  - **After:** the same words, then ". (2026-10-13: the founder's ruling 267, exchange/RULINGS_2026-10-13.md:27, seated eight of this surface's sentences, W-1 to W-8 — the texted branch of `OverlayRow`: its two `escmeta` sentences, the attempt act's `well`, `label`, `small`, `lead` and `meta`, and its `Unsigned` act. That is a ruling, not a §11 sitting with a register row; whether such a lock moves this surface into `TABLE` is PANEL-SITTING-1, a question for him. Until his word the surface stays here, and the eight seated sentences are named and unchecked by the teeth: an exemption is not a cite.)"
+- **Why:** the round-3 note named the old sentence as stale. The dict's preface says an exemption that "reaches a sentence sitting" leaves the dict for `TABLE`. Whether his ruling 267 is a sitting in that sense is the founder's question, docketed by the hand as **PANEL-SITTING-1**. This round is words only and changes nothing structural:
+  - the dict keeps its six keys and its shape;
+  - no `TABLE` row and no `SITTINGS` entry is added;
+  - only the dict's keys are read by code (`ruled_surfaces`, and the accounting at `:1288` and `:1300`).
+- **Runs at `3cfcd001e`:** `python3 -P -m py_compile` exit 0, its `.pyc` removed afterwards. `packages.spine.tests.test_console_panel_sentences`: `Ran 16 tests in 0.099s` / `OK`. Nothing heavier ran this round.
+- **Doors owed, none run:** ordinary door 5079, the ruling-64(b)/123 door 5077 and the ruling-147 design door 5078, each round 3, over `a947eb415..` this note's commit as one delta.
+- **Revert, rounds 3 and 4, newest first:** `git revert` of this note's commit, `3cfcd001e`, `4464fef93`, `21754d229`. No reversal has been run.
+
+*Round 5 note to entries 32a, 32b and 32c (provisional), 2026-10-13 — written by maker 5072 in its branch `claude/em1-recut-5072` under ruling 235, on `fcbbc7b9f`, after the three doors' round-3 reports over `a947eb415..fcbbc7b9f`, each SAFE: `DOOR-EM1-a-r3-5079.md` (`:151`), `DOOR-EM1-b-r3-5077.md` (`:120`; its ruling-123 answer "**NO.**" at `:94`) and `DOOR-EM1-c-r3-5078.md` (`:166`). All three sit in the orchestrating hand's checkout under `exchange/session-2026-10-11-claude/journeys/`. Their advisories are this round's charge. One line above is re-worded in place, item 1, and is disclosed here; nothing else above is edited. The entries' truth is the doors'.*
+
+1. **Ruling 241: the round-3 note's quote of ruling 267** (door 5079's A2, door 5077's A3; `3ebaf99fc`).
+   - **Before:** line 867, the round-3 note's basis line, carried the selected option whole — its label with the hand's "(Recommended)" tag, and all three clauses of its text, the third about sentences for a later week.
+   - **After:** the line kept, in quote marks, only the clause on which this landing rests; this line does not repeat it (ruling 241). It cites the rest by reference to `exchange/RULINGS_2026-10-13.md:27`, carries no tag, takes the hand's annotation about the renders-5096 folder out of quote marks, and points here.
+   - **The disclosure:** this is an in-place edit of a register line (−1 +1), not an append. The earlier form stays in the branch's history at `4464fef93`, and that commit is on the remote branch: the local ref `origin/claude/em1-recut-5072` read `fcbbc7b9f` at the start of this round, and the hand's state notes record that push. So the earlier form is not only local, as the round-5 brief supposed.
+   - The commit messages of `21754d229` and `4464fef93` also quote the option's label with the tag, and `21754d229` quotes the operative clause. History is not rewritten.
+   - `3ebaf99fc`'s own message names ruling 235 among what directs the edit. Only ruling 241 and the hand's round-5 word do.
+   - **The rest of the grep:** every quoted span of 12 or more characters in this register from the first EM-1 note on, in `Holds.tsx` and in the exemption's reason string was matched against every rulings file in the branch and in the hand's checkout. Three spans of his words remain, each the operative clause of the ruling it cites:
+     - ruling 235's selected label, "The maker writes them inside the landing branch", which is the authority for these entries;
+     - ruling 123's second-door charge, "does this bind unreviewed bytes or weaken the instrument?", in 32b, which is the condition the re-binding rests on, as entries 27 and 28 quote it;
+     - the mark's own words, "DRAFT, not locked" and "DRAFT — not seated", in `Holds.tsx`'s comments.
+   - Two other matches are not his: "nothing sends" is door 4695's, and "the same day" is the file's own.
+2. **PANEL-SITTING-1 by reference** (door 5079's A1; `fb897e66d`, `packages/spine/tests/test_console_panel_sentences.py` +4 −1).
+   - **Before:** "…is PANEL-SITTING-1, a question for him. Until his word the surface…".
+   - **After:** "…is PANEL-SITTING-1, a question for him (the docket is recorded in the hand's state notes, exchange/session-2026-10-11-claude/STATE-2026-10-11.md, which land with the session's records). Until his word the surface…".
+   - No word is removed and the dict keeps its six keys. The id stands at that file's line 1591 in the hand's checkout.
+3. **Two superseded comments struck in place** (door 5079's A3; `781d63be7`):
+   - `Holds.test.tsx`, in H-2: "2026-10-12 (door 5078's A5): at `contact_attempted` … once — a mark gated to `engaged` alone would leave W-2 and both acts unmarked." → wrapped in `~~…~~`, plus "(struck 2026-10-13, door 5079's A3: superseded by the lines below.)";
+   - `Holds.tsx`, above the removed mark: "RULING 147 — a changed operator screen carries his phrase "DRAFT, not locked" once, as text an assistive technology reads." → wrapped in `~~…~~`, plus "(struck 2026-10-13, door 5079's A3: this row no longer carries the mark; the dated lines below say why.)".
+   - Comments only; no line carrying ⚑ or ⌁ moved.
+4. **The eight seated sentences pinned whole as rendered** (doors 5077's and 5078's A1; `58f6ba137`, `web/src/console/Holds.test.tsx` +55 −0).
+   - A block-level `SEATED` table holds W-1 to W-8 exactly as door 5078's round-3 captures render them (`scratchpad/5078/r3/sentences/W-1.txt` … `W-8.txt`): equal byte for byte, `True` ×8.
+   - Three new cases each hold one exact assertion per sentence. H-1 and H-2 are unchanged. Every assertion is an addition, verbatim:
+     - **S-1**, engaged with a seat:
+       - `expect(container.querySelector('.esc .escmeta')!.textContent).toBe(SEATED.W1)`
+       - ``expect(container.querySelector(`label[for="hold-attempt-${CARD}"]`)!.textContent).toBe(SEATED.W3)``
+       - `expect(btn.childNodes[0].textContent).toBe(SEATED.W4)`
+       - `expect(btn.querySelector('small')!.textContent).toBe(SEATED.W5)`
+       - `expect(weight.querySelector('b')!.textContent).toBe(SEATED.W6)`
+       - `expect(weight.querySelector('.wmeta')!.textContent).toBe(SEATED.W7)`
+     - **S-2**, contact_attempted: `expect(container.querySelector('.esc .escmeta')!.textContent).toBe(SEATED.W2)`
+     - **S-3**, engaged with no seat: `expect([...container.querySelectorAll('p.unsigned')].map((el) => el.textContent)).toEqual([SEATED.W8])`
+   - **The red, first:** one word of W-6 drifted in `Holds.tsx` (`lead="Your attempt is sealed in your name."` → `"…is kept in…"`, uncommitted, restored): `× … S-1 at ENGAGED with a seat: W-1 and W-3 to W-7, each whole as rendered` / `AssertionError: expected 'Your attempt is kept in your name.' to be 'Your attempt is sealed in your name.' // Object.is equality` / `❯ src/console/Holds.test.tsx:640:52` (that line is `:641` after `781d63be7` added one line above it) / `Tests  1 failed | 35 passed (36)`. H-1, H-2, S-2 and S-3 stayed ✓ under it.
+   - **The green:** `Tests  36 passed (36)`.
+5. **Ruling 123:** none of the round's files is bound. Journey 1 and `tools/stranger_sources.json` are untouched, and the re-binding is byte-identical to `cb3d32905`'s. The runs are in maker 5072's round-5 report.
+- **Doors owed, none run:** ordinary door 5079, the ruling-64(b)/123 door 5077 and the ruling-147 design door 5078, each round 4, over `fcbbc7b9f..` this note's commit.
+- **Revert, rounds 3 to 5, newest first:** `git revert` of this note's commit, `3ebaf99fc`, `fb897e66d`, `781d63be7`, `58f6ba137`, `fcbbc7b9f`, `3cfcd001e`, `4464fef93`, `21754d229`. Reverting `3ebaf99fc` restores the earlier wording of line 867. No reversal has been run.
+
+*Note, 2026-10-25, after entries 32a, 32b and 32c (provisional): the re-cut onto `main` `7d9185ace` by maker 6340, branch `claude/em1-recut-6340`, commit `feeac099a62959167d4271366108b8df5b38619a`. It carries the net change of `claude/em1-recut-5072` at `dc0adf8ee` over `a2eed0dfb` as one squashed commit, so the commit names in 32a–32c (`9f2c936d0`, `7948eeae4`, `cb3d32905`, `34d02bc51`, `3ebaf99fc` and the rest) are commits of that branch, not of this one; on this branch the revert of the whole unit is `git revert` of this note's commit, then of `feeac099a`. Entry 32b says its digest "is valid on this base only": on this base journey 1 is `main`'s file with EM-1's J-1.distress bullet, and `tools/stranger_sources.json` binds it at `242f9825a3b384fc6f00c293b9fd6394153fab41b4d550e2638077dd2b512947`, not at `c3284e34…`. No door has signed these bytes: 32b's conditions 1 and 2 (ruling 123) are owed on this commit. `packages/spine/api/console_api.py` measures THIRTY-ONE `^@router.post(` lines here, `main`'s appeal-answer and EM-1's contact-attempted. This note moves no checker, gate, workflow or instrument; the re-binding it records is in `feeac099a`.*
+
+*Note, 2026-10-25, after the re-cut note above: written by maker 6400 in its branch `claude/em1-recut-6400` under ruling 235 (`exchange/RULINGS_2026-10-11.md:5-7`), on `e965c3fc1`. It edits no line above. Each bullet corrects or completes a line above as far as it is true of base `7d9185ace`. The door reports it names sit in the orchestrating hand's checkout under `exchange/session-2026-10-11-claude/journeys/`.*
+- **The re-cut note's clause "No door has signed these bytes" (`:2431`) is not true as written.** Two doors judged these same journey 1 bytes, on another base:
+  - Door 5192, round 1, signs journey 1 at `242f9825a3b384fc6f00c293b9fd6394153fab41b4d550e2638077dd2b512947` for condition 1 of ruling 123 (`exchange/RULINGS_2026-09-30.md:15-17`), solely on base `f97e1c88b`, frozen tip `dc0adf8ee` and that frozen composition (`DOOR-EM1-ordinary-5192.md:54`). Its round 2 gives that scope, with the frozen composition's tree id, at `DOOR-EM1-ordinary-r2-5192.md:7`, affirms the signature at `:81`, and ends `SAFE`.
+  - Door 5193, round 2, gives a written NO to ruling 123's second-door question (`DOOR-EM1-bypass-r2-5193.md:10`) and to rulings 64(b) and 89 (`:9`), on the same composition on base `f97e1c88b` (`:25-27`), and ends `SAFE`.
+  - They are the bytes this branch carries: the sha256 of `git show HEAD:packages/spine/tests/test_journey_1_member_reports.py` is `242f9825…2947`, and `tools/stranger_sources.json:17` binds the same digest.
+  - Neither door's scope extends to `7d9185ace`: door 5192 signs solely on base `f97e1c88b`, and door 5193 answers for the composition on that base. Ruling 123's condition-1 signature and condition-2 written NO on this base are owed at the signing door. This note does not decide whether the two doors' judgments carry over to this base.
+- **Door 5079's round-4 A1, first correction, to the round-5 note's `:2398`** (`DOOR-EM1-a-r4-5079.md:108-111`): of the two commit messages that line names, only `21754d229`'s carries ruling 267's option label (`exchange/RULINGS_2026-10-13.md:27`) with its tag; `4464fef93`'s carries neither the label nor the tag. Both are commits of `claude/em1-recut-5072`, not of this branch: `git merge-base --is-ancestor` exits 1 for each against this branch's head, and 0 for each against `dc0adf8ee`.
+- **Door 5079's round-4 A1, second correction, to the round-5 note's `:2397`, as true of this base** (`DOOR-EM1-a-r4-5079.md:110`):
+  - On this branch the round-3 note's basis line, now `:2342`, exists only in its corrected form. Its earlier form is in no commit of this branch: EM-1's history here is one squashed commit, `feeac099a`, and `4464fef93` is not an ancestor of this head.
+  - The earlier form stays in `claude/em1-recut-5072`'s history at `4464fef93`. It was also line 867 of that branch's remote tip `fcbbc7b9f` (door 5079 round 4, `:110`) until `dc0adf8ee` became that tip at 21:45 IST on 2026-10-13 (the remote-tracking reflog line carried at `M-EM1-5072-round8-report.md:18`, in the same folder).
+  - Ruling 292 (`exchange/RULINGS_2026-10-14.md:47`) disposes of what `4464fef93` exposes under ruling 241 on that branch's pushed ref. This note does not say the ref has been deleted.
+- **PANEL-SITTING-1's citation** (doors 5078's and 5079's round-4 A2: `DOOR-EM1-c-r4-5078.md:108`, `DOOR-EM1-a-r4-5079.md:112`): the exemption's dated reason at `packages/spine/tests/test_console_panel_sentences.py:211-213` cites `exchange/session-2026-10-11-claude/STATE-2026-10-11.md` as the docket's home. This branch carries `main`'s copy of that file unchanged, 427 lines at `7d9185ace`, and that copy does not name PANEL-SITTING-1. The hand's checkout names it at that file's `:1591` and `:1632`.
+- **Revert, now:** the re-cut note's revert sentence (`:2431`) names two commits; with this note's commit on the branch, the whole unit reverts by `git revert` of this note's commit, then of `e965c3fc1`, then of `feeac099a`. This note's commit alone reverts with one `git revert`. It moves no checker, gate, workflow or instrument.
+
+## 32 (provisional) · 2026-10-11 — the console holds witness re-pins the `engaged` overlay sentence, false once the seated operator's own attempt can move a web card with no render confirmation from its page (J6; the founder's ruling 246; rulings 64, 89 and 235)
+
+*Written by maker 4956 in its own branch `claude/j6-held-card-4956` under ruling 235 ("The maker writes them inside the landing branch"). The number is provisional: this register ends at entry 24 at the unit's base `df4ffa79` (EM-1's tip), and `main` carries entries to 31; the hand numbers it on integration. The entry's truth is the doors'.*
+
+- **What changed:** `web/src/console/Holds.test.tsx`, two base assertions, each kept struck in a dated comment beside its replacement (commit `421f0e0d`):
+  - in "an ENGAGED overlay says why there is no act, and offers none": `.toContain('has not been rendered to the person yet')` → `.toContain('The page has not confirmed the guidance')`; the case's second assertion (`.signhold` absent) is unchanged.
+  - in "an ENGAGED overlay says the row will OFFER ITS ACT — never that it clears": `.toContain('this row will offer its act once the member surface ' + 'records the attempt')` → `.toContain('after 2 minutes a named human may record their own ' + 'attempt here')`; `.not.toContain('this row clears when')` is unchanged.
+- **Why:** the sentence each assertion pinned is the overlay row's `engaged` sentence for a card that is not wholly texted, and ruling 246 makes it false: once older than the PROVISIONAL minutes (PS-104, `triage/release.py::UNRENDERED_MINUTES`) a named human's own recorded attempt moves such a card, so "this row will offer its act once the member surface records the attempt" no longer describes the only way forward. `web/src/console/Holds.tsx` at the same commit carries the minimum true sentence, marked DRAFT for the design round (ruling 147); both replacement strings are copied from those bytes.
+- **Not a change (added coverage):** J6-H1 and J6-H2 in `Holds.test.tsx`; W-J6-1, W-J6-2 and W-J6-3 in `packages/spine/tests/test_overlay_release.py` (commit `a13e487f`; `d06b3191` corrected its docstring). No Python base assertion moved: an AST compare of `test_overlay_release.py` at `df4ffa79` and at the branch reads 27 base methods, 0 changed, 0 removed. `tools/stranger_sources.json` and `test_journey_1_member_reports.py` are not touched.
+- **Not run:** the vitest file. The brief allowed no web test run and the maker's worktree has no `node_modules`; the two re-pins and the two new cases are unmeasured until the gate or a web-test run reads them.
+- **The doors:** none yet. The ordinary door and the door charged only with the bypass question (rulings 64 and 89) are the orchestrator's to dispatch; the maker judges none of this.
+- **Revert:** `git revert 421f0e0d` restores both assertions and the incumbent sentence together (with the unit, newest first); reverting the test file alone would leave the vitest red on the new sentence.
+- **Digest:** the next digest after the landing.
+
+*Round 2 addendum to entry 32 (provisional), 2026-10-11T13:35:54Z — written by maker 4956 in its branch under ruling 235, after both doors signed round 1 at `4d211a9f` with advisories; nothing above is edited. The entry's truth is the doors'.*
+
+- **The doors on round 1 (`df4ffa79..4d211a9f`), each SAFE, saved verbatim by the orchestrating hand at `exchange/session-2026-10-11-claude/journeys/` in its own checkout (not carried here):**
+  - Ordinary door 4992 (`DOOR-J6-a-ordinary.md`): "## BLOCKING" / "**None.**"; on the one red module: "**The maker's claim holds:** the failure is present on the base bytes and comes from EM-1 depending on PII-1, not from J6."; last line "SAFE".
+  - Ruling 64(b) door 4993 (`DOOR-J6-b-64b.md`): "**Removed:** none." / "**Weakened by bytes:** none." / "**Silently changed in meaning: yes.** The bytes did not move, but four base legs now pass only because their cards are younger than `UNRENDERED_MINUTES`; set the clock to 0 and they redden (drive (a)). Entry 32 says "No Python base assertion moved", which is true of the bytes and silent on this."; last line "SAFE".
+- **Correction of "27 base methods, 0 changed, 0 removed" above (door 4992's A6, door 4993's A3):** at `df4ffa79`, `test_overlay_release.py` holds **14 test methods and 13 helpers**. Definition: a `def` directly in the module or directly in a module-level class; a name beginning `test` is a test method, any other a helper; nested defs (W-I1's `refuses`) are not counted. By the same definition: 17 and 19 at `4d211a9f`, **24 and 22 at this addendum's head**. Assertion calls inside test methods (an `ast.Call` whose function, a `Name` or an `Attribute`, is named `assert…` or `fail…`, found by `ast.walk`): 137 at the base, 178 at round 1, 241 at the head. TSX (`Holds.test.tsx`), by door 4993's definition (a non-comment line containing `expect(`, joined with following lines while its parentheses are unbalanced or the next begins with `.` or `+`, whitespace-collapsed): 80 statements at the base, 97 at the head; `it(` lines (`^\s*it\(`): 27 and 32.
+- **Four base legs changed meaning without changing bytes, and round 1 did not record it.** Door 4993's A2: "Four base legs changed meaning without any change to their bytes, and entry 32 does not record it. Each now passes only because its card is younger than `UNRENDERED_MINUTES`; set the clock to 0 and they redden." The legs: W1 (its web card), W2 (`b_mixed`), W-I1's I2 `b mixed` and `d web`. Round 2 (`99c29e0a`) makes the meaning explicit: each leg asserts its card young by name (`_young`, by the database's clock) before the leg, and W-I1 asserts that `b` and `d` take the young-card refusal; under `UNRENDERED_MINUTES = 0` each reds at that named assertion (the commit message pastes the three reds). Assertions added; none changed or removed.
+- **Ruling 189's reading (door 4993's A6), recorded, no code change:** "2 min per contact, 3 attempts" is read **per episode, across every named human's recorded attempts**: any human's attempt after the newest claim resets the two minutes and counts toward the three, not the claimed owner's alone. Door 4993's drive (f) measured it ("The second seat's attempt reset the claimed owner's clock.").
+- **Not built here: a trigger refusing a change to `spine.cards.created_at` (door 4992's A8).** It is a separate schema act with its own unit and its own door: `test_paging` and `test_stale_clock` backdate `created_at`, as J6's witnesses do, so such a trigger needs its own way for witnesses to age a card.
+- **Every assertion this unit changed or added, verbatim.** Python by `ast.unparse`, per (class, def): "−" is before, "+" after; a def marked ADDED is new.
+  - *Round 1, `df4ffa79` → `4d211a9f`:*
+```
+## ADDED NeverRenderedWebCardIsOwnedAndEnds.setUpClass (0 calls)
+
+## ADDED NeverRenderedWebCardIsOwnedAndEnds._web (3 calls)
+  + self.assertEqual(response.status_code, 200, response.text)
+  + self.assertIs(data['emergency_redirect'], True, 'FIXTURE: no danger word read')
+  + self.assertEqual(self._overlay_of(data['card_id']), 'engaged', 'FIXTURE: the wire did not trip')
+
+## ADDED NeverRenderedWebCardIsOwnedAndEnds._age (0 calls)
+
+## ADDED NeverRenderedWebCardIsOwnedAndEnds._staged (0 calls)
+
+## ADDED NeverRenderedWebCardIsOwnedAndEnds._clock_tasks (0 calls)
+
+## ADDED NeverRenderedWebCardIsOwnedAndEnds._claim (2 calls)
+  + self.assertEqual(claim.status_code, 200, claim.text)
+  + self.assertEqual((claim.json()['owner_handle'], claim.json()['owner_status']), ('dean-rivera', 'active'))
+
+## ADDED NeverRenderedWebCardIsOwnedAndEnds, W-J6-1's end-to-end method (22 calls)
+  + self.assertEqual(first['errors'], {}, first['errors'])
+  + self.assertEqual(listed.status_code, 200, listed.text)
+  + self.assertEqual([i['card_id'] for i in items], [old], "the web report whose page never confirmed is on no human's list")
+  + self.assertEqual((item['phase'], item['manual_reason'], item['origin_basis'], item['first_due_at'], item['predecessor'], item['artifact_id'], item['owner_status'], item['attempts'], item['page_status']), ('manual_required', 'no_compatible_predecessor', 'discovery_only', None, None, None, 'unassigned', [], 'recorded_seam'))
+  + self.assertIsNone(gh.cutc_episode(self, young), 'a card whose page may still render was taken')
+  + self.assertEqual([(p['subject_id'], p['card_id']) for p in pages], [(episode, old)])
+  + self.assertEqual(early.status_code, 409, early.text)
+  + self.assertIn(opens + ' UTC', early.json()['detail'])
+  + self.assertEqual(self._staged(young, 'redirect.contact_attempted'), 0)
+  + self.assertEqual(self._overlay_of(young), 'engaged')
+  + self.assertEqual(attempted.status_code, 200, attempted.text)
+  + self.assertEqual(self._overlay_of(old), 'contact_attempted')
+  + self.assertEqual(confirmed.status_code, 200, confirmed.text)
+  + self.assertEqual(self._overlay_of(old), 'handoff_confirmed')
+  + self.assertEqual(second['errors'], {}, second['errors'])
+  + self.assertEqual((gh.cutc_episode(self, old) or {}).get('phase'), 'human_confirmed')
+  + self.assertEqual(gh.cutc_operations(self, old), ['discovered', 'owner_claimed', 'human_confirmed'])
+  + self.assertEqual(self._clock_tasks(old), [], "the claimed owner's clock fired early")
+  + self.assertEqual([e['literal'] for e in chain], _WEB_END)
+  + self.assertEqual([(e['actor_type'], e['actor_ref'], e['payload']) for e in chain if e['literal'] == 'redirect.contact_attempted'], [('human', 'dean-rivera', {'variant': 'human_recorded', 'by': 'dean-rivera', 'reason': _R1})])
+  + self.assertEqual(holds.status_code, 200, holds.text)
+  + self.assertEqual((holds.json().get('attempt_open'), holds.json().get('sms_only')), (open_, False), card)
+
+## ADDED NeverRenderedWebCardIsOwnedAndEnds.test_a_LATE_render_after_the_MANUAL_episode_still_ends_by_the_HUMANS_confirmation (10 calls)
+  + self.assertEqual((found.get('phase'), found.get('manual_reason')), ('manual_required', 'no_compatible_predecessor'))
+  + self.assertEqual(late.status_code, 200, late.text)
+  + self.assertEqual(late.json(), {'sealed': True, 'already_sealed': False})
+  + self.assertEqual(self._overlay_of(card), 'contact_attempted')
+  + self.assertEqual((kept.get('phase'), kept.get('manual_reason')), ('manual_required', 'no_compatible_predecessor'))
+  + self.assertEqual(refused.status_code, 409, refused.text)
+  + self.assertEqual(self.conn.execute("SELECT count(*) FROM spine.event_staging WHERE tenant_id = %s AND card_id = %s AND literal = 'redirect.contact_attempted' AND payload->>'variant' = 'human_recorded'", (db_util.TENANT, card)).fetchone()[0], 0)
+  + self.assertEqual(confirmed.status_code, 200, confirmed.text)
+  + self.assertEqual((gh.cutc_episode(self, card) or {}).get('phase'), 'human_confirmed')
+  + self.assertEqual(gh.cutc_operations(self, card), ['discovered', 'human_confirmed'])
+
+## ADDED NeverRenderedWebCardIsOwnedAndEnds.test_a_CLAIMED_owners_silence_ESCALATES_on_the_CADENCE (9 calls)
+  + self.assertEqual(found.get('phase'), 'manual_required')
+  + self.assertEqual(self._clock_tasks(card), [])
+  + self.assertEqual(self._attempt(card, _R4).status_code, 200)
+  + self.assertEqual(self._clock_tasks(card), ['handoff_unconfirmed'])  ×2
+  + self.assertEqual([(s['kind'], s['episode_id']) for s in seals], [('handoff_unconfirmed', found['episode_id'])])
+  + self.assertIs(self.conn.execute('SELECT stale_pending FROM spine.cards WHERE tenant_id = %s AND card_id = %s', (db_util.TENANT, card)).fetchone()[0], True)
+  + self.assertEqual(self._staged(card, 'report.stale_escalated'), 1)
+  + self.assertEqual(self._attempt(card, reason).status_code, 200, reason)
+```
+  - *Round 2, `4d211a9f` → head:*
+```
+## ADDED ._young (0 calls)
+
+## CHANGED SmsDistressCardIsSeenByTheHumanOnCall.test_A_PERSON_WHO_TEXTS_A_DANGER_WORD_is_PAGED_and_OWNED_and_the_RECORD_says_she_CANNOT_yet_be_CLOSED
+  + self.assertTrue(_young(self, web_card), 'the web control is past UNRENDERED_MINUTES: pass 1c may take it')
+
+## CHANGED SmsDistressCardIsSeenByTheHumanOnCall.test_ONLY_an_engaged_card_whose_EVERY_report_is_SMS_is_TAKEN
+  + self.assertTrue(_young(self, b), 'b_mixed is past UNRENDERED_MINUTES: pass 1c may take it')
+
+## CHANGED TextedEmergencyEndsByANamedHumansOwnAttempt.test_ONLY_a_TEXTED_card_whose_hold_is_LIVE_and_in_THIS_campus_takes_a_HUMANS_ATTEMPT
+  + self.assertTrue(_young(self, card), name + ' is past UNRENDERED_MINUTES')
+  + self.assertEqual(self._attempts_staged(card), 0, name)
+  + self.assertIn('may still do so', self._attempt(card).json()['detail'], name)
+
+## CHANGED NeverRenderedWebCardIsOwnedAndEnds, W-J6-1's end-to-end method
+  + self.assertIs(holds.json().get('unrendered_web'), True, card)
+  + self.assertEqual(holds.json().get('unrendered_minutes'), UNRENDERED_MINUTES, card)
+
+## CHANGED NeverRenderedWebCardIsOwnedAndEnds.test_a_CLAIMED_owners_silence_ESCALATES_on_the_CADENCE
+  + self.assertEqual(quiet['errors'], {}, quiet['errors'])
+  + self.assertEqual(self._staged(card, 'report.stale_escalated'), 1)
+  + self.assertEqual(answered.status_code, 200, answered.text)
+  + self.assertEqual(after['errors'], {}, after['errors'])
+  + self.assertEqual(self._clock_tasks(card), ['handoff_unconfirmed'], "a named human's answer was undone by the next sweep")
+  + self.assertEqual(self._attempt(card, _R5).status_code, 200)
+  + self.assertEqual(rearmed['errors'], {}, rearmed['errors'])
+  + self.assertEqual(self._clock_tasks(card), ['handoff_unconfirmed', 'handoff_unconfirmed'])
+  + self.assertEqual(self._staged(card, 'report.stale_escalated'), 2)
+
+## ADDED NeverRenderedWebCardIsOwnedAndEnds.test_W_J6_4_a_YOUNG_web_card_with_NO_live_hold_is_refused_for_its_STATE_never_promised_a_TIME (6 calls)
+  + self.assertEqual(response.status_code, 200, response.text)
+  + self.assertEqual(self._overlay_of(card), 'none', 'FIXTURE: the text tripped the wire')
+  + self.assertEqual(refused.status_code, 409, refused.text)
+  + self.assertIn("'none'", refused.json()['detail'])
+  + self.assertNotIn(' UTC', refused.json()['detail'])
+  + self.assertEqual(self._staged(card, 'redirect.contact_attempted'), 0)
+
+## ADDED NeverRenderedWebCardIsOwnedAndEnds._holds (1 calls)
+  + self.assertEqual(holds.status_code, 200, holds.text)
+
+## ADDED NeverRenderedWebCardIsOwnedAndEnds.test_W_J6_5_a_render_AFTER_the_humans_attempt_closes_the_attempt_and_the_row_SAYS_so (12 calls)
+  + self.assertEqual((gh.cutc_episode(self, card) or {}).get('phase'), 'manual_required')
+  + self.assertEqual(self._attempt(card).status_code, 200)
+  + self.assertEqual(self._overlay_of(card), 'contact_attempted')  ×2
+  + self.assertEqual(late.status_code, 200, late.text)
+  + self.assertEqual(late.json(), {'sealed': True, 'already_sealed': False})
+  + self.assertEqual((holds.get('attempt_open'), holds.get('rendered_after_attempt')), (False, True))
+  + self.assertEqual(again.status_code, 409, again.text)
+  + self.assertIn('rendered deflection', again.json()['detail'])
+  + self.assertEqual(self._staged(card, 'redirect.contact_attempted'), 1)
+  + self.assertEqual(confirmed.status_code, 200, confirmed.text)
+  + self.assertEqual((gh.cutc_episode(self, card) or {}).get('phase'), 'human_confirmed')
+
+## ADDED NeverRenderedWebCardIsOwnedAndEnds.test_W_J6_6_a_card_SEALED_before_M5a_is_NOT_treated_as_never_rendered (7 calls)
+  + self.assertEqual(self._overlay_of(card), 'engaged', 'FIXTURE: the seal moved the card')
+  + self.assertEqual(beat['errors'], {}, beat['errors'])
+  + self.assertIsNone(gh.cutc_episode(self, card), 'a sealed card was paged as never rendered')
+  + self.assertEqual(refused.status_code, 409, refused.text)
+  + self.assertIn('rendered deflection', refused.json()['detail'])
+  + self.assertEqual(self._staged(card, 'redirect.contact_attempted'), 0)
+  + self.assertEqual((holds.get('attempt_open'), holds.get('rendered_after_attempt')), (False, False))
+
+## ADDED NeverRenderedWebCardIsOwnedAndEnds._taken (0 calls)
+
+## ADDED NeverRenderedWebCardIsOwnedAndEnds.test_W_J6_7_the_TWENTY_FIRST_never_rendered_web_card_is_TAKEN_on_the_NEXT_beat (5 calls)
+  + self.assertEqual(SETTINGS['batch_limit'], 20, 'FIXTURE: the batch moved')
+  + self.assertEqual(first['errors'], {}, first['errors'])
+  + self.assertEqual(self._taken(), set(cards[:20]))
+  + self.assertEqual(second['errors'], {}, second['errors'])
+  + self.assertEqual(self._taken(), set(cards), 'the twenty-first was never taken')
+
+## ADDED NeverRenderedWebCardIsOwnedAndEnds.test_W_J6_8_an_attempt_AFTER_the_claim_restarts_the_owners_two_minutes (5 calls)
+  + self.assertEqual(found.get('phase'), 'manual_required')
+  + self.assertEqual(self._attempt(card).status_code, 200)
+  + self.assertTrue(self.conn.execute("SELECT clock_timestamp() < max(created_at) + interval '2 minutes' FROM spine.event_staging WHERE tenant_id = %s AND card_id = %s AND literal = 'redirect.contact_attempted'", (db_util.TENANT, card)).fetchone()[0], 'FIXTURE: the attempt is already two minutes old')
+  + self.assertEqual(beat['errors'], {}, beat['errors'])
+  + self.assertEqual(self._clock_tasks(card), [], 'an acting owner was escalated')
+
+## ADDED NeverRenderedWebCardIsOwnedAndEnds.test_W_J6_9_a_card_with_NO_web_report_is_neither_TAKEN_nor_ATTEMPTED_at_any_age (7 calls)
+  + self.assertEqual(beat['errors'], {}, beat['errors'])
+  + self.assertEqual(self._taken() & set(cards.values()), set(), 'a card with no web report was paged as never rendered')
+  + self.assertEqual(refused.status_code, 409, name + ': ' + refused.text)
+  + self.assertNotIn(' UTC', refused.json()['detail'], name)
+  + self.assertEqual(self._staged(card, 'redirect.contact_attempted'), 0, name)
+  + self.assertIs(self._holds(card).get('attempt_open'), False, name)
+  + self.assertIs(self._holds(card).get('unrendered_web'), False, name)
+
+## ADDED NeverRenderedWebCardIsOwnedAndEnds.test_W_J6_10_CEILING_an_attempt_before_ANY_beat_is_taken_by_pass_1_as_a_manual_obligation (5 calls)
+  + self.assertEqual(self._attempt(card).status_code, 200)
+  + self.assertEqual(self._overlay_of(card), 'contact_attempted')
+  + self.assertEqual(beat['errors'], {}, beat['errors'])
+  + self.assertEqual((found.get('phase'), found.get('manual_reason'), found.get('origin_basis'), found.get('predecessor')), ('manual_required', 'no_compatible_predecessor', 'discovery_only', None))
+  + self.assertEqual(gh.cutc_operations(self, card), ['discovered'])
+```
+  - *TSX, `df4ffa79` → head, by the statement definition above:*
+```
+  - expect(container.textContent) .toContain('has not been rendered to the person yet')
+  - expect(container.textContent) .toContain('this row will offer its act once the member surface ' + 'records the attempt')
+  + expect(container.textContent) .toContain('The page has not confirmed the guidance')  ×2
+  + expect(container.querySelector('.signhold')).toBeNull()
+  + expect(container.textContent) .toContain('after 2 minutes a named human may record their own ' + 'attempt here')
+  + expect(c).toBeTruthy()
+  + expect(acts.some((t) => t.includes('confirm the handoff'))).toBe(false)
+  + expect(container.textContent!.split('DRAFT, not locked').length - 1) .toBe(1)  ×3
+  + expect(post.url).toBe(`/api/console/cards/${CARD}/contact-attempted`)
+  + expect(container.textContent).not.toContain('the deflection was rendered')
+  + expect(container.textContent).not.toContain('reported by text')
+  + expect(container.textContent) .toContain('A named human recorded an attempt to reach this person')
+  + expect(container.textContent) .toContain(<the round-2 page-confirmation sentence, split over two literals>)
+  + expect(acts.some((t) => t.includes('record your attempt'))).toBe(false)
+  + expect(container.textContent) .toContain('No attempt can be recorded here for this channel.')
+  + expect(container.textContent) .not.toContain('may record their own attempt here')
+  + expect(container.textContent) .toContain('after 7 minutes a named human may record their own ' + 'attempt here')
+  + expect(container.textContent).not.toContain('after 2 minutes')
+```
+  - *TSX fixtures changed in base cases (expectations unchanged):* in "an ENGAGED overlay says why there is no act, and offers none" and in "an ENGAGED overlay says the row will OFFER ITS ACT — never that it clears", `holds({ ...CLEAR, overlay: 'engaged' })` → `{ ...holds({ ...CLEAR, overlay: 'engaged' }), unrendered_web: true, unrendered_minutes: 2 }` (the row's promise is now for a web report alone, and the minutes are the read's). The round-1 helper `UNRENDERED` gains `unrendered_web: true, unrendered_minutes: 2`.
+- **Not run:** the vitest file, J6-H1 to J6-H5 and the fixture changes included. The brief allows no web run and the maker's worktree has no `node_modules`; all unmeasured until a web run or the gate reads them.
+- **Round 2's commits (product and witnesses):** `fcf24f82` (the live-hold check before the age check, door 4992 A2), `1dc1f35f` (both predicates read the seal; `rendered_after_attempt`; doors 4992 A1, 4993 A4), `52d6000f` (three bypass witnesses, door 4993 A1), `99c29e0a` (the four legs, door 4993 A2), `281ee11f` (an answered task is not re-opened, door 4993 A5), `f21bc703` (the channel sentence, doors 4992 A3, 4993 A7), `cc9616ce` (the minutes from the read, door 4992 A5), `7ae38f5c` (the before-any-beat ceiling, door 4992 A7).
+- **The doors owed:** on round 2, one ordinary door plus one 64(b) door (`4d211a9f..` this head); and the design door ruling 147 asks for, kept apart from whoever built the words (door 4992's A4), for the operator sentences this unit adds — the engaged web sentence, "No attempt can be recorded here for this channel.", the round-2 sentence on the page's confirmation after the attempt, W-2's reuse, and the act's two 409 sentences.
+- **Revert:** round 2, newest first: `git revert` of this records commit, then `7ae38f5c cc9616ce f21bc703 281ee11f 99c29e0a 52d6000f 1dc1f35f fcf24f82`; the whole unit continues with round 1's `4d211a9f c45e7c60 d06b3191 421f0e0d 955afe89 a13e487f`.
+
+*Round 3 addendum to entry 32 (provisional), 2026-10-12 — written by maker 4956 in its branch under ruling 235, after the three round-2 doors signed `685fe4f5` SAFE with advisories; nothing above is edited. The entry's truth is the doors'.*
+
+- **The pre-M5a consequence, named (door 5042's A2).** A card sealed before M5a — its `redirect.deflection_sealed{surface: member_web}` staged while its overlay still reads `engaged` (`api/app.py`'s deploy-boundary case, "no backfill") — is outside J6 since round 2 (`1dc1f35f`): pass 1c skips it, pass 1 takes only `contact_attempted`, pass 1b only SMS cards, the act refuses it with its 409, and the confirmation needs `contact_attempted`. It gets **no episode, no page, no claimed-owner clock and no recorded attempt**, and stays `engaged` until its page re-confirms (the render route then moves it to `contact_attempted`). That is EM-1's base behaviour for the shape; on `main` nothing changes. No product path produces the shape since M5a (door 5042: the only writers of the seal advance the overlay in the same transaction), so it exists only on a database sealed by a pre-M5a server, and in test fixtures (W-J6-6; `test_deflection_channel`'s `_old_seal`). PS-104 carries the matching scope correction.
+- **S2's reason on that unreachable shape (door 5042's table, S2; door 5040's A2).** On such a card the console row reads "No attempt can be recorded here for this channel." The fact is true (no attempt can be recorded) and the reason is not: its channel is web, and the true reason is that its page confirmed the guidance. The sentence is DRAFT for the design round (ruling 147); the shape is unreachable on any campus served since M5a, and the wording is left for that round.
+- **The constant's comment (door 5040's A1; door 5042's A2):** `triage/release.py`'s comment above `UNRENDERED_MINUTES` named `web/src/console/Holds.tsx` as a reader "as words"; a dated correction beneath it now names `console/holds.py`, which serves the value as `unrendered_minutes`.
+- **The round-2 addendum's heading-shaped lines (door 5040's A4).** Its three fenced blocks carry 24 lines that begin `## ` — its `## ADDED` and `## CHANGED` markers, register lines 486 to 637 at this commit. They are code inside fences, not headings, and they stay unedited (the register is append-only). At this commit the register holds 25 headings outside fences and 49 lines matching `^## `; whoever numbers entry 32 at integration counts headings outside fences, never `^## ` lines. New text from here on marks its lists with `·`, never `## `.
+- **Round 3's changed or added assertions, verbatim** (Python by `ast.unparse` per (class, def), "−" before and "+" after, `·` marking each def; TSX by door 4993's statement definition). Counts by the definitions in the round-2 addendum: 27 test methods and 23 helpers in `test_overlay_release.py` at this commit, 255 assertion calls inside test methods; 101 TSX statements, 34 `it(` lines.
+```
+· CHANGED NeverRenderedWebCardIsOwnedAndEnds.test_a_CLAIMED_owners_silence_ESCALATES_on_the_CADENCE
+  + self.assertEqual((seals[0].get('cadence_from'), 'owner_last_acted_at' in seals[0]), (third.isoformat(), False))
+
+· CHANGED NeverRenderedWebCardIsOwnedAndEnds.test_W_J6_9_a_card_with_NO_web_report_is_neither_TAKEN_nor_ATTEMPTED_at_any_age
+  + self.assertIn('holds no report' if name == 'report-less' else 'another channel', refused.json()['detail'], name)
+
+· ADDED NeverRenderedWebCardIsOwnedAndEnds._claimed_episode (2 calls)
+  + self.assertEqual(beat['errors'], {}, beat['errors'])
+  + self.assertEqual(found.get('phase'), 'manual_required')
+
+· ADDED NeverRenderedWebCardIsOwnedAndEnds.test_W_J6_11_two_attempts_and_NO_render_never_read_as_the_page_confirming (3 calls)
+  + self.assertEqual(beat['errors'], {}, beat['errors'])
+  + self.assertEqual((holds.get('attempt_open'), holds.get('rendered_after_attempt')), (True, False), 'two attempts and no render read as the page confirming')
+  + self.assertEqual(self._attempt(card, reason).status_code, 200, reason)
+
+· ADDED NeverRenderedWebCardIsOwnedAndEnds.test_W_J6_12_neither_a_RENDER_nor_another_clocks_TASK_mutes_the_claimed_owners_clock (4 calls)
+  + self.assertEqual(late.status_code, 200, late.text)
+  + self.assertTrue(self.conn.execute("SELECT clock_timestamp() < max(created_at) + interval '2 minutes' FROM spine.event_staging WHERE tenant_id = %s AND card_id = %s AND literal = 'redirect.deflection_sealed'", (db_util.TENANT, card)).fetchone()[0], 'FIXTURE: the render is already two minutes old')
+  + self.assertEqual(beat['errors'], {}, beat['errors'])
+  + self.assertEqual(self._clock_tasks(card), ['card_waiting_owner_assigned', 'handoff_unconfirmed'], "the claimed owner's clock was muted by something no human recorded")
+
+· ADDED NeverRenderedWebCardIsOwnedAndEnds.test_W_J6_13_an_owner_acting_on_the_SECOND_attempt_is_not_escalated (5 calls)
+  + self.assertEqual(self._attempt(card, _R1).status_code, 200)
+  + self.assertEqual(self._attempt(card, _R2).status_code, 200)
+  + self.assertTrue(self.conn.execute(attempts.format('>'), (db_util.TENANT, card)).fetchone()[1], 'FIXTURE: the second attempt is already two minutes old')
+  + self.assertEqual(beat['errors'], {}, beat['errors'])
+  + self.assertEqual(self._clock_tasks(card), [], 'an owner acting on attempt 2 was escalated')
+```
+```
+  - expect(container.textContent) .toContain('after 2 minutes a named human may record their own ' + 'attempt here')
+  - expect(container.textContent) .toContain('after 7 minutes a named human may record their own ' + 'attempt here')
+  - expect(container.textContent).not.toContain('after 2 minutes')
+  + expect(container.textContent) .toContain('From 2 minutes after the report arrived, a named human ' + 'may record their own attempt here.')
+  + expect(container.textContent).not.toContain('reported by text')
+  + expect(container.textContent) .toContain('From 7 minutes after the report arrived, a named human ' + 'may record their own attempt here.')
+  + expect(container.textContent).not.toContain('From 2 minutes')
+  + expect(container.textContent) .toContain('This person reported on the web. This panel shows no way ' + 'to reach them, and nothing on this console can call, text or ' + 'write to them.')
+  + expect(container.textContent).not.toContain('undefined')
+  + expect(container.textContent) .toContain('The page has not confirmed the guidance.')
+```
+- **The hand's three readings, cited as the hand's.** The round-2 addendum recorded ruling 189's reading in the maker's voice ("recorded, no code change"); door 5042's A5 asked the hand to own it, and the hand did. Its record is `exchange/session-2026-10-11-claude/STATE-2026-10-11.md` in the hand's own checkout (not carried here):
+  - section "19:53 IST — J6's design door SAFE; two readings the hand owns on the record": "**Ruling 189 is read per episode.**" — "any named human's attempt resets the clock and counts — because the promise is to the person in harm's way, not to a seat, and a second seat's attempt is still a human reaching for them."
+  - the same section: "**A pre-M5a card (a render seal staged while the overlay still reads `engaged`) is outside J6.**"
+  - section "20:27 IST — J6's ordinary door SAFE; a third reading the hand owns; J6's round 3 shaped": "**The hand owns it:** an answered task is a named human's custody of the episode — the answer is their sealed reason, the hold stays live and listed on the console, and the person is not left without a named owner; re-arming the clock on their silence after an answer is a second clock on a human, which ruling 189 does not state".
+  Each is the hand's under ruling 236 (reversible by a revert; no boundary touched), recorded for the founder's batch.
+- **The three round-2 doors on `685fe4f5`, each SAFE**, saved verbatim by the hand under `exchange/session-2026-10-11-claude/journeys/` in its checkout (not carried here):
+  - ordinary door 5040, `DOOR-J6-a-r2-5040.md`: "## BLOCKING" / "**None.**"; its web run, "`Tests  378 passed (378)`"; last line "SAFE".
+  - ruling 64(b) door 5041, `DOOR-J6-b-r2-5041.md`: "**Nothing of main's, EM-1's or round 1's is removed or loosened by round 2.**"; last line "SAFE".
+  - design door 5042 (ruling 147), `DOOR-J6-c-design-5042.md`: "**Does J6 narrow a covenant promise?** No."; last line "SAFE".
+- **EM-1 beneath this branch (door 5041's A2).** `claude/j6-held-card-4956` is stacked on EM-1's tip `df4ffa791` (`claude/em1-texted-end-build-4788`, the founder's ruling 126), which is not on `main`: measured here, `git merge-base --is-ancestor df4ffa791 a2eed0dfb` exits 1. **J6 lands only after EM-1.** EM-1's own landing carries its replacement of main's `self.assertEqual(gh.cutc_store(path, other), ([], {}))` by a three-assertion positive control (`b86fa69c`; judged not loosened by door 5041), which no register entry records; the hand reads EM-1's status separately (its STATE file, "21:05 IST", EM-1-STATUS). And, door 5042's boundary reading: J6 widens a free-text sealed act to web cards and leans on PII-1's person-data guard, absent beneath it (`git merge-base --is-ancestor f05c1bc6b df4ffa791` exits 1; W-I1's I4b reds there), so J6 lands only on a base that carries PII-1, as `main` does — EM-1's own recorded ceiling.
+- **Revert of round 3, newest first:** `git revert` of this records commit, then `23d679a9 6a9fdac3 88abd6d0 d7be4187 5bb80cad ff9799ca 1ac17421 d2a2d8a3`; round 2 and round 1 then revert as their addenda say.
+
+*Round 4 note to entry 32 (provisional), 2026-10-12 — written by maker 4956 under ruling 235 on `claude/j6-recut-4956`, J6 re-cut onto EM-1's doored re-cut `a947eb415` (`claude/em1-recut-5072`); nothing above is edited.*
+
+- **"No page" made exact (door 5040's round-3 A1), pointing back to the round-3 addendum's pre-M5a bullet and PS-104's correction, both unedited:** where they say such a card gets "no episode, no page, no claimed-owner clock and no recorded attempt", read **no handoff page**. A pre-M5a card gets no handoff episode, so no pass-5 page and no claimed-owner clock; but the incumbent clocks ignore the overlay — floor 4's waiting-card arm opens `card_waiting_<base>` for any card at a pre-track base past its minutes, and the page lane's arm 1 pages every open task after hours — so such a card can still be paged, exactly as on `main` (door 5040, by reading; not driven here).
+- **Two quotations marked where they were cut (door 5040's round-3 A2),** pointing back to the round-3 addendum's citation of the hand's readings, unedited: the 19:53 section is "19:53 IST — J6's design door SAFE; two readings the hand owns on the record; …" (its tail, "the mind's round-3 doors out", was cut), and the 20:27 sentence ends "… re-arming the clock on their silence after an answer is a second clock on a human, which ruling 189 does not state …" (it continues "and which the page lane's after-hours arm already approaches."). Each quoted part was verbatim; the ellipses now show the cuts.
+- **Which re-pin is entry 32's base case (door 5040's round-3 A4),** pointing back to the round-3 lists, unedited. Of round 3's three removed TSX statements, `expect(container.textContent) .toContain('after 2 minutes a named human may record their own ' + 'attempt here')` is the base case "an ENGAGED overlay says the row will OFFER ITS ACT — never that it clears" — its **second re-pin**; the other two are J6-H5's own. The two base cases' pins, in order:
+  - "an ENGAGED overlay says why there is no act, and offers none": base `'has not been rendered to the person yet'` → re-pin 1 (round 1, `421f0e0d`) `'The page has not confirmed the guidance'` → re-pin 2 (round 4, this note's A3 commit) `'The page has not confirmed it showed a better door.'`.
+  - "an ENGAGED overlay says the row will OFFER ITS ACT — never that it clears": base `'this row will offer its act once the member surface ' + 'records the attempt'` → re-pin 1 (round 1) `'after 2 minutes a named human may record their own ' + 'attempt here'` → re-pin 2 (round 3, `d7be4187`) `'From 2 minutes after the report arrived, a named human ' + 'may record their own attempt here.'` → re-pin 3 (round 4, this note's A5 commit) `'From 2 minutes after this case opened, a named human ' + 'may record their own attempt here.'`. (The A3 and A5 commit messages call these "its third pin", counting strings; by this list they are re-pin 2 and re-pin 3.) Each `.not.toContain(…)` and `.signhold` assertion of both cases is byte-unchanged.
+- **How to count this register's entries (door 5041's round-3 A4),** re-based on the re-cut and pointing back to the round-3 addendum's counts (measured on the old base, unedited): count `^## [0-9]` lines **outside code fences**, never `^## `. Measured on this branch when this line was written: 60 lines match `^## `; 24 of them sit inside the round-2 addendum's fences (now register lines 891 to 1042); 36 are headings outside fences, one of which is `main`'s non-entry note "## DL1 observed local evidence…"; **35 are numbered entries** — 1 to 31, EM-1's 32a, 32b and 32c, and J6's "32 (provisional)", which the integrator numbers (it collides with no letter of EM-1's, but "32" alone reads as their parent).
+- **The re-cut (the hand's round-4 brief).** `claude/j6-recut-4956` starts at EM-1's doored re-cut `a947eb415` (on `main` `a2eed0dfb`, with PII-1 `f05c1bc6b` beneath: `git merge-base --is-ancestor f05c1bc6b a947eb415` exits 0). J6's 24 commits `df4ffa791..ba6d5cdf7` were cherry-picked one at a time with `-x`, oldest first; each new commit carries "(cherry picked from commit <old>)": `08cfd440f` ← `a13e487fd`, `96955d38b` ← `955afe89b`, `71c7ce6ee` ← `421f0e0d7`, `2debba0ac` ← `d06b31910`, `6e0807010` ← `c45e7c600`, `5c3c09ba6` ← `4d211a9fa`, `4091af9c2` ← `fcf24f829`, `b8cf01dbc` ← `1dc1f35f7`, `4b2ae175f` ← `52d6000f7`, `3860bd42b` ← `99c29e0ab`, `57384e033` ← `281ee11f7`, `e1a3d561b` ← `f21bc7030`, `2a3fbfeb0` ← `cc9616ce6`, `630b7a16c` ← `7ae38f5c7`, `641f50f4d` ← `685fe4f51`, `ffd56a878` ← `d2a2d8a3b`, `59daf950c` ← `1ac174212`, `44e399683` ← `ff9799cad`, `2b0926472` ← `5bb80cadc`, `6373811f5` ← `d7be41877`, `70e636598` ← `88abd6d0b`, `ebde66c73` ← `6a9fdac39`, `46d0523de` ← `23d679a97`, `dee1fc7f0` ← `ba6d5cdf7`. Two picks conflicted, each resolved on EM-1's bytes: `96955d38b` (`api/console_api.py`'s attempt-route docstring: EM-1's round-2 paragraph on the name the guard cannot see kept whole, J6's dated ruling-246 paragraph after it; docstring only) and `5c3c09ba6` (`exchange/CHECKER_CHANGES.md`: J6's entry appended after EM-1's 32a–32c and their round-2 note; `exchange/PROVISIONAL_SETTINGS.md`, add/add: the base already holds `main`'s 193 lines, byte-equal to the prefix J6 had carried (sha256 `04714312aae1a99a…` both), so only the PS-104 section is added). `ARCHITECTURE_MAP.md` picked cleanly and `tools/archmap.py --check` read byte-equal after the pick. `git diff --numstat a947eb415..dee1fc7f0` equals J6's own `df4ffa791..ba6d5cdf7` file by file except `exchange/PROVISIONAL_SETTINGS.md`, 12/0 against 205/0: the 193 lines of `main` J6 carried on the old base are already at this base. At `dee1fc7f0`, `test_overlay_release` whole: `Ran 29 tests in 562.652s` / `OK` (EM-1's 16 and J6's 13; W-I1's I4b, red on the old base for want of PII-1, is green), and `npm --prefix web test`: 11 passed (11) / 380 passed (380).
+- **EM-1 beneath, re-based**, pointing back to the round-3 addendum's "stacked on EM-1's tip `df4ffa791`", unedited: J6 is now stacked on `a947eb415`; it still lands only after EM-1, and rebases onto EM-1's squash when EM-1 lands. The PII-1 condition is met by this base.
+- **The three round-3 doors on `ba6d5cdf7`, each SAFE**, saved by the hand under `exchange/session-2026-10-11-claude/journeys/` in its checkout (not carried here): ordinary door 5040, `DOOR-J6-a-r3-5040.md`: "**Verdict: SAFE.** There are no blocking findings."; ruling 64(b) door 5041, `DOOR-J6-b-r3-5041.md`: "**None.** Round 3 removes no def and no assertion call."; design door 5042 (ruling 147), `DOOR-J6-c-r3-5042.md`, SAFE, eight advisories, nothing blocking. EM-1's design door 5078, `DOOR-EM1-design-r2-5078.md`, A2: "When J6 re-cuts onto EM-1, align it".
+- **Round 4's work, each its own commit, red first:** `84ba657bf` (door 5041's round-3 A1: W-J6-14 under σK `Lists differ: [] != ['handoff_unconfirmed']`; W-J6-2's holds read under σA2 `True is not False : a render with no recorded attempt read as following one`; W-J6-15 under σS `Lists differ: ['handoff_unconfirmed'] != []`); `c07c7cf09` (5042 A1, `WEB_REACH`'s third sentence: J6-H6 `… to contain 'If you try to reach them by your camp…'`); `299e680b7` (5042 A2: J6-H2's mark, red under the mark sabotage `expected [] to have a length of 1 but got +0`, with EM-1's H-2); `61730e79e` (5042 A3, "Shown a better door": four pins red); `2cb2a5e7c` (5042 A4, the 62-word refusal split: `62 not less than or equal to 20 : report-less`); `2ff3cdd56` (5042 A5, "after this case opened": W-J6-1 `'minutes after this case opened' not found in …` and two TSX pins); `86ad98b71` (5042 A8, the handoff task's kicker: J6-H8 `expected [ …(2) ] to include 'escalation · the handoff is unconfirm…'`); `7eb8e2191`, `5c7dc650e`, `12a58b391` (door 5040's A1, A2, A4, records); `d5a3042f1` (door 5041's A4, records). Each commit message carries its red and green verbatim. **Not changed:** 5042's A6 (J6 already wears `div.escmeta` and `p.exportnote`; door 5078 found TERM-1 aligned); 5042's A7 is the hand's (web reporters joined to errata E4 item 2, item 48).
+- **Round 4's changed and added assertions, verbatim** (definitions as in the round-2 addendum; `·` marks a def; "−" before, "+" after). At this note: 31 test methods and 24 helpers in `test_overlay_release.py`, 283 assertion calls inside test methods; 110 TSX statements, 35 `it(` lines.
+```
+· ADDED NeverRenderedWebCardIsOwnedAndEnds._longest_sentence (0 calls)
+
+· CHANGED NeverRenderedWebCardIsOwnedAndEnds, W-J6-1's end-to-end method
+  + self.assertIn('minutes after this case opened', early.json()['detail'])
+  + self.assertLessEqual(self._longest_sentence(early.json()['detail']), 20)
+
+· CHANGED NeverRenderedWebCardIsOwnedAndEnds.test_a_LATE_render_after_the_MANUAL_episode_still_ends_by_the_HUMANS_confirmation
+  + self.assertIs(self._holds(card).get('rendered_after_attempt'), False, 'a render with no recorded attempt read as following one')
+
+· CHANGED NeverRenderedWebCardIsOwnedAndEnds.test_W_J6_9_a_card_with_NO_web_report_is_neither_TAKEN_nor_ATTEMPTED_at_any_age
+  + self.assertLessEqual(self._longest_sentence(refused.json()['detail']), 20, name)
+
+· ADDED NeverRenderedWebCardIsOwnedAndEnds.test_W_J6_14_a_claimed_owner_SILENT_on_a_still_ENGAGED_card_is_escalated (3 calls)
+  + self.assertEqual(self._overlay_of(card), 'engaged', 'FIXTURE: something moved the card')
+  + self.assertEqual(beat['errors'], {}, beat['errors'])
+  + self.assertEqual(self._clock_tasks(card), ['handoff_unconfirmed'], 'a silent owner on a still-engaged card was not escalated')
+
+· ADDED NeverRenderedWebCardIsOwnedAndEnds.test_W_J6_15_a_SECOND_seats_attempt_resets_the_claimed_owners_clock (7 calls)
+  + self.assertEqual(self._attempt(card, _R1).status_code, 200)
+  + self.assertEqual(second.status_code, 200, second.text)
+  + self.assertEqual(self._attempt(card, _R2).status_code, 200)
+  + self.assertTrue(self.conn.execute(attempts, (db_util.TENANT, card)).fetchone()[1], 'FIXTURE: the second attempt is already two minutes old')
+  + self.assertEqual(beat['errors'], {}, beat['errors'])
+  + self.assertEqual(self._clock_tasks(card), [], "a second seat's attempt did not reset the clock")
+  + self.assertEqual([r[0] for r in self.conn.execute("SELECT payload->>'by' FROM spine.event_staging WHERE tenant_id = %s AND card_id = %s AND literal = 'redirect.contact_attempted' ORDER BY staging_seq", (db_util.TENANT, card)).fetchall()], ['dean-rivera', 'fictional-second-seat'])
+```
+```
+  - expect(container.textContent) .toContain('The page has not confirmed the guidance')  ×2
+  - expect(container.textContent) .toContain('From 2 minutes after the report arrived, a named human ' + 'may record their own attempt here.')
+  - expect(container.textContent) .toContain(<the round-2 page-confirmation sentence, split over two literals>)
+  - expect(container.textContent) .toContain('From 7 minutes after the report arrived, a named human ' + 'may record their own attempt here.')
+  - expect(container.textContent) .toContain('The page has not confirmed the guidance.')
+  + expect(container.textContent) .toContain('The page has not confirmed it showed a better door.')  ×3
+  + expect(container.textContent) .toContain('From 2 minutes after this case opened, a named human ' + 'may record their own attempt here.')
+  + expect(queryAllByText('DRAFT, not locked')).toHaveLength(1)  ×2
+  + expect(container.textContent) .toContain('The page showed a better door after the attempt was ' + 'recorded.')
+  + expect(container.textContent) .toContain('From 7 minutes after this case opened, a named human ' + 'may record their own attempt here.')
+  + expect(container.textContent) .toContain('If you try to reach them by your campus\'s own means, ' + 'record here what you tried and what happened.')
+  + expect(kicks).toContain('escalation · the handoff is unconfirmed past ' + 'its clock')
+  + expect(kicks).toContain('escalation · the clock noticed silence')
+```
+- **Revert, newest first:** `git revert` of this note's commit, then `d5a3042f1 12a58b391 5c7dc650e 7eb8e2191 86ad98b71 2ff3cdd56 2cb2a5e7c 61730e79e 299e680b7 c07c7cf09 84ba657bf`, then the re-cut's 24 picks `dee1fc7f0 46d0523de ebde66c73 70e636598 6373811f5 2b0926472 44e399683 59daf950c ffd56a878 641f50f4d 630b7a16c 2a3fbfeb0 e1a3d561b 57384e033 3860bd42b 4b2ae175f b8cf01dbc 4091af9c2 5c3c09ba6 6e0807010 2debba0ac 71c7ce6ee 96955d38b 08cfd440f` (or delete nothing and rebuild from `a947eb415`). Each pick reverts its original's change; none has been run.
+
+*Round 5 note to entry 32 (provisional), 2026-10-13 — written by maker 4956 under ruling 235 on `claude/j6-recut-4956`; nothing above is edited.*
+
+- **A correction to the round-4 note's re-pin bullet (door 5040's round-4 A1), pointing back to it, unedited:** it says both the A3 and the A5 commit messages call their re-pin "its third pin" because they count strings. That is true of `61730e79e` (A3) only, whose new text is base case 1's third string. `2ff3cdd56` (A5) counts re-pins: its new text is base case 2's third re-pin and fourth string, which agrees with the note's own list. The order the note lists is right.
+- **The three round-4 doors on `7cd8223d3`**, saved by the hand under `exchange/session-2026-10-11-claude/journeys/` in its checkout (not carried here): ordinary door 5040, `DOOR-J6-a-r4-5040.md`: "**Verdict: SAFE, no blocking finding.**"; ruling 64(b) door 5041, `DOOR-J6-b-r4-5041.md`: "RULING 123: not engaged (measured)", last line "SAFE"; design door 5042 (ruling 147), `DOOR-J6-c-r4-5042.md`: "**Verdict: REFUSED, on one sentence.**" — its B1, the handoff task's present-tense kicker. The refusal's cure goes back to door 5042 first.
+- **Round 5's work, each its own commit, red first:**
+  - `1b9943e57` (5042 B1): the kicker in the past tense. J6-H9 (overlay `handoff_confirmed`, an open `handoff_unconfirmed` task): `AssertionError: expected 'escalation · the handoff is unconfirm…' not to contain 'is unconfirmed'`; J6-H8 re-pinned: `expected [ …(2) ] to include 'escalation · the handoff went unconfi…'` — `Tests 2 failed | 380 passed (382)`; green 382/382.
+  - `dd3638254` (5042 A2): the reason box for this kind. J6-H8: `expected [ …(2) ] to include 'What you did after the handoff went u…'`; green 382/382. The raw kind stays in `.escwho` (every row shows its machine word under its kicker).
+  - `7f5a53bdd` (5042 A3): the task row's mark after its lines. J6-H8: `AssertionError: expected 'esckick' to be 'escmeta' // Object.is equality`; green 382/382.
+  - `d524cb2f9` (5042 A1): the split refusal opens with its two kinds, in the panel's words. W-J6-9: `AssertionError: 'only for' unexpectedly found in "A contact attempt is recorded here only for a card …"`; W-J6-5 and W-J6-6 re-pinned: `'that showing is the contact attempt' not found in …`; green, each OK.
+  - `b21640f79` (5040 A3): the composed panel, one mark per row. J6-H10 green at birth (383/383); red under the task row's mark removed: `expected [ <p class="exportnote"></p> ] to have a length of 2 but got 1`.
+  - `869a3d5c2` (5041 A1): W-J6-16 under σM `Lists differ: ['handoff_unconfirmed'] != []`; W-J6-3's F6 under σS2 `Lists differ: ['handoff_unconfirmed', 'handoff_unconfirmed'] != ['handoff_unconfirmed', 'handoff_unconfirmed', 'handoff_unconfirmed']`; J6-H11 under σT `expected 'emergency hold · blocks every termina…' to contain 'the deflection was rendered — a named…'`. Registered here.
+  - `0d7ac5c02` (5040 A1): the dated correction above.
+- **The DRAFT sentences this round adds or changes, for item 48** (operator-facing only; whitespace tokens, letter-words in brackets where they differ; each carries an in-code DRAFT marker):
+  - R5-1, the `handoff_unconfirmed` task kicker: "escalation · the handoff went unconfirmed past its clock" — 9 (8). Renders on any open `handoff_unconfirmed` task, whatever the overlay; the row's mark follows the row's lines.
+  - R5-2, that task's reason box: "What you did after the handoff went unconfirmed, in your words" — 11. Other kinds keep "What you did about the silence, in your words".
+  - R5-3, the act's refusal for a card that is neither texted nor an open web card: "A contact attempt is recorded here for two kinds of card." (11) / "One is a card whose every report arrived by text." (10) / "The other is a web report whose page never confirmed it showed a better door." (15) / "This card is neither: it holds no report, holds one from another channel, or its page showed a better door." (20) / "When a page showed a better door, that showing is the contact attempt, and no other is recorded." (18). API; in the panel only in a race, inside a marked row.
+  - Noted only, the lock's: the 409s are capitalised sentences while the act's other refusals are lowercase fragments (door 5042's round-4 A1).
+- **Round 5's changed and added assertions, verbatim** (definitions as in the round-2 addendum; `·` marks a def; "−" before, "+" after). At this note: 32 test methods and 24 helpers in `test_overlay_release.py`, 296 assertion calls inside test methods; 120 TSX statements, 38 `it(` lines.
+```
+· CHANGED NeverRenderedWebCardIsOwnedAndEnds.test_a_CLAIMED_owners_silence_ESCALATES_on_the_CADENCE
+  + self.assertEqual(answered.status_code, 200, answered.text)
+  + self.assertEqual(rearmed['errors'], {}, rearmed['errors'])
+  + self.assertEqual(second.status_code, 200, second.text)
+  + self.assertEqual(self._attempt(card, _R2).status_code, 200)
+  + self.assertEqual(self._clock_tasks(card), ['handoff_unconfirmed'] * 3, "a second seat's attempt after an answer did not re-arm the clock")
+
+· CHANGED NeverRenderedWebCardIsOwnedAndEnds.test_W_J6_5_a_render_AFTER_the_humans_attempt_closes_the_attempt_and_the_row_SAYS_so
+  - self.assertIn('rendered deflection', again.json()['detail'])
+  + self.assertIn('that showing is the contact attempt', again.json()['detail'])
+
+· CHANGED NeverRenderedWebCardIsOwnedAndEnds.test_W_J6_6_a_card_SEALED_before_M5a_is_NOT_treated_as_never_rendered
+  - self.assertIn('rendered deflection', refused.json()['detail'])
+  + self.assertIn('that showing is the contact attempt', refused.json()['detail'])
+
+· CHANGED NeverRenderedWebCardIsOwnedAndEnds.test_W_J6_9_a_card_with_NO_web_report_is_neither_TAKEN_nor_ATTEMPTED_at_any_age
+  + self.assertNotIn('only for', refused.json()['detail'], name)
+  + self.assertNotIn('member surface', refused.json()['detail'], name)
+
+· ADDED NeverRenderedWebCardIsOwnedAndEnds.test_W_J6_16_a_RE_CLAIM_restarts_the_rung (6 calls)
+  + self.assertEqual(second.status_code, 200, second.text)
+  + self.assertEqual(reclaim.status_code, 200, reclaim.text)
+  + self.assertEqual(reclaim.json()['owner_handle'], 'fictional-second-seat')
+  + self.assertTrue(self.conn.execute(claims, (db_util.TENANT, card)).fetchone()[1], 'FIXTURE: the re-claim is already two minutes old')
+  + self.assertEqual(beat['errors'], {}, beat['errors'])
+  + self.assertEqual(self._clock_tasks(card), [], "a new owner was escalated on the old owner's clock")
+```
+```
+  - expect(kicks).toContain('escalation · the handoff is unconfirmed past ' + 'its clock')
+  + expect(container.querySelector('.esc.high')).toBeNull()
+  + expect(kicks).toContain('escalation · the handoff went unconfirmed past ' + 'its clock')
+  + expect(wells).toContain('What you did after the handoff went unconfirmed, ' + 'in your words')
+  + expect(wells).toContain('What you did about the silence, in your words')
+  + expect(mark.previousElementSibling!.className).toBe('escmeta')
+  + expect(kick).not.toContain('is unconfirmed')
+  + expect(queryAllByText('DRAFT, not locked')).toHaveLength(2)
+  + expect(rows.map((r) => r.querySelectorAll('.exportnote').length)) .toEqual([1, 1])
+  + expect(kicks).toEqual(['emergency overlay · the hold is live', 'escalation · the handoff went unconfirmed past its clock'])
+  + expect(container.textContent) .toContain('the deflection was rendered — a named human confirms the ' + 'person reached the emergency channel')
+  + expect(container.textContent) .not.toContain('after the attempt was recorded')
+```
+- **The session limit** cut this round at about 14:15 IST on 2026-10-12, after `b21640f79`, with `869a3d5c2`'s three witnesses written, green and sabotaged but uncommitted; they were committed unchanged on resume (01:47 IST, 2026-10-13).
+- **Revert, newest first:** `git revert` of this note's commit, then `0d7ac5c02 869a3d5c2 b21640f79 d524cb2f9 7f5a53bdd dd3638254 1b9943e57`; round 4 then reverts as its note says. None has been run.
+
+*Round 6 note to entry 32 (provisional), 2026-10-13 — written by maker 4956 under ruling 235 on `claude/j6-recut-4956`; nothing above is edited.*
+
+- **The three round-5 doors on `a07e56a0b`**, saved by the hand under `exchange/session-2026-10-11-claude/journeys/` in its checkout (not carried here): design door 5042 (ruling 147), `DOOR-J6-c-r5-5042.md`: "**Verdict: REFUSED, on one sentence, and a different one from round 4.**" — its B1, the split refusal's fifth sentence; ordinary door 5040, `DOOR-J6-a-r5-5040.md`: "**Verdict: SAFE, no blocking finding.**"; ruling 64(b) door 5041, `DOOR-J6-b-r5-5041.md`: "RULING 123: not engaged (measured)", last line "SAFE".
+- **A false claim that stood for four rounds, named.** Door 5042's round-5 report, quoted whole between the curly marks: “**I missed this earlier.** The clause it replaces carried the same false claim in rounds 2, 3 and 4 ("…the member surface's rendered deflection, not a recorded one"), and I did not catch it in any of them.” The maker wrote that clause in round 2 and re-worded it twice without seeing it either: on a web card where a named human recorded an attempt before the page confirmed, the render stages only its seal (`api/app.py`'s compare-and-set fires only from `engaged`), so the human's attempt is the card's one recorded contact.
+- **Round 6's work, each its own commit, red first:**
+  - `03bd5512f` (5042's round-5 B1): the fifth sentence is now "Once a page has shown a better door, no further attempt is recorded here." (14 words), true on a normal render, a render after a recorded attempt and the pre-M5a seal. W-J6-5 (the late-render order: attempt, render, refusal), re-pinned with "is the contact attempt" absent and the record read beside it: `AssertionError: 'no further attempt is recorded here' not found in 'A contact attempt is recorded here for two kinds of card. …'`; W-J6-6 the same; green, each OK.
+  - `653872a97` (5042's round-5 A3; 5040's round-5 A1): J6-H9 pins the whole kicker — red under a drift to "remains unconfirmed": `expected 'escalation · the handoff remains unco…' to be 'escalation · the handoff went unconfi…' // Object.is equality`. **J6-H10's own bite**, the sabotage only a composed panel catches (the task row's mark suppressed whenever an overlay row shows): J6-H10 alone red, `AssertionError: expected [ <p class="exportnote"></p> ] to have a length of 2 but got 1`, `Tests 1 failed | 383 passed (384)`. This replaces, as J6-H10's bite, the round-5 red (the task row's mark removed), which J6-H8 also refuses.
+  - `a301cbc0b` (5041's round-5 A1): W-J6-17 under σR2 `Lists differ: ['handoff_unconfirmed'] != []`; W-J6-14 extended under σV `Lists differ: ['handoff_unconfirmed', 'handoff_unconfirmed'] != ['handoff_unconfirmed']`; J6-H11 under σD `expected [ <p class="exportnote"></p> ] to have a length of +0 but got 1`.
+- **The DRAFT sentence this round changes, for item 48:** R6-1 replaces R5-3's fifth sentence — "Once a page has shown a better door, no further attempt is recorded here." (14 words). R5-3's first four sentences stand (11 / 10 / 15 / 20). No other words a person reads change.
+- **Deferred, said plainly:** door 5042's round-5 A1 — ruling 267 locks EM-1's W-1 to W-8 at their landings, and J6's mark condition `attemptable || renderedLate || !releasable` still marks every texted row; the condition `attemptOpen || renderedLate || (!releasable && !smsOnly)` (plus the task row) waits for J6's re-cut onto the landed EM-1, where J6-H10's `[1, 1]` and EM-1's H-1 and H-2 counts move with it.
+- **Round 6's changed and added assertions, verbatim** (definitions as in the round-2 addendum; `·` marks a def; "−" before, "+" after). At this note: 33 test methods and 24 helpers in `test_overlay_release.py`, 309 assertion calls inside test methods; 122 TSX statements, 38 `it(` lines.
+```
+· CHANGED NeverRenderedWebCardIsOwnedAndEnds.test_W_J6_5_a_render_AFTER_the_humans_attempt_closes_the_attempt_and_the_row_SAYS_so
+  - self.assertIn('that showing is the contact attempt', again.json()['detail'])
+  + self.assertIn('no further attempt is recorded here', again.json()['detail'])
+  + self.assertNotIn('is the contact attempt', again.json()['detail'])
+  + self.assertEqual([r[0] for r in self.conn.execute("SELECT literal || coalesce(':' || (payload->>'variant'), '') FROM spine.event_staging WHERE tenant_id = %s AND card_id = %s AND literal IN ('redirect.contact_attempted', 'redirect.deflection_sealed') ORDER BY staging_seq", (db_util.TENANT, card)).fetchall()], ['redirect.contact_attempted:human_recorded', 'redirect.deflection_sealed'], "the record is not: the human's attempt, then the page's seal")
+
+· CHANGED NeverRenderedWebCardIsOwnedAndEnds.test_W_J6_6_a_card_SEALED_before_M5a_is_NOT_treated_as_never_rendered
+  - self.assertIn('that showing is the contact attempt', refused.json()['detail'])
+  + self.assertIn('no further attempt is recorded here', refused.json()['detail'])
+
+· CHANGED NeverRenderedWebCardIsOwnedAndEnds.test_W_J6_14_a_claimed_owner_SILENT_on_a_still_ENGAGED_card_is_escalated
+  + self.assertEqual(answered.status_code, 200, answered.text)
+  + self.assertEqual(late.status_code, 200, late.text)
+  + self.assertEqual(after['errors'], {}, after['errors'])
+  + self.assertEqual(self._clock_tasks(card), ['handoff_unconfirmed'], 'a late render re-armed a clock a named human answered')
+
+· ADDED NeverRenderedWebCardIsOwnedAndEnds.test_W_J6_17_a_previous_owners_attempts_do_not_spend_the_new_owners_rung (7 calls)
+  + self.assertEqual(second.status_code, 200, second.text)
+  + self.assertEqual(reclaim.status_code, 200, reclaim.text)
+  + self.assertEqual(self._attempt(card, _R4).status_code, 200)
+  + self.assertTrue(self.conn.execute("SELECT clock_timestamp() < max(created_at) + interval '2 minutes' FROM spine.event_staging WHERE tenant_id = %s AND card_id = %s AND literal = 'redirect.contact_attempted'", (db_util.TENANT, card)).fetchone()[0], "FIXTURE: the seat's attempt is already two minutes old")
+  + self.assertEqual(beat['errors'], {}, beat['errors'])
+  + self.assertEqual(self._clock_tasks(card), [], "the old owner's attempts spent the new owner's rung")
+  + self.assertEqual(self._attempt(card, reason).status_code, 200, reason)
+```
+```
+  + expect(kick).toBe('escalation · the handoff went unconfirmed past its clock')
+  + expect(queryAllByText('DRAFT, not locked')).toHaveLength(0)
+```
+- **The doors owed:** door 5042 first, on the cure of its refusal (THE_HANDOFF §4.8b), then doors 5040 and 5041 on the delta `a07e56a0b..` this note.
+- **Revert, newest first:** `git revert` of this note's commit, then `a301cbc0b 653872a97 03bd5512f`; round 5 then reverts as its note says. None has been run.
+
+*Round 7 note to entry 32 (provisional), 2026-10-13 — written by maker 4956 under ruling 235 on `claude/j6-recut2-4956`; nothing above is edited.*
+
+- **The base moved, `a947eb415` → EM-1's tip `fcbbc7b9f`.** J6's 48 commits `a947eb415..76468cbbe` were replayed in their order with `git cherry-pick -x` as `4855d0d51..c5c602ff5` (48 commits, each naming its source on a `(cherry picked from commit …)` line). `claude/j6-recut-4956` stands at `76468cbbe`, untouched. Eight of the branch's eleven changed files are byte-identical to `76468cbbe`'s (`triage/release.py`, `triage/handoff.py`, `console/holds.py`, `escalation.py`, `api/console_api.py`, `tests/test_overlay_release.py`, `exchange/PROVISIONAL_SETTINGS.md`, `ARCHITECTURE_MAP.md`); `web/src/console/Holds.tsx`, `web/src/console/Holds.test.tsx` and this register differ.
+- **Three conflicts, each resolved on EM-1's bytes:** `18697e8f3` (from `71c7ce6ee`, `Holds.tsx`): EM-1's struck comment over the texted row's mark kept whole, J6's block as at that commit after it; `bf44e3208` (from `5c3c09ba6`, this register): EM-1's file whole, J6's 14 lines appended after it; `c38d70064` (from `b8cf01dbc`, `Holds.tsx`): EM-1's comment kept, the pick's condition line taken.
+- **What the replay broke, red:** J6's carried condition put "DRAFT, not locked" back on the texted row that EM-1 had unmarked. `npm --prefix web test` on `c5c602ff5`, before any test edit: `Tests  2 failed | 382 passed (384)` — EM-1's H-1 and H-2.
+- **The mark condition, before → after** (door 5078's round-3 A2; the founder's ruling 267, `exchange/RULINGS_2026-10-13.md:27`, seats W-1 to W-8, the texted row's only words):
+  - before: `{(attemptable || renderedLate || !releasable) && (` with `attemptable = smsOnly || attemptOpen`, true on every texted card because `attempt_open` is true on each;
+  - after, in `b323f9adc`: `const showsUnlockedJ6Words = !smsOnly && (attemptOpen || renderedLate || !releasable)`, with a dated comment naming ruling 267 by reference. It is true on exactly the states that show a J6 sentence that ruling left unlocked — S1 with `WEB_REACH`, or "No attempt can be recorded here for this channel.", at `engaged`; S3 after a late render; W-2 reused on a web row at `contact_attempted` with the attempt open — and on no state of a wholly texted card. The attempt act stays gated on `attemptable`. EM-1's struck comment and dated notes are kept.
+- **Each term bites**, one sabotage at a time, `Holds.tsx` restored byte for byte after each: `!smsOnly` dropped is the replay's own condition (the red below); `attemptOpen` dropped: J6-H2 alone, `AssertionError: expected [] to have a length of 1 but got +0`, `Tests  1 failed | 384 passed (385)`; `renderedLate` dropped: J6-H3 alone, `AssertionError: expected +0 to be 1 // Object.is equality`, `Tests  1 failed | 384 passed (385)`; `!releasable` dropped: J6-H4 alone, `AssertionError: expected +0 to be 1 // Object.is equality`, `Tests  1 failed | 384 passed (385)`.
+- **The pins** (`web/src/console/Holds.test.tsx`, in `b323f9adc`): EM-1's H-1 and H-2 unchanged. J6-H10 re-pinned to the seated texted row, its old counts struck in a dated comment. J6-H12 added: a web card at `engaged` with an open `handoff_unconfirmed` task. Red with the new pins on the old condition: H-1 `AssertionError: expected 1 to be +0 // Object.is equality`; H-2 `AssertionError: expected [ <p class="exportnote"></p> ] to have a length of +0 but got 1`; J6-H10 `AssertionError: expected [ <p class="exportnote"></p>, …(1) ] to have a length of 1 but got 2`; `Tests  3 failed | 382 passed (385)`. Green on the new condition: `Test Files  11 passed (11)`, `Tests  385 passed (385)`.
+- **J6-H12 was not red first, said plainly:** the old condition marked the web row too, so it passes on both. Its bite, measured on resume after the cut: the task row's mark dropped whenever the overlay row is an unlocked row at `engaged` (one mark per panel). Under that sabotage J6-H12 alone is red, `AssertionError: expected [ <p class="exportnote"></p> ] to have a length of 2 but got 1`, `Tests  1 failed | 384 passed (385)`. That composition was J6-H10's to refuse in round 6; with the texted row unmarked, J6-H10 no longer refuses it.
+- **Round 7's changed and added assertions, verbatim** (door 4993's TSX statement definition, as in the round-2 addendum; `·` marks an `it`; "−" before, "+" after). `test_overlay_release.py` is unchanged since round 6. At this note `Holds.test.tsx` holds 126 TSX statements and 39 `it(` lines (EM-1's `fcbbc7b9f`: 85 and 27).
+```
+· CHANGED J6-H10 — the title "carries one mark in each row, and both kickers" → "marks the task row and leaves the seated texted row unmarked, with both kickers"; the fixture is unchanged
+  - expect(queryAllByText('DRAFT, not locked')).toHaveLength(2)
+  - expect(rows.map((r) => r.querySelectorAll('.exportnote').length)) .toEqual([1, 1])
+  + expect(queryAllByText('DRAFT, not locked')).toHaveLength(1)
+  + expect(rows.map((r) => r.querySelectorAll('.exportnote').length)) .toEqual([0, 1])
+
+· ADDED J6-H12 carries one mark in each row, and both kickers (3 statements)
+  + expect(queryAllByText('DRAFT, not locked')).toHaveLength(2)
+  + expect(rows.map((r) => r.querySelectorAll('.exportnote').length)) .toEqual([1, 1])
+  + expect(kicks).toEqual(['emergency overlay · the hold is live', 'escalation · the handoff went unconfirmed past its clock'])
+```
+- **Runs on `b323f9adc`'s code** (this note's commit changes only this register), `SPINE_TEST_WORKER=4956`, one per shell call, the 1-minute load read before each module over 10 s:
+  - `npm --prefix web test`: `Test Files  11 passed (11)`, `Tests  385 passed (385)`;
+  - `npx tsc --noEmit -p web`: exit 0, no output;
+  - `test_overlay_release`: `Ran 33 tests in 1112.819s`, `OK` (launched at a load of 4.14; it finished at 20:03 IST while the session was cut);
+  - `test_governed_handoff`: `Ran 91 tests in 615.029s`, `OK`;
+  - `test_console`: `Ran 54 tests in 16.981s`, `OK`;
+  - `test_console_lexicon -v`: `Ran 17 tests in 0.411s`, `OK`;
+  - `test_console_panel_sentences`: `Ran 16 tests in 0.105s`, `OK`;
+  - `test_deflection_channel`: `Ran 12 tests in 19.438s`, `OK`;
+  - `test_stale_clock`: `Ran 21 tests in 17.191s`, `OK`; its `spine-intake-test-pg-4956` container was removed after it;
+  - `test_human_act_actor`: `Ran 10 tests in 16.693s`, `OK`;
+  - `test_journey_1_member_reports`: `Ran 1 test in 20.157s`, `OK`;
+  - `test_tenancy_guard`: `Ran 11 tests in 18.676s`, `OK`;
+  - `test_suite_integrity`: `Ran 6 tests in 39.060s`, `OK`. **A slip:** it was launched at a 1-minute load of 10.48 without the bounded minute's wait;
+  - `test_fictional_register`: `Ran 13 tests in 12.554s`, `OK`;
+  - `tools/archmap.py --check`: `archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration`;
+  - ruling 123: `check_source` PASS, 14 bound files. The intersection of `fcbbc7b9f..b323f9adc`'s 11 changed files with the 14 bound files is `[]`. J6 carries no re-binding. EM-1's entry-32b re-binding holds byte for byte: `tools/stranger_sources.json` and `packages/spine/tests/test_journey_1_member_reports.py` are identical to `fcbbc7b9f`'s.
+  - The person-data guard over `fcbbc7b9f..` this note's commit runs after the commit. Its result is in the maker's round-7 report, because a note cannot carry a scan of itself.
+- **The session limit** cut this round at about 19:44 IST. Before the cut: `b323f9adc` with its web run and `tsc`, the three term sabotages, the ruling-123 check, `test_console_lexicon`, `test_console_panel_sentences`, `test_suite_integrity` and `test_governed_handoff`. `test_overlay_release` was launched before the cut and finished during it. On resume, from 20:57 IST: J6-H12's sabotage, the other seven modules, archmap, the ruling-123 check again, and `tsc` again (exit 0; the first run's output was not saved, only quoted in `b323f9adc`'s message).
+- **The doors owed:** 5040, 5041 and 5042, round 7, over `fcbbc7b9f..` this note's commit — door 5042 first, on the mark (THE_HANDOFF §4.8b).
+- **Revert, newest first:** `git revert` of this note's commit, then `b323f9adc`, then `git revert fcbbc7b9f..c5c602ff5` (the 48 replayed commits; a ranged revert walks newest first). Before landing, `claude/j6-recut-4956` at `76468cbbe` is the round-6 state, whole. None has been run.
+
+*Round 8 note to entry 32 (provisional), 2026-10-13 — written by maker 4956 under ruling 235 on `claude/j6-recut3-4956`; nothing above is edited.*
+
+- **The base moved, `fcbbc7b9f` → EM-1's tip `dc0adf8ee`** (EM-1's round 5, five commits: the `SEATED` pins S-1 to S-3, two comments struck, the exemption's reason extended, this register's line 867 re-worded and EM-1's round-5 note). Round 7's 50 commits `fcbbc7b9f..12496217a` were replayed in their order with `git cherry-pick -x` as `a6632eef3..5b8cf4f01`, each naming its source on a `(cherry picked from commit …)` line. `claude/j6-recut2-4956` stands at `12496217a`, the doored record, untouched.
+- **One conflict, resolved on EM-1's bytes:** `bb1adae15` (from `bf44e3208`, this register): EM-1's file whole through its round-5 note, then the 14 lines J6's commit appends. Round 7's two `Holds.tsx` conflicts did not recur; git merged both web files without a conflict. J6's changed lines in `Holds.tsx` and in `Holds.test.tsx` are the same over both bases: `git diff -U0 fcbbc7b9f 12496217a` and `git diff -U0 dc0adf8ee` this note's parent give the same `+`/`−` lines for each file (`diff` exit 0).
+- **What stands after the replay:**
+  - EM-1's struck comments stay struck;
+  - EM-1's `SEATED` table and S-1, S-2, S-3 stand beside J6-H10, J6-H11 and J6-H12;
+  - the mark condition `const showsUnlockedJ6Words = !smsOnly && (attemptOpen || renderedLate || !releasable)` and its comment are unchanged from round 7;
+  - `Holds.test.tsx` holds 42 `it(` lines: EM-1's 30 and J6's 12.
+- **Read beside J6's mark, for door 5042:** EM-1's struck comment over the texted row ends "this row no longer carries the mark; the dated lines below say why." J6's block follows directly below it and marks the same `OverlayRow` on its web states. The brief keeps both as they are, so no word was changed.
+- **The Python is round 7's:**
+  - `git diff --stat 12496217a` this note's parent `-- packages/ tools/` is NOT empty. It is one file, `packages/spine/tests/test_console_panel_sentences.py`, +4 −1, which is EM-1's `fb897e66d` and byte-identical to `dc0adf8ee`'s.
+  - Every file J6 changes is byte-identical to `12496217a`'s except `Holds.tsx`, `Holds.test.tsx` and this register. Those eight files are `triage/release.py`, `triage/handoff.py`, `console/holds.py`, `escalation.py`, `api/console_api.py`, `tests/test_overlay_release.py`, `exchange/PROVISIONAL_SETTINGS.md` and `ARCHITECTURE_MAP.md`.
+  - Round 7's Python module runs therefore stand for J6's Python, as the brief rules.
+- **Runs on `5b8cf4f01`'s code** (this note's commit changes only this register), `SPINE_TEST_WORKER=4956`, one per shell call:
+  - `npm --prefix web test`, after a 1-minute load of 5.11: `Test Files  11 passed (11)`, `Tests  388 passed (388)`. That is EM-1's 376 plus J6's 12 cases;
+  - `npx tsc --noEmit -p web`: exit 0, no output. It ran straight after the web suite, without a fresh load reading;
+  - `test_console_panel_sentences`: `Ran 16 tests in 0.092s`, `OK`;
+  - `test_console_lexicon -v`: `Ran 17 tests in 0.373s`, `OK`, 17 `ok`;
+  - `tools/archmap.py --check`: `archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration`;
+  - ruling 123: check_source PASS, 14 bound files. The intersection of `dc0adf8ee..5b8cf4f01`'s 11 changed files with the 14 bound files is `[]` (none); `tools/stranger_sources.json`, like `packages/spine/tests/test_journey_1_member_reports.py`, is byte-identical to `dc0adf8ee`'s, which carries EM-1's re-binding.
+  - The person-data guard over `dc0adf8ee..` this note's commit runs after the commit. Its result is in the maker's round-8 report.
+- **The doors owed:** 5040, 5041 and 5042, round 7, over `dc0adf8ee..` this note's commit — door 5042 first, on the mark (THE_HANDOFF §4.8b).
+- **Revert, newest first:** `git revert` of this note's commit, then `5b8cf4f01 c67f1f0d8`, then `git revert dc0adf8ee..030c1dd67` (the 48 earlier replayed commits; a ranged revert walks newest first). Before landing, `claude/j6-recut2-4956` at `12496217a` is the round-7 state, whole. None has been run.
+
+*Round 9 note to entry 32 (provisional), 2026-10-14 — written by maker 4956 under ruling 235 on `claude/j6-recut3-4956`, on `96c551829`, after the three round-7 doors: ordinary door 5040, ruling-64(b)/123 door 5041 and ruling-147 door 5042, each SAFE. Nothing above is edited.*
+
+- **Cure 1, doors 5041's and 5040's round-7 A1: a count-0 pin.**
+  - J6-H13 is added at `web/src/console/Holds.test.tsx:941-952`. It renders a texted card at `contact_attempted` with `attempt_open: true`, which is how the read serves every texted card, and makes one assertion: `expect(queryAllByText('DRAFT, not locked')).toHaveLength(0)`.
+  - EM-1's `TEXTED` fixture (`:561-562`), H-1 and H-2 are untouched.
+  - **Red**, with `!smsOnly && ` dropped from `showsUnlockedJ6Words` (restored byte for byte afterwards): `Tests  3 failed | 386 passed (389)`.
+    - H-1: `AssertionError: expected 1 to be +0 // Object.is equality`
+    - J6-H10: `AssertionError: expected [ <p class="exportnote"></p>, …(1) ] to have a length of 1 but got 2`
+    - J6-H13: `AssertionError: expected [ <p class="exportnote"></p> ] to have a length of +0 but got 1`
+  - **Green**, restored, with the whole web suite at a 1-minute load of 9.46: `Test Files  11 passed (11)`, `Tests  389 passed (389)`, J6-H13 `✓`.
+- **The round-7 note's sentence, corrected.**
+  - The round-7 note reads "`!smsOnly` dropped is the replay's own condition (the red below)". The red below is H-1, H-2 and J6-H10, `Tests  3 failed | 382 passed (385)`. The maker's round-7 report said the same.
+  - That is not the term's red. Dropping `!smsOnly` from the new condition reds **H-1 and J6-H10 only, 2 of 388** at `96c551829`; doors 5040 and 5041 each measured `2 failed | 386 passed (388)`. H-2 stays green because EM-1's `TEXTED` fixture leaves `attempt_open` unset.
+  - The three-failure red belonged to the **old** condition `(attemptable || renderedLate || !releasable)`. There `attemptable` (`smsOnly || attemptOpen`) stood in for `attemptOpen`, so a texted row was marked at `contact_attempted` whatever its `attempt_open`.
+  - With J6-H13 the term's red is H-1, J6-H10 and J6-H13, as above.
+- **Cure 2, door 5042's round-7 A1 and door 5040's A3: one dated comment line.** Four comment lines are added inside J6's block at `web/src/console/Holds.tsx:544-547`, after its existing lines and before the mark: "(2026-10-14, J6 round 9: the struck lines above speak of the texted row; on a web card this row still adds J6's unlocked words, so the mark returns for those states only — `showsUnlockedJ6Words`, above.)". EM-1's struck block (`:527-537`) and J6's earlier comment lines are unchanged.
+- **Door 5040's A2 now resolves on main.**
+  - `git show 89416c7b7:exchange/RULINGS_2026-10-13.md | sed -n 27p` opens with ruling 267's entry heading: the bold number 267, then item 48. The file opens every entry as `**NNN — `, so the literal `**Ruling 267` does not appear.
+  - The file is on main `89416c7b7` but not in this branch (`96c551829` lacks it). The cite `exchange/RULINGS_2026-10-13.md:27` (`Holds.tsx:431`, `Holds.test.tsx:897`) resolves on main and will resolve here once the branch carries main's file.
+- **Nothing else changed.** The commit changes `Holds.tsx` +4 −0, `Holds.test.tsx` +13 −0 and this register, append-only. `git diff --stat 96c551829` this note's commit `-- packages/` is empty.
+- **Runs**, one per shell call, waiting while R-1's gate held the host above 10 (it read 22.71 at 02:20 IST and 9.88 at 02:32):
+  - the red above, at a load of 9.97;
+  - the green above, at 9.46;
+  - `npm --prefix web run build` at 8.15: `✓ 117 modules transformed.`, `✓ built in 450ms`, exit 0. Its ignored `web/dist/` and `web/tsconfig.tsbuildinfo` were removed afterwards.
+- **The doors owed:** 5040, 5041 and 5042 over `96c551829..` this note's commit — door 5042 first, on the comment (THE_HANDOFF §4.8b).
+- **Revert:** `git revert` of this note's commit undoes both cures and this note together. Round 8 then reverts as its note says. None has been run.
+
+*Round 10 note to entry 32 (provisional), 2026-10-14 — written by maker 4956 under ruling 235 on `claude/j6-recut3-4956`, on `0b219cdfe`, after the three round-8 doors: ordinary door 5040, ruling-64(b)/123 door 5041 and ruling-147 door 5042, each SAFE. Nothing above is edited.*
+
+- **A correction, dated 2026-10-14 (doors 5041's and 5040's round-8 A1).**
+  - The round-9 note, at line 1474 of this register, says "doors 5040 and 5041 each measured `2 failed | 386 passed (388)`". That credits door 5041 with door 5040's figure.
+  - Each door's own figure, from their round-7 reports in the hand's checkout under `exchange/session-2026-10-11-claude/journeys/` (not carried in this branch):
+    - **door 5040, over the whole web suite.** `DOOR-J6-a-r7-5040.md:70`, in the table row for `!smsOnly`: "H-1 and J6-H10, **not H-2**" and `2 failed \| 386 passed (388)`. `:127`: "Dropping `!smsOnly` fails H-1 and J6-H10, not H-2 (`2 failed | 386 passed (388)`)."
+    - **door 5041, over `Holds.test.tsx` alone.** `DOOR-J6-b-r7-5041.md:59`: "Holds web tests: `Tests  2 failed | 46 passed (48)`. **H-1 and J6-H10** failed; **H-2 stayed green**."
+  - The two failures are the same; the counts differ.
+  - The error came from the hand's brief to the maker, which relayed one figure as both doors'. The maker copied it without reading door 5041's line. The maker's round-9 report carries the same error.
+- **Cure, door 5042's round-8 A1: J6-H13 gains one presence assertion.**
+  - At `web/src/console/Holds.test.tsx:950-956`: a four-line dated comment, then `expect(queryAllByText(/^A named human recorded an attempt to reach this person\. /)).toHaveLength(1)`. The absence assertion follows unchanged at `:957`.
+  - The asserted text is W-2's first sentence, which the texted branch of `OverlayRow` (`Holds.tsx:445`, `{smsOnly ? (`) renders at `contact_attempted`. The source lines are `Holds.tsx:458-459`, `{releasable` / `? ATTEMPT_RECORDED`, where `releasable` is `overlay === RELEASABLE_OVERLAY`, and `RELEASABLE_OVERLAY = 'contact_attempted'` is at `:211`. `ATTEMPT_RECORDED` is defined at `:403-405`.
+  - The commit changes `Holds.test.tsx` +7 −0 and this register. It changes nothing in `Holds.tsx` and nothing under `packages/`.
+- **Runs**, one per shell call, with the 1-minute load read before each. All ran after the hand's "heavy ok" except the first:
+  - **Before the hold, at a load of 4.35, a red that cannot count.** The panel's overlay card was not rendered at all (`{data && overlayHolds && false && (`). Result: `Tests  24 failed | 365 passed (389)`. J6-H13 failed with `AssertionError: expected null to be truthy`, raised inside `withActs`'s wait for `.esccard`, before any assertion of its own ran. That sabotage therefore cannot show the presence assertion's bite. It does show the absence-only J6-H13 already failed when the whole card was missing.
+  - **Red, at a load of 4.04.** `OverlayRow` renders nothing inside its card (`  return (` → `  return null && (`). Result: `Tests  24 failed | 365 passed (389)`. J6-H13 fails at its presence assertion: `AssertionError: expected [] to have a length of 1 but got +0` at `src/console/Holds.test.tsx:956:8`, the `.toHaveLength(1)` of `:954-956`. Its absence assertion is never reached. `Holds.tsx` was restored byte for byte (`git diff --quiet HEAD` exit 0).
+  - **Green, at a load of 7.11.** `npm --prefix web test`, whole: `Test Files  11 passed (11)`, `Tests  389 passed (389)`, J6-H13 `✓`.
+  - **Build, at a load of 6.30.** `npm --prefix web run build`: `✓ 117 modules transformed.`, `✓ built in 115ms`, exit 0. Its ignored `web/dist/` and `web/tsconfig.tsbuildinfo` were removed afterwards.
+- **The doors owed:** 5040, 5041 and 5042 over `0b219cdfe..` this note's commit — door 5042 first, on the pin (THE_HANDOFF §4.8b).
+- **Revert:** `git revert` of this note's commit undoes the cure and this note together. Round 9 then reverts as its note says. None has been run.
+
+*Round 12 note to entry 32 (provisional), 2026-10-14 — written by maker 4956 under ruling 235 on `claude/j6-recut3-4956`, on `07cbe0da2`, on the hand's decision after round 11's landing package found two settings with one number. Nothing above is edited.*
+
+- **Why.** J6 registered `UNRENDERED_MINUTES = 2` as PS-104 in `exchange/PROVISIONAL_SETTINGS.md` on 2026-10-11. AC-10's round-2 section registers its own PS-104, `SEND_UNKNOWN_SECONDS = 60`, and PS-105, and AC-10 lands before J6 in the hand's queue, so on `main` one number would name two settings. The hand renumbered J6's setting under its numbering authority (ruling 259, class 7, `exchange/RULINGS_2026-10-13.md:7`). The landing texts cite the new number.
+- **The number, measured** over the `| PS-N |` rows of `exchange/PROVISIONAL_SETTINGS.md`:
+  - `main` at `89416c7b7` holds PS-1 to PS-103, contiguous;
+  - AC-10 at `dd03c699c` adds PS-104 and PS-105;
+  - STAGING-1 at `fcffe8192`, MB-1 at `db89321a7`, the appeals at `9d049f2f6` and EM-1 at `dc0adf8ee` add none;
+  - J6 at `07cbe0da2` added PS-104.
+  - The next free number then went to this setting, which reads PS-108 since its 2026-10-27 renumbering.
+- **Every change, before → after** (line numbers at `07cbe0da2`). Only the settings file and comments change; no statement and no assertion moves:
+  - `exchange/PROVISIONAL_SETTINGS.md:201`, the row's ID: `| PS-104 |` → the then-next id, read as `| PS-108 |` since 2026-10-27;
+  - `:203`, the round-2 correction: "PS-104's row above" and "PS-104 is no longer typed", each moved to the then-next id; since 2026-10-27 they read "PS-108's row above" and "PS-108 is no longer typed";
+  - `:205`, the round-3 correction: "PS-104's row" and "outside PS-104's clock", each moved to the then-next id; since 2026-10-27 they read "PS-108's row" and "outside PS-108's clock";
+  - after `:207`, one dated line appended saying why, with its blank line (+2);
+  - six comments, PS-104 → the then-next id (PS-108 since 2026-10-27): `packages/spine/console/holds.py:289`, `packages/spine/tests/test_overlay_release.py:1347`, `packages/spine/triage/handoff.py:891`, `packages/spine/triage/release.py:140`, and `web/src/console/Holds.tsx:183` and `:497`.
+  - The section's heading names no number and is unchanged. This register's earlier lines that name PS-104 for this setting (`:963`, `:1169`, `:1229`, `:1235`) stay as written; they mean the setting now numbered PS-108.
+- **No red, said plainly.** No test asserts the number. The one test line that names it, `test_overlay_release.py:1347`, is a comment, so the change reds nothing and no witness is added.
+- **Runs**, on the working tree that is this commit's except this note, one per shell call, each after reading the 1-minute load:
+  - `npm --prefix web test`, at a load of 4.12: `Test Files  11 passed (11)`, `Tests  389 passed (389)`;
+  - `test_overlay_release`, at a load of 6.06: `Ran 33 tests in 1109.076s`, `OK`;
+  - `tools/archmap.py --check`: `archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration`; the map names no setting.
+- **The doors owed:** doors 5040 and 5041 over `07cbe0da2..` this commit, with the landing package's resolution of `packages/spine/triage/handoff.py` on its stand-in, before any banner door.
+- **Revert:** `git revert` of this commit puts PS-104 back at the eleven places and drops this note and the dated line. None has been run.
+
+*Re-cut note, 2026-10-25T23:28:24Z, after entry 32 (provisional, J6): onto EM-1's re-cut, branch claude/j6-recut-6474, by maker 6474 (Claude Opus 5.5, under ruling 235; appended, the lines above stand).*
+
+- **The method:** the net change of `ef62f2a2f` over `dc0adf8ee` (54 commits, no merges, 11 paths) applied three-way onto `2a20100d9` with `dc0adf8ee` as the explicit merge base (`git merge-tree --write-tree --merge-base dc0adf8ee 2a20100d9 ef62f2a2f`: four paths in conflict), as one single-parent commit, `7533defd5`. J6's 54 commits stay on `claude/j6-recut3-4956`. `7533defd5` and `671c451f5` were made by maker 6452 on `claude/j6-recut-6452` and are carried on this branch by sha.
+- **The four resolutions, each constructed, none merged by hand:**
+  - this register and `exchange/PROVISIONAL_SETTINGS.md`: each is the base's whole text with J6's appended text after it;
+  - `ARCHITECTURE_MAP.md`: regenerated by `tools/archmap.py`;
+  - `packages/spine/triage/handoff.py`: composed to the bytes doors 5040 and 5041 read in round 10, sha256 `e09b151f7f7db6e0bb9f2d76f2da90705a32c065ea563eea49ca6bfa7055b476` at `7533defd5`; then `671c451f5` makes door 5040's round-10 A1 and A2 corrections, comment and docstring text only.
+- **PS-108 (renumbered 2026-10-27; this line first measured the setting under its earlier id):** the settings file then held PS-1 to the setting's id over its `| PS-N` rows, contiguous, with no duplicate, the setting directly after PS-105, so no renumbering was owed then; on the branch as built on 2026-10-27 it holds PS-1 to PS-105 and then PS-108, with no duplicate, and PS-108 is J6's.
+- **What the branch carries:** EM-1's re-cut commits `feeac099a`, `e965c3fc1` and `2a20100d9` lie beneath J6's on this branch, over `main` `7d9185ace`, so landing this branch lands both, and J6 cannot land without them. The round-3 line "J6 lands only after EM-1" stands as dated history.
+- **Line numbers above:** each file:line in the notes above is of the commit that note names. On this branch the lines of this entry sit 1491 lower than on J6's own branch: this register has 954 lines at `dc0adf8ee` and 2445 at `2a20100d9`.
+- **The doors:** door 5040 read J6's range `07cbe0da2..ef62f2a2f` at head `ef62f2a2f` (`DOOR-J6-a-r10-5040.md:3`, `:16`) and the `handoff.py` composition, sha256 `e09b151f7f7db6e0bb9f2d76f2da90705a32c065ea563eea49ca6bfa7055b476`, on a copy of a stand-in main whose head it gives (`:21`, `:72`, `:96`). Door 5041 read the same range at head `ef62f2a2f` and the same composition on that stand-in (`DOOR-J6-b-r10-5041.md:3`, `:10-11`, `:13`, `:72`). Door 5042 read the same range at head `ef62f2a2f`, in its design lane (`DOOR-J6-c-r10-5042.md:3`, `:13`, `:19`). Banner door 5133 read the hand's landing package for J6, with J6's worktree at head `ef62f2a2f` (`DOOR-J6-banner-r4-5133.md:3`, `:12`); this branch does not carry that package. New in this re-cut: `7533defd5`'s three-way application onto `2a20100d9` with its four constructed resolutions, `671c451f5`'s two corrections, and this note.
+- **Where the door reports are:** in the hand's record folder, `exchange/session-2026-10-11-claude/journeys/`, not on `main` (no J6 file there at `7d9185ace`). They land through the records lane, not through this branch.
+- **The entry number:** this note types none and renumbers no heading (ruling 286, `exchange/RULINGS_2026-10-14.md:31`).
+- **The revert:** on this branch, `git revert` of this note's commit, then of `671c451f5`, then of `7533defd5`. EM-1's own revert sentences at the base's `:2431` and `:2445` apply only after those three. A squash landing of this branch reverts as its one landing commit.
+- This note moves no checker, gate, workflow or instrument, and no setting.
+
+*Re-cut addendum, 2026-10-26T06:03:23Z, after the re-cut note above: branch claude/j6-recut-6491, by maker 6491 (Claude Opus 5.5, under ruling 235; appended, the lines above stand). This branch carries the note above and its commits by sha.*
+
+- **Re-worded in place, before landing, under ruling 241 at `exchange/RULINGS_2026-10-11.md:29`:** the commit beneath this addendum changes 54 lines of J6's own text, each on its own line, in comments, docstrings and record prose only: this register 7 (lines 2447, 2490, 2551, 2655, 2734, 2948 and 2970), `exchange/PROVISIONAL_SETTINGS.md` 3 (lines 204, 206 and 210), `packages/spine/api/console_api.py` 1, `packages/spine/console/holds.py` 4, `packages/spine/escalation.py` 2, `packages/spine/tests/test_overlay_release.py` 18, `packages/spine/triage/handoff.py` 5, `packages/spine/triage/release.py` 7, `web/src/console/Holds.test.tsx` 1 and `web/src/console/Holds.tsx` 6. Each of those Python files has the same AST, docstrings stripped, as before; each of the two TSX files prints the same through the TypeScript printer with comments removed. That commit changed neither the setting's id (PS-108 since 2026-10-27) nor its value `UNRENDERED_MINUTES = 2` nor where it lives. J6's own branch, `claude/j6-recut3-4956` at `ef62f2a2f`, keeps all 54 lines as first written.
+- **The note's resolutions, read against this head:** its first resolution and its `handoff.py` sha256 (`e09b151f7f7db6e0bb9f2d76f2da90705a32c065ea563eea49ca6bfa7055b476`) are statements about `7533defd5`. Here this register and the settings file each still begin with the base's whole text, and J6's text after it differs from `ef62f2a2f`'s at the lines listed above; `handoff.py` has sha256 `1a50b2ea0974b8dd433a0cd02c7f8546cdf7e7b91524d7131f2f37f6fc6bc1e0`, with the same AST, docstrings stripped, as that composition.
+- **Two landing-order lines:** lines 2715 and 2727 of this register each state the landing order of J6's own earlier rounds. Both are dated history: this branch lands EM-1's re-cut and J6 together. The note above names line 2715 only.
+- **Commit ids:** of the commit ids in this entry, `7d9185ace`, `89416c7b7`, `a2eed0dfb` and `f05c1bc6b` are in `main`'s history. Every other one is outside it, and a squash landing leaves it outside. Five of those, `feeac099a`, `e965c3fc1`, `2a20100d9`, `7533defd5` and `671c451f5`, are on no `origin` branch as last fetched; each of the rest is on at least one.
+- **The revert:** on this branch, newest first: this addendum's commit, the commit beneath it, then the order the note gives. On `main` this unit is one landing commit. By these two files' own rule, its reversal keeps the lines this unit appends to them (append-only at line 1 of each, `exchange/CHECKER_CHANGES.md:1` and `exchange/PROVISIONAL_SETTINGS.md:1`) and is recorded as a later dated entry pointing back (`exchange/CHECKER_CHANGES.md:3`).
+- **Where the reports are:** the note's bullet on this (line 3036) ends with a destination that no command at this commit can show. At this commit no J6 door report is on `main` or on this branch.
+- This addendum moves no checker, gate, workflow or instrument, and no setting's value.
+
+*Cure note, 2026-10-27T19:29:07Z, after the re-cut addendum above: appended by the maker of this cure under ruling 235 (exchange/RULINGS_2026-10-11.md:5); the lines above stand. It types no entry number and renumbers no heading, as ruling 286 (exchange/RULINGS_2026-10-14.md:31) has it. Line numbers below are this register's and the named files' at the tip of the branch this note was written on.*
+
+- **Files left out:** this landing does not include `evidence/doors/em1-texted-end-2026-10-01/` (`BYPASS-4802.md`, `DOOR-4801.md`, `PLAN-DOOR-4741-errata-1-recheck.md`, `PLAN-DOOR-4741-v2-recheck.md`, `PLAN-DOOR-4741.md` and `README.md`) or `evidence/makers/em1-texted-end-2026-10-01/` (`MAKER-4765-commit-B.md`, `MAKER-4765.md`, `MAKER-4788.md`, `PLAN-INV-4728-v2-errata-1.md`, `PLAN-INV-4728-v2.md`, `PLAN-INV-4728.md` and `README.md`), 13 files in all. Eleven of them are door, maker and plan reports: ruling 279 (`exchange/RULINGS_2026-10-14.md:9`) keeps reports apart from a code diff, and ruling 287 (`exchange/RULINGS_2026-10-14.md:33`) allows a report to be edited only where it is homed, so none of the eleven was re-worded. The other two are the folders' `README.md` files; each is the index of the reports beside it, and each leaves whole with the reports it indexes. Under ruling 241 (`exchange/RULINGS_2026-10-11.md:29`) as well, for 10 of the 13: each screened alone, those 10 held 71 rows of text matching the rulings and founder texts.
+- **Lines above that cite them:** 2202, 2220, 2221, 2224, 2227, 2231, 2247, 2248, 2250, 2253, 2254, 2274, 2277 and 2278 name these files by path, or by file name and line. Read on `main`, each of those lines names a report that this landing does not include, and line 2202's statement that the reports sit in the branch is not true of this landing.
+- **Re-worded in place, line for line, under ruling 241 (cited above):** each line keeps its place, so no file's line count moved. This register: 2230, 2242, 2255, 2257, 2272, 2342, 2348, 2356, 2395, 2396, 2435, 2454, 2455, 2645, 2655, 2728, 2761 and 3043. `packages/spine/api/console_api.py`: 154, 155, 1029, 1030, 1157, 1158 and 1161. `packages/spine/console/holds.py`: 267 and 284. `packages/spine/tests/test_human_act_actor.py`: 167. `packages/spine/tests/test_overlay_release.py`: 242, 615, 650 to 653, 792, 993, 994, 1160, 1161 and 1914. `packages/spine/triage/release.py`: 32, 33, 34, 187 and 269. `web/src/console/Holds.test.tsx`: 564 (the describe title) and 752. `web/src/console/Holds.tsx`: 104, 107, 170, 178, 181, 398, 482 and 483. Line 2435 of this register also no longer types the 40-hex id it gave for the tree of door 5192's frozen composition: when this cure measured it, that id named no object in this repository, and the line now names that tree by the line of door 5192's round-2 report that records it, keeping every other fact and citation. `ARCHITECTURE_MAP.md` line 832 was regenerated by `tools/archmap.py` from the new first docstring line at `release.py:187`.
+- **The two proofs:** against the commit beneath this cure's re-wording, each touched Python file has the same AST with docstrings stripped, and `Holds.tsx` prints the same through the TypeScript printer with comments removed; `Holds.test.tsx` differs there by one token, the describe title's string literal on line 564.
+- **What the re-wording leaves for a reader:** line 2342 no longer quotes ruling 267's operative clause, so line 2396's account of that line is true of the round it records, not of this tip. Lines 2645 and 2761 now describe the string argument of the assertion they list instead of copying it. The struck quotations at `release.py:269`, `Holds.tsx:482-483`, `Holds.test.tsx:752` and the quoted row sentence at `test_overlay_release.py:1914` are re-worded, so none of them is an earlier text word for word.
+- **The setting's number:** J6's setting is PS-108, renumbered from PS-106 in 27 places on 20 lines: this register's 3009, 3011, 3012, 3013, 3015, 3016, 3032 and 3043; `exchange/PROVISIONAL_SETTINGS.md` 210, 212, 214 and 218; `packages/spine/console/holds.py` 289; `packages/spine/triage/handoff.py` 891; `packages/spine/triage/release.py` 140; `packages/spine/tests/test_overlay_release.py` 1161, 1188 and 1347; `web/src/console/Holds.tsx` 183 and 497. That includes the two dated notes above that speak of the setting (lines 3009 to 3016, and the re-cut note's line 3032) and the re-cut addendum's line 3043. What those notes say about the setting was true of their rounds under its earlier number; where a sentence would have misstated the number its round used, it was re-worded to hold. Lines above that name this setting as PS-104 or PS-106 mean the setting now numbered PS-108. Its value, `UNRENDERED_MINUTES = 2`, and where it lives are unchanged.
+- **The rebuild:** on the branch this cure was built on, EM-1's third commit and J6's five commits were rebuilt with identical trees, and only EM-1's third message changed, in one line. Where the lines above name one of those six commits (`2a20100d9`, `7533defd5` and `671c451f5`, at lines 3027, 3031, 3033, 3034, 3035, 3038, 3044 and 3046), they name the doored original, which carries the same tree. None of these commits enters `main`'s history, because `main` receives this stack as one commit.
+- **Every revert sentence above, read on `main`:** 27 lines of this entry's addition mention a revert. Five of them (2223, 2224, 2225, 2251 and 2710) report or describe a revert and give no order. The other 22 give a revert order over commits of the branches they were written on: 21 of them (2232, 2257, 2281, 2338, 2377, 2390, 2429, 2431, 2445, 2458, 2656, 2716, 2773, 2836, 2880, 2926, 2951, 2978, 2999, 3023 and 3038) as a literal `git revert`, and line 3047 in words, naming each commit by its place on its branch. Those commits are not in `main`'s history, so on `main` none of those orders applies as written. Lines 3038 and 3047 already say that a squash landing reverts as its one landing commit; read on `main`, that covers the whole stack, EM-1 and J6 together, and it is the only revert path there, under the append-only rule that line 3047 cites. Line 3023's order is not expected to apply cleanly on the branch either, an expectation not tested here, because the lines it would restore now read PS-108.
+- **Listings marked verbatim:** 13 of the 217 lines marked `+` in this entry's verbatim listings (2585, 2595, 2635, 2637, 2645, 2649, 2650, 2698, 2700, 2704, 2770, 2803 and 2807) do not occur in the tip's test sources; the same 13 did not occur at the commit beneath this cure's re-wording, so this cure added none. Each records its own round's assertion; why each one later left the source was not traced here.
+- This note moves no checker, gate, workflow or instrument, and no setting's value.
+
+*Landing note, generated at landing (ruling 286): the unit's entry, from the heading "32a (provisional) · 2026-10-12" to this note, lands as entry 41.*
