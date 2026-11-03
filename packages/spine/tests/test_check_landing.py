@@ -1760,24 +1760,30 @@ class TheTrailCheck(unittest.TestCase):
                 self.assertNotIn("SEALED as Python executes it", r.stdout)
 
     def test_W19_a_SEALED_whose_iteration_raises_in_check_6_is_refused_and_is_no_could_not_judge(self):
-        """The failure site the comparison adds: `frozenset(session.SEALED)` runs
-        an iteration a pull request wrote. An `Exception` it raises there, the
-        checker's own `CannotRun` included, is check 6's refusal with exit 1,
-        never a could-not-judge and never the catch-all."""
+        """The failure site the comparison adds: `frozenset(session.SEALED)`, at
+        each of check 6's two reads of it, runs an iteration a pull request
+        wrote. An `Exception` it raises there, the checker's own `CannotRun`
+        included, is check 6's refusal with exit 1, never a could-not-judge and
+        never the catch-all."""
         b, base = self.bench(2)
         src = (b.repo / "tools/session.py").read_text(encoding="utf-8")
         hook = ("class _Raises(list):\n"
+                "    reads = 0\n"
                 "    def __iter__(self):\n"
                 "        import sys\n"
                 '        if sys._getframe(1).f_code.co_name == "check_trail":\n'
-                "            raise %s\n"
+                "            _Raises.reads += 1\n"
+                "            if _Raises.reads == %d:\n"
+                "                raise %s\n"
                 "        return super().__iter__()\n"
                 "SEALED = _Raises(SEALED)\n")
-        kinds = {"TypeError": 'TypeError("a fictional fixture")',
-                 "CannotRun": 'sys.modules["__main__"].CannotRun("a fictional fixture")'}
-        for name, raised in kinds.items():
-            with self.subTest(name):
-                head = self.head(b, base, {"tools/session.py": src + hook % raised})
+        cannot = 'sys.modules["__main__"].CannotRun("a fictional fixture")'
+        kinds = {"first read, TypeError": (1, 'TypeError("a fictional fixture")', "TypeError"),
+                 "first read, CannotRun": (1, cannot, "CannotRun"),
+                 "second read, CannotRun": (2, cannot, "CannotRun")}
+        for label, (read, raised, name) in kinds.items():
+            with self.subTest(label):
+                head = self.head(b, base, {"tools/session.py": src + hook % (read, raised)})
                 self.refused(b.check(base, head),
                              "%s — tools/session.py at %s: SEALED as Python executes it could "
                              "not be read as a set of paths (%s)" % (self.NO, head[:12], name),
