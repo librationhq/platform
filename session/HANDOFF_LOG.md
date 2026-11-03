@@ -1745,3 +1745,9 @@ Its basis: founder 2026-09-30 · ruling 126 (exchange/RULINGS_2026-09-30.md:37):
 9 reports on EM-1-J6, after its code landing, in evidence/doors/em-1-j6-2026-11-03/ and evidence/makers/em-1-j6-2026-11-03/, and a generated README-records-1.md in each of them; 4 carried records had the account's home directory written as `<HOME>` at carry (13 substitutions in all; ruling 287, its one substitution), each saying so in a header line, its README pinning the original's sha256.
 
 Its basis: founder 2026-10-14 · ruling 279 (exchange/RULINGS_2026-10-14.md:9): the code pull request takes two reports, and every other report follows in a records pull request · meeting ruling 13 (exchange/RULINGS_2026-09-12.md:262) three ways: the suite green, a checker that wrote none of it signs at this pull request, and this basis in the commit.
+
+## 2026-11-03 — records landing: a texted distress card ends only under a named operator's record of the attempt to reach its sender, and a web report whose page never showed that it rendered keeps an owner until the card ends, the records lane, part 2 of 2 (EM-1-J6, ruling 279)
+
+5 reports on EM-1-J6, after its code landing, in evidence/doors/em-1-j6-2026-11-03/ and evidence/makers/em-1-j6-2026-11-03/, and a generated README-records-2.md in each of them; 1 carried record had the account's home directory written as `<HOME>` at carry (4 substitutions in all; ruling 287, its one substitution), each saying so in a header line, its README pinning the original's sha256.
+
+Its basis: founder 2026-10-14 · ruling 279 (exchange/RULINGS_2026-10-14.md:9): the code pull request takes two reports, and every other report follows in a records pull request · meeting ruling 13 (exchange/RULINGS_2026-09-12.md:262) three ways: the suite green, a checker that wrote none of it signs at this pull request, and this basis in the commit.
