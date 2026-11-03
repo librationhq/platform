@@ -25,12 +25,13 @@ campus-wide.
 |---|---|---|
 | ① the clock | `assemble_window` is configured and reads the story's 14:00 UTC (07:00 in America/Los_Angeles) as `after_hours`; the campus has exactly one on-call contact | — |
 | ② authorized | the seat approves the beat's draft through the approve route (200) | — (journey 3's ① walks the approve refusals) |
-| ③ the dispatching beat | two last inches open (Wren `channel_failed`, high-need, first; Nadia `endpoint_suppressed`); one high-need page; the on-call's lane holds exactly one `restore_reach_high_need` page, whose subject is Wren's task, to `loop-oncall` on the seam; no page of any kind names Nadia's task; Wren's task holds exactly one page of any kind; every lane page goes to the one on-call contact on the seam, its id a version-4 uuid and its deadline its sending plus the ack policy's minutes (`spine.send_policy`, read here); then THE CHECKPOINT: every mark of every page row of the tenant, any kind, is bound to its one staged seal (the staging rows of `page.sent`, `page.acknowledged` and `page.stale_escalated`, folded or not, are the rows' `sent_at`, `acked_at` and `stale_sealed_at` marks, one seal for each mark, each seal's page id its row's and its `created_at` the mark, as one transaction writes both), no page row is answered or stale, every escalation task is of the one kind this campus opens (the waiting-card sweep's), each row's subject is a task of its kind and its card that task's card, and every staged `page.sent` is screened and then equal, whole, to the shape built from its own row and task, arm 1's `kind` taken from that one kind and its `ack_deadline` the exact text of its row's value; each staged page seal's row is on its page's card and tenant; and the raw text of every page row and of every staged page seal's row is screened | a cookieless `/escalations` and a cookieless `/dispatch` are 401, each answer's headers screened and held to its body's length and type; the lane's response, its headers included, and the staged `page.sent` seal name no identifier the campus holds (every contact's `member_ref` and `endpoint`, every membership's `member_ref`, every report's `reporter_ref`), matched case-insensitively, each phone also by its digits alone and by needles that sit inside every spelling of it the register recognises, and hold nothing the register's recognisers take, and each entry of the escalations queue names none of them but its own resident's ref; that claim is the screen's, scoped as THE SCOPE says; the lane's headers and the queue's are their body's length and type, and the queue is its one array; the lane's bytes and the queue's are each the rendering of their parse, so no number token, space or escape a reader drops can carry anything past the screen; every entry of the queue equals, whole and type for type, the open restore-reach task rows in the route's order, each clock the text the route writes for its row's value; the seal equals, whole, the content-minimal shape built from Wren's page row (`class`, `notice_id`, `page_id`, `subject_kind`, `subject_id`, `contact`, `channel`, `ack_deadline` as its row's exact text, and `_actor` `system_job`/`paging.sweep`; no `scope`); the lane's response, parsed with every key kept and no key twice in one object, equals, whole, every unacknowledged page row of the tenant in the read's order, each clock the exact text the route writes for its row's value, with no assignment |
+| ③ the dispatching beat | two last inches open (Wren `channel_failed`, high-need, first; Nadia `endpoint_suppressed`); one high-need page; the on-call's lane holds exactly one `restore_reach_high_need` page, whose subject is Wren's task, to `loop-oncall` on the seam; no page of any kind names Nadia's task; Wren's task holds exactly one page of any kind; every lane page goes to the one on-call contact on the seam, its id a version-4 uuid and its deadline its sending plus the ack policy's minutes (`spine.send_policy`, read here); then THE CHECKPOINT: every mark of every page row of the tenant, any kind, is bound to its one staged seal (the staging rows of `page.sent`, `page.acknowledged` and `page.stale_escalated`, folded or not, are the rows' `sent_at`, `acked_at` and `stale_sealed_at` marks, one seal for each mark, each seal's page id its row's and its `created_at` the mark, as one transaction writes both), no page row is answered or stale, every escalation task is of the one kind this campus opens (the waiting-card sweep's), each row's subject is a task of its kind and its card that task's card, and every staged `page.sent` is screened and then equal, whole, to the shape built from its own row and task, arm 1's `kind` taken from that one kind and its `ack_deadline` the exact text of its row's value; each staged page seal's row is on its page's card and tenant; and the raw text of every page row and of every staged page seal's row is screened | a cookieless `/escalations` and a cookieless `/dispatch` are 401, each answer's headers screened and held to its body's length and type; the lane's response, its headers included, and the staged `page.sent` seal name no identifier the campus holds (every contact's `member_ref` and `endpoint`, every membership's `member_ref`, every report's `reporter_ref`), matched case-insensitively, each phone also by its digits alone and by needles that sit inside every spelling of it the register recognises, and hold nothing the register's recognisers take, and each entry of the escalations queue names none of them but its own resident's ref; that claim is the screen's, scoped as THE SCOPE says; the lane's headers and the queue's are their body's length and type, and the queue is its one array; the lane's bytes and the queue's are each the rendering of their parse, so no number token, space or escape a reader drops can carry anything past the screen; every entry of the queue equals, whole and type for type, the open restore-reach task rows in the route's order, each clock the text the route writes for its row's value, and every entry's notice is the approved one, its owner the routed desk, its urgency the draft's, no harm correction and active, its reason and need its resident's; the seal equals, whole, the content-minimal shape built from Wren's page row (`class`, `notice_id`, `page_id`, `subject_kind`, `subject_id`, `contact`, `channel`, `ack_deadline` as its row's exact text, and `_actor` `system_job`/`paging.sweep`; no `scope`); the lane's response, parsed with every key kept and no key twice in one object, equals, whole, every unacknowledged page row of the tenant in the read's order, each clock the exact text the route writes for its row's value, with no assignment |
 | ④ once | the next beat sends no page (the tenant's page set is the one read at the end of ③) and opens no task; both last inches stand; still one task and one page for Wren; THE CHECKPOINT after the beat | — |
-| ⑤ the walk | the resolve route answers 200 with `resolved_by` the seat, its headers screened and held to its body's length and type; Wren's events are one `restore_reach.opened` and one `restore_reach.resolved` (their order is ⑦'s, by `seq`) | the same resolve again is 409, its headers held so too |
+| ⑤ the walk | the resolve route answers 200 with `resolved_by` the seat, its headers screened and held to its body's length and type, its bytes the rendering of their parse and that parse equal, whole, to her task's seven keys, `resolved_at` the exact text of her row's value; Wren's events are one `restore_reach.opened` and one `restore_reach.resolved` (their order is ⑦'s, by `seq`) | the same resolve again is 409, its headers held so too |
 | ⑥ walked stays walked | on each of three after-hours beats, within minutes of the walk by the database's `now()`: no task opens, Nadia alone stands, no page; the queue lists Nadia only; Wren's tasks, page and events are unchanged; Wren's task has exactly its one high-need page under any kind, and the tenant's page set is the one read right after the walk; the lane, equal to the page rows, still lists her page unacknowledged with `stale_sealed_at` null; Wren's SMS row is still `failed`; THE CHECKPOINT after each beat; then Nadia's last inch, read against its opening at ③ (her task row, its `reason` and `opened_at` included, her pages, her events), is unchanged | — |
-| ⑥b who walked | a second seat signs in and walks Nadia's ordinary last inch through the resolve route: 200 with `resolved_by` that seat, its headers screened and held; one more after-hours beat opens nothing, leaves nothing standing and sends no page: as on ⑥'s beats, Wren's task has exactly its one high-need page under any kind, the tenant's page set is the one read right after the walk, and Wren's SMS row is still `failed`; the queue is empty; Nadia's one task is resolved by the second seat and never paged; Wren's history and her lane entry are unchanged; THE CHECKPOINT after the beat; then Nadia's task differs from its opening at ③ only in its resolution columns, which hold the second seat's walk (that seat, the reason it gave, a time), her events are her two seals and she holds no page | the same resolve again is 409, its headers held |
-| ⑦ the stranger | the export's bytes held before the published CLI reads exactly them: its headers screened and its body's length and type; its bytes read with every key kept and no key twice in one object, and equal to that parse's rendering, so the parse holds every character they carry; the three arrays it writes and no other key; every page event screened (its canonical bytes decoded); every Merkle leaf and checkpoint screened, each leaf its event's, both equal, whole, to the store's rows, and each id, digest, token and `seq` the text the export writes; every event equal, whole and type for type, to the store's row; every checkpoint bound as the published verifier binds the one over a card's current root, by its own functions: its card the one whose events begin at its `seq_from`, its range end one of that card's `seq`s, its root recomputed from that card's leaves in range, and its token verified over its range-bound digest against the CA; then GREEN in its own process with the CA and the head pinned; from the bundle alone, for Wren and for Nadia, one `restore_reach.opened` under `system_job`/`notify.restore_reach` and, at a later `seq`, one `restore_reach.resolved` under `human`/the seat that walked her (Wren: the seat; Nadia: the second seat), whose `opened_reason` and `high_need` are the `reason` and `high_need` her `restore_reach.opened` carries; one `page.sent` carries Wren's task under `system_job`/`paging.sweep`, its payload equal to ③'s pinned shape less `_actor` (the fold moves it into the actor columns), and names no identifier the campus holds; every `page.sent` in the bundle, whatever its subject or arm, names no resident identifier, in the screen's scope as THE SCOPE says; the bundle's page events are the page rows' marks (read at ⑥b's checkpoint), each mark's seal once, and every bundled `page.sent` equals its own page's shape (built there) less `_actor`, under `system_job`/`paging.sweep`; each walk's two seals equal, whole, the shapes built from its queue row at ③, its notice and the seat that walked, on the notice's card; then the export, read once more by the seat and held as the first read was (its bytes, its events and its checkpoints included), carries the events the verifier passed, whole, and each page event in it has a drawn version-4 id's text, its page's card and the tenant | — |
+| ⑥b who walked | a second seat signs in and walks Nadia's ordinary last inch through the resolve route: 200 with `resolved_by` that seat, its headers screened and held, its answer held as ⑤'s is; one more after-hours beat opens nothing, leaves nothing standing and sends no page: as on ⑥'s beats, Wren's task has exactly its one high-need page under any kind, the tenant's page set is the one read right after the walk, and Wren's SMS row is still `failed`; the queue is empty; Nadia's one task is resolved by the second seat and never paged; Wren's history and her lane entry are unchanged; THE CHECKPOINT after the beat; then Nadia's task differs from its opening at ③ only in its resolution columns, which hold the second seat's walk (that seat, the reason it gave, a time), her events are her two seals and she holds no page | the same resolve again is 409, its headers held |
+| ⑦ the stranger | the export's bytes held before the published CLI reads exactly them: its headers screened and its body's length and type; its bytes read with every key kept and no key twice in one object, and equal to that parse's rendering, so the parse holds every character they carry; the three arrays it writes and no other key; every page event screened (its canonical bytes decoded); every Merkle leaf and checkpoint screened, each leaf its event's, both equal, whole, to the store's rows, and each id, digest, token and `seq` the text the export writes; every event equal, whole and type for type, to the store's row; every checkpoint, the stale prefixes too, bound: its card, the one whose events begin at its `seq_from`, and its range end, a `seq` of that card's events, by this file's own checks, beyond what the stranger's CLI asks; its root and its token by functions that CLI's file exports, the root recomputed from that card's leaves in range and the token verified over its range-bound digest against the CA; then each token's reply held whole, its serial number, policy and name pinned and only its nonce and genTime left to their formats; then GREEN in its own process with the CA and the head pinned; from the bundle alone, for Wren and for Nadia, one `restore_reach.opened` under `system_job`/`notify.restore_reach` and, at a later `seq`, one `restore_reach.resolved` under `human`/the seat that walked her (Wren: the seat; Nadia: the second seat), whose `opened_reason` and `high_need` are the `reason` and `high_need` her `restore_reach.opened` carries; one `page.sent` carries Wren's task under `system_job`/`paging.sweep`, its payload equal to ③'s pinned shape less `_actor` (the fold moves it into the actor columns), and names no identifier the campus holds; every `page.sent` in the bundle, whatever its subject or arm, names no resident identifier, in the screen's scope as THE SCOPE says; the bundle's page events are the page rows' marks (read at ⑥b's checkpoint), each mark's seal once, and every bundled `page.sent` equals its own page's shape (built there) less `_actor`, under `system_job`/`paging.sweep`; each walk's two seals equal, whole, the shapes built from its queue row at ③, its notice and the seat that walked, on the notice's card; then the export, read once more by the seat and held as the first read was (its bytes, its events and its checkpoints included), carries the events the verifier passed, whole, and each page event in it has a drawn version-4 id's text, its page's card and the tenant | — |
+| ⑦ every event pinned | after those holds, `_every_event_pinned`: every event the bundle carries, 32 of them, equals, whole and in any order, a row this file states from the campus, the fixture and the inputs it sent (a drawn id or a clock by its exact format), `seq` counts from one, and each is on her card and the tenant | — |
 
 **THE BRACKET.** Every beat this file takes, the approve beat inside
 `_approved` included, runs through `_beat`, which holds each page clock
@@ -39,7 +40,8 @@ that beat wrote inside it: a page row's new `sent_at`, `acked_at` or
 earlier than the database's clock read on this connection before the
 beat and no later than the beat's completion stamp
 (`spine.tenants.last_beat_at`, written after the page organ, the beat's
-last); a seal is also no earlier than the row staged just before it.
+last, itself held between the clocks read before and after the beat); a
+seal is also no earlier than the row staged just before it.
 
 **WHICH SIDE OF THE LINE.** Every human act is an HTTP route under a session
 cookie (approve, `/escalations`, resolve by the seat and, in a second
@@ -115,7 +117,10 @@ each under its walker, each walk's two seals pinned whole.
 every accept here is a fake's accept. The anchoring authority is the local
 test-TSA; doors 4506 and 4510 could not verify the verifier's OpenSSL path
 on CI's OpenSSL 3.0.x, and this file drives that same path (journey 3's own
-sentence, `test_journey_3_recipient_guided.py:115-117`). THE MIXED CLOCK,
+sentence, `test_journey_3_recipient_guided.py:115-117`). `_held_token`
+rebuilds each reply in the two forms measured, OpenSSL 3.0.13's and
+3.6.3's (they differ in the signing-certificate attribute alone); a
+third form turns this file red with no resident in it. THE MIXED CLOCK,
 said once: the beats run at the story's `NOW` for the window, while the
 page's clock runs on the database's `now()`.
 THE RESIDUAL: ⑥ drives later beats within minutes of the walk by the
@@ -178,21 +183,34 @@ ref, which is exempt in any case. Every body it reads through a parse
 (the lane, the queue, each export read) is first held byte for byte to
 that parse rendered as the routes render it, so the parse holds every
 character a person receives but the rendering's quotes, brackets,
-commas and colons. Each export read's every event is held whole to the
-store's row, each queue entry whole to its open task row, and every
-checkpoint is bound as the published verifier binds the current one.
-An encoding inside a value that already passes the whole pins, the raw-text
-checks and that binding is outside that claim: the random bits of a drawn id;
-one offset in a page's clocks inside THE BRACKET; and a verified token's
-content past its digest, set by the product's request (nonce, policy) or its
-signer (serial number, times, names), binary or text, in a token verified
-over its row's range-bound digest against the pinned CA, read here only as
-base64 text. A change in how the framework renders a body would turn this
-file red with no resident in it: the pin follows what the routes write today.
+commas and colons. Each walk's answer is held so too and is not
+screened: its parse is pinned whole to the seven keys its task sets.
+Each export read's every event is held whole to the store's row, each
+queue entry whole to its open task row, and every checkpoint bound as
+`_export` says. A hold to the store cannot vouch for what the store
+holds, so beside those holds each of these is also pinned to what the
+campus, the fixture or this file's inputs set: a queue entry's notice,
+reason and need (`_queue`); every event of the bundle
+(`_every_event_pinned`); and each token's reply, whole (`_held_token`).
+An encoding inside a value that already passes those pins, the raw-text
+checks and that binding is outside that claim, and these alone can hold
+one: the random bits of a drawn id; a clock held only to its exact text
+(one offset in a page's clocks inside THE BRACKET; a queue entry's
+`opened_at`, a walk's `resolved_at`, the report's provenance time and the
+notice's expiry, each held to its format, no more); and, in a token, its
+nonce and its genTime, the request's draw and the signer's clock, with no
+second record of either here, and its CMS signing time, a clock too, within
+a minute of that genTime. Each token's signature is the fixture key's over
+bytes held, verified. The two certificates a token must carry are the
+fixture's files as they stand after the lender's one trial sign. A change
+in how the framework renders a body, or a lawful change of a value pinned
+here, would turn this file red with no resident in it: the pins follow
+what the product writes today.
 
 **RED-FIRST — MEASURED at this file's head, on product bytes equal to base
-`7d9185ac`: each sabotage one change to one product file (two entries,
-to two: one of them, in its second file, only marks the beat) applied,
+`7d9185ac`: each sabotage one change to one product file (three entries,
+to two: two of them, in the second file, only mark the beat or read a row
+back) applied,
 the module run, the files restored with `git checkout` and
 their diff checked empty; every one red as one failure at the assertion
 it targets, except the five marked GREEN.** Where an entry's change
@@ -481,6 +499,69 @@ first, in the same leg.
   * the export route, from its second call on, writing each
     checkpoint's id with a resident's SMS endpoint after it → ⑦'s
     second read, the screen of its Merkle leaves and checkpoints;
+  * the walk's answer read through its parse: the resolve route adding
+    a key whose number token is a zero exponent followed by a resident's
+    digits → ⑤'s answer, its bytes against their parse's rendering;
+  * the resolve route adding, in compact JSON, a key holding a resident's
+    SMS endpoint in plain text → ⑤'s answer, its parse against her
+    task's seven keys;
+  * the resolve route adding that key to the second walk's answer alone
+    → ⑥b's answer, its parse against her task's seven keys;
+  * the routed owner written into the notice with a resident's digits
+    after it, spelled as letters → ③'s queue, an entry's notice against
+    what the campus and the approve set;
+  * the notice's urgency written as `routine` beside a draft that asked
+    `elevated` → the same assertion;
+  * the signer writing each token's serial number as a resident's eight
+    digits (the token verifies) → ⑦'s verified export, a token's serial
+    number against its issue order;
+  * the signer asking a policy with a resident's digits in its arcs (the
+    token verifies) → ⑦'s verified export, a token's policy;
+  * the signer issuing itself a certificate from the fixture's CA key,
+    a resident's digits in its name (the token verifies) → ⑦'s verified
+    export, a token's name;
+  * the signer adding a certificate whose name holds a resident's digits
+    (the token verifies) → ⑦'s verified export, the reply rebuilt whole;
+  * the dispatch's seal gaining a key holding a resident's SMS endpoint →
+    ⑦'s table of every event (that event's row);
+  * the refused leg's sealed detail gaining the resident's SMS endpoint
+    → the same table;
+  * the drafted work order's sealed digest written as a resident's digits
+    → the same table;
+  * the report's sealed commitment written as a resident's digits → the
+    same table;
+  * the drafted work order's sealed id with a resident's digits after it
+    → the same table, the id's format;
+  * eight more digits inside the fraction of the report's provenance
+    time → the same table, the clock's format;
+  * the member's last four digits, as microseconds, on the route's sealed
+    `ack_deadline` → the same table;
+  * an AI run's sealed actor with a resident's digits after its id → the
+    same table, the ref's format;
+  * the draft's seal staged twice, whole → the same table (an event it
+    does not state);
+  * the route's sealed classifying run a fresh version-4 id that names
+    no run → ⑦'s relations among the bundle's drawn ids;
+  * the beat's completion stamp written an hour ahead → ②'s beat inside
+    `_approved`, the stamp held between the two clocks;
+  * the ack policy's seed one minute higher, the product's reader and
+    this file's read agreeing (two files: one only proves the row) → ③'s
+    lane, the policy's minutes against the seed;
+  * the walk writing her row's resolve reason with a resident's digits
+    after it, her seal clean → ⑤'s row against what the walk said;
+  * the walk rewriting her row's opened reason, her seal clean → the
+    same assertion;
+  * the resolve act nulling every report's `reporter_ref` (no trigger
+    guards it) → ⑤'s answer's header screen, the identifiers' floor;
+  * the anchor writing beside each checkpoint another whose range begins
+    at the card's second event, over the same root and token → ⑦'s
+    verified export, a checkpoint's card;
+  * the queue route serving latin-1 bytes → ③'s queue read, its bytes as
+    UTF-8;
+  * the export route staging and folding one more event on its second
+    call only → ⑦'s second read against the bundle the verifier passed;
+  * the resolve route adding one header naming no resident on the second
+    walk's answer alone → ⑥b's header pin of that answer;
   * the walked check honouring a walk for an hour only, timed by the
     database's `now()` → GREEN: THE RESIDUAL above;
   * a high-need page's id keeping the version-4 and variant bits while
@@ -513,19 +594,32 @@ that writes an event id is refused first by the Merkle leaves' hold);
 the export reads' 200s (no hunk here fails that route); the lane's and the
 queue's header pins (no hunk here adds to either a header naming no
 resident), and the screens and pins of the cookieless reads' headers, of
-each repeat's headers and of the second walk's answer headers (the one
-header hunk on the resolve route is refused first at the first walk's
-answer); a body's bytes read as UTF-8 (no hunk here writes other bytes); a
-checkpoint's card (no hunk here writes a checkpoint whose range begins no
-card's events); the identifiers' floor at each read after ③ (no hunk here
-shrinks the roster the screen reads, and the schema refuses deleting a
-contact row); the second export read's pin and checkpoint binding, and ⑦'s
-check of that read against the bundle the verifier passed (of the two hunks
-here that change only the second read, one is refused first by its screen
-and one by its events hold); the queue's one array and the export's three;
-and, in the second export read, a Merkle leaf against its event, the
+each repeat's headers and of the second walk's answer screen (a hunk on a
+walk's answer is refused first at the first walk's, or at the second's
+header pin); the second export read's pin and checkpoint binding (of the
+hunks here that change only the second read, one is refused first by its
+screen, one by its events hold and one by ⑦'s check of that read against
+the bundle); the queue's one array and the export's three;
+in the second export read, a Merkle leaf against its event, the
 checkpoints against the store's and the arrays' text (each hunk here on the
-arrays is refused first in the first read, or by the second read's screen).
+arrays is refused first in the first read, or by the second read's screen);
+`card` and `notice` as drawn ids' text, a queue entry's task id (no hunk
+here moves one); Nadia's opening read at ③ (a CHECK refuses resolution
+columns on an open row, and ③'s queue pins its reason first); every task's
+card and every high-need task's notice in THE
+CHECKPOINT (a page off its task's card is refused first, and no hunk here
+moves a page and its task together off her card); a token's unread shape, its nonce's, genTime's and signing
+time's formats and the signing time's minute (no hunk here makes the signer
+write another shape or clock; each hunk on a token is refused first by its
+serial number, its policy, its name or its rebuild); in the table of every
+event, each row and field no hunk above moves, which is every field of
+`understand.step_completed`, `understand.abstained`,
+`understand.pipeline_completed`, `impact.assessed`, `notice.drafted`,
+`workorder.pushed`, `workorder.linked`, `report.stale_escalated`,
+`notice.approved`, `delivery.endpoint_suppressed` and `page.sent`, the
+walk seals (⑦ holds those first), and in the others the fields those hunks
+do not write; and the bundle's `seq`, ids, tenant and card checks (no hunk
+here moves one; a card-free event stops the verifier first).
 Nor is any hunk above refused first by these: a beat's empty errors;
 ①'s configured window, its after-hours reading and its one on-call
 contact; the lane's and the queue's 200s; ③'s two opened last inches,
@@ -547,6 +641,7 @@ import json
 import os
 import re
 import shutil
+import ssl
 import subprocess
 import sys
 import tempfile
@@ -603,6 +698,122 @@ QUEUE = ("task_id", "member_ref", "notice_id", "reason", "high_need",
 EVENT = ("event_id", "tenant_id", "seq", "card_id", "literal",
          "actor_type", "actor_ref", "payload", "canonical_bytes",
          "prev_hash", "row_hash")
+#: What ② reports: the text the report's sealed commitment covers.
+THE_REPORT = "Loop Hall south stair has no power and the landing is dark."
+#: Each resident's last inch: why it opens, whether she is high-need.
+OWED = {WREN: ("channel_failed", True), NADIA: ("endpoint_suppressed", False)}
+#: A clock an event's payload writes as `isoformat()`, anchored whole.
+ISO_CLOCK = re.compile(r"\A\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{6})?"
+                       r"[+-]\d\d:\d\d\Z")
+#: A token's genTime (`clock_precision_digits=0`) and its CMS signing time.
+GEN_TIME = re.compile(rb"\A\d{14}Z\Z")
+SIGNING_TIME = re.compile(rb"\A\d{12}Z\Z")
+#: The checkpoints' first serial number (`_held_token` says why).
+FIRST_SERIAL = 3
+
+
+def _der(raw):
+    """The DER elements lying side by side in `raw`, as (tag, body). It
+    only reads: `_reply` rebuilds what was read and the bytes are compared
+    whole, so nothing this could skip gets past that."""
+    out, i = [], 0
+    while i + 1 < len(raw):
+        tag, n = raw[i], raw[i + 1]
+        i += 2
+        if n & 0x80:
+            k = n & 0x7f
+            n, i = int.from_bytes(raw[i:i + k], "big"), i + k
+        out.append((tag, raw[i:i + n]))
+        i += n
+    return out
+
+
+def _at(raw, *path):
+    """The body at `path`, child by child."""
+    for p in path:
+        raw = _der(raw)[p][1]
+    return raw
+
+
+def _tlv(tag, *body):
+    """One DER element, its length in DER's shortest form."""
+    body = b"".join(body)
+    n = len(body)
+    wide = n.to_bytes((n.bit_length() + 7) // 8, "big")
+    return bytes([tag]) + (bytes([n]) if n < 0x80 else
+                           bytes([0x80 | len(wide)]) + wide) + body
+
+
+#: Object identifiers, as DER writes them: sha256; the fixture's policy
+#: (`local_tsa.py:36`, 1.2.3.4.1); signedData; the timestamp content type;
+#: rsaEncryption; and the CMS signed attributes.
+_PKCS9 = b"\x2a\x86\x48\x86\xf7\x0d\x01\x09"
+OID_SHA256 = b"\x60\x86\x48\x01\x65\x03\x04\x02\x01"
+OID_POLICY = b"\x2a\x03\x04\x01"
+OID_SIGNED_DATA = b"\x2a\x86\x48\x86\xf7\x0d\x01\x07\x02"
+OID_TST_INFO = _PKCS9 + b"\x10\x01\x04"
+OID_RSA = b"\x2a\x86\x48\x86\xf7\x0d\x01\x01\x01"
+OID_CONTENT_TYPE, OID_SIGNING_TIME = _PKCS9 + b"\x03", _PKCS9 + b"\x05"
+OID_MESSAGE_DIGEST = _PKCS9 + b"\x04"
+#: The fixture's signer as a directory name: `CN=Export TSA`
+#: (`local_tsa.py:15`'s default, `tsa_name=yes`).
+TSA_NAME = _tlv(0x30, _tlv(0x31, _tlv(0x30, _tlv(6, b"\x55\x04\x03"),
+                                      _tlv(0x0c, b"Export TSA"))))
+#: The signing-certificate attribute, the one element the two OpenSSLs
+#: measured write differently: 3.6.3's V2 over sha256, 3.0.13's over sha1.
+# ponytail: two forms, the two measured; a third turns this file red. Upgrade
+# path: read the form from the first stored token and hold the rest to it.
+ESS_FORMS = ((_PKCS9 + b"\x10\x02\x2f", hashlib.sha256),
+             (_PKCS9 + b"\x10\x02\x0c", hashlib.sha1))
+
+
+def _reply(tsa, ca, digest, serial, gen, nonce, signed_at, signature, ess):
+    """The bytes the fixture's authority writes for one checkpoint: status
+    granted, no status text; SignedData over the fixture's digest, the two
+    certificates as they stand on disk, one signer. Every element here is a
+    literal, the fixture's or computed; the three clock-or-draw elements and
+    the signature come in as read, each already held by `_held_token` or by
+    the verifying step."""
+    sha = _tlv(0x30, _tlv(6, OID_SHA256), b"\x05\x00")
+    tst = _tlv(0x30, b"\x02\x01\x01", _tlv(6, OID_POLICY),
+               _tlv(0x30, sha, _tlv(4, digest)), _tlv(2, bytes([serial])), gen,
+               _tlv(0x30, b"\x02\x01\x01"), b"\x01\x01\xff", nonce,
+               _tlv(0xa0, _tlv(0xa4, TSA_NAME)))
+
+    def attr(oid, value):
+        return _tlv(0x30, _tlv(6, oid), _tlv(0x31, value))
+    oid, hashed = ess
+    held = _tlv(0x30, _tlv(0x30, _tlv(0x30, _tlv(4, hashed(tsa).digest()))))
+    tbs = _der(_der(_der(tsa)[0][1])[0][1])
+    info = _tlv(0x30, b"\x02\x01\x01",
+                _tlv(0x30, _tlv(*tbs[3]), _tlv(*tbs[1])), sha,
+                _tlv(0xa0, *sorted((
+                    attr(OID_CONTENT_TYPE, _tlv(6, OID_TST_INFO)),
+                    attr(OID_SIGNING_TIME, signed_at),
+                    attr(OID_MESSAGE_DIGEST,
+                         _tlv(4, hashlib.sha256(tst).digest())),
+                    attr(oid, held)))),
+                _tlv(0x30, _tlv(6, OID_RSA), b"\x05\x00"), signature)
+    return _tlv(0x30, b"\x30\x03\x02\x01\x00", _tlv(
+        0x30, _tlv(6, OID_SIGNED_DATA), _tlv(0xa0, _tlv(
+            0x30, b"\x02\x01\x03", _tlv(0x31, sha),
+            _tlv(0x30, _tlv(6, OID_TST_INFO), _tlv(0xa0, _tlv(4, tst))),
+            _tlv(0xa0, tsa, ca), _tlv(0x31, info)))))
+
+
+class _Text:
+    """Equal only to a string its anchored pattern takes whole: how the
+    events' table states a drawn id or a clock, as raw text against the
+    exact format the product writes."""
+
+    def __init__(self, pattern):
+        self.pattern = pattern
+
+    def __eq__(self, other):
+        return isinstance(other, str) and bool(self.pattern.search(other))
+
+    def __repr__(self):
+        return f"<text {self.pattern.pattern}>"
 
 
 def _phone_forms(digits):
@@ -682,19 +893,23 @@ class UnavailableStaff(unittest.TestCase):
         a seal is also no earlier than the `created_at` of the tenant's
         row staged just before it in `staging_seq` order (0096). Every
         organ's transaction starts after that clock read, and every
-        staging write here is serial on one connection at a time."""
+        staging write here is serial on one connection at a time. The
+        stamp itself lies between the two clocks."""
         clock, _, held = self._page_clocks()
         out = worker.beat(self.conn, tenant_id=T1,
                           adapter=wire or loop.FakeWire(),
                           understanding=self._understanding(), sign=sign,
                           window_at=self.window, now=loop.NOW)
         self.assertEqual(out["errors"], {}, out)
-        _, stamp, now_held = self._page_clocks()
+        after, stamp, now_held = self._page_clocks()
         self.assertEqual(
             sorted((c for c in now_held - held
                     if not clock <= c[3] <= stamp
                     or c[4] is not None and c[3] < c[4]), key=str), [],
             "a page clock this beat wrote lies outside the beat")
+        # The stamp is the product's: it bounds nothing unless it is held.
+        self.assertTrue(clock <= stamp <= after,
+                        "the beat's completion stamp lies outside the beat")
         return out
 
     def _page_clocks(self):
@@ -735,7 +950,7 @@ class UnavailableStaff(unittest.TestCase):
         assignment (none is `assigned` on this campus); then each served
         page pinned by structure: addressed to the one on-call contact on
         the seam, its id a version-4 uuid, and its row's deadline its
-        sending plus the ack policy's minutes."""
+        sending plus the ack policy's minutes, themselves its seed's."""
         result = self.client.get("/api/console/dispatch")
         self.assertEqual(result.status_code, 200, result.text)
         self._names_no_resident(result.text, "the on-call's lane")
@@ -775,6 +990,10 @@ class UnavailableStaff(unittest.TestCase):
             self.assertEqual(row[7] - row[6], ack,
                              "a page deadline is not its sending plus the "
                              "policy's minutes")
+        # That row is the product's too: the minutes are its seed's
+        # (`0120_the_page_lane.sql:223`).
+        self.assertEqual(ack, timedelta(minutes=30),
+                         "the ack policy's minutes are not their seed's")
         return result.text, body["pages"]
 
     def _every_key(self, response, where):
@@ -833,7 +1052,13 @@ class UnavailableStaff(unittest.TestCase):
         type for type, to the open restore-reach task rows this file
         reads by its own SELECT in the route's query shape (its LEFT
         JOIN and its order), each clock the text the route writes for
-        the row's value; then the entries on `notice`."""
+        the row's value; then, since that SELECT reads what the product
+        wrote, every entry pinned to what sets it: its task id a drawn
+        id's text, its notice `notice`, the notice's owner the routed desk
+        (`test_living_loop.py:121`), its urgency what the stub's draft
+        asked (`_understanding`'s default), no harm correction, state
+        `notice_active` (`notify/send.py:1074`), and its reason and need
+        its resident's; then the entries on `notice`."""
         result = self.client.get("/api/console/escalations")
         self.assertEqual(result.status_code, 200, result.text)
         self._held_headers(result, "the escalations queue")
@@ -861,6 +1086,18 @@ class UnavailableStaff(unittest.TestCase):
             == json.dumps(held, sort_keys=True),
             f"the escalations queue is not the open restore-reach task "
             f"rows ({len(body['escalations'])} entries, {len(held)} rows)")
+        for e in body["escalations"]:
+            self.assertTrue(
+                (e["notice_id"], e["notice_owner_ref"], e["notice_urgency"],
+                 e["notice_harm_correction"], e["notice_state"])
+                == (notice, loop.DESK, "elevated", False, "notice_active"),
+                "a queue entry's notice is not what the campus and the "
+                "approve set")
+            self.assertTrue(
+                (e["reason"], e["high_need"]) == OWED.get(e["member_ref"]),
+                "a queue entry's reason and need are not its resident's")
+            self.assertRegex(e["task_id"], DRAWN_ID,
+                             "a queue entry's task id is not a drawn id's text")
         return [r for r in body["escalations"] if r["notice_id"] == notice]
 
     def _export(self, response, where, ca_path):
@@ -877,10 +1114,13 @@ class UnavailableStaff(unittest.TestCase):
         each id is a drawn version-4 id's text, each digest 32 bytes of
         base64, each token whole base64 text and each `seq` an integer;
         then every event equal, whole and type for type, to the store's
-        row read by this file's own SELECT; then every checkpoint bound
-        by the published verifier's own functions (its card, its range
-        end, its root, its token, each its own assertion, the checkpoint
-        named by position). Returns the parse."""
+        row read by this file's own SELECT; then every checkpoint bound,
+        each its own assertion, the checkpoint named by position: its card
+        and its range end by this file's own checks (the stranger's CLI
+        reads a row by root equality and binds a range only inside the
+        token's digest); its root and its token by functions that CLI's
+        file exports; then its token's reply held whole (`_held_token`).
+        Returns the parse."""
         self._held_headers(response, where)
         body = self._every_key(response, where)
         self.assertEqual(sorted(body), ["card_merkle", "checkpoints",
@@ -959,12 +1199,12 @@ class UnavailableStaff(unittest.TestCase):
             == json.dumps(store, sort_keys=True),
             f"{where}'s events are not the store's rows, whole "
             f"({len(body['events'])} events, {len(store)} rows)")
-        # Every checkpoint bound as the published verifier binds the one
-        # over a card's current root, by the verifier's own functions:
-        # its card, the one whose events begin at its `seq_from`; its
-        # range end, a `seq` of that card's events; its root, recomputed
-        # from that card's leaves in range, in `seq` order; its token,
-        # verified over its range-bound digest against the CA.
+        # Every checkpoint, each stale prefix too. Its card, the one whose
+        # events begin at its `seq_from`, and its range end, a `seq` of
+        # that card's events, are this file's own checks. Its root,
+        # recomputed from that card's leaves in range, in `seq` order, and
+        # its token, verified over its range-bound digest against the CA,
+        # use functions loaded from the verifier's file.
         from packages.spine.tests.test_third_party_verifier import VERIFIER
         spec = importlib.util.spec_from_file_location(
             "_published_verifier", VERIFIER)
@@ -998,7 +1238,61 @@ class UnavailableStaff(unittest.TestCase):
                     [ca_path], lambda *_: None),
                 f"{where}'s checkpoint {i} token does not verify over its "
                 "root and range")
+            self._held_token(base64.b64decode(cp["tsa1_ref"]), i, root, cp,
+                             verifier, where)
         return body
+
+    def _held_token(self, der, i, root, cp, verifier, where):
+        """Each stored reply against what the fixture's authority writes
+        (`local_tsa.py:36-38`), read as DER and never as a rendering. The
+        serial number is the row's place in issue order: the fixture's
+        file starts at `01`, openssl uses that value plus one, the signer's
+        one trial at boot (`worker.py`'s `assemble_signer`) takes 2 and
+        this card's checkpoints, in this file's order, take 3 upward; the
+        policy is `default_policy`; the name is the fixture's signer. Then
+        the nonce, the genTime and the signing time are held to their exact
+        formats, the signing time within a minute of the genTime; and the
+        whole reply must equal, byte for byte, the bytes `_reply` builds
+        from those and the fixture's two certificates, so an added or moved
+        element refuses, in a form that does not lean on either OpenSSL's
+        text. No message prints token bytes but the field it pins."""
+        try:
+            signed = _at(der, 0, 1, 1, 0)
+            fields = _der(_at(signed, 2, 1, 0, 0))
+            info = _der(_at(signed, 4, 0))
+            attrs = {_der(a)[0][1]: _der(a)[1][1] for _, a in _der(info[3][1])}
+            serial, policy, gen, nonce, name = (
+                fields[3][1], fields[1], fields[4], fields[7], fields[8])
+            signature = _tlv(*info[5])
+            at = _der(attrs[OID_SIGNING_TIME])[0]
+        except (IndexError, KeyError):
+            self.fail(f"{where}'s checkpoint {i} token is not the shape the "
+                      "fixture's authority writes")
+        self.assertEqual(int.from_bytes(serial, "big"), FIRST_SERIAL + i,
+                         f"{where}'s checkpoint {i} token's serial number is "
+                         "not its place in issue order")
+        self.assertEqual(policy, (6, OID_POLICY),
+                         f"{where}'s checkpoint {i} token's policy is not "
+                         "the fixture's")
+        self.assertEqual(name, (0xa0, _tlv(0xa4, TSA_NAME)),
+                         f"{where}'s checkpoint {i} token's name is not the "
+                         "fixture's signer's")
+        self.assertTrue(
+            gen[0] == 0x18 and GEN_TIME.search(gen[1])
+            and at[0] == 0x17 and SIGNING_TIME.search(at[1])
+            and nonce[0] == 2 and 1 <= len(nonce[1]) <= 9
+            and abs(datetime.strptime(gen[1].decode(), "%Y%m%d%H%M%SZ")
+                    - datetime.strptime(at[1].decode(), "%y%m%d%H%M%SZ"))
+            <= timedelta(minutes=1),
+            f"{where}'s checkpoint {i} token's clocks or nonce are not their "
+            "exact format")
+        digest = verifier.checkpoint_digest(root, cp["seq_from"], cp["seq_to"])
+        self.assertTrue(
+            der in [_reply(*self._certs, digest, FIRST_SERIAL + i, _tlv(*gen),
+                           _tlv(*nonce), _tlv(*at), signature, ess)
+                    for ess in ESS_FORMS],
+            f"{where}'s checkpoint {i} token is not, whole, the reply the "
+            "fixture's authority writes")
 
     def _stranger(self, card, ca_path):
         """THE STRANGER, this file's own step, carrying the living loop's
@@ -1122,20 +1416,24 @@ class UnavailableStaff(unittest.TestCase):
         #   * in each queue entry, its own resident's `member_ref`, in any
         #     case: the entry is keyed to her by design, on the gated
         #     escalations surface; each entry is held whole to its task
-        #     row, and ③ pins an entry's ref, reason and need;
+        #     row, and every read pins an entry's reason and need to its
+        #     ref, one of the two this campus owes;
         #   * the restore-reach task rows (`_history`'s, and the
         #     checkpoint's high-need read joined to its notice, three ids)
         #     and the two seals of each walk: each is keyed to its own
         #     resident by design; ③ to ⑥b hold the rows against earlier
         #     reads, and ⑦ pins each walk's two seals' payloads, card and
         #     actors;
-        #   * the bundle's other events: none a page record; each is held
-        #     whole to the store's row (the walk seals, pinned above,
+        #   * the bundle's other events: none a page record, so unscreened;
+        #     each is held whole to the store's row and then, field by
+        #     field, to the table in `_every_event_pinned` (the walk seals
         #     carry a resident's ref by design, which is why the export's
         #     whole text is never needled);
-        #   * the two resolve answers' bodies: `resolved_by` alone, pinned
-        #     to the seat that walked; each repeat's body, its status alone
-        #     (their headers are screened and held);
+        #   * each walk's answer's body: not screened, because nothing is
+        #     left to read: its bytes are held to their parse and that parse
+        #     whole to the seven keys her task sets, `resolved_at` the exact
+        #     text of her row's value; each repeat's body, its status alone
+        #     (the headers of both are screened and held);
         #   * the borrowed delivery read `_rows`: one state, pinned;
         #   * the folded page seals `_page_seals` reads: a subject id each,
         #     to select (their staged rows are scanned);
@@ -1148,18 +1446,44 @@ class UnavailableStaff(unittest.TestCase):
         #     the lenders): the lender reads them and this file may not
         #     change it, and a sign-in's answer sets a session cookie whose
         #     value is random by design;
-        #   * in each checkpoint's token, what the product's request (nonce,
-        #     policy) or its signer (serial number, times, names) sets: it is
-        #     needled as base64 and verified over its row's range-bound digest
-        #     against the pinned CA; the rest is outside the claim (THE SCOPE);
+        #   * in each checkpoint's token, the nonce and the genTime, the
+        #     request's draw and the signer's clock, with no second record
+        #     of either here: each is needled as base64 and held to its
+        #     exact format, and an encoding inside either is outside the
+        #     claim (THE SCOPE). Every other element is pinned or rebuilt
+        #     (`_held_token`): the signing time is a clock too, held to its
+        #     format and to a minute of the genTime, and the signature is
+        #     the fixture key's over bytes held, verified;
         #   * the clock, count, policy and chain-head reads, the Merkle,
         #     checkpoint, event and task-row store reads that hold the
         #     export and the queue whole, and the beat's own counts:
         #     clocks, counts, the policy's minutes, sequences, ids and
         #     digests, each held against what it pins, none free text;
+        #   * the envelope's salt and the report's received second, read
+        #     only to state two digests of the events' table, and the
+        #     authority's two certificates, read to state its tokens' bytes:
+        #     the fixture's or the store's own, none a record served;
         #   * the verifier's output, which the stranger step reads for its
         #     verdict: the published CLI's words about the bundle, not a
         #     record.
+        # Every hold whose right side the product itself wrote, listed
+        # with what stands behind it. An expected value: the lane's
+        # contact, channel and deadline (the on-call, the seam, the seed's
+        # minutes); the queue's notice fields, reason and need; a walk's
+        # answer, her row and page at ⑤ and Nadia's opening at ③; each
+        # task's card and notice; every staged and bundled `page.sent`; the
+        # beat's stamp; each token's elements; every field the events'
+        # table states. A reason: a drawn id, which keeps no second record,
+        # held to its text or by its `uuid` column (a page's, task's, notice's, card's, event's,
+        # checkpoint's or staged row's; an AI run's, the impact snapshot's,
+        # the work order's and its link's, the approval's, a delivery's); a
+        # clock, by its exact text, and THE BRACKET where it applies; a
+        # body's bytes and length, against its own parse; a Merkle leaf,
+        # root, chain hash or canonical bytes, computed over what is held and
+        # recomputed here or by the verifier; the head the verifier is handed,
+        # its chain's last row; the floor and each later read against ③, ⑤
+        # or ⑦'s first (the page set, her lane entry, `_history`, the second
+        # export read), whose property is that it does not move.
         # Base64 text can hold a `+` and eight digits by chance (the
         # over-refusal `pii.py` discloses at the E.164 branch), so every
         # base64 field (an event's three, a leaf's hash, a checkpoint's
@@ -1226,9 +1550,11 @@ class UnavailableStaff(unittest.TestCase):
         (the text `_page` seals). (iv) Each staged page seal's row is on
         its page's card and the tenant, and the raw text of every page
         row and of every staged page seal's row, its payload's text
-        included, is screened, in the scope THE SCOPE states. Returns
-        the marks, as (page id, literal, time), and the shapes by page
-        id."""
+        included, is screened, in the scope THE SCOPE states. (v) Each
+        task's card is her card and each high-need task's notice the
+        approved one, since (ii) and (iii) read both from the product's
+        rows. Returns the marks, as (page id, literal, time), and the
+        shapes by page id."""
         with self.conn.cursor() as cur:
             cur.execute("SELECT page_id::text, subject_kind, subject_id::text,"
                         " card_id::text, sent_at, ack_deadline, acked_at, "
@@ -1315,7 +1641,179 @@ class UnavailableStaff(unittest.TestCase):
             "a staged page seal's row is not on its page's card and tenant")
         for where, text in texts:
             self._names_no_resident(text, where)
+        self.assertEqual(
+            {c for kind in tasks.values() for c, _ in kind.values()}
+            | {d["notice_id"] for _, d in tasks[HIGH_NEED].values()},
+            {str(self._card), self._notice},
+            "a task is not on her card, or a high-need task not on the "
+            "approved notice")
         return marks, shapes
+
+    def _every_event_pinned(self, events, card, notice, walkers, shapes):
+        """Every event of the verified bundle against what sets it. The
+        events hold in `_export` compares each with the store's row, and
+        the product writes that row too. So: `seq` counts from one, each
+        event is on her card and the tenant with a drawn id's text; then
+        the bundle equals, whole and in any order, the table below, each
+        row stated from the campus, the fixture and the inputs this file
+        sent, a drawn id or a clock by its exact format; then the relations
+        a format cannot state. The two digests re-express a line of the
+        product, the only way they have an expected value: the commitment
+        (`store/envelope.py:44-46`), over the report this file sent and the
+        salt its envelope row holds, and the packet's (`workorder/store.py
+        :96-117`), over the packet the fixture composes and the report row's
+        received second; each is a read beside the table. The canonical bytes
+        and the two chain hashes are not stated: the verifier's process
+        recomputes them from what is. A failing row's message names its
+        literal and no value."""
+        self.assertEqual(
+            [(e["seq"], e["tenant_id"], e["card_id"], bool(
+                DRAWN_ID.search(e["event_id"]))) for e in events],
+            [(n + 1, str(T1), str(card), True) for n in range(len(events))],
+            "the bundle's envelopes are not one card's, counted from one")
+        drawn, clock = _Text(DRAWN_ID), _Text(ISO_CLOCK)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT dek_id::text, wrapped_dek FROM "
+                        "spine.dek_registry WHERE tenant_id=%s AND card_id=%s "
+                        "AND data_class='report_content'", (T1, card))
+            [(dek, salt)] = cur.fetchall()
+            cur.execute("SELECT to_char(received_at AT TIME ZONE 'UTC', "
+                        "'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') FROM spine.reports "
+                        "WHERE tenant_id=%s AND card_id=%s", (T1, card))
+            [(received,)] = cur.fetchall()
+        # ponytail: both digests re-express a product line here, so a lawful
+        # change of the packet's shape turns this red. Upgrade path: a packet
+        # read from the store, which the store does not keep today.
+        absent = ["issue_description", "recommended_first_action",
+                  "missing_information", "affected_people"]
+        packet = hashlib.sha256(json.dumps(
+            {"card_id": str(card), "locations": [loop.HALL],
+             "priority": "normal", "received_at": received, "report_count": 1,
+             "graph_release": loop.RELEASE, "elevated": False,
+             "unresolved_count": 0, "absent_fields": absent},
+            sort_keys=True).encode()).hexdigest()
+        key = f"{T1}:{card}:contract/v1:g0"
+        deadline = (loop.NOW + timedelta(minutes=5)).isoformat()
+        model = {"ai_run_id": drawn, "model_requested": "stub-model",
+                 "model_served": None,
+                 "model": {"id": "stub-model", "version": "v0"}}
+        sent = {"delivery_id": drawn, "wire": "fake", "channel": "sms"}
+        table = [
+            ("report.received", "human", j2.REPORTER, {
+                "channel": "member_web", "tier": "unverified",
+                "provenance": {"source": "member_web", "chain": "direct",
+                               "time": clock},
+                "tripwire": {"version": "v1.6", "hit": False},
+                "content_commitment": {
+                    "alg": "sha256-salted-v1", "dek_ref": dek,
+                    "hex": hashlib.sha256(
+                        bytes(salt) + THE_REPORT.encode()).hexdigest()}}),
+            *[("understand.step_completed", "ai_run", drawn,
+               {**model, "step": step})
+              for step in ("u1", "u2", "u3", "u4", "u6", "u7", "u8")],
+            ("understand.abstained", "ai_run", drawn,
+             {**model, "step": "u5", "cause": "not_dispatched"}),
+            ("understand.pipeline_completed", "system_job",
+             "understand.pipeline", {"steps_degraded": [],
+                                     "gated_at_u1": False,
+                                     "needs_operator": False}),
+            ('route.resolved', "system_job", 'route.resolve', {
+                "owner_ref": loop.DESK, "backups": [],
+                "issue_class": "utility.electric_power",
+                "issue_class_run": drawn, "accepted_sla_minutes": 30,
+                "ack_deadline": deadline, "graph_release": loop.RELEASE,
+                "rule_path": [[loop.HALL, "route_to", loop.DESK]],
+                "reached": [loop.HALL], "unknown_entities": []}),
+            ("impact.assessed", "system_job", "criteria.assess", {
+                "snapshot_id": drawn, "recipient_count": 4,
+                "criteria_version": "criteria/v1",
+                "graph_release_ref": loop.RELEASE,
+                "truncated_at_depth": False,
+                "coverage_gap": ['registration', "role"],
+                **dict.fromkeys(
+                    ("unfollowed", "unknown_seeds",
+                     "included_without_named_relation", "stale_sources",
+                     "entities_without_people",
+                     "entities_whose_people_were_all_excluded",
+                     "entities_whose_declarations_were_all_revoked",
+                     "possible_ref_case_mismatch",
+                     "possible_member_ref_case_mismatch"), [])}),
+            ("notice.drafted", "system_job", "notify.compose",
+             {"notice_id": notice, "audience_idx": 0}),
+            ("workorder.drafted", "system_job", "workorder.draft", {
+                "wo_id": drawn, "packet_sha256": packet,
+                "idempotency_key": key, "contract_version": "contract/v1",
+                "elevated_minimal": False, "absent_fields": absent}),
+            ("workorder.pushed", "system_job", "workorder.push",
+             {"wo_id": drawn, "packet_sha256": packet,
+              "idempotency_key": key}),
+            ("workorder.linked", "system_job", "workorder.link",
+             {"wo_id": drawn, "their_ref": drawn}),
+            ('report.stale_escalated', "system_job", 'escalation.sweep', {
+                "resolve": "owner_assigned", "card_id": str(card),
+                "clock": "ack_deadline", "deadline": deadline,
+                "kind": WAITING_KIND, "task_id": drawn}),
+            *[("page.sent", "system_job", "paging.sweep",
+               {k: v for k, v in shape.items() if k != "_actor"})
+              for shape in shapes.values()],
+            ("notice.approved", "human", SEAT,
+             {"approval_id": drawn, "notice_id": notice}),
+            ("notice.dispatched", "system_job", "notify.send", {
+                "notice_id": notice, "expiry": clock, "signed_count": 4,
+                "recipient_count": 4, "withdrawn_count": 0,
+                "channels": {"sms": {"deferred_until": None,
+                                     "reason": None}}}),
+            ("delivery.endpoint_suppressed", "system_job", "notify.send",
+             {"notice_id": notice, "member_ref": NADIA, "channel": "sms",
+              "why": "opted_out"}),
+            *[("delivery.state_changed", "system_job", "notify.send",
+               {**sent, "from": was, "to": now, "detail": said})
+              for was, now, said in (
+                  ("queued", "sending", None), ("queued", "sending", None),
+                  ("queued", "sending", None),
+                  ("sending", "gateway_accepted", None),
+                  ("sending", "gateway_accepted", None),
+                  ("sending", "failed", "the carrier refused this number"))],
+        ]
+        for task, (who, (why, need), said, walker) in walkers.items():
+            opening = {"task_id": task, "notice_id": notice,
+                       "member_ref": who, "high_need": need}
+            table += [("restore_reach.opened", "system_job",
+                       "notify.restore_reach", {**opening, "reason": why}),
+                      ("restore_reach.resolved", "human", walker,
+                       {**opening, "opened_reason": why, "resolved_by": walker,
+                        "resolved_reason": said})]
+        # ponytail: any order, because each row's content is what this pins
+        # and `seq` only counts. Upgrade path: state the rows in `seq` order
+        # the day a reordering of the chain is a claim this file makes.
+        left = [(e["literal"], e["actor_type"], e["actor_ref"], e["payload"])
+                for e in events]
+        for row in table:
+            self.assertTrue(row in left, f"no event of the bundle is this "
+                            f"table's row for {row[0]}")
+            left.remove(row)
+        self.assertEqual([e[0] for e in left], [],
+                         "the bundle holds an event this table does not state")
+        of = {}
+        for e in events:
+            of.setdefault(e["literal"], []).append(e)
+        runs = of["understand.step_completed"] + of["understand.abstained"]
+        [route], [stale] = of['route.resolved'], of['report.stale_escalated']
+        [arm_one] = [e for e in of["page.sent"]
+                     if e["payload"]["subject_kind"] != HIGH_NEED]
+        delivered = [e["payload"]["delivery_id"]
+                     for e in of["delivery.state_changed"]]
+        [classifier] = [e for e in runs if e["payload"]["step"] == "u2"]
+        self.assertEqual(
+            ([e["actor_ref"] for e in runs], route["payload"]["issue_class_run"],
+             len({e["payload"]["wo_id"] for lit in ("drafted", "pushed", "linked")
+                  for e in of[f"workorder.{lit}"]}),
+             stale["payload"]["task_id"], sorted(delivered.count(d) for d in delivered)),
+            ([e["payload"]["ai_run_id"] for e in runs],
+             classifier["payload"]["ai_run_id"], 1,
+             arm_one["payload"]["subject_id"], [2] * len(delivered)),
+            "the bundle's drawn ids do not hold the relations the product "
+            "writes them in")
 
     def test_an_UNREACHED_HIGH_NEED_RESIDENT_PAGES_THE_ON_CALL_ONCE_and_a_WALKED_LAST_INCH_STAYS_WALKED_THROUGH_THE_RUNS_LATER_BEATS(  # noqa: E501
             self):
@@ -1331,9 +1829,16 @@ class UnavailableStaff(unittest.TestCase):
 
         # ── ② THE AUTHORIZED NOTICE: the seat approves the draft (200).
         sign, _, ca_path = self._authority()
-        card, notice = self._approved(
-            "Loop Hall south stair has no power and the landing is dark.",
-            sign)
+        # The authority's two certificates, read before any beat, as the
+        # files stand once the lender's one trial sign has returned.
+        self._certs = []
+        for name in ("tsa.crt", "ca.crt"):
+            with open(os.path.join(os.path.dirname(ca_path), name)) as f:
+                self._certs.append(ssl.PEM_cert_to_DER_cert(f.read()))
+        card, notice = self._approved(THE_REPORT, sign)
+        self.assertRegex(str(card), DRAWN_ID, "the card is not a drawn id")
+        self.assertRegex(notice, DRAWN_ID, "the notice is not a drawn id")
+        self._card, self._notice = card, notice
 
         # ── ③ THE DISPATCHING BEAT: the carrier refuses Wren's number.
         sent = self._beat(wire=loop.FakeWire(refuse={loop.EP[WREN]}),
@@ -1405,6 +1910,14 @@ class UnavailableStaff(unittest.TestCase):
             "shape")
         dispatched_pages = self._page_set()
         self._every_page_bound()
+        # Her last inch as it opened, read at the top of ③ and held by ⑥
+        # and ⑥b against itself: its first read against what sets it.
+        self.assertTrue(
+            ([t[:6] for t in nadia_opening[0]], nadia_opening[1],
+             nadia_opening[2])
+            == ([(nadia_task, "endpoint_suppressed", False, None, None, None)],
+                [], [("restore_reach.opened", nadia_task)]),
+            "the other last inch did not open as the queue says")
 
         # ── ④ ONCE, BEFORE THE WALK: no second page, no second task.
         once = self._beat(sign=sign)
@@ -1425,7 +1938,8 @@ class UnavailableStaff(unittest.TestCase):
         first = self.client.post(walk, json=reason)
         self.assertEqual(first.status_code, 200, first.text)
         self._held_headers(first, "the walk's answer")
-        self.assertEqual(first.json()["resolved_by"], SEAT)
+        answer = self._every_key(first, "the walk's answer")
+        self.assertEqual(answer["resolved_by"], SEAT)
         again = self.client.post(walk, json=reason)
         self.assertEqual(again.status_code,
                          409, "the walk was recorded twice")
@@ -1438,6 +1952,19 @@ class UnavailableStaff(unittest.TestCase):
         self.assertEqual(after_walk[0][0][2:4], (True, SEAT))
         self.assertEqual(len(after_walk[1]), 1)
         walked_pages = self._page_set()
+        # Her row and page as ⑥ will hold them, against what set them; and
+        # the walk's answer, whole, its clock her row's exact text.
+        self.assertTrue(
+            (after_walk[0][0][:2], after_walk[0][0][4], after_walk[1])
+            == ((wren_task, "channel_failed"), reason["reason"],
+                [(page[0], wren_task, "seam")]),
+            "her walked row or page is not what the walk and the beat set")
+        self.assertTrue(
+            answer == {"task_id": wren_task, "notice_id": notice,
+                       "member_ref": WREN, "reason": "channel_failed",
+                       "high_need": True, "resolved_by": SEAT,
+                       "resolved_at": after_walk[0][0][5].isoformat()},
+            f"the walk's answer is not her task's seven keys ({sorted(answer)})")
 
         # ── ⑥ WALKED STAYS WALKED, AFTER HOURS.
         for _ in range(3):
@@ -1479,7 +2006,8 @@ class UnavailableStaff(unittest.TestCase):
         second = self.client.post(told, json=met)
         self.assertEqual(second.status_code, 200, second.text)
         self._held_headers(second, "the second walk's answer")
-        self.assertEqual(second.json()["resolved_by"], loop.OTHER_SEAT)
+        answered = self._every_key(second, "the second walk's answer")
+        self.assertEqual(answered["resolved_by"], loop.OTHER_SEAT)
         again = self.client.post(told, json=met)
         self.assertEqual(again.status_code, 409,
                          "the second walk was recorded twice")
@@ -1515,6 +2043,13 @@ class UnavailableStaff(unittest.TestCase):
              [("restore_reach.opened", nadia_task),
               ("restore_reach.resolved", nadia_task)]),
             "her last inch differs from its opening past the second walk")
+        self.assertTrue(
+            answered == {"task_id": nadia_task, "notice_id": notice,
+                         "member_ref": NADIA, "reason": "endpoint_suppressed",
+                         "high_need": False, "resolved_by": loop.OTHER_SEAT,
+                         "resolved_at": held[0][0][5].isoformat()},
+            "the second walk's answer is not her task's seven keys "
+            f"({sorted(answered)})")
         self._sign_in()
 
         # ── ⑦ THE STRANGER: the route's export, its bytes held whole and
@@ -1620,6 +2155,12 @@ class UnavailableStaff(unittest.TestCase):
                              (card_of.get(e["payload"]["page_id"]), str(T1)),
                              "a bundled page event is not on its page's "
                              "card and tenant")
+        self._every_event_pinned(
+            events, card, notice,
+            {task: (who, OWED[who], said, walker) for task, (who, _, _, said),
+             walker in ((wren_task, walks[wren_task], SEAT),
+                        (nadia_task, walks[nadia_task], loop.OTHER_SEAT))},
+            shapes)
 
 
 if __name__ == "__main__":
