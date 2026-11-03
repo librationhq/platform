@@ -27,6 +27,8 @@
 # their own. What such a death leaves stands until the shard runner's sweep or
 # the next `start_db()` under that worker id removes it by name; under a worker
 # id no runner owns and nothing runs again, nothing does.
+# ponytail: a host-wide reaper of these names is the upgrade, if such leftovers
+# are ever measured to pile up.
 import atexit
 import hashlib
 import os
