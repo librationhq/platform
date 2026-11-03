@@ -934,8 +934,9 @@ def check_person_data(base: str, head: str, paths: list[str], pii,
 
 # ── 6 · the T3 trail only grows, stays chained, and moves with its acts ──────
 
-#: The T3 trail (3_Engineering.md:2248's interim log, kept here since rulings
-#: 68 and 82 left the vault copy without an agent writer) and its verifier.
+#: The T3 trail (3_Engineering.md:2248's interim log) and its verifier. Rulings
+#: 68 and 82 left the vault copy without an agent writer; this file is the
+#: trail's home from the landing that adds it to main.
 TRAIL = "exchange/T3_TRAIL.md"
 TRAIL_VERIFIER = "evals/t3_trail.py"
 
