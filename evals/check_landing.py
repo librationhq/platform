@@ -945,9 +945,10 @@ TRAIL_VERIFIER = "evals/t3_trail.py"
 #: part is not listed here. It is SEALED as tools/session.py defines it, read
 #: at both ends of the range and joined, so a range cannot ungovern a sealed
 #: path by deleting it from that list in the same range. And a range whose
-#: tools/session.py lists different SEALED paths at its two ends touches the
-#: governed set by that change alone, so the landing that seals or un-seals
-#: a path carries a row too.
+#: tools/session.py lists different SEALED paths at its two ends, as
+#: `sealed_at` reads them (the first plain `SEALED = …` assignment), touches
+#: the governed set by that change alone, so the landing that adds a path to
+#: that list or removes one carries a row too.
 GOVERNED_FILES = frozenset({"exchange/STANDING_AUTHORITY.md",
                             "exchange/PRESUMED_RULINGS.md",
                             "1_Vision.md", "3_Engineering.md"})
@@ -990,8 +991,8 @@ def sealed_at(sha: str, tree: frozenset) -> frozenset:
     list, a number); a literal that cannot be built (`TypeError`, such as a
     set holding a list); a value that is not a literal (`ValueError`) or a
     file that does not parse (`SyntaxError`); and a file that binds no
-    `SEALED` as above. So no reading of `SEALED` can shrink what check 6
-    governs."""
+    `SEALED` as above. So the kind of literal `SEALED` is bound to can never
+    shrink what check 6 governs; what this reading leaves out is said above."""
     if "tools/session.py" not in tree:
         return frozenset()
     try:
@@ -1031,16 +1032,20 @@ def check_trail(base: str, head: str, paths: list[str], session,
     tools/session.py, `SEALED` is read at both ends by `sealed_at`, never by
     executing the file. If the two readings list different paths, the range
     touches the governed set, listed as tools/session.py with the count of
-    paths removed and added, so sealing a path and un-sealing one each need
-    a row. A range that does not touch tools/session.py reads no extra blob.
+    paths removed and added, so adding a path to that list and removing one
+    each need a row. A range that does not touch tools/session.py reads no
+    extra blob. Both readings are the first plain assignment only: a later
+    rebinding of `SEALED` changes neither, so a path sealed only through one
+    can be sealed and freed again with no row, and one freed only through one
+    stays governed through the base's reading.
 
     WHO CAN CAUSE EACH REFUSAL. Every one below is the pull request's: it
     deletes or rewrites the trail, breaks the chain, writes bytes the verifier
     rejects, deletes `evals/t3_trail.py` or makes its loading raise an
     `Exception` (`load()` refuses), edits tools/session.py so that its
     `SEALED` is not a literal list, tuple or set of strings (`sealed_at`
-    refuses), or touches a governed path, or changes which paths `SEALED`
-    lists, with no row.
+    refuses), or touches a governed path, or changes which paths `SEALED`'s
+    first plain assignment lists, with no row.
     None is a could-not-judge, so each exits 1; the ceiling below names how a
     pull request can end this program with exit 0 instead. Under a UTF-8
     locale, bytes that are not UTF-8 never reach this check: `run()` reads
@@ -1069,6 +1074,10 @@ def check_trail(base: str, head: str, paths: list[str], session,
     sealed = frozenset(session.SEALED) | sealed_at(base, trees[base])
     touched = sorted(p for p in paths if p in sealed or p in GOVERNED_FILES
                      or RULINGS_FILE.fullmatch(p))
+    # ponytail: SEALED's first plain assignment at each end, never the value
+    # Python binds, so a later rebinding is unseen (measured: a path sealed
+    # only through one comes and goes with no row). Upgrade: have sealed_at
+    # refuse a tools/session.py that binds SEALED more than once.
     if "tools/session.py" in paths:
         was, now = sealed_at(base, trees[base]), sealed_at(head, trees[head])
         if was != now:

@@ -1467,8 +1467,8 @@ class TheTrailCheck(unittest.TestCase):
     breaks the chain; a governed file is moved out of its path; `SEALED` is
     shrunk in the same range that edits the path it dropped; `SEALED` is
     bound, where check 6 reads it, to anything but a literal list, tuple or
-    set of strings; and a range changes which paths `SEALED` lists with no
-    row. Each refusal
+    set of strings; and a range changes which paths `SEALED`'s first plain
+    assignment lists with no row. Each refusal
     the pull request can cause exits 1, within the ceiling that check 6's
     docstring discloses and no test here asserts. Two routes in that ceiling
     end the checker with status 0 instead, with no check line printed: a
