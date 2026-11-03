@@ -1,0 +1,406 @@
+# The manifest of RULINGS-RECORD-A42, a new file setting down as rulings the ten things the founder chose in one
+# sitting, for the landing engine (tools/landing, ruling 278).
+#
+# It sits in the unit's own tree, so it cannot name its own tip: `tip = "self"`, and the hand passes `--tip <sha>`,
+# the head of [unit].branch on origin, which the engine checks by ls-remote.
+#
+# The name. The id, the door tag and the glob take the unit's own name in capitals. The glob is bounded by dashes and
+# reads the session folder's top level, so it matches no saved name of any earlier unit whose tag begins with
+# RULINGS, whether that name sits at the top level or in a folder below it, nor any other manifest's saved names,
+# and none of this unit's names matches another manifest's glob.
+#
+# The signing door: a banner door that reads the dry run's PACKAGE line, its report named
+# DOOR-RULINGS-RECORD-A42-banner[-rN]-NNNN.md ([records].door_tag) and naming the final maker's report by its file
+# name. `signing_door` is absent at dry and named before `run`. The banner door that read the earlier prep's package
+# is not this package's signing door; its report is in the lane like any other door's.
+#
+# The final maker: the report of the landing-prep maker whose commit is the unit's tip, the latest to change this
+# manifest, saved by the hand after that commit, so its sha256 is pinned at the dry run ("at-dry", admitted only
+# with `tip = "self"`). Every save opens with the line "*Saved verbatim from the report of <role> <N> on
+# RULINGS-RECORD-A42; nothing below this line is added or removed.*", then one empty line, then the report's bytes
+# unchanged. A save's name gives the vantage of a door
+# (precheck, ordinary, bypass or banner), then -rN- for the unit's later round (the doors' later round read the cure's
+# head; the later makers' rounds are the cure and its finishing, and the prep's later round is the prep's own cure),
+# then the worker; the prep makers' names say prep.
+#
+# The lane names the reports whose text the ruling-241 screen finds clean in file mode, with no private reference
+# and a passing person-data guard; the reports named under not_carried stay out, each with its own reason. The final
+# maker's report and the signing door's report are named where the engine names them, never here; the earlier prep
+# maker's report, whose commit added this manifest, is in the lane. One precheck on the unit was stopped by the hand
+# before it wrote a report, so there is nothing of it to name.
+#
+# The basis. The unit's own file says its landing rests on the road ruling 275 set (a rulings file reaches the
+# repository alone, before any landing cites it) and on the standing records process for later rulings files at
+# exchange/RULINGS_2026-10-16.md:21, with the founder's dated choices in session. The engine reads no heading on that
+# second line (its form is not one of the engine's heading forms), so it can be neither a cite nor the basis's
+# ruling, and the law list cannot hold it; the statement therefore names it by its date alone, with neither its
+# number nor its file and line, so that every ruling the texts cite by file and line is in the law list. The
+# founder's choices are kept in the hand's own
+# record of that session, which is not in the repository, and the unit's file records them; no ruling is cited for
+# them here.
+#
+# The rulings the unit records are not in [unit].rulings and have no cite: no rulings file on the base heads them,
+# and the engine refuses a ruling number that no line on the base heads (rule 36); the file names its own numbering
+# as following the highest number on the base, a step the hand re-checks when the landing runs. Of the earlier
+# rulings the file names, [unit].rulings lists those whose lines the engine reads as their heading: the earlier
+# ruling the file names as narrowly overruled sits on a numbered-list line the engine does not read as a heading,
+# and the engine's own map gives that number to another file's heading, so no cite for it is typed, and the hand's
+# paragraph names it with neither its number nor its file and line; the standing records process is named above.
+#
+# The first prep added this one file to the unit's branch; the second prep changed this file alone. Neither changed
+# anything else in the tree.
+
+[unit]
+id = "RULINGS-RECORD-A42"
+title = "ten decisions the founder took in one sitting, written down as numbered rulings in a new file of their own"
+branch = "claude/rra42-prep-7077"
+tip = "self"
+base = "029dfb7f175f6b45dd6539b794fff385b06fb052"
+rulings = "275 241 287"
+
+[deps]
+# ruling 282: nothing beyond what the engine reads at the run; the unit adds no migration, no settings row, no
+# register entry and moves no sealed path.
+
+[merge]
+mechanics = "merge"
+
+[basis]
+kind = "founder"
+date = "2026-10-13"
+ruling = 275
+cite = "exchange/RULINGS_2026-10-13.md:49"
+statement = "a file of rulings goes to the repository by itself, in a separate landing resting on what he decided and when, and only after that may another unit cite what it holds; a later choice of his, of the sixteenth of October, makes that path a standing one for every later file of rulings, and this landing follows it for the file that sets down his later choices"
+session = "https://claude.ai/code/session_01RY4PqMGdXLPUnMFHHEmPek"
+co_author = "Claude Opus 5.5"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-13.md"
+line = 49
+opening = "**275 — "
+what = "the road a rulings file takes to the repository, alone and before any landing cites it, which the unit's own file names as its landing's basis"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-11.md"
+line = 29
+opening = "**Ruling 241 — "
+what = "the form the recorded file keeps, where his own words appear solely as the clauses that operate and the rest is the record's own wording"
+
+[[basis.cites]]
+file = "exchange/RULINGS_2026-10-14.md"
+line = 33
+opening = "**287 — "
+what = "the fixed token for the account's home path, which one of the recorded choices names"
+
+[records]
+door_tag = "RULINGS-RECORD-A42"
+globs = ["exchange/session-2026-10-11-claude/*-RULINGS-RECORD-A42-*"]
+final_maker = { path = "exchange/session-2026-10-11-claude/M-RULINGS-RECORD-A42-prep-r2-7084-report.md", sha256 = "at-dry" }
+lane = [
+  {path = "exchange/session-2026-10-11-claude/DOOR-RULINGS-RECORD-A42-ordinary-7024.md", sha256 = "8a62c07eefac48403e6927fe843eedb3baea6199740c5d371a90205152431824", last = "REFUSED"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RULINGS-RECORD-A42-bypass-7025.md", sha256 = "012c3dbc35a67f72aa3a0692621caf2dfe037a247770a4449cfd4276782c6a70", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/M-RULINGS-RECORD-A42-r2-7028-report.md", sha256 = "cec4a359263d4290dc846fc36709adb04d538a6b553b4ad59c94e74b22698db4"},
+  {path = "exchange/session-2026-10-11-claude/M-RULINGS-RECORD-A42-r3-7032-report.md", sha256 = "b489e5a828fb88be4e70c36b79e6da53b627c126a5663707e41b3e3910c3d30e"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RULINGS-RECORD-A42-ordinary-r2-7060.md", sha256 = "b8ea96582a6be611bb15a555aa6c86dd8f00e76b80853133ffb19077c3356550", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RULINGS-RECORD-A42-bypass-r2-7061.md", sha256 = "3b84207f2703ec7bb78018ffb26d7bc88f217c4c4939f30b4e1070bedc1a8df9", last = "SAFE"},
+  {path = "exchange/session-2026-10-11-claude/M-RULINGS-RECORD-A42-prep-7077-report.md", sha256 = "678e0f6a0acc95de48ee86318e88dfd0fef3e007a4f6ca90e8d63965fd07cdb4"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RULINGS-RECORD-A42-banner-7083.md", sha256 = "08d5b2e7d80f12727cbcd94d0122fa0cfa34ccd545de6dfb534f6876fac42f35", last = "REFUSED"},
+]
+not_carried = [
+  {path = "exchange/session-2026-10-11-claude/M-RULINGS-RECORD-A42-7017-report.md", why = "the ruling-text screen finds words in its bytes that it classes as new, one run in a rulings file and one in a founder record, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RULINGS-RECORD-A42-precheck-7020.md", why = "it writes working folders as leading-tilde paths, a form the engine's home-path token never replaces, and one line names a system temporary folder, so the hand keeps it back"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RULINGS-RECORD-A42-precheck-r2-7037.md", why = "its text gives working folders as leading-tilde paths, outside the one home-path substitution the engine makes, and it stays out for that"},
+  {path = "exchange/session-2026-10-11-claude/DOOR-RULINGS-RECORD-A42-precheck-r2-7052.md", why = "its text gives working folders as leading-tilde paths, outside the one home-path substitution the engine makes, and it stays out for that"},
+]
+
+[substance]
+what_it_is = '''
+One new file (exchange/RULINGS_2026-10-29.md:1) sets down ten decisions the founder took in one sitting, one numbered heading for each, when he answered three sets of questions the orchestrator put to him. Between them they settle which credential the CI door uses, testing against the live model, run only when someone opts in and kept under guard, a monthly spending limit on each of the two keys, the pace at which the agent fleet works and how it says it has stopped, the screen's rule on paths and the narrowly drawn structural rules it may gain at the orchestrator's hand, how a held reviewer report can still reach the record with its failing spans replaced and the replacement disclosed, which model the orchestrator runs on, four decisions a substitute made, now ratified, a page where the words members read wait for him to seat them, and four lasting delegations of authority to the orchestrator.
+After the ten rulings the file lists what stays reserved to the founder, says what the record does not decide, and gives the record's status. It names one earlier ruling as narrowly overruled by two of the ten, each for a single purpose, and says that ruling otherwise stands.
+'''
+what_it_does_not_do = '''
+- it changes no code, no test, no checker, no register entry, no settings row and no migration, and it edits no existing file;
+- the file gives its own landing no authority, and it sets up nothing its rulings permit: no credential, key, spending or review page comes from it;
+- the file itself says that a unit resting on one of its rulings cites that ruling only once the file is in the repository's history.
+'''
+what_does_not_change = "No file already in the repository is touched; each older ruling keeps its force, save the one the new file says two of its decisions narrow."
+merge_note = '''
+Since the merge base, the other side holds the landing engine's follow-up and its two records parts. No file changes on both sides: the unit adds two files the other side does not hold, the rulings file and this manifest, and adds no register entry, so the merge resolves nothing.
+'''
+revert = "a reviewed reversal that removes the two files the unit adds, the rulings file and this manifest"
+
+[[decisions]]
+door = 7020
+round = 1
+id = "A1"
+disposition = "put to the ordinary and bypass doors that read the same head; the precheck judged none of it"
+
+[[decisions]]
+door = 7020
+round = 1
+id = "A2"
+disposition = "noted: the engine reads no heading for those later rulings or for that earlier line, so this manifest types no cite for them, as its header comment says"
+
+[[decisions]]
+door = 7020
+round = 1
+id = "A3"
+disposition = "taken: that maker's report is named as held, for its two screen runs"
+
+[[decisions]]
+door = 7020
+round = 1
+id = "A4"
+disposition = "left with the hand, who re-checks the next free numbers when the landing runs"
+
+[[decisions]]
+door = 7020
+round = 1
+id = "A5"
+disposition = "answered by the cure maker, whose copy of the checker prints that row"
+
+[[decisions]]
+door = 7020
+round = 1
+id = "A6 and A7"
+disposition = "noted: the precheck's own readings, which ask nothing of the unit; the hosted test run on the pull request decides at landing"
+
+[[decisions]]
+door = 7024
+round = 1
+id = "A1"
+disposition = "answered by the cure maker's commit, which re-words the numbering sentence; the next ordinary door measured the word gone and the base and highest number right"
+
+[[decisions]]
+door = 7024
+round = 1
+id = "A2"
+disposition = "answered by the cure maker's commit, which completes that sentence; the next ordinary door measured it"
+
+[[decisions]]
+door = 7024
+round = 1
+id = "A3"
+disposition = "answered by the cure maker's report, which lists each of those differences with its lines, as the next ordinary door measured"
+
+[[decisions]]
+door = 7024
+round = 1
+id = "A4"
+disposition = "answered by the cure maker's numbers table, as the next ordinary door measured"
+
+[[decisions]]
+door = 7024
+round = 1
+id = "A5"
+disposition = "noted: a figure of the screen's corpus, which grew after that read; it asks nothing of the unit"
+
+[[decisions]]
+door = 7025
+round = 1
+id = "A1"
+disposition = "left with the hand: the record answers each excess line by line, and a unit that builds on that ruling is judged against it by its own doors"
+
+[[decisions]]
+door = 7025
+round = 1
+id = "A2"
+disposition = "left with the hand, as the door's choice for root: the record settles nothing for reports held later"
+
+[[decisions]]
+door = 7025
+round = 1
+id = "A3 and A5"
+disposition = "noted: each is equal to his choice, as the door wrote"
+
+[[decisions]]
+door = 7025
+round = 1
+id = "A4"
+disposition = "left with the hand and the founder's sitting: the record keeps the re-seal his, as the door wrote"
+
+[[decisions]]
+door = 7025
+round = 1
+id = "A6"
+disposition = "left with the hand, to note beside the record or bring to his sitting, as the door wrote"
+
+[[decisions]]
+door = 7037
+round = 2
+id = "A1"
+disposition = "put to the ordinary and bypass doors that read the same head"
+
+[[decisions]]
+door = 7037
+round = 2
+id = "A2"
+disposition = "noted: this manifest types no cite for those later rulings or for that earlier line, as its header comment says"
+
+[[decisions]]
+door = 7037
+round = 2
+id = "A3"
+disposition = "noted: both later maker reports screen with no new run, and this manifest names both for the records part"
+
+[[decisions]]
+door = 7037
+round = 2
+id = "A4 and A6"
+disposition = "noted: attribution, a write inside a maker's own folder and the precheck's own context, which ask nothing of the unit"
+
+[[decisions]]
+door = 7037
+round = 2
+id = "A5"
+disposition = "left with the hand, who re-checks the free numbers when the landing runs"
+
+[[decisions]]
+door = 7052
+round = 2
+id = "A1"
+disposition = "put to the ordinary and bypass doors that read the same head"
+
+[[decisions]]
+door = 7052
+round = 2
+id = "A2"
+disposition = "noted: this manifest types no cite for those later rulings or for that earlier line, as its header comment says"
+
+[[decisions]]
+door = 7052
+round = 2
+id = "A3"
+disposition = "noted: both later maker reports screen with no new run, and this manifest names both for the records part"
+
+[[decisions]]
+door = 7052
+round = 2
+id = "A4 and A6"
+disposition = "noted: attribution, a write inside a maker's own folder and the precheck's own method, which ask nothing of the unit"
+
+[[decisions]]
+door = 7052
+round = 2
+id = "A5"
+disposition = "left with the hand, who re-checks the free numbers when the landing runs; this prep's check and dry read the moved trunk"
+
+[[decisions]]
+door = 7060
+round = 2
+id = "A1"
+disposition = "left with the hand, whose step re-checks the numbering when the landing runs; no code performs it, as the door wrote"
+
+[[decisions]]
+door = 7060
+round = 2
+id = "A2"
+disposition = "noted: the door measured every such run inside the wording of a question or of an offered option, never inside what he himself answered"
+
+[[decisions]]
+door = 7060
+round = 2
+id = "A3"
+disposition = "noted: equal in effect, as the door wrote, and the seating stays his"
+
+[[decisions]]
+door = 7060
+round = 2
+id = "A4 and A5"
+disposition = "noted: a table in a maker's report and a branch message, neither of them the record, as the door wrote"
+
+[[decisions]]
+door = 7060
+round = 2
+id = "A6"
+disposition = "left with the hand for the landing message, as the door wrote: no cure"
+
+[[decisions]]
+door = 7060
+round = 2
+id = "A7"
+disposition = "noted: this prep's check and dry read the moved trunk"
+
+[[decisions]]
+door = 7061
+round = 2
+id = "A1"
+disposition = "left with the hand, whose step re-checks the numbering when the landing runs, as the door wrote"
+
+[[decisions]]
+door = 7061
+round = 2
+id = "A2"
+disposition = "left with the hand and the founder's sitting, as the door wrote"
+
+[[decisions]]
+door = 7061
+round = 2
+id = "A3"
+disposition = "left with the hand and the ordinary door, as the door wrote"
+
+[[decisions]]
+door = 7083
+round = 1
+id = "A1"
+disposition = "taken: the statement now says in words when his later choice made the road a standing one, with neither that ruling's number nor its file and line; the date on the basis line stays the date of the road's own ruling"
+
+[[decisions]]
+door = 7083
+round = 1
+id = "A2"
+disposition = "left with the hand: the engine names no ruling that no line on the base heads, so the ten numbers can be named only once this record is in the history; a candidate for an engine follow-up, as the door wrote"
+
+[[decisions]]
+door = 7083
+round = 1
+id = "A3"
+disposition = "noted: the heading is the engine's fixed label, as the door wrote, and a change to it is the engine's to make, not this manifest's"
+
+[[decisions]]
+door = 7083
+round = 1
+id = "A4"
+disposition = "noted: the figure is in no text and far under the threshold, and its cause is not established, as the door wrote"
+
+[[decisions]]
+door = 7083
+round = 1
+id = "A5"
+disposition = "noted: a measure of the ledger that asks nothing of the unit; this manifest places that precheck"
+
+[[decisions]]
+door = 7083
+round = 1
+id = "A6"
+disposition = "left with the hand, who decides the gate's route before the next dry, as the door wrote"
+
+[[decisions]]
+door = 7083
+round = 1
+id = "A7"
+disposition = "left with the hand, whose own step checks the numbers again when the landing runs, as the door wrote"
+
+[[decisions]]
+door = 7083
+round = 1
+id = "A8"
+disposition = "noted: the subject follows the convention for the rulings a unit is built on, as the door wrote"
+
+[[decisions]]
+door = 7083
+round = 1
+id = "A9"
+disposition = "taken: the bullet no longer names a delegation among the things that come from the file"
+
+[[decisions]]
+door = 7083
+round = 1
+id = "A10"
+disposition = "noted: both glosses are true, as the door wrote, and the row keeps the one that says why the unit names that ruling"
+
+[[decisions]]
+door = 7083
+round = 1
+id = "A11"
+disposition = "noted: the label is the engine's own and every landing so far bears it over a prep maker's words, as the door wrote"

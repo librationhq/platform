@@ -16,6 +16,77 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-11-03 · TEN DECISIONS THE FOUNDER TOOK IN ONE SITTING, WRITTEN DOWN
+> AS NUMBERED RULINGS IN A NEW FILE OF THEIR OWN (RULINGS-RECORD-A42).** WHAT
+> IT IS, IN THE HAND'S WORDS. One new file (exchange/RULINGS_2026-10-29.md:1)
+> sets down ten decisions the founder took in one sitting, one numbered
+> heading for each, when he answered three sets of questions the orchestrator
+> put to him. Between them they settle which credential the CI door uses,
+> testing against the live model, run only when someone opts in and kept under
+> guard, a monthly spending limit on each of the two keys, the pace at which
+> the agent fleet works and how it says it has stopped, the screen's rule on
+> paths and the narrowly drawn structural rules it may gain at the
+> orchestrator's hand, how a held reviewer report can still reach the record
+> with its failing spans replaced and the replacement disclosed, which model
+> the orchestrator runs on, four decisions a substitute made, now ratified, a
+> page where the words members read wait for him to seat them, and four
+> lasting delegations of authority to the orchestrator. After the ten rulings
+> the file lists what stays reserved to the founder, says what the record does
+> not decide, and gives the record's status. It names one earlier ruling as
+> narrowly overruled by two of the ten, each for a single purpose, and says
+> that ruling otherwise stands. WHAT IT DOES NOT DO, IN THE HAND'S WORDS. It
+> changes no code, no test, no checker, no register entry, no settings row and
+> no migration, and it edits no existing file; the file gives its own landing
+> no authority, and it sets up nothing its rulings permit: no credential, key,
+> spending or review page comes from it; the file itself says that a unit
+> resting on one of its rulings cites that ruling only once the file is in the
+> repository's history. THE NUMBERS. The branch `claude/rra42-prep-7077` at
+> `a15b2f029` is 3 commits over `029dfb7f1`: 2 files, +521 −0. It adds no
+> migration, so 0133 (K1-NATIVE-REFUSAL #347) stays main's last; the
+> comment-stripped ENABLE ALWAYS anchor is 112 (main's, unmoved) and the
+> ENABLE ROW LEVEL SECURITY anchor 64, each measured over the merged corpus by
+> the tree's own stripper; of the 14 files `tools/stranger_sources.json`
+> binds, it touches none (ruling 123); it adds no test definition; it leaves
+> the stranger-source contract and the capability ledger as main has them; it
+> moves no sealed path. A MERGED STATE. This landing is main at its base
+> merged with `claude/rra42-prep-7077` at `a15b2f029`: 2 files at the tip's
+> blob, 0 clean merges carrying both sides' patches, and 0 resolved files. THE
+> MERGE, IN THE HAND'S WORDS. Since the merge base, the other side holds the
+> landing engine's follow-up and its two records parts. No file changes on
+> both sides: the unit adds two files the other side does not hold, the
+> rulings file and this manifest, and adds no register entry, so the merge
+> resolves nothing. THE DOORS. 6 carried door reports read it, of the 9 door
+> reports the hand saved and this manifest names as of this commit (a report
+> written after this commit, such as the CI door's review of this pull
+> request, is not counted); of the carried, 2 ending REFUSED and 4 ending
+> SAFE; `DOOR-RULINGS-RECORD-A42-precheck-r2-7037.md`, not carried, ends
+> REFUSED and is not quoted; a held door report's ending is given only where
+> it is REFUSED, the one test made of its last line. Door 7024, its first
+> read, `DOOR-RULINGS-RECORD-A42-ordinary-7024.md`, REFUSED: "**B1.
+> exchange/RULINGS_2026-10-29.md:115 — a sentence that will be false once the
+> record is on main.**", "**B2. exchange/RULINGS_2026-10-29.md:96 —
+> ruling 324(a) is narrower than his chosen option, follows D where V differs,
+> and the difference is unreported.**". Door 7083, its first read,
+> `DOOR-RULINGS-RECORD-A42-banner-7083.md`, REFUSED: "**B1. The log entry says
+> the law list carries every ruling the landing message's own words cite; the
+> message's own words cite two rulings by file and line that the list does not
+> carry.**", "**B2. The manifest's name comment lists the earlier
+> RULINGS-tagged units as RULINGS1, RULINGS2 and RULINGS-RECORDS; REC's
+> founder-sitting folder also holds RULINGS-PREPARATION and RULINGS saves.**".
+> The signing door's report, the basis's checker, and the final maker's are
+> carried in this commit under `evidence/doors/rulings-record-a42-2026-11-03/`
+> and `evidence/makers/rulings-record-a42-2026-11-03/`; the records lane
+> carries 8 reports of the 12 other reports the hand saved and this manifest
+> names as of this commit in 1 pull request after this one (ruling 279), and
+> `M-RULINGS-RECORD-A42-7017-report.md`,
+> `DOOR-RULINGS-RECORD-A42-precheck-7020.md`,
+> `DOOR-RULINGS-RECORD-A42-precheck-r2-7037.md` and
+> `DOOR-RULINGS-RECORD-A42-precheck-r2-7052.md` are not carried. WHAT DOES NOT
+> CHANGE, IN THE HAND'S WORDS, THEN AS MEASURED. No file already in the
+> repository is touched; each older ruling keeps its force, save the one the
+> new file says two of its decisions narrow. It moves no sealed path, no
+> migration, no stranger-source binding and no capability-ledger row.
+
 > **⟢ 2026-11-03 · THE LANDING ENGINE'S GENERATED TEXTS ARE IN ITS OWN WORDS,
 > THEIR COUNTS NAME WHAT THEY COUNT, AND EVERY COMMIT MESSAGE IT WRITES PASSES
 > THE PERSON-DATA GUARD (LANDING-FOLLOWUP-1).** WHAT IT IS, IN THE UNIT'S OWN
